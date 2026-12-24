@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NAMES, ROUTES, STORE, STUDIO, WORKSHOP, addressOf, errorsOf, find, isWorkshop, matcher, opens } from '../routes/index.ts'
+import { GROUPS, NAMES, ROUTES, STORE, STUDIO, WORKSHOP, addressOf, errorsOf, find, isWorkshop, matcher, opens } from '../routes/index.ts'
+import { openapi, parts, type Json } from '../routes/openapi.ts'
 import { KIND, STEP } from '../routes/workshop.ts'
 
 const engine = (file: string) => import(new URL('../avatar/' + file, import.meta.url).href)
@@ -43,6 +44,24 @@ test('who may call: an agent that looks needs no more than the read key, one tha
     assert.ok(errorsOf(r).every((e) => e.status >= 400), name)
   }
   for (const name of ['releases.publish', 'releases.revoke', 'reviews.decide', 'models.purge', 'characters.delete', 'document.reset', 'projects.create', 'document.read', 'document.save', 'document.restore', 'models.file', 'agents.may', 'agents.undo'] as const) assert.equal(ROUTES[name].agent, 'never', name)
+})
+
+test('the parts of the description are together the whole of it, and each stands alone', () => {
+  assert.deepEqual(Object.values(parts()), [...new Set(Object.values(GROUPS).map((g) => g.name))], 'a group without a call')
+  for (const site of [undefined, 'https://studio.example']) {
+    const whole = openapi(site), groups = Object.keys(parts(!!site)) as (keyof typeof GROUPS)[]
+    const calls = (d: Json) => Object.entries<Json>(d.paths).flatMap(([at, by]) => Object.keys(by).map((method) => `${method} ${at}`))
+    assert.deepEqual([...new Set(groups.flatMap((g) => calls(openapi(site, g))))].sort(), calls(whole).sort())
+    for (const g of groups) {
+      const part = openapi(site, g), text = JSON.stringify(part)
+      const named = [...new Set([...text.matchAll(/"#\/components\/schemas\/(\w+)"/g)].map((m) => m[1]))].sort()
+      assert.deepEqual(named, Object.keys(part.components.schemas).sort(), `${g}: it has the shapes it names, and no other`)
+      for (const name of named) assert.deepEqual(part.components.schemas[name], whole.components.schemas[name], `${g}: ${name}`)
+      for (const [code, says] of Object.entries(part['x-refusals'])) assert.deepEqual(says, whole['x-refusals'][code], `${g}: ${code}`)
+      assert.ok(text.length < JSON.stringify(whole).length / 2, `${g}: ${text.length} characters`)
+    }
+  }
+  assert.throws(() => openapi('https://studio.example', 'jobs'), /NOT_FOUND/)
 })
 
 test('the lists the table copies are the engine\'s', async () => {

@@ -10,7 +10,7 @@ Every address a program can call, in one table that the servers themselves answe
 |---|---|---|---|
 | The local API: everything the store keeps | `npm run local` | `http://127.0.0.1:47831`, or the port in `AAA_PORT` | `Authorization: Bearer <key>` |
 | The Studio's own server: the page, and the tools of a project | `npm run dev`, `npm run preview` | `http://localhost:5173`, `http://localhost:4173` | `X-Studio: 1` |
-| A hosted Studio with accounts: looking, and changing where the person allows it, at the 19 calls marked below | [On a server](../operations/hosted.md#programs) | `https://<the site>/api/v1` | `Authorization: Bearer <key>`, a key from its page **Programs and keys** |
+| A hosted Studio with accounts: looking, and changing where the person allows it, at the 20 calls marked below | [On a server](../operations/hosted.md#programs) | `https://<the site>/api/v1` | `Authorization: Bearer <key>`, a key from its page **Programs and keys** |
 
 - The first two answer this computer only, by its own address, and never a page of another site. Neither is for the internet.
 - The third is one person's account on a server, and of it the projects the key is for. It has its own description at `/api/v1/openapi.json`. Over the limit it answers 429 with the seconds to wait in `Retry-After`.
@@ -36,7 +36,8 @@ An agent looks with the read key. It changes something with the agent key, in a 
 |---|---|---|---|---|
 | [health](#health) | `GET /health` | none | look | Says that the local API answers. |
 | [index](#index) | `GET /studio-api/v1` | none | look | What is here: the projects this API has open, and where to go on. |
-| [description](#description) | `GET /studio-api/v1/openapi.json` | none | look | This description of the API, in OpenAPI 3.1. |
+| [description](#description) | `GET /studio-api/v1/openapi.json` | none | look | The description of the API in OpenAPI 3.1, all of it: several hundred KB. |
+| [description.group](#descriptiongroup) | `GET /studio-api/v1/openapi/{group}.json` | none | look | The part of that description with the calls of one group, whole in itself. |
 | [admin.page](#adminpage) | `GET /` | none | never | The admin page: the owner pastes a key and looks at the catalogue, decides on packages and starts jobs. |
 | [admin.script](#adminscript) | `GET /app.js` | none | never | The script of the admin page. |
 | [admin.style](#adminstyle) | `GET /style.css` | none | never | The styles of the admin page. |
@@ -254,22 +255,24 @@ GET /health
 What is here: the projects this API has open, and where to go on.
 
 - On a hosted Studio: `GET /api/v1`.
-- Get `{ name: "AAA Studio", version: string | null, description: string, keys: string, projects: ({ id: string, name: string, kind: "package" | "local" | "listed", editable: boolean, contents: string, history: string })[] }`
+- Get `{ name: "AAA Studio", version: string | null, description: string, part: string, groups: { <string>: string }, keys: string, projects: ({ id: string, name: string, kind: "package" | "local" | "listed", editable: boolean, contents: string, history: string })[] }`
   - `version`: The commit it runs from; null for a copy without Git.
   - `description`: The address of the whole description.
+  - `part`: The address of one group's part of it.
+  - `groups`: The groups that go into that address, with their names.
   - `keys`: The file that holds the read key of a project; on a hosted Studio, the page where a person makes one.
 
 ```http
 GET /studio-api/v1
 
-{"name":"AAA Studio","version":"4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d","description":"/studio-api/v1/openapi.json","keys":"<AAA_HOME>/sessions/<project>/read.key","projects":[{"id":"my-game","name":"My game","kind":"package","editable":true,"contents":"/studio-api/v1/projects/my-game/contents","history":"/studio-api/v1/projects/my-game/history"}]}
+{"name":"AAA Studio","version":"4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d","description":"/studio-api/v1/openapi.json","part":"/studio-api/v1/openapi/{group}.json","groups":{"projects":"Projects","notes":"Notes of the user"},"keys":"<AAA_HOME>/sessions/<project>/read.key","projects":[{"id":"my-game","name":"My game","kind":"package","editable":true,"contents":"/studio-api/v1/projects/my-game/contents","history":"/studio-api/v1/projects/my-game/history"}]}
 ```
 
 #### description
 
 `GET /studio-api/v1/openapi.json`
 
-This description of the API, in OpenAPI 3.1.
+The description of the API in OpenAPI 3.1, all of it: several hundred KB. Ask for one group instead: description.group.
 
 - On a hosted Studio: `GET /api/v1/openapi.json`.
 - Get `{ openapi: string, info: object, paths: object, … }`
@@ -278,6 +281,22 @@ This description of the API, in OpenAPI 3.1.
 GET /studio-api/v1/openapi.json
 
 {"openapi":"3.1.0","info":{"title":"AAA Studio","version":"1"},"paths":{}}
+```
+
+#### description.group
+
+`GET /studio-api/v1/openapi/{group}.json`
+
+The part of that description with the calls of one group, whole in itself.
+
+- On a hosted Studio: `GET /api/v1/openapi/{group}.json`.
+- Path `group`: `"server" | "projects" | "document" | "changes" | "models" | "catalogue" | "notes" | "packages" | "jobs" | "characters" | "making" | "requests" | "workshop" | "effects" | "checks" | "windows"`
+- Get `{ openapi: string, info: object, paths: object, … }`
+
+```http
+GET /studio-api/v1/openapi/notes.json
+
+{"openapi":"3.1.0","info":{"title":"AAA Studio · Notes of the user","version":"1"},"paths":{}}
 ```
 
 #### admin.page
@@ -328,9 +347,9 @@ Makes a new, empty project. The local API takes the key in `<AAA_HOME>/sessions/
 
 ```http
 POST /studio-api/v1/editor-projects
-{"name":"My game"}
+{"name":"New game"}
 
-{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"My game"}
+{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"New game"}
 ```
 
 #### capabilities
@@ -347,7 +366,7 @@ What this project is and what your key may do in it.
 ```http
 GET /studio-api/v1/projects/my-game/capabilities
 
-{"project":"my-game","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","version":1,"runners":["verify"],"storage":"sqlite","access":"read","kind":"package","editable":true,"features":["vfx-library","avatar"]}
+{"project":"my-game","contract":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","version":1,"runners":["verify"],"storage":"sqlite","access":"read","kind":"package","editable":true,"features":["vfx-library","avatar"]}
 ```
 
 #### contents
@@ -363,9 +382,9 @@ What a project contains, by id: its items with their clips and moves, the arenas
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`.
 
 ```http
-GET /studio-api/v1/projects/my-game/contents?item=knight
+GET /studio-api/v1/projects/my-game/contents?item=ogre
 
-{"project":"my-game","items":[{"id":"knight","name":"Knight","nameVi":"Hiệp sĩ","kind":"character","clips":[{"name":"slash_01","label":"Slash","labelVi":"Chém","group":"Sword","groupVi":"Kiếm","fps":60,"frames":72,"seconds":1.2,"hits":[24,41]}],"moves":[]}]}
+{"project":"my-game","items":[{"id":"ogre","name":"Ogre","kind":"boss","clips":[{"name":"Ogre_Strike","fps":30,"frames":38,"seconds":1.25,"hits":[34]}],"moves":[{"id":"parry","name":"Attack to parry","nameVi":"Đòn đỡ được","fps":60,"frames":96}]}]}
 ```
 
 #### history
@@ -385,7 +404,7 @@ When the working document was saved and who said they saved it, newest first, 50
 ```http
 GET /studio-api/v1/projects/my-game/history?before=9
 
-{"project":"my-game","revisions":[{"revision":8,"at":1798000000000,"by":"Studio","action":"save"}],"next":8}
+{"project":"my-game","revisions":[{"revision":8,"at":1798000000000,"by":"Studio","action":"save"}],"next":null}
 ```
 
 #### document.read
@@ -400,7 +419,7 @@ The working document at its newest revision.
 ```http
 GET /studio-api/v1/projects/my-game/editor
 
-{"project":"my-game","revision":8,"state":{"note":"Second pass on the sword","removed":[],"labels":{"sword":"Long sword"},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","label":"Sword","rev":1}],"extensions":{"effects.levels":{"version":1,"data":{"slash":0.8}}}},"modelHashes":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},"modelRights":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":{"scope":"private","author":"","source":"","licence":"","forbids":false}},"backups":[5],"backupTimes":[1798000000000]}
+{"project":"my-game","revision":7,"state":{"note":"Second pass on the sword","removed":[],"labels":{"hero":"Lead"},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],"extensions":{"cue-levels":{"version":1,"data":{"clang":0.8}}}},"modelHashes":{"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"},"modelRights":{"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60":{"scope":"private","author":"","source":"","licence":"","forbids":false}},"backups":[],"backupTimes":[]}
 ```
 
 #### document.events
@@ -431,9 +450,9 @@ Saves the working document as a new revision; with "upload", also a new model, o
 
 ```http
 POST /studio-api/v1/projects/my-game/editor
-{"action":"save","base":7,"request":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","state":{"note":"Second pass on the sword","removed":[],"labels":{"sword":"Long sword"},"view":"","models":[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","label":"Sword","rev":1}],"extensions":{"effects.levels":{"version":1,"data":{"slash":0.8}}}}}
+{"action":"save","base":7,"request":"e4b7c1a8-92d3-4f05-8a6b-1c3d5e7f9a20","state":{"note":"Second pass on the sword","removed":[],"labels":{"hero":"Lead"},"view":"","models":[{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],"extensions":{"cue-levels":{"version":1,"data":{"clang":0.8}}}}}
 
-{"project":"my-game","revision":8,"state":{"note":"Second pass on the sword","removed":[],"labels":{"sword":"Long sword"},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","label":"Sword","rev":1}],"extensions":{"effects.levels":{"version":1,"data":{"slash":0.8}}}},"modelHashes":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},"modelRights":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":{"scope":"private","author":"","source":"","licence":"","forbids":false}},"backups":[5],"backupTimes":[1798000000000]}
+{"project":"my-game","revision":8,"state":{"note":"Second pass on the sword","removed":[],"labels":{"hero":"Lead"},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],"extensions":{"cue-levels":{"version":1,"data":{"clang":0.8}}}},"modelHashes":{"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"},"modelRights":{"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60":{"scope":"private","author":"","source":"","licence":"","forbids":false}},"backups":[],"backupTimes":[]}
 ```
 
 #### document.reset
@@ -451,7 +470,7 @@ Empties the working document, after keeping a copy of it.
 POST /studio-api/v1/projects/my-game/editor
 {"action":"reset","base":8}
 
-{"project":"my-game","revision":9,"state":{"note":"","removed":[],"labels":{},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[],"extensions":{}},"modelHashes":{},"modelRights":{},"backups":[8,5],"backupTimes":[1798000000000,1798000000000]}
+{"project":"my-game","revision":9,"state":{"note":"","removed":[],"labels":{},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[],"extensions":{}},"modelHashes":{},"modelRights":{},"backups":[8],"backupTimes":[1798000000000]}
 ```
 
 #### document.restore
@@ -469,7 +488,7 @@ Brings back the copy a reset kept, as a new revision.
 POST /studio-api/v1/projects/my-game/editor
 {"action":"restore","base":9,"revision":8}
 
-{"project":"my-game","revision":10,"state":{"note":"Second pass on the sword","removed":[],"labels":{"sword":"Long sword"},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","label":"Sword","rev":1}],"extensions":{"effects.levels":{"version":1,"data":{"slash":0.8}}}},"modelHashes":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},"modelRights":{"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11":{"scope":"private","author":"","source":"","licence":"","forbids":false}},"backups":[5],"backupTimes":[1798000000000]}
+{"project":"my-game","revision":10,"state":{"note":"Second pass on the sword","removed":[],"labels":{"hero":"Lead"},"cues":{},"presets":"","shaders":"","prism":"","view":"","models":[{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],"extensions":{"cue-levels":{"version":1,"data":{"clang":0.8}}}},"modelHashes":{"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"},"modelRights":{"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60":{"scope":"private","author":"","source":"","licence":"","forbids":false}},"backups":[8],"backupTimes":[1798000000000]}
 ```
 
 #### changes.read
@@ -495,7 +514,7 @@ What an agent can change in the project, as it is now, whether the user lets age
 ```http
 GET /studio-api/v1/projects/my-game/settings
 
-{"project":"my-game","revision":8,"agents":"edit","note":"Second pass on the sword","levels":{"slash":0.8},"skillPresets":{},"shaderPresets":{},"placedEffects":{"5f0c2a71":{"effect":"spark","item":"knight","clip":"slash","frame":12,"offset":[0,0,0],"scale":1}},"effects":{"spark":{"rate":0.5}},"inbox":{"folder":"<AAA_HOME>/projects/my-game/inbox","files":[{"name":"crate.glb","bytes":48213}]}}
+{"project":"my-game","revision":11,"agents":"edit","note":"Second pass on the sword","levels":{"clang":0.8},"skillPresets":{},"shaderPresets":{},"placedEffects":{"5f0c2a71":{"effect":"flame","item":"hero","clip":"hero_slash","frame":20,"offset":[0,0,0],"scale":0.5}},"effects":{"flame-slash":{"rate":0.5}},"inbox":{"folder":"<AAA_HOME>/projects/my-game/inbox","files":[{"name":"crate.glb","bytes":48213}]}}
 ```
 
 #### changes.make
@@ -515,9 +534,9 @@ Changes single things of the project, as one new revision of the working documen
 
 ```http
 POST /studio-api/v1/projects/my-game/changes
-{"changes":[{"change":"level","sound":"slash","level":0.6}]}
+{"changes":[{"change":"level","sound":"slot:clang","level":0.6}]}
 
-{"project":"my-game","revision":9,"saved":true,"changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.8,"to":0.6}]}
+{"project":"my-game","revision":12,"saved":true,"changes":[{"change":"level","id":"clang","name":"Clang","how":"changed","from":0.8,"to":0.6}]}
 ```
 
 #### changes.undo
@@ -537,9 +556,9 @@ Undoes what an agent changed with one revision, as a new revision. Only what is 
 
 ```http
 POST /studio-api/v1/projects/my-game/changes/undo
-{"revision":9}
+{"revision":12}
 
-{"project":"my-game","revision":10,"saved":true,"changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.6,"to":0.8}],"left":[]}
+{"project":"my-game","revision":13,"saved":true,"changes":[{"change":"level","id":"clang","name":"Clang","how":"changed","from":0.6,"to":0.8}],"left":[]}
 ```
 
 #### projects.add
@@ -581,7 +600,7 @@ Whether agents may change this project, and their last ten sets of changes. With
 POST /studio-api/v1/projects/my-game/editor
 {"action":"agents","may":"edit"}
 
-{"may":"edit","tools":true,"changes":[{"revision":9,"at":1798000000000,"by":"claude-code","changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.8,"to":0.6}],"undo":true,"undone":false}]}
+{"may":"edit","tools":true,"changes":[{"revision":12,"at":1798000000000,"by":"my-program","changes":[{"change":"level","id":"clang","name":"Clang","how":"changed","from":0.8,"to":0.6}],"undo":true,"undone":false}]}
 ```
 
 #### agents.undo
@@ -599,9 +618,9 @@ The user undoes what an agent changed with one revision, or what undoing one put
 
 ```http
 POST /studio-api/v1/projects/my-game/editor
-{"action":"undo","revision":9}
+{"action":"undo","revision":12}
 
-{"project":"my-game","revision":10,"saved":true,"changes":[{"change":"level","id":"slash","name":"Slash","how":"changed","from":0.6,"to":0.8}],"left":[]}
+{"project":"my-game","revision":13,"saved":true,"changes":[{"change":"level","id":"clang","name":"Clang","how":"changed","from":0.6,"to":0.8}],"left":[]}
 ```
 
 #### models.send
@@ -618,7 +637,7 @@ Takes the file of a model, as it is. The save that follows puts it in the projec
 ```http
 POST /studio-api/v1/projects/my-game/models
 
-{"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}
+{"hash":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4","bytes":48213}
 ```
 
 #### models.open
@@ -633,7 +652,7 @@ The file of a saved model or a finished character as it is, at the version in us
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`.
 
 ```http
-GET /__studio/projects/my-game/models/local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11?rev=1
+GET /__studio/projects/my-game/models/local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60?rev=1
 ```
 
 #### models.versions
@@ -649,9 +668,9 @@ Every version of a saved model, or of a finished character, newest first, with w
 
 ```http
 POST /studio-api/v1/projects/my-game/editor
-{"action":"versions","id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11"}
+{"action":"versions","id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60"}
 
-{"versions":[{"rev":1,"created":1798000000000,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213,"rights":{"scope":"private","author":"","source":"","licence":""},"triangles":1204,"bones":0,"clips":0,"forbids":false}]}
+{"versions":[{"rev":1,"created":1798000000000,"hash":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4","bytes":48213,"rights":{"scope":"private","author":"","source":"","licence":""},"triangles":1204,"bones":0,"clips":0,"forbids":false}]}
 ```
 
 #### models.characters
@@ -669,7 +688,7 @@ The characters finished in the workshop, each at the version in use.
 POST /studio-api/v1/projects/my-game/editor
 {"action":"characters"}
 
-{"characters":[{"id":"c_4k2m9x1a","label":"Knight","rev":2,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","versions":2,"rights":{"scope":"private","author":"","source":"","licence":"","forbids":true}}]}
+{"characters":[{"id":"c_4k2m9x1a","label":"Knight","rev":1,"hash":"e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468","versions":1,"rights":{"scope":"private","author":"Maker","source":"","licence":"https://vrm.dev/licenses/1.0/","forbids":true}}]}
 ```
 
 #### models.deleted
@@ -686,7 +705,7 @@ The models taken out of the document that the store still holds. A save that nam
 POST /studio-api/v1/projects/my-game/editor
 {"action":"deleted"}
 
-{"deleted":[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","label":"Sword","rev":1,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","versions":1,"bytes":48213,"inBackup":false}]}
+{"deleted":[{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1,"hash":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4","versions":1,"bytes":48213,"inBackup":false}]}
 ```
 
 #### models.file
@@ -702,9 +721,9 @@ The file of a saved model or a finished character, at the version in use or at t
 
 ```http
 POST /studio-api/v1/projects/my-game/editor
-{"action":"model","id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","rev":1}
+{"action":"model","id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","rev":1}
 
-{"base64":"Z2xURgIAAAA="}
+{"base64":"Z2xURgIAAA…"}
 ```
 
 #### models.purge
@@ -721,7 +740,7 @@ Deletes a model for good, with all its versions. It cannot be brought back.
 
 ```http
 POST /studio-api/v1/projects/my-game/editor
-{"action":"purge","id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11"}
+{"action":"purge","id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60"}
 
 {"freed":48213}
 ```
@@ -738,9 +757,9 @@ The small pictures of models, by the SHA-256 of their files; one that nobody dre
 
 ```http
 POST /studio-api/v1/projects/my-game/editor
-{"action":"pictures","hashes":["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]}
+{"action":"pictures","hashes":["9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"]}
 
-{"pictures":{"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08":"data:image/png;base64,iVBORw0KGgo="}}
+{"pictures":{"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg=="}}
 ```
 
 #### pictures.save
@@ -756,9 +775,9 @@ Keeps the small picture the Studio drew of a model.
 
 ```http
 POST /studio-api/v1/projects/my-game/editor
-{"action":"picture","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","base64":"iVBORw0KGgo="}
+{"action":"picture","hash":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4","base64":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg=="}
 
-{"saved":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}
+{"saved":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"}
 ```
 
 #### assets.list
@@ -776,7 +795,7 @@ The assets of the project by id, 50 at a time, each at its newest version.
 ```http
 GET /studio-api/v1/projects/my-game/assets?q=sword
 
-{"items":[{"asset":"sword","head":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","created":1798000000000,"scope":"redistributable"}],"next":null}
+{"items":[{"asset":"sword","head":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","created":1798000000000,"scope":"redistributable"}],"next":null}
 ```
 
 #### assets.read
@@ -793,7 +812,7 @@ One version of an asset: its files by name, size and SHA-256, its rights and wha
 ```http
 GET /studio-api/v1/projects/my-game/assets/sword/versions/3
 
-{"project":"my-game","asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","metadata":{},"created":1798000000000,"scope":"redistributable","proof":"Made for this game","files":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213,"missing":false}],"dependencies":[]}
+{"project":"my-game","asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","contract":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","metadata":{},"created":1798000000000,"scope":"redistributable","proof":"Made for this game","files":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8,"missing":false}],"dependencies":[]}
 ```
 
 #### assets.save
@@ -811,9 +830,9 @@ Saves a new version of an asset. The same content again answers with the version
 
 ```http
 POST /studio-api/v1/projects/my-game/assets/sword/versions
-{"base":2,"source":"my-game","scope":"redistributable","proof":"Made for this game","files":[{"name":"sword.glb","base64":"Z2xURgIAAAA="}]}
+{"base":2,"source":"Blender","scope":"redistributable","proof":"Made for this game","files":[{"name":"sword.glb","base64":"Z2xURgIAAAA="}]}
 
-{"project":"my-game","asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","metadata":{},"created":1798000000000,"scope":"redistributable","proof":"Made for this game","files":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213,"missing":false}],"dependencies":[]}
+{"project":"my-game","asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","contract":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","metadata":{},"created":1798000000000,"scope":"redistributable","proof":"Made for this game","files":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8,"missing":false}],"dependencies":[]}
 ```
 
 #### remarks.list
@@ -898,7 +917,7 @@ The notes the user wrote in the Studio and what was answered on them, in the ord
 ```http
 GET /studio-api/v1/projects/my-game/studio-notes?status=new
 
-[{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"knight","itemName":"Knight","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"user"}],"shot":"shots/n20261224-093000-k3f.jpg"}]
+[{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"hero","itemName":"Hero","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"user"}],"shot":"shots/n20261224-093000-k3f.jpg"}]
 ```
 
 #### notes.picture
@@ -934,9 +953,9 @@ Writes a new note on an item, a clip of it or a frame of that; the Studio shows 
 
 ```http
 POST /studio-api/v1/projects/my-game/studio-notes
-{"text":"The left foot slides here","item":"knight","clip":"slash_01","frame":24}
+{"text":"The left foot slides here","item":"hero","clip":"hero_slash","frame":24}
 
-{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The left foot slides here","item":"knight","itemName":"Knight","clip":"slash_01","clipName":"Slash","frame":24,"fps":60,"t":0.4,"history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"agent"}]}
+{"id":"n20261224-094500-q7d","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The left foot slides here","item":"hero","itemName":"Hero","clip":"hero_slash","clipName":"Slash down","frame":24,"fps":60,"t":0.4,"history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"my-program"}]}
 ```
 
 #### notes.answer
@@ -957,7 +976,7 @@ Answers a note: a state, a text, or both. "fixed" waits for the user, who alone 
 POST /studio-api/v1/projects/my-game/studio-notes/n20261224-093000-k3f/entries
 {"status":"fixed","text":"The wrist stops at 40 degrees"}
 
-{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"fixed","text":"The wrist bends too far","item":"knight","itemName":"Knight","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"user"},{"at":"2026-12-24T09:30:00.000Z","status":"fixed","text":"The wrist stops at 40 degrees","by":"agent"}],"shot":"shots/n20261224-093000-k3f.jpg","reply":"The wrist stops at 40 degrees"}
+{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"fixed","text":"The wrist bends too far","item":"hero","itemName":"Hero","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"user"},{"at":"2026-12-24T09:30:00.000Z","status":"fixed","text":"The wrist stops at 40 degrees","by":"my-program"}],"shot":"shots/n20261224-093000-k3f.jpg","reply":"The wrist stops at 40 degrees"}
 ```
 
 #### bundles.validate
@@ -974,7 +993,7 @@ Shows the package a version would make, and saves nothing.
 POST /studio-api/v1/projects/my-game/bundles/validate
 {"asset":"sword","rev":3}
 
-{"bundle":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","summary":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","moveContractHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":48213,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","scope":"redistributable","required":true,"dependencies":[]}]},"preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}
+{"bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","summary":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70","moveContractHash":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":8,"sha256":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","scope":"redistributable","required":true,"dependencies":[]}]},"preview":"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092"}
 ```
 
 #### bundles.prepare
@@ -992,7 +1011,7 @@ Makes the package and opens its two reviews.
 POST /studio-api/v1/projects/my-game/bundles/prepare
 {"asset":"sword","rev":3}
 
-{"bundle":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","summary":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","moveContractHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":48213,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","scope":"redistributable","required":true,"dependencies":[]}]},"preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}
+{"bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","summary":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70","moveContractHash":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":8,"sha256":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","scope":"redistributable","required":true,"dependencies":[]}]},"preview":"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092"}
 ```
 
 #### reviews.read
@@ -1005,9 +1024,9 @@ A package with every decision about it.
 - Get `Review`
 
 ```http
-GET /studio-api/v1/projects/my-game/reviews/60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
+GET /studio-api/v1/projects/my-game/reviews/1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc
 
-{"bundle":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","summary":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","moveContractHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":48213,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","scope":"redistributable","required":true,"dependencies":[]}]},"steps":[{"step":"content","preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},{"step":"publish","preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}],"history":[{"seq":1,"project":"my-game","bundle":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","step":"content","preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","actor":"local-owner","decision":"approved","created":1798000000000}],"qa":[]}
+{"bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","summary":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70","moveContractHash":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":8,"sha256":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","scope":"redistributable","required":true,"dependencies":[]}]},"steps":[{"step":"content","preview":"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092"},{"step":"publish","preview":"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092"}],"history":[],"qa":[{"seq":1,"project":"my-game","bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","result":"{\"preview\":\"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092\",\"validation\":\"passed\"}","created":1798000000000}]}
 ```
 
 #### reviews.decide
@@ -1023,10 +1042,10 @@ The user's decision on a package: first on its content, then on publishing it.
 - Refused with `RIGHTS_DENIED`, `CONTENT_REQUIRED`, `KEY_CONFLICT`, `STALE_CANDIDATE`, `STALE_PREVIEW`.
 
 ```http
-POST /studio-api/v1/projects/my-game/reviews/60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752/decisions
-{"step":"content","decision":"approved","preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}
+POST /studio-api/v1/projects/my-game/reviews/1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc/decisions
+{"step":"content","decision":"approved","preview":"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092"}
 
-{"bundle":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","summary":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","moveContractHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":48213,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","scope":"redistributable","required":true,"dependencies":[]}]},"steps":[{"step":"content","preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},{"step":"publish","preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}],"history":[{"seq":1,"project":"my-game","bundle":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","step":"content","preview":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","actor":"local-owner","decision":"approved","created":1798000000000}],"qa":[]}
+{"bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","summary":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70","moveContractHash":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":8,"sha256":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","scope":"redistributable","required":true,"dependencies":[]}]},"steps":[{"step":"content","preview":"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092"},{"step":"publish","preview":"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092"}],"history":[{"seq":1,"project":"my-game","bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","step":"content","preview":"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092","actor":"local-owner","decision":"approved","created":1798000000000}],"qa":[{"seq":1,"project":"my-game","bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","result":"{\"preview\":\"5975cf1bba432391c94667f5886225f69377c0aa8b9fa21fddfb21c89bcf9092\",\"validation\":\"passed\"}","created":1798000000000}]}
 ```
 
 #### releases.publish
@@ -1042,9 +1061,9 @@ Publishes an approved package under the next number.
 
 ```http
 POST /studio-api/v1/projects/my-game/releases
-{"bundle":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","version":1}
+{"bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","version":1}
 
-{"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","manifest":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","moveContractHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":48213,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","scope":"redistributable","required":true,"dependencies":[]}],"schema":"tt-bundle/1","bundleId":"sword","version":1,"studioCommit":"4c1d5e0","sourceFingerprint":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","exporterVersion":"1.0.0","sdkRange":"1.x","approvals":[1,2]}}
+{"hash":"a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829","manifest":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70","moveContractHash":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":8,"sha256":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","scope":"redistributable","required":true,"dependencies":[]}],"schema":"tt-bundle/1","bundleId":"sword","version":1,"studioCommit":"4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d","sourceFingerprint":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","exporterVersion":"1.0.0","sdkRange":"1.x","approvals":[1,2]}}
 ```
 
 #### releases.read
@@ -1060,9 +1079,9 @@ A published package: its hash and its manifest, after every file was checked.
 - Refused with `CHECKSUM_FAILED`, `MANIFEST_MISMATCH`, `MISSING_ARTIFACT`, `BAD_PATH`, `EXTRA_FILE`.
 
 ```http
-GET /studio-api/v1/projects/my-game/releases/sword/1?hash=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+GET /studio-api/v1/projects/my-game/releases/sword/1?hash=a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829
 
-{"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","manifest":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","moveContractHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":48213,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","scope":"redistributable","required":true,"dependencies":[]}],"schema":"tt-bundle/1","bundleId":"sword","version":1,"studioCommit":"4c1d5e0","sourceFingerprint":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","exporterVersion":"1.0.0","sdkRange":"1.x","approvals":[1,2]}}
+{"hash":"a4d451ec23463726f72c43d64c710968f6b602cd653b4de8adee1b556240a829","manifest":{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70","moveContractHash":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":8,"sha256":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","scope":"redistributable","required":true,"dependencies":[]}],"schema":"tt-bundle/1","bundleId":"sword","version":1,"studioCommit":"4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d","sourceFingerprint":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","exporterVersion":"1.0.0","sdkRange":"1.x","approvals":[1,2]}}
 ```
 
 #### releases.manifest
@@ -1080,7 +1099,7 @@ Only the manifest of a published package.
 ```http
 GET /studio-api/v1/projects/my-game/releases/sword/1/manifest
 
-{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","moveContractHash":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":48213,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","scope":"redistributable","required":true,"dependencies":[]}],"schema":"tt-bundle/1","bundleId":"sword","version":1,"studioCommit":"4c1d5e0","sourceFingerprint":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","exporterVersion":"1.0.0","sdkRange":"1.x","approvals":[1,2]}
+{"projectId":"my-game","root":{"asset":"sword","rev":3},"gameProfileHash":"7d2f4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d1e3f5a7b9c1d2e4f6a8b0c2d3e5f70","moveContractHash":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","rigHash":null,"dependencies":[{"asset":"sword","rev":3,"hash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","dependencies":[]}],"files":[{"id":"sword/sword.glb","role":"sword","path":"sword.glb","bytes":8,"sha256":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","scope":"redistributable","required":true,"dependencies":[]}],"schema":"tt-bundle/1","bundleId":"sword","version":1,"studioCommit":"4c1d5e0f9b1a4c1d5e0f9b1a4c1d5e0f9b1a4c1d","sourceFingerprint":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","exporterVersion":"1.0.0","sdkRange":"1.x","approvals":[1,2]}
 ```
 
 #### releases.revoke
@@ -1116,7 +1135,7 @@ Keeps a tester's record of one moment of a package: what was expected and what h
 
 ```http
 POST /studio-api/v1/projects/my-game/qa-runs
-{"bundle":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","replayId":"replay-1","tick":180,"actorId":"knight","cameraProfile":"side","outcome":"failed","expected":"The hit lands","actual":"The hit misses"}
+{"bundle":"1e6ed65d77d6364eeaed5a745ba5c4985ae2b700dd85d7cf7f027bdf294a33fc","replayId":"replay-1","tick":180,"actorId":"hero","cameraProfile":"side","outcome":"failed","expected":"The hit lands","actual":"The hit misses"}
 
 {"saved":true}
 ```
@@ -1135,7 +1154,7 @@ Shows the check a job would run on a version, and starts nothing.
 POST /studio-api/v1/projects/my-game/plans
 {"asset":"sword","rev":3}
 
-{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","files":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}],"cost":0}
+{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","contract":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","files":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8}],"cost":0}
 ```
 
 #### jobs.submit
@@ -1153,7 +1172,7 @@ Puts a check of a version in the queue. The answer names its address in Location
 POST /studio-api/v1/projects/my-game/jobs
 {"asset":"sword","rev":3}
 
-{"project":"my-game","id":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","request_key":"check-sword-3","payload":{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","files":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}],"cost":0},"kind":"verify","status":"queued","attempt":0,"created":1798000000000,"report":null}
+{"project":"my-game","id":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","request_key":"jobs-submit-1","payload":{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","contract":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","files":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8}],"cost":0},"kind":"verify","status":"queued","attempt":0,"created":1798000000000,"report":null}
 ```
 
 #### jobs.read
@@ -1168,7 +1187,7 @@ How a job stands, and its report once it is done.
 ```http
 GET /studio-api/v1/projects/my-game/jobs/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11
 
-{"project":"my-game","id":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","request_key":"check-sword-3","payload":{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","files":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}],"cost":0},"kind":"verify","status":"succeeded","attempt":1,"created":1798000000000,"report":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}]}
+{"project":"my-game","id":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","request_key":"jobs-submit-1","payload":{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","contract":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","files":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8}],"cost":0},"kind":"verify","status":"succeeded","attempt":1,"created":1798000000000,"report":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8}]}
 ```
 
 #### jobs.cancel
@@ -1187,7 +1206,7 @@ Stops a job: at once while it waits, at its next heartbeat while it runs.
 POST /studio-api/v1/projects/my-game/jobs/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11/cancel
 {}
 
-{"project":"my-game","id":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","request_key":"check-sword-3","payload":{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","files":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}],"cost":0},"kind":"verify","status":"cancelled","attempt":0,"created":1798000000000,"report":null}
+{"project":"my-game","id":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","request_key":"jobs-submit-1","payload":{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","contract":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","files":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8}],"cost":0},"kind":"verify","status":"cancelled","attempt":0,"created":1798000000000,"report":null}
 ```
 
 #### worker.claim
@@ -1203,7 +1222,7 @@ The worker takes the oldest waiting job for 30 seconds; null when there is none.
 POST /studio-api/v1/projects/my-game/worker/claim
 {"worker":"worker-1"}
 
-{"job":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","worker":"worker-1","attempt":1,"token":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","payload":{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","contract":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","files":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}],"cost":0}}
+{"job":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","worker":"worker-1","attempt":1,"token":"c2a9e6d4-3b17-4d80-9f52-7a1e8b0c6d35","payload":{"kind":"verify","input":{"asset":"sword","rev":3},"revisionHash":"5ca4f3850ccc331aaf8a257d6086e526a3b42a63e18cb11d020847985b31d188","contract":"cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf","files":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8}],"cost":0}}
 ```
 
 #### worker.report
@@ -1220,7 +1239,7 @@ The worker's side of a job it took: input gives the files, heartbeat asks for 30
 
 ```http
 POST /studio-api/v1/projects/my-game/attempts/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11/complete
-{"worker":"worker-1","attempt":1,"token":"6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","report":[{"name":"sword.glb","hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}]}
+{"worker":"worker-1","attempt":1,"token":"c2a9e6d4-3b17-4d80-9f52-7a1e8b0c6d35","report":[{"name":"sword.glb","hash":"dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f","bytes":8}]}
 
 {"status":"succeeded"}
 ```
@@ -1237,7 +1256,7 @@ The characters in the workshop, the last changed first.
 ```http
 GET /studio-api/v1/projects/my-game/avatars
 
-[{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":3,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}]
+[{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":0,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}]
 ```
 
 #### characters.create
@@ -1271,7 +1290,7 @@ Adds the character in a .charakit file.
 ```http
 POST /studio-api/v1/projects/my-game/avatars/import
 
-{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":3,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
+{"id":"c_5n3p7w2t","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":0,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
 ```
 
 #### characters.read
@@ -1287,7 +1306,7 @@ One character, with what the model says about its maker and the addresses of its
 ```http
 GET /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a
 
-{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":3,"finished":false,"job":null,"thumb":{"kind":"none","url":null},"info":{"name":"Knight","author":"Maker","version":"1.0","contact":"","avatar":"everyone","commercial":"personalNonProfit","modify":"prohibited","credit":"required"},"vrmSize":0,"gazeScale":1,"integrated":false,"files":{"source":null,"vrm":null,"expressions":null}}
+{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":0,"finished":false,"job":null,"thumb":{"kind":"none","url":null},"info":{"name":"Knight","author":"Maker","version":"1.0","contact":"","avatar":"everyone","commercial":"personalNonProfit","modify":"prohibited","credit":"required"},"vrmSize":0,"gazeScale":1,"integrated":false,"files":{"source":null,"vrm":null,"expressions":null}}
 ```
 
 #### characters.rename
@@ -1305,7 +1324,7 @@ Gives a character another name.
 PATCH /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a
 {"name":"Knight"}
 
-{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":3,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
+{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":0,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
 ```
 
 #### characters.delete
@@ -1338,7 +1357,7 @@ Takes a character back out of the bin.
 ```http
 POST /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/restore
 
-{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":3,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
+{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":0,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
 ```
 
 #### characters.duplicate
@@ -1356,7 +1375,7 @@ Makes a copy of a character.
 POST /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/duplicate
 {}
 
-{"id":"c_9z8y7x6w","name":"Knight (copy)","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":3,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
+{"id":"c_9z8y7x6w","name":"Knight (copy)","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":0,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
 ```
 
 #### characters.picture
@@ -1372,9 +1391,9 @@ Sets the picture of a character in the list.
 - Refused with `invalid_thumbnail`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`.
 
 ```http
-PUT /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/thumbnail
+PUT /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/thumbnail?kind=custom
 
-{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":3,"finished":false,"job":null,"thumb":{"kind":"image","url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/thumb/custom.png?v=1"}}
+{"id":"c_4k2m9x1a","name":"Knight","updatedAt":"2026-12-24T09:30:00.000Z","step":"rig","level":0,"finished":false,"job":null,"thumb":{"kind":"image","url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/thumb/custom.png?v=1"}}
 ```
 
 #### characters.file
@@ -1432,7 +1451,7 @@ The finished characters with their versions.
 ```http
 GET /studio-api/v1/projects/my-game/avatars/versions
 
-[{"id":"c_4k2m9x1a","name":"Knight","status":"active","current":1,"versions":[{"version":1,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":904812,"created":1798000000000,"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/versions/1.vrm"}]}]
+[{"id":"c_4k2m9x1a","name":"Knight","status":"active","current":1,"versions":[{"version":1,"hash":"e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468","bytes":904812,"created":1798000000000,"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/versions/1.vrm"}]}]
 ```
 
 #### finished.vrm
@@ -1464,7 +1483,7 @@ From now on the project uses this version.
 ```http
 POST /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/versions/1/pick
 
-{"id":"c_4k2m9x1a","name":"Knight","status":"active","current":1,"versions":[{"version":1,"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":904812,"created":1798000000000,"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/versions/1.vrm"}]}
+{"id":"c_4k2m9x1a","name":"Knight","status":"active","current":1,"versions":[{"version":1,"hash":"e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468","bytes":904812,"created":1798000000000,"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/versions/1.vrm"}]}
 ```
 
 #### finished.level
@@ -1496,7 +1515,7 @@ What the first four steps hold: the source picture, the drawn images, the marks,
 ```http
 GET /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/early
 
-{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/front.png","width":1024,"height":1536},"features":"Long hair","meshSource":"tripo","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":null,"candidates":null,"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
+{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png","width":1024,"height":1536},"features":"Long hair","meshSource":"tripo","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":null,"candidates":null,"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
 ```
 
 #### steps.save
@@ -1519,7 +1538,7 @@ Saves what the user set in those steps. Send at least one field.
 PATCH /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/early
 {"features":"Long hair"}
 
-{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/front.png","width":1024,"height":1536},"features":"Long hair","meshSource":"tripo","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":null,"candidates":null,"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
+{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png","width":1024,"height":1536},"features":"Long hair","meshSource":"tripo","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":null,"candidates":null,"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
 ```
 
 #### steps.source
@@ -1537,7 +1556,7 @@ Sets the source picture of a character.
 ```http
 PUT /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/early/source
 
-{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/front.png","width":1024,"height":1536},"features":"Long hair","meshSource":"tripo","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":null,"candidates":null,"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
+{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png","width":1024,"height":1536},"features":"Long hair","meshSource":"tripo","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":null,"candidates":null,"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
 ```
 
 #### steps.overlay
@@ -1574,7 +1593,7 @@ Gives the user's own FBX as the head or the body.
 ```http
 PUT /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/early/model/head
 
-{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/front.png","width":1024,"height":1536},"features":"Long hair","meshSource":"tripo","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":null,"candidates":null,"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
+{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png","width":1024,"height":1536},"features":"Long hair","meshSource":"file","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":{"phase":"candidates","selected":{"head":"head_2f8e6d1a-7c35-4b90-9e14-a6d0b7c3f528"}},"candidates":{"head":{"id":"head_2f8e6d1a-7c35-4b90-9e14-a6d0b7c3f528","name":"head.fbx"}},"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
 ```
 
 #### steps.models
@@ -1590,7 +1609,7 @@ Goes on to the check of the meshes once the head and the body are there.
 ```http
 POST /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/early/model
 
-{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/front.png","width":1024,"height":1536},"features":"Long hair","meshSource":"tripo","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":null,"candidates":null,"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
+{"id":"c_4k2m9x1a","updatedAt":"2026-12-24T09:30:00.000Z","source":{"url":"/studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png","width":1024,"height":1536},"features":"Long hair","meshSource":"file","images":{"head-front":null},"marks":{"seq":0,"items":[]},"threeViews":{},"threeView":{},"production":{"phase":"candidates","selected":{"head":"head_2f8e6d1a-7c35-4b90-9e14-a6d0b7c3f528","body":"body_91c4a7e3-5d28-4f06-b3a9-0e7d2c6f8b15"}},"candidates":{"head":{"id":"head_2f8e6d1a-7c35-4b90-9e14-a6d0b7c3f528","name":"head.fbx"},"body":{"id":"body_91c4a7e3-5d28-4f06-b3a9-0e7d2c6f8b15","name":"body.fbx"}},"assembled":[],"placements":{},"proportion":{"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}}
 ```
 
 #### steps.info
@@ -1679,7 +1698,7 @@ Goes back to an earlier step, here or in a copy.
 POST /studio-api/v1/projects/my-game/avatars/c_4k2m9x1a/remake
 {"from":"images","copy":true,"name":"Knight 2"}
 
-{"id":"c_9z8y7x6w","name":"Knight 2","updatedAt":"2026-12-24T09:30:00.000Z","step":"images","level":1,"finished":false,"job":null,"thumb":{"kind":"none","url":null}}
+{"id":"c_9z8y7x6w","name":"Knight 2","updatedAt":"2026-12-24T09:30:00.000Z","step":"images","level":1,"finished":false,"job":null,"thumb":{"kind":"image","url":"/studio-api/v1/projects/my-game/avatars/c_9z8y7x6w/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png"}}
 ```
 
 #### requests.create
@@ -1699,9 +1718,9 @@ The user asks for a step to be made: the answer holds the text to hand to an age
 
 ```http
 POST /studio-api/v1/projects/my-game/avatars/requests
-{"characterId":"c_4k2m9x1a","kind":"images"}
+{"characterId":"c_4k2m9x1a","kind":"models"}
 
-{"request":{"id":"r_7d3kq0z8pa","characterId":"c_4k2m9x1a","kind":"images","from":"source","to":"images","stage":"copied","steps":["Draw the head in 4 views","Register the images"],"index":-1,"line":"","progress":0,"error":null,"input":{"features":"Long hair"},"createdAt":"2026-12-24T09:30:00.000Z","updatedAt":"2026-12-24T09:30:00.000Z"},"text":"[AAA Studio] Knight …"}
+{"request":{"id":"r_7d3kq0z8pa","characterId":"c_4k2m9x1a","kind":"models","from":"images","to":"candidates","stage":"copied","steps":["Send the 8 images to Tripo","Generate the head mesh","Generate the body mesh","Receive and register the models"],"index":-1,"line":"","progress":0,"error":null,"input":{},"createdAt":"2026-12-24T09:30:00.000Z","updatedAt":"2026-12-24T09:30:00.000Z"},"text":"[AAA Studio] Knight …"}
 ```
 
 #### requests.current
@@ -1716,7 +1735,7 @@ The request in progress, or null.
 ```http
 GET /studio-api/v1/projects/my-game/avatars/requests/current
 
-{"id":"r_7d3kq0z8pa","characterId":"c_4k2m9x1a","kind":"images","from":"source","to":"images","stage":"copied","steps":["Draw the head in 4 views","Register the images"],"index":-1,"line":"","progress":0,"error":null,"input":{"features":"Long hair"},"createdAt":"2026-12-24T09:30:00.000Z","updatedAt":"2026-12-24T09:30:00.000Z"}
+{"id":"r_7d3kq0z8pa","characterId":"c_4k2m9x1a","kind":"models","from":"images","to":"candidates","stage":"copied","steps":["Send the 8 images to Tripo","Generate the head mesh","Generate the body mesh","Receive and register the models"],"index":-1,"line":"","progress":0,"error":null,"input":{},"createdAt":"2026-12-24T09:30:00.000Z","updatedAt":"2026-12-24T09:30:00.000Z"}
 ```
 
 #### requests.attach
@@ -1751,7 +1770,7 @@ The agent takes the request, or takes it up again; the character is locked until
 POST /studio-api/v1/projects/my-game/avatars/requests/r_7d3kq0z8pa/begin
 {}
 
-{"request":{"id":"r_7d3kq0z8pa","characterId":"c_4k2m9x1a","kind":"images","from":"source","to":"images","stage":"lock","steps":["Draw the head in 4 views","Register the images"],"index":-1,"line":"","progress":0,"error":null,"input":{"features":"Long hair"},"createdAt":"2026-12-24T09:30:00.000Z","updatedAt":"2026-12-24T09:30:00.000Z"},"resumed":false,"character":{"id":"c_4k2m9x1a","name":"Knight","folder":"<AAA_HOME>/projects/my-game/avatars/c_4k2m9x1a","project":"<AAA_HOME>/projects/my-game/avatars/c_4k2m9x1a/project.json"},"title":"Make the images","skills":["character-images"],"make":"Make 8 images from the source picture …","attachments":[],"language":"en"}
+{"request":{"id":"r_7d3kq0z8pa","characterId":"c_4k2m9x1a","kind":"models","from":"images","to":"candidates","stage":"lock","steps":["Send the 8 images to Tripo","Generate the head mesh","Generate the body mesh","Receive and register the models"],"index":-1,"line":"","progress":0,"error":null,"input":{},"createdAt":"2026-12-24T09:30:00.000Z","updatedAt":"2026-12-24T09:30:00.000Z"},"resumed":false,"character":{"id":"c_4k2m9x1a","name":"Knight","folder":"<AAA_HOME>/projects/my-game/avatars/c_4k2m9x1a","project":"<AAA_HOME>/projects/my-game/avatars/c_4k2m9x1a/project.json"},"title":"Mesh check","skills":["tripo-agent-workflow"],"make":"Generate one head and one body from the 8 images …","attachments":["<AAA_HOME>/projects/my-game/avatars/c_4k2m9x1a/work/requests/r_7d3kq0z8pa/screen.png"],"language":"en"}
 ```
 
 #### requests.progress
@@ -1768,7 +1787,7 @@ The agent says which step it is at.
 
 ```http
 POST /studio-api/v1/projects/my-game/avatars/requests/r_7d3kq0z8pa/progress
-{"step":1,"line":"Drawing the head"}
+{"step":1,"line":"Generating the head"}
 
 {"ok":true,"stage":"run","index":0,"progress":0}
 ```
@@ -1786,7 +1805,7 @@ The agent is done; the character goes on to the next step when everything that s
 ```http
 POST /studio-api/v1/projects/my-game/avatars/requests/r_7d3kq0z8pa/complete
 
-{"ok":true,"step":"images"}
+{"ok":true,"step":"candidates"}
 ```
 
 #### requests.fail
@@ -1983,7 +2002,7 @@ The projects made in the Studio, and no installed one; registry lists every proj
 ```http
 GET /__studio/projects
 
-[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"My game","models":2}]
+[{"id":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"New game","models":0}]
 ```
 
 #### projects.read
@@ -2013,7 +2032,7 @@ Every note of the project, in the order they were written.
 ```http
 GET /__studio/projects/my-game/notes
 
-[{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"knight","itemName":"Knight","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new"}],"shot":"shots/n20261224-093000-k3f.jpg"}]
+[{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"hero","itemName":"Hero","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new"}],"shot":"shots/n20261224-093000-k3f.jpg"}]
 ```
 
 #### notes.studio.save
@@ -2031,9 +2050,9 @@ The Studio saves a note, new or changed, whole.
 
 ```http
 POST /__studio/projects/my-game/notes
-{"note":{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"knight","itemName":"Knight","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new"}],"shot":"shots/n20261224-093000-k3f.jpg"}}
+{"note":{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"hero","itemName":"Hero","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new"}]},"image":"data:image/jpeg;base64,/9j/4AAQSkZJRg=="}
 
-{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"knight","itemName":"Knight","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new"}],"shot":"shots/n20261224-093000-k3f.jpg"}
+{"id":"n20261224-093000-k3f","created":"2026-12-24T09:30:00.000Z","updated":"2026-12-24T09:30:00.000Z","status":"new","text":"The wrist bends too far","item":"hero","itemName":"Hero","history":[{"at":"2026-12-24T09:30:00.000Z","status":"new"}],"shot":"shots/n20261224-093000-k3f.jpg"}
 ```
 
 #### notes.studio.picture
@@ -2087,7 +2106,7 @@ One dossier: its brief, its spec, its log, and how far each step of the workflow
 ```http
 GET /__studio/projects/my-game/vfx/effect?id=knight%2Fslash
 
-{"id":"knight/slash","dir":"work/vfx-ref/knight/slash","brief":"# VFX brief …","spec":null,"log":null,"steps":[{"step":"00","title":"Brief","state":"none"}],"stills":[],"files":["brief.md"]}
+{"id":"knight/slash","dir":"<this repository>/work/vfx-ref/knight/slash","brief":"# VFX brief …","spec":null,"log":null,"steps":[{"step":"00","title":"Brief","state":"none"}],"stills":[],"files":["brief.md"]}
 ```
 
 #### effects.create
@@ -2148,7 +2167,7 @@ Writes brief.md, spec.json or perf.md of a dossier; the file before is kept.
 ```http
 PUT /__studio/projects/my-game/vfx/file?path=knight%2Fslash%2Fspec.json
 
-{"path":"knight/slash/spec.json","kept":"spec.r1.json"}
+{"path":"knight/slash/spec.json","kept":null}
 ```
 
 #### effects.still
@@ -2205,7 +2224,7 @@ Runs one of the scripts of the effects skill: capture, measure, compare or audit
 
 ```http
 POST /__studio/projects/my-game/vfx/job
-{"tool":"audit","args":["knight/slash/trace.json"]}
+{"tool":"audit","args":["work/vfx-ref/knight/slash/trace.json"]}
 
 {"state":"running","tool":"audit","args":["work/vfx-ref/knight/slash/trace.json"],"code":null,"log":[]}
 ```
@@ -2224,7 +2243,7 @@ What each model of the project costs (triangles, textures, bones) beside its bud
 ```http
 GET /__studio/projects/my-game/assets
 
-{"manifest":{"schema":"studio-manifest/1"},"budgets":null}
+{"manifest":{"schema":"studio-manifest/1"},"budgets":{"default":{"kind":"model","maxTexture":2048}}}
 ```
 
 #### windows.list
@@ -2264,9 +2283,9 @@ Has an open window tell where it is, open a place, run a command, take a picture
 
 ```http
 POST /__studio/windows/call
-{"does":"open","args":{"item":"knight","clip":"attack-light-1","frame":20},"by":"Codex"}
+{"does":"open","args":{"item":"hero","clip":"hero_slash","frame":40},"by":"Codex"}
 
-{"window":"w1","answer":{"project":"my-game","workspace":"animation","item":{"id":"knight","name":"Knight"},"clip":{"name":"attack-light-1","frame":20,"frames":42,"fps":30,"playing":false}}}
+{"window":"w1","answer":{"project":"my-game","workspace":"animation","item":{"id":"hero","name":"Hero"},"clip":{"name":"hero_slash","frame":40,"frames":78,"fps":60,"playing":false}}}
 ```
 
 #### windows.line
@@ -2335,9 +2354,9 @@ Keeps a test picture or a test bundle of the Studio under `work/<project>/qa/`.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 
 ```http
-POST /__studio/projects/my-game/qa/file?name=2026-12-24%2Fknight-12.png
+POST /__studio/projects/my-game/qa/file?name=2026-12-24%2Fpose-12.png
 
-{"file":"work/my-game/qa/2026-12-24/knight-12.png","bytes":48213,"sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}
+{"file":"work/my-game/qa/2026-12-24/pose-12.png","bytes":48213,"sha256":"3b0c1d7e5f9a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f3a5b7c9d1e3f4a6b8c"}
 ```
 
 ## Shapes

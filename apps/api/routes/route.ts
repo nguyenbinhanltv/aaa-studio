@@ -26,9 +26,32 @@ export interface Bytes {
 }
 export const isBytes = (v: z.ZodType | Bytes | undefined): v is Bytes => !!v && !(v instanceof z.ZodType)
 
+/** The groups of the table. The id names a group's page, docs/reference/http-api/<id>.md, and its part of the description,
+ *  /studio-api/v1/openapi/<id>.json; `holds` says on the first page what is in it. */
+export const GROUPS = {
+  server: { name: 'The server', holds: 'whether it answers, what is here, the description of the API, the admin page' },
+  projects: { name: 'Projects', holds: 'which there are, what one contains by id, when it was saved, a new one' },
+  document: { name: 'Working document', holds: 'everything the Studio saves of a project, whole; a stream that tells each save' },
+  changes: { name: 'What agents change', holds: 'single changes: sound levels, names, presets, effects on an item, a model from the inbox; undoing one' },
+  models: { name: 'Saved models', holds: 'their files, versions and small pictures' },
+  catalogue: { name: 'Catalogue', holds: 'versions of assets with their files and rights, remarks on them' },
+  notes: { name: 'Notes of the user', holds: 'reading them, answering one, writing one' },
+  packages: { name: 'Packages', holds: 'making, reviewing, publishing and taking back a package' },
+  jobs: { name: 'Jobs', holds: 'checks of a version, and the worker that does them' },
+  characters: { name: 'Characters', holds: 'the workshop\'s characters, their files, the finished versions' },
+  making: { name: 'Making a character', holds: 'what the user saves in each step of the workshop' },
+  requests: { name: 'Requests to an agent', holds: 'a step the user asks an agent for, from the asking to the end' },
+  workshop: { name: 'Motions and settings of the workshop', holds: 'motions to try a character with, the settings' },
+  effects: { name: 'Effect dossiers', holds: 'the files and scripts of an effect that is being made' },
+  checks: { name: 'Budgets and test pictures', holds: 'what each model costs beside its budget, pictures of tests' },
+  windows: { name: 'Windows open to agents', holds: 'the window of the Studio the user opened to an agent' },
+} as const
+export type GroupId = keyof typeof GROUPS
+export type Group = (typeof GROUPS)[GroupId]['name']
+
 export interface Route {
   /** The heading it stands under. */
-  group: string
+  group: Group
   method: Method
   /** Its address on the local API (npm run local). `{name}` is one part of the path; `{path}` may hold several. */
   api?: string
@@ -69,7 +92,10 @@ export interface Route {
   refused?: Code
   /** An old address that still answers; the name of the row to use now. */
   instead?: string
-  example: { params?: Record<string, string | number>; query?: Record<string, string | number>; body?: unknown; answer?: unknown }
+  /** A call that runs, and what it answers, in the project GAME. The ids of what was made there are those of whoever made
+   *  it; within the table one thing has one id. `file`: the file that is sent, when the body is one. tests/api-calls.mjs runs
+   *  each as its page prints it. */
+  example: { params?: Record<string, string | number>; query?: Record<string, string | number>; body?: unknown; file?: string; answer?: unknown }
 }
 /** One row, with the types of its own path, query and body. */
 export const route = <const R extends Route>(r: R): R => r
@@ -79,7 +105,14 @@ export const P = '/studio-api/v1/projects/{project}/'
 export const EDITOR = '/__studio/projects/{project}/editor'
 export const whole = z.coerce.number().int().positive()
 export const time = z.number().int().describe('Milliseconds since 1970.')
-export const HASH = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08'
+/** The project of the examples. This and the names of what is in it stand for those of an installed project, which its
+ *  catalog/examples.json gives: tools/studio/api-doc.mjs prints them. */
+export const GAME = 'my-game'
+/** The file sword.glb of the catalogue: 8 bytes, Z2xURgIAAAA= in base64. */
+export const HASH = 'dcf563773ad837042cbb81558d2c69438f6bde6c5ffdb162dbfe4751ed357d5f'
+/** The VRM of a character finished in the workshop. */
+export const VRM = 'e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468'
+/** A project made in the Studio. */
 export const LOCAL = 'local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11'
 export const AT = 1798000000000
 

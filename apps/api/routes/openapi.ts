@@ -1,9 +1,11 @@
 // The description of the API in OpenAPI 3.1, written from the table (index.ts). The local API answers it at
-// /studio-api/v1/openapi.json; tools/studio/api-doc.mjs makes the page docs/reference/http-api.md of it. A hosted Studio has
-// one of its personal API at /api/v1/openapi.json: the rows marked `remote`, with the keys and refusals they have there.
+// /studio-api/v1/openapi.json, and the part of one group (GROUPS) at /studio-api/v1/openapi/<group>.json; from it
+// tools/studio/api-doc.mjs writes docs/reference/http-api.md and the pages beside it. A hosted Studio has one of its personal
+// API at /api/v1/openapi.json, in the same parts: the rows marked `remote`, with the keys and refusals they have there.
 import { z } from 'zod'
+import { ensure } from '../db.ts'
 import { refusalOf, workshopRefusal, type Code } from '../faults.ts'
-import { AGENT, NAMES, ROUTES, errorsOf, isBytes, isWorkshop, type Bytes, type Route, type RouteName } from './index.ts'
+import { AGENT, GROUPS, NAMES, ROUTES, errorsOf, isBytes, isWorkshop, type Bytes, type GroupId, type Route, type RouteName } from './index.ts'
 
 export type Json = Record<string, any>
 const LOCAL_API = { url: 'http://127.0.0.1:47831', description: 'The local API (npm run local)' }
@@ -114,18 +116,28 @@ function operation(names: RouteName[], servers: Json[], on: 'api' | 'studio' | '
   }
 }
 
-let made: Json | undefined, hosted: Json | undefined
-/** The whole description; with the address of a hosted Studio, the one of its personal API. */
-export const openapi = (site?: string): Json => (site ? (hosted ??= described(site)) : (made ??= described()))
-function described(site?: string): Json {
+const IDS = Object.keys(GROUPS) as GroupId[]
+const rowsOf = (hosted: boolean, group?: GroupId) => NAMES.filter((n) => (!hosted || ROUTES[n].remote) && (!group || ROUTES[n].group === GROUPS[group].name))
+/** The groups that have a part of the description, with their names; on a hosted Studio those its personal API has calls of. */
+export const parts = (hosted = false): Record<string, string> => Object.fromEntries(IDS.filter((g) => rowsOf(hosted, g).length).map((g) => [g, GROUPS[g].name]))
+
+const made = new Map<string, Json>()
+/** The whole description, or the part of one group; with the address of a hosted Studio, the one of its personal API. */
+export function openapi(site?: string, group?: GroupId): Json {
+  const names = rowsOf(!!site, group)
+  ensure(names.length, 'NOT_FOUND')
+  const key = `${site ?? ''} ${group ?? ''}`
+  return made.get(key) ?? made.set(key, described(names, site, group)).get(key)!
+}
+function described(list: RouteName[], site?: string, group?: GroupId): Json {
   const shapes: Json = site ? { Refusal: ERRORS.Refusal } : { ...ERRORS }
   const paths: Json = {}
   const codes: Json = {}
   const add = (at: string, names: RouteName[], servers: Json[], on: 'api' | 'studio' | 'remote') => ((paths[at] ??= {})[ROUTES[names[0]].method.toLowerCase()] = operation(names, servers, on, shapes, codes))
-  if (site) for (const n of NAMES.filter((n) => ROUTES[n].remote)) add(ROUTES[n].api!.replace('/studio-api', '/api'), [n], [{ url: site }], 'remote')
+  if (site) for (const n of list) add(ROUTES[n].api!.replace('/studio-api', '/api'), [n], [{ url: site }], 'remote')
   else for (const kind of ['api', 'studio'] as const) {
     const same = new Map<string, RouteName[]>()
-    for (const n of NAMES) {
+    for (const n of list) {
       const at = ROUTES[n][kind]
       if (at && !(kind === 'studio' && at === ROUTES[n].api)) same.set(ROUTES[n].method + at, [...(same.get(ROUTES[n].method + at) ?? []), n])
     }
@@ -134,18 +146,22 @@ function described(site?: string): Json {
       add(r[kind]!, names, kind === 'studio' ? [STUDIO] : isWorkshop(r) ? [LOCAL_API, STUDIO] : [LOCAL_API], kind)
     }
   }
+  // A part names no shape it does not use.
+  if (group) for (const name of Object.keys(ERRORS)) if (!JSON.stringify(paths).includes(`schemas/${name}"`)) delete shapes[name]
+  const base = site ? '/api/v1' : '/studio-api/v1'
+  const others = Object.entries(parts(!!site)).filter(([g]) => g !== group).map(([g, name]) => `${g} (${name})`).join(', ')
   return {
     openapi: '3.1.0',
     info: {
-      title: 'AAA Studio',
+      title: 'AAA Studio' + (group ? ' · ' + GROUPS[group].name : ''),
       version: '1',
-      description: site
+      description: (group ? `Only the calls of "${GROUPS[group].name}": ${GROUPS[group].holds}. The whole description is at ${base}/openapi.json, the other parts at ${base}/openapi/<group>.json: ${others}. ` : `One group of calls alone is at ${base}/openapi/<group>.json: ${others}. `) + (site
         ? 'Your projects on this hosted Studio, for your own programs. What changes something needs three things: you let the program edit (on /programs), the account has Premium, and the project is open to agents (in the Studio, panel Assets). An address of a file in an answer opens in the browser you are signed in with, not with the key. "x-refusals" explains every code.'
-        : `The local API of AAA Studio and the addresses of the Studio's own server. Both answer this computer only. The page docs/reference/http-api.md says the same for a reader. "x-agent" says what an agent may do with a call: ${Object.entries(AGENT).map(([k, v]) => `${k}: ${v}`).join('; ')}. "x-refusals" explains every code.`,
+        : `The local API of AAA Studio and the addresses of the Studio's own server. Both answer this computer only. The page docs/reference/http-api.md and those beside it say the same for a reader. "x-agent" says what an agent may do with a call: ${Object.entries(AGENT).map(([k, v]) => `${k}: ${v}`).join('; ')}. "x-refusals" explains every code.`),
     },
     servers: [site ? { url: site } : LOCAL_API],
     ...(site && { security: [{ key: [] }] }),
-    tags: [...new Set(NAMES.filter((n) => !site || ROUTES[n].remote).map((n) => ROUTES[n].group))].map((name) => ({ name })),
+    tags: [...new Set(list.map((n) => ROUTES[n].group))].map((name) => ({ name })),
     paths,
     components: {
       securitySchemes: site ? { key: { type: 'http', scheme: 'bearer', description: `A key made on ${site}/programs. It opens the projects chosen there, for looking or for editing too.` } } : { session: { type: 'http', scheme: 'bearer', description: 'The key in <AAA_HOME>/sessions/<project>/<owner|read|worker>.key. The API writes new ones each time it starts.' } },
