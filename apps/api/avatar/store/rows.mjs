@@ -146,7 +146,8 @@ export class RowShelf{
  }
 
  /** Deleted characters, the oldest first, and what takes one away for good. */
- async bin(before){return (await this.rows.all('select id from characters where project=? and trashed<? order by trashed',this.project,before)).map(r=>r.id);}
+ /** What is in the bin, with the time it went there. */
+ async bin(){return (await this.rows.all('select id,trashed from characters where project=? and trashed is not null order by trashed',this.project)).map(r=>({id:r.id,at:Number(r.trashed)}));}
  erase(id){
   return this.change(async({t,gone})=>{
    if(!await t.get('select 1 from characters where project=? and id=? and trashed is not null',this.project,id))return;

@@ -8,7 +8,7 @@ import { STATE } from './registry.ts'
 
 const README = `Everything of your account in AAA Studio.
 
-account.json               who you are here, and your plan
+account.json               who you are here, your plan, and the times you had Premium
 projects/<name>/
   document.json            the project as you see it in the Studio
   history/                 its older revisions, as far as your plan keeps them
@@ -45,7 +45,7 @@ function* entry(name: string, data: Buffer, at: number) {
 /** A name a person gave, as the name of a file on any computer. */
 const plain = (name: string) => name.normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80) || '_'
 
-export async function* takeAway({ store: s, bucket }: Account, person: Person, now = Date.now()) {
+export async function* takeAway({ store: s, bucket }: Account, person: Person & { premium?: unknown }, now = Date.now()) {
   const names = new Set<string>()
   const out = async function* (name: string, what: Say) {
     let free = name

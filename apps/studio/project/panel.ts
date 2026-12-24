@@ -80,7 +80,8 @@ const SCOPES: Record<Scope, { name: string; say: string }> = {
   'local-test': { name: t('For testing'), say: t('May go into a test package, never into a published one.') },
   redistributable: { name: t('May be shared'), say: t('May go out in a published package.') },
 }
-const MAX_BYTES = 22 * 1024 ** 2
+/** MODEL_LIMIT in apps/api/uploads.ts. */
+const MAX_BYTES = 90e6
 const CARD =
   'pe-item group flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-panel p-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-selected:border-transparent aria-selected:bg-tint aria-selected:shadow-glow'
 const HEAD = 'm-0 text-sm font-semibold text-fg'
@@ -136,7 +137,7 @@ export async function openProject(inStudio: boolean) {
     filter.value = byRights.select.value = ''
     rows()
   }
-  const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 22 MiB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
+  const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 90 MB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
   const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
   const kinds = tabs({
     label: t('Kinds of asset'),
@@ -899,7 +900,7 @@ export async function openProject(inStudio: boolean) {
     if (taken) change()
     showQueue()
     if (replace) showDetail()
-    if (bad.length) status.textContent = t('Not accepted: {bad}. Choose GLB or VRM files of 22 MiB at most.', { bad: bad.join(', ') })
+    if (bad.length) status.textContent = t('Not accepted: {bad}. Choose GLB or VRM files of 90 MB at most.', { bad: bad.join(', ') })
   }
   file.onchange = () => {
     take(file.files ?? [], replacing)

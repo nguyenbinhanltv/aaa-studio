@@ -18,7 +18,9 @@ import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import { mcp } from '@better-auth/mcp'
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
+import type { Account } from './account.ts'
 import { People } from './people.ts'
+import { Premium } from './premium.ts'
 import { Programs } from './programs.ts'
 
 export const PROVIDERS = ['google', 'github'] as const
@@ -129,6 +131,6 @@ export function signIn(at: SignInAt, database: string) {
       account: { create: { before: noKeys }, update: { before: noKeys } },
     },
   })
-  return { auth, people, programs: new Programs(pool, resource), resource, providers: PROVIDERS.filter((p) => at[p]), close: () => pool.end() }
+  return { auth, people, premium: (home: (id: string) => Account) => new Premium(pool, people, home), programs: new Programs(pool, resource), resource, providers: PROVIDERS.filter((p) => at[p]), close: () => pool.end() }
 }
 export type SignIn = ReturnType<typeof signIn>

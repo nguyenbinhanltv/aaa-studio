@@ -27,6 +27,17 @@ export const planOf = (name: PlanName): Plan | undefined => (name === 'owner' ? 
 
 /** After its end Premium's limits stay for so many days, and until then nothing of its longer history is taken away. */
 export const GRACE = 14
+export const graced = (end: Date) => new Date(+end + GRACE * DAY)
+/** Premium to try, once, in days. */
+export const TRIAL = 14
+/** For both, when somebody an account brought along has saved a project; and how often one account gets it. */
+export const REFERRAL = { months: 1, most: 6 }
+/** What the server's disk has room for, all of them full ("How many accounts"): so many large ones, which are Premium or
+ *  still hold what they made then, among so many in all. The owner's is one of the large, an open invitation one of all. */
+export const PLACES = { large: 10, all: 60 }
+/** What a code can be made for: months of Premium, at most so many people, so many days to use it. */
+export const CODES = { months: [1, 3, 6, 12], uses: 50, days: [30, 90, 365] }
+export const isLarge = (plan: PlanName, bytes: number) => plan !== 'free' || bytes > PLANS.free.storage * OVER
 /** A full account can still save its document, so that it can be emptied: a small step may go a tenth over. */
 export const SMALL = 2 * MB
 export const OVER = 1.1

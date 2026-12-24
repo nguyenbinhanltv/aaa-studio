@@ -58,7 +58,7 @@ M1 to M4 are what the user meets every day. M5 was for publishing to the game Tu
 ## Risks
 
 - **Drawing on the project page.** That page loads no 3D code. M1 therefore draws only inside the Studio; a model added on the project page has its icon until this window opens in the Studio once.
-- **Large files.** A 22 MiB model takes a moment to read. Pictures are drawn one at a time, after the save, and never hold it up.
+- **Large files.** A model of 90 MB takes a moment to read. Pictures are drawn one at a time, after the save, and never hold it up.
 - **Two kinds of versions.** M4 shows both tables in one list and does not merge them: moving the workshop's versions would touch every character for no gain the user sees.
 
 ## Left out

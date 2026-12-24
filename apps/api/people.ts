@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import pg from 'pg'
 import type { Tx } from './db.ts'
-import { GRACE, type PlanName } from './plans.ts'
+import { GRACE, PLACES, type PlanName } from './plans.ts'
 
 export interface Person {
   id: string
@@ -22,7 +22,7 @@ export interface Person {
 }
 export const inviteHash = (code: string) => createHash('sha256').update(code).digest('hex')
 /** An account's rows, with its plan: Premium while a grant is running, and for the days of grace after it. One given meanwhile
- *  goes on from its end (give), so the last to end counts. */
+ *  goes on from its end (premium.ts), so the last to end counts. */
 const PERSON = `select a.id, a.name, a.email, a.role, a.created_at created, a.blocked_at blocked, a.leaving_at leaving, g.until, coalesce(g.until<=now(),false) ended,
     case when a.role='owner' then 'owner' when g.running then 'premium' else 'free' end plan
   from people.accounts a left join lateral (
@@ -41,21 +41,24 @@ export class People {
     return (await this.#pool.query(sql, args)).rows as T[]
   }
   person = async (id: string) => (await this.#rows<Person>(PERSON + ' where a.id=$1', id))[0] as Person | undefined
-  everybody = () => this.#rows<Person>(PERSON + ' order by a.created_at')
+  /** `by`: in that one's transaction. */
+  everybody = async (by: Pick<pg.Pool, 'query'> = this.#pool) => (await by.query(PERSON + ' order by a.created_at')).rows as Person[]
 
   // Invitations.
   /** The code of a new one. It is told once: the table keeps its hash. One for an account that is there already, the owner's,
-   *  takes the place of the one before it, until somebody has come in with it. */
-  async invite({ note, days = 14, role = 'member', account = null }: { note: string; days?: number; role?: Person['role']; account?: string | null }) {
+   *  takes the place of the one before it, until somebody has come in with it. `friend`: the account that brings this person
+   *  along (premium.ts). Undefined when the server has no room for one more. */
+  async invite({ note, days = 14, role = 'member', account = null, friend = null }: { note: string; days?: number; role?: Person['role']; account?: string | null; friend?: string | null }) {
+    if (role !== 'owner' && (await this.everybody()).length + (await this.invites()).length >= PLACES.all) return
     const code = randomBytes(16).toString('base64url')
     const [made] = await this.#rows(
-      `insert into people.invites(hash,note,role,account,until) values($1,$2,$3,$4,now()+make_interval(days=>$5))
+      `insert into people.invites(hash,note,role,account,friend,until) values($1,$2,$3,$4,$6,now()+make_interval(days=>$5))
        on conflict(account) do update set hash=excluded.hash, note=excluded.note, made_at=now(), until=excluded.until, used_by=null, used_at=null
-         where not exists(select 1 from people.accounts where id=excluded.account) returning hash`, inviteHash(code), note, role, account, days)
+         where not exists(select 1 from people.accounts where id=excluded.account) returning hash`, inviteHash(code), note, role, account, days, friend)
     if (!made) throw Error('The account has its person already: nobody else is invited to it')
     return code
   }
-  invites = () => this.#rows<{ hash: string; note: string; made: Date; until: Date }>('select hash,note,made_at made,until from people.invites where used_by is null and until>now() order by made_at desc')
+  invites = () => this.#rows<{ hash: string; note: string; friend: string | null; made: Date; until: Date }>('select hash,note,friend,made_at made,until from people.invites where used_by is null and until>now() order by made_at desc')
   withdraw = (hash: string) => this.#rows('delete from people.invites where hash=$1 and used_by is null', hash)
   /** Whether it can still be used. It is only taken when the person comes back from Google or GitHub (take). */
   good = async (code: string) => !!(await this.#rows('select 1 from people.invites where hash=$1 and until>now() and ' + FREE, inviteHash(code)))[0]
@@ -72,11 +75,6 @@ export class People {
     const [row] = await this.#rows("update people.accounts set blocked_at=case when $2 then now() end where id=$1 and role<>'owner' returning id", id, yes)
     if (row && yes) await this.signOut(id)
   }
-  /** Premium for so many months from today on, or from the end of what is running; without a number it has no end. */
-  give = (id: string, months?: number) =>
-    this.#rows(
-      `insert into people.grants(account,source,starts,ends) select $1,'gift',s,case when $2::int is null then null else s+make_interval(months=>$2) end
-       from (select greatest(now(),max(ends)) s from people.grants where account=$1) x`, id, months ?? null)
   endPremium = (id: string) =>
     this.#rows("with later as (delete from people.grants where account=$1 and starts>now()) update people.grants set ends=greatest(now(),starts+interval '1 millisecond') where account=$1 and starts<=now() and (ends is null or ends>now())", id)
 

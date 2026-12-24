@@ -5,7 +5,8 @@
 import tokens from '../studio/styles/tokens.css'
 import own from './pages.css'
 import type { Person } from '../api/people.ts'
-import { days, GRACE, LIVES, NEARLY, PLANS, planOf, type Plan } from '../api/plans.ts'
+import { CODES, days, GRACE, isLarge, LIVES, NEARLY, PLACES, PLANS, planOf, REFERRAL, TRIAL, type Plan } from '../api/plans.ts'
+import type { CodeRow } from '../api/premium.ts'
 import type { Connected, Key } from '../api/programs.ts'
 import type { Use } from '../api/usage.ts'
 
@@ -29,6 +30,7 @@ const W = {
       account_not_linked: 'There is an account with this e-mail address, made with the other button. Sign in with that one. You can add this one on the account page.',
       bad_invite: 'This invitation was used already, or its time is over. Ask for a new one.', agree: 'Tick the box to go on.', access_denied: 'The sign-in was stopped.',
       'account_already_linked_to_different_user': 'This one belongs to another account here.', confirm: 'The address you typed is not the one of this account. Nothing was deleted.', choose: 'Tick a project, or choose all of them.', keys: 'You have as many keys as your plan allows. Remove one first.', other: 'The sign-in did not work. Try again.',
+      had: 'You had this before. It works once for each account.', full: 'There is no room for one more Premium account right now. Nothing was used up; try again later.', bad_code: 'There is no such code, or it is used up, or its time is over. Look at it again.', no_end: 'This account has Premium without an end already.', no_room: 'There is no room for one more account: open invitations count too.',
     } as Record<string, string>,
     programs: 'Programs and keys', programsText: 'Programs can look at your projects without a browser: an agent such as Claude or Codex, or a script of your own. They only look. Each one ends when you remove it here.',
     agents: 'Connect an agent', agentsText: 'Give it this address. It opens this site, and you say yes there.', inApp: 'In the Claude app', inAppText: 'Settings, Connectors, Add custom connector.', thenMcp: 'then type /mcp in it and choose aaa-studio-online', connected: 'Connected', nobodyYet: 'None yet.', disconnect: 'Disconnect',
@@ -41,6 +43,10 @@ const W = {
     reads: 'What it reads goes to whoever makes it, and to the company whose model it uses.', before: 'You allowed it before. What you choose now takes its place.', allow: 'Allow', deny: 'No',
     notConnected: 'Not connected', notConnectedText: 'This did not work, or it took too long. Start again in the program that sent you here.', technical: (code: string) => `The reason it gave: ${code}`,
     plan: 'Plan', plans: { free: 'Free', premium: 'Premium', owner: 'Owner' }, until: (d: string) => `until ${d}`, noEnd: 'without an end', over: (d: string, stay: string) => `ended on ${d}; its limits stay until ${stay}`,
+    more: 'Get Premium', trial: (n: number) => `Try it for ${n} days`, trialText: 'No card, once for each account. When it ends you are back on Free and lose nothing: what is above its limits stays, and you can read it, take it with you or delete it. You only cannot add to it.',
+    haveCode: 'You have a code', useCode: 'Use the code', brought: (n: number) => `A friend brought you here. When you have saved your first project, each of you gets ${n === 1 ? 'a month' : `${n} months`} of Premium, within a day.`,
+    bring: (most: number) => `Do you know somebody who would like it here? Ask the owner of this Studio to invite them as your friend. When they have saved their first project, each of you gets a month of Premium. One account can get ${most} months this way.`,
+    kept: (history: number, bin: number) => `What you saved while you had Premium keeps its ${history} days, and what you deleted then its ${bin}.`,
     storage: 'Storage', projects: 'Projects', characters: 'Characters', of: (a: string, b: string) => `${a} of ${b}`,
     nearly: 'Nearly full.', full: 'Full. Delete what you do not need: models for good, in the library, or characters in the workshop.',
     counted: 'Older versions of your models count. What you delete can be brought back for a while and counts until then.',
@@ -53,10 +59,13 @@ const W = {
     leaveConfirm: (mail: string) => `Type ${mail} to confirm`, leaveDo: 'Delete everything', gone: 'Your account is deleted', goneText: 'What you made is being erased now. You can close this page.',
     ownerStays: 'This account runs the server. It cannot be deleted here.',
     invite: 'Invite', forWhom: 'For whom', make: 'Make an invitation', made: 'Send this link. It is shown once, works once and ends in 14 days.', open: 'Open invitations', ends: (d: string) => `ends ${d}`, withdraw: 'Withdraw',
+    friendOf: 'Friend of', nobody: 'nobody here', broughtBy: (n: string) => `friend of ${n}`,
+    codes: 'Codes', codeText: 'A code gives Premium to several people, each once.', length: 'Gives', uses: 'For how many people', codeEnds: 'Can be used for', makeCode: 'Make a code', codeMade: 'Send this code, or the link under it. It is shown once.', openCodes: 'Open codes', used: (a: number, b: number) => `${a} of ${b} used`,
+    places: (a: number, b: number, c: number, d: number) => `Large accounts (Premium, or holding more than Free allows): ${a} of ${b}. All accounts and open invitations: ${c} of ${d}.`,
     everybody: 'Accounts', since: (d: string) => `since ${d}`, blocked: 'closed', leaving: 'being deleted', block: 'Close', unblock: 'Open again', give: 'Give Premium', months: (n: number) => (n === 1 ? '1 month' : `${n} months`), endPremium: 'End Premium',
     room: (a: string, b: string) => `Used by everybody: ${a}. Promised: ${b}.`, language: 'Tiếng Việt',
     data: h`<p>The Studio on this site is run by one person, for friends who were invited. This page says what it keeps about you.</p>
-      <h2>What is kept</h2><ul><li>Your name, e-mail address and the address of your picture, as Google or GitHub gives them when you sign in. Never your password, and no key to your account there.</li><li>When you signed in last and with which browser, so that you can see it and end it. Not your Internet address.</li><li>What you make: projects, models, characters, notes.</li><li>The programs you connect and the keys you make: the name, for which projects, the day of the last use, and for a month how many calls came on each day. Of a key only a fingerprint.</li></ul>
+      <h2>What is kept</h2><ul><li>Your name, e-mail address and the address of your picture, as Google or GitHub gives them when you sign in. Never your password, and no key to your account there.</li><li>When you signed in last and with which browser, so that you can see it and end it. Not your Internet address.</li><li>What you make: projects, models, characters, notes.</li><li>The programs you connect and the keys you make: the name, for which projects, the day of the last use, and for a month how many calls came on each day. Of a key only a fingerprint.</li><li>When and how you had Premium, and whose friend you came as, if you did. They see that by the month they get.</li></ul>
       <h2>What for</h2><p>To let you in, and to keep your work for you. It is not sold, not used for advertising and not given to anybody. There is no tracking. The owner of the server sees your name, address, plan and how much you use. Their page does not open your projects. A program you connect yourself, such as Claude or Codex, reads the projects you choose, and what it reads goes to its maker. You end that on the page Programs and keys.</p>
       <h2>Where, and how long</h2><p>On the owner's own server in Vietnam. Encrypted copies leave it: to the owner's computer, and to Cloudflare, which carries this site and cannot read the copies. Your data stays until you delete it. Backups let go of it within about a month.</p>
       <h2>What you can do</h2><p>On the account page you can see it, download all of it and delete the account. You can take back your agreement at any time by deleting the account.</p>
@@ -72,6 +81,7 @@ const W = {
       account_not_linked: 'Đã có tài khoản dùng địa chỉ email này, tạo bằng nút kia. Bạn đăng nhập bằng nút đó, rồi thêm nút này trong trang Tài khoản.',
       bad_invite: 'Thư mời này đã được dùng hoặc đã hết hạn. Bạn hãy xin thư mới.', agree: 'Bạn cần đánh dấu vào ô đồng ý để tiếp tục.', access_denied: 'Lần đăng nhập đã bị dừng.',
       'account_already_linked_to_different_user': 'Tài khoản này đang thuộc về một người khác ở đây.', confirm: 'Địa chỉ bạn gõ không phải địa chỉ của tài khoản này. Chưa có gì bị xóa.', choose: 'Bạn hãy đánh dấu một dự án, hoặc chọn tất cả.', keys: 'Bạn đã có đủ số khóa mà gói cho phép. Hãy gỡ bớt một khóa trước.', other: 'Đăng nhập không thành công. Bạn thử lại nhé.',
+      had: 'Bạn đã dùng cái này rồi. Mỗi tài khoản chỉ dùng được một lần.', full: 'Hiện chưa còn chỗ cho thêm một tài khoản Premium. Bạn chưa mất gì, hãy thử lại sau.', bad_code: 'Không có mã này, hoặc mã đã dùng hết hay đã hết hạn. Bạn xem lại mã nhé.', no_end: 'Tài khoản này đã có Premium không thời hạn.', no_room: 'Hết chỗ cho thêm một tài khoản. Lời mời chưa dùng cũng được tính.',
     } as Record<string, string>,
     programs: 'Chương trình và khóa', programsText: 'Chương trình có thể xem dự án của bạn mà không cần trình duyệt: một agent như Claude hay Codex, hoặc script của riêng bạn. Chúng chỉ xem. Bạn gỡ ở đây thì chương trình đó hết quyền ngay.',
     agents: 'Kết nối một agent', agentsText: 'Đưa cho agent địa chỉ này. Nó sẽ mở trang này để bạn đồng ý.', inApp: 'Trong ứng dụng Claude', inAppText: 'Settings, Connectors, Add custom connector.', thenMcp: 'rồi gõ /mcp trong đó và chọn aaa-studio-online', connected: 'Đang kết nối', nobodyYet: 'Chưa có.', disconnect: 'Ngắt kết nối',
@@ -84,6 +94,10 @@ const W = {
     reads: 'Những gì chương trình đọc sẽ tới người làm ra nó, và tới công ty có model mà nó dùng.', before: 'Bạn đã cho phép chương trình này trước đây. Lựa chọn lần này thay cho lần trước.', allow: 'Cho phép', deny: 'Không',
     notConnected: 'Chưa kết nối được', notConnectedText: 'Việc này không thành công hoặc đã quá lâu. Bạn hãy bắt đầu lại trong chương trình đã đưa bạn tới đây.', technical: (code: string) => `Lý do được báo: ${code}`,
     plan: 'Gói', plans: { free: 'Free', premium: 'Premium', owner: 'Chủ máy chủ' }, until: (d: string) => `đến ${d}`, noEnd: 'không có ngày kết thúc', over: (d: string, stay: string) => `đã hết ngày ${d}; hạn mức của gói còn giữ đến ${stay}`,
+    more: 'Nhận Premium', trial: (n: number) => `Dùng thử ${n} ngày`, trialText: 'Không cần thẻ, mỗi tài khoản một lần. Hết hạn thì bạn về gói Free và không mất gì: phần vượt hạn mức vẫn còn, bạn vẫn xem, tải về hoặc xóa được, chỉ không thêm vào được.',
+    haveCode: 'Bạn có mã', useCode: 'Dùng mã', brought: (n: number) => `Một người bạn đã rủ bạn vào đây. Khi bạn lưu dự án đầu tiên, trong vòng một ngày mỗi người được tặng ${n} tháng Premium.`,
+    bring: (most: number) => `Bạn biết ai sẽ thích chỗ này? Hãy nhờ chủ Studio mời họ với tư cách bạn của bạn. Khi họ lưu dự án đầu tiên, mỗi người được tặng một tháng Premium. Một tài khoản nhận được nhiều nhất ${most} tháng theo cách này.`,
+    kept: (history: number, bin: number) => `Những gì bạn lưu trong lúc có Premium vẫn giữ đủ ${history} ngày, và những gì bạn xóa trong lúc đó vẫn giữ đủ ${bin} ngày.`,
     storage: 'Dung lượng', projects: 'Dự án', characters: 'Nhân vật', of: (a: string, b: string) => `${a} trên ${b}`,
     nearly: 'Sắp đầy.', full: 'Đã đầy. Bạn hãy xóa những gì không cần: xóa hẳn model trong thư viện, hoặc xóa nhân vật trong xưởng.',
     counted: 'Các phiên bản cũ của model cũng được tính. Thứ bạn xóa vẫn khôi phục được một thời gian và vẫn được tính trong lúc đó.',
@@ -92,16 +106,19 @@ const W = {
     ways: 'Cách bạn đăng nhập', add: (p: string) => `Thêm ${p}`, remove: 'Gỡ',
     sessions: 'Nơi bạn đang đăng nhập', here: 'trình duyệt này', seen: (d: string) => `dùng lần cuối ${d}`, end: 'Đăng xuất ở đó', endAll: 'Đăng xuất mọi nơi', unknown: 'Trình duyệt không rõ',
     take: 'Mang dữ liệu đi', takeText: 'Một file chứa tất cả: dự án kèm lịch sử, model, nhân vật, ghi chú.', download: 'Tải tất cả',
-    leave: 'Xóa tài khoản', leaveText: 'Dự án, model, nhân vật và ghi chú của bạn bị xóa ngay, không ai khôi phục được. Các bản sao lưu đã mã hóa sẽ hết trong vòng 30 ngày. Bạn nên tải dữ liệu về trước.',
+    leave: 'Xóa tài khoản', leaveText: 'Dự án, model, nhân vật và ghi chú của bạn bị xóa ngay, không ai khôi phục được. Các bản sao lưu đã mã hóa sẽ hết sau khoảng một tháng. Bạn nên tải dữ liệu về trước.',
     leaveConfirm: (mail: string) => `Gõ ${mail} để xác nhận`, leaveDo: 'Xóa tất cả', gone: 'Đã xóa tài khoản', goneText: 'Những gì bạn đã làm đang được xóa. Bạn có thể đóng trang này.',
     ownerStays: 'Tài khoản này đang vận hành máy chủ nên không xóa được ở đây.',
     invite: 'Mời người mới', forWhom: 'Mời ai', make: 'Tạo thư mời', made: 'Gửi liên kết này đi. Nó chỉ hiện một lần, dùng được một lần và hết hạn sau 14 ngày.', open: 'Thư mời chưa dùng', ends: (d: string) => `hết hạn ${d}`, withdraw: 'Thu hồi',
+    friendOf: 'Bạn của', nobody: 'không ai ở đây', broughtBy: (n: string) => `bạn của ${n}`,
+    codes: 'Mã', codeText: 'Một mã tặng Premium cho nhiều người, mỗi người một lần.', length: 'Tặng', uses: 'Cho mấy người', codeEnds: 'Dùng được trong', makeCode: 'Tạo mã', codeMade: 'Gửi mã này, hoặc liên kết bên dưới. Mã chỉ hiện một lần.', openCodes: 'Mã đang mở', used: (a: number, b: number) => `đã dùng ${a} trên ${b}`,
+    places: (a: number, b: number, c: number, d: number) => `Tài khoản lớn (có Premium, hoặc đang giữ nhiều hơn mức Free): ${a} trên ${b}. Mọi tài khoản và lời mời đang mở: ${c} trên ${d}.`,
     everybody: 'Các tài khoản', since: (d: string) => `từ ${d}`, blocked: 'đã đóng', leaving: 'đang xóa', block: 'Đóng', unblock: 'Mở lại', give: 'Tặng Premium', months: (n: number) => `${n} tháng`, endPremium: 'Dừng Premium',
     room: (a: string, b: string) => `Mọi người đang dùng: ${a}. Đã hứa: ${b}.`, language: 'English',
     data: h`<p>Studio trên trang này do một người vận hành, cho những người bạn được mời. Trang này nói Studio lưu gì về bạn.</p>
-      <h2>Lưu những gì</h2><ul><li>Tên, địa chỉ email và địa chỉ ảnh đại diện của bạn, đúng như Google hoặc GitHub đưa khi bạn đăng nhập. Không bao giờ có mật khẩu, và không giữ khóa nào vào tài khoản của bạn ở đó.</li><li>Lần đăng nhập gần nhất và trình duyệt đã dùng, để bạn xem và kết thúc được. Không lưu địa chỉ Internet của bạn.</li><li>Những gì bạn làm: dự án, model, nhân vật, ghi chú.</li><li>Chương trình bạn kết nối và khóa bạn tạo: tên, dùng cho dự án nào, ngày dùng gần nhất, và số lượt gọi mỗi ngày trong một tháng. Với khóa thì chỉ lưu dấu vân tay của nó.</li></ul>
+      <h2>Lưu những gì</h2><ul><li>Tên, địa chỉ email và địa chỉ ảnh đại diện của bạn, đúng như Google hoặc GitHub đưa khi bạn đăng nhập. Không bao giờ có mật khẩu, và không giữ khóa nào vào tài khoản của bạn ở đó.</li><li>Lần đăng nhập gần nhất và trình duyệt đã dùng, để bạn xem và kết thúc được. Không lưu địa chỉ Internet của bạn.</li><li>Những gì bạn làm: dự án, model, nhân vật, ghi chú.</li><li>Chương trình bạn kết nối và khóa bạn tạo: tên, dùng cho dự án nào, ngày dùng gần nhất, và số lượt gọi mỗi ngày trong một tháng. Với khóa thì chỉ lưu dấu vân tay của nó.</li><li>Bạn có Premium khi nào và nhờ đâu, và ai đã rủ bạn vào, nếu có. Người đó biết việc này qua tháng Premium họ được tặng.</li></ul>
       <h2>Để làm gì</h2><p>Để cho bạn vào và giữ công sức của bạn. Không bán, không dùng cho quảng cáo, không đưa cho ai. Không có theo dõi. Chủ máy chủ thấy tên, địa chỉ, gói và mức dùng của bạn. Trang của họ không mở được dự án của bạn. Chương trình do chính bạn kết nối, như Claude hay Codex, đọc được những dự án bạn chọn, và những gì nó đọc sẽ tới người làm ra nó. Bạn dừng việc đó trong trang Chương trình và khóa.</p>
-      <h2>Ở đâu và bao lâu</h2><p>Trên máy chủ riêng của chủ máy chủ, ở Việt Nam. Có bản sao đã mã hóa rời khỏi máy chủ: tới máy tính của chủ máy chủ, và tới Cloudflare, nơi chuyển trang này và không đọc được các bản sao. Dữ liệu của bạn được giữ đến khi bạn xóa. Các bản sao lưu sẽ hết trong vòng 30 ngày.</p>
+      <h2>Ở đâu và bao lâu</h2><p>Trên máy chủ riêng của chủ máy chủ, ở Việt Nam. Có bản sao đã mã hóa rời khỏi máy chủ: tới máy tính của chủ máy chủ, và tới Cloudflare, nơi chuyển trang này và không đọc được các bản sao. Dữ liệu của bạn được giữ đến khi bạn xóa. Các bản sao lưu sẽ hết sau khoảng một tháng.</p>
       <h2>Bạn làm được gì</h2><p>Trong trang Tài khoản, bạn xem được, tải về được tất cả và xóa được tài khoản. Bạn rút lại sự đồng ý bất cứ lúc nào bằng cách xóa tài khoản.</p>
       <h2>Khi có gì không ổn</h2><p>Nếu ở đây có thứ thuộc về bạn mà không nên có, hoặc nếu bạn tìm thấy lỗ hổng của máy chủ, hãy viết cho chủ máy chủ:`,
   },
@@ -157,6 +174,11 @@ export interface AccountView {
   providers: readonly string[]
   sessions: { id: string; agent: string | null; created: Date; seen: Date }[]
   session: string
+  /** Whether the trial is still to be had, a friend brought them and the month for that is to come, friends can still bring
+   *  them one, and something is kept as Premium keeps it. */
+  ways: { trial: boolean; brought: boolean; bring: boolean; kept: boolean }
+  /** A code that a link came with. */
+  code?: string
   error?: string
 }
 /** "Chrome, macOS" of what a browser says of itself; nobody reads more than that. */
@@ -169,7 +191,11 @@ export function accountPage(a: Around & { person: Person }, v: AccountView) {
   const { lang, person } = a, w = W[lang], plan = planOf(person.plan), part = plan && v.use.bytes / plan.storage
   return page(a, w.account, h`<p>${person.name}, ${person.email}</p>${alarm(w, v.error)}
 <section><h2>${w.plan}: ${w.plans[person.plan]}</h2>${person.plan === 'premium' && h`<p>${end(w, lang, person)}</p>`}${figures(w, lang, v.use, plan)}
-${part !== undefined && part >= NEARLY && h`<p class="wrong">${part >= 1 ? w.full : w.nearly}</p>`}<p class="small">${w.counted}</p>${plan && h`<p class="small">${w.keeps(plan.bin, 'last' in plan.history ? w.last(plan.history.last) : w.days(plan.history.days))}</p>`}</section>
+${part !== undefined && part >= NEARLY && h`<p class="wrong">${part >= 1 ? w.full : w.nearly}</p>`}<p class="small">${w.counted}</p>${plan && h`<p class="small">${w.keeps(plan.bin, 'last' in plan.history ? w.last(plan.history.last) : w.days(plan.history.days))}${v.ways.kept && ' ' + w.kept(PLANS.premium.history.days, PLANS.premium.bin)}</p>`}</section>
+${plan && (person.plan === 'free' || person.until) && h`<section><h2>${w.more}</h2>${v.ways.brought && h`<p>${w.brought(REFERRAL.months)}</p>`}
+${v.ways.trial && h`<p>${w.trialText}</p><form method="post" action="/account"><button class="go" name="do" value="trial">${w.trial(TRIAL)}</button></form>`}
+<form class="stack" method="post" action="/account"><label>${w.haveCode}<input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" value="${v.code}" required></label><button name="do" value="code">${w.useCode}</button></form>
+${v.ways.bring && h`<p class="small">${w.bring(REFERRAL.most)}</p>`}</section>`}
 <section><h2>${w.ways}</h2><ul class="rows">${v.providers.map((p) => {
     const has = v.identities.includes(p)
     return h`<li><span>${NAMES[p]}</span>${(!has || v.identities.length > 1) && h`<form method="post" action="/account"><input type="hidden" name="provider" value="${p}"><button name="do" value="${has ? 'unlink' : 'link'}">${has ? w.remove : w.add(NAMES[p])}</button></form>`}</li>`
@@ -182,18 +208,26 @@ ${part !== undefined && part >= NEARLY && h`<p class="wrong">${part >= 1 ? w.ful
 
 export interface PeopleView {
   people: { person: Person; use: Use }[]
-  invites: { hash: string; note: string; until: Date }[]
+  invites: { hash: string; note: string; friend: string | null; until: Date }[]
+  codes: CodeRow[]
   link?: string
+  /** A code that was just made, and the address that fills it in. */
+  code?: { word: string; link: string }
+  error?: string
 }
-export function peoplePage(a: Around, { people, invites, link }: PeopleView) {
-  const { lang } = a, w = W[lang]
+export function peoplePage(a: Around, { people, invites, codes, link, code, error }: PeopleView) {
+  const { lang } = a, w = W[lang], nameOf = (id: string | null) => people.find(({ person }) => person.id === id)?.person.name
+  const choice = (name: string, words: string, all: [value: string | number, says: string][]) => h`<label>${words}<select name="${name}">${all.map(([value, says]) => h`<option value="${value}">${says}</option>`)}</select></label>`
   // Nothing is promised to the owner; an open invitation is a Free account.
   const promised = people.reduce((sum, { person }) => sum + (planOf(person.plan)?.storage ?? 0), 0) + invites.length * PLANS.free.storage
   const act = (id: string, what: string, words: string, more?: Html) => h`<form method="post" action="/people"><input type="hidden" name="account" value="${id}">${more}<button name="do" value="${what}">${words}</button></form>`
-  return page(a, w.people, h`<section><h2>${w.invite}</h2>${link && h`<p role="status">${w.made}</p><p class="link"><code>${link}</code></p>`}
-<form class="stack" method="post" action="/people"><label>${w.forWhom}<input name="note" maxlength="80" required></label><button class="go" name="do" value="invite">${w.make}</button></form>
-${invites.length > 0 && h`<h3>${w.open}</h3><ul class="rows">${invites.map((i) => h`<li><span>${i.note}<small>${w.ends(day(i.until, lang))}</small></span><form method="post" action="/people"><input type="hidden" name="invite" value="${i.hash}"><button name="do" value="withdraw">${w.withdraw}</button></form></li>`)}</ul>`}</section>
-<section><h2>${w.everybody}</h2><p class="small">${w.room(size(people.reduce((sum, p) => sum + p.use.bytes, 0), lang), size(promised, lang))}</p>
+  return page(a, w.people, h`${alarm(w, error)}<section><h2>${w.invite}</h2>${link && h`<p role="status">${w.made}</p><p class="link"><code>${link}</code></p>`}
+<form class="stack" method="post" action="/people"><label>${w.forWhom}<input name="note" maxlength="80" required></label>${choice('friend', w.friendOf, [['', w.nobody], ...people.filter(({ person: p }) => p.role !== 'owner' && !p.leaving && !p.blocked).map(({ person: p }): [string, string] => [p.id, `${p.name}, ${p.email}`])])}<button class="go" name="do" value="invite">${w.make}</button></form>
+${invites.length > 0 && h`<h3>${w.open}</h3><ul class="rows">${invites.map((i) => h`<li><span>${i.note}<small>${w.ends(day(i.until, lang))}${nameOf(i.friend) && `, ${w.broughtBy(nameOf(i.friend)!)}`}</small></span><form method="post" action="/people"><input type="hidden" name="invite" value="${i.hash}"><button name="do" value="withdraw">${w.withdraw}</button></form></li>`)}</ul>`}</section>
+<section><h2>${w.codes}</h2><p>${w.codeText}</p>${code && h`<p role="status">${w.codeMade}</p><p class="link"><code>${code.word}</code></p><p class="link"><code>${code.link}</code></p>`}
+<form class="stack" method="post" action="/people"><label>${w.forWhom}<input name="note" maxlength="80" required></label>${choice('months', w.length, CODES.months.map((n) => [n, w.months(n)]))}<label>${w.uses}<input name="uses" type="number" min="1" max="${CODES.uses}" value="1" required></label>${choice('days', w.codeEnds, CODES.days.map((n) => [n, w.inDays(n)]))}<button class="go" name="do" value="code">${w.makeCode}</button></form>
+${codes.length > 0 && h`<h3>${w.openCodes}</h3><ul class="rows">${codes.map((c) => h`<li><span>${c.note}<small>${w.months(c.months)}, ${w.used(c.used, c.uses)}, ${w.ends(day(c.until, lang))}</small></span><form method="post" action="/people"><input type="hidden" name="code" value="${c.hash}"><button name="do" value="withdraw-code">${w.withdraw}</button></form></li>`)}</ul>`}</section>
+<section><h2>${w.everybody}</h2><p class="small">${w.room(size(people.reduce((sum, p) => sum + p.use.bytes, 0), lang), size(promised, lang))} ${w.places(people.filter(({ person, use }) => isLarge(person.plan, use.bytes)).length, PLACES.large, people.length + invites.length, PLACES.all)}</p>
 ${people.map(({ person: p, use }) => h`<article><h3>${p.name}</h3><p>${p.email}<br>${w.plans[p.plan]}${p.plan === 'premium' && ` ${end(w, lang, p)}`}, ${w.since(day(p.created, lang))}${p.leaving ? `, ${w.leaving}` : p.blocked ? `, ${w.blocked}` : ''}<br><small>${p.id}</small></p>${figures(w, lang, use, planOf(p.plan))}
 ${p.role !== 'owner' && !p.leaving && h`<div class="acts">${act(p.id, 'premium', w.give, h`<select name="months" aria-label="${w.give}">${[1, 6, 12].map((n) => h`<option value="${n}">${w.months(n)}</option>`)}</select>`)}${p.plan === 'premium' && act(p.id, 'end-premium', w.endPremium)}${act(p.id, p.blocked ? 'unblock' : 'block', p.blocked ? w.unblock : w.block)}</div>`}</article>`)}</section>`)
 }

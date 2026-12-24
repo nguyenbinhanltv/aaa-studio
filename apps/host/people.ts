@@ -8,7 +8,7 @@ import type { Account } from '../api/account.ts'
 import type { Person } from '../api/people.ts'
 import type { SignIn } from '../api/signin.ts'
 import type { Code } from '../api/faults.ts'
-import { planOf } from '../api/plans.ts'
+import { CODES, days, graced, planOf, PLANS, REFERRAL } from '../api/plans.ts'
 import { api } from '../../tools/vite-home'
 import { accountPage, gonePage, peoplePage, privacyPage, signInPage, styles, type Around, type Lang } from './pages'
 import { made, send } from './files'
@@ -35,7 +35,7 @@ const place = (to: string) => {
 }
 
 export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
-  const { auth, people, providers } = sign
+  const { auth, people, providers } = sign, premium = sign.premium(home)
   // Loaded while it runs, as everything of the store is (tools/vite-home.ts).
   const load = async <T>(name: string) => (await api(name)) as T
   const asked = new WeakMap<IncomingMessage, Person>()
@@ -83,7 +83,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       url.searchParams.delete('lang')
     }
     // A link may carry an invitation or an error to the other language, and nothing else it was given.
-    const kept = url.pathname === '/connect' ? url.searchParams : new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
+    const kept = url.pathname === '/connect' ? url.searchParams : new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to', 'code'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
     return { lang, here: url.pathname + (kept.size ? '?' + kept : ''), person }
   }
 
@@ -99,13 +99,22 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   }
 
   async function account(req: IncomingMessage, res: ServerResponse, at: Around & { person: Person }, session: string) {
-    const { person } = at
-    const show = async (error?: string) => {
+    let { person } = at
+    const show = async (error?: string, code?: string) => {
       const { useOf } = await load<typeof import('../api/usage.ts')>('usage.ts')
-      const [use, identities, sessions] = await Promise.all([useOf(home(person.id).store), people.identities(person.id), people.sessions(person.id)])
-      page(res, accountPage(at, { use, identities, providers, sessions, session, error }), error ? 400 : 200)
+      const brought = person.role !== 'owner' && (await premium.brought(person.id))
+      if (brought && (await premium.friends(person.id))) person = (await people.person(person.id)) ?? person
+      const [use, identities, sessions, had, grants, still] = await Promise.all([useOf(home(person.id).store), people.identities(person.id), people.sessions(person.id), premium.had(person.id), premium.grants(person.id), brought && premium.brought(person.id)])
+      const ways = {
+        trial: !had.includes('trial') && (person.plan === 'free' || person.ended),
+        brought: still,
+        bring: had.filter((h) => h.startsWith('referral')).length < REFERRAL.most,
+        kept: person.plan === 'free' && grants.some((g) => g.ends && +graced(g.ends) > Date.now() - days(PLANS.premium.history.days)),
+      }
+      page(res, accountPage({ ...at, person }, { use, identities, providers, sessions, session, ways, code, error }), error ? 400 : 200)
     }
-    if (req.method !== 'POST') return show(new URL(req.url!, origin).searchParams.get('error') ?? undefined)
+    const asked = new URL(req.url!, origin).searchParams
+    if (req.method !== 'POST') return show(asked.get('error') ?? undefined, asked.get('code')?.slice(0, 40))
     const f = await form(req)
     const provider = f?.get('provider') as 'google' | 'github'
     switch (f?.get('do')) {
@@ -125,6 +134,12 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       case 'end-all':
         await people.signOut(person.id)
         return go(res, '/sign-in')
+      case 'trial':
+      case 'code': {
+        const code = f.get('code')?.slice(0, 40)
+        const why = f.get('do') === 'trial' ? await premium.trial(person.id) : await premium.use(person.id, code ?? '')
+        return why ? show(why, code) : go(res, '/account')
+      }
       case 'delete':
         if (person.role === 'owner') return refuse(res, 'FORBIDDEN')
         if (f.get('confirm')?.trim().toLowerCase() !== person.email.toLowerCase()) return show('confirm')
@@ -149,20 +164,35 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
 
   async function owner(req: IncomingMessage, res: ServerResponse, at: Around) {
     const { useOf } = await load<typeof import('../api/usage.ts')>('usage.ts')
-    const show = async (link?: string) => {
-      const [everybody, invites] = await Promise.all([people.everybody(), people.invites()])
+    const show = async (more: { link?: string; code?: { word: string; link: string }; error?: string } = {}) => {
+      const [everybody, invites, codes] = await Promise.all([people.everybody(), people.invites(), premium.codes()])
       const all = []
       for (const person of everybody) all.push({ person, use: await useOf(home(person.id).store) })
-      page(res, peoplePage(at, { people: all, invites, link }))
+      page(res, peoplePage(at, { people: all, invites, codes, ...more }), more.error ? 400 : 200)
     }
     if (req.method !== 'POST') return show()
-    const f = await form(req), what = f?.get('do'), id = f?.get('account') ?? ''
-    if (what === 'invite' && f!.get('note')?.trim()) return show(`${origin}/sign-in?invite=${await people.invite({ note: f!.get('note')!.trim().slice(0, 80) })}`)
-    if (what === 'withdraw') await people.withdraw(f!.get('invite') ?? '')
-    else if (!/^[0-9a-f-]{36}$/.test(id) || !(await people.person(id))) return refuse(res, 'BAD_INPUT')
+    const f = (await form(req)) ?? new URLSearchParams(), what = f.get('do'), id = f.get('account') ?? '', note = f.get('note')?.trim().slice(0, 80), months = Number(f.get('months'))
+    const somebody = async (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) && (await people.person(id))
+    if (what === 'invite' && note) {
+      const friend = f.get('friend') || null
+      if (friend && !(await somebody(friend))) return refuse(res, 'BAD_INPUT')
+      const invite = await people.invite({ note, friend })
+      return show(invite ? { link: `${origin}/sign-in?invite=${invite}` } : { error: 'no_room' })
+    }
+    if (what === 'code' && note) {
+      const uses = Number(f.get('uses')), days = Number(f.get('days'))
+      if (!CODES.months.includes(months) || !CODES.days.includes(days) || !Number.isInteger(uses) || uses < 1 || uses > CODES.uses) return refuse(res, 'BAD_INPUT')
+      const word = await premium.code({ note, months, uses, days })
+      return show({ code: { word, link: `${origin}/account?code=${word}` } })
+    }
+    if (what === 'withdraw') await people.withdraw(f.get('invite') ?? '')
+    else if (what === 'withdraw-code') await premium.withdraw(f.get('code') ?? '')
+    else if (!(await somebody(id))) return refuse(res, 'BAD_INPUT')
     else if (what === 'block' || what === 'unblock') await people.block(id, what === 'block')
-    else if (what === 'premium' && ['1', '6', '12'].includes(f!.get('months') ?? '')) await people.give(id, Number(f!.get('months')))
-    else if (what === 'end-premium') await people.endPremium(id)
+    else if (what === 'premium' && [1, 6, 12].includes(months)) {
+      const why = await premium.gift(id, months)
+      if (why) return show({ error: why })
+    } else if (what === 'end-premium') await people.endPremium(id)
     else return refuse(res, 'BAD_INPUT')
     go(res, '/people')
   }
@@ -225,7 +255,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       if (!read) return refuse(res, 'BAD_METHOD')
       const { takeAway } = await load<typeof import('../api/export.ts')>('export.ts')
       res.writeHead(200, { 'Content-Type': 'application/x-tar', 'Content-Disposition': `attachment; filename="aaa-studio-${new Date().toISOString().slice(0, 10)}.tar"`, 'Cache-Control': 'private, no-store' })
-      return req.method === 'HEAD' ? void res.end() : pipeline(Readable.from(takeAway(home(person.id), person), { objectMode: false }), res).catch(() => void res.destroy())
+      return req.method === 'HEAD' ? void res.end() : pipeline(Readable.from(takeAway(home(person.id), { ...person, premium: await premium.grants(person.id) }), { objectMode: false }), res).catch(() => void res.destroy())
     }
     if (path === '/people') return person.role === 'owner' ? owner(req, res, around(req, res, url, person)) : refuse(res, 'NOT_FOUND')
     asked.set(req, person)
@@ -259,10 +289,10 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       return people.alone('night', async () => {
         const { tidy } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
         await sign.programs.tidy()
-        const sum: Record<string, number> = {}
+        const sum: Record<string, number> = { 'months for friends': await premium.friends() }
         for (const person of await people.everybody()) {
           if (person.leaving) await erase(person.id)
-          else for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan)))) sum[what] = (sum[what] ?? 0) + n
+          else for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan), Date.now(), await premium.was(person.id)))) sum[what] = (sum[what] ?? 0) + n
         }
         return Object.entries(sum).map(([what, n]) => `${n} ${what}`).join(', ')
       })
