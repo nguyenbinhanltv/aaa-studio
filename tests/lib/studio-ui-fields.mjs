@@ -215,7 +215,7 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => window.__studio.ui.show('panel:audio'))
   await within('the Volume panel', loud, () => loud.evaluate((b) => b.parentElement.querySelector('input[type="range"]').value), '33', 0)
   // The slider beside a box says the box's number with its unit to a screen reader, typed, slid or set elsewhere.
-  const spoken = () => loud.evaluate((b) => [b.parentElement.querySelector('input[type="range"]').getAttribute('aria-valuetext'), b.value + ' ' + b.nextElementSibling.textContent])
+  const spoken = () => loud.evaluate((b) => [b.parentElement.querySelector('input[type="range"]').getAttribute('aria-valuetext'), b.value + b.nextElementSibling.textContent])
   const was = await loud.inputValue()
   report.spoken = [await spoken()]
   await type(loud, '33')

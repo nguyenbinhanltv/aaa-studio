@@ -286,7 +286,7 @@ function panels() {
     ],
   });
   const frame = h("div", { class: "ui-kit-resizable" }, outer.root);
-  return section("resizable", "Chia vùng", "Thanh chia role=separator: mũi tên dịch 5 %, Shift 20 %, Home và End tới giới hạn, kéo bằng chuột.", frame);
+  return section("resizable", "Chia vùng", "Thanh chia role=separator: mũi tên dịch 5%, Shift 20%, Home và End tới giới hạn, kéo bằng chuột.", frame);
 }
 
 function work() {

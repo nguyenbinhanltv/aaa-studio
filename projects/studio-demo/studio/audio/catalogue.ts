@@ -54,8 +54,8 @@ function slots(): Sound[] {
     const params: Param[] = [
       [say("Channel", "Kênh"), spec.bus === "loop" ? say("loop", "lặp") : "sfx"],
       [say("Volume", "Âm lượng"), num(spec.gain)],
-      [say("Pitch spread", "Dao động cao độ"), "±" + Math.round(spec.pitchSpread * 100) + " %"],
-      [say("Volume spread", "Dao động âm lượng"), "±" + Math.round(spec.gainSpread * 100) + " %"],
+      [say("Pitch spread", "Dao động cao độ"), "±" + Math.round(spec.pitchSpread * 100) + "%"],
+      [say("Volume spread", "Dao động âm lượng"), "±" + Math.round(spec.gainSpread * 100) + "%"],
       [say("Variants", "Biến thể"), String(spec.variants)],
       [say("Voices at once", "Số tiếng cùng lúc"), String(spec.maxVoices)],
       [say("Cooldown", "Hồi"), spec.cooldownMs + " ms"],

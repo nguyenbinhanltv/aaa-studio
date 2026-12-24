@@ -361,7 +361,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         title: t("The share of frames with the left and the right foot planted, %"),
         num: true,
         value: (m) => m.feet[0].planted + m.feet[1].planted,
-        cell: (m) => `${Math.round(m.feet[0].planted * 100)}/${Math.round(m.feet[1].planted * 100)}\u00a0%`,
+        cell: (m) => `${Math.round(m.feet[0].planted * 100)}/${Math.round(m.feet[1].planted * 100)}%`,
       },
       { id: "carry", label: t("Travel"), title: t("The common speed of the two planted feet (the travel the clip does not hold), m/s"), num: true, value: (m) => m.carry, cell: (m) => unit(m.carry, 2, "m/s") },
     ],

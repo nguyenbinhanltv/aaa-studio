@@ -222,6 +222,9 @@ try {
 
   // ---- mute ----
   await page.click('#studio [data-sfx="slot:sfx_hit_light"]')
+  // Its spreads are percents, written as everywhere: no space before the sign.
+  report.percents = await v(() => document.querySelector('#studio [data-pane="sound"]').innerText.match(/[\d.]+\s?%/g))
+  assert(report.percents?.length > 1 && report.percents.every((x) => !/\s/.test(x)), 'percents of a sound: ' + JSON.stringify(report.percents))
   const engineMuted = () => v(() => window.__studio.commands.run('sfx.stop').then(() => document.querySelector('#studio [data-hook="sfx-stage"] [data-hook="sfx-note"][role="status"]').textContent))
   const wasMuted = (await engineMuted()) !== ''
   if (!wasMuted) await page.click('#mute')
