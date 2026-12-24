@@ -255,47 +255,4 @@
   gap: var(--st-space-3);
   font-size: var(--st-text-sm);
 }
-/* The dialog lives in the page's portal, outside #studio. */
-.av-request .av-request-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--st-space-3);
-}
-.av-request .av-request-body[hidden] {
-  display: none;
-}
-.av-request .av-request-route,
-.av-request .av-request-wait,
-.av-request .av-request-how {
-  margin: 0;
-  font-size: var(--st-text-sm);
-}
-.av-request .av-request-how {
-  padding-inline-start: var(--st-space-5);
-}
-.av-request .av-request-wait {
-  color: var(--muted-foreground);
-}
-.av-request .av-request-row {
-  display: flex;
-  justify-content: flex-end;
-}
-.av-request .av-request-error {
-  margin: 0;
-  color: var(--destructive);
-  font-size: var(--st-text-sm);
-}
-.av-request .av-request-text {
-  font-family: var(--st-mono);
-  font-size: var(--st-text-xs);
-}
-/* The text box a copy without the Clipboard API selects: out of sight, never focused by Tab. */
-.av-copy-buffer {
-  position: fixed;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: 1px;
-  block-size: 1px;
-  opacity: 0;
-}
 }
