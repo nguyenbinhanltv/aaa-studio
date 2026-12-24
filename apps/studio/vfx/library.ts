@@ -800,6 +800,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     const best = bestAnchor(ctx.place, !p.frame && !!followOf(entries.find((e) => e.id === p.effect)!));
     Object.assign(anchor, { kind: p.anchor ?? best.kind, bone: p.bone ?? best.bone, offset: [...p.offset], scale: p.scale });
     offset.set(anchor.offset);
+    void sceneCost();
   }
   /** Something of the project's placed effects is another: a project opened, an agent's change, an undo, another clip. */
   let own = false;
@@ -858,7 +859,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (!p) return null;
     // While the clip plays it starts again: in the middle of a long one nothing would show until it came round.
     ctx.begin();
-    void costOf(id, c.id);
+    void sceneCost();
     ctx.toast(
       kind === "clip"
         ? t("{label} follows the move. Save the project to keep it.", { label: c.label })
@@ -868,17 +869,22 @@ export function libraryPanel(ctx: LibraryCtx) {
     );
     return p;
   }
-  /** What it costs in the scene, taken once it draws: at its first frame most have nothing yet. */
-  async function costOf(id: string, effect: string) {
-    const p = ctx.scene?.get(id)?.p;
-    while (p && ctx.scene?.get(id)?.p === p) {
+  /** What the chosen one costs in the scene, taken once it draws: at its first frame most have nothing yet. An undo and a
+   *  redo build it anew, and then it is asked for again (take()). */
+  let measuring: ReturnType<typeof standing> = null;
+  async function sceneCost() {
+    const p = standing(),
+      effect = placedNow()?.effect;
+    if (!p || !effect || p === measuring || sceneCosts.has(effect)) return;
+    measuring = p;
+    while (standing() === p && !sceneCosts.has(effect)) {
       await frames(1);
       const cost = drawn(p.stand) ? ctx.cost(p.group) : null;
-      if (!cost?.calls) continue;
+      if (!cost?.calls || standing() !== p) continue;
       sceneCosts.set(effect, cost);
-      if (chosen === id) drawProps();
-      return;
+      drawProps();
     }
+    if (measuring === p) measuring = null;
   }
   function setAnchor(a: { kind?: string; bone?: string; offset?: number; value?: number; scale?: number }) {
     if (a.kind && a.kind in ANCHORS) {

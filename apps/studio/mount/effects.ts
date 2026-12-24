@@ -22,7 +22,7 @@ import type { moveList } from "./movelist";
 import type { playback } from "./playback";
 import type { Moves } from "./moves";
 import type { Panes } from "./panes";
-import { placedEffects } from "./placed";
+import type { placedEffects } from "./placed";
 import type { Camera, Replay, Shader, Shell, Skill, Timeline } from "./parts";
 import type { effectRuns } from "./runs";
 
@@ -55,6 +55,8 @@ export function effectPlayer(o: {
   bones(): T.Bone[];
   /** The fight loaded, when the item's moves run on it. */
   fight(): Promise<void>;
+  /** The effects placed on the project's characters (apps/studio/mount/placed.ts). */
+  placedEffects: typeof placedEffects;
   setWorkspace(id: WorkspaceId): void;
 }) {
   const { session, sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader } = o;
@@ -97,7 +99,7 @@ export function effectPlayer(o: {
   };
   // The practice arena is the game's own: what a character does there it does with the game's effects.
   const placed = session.declares("vfx-library")
-    ? placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, cost: (r) => perf.cost(r), toast, own: session.own })
+    ? o.placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, cost: (r) => perf.cost(r), toast, own: session.own })
     : null;
 
   // U2.2: the scrubbable source that started last (the player's began).

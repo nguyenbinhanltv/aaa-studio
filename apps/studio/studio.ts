@@ -65,7 +65,7 @@ import { emptyStage } from "./mount/emptystage";
 import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
 import { labTools } from "./mount/lab";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
-import type { PlacedEffects } from "./mount/placed";
+import { placedEffects, type PlacedEffects } from "./mount/placed";
 import { pageLoader } from "./mount/loading";
 import { moveList } from "./mount/movelist";
 import { moveRunner } from "./mount/moves";
@@ -367,6 +367,7 @@ export function mount(session: ProjectSession) {
     tl: () => tl,
     bones: () => rig.bones(),
     fight: () => fightFirst(),
+    placedEffects,
     setWorkspace,
   });
   vfx = player.vfx;
