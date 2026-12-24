@@ -57,4 +57,7 @@ export interface SoundLibrary {
 export interface AudioCapability {
   /** The library, loaded the first time the Thư viện SFX opens. */
   sounds(): Promise<SoundLibrary>
+  /** Nothing of the project sounds while it is on, whatever the user's own setting, which stays as it is and is not
+   *  stored anew: the Studio is silent while an agent uses it. */
+  hush?(on: boolean): void
 }

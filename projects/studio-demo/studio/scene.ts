@@ -26,7 +26,7 @@ import { STAND_IN } from "../content/practice/stand-in.data";
 import { havoc } from "../content/vfx/havoc";
 import { world } from "../runtime/world/world";
 import { effects } from "../runtime/effects/fx";
-import { warmAudio } from "../runtime/audio/sound";
+import { combatAudio, warmAudio } from "../runtime/audio/sound";
 import { audioUi } from "./audio/audio-ui";
 import { stageFrame } from "./arena/fight/frame";
 import type { Fight } from "./arena/fight/runtime";
@@ -106,6 +106,7 @@ export async function start(services: StudioServices) {
         },
       },
       audio: {
+        hush: (on) => combatAudio.hush(on),
         async sounds() {
           return (await import("./audio/sounds")).soundLibrary()
         },
