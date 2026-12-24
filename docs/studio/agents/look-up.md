@@ -9,7 +9,7 @@ Characters, clips, frames, effects and sounds, and a link for the user. Nothing 
 - `describe_item` gives an item's clips with frame rate, length and the frames its blows land on. Name the clip to get all about that one.
 - `read_settings` shows what the project has changed, and `project_history` who saved when.
 
-Use the ids they give; do not guess one. `skill:<name>` is a reference video of a move, not a model. Of a private model, such as `ta-hoi-yen`, only the name is told.
+Use the ids they give; do not guess one. `skill:<name>` is a reference video of a move, not a model. Of a private model only the id and the name are told.
 
 Several sounds can fit what the user said (three have to do with a parry): choose by the name, and ask when it does not decide. A sound's `level` is the key of its volume; one without it has no volume of its own.
 
