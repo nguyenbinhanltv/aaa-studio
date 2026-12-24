@@ -79,7 +79,7 @@ export function signIn(at: SignInAt, database: string) {
   pool.on('error', (e) => console.error('postgres: an idle connection ended: ' + e.message))
   const people = new People(pool)
   // Another for the programs, so that a flood of wrong keys keeps nobody from signing in.
-  const theirs = new pg.Pool({ connectionString: database, max: 3, application_name: 'aaa-studio-programs', connectionTimeoutMillis: 5000, statement_timeout: 10000 })
+  const theirs = new pg.Pool({ connectionString: database, max: 3, application_name: 'aaa-studio-programs', connectionTimeoutMillis: 5000, statement_timeout: 10000, lock_timeout: 3000 })
   theirs.on('error', (e) => console.error('postgres: an idle connection ended: ' + e.message))
   const resource = at.origin + '/mcp'
   const { google, github } = at
@@ -143,7 +143,7 @@ export function signIn(at: SignInAt, database: string) {
     },
   })
   return {
-    auth, people, resource, providers: PROVIDERS.filter((p) => at[p]), programs: new Programs(theirs, resource), sharing: new Sharing(pool), deliveries: new Deliveries(pool),
+    auth, people, resource, providers: PROVIDERS.filter((p) => at[p]), programs: new Programs(theirs, resource), sharing: new Sharing(pool), deliveries: new Deliveries(theirs),
     premium: (home: (id: string) => Account) => new Premium(pool, people, home),
     orders: at.payos && ((premium: Premium) => new Orders(pool, premium, new Payos(at.payos!), at.origin)),
     close: () => Promise.all([pool.end(), theirs.end()]),

@@ -4,10 +4,12 @@
 //   the way   an agent opens a delivery, the list comes with its ticket, the person says yes on the site, the files come, and
 //             the project is there with its models and its document; what was sent twice is there once
 //   the yes   is the person's: no file before it, none after another list; not for a stranger, another account, another site
-//   ticket    opens this one delivery and nothing else, and ends with the program, its right to edit, Premium and the time
+//   ticket    opens this one delivery and nothing else, and ends with the program, its right to edit, Premium and the time,
+//             also when that happens while the project is being put in place
 //   files     another one, a longer one, one that breaks off, one that says no size: not kept
-//   limits    storage, a file, projects: said before anything comes
-//   the end   what came to nothing is erased at night, and what is done stays; the account takes all of it along
+//   limits    storage, projects: said before anything comes
+//   the end   what came to nothing is taken away at night, and what is done stays; the account takes all of it along, and a
+//             file that is on its way when the account is deleted goes with it
 //   pages     in Chrome (muted), three widths, two languages
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
@@ -28,9 +30,9 @@ const SITE = 'https://studio.test'
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-deliveries-'))
 const at = (...p) => join(tmp.path, ...p)
 const PEOPLE = Object.fromEntries(['chu', 'an', 'binh', 'cuc'].map((n, i) => [n, { id: 'g-' + i, email: n + '@example.com', name: { chu: 'Chủ nhà', an: 'An', binh: 'Bình', cuc: 'Cúc' }[n] }]))
-const CODE = 'https://claude.example/oauth/client.json', OTHER = 'https://agent.example/oauth/client.json', BACK = 'http://localhost:43210/callback'
+const CODE = 'https://claude.example/oauth/client.json', OTHER = 'https://agent.example/oauth/client.json', LONG = 'https://long.example/oauth/client.json', BACK = 'http://localhost:43210/callback'
 const program = (client_name, client_uri) => ({ grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', client_name, client_uri, redirect_uris: ['http://localhost/callback'], application_type: 'native' })
-const PROGRAMS = { [CODE]: program('Claude Code', 'https://claude.example'), [OTHER]: program('Agent <b>', 'https://agent.example') }
+const PROGRAMS = { [CODE]: program('Claude Code', 'https://claude.example'), [OTHER]: program('Agent <b>', 'https://agent.example'), [LONG]: program('Long\n\nNote: ' + 'x'.repeat(200), 'https://long.example') }
 const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
 const sha = (b) => createHash('sha256').update(b).digest('hex')
 
@@ -86,9 +88,10 @@ try {
   const good = async (r) => { const { status, json, text } = await r; assert.equal(status, 200, text + it.said); return json }
   const listedOn = (r) => /name="listed" value="([^"]+)"/.exec(r.text)?.[1]
   const yes = async (person, d) => person.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(await person.visit('/arriving/' + d.delivery)) ?? '' })
-  const objects = async (project) => JSON.parse(await run(['--input-type=module', '-e', `
+  /** The files whose name has this in it; `all`: also what was taken away and is still kept for a time. */
+  const objects = async (project, all = false) => JSON.parse(await run(['--input-type=module', '-e', `
     import { Objects } from './apps/api/bucket.ts'
-    console.log(JSON.stringify((await new Objects(${JSON.stringify(db.s3)}).versions()).map((v) => v.name).filter((n) => n.includes('${project}'))))`]))
+    console.log(JSON.stringify((await new Objects(${JSON.stringify(db.s3)}).versions()).filter((v) => ${all} || (v.here && !v.mark)).map((v) => v.name).filter((n) => n.includes('${project}'))))`]))
   const projectOf = async (d) => (await rows('select project from people.deliveries where id=$1', d.delivery))[0].project
   const everything = async (d, it) => { for (const [h, b] of it.files) await good(door(d).file(h, b)) }
 
@@ -98,7 +101,7 @@ try {
   assert(!few.offered.includes('receive_project') && few.offered.includes('undo_changes'))
   for (const a of [await agent(cuc), await agent(binh, CODE, { may: 'look' })]) assert(!a.offered.includes('receive_project') && !a.offered.includes('undo_changes'))
   assert.match((await claude.receive({})).refused, /Give either "name"/)
-  assert.match((await claude.receive({ delivery: randomUUID() })).refused, /NOT_FOUND/)
+  assert.match((await claude.receive({ delivery: randomUUID() })).refused, /no project was made[\s\S]*DELIVERY_GONE/)
 
   // ---- The way. The name is free, one is under way at a time, and the ticket is kept nowhere.
   const forest = (await an.send('/__studio/projects', { name: 'Rừng' })).id
@@ -108,6 +111,7 @@ try {
   assert.equal((await good(door(old).how())).state, 'ended')
   assert.deepEqual(await fault(door(old).list(packed('x', []).list)), [409, 'DELIVERY_OVER'])
   assert(!JSON.stringify(await rows('select * from people.deliveries')).includes(d.ticket.slice(5)))
+  assert.match((await claude.done({ delivery: d.delivery })).next, /if it is lost, open a new delivery/)
   const second = await agent(an, OTHER)
   assert.match((await second.receive({ name: 'Khác' })).refused, /DELIVERY_OPEN/)
 
@@ -119,7 +123,7 @@ try {
   assert.deepEqual(await fault(door({ delivery: randomUUID(), ticket }).how()), [401, 'TICKET_REFUSED'])
   for (const path of ['/api/v1', '/mcp', '/__studio/projects', '/api/v1/deliveries', `/api/v1/deliveries/${d.delivery}/list`]) assert.equal((await ask(port, path, { method: path === '/mcp' ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + ticket } })).status, 401, path)
   const first = await good(door(d).how())
-  assert.deepEqual([first.state, first.account, first.missing], ['open', { id: id.an, name: 'An', email: PEOPLE.an.email }, undefined])
+  assert.deepEqual([first.state, first.account, first.missing], ['open', { id: id.an, name: 'An', email: 'a…@example.com' }, undefined])
 
   // The list. Whatever is wrong with it is said before a file comes.
   const shared = { scope: 'redistributable', author: 'Lan <i>', source: '', licence: 'CC BY' }
@@ -132,11 +136,18 @@ try {
   assert.deepEqual(await fault(door(d).list({ ...list, format: 2 })), [422, 'DELIVERY_NEWER'])
   // As far as the rows know, the account is nearly full.
   const inHers = (q) => sql.query(`begin; set local app.tenant='${id.an}'; ${q}; commit`), NONE = '0'.repeat(64)
+  const inTenant = async (q) => (await inHers(q)).findLast((r) => r.command === 'SELECT').rows
   const fill = (project, bytes) => inHers(`insert into blobs(project,hash,bytes) values('${project}','${NONE}',${bytes})`), empty = () => inHers(`delete from blobs where hash='${NONE}'`)
   const big = { ...list, models: Array.from({ length: 100 }, (_, i) => ({ ...list.models[0], id: 'local-' + randomUUID(), hash: sha('big ' + i), bytes: 89e6 })) }
   await fill(forest, PLANS.premium.storage - 5e9)
   assert.deepEqual(await fault(door(d).list(big)), [409, 'PLAN_STORAGE'])
   await empty()
+  // As many projects as the plan allows: said when it is opened, and again when the last place went in between.
+  const projects = (n) => inHers(n ? `insert into projects(id,name,created) select 'local-0000000'||i||'-0000-4000-8000-000000000000','Nhiều '||i,0 from generate_series(10,${9 + n}) i` : `delete from projects where name like 'Nhiều %'`)
+  await projects(PLANS.premium.projects - 1)
+  assert.deepEqual(await fault(door(d).list(list)), [409, 'PLAN_PROJECTS'])
+  assert.match((await claude.receive({ name: 'Nữa' })).refused, /PLAN_PROJECTS/)
+  await projects(0)
   assert.deepEqual(await fault(door(d).finish()), [409, 'DELIVERY_WAITS'])
   const [h] = pack.files.keys(), one = pack.files.get(h)
   assert.deepEqual(await fault(door(d).file(h, one)), [409, 'DELIVERY_WAITS'])
@@ -155,13 +166,24 @@ try {
   assert.equal((await browser().visit('/arriving/' + d.delivery)).headers.location, '/sign-in?to=' + encodeURIComponent('/arriving/' + d.delivery))
   assert.equal((await binh.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(shown) })).status, 404)
   assert.equal((await an.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(shown) }, { Origin: 'https://evil.example' })).status, 403)
+  // Only her browser says yes: not the ticket, not a program's token, not a key, not nobody.
+  for (const other of [ticket, claude.token, key, ''])
+    assert.equal((await ask(port, '/arriving/' + d.delivery, { method: 'POST', headers: { Origin: SITE, 'Content-Type': 'application/x-www-form-urlencoded', ...(other && { Authorization: 'Bearer ' + other }) }, body: new URLSearchParams({ do: 'yes', listed: listedOn(shown) }).toString() })).status, 401)
+  const hours = async (x = d) => Math.round((await rows('select extract(epoch from until-now())/360 h from people.deliveries where id=$1', x.delivery))[0].h) / 10
   const state = async (x = d) => (await rows('select state from people.deliveries where id=$1', x.delivery))[0].state
   // Another list comes while she reads: her yes was to the first one.
+  assert.equal(await state(), 'listed')
+  await sql.query("update people.deliveries set until=now()+interval '5 minutes' where id=$1", [d.delivery])
   await good(door(d).list({ ...list, name: 'Another' }))
+  assert.equal(await hours(), 1)
   const stale = await an.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(shown) })
   assert.deepEqual([stale.status, /Danh sách đã đổi/.test(stale.text), await state()], [400, true, 'listed'])
+  await sql.query("update people.deliveries set made_at=now()-interval '23 hours 30 minutes' where id=$1", [d.delivery])
   await good(door(d).list(list))
-  assert.deepEqual([(await yes(an, d)).status, await state()], [303, 'agreed'])
+  assert.equal(await hours(), 0.5) // a day at most, however often another list comes
+  assert.deepEqual([(await yes(an, d)).status, await state(), await hours()], [303, 'agreed', 24])
+  assert.match((await claude.receive({ name: 'Bến khác' })).refused, /DELIVERY_OPEN/) // nor does the program itself end what she said yes to
+  assert.equal(await state(), 'agreed')
   assert.deepEqual(await fault(door(d).list({ ...list, name: 'Another' })), [409, 'DELIVERY_AGREED'])
   const agreed = await good(door(d).list(list)) // the same one again: the answer was lost
   assert.deepEqual([agreed.state, new Set(agreed.missing)], ['agreed', new Set(pack.files.keys())])
@@ -189,10 +211,12 @@ try {
   assert.equal((await an.get('/__studio/projects')).json.some((p) => p.name === 'Bến cảng'), false) // nothing half there
   await everything(d, pack)
   assert.deepEqual((await good(door(d).how())).missing, [])
+  assert.match((await an.visit('/arriving/' + d.delivery)).text, /mọi tệp đã tới[\s\S]*một bước hoàn tất/)
 
   // ---- It is put in place once, also when that is asked twice at the same time and again.
-  const ends = await Promise.all([good(door(d).finish()), good(door(d).finish())]), again = await good(door(d).finish())
-  assert.deepEqual([ends[0].state, ends[0], ends[0]], ['done', ends[1], again])
+  const ends = await Promise.all(Array.from({ length: 6 }, () => good(door(d).finish()))), again = await good(door(d).finish())
+  assert.equal(again.state, 'done')
+  for (const e of ends) assert.deepEqual(e, again)
   const p = again.project, stored = (await an.get(`/__studio/projects/${p}/editor`)).json
   assert.equal(again.open, `${SITE}/studio?project=${p}`)
   assert.deepEqual([stored.revision, stored.state.note, stored.state.cues, stored.state.view, stored.state.models.map((m) => [m.id, m.label, m.rev])], [again.revision, 'Ghi chú của Harbour', { parry: 0.4 }, '', list.models.map((m) => [m.id, m.label, 1])])
@@ -207,6 +231,7 @@ try {
   assert.deepEqual(await fault(ask(port, `/api/v1/projects/${p}/changes`, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'Idempotency-Key': 'k-1' }, body: JSON.stringify({ changes: [{ change: 'note', text: 'x' }] }) })), [403, 'AGENTS_LOOK_ONLY'])
   const history = (await ask(port, `/api/v1/projects/${p}/history`, { headers: { Authorization: 'Bearer ' + key } })).json
   assert.deepEqual(history.revisions.map((r) => [r.by, r.action]), [['Claude Code', 'deliver']])
+  assert.deepEqual(await inTenant(`select scope from rights where project='${p}' and asset like 'local-%' order by scope`), [{ scope: 'private' }, { scope: 'private' }, { scope: 'redistributable' }])
   assert.match((await claude.receive({ name: 'Bến cảng' })).refused, /NAME_TAKEN/)
 
   // ---- What ends it: the person, the program's rights, Premium, the time.
@@ -224,6 +249,37 @@ try {
   assert.match((await an.visit('/arriving/' + stopped.delivery)).text, /đã kết thúc/)
   assert.equal((await claude.done({ delivery: stopped.delivery })).state, 'ended')
   assert.deepEqual(await rows('select list from people.deliveries where id=$1', stopped.delivery), [{ list: null }])
+
+  // The same while the project is being put in place: the account's store is held, the call waits for it, and what allowed it
+  // goes in between.
+  const late = async (d, change) => {
+    const held = await sql.connect()
+    try {
+      await held.query('begin')
+      await held.query('select pg_advisory_xact_lock(hashtextextended($1,0))', [id.an])
+      const end = fault(door(d).finish())
+      for (let i = 0; i < 100 && !(await rows("select 1 from pg_locks where locktype='advisory' and not granted")).length; i++) await new Promise((r) => setTimeout(r, 50))
+      await change()
+      await held.query('commit')
+      return await end
+    } finally {
+      held.release()
+    }
+  }
+  const set = (what) => sql.query(`update people.consents set ${what} where user_id=$1 and client_id=$2`, [id.an, CODE])
+  for (const [change, back, says] of [
+    [(d) => an.form('/arriving/' + d.delivery, { do: 'stop' }), undefined, [409, 'DELIVERY_OVER']],
+    [() => set('edits=false'), () => set('edits=true'), [403, 'PROGRAM_LOOKS']],
+    [() => set(`projects='{${forest}}'`), () => set('projects=null'), [403, 'ALL_PROJECTS']],
+    [() => sql.query('update people.accounts set blocked_at=now() where id=$1', [id.an]), () => sql.query('update people.accounts set blocked_at=null where id=$1', [id.an]), [409, 'DELIVERY_OVER']],
+  ]) {
+    const d = await upTo('agreed')
+    await everything(d, small)
+    assert.deepEqual(await late(d, () => change(d)), says)
+    await back?.()
+    assert.deepEqual(await inTenant(`select id from projects where id='${await projectOf(d)}'`), [])
+    await an.form('/arriving/' + d.delivery, { do: 'stop' })
+  }
 
   const cut = await upTo('agreed')
   await everything(cut, small)
@@ -250,7 +306,16 @@ try {
   await fill(p, PLANS.premium.storage * 2)
   assert.deepEqual([await fault(door(full).finish()), await state(full)], [[409, 'PLAN_STORAGE'], 'agreed'])
   await empty()
-  assert.equal((await good(door(full).finish())).state, 'done')
+  // And by then she has made a project of that name herself: this one gets a number, and every answer says so.
+  const { name } = await claude2.done({ delivery: full.delivery })
+  await an.send('/__studio/projects', { name })
+  const numbered = await good(door(full).finish())
+  assert.deepEqual([numbered.state, numbered.name, (await claude2.done({ delivery: full.delivery })).name], ['done', name + ' 2', name + ' 2'])
+  assert.equal((await an.get('/__studio/projects')).json.find((x) => x.id === numbered.project).name, name + ' 2')
+  // What a program calls itself is cleaned before anybody else reads it.
+  await binh.form('/arriving/' + his.delivery, { do: 'stop' })
+  const long = await (await agent(binh, LONG)).done({ name: 'Tên dài' })
+  assert.match((await rows('select program from people.deliveries where id=$1', long.delivery))[0].program, /^Long  Note: x{68}$/)
 
   // ---- The night: every version of what came to nothing goes, after an hour in which something could still be on its way.
   const left = { stopped: await projectOf(stopped), cut: await projectOf(cut), gone: await projectOf(gone) }
@@ -264,10 +329,13 @@ try {
   await night()
   for (const project of Object.values(left)) assert((await objects(project)).length)
   const kept = (await objects(p)).sort()
-  await sql.query("update people.deliveries set until=now()-interval '61 minutes' where state<>'done'")
+  await sql.query("update people.deliveries set until=now()-interval '61 minutes'") // the done ones too
   await sql.query("update people.deliveries set done_at=now()-interval '31 days' where id=$1", [d.delivery])
-  assert.equal((await night()).trim(), '4') // the three above and the one whose ticket was lost; nothing of Bình's
-  for (const project of Object.values(left)) assert.deepEqual(await objects(project), [])
+  const nothing = (await rows("select id from people.deliveries where state<>'done' and account=$1", id.an)).length
+  assert.equal(await night(), nothing + '\n') // nothing of Bình's
+  // They are gone as every deleted file is: the file store keeps them for its 30 days, should the database be brought back.
+  for (const project of Object.values(left)) assert.deepEqual([await objects(project), (await objects(project, true)).length > 0], [[], true])
+  assert.equal((await rows('select 1 from people.deliveries where account=$1', id.binh)).length > 0, true)
   assert.deepEqual((await objects(p)).sort(), kept)
   assert.deepEqual(await rows('select id from people.deliveries where state<>\'done\' and account=$1', id.an), [])
   assert.deepEqual((await rows('select list is null gone from people.deliveries where account=$1 order by made_at', id.an)).map((r) => r.gone), [true, false])
@@ -298,9 +366,19 @@ try {
   // ---- What the account takes along, and what is left of it: nothing.
   const tar = (await an.ask('/account/export')).bytes.toString()
   assert(/"arrived": \[[\s\S]*"Bến cảng"/.test(tar) && !tar.includes(ticket))
+  // She deletes it while a file is on its way: that one is let come to its end, and goes with the rest.
+  const slow = await upTo('agreed', claude2), [, shield] = small.files, [shieldHash, shieldBytes] = shield
+  const sending = http.request({ host: '127.0.0.1', port, path: `/api/v1/deliveries/${slow.delivery}/files/${shieldHash}`, method: 'POST', headers: { Host: 'studio.test', Authorization: 'Bearer ' + slow.ticket, 'Content-Length': shieldBytes.length } })
+  const answered = new Promise((done, no) => sending.on('error', no).on('response', (r) => (r.resume(), done(r.statusCode))))
+  await new Promise((r) => sending.write(shieldBytes.subarray(0, 40), r))
+  await new Promise((r) => setTimeout(r, 300))
   await an.form('/account', { do: 'delete', confirm: PEOPLE.an.email })
-  for (let i = 0; i < 100 && (await rows('select 1 from people.accounts where id=$1', id.an)).length; i++) await new Promise((r) => setTimeout(r, 100))
-  assert.deepEqual([await rows('select 1 from people.deliveries where account=$1', id.an), await objects(id.an)], [[], []])
+  for (let i = 0; i < 100 && (await objects(id.an, true)).length; i++);
+  sending.end(shieldBytes.subarray(40))
+  assert.equal(await answered, 401)
+  assert.equal((await rows('select 1 from people.accounts where id=$1', id.an)).length, 1) // not forgotten yet
+  for (let i = 0; i < 200 && (await rows('select 1 from people.accounts where id=$1', id.an)).length; i++) await new Promise((r) => setTimeout(r, 100))
+  assert.deepEqual([await rows('select 1 from people.accounts where id=$1', id.an), await rows('select 1 from people.deliveries where account=$1', id.an), await objects(id.an, true)], [[], [], []])
   assert(!new RegExp([ticket, his.ticket, 'aaat_'].join('|')).test(it.said), 'a ticket in the log')
   assert(!/studio-host: |aaa-studio: /.test(it.said.replace(/studio-host: (?:Studio for|health on|an account was deleted).*/g, '')), it.said)
   await sql.end()

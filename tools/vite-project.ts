@@ -2,6 +2,7 @@ import type { Plugin, Connect } from "vite";
 import type { ServerResponse } from "node:http";
 import { tellSaves } from "../apps/api/events.ts";
 import { failureOf, refusalOf, type Code } from "../apps/api/faults.ts";
+import { openJson } from "../apps/api/json.ts";
 import type { HomeOf } from "../apps/api/home.ts";
 import { sendKept } from "../apps/api/ranges.ts";
 import { api, thisComputer } from "./vite-home";
@@ -61,7 +62,7 @@ export function projectEditor(registry: StudioRegistry, homeOf: HomeOf = thisCom
           if (size > 32 * 1024 ** 2) return fail("BODY_LIMIT");
           parts.push(part);
         }
-        input = JSON.parse(Buffer.concat(parts).toString());
+        input = openJson(Buffer.concat(parts));
       }
       if (!project) {
         res.end(JSON.stringify(await (req.method === "GET" ? home.projects() : home.create(input))));

@@ -8,6 +8,7 @@ import { z, ZodError } from 'zod'
 import { keeping, register } from './catalog.ts'
 import { digest, ensure, Fault, hash, nameOf, objectOf, type Files, type Store, type Tx } from './db.ts'
 import { firstSave, readDocument, type Doc } from './editor.ts'
+import { openJson } from './json.ts'
 import { insertProject, projectInput } from './projects.ts'
 import { checkRights, rights, termsOf } from './rights.ts'
 import { checkGlb, MODEL_LIMIT, takeFile } from './uploads.ts'
@@ -27,6 +28,8 @@ const form = z.strictObject({
 export type Contents = z.infer<typeof form>
 export const contents = form
   .refine((c) => new Set(c.models.map((m) => m.id)).size === c.models.length, { path: ['models'], message: 'Two models have the same id' })
+  .refine((c) => c.models.every(({ rights: r }) => r.scope !== 'redistributable' || (r.author && r.licence)), { path: ['models'], message: 'A model that may be shared needs its maker and its licence' })
+  .refine((c) => !JSON.stringify(c).includes('\\u0000'), { message: 'A name holds a NUL, which the store does not keep' })
   .refine((c) => filesOf(c).size === new Set([c.document, ...c.models].map((f) => f.hash + f.bytes)).size, { path: ['models'], message: 'One file has two sizes' })
 export function readContents(input: unknown): Contents {
   // A later form is no mistake of the caller's: this Studio is the older one.
@@ -55,7 +58,7 @@ export async function missing(files: Files, project: string, c: Contents) {
 function read(json: Buffer, c: Contents): Doc {
   let doc: Doc
   try {
-    doc = readDocument(JSON.parse(json.toString()))
+    doc = readDocument(openJson(json))
   } catch (e) {
     if (e instanceof ZodError || e instanceof SyntaxError || e instanceof Fault) throw new Fault('DELIVERY_NEWER')
     throw e

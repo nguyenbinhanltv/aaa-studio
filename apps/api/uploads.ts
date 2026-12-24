@@ -7,9 +7,12 @@ import { mkdtemp, open, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ensure, ensureRoom, objectOf, type Files } from './db.ts'
+import { openJson } from './json.ts'
 
 /** The largest model a project takes: a hosted Studio's largest call (plans.ts), and Cloudflare, before it, ends at 100. */
 export const MODEL_LIMIT = 90e6
+/** The largest description in it. Pictures and shapes stand behind it; the largest here has half a megabyte. */
+const HEAD_LIMIT = 16e6
 
 /** Refuses what is no GLB or VRM with everything in it. `read` gives a part of the file, which has `size` bytes; the answer
  *  is its JSON. */
@@ -22,9 +25,10 @@ export async function checkGlb(size: number, read: (start: number, length: numbe
     head.toString('ascii', 0, 4) === 'glTF' && head.readUInt32LE(4) === 2 && head.readUInt32LE(8) === size && head.toString('ascii', 16, 20) === 'JSON' && json <= size - 20,
     'INVALID_GLB',
   )
-  const doc = JSON.parse((await read(20, json)).toString())
+  ensure(json <= HEAD_LIMIT, 'JSON_LIMIT')
+  const doc = openJson(await read(20, json)) as Record<string, any> | null
   ensure(doc?.asset?.version === '2.0' && Array.isArray(doc.scenes), 'INVALID_GLB')
-  for (const group of [doc.buffers, doc.images]) ensure(group === undefined || (Array.isArray(group) && group.every((e) => !e.uri)), 'EXTERNAL_URI')
+  for (const group of [doc.buffers, doc.images]) ensure(group === undefined || (Array.isArray(group) && group.every((e) => !e?.uri)), 'EXTERNAL_URI')
   return doc
 }
 

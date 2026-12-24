@@ -2,8 +2,6 @@
 // and for a program that may edit those of changes.ts. Who calls, and what they may, was decided before
 // (apps/host/programs.ts, apps/api/remote.ts). It keeps no session: every request is answered by a server of its own.
 import { createMcpHandler } from '@modelcontextprotocol/server'
-import { ZodError } from 'zod'
-import { Fault } from '../api/db.ts'
 import { failureOf } from '../api/faults.ts'
 import { REMOTE, type Closed, type Remote, type RemoteName } from '../api/remote.ts'
 import { isBytes } from '../api/routes/index.ts'
@@ -60,8 +58,9 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
     try {
       return await work()
     } catch (e) {
-      const no = (e instanceof Fault || e instanceof ZodError || (e as Error).message === 'NOT_FOUND') && failureOf(e)
-      throw no ? new Refused(`${no.message} ${no.hint} (${no.code})`) : e
+      // What the store has a word for, a busy one too. Broken JSON is ours: nothing a tool gets is sent on as text.
+      const no = e instanceof SyntaxError ? undefined : failureOf(e)
+      throw no && no.code !== 'INTERNAL' ? new Refused(`${no.message} ${no.hint} (${no.code})`) : e
     }
   }
   const ask = async (name: RowName, params: Record<string, string>, query = {}, body?: unknown) => {

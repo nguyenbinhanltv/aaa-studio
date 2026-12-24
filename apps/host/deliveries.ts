@@ -19,6 +19,7 @@ import type { SignIn } from '../api/signin.ts'
 import type { Receiving } from '../mcp/receive.ts'
 import { api } from '../../tools/vite-home'
 import { arrivingPage, type Around } from './pages'
+import { signature } from './sharing'
 
 export interface Kit {
   sign: SignIn
@@ -57,19 +58,18 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     within(plan, was, { ...was, projects: was.projects + 1, bytes: was.bytes + bytes })
   }
   async function roomFor(person: Person, list: Contents) {
-    const { bytesOf, filesOf } = await rules(), bytes = bytesOf(list), most = planOf(person.plan)?.file
-    if (most && [...filesOf(list).values()].some((f) => f.bytes > most)) throw Error('PLAN_FILE')
+    const bytes = (await rules()).bytesOf(list)
     await room(person, bytes)
     if (!today(person, bytes)) throw Error('PLAN_TODAY')
   }
   const left = async (d: Delivery) => (await rules()).missing(home(d.account).store.files, d.project, d.list!)
   const place = (d: Delivery) => `${origin}/studio?project=${d.project}`
 
-  /** What a call with the ticket is told. The address of the account is for the question on the person's computer: a name
-   *  anybody can take, an address Google or GitHub has checked. */
+  /** What a call with the ticket is told. The Studio that sends has to know whose account this is: by its id, and in words the
+   *  person knows. The whole address is told to no program. */
   async function told(d: Delivery, { id, name, email }: Person) {
     return {
-      delivery: d.id, state: d.state, name: d.name, until: d.until, page: pageOf(d.id), account: { id, name, email },
+      delivery: d.id, state: d.state, name: d.name, until: d.until, page: pageOf(d.id), account: { id, name, email: email.replace(/^(.).*(?=@)/, '$1…') },
       ...(d.state === 'agreed' && { missing: await left(d) }),
       ...(d.state === 'done' && { project: d.project, revision: d.revision, open: place(d) }),
     }
@@ -93,7 +93,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       // How large it is has to be said, and it comes as it is: what grows when it is unpacked could not be counted.
       if (req.headers['transfer-encoding'] || req.headers['content-encoding']) return no(res, 'BODY_LIMIT')
       if (file) await take(d, person, file, req, res)
-      else if (finish) await end(d)
+      else if (finish) await end(d.account, now)
       else await list(d, person, req)
       const then = await now()
       if (!then) return no(res, 'TICKET_REFUSED', { 'WWW-Authenticate': 'Bearer' })
@@ -119,15 +119,23 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     if (full) throw Error(full)
     // One that the person stops while a file comes keeps what came until the night, which takes it away.
     await takeListed(home(d.account).store.files, d.project, d.list!, hash, req, req.headers['content-length'])
-    await deliveries.seen(d.id)
   }
-  async function end(d: Delivery) {
-    if (d.state === 'done') return
-    if (d.state === 'ended') throw Error('DELIVERY_OVER')
-    if (d.state !== 'agreed') throw Error('DELIVERY_WAITS')
-    if ((await left(d)).length) throw Error('DELIVERY_FILES')
-    const { putInPlace } = await rules(), { endOf } = await states()
-    await putInPlace(home(d.account).store, { project: d.project, name: d.name, contents: d.list!, by: d.program, delivery: d.id }, endOf(d))
+  let turns: import('../api/db.ts').Turns | undefined
+  /** One at a time for an account: each has the whole document in memory while it waits for the store. */
+  async function end(account: string, now: () => Promise<{ d: Delivery } | undefined>) {
+    const { Turns } = (await api('db.ts')) as typeof import('../api/db.ts'), { putInPlace } = await rules(), { endOf } = await states()
+    const { freeName } = (await api('changing.ts')) as typeof import('../api/changing.ts')
+    turns ??= new Turns()
+    await turns.take(account, async () => {
+      const d = (await now())?.d
+      if (!d || d.state === 'done') return // the one before made it, or nobody may any more: the answer says which
+      if (d.state === 'ended') throw Error('DELIVERY_OVER')
+      if (d.state !== 'agreed') throw Error('DELIVERY_WAITS')
+      if ((await left(d)).length) throw Error('DELIVERY_FILES')
+      // The name was free when the delivery began; the files are here, and are not sent again for a name.
+      const { store } = home(account), name = await freeName(store, d.name)
+      await putInPlace(store, { project: d.project, name, contents: d.list!, by: d.program, delivery: d.id }, endOf({ ...d, name }))
+    })
   }
 
   /** The person's side. A delivery that is not theirs is not there. */
@@ -155,12 +163,12 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
         const { store } = home(person.id), { ensureNew } = (await api('changing.ts')) as typeof import('../api/changing.ts')
         await ensureNew(store, name)
         await room(person, 0)
-        const { ticket, delivery } = await deliveries.open(person.id, program, name)
+        const { ticket, delivery } = await deliveries.open(person.id, { name: signature(program.name, 'A program'), consent: program.consent }, name)
         return { ...(await said(delivery)), ticket }
       },
       async look(id) {
         const d = await deliveries.of(person.id, id)
-        if (!d) throw Error('NOT_FOUND')
+        if (!d) throw Error('DELIVERY_GONE')
         return said(d)
       },
     }

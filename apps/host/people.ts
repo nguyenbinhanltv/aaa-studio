@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { setTimeout as wait } from 'node:timers/promises'
 import type { Account } from '../api/account.ts'
 import type { Home } from '../api/home.ts'
 import type { Person } from '../api/people.ts'
@@ -204,11 +205,17 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     refuse(res, 'BAD_INPUT')
   }
 
-  /** What a person asked for who left. A night does it again, should the server stop in the middle. */
+  /** What a person asked for who left. A night does it again, should the server stop in the middle. A file that was on its way
+   *  at that moment is let come to its end, and then goes too: nothing new is taken for an account that is being left. */
   async function erase(id: string) {
     try {
-      const { eraseAccount } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
+      const { eraseAccount } = await load<typeof import('../api/tidy.ts')>('tidy.ts'), late = arriving.has(id)
       await eraseAccount(home(id))
+      if (late) {
+        while (arriving.has(id)) await wait(1000, undefined, { ref: false })
+        await wait(5000, undefined, { ref: false }) // one whose sender hung up may still be on its way to the file store
+        await eraseAccount(home(id))
+      }
       await people.forget(id)
       say('an account was deleted')
     } catch (e) {

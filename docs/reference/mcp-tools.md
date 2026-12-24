@@ -725,11 +725,11 @@ It is offered there alone, to a program that may edit and was given all projects
 
 ### receive_project
 
-Opens a place in the user's account online for one new project from the Studio on their computer, when the user asks to send, upload or bring a project online. It answers with a ticket for that Studio, and with a page on which the user reads what comes and says yes. With "delivery" it only says how that one stands.
+Opens a place in the user's account online for one new project from the Studio on their computer, when the user asks to send, upload or bring a project online. It answers with a ticket for that Studio, and with a page on which the user reads what comes and says yes. With "delivery" it only says how that one stands. A new "name" ends the one you opened before, unless the user has said yes to it: then finish that one first.
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `name` | string | What the project will be called online. No project there may have the name yet. |
+| `name` | string | What the project will be called online. No project there may have the name yet; one that takes it meanwhile gives this one a number. |
 | `delivery` | string | One that was opened before: only say how it stands. |
 
 For example `{"name":"Night duel"}`.
@@ -740,7 +740,7 @@ Answers: `delivery`, `state`, `name`, `account`, `until`, `page`, `ticket`, `mis
 - `account`: Whose account it goes to.
 - `until`: When it ends if nothing more comes.
 - `page`: Where the user reads what comes, and says yes or no.
-- `ticket`: Shown once. It opens this one delivery and reads nothing.
+- `ticket`: Shown once. With it a Studio brings this one delivery, and sees whose account it goes to. It opens nothing else.
 - `missing`: Files that are still to come.
 - `project`: The id of the new project.
 - `open`: The link that opens it.

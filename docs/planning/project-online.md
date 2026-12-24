@@ -105,7 +105,7 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 2. **A yes is to one list.** When another list comes while they read, the old page says so and agrees to nothing.
 3. **This computer sends to one account.** A ticket could come from somebody else's account, planted in a note or a shared project. The yes on the site would then be that other person's, and the files would go to them. So this computer has to know which account is its user's, from the user and not from a program. AX14 decides how: a command the user types once, or their browser on this computer coming back from the page with a one-time word, as at a sign-in. A ticket for another account is refused before the list goes.
 4. **The address is not the agent's.** The tool sends to the site this copy is connected with. It takes no address, and a ticket holds none.
-5. **A ticket** is a random number of which the server keeps only the fingerprint. It is for one account, one program and one project, only for the files on the list the user saw, and never for reading. It ends an hour after the last file that came, at the latest after a day, and with the program's connection.
+5. **A ticket** is a random number of which the server keeps only the fingerprint. It is for one account, one program and one project, and only for the files on the list the user saw. All it tells is how that delivery stands and whose account it goes to: the id, the name and a shortened address. It waits an hour for a list and for the yes; from the yes on it has a day, so the computer may sleep in between. It also ends with the program's connection.
 6. **The server believes nothing.** The list has a form of its own with limits; every file is counted, hashed and checked as one that is added in the browser; a "may be shared" needs a maker and a licence again. No row and no name of a file is taken from outside.
 7. **The three yeses stay** on the server: this program may edit, the account has Premium, and a project that exists is open to agents. A new project needs a program that was given all projects, and is closed to agents afterwards unless the user ticks it in the question.
 8. **Models marked Only here** stay so online: a link shows them only when the user ticks that, as today.
@@ -122,7 +122,7 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 | `apps/host/pages.ts` | The page where the user says yes, and the delivery under way on **Programs and keys**, to be stopped there |
 | `apps/mcp` | One module for each tool; the question; `save_preset` |
 | Local API | Sending runs here, since it holds the store. It stays awake while files are on their way |
-| Night's work on the server | Deliveries that came to nothing, with every file of theirs; the list of contents after 30 days |
+| Night's work on the server | Deliveries that came to nothing, and their files, which are deleted as any other file is; the list of contents after 30 days |
 
 **Limits:** one file 90 MB (Free 25 MB), storage, projects and characters by the plan, twice the storage on one day, 100 models. They are asked before the first byte goes. Files of a delivery do not count as calls of the day; the tools' calls do.
 
@@ -185,7 +185,7 @@ From an empty folder, with both connections, in Vietnamese and English. A senten
 
 A folder's settings can hold such a hook, so a question in the program cannot be the yes. The site's page is, each time.
 
-**What is there.** The tool `receive_project` on the server, the table `people.deliveries`, the door under `/api/v1/deliveries/`, the page `/arriving/…`, the night's work. A delivery is open, listed, agreed, done or ended. One account has one under way; the program that opened it can begin again, another one is told to wait.
+**What is there.** The tool `receive_project` on the server, the table `people.deliveries`, the door under `/api/v1/deliveries/`, the page `/arriving/…`, the night's work. A delivery is open, listed, agreed, done or ended. One account has one under way; the program that opened it can begin again until the person has said yes; after that, and for another program, it says to wait.
 
 **Where it differs from what was planned:**
 
@@ -193,7 +193,16 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - The document travels as a file of the delivery, not inside the list, and it must name the same models under the same names as the list the person read.
 - The document as it arrived stays beside the project's files, for the comparison of AX15.
 - A new project is always closed to agents. The tick for it on the page waits until somebody misses it.
-- `tests/hosted-deliveries.mjs` compares the document, the labels, the rights and the SHA-256 of each file with what was sent, on both stores. The comparison of `move.ts` cannot be used: it is for a store moved as it is, with its own ids and times.
+- `apps/api/tests/delivery.test.ts` compares the document, the labels, the rights and the SHA-256 of each file with what was sent, on both stores; `tests/hosted-deliveries.mjs` plays the whole way on a server. The comparison of `move.ts` cannot be used: it is for a store moved as it is, with its own ids and times.
+
+**What a review of it changed** (four readers and two who tried to refute them; each finding held):
+
+- A file of 30 MB that is nothing but tiny objects would have ended the server for everybody. `apps/api/json.ts` counts a text's pieces before it is opened, for a delivery, for every model and for every save.
+- The end of a delivery runs one at a time for an account, and the tickets use the connections of the programs, not those of the sign-in.
+- What the store would refuse in the end, such as a model to be shared without its maker, is refused with the list, before anybody is asked.
+- When the name is taken meanwhile, the project gets a number after it. Nothing is sent again for that.
+- When an account is deleted while a file is on its way, that file goes too, whichever way it came.
+- An agent cannot end a delivery the person has said yes to by opening another.
 
 ## Left out
 

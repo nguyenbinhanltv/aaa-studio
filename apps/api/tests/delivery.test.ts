@@ -9,10 +9,12 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { bytesOf, DOCUMENT_LIMIT, filesOf, missing, putInPlace, readContents, takeListed, type Contents } from '../delivery.ts'
 import { hash, objectOf, type Store } from '../db.ts'
+import { DEPTH, openJson, PIECES } from '../json.ts'
 import { editor } from '../editor.ts'
 import { register } from '../catalog.ts'
-import { ensureNew } from '../changing.ts'
+import { ensureNew, freeName } from '../changing.ts'
 import { newProjectId } from '../projects.ts'
+import { takeModel } from '../uploads.ts'
 import { open, whole } from './kept.ts'
 
 const glb = (doc: object) => {
@@ -23,6 +25,7 @@ const glb = (doc: object) => {
 }
 const of = (name: string, more = {}) => ({ bytes: glb({ nodes: [{ name }] }), rights: { scope: 'private' as const, author: '', source: '', licence: '' }, label: name, id: 'local-' + randomUUID(), ...more })
 type Model = ReturnType<typeof of>
+const whole_ = async function* (b: Buffer) { yield b }
 const parts = async function* (b: Buffer) { for (let i = 0; i < b.length; i += 7) yield b.subarray(i, i + 7) }
 
 /** What a Studio on another computer would send. */
@@ -82,6 +85,20 @@ test('three models and the document arrive, and are what was sent', () => on(asy
   assert.partialDeepStrictEqual(typeof said.metadata === 'string' ? JSON.parse(said.metadata as string) : said.metadata, { action: 'deliver', by: 'Claude Code', delivery: 'd-1' })
   await assert.rejects(ensureNew(s, ' bến cảng '), code('NAME_TAKEN'))
   await ensureNew(s, 'Bến khác')
+  // Who made each, and what it may be used for, came along with it.
+  const kept = await s.all("select asset,scope,proof from rights where project=? and asset like 'local-%'", project)
+  assert.deepEqual(kept.map((r) => [r.asset, r.scope, r.proof]).sort(), it.list.models.map((m) => [m.id, m.rights.scope, m.rights.scope === 'private' ? 'Local workspace only' : 'CC BY; Lan; https://example.com']).sort())
+  assert.deepEqual(it.list.models.map((m) => now.modelRights[m.id]), it.list.models.map((m) => ({ ...m.rights, forbids: false })))
+  // Another one by that name gets a number, however long the name is.
+  assert.deepEqual([await freeName(s, 'Bến khác'), await freeName(s, 'BẾN cảng ')], ['Bến khác', 'BẾN cảng  2'])
+  for (const name of ['Bến cảng 2', 'x'.repeat(80), 'x'.repeat(74) + '😀xxxx']) {
+    const more = packed([]), id = newProjectId()
+    await sendAll(s, id, more)
+    await place(s, id, more.list, never, name)
+  }
+  assert.equal(await freeName(s, 'Bến cảng'), 'Bến cảng 3')
+  assert.equal(await freeName(s, 'x'.repeat(80)), 'x'.repeat(75) + ' 2')
+  assert.equal(await freeName(s, 'x'.repeat(74) + '😀xxxx'), 'x'.repeat(74) + ' 2') // no half of a character
 }))
 
 test('all of it or nothing: a failure at the end leaves no project, and the same again makes it once', () => on(async (s) => {
@@ -93,6 +110,11 @@ test('all of it or nothing: a failure at the end leaves no project, and the same
   assert.equal(await s.get('select 1 from projects where id=?', project), undefined)
   await place(s, project, it.list)
   await assert.rejects(place(s, project, it.list), code('PROJECT_CONFLICT'))
+  // A file that is not there: no row says that it is.
+  const there = newProjectId(), half = packed([of('Khiên hai')])
+  await takeListed(s.files, there, half.list, half.list.document.hash, parts(half.document))
+  await assert.rejects(place(s, there, half.list), code('MISSING_ARTIFACT'))
+  for (const t of ['projects', 'asset_versions', 'version_files', 'blobs']) assert.equal(await s.get(`select 1 from ${t} where ${t === 'projects' ? 'id' : 'project'}=?`, there), undefined, t)
 }))
 
 test('a file is what the list says of it, or it is not kept', () => on(async (s) => {
@@ -113,9 +135,6 @@ test('a file is what the list says of it, or it is not kept', () => on(async (s)
     const bad = packed([of('Mẫu', { bytes, rights })])
     await assert.rejects(takeListed(s.files, project, bad.list, hash(bytes), parts(bytes), String(bytes.length)), code(says))
   }
-  const nobody = packed([of('Mẫu', { rights: { ...free, author: '' } })]), there = newProjectId()
-  await sendAll(s, there, nobody)
-  await assert.rejects(place(s, there, nobody.list), code('RIGHTS_INCOMPLETE'))
 }))
 
 test('the document names the models of the list, and is one this Studio can read', () => on(async (s) => {
@@ -129,6 +148,30 @@ test('the document names the models of the list, and is one this Studio can read
   await send(packed([m]))
 }))
 
+test('what would fill the memory is refused before it is opened', () => on(async (s) => {
+  const project = newProjectId(), many = (n: number) => Array(n).fill({})
+  const text = (v: unknown) => Buffer.from(JSON.stringify(v))
+  assert.deepEqual(openJson(text({ a: ['{[,"\\', 1, { b: null }] })), { a: ['{[,"\\', 1, { b: null }] })
+  assert.equal((openJson(text(many(PIECES - 1))) as unknown[]).length, PIECES - 1)
+  assert.throws(() => openJson(text(many(PIECES))), /^Error: JSON_LIMIT$/)
+  assert.throws(() => openJson(Buffer.from('[' + '1,'.repeat(4_000_001) + '1]')), /^Error: JSON_LIMIT$/)
+  const nested = (n: number) => Buffer.from('['.repeat(n) + ']'.repeat(n))
+  openJson(nested(DEPTH))
+  assert.throws(() => openJson(nested(DEPTH + 1)), /^Error: JSON_LIMIT$/)
+  for (const broken of ['', '{', '"', '"\\', ']]]', '{"a":}']) assert.throws(() => openJson(Buffer.from(broken)), SyntaxError)
+  // On every way in: a model somebody adds, a model and the document of a delivery.
+  for (const bomb of [glb({ extras: many(PIECES) }), glb({ extras: JSON.parse(nested(DEPTH).toString()) })]) {
+    await assert.rejects(takeModel(s.files, project, whole_(bomb)), code('JSON_LIMIT'))
+    const it = packed([of('Mẫu', { bytes: bomb })])
+    await assert.rejects(takeListed(s.files, project, it.list, hash(bomb), whole_(bomb)), code('JSON_LIMIT'))
+  }
+  await assert.rejects(takeModel(s.files, project, whole_(glb({ extras: 'x'.repeat(16e6) }))), code('JSON_LIMIT'))
+  await assert.rejects(takeModel(s.files, project, whole_(glb({ buffers: [null], scenes: 1 }))), code('INVALID_GLB'))
+  const wide = packed([], (d) => ({ ...d, extensions: Object.fromEntries(Array.from({ length: 4 }, (_, i) => ['t' + i, { version: 1, data: many(160_000) }])) }))
+  await assert.rejects(takeListed(s.files, project, wide.list, hash(wide.document), whole_(wide.document)), code('JSON_LIMIT'))
+  assert.deepEqual(await s.files.list('projects/' + project), [])
+}))
+
 test('the list has a form of its own', () => {
   const m = of('Rìu'), { list } = packed([m]), one = list.models[0]
   const no = (input: unknown, says = 'ZodError') => assert.throws(() => readContents(input), (e: Error) => why(e) === says, JSON.stringify(input)?.slice(0, 90))
@@ -136,6 +179,11 @@ test('the list has a form of its own', () => {
   for (const bad of [null, [], 'x', {}, { ...list, path: '../x' }, { ...list, name: '' }, { ...list, name: 'x'.repeat(81) }]) no(bad)
   for (const bad of [{ id: 'hiyuki' }, { id: '../x' }, { hash: 'x' }, { bytes: 0 }, { bytes: 1.5 }, { bytes: 1e12 }, { label: '' }, { file: 'x' }, { rights: { ...one.rights, scope: 'public' } }]) no({ ...list, models: [{ ...one, ...bad }] })
   no({ ...list, document: { ...list.document, bytes: DOCUMENT_LIMIT + 1 } })
+  // What the store would refuse in the end is refused before anybody is asked.
+  const free = { scope: 'redistributable', author: 'Mai', source: '', licence: 'CC0' }
+  readContents({ ...list, models: [{ ...one, rights: free }] })
+  for (const less of [{ author: '' }, { licence: ' ' }, { author: 'Ma\0i' }]) no({ ...list, models: [{ ...one, rights: { ...free, ...less } }] })
+  no({ ...list, models: [{ ...one, label: 'R\0u' }] })
   no({ ...list, models: [one, one] })
   no({ ...list, models: [one, { ...one, id: 'local-' + randomUUID(), bytes: one.bytes + 1 }] }) // one file of two sizes
   no({ ...list, models: Array.from({ length: 101 }, () => ({ ...one, id: 'local-' + randomUUID() })) })
