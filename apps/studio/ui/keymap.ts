@@ -105,6 +105,9 @@ const ownKeys = (e: KeyboardEvent) =>
 export function keymap(opts: {
   /** Rows the arrows move between (a tree, a clip list, a tab row). */
   lists: string;
+  /** Hears every key before the commands, whatever is open; true: it took the key (Esc stops an agent at work,
+   *  apps/studio/agent/state.ts). */
+  first(e: KeyboardEvent): boolean;
   /** A card is open (the guide, a note): only `dialog` commands run. */
   dialog(): boolean;
   /** A native modal of its own is open (the dev skill viewer): every key stays with it, no command runs. */
@@ -132,6 +135,11 @@ export function keymap(opts: {
   addEventListener(
     "keydown",
     (e) => {
+      if (opts.first(e)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (opts.modal?.()) {
         e.stopImmediatePropagation();
         return;

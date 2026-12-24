@@ -2,6 +2,7 @@ import { int, num, when, t, tn } from '../lang'
 import type { Project } from '../../../packages/project-api'
 import { badge, emptyState } from '../ui/bits'
 import { button } from '../ui/button'
+import { commands } from '../ui/commands'
 import { dialog } from '../ui/dialog'
 import { h } from '../ui/dom'
 import { field, input, searchField, textarea } from '../ui/field'
@@ -9,8 +10,10 @@ import { finds, fold } from '../ui/find'
 import { icon, type IconName } from '../ui/icons'
 import { select } from '../ui/select'
 import { slider } from '../ui/slider'
+import { effect } from '../ui/store'
 import { tabs } from '../ui/tabs'
 import { switchControl } from '../ui/toggle'
+import { openToAgents } from '../agent/state'
 import { changeLines, undoWords } from './agents'
 import { localProjects, resources } from './installed'
 import { KEPT, projectLink } from './links'
@@ -183,6 +186,13 @@ export async function openProject(inStudio: boolean) {
   const sounds = h('div', { class: 'flex flex-col gap-2', hidden: !Object.keys(catalog.cues).length }, field({ label: t('Project sound'), control: slot.select }).root, h('div', { class: 'flex items-center gap-2' }, gain.root, level))
   const preset = h('p', { class: 'm-0 text-xs text-dim', ...data('preset') })
   const letAgents = switchControl({ label: t('Agents may edit this project'), attrs: data('agentsMay'), onChange: (on) => void agents(on ? 'edit' : 'look') })
+  // One window, not the project: the press opens this one to agents, and a reload closes it (apps/studio/mount/agent.ts).
+  const thisWindow = switchControl({
+    label: t('Let an agent use this window'),
+    attrs: { ...data('agentsWindow'), 'aria-describedby': 'agents-window-words' },
+    onChange: (on) => void commands.run('agent.window', on).then(() => thisWindow.set(openToAgents.peek())),
+  })
+  effect(() => thisWindow.set(openToAgents()))
   const agentSets = h('ul', { class: 'm-0 flex list-none flex-col gap-2 p-0 empty:hidden', 'aria-label': t('What agents changed'), ...data('agentsChanges') })
   const agentWords = h('p', { class: 'm-0 text-xs text-dim' })
   const agentPart = h(
@@ -191,6 +201,12 @@ export async function openProject(inStudio: boolean) {
     h('div', { class: 'flex items-center gap-2 text-sm' }, h('span', { class: 'flex-1 font-semibold text-fg' }, t('Agents')), h('span', { class: 'text-xs text-dim', 'aria-hidden': 'true' }, t('May edit')), letAgents.root),
     agentWords,
     agentSets,
+    h(
+      'div',
+      { class: 'flex flex-col gap-1', hidden: !commands.has('agent.window') },
+      h('div', { class: 'flex items-center gap-2 text-sm' }, h('span', { class: 'flex-1 text-fg', 'aria-hidden': 'true' }, t('Let an agent use this window')), thisWindow.root),
+      h('p', { id: 'agents-window-words', class: 'm-0 text-xs text-dim' }, t('It opens items, runs commands and takes pictures here, without sound. Press Esc to stop it.')),
+    ),
   )
   // Whom the person lets in is on a page of the hosted Studio (apps/host/sharing.ts), as their account is.
   const sharing = h(

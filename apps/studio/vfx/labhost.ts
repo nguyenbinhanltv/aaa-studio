@@ -44,6 +44,9 @@ const roomCommand = (cmd: string, title: string) => {
   if (!commands.has(cmd)) commands.add({ id: cmd, title, group: t("Rooms"), enabled: () => roomRuns.has(cmd) || roomValues.has(cmd), run: (l) => roomRun(cmd, l) });
 };
 
+/** What a room's command takes now: the words on its buttons, or nothing listed for a field (apps/studio/agent/act.ts). */
+export const roomChoices = (cmd: string) => [...(roomRuns.get(cmd)?.keys() ?? [])].map((takes) => ({ takes, is: takes }));
+
 /** Save `data` as a file called `name` (a room's JSON or PNG export). */
 export function download(name: string, data: Blob) {
   const a = h("a", { download: name, href: URL.createObjectURL(data) });
