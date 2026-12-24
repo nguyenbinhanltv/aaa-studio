@@ -160,7 +160,7 @@ run node tools/test/projects.mjs # per installed project: manifest, catalog, pro
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
-run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes)
+run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes); then every example of the API's pages
 run npm --prefix apps test # the store's rules, its backups, saves at the same moment, the API's lists, what agents change and undo, its stream of saves, its refusals, the user's notes, the table of routes
 run node tests/server-store.mjs # the same rules on PostgreSQL and SeaweedFS, two accounts, two servers at once; needs Docker
 run node tests/hosted-store.mjs # the hosted Studio on both: an old store moved to an account, the same answers from two servers; needs Docker
@@ -168,7 +168,7 @@ q node tests/hosted-accounts.mjs # people sign in there by invitation: two accou
 q node tests/hosted-programs.mjs # their programs: keys for the API, OAuth and the tools for agents, what a forger tries; needs Docker
 q node tests/hosted-payment.mjs # Premium paid through payOS (a stand-in): too little, twice, too late, given back, forged; needs Docker
 q node tests/hosted-sharing.mjs # a project shared there: a link to look, people who edit together, and everybody else at every address; needs Docker
-run node tools/studio/api-doc.mjs # docs/reference/http-api.md says what that table does
+run node tools/studio/api-doc.mjs # docs/reference/http-api.md and the pages beside it say what that table does
 run node tests/mcp.mjs # the MCP server as an agent's program sees it: tools, answers, notes, private models, the API it starts, a clone without packages
 run node tools/studio/mcp-doc.mjs # docs/reference/mcp-tools.md says what its tools are
 q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a build with a wrong package stops
