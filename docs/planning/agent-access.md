@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md).** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md). [AX8 to AX12](#next-one-sentence-is-enough) are proposed and wait for the user's approval.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -118,6 +118,80 @@ Each round is one pull request with its own tests, and is useful alone.
 - **One call at a time,** 50 seconds at most, since Codex waits a minute.
 - **A picture of a private model** is never sent, also when the user has it on the stage of a window that is open.
 - **Five tools,** which makes 28: more than the plan's 25, by the three of AX4 and AX5.
+
+## Next: one sentence is enough
+
+Asked for on 2026-12-24: the documents, the MCP and the API should make the work easy for an agent, and asking one should be simple. The tools exist; what is left is getting to them, finding the way in them, and reading less.
+
+### What was measured
+
+On 2026-12-24, on `main` at `85e6c50c`, with fresh agents (Claude Code 2.1.332; Codex 0.171 with a small model), a store of their own, an empty folder and requests in Vietnamese. Each was run once, on macOS.
+
+| Request | Claude Code | Codex |
+|---|---|---|
+| Length and hit of a move, and a picture of that frame. **Not connected**, only told the folder and the address | 6 calls, 39 KB read. The numbers were right; no picture, its command waited for an approval | 2 calls. No answer: it tried to steer the desktop's browser |
+| The same, **connected**, begun with "Use AAA Studio:" | 6 calls, 13 KB. Right, with the picture | 5 calls, 75 KB. Right, with the picture |
+| Place an effect at frame 20, one sound to 80%, which notes wait. Connected | 12 calls. All right | 14 calls, 105 KB. The level and the frame are right; it halved the effect's size unasked. Four calls were refused for the name or shape of an argument |
+| A picture from behind on a dark ground, then undo the last change. Connected | 7 calls, 14 KB. Right; it said that no argument chooses the ground | 6 calls, 36 KB. Undone. **The picture was the usual view from the side, and it told the user that it was from behind** |
+
+So the wording is not the difficulty. **With the connection, one plain sentence was enough; without it, the folder and the address were not.** The rest is cost and stumbling:
+
+- **The list of the 28 tools is 83 KB,** 47 KB of it the answer formats. Codex takes in the first 512 characters of the instructions before anything else; ours stop there in the middle of a list of tool names.
+- **HIYUKI alone is an answer of 17.5 KB,** nearly all of it 125 clips; the agents' page is 16.5 KB and Codex reads it whole each time. Codex's record holds every answer twice, as text and as structure; whether its model reads both is not known.
+- **A clip is `HYK_H1`, and people say "H1".** `describe_item` refuses it and sends the agent to `find`.
+- **An argument the tool does not know is dropped without a word.** Codex asked `take_picture` for `view: "back"` and a `background`; the tool takes `camera`, and has nothing for the ground. All 28 tools are like this. It is the one fault here that makes an agent say something untrue.
+- **A missing argument is answered in the checker's words** ("expected string, received undefined"), without the right name.
+- **A search does not say which effects can be placed.**
+- **53 documents are offered,** plans and research among them. None is a skill for using the Studio: the 13 skills make content or change the interface.
+- **The API's description is 370 KB in one piece** (75 KB on the server), and its page 156 KB.
+- **From earlier trials:** an effect at its made size can be far too big for a character; nothing hides one effect to see what it costs; Codex's sandbox may refuse Chrome, and then there is no picture.
+
+### Which Studio
+
+Both, by name. The page for people is [Asking an agent to work in the Studio](../studio/ask-an-agent.md); it works today.
+
+- **On this computer** (`aaa-studio`) is the usual one: all 28 tools, pictures and the open window, no sign-in.
+- **On the server** (`aaa-studio-online`) is for friends, another computer and being away. It has no pictures and no window, since drawing needs a browser with a graphics card beside the site. It gives links instead.
+- **The stores are separate and are not kept in step.** An agent with both connected says in its answer which one it changed. It never repeats a change in the other unasked.
+
+### Rounds
+
+| Round | Contents | Done when |
+|---|---|---|
+| **AX8 · Connect once** | One command, a `connect` script beside the others in `tools/studio`, that connects Claude Code and Codex on this computer for every folder with their own `mcp add`. It shows what it will write, asks the server one question to see that it answers, and prints the sentence to say; `--online` for the site, `--remove` to take it back. A skill **use-aaa-studio**: when to use it, which Studio, what is never an agent's; its name says the job, because Codex lists only names from 0.176 on. The same skill with the online connection as an installable package for Claude Code and Codex, so a friend needs no repository. A page `/agents` on the site, open to everybody and without any project's data, with the address, the commands and what to say | From an empty folder, on macOS and Windows, one command and one sentence give an answer in both programs; `--remove` leaves the settings as they were |
+| **AX9 · Ask from the Studio** | A command **Ask an agent** in Ctrl+K, on an item, a clip, an effect and a note. One field: what should it do? The Studio adds the place by itself (project, item, clip, frame, effect or note, and the link), shows the whole text and copies it, in the user's language; a hosted Studio writes "AAA Studio online". Examples that fit the place. The part **Agents** of the panel **Assets** says how to connect. The workshop's **Copy the request** uses the same window | A text copied at frame 20 of a move is done by a fresh agent without a question back; a private model is named by its id only; keyboard, both languages and both looks pass the gate |
+| **AX10 · Shorter, forgiving tools** | The first 512 characters of the instructions stand alone. `studio_start` says which Studio this is, what is switched on, how many notes wait, and what the open window shows, so that "here" has a meaning. `describe_item` begins with the groups of clips and takes a clip by the name people use, or offers the ones that fit. **First of all, an argument the tool does not know is refused**, with the right name and an example, and so is a missing one. A picture says in words from where it was taken, and `take_picture` takes the stage's ground and light. `find` marks what can be placed. `place_effect` says the effect's size beside the character's. `window_cost` measures with and without one effect in one call. Only the pages for using the Studio are offered as documents | The list of tools is at most 50 KB and the first answer about any item at most 4 KB; the third and fourth requests above have no refused call in either program, and a test calls every tool with an unknown argument; no tool more than today's 28 |
+| **AX11 · Documents and API in small pieces** | The agents' page becomes a start of at most 5 KB and one short page for each kind of work, and `read_page` takes a heading. The API's reference becomes one page for each group behind a first page that says which call does what, each with a call that runs. The description (OpenAPI) comes by group as well. The API answers a wrong field as the tools do, from the same code | A fresh agent does T1 to T6 with at most 30 KB of documents read; a script written from the API's first page and one group works the first time; the gate runs every example |
+| **AX12 · A picture without preparation, and the trial** | `take_picture` starts a hidden, silent Studio itself when none runs, and ends it. When the sandbox refuses a browser, the answer says so and gives the link. Then the whole trial on both computers | The ten sentences below, in both programs, on macOS and Windows |
+
+**Order.** AX8 to AX11 can run side by side, each in its own session, because each owns its files: AX8 the skill, the `connect` script, the package and the site's page; AX9 `apps/studio`; AX10 `apps/mcp`; AX11 `docs/studio/agents.md`, `docs/reference` and `apps/api/routes`. AX12 comes last. Only the site's page and AX10 on the server need a deploy, which the user decides.
+
+### The test: ten sentences
+
+Said as a person says them, in Vietnamese and in English, from an empty folder, with no word on how. A sentence passes when the result is right in the store or in the answer, with at most 8 calls, 30 KB read and no refused argument.
+
+1. Which characters are there, and what can HIYUKI do?
+2. How long is H1, and at which frame does it hit?
+3. Show me that frame from behind, on a dark ground.
+4. Put a fireball on HIYUKI from frame 20 of H1 and save it.
+5. Make it smaller and blue.
+6. Turn the parry clang down to 80%.
+7. Which of my notes has nobody answered?
+8. What does this effect cost in a frame?
+9. Undo what you just changed.
+10. Share this project with my friend. (It says that this is the user's, and how.)
+
+### To be decided by the user
+
+1. **Which Studio does "Use AAA Studio" mean?** Proposed: this computer; the server only when the user says "online". It is the complete one, and nothing leaves the computer but what the agent's own program sends.
+2. **Where does the package for friends come from?** Proposed: this repository, which is public already. Both programs can fetch only the package's folders, so nobody downloads the 190 MB. A repository of its own would have to be kept in step.
+3. **May the site show `/agents` to everybody?** Proposed: yes. It holds how to connect and what to say, which a friend's agent can read from one address. It names no project and no person, and connecting still needs an account.
+
+### Left out
+
+- **MCP prompts** (ready requests as slash commands). Claude Code shows them; Codex's documents do not name them. A skill reaches both.
+- **Keeping the two stores in step.** That is a matter of the projects, not of the agents.
+- **More tools.** Each one makes the choice harder.
 
 ## Rules that hold
 

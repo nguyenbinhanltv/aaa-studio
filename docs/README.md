@@ -20,6 +20,7 @@ Find pages by task. The [status](overview/current-state.md) records what is true
 ## Using the Studio
 
 - [Studio user guide](studio/guide.md)
+- [Asking an agent to work in the Studio](studio/ask-an-agent.md): connect once, what to say, this computer or the server
 - [Using the Studio as an agent](studio/agents.md): the words, which way for which job, six tasks with their commands
 
 ## Content production
