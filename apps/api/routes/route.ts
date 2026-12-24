@@ -30,7 +30,7 @@ export const isBytes = (v: z.ZodType | Bytes | undefined): v is Bytes => !!v && 
  *  /studio-api/v1/openapi/<id>.json; `holds` says on the first page what is in it. */
 export const GROUPS = {
   server: { name: 'The server', holds: 'whether it answers, what is here, the description of the API, the admin page' },
-  projects: { name: 'Projects', holds: 'which there are, what one contains by id, when it was saved, a new one' },
+  projects: { name: 'Projects', holds: 'which there are, what one contains by id, when it was saved, a new one, sending one online' },
   document: { name: 'Working document', holds: 'everything the Studio saves of a project, whole; a stream that tells each save' },
   changes: { name: 'What agents change', holds: 'single changes: sound levels, names, presets, effects on an item, a model from the inbox; undoing one' },
   models: { name: 'Saved models', holds: 'their files, versions and small pictures' },

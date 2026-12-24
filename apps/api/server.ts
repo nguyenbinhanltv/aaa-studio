@@ -12,6 +12,7 @@ import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { authorizedProjects, context, editableProject, legacyProject, projectInfo } from './packages.ts'
 import { insertProject, projectKeyFile } from './projects.ts'
+import { Sending } from './sending.ts'
 import { inboxOf, mayEdit } from './changes.ts'
 import { CHANGING, once } from './changing.ts'
 import { index } from './contents.ts'
@@ -53,7 +54,7 @@ interface Call<S extends Tx = LocalStore> {
   open(p: string): Promise<void>
 }
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
-type Inside = Exclude<keyof typeof STORE, 'health' | 'index' | 'description' | 'description.group' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}`>
+type Inside = Exclude<keyof typeof STORE, 'health' | 'index' | 'description' | 'description.group' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}` | `sending.${string}` | `online.${string}`>
 
 /** Of the writes that are done once, those that save in steps of their own, or write files. The others and their entry in
  *  "requests" are one transaction, so they are given no more than that. */
@@ -176,8 +177,12 @@ async function json(req: IncomingMessage, limit: number) {
 }
 /** The admin page's files, by their row. */
 const PAGE: Partial<Record<RouteName, string>> = { 'admin.page': 'index.html', 'admin.script': 'app.js', 'admin.style': 'style.css' }
+const NO_LINK = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>AAA Studio</title>
+<p lang="en">This link does not work any more. Ask your agent for a new one and open it in a browser on this computer.</p>
+<p lang="vi">Liên kết này không còn dùng được. Hãy xin agent liên kết mới và mở bằng trình duyệt trên máy này.</p>`
 
-export async function start(s: LocalStore, projects: string[], n = port()) {
+/** `sending`: the projects that go online from here. Who hands one in also closes it. */
+export async function start(s: LocalStore, projects: string[], n = port(), sending = new Sending(s)) {
   const sessions = new Map<string, { p: string; role: Role; contract: string }>()
   // This local capability only creates empty projects. Never reuse any project's credentials.
   const createKey = randomBytes(32).toString('hex')
@@ -219,13 +224,20 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
       ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD')
       const [open] = find('api', req.method!, url)
       if (open?.name === 'health') return void res.end('{"ready":true}')
-      if (open?.name === 'index') return void res.end(JSON.stringify(await index(s, [...new Set([...sessions.values()].map((x) => x.p))], '/studio-api/v1', join(s.root, 'sessions', '<project>', 'read.key'), parts())))
+      if (open?.name === 'index') return void res.end(JSON.stringify(await index(s, [...new Set([...sessions.values()].map((x) => x.p))], '/studio-api/v1', join(s.root, 'sessions', '<project>', 'read.key'), parts(), sending.now() ?? null)))
       if (open?.name === 'description') return void res.end(JSON.stringify(openapi()))
       if (open?.name === 'description.group') return void res.end(JSON.stringify(openapi(undefined, (givenTo(ROUTES[open.name], open.params, new URLSearchParams()) as Given<'description.group'>).group)))
       const page = open && PAGE[open.name]
       if (page) {
         res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')
         return void res.end(readFileSync(new URL(page, import.meta.url)))
+      }
+      if (open?.name === 'online.open') {
+        const { link } = givenTo(ROUTES[open.name], open.params, new URLSearchParams()) as Given<'online.open'>, to = sending.visit(link, req.headers)
+        res.setHeader('Referrer-Policy', 'no-referrer')
+        if (to) return void res.writeHead(303, { Location: to }).end()
+        res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')
+        return void res.end(NO_LINK)
       }
       if (open?.name === 'projects.create') {
         ensure(req.headers.authorization === 'Bearer ' + createKey, 'UNAUTHORIZED')
@@ -270,6 +282,15 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
         ensure(role === 'owner' && (await editableProject(s, p)), 'FORBIDDEN')
         return void res.end(JSON.stringify(await takeModel(s.files, p, req, req.headers['content-length'])))
       }
+      // These wait for the site, and change nothing in the project: nobody's turn waits with them.
+      if (open?.name === 'sending.read' || open?.name === 'sending.begin') {
+        const row = ROUTES[open.name]
+        ensure(opens(row, role), 'FORBIDDEN')
+        givenTo(row, open.params, new URL(url, 'http://localhost').searchParams)
+        if (open.name === 'sending.read') return void res.end(JSON.stringify(await sending.read(p)))
+        const body = await json(req, 64 * 1024), asked = await withBody(row, body, () => STORE['sending.begin'].body.parse(body))
+        return void res.end(JSON.stringify(await sending.begin(p, asked)))
+      }
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
       const call = { s, p, contract, role, body, notes: () => notes(s, p), inbox: s.folder(inboxOf(p)), open: authorize, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string }
       const reply = () => answer(call, req.method!, url.slice(prefix.length))
@@ -298,14 +319,16 @@ export function configuredProjects(s?: Tx) {
   return authorizedProjects(s)
 }
 if (import.meta.main) {
-  const s = await LocalStore.open()
-  const http = await start(s, await configuredProjects(s))
+  const s = await LocalStore.open(), sending = new Sending(s)
+  const http = await start(s, await configuredProjects(s), port(), sending)
+  sending.resume()
   // Started by another program (apps/mcp/api.ts): it ends with that one, after the calls that are under way.
-  process.once('disconnect', () => {
+  process.once('disconnect', async () => {
+    setTimeout(() => process.exit(0), 5000).unref()
+    await sending.close()
     http.close(() => process.exit(0))
     hangUp()
     http.closeIdleConnections()
-    setTimeout(() => process.exit(0), 5000).unref()
   })
   console.log('AAA Studio http://127.0.0.1:' + port())
   for (const p of await configuredProjects(s)) console.log(p, keyPath('owner', p))

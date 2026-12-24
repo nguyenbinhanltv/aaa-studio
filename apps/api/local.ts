@@ -62,8 +62,12 @@ export function createFile(file: string, data: Buffer | string) {
 export function atomic(file: string, data: Buffer | string) {
   guardPath(file)
   const tmp = file + '.' + randomUUID() + '.tmp'
-  createFile(tmp, data)
-  renameSync(tmp, file)
+  try {
+    createFile(tmp, data)
+    renameSync(tmp, file)
+  } finally {
+    rmSync(tmp, { force: true }) // it is there only when something went wrong, and may hold what must not stay
+  }
 }
 
 /** Files as folders below `root`. The calls to the disk are the plain ones: each is over before the next begins. */

@@ -146,15 +146,25 @@ const FAULTS = {
   // A project on its way from another Studio (delivery.ts, deliveries.ts).
   TICKET_REFUSED: [401, 'The ticket opens no delivery here: it is not one of this Studio, or its time is over, or the program that asked for it is not connected any more.', 'Ask the user, then receive_project for a new one. It needs the list, their yes and every file again.'],
   DELIVERY_OPEN: [409, 'A project is on its way to this account just now.', 'Wait until it is done, or let the user stop it on the page "Programs and keys".'],
-  DELIVERY_OVER: [409, 'This delivery is over: the user said no or stopped it, or a new one took its place.', 'Nothing was made. Ask the user before you begin a new one.'],
+  DELIVERY_OVER: [409, 'This delivery is over: the user said no or stopped it, a new one took its place, or what came could not be read there.', 'Nothing was made. Ask the user before you begin a new one.'],
   DELIVERY_GONE: [404, 'There is no such delivery in this account.', 'One that came to nothing is forgotten after a night, and no project was made. Ask the user before you begin a new one.'],
   DELIVERY_WAITS: [409, 'The user has not said yes to this delivery.', 'Give them the link "page" from the answer of the delivery, and go on when its state is "agreed".'],
   DELIVERY_AGREED: [409, 'The user said yes to another list than this one.', 'Send what they agreed to. For another list ask them to stop this delivery on its page, then begin a new one.'],
   DELIVERY_UNLISTED: [404, 'This file is not on the list of the delivery.', 'Send the files that "missing" names.'],
   DELIVERY_FILE: [422, 'The file is not the one on the list: its size or its SHA-256 is another.', 'Send the file as it was when the list was made. If it has changed since, ask the user to stop this delivery on its page, then begin a new one.'],
   DELIVERY_FILES: [409, 'Files of the list are not here yet.', 'Send the ones "missing" names, then finish again.'],
-  DELIVERY_MISMATCH: [422, 'The document names other models than the list the user saw.', 'Ask the user to stop this delivery on its page. Then begin a new one, with the list and the document from the same save.'],
+  DELIVERY_MISMATCH: [422, 'The document names other models than the list the user saw.', 'This delivery is over. Begin a new one, with the list and the document from the same save.'],
   DELIVERY_NEWER: [422, 'This Studio cannot read the project: it was saved by a newer one, or is damaged.', 'Tell the user that the Studio online is older than the one on their computer. Nothing was made.'],
+
+  // The other end of it, on the user's computer (sending.ts).
+  SEND_SHIPPED: [409, 'This project comes with both Studios. Sending changes into it is not possible yet.', 'Send a project the user made in the Studio.'],
+  SEND_UNSAVED: [409, 'This project was never saved, so there is nothing to send.', 'Open it in the Studio and save it once.'],
+  SEND_BUSY: [409, 'Another project is on its way.', 'Wait until it is there, or let the user stop it on the page "Programs and keys".'],
+  SEND_TICKET: [422, 'This is no ticket of receive_project.', 'Call receive_project of the Studio online, and give the ticket as it is.'],
+  TICKET_USED: [409, 'This ticket was used already, or it is somebody else\'s.', 'Open a new delivery with receive_project.'],
+  SEND_ACCOUNT: [409, 'This ticket is not for the account this computer sends to. Nothing was sent.', 'If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery.'],
+  SITE_OLDER: [409, 'The Studio online is older than this one. Nothing was sent.', 'It has to be updated first.'],
+  SITE_SILENT: [503, 'The Studio online does not answer. Nothing was sent.', 'Try again in a while.'],
 
   // A project of somebody else (sharing.ts).
   LOOK_ONLY: [403, 'This project is shared with you to look at.', 'Ask the person whose project it is to let you edit it with them.'],

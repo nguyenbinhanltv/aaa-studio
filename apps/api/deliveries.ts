@@ -5,7 +5,7 @@
 //   listed    the list of what comes is here, for the person to read
 //   agreed    they said yes to that list, on this site, signed in. Only now files are taken, for a day
 //   done      the project is made
-//   ended     they said no or stopped it, a new one took its place, or its time ran out
+//   ended     they said no or stopped it, a new one took its place, its time ran out, or what came can never be put in place
 //
 // The yes is the person's only here. A question an agent's program asks can be answered by a hook of that program, without
 // anybody seeing it (tried in Claude Code 2.1.332), so the ticket has no way to say that they agreed.
@@ -32,6 +32,8 @@ export interface Delivery {
   list: Contents | null
   /** The fingerprint of the list, which the person's yes names. */
   listed: string | null
+  /** The SHA-256 of the word with which a browser came from the computer that sends, signed in to this account (seen). */
+  computer: string | null
   revision: number | null
   made: Date
   until: Date
@@ -44,7 +46,7 @@ const LONGER = "least(now()+interval '1 hour',made_at+interval '1 day')"
 /** One that was stopped still tells its ticket so for an hour; then the night may take it away. */
 const STOPPED = "least(until,now()+interval '1 hour')"
 const ROWS = `select d.id,d.account,d.program,c.client_id client,d.project,d.name,case when d.state in ${LIVE} and (d.until<=now() or d.consent is null) then 'ended' else d.state end state,
-    d.list,d.list_hash listed,d.revision::float8 revision,d.made_at made,d.until
+    d.list,d.list_hash listed,d.computer,d.revision::float8 revision,d.made_at made,d.until
   from people.deliveries d left join people.consents k on k.id=d.consent left join people.clients c on c.client_id=k.client_id`
 
 /** Why a program may not bring a project: it only looks, was given some projects, or the account has no Premium. */
@@ -89,11 +91,17 @@ export class Deliveries {
     ensure(now && now.state !== 'ended', 'DELIVERY_OVER')
     ensure(now.listed === listed, 'DELIVERY_AGREED')
   }
+  /** What came can never be put in place. Another try with the same list would end the same way, and while this one lives the
+   *  account can begin no other. */
+  fail = (id: string) => this.#rows(`update people.deliveries set state='ended',list=null,until=${STOPPED} where id=$1 and state in ${LIVE}`, id)
 
   // The person's side.
   of = async (account: string, id: string) => (await this.#rows(ROWS + ' where d.account=$1 and d.id=$2', account, id))[0] as Delivery | undefined
   /** The one that is under way. */
   now = async (account: string) => (await this.#rows(ROWS + ` where d.account=$1 and d.state in ${LIVE} and d.until>now() and d.consent is not null`, account))[0] as Delivery | undefined
+  /** They opened its page with a word from the computer that sends. Written only on their own, while it is under way: so that
+   *  computer finds its word at the door when its user is signed in to the account the ticket is for, and never otherwise. */
+  seen = (account: string, id: string, word: string) => this.#rows(`update people.deliveries set computer=$3 where account=$1 and id=$2 and state in ${LIVE} and until>now() and consent is not null`, account, id, sha(word))
   /** Yes to the list they saw, by its fingerprint; false when there is another by now, or it is over. The computer that sends
    *  has a day from then on, and may sleep in between. */
   async agree(account: string, id: string, listed: string) {

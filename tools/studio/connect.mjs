@@ -1,8 +1,9 @@
 // Connects the agents of this computer to AAA Studio, once and for every folder: Claude Code and Codex, whichever are
 // here, through their own `mcp add` (docs/studio/ask-an-agent.md). It writes no settings file itself.
 //   node tools/studio/connect.mjs            the Studio of this computer, as "aaa-studio"
-//   node tools/studio/connect.mjs --online   the Studio on the server, as "aaa-studio-online"; you sign in there afterwards
-//     --remove    take back what this command added, and nothing else
+//   node tools/studio/connect.mjs --online   the Studio on the server, as "aaa-studio-online"; you sign in there afterwards.
+//                                            Projects of this computer are sent to that one then (apps/api/online.ts)
+//     --remove    take back what this command added, and nothing else; with --online also which account there is yours
 //     --try       say what would be written, and write nothing
 //     --replace   also where something of yours would be lost: another entry of the same name, or comments Codex drops
 //     --site <address>   another hosted Studio, instead of the one of the package in plugins/
@@ -30,10 +31,10 @@ const opt = (() => {
     const flag = { type: 'boolean', default: false }
     return parseArgs({ options: { online: flag, remove: flag, try: flag, replace: flag, site: { type: 'string' } } }).values
   } catch (e) {
-    return stop(e.message + '\n\n' + readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(2, 8).map((l) => l.slice(3)).join('\n'))
+    return stop(e.message + '\n\n' + readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(2, 9).map((l) => l.slice(3)).join('\n'))
   }
 })()
-if (opt.site && !/^https?:$/.test(URL.parse(opt.site)?.protocol)) stop('--site takes an address such as https://studio.example')
+if (opt.site && !(URL.canParse(opt.site) && /^https?:$/.test(new URL(opt.site).protocol))) stop('--site takes an address such as https://studio.example')
 
 const online = opt.online || !!opt.site
 const NAME = online ? ONLINE : 'aaa-studio'
@@ -181,21 +182,24 @@ function write(p, bin, args) {
   yours('That did not work; nothing else was tried.')
   return false
 }
+/** `connected`: a program goes to the wanted one now. `another`: one goes to another of that name, which stays. */
+let connected = false, another = false
 function connect(p, bin) {
   const entry = p.entry(bin)
-  if (isDeepStrictEqual(entry, want)) return console.log('  Connected already. Nothing to write.')
+  if (isDeepStrictEqual(entry, want)) return (connected = true), console.log('  Connected already. Nothing to write.')
   if (entry && !opt.replace) return yours(`Nothing written: there is another "${NAME}" already: ${shown(entry)}\n  Run this again with --replace to put this one in its place: ${shown(want)}`)
   if (!mayWrite(p)) return
   if (entry) console.log(`  In the place of: ${shown(entry)}`)
   if (entry && !write(p, bin, p.remove)) return
   if (!write(p, bin, p.add) || opt.try) return
   if (!isDeepStrictEqual(p.entry(bin), want)) return yours(`It is not there afterwards. Look with: ${p.bin} mcp list`)
+  connected = true
   console.log('  Connected, in every folder.' + (online ? ' ' + p.then : ''))
 }
 function takeBack(p, bin) {
   const entry = p.entry(bin)
   if (!entry) return console.log(`  There is no "${NAME}". Nothing to take back.`)
-  if (!mine(entry)) return yours(`Left as it is: "${NAME}" is not what this command adds: ${shown(entry)}\n  To remove it all the same: ${line(p.bin, p.remove)}`)
+  if (!mine(entry)) return (another = true), yours(`Left as it is: "${NAME}" is not what this command adds: ${shown(entry)}\n  To remove it all the same: ${line(p.bin, p.remove)}`)
   if (!mayWrite(p)) return
   if (online && !opt.try) run(bin, ['mcp', 'logout', NAME])
   if (write(p, bin, p.remove) && !opt.try) console.log('  Taken back.')
@@ -219,6 +223,19 @@ for (const p of here) {
   else (opt.remove ? takeBack : connect)(p, p.at)
 }
 
+// Where the projects of this computer go, and to whose account, is the store's to know.
+if (online && !opt.try && (opt.remove ? !another : connected)) {
+  try {
+    const { forget, setSite } = await import('../../apps/api/online.ts')
+    const store = process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local')
+    if (opt.remove) forget(store)
+    else setSite(store, new URL(want.url).origin)
+  } catch (e) {
+    const why = e.code === 'ERR_UNKNOWN_FILE_EXTENSION' ? `that needs Node.js 24.14 or newer, as the Studio does, and this is ${process.versions.node}. Run this again with it` : e.message
+    console.log(`\n${opt.remove ? 'Which account is yours was not forgotten' : 'No project can be sent there from this computer yet'}: ${why}`)
+    if (!(opt.remove && e.code)) left++
+  }
+}
 if (opt.remove) {
   if (online) console.log(`\nThe site still lists the program under "Programs and keys" until you disconnect it there: ${new URL('/programs', want.url)}`)
 } else if (!opt.try && !left) {
