@@ -545,6 +545,16 @@ try {
       return { colours: p.querySelectorAll('input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook="tweak"]')].map((e) => e.dataset.setting), reset: p.querySelector('[data-cmd="lib.tweak.reset"]').checkVisibility() }
     })
     assert.deepEqual(controls, { colours: 3, numbers: ['scale', 'density', 'turbulence', 'rate', 'seed'], reset: false })
+    // At 1366 x 768, with nothing scrolled, what can be done with the effect is in sight; whose it is and what it costs comes
+    // under that. The facts stood between, and "Đặt vào cảnh" 135 px under the edge.
+    const order = await v(() => {
+      const p = document.querySelector('#studio [data-hook="card-facts"]'), box = p.closest('[role="tabpanel"]')
+      box.scrollTop = 0
+      const place = p.querySelector('[data-cmd="lib.place"]').getBoundingClientRect()
+      return { under: Math.round(place.bottom - box.getBoundingClientRect().bottom), facts: Math.round(p.querySelector('dl').getBoundingClientRect().top - place.bottom) }
+    })
+    say('details', JSON.stringify(order))
+    assert(order.under <= 0 && order.facts > 0, '"Đặt vào cảnh" is under the edge of the panel, or under the facts: ' + JSON.stringify(order))
     // The settings whose own button back to the original can be pressed.
     const backs = () => v(() => [...document.querySelectorAll('#studio [data-hook="tweaks"] [data-cmd="lib.tweak"]:enabled')].map((b) => b.parentElement.dataset.setting ?? 'colour ' + [...document.querySelectorAll('#studio [data-hook="tweaks"] input[type="color"]')].indexOf(b.parentElement.querySelector('input'))))
     assert.deepEqual(await backs(), [], 'an effect as it was made offers to take a setting back')

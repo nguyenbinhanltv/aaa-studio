@@ -683,7 +683,6 @@ export function libraryPanel(ctx: LibraryCtx) {
         ),
       !viewing && h("div", null, button({ variant: "default", cmd: "lib.room", args: c.id }, t("Try it on the stage"))),
       !!e.colors && (adjusts ? tweaks.root : h("p", { class: NOTE }, t("Try it on the stage to change its colours, size and density."))),
-      dl,
     ];
     tweaks.show(adjusts ? e : null);
     // "Đặt vào cảnh" exists only for the effects that passed tests/vfx-vendor-all.mjs in the Studio's scene.
@@ -717,7 +716,8 @@ export function libraryPanel(ctx: LibraryCtx) {
       );
     } else if (heavy(c.fx)) kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: even its lightest version takes more of the GPU than a fight leaves for one effect.")));
     else kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: this effect has not passed the test in the Studio's scene (tools/studio/vfx-scene-ok.json).")));
-    kids.push(placedList() ?? false);
+    // What it is made of and whose it is comes last: over the part above, it sent "Đặt vào cảnh" out of sight at 768 px.
+    kids.push(placedList() ?? false, h("div", { class: "flex flex-col gap-1" }, h("h4", { class: HEAD }, t("Details")), dl));
     props.replaceChildren(...kids.filter((k): k is Node => !!k));
   }
 
