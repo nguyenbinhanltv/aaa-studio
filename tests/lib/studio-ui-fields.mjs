@@ -17,6 +17,7 @@
 //             stays; Enter again writes nothing into it, so it is read once; the next key takes it away, Enter brings it back
 //   wheel     over a number box with the focus the wheel moves the panel: the number, the focus and a value half typed stay
 //   comma     0,4 typed and 0,25 pasted into a number box are 0.4 and 0.25 in a browser in English; 1,234.5 is 1234.5
+//   over      a label over its box stands 5 to 9 px from it, in Soi clip and in Kỹ năng
 //   spelling  on a Vietnamese page no box has the browser's spelling marks, and a name's box no list of old entries
 //   undo      five edits (uniform number and colour in Kỹ năng VFX; blendshape, stage mode, speed by click in Nhân vật);
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
@@ -215,7 +216,7 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => window.__studio.ui.show('panel:audio'))
   await within('the Volume panel', loud, () => loud.evaluate((b) => b.parentElement.querySelector('input[type="range"]').value), '33', 0)
   // The slider beside a box says the box's number with its unit to a screen reader, typed, slid or set elsewhere.
-  const spoken = () => loud.evaluate((b) => [b.parentElement.querySelector('input[type="range"]').getAttribute('aria-valuetext'), b.value + ' ' + b.nextElementSibling.textContent])
+  const spoken = () => loud.evaluate((b) => [b.parentElement.querySelector('input[type="range"]').getAttribute('aria-valuetext'), b.value + b.nextElementSibling.textContent])
   const was = await loud.inputValue()
   report.spoken = [await spoken()]
   await type(loud, '33')
@@ -487,6 +488,21 @@ export async function fields({ open, outDir, errors }) {
   report.comma.after = (await wheelNow()).says
   say('a decimal comma', JSON.stringify(report.comma))
   assert.deepEqual(report.comma, { typed: '0.4', pasted: '0.25', thousands: '1234.5', after: says }, 'a decimal comma in a number box')
+
+  // ---- A label over its box ----------------------------------------------------------------------------------------
+  // One distance everywhere, ui/field.ts: two selects of Soi clip had their names 1 px over them.
+  const over = async (...ids) => {
+    for (const id of ids) await ev((id) => window.__studio.ui.show(id), id)
+    await page.waitForTimeout(300)
+    return ev(() => [...document.querySelectorAll('#studio [data-ui="inspector"] :is(input, select, textarea)')].filter((c) => c.checkVisibility()).flatMap((c) => [...(c.labels ?? [])].map((l) => {
+      const r = document.createRange()
+      r.selectNodeContents(l)
+      return [l.textContent.trim(), Math.round(c.getBoundingClientRect().top - r.getBoundingClientRect().bottom)]
+    })).filter(([, gap]) => gap >= 0))
+  }
+  report.over = { clip: await over('ws:animation', 'tab:clip'), skill: await over('ws:vfx', 'tab:skill') }
+  say('labels over their boxes', JSON.stringify(report.over))
+  assert(report.over.clip.length >= 2 && Object.values(report.over).flat().every(([, gap]) => gap >= 5 && gap <= 9), 'a label too near its box, or too far: ' + JSON.stringify(report.over))
 
   // ---- Spelling marks ----------------------------------------------------------------------------------------------
   // A browser marks what its dictionaries lack: names, and nearly every word of a Vietnamese note.

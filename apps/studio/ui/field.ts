@@ -121,7 +121,7 @@ export function numberField(o: NumberFieldOptions) {
     step: o.step,
     value: o.value,
     // The number of the box, which the slider only comes near.
-    say: o.unit ? () => `${show(now)} ${o.unit}` : undefined,
+    say: o.unit ? () => show(now) + (o.unit === "%" ? "" : " ") + o.unit : undefined,
     attrs: o.attrs,
     onInput: (v) => {
       now = v;

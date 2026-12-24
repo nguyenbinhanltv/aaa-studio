@@ -284,9 +284,10 @@ export function skillWorkshop(host: SkillHost) {
       h(
         "div",
         { class: "flex flex-col gap-4 pt-2" },
-        section(t("Points of the speed curve"), rampField.root),
+        // A box alone: its label is the heading, which said the same over it.
+        rampField.root,
         ...(tuneSection ? [tuneSection] : []),
-        section("Seed", seedField.root),
+        seedField.root,
         section(t("JSON file"), h("div", { class: CHIPS }, add("skill.download", t("Save a file"), t("Save the current preset as a JSON file")), add("skill.open", t("Open a file"), t("Open a preset from a JSON file (version 1)"))), files),
       ),
     ),

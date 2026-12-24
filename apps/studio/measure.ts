@@ -12,7 +12,7 @@ import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
 import { lockWhileBusy } from "./ui/progress";
 import { effect, every, type Read } from "./ui/store";
-import { job } from "./ui/tasks";
+import { busyWhy, job } from "./ui/tasks";
 import { tokenColour } from "./ui/token-colour";
 import { windowSize } from "../../packages/core/view-size";
 
@@ -133,9 +133,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   // ---- Overlay on the stage, above the picture and the reference video, under the panels ----
   const over = h("canvas", { data: { hook: "measure-overlay" }, class: "lab-overlay", "aria-hidden": "true" });
   const og = over.getContext("2d")!;
-  const video = shell.querySelector("video.st-ref");
-  if (video) video.after(over);
-  else shell.prepend(over);
+  shell.prepend(over);
 
   let rulerOn = false,
     lineOn = false,
@@ -492,7 +490,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     // Until something is measured: how to begin, or why there is nothing to.
     if (lastResult || rec) return;
     const none = host.none(),
-      say = none ? none + "." : begin;
+      say = none ? none + "." : (busyWhy() ?? begin);
     if (status.textContent !== say) status.textContent = say;
   }
   function sync() {

@@ -15,8 +15,8 @@ import { commands } from "./commands";
 import { icon } from "./icons";
 
 export { int } from "../lang";
-/** A measure with a decimal point and its unit: 16.75 ms, 3.2 cm. */
-export const measure = (n: number, digits: number, unit: string) => `${n.toFixed(digits)}\u00a0${unit}`;
+/** A measure with a decimal point and its unit: 16.75 ms, 3.2 cm; a percent has no space before its sign: 0.4%. */
+export const measure = (n: number, digits: number, unit: string) => n.toFixed(digits) + (unit === "%" ? "" : "\u00a0") + unit;
 
 export interface Column<R> {
   id: string;

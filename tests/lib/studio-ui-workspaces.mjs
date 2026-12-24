@@ -125,10 +125,10 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
         .map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value)]),
     }
   })
-  await ev(() => window.__studio.ui.show('panel:dock')); await wait(120)
   const itemName = await ev(() => document.querySelector('#studio [data-hook="title"] strong').textContent)
   for (const [id, label] of ORDER) {
-    await ev((id) => window.__studio.ui.show('ws:' + id), id); await wait(250)
+    // Where the bottom panel holds no tool each workspace has its own choice: asked for in each.
+    await ev((id) => (window.__studio.ui.show('ws:' + id), window.__studio.ui.show('panel:dock')), id); await wait(250)
     const p = await look()
     const c = p.contract
     report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), picker: p.picker, inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming, ck: p.ck }
