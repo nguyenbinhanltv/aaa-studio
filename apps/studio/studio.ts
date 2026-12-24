@@ -168,7 +168,7 @@ export function mount(session: ProjectSession) {
     // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts).
     raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
-    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()));
+    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving());
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.

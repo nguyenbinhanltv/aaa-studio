@@ -596,6 +596,8 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
     },
     /** UX5: the transport row is ours: a source of our own on it, a room open, or one on its way in. */
     onRow: () => !!own(active) || !!shell.room || coming > 0,
+    /** A room is on its way in, and none is in the picture. */
+    arriving: () => coming > 0 && !shell.room,
     /** For the timeline (apps/studio/mount/playback.ts): the own-clip source playing, as the fighter's clip would be. */
     now() {
       if (!own(active) || !active) return null;

@@ -11,8 +11,8 @@
 //            program, Ctrl+Z and "Về bản gốc" give the picture before back exactly, a speed changes the bar's length, the
 //            changes are copied as the engine reads them and a reload keeps them (the card says "Đã sửa" and the new
 //            length); an effect of 00GameDevs has no such controls. That they are saved: tests/project-windows.mjs
-//   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, Về lưới
-//            brings the grid back, and the card keeps the room's last picture. A room not opened yet has its cell of the
+//   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, with no frame
+//            of the item on stage between them, Về lưới brings the grid back, and the card keeps the room's last picture. A room not opened yet has its cell of the
 //            project's one picture, at most 200 kB, asked for when the group shows; a room the project has none of, the icon
 //   groups   while a room or an effect shows, the list marks the group it is in, and Về lưới comes back to its card; a
 //            group pressed then goes back to the grid, on that group
@@ -318,8 +318,20 @@ try {
   assert(sheetBytes > 0 && sheetBytes <= 200 * 1024, "the rooms' picture " + sheetBytes + ' B')
   say('room cards', roomCards.length, 'one picture', sheetBytes, 'B')
   await page.click('#studio [data-hook="card"][data-room="eclipse"]')
+  // Frame by frame from the press: the grid stays until the room is in the picture. The stage below shows the item, which
+  // stood there for a quarter of a second.
+  await v(() => {
+    window.__bare = 0
+    const look = () => {
+      if (document.querySelector('#studio [data-main="library"]').hidden && !window.__studio.vfx.room()) window.__bare++
+      window.__looking = requestAnimationFrame(look)
+    }
+    look()
+  })
   await page.click('#studio [data-hook="card-facts"] [data-cmd="vfx.room.open"]')
   await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse' && document.querySelector('#studio [data-main="library"]').hidden, null, { timeout: 15000 })
+  const onStageMeanwhile = await v(() => (cancelAnimationFrame(window.__looking), window.__bare))
+  assert.equal(onStageMeanwhile, 0, 'frames that showed the item on stage between the grid and the room: ' + onStageMeanwhile)
   await wait(500)
   // Esc leaves a test room open: it may hold a drawing.
   for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')

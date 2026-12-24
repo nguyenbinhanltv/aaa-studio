@@ -282,13 +282,15 @@ export function studioShell(o: {
 
   // ---- Main pages ----
   // UX11: a workspace may have a page of its own over the picture (its contract's `main`): it shows while nothing plays
-  // on the stage there (playing) and nobody asked for the stage (staged).
+  // on the stage there (playing) and nobody asked for the stage (staged). While what is to play still comes in (coming) it
+  // stays: the stage below shows the item, which has no part in it.
   const mains = new Map<MainPage, HTMLElement>(),
     mainNow = signal<MainPage | null>(null);
-  let staged = false;
+  let staged = false,
+    coming = false;
   function showMain() {
     const id = workspace(ws).main,
-      on = id && !playing && !staged && !captured ? id : null;
+      on = id && (!playing || coming) && !staged && !captured ? id : null;
     for (const [k, el] of mains) if (el.hidden !== (k !== on)) el.hidden = k !== on;
     flag(root, "main", on ?? "");
     mainNow.set(on);
@@ -636,10 +638,12 @@ export function studioShell(o: {
       staged = on;
       showMain();
     },
-    /** An effect or a room is on the timeline, or no longer: Thư viện VFX has the transport row, and the picture, only then. */
-    playing(on: boolean) {
-      if (playing === on) return;
+    /** An effect or a room is on the timeline, or no longer: Thư viện VFX has the transport row, and the picture, only then.
+     *  `arriving`: it has the row, and is not in the picture yet. */
+    playing(on: boolean, arriving = false) {
+      if (playing === on && coming === arriving) return;
       playing = on;
+      coming = arriving;
       layout();
     },
     focusRegion,
