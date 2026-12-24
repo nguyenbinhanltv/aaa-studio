@@ -384,6 +384,19 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => { window.__studio.ui.show('ws:character'); window.__studio.ui.show('tab:rig') })
   await wait(600)
   await ev((mesh) => (document.querySelector(`#studio details[data-mesh="${mesh}"]`).open = true), morph.mesh)
+  // Nhìn gần mặt stands over the sliders of a face, follows the camera's angle, and goes back: at the whole body a blink is
+  // a few pixels.
+  const face = page.locator(`#studio details[data-mesh="${morph.mesh}"] [data-cmd="rig.face"]`)
+  const angle = async () => [await ev(() => window.__studio.state().shot ?? 'full'), await face.getAttribute('aria-pressed')]
+  report.face = [await face.count()]
+  if (report.face[0]) {
+    report.face.push(await angle())
+    await face.click(); report.face.push(await angle())
+    await ev(() => window.__studio.commands.run('camera.shot', 'back')); await wait(500); report.face.push(await angle())
+    await face.click(); await face.click(); report.face.push(await angle())
+  }
+  say('face', JSON.stringify(report.face))
+  assert.deepEqual(report.face, [1, ['full', 'false'], ['portrait', 'true'], ['back', 'false'], ['full', 'false']], 'Nhìn gần mặt: the angle, and the button')
   report.back.shapes = await backs('rig.release')
   const row = page.locator(`#studio details[data-mesh="${morph.mesh}"] [data-shape="${morph.shape}"]`)
   await row.focus()

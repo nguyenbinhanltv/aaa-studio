@@ -14,12 +14,13 @@ import "./lab.css";
 import { commands } from "./ui/commands";
 import { h, uid } from "./ui/dom";
 import { button, offWhy, TOOL } from "./ui/button";
-import { numberField, selectField } from "./ui/field";
+import { numberField, pressed, selectField } from "./ui/field";
 import { history } from "./ui/history";
 import { effect, every, type Read } from "./ui/store";
 import { int } from "./ui/table";
 import { tokenColour } from "./ui/token-colour";
 import { icon, type IconName } from "./ui/icons";
+import type { Shot } from "./stagekit/shots";
 import { toast } from "./toast";
 import type { CharacterEntry } from "./characters/registry";
 import { isStudio, markStudio } from "./characters/model";
@@ -51,6 +52,8 @@ export interface RigHost {
   cell: HTMLElement;
   /** Why the item on stage is not there, in words: its file did not come. Empty while it is, or is on its way. */
   missing(): string;
+  /** The camera's angle now: the button of the blendshapes turns between the face and the whole body. */
+  shot(): Shot;
 }
 export interface GazeReading {
   head: string;
@@ -524,6 +527,10 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const gazeText = document.createTextNode("");
   const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText));
   const shapes = h("div");
+  // A whole body shows a few pixels of a blink: the way to the face stands where its sliders are.
+  const nearB = button({ variant: "outline", size: "sm", cmd: "rig.face", attrs: { class: "my-2 w-auto", "aria-pressed": "false", title: t("The camera goes to the face; pressed again, back to the whole body") } }, icon("zoomIn"), t("See the face close"));
+  const drawNear = () => pressed(nearB, host.shot() === "portrait");
+  every(shown, drawNear, 200);
   const away = h("p", { class: "m-0 text-sm text-balance text-dim", hidden: true, data: { hook: "rig-missing" } }),
     numbers = h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary);
   pane.append(away, seeName, head0, modeName, modeRow, weightRow, gazeRow, shapes, numbers);
@@ -569,6 +576,12 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     },
     // The old toggle (docs/studio/guide.md): Trọng số on, or back to Gốc.
     { id: "rig.weights", title: t("Turn the Weights mode on or off"), group: "Rig", run: () => (refresh(), setMode(mode === "weight" ? "base" : "weight"), draw()) },
+    {
+      id: "rig.face",
+      title: t("Camera on the face, or back on the whole body"),
+      group: "Rig",
+      run: () => (commands.run("camera.shot", host.shot() === "portrait" ? "full" : "portrait"), drawNear()),
+    },
     {
       id: "rig.reread",
       title: t("Find the rig of the item on view again"),
@@ -677,12 +690,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     // What was unfolded stays unfolded when a switch redraws the list.
     const unfolded = [...shapes.querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.mesh);
     shapes.replaceChildren();
+    nearB.remove();
     rows.clear();
     for (const { mesh } of skins) {
       const names = Object.entries(mesh.morphTargetDictionary ?? {});
       if (!names.length) continue;
       const d = h("details", { open: unfolded.includes(mesh.name), data: { mesh: mesh.name } }, h("summary", null, `${mesh.name || t("mesh")}: ${names.length} blendshape`));
       // Grouped by name (mắt, miệng, mày, khác); every slider still goes through hold().
+      if (!nearB.parentNode && names.some(([n]) => faceGroup(n) !== t("Other"))) d.append(nearB);
       for (const group of FACE_ORDER) {
         const mine = names.filter(([n]) => faceGroup(n) === group);
         if (!mine.length) continue;
