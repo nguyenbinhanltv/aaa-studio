@@ -112,7 +112,7 @@ try {
   assert.equal((await good(door(old).how())).state, 'ended')
   assert.deepEqual(await fault(door(old).list(packed('x', []).list)), [409, 'DELIVERY_OVER'])
   assert(!JSON.stringify(await rows('select * from people.deliveries')).includes(d.ticket.slice(5)))
-  assert.match((await claude.done({ delivery: d.delivery })).next, /if it is lost, open a new delivery/)
+  assert.match((await claude.done({ delivery: d.delivery })).next, /if it is lost, the program that opened this delivery opens a new one/)
   const second = await agent(an, OTHER)
   assert.match((await second.receive({ name: 'Khác' })).refused, /DELIVERY_OPEN/)
 
