@@ -125,8 +125,8 @@ function bar(w: (typeof W)[Lang], name: string, now: number, most: number | unde
   return h`<div><dt>${name}</dt><dd>${w.of(say(now), say(most))}<meter min="0" max="${most}" high="${most * NEARLY}" value="${Math.min(now, most)}">${say(now)}</meter></dd></div>`
 }
 /** When Premium ends, or that it did and what stays for some days. */
-const end = (w: (typeof W)[Lang], lang: Lang, { until }: Person) =>
-  !until ? w.noEnd : +until > Date.now() ? w.until(day(until, lang)) : w.over(day(until, lang), day(new Date(+until + days(GRACE)), lang))
+const end = (w: (typeof W)[Lang], lang: Lang, { until, ended }: Person) =>
+  !until ? w.noEnd : !ended ? w.until(day(until, lang)) : w.over(day(until, lang), day(new Date(+until + days(GRACE)), lang))
 const figures = (w: (typeof W)[Lang], lang: Lang, use: Use, plan: Plan | undefined) =>
   h`<dl>${bar(w, w.storage, use.bytes, plan?.storage, (n) => size(n, lang))}${bar(w, w.projects, use.projects, plan?.projects, String)}${bar(w, w.characters, use.characters, plan?.characters, String)}</dl>`
 
