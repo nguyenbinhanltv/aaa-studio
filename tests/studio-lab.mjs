@@ -719,6 +719,21 @@ try {
     await page.evaluate(() => window.__studio.ref.match())
     const matched = await at(10)
     assert(matched.follow && matched.offsetFrames === 8 && matched.shown === 18, 'match: ' + JSON.stringify(matched))
+    // The bar between the steps, dragged with the mouse while the video follows: the video goes along and stays, off the
+    // clip as the steps leave it. It was put back on the next drawn frame.
+    await show(page, 'tab:reference')
+    const bar = await page.locator('#studio [data-pane="reference"] input[type="range"][aria-label="Tua video"]').boundingBox()
+    await page.mouse.move(bar.x + bar.width * 0.2, bar.y + bar.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(bar.x + bar.width * 0.6, bar.y + bar.height / 2, { steps: 5 })
+    await page.mouse.up()
+    await wait(300)
+    const dragged = { ...(await code()), of: await page.evaluate(() => { const r = window.__studio.ref; return Math.round(r.video.duration * r.state().fps) }) }
+    say('ref dragged', JSON.stringify(dragged))
+    assert(!dragged.follow && Math.abs(dragged.shown / dragged.of - 0.6) < 0.05 && dragged.videoFrame === dragged.shown, 'the bar of the video dragged to six tenths: ' + JSON.stringify(dragged))
+    await page.evaluate(() => { document.activeElement?.blur(); window.__studio.ref.follow(true) })
+    const rejoined = await at(10)
+    assert(rejoined.shown === 18, 'Theo clip does not take the video back: ' + JSON.stringify(rejoined))
     // Playing at half speed: the video plays at half speed and stays within two frames of the clip.
     await page.evaluate(() => { const tl = window.__studio.tl; tl.seek(0); tl.setSpeed(0.5); tl.stop(false) })
     await wait(700)
