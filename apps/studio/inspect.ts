@@ -521,8 +521,11 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const heading = (text: string, ...tools: Node[]) => h("div", { class: "flex min-h-7 items-center justify-between gap-2 [&>button]:w-auto" }, h("h3", { class: "m-0 text-sm font-semibold text-fg" }, text), ...tools);
   const clipName = h("h3", { class: "m-0 text-sm font-semibold text-fg [overflow-wrap:anywhere]" }),
     clipFacts = h("p", { class: "m-0 text-xs text-dim tabular-nums" });
+  // A select under its label, as wide as the panel, with the room between them that every field has.
+  const OVER =
+    "ui-field grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0";
   const boneToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.bones", attrs: { "aria-pressed": "false", title: t("Draw the path of the chosen bones, one cross per frame") } }, t("Bone traces"));
-  const boneSelect = selectField({ label: t("Bones"), options: [], class: "min-w-0 flex-1 grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0" });
+  const boneSelect = selectField({ label: t("Bones"), options: [], class: "min-w-0 flex-1 " + OVER });
   const addBone = button({ variant: "outline", size: "sm", cmd: "anim.markers.add", attrs: { title: t("Add the chosen bone to the traces ({MAX_BONES} at most)", { MAX_BONES }) } }, t("Add"));
   const chips = h("div", { class: "flex flex-wrap gap-1", role: "list", "aria-label": t("Traced bones") });
   const feetToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.feet", attrs: { "aria-pressed": "false", title: t("Draw a ring on the floor at each foot contact, coloured by how far it slides") } }, t("Foot lock"));
@@ -544,11 +547,11 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const sourceSelect = selectField({
     label: t("Source", "step"),
     options: [{ value: "", label: t("Choose a source…") }, ...SOURCES.map((s) => ({ value: s.id, label: s.label })), { value: "file", label: t("A file on this computer…") }],
-    class: "grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0",
+    class: OVER,
     onChange: (v) => void pickSource(v),
   });
   const file = h("input", { type: "file", accept: ".glb,.gltf", hidden: true, "aria-label": t("File with clips"), data: { attachFile: true } });
-  const clipSelect = selectField({ label: "Clip", options: [], class: "grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0", onChange: () => drawAttach() });
+  const clipSelect = selectField({ label: "Clip", options: [], class: OVER, onChange: () => drawAttach() });
   clipSelect.root.hidden = true;
   const attachButton = button({ variant: "default", size: "sm", cmd: "anim.attach", attrs: { title: t("Attach the chosen clip to the item on stage, when the bone names match") } }, t("Attach"));
   const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: t("Detach the clip and give back the game's clip and clock") } }, t("Detach"));
