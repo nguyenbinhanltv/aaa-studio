@@ -26,7 +26,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { ask, clean, image, killAll, ports, STOPPED } from './lib/hosted.mjs'
-import { browsers, cookiesOf, inChrome, settings } from './lib/hosted-people.mjs'
+import { agents, browsers, cookiesOf, inChrome, settings } from './lib/hosted-people.mjs'
 import { studioServers } from './lib/servers.mjs'
 import { NAMES, ROUTES, addressOf, isBytes } from '../apps/api/routes/index.ts'
 
@@ -45,7 +45,6 @@ const PROGRAMS = {
   [APP]: { ...told, client_name: 'App', client_uri: 'https://app.example', redirect_uris: [APP_BACK], application_type: 'native', _down: at('down') },
 }
 const apps = createRequire(new URL('../apps/package.json', import.meta.url)), pg = apps('pg')
-const { Client, StreamableHTTPClientTransport } = await import(new URL('../apps/node_modules/@modelcontextprotocol/client/dist/index.mjs', import.meta.url).href)
 const glb = readFileSync('tests/fixtures/projects/minimal/content/triangle.glb')
 
 const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
@@ -188,7 +187,6 @@ try {
   assert.equal((await get('/api/v1')).status, 401)
 
   // ---- A program finds the way.
-  const post = (path, fields, headers = {}) => ask(port, path, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams(fields).toString() })
   const hello = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
   const knock = (headers = {}) => ask(port, '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers }, body: hello })
   const closed = await knock(), pointer = /^Bearer resource_metadata="([^"]+)", scope="projects"$/.exec(closed.headers['www-authenticate'])[1]
@@ -199,17 +197,8 @@ try {
   const server = (await ask(port, '/.well-known/oauth-authorization-server' + issuer.pathname)).json
   assert.equal(server.issuer, issuer.href)
   assert.deepEqual([server.code_challenge_methods_supported, server.client_id_metadata_document_supported, server.token_endpoint_auth_methods_supported, server.registration_endpoint, server.introspection_endpoint], [['S256'], true, ['none'], undefined, undefined])
-  const path = (address) => new URL(address).pathname
-  /** What a program sends a person's browser to, and how it gets its token afterwards. */
-  function begin(client, back, more = {}) {
-    const verifier = randomBytes(32).toString('base64url'), state = randomUUID()
-    const q = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: back, scope: 'projects offline_access', state, resource: MCP, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', ...more })
-    return { address: path(server.authorization_endpoint) + '?' + q, state, token: (code, more = {}) => post(path(server.token_endpoint), { grant_type: 'authorization_code', client_id: client, redirect_uri: back, code, code_verifier: verifier, resource: MCP, ...more }) }
-  }
+  const { post, begin, onward, field, allow, connect } = await agents(port, SITE), path = (address) => new URL(address).pathname
   const renew = (refresh_token, client = WEB, more = {}) => post(path(server.token_endpoint), { grant_type: 'refresh_token', client_id: client, refresh_token, resource: MCP, ...more })
-  /** Where the page after yes or no sends the browser on to. */
-  const onward = (r) => new URL(/http-equiv="refresh" content="0;url=([^"]+)"/.exec(r.text)[1].replaceAll('&#38;', '&'))
-  const field = (r) => /name="query" value="([^"]+)"/.exec(r.text)[1].replaceAll('&#38;', '&')
   const withToken = (token, more) => knock({ Authorization: 'Bearer ' + token, ...more })
 
   // Nobody is signed in: first that, then back to the question.
@@ -230,15 +219,6 @@ try {
   const denied = onward(await stranger.form('/connect', { query: field(question), do: 'deny' }))
   assert.deepEqual([denied.origin + denied.pathname, denied.searchParams.get('error'), denied.searchParams.get('state')], [BACK, 'access_denied', away.state])
   assert.deepEqual(await rows('select 1 from people.consents'), [])
-  /** Ask, and say yes on the page. */
-  async function allow(who, begun, fields = { which: 'all' }) {
-    const r = await who.visit((await who.visit(begun.address)).headers.location)
-    const out = await who.form('/connect', { query: field(r), do: 'allow', ...fields })
-    assert.equal(out.status, 200, out.text)
-    const to = onward(out)
-    assert.deepEqual([to.searchParams.get('state'), to.searchParams.get('iss')], [begun.state, server.issuer])
-    return to.searchParams.get('code')
-  }
   const web = begin(WEB, BACK), ticket = await allow(an, web, { which: 'some', project: ofAn })
   assert.equal((await web.token(ticket, { code_verifier: 'x'.repeat(43) })).status, 400) // stolen on the way, without what only the program knows
   const again = begin(WEB, BACK), got = (await again.token(await allow(an, again, { which: 'some', project: ofAn }))).json
@@ -283,18 +263,6 @@ try {
   assert.deepEqual([await renew('x', UNKNOWN), await renew('x', '')].map((r) => [r.status, r.json.error]), [[401, 'invalid_client'], [401, 'invalid_client']])
 
   // ---- The tools, for a client of each generation.
-  const wire = (token) => new StreamableHTTPClientTransport(new URL(MCP), {
-    requestInit: { headers: { Authorization: 'Bearer ' + token } },
-    fetch: async (url, init) => {
-      const r = await ask(port, new URL(url).pathname, { method: init.method, headers: Object.fromEntries(new Headers(init.headers)), body: init.body })
-      return new Response(r.status === 202 || r.status === 204 ? null : r.bytes, { status: r.status, headers: Object.entries(r.headers).filter((h) => typeof h[1] === 'string') })
-    },
-  })
-  async function connect(token, mode) {
-    const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } })
-    await client.connect(wire(token))
-    return { client, call: async (name, args = {}) => { const r = await client.callTool({ name, arguments: args }); return { refused: r.isError ? r.content[0].text : undefined, data: r.isError ? undefined : JSON.parse(r.content[0].text), same: r.structuredContent, pictures: r.content.filter((c) => c.type === 'image') } } }
-  }
   const { TOOLS } = await import('../apps/mcp/tools.ts')
   await sql.query('delete from people.calls')
   const clients = [await connect(got.access_token, 'legacy'), await connect(got.access_token, 'auto')]

@@ -7,6 +7,8 @@
 //   /connect      where the person says yes or no, and for which projects
 //   /programs     the keys and the connected programs, to see, make and remove
 //
+// Below /api/v1/deliveries a project comes from the person's computer, for a ticket: deliveries.ts.
+//
 // A browser's cookie opens none of the first three, and a key or a token none of the pages.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
@@ -20,6 +22,7 @@ import { LIVES } from '../api/plans.ts'
 import type { Program } from '../api/programs.ts'
 import type { SignIn } from '../api/signin.ts'
 import { api } from '../../tools/vite-home'
+import { deliveryDoors } from './deliveries'
 import { backPage, connectPage, notConnectedPage, programsPage, type Around } from './pages'
 import { signature } from './sharing'
 
@@ -34,6 +37,8 @@ export interface Kit {
   form(req: IncomingMessage): Promise<URLSearchParams | undefined>
   /** Whether a file as large as this call says may come in now (people.ts). */
   arrive(person: Person, req: IncomingMessage, res: ServerResponse): Code | undefined
+  /** Whether so many bytes more may come today. */
+  today(person: Person, bytes: number): boolean
 }
 type Asked = Around & { person: Person }
 interface Caller {
@@ -48,7 +53,7 @@ const SERVER = '/.well-known/oauth-authorization-server' + ISSUER
 /** Of what the library says of itself, the part that is open here. */
 const SAID = ['issuer', 'authorization_endpoint', 'token_endpoint', 'revocation_endpoint', 'response_types_supported', 'response_modes_supported', 'grant_types_supported', 'code_challenge_methods_supported', 'scopes_supported', 'authorization_response_iss_parameter_supported', 'client_id_metadata_document_supported']
 
-export function programDoors({ sign, home, origin, headersOf, page, go, form, arrive }: Kit) {
+export function programDoors({ sign, home, origin, headersOf, page, go, form, arrive, today }: Kit) {
   const { auth, people, programs, resource } = sign
   const store = async () => (await api('remote.ts')) as typeof import('../api/remote.ts')
   /** The account as this program may see and change it. */
@@ -91,6 +96,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form, ar
     }
     return Buffer.concat(parts).toString()
   }
+  const deliveries = deliveryDoors({ sign, home, origin, page, go, form, arrive, today, json, no, failed, secret, body })
   const answer = async (res: ServerResponse, r: Response) => {
     r.headers.forEach((value, name) => name !== 'set-cookie' && res.setHeader(name, value))
     res.writeHead(r.status, { 'Cache-Control': 'no-store' })
@@ -146,7 +152,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form, ar
       }
       programs.hurry(who.person.id, many)
       const { answer: tool, hosted } = await tools()
-      const reach = hosted(await reachOf(who), origin, () => programs.count(who.person))
+      const reach = hosted(await reachOf(who), origin, () => programs.count(who.person), deliveries.receiving(who.person, who.program))
       const headers = new Headers(Object.entries(req.headers).filter((h): h is [string, string] => typeof h[1] === 'string' && !['authorization', 'cookie', 'connection', 'content-length', 'transfer-encoding'].includes(h[0])))
       const gone = new AbortController()
       res.once('close', () => gone.abort())
@@ -223,8 +229,8 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form, ar
   async function mine(req: IncomingMessage, res: ServerResponse, at: Asked) {
     const { person } = at
     const show = async (more: { made?: string; error?: string } = {}) => {
-      const [keys, connected, calls, all] = await Promise.all([programs.keys(person.id), programs.connected(person.id), programs.calls(person.id), projectsOf(person)])
-      page(res, programsPage(at, { origin, resource, keys, connected, calls, all, ...more }), more.error ? 400 : 200)
+      const [keys, connected, calls, all, coming] = await Promise.all([programs.keys(person.id), programs.connected(person.id), programs.calls(person.id), projectsOf(person), deliveries.now(person.id)])
+      page(res, programsPage(at, { origin, resource, keys, connected, calls, all, coming, ...more }), more.error ? 400 : 200)
     }
     if (req.method !== 'POST') return show()
     const f = await form(req), edits = f?.get('may') === 'edit'
@@ -261,7 +267,8 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form, ar
     /** Answers what a program asks, before anybody is asked for a cookie; false for every other address. */
     async program(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
       const { pathname: path } = url, read = req.method === 'GET' || req.method === 'HEAD'
-      if (/^\/api\/v1(?:\/|$)/.test(path)) await personal(req, res, url)
+      if (/^\/api\/v1\/deliveries(?:\/|$)/.test(path)) await deliveries.door(req, res, url)
+      else if (/^\/api\/v1(?:\/|$)/.test(path)) await personal(req, res, url)
       else if (path === '/mcp') await mcp(req, res)
       else if ([RESOURCE, RESOURCE + '/mcp', SERVER].includes(path) && read) await described(res, path)
       else if ((path === '/auth/oauth2/token' || path === '/auth/oauth2/revoke') && req.method === 'POST') await token(req, res, url)
@@ -271,5 +278,6 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form, ar
     authorize,
     connect,
     mine,
+    arriving: deliveries.arriving,
   }
 }

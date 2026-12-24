@@ -81,7 +81,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   /** Where to go after signing in: the Studio or a page of this file, whatever a link says. */
   const inside = (to?: string | null) => {
     const at = to && URL.canParse(to, origin) ? new URL(to, origin) : undefined
-    return at?.origin === origin && /^\/(?:studio(?:\/.*)?|account|people|programs|sharing|join\/[\w-]{22}|auth\/oauth2\/authorize)$/.test(at.pathname) ? at.pathname + (at.search && '?' + at.searchParams) : '/studio'
+    return at?.origin === origin && /^\/(?:studio(?:\/.*)?|account|people|programs|sharing|join\/[\w-]{22}|arriving\/[\w-]{36}|auth\/oauth2\/authorize)$/.test(at.pathname) ? at.pathname + (at.search && '?' + at.searchParams) : '/studio'
   }
 
   function around(req: IncomingMessage, res: ServerResponse, url: URL, person?: Person): Around {
@@ -98,7 +98,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
 
   // What an account sent today. It holds back who fills the disk by uploading and deleting; a restart forgets it.
   const sent = new Map<string, number>()
-  let today = ''
+  let day = ''
   // What is on its way in right now, for everybody ("") and for each account: it waits in memory or in /tmp, and /tmp has 1 GiB
   // (k8s/accounts). One account with many large files at once keeps nobody else out.
   const arriving = new Map<string, number>()
@@ -109,9 +109,9 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     const plan = planOf(person.plan)
     if (!plan) return
     if (req.headers['transfer-encoding']) return 'BODY_LIMIT' // it does not say how large it is
-    const bytes = Number(req.headers['content-length'] ?? 0), day = new Date().toISOString().slice(0, 10)
+    const bytes = Number(req.headers['content-length'] ?? 0), now = new Date().toISOString().slice(0, 10)
     if (bytes > plan.file) return 'PLAN_FILE'
-    if (day !== today) sent.clear(), (today = day)
+    if (now !== day) sent.clear(), (day = now)
     const all = (sent.get(person.id) ?? 0) + bytes
     if (all > 2 * plan.storage) return 'PLAN_TODAY'
     if ((arriving.get('') ?? 0) + bytes > ARRIVING || (arriving.get(person.id) ?? 0) + bytes > ARRIVING / 3) return 'BUSY'
@@ -120,7 +120,12 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     res.once('close', () => ['', person.id].forEach((who) => add(who, -bytes)))
   }
 
-  const programs = programDoors({ sign, home, origin, headersOf, page, go, form, arrive })
+  /** Whether so many bytes more may come today: asked before the first of several files. */
+  function today(person: Person, bytes: number) {
+    const plan = planOf(person.plan)
+    return !plan || (day === new Date().toISOString().slice(0, 10) ? (sent.get(person.id) ?? 0) : 0) + bytes <= 2 * plan.storage
+  }
+  const programs = programDoors({ sign, home, origin, headersOf, page, go, form, arrive, today })
   const shares = sharingDoors({ sign, home, origin, page, go, form, refuse })
 
   /** The way to Google or GitHub: the answer of the library names the address, and its cookie remembers this browser. */
@@ -263,7 +268,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       if (!ours && Date.now() - forged > 60000) (forged = Date.now()), say('somebody sent /payos a message that payOS did not sign')
       return ours ? void res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"success":true}') : refuse(res, 'FORBIDDEN')
     }
-    const OURS = /^\/(?:sign-in|sign-out|privacy|account(?:\/export)?|people|programs|connect|sharing|(?:look|join)\/[^/]*)$/
+    const OURS = /^\/(?:sign-in|sign-out|privacy|account(?:\/export)?|people|programs|connect|sharing|(?:look|join|arriving)\/[^/]*)$/
     if (OURS.test(path) && !read) {
       // A form of these pages, never one of another site: a browser says where it comes from, and here it must.
       if (req.method !== 'POST') return refuse(res, 'BAD_METHOD')
@@ -324,9 +329,10 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       const { takeAway } = await load<typeof import('../api/export.ts')>('export.ts')
       res.writeHead(200, { 'Content-Type': 'application/x-tar', 'Content-Disposition': `attachment; filename="aaa-studio-${new Date().toISOString().slice(0, 10)}.tar"`, 'Cache-Control': 'private, no-store' })
       if (req.method === 'HEAD') return void res.end()
-      const [grants, links, members, payments] = await Promise.all([premium.grants(person.id), sign.sharing.links(person.id), sign.sharing.members(person.id), orders?.of(person.id)])
-      return pipeline(Readable.from(takeAway(home(person.id), { ...person, premium: grants, sharing: { links, members }, payments }), { objectMode: false }), res).catch(() => void res.destroy())
+      const [arrived, grants, links, members, payments] = await Promise.all([sign.deliveries.all(person.id), premium.grants(person.id), sign.sharing.links(person.id), sign.sharing.members(person.id), orders?.of(person.id)])
+      return pipeline(Readable.from(takeAway(home(person.id), { ...person, premium: grants, sharing: { links, members }, payments, arrived }), { objectMode: false }), res).catch(() => void res.destroy())
     }
+    if (path.startsWith('/arriving/')) return programs.arriving(req, res, url, { ...around(req, res, url, person), person })
     if (path === '/sharing') return shares.mine(req, res, url, { ...around(req, res, url, person), person })
     if (path.startsWith('/join/')) return shares.join(req, res, url, { ...around(req, res, url, person), person })
     if (path === '/people') return person.role === 'owner' ? owner(req, res, around(req, res, url, person)) : refuse(res, 'NOT_FOUND')
@@ -365,10 +371,14 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
         const { tidy } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
         await sign.programs.tidy()
         await sign.sharing.tidy()
+        await sign.deliveries.tidy()
         const sum: Record<string, number> = { 'months for friends': await premium.friends(), ...(orders && { 'payments that nobody told of': await orders.night() }) }
         for (const person of await people.everybody()) {
           if (person.leaving) await erase(person.id)
-          else for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan), Date.now(), await premium.was(person.id)))) sum[what] = (sum[what] ?? 0) + n
+          else {
+            for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan), Date.now(), await premium.was(person.id)))) sum[what] = (sum[what] ?? 0) + n
+            sum['deliveries that came to nothing'] = (sum['deliveries that came to nothing'] ?? 0) + (await sign.deliveries.sweep(person.id, home(person.id)))
+          }
         }
         return Object.entries(sum).map(([what, n]) => `${n} ${what}`).join(', ')
       })

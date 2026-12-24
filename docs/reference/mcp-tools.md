@@ -1,6 +1,6 @@
 # MCP tools
 
-<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts and window.ts. Change those lists, then run it with --write. -->
+<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts, window.ts and receive.ts. Change those lists, then run it with --write. -->
 
 What an agent can look at, and change in a project the user lets agents edit, through the MCP server `aaa-studio`. How to connect it: [on this computer](../operations/local.md#mcp), or [a hosted Studio](../operations/hosted.md#programs), which offers the tools that change something to a program that may edit there, and never `add_model` and `workshop_request`. How to work with the Studio: [Using the Studio as an agent](../studio/agents.md).
 
@@ -175,7 +175,7 @@ For example `{"before":9}`.
 Answers: `project`, `saves`, `next`.
 
 - `saves.by`: "Studio" for the user's window; null when no name was given.
-- `saves.action`: "change" and "undo" are single changes of an agent and their undoing.
+- `saves.action`: "change" and "undo" are single changes of an agent and their undoing; "deliver" brought the project here.
 - `saves.changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
 - `saves.changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `saves.changes.from`: What it was: a level, a name, a version, or the words of the note.
@@ -718,6 +718,32 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `
 - `now.running`: Long jobs, and how far they are.
 - `now.seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `now.open`: The link to this very place, for the user.
+
+## A tool of a hosted Studio
+
+It is offered there alone, to a program that may edit and was given all projects. The files do not come through the conversation, and the user says yes on the site ([Programs](../operations/hosted.md#programs)).
+
+### receive_project
+
+Opens a place in the user's account online for one new project from the Studio on their computer, when the user asks to send, upload or bring a project online. It answers with a ticket for that Studio, and with a page on which the user reads what comes and says yes. With "delivery" it only says how that one stands.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `name` | string | What the project will be called online. No project there may have the name yet. |
+| `delivery` | string | One that was opened before: only say how it stands. |
+
+For example `{"name":"Night duel"}`.
+
+Answers: `delivery`, `state`, `name`, `account`, `until`, `page`, `ticket`, `missing`, `project`, `open`, `next`.
+
+- `state`: "open": waits for the list of what comes. "listed": waits for the user's yes on "page". "agreed": files come. "done": the project is there. "ended": nothing was made.
+- `account`: Whose account it goes to.
+- `until`: When it ends if nothing more comes.
+- `page`: Where the user reads what comes, and says yes or no.
+- `ticket`: Shown once. It opens this one delivery and reads nothing.
+- `missing`: Files that are still to come.
+- `project`: The id of the new project.
+- `open`: The link that opens it.
 
 ## Tools for release packages
 

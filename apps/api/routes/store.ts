@@ -442,7 +442,7 @@ export const STORE = {
           revision: z.number().int(),
           at: time,
           by: z.string().nullable().describe('"Studio" for its own page, else the name the program gave; null when it gave none.'),
-          action: z.enum(['save', 'reset', 'restore', 'change', 'undo']).nullable(),
+          action: z.enum(['save', 'reset', 'restore', 'change', 'undo', 'deliver']).nullable().describe('"deliver": the project came whole from another Studio.'),
           changes: z.array(Told).optional().describe('What an agent changed with this one, or what undoing one changed back.'),
           undoes: z.number().int().optional().describe('The revision this one undid.'),
         }),

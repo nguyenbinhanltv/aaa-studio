@@ -83,7 +83,7 @@ if (signIn.status === 200) {
   }
   const other = await ask('/sign-in', { ...form, headers: { ...form.headers, Origin: 'https://evil.example' }, body: 'provider=google' })
   check(other.status === 403, `/sign-in answers ${other.status} to a form of another site`)
-  for (const path of ['/account', '/account/export', '/people', '/programs', '/connect', '/auth/get-session']) check((await ask(path)).status === 401, `${path} is open to someone who is not signed in`)
+  for (const path of ['/account', '/account/export', '/people', '/programs', '/connect', '/arriving/' + crypto.randomUUID(), '/auth/get-session']) check((await ask(path)).status === 401, `${path} is open to someone who is not signed in`)
   // Where payOS tells of a payment, when Premium is sold (docs/operations/hosted.md, "Payment"): only its signature opens it, and a
   // "challenge" would keep it out too.
   const paid = await ask('/payos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"code":"00","success":true,"data":{"orderCode":1,"amount":1},"signature":"x"}' })
@@ -92,6 +92,8 @@ if (signIn.status === 200) {
   // page for people first (a "challenge") would keep every one of them out.
   const key = await ask('/api/v1', { headers: { Authorization: 'Bearer aaas_' + 'x'.repeat(43) } })
   check(key.status === 401 && (await key.json().catch(() => ({}))).code === 'KEY_REFUSED', `/api/v1 answers ${key.status} to a key nobody made`)
+  const ticket = await ask('/api/v1/deliveries/' + crypto.randomUUID(), { headers: { Authorization: 'Bearer aaat_' + 'x'.repeat(43) } })
+  check(ticket.status === 401 && (await ticket.json().catch(() => ({}))).code === 'TICKET_REFUSED', `/api/v1/deliveries answers ${ticket.status} to a ticket nobody was given`)
   const tools = await ask('/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' })
   const way = /resource_metadata="([^"]+)"/.exec(tools.headers.get('www-authenticate') ?? '')?.[1] ?? ''
   check(tools.status === 401 && way.startsWith(site + '/'), `/mcp answers ${tools.status} and does not say where a program signs in`)

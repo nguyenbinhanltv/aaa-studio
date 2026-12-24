@@ -97,9 +97,10 @@ When the working document was saved and who said they saved it, newest first, 50
 - On a hosted Studio: `GET /api/v1/projects/{project}/history`
 - An agent: look
 - Query `before` (may be left out): "next" of the page before. `integer`
-- Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | "change" | "undo" | null, changes?: Change[], undoes?: integer })[], next: integer | null }`
+- Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | "change" | "undo" | "deliver" | null, changes?: Change[], undoes?: integer })[], next: integer | null }`
   - `revisions[].at`: Milliseconds since 1970.
   - `revisions[].by`: "Studio" for its own page, else the name the program gave; null when it gave none.
+  - `revisions[].action`: "deliver": the project came whole from another Studio.
   - `revisions[].changes`: What an agent changed with this one, or what undoing one changed back.
   - `revisions[].undoes`: The revision this one undid.
 

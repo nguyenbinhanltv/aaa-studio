@@ -10,6 +10,7 @@ import { isBytes } from '../api/routes/index.ts'
 import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { ROWS, Refused, type Reach, type RowName } from './reach.ts'
+import { RECEIVE, type Receiving } from './receive.ts'
 import { TOOLS, type Tool } from './tools.ts'
 
 /** The first 512 characters stand alone here too (server.ts). */
@@ -52,14 +53,14 @@ const CLOSED: Record<Closed | 'project', (origin: string) => string> = {
   project: () => 'in the Studio, in the panel Assets: Agents, "May edit"',
 }
 
-/** The account's calls, as a tool makes them. `count` refuses one too many. */
-export function hosted(remote: Remote, origin: string, count: () => Promise<void>): Served {
+/** The account's calls, as a tool makes them. `count` refuses one too many; `receiving` opens a place for a new project. */
+export function hosted(remote: Remote, origin: string, count: () => Promise<void>, receiving: Receiving): Served {
   /** A refusal in words; what is no refusal is a mistake of ours, and stays one. */
   const said = async <T>(work: () => Promise<T>) => {
     try {
       return await work()
     } catch (e) {
-      const no = (e instanceof Fault || e instanceof ZodError) && failureOf(e)
+      const no = (e instanceof Fault || e instanceof ZodError || (e as Error).message === 'NOT_FOUND') && failureOf(e)
       throw no ? new Refused(`${no.message} ${no.hint} (${no.code})`) : e
     }
   }
@@ -83,9 +84,10 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
     shown: async () => 'A hosted Studio shows you no window. When the user says "here", ask which item, clip and frame they mean, or for the link of the place.',
     account: true,
     lookOnly: `These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it ${CLOSED[remote.closed ?? 'project'](origin)}.`,
-    tools: remote.closed ? TOOLS : [...TOOLS, ...CHANGING.filter((t) => !NOT_HERE.includes(t.name) && (remote.all || t.name !== 'make_project'))],
+    tools: remote.closed ? TOOLS : [...TOOLS, ...CHANGING.filter((t) => !NOT_HERE.includes(t.name) && (remote.all || t.name !== 'make_project')), ...(remote.all ? [RECEIVE] : [])],
     instructions: remote.closed ? LOOKS : EDITS,
     count: () => said(count),
+    receiving: { open: (name) => said(() => receiving.open(name)), look: (id) => said(() => receiving.look(id)) },
   }
 }
 

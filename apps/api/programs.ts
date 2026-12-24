@@ -12,6 +12,8 @@ export interface Program {
   name: string
   projects: string[] | null
   edits: boolean
+  /** Of a connected program: what the person allowed it. It is gone when they disconnect it. */
+  consent?: string
 }
 type Gift = Pick<Program, 'projects' | 'edits'>
 export interface Key {
@@ -106,7 +108,7 @@ export class Programs {
          join people.consents k on k.user_id=a.user_id and k.client_id=a.client_id join people.clients c on c.client_id=a.client_id
          where a.token=$1 and a.expires_at>now() and a.revoked is null and a.resources @> to_jsonb($2::text) and a.scopes @> '"projects"' and c.disabled is not true),
          seen as (update people.consents set used_on=${TODAY} from t where consents.id=t.id and t.used_on is distinct from ${TODAY})
-       select account,name,projects,edits from t`, sha(token, 'base64url'), this.#resource))[0]
+       select id consent,account,name,projects,edits from t`, sha(token, 'base64url'), this.#resource))[0]
   }
 
   // How often they call.

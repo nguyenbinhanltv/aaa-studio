@@ -1,14 +1,15 @@
-// docs/reference/mcp-tools.md, written from the lists of the MCP server's tools (apps/mcp/tools.ts, changes.ts, window.ts, packages.ts).
+// docs/reference/mcp-tools.md, written from the lists of the MCP server's tools (apps/mcp/tools.ts, changes.ts, window.ts, receive.ts, packages.ts).
 //   node tools/studio/mcp-doc.mjs           compare: exit 1 when the page is not what the list says
 //   node tools/studio/mcp-doc.mjs --write   write the page
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { CHANGING } from '../../apps/mcp/changes.ts'
 import { PACKAGES } from '../../apps/mcp/packages.ts'
+import { RECEIVE } from '../../apps/mcp/receive.ts'
 import { TOOLS } from '../../apps/mcp/tools.ts'
 import { WINDOW } from '../../apps/mcp/window.ts'
 
-const ALL = [...TOOLS, ...CHANGING, ...WINDOW]
+const ALL = [...TOOLS, ...CHANGING, ...WINDOW, RECEIVE]
 const FILE = resolve(import.meta.dirname, '../../docs/reference/mcp-tools.md')
 const cell = (s = '') => s.replaceAll('|', '\\|')
 const kind = (s) => (s.enum ? s.enum.map((v) => `"${v}"`).join(', ') : s.anyOf ? [...new Set(s.anyOf.map(kind))].join(' or ') : s.type === 'array' ? 'list' : (s.type ?? 'any'))
@@ -23,7 +24,7 @@ const table = (head, rows) => ['', `| ${head.join(' | ')} |`, `|${head.map(() =>
 const lines = [
   '# MCP tools',
   '',
-  '<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts and window.ts. Change those lists, then run it with --write. -->',
+  '<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts, window.ts and receive.ts. Change those lists, then run it with --write. -->',
   '',
   'What an agent can look at, and change in a project the user lets agents edit, through the MCP server `aaa-studio`. How to connect it: [on this computer](../operations/local.md#mcp), or [a hosted Studio](../operations/hosted.md#programs), which offers the tools that change something to a program that may edit there, and never `add_model` and `workshop_request`. How to work with the Studio: [Using the Studio as an agent](../studio/agents.md).',
   '',
@@ -33,6 +34,7 @@ for (const t of ALL) {
   if (t === TOOLS[0]) lines.push('', '## Tools that look')
   if (t === CHANGING[0]) lines.push('', '## Tools that change something', '', 'They refuse until the user opens the project for agents (panel Assets, **Agents: May edit**). Every change is one revision that says which program made it, and is undone in the Studio or with `undo_changes`.')
   if (t === WINDOW[0]) lines.push('', '## Tools for the open window', '', 'They work in a window of the Studio on this computer that the user opened to agents (panel Assets, **Agents: Let an agent use this window**), and end when the user presses Esc. A hosted Studio has none of them. `take_picture` works without such a window too.')
+  if (t === RECEIVE) lines.push('', '## A tool of a hosted Studio', '', 'It is offered there alone, to a program that may edit and was given all projects. The files do not come through the conversation, and the user says yes on the site ([Programs](../operations/hosted.md#programs)).')
   lines.push('', `### ${t.name}`, '', t.description)
   const input = fields(t.input.toJSONSchema({ io: 'input' }))
   lines.push(...(input.length ? table(['Takes', 'Form', 'Meaning'], input.map(([k, v, must]) => ['`' + k + '`' + (must ? ', needed' : ''), kind(v), v.description])) : ['', 'Takes nothing.']))

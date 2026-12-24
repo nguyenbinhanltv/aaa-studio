@@ -437,7 +437,7 @@ export const TOOLS: Tool[] = [
           revision: z.number().int(),
           at: z.string(),
           by: z.string().nullable().describe('"Studio" for the user\'s window; null when no name was given.'),
-          action: z.string().nullable().describe('"change" and "undo" are single changes of an agent and their undoing.'),
+          action: z.string().nullable().describe('"change" and "undo" are single changes of an agent and their undoing; "deliver" brought the project here.'),
           changes: z.array(Change).optional(),
           undoes: z.number().int().optional().describe('The revision this one undid.'),
         }),

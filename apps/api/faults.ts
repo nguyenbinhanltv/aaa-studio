@@ -142,6 +142,18 @@ const FAULTS = {
   CALLS_USED_UP: [429, 'The programs of this account made all the calls its plan allows for one day.', 'Go on tomorrow: the count begins again at midnight in Vietnam (UTC+7). The page "Programs and keys" shows it.'],
   TOO_FAST: [429, 'The programs of this account call too often: more than 120 times in a minute.', 'Wait for the time in Retry-After, then go on more slowly.'],
 
+  // A project on its way from another Studio (delivery.ts, deliveries.ts).
+  TICKET_REFUSED: [401, 'The ticket opens no delivery here: it is not one of this Studio, or its time is over, or the program that asked for it is not connected any more.', 'Ask receive_project for a new one. What came already need not be sent again within the hour.'],
+  DELIVERY_OPEN: [409, 'Another program of this account is bringing a project just now.', 'Wait until it is done, or let the user stop it on the page "Programs and keys".'],
+  DELIVERY_OVER: [409, 'This delivery is over: it was stopped, or the user said no.', 'Nothing was made. Ask the user before you begin a new one.'],
+  DELIVERY_WAITS: [409, 'The user has not said yes to this delivery.', 'Give them the link "page" from the answer of the delivery, and go on when its state is "agreed".'],
+  DELIVERY_AGREED: [409, 'The user said yes to another list than this one.', 'Send what they agreed to, or begin a new delivery.'],
+  DELIVERY_UNLISTED: [404, 'This file is not on the list of the delivery.', 'Send the files that "missing" names.'],
+  DELIVERY_FILE: [422, 'The file is not the one on the list: its size or its SHA-256 is another.', 'Send the file as it was when the list was made. If it has changed since, begin a new delivery.'],
+  DELIVERY_FILES: [409, 'Files of the list are not here yet.', 'Send the ones "missing" names, then finish again.'],
+  DELIVERY_MISMATCH: [422, 'The document names other models than the list the user saw.', 'Make the list from the same save as the document, and begin a new delivery.'],
+  DELIVERY_NEWER: [422, 'This Studio cannot read the project: it was saved by a newer one, or is damaged.', 'Tell the user that the Studio online is older than the one on their computer. Nothing was made.'],
+
   // A project of somebody else (sharing.ts).
   LOOK_ONLY: [403, 'This project is shared with you to look at.', 'Ask the person whose project it is to let you edit it with them.'],
   OWNER_ONLY: [403, 'Only the person whose project this is can do this.', 'Ask them to do it.'],

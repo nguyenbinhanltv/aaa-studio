@@ -24,6 +24,7 @@ import { Orders } from './orders.ts'
 import { Payos, payosOf, type PayosAt } from './payos.ts'
 import { People } from './people.ts'
 import { Premium } from './premium.ts'
+import { Deliveries } from './deliveries.ts'
 import { Programs } from './programs.ts'
 import { Sharing } from './sharing.ts'
 
@@ -142,7 +143,7 @@ export function signIn(at: SignInAt, database: string) {
     },
   })
   return {
-    auth, people, resource, providers: PROVIDERS.filter((p) => at[p]), programs: new Programs(theirs, resource), sharing: new Sharing(pool),
+    auth, people, resource, providers: PROVIDERS.filter((p) => at[p]), programs: new Programs(theirs, resource), sharing: new Sharing(pool), deliveries: new Deliveries(pool),
     premium: (home: (id: string) => Account) => new Premium(pool, people, home),
     orders: at.payos && ((premium: Premium) => new Orders(pool, premium, new Payos(at.payos!), at.origin)),
     close: () => Promise.all([pool.end(), theirs.end()]),

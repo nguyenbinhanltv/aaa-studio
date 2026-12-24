@@ -162,11 +162,16 @@ export async function sweep(s: Store, p: string, before = Date.now() - WEEK) {
   return forget(s, p, old.filter((h) => digest.safeParse(h).success && !known.has(h)))
 }
 
+/** A file of a revision: its content or, of a large one that was checked and stands in the store already (uploads.ts), its
+ *  SHA-256 and its size. */
+export type GivenFile = { name: string; data: Buffer } | { name: string; hash: string; bytes: number }
 /** A revision that was read and found whole: what addRevision takes. */
-export function sealed(input: unknown, given: { name: string; data: Buffer }[]) {
+export function sealed(input: unknown, given: GivenFile[]) {
   const v = about.parse(input)
   const files = given
-    .map(({ name, data }) => {
+    .map((f) => {
+      if (!('data' in f)) return { ...f, data: undefined }
+      const { name, data } = f
       ensure(data.length > 0, 'EMPTY_FILE')
       if (name.endsWith('.json')) JSON.parse(data.toString())
       return { name, data, hash: hash(data), bytes: data.length }
@@ -198,7 +203,9 @@ export async function addRevision(t: Tx, keep: Keep, p: string, a: string, contr
   const prior = await t.get('select rev from asset_versions where project=? and asset=? and hash=?', p, a, h)
   if (!prior)
     ensure(((await t.get('select head from assets where project=? and asset=?', p, a))?.head ?? 0) === v.base, 'STALE_BASE')
-  for (const f of v.files) await keep(f.data)
+  for (const f of v.files)
+    if (f.data) await keep(f.data)
+    else ensure(await t.files.has(objectOf(p, f.hash)), 'MISSING_ARTIFACT')
   if (prior) {
     await t.run('insert into import_map values(?,?,?,?,?) on conflict do nothing', p, v.source, h, a, prior.rev)
     return Number(prior.rev)

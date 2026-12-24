@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import type { z } from 'zod'
 import { refusalOf, type Code } from '../api/faults.ts'
 import { STORE, WORKSHOP } from '../api/routes/index.ts'
+import type { Receiving } from './receive.ts'
 
 /** What an agent reads when a call did not go well: what happened, and what to do. */
 export class Refused extends Error {}
@@ -42,6 +43,8 @@ export interface Reach {
   lookOnly: string
   /** Before each call: refuses one too many. */
   count?(): Promise<void>
+  /** Where a project can come from the user's computer (receive.ts). */
+  receiving?: Receiving
 }
 
 const calling = new AsyncLocalStorage<Reach>()
