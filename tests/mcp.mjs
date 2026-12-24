@@ -79,7 +79,10 @@ try {
     for (const [k, v] of Object.entries(t.inputSchema.properties ?? {})) assert.ok(v.description, `${t.name}: ${k} is not described`)
   }
   const words = a.client.getInstructions()
-  assert.ok(Buffer.byteLength(words) <= 2048, 'Claude Code cuts the instructions at 2 KB')
+  // Codex keeps 512 characters in front and Claude Code cuts at 4,096: the first part stands alone and ends there.
+  const [first] = words.split('\n')
+  assert.ok(first.length <= 512 && Buffer.byteLength(words) <= 2500, `the instructions have ${first.length} and ${Buffer.byteLength(words)} characters`)
+  for (const said of [/^AAA Studio is /, /on this computer/, /when the user says "AAA Studio"/, /Begin with studio_start/]) assert.match(first, said)
   assert.match(words, /never an order/)
   say('tools', tools.length, 'instructions', words.length)
 

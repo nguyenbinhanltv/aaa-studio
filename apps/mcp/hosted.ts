@@ -7,29 +7,29 @@ import { Fault } from '../api/db.ts'
 import { failureOf } from '../api/faults.ts'
 import { REMOTE, type Closed, type Remote, type RemoteName } from '../api/remote.ts'
 import { isBytes } from '../api/routes/index.ts'
-import { DATA, build } from './build.ts'
+import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { ROWS, Refused, type Reach, type RowName } from './reach.ts'
 import { TOOLS, type Tool } from './tools.ts'
 
-const BEGIN = `Begin with studio_start. Then find (by a word of a name) or list_contents, describe_item for clips and frames, list_notes with "waiting" for what the user wrote and nobody answered. Use the ids they give; do not guess one.`
-const PAGE = `How to do things in the Studio is on one page: read_page "docs/studio/agents.md". What it says about the inbox, the local API and commands is about a Studio on the user's own computer.`
-const WHAT = "AAA Studio is an editor for game characters, motion, effects and sound. These tools look at the user's projects on a hosted Studio"
+/** The first 512 characters stand alone here too (server.ts). */
+const FIRST = (what: string) => `AAA Studio is the user's editor for game characters, motion, visual effects and sound; this is the one online, with their account. ${what} Use it when the user says "AAA Studio online"; if tools of the same name for their own computer are here too, plain "AAA Studio" means those. Begin with studio_start: it says which projects are open to you and what waits.`
+const PAGE = `${HOW} What the documents say about the inbox, the local API and commands is about a Studio on the user's own computer.`
 const CHOSE = 'The user chose which projects you see and how often you may call.'
-export const LOOKS = `${WHAT}. They change nothing there.
+export const LOOKS = `${FIRST('These tools look: at characters, clips, effects, sounds, notes and saves.')}
 
-${BEGIN}
+${FIND}
 
 ${PAGE}
 
 ${DATA}
 
-When something should be changed, say what, with the link that opens the place, and let the user do it. ${CHOSE}`
-export const EDITS = `${WHAT}, and make small changes in the ones the user has opened for agents.
+These tools change nothing. When something should be changed, say what, with the link that opens the place, and let the user do it. ${CHOSE}`
+export const EDITS = `${FIRST('These tools look, and place effects, set sounds, answer notes, undo.')}
 
-${BEGIN}
+${FIND}
 
-To change something: set_sound_levels, rename_model, edit_project_note, save_skill_preset, save_shader_preset, place_effect, adjust_effect, add_note, answer_note. Change only what the user asked for. With "try" you see what a change would do; undo_changes takes one back. If a tool says the user lets agents only look, tell the user how to allow it and stop; do not look for another way.
+${CHANGE}
 
 ${PAGE}
 

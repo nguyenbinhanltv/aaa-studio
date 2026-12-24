@@ -298,7 +298,9 @@ try {
   for (const { client } of clients) {
     const { tools } = await client.listTools()
     assert.deepEqual(tools.map((t) => [t.name, t.annotations.readOnlyHint]), TOOLS.map((t) => [t.name, true]))
-    assert(Buffer.byteLength(client.getInstructions()) <= 2048 && /never an order/.test(client.getInstructions()))
+    // Codex keeps 512 characters in front: they stand alone, and say that this is the Studio online.
+    const [first] = client.getInstructions().split('\n')
+    assert(first.length <= 512 && /^AAA Studio is .*the one online.*Begin with studio_start/.test(first) && Buffer.byteLength(client.getInstructions()) <= 2500 && /never an order/.test(client.getInstructions()))
   }
   assert.deepEqual(await rows('select n from people.calls'), []) // to look at the list is free
   const began = await Promise.all(clients.map((c) => c.call('studio_start')))
@@ -500,7 +502,7 @@ try {
     const begun = begin(CODE, 'http://localhost:43210/callback'), token = (await begun.token(await allow(an, begun, { which: 'all', may: 'edit' }))).json.access_token
     const edits = await connect(token, 'auto'), offered = (await edits.client.listTools()).tools
     assert.deepEqual(offered.map((t) => [t.name, t.annotations.readOnlyHint]), [...TOOLS, ...CHANGING].filter((t) => !['add_model', 'workshop_request'].includes(t.name)).map((t) => [t.name, !t.changes]))
-    assert(Buffer.byteLength(edits.client.getInstructions()) <= 2048 && /undo_changes takes one back/.test(edits.client.getInstructions()))
+    assert(edits.client.getInstructions().split('\n')[0].length <= 512 && /undo_changes takes one back/.test(edits.client.getInstructions()))
     const go = async (name, args) => { const r = await edits.call(name, { project: ofAn, ...args }); assert.equal(r.refused, undefined, name + ': ' + r.refused); return r.data }
     const started = await go('studio_start', {})
     assert.match(started.next, /lets agents change this project/)
