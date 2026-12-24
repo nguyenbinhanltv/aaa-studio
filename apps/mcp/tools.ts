@@ -186,10 +186,12 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'studio_start',
     title: 'What is here',
-    description: 'Call this first. It names the projects that are open to you, says how much the chosen one contains and when it was last saved, and which page explains how to work with the Studio.',
+    description: 'Call this first. It says which Studio this is, which projects are open to you and whether you may change them, how much the chosen one contains, when it was last saved, how many notes wait, and what the user\'s open window shows: that is what "here" and "this" mean.',
     input: z.object({ project }),
     example: {},
     output: z.strictObject({
+      studio: z.string().describe('Which Studio this is: the one on this computer, or the one online.'),
+      here: z.string().describe('What the windows show that the user opened to you, or that there is none.'),
       project: z.string().describe('The project the other tools mean when none is named.'),
       projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.string().describe('package: comes with the Studio; local: made in the Studio.') })),
       contains: z.record(z.string(), z.number().int()).describe('How many entries each list of list_contents has.'),
@@ -199,14 +201,17 @@ export const TOOLS: Tool[] = [
       agents: z.enum(['look', 'edit']).optional().describe('"edit": the user lets agents change this project. "look": the tools that change something refuse. None for a project that is not edited here.'),
       next: z.string(),
     }),
-    async run(a) {
-      const [{ projects }, id] = await Promise.all([here(), chosen(a.project)])
+    async run(a, by) {
+      const { where, shown } = reached()
+      const [{ projects }, id, seen] = await Promise.all([here(), chosen(a.project), shown(by)])
       const info = await ask('capabilities', id)
       const [c, h, notes, now] = await Promise.all([ask('contents', id), ask('history', id), info.editable ? ask('notes.list', id) : [], info.editable ? ask('changes.read', id) : undefined])
       const count: Record<string, number> = {}
       for (const n of notes) count[n.status] = (count[n.status] ?? 0) + 1
       const last = h.revisions[0]
       return {
+        studio: `AAA Studio ${where}`,
+        here: seen,
         project: id,
         projects: projects.map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
         contains: Object.fromEntries(LISTS.map((l) => [l, c[API[l]]?.length ?? 0])),

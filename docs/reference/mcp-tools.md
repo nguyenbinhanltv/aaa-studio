@@ -10,14 +10,16 @@ A name or a value a tool does not take is refused, with the right one and an exa
 
 ### studio_start
 
-Call this first. It names the projects that are open to you, says how much the chosen one contains and when it was last saved, and which page explains how to work with the Studio.
+Call this first. It says which Studio this is, which projects are open to you and whether you may change them, how much the chosen one contains, when it was last saved, how many notes wait, and what the user's open window shows: that is what "here" and "this" mean.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `project` | string | The id of the project; left out, the one studio_start names as "project". |
 
-Answers: `project`, `projects`, `contains`, `notes`, `saved`, `open`, `agents`, `next`.
+Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, `open`, `agents`, `next`.
 
+- `studio`: Which Studio this is: the one on this computer, or the one online.
+- `here`: What the windows show that the user opened to you, or that there is none.
 - `project`: The project the other tools mean when none is named.
 - `projects.kind`: package: comes with the Studio; local: made in the Studio.
 - `contains`: How many entries each list of list_contents has.

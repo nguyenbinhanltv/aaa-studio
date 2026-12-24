@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { keyPath, port, type Role } from '../api/client.ts'
 import { STORE, addressOf, isBytes, type Route } from '../api/routes/index.ts'
+import { openWindows } from './window.ts'
 import { ROWS, Refused, refuse, type Answer, type Reach, type RowName, type Sent } from './reach.ts'
 
 const IDLE = 5 * 60_000
@@ -127,6 +128,8 @@ async function ask<N extends RowName>(name: N, project: string, o: Sent = {}): P
 export const local = (project?: string): Reach => ({
   ask,
   here,
+  where: 'on this computer',
+  shown: openWindows,
   studio: (process.env.STUDIO ?? 'http://127.0.0.1:5173').replace(/\/$/, '') + '/',
   project,
   lookOnly: 'These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it in the Studio, in the panel Assets: Agents, "May edit".',

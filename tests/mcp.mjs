@@ -178,8 +178,9 @@ try {
   // ---- The open window, here a stand-in that writes down what it is asked ----
   const away = await a.call('window_state')
   assert.match(away.refused, /The Studio does not run at .*npm run dev/)
+  assert.deepEqual([start.studio, /^The Studio's page does not run at .*npm run dev/.test(start.here)], ['AAA Studio on this computer', true], start.here)
   const heard = []
-  let shown = 'hiyuki', open1 = [{ window: 'w1', project: P, busy: false }]
+  let shown = 'hiyuki', at1 = {}, open1 = [{ window: 'w1', project: P, busy: false }]
   const standIn = createServer(async (req, res) => {
     const body = []
     for await (const part of req) body.push(part)
@@ -187,8 +188,9 @@ try {
     if (req.url === '/__studio/windows') return send(200, open1)
     const call = JSON.parse(Buffer.concat(body).toString())
     heard.push(call)
+    if (call.window === 'w2') return // one at work, that does not answer
     if (call.args.command === 'x') return send(409, { error: 'The Studio has no command "x".' })
-    const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window' }
+    const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window', ...at1 }
     send(200, { window: 'w1', answer: call.does === 'run' ? { ran: call.args.command, window: at } : at, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
   }).listen(0, '127.0.0.1')
   await new Promise((ok) => standIn.once('listening', ok))
@@ -211,7 +213,13 @@ try {
     const r = await w.call('take_picture')
     assert.deepEqual([r.pictures.length, /^Not here: the user keeps/.test(r.data.shown)], [0, true], shown)
   }
+  // What "here" means: each open window, also one of another project, and one that does not answer now.
+  shown = 'hiyuki'
+  at1 = { clip: { name: 'idle', frame: 40, fps: 60, playing: false }, view: 'from behind, all of it', ground: 'dark' }
+  open1 = [...open1, { window: 'w2', project: 'other', busy: true }]
+  assert.equal((await w.get('studio_start')).here, 'Window w1, project studio-demo: X (hiyuki) at frame 40 of idle, from behind, all of it, on the dark ground, in the workspace animation. Window w2, project other: busy, ask window_state in a moment.')
   open1 = []
+  assert.match((await w.get('studio_start')).here, /^No window of the Studio is open to you\. When the user says "here", ask/)
   assert.match((await w.call('take_picture')).refused, /Name the "item"/)
   standIn.closeAllConnections()
   await new Promise((ok) => standIn.close(ok))

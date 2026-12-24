@@ -23,12 +23,12 @@ interface Asked {
   window?: string
   project?: string
 }
-async function studio(path: string, body?: unknown) {
+async function studio(path: string, body?: unknown, patience = PATIENCE) {
   let res: Response
   try {
     res = await fetch(reached().studio + '__studio/windows' + path, {
       ...(body !== undefined && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(PATIENCE),
+      signal: AbortSignal.timeout(patience),
     })
   } catch (e) {
     throw new Refused(e instanceof DOMException ? 'The window did not answer in time. Ask for window_state before you try again.' : OFF())
@@ -96,8 +96,25 @@ const Where = {
   open: z.string().describe('The link to this very place, for the user.'),
 }
 /** What a picture shows, for one that cannot be told by looking at it. */
-const shows = ({ item, clip, move, view, ground }: Said['answer']) => `${item.name}${clip ? ` at frame ${clip.frame} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, on the ${ground} ground` : ''}`
+const shows = ({ item, clip, move, view, ground }: Said['answer'], name = item.name) => `${name}${clip ? ` at frame ${clip.frame} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, on the ${ground} ground` : ''}`
 const at = (r: Said) => ({ window: r.window, ...r.answer }) as any
+
+/** What the open windows show, in a sentence for each, for studio_start (tools.ts). It never fails: a Studio that does not run
+ *  or a window at work is something to know, not a refusal. */
+export async function openWindows(by: string) {
+  let open: { window: string; project: string; busy: boolean }[]
+  try {
+    open = await studio('', undefined, 1500)
+  } catch {
+    return `The Studio's page does not run at ${reached().studio}: the tools for the window and take_picture need it. ${OFF().split('. ').slice(1).join('. ')}`
+  }
+  if (!open.length) return 'No window of the Studio is open to you. When the user says "here", ask which item, clip and frame they mean, or for the link of the place; only they open a window to you (panel Assets, Agents).'
+  const all = open.map(async ({ window, project }) => {
+    const r: Said | undefined = await studio('/call', { does: 'state', args: {}, by, window }, 3000).catch(() => undefined)
+    return `Window ${window}, project ${project}: ${r ? `${shows(r.answer, `${r.answer.item.name} (${r.answer.item.id})`)}, in the workspace ${r.answer.workspace}` : 'busy, ask window_state in a moment'}.`
+  })
+  return (await Promise.all(all)).join(' ')
+}
 
 export const WINDOW: Tool[] = [
   tool({
