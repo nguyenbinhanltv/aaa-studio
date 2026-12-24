@@ -32,7 +32,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { buildDir, launch } from './lib/studio-page.mjs'
+import { buildDir, launch, still } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-avatar-steps13.mjs <buildDir>', true)
 const say = (...a) => console.log('[studio-avatar-steps13]', ...a)
@@ -106,6 +106,7 @@ try {
   await v(() => window.__studio.ui.show('tab:step'))
   await page.addScriptTag({ path: AXE })
   const axe = async (label) => {
+    await still(page)
     const r = await v(async () => {
       const out = await window.axe.run(document.querySelector('#studio'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })
       return out.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => ({ id: x.id, nodes: x.nodes.slice(0, 3).map((n) => { const e = document.querySelector(n.target.join(' ')); return n.target.join(' ') + (e ? ` [${e.getAttribute('aria-label') ?? ''} | ${e.textContent}]` : '') }) }))
