@@ -106,7 +106,9 @@ const looks = (page) => page.evaluate((legacy) => {
   }
   return {
     // #hud itself is the full-page layer that also holds #mute; the fight's HUD is its parts.
-    loading: seen('#loading'), hud: ['#target', '#roster', '#player', '#abilities', '#bars', '#lock'].some(seen), panel: seen('#panel'), title: seen('#title') || seen('#victory'), studio: seen('#studio'),
+    loading: seen('#loading'), hud: ['#target', '#roster', '#player', '#abilities', '#bars', '#lock'].some(seen), panel: seen('#panel'), title: seen('#title') || seen('#victory'),
+    // While the Studio takes over, the start frame is still on the page as #st-boot (apps/studio/boot-screen.ts, handOver).
+    studio: seen('#studio') || seen('#st-boot'),
     ready: document.querySelector('#field')?.dataset.ready === 'true',
     words: Object.keys(where),
     where,
