@@ -222,6 +222,19 @@ try {
 
   // ---- mute ----
   await page.click('#studio [data-sfx="slot:sfx_hit_light"]')
+  // On this tall screen the two pictures take the height there is: 86 px stood empty under each. The dock opened and closed
+  // gives and takes some of it.
+  const plots = () => v(() => [...document.querySelectorAll('#studio [data-hook="sfx-plots"] figure')].map((f) => { const c = f.querySelector('canvas'), k = c.getBoundingClientRect(); return { empty: Math.round(f.getBoundingClientRect().bottom - k.bottom), tall: Math.round(k.height), drawn: Math.round(c.height / devicePixelRatio) } }))
+  report.plots = { before: await plots() }
+  await v(() => window.__studio.ui.toggle('panel:dock'))
+  await page.waitForTimeout(400)
+  report.plots.after = await plots()
+  await v(() => window.__studio.ui.toggle('panel:dock'))
+  await page.waitForTimeout(400)
+  report.plots.back = await plots()
+  const all = Object.values(report.plots).flat()
+  assert(all.every((x) => x.empty <= 1 && x.tall === x.drawn), 'room left under the pictures of a sound, or a picture not drawn anew: ' + JSON.stringify(report.plots))
+  assert(report.plots.before[0].tall !== report.plots.after[0].tall && report.plots.back[0].tall === report.plots.before[0].tall, 'the waveform keeps its height when the dock opens: ' + JSON.stringify(report.plots))
   // Its spreads are percents, written as everywhere: no space before the sign.
   report.percents = await v(() => document.querySelector('#studio [data-pane="sound"]').innerText.match(/[\d.]+\s?%/g))
   assert(report.percents?.length > 1 && report.percents.every((x) => !/\s/.test(x)), 'percents of a sound: ' + JSON.stringify(report.percents))

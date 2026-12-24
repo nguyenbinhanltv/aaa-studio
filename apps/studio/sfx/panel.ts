@@ -216,11 +216,11 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const trouble = h("div", { data: { hook: "sfx-fail" }, class: "flex empty:hidden flex-wrap items-center gap-3 text-sm text-fg", role: "alert" });
   const measured = h("p", { data: { hook: "sfx-measured" }, class: "sfx-dock-title m-0 text-xs text-dim" });
   const wave = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas", "aria-label": t("Waveform"), role: "img" });
-  const spec = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas sfx-spectrum", "aria-label": t("Spectrum"), role: "img" });
+  const spec = h("canvas", { data: { hook: "sfx-canvas" }, class: "sfx-canvas", "aria-label": t("Spectrum"), role: "img" });
   const head = h("i", { data: { hook: "sfx-playhead" }, class: "sfx-playhead", hidden: true, "aria-hidden": "true" });
   const facts = h("dl", { class: "sfx-facts m-0 grid grid-cols-2 gap-3 @min-[560px]:grid-cols-4" });
   const numbers = h("table", { data: { hook: "sfx-numbers" }, class: "sfx-numbers" });
-  const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), ...kids);
+  const plot = (name: string, ...kids: Node[]) => h("figure", { class: "m-0 flex min-h-0 flex-col gap-1" }, h("figcaption", { class: "text-xs text-dim" }, name), h("div", { class: "sfx-plot" }, ...kids));
   const levels = soundLevels(o.own, (key) => sounds.find((s) => !s.sample && s.key === key)?.label ?? key);
   const stage = h(
     "div",
@@ -229,7 +229,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     actions,
     muteNote,
     trouble,
-    h("div", { data: { hook: "sfx-plots" }, class: "sfx-plots" }, plot(t("Waveform"), h("div", { class: "relative" }, wave, head)), plot(t("Spectrum, 20 Hz to 20 kHz"), spec)),
+    h("div", { data: { hook: "sfx-plots" }, class: "sfx-plots" }, plot(t("Waveform"), wave, head), plot(t("Spectrum, 20 Hz to 20 kHz"), spec)),
     levels.root,
     facts,
     h("details", { data: { fold: "numbers" } }, h("summary", null, t("All measurements")), numbers),

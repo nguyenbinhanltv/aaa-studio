@@ -133,11 +133,27 @@
 #studio .sfx-note:empty {
   display: none;
 }
-/* The picked sound in the main region (UX12): the waveform takes the height left over. */
+/* The picked sound in the main region (UX12): the two pictures take the height left over, five parts and three. On a tall
+   screen it stood empty under each of them. */
 #studio .sfx-plots {
   flex: 1 1 auto;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--st-space-4);
+}
+#studio .sfx-plots > figure {
+  flex: 5 1 auto;
+}
+#studio .sfx-plots > figure:last-child {
+  flex-grow: 3;
+}
+#studio .sfx-plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: clamp(110px, 24vh, 300px);
+}
+#studio figure:last-child > .sfx-plot {
+  min-height: clamp(80px, 14vh, 200px);
 }
 #studio .sfx-playhead {
   position: absolute;
@@ -152,16 +168,13 @@
 }
 /* The game styles every canvas as a full-screen fixed layer (apps/studio/style.css): not these two. */
 #studio canvas.sfx-canvas {
-  position: static;
-  inset: auto;
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  height: clamp(110px, 24vh, 300px);
+  height: 100%;
   border-radius: 12px;
   background: var(--st-surface-2);
-}
-#studio canvas.sfx-spectrum {
-  height: clamp(80px, 14vh, 200px);
 }
 #studio .sfx-numbers {
   border-collapse: collapse;
