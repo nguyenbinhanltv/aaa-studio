@@ -55,6 +55,7 @@ import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
 // The parts mount() puts together (U4.2), each with its own state and a named list of what it takes from the others.
 import { agentWindow } from "./mount/agent";
+import { askAgent } from "./mount/ask";
 import { itemBrowser } from "./mount/browser";
 import { stageCast } from "./mount/cast";
 import { characterWorkspace } from "./mount/character";
@@ -529,6 +530,8 @@ export function mount(session: ProjectSession) {
     playing: () => control.captured,
   });
   session.own(commands.add(...agent.commands));
+  // The way to one: a text to paste, with the place in it (apps/studio/mount/ask.ts).
+  session.own(commands.add(...askAgent({ project: session.project.id, library: session.declares("vfx-library"), rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
   session.own(() => void closeToAgents());
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();

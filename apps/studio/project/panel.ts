@@ -1,3 +1,4 @@
+import { connectFold } from '../agent/connect'
 import { int, num, when, t, tn } from '../lang'
 import type { Project } from '../../../packages/project-api'
 import { badge, emptyState } from '../ui/bits'
@@ -207,6 +208,7 @@ export async function openProject(inStudio: boolean) {
       h('div', { class: 'flex items-center gap-2 text-sm' }, h('span', { class: 'flex-1 text-fg', 'aria-hidden': 'true' }, t('Let an agent use this window')), thisWindow.root),
       h('p', { id: 'agents-window-words', class: 'm-0 text-xs text-dim' }, t('It opens items, runs commands and takes pictures here, without sound. Press Esc to stop it.')),
     ),
+    connectFold(),
   )
   // Whom the person lets in is on a page of the hosted Studio (apps/host/sharing.ts), as their account is.
   const sharing = h(
