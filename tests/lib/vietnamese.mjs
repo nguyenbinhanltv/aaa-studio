@@ -16,6 +16,11 @@ if (!chromium.speaksVietnamese) {
     const newContext = browser.newContext.bind(browser)
     browser.newContext = async ({ studioLang = 'vi', ...rest } = {}) => {
       const context = await newContext(rest)
+      // A page whose process died answers nothing any more: the test would stand there until its time is up, with its slot.
+      context.on('page', (p) => p.on('crash', () => {
+        console.error('the page crashed: ' + p.url())
+        process.exit(1)
+      }))
       if (studioLang) await context.addInitScript(([key, lang]) => {
         try { if (localStorage.getItem(key) === null) localStorage.setItem(key, lang) } catch { /* a page without storage */ }
       }, [LANG_KEY, studioLang])
