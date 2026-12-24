@@ -8,24 +8,24 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {readSettings} from './store/settings.mjs';
 import {readProject,StoreError} from './store/project-folder.mjs';
-import {characterFolder,sniffThumbnail} from './store/characters.mjs';
+import {characterIn} from './store/folders.mjs';
+import {sniffThumbnail} from './store/characters.mjs';
 import {dataRoot,validId} from './store/paths.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
-import {atomicWrite} from './store/atomic.mjs';
 import {requestStore,publicRequest,moveStep,validRequestId} from './requests/store.mjs';
 import {buildRequestText} from './requests/text.mjs';
 import {kindFor,pick} from './requests/kind.mjs';
 import {remakeCharacter} from './requests/remake.mjs';
-import {characterItem,COPY_SUFFIX} from './server-characters.mjs';
+import {characterItem,fileURL,COPY_SUFFIX} from './server-characters.mjs';
 import {sendJSON,sendError,readJSON,readBody,ApiError,callbackBase} from './server-api.mjs';
 
 export const APP_NAME='charakuru';
 export const ATTACH_LIMIT=20*1024**2;
 // Pictures the screen sends with a request (the free request's "今の画面の画像").
-export const attachmentDir=(folder,requestId)=>path.join(folder,'work','requests',requestId);
-async function attachments(folder,requestId){
- const dir=attachmentDir(folder,requestId);
- return (await fs.readdir(dir).catch(()=>[])).filter(n=>!n.endsWith('.tmp')).sort().map(n=>path.join(dir,n).replaceAll('\\','/'));
+const attachmentDir=requestId=>'work/requests/'+requestId;
+/** Where the agent opens them: in the character's folder, or at their addresses when it has none (the server). */
+async function attachments(c,requestId){
+ return (await c.list(attachmentDir(requestId))).map(f=>f.name).filter(n=>!n.endsWith('.tmp')).sort().map(n=>c.folder?path.join(c.folder,n).replaceAll('\\','/'):fileURL(c.id,n));
 }
 
 export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,version='2.0.0'}={}){
@@ -34,14 +34,13 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
  // The address the agent calls back: the Studio's mount names it (the exact route base); otherwise this server's origin.
  const origin=req=>{const named=callbackBase();if(named)return named;const host=String(req.headers.host||'');return /^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host)?`http://${host}`:`http://127.0.0.1:${port}`;};
  async function character(id){
-  if(!validId(id))throw new StoreError('not_found','キャラクターが見つかりません。');
-  const folder=characterFolder(id,root),{project}=await readProject(folder);
-  return {folder,project};
+  const c=characterIn(root,id),{project}=await readProject(c);
+  return {c,project};
  }
  // The project-AGENTS.md of the kit becomes the character folder's AGENTS.md (an agent that
  // opens the folder finds the way back to the kit). Best effort.
- async function entry(folder){
-  try{await atomicWrite(path.join(folder,'AGENTS.md'),await fs.readFile(path.join(kit,'.agents','avatar','project-AGENTS.md')));}catch{}
+ async function entry(c){
+  if(c.folder)try{await c.write('AGENTS.md',await fs.readFile(path.join(kit,'.agents','avatar','project-AGENTS.md')));}catch{}
  }
 
  return async function handle(req,res,pathname){
@@ -54,7 +53,6 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
   const remake=/^\/api\/characters\/([^/]+)\/remake$/.exec(pathname);
   if(!remake&&pathname!=='/api/requests'&&!pathname.startsWith('/api/requests/'))return false;
   try{
-   await store.load();
    if(remake){
     if(method!=='POST')throw new ApiError('method_not_allowed');
     const id=remake[1],body=await readJSON(req),copy=body.copy===true,lang=await language();
@@ -84,26 +82,26 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
     if(!r||r.id!==id)throw new StoreError('not_found','依頼が見つかりません。');
     const bytes=await readBody(req,ATTACH_LIMIT),type=sniffThumbnail(bytes);
     if(!type||type.kind!=='image'||type.ext==='gif')throw new ApiError('bad_request','添える画像は PNG・JPEG・WebP にしてください。');
-    const dir=attachmentDir(characterFolder(r.characterId,root),r.id),name=`screen.${type.ext}`;
-    await atomicWrite(path.join(dir,name),bytes);
+    const name=`screen.${type.ext}`;
+    await characterIn(root,r.characterId).write(`${attachmentDir(r.id)}/${name}`,bytes);
     return sendJSON(res,200,{ok:true,name}),true;
    }
    if(method!=='POST')throw new ApiError('method_not_allowed');
    const body=await readJSON(req);
    if(action==='begin'){
     const {request:r,resumed}=await store.begin(id,typeof body.kind==='string'?body.kind:undefined);
-    const {folder,project}=await character(r.characterId),kind=kindFor(store.kinds[r.kind],r.input),lang=r.lang;
-    await entry(folder);
+    const {c,project}=await character(r.characterId),folder=c.folder?.replaceAll('\\','/')??null,kind=kindFor(store.kinds[r.kind],r.input),lang=r.lang;
+    await entry(c);
     return sendJSON(res,200,{request:publicRequest(r),resumed,
-     character:{id:r.characterId,name:project.name,folder:folder.replaceAll('\\','/'),project:path.join(folder,'project.json').replaceAll('\\','/')},
-     title:pick(kind.title,lang),skills:kind.skills,make:pick(kind.make,lang),attachments:await attachments(folder,r.id),language:lang}),true;
+     character:{id:r.characterId,name:project.name,folder,project:folder&&folder+'/project.json'},
+     title:pick(kind.title,lang),skills:kind.skills,make:pick(kind.make,lang),attachments:await attachments(c,r.id),language:lang}),true;
    }
    if(action==='progress'){
     const r=await store.progress(id,{step:body.step,steps:body.steps,line:body.line});
     return sendJSON(res,200,{ok:true,stage:r.stage,index:r.index,progress:r.progress}),true;
    }
    if(action==='complete'){
-    const r=await store.complete(id,(r,kind)=>moveStep(characterFolder(r.characterId,root),kind.to,{check:p=>kind.check(p,r.input||{})}));
+    const r=await store.complete(id,(r,kind)=>moveStep(characterIn(root,r.characterId),kind.to,{check:p=>kind.check(p,r.input||{})}));
     return sendJSON(res,200,{ok:true,step:r.to}),true;
    }
    if(action==='fail'){const r=await store.fail(id,body.reason);return sendJSON(res,200,{ok:true,stage:r.stage}),true;}

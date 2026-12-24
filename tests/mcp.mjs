@@ -133,7 +133,8 @@ try {
     await post('studio-notes', { item: secret, text: 'The corner is dark' }),
     await post('studio-notes', { item: 'hiyuki', text: 'Done with this one' }),
   ]
-  store.change((all) => all.forEach((n) => (n.shot = store.keepPicture(n.id, jpeg))))
+  const shots = new Map(await Promise.all(written.map(async (n) => [n.id, await store.keepPicture(n.id, jpeg)])))
+  await store.change((all) => all.forEach((n) => (n.shot = shots.get(n.id))))
   await post(`studio-notes/${written[2].id}/entries`, { status: 'fixed', text: 'Mended in the clip' })
   const waiting = await a.get('list_notes', { status: 'waiting' })
   assert.deepEqual(waiting.notes.map((n) => n.id).sort(), [written[0].id, written[1].id].sort())

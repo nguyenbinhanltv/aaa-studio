@@ -31,7 +31,7 @@ function open() {
     const p = orExit(() => cliProject({ tool: 'studio-note', fallback: 'legacy', local: true, env: picked ? { ...process.env, AAA_PROJECT: picked } : process.env, args: [] }))
     const store = notesStore(p.id, p.package?.legacy === true)
     console.error(`studio-note: the notes of ${p.id} in ${store.dir}`)
-    return { project: p.id, load: store.load, change: async (edit) => store.change(edit) }
+    return { project: p.id, load: store.load, change: store.change }
   }
   const project = picked ?? process.env.AAA_PROJECT ?? stop('name a project with --project <id> or AAA_PROJECT')
   const url = new URL(`/__studio/projects/${encodeURIComponent(project)}/notes`, opt.at)

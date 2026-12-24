@@ -99,8 +99,14 @@ const NOT_YET = Symbol('its files are not written yet')
 /** Rows that name new files. No file is written while a transaction is open, and no row names a file that is not there: the
  *  work runs, and when it asked for files the store does not have, it is undone, they are written, and it runs again. So it
  *  checks everything in the transaction that counts, and it asks for the same files each time. `read`: a file that was read
- *  just now and has the content its name says. */
-export async function keeping<T>(s: Store, p: string, work: (t: Tx, keep: Keep) => Promise<T>, read?: string): Promise<T> {
+ *  just now and has the content its name says; `at`: where files of a content stand. */
+export async function keeping<T>(
+  s: Store,
+  p: string,
+  work: (t: Tx, keep: Keep) => Promise<T>,
+  read?: string,
+  at = (h: string) => objectOf(p, h),
+): Promise<T> {
   const sound = new Set(read && [read])
   for (let tries = 0; tries < 5; tries++) {
     const wanted = new Map<string, Buffer>()
@@ -108,9 +114,9 @@ export async function keeping<T>(s: Store, p: string, work: (t: Tx, keep: Keep) 
       return await s.tx(async (t) => {
         const result = await work(t, async (data) => {
           const h = hash(data)
-          if (!(await t.files.has(objectOf(p, h)))) wanted.set(h, data)
+          if (!(await t.files.has(at(h)))) wanted.set(h, data)
           else if (!sound.has(h)) {
-            await t.bytes(p, h)
+            ensure(hash(await t.files.get(at(h))) === h, 'CHECKSUM_FAILED')
             sound.add(h)
           }
           return h
@@ -122,7 +128,7 @@ export async function keeping<T>(s: Store, p: string, work: (t: Tx, keep: Keep) 
       if (e !== NOT_YET) throw e
     }
     for (const [h, data] of wanted) {
-      await s.files.add(objectOf(p, h), data)
+      await s.files.add(at(h), data)
       sound.add(h)
     }
   }

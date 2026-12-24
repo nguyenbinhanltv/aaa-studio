@@ -33,6 +33,7 @@ import {createEarlyHandler} from './server-early.mjs';
 import {createLateHandler} from './server-late.mjs';
 import {createRequestsHandler} from './server-requests.mjs';
 import {listCharacters} from './store/characters.mjs';
+import {shelfOf} from './store/folders.mjs';
 import {requestStore} from './requests/store.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {Fault,id as projectId,objectOf} from '../db.ts';
@@ -72,8 +73,8 @@ export function enginePath(rest=''){
  return (TOP.has(parts[0])?'/api/':'/api/characters/')+parts.join('/');
 }
 
-// One set of handlers per store, so each project keeps its own request state.
-const engines=new Map();
+// One set of handlers per shelf, so each project keeps its own request state.
+const engines=new WeakMap();
 function engine(root){
  if(!engines.has(root))engines.set(root,[
   createSettingsHandler({root}),createEarlyHandler({root}),createLateHandler({root}),
@@ -82,28 +83,29 @@ function engine(root){
 }
 
 /** Bring the project's index up to date; `finished`: a character whose finished VRM is kept as a new version. */
-export async function syncIndex(index,project,root,finished=null){
- const items=await listCharacters(root),r=await requestStore(root).current();
- let vrm=null;
- if(finished&&items.find(c=>c.id===finished)?.finished)vrm=(await finishedVRM(root,finished).catch(()=>null))?.bytes??null;
- return index(async s=>{
-  await indexAvatars(s,project,items.map(({id,name,updatedAt,step,level,finished,error})=>({id,name,updatedAt,step,level,finished,error})),
-   r&&{id:r.id,characterId:r.characterId,kind:r.kind,stage:r.stage});
-  if(vrm)return addAvatarVersion(s,project,finished,vrm);
- });
+export async function syncIndex(index,project,at,finished=null){
+ const root=shelfOf(at);
+ await root.indexed(index,async()=>[await listCharacters(root),await requestStore(root).current()],
+  (s,[items,r])=>indexAvatars(s,project,items.map(({id,name,updatedAt,step,level,finished,error})=>({id,name,updatedAt,step,level,finished,error})),
+   r&&{id:r.id,characterId:r.characterId,kind:r.kind,stage:r.stage}));
+ const vrm=finished&&await finishedVRM(root,finished).catch(()=>null);
+ if(vrm)return index(s=>addAvatarVersion(s,project,finished,vrm.bytes));
 }
 
 // Round A8: the finished VRM versions are read from the index, not the engine (docs/architecture/local.md#characters).
 const VERSIONS=/^\/(?:versions|(c_[0-9a-z]{8})\/versions\/([1-9][0-9]{0,8})(\.vrm|\/pick|\/lod\/[12]\.glb))$/;
 /** One character of the index as the Studio's item list reads it: the versions with their URLs, newest first. */
-const versionsOf=(base,r,root)=>({id:r.id,name:r.name,status:r.status,current:r.current,
- versions:r.versions.map(v=>{const url=`${base}/${r.id}/versions/${v.version}`,levels=levelsOf(root,r.id,v.hash);
-  return {...v,url:url+'.vrm',...(levels.length?{levels:levels.map((l,i)=>({url:`${url}/lod/${i+1}.glb`,distance:l.distance,triangles:l.triangles}))}:{})};})});
-/** The lower levels of one finished VRM (its SHA-256), as pipelines/avatar/lod.mjs left them in the character's work folder; none before. */
-function levelsOf(root,avatar,hash){
- const dir=path.join(root,avatar,'work','lod',hash);
- try{const r=JSON.parse(fs.readFileSync(path.join(dir,'report.json'),'utf8'));return r.source===hash?[1,2].map(i=>({...r.levels[i],file:path.join(dir,`lod${i}.glb`)})).filter(l=>Number.isFinite(l.distance)&&fs.existsSync(l.file)):[];}
- catch{return [];}
+const versionsOf=async(base,r,root)=>({id:r.id,name:r.name,status:r.status,current:r.current,
+ versions:await Promise.all(r.versions.map(async v=>{const url=`${base}/${r.id}/versions/${v.version}`,levels=await levelsOf(root,r.id,v.hash);
+  return {...v,url:url+'.vrm',...(levels.length?{levels:levels.map((l,i)=>({url:`${url}/lod/${i+1}.glb`,distance:l.distance,triangles:l.triangles}))}:{})};}))});
+/** The lower levels of one finished VRM (its SHA-256), as pipelines/avatar/lod.mjs left them among the character's work files; none before. */
+async function levelsOf(root,avatar,hash){
+ const c=root.character(avatar),dir=`work/lod/${hash}`;
+ try{
+  const r=JSON.parse(await c.read(dir+'/report.json'));if(r?.source!==hash)return [];
+  const levels=[1,2].map(i=>({...r.levels[i],name:`${dir}/lod${i}.glb`})),there=await c.stats(levels.map(l=>l.name));
+  return levels.filter(l=>Number.isFinite(l.distance)&&there.has(l.name)).map(l=>({...l,at:there.get(l.name).at}));
+ }catch{return [];}
 }
 async function serveVersions(req,res,{project,m,index,root}){
  const base=baseOf(project),[,avatar,n,what]=m,version=Number(n),method=req.method;
@@ -112,13 +114,13 @@ async function serveVersions(req,res,{project,m,index,root}){
  if(!index)return refuse(res,'store_busy');
  try{
   const out=await index(async s=>{
-   if(!avatar)return (await avatarIndex(s,project)).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root));
+   if(!avatar)return Promise.all((await avatarIndex(s,project)).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root)));
    if(want==='GET'){
     const {hash}=await avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];
-    const l=level&&levelsOf(root,avatar,hash)[level-1];if(level&&!l)throw new Fault('NOT_FOUND');
-    const etag=`"${l?`${hash}-lod${level}-${Math.round(fs.statSync(l.file).mtimeMs)}`:hash}"`;
+    const l=level&&(await levelsOf(root,avatar,hash))[level-1];if(level&&!l)throw new Fault('NOT_FOUND');
+    const etag=`"${l?`${hash}-lod${level}-${Math.round(l.at)}`:hash}"`;
     if(req.headers['if-none-match']===etag)return {etag};
-    return {etag,bytes:l?await fs.promises.readFile(l.file):await s.files.get(objectOf(project,hash))};
+    return {etag,bytes:l?await root.character(avatar).read(l.name):await s.files.get(objectOf(project,hash))};
    }
    await pickAvatarVersion(s,project,avatar,version);
    return versionsOf(base,(await avatarIndex(s,project)).find(r=>r.id===avatar),root);
@@ -143,8 +145,10 @@ function refusedByTable(method,project,rest){
  return here.length?'method_not_allowed':'not_found';
 }
 
-/** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had). */
-export async function serveAvatars(req,res,{project,rest='',search='',callback,index,root=avatarRoot(project)}){
+/** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had); `root`: where the
+ *  project's characters stand, a folder or a shelf (store/folders.mjs). */
+export async function serveAvatars(req,res,{project,rest='',search='',callback,index,root:at=avatarRoot(project)}){
+ const root=shelfOf(at);
  const no=refusedByTable(req.method,project,rest);
  if(no)return refuse(res,no);
  const m=VERSIONS.exec(rest);
@@ -158,7 +162,7 @@ export async function serveAvatars(req,res,{project,rest='',search='',callback,i
  try{return await job;}finally{if(writing.get(root)===all)writing.delete(root);}
 }
 /** The writes of each store still being served or indexed. */
-const writing=new Map();
+const writing=new WeakMap();
 async function serveEngine(req,res,{project,rest,search,callback,index,root}){
  const base=baseOf(project),pathname=enginePath(rest);
  req.url=pathname+search;

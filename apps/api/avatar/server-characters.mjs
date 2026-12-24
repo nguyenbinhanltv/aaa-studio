@@ -1,10 +1,10 @@
 // /api/characters: the character list and its operations (plan.md section 2).
-import fs from 'node:fs';
 import path from 'node:path';
 import {dataRoot,validId} from './store/paths.mjs';
 import {readSettings} from './store/settings.mjs';
-import {readProject,checkFiles,fileIn,StoreError,KIT_LIMIT} from './store/project-folder.mjs';
-import {listCharacters,summarize,createCharacter,renameCharacter,duplicateCharacter,trashCharacter,restoreCharacter,importCharacter,exportCharacter,setThumbnail,characterFolder,characterFile} from './store/characters.mjs';
+import {characterIn} from './store/folders.mjs';
+import {readProject,checkFiles,writeKit,StoreError,KIT_LIMIT} from './store/project-folder.mjs';
+import {listCharacters,summarize,createCharacter,renameCharacter,duplicateCharacter,trashCharacter,restoreCharacter,importCharacter,setThumbnail,characterFile} from './store/characters.mjs';
 import {currentReviewVRM,finalizeVRM} from '../../../packages/avatar/review-vrm.mjs';
 import {sendJSON,sendError,readBody,readJSON,writer,attachment,ApiError,charactersBase} from './server-api.mjs';
 import {lateDetail} from './server-late.mjs';   // ⑥
@@ -30,17 +30,16 @@ export const characterItem=item;
 // The VRM to hand out for a finished character: the exported one (1.1.x vrmExport),
 // otherwise the verified review VRM with the saved model information.
 export async function finishedVRM(root,id){
- const folder=characterFolder(id,root),{project:p}=await readProject(folder);
+ const c=characterIn(root,id),{project:p}=await readProject(c);
  if(!(await summarize(root,id)).finished)throw new ApiError('not_finished','完成したキャラクターだけ VRM を書き出せます。');
- const read=record=>fs.promises.readFile(fileIn(folder,record.path)).catch(()=>null);
- if(p.vrmExport&&p.documents.some(d=>d.path===p.vrmExport.path)){const bytes=await read(p.vrmExport);if(bytes)return {name:p.name,bytes};}
- const review=currentReviewVRM(p),bytes=review&&await read(review);
+ if(p.vrmExport&&p.documents.some(d=>d.path===p.vrmExport.path)){const bytes=await c.read(p.vrmExport.path);if(bytes)return {name:p.name,bytes};}
+ const review=currentReviewVRM(p),bytes=review&&await c.read(review.path);
  if(!bytes)throw new ApiError('no_vrm','書き出せる VRM がまだありません。');
  try{return {name:p.name,bytes:finalizeVRM(new Uint8Array(bytes),p.vrmMetadata??{},{gazeScale:p.gazeScale})};}
  catch(e){throw new ApiError('no_vrm','VRM を書き出せません: '+e.message);}
 }
 
-async function sendFile(req,res,{file,size},rel){
+async function sendFile(req,res,{size,stream},rel){
  const type=MIME[path.extname(rel).toLowerCase()]||'application/octet-stream';
  const headers={'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'};
  const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');
@@ -54,7 +53,7 @@ async function sendFile(req,res,{file,size},rel){
  headers['Content-Length']=size?end-start+1:0;
  res.writeHead(status,headers);
  if(req.method==='HEAD'||!size)return res.end();
- await new Promise((resolve)=>{const s=fs.createReadStream(file,{start,end});s.on('error',()=>{res.destroy();resolve();});s.on('end',resolve);res.on('close',()=>{s.destroy();resolve();});s.pipe(res);});
+ await new Promise((resolve)=>{const s=stream(start,end);s.on('error',()=>{res.destroy();resolve();});s.on('end',resolve);res.on('close',()=>{s.destroy();resolve();});s.pipe(res);});
 }
 
 // What a duplicate's name ends with, in the language of the app (English for anything else).
@@ -85,10 +84,10 @@ export function createCharactersHandler({root=dataRoot()}={}){
     if(method==='GET'){
      const result=await item(root,id);let files={source:null,vrm:null},extra={};   // ⑥ extra
      try{
-      const {project:p}=await readProject(characterFolder(id,root));
+      const c=characterIn(root,id),{project:p}=await readProject(c);
       const vrm=p.vrmExport&&p.documents.some(d=>d.path===p.vrmExport.path)?p.vrmExport:currentReviewVRM(p);
       files={source:p.sourceImage?fileURL(id,p.sourceImage):null,vrm:vrm?fileURL(id,vrm.path):null};
-      const late=await lateDetail(p,id,characterFolder(id,root));files.expressions=late.expressions;delete late.expressions;Object.assign(extra,late);   // ⑥
+      const late=await lateDetail(p,id,c);files.expressions=late.expressions;delete late.expressions;Object.assign(extra,late);   // ⑥
      }catch{}
      return sendJSON(res,200,{...result,...extra,files}),true;
     }
@@ -133,10 +132,10 @@ export function createCharactersHandler({root=dataRoot()}={}){
    }
    if(action==='export.charakit'&&parts.length===2){
     if(method!=='GET')throw new ApiError('method_not_allowed');
-    const folder=characterFolder(id,root),{project}=await readProject(folder);
-    await checkFiles(folder,project);   // fail before the download starts when a file is missing
+    const c=characterIn(root,id),{project}=await readProject(c);
+    await checkFiles(c,project);   // fail before the download starts when a file is missing
     res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':attachment(project.name,'.charakit'),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
-    await exportCharacter(root,id,writer(res));res.end();return true;
+    await writeKit(c,writer(res));res.end();return true;
    }
    throw new StoreError('not_found','見つかりません。');
   }catch(e){await sendError(res,e,root);return true;}

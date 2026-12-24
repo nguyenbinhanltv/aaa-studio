@@ -13,6 +13,14 @@ import os from 'node:os';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 
+export class StoreError extends Error{constructor(code,message,detail){super(message);this.code=code;if(detail)this.detail=detail;}}
+
+// What a character folder holds beside its files (project-folder.mjs). While the agent works, the project.json from before
+// the request is kept too, so that stopping the work can put it back (requests/store.mjs).
+export const PROJECT_FILE='project.json',PREVIOUS_FILE='project.prev.json',REQUEST_BASE_FILE='project.request.json';
+/** The folders whose files project.json lists; a file in them that no generation lists goes. */
+export const MANAGED=['assets','images','documents'];
+
 export const PRODUCT='Charakuru';
 export function dataRoot(env=process.env,platform=process.platform){
  if(env.CHARAKURU_DATA_DIR)return path.resolve(env.CHARAKURU_DATA_DIR);
@@ -27,7 +35,6 @@ export function isProjectStore(root){
  return path.basename(r)==='avatars'&&path.basename(path.dirname(path.dirname(r)))==='projects';
 }
 export const charactersDir=(root=dataRoot())=>isProjectStore(root)?path.resolve(root):path.join(root,'characters');
-export const settingsFile=(root=dataRoot())=>path.join(root,'settings.json');
 export const trashDir=(root=dataRoot())=>path.join(charactersDir(root),'.trash');
 
 // Character ids are short on purpose: Windows paths stay under 260 characters.

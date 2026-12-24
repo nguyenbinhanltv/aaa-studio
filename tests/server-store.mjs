@@ -13,7 +13,7 @@ import { servers } from './lib/servers.mjs'
 const APPS = path.resolve(import.meta.dirname, '../apps')
 const pg = createRequire(path.join(APPS, 'package.json'))('pg')
 const { migrate } = await import('../apps/api/postgres.ts')
-const FILES = ['core', 'contents', 'editor', 'store', 'server']
+const FILES = ['core', 'contents', 'editor', 'store', 'server', 'workshop', 'notes']
 const asked = process.argv.slice(2)
 const wanted = readdirSync(path.join(APPS, 'api/tests')).filter((f) => FILES.includes(f.split('.')[0]) && f.endsWith('.test.ts') && (!asked.length || asked.some((a) => f.includes(a))))
 

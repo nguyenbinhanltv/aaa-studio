@@ -11,10 +11,8 @@
 //   PUT   /api/characters/:id/early/model/<part>     the user's own FBX as the head or the body (mesh source file)
 //   POST  /api/characters/:id/early/model            both are there: on to the mesh check, without the agent
 // While a request runs on the character the writes are refused (409 locked, ④'s request store).
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import {dataRoot,validId} from './store/paths.mjs';
-import {characterFolder} from './store/characters.mjs';
+import {dataRoot} from './store/paths.mjs';
+import {characterIn} from './store/folders.mjs';
 import {readProject,StoreError} from './store/project-folder.mjs';
 import {sha256} from '../../../packages/avatar/project.mjs';
 import {imageInfo} from '../../../packages/avatar/image-info.mjs';
@@ -28,7 +26,7 @@ import MODELS from './requests/kinds/models.mjs';
 import {progressOf} from './store/progress.mjs';
 import {adoptCandidate} from '../../../packages/avatar/production-files.mjs';
 import {inspectModel} from '../../../pipelines/avatar/tripo-receive.mjs';
-import {overlayPath} from '../../../pipelines/avatar/early.mjs';
+import {overlayName} from '../../../pipelines/avatar/early.mjs';
 import {IMAGE_KEYS,MESH_SOURCES,meshSourceOf,slotOf,cleanMarks,marksOf,FEATURES_LIMIT,toPlacements,fromPlacements,cleanPlacement,cleanThreeView,threeViewOf} from '../../../packages/avatar/steps/early-data.mjs';
 
 export const SOURCE_LIMIT=20*1024**2,MODEL_LIMIT=256*1024**2;
@@ -74,11 +72,10 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
   if(!m)return false;
   try{
    const [,id,what,key]=m,method=req.method;
-   if(!validId(id))throw new StoreError('not_found','キャラクターが見つかりません。');
-   const folder=characterFolder(id,root);
+   const c=characterIn(root,id);
    const guard=()=>writable(id);
    if(!what){
-    if(method==='GET'){const {project}=await readProject(folder);return sendJSON(res,200,describeEarly(id,project)),true;}
+    if(method==='GET'){const {project}=await readProject(c);return sendJSON(res,200,describeEarly(id,project)),true;}
     if(method!=='PATCH')throw new ApiError('method_not_allowed');
     const body=await readJSON(req,1024*1024);await guard();
     const allowed=['features','marks','proportion','threeView','meshSource','turn'];
@@ -94,7 +91,7 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
      }
      if('features' in body&&typeof body.features!=='string')throw Error('残したい特徴は文字で送ってください。');
     }catch(e){throw new ApiError('bad_request',e.message);}
-    const {project}=await updateCharacter(folder,async(p,files)=>{
+    const {project}=await updateCharacter(c,async(p,files)=>{
      p.app??={};
      // Another source starts over: meshes of the old one do not stay behind in the images step.
      if('meshSource' in body&&body.meshSource!==meshSourceOf(p)){
@@ -103,9 +100,9 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
      }
      if('turn' in body){
       own(p,['images','candidates']);
-      const c=selectedCandidates(p)[body.turn];if(!c)throw new StoreError('not_found','モデルがありません。');
-      const o=c.orientation||TURNED,orientation=[o[0],o[1],(o[2]+90)%360];
-      c.normalization=await measured(new Uint8Array(await files.get(c.path)),body.turn,orientation);c.orientation=orientation;
+      const model=selectedCandidates(p)[body.turn];if(!model)throw new StoreError('not_found','モデルがありません。');
+      const o=model.orientation||TURNED,orientation=[o[0],o[1],(o[2]+90)%360];
+      model.normalization=await measured(new Uint8Array(await files.get(model.path)),body.turn,orientation);model.orientation=orientation;
      }
      if('features' in body)p.app.features=body.features.slice(0,FEATURES_LIMIT);
      if(marks)p.app.marks=marks;
@@ -115,7 +112,7 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
       const next=toPlacements(proportion,p.placements);
       for(const k of ['head','body','hair'])p.placements[k]=cleanPlacement(next[k]);
      }
-    },{snapshot:false,root});
+    },{snapshot:false});
     return sendJSON(res,200,describeEarly(id,project)),true;
    }
    if(what==='source'&&!key){
@@ -125,43 +122,42 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
     if(!['image/png','image/jpeg','image/webp'].includes(info.mime))throw new ApiError('invalid_image','PNG・JPEG・WebP の画像を選んでください。');
     const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[info.mime];
     const name=givenName(req);
-    const {project}=await updateCharacter(folder,async(p,files)=>{
+    const {project}=await updateCharacter(c,async(p,files)=>{
      const rel=`assets/source/${crypto.randomUUID()}.${ext}`;
      p.assets.push({path:rel,role:'reference',filename:name||'source.'+ext,mime:info.mime,width:info.width,height:info.height,sha256:await sha256(bytes)});
      // The replaced picture goes unless something else still points at it (a guide or an image's reference).
      const old=p.sourceImage,used=old&&(Object.values(p.threeViews?.views||{}).some(v=>v.path===old)||(p.imageLibrary?.versions||[]).some(v=>v.references.includes(old)));
      if(old&&!used)p.assets=p.assets.filter(a=>a.path!==old);
      files.set(rel,bytes);p.sourceImage=rel;
-    },{root});
+    });
     return sendJSON(res,200,describeEarly(id,project)),true;
    }
    if(what==='model'&&!key){
     if(method!=='POST')throw new ApiError('method_not_allowed');
-    await guard();own((await readProject(folder)).project,['images']);
-    const p=await moveStep(folder,'candidates',{check:MODELS.check});
+    await guard();own((await readProject(c)).project,['images']);
+    const p=await moveStep(c,'candidates',{check:MODELS.check});
     return sendJSON(res,200,describeEarly(id,p)),true;
    }
    if(what==='model'){
     if(method!=='PUT')throw new ApiError('method_not_allowed');
     if(!['head','body'].includes(key))throw new ApiError('bad_request');
     const bytes=new Uint8Array(await readBody(req,MODEL_LIMIT));await guard();
-    own((await readProject(folder)).project,['images','candidates']);
+    own((await readProject(c)).project,['images','candidates']);
     const normalization=await measured(bytes,key,TURNED),name=givenName(req)||key+'.fbx';
-    const {project}=await updateCharacter(folder,async(p,files)=>{
+    const {project}=await updateCharacter(c,async(p,files)=>{
      own(p,['images','candidates']);
      await adoptCandidate(p,files,key,{name:'model.fbx',data:bytes,resources:[]},normalization,{name,orientation:TURNED.slice()});
-    },{root});
+    });
     return sendJSON(res,200,describeEarly(id,project)),true;
    }
    if(what==='overlay'&&key){
     if(method!=='PUT')throw new ApiError('method_not_allowed');
     if(!IMAGE_KEYS.includes(key))throw new ApiError('bad_request');
     const bytes=await readBody(req,SOURCE_LIMIT);await guard();
-    await readProject(folder);   // the character exists
-    const file=overlayPath(folder,key);
-    if(!bytes.length){await fs.rm(file,{force:true});return sendJSON(res,200,{ok:true}),true;}
+    await readProject(c);   // the character exists
+    if(!bytes.length){await c.remove(overlayName(key));return sendJSON(res,200,{ok:true}),true;}
     if(bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw new ApiError('bad_request','PNG を送ってください。');
-    await fs.mkdir(path.dirname(file),{recursive:true});const temp=file+'.'+process.pid+'.part';await fs.writeFile(temp,bytes);await fs.rename(temp,file);
+    await c.write(overlayName(key),bytes);
     return sendJSON(res,200,{ok:true}),true;
    }
    throw new StoreError('not_found','見つかりません。');
