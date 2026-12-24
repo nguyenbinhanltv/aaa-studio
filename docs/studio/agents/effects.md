@@ -5,18 +5,18 @@ An effect of the library on an item, from a frame of a clip on, and its colours,
 ## With the tools
 
 1. `find` gives the effect and `describe_item` the clip, with its frames and the ones blows land on. Only an effect marked `placeable` can be placed.
-2. `place_effect` with the effect, the item, the clip and the frame it begins at. It holds on to the hand with the weapon unless you say another `place`. It is saved with the project, so the user sees it at once and on every computer that has the project. The answer has the link to that frame.
+2. `place_effect` with the effect, the item, the clip and the frame it begins at. It holds on to the hand with the weapon unless you say another `place`. It is saved with the project, so the user sees it at once and on every computer that has the project. The answer has the link to that frame, and says how large the effect is in metres beside the character.
 3. `take_picture` some frames later ([pictures](pictures.md)).
 
 - To move one or take it out, give `place_effect` its id as `placed`; `read_settings` lists what is placed.
 - `adjust_effect` gives an effect other colours, another size or speed, wherever the project shows it.
 - At most six effects play on one clip.
-- Say in your answer what you chose yourself, such as a smaller size.
+- An effect is as large as it was made. Give another `scale` only when the user asked for a size; tell them how large it is.
 
 ## What to look for in the picture
 
 - **Nothing there:** many effects show nothing in their first half second or fly in from outside the view (`ice-shard` is empty at frame 30 and full at frame 90). Try a later frame.
-- **The character is hidden:** a smaller `scale`. `fireball` covers HIYUKI at 1.
+- **The character is hidden:** say so, and offer a smaller `scale`. `fireball` covers HIYUKI at 1.
 
 ## Try one without saving
 

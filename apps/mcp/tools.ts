@@ -3,7 +3,8 @@
 // something. A hosted Studio serves them too (hosted.ts), so what is said here has to be true in both places.
 import { z } from 'zod'
 import { Told as ApiChange } from '../api/changes.ts'
-import { pages, readPage } from './pages.ts'
+import { bare, clipNamed, notOne } from '../api/clip-name.ts'
+import { pageNamed, pages, readPage } from './pages.ts'
 import { Refused, ask, here, reached } from './reach.ts'
 
 /** What a tool answers: the described data, and maybe a picture beside it. */
@@ -13,6 +14,8 @@ export interface Tool {
   description: string
   input: z.ZodObject
   output: z.ZodObject
+  /** Arguments that are right: a call with others is told them. */
+  example: Record<string, unknown>
   /** It may answer with a picture. A program that takes the described data leaves pictures out, so these answers are
    *  sent as text and picture only. */
   pictures?: true
@@ -27,11 +30,14 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
   description: string
   input: I
   output: O
+  example: z.input<I>
   pictures?: true
   changes?: 'sets' | 'adds'
   run: (args: z.output<I>, by: string) => Promise<z.input<O> | { data: z.input<O>; picture?: Buffer }>
 }): Tool => ({
   ...t,
+  // A name it does not have is refused: a program that is not told believes that it was heard.
+  input: t.input.strict(),
   run: async (args, by) => {
     const said = await t.run(args, by)
     return 'data' in said ? (said as { data: unknown; picture?: Buffer }) : { data: said }
@@ -39,7 +45,7 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
 })
 
 // ---- The project a call means -------------------------------------------------------------------------------------
-export const project = z.string().max(64).optional().describe('The id of the project; left out, the one studio_start names as "project".')
+export const project = z.string().max(64).optional().describe('Its id; left out, the one studio_start names.')
 export async function chosen(id?: string) {
   const { project, account } = reached(), named = id ?? project
   if (named) return named
@@ -53,7 +59,9 @@ export async function chosen(id?: string) {
 
 // ---- Lists --------------------------------------------------------------------------------------------------------
 const PAGE = 100
-const page = z.number().int().positive().default(1).describe('Long lists come in pages of ' + PAGE + '; from 1.')
+/** Of what a word found, the best come first: the rest is seldom asked for. */
+const FOUND = 30
+const page = z.number().int().positive().default(1).describe('Long lists come in pages, from 1.')
 const paged = { total: z.number().int(), page: z.number().int(), pages: z.number().int().describe('Ask for the next page while "page" is below this.') }
 function cut<T>(all: T[], n: number, size = PAGE) {
   const count = Math.max(1, Math.ceil(all.length / size))
@@ -68,6 +76,9 @@ type Contents = Awaited<ReturnType<typeof ask<'contents'>>>
 type Item = NonNullable<Contents['items']>[number]
 type Clip = Item['clips'][number]
 
+const PLACEABLE = z.literal(true).optional().describe('The effect can stand in the scene, on a character: place_effect. The others cannot.')
+const SIZE = z.array(z.number()).optional().describe('How wide and how high an effect is most of the time, in metres, at scale 1.')
+const LEVEL = z.string().optional().describe('The key of a sound\'s level, which set_sound_levels takes; without one the level cannot be changed.')
 const Entry = z.strictObject({
   id: z.string(),
   name: z.string(),
@@ -80,21 +91,26 @@ const Entry = z.strictObject({
   moves: z.number().int().optional(),
   seconds: z.number().optional(),
   from: z.string().optional().describe('The library an effect comes from.'),
-  placeable: z.literal(true).optional().describe('The effect can stand in the scene, on a character: place_effect.'),
+  tall: z.number().optional().describe('How high an item is, in metres.'),
+  placeable: PLACEABLE,
+  size: SIZE,
+  largest: z.array(z.number()).optional().describe('The same at its largest, where that is much more, as when it bursts.'),
   follows: z.literal(true).optional().describe('The effect can go along the swings, steps or throws of a move.'),
   colors: z.array(z.string()).optional().describe('The three colours of an effect that adjust_effect can change, as made.'),
   fixed: z.array(z.string()).optional().describe('What adjust_effect changes nothing with in this effect; "colors.0" is its first colour.'),
-  level: z.string().optional().describe('The key of a sound\'s level; without one the level cannot be changed.'),
+  level: LEVEL,
   rev: z.number().int().optional(),
   scope: z.string().optional().describe('Who may have it: local-test or redistributable.'),
   triangles: z.number().int().optional(),
   bones: z.number().int().optional(),
 })
+/** What there is of an item: it is no effect and no sound. */
+const ItemEntry = Entry.omit({ group: true, seconds: true, from: true, placeable: true, size: true, largest: true, follows: true, colors: true, fixed: true, level: true })
 const FIELDS = Object.keys(Entry.shape) as (keyof typeof Entry.shape)[]
 /** A line of a list: what tells one entry from another. */
 function entry(list: List, x: Record<string, unknown>): z.input<typeof Entry> {
   const out: Record<string, unknown> = {}
-  for (const k of FIELDS) if (x[k] !== undefined) out[k] = Array.isArray(x[k]) && k !== 'colors' && k !== 'fixed' ? (x[k] as unknown[]).length || undefined : x[k]
+  for (const k of FIELDS) if (x[k] !== undefined) out[k] = k === 'clips' || k === 'moves' ? (x[k] as unknown[] | undefined)?.length || undefined : x[k]
   if ((list === 'saved_models' || list === 'workshop_characters') && !x.scope) out.private = true
   // The id under which the stage and a note know it.
   if (list === 'saved_models') out.id = 'model:' + x.id
@@ -104,8 +120,6 @@ function entry(list: List, x: Record<string, unknown>): z.input<typeof Entry> {
 const listed = (c: Contents, list: List) => (c[API[list]] ?? []).map((x) => ({ list, x: x as Record<string, unknown>, e: entry(list, x) }))
 
 // ---- Words --------------------------------------------------------------------------------------------------------
-/** Lower case and without accents, so that "cau lua" finds "Cầu lửa". */
-const bare = (s: unknown) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase()
 /** How well an entry fits all the words: 0 not at all, 3 its id or a name exactly. */
 function fits(words: string, names: unknown[], rest: unknown[]) {
   const all = bare(words).split(/\s+/).filter(Boolean)
@@ -130,7 +144,33 @@ const Shown = z.strictObject({
 /** A clip in a list: short, for an item may have more than a hundred; the rest comes with the clip that is named. */
 const short = ({ name, label, group, fps, frames, seconds, hits }: Clip): z.input<typeof Shown> => ({ name, label, group, fps, frames, seconds, hits })
 const whole = ({ groupVi, phases, ...c }: Clip): z.input<typeof Shown> => ({ ...c, ...(phases && { phases: phases.map((p) => `${p.frame}: ${p.label}`) }) })
-const CLIPS = 150
+/** What an answer about an item may weigh, in bytes: an item with a hundred clips tells its groups first. */
+const HEAVIEST = 4096
+/** The clips in pages of what is left beside the rest. */
+function byWeight(clips: z.input<typeof Shown>[], room: number) {
+  const pages: (typeof clips)[] = [[]]
+  let left = room
+  for (const c of clips) {
+    const weight = Buffer.byteLength(JSON.stringify(c)) + 1
+    if (weight > left && pages.at(-1)!.length) pages.push([]), (left = room)
+    pages.at(-1)!.push(c)
+    left -= weight
+  }
+  return pages
+}
+/** What a tool says of the clip it takes. */
+export const CLIP = 'One of its clips, by its name or as people call it: "slash_01", "level slash".'
+/** The clip that is meant by its name or by what people call it; refused with those that fit when it is not one. */
+export function clipOf<C extends { name: string }>(item: string, clips: C[], said: string) {
+  const r = clipNamed(clips, said)
+  if (!r.clip) throw new Refused(clips.length ? notOne(item, said, r) : `The clips of ${item} are not listed: only the open Studio knows them.`)
+  return r.clip
+}
+/** The same for a tool that hands it on: of an item whose clips are not listed it is handed on as it is said. */
+export async function clipIn(project: string, item: string | undefined, said: string) {
+  const clips = (await ask('contents', project, { query: { only: 'items' } })).items?.find((i) => i.id === item)?.clips
+  return clips?.length ? clipOf(item!, clips, said).name : said
+}
 /** A link that opens the Studio there. */
 const OPENS = 'on the user\'s own computer once the Studio runs (npm run dev), on a hosted Studio where they are signed in'
 export const link = (project: string, at: Record<string, string | undefined> = {}) => `${reached().studio}?${new URLSearchParams(Object.entries({ project, ...at }).filter((e): e is [string, string] => e[1] !== undefined))}`
@@ -157,13 +197,15 @@ export const told = (project: string, n: Note): z.input<typeof Told> => ({
   open: link(project, { item: n.item, clip: n.clip, t: n.clip && n.frame !== undefined ? seconds(n.frame, n.fps ?? 30) : undefined }),
 })
 
+/** What can stand on the stage, by the ids the tools take. */
+export const onStage = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items ?? []).map((i) => i.id), ...(c.models ?? []).map((m) => 'model:' + m.id), ...(c.characters ?? []).map((m) => 'avatar:' + m.id)]
 /** The ids of what the user keeps to themself, a saved model's and a character's without the word before it. */
 const keptIds = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items ?? []).filter((i) => i.private), ...(c.models ?? []).filter((m) => !m.scope), ...(c.characters ?? []).filter((m) => !m.scope)].map((m) => m.id)
 /** Whether what stands on the stage under an id is the user's own: a private model, or one the project does not know, such
  *  as a file they opened. */
 export function privately(c: Awaited<ReturnType<typeof ask<'contents'>>>) {
   const kept = new Set(keptIds(c))
-  const known = new Set([...(c.items ?? []).map((i) => i.id), ...(c.models ?? []).map((m) => 'model:' + m.id), ...(c.characters ?? []).map((m) => 'avatar:' + m.id)])
+  const known = new Set(onStage(c))
   return (id: string) => !known.has(id) || kept.has(id) || kept.has(id.replace(/^(model|avatar):/, ''))
 }
 
@@ -181,9 +223,12 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'studio_start',
     title: 'What is here',
-    description: 'Call this first. It names the projects that are open to you, says how much the chosen one contains and when it was last saved, and which page explains how to work with the Studio.',
+    description: 'Call this first. It says which Studio this is, which projects are open to you and whether you may change them, how much the chosen one contains, when it was last saved, how many notes wait, and what the user\'s open window shows: that is what "here" and "this" mean.',
     input: z.object({ project }),
+    example: {},
     output: z.strictObject({
+      studio: z.string().describe('Which Studio this is: the one on this computer, or the one online.'),
+      here: z.string().describe('What the windows show that the user opened to you, or that there is none.'),
       project: z.string().describe('The project the other tools mean when none is named.'),
       projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.string().describe('package: comes with the Studio; local: made in the Studio.') })),
       contains: z.record(z.string(), z.number().int()).describe('How many entries each list of list_contents has.'),
@@ -193,14 +238,17 @@ export const TOOLS: Tool[] = [
       agents: z.enum(['look', 'edit']).optional().describe('"edit": the user lets agents change this project. "look": the tools that change something refuse. None for a project that is not edited here.'),
       next: z.string(),
     }),
-    async run(a) {
-      const [{ projects }, id] = await Promise.all([here(), chosen(a.project)])
+    async run(a, by) {
+      const { where, shown } = reached()
+      const [{ projects }, id, seen] = await Promise.all([here(), chosen(a.project), shown(by)])
       const info = await ask('capabilities', id)
       const [c, h, notes, now] = await Promise.all([ask('contents', id), ask('history', id), info.editable ? ask('notes.list', id) : [], info.editable ? ask('changes.read', id) : undefined])
       const count: Record<string, number> = {}
       for (const n of notes) count[n.status] = (count[n.status] ?? 0) + 1
       const last = h.revisions[0]
       return {
+        studio: `AAA Studio ${where}`,
+        here: seen,
         project: id,
         projects: projects.map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
         contains: Object.fromEntries(LISTS.map((l) => [l, c[API[l]]?.length ?? 0])),
@@ -209,7 +257,7 @@ export const TOOLS: Tool[] = [
         open: link(id),
         agents: now?.agents,
         next:
-          'read_page with page "docs/studio/agents.md" says how to do the usual tasks and what is never an agent\'s to do. ' +
+          'read_page with page "docs/studio/agents.md" says what is never an agent\'s to do, and names the short page for each kind of work. ' +
           (now?.agents === 'edit' ? 'The user lets agents change this project; each change can be undone.' : reached().lookOnly),
       }
     },
@@ -218,8 +266,9 @@ export const TOOLS: Tool[] = [
     name: 'list_contents',
     title: 'List what a project contains',
     description:
-      'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
+      'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library; those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
+    example: { list: 'effects', group: 'Projectile' },
     output: z.strictObject({ project: z.string(), list: z.enum(LISTS), ...paged, groups: z.record(z.string(), z.number().int()).optional().describe('How many entries each group has, on the first page.'), entries: z.array(Entry) }),
     async run(a) {
       const id = await chosen(a.project)
@@ -233,45 +282,50 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'find',
     title: 'Find by name',
-    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last.',
-    input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "cau lua" (fireball).'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
+    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it, of a sound the "level" that set_sound_levels takes.',
+    input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "ice lance".'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
+    example: { words: 'fireball' },
     output: z.strictObject({
       project: z.string(),
       ...paged,
-      found: z.array(z.strictObject({ list: z.enum([...LISTS, 'clips']), id: z.string().describe('Of a clip, its name.'), name: z.string().optional(), nameVi: z.string().optional(), group: z.string().optional(), about: z.string().optional().describe('Where the words were found, when not in a name.'), item: z.string().optional().describe('The item a clip belongs to.') })),
+      found: z.array(z.strictObject({ list: z.enum([...LISTS, 'clips']), id: z.string().describe('Of a clip, its name.'), name: z.string().optional(), nameVi: z.string().optional(), group: z.string().optional(), about: z.string().optional().describe('Where the words were found, when not in a name.'), placeable: PLACEABLE, size: SIZE, level: LEVEL, item: z.string().optional().describe('The item a clip belongs to.') })),
     }),
     async run(a) {
       const id = await chosen(a.project)
       const c = await ask('contents', id)
       const hits = [
-        ...LISTS.flatMap((l) => (a.list && a.list !== l ? [] : listed(c, l)).map(({ x, e }) => ({ fit: fits(a.words, [e.id, x.id, x.name, x.nameVi], [x.group, x.groupVi, x.about, x.aboutVi, x.kind]), list: l as List | 'clips', id: e.id, name: e.name, nameVi: e.nameVi, group: e.group, about: e.about }))),
-        ...(a.list && a.list !== 'clips' ? [] : (c.items ?? [])).flatMap((i) => i.clips.map((k) => ({ fit: fits(a.words, [k.name, k.label, k.labelVi], [k.group, k.groupVi, i.id, i.name]), list: 'clips' as const, id: k.name, name: k.label, nameVi: k.labelVi, group: k.group, about: undefined, item: i.id }))),
+        ...LISTS.flatMap((l) => (a.list && a.list !== l ? [] : listed(c, l)).map(({ x, e }) => ({ fit: fits(a.words, [e.id, x.id, x.name, x.nameVi], [x.group, x.groupVi, x.about, x.aboutVi, x.kind]), list: l as List | 'clips', id: e.id, name: e.name, nameVi: e.nameVi, group: e.group, about: e.about, placeable: e.placeable, size: e.size, level: e.level }))),
+        // The name of an item finds the item; its clips too only where clips are asked for.
+        ...(a.list && a.list !== 'clips' ? [] : (c.items ?? []).filter((i) => a.list || !fits(a.words, [i.id, i.name], []))).flatMap((i) => i.clips.map((k) => ({ fit: fits(a.words, [k.name, k.label, k.labelVi], [k.group, k.groupVi, i.id, i.name]), list: 'clips' as const, id: k.name, name: k.label, nameVi: k.labelVi, group: k.group, about: undefined, item: i.id }))),
       ]
         .filter((h) => h.fit)
         .sort((x, y) => y.fit - x.fit)
-      const { rows, ...n } = cut(hits, a.page)
+      const { rows, ...n } = cut(hits, a.page, FOUND)
       return { project: id, ...n, found: rows.map(({ fit, about, ...h }) => ({ ...h, ...(fit === 1 && about && { about }) })) }
     },
   }),
   tool({
     name: 'describe_item',
     title: 'One item and its clips',
-    description: 'What an item is, its clips with frame rate, length and the frames blows land on, and a link that opens it in the Studio. Name a clip to get all about that one, with its phases, and a link to a frame of it.',
+    description: 'What an item is, the groups of its clips and how many each has, and a link that opens it in the Studio. With "group" the clips of that group, with their frames a second, length and the frames blows land on; with "clip" all about that one, its phases too, and a link to a frame of it. An item with few clips lists them at once.',
     input: z.object({
       item: z.string().max(120).describe('Its id, as list_contents or find gives it. A saved model is "model:<id>", a character of the workshop "avatar:<id>".'),
-      clip: z.string().max(120).optional().describe('The name of one of its clips, such as "idle".'),
+      clip: z.string().max(120).optional().describe(CLIP),
       frame: z.number().int().nonnegative().optional().describe('Of the clip, for the link.'),
       group: z.string().max(80).optional().describe('Only the clips of groups whose name contains this.'),
-      page,
+      page: z.number().int().positive().optional().describe('Of the clips, from 1; without a group, of all of them.'),
       project,
     }),
+    example: { item: 'knight', clip: 'slash_01' },
     output: z.strictObject({
       project: z.string(),
-      item: Entry,
-      moves: z.array(z.strictObject({ id: z.string(), name: z.string(), nameVi: z.string().optional(), fps: z.number(), frames: z.number().int() })).optional().describe('Attacks that bring their own effects.'),
-      ...paged,
-      groups: z.record(z.string(), z.number().int()).optional().describe('How many clips each group has, on the first page.'),
+      item: ItemEntry,
+      groups: z.record(z.string(), z.number().int()).optional().describe('How many clips each group has.'),
       rates: z.record(z.string(), z.number().int()).optional().describe('How many clips play at each number of frames a second.'),
+      moves: z.array(z.strictObject({ id: z.string(), name: z.string(), nameVi: z.string().optional(), fps: z.number(), frames: z.number().int() })).optional().describe('Attacks that bring their own effects.'),
+      total: z.number().int().describe('How many clips there are in what was asked for.'),
+      page: z.number().int().describe('0: too many to list here. Ask with a group, a clip or a page.'),
+      pages: paged.pages,
       clips: z.array(Shown),
       open: z.string().describe(`The link that opens it; ${OPENS}.`),
     }),
@@ -282,23 +336,34 @@ export const TOOLS: Tool[] = [
       if (!found) throw new Refused(`No item "${a.item}" in ${id}. list_contents gives the ids.`)
       const item = found.x as Partial<Item>
       const clips = list === 'items' ? (item.clips ?? []) : []
-      const one = clips.find((c) => c.name === a.clip)
-      if (a.clip && !one) throw new Refused(clips.length ? `${a.item} has no clip "${a.clip}". Call this again without a clip, or find it by a word.` : `The clips of ${a.item} are not listed: only the open Studio knows them.`)
+      const one = a.clip === undefined ? undefined : clipOf(a.item, clips, a.clip)
       if (a.frame !== undefined && !(one && a.frame < one.frames)) throw new Refused(one ? `"${one.name}" has the frames 0 to ${one.frames - 1}.` : 'A frame needs its clip.')
-      const groups: Record<string, number> = {}
-      for (const c of clips) if (c.group) groups[c.group] = (groups[c.group] ?? 0) + 1
-      const { rows, ...n } = cut(one ? [one] : clips.filter((c) => !a.group || bare(c.group).includes(bare(a.group)) || bare(c.groupVi).includes(bare(a.group))), a.page, CLIPS)
-      const rates: Record<string, number> = {}
-      for (const c of clips) rates[c.fps] = (rates[c.fps] ?? 0) + 1
-      return {
-        project: id,
-        item: found.e,
-        ...(item.moves?.length && list === 'items' && !one && { moves: item.moves }),
-        ...n,
-        ...(!one && !a.group && a.page === 1 && clips.length && { groups, rates }),
-        clips: rows.map(one ? whole : short),
-        open: link(id, { item: a.item, clip: one?.name, t: one && a.frame !== undefined ? seconds(a.frame, one.fps) : undefined }),
+      const count = (of: (c: Clip) => unknown) => {
+        const n: Record<string, number> = {}
+        for (const c of clips) if (of(c)) n[String(of(c))] = (n[String(of(c))] ?? 0) + 1
+        return n
       }
+      const groups = count((c) => c.group)
+      const wanted = one ? [one] : clips.filter((c) => !a.group || bare(c.group).includes(bare(a.group)) || bare(c.groupVi).includes(bare(a.group)))
+      if (a.group && !wanted.length) throw new Refused(clips.length ? `${a.item} has no group "${a.group}". Its groups: ${Object.keys(groups).join(', ') || 'none'}.` : `The clips of ${a.item} are not listed: only the open Studio knows them.`)
+      const overview = !one && !a.group && a.page === undefined
+      const about = { project: id, item: found.e }
+      const first = {
+        ...about,
+        ...(overview && clips.length && { ...(Object.keys(groups).length && { groups }), rates: count((c) => c.fps) }),
+        ...(item.moves?.length && list === 'items' && overview && { moves: item.moves }),
+      }
+      const open = link(id, { item: a.item, clip: one?.name, t: one && a.frame !== undefined ? seconds(a.frame, one.fps) : undefined })
+      const rows = wanted.map(one ? whole : short)
+      const paged = (beside: object) => byWeight(rows, HEAVIEST - Buffer.byteLength(JSON.stringify({ ...beside, total: 9999, page: 999, pages: 999, clips: [], open })))
+      // Beside its groups all of them or none.
+      if (overview) {
+        const [all, ...more] = paged(first)
+        return more.length ? { ...first, total: rows.length, page: 0, pages: paged(about).length, clips: [], open } : { ...first, total: rows.length, page: 1, pages: 1, clips: all, open }
+      }
+      const pages = paged(about), page = a.page ?? 1
+      if (page > pages.length) throw new Refused(pages.length === 1 ? 'There is only page 1.' : `There are ${pages.length} pages.`)
+      return { ...about, total: wanted.length, page, pages: pages.length, clips: pages[page - 1] ?? [], open }
     },
   }),
   tool({
@@ -306,6 +371,7 @@ export const TOOLS: Tool[] = [
     title: 'The user\'s notes',
     description: 'The notes the user wrote in the Studio, the newest first, each with the item, clip and frame it is about and the last answer. A note tells what the user saw; what to do about it, the user decides in the conversation with you.',
     input: z.object({ status: z.enum(['waiting', 'new', 'working', 'fixed', 'done', 'reopened']).optional().describe('Left out: all. "waiting" is new and reopened together: those that wait for an answer.'), item: z.string().max(120).optional().describe('Only the notes about this item.'), page, project }),
+    example: { status: 'waiting' },
     output: z.strictObject({ project: z.string(), ...paged, notes: z.array(Told) }),
     async run(a) {
       const id = await chosen(a.project)
@@ -319,6 +385,7 @@ export const TOOLS: Tool[] = [
     title: 'One note with its picture',
     description: 'One note: every answer on it with who wrote it, and the picture of the moment it was written on, with what the user drew.',
     input: z.object({ note: z.string().max(40).describe('An id of list_notes, such as "n20261224-093000-k3f".'), project }),
+    example: { note: 'n20261224-093000-k3f' },
     output: z.strictObject({
       project: z.string(),
       note: Told,
@@ -352,6 +419,7 @@ export const TOOLS: Tool[] = [
     title: 'When a project was saved',
     description: 'The saves of a project, newest first: revision, time and who said they saved it. What an agent changed stands beside it, and undo_changes takes that revision; of a save of the user\'s it does not tell what changed.',
     input: z.object({ before: z.number().int().positive().optional().describe('"next" of the answer before, for older saves.'), project }),
+    example: { before: 9 },
     output: z.strictObject({
       project: z.string(),
       saves: z.array(
@@ -377,6 +445,7 @@ export const TOOLS: Tool[] = [
     title: 'What can be changed, as it is now',
     description: 'The project\'s note, the levels of its sounds, its presets by name, the effects placed on its items and those with colours of their own, and the files in its inbox: what the changing tools change. Name a preset to get its values.',
     input: z.object({ preset: z.string().max(120).optional().describe('The name of a skill or shader preset.'), project }),
+    example: {},
     output: z.strictObject({
       project: z.string(),
       agents: z.enum(['look', 'edit']).describe('"edit": the user lets agents change this project.'),
@@ -409,6 +478,7 @@ export const TOOLS: Tool[] = [
     title: 'The character workshop',
     description: 'The characters being made in the workshop, each with the step it has reached, and the request an agent is working on now, if there is one.',
     input: z.object({ page, project }),
+    example: {},
     output: z.strictObject({
       project: z.string(),
       ...paged,
@@ -432,8 +502,9 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'read_page',
     title: 'Read the documents',
-    description: 'The Studio\'s documents. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.',
+    description: 'The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md": it is short, and names the short page for each kind of work. A long page answers with its headings: ask again with one of them.',
     input: z.object({ page: z.string().max(120).optional().describe('A path from the list, such as "docs/studio/agents.md".'), heading: z.string().max(200).optional().describe('Only the part under this heading.') }),
+    example: { page: 'docs/studio/agents.md' },
     output: z.strictObject({
       page: z.string().optional(),
       pages: z.array(z.strictObject({ page: z.string(), title: z.string() })).optional(),
@@ -442,9 +513,9 @@ export const TOOLS: Tool[] = [
     }),
     async run(a) {
       if (!a.page) return { pages: pages() }
-      const got = readPage(a.page, a.heading)
-      if (!got) throw new Refused(`No page "${a.page}". Call read_page without a page for the list.`)
-      return { page: a.page, ...got }
+      const page = pageNamed(a.page)
+      if (!page) throw new Refused(`No page "${a.page}" about using the Studio. Call read_page without a page for the list.`)
+      return { page, ...readPage(page, a.heading) }
     },
   }),
 ]

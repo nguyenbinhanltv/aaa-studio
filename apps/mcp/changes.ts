@@ -7,9 +7,9 @@ import { STATUS } from '../api/notes.ts'
 import { PLACING, SETTINGS } from '../api/placing.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
 import { ask } from './reach.ts'
-import { Change, Told, chosen, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
+import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
-const test = z.boolean().default(false).describe('true: say what it would do, and change nothing.')
+const test = z.boolean().default(false).describe('true: only say what it would do.')
 const Made = {
   project: z.string(),
   saved: z.boolean().describe('false for a try, and when everything was so already.'),
@@ -27,14 +27,16 @@ async function change(a: { project?: string; try: boolean }, changes: Wanted, by
 const model = z.string().max(80).describe('A saved model: "model:<id>", as list_contents gives it.')
 const idOf = (m: string) => m.replace(/^model:/, '')
 /** What each of them says last. */
-const ONLY = ' Works only in a project the user lets agents edit.'
+const ONLY = ' Only where the user lets agents edit.'
+const short = (metres: number) => +metres.toFixed(metres < 1 ? 2 : 1)
 
 export const CHANGING: Tool[] = [
   tool({
     name: 'set_sound_levels',
     title: 'Set how loud sounds are',
     description: 'Sets the level of one or more sounds of the project. Only a sound with "level" in list_contents has one. The user hears it at once in an open Studio.' + ONLY,
-    input: z.object({ levels: z.array(z.object({ sound: CHANGES.level.shape.sound, level: CHANGES.level.shape.level })).min(1).max(100).describe('One or more sounds, set together.'), try: test, project }),
+    input: z.object({ levels: z.array(z.strictObject({ sound: CHANGES.level.shape.sound, level: CHANGES.level.shape.level })).min(1).max(100).describe('One or more sounds, set together.'), try: test, project }),
+    example: { levels: [{ sound: 'sfx_parry_clang', level: 0.8 }] },
     output: made,
     changes: 'sets',
     run: (a, by) => change(a, a.levels.map((l) => ({ change: 'level', ...l })), by),
@@ -44,6 +46,7 @@ export const CHANGING: Tool[] = [
     title: 'Rename a saved model',
     description: 'Gives a saved model another name in the project. The names of the items that come with the Studio, and of the workshop\'s characters, stay.' + ONLY,
     input: z.object({ model, name: CHANGES.name.shape.name, try: test, project }),
+    example: { model: 'model:local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11', name: 'Practice sword' },
     output: made,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'name', model: idOf(a.model), name: a.name }], by),
@@ -53,6 +56,7 @@ export const CHANGING: Tool[] = [
     title: 'Write in the project\'s note',
     description: 'Adds to the one note of the project, or puts "text" in the place of a passage of it; read_settings shows the note as it is. To say something about an item or a clip, use add_note.' + ONLY,
     input: z.object({ text: CHANGES.note.shape.text, passage: CHANGES.note.shape.passage, try: test, project }),
+    example: { text: 'The guard is wider now.' },
     output: made,
     changes: 'adds',
     run: (a, by) => change(a, [{ change: 'note', text: a.text, passage: a.passage }], by),
@@ -62,6 +66,7 @@ export const CHANGING: Tool[] = [
     title: 'Save the look of a move',
     description: 'Saves a skill preset: the speed, layers and colours of one move, under a name the user picks it by in the Skill VFX panel. One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to.' + ONLY,
     input: z.object({ name: CHANGES['skill-preset'].shape.name, value: SkillPreset.nullable().describe('The whole preset; null deletes it.'), try: test, project }),
+    example: { name: 'Slower end', value: { schema: 'vesper-skill-preset', version: 1, source: 'game:knight:slash', seed: 1, ramp: [[0, 1], [0.7, 1], [1, 0.5]], layers: {} } },
     output: made,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'skill-preset', name: a.name, value: a.value }], by),
@@ -71,6 +76,7 @@ export const CHANGING: Tool[] = [
     title: 'Save held shader values',
     description: 'Saves a shader preset: values held by material and uniform, under a name the user picks it by in the Shader panel. One of that name is replaced; "value": null deletes it. Only the open Studio knows the keys, so take them from a preset that is there (read_settings with its name).' + ONLY,
     input: z.object({ name: CHANGES['shader-preset'].shape.name, value: ShaderPreset.nullable().describe('{ "<material>": { "<uniform>": value } }; null deletes it.'), try: test, project }),
+    example: { name: 'Wet', value: { blade: { uGloss: 0.6 } } },
     output: made,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'shader-preset', name: a.name, value: a.value }], by),
@@ -78,37 +84,53 @@ export const CHANGING: Tool[] = [
   tool({
     name: 'place_effect',
     title: 'Put an effect on an item',
-    description: 'Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on.' + ONLY,
+    description: 'Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on. The answer says how large the effect is beside the item, in metres: tell the user, and give "scale" only when the user asked for another size.' + ONLY,
     input: z.object({
       effect: PLACING.effect,
       item: PLACING.item,
-      clip: PLACING.clip,
+      clip: PLACING.clip.describe(CLIP + ' null, or left out for a new one: every clip of the item.'),
       frame: PLACING.frame,
       place: z.enum(['bone', 'item', 'move']).nullable().optional().describe('"bone": it stays on a bone; "item": where the item stands; "move": along the swings, steps or throws of the move, for an effect with "follows" and without a frame, as the move says when. null or left out: the best place there is, the hand that holds the weapon as a rule.'),
       bone: PLACING.bone.describe('For "bone". Only the open Studio knows the names; left out, the hand that holds the weapon.'),
       offset: PLACING.offset,
-      scale: PLACING.scale,
+      scale: PLACING.scale.describe('1 is as made. Only when the user asked for another size: left out, a new one is as made and one that is there keeps its own.'),
       placed: PLACING.placed,
       remove: PLACING.remove,
       try: test,
       project,
     }),
-    output: z.strictObject({ ...Made, open: z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).') }),
+    example: { effect: 'fireball', item: 'knight', clip: 'slash_01', frame: 20 },
+    output: z.strictObject({ ...Made, size: z.string().optional().describe('How large the effect is there, beside the item it stands on.'), open: z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).') }),
     changes: 'sets',
     async run({ project: at, try: only, place, ...c }, by) {
       const anchor = place && ({ bone: 'socket', item: 'pos', move: 'clip' } as const)[place]
+      if (c.clip) {
+        const id = await chosen(at)
+        const there = c.item ?? (c.placed && ((await ask('changes.read', id)).placedEffects[c.placed] as { item?: string } | undefined)?.item)
+        c.clip = await clipIn(id, there || undefined, c.clip)
+      }
       const r = await change({ project: at, try: only }, [{ change: 'placed-effect', ...c, ...(place !== undefined && { anchor }) }], by)
-      const on = r.changes[0]?.where
-      if (!r.saved || !on || c.remove) return r
-      const fps = on.clip && (await ask('contents', r.project, { query: { only: 'items' } })).items?.find((i) => i.id === on.item)?.clips.find((k) => k.name === on.clip)?.fps
-      return { ...r, open: link(r.project, { item: on.item, clip: on.clip, t: fps && on.frame !== undefined ? seconds(on.frame, fps) : undefined }) }
+      if (c.remove) return r
+      const [{ items, effects }, now] = await Promise.all([ask('contents', r.project), ask('changes.read', r.project)])
+      // Where nothing changed it stands as it did.
+      const on = r.changes[0]?.where ?? (now.placedEffects[c.placed ?? ''] as { effect: string; item: string; clip?: string; frame?: number } | undefined)
+      if (!on) return r
+      const item = items?.find((i) => i.id === on.item), effect = effects?.find((e) => e.id === on.effect)
+      // Its own scale, and the one the project gave this effect wherever it is shown (adjust_effect).
+      const scaleOf = (x: unknown) => (x as { scale?: number } | undefined)?.scale
+      const scale = (c.scale ?? scaleOf(now.placedEffects[c.placed ?? '']) ?? 1) * (scaleOf(now.effects[on.effect]) ?? 1)
+      const metres = ([wide, high]: number[]) => `${short(wide * scale)} m wide and ${short(high * scale)} m high`
+      const size = effect?.size && `${effect.name} is ${metres(effect.size)}${effect.largest ? `, at its largest ${metres(effect.largest)}` : ''}${item?.tall ? `; ${item.name} is ${item.tall} m high` : ''}.`
+      const fps = item?.clips.find((k) => k.name === on.clip)?.fps
+      return { ...r, ...(size && { size }), ...(r.saved && { open: link(r.project, { item: on.item, clip: on.clip, t: fps && on.frame !== undefined ? seconds(on.frame, fps) : undefined }) }) }
     },
   }),
   tool({
     name: 'adjust_effect',
     title: 'Change the look of an effect',
-    description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
+    description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. Change only what the user asked for. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
     input: z.object({ effect: CHANGES.effect.shape.effect, settings: SETTINGS.nullable().describe('What it has in this project; null: the effect as made.'), try: test, project }),
+    example: { effect: 'fireball', settings: { colors: ['#66ccff', null, null] } },
     output: made,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'effect', effect: a.effect, settings: a.settings }], by),
@@ -118,6 +140,7 @@ export const CHANGING: Tool[] = [
     title: 'Add a model from the inbox',
     description: 'Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project\'s inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess.' + ONLY,
     input: z.object({ file: CHANGES.model.shape.file, name: CHANGES.model.shape.name, author: CHANGES.model.shape.author, source: CHANGES.model.shape.source, licence: CHANGES.model.shape.licence, replace: model.optional().describe('A saved model that gets this file as its next version.'), try: test, project }),
+    example: { file: 'triangle.glb', name: 'Triangle', author: 'not stated', source: 'not stated', licence: 'not stated' },
     output: z.strictObject({ ...Made, open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).') }),
     changes: 'adds',
     async run({ file, name, author, source, licence, replace, ...a }, by) {
@@ -130,6 +153,7 @@ export const CHANGING: Tool[] = [
     title: 'Undo changes',
     description: 'Undoes what one call of these tools changed, by its revision (project_history has them). Only what is still as that call left it is put back: what the user changed since stays, and is told as "left". A save of the user\'s cannot be undone this way.' + ONLY,
     input: z.object({ revision: z.number().int().positive().describe('The one the change answered with.'), try: test, project }),
+    example: { revision: 9 },
     output: z.strictObject({ ...Made, left: z.array(Change).optional().describe('Not put back, because it was changed again since.') }),
     changes: 'sets',
     async run(a, by) {
@@ -145,14 +169,16 @@ export const CHANGING: Tool[] = [
     input: z.object({
       text: z.string().trim().min(1).max(16000).describe('What you want to say, for the user to read.'),
       item: z.string().max(200).describe('An id of list_contents.'),
-      clip: z.string().max(200).optional().describe('The name of a clip of it.'),
+      clip: z.string().max(200).optional().describe(CLIP),
       frame: z.number().int().nonnegative().optional().describe('A frame of the clip.'),
       project,
     }),
+    example: { item: 'knight', clip: 'slash_01', frame: 20, text: 'The fireball begins here.' },
     output: z.strictObject({ project: z.string(), note: Told }),
     changes: 'adds',
     async run({ project: at, ...body }, by) {
       const id = await chosen(at)
+      if (body.clip) body.clip = await clipIn(id, body.item, body.clip)
       return { project: id, note: told(id, await ask('notes.add', id, { body, by })) }
     },
   }),
@@ -161,6 +187,7 @@ export const CHANGING: Tool[] = [
     title: 'Answer a note',
     description: `Answers one of the user's notes: a text, a state, or both. "working" says that you are at it, "fixed" (${STATUS.fixed.toLowerCase()}) that it is done and the user should look. Only the user closes a note.` + ONLY,
     input: z.object({ note: z.string().max(40).describe('An id of list_notes.'), text: z.string().trim().min(1).max(16000).optional().describe('What was changed, or what you need to know.'), status: z.enum(['working', 'fixed']).optional().describe('Left out: the state stays.'), project }),
+    example: { note: 'n20261224-093000-k3f', text: 'The guard is wider now.', status: 'fixed' },
     output: z.strictObject({ project: z.string(), note: Told }),
     changes: 'adds',
     async run({ project: at, note, ...body }, by) {
@@ -173,6 +200,7 @@ export const CHANGING: Tool[] = [
     title: 'Make a new project',
     description: 'Makes a new, empty project beside one the user lets agents edit. It starts closed to agents, as every project does: the user opens it.',
     input: z.object({ name: z.string().trim().min(1).max(80).describe('No project may have it yet.'), project }),
+    example: { name: 'Night duel' },
     output: z.strictObject({ project: z.string().describe('The id of the new project.'), name: z.string(), open: z.string().describe('The link that opens it in the user\'s Studio.'), next: z.string() }),
     changes: 'adds',
     async run(a, by) {
@@ -192,6 +220,7 @@ export const CHANGING: Tool[] = [
       reason: z.string().max(1000).optional().describe('With "fail".'),
       project,
     }),
+    example: { request: 'r_4k2m9x1a7c', do: 'begin' },
     output: z.strictObject({
       project: z.string(),
       stage: z.string().optional(),

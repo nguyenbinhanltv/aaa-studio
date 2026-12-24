@@ -177,6 +177,17 @@ export function sceneEffects(o: SceneHost) {
     now: () => ({ item, clip }),
     get: (id: string) => live.get(id),
     failed: (id: string) => failed.get(id),
+    /** Take one off the stage, still built and still in the project, to measure the stage without it; what this gives back
+     *  puts it there again. */
+    without(id: string) {
+      const stand = live.get(id)?.p.stand,
+        scene = stand?.parent;
+      stand?.removeFromParent();
+      return () => {
+        // Not one that was dropped meanwhile.
+        if (stand && live.get(id)?.p.stand === stand) scene?.add(stand);
+      };
+    },
     /** Once every effect that belongs on the stage now is built, or could not be. */
     async settled() {
       while (building || changed || wanted.some((id) => !live.has(id) && !failed.has(id))) await new Promise((r) => requestAnimationFrame(r));

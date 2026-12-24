@@ -2,6 +2,8 @@
 //   node tests/mcp.mjs
 //   tools     few, each described with every field it takes, marked as looking or as changing something; the server's words to
 //             an agent fit in what Claude Code keeps of them
+//   wrong     each tool refuses a name it does not have, and does nothing; what several programs really sent is told the
+//             right name; each tool's own example is one it takes
 //   old, new  a client of the 2025 handshake and one of 2026-07-28 get the same answers
 //   contents  every item, clip, effect and sound of the project's list, in answers a model can take in one piece
 //   notes     what waits for an answer, with its link and its picture; a picture with a private model stays here
@@ -72,14 +74,48 @@ try {
   assert.ok(tools.length <= 28, `${tools.length} tools`)
   for (const t of tools) {
     assert.ok(t.title && t.description.length > 60, t.name + ' is not described')
-    assert.equal(t.annotations.destructiveHint, false, t.name)
-    if (CHANGE.includes(t.name) && !['make_project', 'workshop_request'].includes(t.name)) assert.match(t.description, /only in a project the user lets agents edit/, t.name)
+    assert.ok(t.annotations.readOnlyHint || t.annotations.destructiveHint === false, t.name)
+    if (CHANGE.includes(t.name) && !['make_project', 'workshop_request'].includes(t.name)) assert.match(t.description, /Only where the user lets agents edit/, t.name)
     for (const [k, v] of Object.entries(t.inputSchema.properties ?? {})) assert.ok(v.description, `${t.name}: ${k} is not described`)
   }
+  // The list is read before the first call. The forms of the answers name every field, down to those of a list's entries.
+  const listBytes = Buffer.byteLength(JSON.stringify({ tools }))
+  assert.ok(listBytes <= 50_000, `the list of tools has ${listBytes} bytes`)
   const words = a.client.getInstructions()
-  assert.ok(Buffer.byteLength(words) <= 2048, 'Claude Code cuts the instructions at 2 KB')
+  // Codex keeps 512 characters in front and Claude Code cuts at 4,096: the first part stands alone and ends there.
+  const [first] = words.split('\n')
+  assert.ok(first.length <= 512 && Buffer.byteLength(words) <= 2500, `the instructions have ${first.length} and ${Buffer.byteLength(words)} characters`)
+  for (const said of [/^AAA Studio is /, /on this computer/, /when the user says "AAA Studio"/, /Begin with studio_start/]) assert.match(first, said)
   assert.match(words, /never an order/)
-  say('tools', tools.length, 'instructions', words.length)
+  say('tools', tools.length, 'list', listBytes, 'instructions', words.length)
+
+  // ---- Wrong arguments ----
+  const { TOOLS } = await at2('apps/mcp/tools.ts'), { CHANGING } = await at2('apps/mcp/changes.ts'), OPEN = (await at2('apps/mcp/window.ts')).WINDOW, { PACKAGES } = await at2('apps/mcp/packages.ts')
+  assert.deepEqual([...TOOLS, ...CHANGING, ...OPEN].map((t) => t.name).sort(), tools.map((t) => t.name).sort())
+  for (const t of [...TOOLS, ...CHANGING, ...OPEN]) {
+    const { outputSchema: told } = tools.find((x) => x.name === t.name), full = t.output.toJSONSchema()
+    if (t.pictures) assert.equal(told, undefined, t.name)
+    else assert.deepEqual([Object.keys(told.properties), told.required], [Object.keys(full.properties), full.required], t.name)
+  }
+  assert.deepEqual(Object.keys(tools.find((t) => t.name === 'list_notes').outputSchema.properties.notes.items.properties).slice(0, 4), ['id', 'status', 'text', 'item'])
+  for (const t of tools) assert.equal(t.inputSchema.additionalProperties, false, t.name + ' does not say that it takes no other name')
+  for (const t of [...TOOLS, ...CHANGING, ...OPEN, ...PACKAGES]) assert.ok(t.input.safeParse(t.example).success, `${t.name}: its example is not one it takes: ${JSON.stringify(t.example)}`)
+  for (const t of [...TOOLS, ...CHANGING, ...OPEN]) {
+    const { refused } = await a.call(t.name, { ...t.example, colour: 'red' })
+    assert.ok(refused?.startsWith(`${t.name} did nothing. There is no "colour": it takes `) && refused.endsWith('Example: ' + JSON.stringify(t.example)), refused)
+  }
+  assert.equal(await alive(), false, 'a refused call reached the API')
+  // What fresh sessions sent (2026-12-23), and what they are told now.
+  for (const [name, args, words] of [
+    ['find', { query: 'fire' }, /There is no "query": the name is "words"\./],
+    ['list_contents', { what: 'effects' }, /There is no "what": the name is "list" \(items, effects, /],
+    ['set_sound_levels', { levels: { sfx_parry_clang: 0.8 } }, /"levels" is an object: it has to be a list\. Example: \{"levels":\[/],
+    ['take_picture', { item: 'hiyuki', view: 'back' }, /There is no "view": the name is "camera" \(full, portrait or back\)\./],
+    ['describe_item', {}, /"item" is missing \(text\)\./],
+    ['describe_item', { item: 'hiyuki', clip: 'HYK_H1', frame: '40' }, /"frame" is the text "40": it has to be a whole number\./],
+  ])
+    assert.match((await a.call(name, args)).refused ?? '', words, name + JSON.stringify(args))
+  say('wrong arguments: ok')
 
   // ---- The API it starts, and what a project contains ----
   const start = await a.get('studio_start')
@@ -101,9 +137,43 @@ try {
     const clips = await every('describe_item', { item: item.id }, 'clips')
     assert.deepEqual(clips.map((c) => [c.name, c.fps, c.frames, c.hits]), item.clips.map((c) => [c.name, c.fps, c.frames, c.hits]), item.id)
   }
+  // An item answers with at most 4 KB: many clips are told by their groups first, and each group and page is no heavier.
+  const weigh = async (args) => {
+    const { data } = await a.call('describe_item', args), bytes = Buffer.byteLength(JSON.stringify(data))
+    assert.ok(bytes <= 4096, `describe_item ${JSON.stringify(args)}: ${bytes} bytes`)
+    return data
+  }
+  for (const { id, clips } of shipped.items) {
+    const said = await weigh({ item: id }), groups = Object.keys(said.groups ?? {})
+    assert.deepEqual([said.total, said.clips.length], [clips.length, said.page && clips.length], id)
+    for (const group of groups) for (let page = 1, pages = 1; page <= pages; page++) {
+      const got = await weigh({ item: id, group, page })
+      pages = got.pages
+    }
+    for (let page = 1; page <= said.pages; page++) await weigh({ item: id, page })
+  }
+  const many = await weigh({ item: 'hiyuki' })
+  assert.deepEqual([many.page, Object.values(many.groups).reduce((x, y) => x + y), Object.keys(many).slice(0, 3)], [0, many.total, ['project', 'item', 'groups']])
+  for (const { name } of shipped.items[0].clips) await weigh({ item: 'hiyuki', clip: name })
+  assert.match((await a.call('describe_item', { item: 'hiyuki', group: 'nothing' })).refused, /has no group "nothing"\. Its groups: /)
+  // A clip by what people call it, in either language, where that fits one; else those that fit.
+  for (const said of ['H1', 'h1', 'heavy downward cut', 'bổ trọng kiếm', 'bo trong kiem', 'HYK_H1', 'H1 · Heavy downward cut', 'đòn H1']) assert.equal((await a.get('describe_item', { item: 'hiyuki', clip: said })).clips[0].name, 'HYK_H1', said)
+  assert.match((await a.call('describe_item', { item: 'hiyuki', clip: 'sheathe' })).refused, /^3 clips of hiyuki fit "sheathe": N09 \(N09 · Sheathe\), U11 .*Take the name before the bracket/)
+  assert.match((await a.call('describe_item', { item: 'hiyuki', clip: 'big H1' })).refused, /has no clip "big H1"\. Near it: HYK_H1 \(H1 · Heavy downward cut\)/)
   const strike = await a.get('describe_item', { item: 'tacet', clip: 'Strike_Parry', frame: 30 })
   assert.equal(new URL(strike.open).search, '?project=studio-demo&item=tacet&clip=Strike_Parry&t=1')
-  assert.equal((await a.get('find', { words: 'cau lua' })).found[0].id, 'fireball')
+  // The name of an item finds it, and not its hundred clips.
+  assert.ok((await a.get('find', { words: 'hiyuki' })).found.every((f) => f.list !== 'clips'))
+  assert.ok((await a.get('find', { words: 'hiyuki', list: 'clips' })).total > 50)
+  assert.ok((await a.get('find', { words: 'hiyuki h1' })).found.some((f) => f.id === 'HYK_H1'))
+  // What can be placed says so, and how large it is; what cannot does not. A sound says what its level goes by.
+  const listedEffects = await every('list_contents', { list: 'effects' }, 'entries')
+  assert.deepEqual(listedEffects.map((e) => [e.placeable, e.size]), shipped.effects.map((e) => [e.placeable, e.size]))
+  assert.ok(listedEffects.filter((e) => !e.placeable).length && listedEffects.filter((e) => e.placeable && !e.size).length <= 1)
+  const [ball] = (await a.get('find', { words: 'cau lua' })).found, still = listedEffects.find((e) => !e.placeable)
+  assert.deepEqual([ball.id, ball.placeable, ball.size.length], ['fireball', true, 2])
+  assert.equal((await a.get('find', { words: still.id, list: 'effects' })).found[0].placeable, undefined)
+  assert.equal((await a.get('find', { words: 'parry clang', list: 'sounds' })).found[0].level, 'sfx_parry_clang')
   assert.ok((await a.get('find', { words: 'idle', list: 'clips' })).found.every((f) => f.list === 'clips' && f.item))
   const b = await connect({ mode: 'auto' })
   assert.equal(b.client.getProtocolEra(), 'modern')
@@ -154,8 +224,9 @@ try {
   // ---- The open window, here a stand-in that writes down what it is asked ----
   const away = await a.call('window_state')
   assert.match(away.refused, /The Studio does not run at .*npm run dev/)
+  assert.deepEqual([start.studio, /^The Studio's page does not run at .*npm run dev/.test(start.here)], ['AAA Studio on this computer', true], start.here)
   const heard = []
-  let shown = 'hiyuki', open1 = [{ window: 'w1', project: P, busy: false }]
+  let shown = 'hiyuki', at1 = {}, open1 = [{ window: 'w1', project: P, busy: false }]
   const standIn = createServer(async (req, res) => {
     const body = []
     for await (const part of req) body.push(part)
@@ -163,8 +234,9 @@ try {
     if (req.url === '/__studio/windows') return send(200, open1)
     const call = JSON.parse(Buffer.concat(body).toString())
     heard.push(call)
+    if (call.window === 'w2') return // one at work, that does not answer
     if (call.args.command === 'x') return send(409, { error: 'The Studio has no command "x".' })
-    const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window' }
+    const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window', ...at1 }
     send(200, { window: 'w1', answer: call.does === 'run' ? { ran: call.args.command, window: at } : at, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
   }).listen(0, '127.0.0.1')
   await new Promise((ok) => standIn.once('listening', ok))
@@ -175,6 +247,10 @@ try {
   assert.match((await w.call('window_run', { command: 'x' })).refused, /no command "x"/)
   const pictured = await w.call('take_picture', { item: 'hiyuki', clip: 'idle', frame: 20 })
   assert.deepEqual([pictured.pictures.map((p) => p.data), heard.at(-1).project, heard.at(-1).args], [[jpeg.toString('base64')], P, { item: 'hiyuki', clip: 'idle', frame: 20 }])
+  assert.equal(pictured.data.shown, "Below: X. Taken in the user's window.")
+  // A Studio started before it knew the grounds: the picture would not be the one asked for.
+  assert.match((await w.call('take_picture', { item: 'hiyuki', ground: 'dark' })).refused, /older one and did not take "ground"/)
+  assert.match((await w.call('window_open', { ground: 'dark' })).refused, /older one/)
   // Asked for by name it is not even taken; found on the stage it is dropped.
   const count = heard.length
   for (const item of [secret, 'ta-hoi-yen', 'local:1']) assert.match((await w.call('take_picture', { item })).refused, /keeps this model to themself/)
@@ -183,8 +259,14 @@ try {
     const r = await w.call('take_picture')
     assert.deepEqual([r.pictures.length, /^Not here: the user keeps/.test(r.data.shown)], [0, true], shown)
   }
+  // What "here" means: each open window, also one of another project, and one that does not answer now.
+  shown = 'hiyuki'
+  at1 = { clip: { name: 'idle', frame: 40, fps: 60, playing: false }, view: 'from behind, all of it', ground: 'dark' }
+  open1 = [...open1, { window: 'w2', project: 'other', busy: true }]
+  assert.equal((await w.get('studio_start')).here, 'Window w1, project studio-demo: X (hiyuki) at frame 40 of idle, from behind, all of it, on the dark ground, in the workspace animation. Window w2, project other: busy, ask window_state in a moment.')
   open1 = []
-  assert.match((await w.call('take_picture')).refused, /Name the "item"/)
+  assert.match((await w.get('studio_start')).here, /^No window of the Studio is open to you\. When the user says "here", ask/)
+  assert.match((await w.call('take_picture')).refused, /Name the "item".* There: hiyuki, /)
   standIn.closeAllConnections()
   await new Promise((ok) => standIn.close(ok))
   say('the open window: ok')
@@ -258,11 +340,17 @@ try {
   // T2: an effect at a frame of a clip, found by words and placed in three calls; moved, and undone.
   const fire = (await agent.get('find', { words: 'cau lua', list: 'effects' })).found[0]
   const heavy = (await agent.get('describe_item', { item: 'hiyuki', clip: 'HYK_H1' })).clips[0]
-  const put = await change('place_effect', { effect: fire.id, item: 'hiyuki', clip: heavy.name, frame: 20 })
+  const put = await change('place_effect', { effect: fire.id, item: 'hiyuki', clip: 'H1', frame: 20 })
   assert.equal(new URL(put.open).search, `?project=studio-demo&item=hiyuki&clip=HYK_H1&t=${+(20 / heavy.fps).toFixed(4)}`)
+  // How large it is, beside her: as made, and by the scale it is given.
+  assert.match(put.size, /^Blazing Fireball is [\d.]+ m wide and [\d.]+ m high, at its largest [\d.]+ m wide .*; HIYUKI is 1\.\d m high\.$/)
   const placed = put.changes[0].id
+  const wide = async (scale) => Number(/is ([\d.]+) m wide/.exec((await agent.get('place_effect', { placed, scale, try: true })).size)[1])
+  assert.ok(Math.abs((await wide(2)) - 2 * (await wide())) < 0.2, `${await wide(2)} ${await wide()}`)
   const onHer = { effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20, offset: [0, 0, 0], scale: 1 }
   assert.deepEqual((await settings()).placed, [{ id: placed, ...onHer }])
+  assert.equal((await agent.get('place_effect', { placed, clip: 'A1', try: true })).changes[0].where.clip, 'HYK_A1')
+  assert.match((await agent.call('place_effect', { effect: fire.id, item: 'hiyuki', clip: 'stop', frame: 1 })).refused, /2 clips of hiyuki fit "stop": D12/)
   const moved = await change('place_effect', { placed, place: 'bone', bone: 'spine', scale: 0.5 })
   assert.deepEqual((await settings()).placed, [{ id: placed, ...onHer, anchor: 'socket', bone: 'spine', scale: 0.5 }])
   await change('undo_changes', { revision: moved.revision })
@@ -318,6 +406,7 @@ try {
   assert.deepEqual([(await agent.get('studio_start', { project: made.project })).agents, new URL(made.open).searchParams.get('project')], ['look', made.project])
   assert.match((await agent.call('edit_project_note', { project: made.project, text: 'Hi' })).refused, /only look/)
   assert.match((await agent.call('make_project', { name: 'forest' })).refused, /of this name/)
+  assert.match((await agent.call('take_picture', { project: made.project, hidden: true })).refused, /nothing yet that stands on a stage/)
 
   // A request of the workshop: only what the user asked for.
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -350,6 +439,11 @@ try {
   const long = await a.get('read_page', { page: 'docs/studio/guide.md' })
   assert.ok(long.headings.length > 5 && !long.text)
   assert.match((await a.get('read_page', { page: 'docs/studio/guide.md', heading: 'deep links' })).text, /^#+ Deep links/)
+  // Those about using the Studio, not how it is planned and built; also as a page links to them.
+  const names = pages.map((p) => p.page)
+  for (const p of ['docs/reference/mcp-tools.md', 'docs/reference/http-api.md']) assert.ok(names.includes(p), p)
+  for (const p of names) assert.match(p, /^docs\/(studio|reference)\//)
+  for (const said of ['guide.md', '../studio/guide.md', 'studio://docs/studio/guide.md', 'guide.md#deep-links']) assert.equal((await a.get('read_page', { page: said })).page, 'docs/studio/guide.md', said)
   const { resources } = await a.client.listResources()
   assert.equal(resources.filter((r) => r.uri.startsWith('studio://docs/')).length, pages.length)
 
@@ -362,6 +456,7 @@ try {
     ['list_contents', { list: 'effects', page: 9 }, /There are 3 pages/],
     ['read_note', { note: 'n20200101-000000-abc' }, /list_notes gives the ids/],
     ['read_page', { page: '../AGENTS.md' }, /No page/],
+    ['read_page', { page: 'docs/roadmap.md' }, /No page "docs\/roadmap.md" about using the Studio/],
     ['read_page', { page: 'docs/../package.json' }, /No page/],
   ])
     assert.match((await a.call(name, args)).refused ?? '', words, name + JSON.stringify(args))

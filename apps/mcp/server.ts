@@ -5,22 +5,24 @@ import { parseArgs } from 'node:util'
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { local, stop } from './api.ts'
-import { DATA, build } from './build.ts'
+import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { PACKAGES } from './packages.ts'
 import { TOOLS } from './tools.ts'
 import { WINDOW } from './window.ts'
 
-// Read by every agent before its first call; Claude Code keeps 2 KB of it.
-export const INSTRUCTIONS = `AAA Studio is an editor for game characters, motion, effects and sound. These tools look at the projects on this computer and make small changes in the ones the user has opened for agents.
+// Read by every agent before its first call. Codex keeps the first 512 characters in front, so those stand alone: what this
+// is, when to use it, where to begin, and which Studio it is. Claude Code loads the tools by search, and searches when these
+// words fit what the user says; it cuts at 4,096 characters.
+export const INSTRUCTIONS = `AAA Studio is the user's editor for game characters, motion, visual effects and sound, on this computer. Use these tools when the user says "AAA Studio", or asks about a character, clip, move, effect, sound or note in it: to find and look, take a picture, place an effect, set how loud a sound is, answer a note, undo. Do not search the disk for it. Begin with studio_start: it says which projects are open to you, whether you may change them, what waits, and what the user's window shows.
 
-Begin with studio_start. Then find (by a word of a name) or list_contents, describe_item for clips and frames, list_notes with "waiting" for what the user wrote and nobody answered. Use the ids they give; do not guess one.
+${FIND}
 
-To change something: set_sound_levels, rename_model, edit_project_note, save_skill_preset, save_shader_preset, place_effect, adjust_effect, add_model, add_note, answer_note, make_project. Change only what the user asked for. With "try" you see what a change would do; undo_changes takes one back. If a tool says the user lets agents only look, tell the user how to allow it and stop; do not look for another way.
+${CHANGE}
 
-To see something: take_picture. When the user opened a window of the Studio to you, window_open shows them a place and window_run runs a command there; only they open one, and when they stop you, stop.
+take_picture shows how something looks: look before you say so. When the user opened a window of the Studio to you, window_open shows them a place and window_run runs a command there; only they open one, and when they stop you, stop.
 
-How to do things in the Studio is on one page: read_page "docs/studio/agents.md".
+${HOW}
 
 ${DATA}
 

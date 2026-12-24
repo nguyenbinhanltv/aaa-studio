@@ -3,6 +3,7 @@
 // window the user opened to agents; a hidden browser of the agent's own calls it as __studio.agent(), for a picture when no
 // window is open (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
 import type { Clip } from "../../../packages/project-api/scene";
+import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
 import { agentWork } from "../project/session";
 import type { StudioState } from "../state";
@@ -27,11 +28,14 @@ export interface AgentHost {
   knows(id: string): boolean;
   clips(): Clip[];
   moves(): { id: string; name: string }[];
-  /** The effects placed on the item, and a promise for when they stand there. */
+  /** The effects placed on the item, one of them off the stage until what this gives back is called, and a promise for when
+   *  they stand there. */
   placed(): { id: string; effect: string; name: string; here: boolean; shows: boolean; draws: number }[];
+  without(id: string): () => void;
   settled(): Promise<unknown>;
-  /** Where the camera stands. */
+  /** Where the camera stands; and from which side it looks, in radians round from the item's front and up. */
   eye(): number[];
+  view(): { round: number; tilt: number };
   /** A copy of the next frame drawn: the stage, without the panels and buttons over it. */
   frame(): Promise<HTMLCanvasElement>;
   /** Show the stage where the workspace has a page of its own over it. */
@@ -55,6 +59,20 @@ const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v 
 const framesOf = (c: Clip) => Math.round(c.dur * (c.fps ?? 30));
 
 // ---- Where the window is --------------------------------------------------------------------------------------------
+/** From where the stage is seen, in words: the user may have turned the camera, so a preset's name does not say it. */
+function viewWords(o: AgentHost, s: StudioState) {
+  if (s.room) return "as the open effect room shows it";
+  const { round, tilt } = o.view(),
+    turn = ((((round * 180) / Math.PI) % 360) + 540) % 360 - 180,
+    far = Math.abs(turn),
+    side = turn > 0 ? "left" : "right",
+    zoom = s.cam?.[2] ?? 1;
+  const from = far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
+  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
+}
+/** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
+const GROUND = { light: "studio", dark: "neutral-grid:dark" };
+const groundOf = (key: string) => (Object.entries(GROUND).find(([, k]) => k === key) ?? [key])[0];
 function state(o: AgentHost) {
   const s = o.snapshot(),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
@@ -68,7 +86,8 @@ function state(o: AgentHost) {
     ...(s.src && { source: s.src }),
     ...(s.room && { room: s.room.id }),
     camera: s.shot,
-    stage: s.arena,
+    view: viewWords(o, s),
+    ground: groundOf(s.arena),
     effects: o.placed().filter((p) => p.here).map(({ id, effect, name, shows, draws }) => ({ placed: id, effect, name, shows, meshes: draws })),
     running: tasks.peek().map((x) => ({ name: x.label, done: x.done.peek(), of: x.total })),
     seen: !document.hidden,
@@ -78,7 +97,6 @@ function state(o: AgentHost) {
 
 // ---- Commands -------------------------------------------------------------------------------------------------------
 const MOST = 40;
-const bare = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/g, "d").toLowerCase();
 function choices(id: string) {
   const list = id.startsWith("room.") ? roomChoices(id) : choicesOf(id)?.map((c) => ({ takes: c.args, is: c.label }));
   return list?.length ? { choices: list.slice(0, MOST), more: list.length > MOST ? list.length - MOST : undefined } : {};
@@ -158,9 +176,11 @@ async function run(o: AgentHost, a: Call["args"]) {
 }
 
 // ---- A place --------------------------------------------------------------------------------------------------------
+/** A clip's label in the language not shown; one put together ("S1 · Level slash") is known by its parts. */
+const inOther = (label: string) => otherWords(label) || label.split(" · ").map((p) => otherWords(p) || p).join(" · ");
 /** Workspaces where the stage, and with it a clip, shows. */
 const STAGES = ["character", "animation", "vfx", "library"];
-const PLACE = ["item", "clip", "frame", "move", "step", "workspace", "camera"] as const;
+const PLACE = ["item", "clip", "frame", "move", "step", "workspace", "camera", "ground"] as const;
 const placeNamed = (a: Call["args"]) => PLACE.some((k) => a[k] !== undefined);
 
 async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
@@ -168,10 +188,12 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     clip = text(a.clip),
     move = text(a.move),
     camera = text(a.camera),
+    ground = text(a.ground),
     now = o.snapshot();
   if (item && !o.knows(item)) throw new No(`There is no item "${item}" in ${o.project}. list_contents gives the ids.`);
   if (a.frame !== undefined && !clip && !now.clip) throw new No('Name the "clip" the frame is of.');
   if (clip && move) throw new No("Name a clip or a move, not both.");
+  if (ground && !Object.hasOwn(GROUND, ground)) throw new No(`There is no ground "${ground}". There are: ${Object.keys(GROUND).join(", ")}.`);
   const asked = text(a.workspace),
     named = asked === undefined ? undefined : workspaceOf(asked);
   if (asked !== undefined && !named) throw new No(`There is no workspace "${asked}". There are: ${WORKSPACES.map((w) => w.id).join(", ")}.`);
@@ -186,17 +208,19 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   await go({ ...(item && { item }), ws });
   stop?.throwIfAborted();
   if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
+  if (ground) await go({ arena: GROUND[ground as keyof typeof GROUND] });
   if (camera) {
     const { skipped } = await go({ shot: camera as StudioState["shot"] });
     if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${choicesOf("camera.shot")?.map((c) => c.args).join(", ")}.`);
   }
   if (timed) {
-    const name = clip ?? now.clip!,
-      c = o.clips().find((x) => x.name === name);
-    if (!c) throw new No(`${o.item().id} has no clip "${name}". describe_item lists its clips.`);
+    const said = clip ?? now.clip!,
+      found = clipNamed(o.clips().map((c) => ({ c, name: c.name, label: c.label, labelVi: c.label && inOther(c.label) })), said),
+      c = found.clip?.c;
+    if (!c) throw new No(notOne(o.item().id, said, found));
     const frame = count(a.frame) ?? 0;
-    if (frame > framesOf(c)) throw new No(`The clip "${name}" has the frames 0 to ${framesOf(c)}.`);
-    await go({ clip: name, t: frame / (c.fps ?? 30) });
+    if (frame > framesOf(c)) throw new No(`The clip "${c.name}" has the frames 0 to ${framesOf(c)}.`);
+    await go({ clip: c.name, t: frame / (c.fps ?? 30) });
   }
   if (move) {
     if (!o.moves().some((m) => m.id === move)) throw new No(`${o.item().id} has no move "${move}". Its moves: ${o.moves().map((m) => m.id).join(", ") || "none"}.`);
@@ -235,17 +259,35 @@ async function picture(o: AgentHost) {
 }
 
 // ---- What a frame costs -----------------------------------------------------------------------------------------------
-async function cost(o: AgentHost) {
+async function measured(o: AgentHost, stop?: AbortSignal) {
   // Two seconds of frames of this place, none of the one before.
   if (!document.hidden) await new Promise((done) => setTimeout(done, 2000));
   else await frames(3);
+  stop?.throwIfAborted();
   const { fps, p95, max, gpuBytes, ...frame } = o.cost();
+  return { frame, gpuBytes, speed: document.hidden ? null : { fps, slowest5percentMs: p95, slowestMs: max } };
+}
+/** `placed`: the same place again without that effect, which stays in the project and is on the stage again afterwards. */
+async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal) {
+  const here = o.placed().filter((p) => p.here),
+    one = here.find((p) => p.id === placed);
+  if (placed && !one) throw new No(`No effect "${placed}" is placed on what the stage shows now. ${here.length ? `There: ${here.map((p) => `${p.id} (${p.name})`).join(", ")}.` : "There is none: name the item and the clip it is on."}`);
+  if (one && !one.shows) throw new No(`"${placed}" (${one.name}) does not show at this frame: name a "frame" of the clip after it begins.`);
+  const { gpuBytes, ...now } = await measured(o, stop);
+  let without: typeof now | undefined;
+  if (one) {
+    const back = o.without(one.id);
+    try {
+      without = (({ frame, speed }) => ({ frame, speed }))(await measured(o, stop));
+    } finally {
+      back();
+    }
+  }
   return {
-    frame,
+    ...now,
     gpuMegabytes: Math.round(gpuBytes / 1e6),
-    ...(document.hidden
-      ? { speed: null, why: "The window is covered or in the background, where the browser draws no frames, so there is no speed to measure. Ask the user to bring it to the front." }
-      : { speed: { fps, slowest5percentMs: p95, slowestMs: max } }),
+    ...(without && { without, adds: { calls: now.frame.calls - without.frame.calls, triangles: now.frame.triangles - without.frame.triangles } }),
+    ...(document.hidden && { why: "The window is covered or in the background, where the browser draws no frames, so there is no speed to measure. Ask the user to bring it to the front." }),
     window: state(o),
   };
 }
@@ -269,7 +311,7 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
       return { picture: await picture(o), answer: state(o) };
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);
-      return { answer: await cost(o) };
+      return { answer: await cost(o, text(args.placed), stop) };
     default:
       throw new No(`There is nothing an agent does here called "${String(does)}".`);
   }

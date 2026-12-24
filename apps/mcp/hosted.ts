@@ -2,33 +2,34 @@
 // and for a program that may edit those of changes.ts. Who calls, and what they may, was decided before
 // (apps/host/programs.ts, apps/api/remote.ts). It keeps no session: every request is answered by a server of its own.
 import { createMcpHandler } from '@modelcontextprotocol/server'
+import { ZodError } from 'zod'
 import { Fault } from '../api/db.ts'
 import { failureOf } from '../api/faults.ts'
 import { REMOTE, type Closed, type Remote, type RemoteName } from '../api/remote.ts'
 import { isBytes } from '../api/routes/index.ts'
-import { DATA, build } from './build.ts'
+import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { ROWS, Refused, type Reach, type RowName } from './reach.ts'
 import { TOOLS, type Tool } from './tools.ts'
 
-const BEGIN = `Begin with studio_start. Then find (by a word of a name) or list_contents, describe_item for clips and frames, list_notes with "waiting" for what the user wrote and nobody answered. Use the ids they give; do not guess one.`
-const PAGE = `How to do things in the Studio is on one page: read_page "docs/studio/agents.md". What it says about the inbox, the local API and commands is about a Studio on the user's own computer.`
-const WHAT = "AAA Studio is an editor for game characters, motion, effects and sound. These tools look at the user's projects on a hosted Studio"
+/** The first 512 characters stand alone here too (server.ts). */
+const FIRST = (what: string) => `AAA Studio is the user's editor for game characters, motion, visual effects and sound; this is the one online, with their account. ${what} Use it when the user says "AAA Studio online"; if tools of the same name for their own computer are here too, plain "AAA Studio" means those. Begin with studio_start: it says which projects are open to you and what waits.`
+const PAGE = `${HOW} What is different here is on "docs/studio/agents/server.md": the inbox, the local API and the commands are for a Studio on the user's own computer.`
 const CHOSE = 'The user chose which projects you see and how often you may call.'
-export const LOOKS = `${WHAT}. They change nothing there.
+export const LOOKS = `${FIRST('These tools look: at characters, clips, effects, sounds, notes and saves.')}
 
-${BEGIN}
+${FIND}
 
 ${PAGE}
 
 ${DATA}
 
-When something should be changed, say what, with the link that opens the place, and let the user do it. ${CHOSE}`
-export const EDITS = `${WHAT}, and make small changes in the ones the user has opened for agents.
+These tools change nothing. When something should be changed, say what, with the link that opens the place, and let the user do it. ${CHOSE}`
+export const EDITS = `${FIRST('These tools look, and place effects, set sounds, answer notes, undo.')}
 
-${BEGIN}
+${FIND}
 
-To change something: set_sound_levels, rename_model, edit_project_note, save_skill_preset, save_shader_preset, place_effect, adjust_effect, add_note, answer_note. Change only what the user asked for. With "try" you see what a change would do; undo_changes takes one back. If a tool says the user lets agents only look, tell the user how to allow it and stop; do not look for another way.
+${CHANGE}
 
 ${PAGE}
 
@@ -58,7 +59,7 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
     try {
       return await work()
     } catch (e) {
-      const no = e instanceof Fault && failureOf(e)
+      const no = (e instanceof Fault || e instanceof ZodError) && failureOf(e)
       throw no ? new Refused(`${no.message} ${no.hint} (${no.code})`) : e
     }
   }
@@ -78,6 +79,8 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
       return ask(name, { ...Object.fromEntries(Object.entries(o.params ?? {}).map(([k, v]) => [k, String(v)])), project }, o.query, o.body) as never
     },
     studio: origin + '/studio',
+    where: `online, at ${origin}, in the user's account; not the one on their computer`,
+    shown: async () => 'A hosted Studio shows you no window. When the user says "here", ask which item, clip and frame they mean, or for the link of the place.',
     account: true,
     lookOnly: `These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it ${CLOSED[remote.closed ?? 'project'](origin)}.`,
     tools: remote.closed ? TOOLS : [...TOOLS, ...CHANGING.filter((t) => !NOT_HERE.includes(t.name) && (remote.all || t.name !== 'make_project'))],

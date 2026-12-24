@@ -65,16 +65,16 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form, ar
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', ...headers })
     res.end(JSON.stringify(data))
   }
-  const no = (res: ServerResponse, code: Code, headers = {}) => {
+  const no = (res: ServerResponse, code: Code, headers = {}, said?: string) => {
     const { status, message, hint } = refusalOf(code)
-    json(res, status, { code, message, hint }, headers)
+    json(res, status, { code, message: said ?? message, hint }, headers)
   }
   /** A refusal of the store, in the same words as everywhere; one that ends by itself says when. */
   const failed = (res: ServerResponse, e: unknown) => {
     const why = failureOf(e)
     if (!why || why.code === 'INTERNAL') console.error('studio-host:', e)
     const after = (e as { after?: number }).after
-    no(res, why?.code ?? 'INTERNAL', after === undefined ? {} : { 'Retry-After': String(after) })
+    no(res, why?.code ?? 'INTERNAL', after === undefined ? {} : { 'Retry-After': String(after) }, why?.code === 'BAD_INPUT' ? why.message : undefined)
   }
   const secret = (req: IncomingMessage) => /^Bearer +([\w~+/.-]+=*)$/i.exec(req.headers.authorization ?? '')?.[1]
   /** The person a program works for, while the account is open. */
