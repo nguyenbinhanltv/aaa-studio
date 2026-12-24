@@ -4,7 +4,7 @@ A picture of an item at a frame, and questions to the page itself. The Studio ha
 
 ## With the tools
 
-`take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full`, `portrait` (close) or `back` (from behind).
+`take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full`, `portrait` (close) or `back` (from behind), `ground` is `light` or `dark`: there is no other colour. The answer says from where the picture was taken.
 
 - With no window open to you it uses a hidden browser and shows the project as it was saved last. With [an open window](window.md) it takes the picture there, and the user sees that place too; `hidden` leaves the window alone.
 - A picture of a private model does not come. Give the user the link.
