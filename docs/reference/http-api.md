@@ -10,7 +10,7 @@ Every address a program can call, in one table that the servers themselves answe
 |---|---|---|---|
 | The local API: everything the store keeps | `npm run local` | `http://127.0.0.1:47831`, or the port in `AAA_PORT` | `Authorization: Bearer <key>` |
 | The Studio's own server: the page, and the tools of a project | `npm run dev`, `npm run preview` | `http://localhost:5173`, `http://localhost:4173` | `X-Studio: 1` |
-| A hosted Studio with accounts: looking only, at the 13 calls marked below | [On a server](../operations/hosted.md#programs) | `https://<the site>/api/v1` | `Authorization: Bearer <key>`, a key from its page **Programs and keys** |
+| A hosted Studio with accounts: looking, and changing where the person allows it, at the 19 calls marked below | [On a server](../operations/hosted.md#programs) | `https://<the site>/api/v1` | `Authorization: Bearer <key>`, a key from its page **Programs and keys** |
 
 - The first two answer this computer only, by its own address, and never a page of another site. Neither is for the internet.
 - The third is one person's account on a server, and of it the projects the key is for. It has its own description at `/api/v1/openapi.json`. Over the limit it answers 429 with the seconds to wait in `Retry-After`.
@@ -493,6 +493,7 @@ GET /studio-api/v1/projects/my-game/settings
 
 Changes single things of the project, as one new revision of the working document. They are put on the newest document, so what the user saved in the meantime stays. All of them are made, or none. A model from the inbox is always private: only the user marks it "redistributable".
 
+- On a hosted Studio: `POST /api/v1/projects/{project}/changes`.
 - Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
 - Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id })[], try?: boolean }`
@@ -514,6 +515,7 @@ POST /studio-api/v1/projects/my-game/changes
 
 Undoes what an agent changed with one revision, as a new revision. Only what is still as that revision left it is put back. What the user undid, only the user brings again.
 
+- On a hosted Studio: `POST /api/v1/projects/{project}/changes/undo`.
 - Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
 - Send `{ revision: integer, try?: boolean }`
@@ -535,6 +537,7 @@ POST /studio-api/v1/projects/my-game/changes/undo
 
 Makes a new, empty project beside this one. It starts closed to agents, as every project: the user opens it.
 
+- On a hosted Studio: `POST /api/v1/projects/{project}/projects`.
 - Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
 - Send `{ name: string }`
@@ -558,7 +561,7 @@ Whether agents may change this project, and their last ten sets of changes. With
 - Send `{ action: "agents", may?: "look" | "edit" }`
   - `may`: Left out: only read it.
 - Get `{ may: "look" | "edit", tools: boolean, changes: ({ revision: integer, at: integer, by: string | null, changes: Change[], undo: boolean, undone: boolean })[] }`
-  - `tools`: Agents' tools reach this store; false on a server.
+  - `tools`: Agents' tools reach this store; false on a server that knows no people.
   - `changes[].at`: Milliseconds since 1970.
   - `changes[].undo`: Something of it can still be put back.
 - Refused with `NEWER_PART`, `BAD_EXTENSION`.
@@ -596,6 +599,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 Takes the file of a model, as it is. The save that follows puts it in the project, by the SHA-256 this answers. The body is the file itself, 90 MB at most. Sending the same file again changes nothing. A file no save names within a week may be taken away.
 
+- On a hosted Studio: `POST /api/v1/projects/{project}/models`.
 - Send A GLB or VRM file with everything inside it..
 - Get `{ hash: sha256, bytes: integer }`
 - Refused with `EXTERNAL_URI`, `INVALID_GLB`.
@@ -906,6 +910,7 @@ GET /studio-api/v1/projects/my-game/studio-notes/n20261224-093000-k3f/picture
 
 Writes a new note on an item, a clip of it or a frame of that; the Studio shows it with the user's own.
 
+- On a hosted Studio: `POST /api/v1/projects/{project}/studio-notes`.
 - Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional
 - Send `{ text: string, item: string, clip?: string, frame?: integer, fps?: number }`
@@ -929,6 +934,7 @@ POST /studio-api/v1/projects/my-game/studio-notes
 
 Answers a note: a state, a text, or both. "fixed" waits for the user, who alone closes a note or opens it again.
 
+- On a hosted Studio: `POST /api/v1/projects/{project}/studio-notes/{note}/entries`.
 - Path `note`: The id of the note. `string`
 - Header `Idempotency-Key`: A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out; optional

@@ -166,3 +166,18 @@ export function safeName(name: string) {
 }
 /** A write needs this much to be left. */
 export const ensureRoom = async (s: Pick<Store, 'files'>) => ensure((await s.files.free()) > 128 * 1024 ** 2, 'DISK_FULL')
+
+/** One piece of work at a time for each name; the next begins when the one before it ended, well or not. */
+export class Turns {
+  #last = new Map<string, Promise<unknown>>()
+  async take<T>(name: string, work: () => Promise<T>): Promise<T> {
+    const mine = (this.#last.get(name) ?? Promise.resolve()).then(work)
+    const over = mine.catch(() => {})
+    this.#last.set(name, over)
+    try {
+      return await mine
+    } finally {
+      if (this.#last.get(name) === over) this.#last.delete(name)
+    }
+  }
+}

@@ -88,7 +88,8 @@ function operation(names: RouteName[], servers: Json[], on: 'api' | 'studio' | '
   if (r.once) header('Idempotency-Key', 'A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.')
   // A page's EventSource sends no header of its own.
   if (onStudio && r.hosted && !r.says && !isWorkshop(r) && !(isBytes(r.answer) && r.answer.type === 'text/event-stream')) header('X-Studio', '1')
-  for (const [name, what] of Object.entries(r.headers ?? {})) header(name, what, !/optional$/.test(what))
+  // A hosted Studio knows the program's name itself.
+  for (const [name, what] of Object.entries(r.headers ?? {})) if (!remote || name !== 'X-Studio-By') header(name, what, !/optional$/.test(what))
   const either = (schemas: Json[]) => (schemas.length > 1 ? { anyOf: schemas } : schemas[0])
   const examples = Object.fromEntries(names.map((n) => [n, { summary: ROUTES[n].does, value: ROUTES[n].example.body }]))
   const bodies = rows.flatMap((x) => (x.body && !isBytes(x.body) ? [schemaOf(x.body, 'input', shapes)] : []))
@@ -106,7 +107,7 @@ function operation(names: RouteName[], servers: Json[], on: 'api' | 'studio' | '
     servers,
     ...(on === 'api' && { security: r.who.includes('anyone') ? [] : [{ session: [] }] }),
     'x-who': remote ? 'a key of the account' : onStudio ? 'the Studio\'s page, or a program of this computer; no key' : r.who,
-    'x-agent': several ? Object.fromEntries(names.map((n) => [n, ROUTES[n].agent])) : r.agent,
+    'x-agent': remote ? (r.agent === 'look' ? 'look' : 'edit') : several ? Object.fromEntries(names.map((n) => [n, ROUTES[n].agent])) : r.agent,
     ...(parameters.length && { parameters }),
     ...(r.body && { requestBody: { required: true, content: several ? { 'application/json': { schema: { oneOf: bodies, discriminator: { propertyName: 'action' } }, examples } } : content(r.body, 'input', shapes, r.example.body) } }),
     responses: { [r.status ?? 200]: good, ...(r.or === 304 ? { 304: { description: 'Not changed.' } } : r.or && { [r.or]: good }), ...refusals(rows, codes, remote) },
@@ -139,7 +140,7 @@ function described(site?: string): Json {
       title: 'AAA Studio',
       version: '1',
       description: site
-        ? 'Your projects on this hosted Studio, for your own programs. All of it only looks. An address of a file in an answer opens in the browser you are signed in with, not with the key. "x-refusals" explains every code.'
+        ? 'Your projects on this hosted Studio, for your own programs. What changes something needs three things: you let the program edit (on /programs), the account has Premium, and the project is open to agents (in the Studio, panel Assets). An address of a file in an answer opens in the browser you are signed in with, not with the key. "x-refusals" explains every code.'
         : `The local API of AAA Studio and the addresses of the Studio's own server. Both answer this computer only. The page docs/reference/http-api.md says the same for a reader. "x-agent" says what an agent may do with a call: ${Object.entries(AGENT).map(([k, v]) => `${k}: ${v}`).join('; ')}. "x-refusals" explains every code.`,
     },
     servers: [site ? { url: site } : LOCAL_API],
@@ -147,7 +148,7 @@ function described(site?: string): Json {
     tags: [...new Set(NAMES.filter((n) => !site || ROUTES[n].remote).map((n) => ROUTES[n].group))].map((name) => ({ name })),
     paths,
     components: {
-      securitySchemes: site ? { key: { type: 'http', scheme: 'bearer', description: `A key made on ${site}/programs. It opens the projects chosen there.` } } : { session: { type: 'http', scheme: 'bearer', description: 'The key in <AAA_HOME>/sessions/<project>/<owner|read|worker>.key. The API writes new ones each time it starts.' } },
+      securitySchemes: site ? { key: { type: 'http', scheme: 'bearer', description: `A key made on ${site}/programs. It opens the projects chosen there, for looking or for editing too.` } } : { session: { type: 'http', scheme: 'bearer', description: 'The key in <AAA_HOME>/sessions/<project>/<owner|read|worker>.key. The API writes new ones each time it starts.' } },
       schemas: shapes,
     },
     'x-refusals': Object.fromEntries(Object.entries(codes).sort(([a], [b]) => a.localeCompare(b))),

@@ -33,6 +33,7 @@ import {
   draft,
   finishedCharacters,
   followWindows,
+  inAccount,
   lastSaved,
   modelBytes,
   modelVersions,
@@ -716,9 +717,13 @@ export async function openProject(inStudio: boolean) {
     const on = work.may === 'edit'
     agentPart.hidden = !work.tools
     letAgents.set(on)
-    agentWords.textContent = on
-      ? t('Claude, Codex and other agents of this computer may change names, sound levels, presets and notes, and add models. You can undo each change here.')
-      : t('Claude, Codex and other agents of this computer only look at this project.')
+    agentWords.textContent = inAccount()
+      ? on
+        ? t('Programs you let edit on the page Programs and keys may change names, sound levels, presets, notes and models here, while your account has Premium. You can undo each change here.')
+        : t('The programs connected to your account only look at this project.')
+      : on
+        ? t('Claude, Codex and other agents of this computer may change names, sound levels, presets and notes, and add models. You can undo each change here.')
+        : t('Claude, Codex and other agents of this computer only look at this project.')
     if (may) status.textContent = on ? t('Agents may edit this project from now on.') : t('Agents only look at this project from now on.')
     // The button that had the focus is drawn again.
     if (agentSets.contains(document.activeElement)) letAgents.root.focus()

@@ -72,7 +72,7 @@ say(
   '|---|---|---|---|',
   '| The local API: everything the store keeps | `npm run local` | `http://127.0.0.1:47831`, or the port in `AAA_PORT` | `Authorization: Bearer <key>` |',
   '| The Studio\'s own server: the page, and the tools of a project | `npm run dev`, `npm run preview` | `http://localhost:5173`, `http://localhost:4173` | `X-Studio: 1` |',
-  '| A hosted Studio with accounts: looking only, at the ' + REMOTE.length + ' calls marked below | [On a server](../operations/hosted.md#programs) | `https://<the site>/api/v1` | `Authorization: Bearer <key>`, a key from its page **Programs and keys** |',
+  '| A hosted Studio with accounts: looking, and changing where the person allows it, at the ' + REMOTE.length + ' calls marked below | [On a server](../operations/hosted.md#programs) | `https://<the site>/api/v1` | `Authorization: Bearer <key>`, a key from its page **Programs and keys** |',
   '',
   '- The first two answer this computer only, by its own address, and never a page of another site. Neither is for the internet.',
   '- The third is one person\'s account on a server, and of it the projects the key is for. It has its own description at `/api/v1/openapi.json`. Over the limit it answers 429 with the seconds to wait in `Retry-After`.',

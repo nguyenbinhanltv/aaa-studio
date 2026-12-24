@@ -31,19 +31,32 @@ export interface Kit {
   page(res: ServerResponse, html: string, status?: number): void
   go(res: ServerResponse, to: string, status?: number): void
   form(req: IncomingMessage): Promise<URLSearchParams | undefined>
+  /** Whether a file as large as this call says may come in now (people.ts). */
+  arrive(person: Person, req: IncomingMessage, res: ServerResponse): Code | undefined
 }
 type Asked = Around & { person: Person }
-/** The body of a message to /mcp: the tools that look take a few words. */
-const MESSAGE = 100_000
+interface Caller {
+  person: Person
+  program: Program
+}
+/** The body of a call that is no file: a hundred changes, or a whole preset. */
+const MESSAGE = 1_000_000
 const ISSUER = '/auth'
 const RESOURCE = '/.well-known/oauth-protected-resource'
 const SERVER = '/.well-known/oauth-authorization-server' + ISSUER
 /** Of what the library says of itself, the part that is open here. */
 const SAID = ['issuer', 'authorization_endpoint', 'token_endpoint', 'revocation_endpoint', 'response_types_supported', 'response_modes_supported', 'grant_types_supported', 'code_challenge_methods_supported', 'scopes_supported', 'authorization_response_iss_parameter_supported', 'client_id_metadata_document_supported']
 
-export function programDoors({ sign, home, origin, headersOf, page, go, form }: Kit) {
+export function programDoors({ sign, home, origin, headersOf, page, go, form, arrive }: Kit) {
   const { auth, people, programs, resource } = sign
-  const remoteOf = async (account: string, projects: string[] | null) => ((await api('remote.ts')) as typeof import('../api/remote.ts')).remote({ home: home(account), projects, origin })
+  const store = async () => (await api('remote.ts')) as typeof import('../api/remote.ts')
+  /** The account as this program may see and change it. */
+  const reachOf = async ({ person, program }: Caller) =>
+    (await store()).remote({
+      home: home(person.id), origin, projects: program.projects,
+      by: program.name.replace(/\p{Cc}/gu, ' ').trim().slice(0, 80) || 'A program',
+      closed: !program.edits ? 'PROGRAM_LOOKS' : person.plan === 'free' ? 'PLAN_EDITS' : undefined,
+    })
   // The tools stand beside the store's code and are loaded the same way (tools/vite-home.ts).
   const tools = () => import(pathToFileURL(resolve('apps/mcp/hosted.ts')).href) as Promise<typeof import('../mcp/hosted.ts')>
 
@@ -64,7 +77,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
   }
   const secret = (req: IncomingMessage) => /^Bearer +([\w~+/.-]+=*)$/i.exec(req.headers.authorization ?? '')?.[1]
   /** The person a program works for, while the account is open. */
-  async function caller(program: Program | undefined) {
+  async function caller(program: Program | undefined): Promise<Caller | undefined> {
     const person = program && (await people.person(program.account))
     return person && !person.blocked && !person.leaving ? { person, program } : undefined
   }
@@ -89,9 +102,11 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
     if (!who) return no(res, 'KEY_REFUSED', { 'WWW-Authenticate': 'Bearer' })
     try {
       programs.hurry(who.person.id)
-      if (req.method !== 'GET' && req.method !== 'HEAD') return no(res, 'BAD_METHOD', { Allow: 'GET, HEAD' })
+      const read = req.method === 'GET' || req.method === 'HEAD'
+      if (!read && req.method !== 'POST') return no(res, 'BAD_METHOD', { Allow: 'GET, HEAD, POST' })
       await programs.count(who.person)
-      const out = await (await remoteOf(who.person.id, who.program.projects)).call(url.pathname, url.searchParams)
+      const reach = await reachOf(who), { name, params } = reach.row(req.method!, url.pathname)
+      const out = await reach.ask(name, params, url.searchParams, read ? {} : await sentWith(name, who.person, req, res))
       if (!Buffer.isBuffer(out)) return json(res, 200, out)
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': out.length, 'Cache-Control': 'private, no-store' })
       res.end(out)
@@ -100,11 +115,24 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
     }
   }
 
+  /** What a call brings: a file goes on as it comes, anything else is JSON and is read first. Refuses with a code (failureOf). */
+  async function sentWith(name: string, person: Person, req: IncomingMessage, res: ServerResponse) {
+    if (name === 'models.send') {
+      const full = arrive(person, req, res)
+      if (full) throw Error(full)
+      return { file: { parts: req, length: req.headers['content-length'] } }
+    }
+    if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? '')) throw Error('BAD_TYPE')
+    const said = await body(req, MESSAGE)
+    if (said === undefined) throw Error('BODY_LIMIT')
+    return { body: JSON.parse(said), key: String(req.headers['idempotency-key'] ?? '') }
+  }
+
   async function mcp(req: IncomingMessage, res: ServerResponse) {
     // A page of another site that a browser shows here has nothing to ask.
     if (req.headers.origin && req.headers.origin !== origin) return no(res, 'FORBIDDEN')
     const token = secret(req), who = token ? await caller(await programs.byToken(token)) : undefined
-    if (!who) return no(res, 'TOKEN_REFUSED', { 'WWW-Authenticate': `Bearer ${token ? 'error="invalid_token", ' : ''}resource_metadata="${origin}${RESOURCE}/mcp", scope="read"` })
+    if (!who) return no(res, 'TOKEN_REFUSED', { 'WWW-Authenticate': `Bearer ${token ? 'error="invalid_token", ' : ''}resource_metadata="${origin}${RESOURCE}/mcp", scope="projects"` })
     try {
       const said = await body(req, MESSAGE)
       if (said === undefined) return no(res, 'BODY_LIMIT')
@@ -117,7 +145,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
       }
       programs.hurry(who.person.id, many)
       const { answer: tool, hosted } = await tools()
-      const reach = hosted(await remoteOf(who.person.id, who.program.projects), origin, () => programs.count(who.person))
+      const reach = hosted(await reachOf(who), origin, () => programs.count(who.person))
       const headers = new Headers(Object.entries(req.headers).filter((h): h is [string, string] => typeof h[1] === 'string' && !['authorization', 'cookie', 'connection', 'content-length', 'transfer-encoding'].includes(h[0])))
       const gone = new AbortController()
       res.once('close', () => gone.abort())
@@ -156,7 +184,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
     const why = to ? new URL(to, origin).searchParams.get('error') : ((await r.json().catch(() => ({}))) as { error?: string }).error
     page(res, notConnectedPage(at, why ?? String(r.status)), 400)
   }
-  const projectsOf = async (person: Person) => (await (await remoteOf(person.id, null)).ask('index') as { projects: { id: string; name: string }[] }).projects.map(({ id, name }) => ({ id, name }))
+  const projectsOf = async (person: Person) => ((await (await store()).remote({ home: home(person.id), origin, projects: null, by: '', closed: 'PROGRAM_LOOKS' }).ask('index')) as { projects: { id: string; name: string }[] }).projects.map(({ id, name }) => ({ id, name }))
   /** All of them (null) or the ones ticked; undefined when nothing sensible was chosen. */
   async function chosen(f: URLSearchParams, person: Person) {
     if (f.get('which') === 'all') return null
@@ -176,9 +204,9 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
     if (projects === undefined) return show('choose')
     // The library writes that it is allowed, may then read the program's address once more, and fail there. So nothing may be
     // left that would open more than was chosen now: no token of an earlier time, and of an allowed one only what both name.
-    const before = asks.projects
+    const before = asks.projects, edits = f.get('may') === 'edit'
     if (accept && !asks.known) await programs.disconnect(person.id, client)
-    else if (accept) await programs.give(person.id, client, before && projects ? before.filter((p) => projects.includes(p)) : (before ?? projects))
+    else if (accept) await programs.give(person.id, client, { projects: before && projects ? before.filter((p) => projects.includes(p)) : (before ?? projects), edits: edits && !!asks.edits })
     let to: string
     try {
       to = (await auth.api.oauth2Consent({ body: { accept, oauth_query: query }, headers: headersOf(req) })).url
@@ -187,7 +215,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
       return page(res, notConnectedPage(at, (e as { body?: { error?: string } }).body?.error ?? 'invalid_request'), 400)
     }
     // Before the program hears of it. Its name for the code is not known to anybody until then.
-    if (accept) await programs.give(person.id, client, projects)
+    if (accept) await programs.give(person.id, client, { projects, edits })
     page(res, backPage(at, { name: asks.name, client, to, accept }))
   }
 
@@ -198,25 +226,29 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
       page(res, programsPage(at, { origin, resource, keys, connected, calls, all, ...more }), more.error ? 400 : 200)
     }
     if (req.method !== 'POST') return show()
-    const f = await form(req)
+    const f = await form(req), edits = f?.get('may') === 'edit'
     switch (f?.get('do')) {
       case 'make': {
         const name = f.get('name')?.trim().slice(0, 80), days = Number(f.get('days')), projects = await chosen(f, person)
         if (projects === undefined) return show({ error: 'choose' })
         if (!name || !LIVES.includes(days)) return no(res, 'BAD_INPUT')
         try {
-          return await show({ made: await programs.make(person, { name, projects, days }) })
+          return await show({ made: await programs.make(person, { name, projects, edits, days }) })
         } catch (e) {
           if (failureOf(e)?.code === 'PLAN_KEYS') return show({ error: 'keys' })
           throw e
         }
       }
-      case 'remove': {
+      case 'remove':
+      case 'let-key': {
         const id = f.get('key') ?? ''
         if (!/^[0-9a-f-]{36}$/.test(id)) return no(res, 'BAD_INPUT')
-        await programs.remove(person.id, id)
+        await (f.get('do') === 'remove' ? programs.remove(person.id, id) : programs.letKey(person.id, id, edits))
         return go(res, '/programs')
       }
+      case 'let-program':
+        await programs.letProgram(person.id, f.get('client') ?? '', edits)
+        return go(res, '/programs')
       case 'disconnect':
         await programs.disconnect(person.id, f.get('client') ?? '')
         return go(res, '/programs')

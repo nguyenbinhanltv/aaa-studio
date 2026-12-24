@@ -8,7 +8,7 @@
 // all undo needs. Undoing puts back only what is still as the change left it: what somebody changed since stays.
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { ensure, hash, id, nameOf, type Store, type Tx } from './db.ts'
+import { ensure, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import type { Doc } from './editor.ts'
 import { heldModel, modelHash } from './models.ts'
 import { ShaderPreset, SkillPreset } from './presets.ts'
@@ -41,7 +41,7 @@ export const CHANGES = {
   }),
   model: z.strictObject({
     change: z.literal('model'),
-    file: file.describe('A file in the project\'s inbox.'),
+    file: file.describe('A file in the project\'s inbox. Of a file sent to "models" before: its "hash", with .glb after it.'),
     name: short.describe('Its name in the project.'),
     author: author.min(1).describe('Who made it, as you were told; "not stated" when you do not know.'),
     source: source.min(1).describe('Where it comes from; "not stated" when you do not know.'),
@@ -171,6 +171,11 @@ export async function inboxFiles(s: Store, p: string, changes: Change[]) {
   // A disk may write an accent in another way than whoever asks.
   const there = new Map([...(await lying(s, p))].map(([name, f]) => [name.normalize(), f]))
   for (const name of asked) {
+    const [, sent] = /^([0-9a-f]{64})\.(?:glb|vrm)$/.exec(name) ?? []
+    if (sent && (await s.files.has(objectOf(p, sent)))) {
+      files.set(name, await s.files.get(objectOf(p, sent)))
+      continue
+    }
     const found = there.get(name.normalize())
     ensure(found, 'NOT_IN_INBOX')
     ensure(found.bytes <= MODEL_LIMIT, 'BODY_LIMIT')
@@ -258,8 +263,8 @@ export async function agents(s: Store, p: string, may: May | undefined, reads: (
       if (may !== (await mayEdit(t, p))) await t.audit(p, 'agents', STATE, { may })
     })
   if (may === 'edit') s.folder(inboxOf(p), true)
-  // A hosted Studio (AAA_ORIGIN, apps/host) has no store of this computer behind it: no agent's tools reach it.
-  return s.look(async (t) => ({ may: await mayEdit(t, p), tools: !process.env.AAA_ORIGIN, changes: await recent(t, p, reads(t)) }))
+  // A hosted Studio (AAA_ORIGIN, apps/host) lets programs in only where it knows its people (programs.ts).
+  return s.look(async (t) => ({ may: await mayEdit(t, p), tools: !process.env.AAA_ORIGIN || !!process.env.AAA_AUTH_SECRET, changes: await recent(t, p, reads(t)) }))
 }
 /** Make changes, or undo a set of them, inside a transaction. `files`: the ones they ask for (inboxFiles). */
 export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'agents' }>, by: string | undefined, files: Map<string, Buffer>, desk: Desk) {

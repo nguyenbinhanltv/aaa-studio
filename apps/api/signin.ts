@@ -10,7 +10,8 @@
 //
 // It is also the OAuth server for the programs a person connects at /mcp (docs/planning/hosted-accounts.md, H7): Claude,
 // Codex. A program is known by the address where it describes itself (a client ID metadata document); none can register
-// here, and none has a secret. Its token opens /mcp alone, for an hour; the one that renews it, for 30 days without use.
+// here, and none has a secret. Its token opens /mcp alone, for an hour; the one that renews it, for 30 days without use. It asks
+// for one thing, "projects": which of them, and whether it may edit, the person says on /connect (programs.ts keeps it).
 import { betterAuth, type BetterAuthPlugin } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { cimd } from '@better-auth/cimd'
@@ -96,7 +97,7 @@ export function signIn(at: SignInAt, database: string) {
     verification: { modelName: 'verifications', fields: { expiresAt: 'expires_at', ...times } },
     plugins: [
       named(mcp({
-        resource, loginPage: '/sign-in', consentPage: '/connect', scopes: ['read', 'offline_access'], grantTypes: ['authorization_code', 'refresh_token'],
+        resource, loginPage: '/sign-in', consentPage: '/connect', scopes: ['projects', 'offline_access'], grantTypes: ['authorization_code', 'refresh_token'],
         // A token is a random word that is looked up at each call, so one that was taken away is dead at once.
         disableJwtPlugin: true, storeClientSecret: 'encrypted',
       })),

@@ -243,7 +243,7 @@ studio-files/
   t/<tenant>/projects/<project>/pictures/<sha256>           a model's picture, by the SHA-256 of its file
   t/<tenant>/projects/<project>/backups/<uuid>.json         copies taken before a reset
   t/<tenant>/projects/<project>/releases/<name>/<version>/  release packages
-  t/<tenant>/projects/<project>/inbox/<name>                files an agent may add as models (H9)
+  t/<tenant>/projects/<project>/inbox/<name>                as on a computer; programs send a model instead (H9)
   t/<tenant>/projects/<project>/avatars/files/<sha256>      the characters' files, once for the project
   t/<tenant>/projects/<project>/annotations/shots/<note>.jpg  pictures of notes
   t/<tenant>/private/<sha256>                               files listed in private_files
@@ -327,7 +327,7 @@ The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody pre
 **API**, at `/api/v1` on the same address.
 
 - `Authorization: Bearer`, with a key the person makes on the page Programs and keys. It is shown once; the database keeps a hash.
-- A key looks, for all projects or for chosen ones; editing comes with H9. It has an end date, 90 days unless chosen otherwise.
+- A key looks, or looks and edits, for all projects or for chosen ones. It has an end date, 90 days unless chosen otherwise.
 - The cookie of the page does not work here and a key does not work on the page, so another site cannot use a person's session.
 - Over the limit: 429, with the time to wait.
 - The routes, their descriptions and OpenAPI come from the one table that round AX2 of [agent access](agent-access.md) made ([PR 102](https://github.com/nguyenbinhanltv/aaa-studio/pull/102), merged on 2026-12-24). Each row says what an agent may do with it, and the server keeps to that.
@@ -336,8 +336,8 @@ The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody pre
 
 - A person adds the address to Claude or Codex. The browser opens, they sign in and choose what the program may do. No key is copied.
 - The server follows the authorization rules of the 2026-07-28 specification: it publishes where to sign in, a token names the server it is for, and one made for another server is refused. Programs are known by a client metadata document. Dynamic registration is deprecated in that version, so it is on only if a program people use still needs it, and then with a limit on calls.
-- The tools are those of AX3, and with H9 those of AX4. The server adds no tool of its own.
-- An agent only looks until H9. From then on it edits in a project the person has opened for it, and that needs Premium.
+- The tools are those of AX3 and AX4. The server adds no tool of its own.
+- An agent edits when the person let it, in a project they opened for agents, and that needs Premium. Else it looks.
 - Never a tool: sharing, publishing, deleting for good, payments, account settings.
 
 ## Backups
@@ -428,7 +428,7 @@ The workshop and the notes on the server's store. The hosted server can run on i
 - A finished character leaves the server as a `.charakit`, becomes a folder on another computer and comes back: the same files with the same bytes. A damaged one leaves nothing behind.
 - Two servers on one account: twelve small saves at once are all kept, of four requests one runs, a request that is stopped on one server and completed on the other ends once, and a file let go by one character while another takes it is still there.
 
-**Left for later:** an agent on the person's own computer needs the character's folder there, and no route gives it yet (H9). Until then a hosted Studio refuses the steps that make a character, as it does today.
+**Left for later:** an agent on the person's own computer needs the character's folder there, and no route gives it yet; no round has it. Until then a hosted Studio refuses the steps that make a character, as it does today.
 
 ## What H5 built
 
@@ -530,7 +530,7 @@ After yes or no a page of ours sends the browser on to the program. Before, the 
 
 **The real programs were tried too, by hand, on 2026-12-24:** Claude Code 2.1.332 on a Linux computer in a container and Codex 0.171.0 on the Mac, each with its own published document. Both signed in to a throwaway server without a change to it and called `/mcp` with their token; Codex listed the 10 tools and 53 documents. (That was before the page that sends the browser on; since then only the test's Chrome went that way.) The Claude app and claude.ai call from Anthropic's servers, so they can only be tried when the site is there.
 
-**Left for later:** editing (H9). A plan that shrinks keeps the keys it has until they end; only new ones are refused.
+**Left for later:** editing, which came with [H9](#what-h9-built). A plan that shrinks keeps the keys it has until they end; only new ones are refused.
 
 ## What H8 built
 
@@ -552,6 +552,26 @@ What the tests showed (`apps/api/tests/plans.test.ts`, `tests/hosted-accounts.mj
 - A model of 90 MB (2 million triangles) was added in the Studio, saved in a second on the same computer, and shown. The hosted server took one and gave it back byte for byte.
 
 Two faults came up on the way and were mended: a large file sent to a slow reader left one listener behind for every part, and nothing kept several large uploads from filling the server's `/tmp`.
+
+## What H9 built
+
+Two pull requests: programs that edit, then sharing. Like the rest of the accounts they wait for [the day of the switch](../operations/hosted.md#the-day-of-the-switch).
+
+**Programs that edit** ([how it is run](../operations/hosted.md#programs)):
+
+| | Where |
+|---|---|
+| **Three yeses:** the person's to this program, Premium, and the project's own switch **May edit**. Each is asked again at every change | `apps/api/remote.ts`, `apps/host/programs.ts`, `apps/api/postgres/007-editing.sql` |
+| **The same changes for both servers:** the local API and this one share the code that changes, as they share the code that looks | `apps/api/changing.ts` |
+| **Six addresses more,** marked `remote` in the one table: changes, undo, a model's file, a note, an answer, a new project. A write sent twice with the same key is done once | `apps/api/routes`, `apps/api/remote.ts` |
+| **The tools of AX4,** offered only to a program that may edit. `add_model` stays on a person's computer, where the file is; a script sends the file first and then names it | `apps/mcp/hosted.ts` |
+| **The choice,** when a program is made or connected, and a switch beside each one later | `apps/host/pages.ts` |
+
+What `tests/hosted-programs.mjs` showed:
+
+- With one yes missing nothing is written, whichever it is, and the answer names it.
+- Two programs changed one project 24 times while its person saved the whole document 8 times: every line and every name was there afterwards. In the open Studio a program renamed a model while a note was being typed there; both were kept.
+- A program's name stands at each change, and the person undoes it in the Studio. Another account's project gets the answer of one that never was, for a change as for a look.
 
 ## Rounds
 

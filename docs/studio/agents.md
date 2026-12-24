@@ -38,9 +38,9 @@ AAA Studio is an editor for 3D characters, their motion, effects and sounds. It 
 
 ## A Studio on a server
 
-A hosted Studio has people in it, each with an account. There the same tools stand at `https://<the site>/mcp`, and only those that look. The person connects you once: they give you the address, their browser opens, they sign in, and they choose the projects you see. How: their page **Programs and keys** says it, with the commands for Claude Code and Codex.
+A hosted Studio has people in it, each with an account. There the same tools stand at `https://<the site>/mcp`, without `add_model` and what belongs to the Character workshop. The person connects you once: they give you the address, their browser opens, they sign in, and they choose the projects you see and whether you may edit. How: their page **Programs and keys** says it, with the commands for Claude Code and Codex.
 
-- Tell the user what should change, with the link that `describe_item` and `list_notes` give; you cannot do it there. The six tasks below are for the Studio on this computer.
+- You are offered the tools that change something only when the person let you edit and their account has Premium; the project has to be open to agents too, as on this computer. When one is missing, `studio_start` and each refusal say which, and where the person switches it on. Tell them, and what should change, with the link that `describe_item` and `list_notes` give. The six tasks below are for the Studio on this computer.
 - With both connected, look at the names: `aaa-studio` is this computer, `aaa-studio-online` the server. The same project can be in both and differ.
 - The calls of a day are counted, 300 or 5,000 by the person's plan. A refusal says when it goes on; do not try again before.
 - A script of the user's own takes a key from the same page, for [the calls marked for it](../reference/http-api.md) at `/api/v1`. Never ask for a key in the conversation, and never write one into a file of the project.

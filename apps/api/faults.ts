@@ -129,6 +129,9 @@ const FAULTS = {
   // Its programs: the personal API and /mcp (programs.ts).
   KEY_REFUSED: [401, 'The key is not one of this Studio, was removed, or its time is over.', 'Send "Authorization: Bearer <key>" with a key from the page "Programs and keys". A key opens /api/v1 and nothing else.'],
   TOKEN_REFUSED: [401, 'The program is not connected to an account of this Studio, or not any more.', 'Connect it again. A key for /api/v1 does not open this address.'],
+  PROGRAM_LOOKS: [403, 'The user lets this program only look.', 'Tell the user what you want to change. They let it edit on the page "Programs and keys".'],
+  PLAN_EDITS: [403, 'Programs may edit only in an account with Premium.', 'Tell the user what you want to change. The account page shows the ways to Premium.'],
+  ALL_PROJECTS: [403, 'This program was given some projects, and a new one would not be among them.', 'Let the user make it, or give the program all projects on the page "Programs and keys".'],
   CALLS_USED_UP: [429, 'The programs of this account made all the calls its plan allows for one day.', 'Go on tomorrow: the count begins again at midnight in Vietnam (UTC+7). The page "Programs and keys" shows it.'],
   TOO_FAST: [429, 'The programs of this account call too often: more than 120 times in a minute.', 'Wait for the time in Retry-After, then go on more slowly.'],
 
