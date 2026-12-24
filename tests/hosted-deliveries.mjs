@@ -11,6 +11,8 @@
 //             also when that happens while the project is being put in place
 //   files     another one, a longer one, one that breaks off, one that says no size: not kept; one that is the right one and
 //             can never be put in place ends the delivery, and the next can begin
+//   again     into the project that is there: only while it is open to agents; the page says what changes and asks where both
+//             sides changed the same thing, also when that happens after the yes; one Undo takes all of it back
 //   limits    storage, projects: said before anything comes
 //   the end   what came to nothing is taken away by the server's night (tests/lib/clock.mjs), and what is done stays; the account takes all of it along, and a
 //             file that is on its way when the account is deleted goes with it
@@ -116,9 +118,10 @@ try {
   // ---- Who is offered it: a program that may edit, in an account with Premium, with every project.
   const claude = await agent(an), few = await agent(binh, OTHER, { which: 'some', project: (await binh.send('/__studio/projects', { name: 'Của Bình' })).id })
   assert(claude.offered.includes('receive_project') && claude.offered.includes('make_project'))
-  assert(!few.offered.includes('receive_project') && few.offered.includes('undo_changes'))
+  assert(few.offered.includes('receive_project') && !few.offered.includes('make_project')) // into its own project it may bring
+  assert.match((await few.receive({ name: 'Mới' })).refused, /ALL_PROJECTS/)
   for (const a of [await agent(cuc), await agent(binh, CODE, { may: 'look' })]) assert(!a.offered.includes('receive_project') && !a.offered.includes('undo_changes'))
-  assert.match((await claude.receive({})).refused, /Give either "name"/)
+  assert.match((await claude.receive({})).refused, /Give one of the three/)
   assert.match((await claude.receive({ delivery: randomUUID() })).refused, /no project was made[\s\S]*DELIVERY_GONE/)
 
   // ---- The way. The name is free, one is under way at a time, and the ticket is kept nowhere.
@@ -312,6 +315,68 @@ try {
   assert.match((await claude.receive({ name: 'Bến cảng' })).refused, /NAME_TAKEN/)
 
   // ---- What ends it: the person, the program's rights, Premium, the time.
+  // ---- Again, into the project that is there.
+  {
+    const editor = `/__studio/projects/${p}/editor`, now = async () => (await an.get(editor)).json
+    const save = async (change) => {
+      const { revision, state } = await now()
+      for (const old of ['cues', 'presets', 'shaders', 'prism']) delete state[old]
+      change(state)
+      return an.send(editor, { action: 'save', base: revision, state })
+    }
+    assert.match((await claude.receive({ project: p })).refused, /AGENTS_LOOK_ONLY/)
+    await an.send(editor, { action: 'agents', may: 'edit' })
+    assert.match((await binhs.receive({ project: p })).refused, /NOT_FOUND/)
+    assert.match((await few.receive({ project: 'studio-demo' })).refused, /NOT_FOUND/)
+    assert.match((await claude.receive({ project: p, name: 'x' })).refused, /Give one of the three/)
+    await save((d) => { d.extensions['cue-levels'].data = { parry: 0.9, dash: 1.2 }; d.note = 'Chỉ có ở đây' })
+
+    // On the computer: another level, one more, the sword is another file, the cloak is gone.
+    const doc = JSON.parse(pack.files.get(list.document.hash)), [one, two, three] = list.models, sharp = glb('Kiếm bén')
+    Object.assign(doc, { cues: { parry: 0.1, clang: 0.5 }, models: doc.models.filter((m) => m.id !== two.id) })
+    const document = Buffer.from(JSON.stringify(doc)), from = 'local-' + randomUUID()
+    const next = { ...list, document: { hash: sha(document), bytes: document.length }, models: [{ ...one, hash: sha(sharp), bytes: sharp.length }, three], into: { project: p, from, since: list.document.hash, without: [] } }
+    const d = await claude.done({ project: p }), page = '/arriving/' + d.delivery
+    assert.deepEqual([d.state, d.name], ['open', 'Bến cảng'])
+    assert.equal((await good(door(d).how())).into, p)
+    assert.deepEqual(await fault(door(d).list(list)), [409, 'DELIVERY_ELSEWHERE'])
+    assert.deepEqual(await fault(door(d).list({ ...next, into: { ...next.into, from: 'studio-demo' } })), [409, 'DELIVERY_ELSEWHERE'])
+    assert.deepEqual((await good(door(d).list(next))).missing, [next.document.hash])
+    assert.deepEqual(await fault(door(d).file(sha(sharp), sharp)), [409, 'DELIVERY_WAITS']) // a model only after the yes
+    assert.deepEqual((await good(door(d).file(next.document.hash, document))).missing, [])
+
+    const seenOn = (r) => /name="seen" value="([^"]+)"/.exec(r.text)?.[1], say = async (more) => an.form(page, { do: 'yes', listed: print(next), seen: seenOn(await an.visit(page)) ?? '', ...more })
+    const shown = await an.visit(page), text = shown.text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    assert.match(text, /Đưa thay đổi vào Bến cảng\?/)
+    assert.match(text, /Những gì sẽ đổi ở đây.*Model Kiếm &#60;b&#62;.*phiên bản khác.*Model Áo choàng bỏ đi.*Tệp sẽ tới.*Cả hai bên đều đã đổi.*parry.*Từ máy của bạn: 10 %.*Như đang có ở đây: 90 %/)
+    assert(!/Đó sẽ là một dự án mới|Chỉ có ở đây/.test(text))
+    const open = await say({})
+    assert.deepEqual([open.status, /Còn một câu hỏi/.test(open.text)], [400, true])
+    await save((d) => { d.labels = { tacet: 'Người gác' } })
+    assert.equal((await say({ q0: 'here' })).status, 303, 'what is only here is no question, and the page was read again')
+    // After the yes the same level is changed here once more: she is asked again, and nothing is written before.
+    await good(door(d).file(sha(sharp), sharp))
+    await save((d) => { d.extensions['cue-levels'].data = { parry: 0.8, dash: 1.2 } })
+    const before = (await now()).revision, back = await good(door(d).finish())
+    assert.deepEqual([back.state, (await now()).revision], ['listed', before])
+    assert.match((await an.visit(page)).text, /Bạn đã đồng ý\. Từ lúc đó/)
+    const old = seenOn(shown)
+    assert.match((await say({ q0: 'here', seen: old })).text, /Danh sách đã đổi/)
+    assert.equal((await say({ q0: 'here' })).status, 303)
+    const ends = await Promise.all([1, 2, 3].map(() => good(door(d).finish()))), done = await now()
+    assert.deepEqual(ends.map((e) => [e.state, e.revision, e.project]), Array(3).fill(['done', before + 1, p]))
+    assert.deepEqual([done.revision, done.state.note, done.state.cues, done.state.labels], [before + 1, 'Chỉ có ở đây', { parry: 0.1, dash: 1.2, clang: 0.5 }, { tacet: 'Người gác' }])
+    assert.deepEqual(done.state.models.map((m) => [m.id, m.rev]), [[one.id, 2], [three.id, 1]])
+    assert.match((await an.visit(page)).text, /đã có các thay đổi/)
+    const work = await an.send(editor, { action: 'agents' })
+    assert.deepEqual([work.changes[0].by, work.changes[0].undo, work.changes[0].changes.length], ['Claude Code', true, 4])
+    await an.send(editor, { action: 'undo', revision: before + 1 })
+    const undone = await now()
+    assert.deepEqual([undone.state.cues, undone.state.models.map((m) => [m.id, m.rev]).sort()], [{ parry: 0.8, dash: 1.2 }, list.models.map((m) => [m.id, 1]).sort()])
+    // As the tests below know it.
+    await an.send(editor, { action: 'agents', may: 'look' })
+  }
+
   const small = packed('Nhỏ', [['Khiên', glb('Khiên')]])
   const upTo = async (state, a = claude, person = an) => {
     const d = await a.done({ name: 'Thử ' + randomUUID().slice(0, 8) })
@@ -441,7 +506,7 @@ try {
   assert.equal((await rows('select 1 from people.deliveries where account=$1', id.binh)).length > 0, true)
   assert.deepEqual((await objects(p)).sort(), kept)
   assert.deepEqual(await rows('select id from people.deliveries where state<>\'done\' and account=$1', id.an), [])
-  assert.deepEqual((await rows('select list is null gone from people.deliveries where account=$1 order by made_at', id.an)).map((r) => r.gone), [true, false])
+  assert.deepEqual((await rows('select list is null gone from people.deliveries where account=$1 order by made_at', id.an)).map((r) => r.gone), [true, false, false])
   assert.equal((await an.get(`/__studio/projects/${p}/editor`)).json.state.models.length, 3)
 
   // ---- The pages.
@@ -475,6 +540,23 @@ try {
     await page.click('button[value="stop"]')
     await page.getByRole('heading', { name: 'đã kết thúc' }).waitFor()
     await look('arriving-ended')
+    // Into the project that is there, with a few of everything to read and two things to choose.
+    const again = `/__studio/projects/${p}/editor`, { revision, state } = (await an.get(again)).json
+    for (const old of ['cues', 'presets', 'shaders', 'prism']) delete state[old]
+    await an.send(again, { action: 'agents', may: 'edit' })
+    await an.send(again, { action: 'save', base: revision, state: { ...state, note: 'Ghi chú viết ở bản online' } })
+    const doc = { ...JSON.parse(pack.files.get(list.document.hash)), note: 'Ghi chú viết trên máy', cues: { parry: 0.1, clang: 0.5 }, labels: { hiyuki: 'Kiếm khách' }, removed: ['ogre'] }, document = Buffer.from(JSON.stringify(doc)), more = await claude2.done({ project: p })
+    await good(door(more).list({ ...list, document: { hash: sha(document), bytes: document.length }, into: { project: p, from: 'local-x', since: list.document.hash, without: [] } }))
+    await good(door(more).file(sha(document), document))
+    await page.goto(`${SITE}/arriving/${more.delivery}`)
+    await look('arriving-again')
+    assert.equal(await page.getByRole('radio').count(), 7) // two questions, and what to do with the rest
+    await page.getByRole('radio', { name: 'Từ máy của bạn' }).last().check()
+    await page.click('button[value="yes"]')
+    await page.getByText('mọi tệp đã tới').waitFor()
+    await good(door(more).finish())
+    await page.goto(`${SITE}/arriving/${more.delivery}`)
+    await look('arriving-again-done')
   })
 
   // ---- What the account takes along, and what is left of it: nothing.

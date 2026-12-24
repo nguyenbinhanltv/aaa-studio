@@ -8,6 +8,7 @@
 // all undo needs. Undoing puts back only what is still as the change left it: what somebody changed since stays.
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
+import { entriesOf, same, type Joinable } from '../../packages/project-api/join.ts'
 import { ensure, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import type { Doc } from './editor.ts'
 import { finished, heldModel, modelHash } from './models.ts'
@@ -70,11 +71,14 @@ export const agentCommand = z.discriminatedUnion('action', [
 ])
 export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infer<typeof changesInput>)
 
+/** What no tool changes, but a project that comes again does (delivery.ts): the name of an asset, whether an asset is in the
+ *  project ("removed": it was taken out), and the part of a tool as one value. */
+const MORE = ['asset-name', 'asset', 'part'] as const
 /** One change as it is told and written down: what, of which thing, and from what to what where that is one value. */
 export const Told = z
   .strictObject({
-    change: z.enum(Object.keys(CHANGES) as (keyof typeof CHANGES)[]),
-    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect, or the effect; "note" for the project\'s note.'),
+    change: z.enum([...(Object.keys(CHANGES) as (keyof typeof CHANGES)[]), ...MORE]),
+    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect, or the effect; the asset; the part of a tool; "note" for the project\'s note.'),
     name: z.string().optional(),
     where: z.strictObject({ effect: z.string(), item: z.string(), itemName: z.string().optional(), clip: z.string().optional(), frame: z.number().int().optional() }).optional().describe('Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.'),
     how: z.enum(['added', 'changed', 'removed']),
@@ -91,35 +95,62 @@ export const mayEdit = async (s: Tx, p: string): Promise<May> =>
   (await s.get("select detail->>'may' may from audit_events where project=? and event='agents' order by seq desc limit 1", p))?.may === 'edit' ? 'edit' : 'look'
 
 // ---- One value of the document --------------------------------------------------------------------------------------
-type Kind = Change['change']
-type Key = { change: Kind; id: string }
+type Kind = Told['change']
+export type Key = { change: Kind; id: string }
+/** A document, whatever tells the versions of its models apart. */
+type Any = Joinable<any>
 const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects' } as const
+const KIND = new Map(Object.entries(PART).map(([kind, part]) => [part as string, kind as keyof typeof PART]))
 const inPart = (kind: Kind): kind is keyof typeof PART => kind in PART
 
+/** An entry of a part, by what it is. */
+export const entryKey = (part: string, id: string): Key => ({ change: KIND.get(part)!, id })
 /** A part that is a map by name, whichever way it is written down. */
-function entries(doc: Doc, kind: keyof typeof PART): Record<string, unknown> {
+function entries(doc: Any, kind: keyof typeof PART): Record<string, unknown> {
   const held = doc.extensions[PART[kind]]
-  if (!held) return {}
-  ensure(held.version === 1, 'NEWER_PART')
-  try {
-    const data = typeof held.data === 'string' ? JSON.parse(held.data || '{}') : held.data
-    if (data && typeof data === 'object' && !Array.isArray(data)) return data
-  } catch {
-    // Told below.
-  }
-  ensure(false, 'BAD_EXTENSION')
+  ensure(!held || held.version === 1, 'NEWER_PART')
+  const all = entriesOf(held)
+  ensure(all, 'BAD_EXTENSION')
+  return all
 }
-function read(doc: Doc, { change, id }: Key): unknown {
-  if (change === 'note') return doc.note
+function read(doc: Any, { change, id }: Key): unknown {
   if (inPart(change)) {
     const all = entries(doc, change)
     return Object.hasOwn(all, id) ? all[id] : undefined
   }
   const m = doc.models.find((x) => x.id === id)
-  return change === 'name' ? m?.label : m && { label: m.label, rev: m.rev }
+  switch (change) {
+    case 'note': return doc.note
+    case 'asset-name': return Object.hasOwn(doc.labels, id) ? doc.labels[id] : undefined
+    case 'asset': return doc.removed.includes(id) ? undefined : true
+    case 'part': return doc.extensions[id]
+    case 'name': return m?.label
+    default: return m && { label: m.label, rev: m.rev }
+  }
+}
+/** Everything that is not the same in two documents, but where the camera stood. */
+export function touched(a: Any, b: Any): Key[] {
+  const out: Key[] = [], ids = (...sides: object[]) => new Set(sides.flatMap((x) => Object.keys(x)))
+  const add = (change: Kind, id: string) => { if (!same(read(a, { change, id }), read(b, { change, id }))) out.push({ change, id }) }
+  add('note', 'note')
+  for (const id of ids(a.labels, b.labels)) add('asset-name', id)
+  for (const id of new Set([...a.removed, ...b.removed])) add('asset', id)
+  const [was, now] = [a, b].map((d) => new Map(d.models.map((m) => [m.id, m.rev])))
+  for (const id of new Set([...now.keys(), ...was.keys()])) add(was.has(id) && now.has(id) && was.get(id) === now.get(id) ? 'name' : 'model', id)
+  for (const id of ids(a.extensions, b.extensions)) {
+    const kind = KIND.get(id), [was, now] = [a, b].map((d) => (kind && (d.extensions[id]?.version ?? 1) === 1 ? entriesOf(d.extensions[id]) : undefined))
+    if (kind && was && now) for (const key of ids(was, now)) add(kind, key)
+    else add('part', id)
+  }
+  return out
 }
 function put(doc: Doc, { change, id }: Key, value: any): Doc {
   if (change === 'note') return { ...doc, note: value }
+  if (change === 'asset') return { ...doc, removed: value ? doc.removed.filter((x) => x !== id) : [...doc.removed, id] }
+  if (change === 'asset-name' || change === 'part') {
+    const field = change === 'part' ? 'extensions' : 'labels', { [id]: _, ...rest } = doc[field]
+    return { ...doc, [field]: value === undefined ? rest : { ...rest, [id]: value } }
+  }
   if (inPart(change)) {
     const all = new Map(Object.entries(entries(doc, change)))
     if (value === undefined) all.delete(id)
@@ -159,13 +190,23 @@ function differing(a: string, b: string): [string, string] {
   while (end && /\S/.test(a.at(-end)!)) end--
   return [a.slice(start, a.length - end), b.slice(start, b.length - end)].map((t) => brief(t.trim())) as [string, string]
 }
-function told(p: string, key: Key, was: any, now: any, models: Doc['models'] = []): Told {
+/** Two notes to choose from: whole when both are short, else what differs, with a mark where more of it stands. */
+export function choiceOf(a: string, b: string): [string, string] {
+  if (a.length <= 200 && b.length <= 200) return [a, b]
+  return differing(a, b).map((t, i) => (t === [a, b][i].trim() ? t : t ? `… ${t} …` : '…')) as [string, string]
+}
+function told(p: string, key: Key, was: any, now: any, models: Any['models'] = []): Told {
   const how = was === undefined ? 'added' : now === undefined ? 'removed' : 'changed'
   const say = (name: string | undefined, from: unknown, to: unknown) =>
     ({ ...key, ...(name !== undefined && { name }), how, ...(from !== undefined && { from }), ...(to !== undefined && { to }) }) as Told
   switch (key.change) {
     case 'note':
       return say(undefined, ...(differing(was, now).map((t) => t || undefined) as [unknown, unknown]))
+    case 'asset-name':
+      return say(undefined, was, now)
+    case 'asset':
+    case 'part':
+      return say(undefined, undefined, undefined)
     case 'level':
       return say(sounds(p).find((x) => x.level === key.id)?.name, was, now)
     case 'name':
@@ -183,6 +224,9 @@ function told(p: string, key: Key, was: any, now: any, models: Doc['models'] = [
       return say(key.id, undefined, undefined)
   }
 }
+
+/** Each of these things in words: from what it was to what it is. */
+export const tell = (p: string, keys: Key[], a: Any, b: Any) => keys.map((key) => told(p, key, read(a, key), read(b, key), b.models))
 
 // ---- The inbox ------------------------------------------------------------------------------------------------------
 /** Where files for a project are put, for add_model to take one by its name: no tool takes a path. */

@@ -212,6 +212,13 @@ const Sending = z
       }),
     ),
     stays: z.strictObject({ characters: count, notes: count }).describe('What of the project stays on this computer.'),
+    online: z.strictObject({
+      project: z.string().describe('Its id there: what receive_project takes as "project".'),
+      link: z.string(),
+      sent: z.string().optional().describe('When it went there last from this computer (ISO 8601).'),
+      changed: z.boolean().optional().describe('Whether what is saved here is another since.'),
+    }).optional().describe('In the state "look": where the project is online already. One that comes with the Studio is always there.'),
+    into: z.string().optional().describe('The id of the project online that it goes into; without it, it becomes a new one there.'),
     account: z.strictObject({ name: z.string(), email: z.string().describe('Shortened by the site.') }).optional().describe('Whose account it goes to; only once this computer knows that it is the user\'s.'),
     link: z.string().optional().describe('For the user to open: the page where they read what comes and say yes, or the project once it is there.'),
     until: z.string().optional().describe('When the site stops waiting (ISO 8601).'),

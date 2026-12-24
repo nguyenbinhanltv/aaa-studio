@@ -2,7 +2,8 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { digest, ensure, ensureRoom, Fault, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
+import type { Joinable } from '../../packages/project-api/join.ts'
+import { digest, ensure, ensureRoom, Fault, fingerprint, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import { home, peek, withStore } from './local.ts'
 import { addRevision, inspect, keeping, register, sealed, type Keep } from './catalog.ts'
 import { agentCommand, agents, change, inboxFiles, type Work } from './changes.ts'
@@ -221,6 +222,38 @@ export async function firstSave(t: Tx, keep: Keep, project: string, contract: st
     models.push({ id, label, rev: await put(id, 0, 'model.glb', { hash, bytes }, rights) })
   }
   return putDocument(0, { ...doc, view: '', models }, metadata)
+}
+/** What tells one version of a model from another in every store: its file, and what it may be used for. */
+export const printOf = (file: string, { scope, author, source, licence }: Rights) => fingerprint([file, scope, author, source, licence])
+const printAt = async (t: Tx, project: string, m: { id: string; rev: number }) =>
+  printOf(await modelHash(t, project, m), await rightsOf(t, project, await inspect(t, project, m.id, m.rev)))
+/** The newest document, with its models told apart in that way. */
+export async function printed(t: Tx, project: string): Promise<{ head: number; doc: Doc; prints: Joinable<string> }> {
+  const head = await headOf(t, project), doc = await savedAt(t, project, head), models = []
+  for (const m of doc.models) models.push({ ...m, rev: await printAt(t, project, m) })
+  return { head, doc, prints: { ...doc, models } }
+}
+/** The revision that joins what came into a project with what is there (delivery.ts). A version of a model that this store
+ *  has, it uses; another is added from `files`. `about`: what is written down with it, once the document is known. */
+export async function joinedSave(t: Tx, keep: Keep, project: string, contract: string, was: Awaited<ReturnType<typeof printed>>, state: Joinable<string>, files: Map<string, { hash: string; bytes: number; rights: Rights }>, about: (doc: Doc) => Record<string, unknown>) {
+  const { put, putDocument } = writes(t, keep, project, contract), models = []
+  for (const { id, label, rev: print } of state.models) {
+    let rev = was.prints.models.find((m) => m.id === id)?.rev === print ? was.doc.models.find((m) => m.id === id)!.rev : undefined
+    const versions = rev ? [] : await t.all('select rev from asset_versions where project=? and asset=? order by rev desc', project, id)
+    for (const v of versions) if (!rev && (await printAt(t, project, { id, rev: Number(v.rev) })) === print) rev = Number(v.rev)
+    if (!rev) {
+      const file = files.get(id)
+      ensure(file && printOf(file.hash, file.rights) === print, 'UNKNOWN_MODEL')
+      rev = await put(id, Number((await t.get('select head from assets where project=? and asset=?', project, id))?.head ?? 0), 'model.glb', { hash: file.hash, bytes: file.bytes }, file.rights)
+    }
+    models.push({ id, label, rev })
+  }
+  const doc: Doc = { ...state, models }
+  return putDocument(was.head, doc, about(doc))
+}
+/** Whether a document is one that a project can hold, by its limits. */
+export function holds(doc: Joinable<unknown>) {
+  return stored.safeParse(toStored({ ...doc, extensions: {}, models: doc.models.map((m) => ({ ...m, rev: 1 })) })).success && Object.keys(doc.extensions).length <= PARTS && Object.values(doc.extensions).every((p) => measure(p.data) <= PART_LIMIT)
 }
 /** Its newest revision; 0 before the first save. */
 export const headOf = async (s: Tx, project: string) => Number((await s.get('select head from assets where project=? and asset=?', project, STATE))?.head ?? 0)

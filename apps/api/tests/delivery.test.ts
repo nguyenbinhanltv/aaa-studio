@@ -7,12 +7,13 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { bytesOf, DOCUMENT_LIMIT, filesOf, missing, putInPlace, readContents, takeListed, type Contents } from '../delivery.ts'
+import { bytesOf, compare, DOCUMENT_LIMIT, filesOf, meant, missing, putInPlace, putInto, readContents, sinceOf, takeListed, type Answers, type Contents, type Since } from '../delivery.ts'
 import { hash, objectOf, type Store } from '../db.ts'
 import { DEPTH, openJson, PIECES } from '../json.ts'
-import { editor } from '../editor.ts'
+import { agentWork, editor } from '../editor.ts'
 import { register } from '../catalog.ts'
 import { ensureNew, freeName } from '../changing.ts'
+import { legacyProject } from '../packages.ts'
 import { newProjectId } from '../projects.ts'
 import { takeModel } from '../uploads.ts'
 import { open, whole } from './kept.ts'
@@ -23,13 +24,13 @@ const glb = (doc: object) => {
   ;[0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
   return Buffer.concat([head, json])
 }
-const of = (name: string, more = {}) => ({ bytes: glb({ nodes: [{ name }] }), rights: { scope: 'private' as const, author: '', source: '', licence: '' }, label: name, id: 'local-' + randomUUID(), ...more })
+const of = (name: string, more = {}) => ({ bytes: glb({ nodes: [{ name }] }), rights: { scope: 'private', author: '', source: '', licence: '' } as Contents['models'][number]['rights'], label: name, id: 'local-' + randomUUID(), ...more })
 type Model = ReturnType<typeof of>
 const whole_ = async function* (b: Buffer) { yield b }
 const parts = async function* (b: Buffer) { for (let i = 0; i < b.length; i += 7) yield b.subarray(i, i + 7) }
 
 /** What a Studio on another computer would send. */
-function packed(models: Model[], change: (doc: any) => unknown = (d) => d) {
+function packed(models: Model[], change: (doc: any) => unknown = (d) => d, into?: Contents['into']) {
   const doc = change({
     note: 'Bến cảng', removed: ['ogre'], labels: { tacet: 'Người gác' }, cues: { parry: 0.4 }, presets: '[]', view: '?ch=tacet&f=12',
     extensions: { 'some.tool': { version: 3, data: { kept: 'as it is' } } }, // of a tool this Studio does not know
@@ -38,7 +39,7 @@ function packed(models: Model[], change: (doc: any) => unknown = (d) => d) {
   const document = Buffer.from(JSON.stringify(doc))
   const list = readContents({
     format: 1, studio: '2.0.0', name: 'Bến cảng', document: { hash: hash(document), bytes: document.length },
-    models: models.map((m) => ({ id: m.id, label: m.label, hash: hash(m.bytes), bytes: m.bytes.length, rights: m.rights })),
+    models: models.map((m) => ({ id: m.id, label: m.label, hash: hash(m.bytes), bytes: m.bytes.length, rights: m.rights })), ...(into && { into }),
   })
   return { list, document, files: new Map([[hash(document), document], ...models.map((m) => [hash(m.bytes), m.bytes] as const)]) }
 }
@@ -189,3 +190,146 @@ test('the list has a form of its own', () => {
   no({ ...list, models: Array.from({ length: 101 }, () => ({ ...one, id: 'local-' + randomUUID() })) })
   assert.equal(filesOf(readContents({ ...list, models: Array.from({ length: 100 }, () => ({ ...one, id: 'local-' + randomUUID() })) })).size, 2)
 })
+
+// ---- Again, into a project that is there ----
+const THERE = 'local-' + randomUUID()
+/** A project that came once, with what changes it here, and what comes the next time. */
+async function came(s: Store, models: Model[], doc?: (doc: any) => unknown) {
+  const project = newProjectId(), first = packed(models, doc)
+  await sendAll(s, project, first)
+  await place(s, project, first.list)
+  const contract = await register(s, project), now = async () => (await editor(s, contract, undefined, project)) as any
+  const add = (since: Since | undefined, answers: Answers, list: Contents, ends: Parameters<typeof putInto>[4] = never) => putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, answers, ends)
+  return {
+    project, since: sinceOf(first.list), now, add,
+    async save(change: (state: any) => void) {
+      const { revision, state } = await now()
+      for (const old of ['cues', 'presets', 'shaders', 'prism']) delete state[old]
+      change(state)
+      return (await editor(s, contract, { action: 'save', base: revision, state }, project)) as any
+    },
+    async again(next: Model[], change?: (doc: any) => unknown, more: Partial<NonNullable<Contents['into']>> = {}) {
+      const it = packed(next, change, { project, from: THERE, since: sinceOf(first.list).document, without: [], ...more })
+      await sendAll(s, project, it)
+      return it.list
+    },
+    undo: (revision: number, who: 'user' | 'agent' = 'user') => agentWork(s, contract, project, { action: 'undo', revision }, undefined, who) as Promise<any>,
+    revisions: async () => Number((await s.one("select count(*) n from asset_versions where project=? and asset like '%studio%'", project)).n),
+  }
+}
+const kinds = (told: { change: string; id: string; how: string }[]) => told.map((c) => `${c.change} ${c.id} ${c.how}`).sort()
+
+test('again: what one side changed is taken, and nothing of the other is lost', () => on(async (s) => {
+  const sword = of('Kiếm'), shield = of('Khiên'), bow = of('Cung'), staff = of('Trượng')
+  const p = await came(s, [sword, shield, bow])
+  // Online: a name, a level, a preset, a word of the note, and a model of its own.
+  await p.save((d) => {
+    d.labels.tacet = 'Người gác cổng'
+    d.extensions['cue-levels'].data = { parry: 0.4, dash: 1.5 }
+    d.extensions['vfx.placed'] = { version: 1, data: JSON.stringify({ aa: { effect: 'fire', item: 'tacet' } }) }
+    d.models = d.models.map((m: any) => (m.id === bow.id ? { ...m, label: 'Cung dài' } : m))
+  })
+  // On the computer: the note, another level, a new file for the sword, the shield is gone, a staff is new, a tool's data.
+  const sharper = { ...sword, bytes: glb({ nodes: [{ name: 'Kiếm bén' }] }) }
+  const list = await p.again([sharper, bow, staff], (d) => ({ ...d, note: 'Bến cảng đêm', cues: { parry: 0.4, clang: 0.2 }, extensions: { ...d.extensions, 'some.tool': { version: 3, data: { kept: 'another' } } } }))
+  const it = await compare(s, p.project, list, p.since)
+  assert.deepEqual([it.asks, it.before], [[], true])
+  assert.deepEqual(kinds(it.changes), [`level clang added`, `model ${shield.id} removed`, `model ${staff.id} added`, `model ${sword.id} changed`, 'note note changed', 'part some.tool changed'].sort())
+  assert.equal(await p.revisions(), 2, 'to compare writes nothing')
+
+  const revision = await p.add(p.since, {}, list), { state, ...now } = await p.now()
+  assert.deepEqual([now.revision, revision, await p.revisions()], [3, 3, 3], 'one revision')
+  assert.deepEqual([state.note, state.labels, state.cues], ['Bến cảng đêm', { tacet: 'Người gác cổng' }, { parry: 0.4, dash: 1.5, clang: 0.2 }])
+  assert.deepEqual(state.models.map((m: any) => [m.id, m.label, m.rev]), [[sword.id, 'Kiếm', 2], [bow.id, 'Cung dài', 1], [staff.id, 'Trượng', 1]])
+  assert.equal(now.modelHashes[sword.id], hash(sharper.bytes))
+  assert.deepEqual([JSON.parse(state.extensions['vfx.placed'].data), state.extensions['some.tool'].data], [{ aa: { effect: 'fire', item: 'tacet' } }, { kept: 'another' }])
+  // The same once more: there is nothing to write.
+  const next = sinceOf(list), same = await p.again([sharper, bow, staff], (d) => ({ ...d, note: 'Bến cảng đêm', cues: { parry: 0.4, clang: 0.2 }, extensions: { ...d.extensions, 'some.tool': { version: 3, data: { kept: 'another' } } } }), { since: next.document })
+  assert.deepEqual((await compare(s, p.project, same, next)).changes, [])
+  assert.deepEqual([await p.add(next, {}, same), await p.revisions()], [3, 3])
+
+  // One Undo takes it back, but what somebody changed since stays.
+  await p.save((d) => { d.note = 'Bến cảng đêm mưa' })
+  const back = await p.undo(revision)
+  assert.deepEqual(back.left.map((c: any) => c.change), ['note'])
+  const was = await p.now()
+  assert.deepEqual([was.state.note, was.state.cues, was.state.extensions['some.tool'].data], ['Bến cảng đêm mưa', { parry: 0.4, dash: 1.5 }, { kept: 'as it is' }])
+  assert.deepEqual(was.state.models.map((m: any) => [m.id, m.label, m.rev]).sort(), [[sword.id, 'Kiếm', 1], [shield.id, 'Khiên', 1], [bow.id, 'Cung dài', 1]].sort())
+}))
+
+test('again: what both changed waits for an answer, and an answer counts only for what it was given to', () => on(async (s) => {
+  const sword = of('Kiếm'), p = await came(s, [sword])
+  await p.save((d) => { d.note = 'online'; d.extensions['cue-levels'].data = { parry: 0.9 }; d.models[0].label = 'Kiếm online'; d.labels = {} })
+  const list = await p.again([{ ...sword, label: 'Kiếm ở nhà', bytes: glb({ nodes: [{ name: 'mới' }] }) }], (d) => ({ ...d, note: 'ở nhà', cues: { parry: 0.1 }, labels: { tacet: 'Khác' }, removed: [] }))
+  const it = await compare(s, p.project, list, p.since)
+  assert.deepEqual(it.asks.map((a) => a.field).sort(), ['extensions.cue-levels.parry', 'labels.tacet', 'models.' + sword.id, 'note'])
+  const level = it.asks.find((a) => a.here.change === 'level')!
+  assert.deepEqual([level.here.from, level.here.to, level.there.to], [0.4, 0.1, 0.9])
+  assert.equal(it.asks.find((a) => a.here.change === 'asset-name')!.there.how, 'removed')
+  // Its file is another only on the computer, so that is settled; the name of it, the note, the level and the label are not.
+  assert.deepEqual(kinds(it.changes), ['asset ogre added', `model ${sword.id} changed`], 'what is asked is not told as if it were settled')
+  // To choose between two notes the person reads them, not what differs from a third; of long ones, the place.
+  const notes = async (here: string, there: string) => {
+    await p.save((d) => { d.note = there })
+    const { asks } = await compare(s, p.project, await p.again([sword], (d) => ({ ...d, note: here })), p.since), ask = asks.find((a) => a.field === 'note')!
+    return [ask.here.to, ask.there.to]
+  }
+  assert.deepEqual(await notes('ở nhà', 'online'), ['ở nhà', 'online'])
+  assert.deepEqual(await notes('', 'online'), [undefined, 'online'])
+  const [before, after] = ['trước', 'sau'].map((w) => Array.from({ length: 60 }, (_, i) => w + i).join(' '))
+  assert.deepEqual(await notes(`${before} Đêm mưa. ${after}`, `${before} ${after}`), ['… Đêm mưa. sau0 …', '… sau0 …'])
+  const all = (keep: 'here' | 'there'): Answers => Object.fromEntries(it.asks.map((a) => [a.field, { keep, of: a.of }]))
+  await assert.rejects(p.add(p.since, {}, list), code('DELIVERY_ASKS'))
+  const { note, ...most } = all('here')
+  await assert.rejects(p.add(p.since, most, list), code('DELIVERY_ASKS'))
+  await assert.rejects(p.add(p.since, { ...most, note: { keep: 'here', of: hash('other') } }, list), code('DELIVERY_ASKS'))
+  // Something is changed online after the yes: what is new and only there stays, a clash is asked anew.
+  await p.save((d) => { d.note = 'online, and later'; d.removed = ['ogre', 'wolf'] })
+  await assert.rejects(p.add(p.since, all('here'), list), code('DELIVERY_ASKS'))
+  const now = await compare(s, p.project, list, p.since, all('here'))
+  assert.deepEqual(now.asks.map((a) => [a.field, a.there.to]), [['note', 'online, and later']])
+  assert.equal(await p.revisions(), 6, 'nothing was written')
+  await p.add(p.since, { ...all('here'), note: { keep: 'there', of: now.asks[0].of } }, list)
+  const { state } = await p.now()
+  assert.deepEqual([state.note, state.cues, state.labels, state.removed], ['online, and later', { parry: 0.1 }, { tacet: 'Khác' }, ['wolf']])
+  assert.deepEqual(state.models.map((m: any) => [m.label, m.rev]), [['Kiếm ở nhà', 2]])
+}))
+
+test('again: a model that stays there, one with other rights, one gone back to, and one deleted on both sides', () => on(async (s) => {
+  const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((n) => of(n)), p = await came(s, [a, b, c, d])
+  const free = { scope: 'redistributable' as const, author: 'Lan', source: '', licence: 'CC0' }
+  await p.save((x) => { x.models = x.models.filter((m: any) => m.id !== d.id) })
+  // A is not said to be deleted: the person left it out. B may be shared now. C and D are deleted there.
+  const list = await p.again([{ ...b, rights: free }], undefined, { without: [a.id] })
+  const it = await compare(s, p.project, list, p.since)
+  assert.deepEqual([kinds(it.changes), it.asks], [[`model ${b.id} changed`, `model ${c.id} removed`].sort(), []])
+  await p.add(p.since, {}, list)
+  let now = await p.now()
+  assert.deepEqual(now.state.models.map((m: any) => [m.id, m.rev]), [[a.id, 1], [b.id, 2]])
+  assert.deepEqual([now.modelRights[b.id].scope, now.modelHashes[b.id]], ['redistributable', hash(b.bytes)])
+  // Back to what B was: the version is here, and is not kept twice. C comes back too.
+  const next = sinceOf(list), back = await p.again([a, b, c], undefined, { since: next.document })
+  await p.add(next, {}, back)
+  now = await p.now()
+  assert.deepEqual(now.state.models.map((m: any) => [m.id, m.rev]).sort(), [[a.id, 1], [b.id, 1], [c.id, 1]].sort())
+}))
+
+test('again: the first time into a project with things of its own, and together no more than a project holds', () => on(async (s) => {
+  const a = of('A'), p = await came(s, [a], (d) => ({ ...d, cues: { parry: 0.4, dash: 1 } }))
+  const b = of('B'), list = await p.again([b], (d) => ({ ...d, note: 'Khác', cues: { parry: 0.7, clang: 1 }, labels: {}, removed: [] }), { since: undefined })
+  const it = await compare(s, p.project, list, undefined)
+  assert.equal(it.before, false)
+  assert.deepEqual(it.asks.map((x) => x.field).sort(), ['extensions.cue-levels.parry', 'note'])
+  assert.deepEqual(kinds(it.changes).filter((k) => !/^(note|level parry)/.test(k)), ['level clang added', `model ${b.id} added`].sort(), 'what is there and not here is not lost')
+  const many = await p.again(Array.from({ length: 100 }, (_, i) => ({ ...b, id: 'local-' + randomUUID(), label: 'M' + i })), undefined, { since: undefined })
+  await assert.rejects(compare(s, p.project, many, undefined), code('DELIVERY_LIMIT'))
+  await assert.rejects(p.add(undefined, {}, many), code('DELIVERY_LIMIT'))
+
+  // Which project goes where: one that came with the Studio only into itself.
+  const demo = legacyProject()!, into = (project: string, from: string) => ({ ...list, into: { project, from, without: [] } })
+  meant(into(p.project, THERE), p.project)
+  meant(into(demo, demo), demo)
+  meant(packed([]).list, undefined)
+  for (const [project, from, to] of [[demo, THERE, demo], [p.project, demo, p.project], [p.project, THERE, newProjectId()], [p.project, THERE, undefined]] as const) assert.throws(() => meant(into(project, from), to), code('DELIVERY_ELSEWHERE'))
+  assert.throws(() => meant(packed([]).list, p.project), code('DELIVERY_ELSEWHERE'))
+}))
