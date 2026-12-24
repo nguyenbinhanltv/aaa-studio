@@ -88,7 +88,7 @@ export const SEND = tool({
       ...(stays && { stays: `${stays} ${characters + notes === 1 ? 'stays' : 'stay'} on this computer for now.` }),
       ...(now.account && { account: `${now.account.name}, ${now.account.email}` }),
       link: now.link, until: now.until, sent: now.sent, of: now.of, why: now.why,
-      next: now.state !== 'look' ? NEXT[now.state] : !now.why ? look(now.online) : now.models.some((m) => m.cannot) ? CANNOT : NOT_THIS,
+      next: now.state === 'done' && now.online?.changed ? `${NEXT.done} What was saved here since is not there. To send that too, when the user asks: receive_project of "aaa-studio-online" with "project": "${now.online.project}", then this with its ticket.` : now.state !== 'look' ? NEXT[now.state] : !now.why ? look(now.online) : now.models.some((m) => m.cannot) ? CANNOT : NOT_THIS,
     }
   },
 })

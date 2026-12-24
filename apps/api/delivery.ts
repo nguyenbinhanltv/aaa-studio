@@ -5,15 +5,15 @@
 // Nothing that is said is believed. The list has a form of its own; each file is counted, hashed and looked at as one that a
 // person adds in the browser; the document is read as a save is, and names the same models as the list the person saw.
 import { z, ZodError } from 'zod'
-import { join, MAPS, type Joinable, type Question, type Side } from '../../packages/project-api/join.ts'
+import { canonical, join, MAPS, type Joinable, type Question, type Side } from '../../packages/project-api/join.ts'
 import { keeping, register } from './catalog.ts'
-import { choiceOf, entryKey, tell, touched, type Key, type Told } from './changes.ts'
+import { choiceOf, entryKey, read as valueOf, tell, touched, type Key, type Told } from './changes.ts'
 import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type Files, type Store, type Tx } from './db.ts'
-import { firstSave, holds, joinedSave, printed, printOf, readDocument, type Doc } from './editor.ts'
+import { firstSave, hasRevision, holds, joinedSave, printed, printOf, readDocument, type Doc } from './editor.ts'
 import { openJson } from './json.ts'
 import { insertProject, projectInput } from './projects.ts'
 import { packageContents } from './registry.ts'
-import { checkRights, rights, termsOf } from './rights.ts'
+import { checkRights, rights, termsOf, type Rights } from './rights.ts'
 import { checkGlb, MODEL_LIMIT, takeFile } from './uploads.ts'
 
 /** The largest document: what a save may bring. */
@@ -94,32 +94,52 @@ export async function takeListed(files: Files, project: string, c: Contents, h: 
 
 // ---- Joined with a project that is there ----
 
-/** How what came is told from what comes the next time: the document, and what tells each model's file from another. */
+/** What is known of the other side from the last time: the document that came, and each model by its name and by what tells
+ *  its file from another. One that was kept back stands as it was before that. */
 export interface Since {
   document: string
-  models: Record<string, string>
+  models: Record<string, { label: string; print: string }>
 }
-export const sinceOf = (c: Contents): Since => ({ document: c.document.hash, models: Object.fromEntries(c.models.map((m) => [m.id, printOf(m.hash, m.rights)])) })
+/** `before`: what was known until this one came. */
+export function sinceOf(c: Contents, before?: Since): Since {
+  const kept = (c.into?.without ?? []).flatMap((id) => (before && Object.hasOwn(before.models, id) ? [[id, before.models[id]] as const] : []))
+  return { document: c.document.hash, models: Object.fromEntries([...kept, ...c.models.map((m) => [m.id, { label: m.label, print: printOf(m.hash, m.rights) }] as const)]) }
+}
+/** A change, and of a model or an entry of a tool what makes it another one: a number of a version says nothing to a person. */
+export interface Change extends Told {
+  /** Another file; what it may be used for now; and what it is called now. */
+  file?: boolean
+  rights?: Rights
+  label?: string
+  /** The first values that differ from the other side's. */
+  detail?: string
+}
 /** What both sides changed since the last time. `there`: what the project here has; `of`: these two values, so that an answer
  *  counts for nothing else. */
 export interface Ask {
   field: string
-  here: Told
-  there: Told
+  here: Change
+  there: Change
   of: string
 }
 /** What the person said: which side to keep, for each `field`. */
 export type Answers = Record<string, { keep: 'here' | 'there'; of: string }>
 export interface Compared {
   /** What would be another in the project than it is now, whatever is answered. */
-  changes: Told[]
+  changes: Change[]
   asks: Ask[]
+  /** What differs from what comes and stays as it is here, the first of them, and how many more: it was changed here alone,
+   *  or the person said so. */
+  stays: Told[]
+  more: number
   /** Whether anything came from there before, as this Studio knows it. */
   before: boolean
 }
-type Came = { doc: Doc; last?: { doc: Doc; models: Record<string, string> } }
+/** So many things may differ. Nobody reads more on one page, and each is written down with the revision. */
+const MOST = 2000, NAMED = 60
+type Came = { doc: Doc; last?: { doc: Doc; models: Since['models'] } }
 /** The document that came, and the one before it. */
-export async function came(files: Files, project: string, c: Contents, since: Since | undefined): Promise<Came> {
+async function came(files: Files, project: string, c: Contents, since: Since | undefined): Promise<Came> {
   const get = async (h: string) => {
     const json = await files.get(documentOf(project, h))
     ensure(hash(json) === h, 'CHECKSUM_FAILED')
@@ -130,6 +150,8 @@ export async function came(files: Files, project: string, c: Contents, since: Si
   return { doc, last: { doc: readDocument(openJson(await get(since.document))), models: since.models } }
 }
 const EMPTY: Joinable<string> = { note: '', labels: {}, removed: [], view: '', models: [], extensions: {} }
+/** Every document has the four parts of its first form, written or not (editor.ts): an empty one is none. */
+const plain = <D extends Joinable<any>>(d: D): D => ({ ...d, extensions: Object.fromEntries(Object.entries(d.extensions).filter(([id, part]) => MAPS.has(id) || part.version !== 1 || part.data !== '')) })
 const keyOf = (q: Question<string>): Key => {
   switch (q.of) {
     case 'note': return { change: 'note', id: 'note' }
@@ -141,56 +163,130 @@ const keyOf = (q: Question<string>): Key => {
     default: return { change: 'model', id: q.id }
   }
 }
-function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<ReturnType<typeof printed>>, answers: Answers) {
-  const of = new Map(c.models.map((m) => [m.id, printOf(m.hash, m.rights)])), stays = new Set(c.into?.without)
-  const base: Joinable<string> = last ? { ...last.doc, view: '', models: last.doc.models.flatMap((m) => (last.models[m.id] ? [{ ...m, rev: last.models[m.id] }] : [])) } : EMPTY
+/** The first values in which two entries of a tool differ, for a choice between them. */
+function apart(a: unknown, b: unknown): (string | undefined)[] {
+  const flat = (v: unknown, at = '', out = new Map<string, string>()) => {
+    if (out.size > 200) return out
+    if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) flat(x, at ? at + '.' + k : k, out)
+    else if (v !== undefined) out.set(at, typeof v === 'string' ? v : JSON.stringify(v))
+    return out
+  }
+  const sides = [flat(a), flat(b)], keys = [...new Set(sides.flatMap((m) => [...m.keys()]))].filter((k) => sides[0].get(k) !== sides[1].get(k))
+  if (!keys.length) return []
+  return sides.map((m) => keys.slice(0, 3).map((k) => `${k} ${(m.get(k) ?? '–').slice(0, 40)}`.trim().slice(0, 90)).join(', ') + (keys.length > 3 ? ', …' : ''))
+}
+/** What is known of a model on one side; of the last time only its name and its print. */
+interface Held { label: string; print: string; hash?: string; rights?: Rights }
+const sameRights = (a: Rights, b: Rights) => a.scope === b.scope && a.author === b.author && a.source === b.source && a.licence === b.licence
+function about(told: Told, own: Held | undefined, other: Held | undefined): Change {
+  if (told.change !== 'model' || told.how === 'removed' || !own) return told
+  const out: Change = { ...told, ...(other && { name: other.label }), ...(other && other.label !== own.label && { label: own.label }) }
+  if (own.print === other?.print) return out
+  return { ...out, file: !other || own.hash !== other.hash, ...(own.rights && !(other?.rights && sameRights(own.rights, other.rights)) && { rights: own.rights }) }
+}
+/** Taken out there, and here in the project. With nothing known of the last time, nobody can say who changed it. */
+const OUT = fingerprint('taken out')
+function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<ReturnType<typeof printed>>, said: Answers) {
+  const comes = new Map(c.models.map((m) => [m.id, { label: m.label, print: printOf(m.hash, m.rights), hash: m.hash, rights: m.rights }])), stays = new Set(c.into?.without)
+  const theirs = plain(now.prints), base = last ? plain({ ...last.doc, view: '', models: Object.entries(last.models).map(([id, m]) => ({ id, label: m.label, rev: m.print })) }) : EMPTY
   // Of a model that stays there nothing is said: it is as it was the last time.
-  const mine: Joinable<string> = { ...doc, view: '', models: [...doc.models.map((m) => ({ ...m, rev: of.get(m.id)! })), ...base.models.filter((m) => stays.has(m.id))] }
-  const theirs = now.prints, seen = (q: Question<string>) => fingerprint([q.mine ?? null, q.theirs ?? null])
-  const rules = { entries: (part: string) => MAPS.has(part) }, asked = join(base, mine, theirs, rules).questions
-  const choices = Object.fromEntries(asked.flatMap((q): [string, Side][] => {
-    const said = Object.hasOwn(answers, q.field) ? answers[q.field] : undefined
-    return said?.of === seen(q) ? [[q.field, said.keep === 'here' ? 'mine' : 'theirs']] : []
+  const mine = plain({ ...doc, view: '', models: [...doc.models.map((m) => ({ ...m, rev: comes.get(m.id)!.print })), ...base.models.filter((m) => stays.has(m.id))] })
+  const answer = (field: string, of: string): Side | undefined => {
+    const it = Object.hasOwn(said, field) ? said[field] : undefined
+    return it?.of === of ? (it.keep === 'here' ? 'mine' : 'theirs') : undefined
+  }
+  const here = new Set(theirs.removed), out = new Map(last ? [] : mine.removed.filter((id) => !here.has(id)).map((id) => [id, answer('removed.' + id, OUT)]))
+  mine.removed = mine.removed.filter((id) => !out.has(id) || out.get(id) === 'mine')
+
+  const seen = (q: Question<string>) => fingerprint([q.mine ?? null, q.theirs ?? null]), rules = { entries: (part: string) => MAPS.has(part), strangers: true }
+  const open = join(base, mine, theirs, rules).questions
+  ensure(open.length <= MOST, 'DELIVERY_LIMIT')
+  const choices = Object.fromEntries(open.flatMap((q) => {
+    const side = answer(q.field, seen(q))
+    return side ? [[q.field, side] as const] : []
   }))
   const { state, questions } = join(base, mine, theirs, { ...rules, choices })
-  const asks = questions.map((q): Ask => {
-    const key = keyOf(q), [here] = tell(project, [key], base, mine), [there] = tell(project, [key], base, theirs)
-    if (q.of === 'note') [here.to, there.to] = choiceOf(mine.note, theirs.note).map((t) => t || undefined)
-    return { field: q.field, here, there, of: seen(q) }
-  })
-  const open = new Set(questions.map((q) => JSON.stringify(keyOf(q))))
+  const keys = touched(theirs, state), taken = [...out].filter(([, side]) => !side).map(([id]) => id)
+  ensure(keys.length + questions.length + taken.length <= MOST, 'DELIVERY_LIMIT')
+
+  const known = (models: Joinable<string>['models'], held: (id: string) => Held | undefined) =>
+    new Map(models.map(({ id, label, rev }): [string, Held] => {
+      const it = held(id)
+      return [id, { ...(it?.print === rev && it), label, print: rev }]
+    }))
+  const was = known(base.models, () => undefined), our = known(mine.models, (id) => comes.get(id)), their = known(theirs.models, (id) => now.held.get(id))
+  const asks = (): Ask[] => [
+    ...questions.map((q): Ask => {
+      const key = keyOf(q)
+      let [mine1] = tell(project, [key], base, mine) as Change[], [theirs1] = tell(project, [key], base, theirs) as Change[]
+      if (q.of === 'note') [mine1.to, theirs1.to] = choiceOf(mine.note, theirs.note).map((t) => t || undefined)
+      if (key.change === 'model') {
+        const [a, b] = [our.get(key.id), their.get(key.id)]
+        // Both have one: it is another file, or may be used for something else. Only one has it: it is not as it was.
+        if (a && b) mine1.how = theirs1.how = 'changed'
+        ;[mine1, theirs1] = [about(mine1, a && b ? { ...a, label: b.label } : a, b ?? was.get(key.id)), about(theirs1, b, a && b ? { ...a, label: b.label } : (a ?? was.get(key.id)))]
+      }
+      if (q.of === 'entry' && key.change !== 'level') [mine1.detail, theirs1.detail] = q.mine === undefined || q.theirs === undefined ? [] : apart(q.mine, q.theirs)
+      return { field: q.field, here: mine1, there: theirs1, of: seen(q) }
+    }),
+    ...taken.map((id): Ask => ({ field: 'removed.' + id, here: { change: 'asset', id, how: 'removed' }, there: { change: 'asset', id, how: 'changed' }, of: OUT })),
+  ]
   const compared = (): Compared => {
-    const changes = tell(project, touched(theirs, state).filter((k) => !open.has(JSON.stringify(k))), theirs, state), note = changes.find((c) => c.change === 'note')
+    const name = (k: Key) => JSON.stringify([k.change, k.id]), asked = new Set([...questions.map(keyOf), ...taken.map((id): Key => ({ change: 'asset', id }))].map(name)), after = known(state.models, (id) => comes.get(id))
+    const changes = keys.flatMap((k): Change[] => {
+      if (k.change !== 'model') return asked.has(name(k)) ? [] : tell(project, [k], theirs, state)
+      const own = after.get(k.id), other = their.get(k.id), called = asked.has(name({ change: 'name', id: k.id })) && own && other ? { ...own, label: other.label } : own
+      if (!asked.has(name(k))) return tell(project, [k], theirs, state).map((t) => about(t, called, other))
+      // Which file stays is asked; that it is called something else is not.
+      return called && other && called.label !== other.label ? tell(project, [{ change: 'name', id: k.id }], theirs, state) : []
+    }), note = changes.find((t) => t.change === 'note')
     if (note) [note.from, note.to] = choiceOf(theirs.note, state.note).map((t) => t || undefined)
-    return { changes, asks, before: !!last }
+    const other = touched(mine, state).filter((k) => !asked.has(name(k)) && !stays.has(k.id))
+    return { changes, asks: asks(), stays: tell(project, other.slice(0, NAMED), mine, state), more: Math.max(0, other.length - NAMED), before: !!last }
   }
-  return { state, asks, compared }
+  return { state, open: questions.length + taken.length, compared, writes: () => keys.map((k) => canonical([k, valueOf(state, k)])) }
 }
-/** What came is joined with the project as it is now; nothing is written. */
-export async function compare(s: Store, project: string, c: Contents, since: Since | undefined, answers: Answers = {}): Promise<Compared> {
+/** What came is joined with the project as it is now; nothing is written. `at`: the revision it was compared with. */
+export async function compare(s: Store, project: string, c: Contents, since: Since | undefined, answers: Answers = {}): Promise<{ at: number; it: Compared }> {
   const it = await came(s.files, project, c, since)
-  const { state, compared } = await s.look(async (t) => joined(project, c, it, await printed(t, project), answers))
+  const { at, state, compared } = await s.look(async (t) => {
+    const now = await printed(t, project)
+    return { at: now.head, ...joined(project, c, it, now, answers) }
+  })
   ensure(holds(state), 'DELIVERY_LIMIT')
-  return compared()
+  return { at, it: compared() }
 }
 /** A project that came with the Studio is the same everywhere, and nothing else goes into it. */
 export function meant(c: Contents, into: string | undefined) {
   ensure(c.into?.project === into, 'DELIVERY_ELSEWHERE')
   if (c.into) ensure(c.into.from === into || !(packageContents(into!) || packageContents(c.into.from)), 'DELIVERY_ELSEWHERE')
 }
-/** Joined with the project that is there, as one revision, or nothing of it. Where both changed the same, `answers` say what
- *  is kept; a question they do not answer is refused with DELIVERY_ASKS. */
-export async function putInto(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>, since: Since | undefined, answers: Answers, ends: Ends) {
+/** The yes: the answers, and the revision that the page was compared with. */
+export interface Yes { keep: Answers; at: number }
+/** Joined with the project that is there, as one revision, or nothing of it. Refused with DELIVERY_ASKS when the person has to
+ *  look again: where both changed the same and `keep` does not say what stays, and when a save since the yes makes this
+ *  change something that did not stand on the page. */
+export async function putInto(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>, since: Since | undefined, yes: Yes, ends: Ends) {
   const it = await came(s.files, project, c, since), files = new Map(c.models.map((m) => [m.id, m]))
-  for (const m of c.models) await checkRights(s, project, m.rights, m.hash)
+  for (const m of c.models) {
+    // One that was here already did not come through the door, where each file is looked at.
+    if (!(await s.get("select 1 from version_files where project=? and hash=? and name='model.glb' limit 1", project, m.hash))) await checkGlb(m.bytes, (start, length) => s.files.part(objectOf(project, m.hash), start, length))
+    await checkRights(s, project, m.rights, m.hash)
+  }
   return keeping(s, project, async (t, keep) => {
     const was = await ends.before(t)
     if (was !== undefined) return was
-    const now = await printed(t, project), { state, asks } = joined(project, c, it, now, answers)
-    ensure(!asks.length, 'DELIVERY_ASKS')
+    const now = await printed(t, project), { state, open, writes } = joined(project, c, it, now, yes.keep)
+    ensure(!open, 'DELIVERY_ASKS')
     ensure(holds(state), 'DELIVERY_LIMIT')
-    const revision = !touched(now.prints, state).length ? now.head : await joinedSave(t, keep, project, await register(t, project), now, state, files, (doc) => ({ by, action: 'deliver', delivery, changes: tell(project, touched(now.doc, doc), now.doc, doc) }))
-    await ends.after(t, revision)
+    const all = writes()
+    if (yes.at !== now.head) {
+      ensure(await hasRevision(t, project, yes.at), 'DELIVERY_ASKS')
+      const stood = new Set(joined(project, c, it, await printed(t, project, yes.at), yes.keep).writes())
+      ensure(all.every((w) => stood.has(w)), 'DELIVERY_ASKS')
+    }
+    const revision = all.length ? await joinedSave(t, keep, project, await register(t, project), now, state, files, (doc) => ({ by, action: 'deliver', delivery, changes: tell(project, touched(plain(now.doc), plain(doc)), now.doc, doc) })) : now.head
+    await ends.after(t, revision, revision !== now.head)
     return revision
   })
 }
@@ -200,7 +296,8 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
 /** What else belongs to the same moment. `before`: when it says that this was done already, its revision is the answer. */
 export interface Ends {
   before(t: Tx): Promise<number | undefined>
-  after(t: Tx, revision: number): Promise<void>
+  /** `made`: it made this revision; else there was nothing to change. */
+  after(t: Tx, revision: number, made: boolean): Promise<void>
 }
 export interface Arrived {
   project: string
@@ -222,7 +319,7 @@ export async function putInPlace(s: Store, { project, name, contents: c, by, del
     await insertProject(t, projectInput.parse({ name }), project)
     const revision = await firstSave(t, keep, project, await register(t, project), doc, files, { by, action: 'deliver', delivery })
     await t.audit(project, 'created', project, { by, delivery })
-    await ends.after(t, revision)
+    await ends.after(t, revision, true)
     return revision
   })
 }

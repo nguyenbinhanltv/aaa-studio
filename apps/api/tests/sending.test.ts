@@ -644,7 +644,12 @@ test('again: into the project it became, with the document before the yes, and b
     const first = await send()
     assert.deepEqual([first.row.list!.into, first.now.into], [undefined, undefined])
     first.row.state = 'agreed'
-    await is('done')
+    assert.equal((await is('done')).online, undefined)
+    // The same day: it is online, and what was saved since is not.
+    await save('Tall trees, and a brook')
+    const since = await it().read(p)
+    assert.deepEqual([since.state, since.revision, since.online!.project, since.online!.changed], ['done', 2, 'local-there', true])
+    await save('Tall trees')
     // A day later it is forgotten how that went; the project's log still says where it is.
     rmSync(join(s.root, 'sessions', 'sending.json'))
     const seen = await new Sending(s, { clock: CLOCK }).read(p)
@@ -670,8 +675,12 @@ test('again: into the project it became, with the document before the yes, and b
     // A model that stays here is named, so that nobody takes it for a deleted one.
     const [crate] = now.models, less = await send({ into: 'local-there' }, p, [crate.id])
     assert.deepEqual([less.row.list!.into!.without, less.row.list!.into!.since, less.row.list!.models.length], [[crate.id], row.list!.document.hash, 1])
-    less.row.state = 'ended'
-    await is('ended')
+    less.row.state = 'agreed'
+    await is('done')
+    // How the crate stands there nobody knows here: it is not said that nothing changed.
+    rmSync(join(s.root, 'sessions', 'sending.json'))
+    const kept = (await new Sending(s, { clock: CLOCK }).read(p)).online!
+    assert.deepEqual([kept.project, 'changed' in kept], ['local-there', false])
     // Into another project there: what went to the first one is no beginning for it.
     const other = await send({ into: 'local-other' })
     assert.equal(other.row.list!.into!.since, undefined)

@@ -17,7 +17,7 @@ import type pg from 'pg'
 import type { Account } from './account.ts'
 import { sinceOf, type Answers, type Contents, type Ends, type Since } from './delivery.ts'
 import { mayEdit } from './changes.ts'
-import { ensure, Fault, fingerprint, nameOf, type Tx } from './db.ts'
+import { ensure, Fault, fingerprint, nameOf, type Files, type Tx } from './db.ts'
 import { inTurn, planFor, type Person } from './people.ts'
 import type { Program } from './programs.ts'
 import { newProjectId } from './projects.ts'
@@ -51,14 +51,18 @@ export interface Said {
   /** Agents may change the new project. */
   agents?: boolean
   keep?: Answers
-  /** They had said yes, and there is something new to choose. */
+  /** The revision of the project that the page was compared with. */
+  at?: number
+  /** They had said yes, and there is something new to look at. */
   again?: true
+  /** It is done, and nothing in the project had to be another. */
+  same?: true
 }
 const TICKET = 'aaat_'
 const sha = (secret: string) => createHash('sha256').update(secret).digest('hex')
 const LIVE = "('open','listed','agreed')"
-/** So many documents that came into a project are kept. */
-const LAST = 4, WEEK = 7 * 24 * 3600 * 1000
+/** So many documents that came into a project are kept, and no more than so many bytes for an account. */
+const LAST = 4, KEPT = 200e6, HOUR = 3600 * 1000
 /** Until the person has said yes it ends an hour after the last list, and a day after it began. */
 const LONGER = "least(now()+interval '1 hour',made_at+interval '1 day')"
 /** One that was stopped still tells its ticket so for an hour; then the night may take it away. */
@@ -106,7 +110,10 @@ export class Deliveries {
   /** The list of what comes; another one takes its place until the person has said yes. */
   async list(id: string, list: Contents) {
     const listed = fingerprint(list)
-    const [row] = await this.#rows(`update people.deliveries set list=$2,list_hash=$3,state='listed',until=${LONGER} where id=$1 and state in ('open','listed') and until>now() returning id`, id, JSON.stringify(list), listed)
+    // One the person has to look at again keeps the day they were given for that; their answers were to what the other list had.
+    const [row] = await this.#rows(
+      `update people.deliveries set list=$2,list_hash=$3,state='listed',until=case when answers is null then ${LONGER} else until end,
+         answers=case when answers is null or list_hash=$3 then answers else '{"again":true}' end where id=$1 and state in ('open','listed') and until>now() returning id`, id, JSON.stringify(list), listed)
     if (row) return
     const [now] = await this.#rows(ROWS + ' where d.id=$1', id)
     ensure(now && now.state !== 'ended', 'DELIVERY_OVER')
@@ -128,12 +135,13 @@ export class Deliveries {
   async agree(account: string, id: string, listed: string, answers: Said) {
     return (await this.#rows(`update people.deliveries set state='agreed',answers=$4,until=now()+interval '1 day' where account=$1 and id=$2 and state='listed' and list_hash=$3 and until>now() and consent is not null returning id`, account, id, listed, JSON.stringify(answers))).length > 0
   }
-  /** There is something new to ask: once more they have a day. */
-  ask = (id: string) => this.#rows(`update people.deliveries set state='listed',answers='{"again":true}',until=now()+interval '1 day' where id=$1 and state='agreed' and until>now()`, id)
+  /** There is something new to look at: once more they have a day. What they answered still counts, for the values it was given to. */
+  ask = (id: string) => this.#rows(`update people.deliveries set state='listed',answers=(coalesce(answers::jsonb,'{}')||'{"again":true}')::json,until=now()+interval '1 day' where id=$1 and state='agreed' and until>now()`, id)
   /** What came into the project from the computer that names this document as its last one, if that is so. */
   async since(account: string, project: string, document: string | undefined): Promise<Since | undefined> {
-    const [row] = document ? await this.#rows<{ models: Record<string, string> }>("select models from people.deliveries where account=$1 and project=$2 and document=$3 and state='done' order by done_at desc limit 1", account, project, document) : []
-    return row && { document: document!, models: row.models }
+    const [row] = document ? await this.#rows<{ models: Since['models'] | null; list: Contents | null }>("select models,list from people.deliveries where account=$1 and project=$2 and document=$3 and state='done' order by done_at desc limit 1", account, project, document) : []
+    // The first ones wrote down only their list, which is kept for a month.
+    return row?.models ? { document: document!, models: row.models } : row?.list ? sinceOf(row.list) : undefined
   }
   stop = (account: string, id: string) => this.#rows(`update people.deliveries set state='ended',list=null,until=${STOPPED} where account=$1 and id=$2 and state in ${LIVE}`, account, id)
   /** For the file of everything an account has. */
@@ -158,24 +166,37 @@ export class Deliveries {
       for (const f of await store.files.list(nameOf(project))) await store.files.remove(f.name)
       await this.#rows("delete from people.deliveries where id=$1 and state<>'done'", id)
     }
-    await this.#documents(account, store)
+    await this.#documents(account, store, over.filter((d) => d.joins).map((d) => d.project))
     return over.length
   }
-  /** Beside a project stand the documents that came last, one for each of a few computers. Another goes after a week, so that
-   *  none is lost that is still on its way. */
-  async #documents(account: string, store: Account['store']) {
-    const came = await this.#rows<{ project: string; document: string }>("select project,document from (select project,document,row_number() over(partition by project order by done_at desc) nth from people.deliveries where account=$1 and state='done' and document is not null) d where nth<=$2", account, LAST)
-    const kept = new Set(came.map((d) => nameOf(d.project, 'delivered', d.document + '.json')))
-    for (const project of new Set(came.map((d) => d.project)))
-      for (const f of await store.files.list(nameOf(project, 'delivered'))) if (!kept.has(f.name) && f.at < Date.now() - WEEK) await store.files.remove(f.name)
+  /** Beside a project stand the documents that came last, one for each of a few computers, and the one that is on its way.
+   *  Others came to nothing, or are too old to compare with. `also`: projects that something was on its way to. */
+  async #documents(account: string, store: Account['store'], also: string[]) {
+    const came = await this.#rows<{ project: string; document: string; live: boolean }>(
+      `select project,document,false live from (select project,document,done_at,row_number() over(partition by project order by done_at desc) nth from people.deliveries where account=$1 and state='done' and document is not null) d where nth<=$2
+       union all select project,list->'document'->>'hash',true from people.deliveries where account=$1 and state in ${LIVE} and list is not null order by live`, account, LAST)
+    const name = (d: { project: string; document: string }) => nameOf(d.project, 'delivered', d.document + '.json'), kept = new Map(came.map((d) => [name(d), d.live]))
+    let bytes = 0
+    for (const project of new Set([...came.map((d) => d.project), ...also]))
+      for (const f of (await store.files.list(nameOf(project, 'delivered'))).sort((a, b) => b.at - a.at)) {
+        const stays = kept.get(f.name)
+        if (stays || (stays === false && (bytes += f.bytes) <= KEPT) || f.at > Date.now() - HOUR) continue
+        await store.files.remove(f.name)
+      }
+  }
+  /** Another list took the place of the one with this document: nothing needs it, unless it came before. */
+  async drop(account: string, project: string, document: string, files: Files) {
+    const [row] = await this.#rows("select 1 from people.deliveries where account=$1 and project=$2 and (document=$3 or list->'document'->>'hash'=$3) limit 1", account, project, document)
+    if (!row) await files.remove(nameOf(project, 'delivered', document + '.json'))
   }
   /** What was on the list of one that is done is of no use after a month. */
   tidy = () => this.#rows("update people.deliveries set list=null where state='done' and done_at<now()-interval '30 days' and list is not null")
 }
 
-/** The end of a delivery, in the transaction that writes the project (delivery.ts, putInPlace and putInto): everything that allowed it is
- *  asked once more, and nothing can change before the project is there. `name`: the one the project gets. */
-export const endOf = ({ id, account, name, project, joins, list, answers }: Pick<Delivery, 'id' | 'account' | 'name' | 'project' | 'joins' | 'list' | 'answers'>): Ends => ({
+/** The end of a delivery, in the transaction that writes the project (delivery.ts, putInPlace and putInto): everything that
+ *  allowed it is asked once more, and nothing can change before the project is there. `name`: the one the project gets;
+ *  `last`: what was known from the time before. */
+export const endOf = ({ id, account, name, project, joins, list, answers }: Pick<Delivery, 'id' | 'account' | 'name' | 'project' | 'joins' | 'list' | 'answers'>, last?: Since): Ends => ({
   async before(t: Tx) {
     const d = await t.get(
       `select d.state,d.revision,k.edits,k.projects from people.deliveries d join people.accounts a on a.id=d.account join people.consents k on k.id=d.consent
@@ -186,9 +207,9 @@ export const endOf = ({ id, account, name, project, joins, list, answers }: Pick
     mayBring(d as Pick<Program, 'edits' | 'projects'>, (await planFor(t, account)) ?? 'free', joins ? project : undefined)
     if (joins) await ensureOpen(t, project)
   },
-  async after(t: Tx, revision: number) {
-    const { document, models } = sinceOf(list!)
-    ensure((await t.run("update people.deliveries set state='done',revision=?,name=?,document=?,models=?::json,done_at=now(),until=now()+interval '1 day' where id=? and state='agreed'", revision, name, document, JSON.stringify(models), id)) === 1, 'DELIVERY_OVER')
+  async after(t: Tx, revision: number, made: boolean) {
+    const { document, models } = sinceOf(list!, last)
+    ensure((await t.run("update people.deliveries set state='done',revision=?,name=?,document=?,models=?::json,answers=?::json,done_at=now(),until=now()+interval '1 day' where id=? and state='agreed'", revision, name, document, JSON.stringify(models), JSON.stringify({ agents: answers?.agents, ...(!made && { same: true }) }), id)) === 1, 'DELIVERY_OVER')
     if (!joins && answers?.agents) await t.audit(project, 'agents', STATE, { may: 'edit' })
   },
 })

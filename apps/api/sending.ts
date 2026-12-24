@@ -174,7 +174,13 @@ export class Sending {
 
   /** How it stands with a project. Nobody is asked. */
   async read(project: string): Promise<Stands> {
-    return this.#standing(project) ?? this.#look(project, [])
+    const now = this.#standing(project)
+    return now ? this.#newer(now) : this.#look(project, [])
+  }
+  /** It is online; and what was saved since is not. */
+  async #newer(now: Stands): Promise<Stands> {
+    const online = now.state === 'done' && now.revision < (await headOf(this.#s, now.project)) ? await this.#online(now.project, false) : undefined
+    return online ? { ...now, online } : now
   }
   /** Goes on until the user is needed. */
   async begin(project: string, { ticket, without: named }: { ticket?: string; without?: string[] }): Promise<Stands> {
@@ -183,7 +189,7 @@ export class Sending {
     const end = AbortSignal.timeout(this.#clock.begin)
     const told = await this.#turns.take('', () => (ticket === undefined ? this.#again(project, without) : this.#offer(project, ticket, without, end)))
     if (!told) while (this.#live?.project === project && this.#live.state === 'open' && !end.aborted && !this.#closed) await pause(50)
-    const now = told ?? (await this.read(project)), went = now.models.filter((m) => without?.includes(m.id)).map((m) => m.name)
+    const now = told ? await this.#newer(told) : await this.read(project), went = now.models.filter((m) => without?.includes(m.id)).map((m) => m.name)
     if (!went.length) return now
     // They had said yes already, to a list with a model that shall stay here now.
     ensure(this.#live?.project !== project || this.#live.state !== 'agreed', 'DELIVERY_AGREED')
@@ -246,8 +252,9 @@ export class Sending {
   async #online(project: string, shipped: boolean): Promise<Stands['online']> {
     const site = siteOf(this.#s.root), last = await this.#last(project, site, accountOf(this.#s.root)?.id)
     if (!last) return shipped ? { project, link: `${site}/studio?project=${project}` } : undefined
-    const stays = last.without.filter(Boolean), now = await this.#s.look(async (t) => documentOf(t, project, await headOf(t, project), stays))
-    return { project: last.there, link: `${site}/studio?project=${last.there}`, sent: new Date(last.at).toISOString(), changed: hash(now) !== last.document }
+    const now = await this.#s.look(async (t) => documentOf(t, project, await headOf(t, project), last.without)), changed = hash(now) !== last.document
+    // Of a model that was kept back nobody knows here how it stands there.
+    return { project: last.there, link: `${site}/studio?project=${last.there}`, sent: new Date(last.at).toISOString(), ...((changed || !last.without.length) && { changed }) }
   }
   #standing(project: string): Stands | undefined {
     const live = this.#live?.project === project ? this.#live : undefined, over = this.#result?.told.project === project ? this.#result : undefined

@@ -217,7 +217,7 @@ const Sending = z
       link: z.string(),
       sent: z.string().optional().describe('When it went there last from this computer (ISO 8601).'),
       changed: z.boolean().optional().describe('Whether what is saved here is another since.'),
-    }).optional().describe('In the state "look": where the project is online already. One that comes with the Studio is always there.'),
+    }).optional().describe('In the state "look", and in "done" when something was saved since: where the project is online already. One that comes with the Studio is always there.'),
     into: z.string().optional().describe('The id of the project online that it goes into; without it, it becomes a new one there.'),
     account: z.strictObject({ name: z.string(), email: z.string().describe('Shortened by the site.') }).optional().describe('Whose account it goes to; only once this computer knows that it is the user\'s.'),
     link: z.string().optional().describe('For the user to open: the page where they read what comes and say yes, or the project once it is there.'),
@@ -281,8 +281,8 @@ const state = {
 }
 const document = { project: GAME, revision: 8, state, modelHashes: { [MODEL]: MODEL_HASH }, modelRights: { [MODEL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [], backupTimes: [] }
 const { cues, presets, shaders, prism, ...sent } = state
-/** Of the project that comes with the Studio: it is looked at, and is no project to send. */
-const looked = { project: GAME, state: 'look', name: 'My game', revision: 8, saved: '2026-12-24T09:00:00.000Z', bytes: 192, models: [], stays: { characters: 0, notes: 0 }, why: 'This project comes with both Studios. Sending changes into it is not possible yet.' }
+/** Of the project that comes with the Studio: it is online too, and nothing is on its way. */
+const looked = { project: GAME, state: 'look', name: 'My game', revision: 8, saved: '2026-12-24T09:00:00.000Z', bytes: 192, models: [], stays: { characters: 0, notes: 0 }, online: { project: GAME, link: 'https://studio3d.alandev.io.vn/studio?project=' + GAME } }
 const softer = { change: 'level', id: 'clang', name: 'Clang', how: 'changed', from: 0.8, to: 0.6 }
 const louder = { ...softer, from: 0.6, to: 0.8 }
 

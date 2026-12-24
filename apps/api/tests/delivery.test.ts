@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { bytesOf, compare, DOCUMENT_LIMIT, filesOf, meant, missing, putInPlace, putInto, readContents, sinceOf, takeListed, type Answers, type Contents, type Since } from '../delivery.ts'
+import { bytesOf, compare as compareAt, DOCUMENT_LIMIT, filesOf, meant, missing, putInPlace, putInto, readContents, sinceOf, takeListed, type Answers, type Contents, type Since } from '../delivery.ts'
 import { hash, objectOf, type Store } from '../db.ts'
 import { DEPTH, openJson, PIECES } from '../json.ts'
 import { agentWork, editor } from '../editor.ts'
@@ -27,7 +27,7 @@ const glb = (doc: object) => {
 const of = (name: string, more = {}) => ({ bytes: glb({ nodes: [{ name }] }), rights: { scope: 'private', author: '', source: '', licence: '' } as Contents['models'][number]['rights'], label: name, id: 'local-' + randomUUID(), ...more })
 type Model = ReturnType<typeof of>
 const whole_ = async function* (b: Buffer) { yield b }
-const parts = async function* (b: Buffer) { for (let i = 0; i < b.length; i += 7) yield b.subarray(i, i + 7) }
+const parts = async function* (b: Buffer, n = Math.max(7, b.length >> 10)) { for (let i = 0; i < b.length; i += n) yield b.subarray(i, i + n) }
 
 /** What a Studio on another computer would send. */
 function packed(models: Model[], change: (doc: any) => unknown = (d) => d, into?: Contents['into']) {
@@ -193,13 +193,17 @@ test('the list has a form of its own', () => {
 
 // ---- Again, into a project that is there ----
 const THERE = 'local-' + randomUUID()
+/** What the page would say. */
+const compare = async (...a: Parameters<typeof compareAt>) => (await compareAt(...a)).it
 /** A project that came once, with what changes it here, and what comes the next time. */
 async function came(s: Store, models: Model[], doc?: (doc: any) => unknown) {
   const project = newProjectId(), first = packed(models, doc)
   await sendAll(s, project, first)
   await place(s, project, first.list)
   const contract = await register(s, project), now = async () => (await editor(s, contract, undefined, project)) as any
-  const add = (since: Since | undefined, answers: Answers, list: Contents, ends: Parameters<typeof putInto>[4] = never) => putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, answers, ends)
+  /** `at`: the revision the page was compared with, when that is not the newest. */
+  const add = async (since: Since | undefined, keep: Answers, list: Contents, { at, ends = never }: { at?: number; ends?: Parameters<typeof putInto>[4] } = {}) =>
+    putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, { keep, at: at ?? (await now()).revision }, ends)
   return {
     project, since: sinceOf(first.list), now, add,
     async save(change: (state: any) => void) {
@@ -332,4 +336,134 @@ test('again: the first time into a project with things of its own, and together 
   meant(packed([]).list, undefined)
   for (const [project, from, to] of [[demo, THERE, demo], [p.project, demo, p.project], [p.project, THERE, newProjectId()], [p.project, THERE, undefined]] as const) assert.throws(() => meant(into(project, from), to), code('DELIVERY_ELSEWHERE'))
   assert.throws(() => meant(packed([]).list, p.project), code('DELIVERY_ELSEWHERE'))
+}))
+
+const placed = (all: object) => ({ 'vfx.placed': { version: 1, data: JSON.stringify(all) } })
+test('again: whatever stands in a document can be told, and taken back', () => on(async (s) => {
+  const p = await came(s, []), odd = { html: '<b>x</b>' }
+  await p.save((d) => { d.extensions['vfx.placed'] = { version: 1, data: JSON.stringify({ gone: null, was: { effect: 'fire', item: 'tacet', clip: odd, frame: 1.5 } }) } })
+  const list = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...placed({ aa: null, bb: 7, cc: { effect: odd, item: 'tacet' }, dd: { effect: 'fire', item: 'tacet', clip: 'H1', frame: 'soon' }, ['__proto__x']: [] }) } }))
+  const it = await compare(s, p.project, list, p.since), effect = it.changes.filter((c) => c.change === 'placed-effect')
+  assert.deepEqual(kinds(effect), ['placed-effect __proto__x added', 'placed-effect aa added', 'placed-effect bb added', 'placed-effect cc added', 'placed-effect dd added'])
+  assert.deepEqual(effect.flatMap((c) => (c.where ? [[c.id, c.where.effect, c.where.item, c.where.clip, c.where.frame]] : [])), [['dd', 'fire', 'tacet', 'H1', undefined]])
+  assert.ok(!JSON.stringify(it).includes('<b>'), 'only words are told')
+  const revision = await p.add(p.since, {}, list), before = (await p.now()).state.extensions['vfx.placed'].data
+  assert.equal(Object.keys(JSON.parse(before)).length, 7)
+  assert.deepEqual((await p.undo(revision)).left, [])
+  assert.deepEqual(Object.keys(JSON.parse((await p.now()).state.extensions['vfx.placed'].data)).sort(), ['gone', 'was'])
+}))
+
+test('again: a model with other rights, another name or another file says so, before the yes', () => on(async (s) => {
+  const free = { scope: 'redistributable' as const, author: 'Lan', source: '', licence: 'CC0' }
+  const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((n) => of(n)), p = await came(s, [a, b, c]), other = (m: Model, name: string) => ({ ...m, bytes: glb({ nodes: [{ name }] }) })
+  await p.save((x) => { x.models[2].label = 'C online' })
+  const list = await p.again([{ ...a, rights: free }, other(b, 'b2'), other({ ...c }, 'c2'), { ...d, rights: free }])
+  const { changes, asks } = await compare(s, p.project, list, p.since), said = (id: string) => (({ file, rights, label, how }) => ({ file, rights, label, how }))(changes.find((x) => x.id === id)!)
+  assert.deepEqual(asks, [])
+  assert.deepEqual(said(a.id), { file: false, rights: free, label: undefined, how: 'changed' })
+  assert.deepEqual(said(b.id), { file: true, rights: undefined, label: undefined, how: 'changed' })
+  assert.deepEqual([said(c.id).file, changes.find((x) => x.id === c.id)!.name], [true, 'C online'], 'by the name it has there')
+  assert.deepEqual(said(d.id), { file: true, rights: free, label: undefined, how: 'added' })
+  // Both have another file now, and it is called something else here.
+  await p.add(p.since, {}, list)
+  const next = sinceOf(list, p.since)
+  await p.save((x) => { x.models = x.models.filter((m: any) => m.id !== d.id).map((m: any) => (m.id === b.id ? { ...m, rev: 1 } : m)) })
+  const again = await p.again([{ ...a, rights: free }, { ...other(b, 'b3'), label: 'B mới' }, other(c, 'c2'), { ...other(d, 'd2'), rights: free }], undefined, { since: next.document })
+  const now = await compare(s, p.project, again, next), of_ = (field: string) => now.asks.find((x) => x.field === field)!
+  assert.deepEqual(now.asks.map((x) => x.field).sort(), ['models.' + b.id + '.rev', 'models.' + d.id].sort())
+  assert.deepEqual([of_('models.' + b.id + '.rev').here.how, of_('models.' + b.id + '.rev').there.how, of_('models.' + b.id + '.rev').here.file], ['changed', 'changed', true])
+  assert.deepEqual([of_('models.' + d.id).here.how, of_('models.' + d.id).there.how], ['changed', 'removed'])
+  assert.deepEqual(kinds(now.changes), [`name ${b.id} changed`], 'which file stays is asked, that it has another name is not')
+}))
+
+test('again: "as it is here" is what stood on the page, not what came after the yes', () => on(async (s) => {
+  const p = await came(s, [])
+  await p.save((d) => { d.note = 'online'; d.extensions['cue-levels'].data = { parry: 0.4, dash: 1 } })
+  const list = await p.again([], (d) => ({ ...d, note: 'ở nhà', cues: { parry: 0.4, clang: 0.2 } }))
+  const { at, it } = await compareAt(s, p.project, list, p.since), keep = (side: 'here' | 'there') => ({ note: { keep: side, of: it.asks[0].of } })
+  assert.deepEqual([at, it.asks.map((a) => a.field)], [2, ['note']])
+  // What this would change is as it was: another save meanwhile is no reason to ask.
+  await p.save((d) => { d.labels.tacet = 'Khác' })
+  assert.equal(await p.add(p.since, keep('here'), list, { at }), 4)
+  // Taken back online, the level is as it was before; nothing that the last page showed would write it again.
+  await p.undo(4)
+  assert.deepEqual((await p.now()).state.cues, { parry: 0.4, dash: 1 })
+  // The clang stands here now as it comes, so the page says nothing of it. Then somebody takes it out: it would come back unseen.
+  await p.save((d) => { d.extensions['cue-levels'].data = { ...d.extensions['cue-levels'].data, clang: 0.2 }; d.note = 'online' })
+  const seen = await compareAt(s, p.project, list, p.since, keep('here'))
+  assert.deepEqual([kinds(seen.it.changes), seen.it.asks], [['note note changed'], []])
+  await p.save((d) => { delete d.extensions['cue-levels'].data.clang })
+  const { revision } = await p.now()
+  await assert.rejects(p.add(p.since, keep('here'), list, { at: seen.at }), code('DELIVERY_ASKS'))
+  await assert.rejects(p.add(p.since, keep('here'), list, { at: 99 }), code('DELIVERY_ASKS'), 'a revision that is there no more')
+  assert.equal((await p.now()).revision, revision)
+  assert.equal(await p.add(p.since, keep('here'), list), revision + 1, 'they looked again')
+}))
+
+test('again: a model that was kept back is known from the time before, and one that nobody knows is asked for', () => on(async (s) => {
+  const [a, b] = ['A', 'B'].map((n) => of(n)), p = await came(s, [a, b]), sharper = { ...a, bytes: glb({ nodes: [{ name: 'a2' }] }) }
+  const less = await p.again([b], (d) => ({ ...d, note: 'Khác' }), { without: [a.id] })
+  assert.deepEqual(kinds((await compare(s, p.project, less, p.since)).changes), ['note note changed'])
+  await p.add(p.since, {}, less)
+  const next = sinceOf(less, p.since)
+  assert.deepEqual(Object.keys(next.models).sort(), [a.id, b.id].sort())
+  // The document of the last time does not name A. It comes now with another file, which is no question.
+  const list = await p.again([sharper, b], (d) => ({ ...d, note: 'Khác' }), { since: next.document }), it = await compare(s, p.project, list, next)
+  assert.deepEqual([kinds(it.changes), it.asks], [[`model ${a.id} changed`], []])
+  // Without the memory of it, nobody knows which is newer.
+  const asked = await compare(s, p.project, list, sinceOf(less))
+  assert.deepEqual([asked.changes, asked.asks.map((x) => [x.field, x.here.how, x.there.how])], [[], [['models.' + a.id + '.rev', 'changed', 'changed']]])
+  await assert.rejects(p.add(sinceOf(less), {}, list), code('DELIVERY_ASKS'))
+  await p.add(next, {}, list)
+  assert.equal((await p.now()).modelHashes[a.id], hash(sharper.bytes))
+}))
+
+test('again: a file that is here already is looked at too', () => on(async (s) => {
+  const p = await came(s, [of('A')]), page = { ...of('B'), bytes: Buffer.from('<!doctype html><script>alert(1)</script>') }
+  // Not through the door of a delivery, which would refuse it.
+  await s.files.put(objectOf(p.project, hash(page.bytes)), page.bytes)
+  const { list, document } = packed([page], undefined, { project: p.project, from: THERE, since: p.since.document, without: [] })
+  await takeListed(s.files, p.project, list, list.document.hash, parts(document), String(document.length))
+  assert.deepEqual(await missing(s.files, p.project, list), [], 'the door does not ask for it')
+  await assert.rejects(p.add(p.since, {}, list), code('INVALID_GLB'))
+  assert.equal(await p.revisions(), 1)
+}))
+
+test('again: what was taken back online stays so, and the page says what stays', () => on(async (s) => {
+  const p = await came(s, []), next = (d: any) => ({ ...d, note: 'Đêm', cues: { parry: 0.4, clang: 0.2 } }), list = await p.again([], next), revision = await p.add(p.since, {}, list)
+  await p.undo(revision)
+  const last = sinceOf(list, p.since), same = await p.again([], next, { since: last.document }), it = await compare(s, p.project, same, last)
+  assert.deepEqual([it.changes, it.asks, kinds(it.stays), it.more], [[], [], ['level clang removed', 'note note changed'], 0])
+  const ended: unknown[] = []
+  assert.equal(await p.add(last, {}, same, { ends: { ...never, after: async (_, r, made) => { ended.push(r, made) } } }), 3)
+  assert.deepEqual(ended, [3, false], 'it made no revision, and says so')
+}))
+
+test('again: the first time, what the other side took out is a question', () => on(async (s) => {
+  const p = await came(s, [], (d) => ({ ...d, removed: ['ogre'] })), list = await p.again([], (d) => ({ ...d, removed: ['ogre', 'wolf', 'bear'] }), { since: undefined })
+  const it = await compare(s, p.project, list, undefined)
+  assert.deepEqual(it.asks.map((a) => [a.field, a.here.how]), [['removed.wolf', 'removed'], ['removed.bear', 'removed']])
+  const said = (wolf: 'here' | 'there', bear: 'here' | 'there') => ({ 'removed.wolf': { keep: wolf, of: it.asks[0].of }, 'removed.bear': { keep: bear, of: it.asks[1].of } })
+  await assert.rejects(p.add(undefined, { 'removed.wolf': { keep: 'here', of: it.asks[0].of } }, list), code('DELIVERY_ASKS'))
+  await p.add(undefined, said('here', 'there'), list)
+  assert.deepEqual((await p.now()).state.removed.sort(), ['ogre', 'wolf'])
+}))
+
+test('again: an empty part is none, and a choice between two entries shows where they differ', () => on(async (s) => {
+  const p = await came(s, [], (d) => ({ ...d, extensions: placed({ aa: { effect: 'fire', item: 'tacet', scale: 1 } }) }))
+  await p.save((d) => { d.extensions['vfx.placed'].data = JSON.stringify({ aa: { effect: 'fire', item: 'tacet', scale: 1.5 } }); d.extensions['some.tool'] = { version: 1, data: '' } })
+  const list = await p.again([], (d) => ({ ...d, extensions: { ...placed({ aa: { effect: 'fire', item: 'tacet', scale: 2 } }), 'other.tool': { version: 1, data: '' } } })), it = await compare(s, p.project, list, p.since)
+  assert.deepEqual([it.changes, it.stays, it.asks.map((a) => [a.field, a.here.detail, a.there.detail])], [[], [], [['extensions.vfx.placed.aa', 'scale 2', 'scale 1.5']]])
+}))
+
+test('again: more than anybody reads is refused, and the most that may differ is quick', () => on(async (s) => {
+  const many = <T>(key: string, n: number, some: number, v: T, other: T) => Object.fromEntries(Array.from({ length: n }, (_, i) => [key + i, i < some ? other : v]))
+  const doc = (some: number) => (d: any) => ({ ...d, labels: many('l', 20_000, some, 'x', 'y'), extensions: { 'vfx.placed': { version: 1, data: JSON.stringify(many('k', 20_000, some, 1, 2)) } } })
+  const p = await came(s, [], doc(0)), list = await p.again([], doc(990)), begun = performance.now()
+  assert.equal((await compare(s, p.project, list, p.since)).changes.length, 1980)
+  await p.undo(await p.add(p.since, {}, list))
+  assert.ok(performance.now() - begun < 10_000, `it took ${Math.round(performance.now() - begun)} ms`)
+  const all = await p.again([], doc(20_000))
+  await assert.rejects(compare(s, p.project, all, p.since), code('DELIVERY_LIMIT'))
+  await assert.rejects(compare(s, p.project, all, undefined), code('DELIVERY_LIMIT'))
 }))

@@ -156,7 +156,7 @@ const FAULTS = {
   DELIVERY_MISMATCH: [422, 'The document names other models than the list the user saw.', 'This delivery is over. Begin a new one, with the list and the document from the same save.'],
   DELIVERY_ASKS: [409, 'Both sides changed the same thing, and the user has not said which one stays.', 'They choose on the page of the delivery, with their yes.'],
   DELIVERY_ELSEWHERE: [409, 'This delivery is for another project.', 'A project that came with the Studio goes only into the same one there, and nothing else goes into it. Call receive_project with the "project" it belongs to.'],
-  DELIVERY_LIMIT: [422, 'Together the two are more than one project can hold.', 'A project has at most 100 models, a note of 16,000 characters and 500,000 characters for each tool. Nothing was changed. Let the user take something out first.'],
+  DELIVERY_LIMIT: [422, 'Together the two are more than one project can hold, or they differ in too much.', 'A project has at most 100 models, a note of 16,000 characters and 500,000 characters for each tool, and the two may differ in 2,000 things. Nothing was changed. Let the user take something out first.'],
   DELIVERY_NEWER: [422, 'This Studio cannot read the project: it was saved by a newer one, or is damaged.', 'Tell the user that the Studio online is older than the one on their computer. Nothing was made.'],
 
   // The other end of it, on the user's computer (sending.ts).

@@ -226,8 +226,7 @@ try {
     const d = await receive({ project: there1 }), asks = await send({ project: harbour.project, ticket: d.ticket }), from = files().length
     assert.deepEqual([d.name, asks.state, asks.into, asks.link], ['Bến cảng', 'listed', there1, SITE + pageOf(d)])
     const text = await until('the page does not say what changes', async () => { const { text } = await an.visit(pageOf(d)); return /Những gì sẽ đổi ở đây/.test(text) && text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') })
-    assert.match(text, /Ghi chú của dự án từ “ ?Sóng to ở khung 12 ?” thành “ ?Sóng lặng ?”.*Model Cung mới.*Cả hai bên đều đã đổi.*Từ máy của bạn: “ ?Kiếm dài ?”.*Như đang có ở đây: “ ?Kiếm ngắn ?”/)
-    assert(!/Người gác/.test(text))
+    assert.match(text, /Model Cung mới, Chỉ dùng ở đây.*Ghi chú của dự án từ “ ?Sóng to ở khung 12 ?” thành “ ?Sóng lặng ?”.*Những gì giữ nguyên như ở đây.*Tên của tài nguyên tacet “ ?Người gác ?”.*Cả hai bên đều đã đổi.*Từ máy của bạn: “ ?Kiếm dài ?”.*Như đang có ở đây: “ ?Kiếm ngắn ?”/)
     await yes(d, { q0: 'there' })
     const done = await comes(harbour.project, 'done'), { state } = await now()
     assert.equal(done.link, `${SITE}/studio?project=${there1}`)

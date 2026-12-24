@@ -141,7 +141,7 @@ Authorization: Bearer <read.key>
   "bytes": 192,
   "models": [],
   "stays": {"characters":0,"notes":0},
-  "why": "This project comes with both Studios. Sending changes into it is not possible yet."
+  "online": {"project":"studio-demo","link":"https://studio3d.alandev.io.vn/studio?project=studio-demo"}
 }
 ```
 
@@ -175,7 +175,7 @@ Content-Type: application/json
   "bytes": 192,
   "models": [],
   "stays": {"characters":0,"notes":0},
-  "why": "This project comes with both Studios. Sending changes into it is not possible yet."
+  "online": {"project":"studio-demo","link":"https://studio3d.alandev.io.vn/studio?project=studio-demo"}
 }
 ```
 
@@ -295,7 +295,7 @@ X-Studio: 1
   - `models[].onlyHere`: Marked "Only here": it goes to the user's own account and to nobody else.
   - `models[].cannot`: Why it cannot go, in words.
   - `stays`: What of the project stays on this computer.
-  - `online`: In the state "look": where the project is online already. One that comes with the Studio is always there.
+  - `online`: In the state "look", and in "done" when something was saved since: where the project is online already. One that comes with the Studio is always there.
   - `online.project`: Its id there: what receive_project takes as "project".
   - `online.sent`: When it went there last from this computer (ISO 8601).
   - `online.changed`: Whether what is saved here is another since.

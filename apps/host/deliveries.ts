@@ -80,10 +80,18 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
   /** The document of one that comes again is here, so that it can be compared. */
   const readable = async (d: Delivery) => d.joins && d.state === 'listed' && !(await left(d)).includes(d.list!.document.hash)
   const since = (d: Delivery) => deliveries.since(d.account, d.project, d.list!.into?.since)
-  const compared = async (d: Delivery) => {
-    const it = await (await rules()).compare(home(d.account).store, d.project, d.list!, await since(d))
-    return { ...it, seen: ((await api('db.ts')) as typeof import('../api/db.ts')).fingerprint(it) }
+  let turns: import('../api/db.ts').Turns | undefined
+  /** One at a time: of an account, or of all (''), where the largest documents are in memory, three of them at once. */
+  async function inTurn<T>(name: string, work: () => Promise<T>) {
+    turns ??= new ((await api('db.ts')) as typeof import('../api/db.ts')).Turns()
+    return turns.take(name, work)
   }
+  /** What they answered before still counts, for the values it was given to. */
+  const compared = (d: Delivery) =>
+    inTurn('', async () => {
+      const { at, it } = await (await rules()).compare(home(d.account).store, d.project, d.list!, await since(d), d.answers?.keep)
+      return { ...it, at, seen: ((await api('db.ts')) as typeof import('../api/db.ts')).fingerprint(it) }
+    })
   const place = (d: Delivery) => `${origin}/studio?project=${d.project}`
 
   /** What a call with the ticket is told. The Studio that sends has to know whose account this is: by its id, and in words the
@@ -135,6 +143,8 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     meant(it, d.joins ? d.project : undefined)
     if (d.state === 'open' || d.state === 'listed') await roomFor(d, person, it)
     await deliveries.list(d.id, it)
+    const was = d.joins && d.list?.document.hash
+    if (was && was !== it.document.hash) await deliveries.drop(d.account, d.project, was, home(d.account).store.files)
   }
   async function take(d: Delivery, person: Person, hash: string, req: IncomingMessage, res: ServerResponse) {
     if (d.state === 'ended') throw Error('DELIVERY_OVER')
@@ -152,13 +162,11 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       throw e
     }
   }
-  let turns: import('../api/db.ts').Turns | undefined
   /** One at a time for an account: each has the whole document in memory while it waits for the store. */
   async function end(account: string, now: () => Promise<{ d: Delivery } | undefined>) {
-    const { Turns } = (await api('db.ts')) as typeof import('../api/db.ts'), { putInPlace, putInto } = await rules(), { endOf } = await states()
+    const { putInPlace, putInto } = await rules(), { endOf } = await states()
     const { freeName } = (await api('changing.ts')) as typeof import('../api/changing.ts')
-    turns ??= new Turns()
-    await turns.take(account, async () => {
+    await inTurn(account, async () => {
       const d = (await now())?.d
       if (!d || d.state === 'done') return // the one before made it, or nobody may any more: the answer says which
       if (d.state === 'ended') throw Error('DELIVERY_OVER')
@@ -166,7 +174,8 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       if ((await left(d)).length) throw Error('DELIVERY_FILES')
       if (d.joins) {
         try {
-          await putInto(home(account).store, { project: d.project, contents: d.list!, by: d.program, delivery: d.id }, await since(d), d.answers?.keep ?? {}, endOf(d))
+          const last = await since(d), { keep = {}, at = 0 } = d.answers ?? {}
+          await inTurn('', () => putInto(home(account).store, { project: d.project, contents: d.list!, by: d.program, delivery: d.id }, last, { keep, at }, endOf(d, last)))
         } catch (e) {
           const { code } = failureOf(e) ?? {}
           if (code === 'DELIVERY_ASKS') await deliveries.ask(d.id) // the page asks, and the answer says that it waits again
@@ -239,7 +248,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       if (d.joins && (!it || it.seen !== f.get('seen'))) return show('other_list')
       const keep = it && answersIn(f, it.asks)
       if (it && !keep) return show('open_question')
-      if (!(await deliveries.agree(person.id, d.id, f.get('listed') ?? '', it ? { keep } : { agents: f.get('agents') === 'edit' }))) return show('other_list')
+      if (!(await deliveries.agree(person.id, d.id, f.get('listed') ?? '', it ? { keep: { ...d.answers?.keep, ...keep }, at: it.at } : { agents: f.get('agents') === 'edit' }))) return show('other_list')
     }
     go(res, '/arriving/' + d.id)
   }

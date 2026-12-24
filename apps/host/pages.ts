@@ -6,7 +6,7 @@ import tokens from '../studio/styles/tokens.css'
 import own from './pages.css'
 import type { Compared } from '../api/delivery.ts'
 import { h, type Html, type Lang } from './html'
-import { askedAgain, asksOf, changesOf, filesTitle } from './joining'
+import { askedAgain, asksOf, changesOf, filesTitle, rightsOf } from './joining'
 import type { Person } from '../api/people.ts'
 import { CODES, days, GRACE, isLarge, LINKS, LIVES, NEARLY, PLACES, PLANS, planOf, PRICE, REFERRAL, TRIAL, type Plan } from '../api/plans.ts'
 import type { Order } from '../api/orders.ts'
@@ -49,11 +49,11 @@ const W = {
     allowed: 'Allowed', denied: 'Not allowed', goesBack: (n: string) => `Your answer is on its way to ${n}. It says there whether it is connected.`, backTo: (n: string) => `Back to ${n}`,
     bringTitle: (n: string) => `Bring ${n} here?`, bringText: (p: string) => `${p} wants to bring a project from the Studio on your computer into your account here. It becomes a new project.`,
     againTitle: (n: string) => `Bring changes into ${n}?`, againText: (p: string) => `${p} wants to bring what is in a project of the Studio on your computer into this one, which is here already.`, againSure: 'Say yes only if you asked for this yourself, just now. Nothing is changed before your yes.',
-    againDone: (n: string) => `${n} has the changes`, againDoneText: 'What you agreed to is in the project now. One Undo in the Studio takes it back: panel Assets, Agents.', notJoined: 'Nothing was changed in the project.', letAgents: 'Agents may change this project. Without this they only look at it.', cameOpen: 'All of it arrived. Agents may change it; you decide that in the Studio: panel Assets, Agents.',
+    againDone: (n: string) => `${n} has the changes`, againDoneText: 'What you agreed to is in the project now. One Undo in the Studio takes it back: panel Assets, Agents.', againSame: (n: string) => `${n} stays as it is`, againSameText: 'Nothing in it had to change.', notJoined: 'Nothing was changed in the project.', letAgents: 'Agents may change this project. Without this they only look at it.', cameOpen: 'All of it arrived. Agents may change it; you decide that in the Studio: panel Assets, Agents.',
     bringSure: 'Say yes only if you asked for this yourself, just now. Files are taken only after your yes.', bringEmpty: (p: string) => `${p} is about to send the list of what comes. Then you read it here and decide.`,
     bringFirst: 'The first time from a computer, your agent gives you a link that begins with http://127.0.0.1. Open that one, on the computer the project is on: the list comes only then.',
     calledThere: 'Its name there', contains: 'What comes', theDocument: 'The project itself: its note, sounds, presets, effects, names', together: 'Together', madeWith: 'Saved with Studio', whoSends: 'Program', noModels: 'No model comes with it.',
-    scopes: { private: 'Only here', 'local-test': 'For testing', redistributable: 'May be shared' } as Record<string, string>, stays: 'Models marked "Only here" keep that mark: nobody else sees them unless you choose so.', noMaker: 'maker not named',
+    stays: 'Models marked "Only here" keep that mark: nobody else sees them unless you choose so.',
     bringYes: 'Yes, bring it', bringNo: 'No', bringStop: 'Stop it', cameTitle: (n: string) => `${n} is here`, cameText: 'All of it arrived. Agents only look at it until you allow more in the Studio: panel Assets, Agents.', openProject: 'Open the project',
     comingTitle: (n: string) => `${n} is on its way`, comingText: (n: number) => (n === 0 ? 'You said yes, and every file is here. The Studio on your computer still has to finish. If the project does not appear, ask your agent why: the account may be full.' : `You said yes. ${n === 1 ? 'One file is' : `${n} files are`} still to come. You can close this page.`),
     bringOver: 'This has ended', bringOverText: 'No project was made. What had come of it already is deleted within two days, as other files are. To try again, ask your agent.', noBring: 'Nothing is on its way to this account',
@@ -135,11 +135,11 @@ const W = {
     allowed: 'Đã cho phép', denied: 'Không cho phép', goesBack: (n: string) => `Câu trả lời của bạn đang tới ${n}. Chương trình đó sẽ cho biết đã kết nối hay chưa.`, backTo: (n: string) => `Quay lại ${n}`,
     bringTitle: (n: string) => `Đưa ${n} lên đây?`, bringText: (p: string) => `${p} muốn đưa một dự án từ Studio trên máy của bạn vào tài khoản này. Đó sẽ là một dự án mới.`,
     againTitle: (n: string) => `Đưa thay đổi vào ${n}?`, againText: (p: string) => `${p} muốn đưa nội dung của một dự án trong Studio trên máy của bạn vào dự án này, dự án đã có ở đây.`, againSure: 'Chỉ đồng ý nếu chính bạn vừa yêu cầu việc này. Không có gì bị đổi trước khi bạn đồng ý.',
-    againDone: (n: string) => `${n} đã có các thay đổi`, againDoneText: 'Những gì bạn đồng ý đã nằm trong dự án. Hoàn tác một lần trong Studio là gỡ được: bảng Tài nguyên, mục Agent.', notJoined: 'Dự án không bị thay đổi gì.', letAgents: 'Cho agent sửa dự án này. Nếu không chọn, agent chỉ xem được.', cameOpen: 'Mọi thứ đã tới đủ. Agent được phép sửa dự án này; bạn đổi điều đó trong Studio: bảng Tài nguyên, mục Agent.',
+    againDone: (n: string) => `${n} đã có các thay đổi`, againDoneText: 'Những gì bạn đồng ý đã nằm trong dự án. Hoàn tác một lần trong Studio là gỡ được: bảng Tài nguyên, mục Agent.', againSame: (n: string) => `${n} giữ nguyên`, againSameText: 'Không có gì trong dự án cần đổi.', notJoined: 'Dự án không bị thay đổi gì.', letAgents: 'Cho agent sửa dự án này. Nếu không chọn, agent chỉ xem được.', cameOpen: 'Mọi thứ đã tới đủ. Agent được phép sửa dự án này; bạn đổi điều đó trong Studio: bảng Tài nguyên, mục Agent.',
     bringSure: 'Chỉ đồng ý nếu chính bạn vừa yêu cầu việc này. Tệp chỉ được nhận sau khi bạn đồng ý.', bringEmpty: (p: string) => `${p} sắp gửi danh sách những gì sẽ tới. Khi có danh sách, bạn đọc ở đây rồi quyết định.`,
     bringFirst: 'Lần đầu gửi từ một máy, agent đưa bạn liên kết bắt đầu bằng http://127.0.0.1. Hãy mở liên kết đó trên máy đang có dự án: khi đó danh sách mới tới.',
     calledThere: 'Tên trên máy của bạn', contains: 'Những gì sẽ tới', theDocument: 'Bản thân dự án: ghi chú, âm thanh, preset, hiệu ứng, tên', together: 'Tổng cộng', madeWith: 'Lưu bằng Studio', whoSends: 'Chương trình', noModels: 'Không có model nào đi kèm.',
-    scopes: { private: 'Chỉ dùng ở đây', 'local-test': 'Để thử', redistributable: 'Được chia sẻ' } as Record<string, string>, stays: 'Model ghi “Chỉ dùng ở đây” vẫn giữ dấu đó: không ai khác thấy chúng, trừ khi bạn chọn.', noMaker: 'chưa ghi tác giả',
+    stays: 'Model ghi “Chỉ dùng ở đây” vẫn giữ dấu đó: không ai khác thấy chúng, trừ khi bạn chọn.',
     bringYes: 'Đồng ý, đưa lên', bringNo: 'Không', bringStop: 'Dừng lại', cameTitle: (n: string) => `${n} đã ở đây`, cameText: 'Mọi thứ đã tới đủ. Agent chỉ xem được dự án này cho tới khi bạn cho phép sửa trong Studio: bảng Tài nguyên, mục Agent.', openProject: 'Mở dự án',
     comingTitle: (n: string) => `${n} đang được đưa lên`, comingText: (n: number) => (n === 0 ? 'Bạn đã đồng ý và mọi tệp đã tới. Studio trên máy của bạn còn một bước hoàn tất. Nếu dự án không xuất hiện, hãy hỏi agent vì sao: tài khoản có thể đã đầy.' : `Bạn đã đồng ý. Còn ${n} tệp chưa tới. Bạn có thể đóng trang này.`),
     bringOver: 'Lần gửi này đã kết thúc', bringOverText: 'Không có dự án nào được tạo. Những gì đã tới sẽ bị xóa trong vòng hai ngày, như các tệp khác bị xóa. Muốn thử lại, bạn nói với agent của mình.', noBring: 'Không có gì đang được gửi tới tài khoản này',
@@ -383,9 +383,9 @@ export function arrivingPage(a: Around & { person: Person }, v?: ArrivingView) {
   const form = (inner: Html) => h`<form method="post" action="/arriving/${v.id}">${inner}</form>`
   const { joins, compared } = v, models = (list?.models ?? []).filter((m) => !joins || v.missing?.includes(m.hash)), sum = new Map([...(list && !joins ? [list.document] : []), ...models].map((f) => [f.hash, f.bytes]))
   const comes = list && (!joins || models.length > 0) && h`<h2>${joins ? filesTitle(a.lang) : w.contains}</h2>
-<ul class="rows">${!joins && h`<li><span>${w.theDocument}</span><small>${big(list.document.bytes)}</small></li>`}${models.map((m) => h`<li><span><bdi>${m.label}</bdi><small>${w.scopes[m.rights.scope]}, <bdi>${m.rights.author || w.noMaker}</bdi>${m.rights.licence && h`, <bdi>${m.rights.licence}</bdi>`}</small></span><small>${big(m.bytes)}</small></li>`)}</ul>${!models.length && h`<p>${w.noModels}</p>`}
-<dl>${list.name !== name && h`<div><dt>${w.calledThere}</dt><dd><bdi>${list.name}</bdi></dd></div>`}<div><dt>${w.together}</dt><dd>${big([...sum.values()].reduce((x, y) => x + y, 0))}</dd></div><div><dt>${w.madeWith}</dt><dd>${list.studio}</dd></div></dl>${models.some((m) => m.rights.scope === 'private') && h`<p class="small">${w.stays}</p>`}`
-  const who = h`<dl><div><dt>${w.whoSends}</dt><dd>${program}</dd></div>${v.client && URL.canParse(v.client) && h`<div><dt>${w.comesFrom}</dt><dd><strong>${new URL(v.client).host}</strong></dd></div>`}<div><dt>${w.intoAccount}</dt><dd><bdi>${person.name}</bdi>, ${person.email}</dd></div></dl>`
+<ul class="rows">${!joins && h`<li><span>${w.theDocument}</span><small>${big(list.document.bytes)}</small></li>`}${models.map((m) => h`<li><span><bdi>${m.label}</bdi><small>${rightsOf(a.lang, m.rights)}</small></span><small>${big(m.bytes)}</small></li>`)}</ul>${!models.length && h`<p>${w.noModels}</p>`}
+<dl>${!joins && list.name !== name && h`<div><dt>${w.calledThere}</dt><dd><bdi>${list.name}</bdi></dd></div>`}<div><dt>${w.together}</dt><dd>${big([...sum.values()].reduce((x, y) => x + y, 0))}</dd></div><div><dt>${w.madeWith}</dt><dd>${list.studio}</dd></div></dl>${models.some((m) => m.rights.scope === 'private') && h`<p class="small">${w.stays}</p>`}`
+  const who = h`<dl><div><dt>${w.whoSends}</dt><dd>${program}</dd></div>${v.client && URL.canParse(v.client) && h`<div><dt>${w.comesFrom}</dt><dd><strong>${new URL(v.client).host}</strong></dd></div>`}<div><dt>${w.intoAccount}</dt><dd><bdi>${person.name}</bdi>, ${person.email}</dd></div>${joins && list && h`<div><dt>${w.calledThere}</dt><dd><bdi>${list.name}</bdi></dd></div>`}</dl>`
   switch (state) {
     case 'open':
       return page(a, (joins ? w.againTitle : w.bringTitle)(name), h`${alarm(w, v.error)}<p>${(joins ? w.againText : w.bringText)(program)}</p>${who}<p role="status">${w.bringEmpty(program)}</p>${!v.computer && h`<p>${w.bringFirst}</p>`}<div class="acts"><a class="button go" href="/arriving/${v.id}">${w.lookAgain}</a>${form(act('stop', w.bringStop))}</div>`)
@@ -395,6 +395,7 @@ ${form(h`<input type="hidden" name="listed" value="${v.listed}">${compared ? h`<
     case 'agreed':
       return page(a, w.comingTitle(name), h`${alarm(w, v.error)}<p role="status">${w.comingText(v.left)}</p>${who}<div class="acts"><a class="button" href="/arriving/${v.id}">${w.lookAgain}</a>${form(act('stop', w.bringStop))}</div>${comes}`)
     case 'done':
+      if (joins && v.answers?.same) return page(a, w.againSame(name), h`<p role="status">${w.againSameText}</p><p><a class="button go" href="${v.open}">${w.openProject}</a></p>`)
       return page(a, (joins ? w.againDone : w.cameTitle)(name), h`<p role="status">${joins ? w.againDoneText : v.answers?.agents ? w.cameOpen : w.cameText}</p><p><a class="button go" href="${v.open}">${w.openProject}</a></p>${comes}`)
     case 'ended':
       return page(a, w.bringOver, h`${alarm(w, v.error)}<p role="status">${joins ? w.notJoined : w.bringOverText}</p>`)

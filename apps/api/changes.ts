@@ -102,18 +102,30 @@ type Any = Joinable<any>
 const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects' } as const
 const KIND = new Map(Object.entries(PART).map(([kind, part]) => [part as string, kind as keyof typeof PART]))
 const inPart = (kind: Kind): kind is keyof typeof PART => kind in PART
+/** What stands in a map of the document by its name. */
+type InMap = keyof typeof PART | 'asset-name' | 'part'
+const inMap = (kind: Kind): kind is InMap => inPart(kind) || kind === 'asset-name' || kind === 'part'
 
 /** An entry of a part, by what it is. */
 export const entryKey = (part: string, id: string): Key => ({ change: KIND.get(part)!, id })
+/** Each part is opened once: it may hold thousands of entries, and is asked for each of them. A part is never changed, put()
+ *  makes another. */
+const opened = new WeakMap<object, { all: Record<string, unknown> | undefined }>()
+function open(held: Any['extensions'][string] | undefined) {
+  if (!held) return {}
+  let now = opened.get(held)
+  if (!now) opened.set(held, (now = { all: entriesOf(held) }))
+  return now.all
+}
 /** A part that is a map by name, whichever way it is written down. */
 function entries(doc: Any, kind: keyof typeof PART): Record<string, unknown> {
   const held = doc.extensions[PART[kind]]
   ensure(!held || held.version === 1, 'NEWER_PART')
-  const all = entriesOf(held)
+  const all = open(held)
   ensure(all, 'BAD_EXTENSION')
   return all
 }
-function read(doc: Any, { change, id }: Key): unknown {
+export function read(doc: Any, { change, id }: Key): unknown {
   if (inPart(change)) {
     const all = entries(doc, change)
     return Object.hasOwn(all, id) ? all[id] : undefined
@@ -134,11 +146,12 @@ export function touched(a: Any, b: Any): Key[] {
   const add = (change: Kind, id: string) => { if (!same(read(a, { change, id }), read(b, { change, id }))) out.push({ change, id }) }
   add('note', 'note')
   for (const id of ids(a.labels, b.labels)) add('asset-name', id)
-  for (const id of new Set([...a.removed, ...b.removed])) add('asset', id)
+  const [gone, goes] = [new Set(a.removed), new Set(b.removed)]
+  for (const id of new Set([...gone, ...goes])) if (gone.has(id) !== goes.has(id)) out.push({ change: 'asset', id })
   const [was, now] = [a, b].map((d) => new Map(d.models.map((m) => [m.id, m.rev])))
   for (const id of new Set([...now.keys(), ...was.keys()])) add(was.has(id) && now.has(id) && was.get(id) === now.get(id) ? 'name' : 'model', id)
   for (const id of ids(a.extensions, b.extensions)) {
-    const kind = KIND.get(id), [was, now] = [a, b].map((d) => (kind && (d.extensions[id]?.version ?? 1) === 1 ? entriesOf(d.extensions[id]) : undefined))
+    const kind = KIND.get(id), [was, now] = [a, b].map((d) => (kind && (d.extensions[id]?.version ?? 1) === 1 ? open(d.extensions[id]) : undefined))
     if (kind && was && now) for (const key of ids(was, now)) add(kind, key)
     else add('part', id)
   }
@@ -147,21 +160,22 @@ export function touched(a: Any, b: Any): Key[] {
 function put(doc: Doc, { change, id }: Key, value: any): Doc {
   if (change === 'note') return { ...doc, note: value }
   if (change === 'asset') return { ...doc, removed: value ? doc.removed.filter((x) => x !== id) : [...doc.removed, id] }
-  if (change === 'asset-name' || change === 'part') {
-    const field = change === 'part' ? 'extensions' : 'labels', { [id]: _, ...rest } = doc[field]
-    return { ...doc, [field]: value === undefined ? rest : { ...rest, [id]: value } }
-  }
-  if (inPart(change)) {
-    const all = new Map(Object.entries(entries(doc, change)))
-    if (value === undefined) all.delete(id)
-    else all.set(id, value)
-    const data = Object.fromEntries(all)
-    return { ...doc, extensions: { ...doc.extensions, [PART[change]]: { version: 1, data: change === 'level' ? data : all.size ? JSON.stringify(data) : '' } } }
-  }
+  if (inMap(change)) return putEntries(doc, change, [[id, value]])
   if (change === 'name') return { ...doc, models: doc.models.map((m) => (m.id === id ? { ...m, label: value } : m)) }
   const at = doc.models.findIndex((m) => m.id === id)
   if (value === undefined) return { ...doc, models: doc.models.filter((m) => m.id !== id) }
   return { ...doc, models: at < 0 ? [...doc.models, { id, ...value }] : doc.models.map((m) => (m.id === id ? { id, ...value } : m)) }
+}
+/** Several entries of one map at once: each time the whole of it is written anew. */
+function putEntries(doc: Doc, change: InMap, values: [string, unknown][]): Doc {
+  const field = change === 'part' ? 'extensions' : 'labels', all = new Map<string, unknown>(Object.entries(inPart(change) ? entries(doc, change) : doc[field]))
+  for (const [id, value] of values) {
+    if (value === undefined) all.delete(id)
+    else all.set(id, value)
+  }
+  const data = Object.fromEntries(all)
+  if (!inPart(change)) return { ...doc, [field]: data }
+  return { ...doc, extensions: { ...doc.extensions, [PART[change]]: { version: 1, data: change === 'level' ? data : all.size ? JSON.stringify(data) : '' } } }
 }
 
 // ---- In words -------------------------------------------------------------------------------------------------------
@@ -195,6 +209,12 @@ export function choiceOf(a: string, b: string): [string, string] {
   if (a.length <= 200 && b.length <= 200) return [a, b]
   return differing(a, b).map((t, i) => (t === [a, b][i].trim() ? t : t ? `… ${t} …` : '…')) as [string, string]
 }
+/** A placed effect, as far as it is one: the server never looks at what a tool's part holds. */
+function placedAs(value: unknown) {
+  const { effect, item, clip, frame } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>, text = (v: unknown) => (typeof v === 'string' ? v : undefined)
+  return { effect: text(effect), item: text(item), clip: text(clip), frame: Number.isSafeInteger(frame) ? (frame as number) : undefined }
+}
+/** What it says can always be written down (Told), whatever stands in the document: else a revision could not be undone. */
 function told(p: string, key: Key, was: any, now: any, models: Any['models'] = []): Told {
   const how = was === undefined ? 'added' : now === undefined ? 'removed' : 'changed'
   const say = (name: string | undefined, from: unknown, to: unknown) =>
@@ -208,15 +228,16 @@ function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [
     case 'part':
       return say(undefined, undefined, undefined)
     case 'level':
-      return say(sounds(p).find((x) => x.level === key.id)?.name, was, now)
+      return say(sounds(p).find((x) => x.level === key.id)?.name, ...([was, now].map((v) => (Number.isFinite(v) ? v : undefined)) as [unknown, unknown]))
     case 'name':
       return say(now ?? was, was, now)
     case 'model':
       return say((now ?? was).label, was?.rev, now?.rev)
     case 'placed-effect': {
-      const { effect, item, clip, frame }: Placed = now ?? was
+      const { effect, item, clip, frame } = placedAs(now ?? was)
+      if (!effect || !item) return say(undefined, undefined, undefined)
       const name = items(p).find((i) => i.id === item)?.name ?? models.find((m) => 'model:' + m.id === item)?.label
-      return { ...say(effects(p).find((e) => e.id === effect)?.name ?? effect, undefined, undefined), where: { effect, item, ...(name && { itemName: name }), ...(clip && { clip, frame }) } }
+      return { ...say(effects(p).find((e) => e.id === effect)?.name ?? effect, undefined, undefined), where: { effect, item, ...(name && { itemName: name }), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
     }
     case 'effect':
       return say(effects(p).find((e) => e.id === key.id)?.name, undefined, undefined)
@@ -368,6 +389,7 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
     ensure(did && (desk.who === 'user' || !metadata.undoes), 'NOT_A_CHANGE')
     const was = await desk.at(cmd.revision - 1), made = await desk.at(cmd.revision)
     left = []
+    const back = new Map<InMap, [string, unknown][]>()
     // The last first: a model that was added and then renamed goes in one step either way.
     for (const { change, id } of did.toReversed()) {
       const key = { change, id }
@@ -375,10 +397,14 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
       if (isDeepStrictEqual(now, old)) continue
       if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now, before.models))
       else {
-        doc = put(doc, key, old)
+        if (inMap(change)) {
+          if (!back.has(change)) back.set(change, [])
+          back.get(change)!.push([id, old])
+        } else doc = put(doc, key, old)
         keys.set(keyOf(key), key)
       }
     }
+    for (const [kind, values] of back) doc = putEntries(doc, kind, values)
     ensure(keys.size, left.length ? 'CHANGED_SINCE' : 'ALREADY_UNDONE')
     for (const m of doc.models) ensure(await heldModel(t, p, m), 'UNKNOWN_MODEL')
   }

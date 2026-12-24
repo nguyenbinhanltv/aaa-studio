@@ -54,6 +54,9 @@ export interface Rules {
   viewTouched?: boolean
   /** Whether two saved views show the same place. */
   sameView?(a: string, b: string): boolean
+  /** The two sides come from two stores. A model that both have and the base does not is asked for where they differ; in one
+   *  store it was put back on both sides, and is as the other side has it. */
+  strangers?: boolean
 }
 
 /** The Studio's own parts that are maps by name or id. */
@@ -97,6 +100,7 @@ function resolver<V>(choices: Choices | undefined) {
 }
 type Resolver = Pick<ReturnType<typeof resolver<unknown>>, 'settle'>
 
+const own = <T>(o: Record<string, T>, key: string): T | undefined => (Object.hasOwn(o, key) ? o[key] : undefined)
 function part(r: Resolver, entries: Rules['entries'], id: string, base: Part | undefined, mine: Part | undefined, theirs: Part | undefined): Part | undefined {
   if (same(mine, theirs) || same(theirs, base)) return mine
   if (same(mine, base)) return theirs
@@ -105,7 +109,7 @@ function part(r: Resolver, entries: Rules['entries'], id: string, base: Part | u
   const versions = new Set([base, mine, theirs].flatMap((p) => (p ? [p.version] : [])))
   const [b, m, th] = [base, mine, theirs].map((p) => (versions.size === 1 && entries(id) ? entriesOf(p) : undefined))
   if (!b || !m || !th || !mine) return r.settle(field, base, mine, theirs, { of: 'part', id })
-  const out = new Map<string, unknown>(), own = (o: Record<string, unknown>, key: string) => (Object.hasOwn(o, key) ? o[key] : undefined)
+  const out = new Map<string, unknown>()
   for (const key of new Set([...Object.keys(th), ...Object.keys(m), ...Object.keys(b)])) {
     const v = r.settle(`${field}.${key}`, own(b, key), own(m, key), own(th, key), { of: 'entry', id, entry: key })
     if (v !== undefined) out.set(key, v)
@@ -124,15 +128,16 @@ export function join<V>(base: Joinable<V>, mine: Joinable<V>, theirs: Joinable<V
   const r = resolver<V>(o.choices)
   const note = r.settle('note', base.note, mine.note, theirs.note, { of: 'note' })
 
-  const labels: Record<string, string> = {}
+  const names = new Map<string, string>()
   for (const id of new Set([...Object.keys(theirs.labels), ...Object.keys(mine.labels), ...Object.keys(base.labels)])) {
-    const label = r.settle<string | undefined>('labels.' + id, base.labels[id], mine.labels[id], theirs.labels[id], { of: 'label', id })
-    if (label !== undefined) labels[id] = label
+    const label = r.settle<string | undefined>('labels.' + id, own(base.labels, id), own(mine.labels, id), own(theirs.labels, id), { of: 'label', id })
+    if (label !== undefined) names.set(id, label)
   }
+  const labels = Object.fromEntries(names)
 
   // In or out, one asset at a time: two sides that both changed one agree.
-  const out = (s: Joinable<V>, id: string) => s.removed.includes(id)
-  const removed = [...new Set([...theirs.removed, ...mine.removed])].filter((id) => (out(mine, id) === out(base, id) ? out(theirs, id) : out(mine, id)))
+  const [b0, m0, t0] = [base, mine, theirs].map((s) => new Set(s.removed))
+  const removed = [...new Set([...theirs.removed, ...mine.removed])].filter((id) => (m0.has(id) === b0.has(id) ? t0.has(id) : m0.has(id)))
 
   // A store keeps every version of every model, so each side may name, delete, put back or choose a version: the list is
   // theirs with what was done on this side.
@@ -142,8 +147,9 @@ export function join<V>(base: Joinable<V>, mine: Joinable<V>, theirs: Joinable<V
   for (const their of theirs.models) {
     const { id } = their, b = was.get(id), m = here.get(id), field = 'models.' + id
     if (m) {
-      const label = r.settle(field, b?.label ?? m.label, m.label, their.label, { of: 'model-label', id, was: b })
-      const rev = r.settle(field + '.rev', b?.rev ?? m.rev, m.rev, their.rev, { of: 'model-version', id, was: b })
+      const known = b ?? (o.strangers ? undefined : m)
+      const label = r.settle<string>(field, known?.label as string, m.label, their.label, { of: 'model-label', id, was: b ?? their })
+      const rev = r.settle<V>(field + '.rev', known?.rev as V, m.rev, their.rev, { of: 'model-version', id, was: b ?? their })
       models.push({ ...their, label, rev })
     } else if (!b || r.settle<Named<V> | undefined>(field, b, undefined, their, { of: 'model', id, was: b })) models.push(their)
   }

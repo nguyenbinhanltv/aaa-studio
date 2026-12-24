@@ -225,14 +225,22 @@ export async function firstSave(t: Tx, keep: Keep, project: string, contract: st
 }
 /** What tells one version of a model from another in every store: its file, and what it may be used for. */
 export const printOf = (file: string, { scope, author, source, licence }: Rights) => fingerprint([file, scope, author, source, licence])
-const printAt = async (t: Tx, project: string, m: { id: string; rev: number }) =>
-  printOf(await modelHash(t, project, m), await rightsOf(t, project, await inspect(t, project, m.id, m.rev)))
-/** The newest document, with its models told apart in that way. */
-export async function printed(t: Tx, project: string): Promise<{ head: number; doc: Doc; prints: Joinable<string> }> {
-  const head = await headOf(t, project), doc = await savedAt(t, project, head), models = []
-  for (const m of doc.models) models.push({ ...m, rev: await printAt(t, project, m) })
-  return { head, doc, prints: { ...doc, models } }
+const heldAt = async (t: Tx, project: string, m: { id: string; rev: number }) => {
+  const hash = await modelHash(t, project, m), rights = await rightsOf(t, project, await inspect(t, project, m.id, m.rev))
+  return { hash, rights, print: printOf(hash, rights) }
 }
+/** The newest document, with its models told apart in that way. */
+export async function printed(t: Tx, project: string, revision?: number) {
+  const head = revision ?? (await headOf(t, project)), doc = await savedAt(t, project, head), models = [], held = new Map<string, Awaited<ReturnType<typeof heldAt>> & { label: string }>()
+  for (const m of doc.models) {
+    const it = await heldAt(t, project, m)
+    held.set(m.id, { ...it, label: m.label })
+    models.push({ ...m, rev: it.print })
+  }
+  return { head, doc, prints: { ...doc, models } as Joinable<string>, held }
+}
+/** Whether the document still has this revision: old ones are tidied away (tidy.ts). */
+export const hasRevision = async (t: Tx, project: string, revision: number) => !revision || !!(await t.get('select 1 from asset_versions where project=? and asset=? and rev=?', project, STATE, revision))
 /** The revision that joins what came into a project with what is there (delivery.ts). A version of a model that this store
  *  has, it uses; another is added from `files`. `about`: what is written down with it, once the document is known. */
 export async function joinedSave(t: Tx, keep: Keep, project: string, contract: string, was: Awaited<ReturnType<typeof printed>>, state: Joinable<string>, files: Map<string, { hash: string; bytes: number; rights: Rights }>, about: (doc: Doc) => Record<string, unknown>) {
@@ -240,7 +248,7 @@ export async function joinedSave(t: Tx, keep: Keep, project: string, contract: s
   for (const { id, label, rev: print } of state.models) {
     let rev = was.prints.models.find((m) => m.id === id)?.rev === print ? was.doc.models.find((m) => m.id === id)!.rev : undefined
     const versions = rev ? [] : await t.all('select rev from asset_versions where project=? and asset=? order by rev desc', project, id)
-    for (const v of versions) if (!rev && (await printAt(t, project, { id, rev: Number(v.rev) })) === print) rev = Number(v.rev)
+    for (const v of versions) if (!rev && (await heldAt(t, project, { id, rev: Number(v.rev) })).print === print) rev = Number(v.rev)
     if (!rev) {
       const file = files.get(id)
       ensure(file && printOf(file.hash, file.rights) === print, 'UNKNOWN_MODEL')
