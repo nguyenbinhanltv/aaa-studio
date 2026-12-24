@@ -73,7 +73,7 @@ Saves the working document as a new revision; with "upload", also a new model, o
   - `upload.hash`: Of a file sent before (POST .../models).
   - `upload.base64`: Or the file itself, for a small one.
 - Get `Document`
-- Refused with `MISSING_ARTIFACT`, `RIGHTS_STALE`, `STALE_BASE`, `EXTENSION_LIMIT`, `BAD_EXTENSION`, `EXTENSION_CONFLICT`, `EXTERNAL_URI`, `INVALID_GLB`, `RIGHTS_FORBIDDEN`, `RIGHTS_INCOMPLETE`, `UNKNOWN_MODEL`
+- Refused with `MISSING_ARTIFACT`, `RIGHTS_STALE`, `STALE_BASE`, `EXTENSION_LIMIT`, `JSON_LIMIT`, `BAD_EXTENSION`, `EXTENSION_CONFLICT`, `EXTERNAL_URI`, `INVALID_GLB`, `RIGHTS_FORBIDDEN`, `RIGHTS_INCOMPLETE`, `UNKNOWN_MODEL`
 
 ```http
 POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor

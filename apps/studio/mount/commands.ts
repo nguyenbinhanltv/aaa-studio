@@ -5,7 +5,7 @@ import { t } from "../lang";
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
-import { commands, type Command } from "../ui/commands";
+import { commands, release, type Command } from "../ui/commands";
 import { onlyLook } from "../project/shared";
 import { numberDrafts } from "../ui/field";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
@@ -64,7 +64,7 @@ export function pageCommands(o: {
         // the images.
         else {
           const at = document.activeElement as HTMLElement | null;
-          if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art") at.blur?.();
+          if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art") release(at);
           else void commands.run(sh.ws.peek() === "charakuru" ? "avatar.imageBack" : "lib.grid", "Escape");
         }
       },

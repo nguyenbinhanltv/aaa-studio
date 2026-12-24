@@ -70,6 +70,7 @@ jobs:
       - run: node tests/hosted-store.mjs
       - run: node tests/hosted-accounts.mjs
       - run: node tests/hosted-programs.mjs
+      - run: node tests/hosted-deliveries.mjs
       - run: node tests/hosted-sharing.mjs
       - run: node tests/hosted-payment.mjs
 

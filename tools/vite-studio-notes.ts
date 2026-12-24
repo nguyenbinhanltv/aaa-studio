@@ -9,6 +9,7 @@ import type { Plugin } from 'vite'
 import {toolProject} from './project-scope'
 import { failureOf } from '../apps/api/faults.ts'
 import type { HomeOf } from '../apps/api/home.ts'
+import { openJson } from '../apps/api/json.ts'
 import { NOTE_ID, type Note } from '../apps/api/notes.ts'
 import { thisComputer } from './vite-home'
 import { fromStudio } from './vite-local-guard'
@@ -55,7 +56,7 @@ async function handle(homeOf: HomeOf, req: IncomingMessage, res: ServerResponse,
     }
     if (req.method === 'GET') return send(res, 200, await store.load())
     if (req.method !== 'POST') return send(res, 405, {})
-    const data = JSON.parse(await body(req)) as { note: Note; image?: string }
+    const data = openJson(Buffer.from(await body(req))) as { note: Note; image?: string }
     const n = data.note
     if (!n || typeof n.text !== 'string' || !NOTE_ID.test(n.id)) return send(res, 400, { error: 'bad note' })
     if (data.image) {

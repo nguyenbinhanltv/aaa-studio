@@ -45,9 +45,10 @@ async function countModels(s: Tx, project: string, hash: unknown) {
 
 export const projectKeyFile = (root: string) => guardPath(join(root, 'sessions', 'create.key'))
 export const projectInput = z.object({ name: z.string().trim().min(1).max(80) }).strict()
-export async function insertProject(s: Tx, input: unknown) {
+export const newProjectId = () => 'local-' + randomUUID()
+/** `id`: of one whose files are here before it is (delivery.ts). */
+export async function insertProject(s: Tx, input: unknown, id = newProjectId()) {
   const { name } = projectInput.parse(input)
-  const id = 'local-' + randomUUID()
   return s.tx(async (t) => {
     await register(t, id)
     await t.run('insert into editor_projects(project,name) values(?,?)', id, name)

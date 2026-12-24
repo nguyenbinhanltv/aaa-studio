@@ -1,9 +1,9 @@
 // People on a hosted Studio, for a test: a browser that keeps cookies and goes to Google or GitHub and back (their stand-ins:
 // sign-in.mjs), and Chrome at the real addresses over TLS. tests/hosted-accounts.mjs, tests/hosted-programs.mjs,
-// tests/hosted-sharing.mjs and tests/hosted-payment.mjs use it.
+// tests/hosted-sharing.mjs, tests/hosted-payment.mjs and tests/hosted-deliveries.mjs use it.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
@@ -61,6 +61,46 @@ export const browsers = (port, site, it) =>
     }
     return b
   }
+
+/** Programs that a person connects (OAuth), and that call the tools at /mcp then. */
+export async function agents(port, site) {
+  const { Client, StreamableHTTPClientTransport } = await import(new URL('../../apps/node_modules/@modelcontextprotocol/client/dist/index.mjs', import.meta.url).href)
+  const MCP = site + '/mcp', server = (await ask(port, '/.well-known/oauth-authorization-server/auth')).json, path = (address) => new URL(address).pathname
+  const post = (path, fields, headers = {}) => ask(port, path, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams(fields).toString() })
+  /** Where the page after yes or no sends the browser on to. */
+  const onward = (r) => new URL(/http-equiv="refresh" content="0;url=([^"]+)"/.exec(r.text)[1].replaceAll('&#38;', '&'))
+  const field = (r) => /name="query" value="([^"]+)"/.exec(r.text)[1].replaceAll('&#38;', '&')
+  return {
+    post, onward, field,
+    /** What a program sends a person's browser to, and how it gets its token afterwards. */
+    begin(client, back, more = {}) {
+      const verifier = randomBytes(32).toString('base64url'), state = randomUUID()
+      const q = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: back, scope: 'projects offline_access', state, resource: MCP, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', ...more })
+      return { address: path(server.authorization_endpoint) + '?' + q, state, token: (code, more = {}) => post(path(server.token_endpoint), { grant_type: 'authorization_code', client_id: client, redirect_uri: back, code, code_verifier: verifier, resource: MCP, ...more }) }
+    },
+    /** Ask, and say yes on the page. */
+    async allow(who, begun, fields = { which: 'all' }) {
+      const r = await who.visit((await who.visit(begun.address)).headers.location)
+      const out = await who.form('/connect', { query: field(r), do: 'allow', ...fields })
+      assert.equal(out.status, 200, out.text)
+      const to = onward(out)
+      assert.deepEqual([to.searchParams.get('state'), to.searchParams.get('iss')], [begun.state, server.issuer])
+      return to.searchParams.get('code')
+    },
+    /** `mode`: the generation of the client, "legacy" or "auto". */
+    async connect(token, mode) {
+      const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } })
+      await client.connect(new StreamableHTTPClientTransport(new URL(MCP), {
+        requestInit: { headers: { Authorization: 'Bearer ' + token } },
+        fetch: async (url, init) => {
+          const r = await ask(port, path(url), { method: init.method, headers: Object.fromEntries(new Headers(init.headers)), body: init.body })
+          return new Response(r.status === 202 || r.status === 204 ? null : r.bytes, { status: r.status, headers: Object.entries(r.headers).filter((h) => typeof h[1] === 'string') })
+        },
+      }))
+      return { client, call: async (name, args = {}) => { const r = await client.callTool({ name, arguments: args }); return { refused: r.isError ? r.content[0].text : undefined, data: r.isError ? undefined : JSON.parse(r.content[0].text), same: r.structuredContent, pictures: r.content.filter((c) => c.type === 'image') } } }
+    },
+  }
+}
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 /** Chrome (muted) at the real addresses. Every name leads to a server here that hands the request on, as the ingress does,

@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { ensure, fingerprint, objectOf, type Tx } from './db.ts'
 import { inspect } from './catalog.ts'
+import { openJson } from './json.ts'
 
 export const SCOPES = ['private', 'local-test', 'redistributable'] as const
 const text = z.string().trim().max(300)
@@ -22,7 +23,7 @@ export async function gltfHead(s: Tx, project: string, hash: string): Promise<Re
   const file = objectOf(project, hash)
   const head = await s.files.part(file, 0, 20)
   try {
-    return JSON.parse((await s.files.part(file, 20, head.readUInt32LE(12))).toString())
+    return openJson(await s.files.part(file, 20, head.readUInt32LE(12))) as Record<string, any>
   } catch {
     return null
   }
