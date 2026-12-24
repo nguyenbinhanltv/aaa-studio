@@ -24,6 +24,7 @@ const WORDS: Record<string, string> = {
   CHECKSUM_FAILED: t("A file in the store is damaged (its checksum is wrong). Restore the store from a backup and try again."),
   INVALID_GLB: t("The GLB or VRM file is not valid."),
   EXTERNAL_URI: t("A model must hold all its data in one file."),
+  JSON_LIMIT: t("The data is too complex for the Studio to open."),
   DISK_FULL: t("The disk is full."),
   BODY_LIMIT: t("The data is over the limit for one save."),
   BACKUP_FAILED: t("The backup failed. The project is unchanged."),

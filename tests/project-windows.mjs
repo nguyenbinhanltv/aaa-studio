@@ -749,9 +749,12 @@ try {
     const p = await page(ctx, base + 'editor.html?project=' + id)
     const state = async () => (await (await fetch(base + `__studio/projects/${id}/editor`, { headers })).json()).state
     const file = (name, bytes) => ({ name, mimeType: 'model/gltf-binary', buffer: Buffer.from(bytes) })
-    // A GLB whose buffer is another file.
-    const json = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, scenes: [], buffers: [{ uri: 'x.bin', byteLength: 4 }] }).padEnd(100))
-    const apart = Buffer.concat([Buffer.from(new Uint32Array([0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a]).buffer), json])
+    const glbOf = (more) => {
+      const text = JSON.stringify({ asset: { version: '2.0' }, scenes: [], ...more }), json = Buffer.from(text.padEnd(Math.ceil(text.length / 4) * 4))
+      return Buffer.concat([Buffer.from(new Uint32Array([0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a]).buffer), json])
+    }
+    // A GLB whose buffer is another file, and one of lists in lists (apps/api/json.ts).
+    const apart = glbOf({ buffers: [{ uri: 'x.bin', byteLength: 4 }] }), deep = glbOf({ extras: JSON.parse('['.repeat(200) + ']'.repeat(200)) })
     const shown = () => p.evaluate(() => ['[data-asset]', '[data-upload] > span'].map((s) => [...document.querySelectorAll('[data-dialog="project"] ' + s)].map((e) => e.title || e.textContent)))
     await panel(p)
     const first = p.locator('[data-hook="assets-empty"]')
@@ -767,14 +770,14 @@ try {
     assert.deepEqual(await empty(), [false, false, 'Lưu dự án'], 'a file chosen: the save is next')
     await el(p, 'upload').locator('button').click()
     assert.ok(await first.isVisible(), 'the file left out')
-    await el(p, 'note').fill('Bốn tệp')
-    await el(p, 'file').setInputFiles([file('hỏng.glb', 'không phải model'), file('một.glb', clipGlb()), file('rời.glb', apart), file('hai.glb', clipGlb())])
+    await el(p, 'note').fill('Năm tệp')
+    await el(p, 'file').setInputFiles([file('hỏng.glb', 'không phải model'), file('một.glb', clipGlb()), file('rời.glb', apart), file('rối.glb', deep), file('hai.glb', clipGlb())])
     await save(p)
     assert.equal(await status(p), 'Đã lưu. Đã bỏ hỏng.glb ra: đây không phải tệp GLB hoặc VRM mà Studio đọc được. Đã bỏ rời.glb ra: một phần dữ liệu của tệp nằm ở tệp khác. Xuất lại thành một tệp GLB duy nhất.')
     assert.deepEqual(await shown(), [['một.glb', 'hai.glb'], []], 'the two models are shown, no file waits')
     assert.equal((await empty())[2], 'Lưu dự án', 'the focus stays on Lưu after a save')
     let now = await state()
-    assert.deepEqual([now.note, now.models.map((m) => m.label)], ['Bốn tệp', ['một.glb', 'hai.glb']])
+    assert.deepEqual([now.note, now.models.map((m) => m.label)], ['Năm tệp', ['một.glb', 'hai.glb']])
     // Alone, and saved on the way out: the edits are saved, the panel stays to say what was left out.
     await el(p, 'note').fill('Một tệp hỏng')
     await el(p, 'file').setInputFiles([file('hỏng.vrm', 'x')])

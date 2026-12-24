@@ -1181,7 +1181,9 @@ function leftOut(error: unknown, name: string) {
     ? t('{name} was left out: it is not a GLB or VRM file the Studio can read.', { name })
     : code === 'EXTERNAL_URI'
       ? t('{name} was left out: it keeps some of its data in other files. Export it again as one GLB file.', { name })
-      : ''
+      : code === 'JSON_LIMIT'
+        ? t('{name} was left out: it is too complex for the Studio to open. Export it again with fewer nodes or clips.', { name })
+        : ''
 }
 
 /** This page with the project alone in its address (and the parameters every link keeps). */
