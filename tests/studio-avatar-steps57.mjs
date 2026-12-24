@@ -168,6 +168,19 @@ try {
     return dt.nextElementSibling.getBoundingClientRect().left - r.getBoundingClientRect().right
   }))
   assert(words.length > 4 && Math.min(...words) >= 10, 'a label runs into its number: ' + words.map(Math.round))
+  // On a wide screen the pane has two columns, and both begin at one height.
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  await page.waitForFunction(() => document.querySelector('#studio').dataset.bp === 'ultra', null, { timeout: 5000 })
+  await page.waitForTimeout(300)
+  report.columns = await v(() => {
+    const heads = [...document.querySelectorAll('#studio [data-hook="avatar-pane"] :is(h3, h4)')].filter((h) => h.checkVisibility()).map((h) => h.getBoundingClientRect())
+    const second = heads.filter((r) => r.left > heads[0].left + 100).sort((a, b) => a.top - b.top)[0]
+    return second ? Math.round(second.top + second.height / 2 - heads[0].top - heads[0].height / 2) : null
+  })
+  await page.setViewportSize(size)
+  await page.waitForTimeout(300)
+  assert(report.columns !== null && Math.abs(report.columns) <= 2, 'the two columns of the pane begin at two heights: ' + report.columns)
   report.finished = { clip: [t0, t1], legs, facts }
 
   // ---- rig ----
