@@ -57,7 +57,7 @@ A hosted Studio has people in it, each with an account. There the same tools sta
 - The calls of a day are counted, 300 or 5,000 by the person's plan. A refusal says when it goes on; do not try again before.
 - A script of the user's own takes a key from the same page, for [the calls marked for it](../reference/http-api.md) at `/api/v1`. Never ask for a key in the conversation, and never write one into a file of the project.
 
-The site studio3d.alandev.io.vn has no accounts yet and lets no program in.
+The site studio3d.alandev.io.vn is such a Studio since 2026-12-24.
 
 ## Six tasks
 

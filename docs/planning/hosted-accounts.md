@@ -1,8 +1,10 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6 to H9 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built), [H8](#what-h8-built) and [H9 built](#what-h9-built)). So is the code of H10, payment ([what it built](#what-h10-built)): it sells nothing until the user gives the server the keys of payOS. The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The user had them installed in the cluster the same day ([how it stands](../operations/hosted-data.md)). The site still runs on its SQLite store; the move waits for the user's word.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+**Status: the site runs with accounts since 2026-12-24, 17:15; nobody but the owner is invited yet ([what is open](#open-decisions)).**
 
-This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
+**How it came there. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6 to H9 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built), [H8](#what-h8-built) and [H9 built](#what-h9-built)). So is the code of H10, payment ([what it built](#what-h10-built)): it sells nothing until the user gives the server the keys of payOS. The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The user had them installed in the cluster the same day ([how it stands](../operations/hosted-data.md)). The same afternoon the user said to switch at once, and [the store went over](../operations/hosted.md#the-day-of-the-switch) with nothing different in it.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+
+This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until the switch the site was as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
 ## Decided by the user (2026-12-24)
 
@@ -449,7 +451,7 @@ The server that the site runs can stand on PostgreSQL and a bucket, and a progra
 
 ## What H3 built
 
-Installed on 2026-12-24, after the user's yes, and not in use before the move. The files are in `k8s/data`, the steps, the exact list and the restores in [The data services](../operations/hosted-data.md). A K3s in a container took the same files and [passed](../operations/hosted-data.md#the-rehearsal): a database and its volumes were deleted and brought back from SeaweedFS with the last row, a deleted file from its versions, and both from an encrypted copy after nothing was left.
+Installed on 2026-12-24, after the user's yes, and in use since the switch that day. The files are in `k8s/data`, the steps, the exact list and the restores in [The data services](../operations/hosted-data.md). A K3s in a container took the same files and [passed](../operations/hosted-data.md#the-rehearsal): a database and its volumes were deleted and brought back from SeaweedFS with the last row, a deleted file from its versions, and both from an encrypted copy after nothing was left.
 
 The rehearsal and a look at the real node found what reading had not:
 
@@ -462,7 +464,7 @@ The rehearsal and a look at the real node found what reading had not:
 
 ## What H6 built
 
-People sign in to the hosted server themselves, each to an account with a plan. The site does not run it yet: that waits for the cluster (H3) and [the day of the switch](../operations/hosted.md#accounts). On a person's own computer nothing changed.
+People sign in to the hosted server themselves, each to an account with a plan. The site runs it since [the switch](../operations/hosted.md#the-day-of-the-switch). On a person's own computer nothing changed.
 
 | | Where |
 |---|---|
@@ -497,7 +499,7 @@ The second part of the round is the cluster's side, rehearsed like H3's and not 
 
 ## What H7 built
 
-Programs of a person look at their projects on the hosted server. Like the rest of the accounts it waits for [the day of the switch](../operations/hosted.md#the-day-of-the-switch); [how it is run](../operations/hosted.md#programs).
+Programs of a person look at their projects on the hosted server. On the site since [the switch](../operations/hosted.md#the-day-of-the-switch); [how it is run](../operations/hosted.md#programs).
 
 | | Where |
 |---|---|
@@ -534,7 +536,7 @@ After yes or no a page of ours sends the browser on to the program. Before, the 
 
 ## What H8 built
 
-Premium for a time, without money. Like the rest of the accounts it waits for [the day of the switch](../operations/hosted.md#the-day-of-the-switch); [how it is run](../operations/hosted.md#accounts).
+Premium for a time, without money. On the site since [the switch](../operations/hosted.md#the-day-of-the-switch); [how it is run](../operations/hosted.md#accounts).
 
 | | Where |
 |---|---|
@@ -555,7 +557,7 @@ Two faults came up on the way and were mended: a large file sent to a slow reade
 
 ## What H9 built
 
-Two pull requests: programs that edit, then sharing. Like the rest of the accounts they wait for [the day of the switch](../operations/hosted.md#the-day-of-the-switch).
+Two pull requests: programs that edit, then sharing. On the site since [the switch](../operations/hosted.md#the-day-of-the-switch).
 
 **Programs that edit** ([how it is run](../operations/hosted.md#programs)):
 
@@ -635,13 +637,13 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H0 · Measure and decide** · done 2026-12-24 | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
 | **H1 · Ports** · done 2026-12-24 | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
 | **H2 · Adapters** · done 2026-12-24 | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
-| **H3 · The cluster** · installed 2026-12-24; the alarm on the phone and the restores there are open | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
+| **H3 · The cluster** · installed 2026-12-24; the alarm on the phone and the restores there are open | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic before H6 | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** · done 2026-12-24 | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
-| **H5 · The move** · code done 2026-12-24, the move is on the day of the switch (H6) | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64 | The comparison is clean and a restore of the new setup has been practised |
-| **H6 · Accounts** · done 2026-12-24 but for the switch, which waits for H3 and the user | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
-| **H7 · API and MCP, reading** · code done 2026-12-24, in use with the switch (H6) | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
-| **H8 · Premium without money** · code done 2026-12-24, in use with the switch (H6) | Grants, trial, codes, referrals | Up and down between the plans loses nothing ([what it built](#what-h8-built)) |
-| **H9 · Editing and sharing** · code done 2026-12-24, in use with the switch (H6) | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost ([what it built](#what-h9-built)). Needs AX4 |
+| **H5 · The move** · done 2026-12-24; the restore in the real cluster is open | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64 | The comparison is clean (it was) and a restore of the new setup has been practised (open in the real cluster) |
+| **H6 · Accounts** · on the site since 2026-12-24; Google and the first friends are open | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
+| **H7 · API and MCP, reading** · on the site since 2026-12-24; no program has connected yet | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
+| **H8 · Premium without money** · on the site since 2026-12-24 | Grants, trial, codes, referrals | Up and down between the plans loses nothing ([what it built](#what-h8-built)) |
+| **H9 · Editing and sharing** · on the site since 2026-12-24 | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost ([what it built](#what-h9-built)). Needs AX4 |
 | **H10 · Payment** · code done 2026-12-24, sells when the user gives it payOS's keys | payOS with VietQR, paid ahead for 1 or 12 months | Paid twice, too little, too late, refunded, and a forged message are each tried ([what it built](#what-h10-built)) |
 
 H1 is the largest and is useful alone. H3 touches other files than H2 and can run beside it. Nothing touches the cluster before the user says so, and the user types every secret.
@@ -701,16 +703,18 @@ Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing abo
 The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
 
 - **The rest of [H3's installation](../operations/hosted-data.md#installing):** the alarm to the user's phone, written for a Telegram bot of the user's own, and the three restores practised in the real cluster.
-- **A yes to the day of the move** (H5), after H3: the site is closed for some minutes, and the old volume stays for 30 days.
+- **Copies outside the cluster:** [on the Mac](../operations/hosted-data.md#the-copies-on-the-mac) now, with a key that goes into the user's password manager, and [on R2](../operations/hosted-data.md#the-copy-of-everything-on-r2) before the first friend.
+- **An app at Google**, before somebody without a GitHub account is invited.
+- **Before Premium is sold:** the accountant's word on tax and registration, then the keys of payOS ([how](../operations/hosted.md#payment)).
 
 ## Not checked
 
 - The disk itself: SSD or not, its health, and how fast it confirms a write, which PostgreSQL depends on. It needs a command on the node or a test pod.
 - The speed of the site's Internet line.
 - That a version of a file is really gone after 30 days. SeaweedFS has the rule and the worker for it; the first can be seen a month after the installation.
-- In the user's cluster the services of H3 run since 2026-12-24, without the Studio; accounts and all that comes with them were never run there. They ran in containers on the Mac, PostgreSQL and SeaweedFS also on GitHub. Better Auth ran against stand-ins for Google and GitHub, never the real ones.
-- The Claude app and claude.ai against `/mcp`: they call from the Internet, and the site has no accounts yet.
-- The user's real store was not read by the program that moves it. The stores it was tried on were made by its tests.
+- On the site the owner signed in with the real GitHub on 2026-12-24 and found their work. Google, a second person, a program with a key, a shared project and a payment were tried only against stand-ins, in containers on the Mac and on GitHub. In the real cluster no restore was tried.
+- The Claude app and claude.ai against `/mcp`: they call from the Internet, and none has called the site yet.
+- The user's real store was small when it went over: one project, one character, four files. Larger ones were only made by the tests.
 
 ## Sources
 

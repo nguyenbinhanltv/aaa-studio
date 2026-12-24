@@ -30,7 +30,7 @@ paused || stop 'Argo CD still looks after the Studio: sh k8s/accounts/move.sh pa
 for secret in studio-people studio-db-app studio-db-studio studio-files-s3; do
   k -n aaa-studio get secret "$secret" -o name >/dev/null || stop "The Secret $secret is missing."
 done
-[ "$(k -n aaa-studio get cluster studio-db -o 'jsonpath={.status.phase}')" = 'Cluster in healthy state' ] || stop 'The database is not healthy.'
+[ "$(k -n aaa-studio get clusters.postgresql.cnpg.io studio-db -o 'jsonpath={.status.phase}')" = 'Cluster in healthy state' ] || stop 'The database is not healthy.'
 if [ -n "${MANIFEST:-}" ]; then new=$(cat "$MANIFEST"); else git fetch -q origin deploy; new=$(git show FETCH_HEAD:aaa-studio.yaml); fi
 printf '%s' "$new" | grep -q 'name: studio-people' || stop 'The version on the branch `deploy` has no accounts yet: turn them on in k8s/kustomization.yaml and run the Deploy workflow.'
 IMAGE=$(printf '%s\n' "$new" | sed -n 's/^ *\(- \)\{0,1\}image: \(.*aaa-studio:.*\)$/\2/p' | head -1)
