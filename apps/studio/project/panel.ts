@@ -14,6 +14,7 @@ import { switchControl } from '../ui/toggle'
 import { changeWords, undoWords } from './agents'
 import { localProjects, resources } from './installed'
 import { KEPT, projectLink } from './links'
+import { ownerName, shared } from './shared'
 import { activeProject, projectTool } from './storage'
 import { extensions, readPart, writePart } from './extensions'
 import { cueLevels } from './parts'
@@ -191,11 +192,19 @@ export async function openProject(inStudio: boolean) {
     agentWords,
     agentSets,
   )
+  // Whom the person lets in is on a page of the hosted Studio (apps/host/sharing.ts), as their account is.
+  const sharing = h(
+    'section',
+    { class: 'flex flex-col items-start gap-2 text-sm', hidden: !inAccount() || !!shared(), 'aria-label': t('Sharing'), ...data('sharing') },
+    h('span', { class: 'font-semibold text-fg' }, t('Sharing')),
+    h('p', { class: 'm-0 text-xs text-dim' }, t('Let others look at this project with a link, or edit it with you.')),
+    h('a', { class: 'rounded-sm text-xs text-fg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus', href: '/sharing?project=' + encodeURIComponent(activeProject()), target: '_blank', rel: 'noopener' }, t('Open the page Sharing')),
+  )
   const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, t('Reset the project'))
   const restore = h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0', ...data('restore') })
   const backups = h(
     'details',
-    { class: 'text-sm' },
+    { class: 'text-sm', hidden: !!shared() },
     h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, t('Backups and restore')),
     h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, restore),
   )
@@ -203,7 +212,7 @@ export async function openProject(inStudio: boolean) {
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
     h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: '-m-0.5 min-h-0 flex-1 overflow-auto p-0.5 max-[760px]:max-h-80' }, list, none, first)),
-    h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, agentPart, backups),
+    h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, agentPart, sharing, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
 
@@ -229,7 +238,7 @@ export async function openProject(inStudio: boolean) {
   box.content.querySelector<HTMLElement>('.ui-dialog-x')!.dataset.done = ''
   box.content.append(drop)
   box.open()
-  void projectName().then((name) => name && box.content.querySelector('.ui-dialog-desc')!.replaceChildren(t('Project {name}', { name })))
+  void projectName().then((name) => name && box.content.querySelector('.ui-dialog-desc')!.replaceChildren(shared() ? t('Project {name} of {owner}', { name, owner: ownerName() }) : t('Project {name}', { name })))
 
   let dirty = false,
     busy = false,
@@ -573,7 +582,7 @@ export async function openProject(inStudio: boolean) {
           },
           model ? t('Delete') : r.removed ? t('Put back') : t('Remove from the catalog'),
         ),
-        gone?.stored && !gone.stored.inBackup && button({ variant: 'destructive', size: 'sm', attrs: data('purge'), onClick: () => purge(gone.stored!) }, t('Delete for good')),
+        gone?.stored && !gone.stored.inBackup && !shared() && button({ variant: 'destructive', size: 'sm', attrs: data('purge'), onClick: () => purge(gone.stored!) }, t('Delete for good')),
       ),
       gone ? h('p', { class: 'm-0 text-xs text-dim', ...data('gone') }, kept(gone.stored)) : '',
       mine ? h('p', { class: 'm-0 text-xs text-dim empty:hidden', ...data('uses') }) : '',
@@ -602,6 +611,8 @@ export async function openProject(inStudio: boolean) {
     const record = recordOf(model),
       hash = hashOf(model)
     if (!record || !hash) return root.replaceChildren()
+    // What a model may be used for says who sees it: the owner's word.
+    if (shared()) return root.replaceChildren(h('p', { class: 'm-0 text-sm' }, h('span', { class: 'font-semibold text-fg' }, t('Rights') + ': '), h('span', { class: 'text-dim', ...data('scope') }, SCOPES[record.scope].name)))
     const { forbids, ...saved } = record
     const now: Rights = { ...(written.get(model.id) ?? { ...saved, hash }) }
     // The file goes with the next save: what it may be used for is written once it is in.
@@ -715,7 +726,7 @@ export async function openProject(inStudio: boolean) {
     const said = await Promise.all(work.changes.map((c) => changeWords(c.changes, 5)))
     if (!box.opened) return
     const on = work.may === 'edit'
-    agentPart.hidden = !work.tools
+    agentPart.hidden = !work.tools || !!shared()
     letAgents.set(on)
     agentWords.textContent = inAccount()
       ? on

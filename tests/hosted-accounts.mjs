@@ -273,10 +273,12 @@ try {
     const begin = () => {
       const r = http.request({ host: '127.0.0.1', port, path: models, method: 'POST', headers: { ...type, Host: 'studio.test', 'Content-Length': 90e6, Cookie: [...an.jar].map(([k, v]) => k + '=' + v).join('; ') } })
       r.on('error', () => {}).write('glTF')
-      return { r, status: new Promise((done) => (r.on('response', (res) => (res.resume(), done(res.statusCode))), setTimeout(done, 1000, 'waits'))) }
+      const answer = new Promise((done) => r.on('response', (res) => (res.resume(), done(res.statusCode))))
+      return { r, answer, status: Promise.race([answer, new Promise((done) => setTimeout(done, 1000, 'waits'))]) }
     }
     const four = Array.from({ length: 4 }, begin)
-    assert.deepEqual((await Promise.all(four.map((f) => f.status))).map(String).sort(), ['409', 'waits', 'waits', 'waits'])
+    assert.equal(await Promise.race([...four.map((f) => f.answer), new Promise((done) => setTimeout(done, 30000, 'nobody is told no'))]), 409) // however busy this computer is
+    assert.deepEqual((await Promise.all(four.map((f) => Promise.race([f.answer, new Promise((done) => setTimeout(done, 300, 'waits'))])))).map(String).sort(), ['409', 'waits', 'waits', 'waits'])
     assert.equal((await binh.ask(`/__studio/projects/${ofBinh.mine}/models`, { method: 'POST', headers: type, body: glb('nhỏ', 1000) })).status, 200) // Bình is not held up
     for (const { r } of four) r.destroy()
     let again

@@ -4,6 +4,7 @@
 import { t } from "../lang";
 import type { ProjectSession } from "./lifecycle";
 import type { WorkspaceId } from "../workspaces";
+import { onlyLook } from "./shared";
 
 const NEEDS: Record<WorkspaceId, (s: ProjectSession) => boolean> = {
   character: () => true,
@@ -32,6 +33,6 @@ export function workspaceAccess(session: ProjectSession) {
   return {
     has: (id: WorkspaceId) => open.has(id),
     /** Why a workspace is not offered, in a few words (undefined when it is). */
-    why: (id: WorkspaceId) => (open.has(id) ? undefined : WHY[id]),
+    why: (id: WorkspaceId) => (open.has(id) ? undefined : (id === "charakuru" && onlyLook()) || WHY[id]),
   };
 }

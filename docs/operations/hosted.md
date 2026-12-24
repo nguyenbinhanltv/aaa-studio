@@ -153,7 +153,23 @@ Part of accounts, and with them not in use yet. A person's programs work in thei
 - **The server reads one page on the Internet for each program,** again every hour while it is used: the address at which the program describes itself (`https://claude.ai/oauth/…`, `https://chatgpt.com/oauth/…`). When that does not answer, connected programs go on for 24 hours by what was read last. It never goes to an address inside the cluster: the library refuses them, and so does `k8s/network.yaml`.
 - **Wrong keys and tokens are not counted.** They cannot be guessed, and they use database connections apart from those of the sign-in. Should somebody send them in a flood, limit those same addresses in Cloudflare by the caller's address.
 - **A program asks to be connected again although nobody removed it:** two computers had the same token, and one of them renewed it with a copy that was already used. The library then ends that program for the person everywhere, as it would for a stolen token.
-- **A restored database brings back what was removed since:** keys and programs that a person took away after that moment open again. After a restore tell everybody to look at their page.
+- **A restored database brings back what was removed since:** keys and programs that a person took away after that moment open again, and so do links and the people they let in. After a restore tell everybody to look at their pages.
+
+### Sharing
+
+Part of accounts, and with them not in use yet. A person lets others into one of their projects on the page **Sharing** (`/sharing`; in the Studio: panel **Assets**, **Sharing**). Studio Demo cannot be shared: everybody has their own.
+
+| | What they get | How many |
+|---|---|---|
+| **A link to look** (`/look/…`) | Whoever has it opens the project in the Studio, without an account, and changes nothing. They do not see notes, earlier versions, what was deleted, or models marked **Only here**, unless the person ticks that | Free 1, Premium 100 |
+| **An invitation to edit** (`/join/…`) | One person with an account here works in the project too, at the same time | Premium 5 for a project; Free none |
+
+- **Both are shown once,** and only their fingerprints are kept. A link ends after 7, 30, 90 or 365 days, an invitation after 14.
+- **Removing takes hold at the next request.** A page that is open keeps what it has loaded, and whoever could see a model may have kept its file. The page says so.
+- **Who edits** changes models, names, notes, characters and settings, under their own name. The owner alone deletes for good, resets, sets what a model may be used for, opens the project to agents and lets others in. What a guest adds counts for the owner's storage.
+- **When the owner's Premium ends,** the people who edited look, after the 14 days of grace; with Premium they edit again. Links stay until their day.
+- **3 GB a day** go out through one link (`LINKS` in `apps/api/plans.ts`), then it answers "rests until tomorrow". The count is kept in memory: a restart begins it anew.
+- **Something shared that should not be:** close the account on **People**. All its links and the people it let in stop at once.
 
 ## The day of the switch
 

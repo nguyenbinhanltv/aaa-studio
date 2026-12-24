@@ -30,8 +30,8 @@ export function homeOn(store: Store, notes: (project: string) => Notes, shelf: (
     files: () => store.files,
     saves,
     notes,
-    workshop: (req, res, { project, rest, search }) =>
-      serveAvatars(req, res, { project, rest, search, callback: '', root: shelfOf(project), index: <T>(work: (s: Store) => Promise<T>) => work(store) }),
+    workshop: (req, res, { project, rest, search, only }) =>
+      serveAvatars(req, res, { project, rest, search, only, callback: '', root: shelfOf(project), index: <T>(work: (s: Store) => Promise<T>) => work(store) }),
   }
 }
 

@@ -42,7 +42,7 @@ export const CHANGING = {
   async 'notes.add'({ s, p, body, by, notes }: Work) {
     const { text, ...at } = STORE['notes.add'].body.parse(body)
     const place = await noteOn(s, p, at)
-    return (await notes()).change((all) => (all.push(newNote(place, text, by)), signed(all.at(-1)!)))
+    return (await notes()).change((all) => (all.push(newNote(place, text, by, all)), signed(all.at(-1)!)))
   },
   async 'notes.answer'({ body, by, notes }: Work, { note }: { note: string }) {
     const { status, text } = STORE['notes.answer'].body.parse(body)

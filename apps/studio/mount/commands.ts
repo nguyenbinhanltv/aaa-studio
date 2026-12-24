@@ -5,6 +5,7 @@ import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
 import { commands, type Command } from "../ui/commands";
+import { onlyLook } from "../project/shared";
 import { numberDrafts } from "../ui/field";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Moves } from "./moves";
@@ -94,7 +95,7 @@ export function shellCommands(o: {
   return [
     { id: "camera.shot", title: t("Camera angle"), group: t("Camera"), run: (s) => (cam.setShot(s as Shot), sync()) },
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
-    { id: "project.edit", title: t("Project · Assets"), group: t("Navigation"), run: async () => (await import("../project/panel")).openProject(true) },
+    { id: "project.edit", title: t("Project · Assets"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async () => (await import("../project/panel")).openProject(true) },
     { id: "ui.show", title: t("Open a workspace, tab, panel or floating layer"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
     {
       id: "ui.toggle",

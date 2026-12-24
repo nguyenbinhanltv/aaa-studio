@@ -106,5 +106,22 @@ export class People {
     }
   }
 }
+/** Work of one account that counts first and writes then: one after the other on all servers, or two at once would both see
+ *  room for one. */
+export async function inTurn<T>(pool: pg.Pool, account: string, work: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+  const c = await pool.connect()
+  try {
+    await c.query('begin')
+    await c.query('select 1 from people.accounts where id=$1 for update', [account])
+    const out = await work(c)
+    await c.query('commit')
+    return out
+  } catch (e) {
+    await c.query('rollback').catch(() => {})
+    throw e
+  } finally {
+    c.release()
+  }
+}
 /** Not used; or used by a sign-in that made no account. */
 const FREE = "(used_by is null or used_at<now()-interval '1 minute' and not exists(select 1 from people.accounts where id=used_by))"

@@ -4,6 +4,7 @@
 // session.ts request(). A code nobody listed is logged for the report and never shown as it is; an answer from the store
 // is never called a lost connection.
 import { t } from "../lang";
+import { onlyLook, ownerName, shared } from "./shared";
 const WORDS: Record<string, string> = {
   NO_ANSWER: t("The project store does not answer yet. Check the service that runs it and try again."),
   SLOW_ANSWER: t("The project store has not answered for 30 seconds. The data may be large or the server busy; try again."),
@@ -47,13 +48,24 @@ const WORDS: Record<string, string> = {
   PLAN_CHARACTERS: t("You have as many characters in the workshop as your plan allows. Delete one first."),
   PLAN_FILE: t("The file is larger than your plan allows."),
   PLAN_TODAY: t("You have sent as much today as your account may in a day. Go on tomorrow; what was saved stays."),
+  PROJECT_NOT_FOUND: t("This project is not here, or it is not shared with you any more."),
+  LOOK_ONLY: t("This project is shared with you to look at, so nothing was saved."),
+  OWNER_ONLY: t("Only the owner of this project can do this. Nothing was changed."),
+  LINK_BUSY: t("So much was read through this link today that it rests until tomorrow."),
   NO_STUDIO: t("Open the project in the Studio to see the model."),
+}
+
+/** In a project of somebody else it is their account that is full, and their link that ended. */
+function guestWords(code = ""): string | undefined {
+  const owner = ownerName();
+  if (code === "SIGN_IN" && onlyLook()) return t("The link to this project does not work any more. Ask {owner} for a new one.", { owner });
+  if (["PLAN_STORAGE", "PLAN_CHARACTERS", "PLAN_FILE", "PLAN_TODAY"].includes(code)) return t("Nothing was saved: {owner}’s account has no room for this. Ask {owner} to make some.", { owner });
 }
 
 /** `otherwise`: what to say of an error that is not the store's (a model file that does not read). */
 export function projectErrorWords(error: unknown, otherwise = t("The project store reported an unknown error. Try again; if it stays, see the Console (F12) for details.")): string {
   const e = error as { name?: string; message?: string }
-  if (e.message && Object.hasOwn(WORDS, e.message)) return WORDS[e.message]
+  if (e.message && Object.hasOwn(WORDS, e.message)) return (shared() && guestWords(e.message)) || WORDS[e.message]
   if (e.name === 'QuotaExceededError') return t("The browser has no storage left, so the project's data did not arrive. Delete some site data and try again.")
   console.error('project', error)
   return otherwise

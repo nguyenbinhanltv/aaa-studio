@@ -1,10 +1,11 @@
 // Who asks, on a hosted Studio that knows its people: the pages for signing in and for an account (pages.ts), and the
-// question every other address begins with. Programs without a browser have doors of their own (programs.ts). Nothing here
-// takes an account's id from an address or a body but the owner's page, and that only from the owner.
+// question every other address begins with. Programs without a browser have doors of their own (programs.ts), and so has a
+// project that is shared (sharing.ts). Nothing here takes an account's id from an address or a body but the owner's page, and that only from the owner.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { Account } from '../api/account.ts'
+import type { Home } from '../api/home.ts'
 import type { Person } from '../api/people.ts'
 import type { SignIn } from '../api/signin.ts'
 import type { Code } from '../api/faults.ts'
@@ -13,6 +14,7 @@ import { api } from '../../tools/vite-home'
 import { accountPage, gonePage, peoplePage, privacyPage, signInPage, styles, type Around, type Lang } from './pages'
 import { made, send } from './files'
 import { programDoors } from './programs'
+import { projectIn, sharingDoors, signature, type Visit } from './sharing'
 
 type Step = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
 export interface Doors {
@@ -25,6 +27,10 @@ export interface Doors {
   say(...what: unknown[]): void
 }
 const FORM = 10000
+/** The most that somebody sends who only looks: the names of the pictures they want to see. */
+const QUESTION = 100000
+/** The files of the Studio's own program: named by their content (vite.studio.config.ts). */
+const PROGRAM = /^\/assets\/[^/]+-[\w-]{8}\.[a-z0-9]+$/
 const YEAR = 365 * 24 * 3600
 /** So many bytes at one time; a third of them for one account. */
 const ARRIVING = 900e6
@@ -35,7 +41,8 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   const { auth, people, providers } = sign, premium = sign.premium(home)
   // Loaded while it runs, as everything of the store is (tools/vite-home.ts).
   const load = async <T>(name: string) => (await api(name)) as T
-  const asked = new WeakMap<IncomingMessage, Person>()
+  /** What each call opens; `person`: whoever is signed in. */
+  const asked = new WeakMap<IncomingMessage, Visit & { person?: Person }>()
   const css = made(styles, 'text/css; charset=utf-8')
 
   const headersOf = (req: IncomingMessage) => {
@@ -69,7 +76,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   /** Where to go after signing in: the Studio or a page of this file, whatever a link says. */
   const inside = (to?: string | null) => {
     const at = to && URL.canParse(to, origin) ? new URL(to, origin) : undefined
-    return at?.origin === origin && /^\/(?:studio(?:\/.*)?|account|people|programs|auth\/oauth2\/authorize)$/.test(at.pathname) ? at.pathname + (at.search && '?' + at.searchParams) : '/studio'
+    return at?.origin === origin && /^\/(?:studio(?:\/.*)?|account|people|programs|sharing|join\/[\w-]{22}|auth\/oauth2\/authorize)$/.test(at.pathname) ? at.pathname + (at.search && '?' + at.searchParams) : '/studio'
   }
 
   function around(req: IncomingMessage, res: ServerResponse, url: URL, person?: Person): Around {
@@ -80,7 +87,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       url.searchParams.delete('lang')
     }
     // A link may carry an invitation or an error to the other language, and nothing else it was given.
-    const kept = url.pathname === '/connect' ? url.searchParams : new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to', 'code'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
+    const kept = url.pathname === '/connect' ? url.searchParams : new URLSearchParams([...url.searchParams].filter(([k]) => ['invite', 'error', 'to', 'code', 'project'].includes(k)).map(([k, v]) => [k, k === 'to' ? inside(v) : v]))
     return { lang, here: url.pathname + (kept.size ? '?' + kept : ''), person }
   }
 
@@ -108,6 +115,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
   }
 
   const programs = programDoors({ sign, home, origin, headersOf, page, go, form, arrive })
+  const shares = sharingDoors({ sign, home, origin, page, go, form, refuse })
 
   /** The way to Google or GitHub: the answer of the library names the address, and its cookie remembers this browser. */
   async function leave(res: ServerResponse, answer: Response, more: string[] = []) {
@@ -221,8 +229,8 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
     const url = new URL(req.url ?? '/', origin), path = url.pathname, read = req.method === 'GET' || req.method === 'HEAD'
     if (path === '/people.css' && read) return send(req, res, css, 'public')
     if (await programs.program(req, res, url)) return
-    const OURS = ['/sign-in', '/sign-out', '/privacy', '/account', '/account/export', '/people', '/programs', '/connect']
-    if (OURS.includes(path) && !read) {
+    const OURS = /^\/(?:sign-in|sign-out|privacy|account(?:\/export)?|people|programs|connect|sharing|(?:look|join)\/[^/]*)$/
+    if (OURS.test(path) && !read) {
       // A form of these pages, never one of another site: a browser says where it comes from, and here it must.
       if (req.method !== 'POST') return refuse(res, 'BAD_METHOD')
       if (req.headers.origin !== origin) return refuse(res, 'FORBIDDEN')
@@ -260,7 +268,13 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       const answer = await auth.api.signInSocial({ body: { provider, callbackURL: to, errorCallbackURL: '/sign-in' }, headers: headersOf(req), asResponse: true })
       return leave(res, answer, invite && /^[\w-]{1,64}$/.test(invite) ? [`__Host-studio.invite=${invite}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax`] : [])
     }
+    if (path.startsWith('/look/')) return read ? shares.look(res, url, around(req, res, url, who?.person)) : refuse(res, 'BAD_METHOD')
+    const project = projectIn(url), list = read && /^\/__studio\/(?:projects|registry)$/.test(path)
     if (!who) {
+      // Somebody with a link to look: that project, and the files of the Studio's own program.
+      const open = project ? await shares.guest(req, res, project) : list ? await shares.lists(req) : undefined
+      if (open) return void asked.set(req, open), next()
+      if (PROGRAM.test(path) && read && (await shares.came(req))) return next()
       // A person who follows a link is asked to sign in; a call of the Studio's page is told so.
       const visit = read && (req.headers['sec-fetch-mode'] ? req.headers['sec-fetch-mode'] === 'navigate' : /text\/html/.test(req.headers.accept ?? ''))
       const to = inside(url.pathname + url.search)
@@ -275,29 +289,48 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       if (!read) return refuse(res, 'BAD_METHOD')
       const { takeAway } = await load<typeof import('../api/export.ts')>('export.ts')
       res.writeHead(200, { 'Content-Type': 'application/x-tar', 'Content-Disposition': `attachment; filename="aaa-studio-${new Date().toISOString().slice(0, 10)}.tar"`, 'Cache-Control': 'private, no-store' })
-      return req.method === 'HEAD' ? void res.end() : pipeline(Readable.from(takeAway(home(person.id), { ...person, premium: await premium.grants(person.id) }), { objectMode: false }), res).catch(() => void res.destroy())
+      if (req.method === 'HEAD') return void res.end()
+      const [grants, links, members] = await Promise.all([premium.grants(person.id), sign.sharing.links(person.id), sign.sharing.members(person.id)])
+      return pipeline(Readable.from(takeAway(home(person.id), { ...person, premium: grants, sharing: { links, members } }), { objectMode: false }), res).catch(() => void res.destroy())
     }
+    if (path === '/sharing') return shares.mine(req, res, url, { ...around(req, res, url, person), person })
+    if (path.startsWith('/join/')) return shares.join(req, res, url, { ...around(req, res, url, person), person })
     if (path === '/people') return person.role === 'owner' ? owner(req, res, around(req, res, url, person)) : refuse(res, 'NOT_FOUND')
-    asked.set(req, person)
+    let visit: Visit = { home: home(person.id), payer: person, looks: false }
+    if (project && !(await shares.has(person.id, project))) visit = (await shares.guest(req, res, project, person)) ?? visit
+    else if (project && !read && (await shares.together(person.id, project))) req.headers['x-studio-by'] = encodeURIComponent(signature(person.name, 'The owner')) // or a save says only "Studio"
+    else if (list) {
+      const rows = await shares.listed(req, person), { projects } = visit.home
+      if (rows.length) visit.home = { ...visit.home, projects: async () => [...(await projects()), ...rows] }
+    }
+    asked.set(req, { ...visit, person })
     next()
   }
 
   return {
     enter: ((req, res, next) => void open(req, res, next).catch(next)) as Step,
-    who(req: IncomingMessage) {
-      const person = asked.get(req)
-      if (!person) throw Error('nobody was asked who this is')
-      return person
+    homeOf(req: IncomingMessage): Home {
+      const visit = asked.get(req)
+      if (!visit) throw Error('nobody was asked who this is')
+      return visit.home
+    },
+    /** The account of whoever is signed in. */
+    accountOf(req: IncomingMessage): Account | undefined {
+      const person = asked.get(req)?.person
+      return person && home(person.id)
     },
     body(req: IncomingMessage, res: ServerResponse): Code | undefined {
-      const person = asked.get(req)
-      return person && req.method !== 'GET' && req.method !== 'HEAD' ? arrive(person, req, res) : undefined
+      const visit = asked.get(req)
+      if (!visit || req.method === 'GET' || req.method === 'HEAD') return
+      if (visit.looks) return req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) > QUESTION ? 'LOOK_ONLY' : undefined
+      return arrive(visit.payer!, req, res)
     },
     /** For every account: what its plan does not keep, and what is left of one that was deleted. */
     async night() {
       return people.alone('night', async () => {
         const { tidy } = await load<typeof import('../api/tidy.ts')>('tidy.ts')
         await sign.programs.tidy()
+        await sign.sharing.tidy()
         const sum: Record<string, number> = { 'months for friends': await premium.friends() }
         for (const person of await people.everybody()) {
           if (person.leaving) await erase(person.id)

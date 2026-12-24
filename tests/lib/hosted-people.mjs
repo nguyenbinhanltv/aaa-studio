@@ -1,5 +1,5 @@
 // People on a hosted Studio, for a test: a browser that keeps cookies and goes to Google or GitHub and back (their stand-ins:
-// sign-in.mjs), and Chrome at the real addresses over TLS. tests/hosted-accounts.mjs and tests/hosted-programs.mjs use it.
+// sign-in.mjs), and Chrome at the real addresses over TLS. tests/hosted-accounts.mjs, tests/hosted-programs.mjs and tests/hosted-sharing.mjs use it.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
