@@ -153,7 +153,7 @@ q node tests/independent.mjs "$DIST"
 q node tests/studio-one-shell.mjs "$DIST" # U4.8: a project made in the Studio in the one docked shell, with nothing of Studio Demo
 run node .agents/skills/studio-ui/scripts/check-ui.mjs # no colour outside tokens.css, in CSS or in TypeScript; the glossary's words
 run node tools/test/studio-hooks.mjs --self-test # every hook a test uses is on the hooks page; no test looks for a class
-run node tools/studio/skill-pointers.mjs # every skill has its pointer for Claude Code, with an English description
+run node tools/studio/skill-pointers.mjs # every skill has its pointer for Claude Code, with an English description, and the package in plugins/ the same text
 run node tools/test/deadcode.mjs
 run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnamese text in the code
 run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests, its integration tests (project-server, combat-assets, huyet-hoa for studio-demo)
@@ -170,6 +170,7 @@ q node tests/hosted-payment.mjs # Premium paid through payOS (a stand-in): too l
 q node tests/hosted-sharing.mjs # a project shared there: a link to look, people who edit together, and everybody else at every address; needs Docker
 run node tools/studio/api-doc.mjs # docs/reference/http-api.md says what that table does
 run node tests/mcp.mjs # the MCP server as an agent's program sees it: tools, answers, notes, private models, the API it starts, a clone without packages
+run node tests/connect.mjs # connecting Claude Code and Codex once, and taking it back; the package in plugins/ installs in both
 run node tools/studio/mcp-doc.mjs # docs/reference/mcp-tools.md says what its tools are
 q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a build with a wrong package stops
 run node tests/project-session.mjs # a project's lifecycle and the workspaces its capabilities open

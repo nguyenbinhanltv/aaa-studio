@@ -18,17 +18,29 @@ There are two Studios, each with its own projects. A change in one does not show
 
 ## Connect once
 
-**This computer.** Opened in this repository, Claude Code and Codex find the connection by themselves; allow it when they ask. For every other folder, run one of these from the repository:
+**This computer.** One command, in the folder of this repository (`git clone` and the two `npm ci` of the [README](../../README.md) come first):
 
 ```bash
-claude mcp add --scope user aaa-studio -- node "$PWD/apps/mcp/index.mjs"
+node tools/studio/connect.mjs
 ```
+
+It connects Claude Code and Codex, whichever are here, for every folder. It first asks the Studio one question, to see that it answers, then shows each command before it runs it, and ends with the sentence to say. It uses the programs' own `mcp add` and writes no settings file itself.
+
+| | |
+|---|---|
+| `--try` | Shows what it would write, and writes nothing |
+| `--remove` | Takes back what it added; an entry of another kind stays |
+| `--replace` | Also where something of yours would be lost: another entry named `aaa-studio`, or comments in the list of servers in Codex's settings file, which Codex drops whenever it writes that list. Without it the command stops there and says so |
+
+Opened in this repository, both programs find the connection by themselves as well; allow it when they ask. Claude Code's `mcp list` then warns there that the name is defined in two scopes: both start the same server, and there is nothing to do.
+
+**The server.** A friend needs no repository: https://studio3d.alandev.io.vn/agents (in Vietnamese at `/vi/agents`) has the commands and what to say. They install a small package from this repository, with the connection and a page for the agent on how to use it, and download only its folders. With the repository there is a shorter way:
 
 ```bash
-codex mcp add aaa-studio -- node "$PWD/apps/mcp/index.mjs"
+node tools/studio/connect.mjs --online
 ```
 
-**The server.** The page **Programs and keys** of the site shows both commands with its address. The browser opens, you sign in, and you choose the projects and whether the agent may edit.
+Either way the browser opens, you sign in, and you choose the projects and whether the agent may edit. `--remove` and `--try` work with `--online` too; what you signed in is listed on the site's page **Programs and keys** until you disconnect it there.
 
 Start a new conversation afterwards: a running one does not see a new connection.
 
@@ -64,7 +76,8 @@ Sharing, publishing, approving, deleting for good and paid services stay yours. 
 
 | The agent | Do |
 |---|---|
-| Looks for files or opens a browser, and knows no `studio_start` | It is not connected. `claude mcp list` or `codex mcp list` shows it; connect, then start a new conversation |
+| Looks for files or opens a browser, and knows no `studio_start` | It is not connected. Run `node tools/studio/connect.mjs` again: it says what is there and what is missing. Then start a new conversation |
+| Was connected, and is not any more | The repository was moved or deleted. Run the command in its new place, with `--replace` |
 | Says that the Studio does not run | `npm run dev` in the repository; only pictures and the window need it |
 | Says that it may only look | Switch on **Agents may edit this project** |
 | Shows a picture from the wrong side | Say it with the camera's own name: `full`, `portrait` or `back`. An agent that uses another word gets the usual view, and may not notice |

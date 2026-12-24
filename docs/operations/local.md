@@ -63,7 +63,9 @@ node pipelines/avatar/import-legacy.mjs --project studio-demo c_6omuh0o7 c_qels1
 
 An agent opened in the repository has the Studio's tools at once: `.mcp.json` tells Claude Code and `.codex/config.toml` tells Codex to start the server `aaa-studio`. Both ask you once: Claude Code for the server, Codex whether the folder is trusted. Nothing else has to run; the server starts the API itself. What the tools are: [MCP tools](../reference/mcp-tools.md).
 
-For another program, or from another folder, give it this command, with the full path of the repository in place of `<repository>` (forward slashes on Windows too):
+For every other folder of this computer, run `node tools/studio/connect.mjs` once: it connects Claude Code and Codex with their own `mcp add`, and `--remove` takes that back ([what it does](../studio/ask-an-agent.md#connect-once)). AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS and STUDIO, when they are set as it runs, go into the entry.
+
+For another program, give it this command, with the full path of the repository in place of `<repository>` (forward slashes on Windows too):
 
 ```json
 { "mcpServers": { "aaa-studio": { "command": "node", "args": ["<repository>/apps/mcp/index.mjs"] } } }
