@@ -6,7 +6,7 @@
 //            the examples that go with it. A model its user keeps to themself: its id, and nothing more of it anywhere
 //   window   by the keys alone: J, the words, one press or Ctrl+Enter, the clipboard; words not copied are there the next time; from the
 //            palette; without a clipboard the text to copy by hand; no accessibility fault in either theme; how to connect,
-//            on this computer and on a hosted Studio
+//            on this computer and on a hosted Studio; while agents may only look, one press to the switch
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -294,6 +294,25 @@ try {
     await run(p, 'agent.ask')
     assert.equal(await p.locator(ASK).count(), 0)
     await p.context().close()
+    // ---- agents may only look: one press to the switch, and what was written waits
+    const q = await page('?project=studio-demo&ws=animation&item=hiyuki')
+    await run(q, 'agent.ask')
+    await q.locator('[data-field="ask-words"]').fill('đổi tên này')
+    await q.locator(`${ASK} [data-act="may-edit"]`).click()
+    await closed(q)
+    const may = q.locator('[data-dialog="project"] [data-agents-may]')
+    await may.waitFor()
+    await q.waitForFunction(() => document.activeElement?.matches('[data-agents-may]'))
+    const seen = await may.evaluate((e) => { let box = e.parentElement; while (box.scrollHeight <= box.clientHeight + 2 || !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement; const r = e.getBoundingClientRect(), p = box.getBoundingClientRect(); return r.top >= p.top && r.bottom <= p.bottom })
+    assert.deepEqual([await may.getAttribute('aria-checked'), seen], ['false', true], 'the switch, off and in view')
+    await q.keyboard.press('Space')
+    await q.waitForFunction(() => document.querySelector('[data-agents-may]').getAttribute('aria-checked') === 'true')
+    await q.keyboard.press('Escape')
+    await q.locator('[data-dialog="project"]').waitFor({ state: 'detached' })
+    await run(q, 'agent.ask')
+    assert.equal(await q.locator('[data-field="ask-words"]').inputValue(), 'đổi tên này')
+    await q.waitForTimeout(600)
+    assert.equal(await q.locator(`${ASK} [data-act="may-edit"]`).count(), 0, 'agents may edit, and the window still says they only look')
     say('window: the keys alone, the draft kept, examples, no clipboard, both themes, connecting here and on a hosted Studio')
   }
 

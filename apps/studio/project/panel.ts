@@ -103,7 +103,8 @@ const dated = (ms: number) => when(ms, { dateStyle: 'short', timeStyle: 'short' 
 const size = (bytes: number) => (bytes >= 104858 ? num(bytes / 1048576, { maximumFractionDigits: 1 }) + ' MB' : num(Math.max(1, Math.round(bytes / 1024))) + ' KB')
 
 let isOpen = false
-export async function openProject(inStudio: boolean) {
+/** `goTo`: the part it opens at, with the keyboard on its switch. */
+export async function openProject(inStudio: boolean, goTo?: 'agents') {
   if (isOpen) return
   isOpen = true
   const catalog = await resources().catch((e) => {
@@ -774,6 +775,10 @@ export async function openProject(inStudio: boolean) {
         )
       }),
     )
+    if (goTo !== 'agents' || agentPart.hidden) return
+    goTo = undefined
+    agentPart.scrollIntoView({ block: 'nearest' })
+    letAgents.root.focus()
   }
   async function takeBack(revision: number) {
     if (busy) return

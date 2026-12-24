@@ -14,7 +14,7 @@ import { shared } from "../project/shared";
 import type { StudioState } from "../state";
 import { toast } from "../toast";
 import { button, offWhy, WRAP } from "../ui/button";
-import type { Command } from "../ui/commands";
+import { commands, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { field, textarea } from "../ui/field";
 import { keyText } from "../ui/keymap";
@@ -189,7 +189,14 @@ export function askAgent(o: {
     words.select();
     // Said at once, so that nobody learns it from the agent's refusal. An answer that does not come says nothing.
     void agentWork().then(
-      ({ may, tools }) => tools && may === "look" && notes.append(say(t("Agents only look at this project now. To let them change it, switch on May edit in Assets, under Agents."))),
+      ({ may, tools }) =>
+        tools &&
+        may === "look" &&
+        // To the switch itself; what is written here waits for the next time this opens.
+        notes.append(
+          say(t("Agents only look at this project now. To let them change it, switch on May edit in Assets, under Agents.")),
+          button({ variant: "outline", size: "sm", attrs: { class: "w-auto justify-self-start", data: { act: "may-edit" } }, onClick: () => (w.close(), void commands.run("project.edit", "agents")) }, t("Go to the switch")),
+        ),
       () => {},
     );
     return true;

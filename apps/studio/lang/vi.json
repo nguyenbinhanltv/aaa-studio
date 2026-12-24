@@ -48,6 +48,7 @@
     "Your notes are kept in this browser only, so no agent can read them.": "Ghi chú của bạn chỉ nằm trong trình duyệt này, nên agent không đọc được.",
     "This effect is not saved yet: an agent finds it once you save the project.": "Hiệu ứng này chưa lưu: agent chỉ tìm được khi bạn lưu dự án.",
     "The clip is playing, so the text names no frame. Hold it at a frame first to name one.": "Clip đang chạy nên đoạn này không ghi frame. Muốn ghi, hãy dừng clip ở frame đó trước.",
+    "Go to the switch": "Tới công tắc đó",
     "Agents only look at this project now. To let them change it, switch on May edit in Assets, under Agents.": "Hiện agent chỉ được xem dự án này. Muốn agent sửa, bật Được sửa ở Tài nguyên, phần Agent.",
     "How to connect an agent": "Cách kết nối agent",
     "Copy the command that connects an agent": "Chép lệnh kết nối agent",
