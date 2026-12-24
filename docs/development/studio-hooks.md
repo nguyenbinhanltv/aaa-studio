@@ -195,7 +195,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `avatar-images`, `avatar-image-count`, `avatar-redo`, `avatar-reference`, `avatar-art`, `avatar-ink`, `avatar-mark`, `avatar-note`, `avatar-note-image` | Step Ảnh: the sheet, an image's number of marks and its **Làm lại cả ảnh**, the source beside the open image, the open image, the drawing layer, a mark, its note and the note's image. |
 | `mesh-source`, `mesh-change`, `mesh-turn` | **Nguồn mesh**: what the choice means. Step Kiểm mesh with the user's own files: **Đổi FBX** and **Xoay 90°**, with `data-part`. |
 | `request-route`, `request-skills`, `request-error`, `request-fault`, `notice-text` | The request to the agent: the step it is for, the kinds of free request, why it was refused, the agent's reason when it failed, the notice's line. |
-| `request-now`, `request-head`, `request-stage`, `request-steps`, `request-line` | The request in Tiến trình: the block, its head and state, the steps of the work, the agent's last line. |
+| `request-now`, `request-head`, `request-stage`, `request-steps`, `request-line`, `log-none` | The request in Tiến trình: the block, its head and state, the steps of the work, the agent's last line; the line that stands in for an empty log. |
 | `hiyuki-tools` | The demo project's tools for HIYUKI (`projects/studio-demo/studio/hiyuki/`). |
 
 ## Page state

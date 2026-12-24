@@ -2610,6 +2610,7 @@
     "The agent builds": "Agent tự dựng",
     "The agent builds the meshes from the 8 images with scripts, without Tripo. Slower, and the parts come out separate.": "Agent dựng mesh từ 8 ảnh bằng script, không dùng Tripo. Lâu hơn, các phần tách rời sẵn.",
     "The agent has no job.": "Không có việc nào đang nhờ agent.",
+    "Nothing yet. What you and the agent do here is listed until the page reloads.": "Chưa có gì. Việc bạn và agent làm ở đây được ghi lại cho tới khi tải lại trang.",
     "The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.": "Agent chưa báo gì từ {seenAt}{who}, quá {r} phút. Có thể agent đã dừng: rút lại để nhân vật về như trước, hoặc đóng việc để giữ phần đã làm.",
     "The agent is building the {PART_NAMES} again; this is the old one.": "Agent đang dựng lại {PART_NAMES}; đây là bản cũ.",
     "The agent is getting ready": "Agent đang chuẩn bị",
