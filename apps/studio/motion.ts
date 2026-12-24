@@ -9,6 +9,7 @@ import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button, offWhy } from "./ui/button";
+import { pressed } from "./ui/field";
 import { icon } from "./ui/icons";
 import { busyWhy, job, startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
@@ -332,6 +333,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     line.geometry.setDrawRange(0, s.length);
     prints.geometry.setDrawRange(0, n);
     line.visible = prints.visible = trailOn && s.length > 1;
+    // Lit only while something is drawn; the choice is kept for the next recording.
+    pressed(trailButton, line.visible);
   }
 
   // ---- Drawer ----------------------------------------------------------------
@@ -377,11 +380,11 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     t("Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Travel column): the clips in the list do not hold the game's travel."),
   );
   pane.append(head, drawn, table.root, foot);
-  /** A button in the drawer's head, as a command (Studio v2 L1); `why` says what keeps it from doing anything now. */
-  const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, why?: () => string | undefined) => {
+  /** A button in the drawer's head, as a command (Studio v2 L1); `why` says what keeps it from doing anything now, `plays` that it plays clips on the stage. */
+  const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, why?: () => string | undefined, plays = false) => {
+    const c = { id, title, group: t("Motion"), run: act, ...(why && { enabled: () => !why(), why }) };
     // U1.4: the two that play clips on the stage are exclusive jobs: off while another runs.
-    const c = { id, title, group: t("Motion"), run: act };
-    commands.add(why ? job({ ...c, enabled: () => !why(), why }) : c);
+    commands.add(plays ? job(c) : c);
     const b = button({ variant, size: "sm", cmd: id, attrs: { title } }, icon(pic), text);
     head.append(b);
     return b;
@@ -400,17 +403,25 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     void record(clip.name, task)
       .then((m) => m || task.signal.aborted || toast(t("Cannot measure {c}: the clip did not run for three frames.", { c })))
       .finally(() => (task.end(), (busy = false)));
-  }, noRecord);
+  }, noRecord, true);
   const scanAll = add("motion.scanAll", "play", "outline", t("Scan every clip"), t("Measure every clip of this item, one after another"), () => {
     if (busy) return;
     busy = true;
     void scan().finally(() => (busy = false));
-  }, noScan);
+  }, noScan, true);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
+  /** Why there is no path to draw. */
+  const noTrail = () => (lastSamples.length > 1 ? undefined : (noScan() ?? t("Measure a clip first: there is no path to draw yet")));
+  const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
+    trailOn = !trailOn;
+    trail();
+  }, noTrail);
+  pressed(trailButton, false);
   // They follow the item and the clip on the bar while the tab is on screen.
   const offs = () => {
     offWhy(record1, noRecord());
     offWhy(scanAll, noScan());
+    offWhy(trailButton, noTrail());
     // The empty table asks for a press only where one can measure something, and while no job locks the buttons.
     const none = noScan(),
       say = none ? none + "." : (busyWhy() ?? begin);
@@ -420,13 +431,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     if (host.shown()) offs();
   });
   every(host.shown, offs, 300);
-  const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
-    trailOn = !trailOn;
-    trailButton.setAttribute("aria-pressed", String(trailOn));
-    trail();
-  });
   // Studio v2 L6: at once, with "Hoàn tác" in the message for 8 s (apps/studio/ui/history.ts).
-  trailButton.setAttribute("aria-pressed", "false");
   const clearButton = add("motion.clear", "trash", "ghost", t("Clear"), t("Clear the table"), () => {
     if (!results.length && !lastSamples.length) return;
     const was = { results: results.slice(), samples: lastSamples };
@@ -495,6 +500,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     plot();
     table.set(results);
     clearButton.hidden = !results.length && !lastSamples.length;
+    offs();
   }
   onTheme(plot);
 

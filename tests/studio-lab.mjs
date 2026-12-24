@@ -192,6 +192,18 @@ try {
     say('motion subject', JSON.stringify(subject))
     assert.equal(subject.kind, 'stand', 'HIYUKI is not measured as her stand')
     assert(subject.feet?.length === 2 && subject.clips > 0, 'no feet or clips on HIYUKI: ' + JSON.stringify(subject))
+    // Vết has nothing to draw before a recording: it is off and says so, here and in Ctrl+K. It lit up and drew nothing.
+    const trail = () => page.evaluate(() => {
+      const b = document.querySelector('#studio [data-ui="dock"] [data-cmd="motion.trail"]')
+      window.__studio.palette.open()
+      window.__studio.palette.find(b.textContent.trim())
+      const row = document.querySelector('[data-dialog="palette"] [data-hook="command-item"][data-id="motion.trail"]')
+      const out = { off: b.disabled, why: b.title, lit: b.getAttribute('aria-pressed') === 'true', locked: row?.getAttribute('aria-disabled') === 'true' }
+      window.__studio.palette.close()
+      return out
+    })
+    const noPath = await trail()
+    assert.deepEqual(noPath, { off: true, why: 'Đo một clip trước: chưa có đường đi nào để vẽ', lit: false, locked: true }, 'Vết with no clip measured')
     const CLIPS = ['walk', 'jog']
     const rec = await page.evaluate(async (clips) => {
       const s = window.__studio, out = {}
@@ -209,6 +221,16 @@ try {
       assert(Number.isFinite(m.carry), `carry on ${c}`)
     }
     assert(rec.walk.travel > 10, 'the walk did not travel: ' + rec.walk.travel)
+    // With a recording it can be pressed; the table cleared puts it out, and Hoàn tác lights it again.
+    const path = async (cmd) => {
+      if (cmd) await page.evaluate((c) => window.__studio.commands.run(c), cmd)
+      await wait(400)
+      return trail().then((x) => [x.off, x.lit])
+    }
+    const paths = [await path(), await path('motion.trail'), await path('motion.clear')]
+    await page.click('[data-hook="toast"] button:has-text("Hoàn tác")')
+    paths.push(await path(), await path('motion.trail'))
+    assert.deepEqual(paths, [[false, false], [false, true], [true, false], [false, true], [false, false]], 'Vết with a clip measured, pressed, the table cleared, brought back, pressed again')
     // The table names a clip as the clip list does, not by its code.
     const named = () => page.evaluate(() => [...document.querySelectorAll('#studio [data-table="motion"] tbody tr')].map((r) => r.children[0].firstChild.textContent))
     const listed = await page.evaluate((clips) => clips.map((c) => document.querySelector(`#studio [data-clip="${c}"] span`).textContent), CLIPS)
