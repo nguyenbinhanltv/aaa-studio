@@ -22,7 +22,7 @@ import { takeModel } from './uploads.ts'
 import { notesStore } from './notes.ts'
 import { describeProjects } from './registry.ts'
 import { P, ROUTES, STORE, addressOf, find, type Bytes, type Route, type RouteName } from './routes/index.ts'
-import { openapi } from './routes/openapi.ts'
+import { openapi, parts } from './routes/openapi.ts'
 import { opens } from './routes/route.ts'
 
 // The character workshop's routes (round A2), in apps/api/avatar/studio.mjs: JavaScript, so loaded by URL.
@@ -53,7 +53,7 @@ interface Call<S extends Tx = LocalStore> {
   open(p: string): Promise<void>
 }
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
-type Inside = Exclude<keyof typeof STORE, 'health' | 'index' | 'description' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}`>
+type Inside = Exclude<keyof typeof STORE, 'health' | 'index' | 'description' | 'description.group' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}`>
 
 /** Of the writes that are done once, those that save in steps of their own, or write files. The others and their entry in
  *  "requests" are one transaction, so they are given no more than that. */
@@ -216,8 +216,9 @@ export async function start(s: LocalStore, projects: string[], n = port()) {
       ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD')
       const [open] = find('api', req.method!, url)
       if (open?.name === 'health') return void res.end('{"ready":true}')
-      if (open?.name === 'index') return void res.end(JSON.stringify(await index(s, [...new Set([...sessions.values()].map((x) => x.p))], '/studio-api/v1', join(s.root, 'sessions', '<project>', 'read.key'))))
+      if (open?.name === 'index') return void res.end(JSON.stringify(await index(s, [...new Set([...sessions.values()].map((x) => x.p))], '/studio-api/v1', join(s.root, 'sessions', '<project>', 'read.key'), parts())))
       if (open?.name === 'description') return void res.end(JSON.stringify(openapi()))
+      if (open?.name === 'description.group') return void res.end(JSON.stringify(openapi(undefined, (givenTo(ROUTES[open.name], open.params, new URLSearchParams()) as Given<'description.group'>).group)))
       const page = open && PAGE[open.name]
       if (page) {
         res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')

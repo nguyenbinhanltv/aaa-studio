@@ -1,8 +1,10 @@
 // The API as programs call it: a fixed list of calls to the store's server (apps/api/server.ts) and to the Studio's
 // (tools/vite-*.ts, with the store's server off and then on), each answer compared with the one written down in
 // tests/fixtures/api-calls.json, and each address, answer and error compared with the one table of routes
-// (apps/api/routes). No browser, nothing outside a temporary folder.
+// (apps/api/routes). Then every example of the API's reference is sent as its page prints it (tests/lib/api-examples.mjs).
+// No browser, nothing outside a temporary folder.
 //   node tests/api-calls.mjs
+//   node tests/api-calls.mjs --examples                    only the examples
 //   node tests/api-calls.mjs --root <checkout> --write     write the answers of another checkout's code: what the API
 //                                                          answered before a change that must not be felt
 // The list was written down with the code before the table existed (commit 82c1d9ee), so it says what "answers as before"
@@ -10,6 +12,7 @@
 // on purpose stands below, with the reason.
 import './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
+import { examples } from './lib/api-examples.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -20,6 +23,7 @@ const HERE = path.resolve(import.meta.dirname, '..')
 const flag = (name) => process.argv.includes(name) && process.argv[process.argv.indexOf(name) + 1]
 const ROOT = path.resolve(flag('--root') || HERE)
 const WRITE = process.argv.includes('--write')
+const ONLY_EXAMPLES = process.argv.includes('--examples')
 const FIXTURE = path.join(HERE, 'tests/fixtures/api-calls.json')
 process.chdir(ROOT)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'api-calls-'))
@@ -113,7 +117,7 @@ async function theStore() {
     await call(api.nobody, 'GET', '/app.js')
     await call(api.nobody, 'GET', '/style.css')
     await call(api.nobody, 'GET', '/nothing')
-    for (const at of ['', '/openapi.json']) await newCall(api.nobody, 'GET', '/studio-api/v1' + at)
+    for (const at of ['', '/openapi.json', '/openapi/notes.json', '/openapi/nothing.json']) await newCall(api.nobody, 'GET', '/studio-api/v1' + at)
     await call(api.nobody, 'PUT', '/health')
     await call(api.nobody, 'GET', '/studio-api/v1/projects/alpha/assets')
     await call(api.nobody, 'GET', '/health', { as: 'another site', headers: { Origin: 'http://evil.invalid' } })
@@ -539,6 +543,10 @@ async function studioServer() {
   const scratch = fs.mkdtempSync(path.join(tmp, 'config-'))
   fs.mkdirSync(path.join(scratch, 'dist'))
   fs.writeFileSync(path.join(scratch, 'dist/index.html'), '<!doctype html><title>home</title>')
+  // The models of the project were measured before: measuring them here would take a minute, and write into work/.
+  fs.cpSync(path.join(ROOT, 'projects', P, 'catalog/budgets.json'), path.join(scratch, 'projects', P, 'catalog/budgets.json'))
+  fs.mkdirSync(path.join(scratch, 'work', P), { recursive: true })
+  fs.writeFileSync(path.join(scratch, 'work', P, 'asset-manifest.json'), JSON.stringify({ schema: 'studio-manifest/1', assets: [] }))
   fs.writeFileSync(
     path.join(scratch, 'vite.config.mjs'),
     `import { studioRegistry } from ${tool('project-packages.ts')}
@@ -553,7 +561,7 @@ import { studioWindow } from ${tool('vite-studio-window.ts')}
 const registry = studioRegistry(false)
 // The budgets answer on the development server only; here it is asked like the others.
 const assets = studioAssets()
-export default { logLevel: 'error', root: ${JSON.stringify(ROOT)}, plugins: [projectEditor(registry), projectScope(registry), studioNotes(), studioAvatars(registry), studioVfx(), studioQa(), studioWindow(), { ...assets, apply: undefined, configurePreviewServer: assets.configureServer }] }
+export default { logLevel: 'error', root: ${JSON.stringify(ROOT)}, plugins: [projectEditor(registry), projectScope(registry), studioNotes(), studioAvatars(registry), studioVfx(), studioQa(), studioWindow(), { ...assets, apply: undefined, configResolved: () => assets.configResolved({ root: ${JSON.stringify(scratch)} }), configurePreviewServer: assets.configureServer }] }
 `,
   )
   const server = await preview({ configFile: path.join(scratch, 'vite.config.mjs'), cacheDir: path.join(tmp, 'vite'), build: { outDir: path.join(scratch, 'dist') }, preview: { host: '127.0.0.1', port: 0 } })
@@ -651,6 +659,28 @@ async function theStudio() {
   }
 }
 
+/** Every example of the reference, against stores of their own. */
+async function theExamples() {
+  const { GROUPS, NAMES, ROUTES, isBytes } = await from('apps/api/routes/index.ts')
+  const given = {
+    'model.glb': Buffer.from(glb, 'base64'),
+    'head.fbx': fs.readFileSync(path.join(HERE, 'tests/fixtures/avatar-fbx/assembled-part.fbx')),
+    'wave.vrma': Buffer.from(chooseParts.vrma, 'base64'),
+    'spec.json': Buffer.from('{"frames":60}'),
+    ...Object.fromEntries(['picture', 'front', 'marks', 'screen', 'pose'].map((name) => [name + '.png', Buffer.from(png, 'base64')])),
+  }
+  // "Opens the folder" is asked for, and no window opens: the system's own command is not the one that is found.
+  const bin = path.join(tmp, 'bin'), PATH = process.env.PATH
+  fs.mkdirSync(bin)
+  for (const name of ['open', 'xdg-open']) fs.writeFileSync(path.join(bin, name), '#!/bin/sh\n', { mode: 0o755 })
+  process.env.PATH = bin + path.delimiter + PATH
+  try {
+    return await examples({ root: ROOT, tmp, project: P, from, storeServer, studioServer, change, finish, sample, files: given, GROUPS, NAMES, ROUTES, isBytes })
+  } finally {
+    process.env.PATH = PATH
+  }
+}
+
 function files() {
   const glbOf = (doc) => {
     const json = Buffer.from(JSON.stringify(doc))
@@ -678,10 +708,14 @@ function files() {
 // ---- Run, then write down or compare ------------------------------------------------------------------------------------
 const warn = console.warn
 console.warn = () => {}
+let shown
 try {
-  await theStore()
-  fs.rmSync(process.env.AAA_HOME, { recursive: true, force: true })
-  await theStudio()
+  if (!ONLY_EXAMPLES) {
+    await theStore()
+    fs.rmSync(process.env.AAA_HOME, { recursive: true, force: true })
+    await theStudio()
+  }
+  if (!WRITE) shown = await theExamples()
 } finally {
   console.warn = warn
   process.chdir(HERE)
@@ -706,7 +740,10 @@ function less(now, was) {
   return message === undefined || !('message' in was) ? rest : { ...rest, message: NO_SENTENCE.includes(was.message) ? was.message : message }
 }
 const before = new Map(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).map((c) => [c.name, c]))
-const wrong = []
+const wrong = [...shown.wrong]
+fail('things in the examples of docs/reference/http-api are not so (node tests/api-calls.mjs --examples)')
+console.log(`api-calls: ${shown.ran.size} examples run as their pages print them, and the script of the first page`)
+if (ONLY_EXAMPLES) process.exit(0)
 for (const c of calls.filter((c) => !c.fresh)) {
   const old = before.get(c.name)
   if (!old) {
@@ -725,7 +762,6 @@ fail('answers are not as before')
 
 // ---- The table ----------------------------------------------------------------------------------------------------------
 const { NAMES, ROUTES, errorsOf, find, isBytes } = await from('apps/api/routes/index.ts')
-const seen = new Set()
 /** What the table says of one call, or what is wrong with it. */
 function against(c) {
   const at = c.at.pathname.replace(/\/+$/, '') || '/'
@@ -738,7 +774,6 @@ function against(c) {
     if (server === 'studio' && c.type === 'text/html') return // the page of the Studio, for an address that is nobody's
     if (rows.length !== 1) return `answers, and the table has ${rows.length} rows for it`
     const [row] = rows
-    seen.add(names[0])
     if (![row.status ?? 200, row.or].includes(c.status)) return `the table does not say it may answer ${c.status}`
     if (c.status === 304) return
     if (isBytes(row.answer)) return row.answer.type === c.type || row.answer.type === 'application/octet-stream' ? undefined : `the table says ${row.answer.type}, not ${c.type}`
@@ -754,11 +789,8 @@ for (const c of calls) {
   const what = against(c)
   if (what) wrong.push(`${c.name}: ${what}`)
 }
-// No call here gets an answer from these, and why.
-const UNSEEN = { 'requests.close': 'after its time limit', 'finished.level': 'pipelines/avatar/lod.mjs', 'effects.job.start': 'runs a script', budgets: 'measures every model', 'settings.open': 'opens a window' }
+// Every row got an answer: its example ran.
 for (const name of NAMES) {
-  if (!seen.has(name) && !UNSEEN[name]) wrong.push(`${name}: no call here got an answer from it`)
-  if (seen.has(name) && UNSEEN[name]) wrong.push(`${name}: got an answer; take it off the list of those that do not`)
   const { example, params = {}, query = {}, body, answer } = ROUTES[name]
   const fits = (what, form, value) => {
     const r = form.safeParse(value)

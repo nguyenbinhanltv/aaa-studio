@@ -113,7 +113,7 @@ try {
     const r = ROUTES[n]
     for (const project of r.api.includes('{project}') ? [DEMO, ofAn] : ['-']) {
       const { asset } = n === 'assets.read' ? (await get(`/api/v1/projects/${project}/assets`)).json.items[0] : {}
-      const said = await get(there(r, { project, asset, rev: 1, note: NOTE }))
+      const said = await get(there(r, { project, asset, rev: 1, note: NOTE, group: 'notes' }))
       if (project === ofAn && ['characters.list', 'requests.current', 'motions.list'].includes(n)) { // a project of her own has no workshop
         assert.deepEqual([said.status, said.json.code], [404, 'CAPABILITY_MISSING'], n)
         continue
@@ -133,6 +133,10 @@ try {
   const index = (await get('/api/v1')).json
   assert.deepEqual([index.projects.map((p) => p.id).sort(), index.keys], [[DEMO, ofAn].sort(), SITE + '/programs'])
   assert.deepEqual(Object.entries((await get(index.description)).json.paths).flatMap(([at, how]) => Object.keys(how).map((m) => m.toUpperCase() + ' ' + at)).sort(), remote.map((n) => ROUTES[n].method + ' ' + ROUTES[n].api.replace('/studio-api', '/api')).sort())
+  // One group of it has that group's calls alone; a group with none for programs is not there.
+  const notesOf = (await get('/api/v1/openapi/notes.json')).json
+  assert.deepEqual(Object.entries(notesOf.paths).flatMap(([at, how]) => Object.keys(how).map((m) => m.toUpperCase() + ' ' + at)).sort(), remote.filter((n) => n.startsWith('notes.')).map((n) => ROUTES[n].method + ' ' + ROUTES[n].api.replace('/studio-api', '/api')).sort())
+  assert.deepEqual(await fault(get('/api/v1/openapi/jobs.json')), [404, 'NOT_FOUND'])
   const inDemo = (await get(`/api/v1/projects/${DEMO}/contents`)).json
   assert(inDemo.items.some((i) => i.id === 'tacet') && !inDemo.items.some((i) => i.private), 'an item whose file this account has not')
   assert.deepEqual([(await get(`/api/v1/projects/${DEMO}/settings`)).json].map((s) => [s.note, s.agents, s.inbox]), [['bí mật của An', 'look', { folder: '', files: [] }]])

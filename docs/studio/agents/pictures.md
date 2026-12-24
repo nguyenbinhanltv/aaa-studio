@@ -1,0 +1,37 @@
+# Agents: take a picture
+
+A picture of an item at a frame, and questions to the page itself. The Studio has to run. [Start](../agents.md)
+
+## With the tools
+
+`take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full`, `portrait` (close) or `back` (from behind).
+
+- With no window open to you it uses a hidden browser and shows the project as it was saved last. With [an open window](window.md) it takes the picture there, and the user sees that place too; `hidden` leaves the window alone.
+- A picture of a private model does not come. Give the user the link.
+- An effect only begins at the frame it was placed on: take the picture some frames later.
+
+**Look at the picture before you say how something looks or send it on.**
+
+## Without the tools
+
+Any link gives a picture. `--stage` leaves out the panels and everything that lies over the stage:
+
+```bash
+node tools/studio/look.mjs '?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30' --out work/look.png --stage
+```
+
+What the link can say is on [Look things up](look-up.md#a-link-for-the-user). It is a hidden, silent browser of its own, never the user's window, and it closes itself.
+
+**In a sandbox,** as Codex has one, Chrome closes as it starts. Ask the user to allow this command outside the sandbox. Without that, give the link and say that you have no picture.
+
+## Ask the page something
+
+For what no tool answers, `--run` takes a script that gets the Studio as `studio` and prints what it returns. This one names the commands that have to do with the camera:
+
+```bash
+node tools/studio/look.mjs '?project=studio-demo&ws=animation&item=hiyuki' --run 'return studio.commands.list().filter((c) => c.id.startsWith("camera.")).map((c) => c.id)'
+```
+
+- `studio.commands.list()` names everything the Studio can do, and `studio.commands.run(id, args)` does it.
+- All of `studio` is in the [script interface](../../development/studio-hooks.md#window__studio), a long page: read only that heading.
+- The browser is thrown away afterwards. Never save the project from it.
