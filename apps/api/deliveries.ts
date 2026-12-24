@@ -41,6 +41,8 @@ const sha = (secret: string) => createHash('sha256').update(secret).digest('hex'
 const LIVE = "('open','listed','agreed')"
 /** Until the person has said yes it ends an hour after the last list, and a day after it began. */
 const LONGER = "least(now()+interval '1 hour',made_at+interval '1 day')"
+/** One that was stopped still tells its ticket so for an hour; then the night may take it away. */
+const STOPPED = "least(until,now()+interval '1 hour')"
 const ROWS = `select d.id,d.account,d.program,c.client_id client,d.project,d.name,case when d.state in ${LIVE} and (d.until<=now() or d.consent is null) then 'ended' else d.state end state,
     d.list,d.list_hash listed,d.revision::float8 revision,d.made_at made,d.until
   from people.deliveries d left join people.consents k on k.id=d.consent left join people.clients c on c.client_id=k.client_id`
@@ -66,7 +68,7 @@ export class Deliveries {
     ensure(consent, 'FORBIDDEN')
     const ticket = TICKET + randomBytes(32).toString('base64url')
     const id = await inTurn(this.#pool, account, async (c) => {
-      await c.query(`update people.deliveries set state='ended',list=null,until=least(until,now()) where account=$1 and state in ${LIVE} and (until<=now() or consent is null or (consent=$2 and state<>'agreed'))`, [account, consent])
+      await c.query(`update people.deliveries set state='ended',list=null,until=${STOPPED} where account=$1 and state in ${LIVE} and (until<=now() or consent is null or (consent=$2 and state<>'agreed'))`, [account, consent])
       ensure(!(await c.query(`select 1 from people.deliveries where account=$1 and state in ${LIVE}`, [account])).rowCount, 'DELIVERY_OPEN')
       const { rows } = await c.query("insert into people.deliveries(account,consent,program,project,name,hash,until) values($1,$2,$3,$4,$5,$6,now()+interval '1 hour') returning id", [account, consent, program, newProjectId(), name, sha(ticket)])
       return rows[0].id as string
@@ -97,7 +99,7 @@ export class Deliveries {
   async agree(account: string, id: string, listed: string) {
     return (await this.#rows(`update people.deliveries set state='agreed',until=now()+interval '1 day' where account=$1 and id=$2 and state='listed' and list_hash=$3 and until>now() and consent is not null returning id`, account, id, listed)).length > 0
   }
-  stop = (account: string, id: string) => this.#rows(`update people.deliveries set state='ended',list=null,until=least(until,now()) where account=$1 and id=$2 and state in ${LIVE}`, account, id)
+  stop = (account: string, id: string) => this.#rows(`update people.deliveries set state='ended',list=null,until=${STOPPED} where account=$1 and id=$2 and state in ${LIVE}`, account, id)
   /** For the file of everything an account has. */
   all = (account: string) => this.#rows<{ program: string; name: string; state: State; made: Date }>(ROWS + ' where d.account=$1 order by d.made_at', account).then((rows) => rows.map(({ program, name, state, made }) => ({ program, name, state, made })))
 

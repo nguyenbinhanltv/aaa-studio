@@ -143,7 +143,7 @@ try {
   assert.deepEqual(await fault(door(d).list(big)), [409, 'PLAN_STORAGE'])
   await empty()
   // As many projects as the plan allows: said when it is opened, and again when the last place went in between.
-  const projects = (n) => inHers(n ? `insert into projects(id,name,created) select 'local-0000000'||i||'-0000-4000-8000-000000000000','Nhiều '||i,0 from generate_series(10,${9 + n}) i` : `delete from projects where name like 'Nhiều %'`)
+  const projects = (n) => inHers(n ? `insert into projects(id,created) select 'local-000000'||i||'-0000-4000-8000-000000000000',0 from generate_series(10,${9 + n}) i; insert into editor_projects(project,name) select id,id from projects where id like 'local-000000%'` : `delete from editor_projects where project like 'local-000000%'; delete from projects where id like 'local-000000%'`)
   await projects(PLANS.premium.projects - 1)
   assert.deepEqual(await fault(door(d).list(list)), [409, 'PLAN_PROJECTS'])
   assert.match((await claude.receive({ name: 'Nữa' })).refused, /PLAN_PROJECTS/)
