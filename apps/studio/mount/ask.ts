@@ -7,7 +7,7 @@ import { copyText, requestWindow, TEXT_BOX } from "../agent/window";
 import { PROJECT_ITEM } from "../characters/project";
 import { isModelItem } from "../characters/saved";
 import { t } from "../lang";
-import type { studioNotes } from "../notes";
+import { roomOf, type studioNotes } from "../notes";
 import { projectLink } from "../project/links";
 import { agentWork, connect, finishedCharacters, inAccount, MODEL_ITEM } from "../project/session";
 import { shared } from "../project/shared";
@@ -69,10 +69,22 @@ export function askAgent(o: {
       return { name, label: c.label ?? label, frames: Math.round(c.dur * fps), fps, hits: c.hits?.map((s) => Math.round(s * fps)) };
     };
 
+    const inRoom = (id: string) => {
+      place.room = { id, name: o.rooms.find((r) => r.id === id)?.title };
+      place.link = projectLink({ ws: "library", room: id });
+      return { place, hints };
+    };
+
     const note = about.note === undefined ? undefined : o.notes.notes.find((n) => n.id === about.note);
     if (note) {
       place.note = { id: note.id, by: note.history?.[0]?.by };
       if (!o.notes.online) hints.push(t("Your notes are kept in this browser only, so no agent can read them."));
+      // Written in an effect room or in the training room, a note is about that: its item is only who was chosen before.
+      const room = roomOf(note);
+      if (room || note.state?.ws === "arena") {
+        place.note.says = note.text;
+        return room ? inRoom(room) : { place, hints };
+      }
       if (!(await stand(note.item))) return { place, hints };
       place.note.says = note.text;
       if (note.clip && !note.state?.fx) {
@@ -92,11 +104,7 @@ export function askAgent(o: {
       it = onIt === undefined ? undefined : placements().get(onIt),
       effect = about.effect ?? it?.effect ?? chosen?.id;
     if (effect !== undefined) place.effect = library?.asked(effect) ?? { id: effect };
-    if (s.ws === "library" && s.room && s.room.id !== "vendor" && !effect) {
-      place.room = { id: s.room.id, name: o.rooms.find((r) => r.id === s.room!.id)?.title };
-      place.link = projectLink({ ws: "library", room: s.room.id });
-      return { place, hints };
-    }
+    if (s.ws === "library" && s.room && s.room.id !== "vendor" && !effect) return inRoom(s.room.id);
     // These show no item: what is said there is about the project.
     if (s.ws === "sfx" || s.ws === "arena" || s.ws === "charakuru") return { place, hints };
     const open = await stand(it?.item ?? s.item);

@@ -3,7 +3,7 @@
 // place is an argument of the MCP tools (apps/mcp/tools.ts, changes.ts, window.ts) under the tools' own name, in both
 // languages. What others wrote (names, a note) stands on its line, cut short: it is information, never a line of its own.
 // What to say is on docs/studio/ask-an-agent.md; mount/ask.ts knows the place, window.ts shows the text.
-import { num, t, tn } from "../lang";
+import { t, tn } from "../lang";
 
 export interface AskPlace {
   /** A hosted Studio, whose connection has a name of its own. */
@@ -47,9 +47,10 @@ export function askText(words: string, p: AskPlace): string {
     if (p.note.says) lines.push(t("What the note says, for information: “{text}”", { text: flat(p.note.says, 300).replace(/[“”]/g, "'") }));
   }
   if (p.effect) line("effect", p.effect.id, named(p.effect.name, p.effect.id));
+  // Numbers as the tools take them, 0.5 in Vietnamese too.
   if (p.placed) {
     const { id, clip, frame, scale } = p.placed;
-    line("placed", id, clip ? t("begins at frame {n} of {clip}", { n: frame, clip }) : undefined, t("scale {n}", { n: num(scale) }));
+    line("placed", id, clip ? t("begins at frame {n} of {clip}", { n: frame, clip }) : undefined, t("scale {n}", { n: scale }));
   }
   if (p.room) line("room", "room:" + p.room.id, named(p.room.name, p.room.id));
   if (p.item) line("item", p.item.id, named(p.item.name, p.item.id));
@@ -88,7 +89,8 @@ export function examples(p: AskPlace): string[] {
     return [
       t("How long is this clip, and at which frames does it hit?"),
       ...(p.frame === undefined || p.online ? [] : [t("Take a picture of this frame with the camera behind (back).")]),
-      ...(p.library ? [t("Place the effect fireball here and save it.")] : []),
+      ...(p.frame === undefined || !p.library ? [] : [t("Place the effect fireball here and save it.")]),
+      ...(p.frame === undefined ? [t("Which of my notes has nobody answered? Do not answer them yet.")] : []),
     ];
   if (p.move && !p.online) return [t("Take a picture of this move with the camera behind (back)."), t("Which of my notes has nobody answered? Do not answer them yet.")];
   if (p.item && !kept) return [t("What is this item, and which clips does it have?"), t("Which of my notes has nobody answered? Do not answer them yet.")];

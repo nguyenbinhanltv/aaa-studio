@@ -256,7 +256,7 @@ The camera's bar lies on the picture, bottom right; the transport row under it i
 
 **Copy the request** copies it; paste it into a Claude Code or Codex session. The Studio sends nothing and switches no right on: while agents may only look at the project, the window says where to change that. What you wrote and did not copy is there again the next time. While a clip plays the text names no frame: hold it first. In **SFX library**, **Training room** and **Character workshop** the text is about the project.
 
-Two places have the button for what they show. In the list of **Notes**, a note's **Ask an agent** puts the note in the text: its id, its place and its first words, quoted for information. In **VFX library**, the details of an effect have it for that effect, or for the one placed on the character; an effect that is not saved yet is not known to an agent, and the window says so.
+Two places have the button for what they show. In the list of **Notes**, a note's **Ask an agent** puts the note in the text: its id, its place and its first words, quoted for information. A note written in an effect room is about the room. In **VFX library**, the details of an effect have it for that effect, or for the one placed on the character; an effect that is not saved yet is not known to an agent, and the window says so.
 
 A model you keep to yourself is in the text by its id alone: no name, no clip and no example with a picture.
 
