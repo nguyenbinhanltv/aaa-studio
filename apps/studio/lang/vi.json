@@ -588,7 +588,7 @@
     "opens {place}": "mở {place}",
     "runs “{command}”": "chạy lệnh “{command}”",
     "takes a picture": "chụp ảnh",
-    "measures the frame": "đo khung hình",
+    "measures the frame": "đo frame",
     "looks at this window": "xem cửa sổ này",
     "Undo: {label}": "Hoàn tác: {label}",
     "Undone": "Đã hoàn tác",
