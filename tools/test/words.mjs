@@ -10,6 +10,7 @@
 //   - a count in a Vietnamese text is grouped by a narrow space (1 650 ms), as int() writes it: a dot reads as a decimal;
 //   - decimals have a point there too (2.5 cm), as num() and measure() write them and as they are typed;
 //   - a percent has no space before its sign, in either language (60%);
+//   - a frame of a clip, a video or the picture is "frame" in Vietnamese too, as the transport says it (.agents/skills/studio-ui/references/terms.md);
 //   - the Vietnamese texts left outside vi.json, counted per folder, never grow (tools/test/words.json): a new text goes
 //     through t(). A line ending in `words: name` (a name) or `words: both` (both languages stand there)
 //     is not counted, nor is a page's text marked data-l="vi", data-vi or lang="vi" (projects/studio-demo/landing/).
@@ -23,6 +24,8 @@ const MARKED = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹê�
 // Words that Vietnamese writes with no mark at all: some only when they are the whole text, some anywhere in it.
 const PLAIN = /^(Kho foley|Cam|Cao|Khoanh|Ngang|Quay|Rung|Tia|Vui|Xanh)$/
 const PLAIN_IN = /(?<![\w./#-])(ghi socket|khi|khung|mang|nghe|rung camera|sau|soi|theo|trong|tua|vung|xem|xoay|xong)(?![\w./-])/i
+// Where a frame may be "khung": the hold of a fight's move, a dossier's accent and hero frames, a frame round a picture, names.
+const KHUNG = /về khung|giữ khung|khung đang giữ|khung cần về|khung nào đang giữ|khung (nhấn|chính|xương|va chạm|vẽ|phòng|nhìn)|cỡ khung|một khung ở góc|khung của bước|hợp đồng khung hình/gi
 const LETTER = { test: (text) => MARKED.test(text) || PLAIN.test(text) || PLAIN_IN.test(text) }
 const args = process.argv.slice(2)
 const problems = []
@@ -116,6 +119,7 @@ for (const [block, words] of Object.entries(blocks))
     if (/(?<![\d,.])\d+,\d+(?![\d,])/.test(vietnamese)) fail(`${VI} ${block}: "${vietnamese}" has a decimal comma; use a point`)
     for (const text of [english, vietnamese]) if (/[\d}][ \u00a0\u202f]%/.test(text)) fail(`${VI} ${block}: "${text}" has a space before %`)
     if (/(?<![\w.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.,]*\d|\s?s\b)/.test(vietnamese)) fail(`${VI} ${block}: "${vietnamese}" groups a count with a dot; use U+202F`)
+    if (/\bframes?\b/i.test(english) && /khung/i.test(vietnamese.replace(KHUNG, ''))) fail(`${VI} ${block}: "${vietnamese}" says khung for a frame; write frame`)
     if (!used.has(english)) fail(`${VI} ${block}: nothing uses "${english}"`)
     if (valuesOf(english) !== valuesOf(vietnamese)) fail(`${VI} ${block}: "${english}" and its translation hold other values`)
   }

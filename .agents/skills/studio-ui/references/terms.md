@@ -66,7 +66,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Chiêu | `Move`, `Skill` | Một đòn trong danh sách chiêu (`data-fx`). | Move |
 | Nguồn hiệu ứng | `Effect source` | Thứ các công cụ VFX nhận (U2.2, `apps/studio/vfx/sources.ts`): chiêu trận đấu, đoạn có hiệu ứng (take), nguồn thử. Tua tự do, Mô phỏng lại, chạy bằng trận đấu là ba kiểu tua của nó. | Effect source |
 | Clip | `Animation clip` | Mã clip giữ nguyên, gắn `translate="no"`. | Clip |
-| Frame | `Khung` | "tới 1 frame", "frame đầu". | Frame |
+| Frame | `Khung` | "tới 1 frame", "frame đầu", "168 frame", "frame {n}", của clip, video và hiệu năng. "Khung" chỉ còn ở việc giữ khung (dòng dưới), khung nhấn và khung chính của hồ sơ chiêu, khung quanh một hình, và tên riêng: `tools/test/words.mjs` có danh sách và báo câu khác. | Frame |
 | Mốc | `Marker` | Trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú trên thanh thời gian. | Mark |
 | Đo tất cả | `Measure all` | Lệnh `perf.measureAll`. | Measure all |
 | Dừng | `Stop` | Nút của việc dài (lệnh `task.cancel`). | Stop |

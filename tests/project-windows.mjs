@@ -567,7 +567,7 @@ try {
       await b.evaluate(() => window.__studio.choose('hiyuki'))
       const put = await ask('agent', 'changes', { changes: [{ change: 'placed-effect', effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20 }] })
       assert.equal(put.status, 200, JSON.stringify(put.doc))
-      const putTold = await told(b, /Codex vừa đổi dự án: đặt hiệu ứng Cầu lửa lên HIYUKI: HYK_H1, từ khung 20/)
+      const putTold = await told(b, /Codex vừa đổi dự án: đặt hiệu ứng Cầu lửa lên HIYUKI: HYK_H1, từ frame 20/)
       assert.deepEqual(await onHer(1), [['fireball', 'HYK_H1', 20]])
       await putTold.getByRole('button', { name: 'Hoàn tác' }).click()
       await told(b, 'Đã hoàn tác: gỡ hiệu ứng Cầu lửa khỏi HIYUKI')
@@ -678,7 +678,7 @@ try {
     await library(b)
     await heldAt(b, FRAME + 5)
     const row = b.locator(`#studio [data-hook="placed-list"] [data-placed="${id}"]`)
-    assert.match(await row.innerText(), new RegExp('khung ' + FRAME))
+    assert.match(await row.innerText(), new RegExp('frame ' + FRAME))
     say('another browser shows it from its frame, on its clip')
 
     // A second one there, on every clip, with colours of its own; the first one goes.
