@@ -34,7 +34,7 @@ The Studio is a grid of fixed regions, rounded cards 8 px apart (4 px under 1280
 |---|---|---|
 | Top bar | top, 48 px | in the middle the **search** (Ctrl+K: clips, moves, sounds, effects and every command); on the right **Undo**, **Redo**, the speaker button (`#mute`), the **Volume panel** button, **Panel layout** and **Notes** with the count of unfinished notes; on the left the running task while the bottom panel is closed, and **Open to agents** while an agent may use this window |
 | Rail | left edge, 176 px with names from 1600 px, else 56 px with icons (48 px under 1280 px) | the **Project** button; seven workspaces in three groups, **Create**, **Animate and fight**, **Library**; at the foot **Guide** and **Theme** |
-| Browser | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | at its head the workspace, the item on view where the list below does not name it, and **Copy the link**; under it the workspace's parts: item tree, clip list, move list, VFX rooms… |
+| Browser | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | at its head the workspace, the item on view where the list below does not name it, and **Ask an agent** and **Copy the link**; under it the workspace's parts: item tree, clip list, move list, VFX rooms… |
 | Viewport | in the middle, no smaller than 560 x 360 (560 x 240 beside a bottom panel opened in a low window) | the stage: drag to turn the view, scroll to zoom; from the keyboard, with the picture (F6) or nothing focused, Ctrl+Shift+arrows turn it and Ctrl+↑ ↓ move closer or away |
 | Camera | on the picture, bottom right | camera angle, **Turn**, **Scene**; a floating layer (**Scene**, **Volume panel**, **Panel layout**) closes with Esc, or when Tab or F6 leaves it |
 | Transport row | under the viewport, 40 px; not in **Character workshop** and **SFX library**, and in **VFX library** only while an effect or a room plays | play, frame steps, scrub bar, speed, **Loop**, **In place** |
@@ -151,6 +151,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Shift+Q | Blink by itself: on or off | Character workshop |
 | Shift+U | Play or pause the motion | Character workshop |
 | Shift+M | Add a VRMA motion | Character workshop |
+| A | Ask an agent | Agents |
 <!-- keys:end -->
 
 - **In the item tree** (the whole tree is one **Tab** stop): **↑ ↓** move between rows; **→** opens a collapsed group or goes to the group's first row; **←** collapses the group or goes back to the group name; **Home End** first row, last row; type the first few letters of a name to jump to it (letters typed within one second add up); **Enter** or **Space** selects. **M** still mutes when focus is in the tree.
@@ -247,6 +248,16 @@ The camera's bar lies on the picture, bottom right; the transport row under it i
 6. Notes for items removed from the Studio are under **Item no longer in the Studio**; click **Close the note** to close them.
 7. Closing a note you are writing (Esc, **Cancel**, the X) with text typed or a ring drawn asks first: **Keep writing** or **Discard the note** (discard it). Reloading the page or closing the tab then asks too, in the browser's own words.
 8. Without the project's server the notes stay in this browser: the text in localStorage, the pictures in an IndexedDB of the project (`<project>:vesper_studio_notes_v1:pictures`); pictures an older Studio kept in localStorage move there the first time. **Export notes** writes both into one JSON file.
+
+## Asking an agent
+
+**Ask an agent** (the button beside **Copy the link**, the key **A**, or Ctrl+K) writes a request for Claude Code or Codex about what is on view. Write what it should do, or press an example that fits the place. The box below shows the whole text as it is copied: "Use AAA Studio:" with your words ("AAA Studio online" on a hosted Studio), then the place by the names the agent's tools take: project, item, clip with its length and hits, the frame the timeline is held at, a move, and a short link. So "here" and "this" are enough in your words.
+
+**Copy the request** copies it; paste it into a Claude Code or Codex session. The Studio sends nothing and switches no right on: while agents may only look at the project, the window says where to change that. What you wrote and did not copy is there again the next time. While a clip plays the text names no frame: hold it first. In **SFX library**, **Training room** and **Character workshop** the text is about the project.
+
+A model you keep to yourself is in the text by its id alone: no name, no clip and no example with a picture.
+
+**How to connect an agent**, folded in the window, has the command for each program; a hosted Studio leads to its page **Programs and keys**. What to say is on [Asking an agent to work in the Studio](ask-an-agent.md).
 
 ## Workspace Characters
 

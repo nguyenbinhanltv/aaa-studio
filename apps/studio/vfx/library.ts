@@ -1013,6 +1013,11 @@ export function libraryPanel(ctx: LibraryCtx) {
       /** Choose an effect and show it on the stage (Thử trên sân). */
       view: (id: string) => commands.run("lib.room", id),
       picked: () => picked?.key ?? null,
+      /** What a request for an agent says of an effect, the chosen one by default (apps/studio/mount/ask.ts). */
+      asked(id?: string) {
+        const c = id === undefined ? picked : cardOf(id);
+        return c && "fx" in c ? { id: c.id, name: c.label, places: OK.has(c.id), ...(id === undefined && chosen && { placed: chosen }) } : null;
+      },
       atlas: () => atlas,
       cost: (id: string) => costs.get(id) ?? null,
       sceneOk: () => [...OK],

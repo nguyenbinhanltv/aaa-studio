@@ -51,6 +51,8 @@ function given(text) {
   for (const [, body] of text.matchAll(/\bdialog\(\{((?:(?!\n {0,6}\}\)).)*?)\bclassName:/gs)) for (const [, v] of body.matchAll(/\bname: ["']([a-z][a-z0-9-]*)["']/g)) out['data-dialog'].push(v)
   // A dialog with no class of its own: its name after its title, or after the line under the title.
   for (const [, v] of text.matchAll(/\bdialog\(\{\s*(?:kind: "\w+",\s*)?title: (?:t\("[^"]*"\)|\w+),\s*(?:description: t\("[^"]*"\),\s*)?name: "([a-z][a-z0-9-]*)"/g)) out['data-dialog'].push(v)
+  // The window of a request for an agent (apps/studio/agent/window.ts), with the question before it is thrown away.
+  for (const [, body] of text.matchAll(/\brequestWindow\(\{(.*?)\n {0,6}\}\)/gs)) for (const [, v] of body.matchAll(/\bname: "([a-z][a-z0-9-]*)"/g)) out['data-dialog'].push(v)
   for (const [, v] of text.matchAll(/dataset\.dialog = "([a-z][a-z0-9-]*)"/g)) out['data-dialog'].push(v)
   if (/data: \{ tick: /.test(text)) for (const [, v] of text.matchAll(/\bmark\("([a-z]+)", /g)) out['data-tick'].push(v)
   return out
