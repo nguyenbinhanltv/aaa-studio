@@ -48,7 +48,11 @@ const shown = (entry) => entry.url ?? [entry.command, ...entry.args].join(' ') +
 // ---- The two programs ---------------------------------------------------------------------------------------------------
 // Asked from an empty folder, so that a folder's own connections (.mcp.json, .codex) are not taken for the computer's.
 const nowhere = mkdtempSync(join(tmpdir(), 'aaa-connect-'))
-process.on('exit', () => rmSync(nowhere, { recursive: true, force: true }))
+process.on('exit', () => {
+  try {
+    rmSync(nowhere, { recursive: true, force: true })
+  } catch {} // Windows keeps a folder that a program still stands in; it is empty, and in the temporary folder
+})
 
 /** Where a program is. npm installs a .cmd on Windows, which only cmd.exe starts. */
 function find(name) {
@@ -117,7 +121,7 @@ const PROGRAMS = [
 // ---- One harmless question ----------------------------------------------------------------------------------------------
 /** The first call every agent makes. It looks, and changes nothing. */
 async function askHere() {
-  const child = spawn(want.command, want.args, { cwd: nowhere, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+  const child = spawn(want.command, want.args, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
   let log = ''
   child.stderr.on('data', (d) => (log += d))
   const send = (message) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n')

@@ -9,14 +9,14 @@
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { agentPages } from '../tools/front-page.ts'
 
 process.chdir(resolve(import.meta.dirname, '..'))
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-connect-test-'))
+using tmp = mkdtempDisposableSync(join(realpathSync.native(tmpdir()), 'aaa-connect-test-')) // the store refuses a short name of Windows (RUNNER~1)
 const windows = process.platform === 'win32'
 const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '')
 const json = (file) => JSON.parse(read(file))
@@ -73,7 +73,7 @@ async function here() {
   const [claude, codex] = await it.entries('aaa-studio')
   assert.deepEqual(claude, { type: 'stdio', command: 'node', args: [SERVER], env: store })
   assert.deepEqual([codex.command, codex.args, codex.env], ['node', [SERVER], store])
-  ok(await it.run('claude', ['mcp', 'get', 'aaa-studio']), /Connected/)
+  ok(await it.run('claude', ['mcp', 'get', 'aaa-studio']), /Connected|Not checked/) // it starts no server in a folder nobody trusted yet
   const after = it.settings()
   ok(await it.connect(), /Connected already[\s\S]*Connected already/)
   assert.deepEqual(it.settings(), after)
@@ -149,7 +149,7 @@ async function packaged() {
   assert.deepEqual(claude.plugins.map((p) => [p.name, p.source]), [[json(PLUGIN + '/.claude-plugin/plugin.json').name, './' + PLUGIN]])
 
   // The page of that site: its commands, run on a copy that has only the folders they name.
-  const said = agentPages(read('apps/host/agents.html'), '', site, server.url).map(({ html }) => [...html.matchAll(/<pre[^>]*><code>([^<]+)/g)].flatMap((m) => m[1].split('\n')))
+  const said = agentPages(read('apps/host/agents.html'), '', site, server.url).map(({ html }) => [...html.matchAll(/<pre[^>]*><code>([^<]+)/g)].flatMap((m) => m[1].split(/\r?\n/)))
   assert.deepEqual(said[0], said[1], 'the two languages give other commands')
   assert(said[0].includes(server.url) && !said[0].some((c) => c.includes('mcp add')))
   const it = await computer('package')
