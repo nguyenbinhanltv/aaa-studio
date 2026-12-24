@@ -17,6 +17,7 @@
 // workspace, hidden when not used.
 import { t } from "../lang";
 import "../styles/shell.css";
+import "./fold";
 import { h, tabbables } from "./dom";
 import { button } from "./button";
 import { keyText } from "./keymap";

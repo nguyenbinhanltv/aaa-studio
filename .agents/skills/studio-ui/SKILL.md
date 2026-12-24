@@ -95,6 +95,7 @@ copy its patterns if you need a new one, and add the new one there.
 | A long job | `startTask(label, total)` (`tasks.ts`) | shows progress and a Dừng (`task.cancel`) |
 | Ask or confirm | `dialog` (`dialog.ts`) | focus trapped, Esc closes, returns focus |
 | A hint | `tooltip` (`tooltip.ts`) | never the only place a meaning lives |
+| Something folded away | `h("details", { data: { fold } }, h("summary", …), …)` | `fold.ts` brings what the user opens into sight |
 | Small pieces | `badge`, `kbd`, `card`, `separator`, `skeleton`, `scrollArea`, `progress` (`bits.ts`) | |
 | A resizable split | `splitter` (`splitter.ts`), `resizable.ts` | 8 px a key, `aria-valuenow` |
 

@@ -201,6 +201,12 @@ try {
     // Windows gives a line of the clipboard back with its own end.
     const clipboard = () => p.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'))
     const focused = (is) => p.waitForFunction((is) => document.activeElement?.matches(is), is)
+    // What a fold holds is in sight when it opens, its title too: these stand at the foot of what scrolls, over the buttons.
+    const unfolds = (q, card) => q.waitForFunction((card) => {
+      const at = document.querySelector(card), fold = at.querySelector('[data-fold="connect"]'), foot = at.querySelector('[data-hook="dialog-footer"]')
+      const hit = (e, y) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + 20, r[y] + (y === 'top' ? 4 : -4))) }
+      return fold.open && hit(fold.querySelector('summary'), 'top') && hit(fold.lastElementChild, 'bottom') && !foot.contains(fold)
+    }, card, { timeout: 5000 })
     // ---- the keys alone
     await p.evaluate(() => navigator.clipboard.writeText('trước'))
     await p.keyboard.press('j')
@@ -268,6 +274,7 @@ try {
     assert.equal(await words.inputValue(), 'Nhanh lên. ' + one)
     // ---- how to connect, and no fault in either theme, before the copy and after
     await p.locator(`${ASK} [data-fold="connect"] summary`).click()
+    await unfolds(p, ASK)
     await p.locator(`${ASK} [data-cmd="agent.connect"]`).click()
     await p.waitForFunction(async () => (await navigator.clipboard.readText()) === 'node tools/studio/connect.mjs')
     await p.addScriptTag({ path: AXE })
@@ -320,6 +327,11 @@ try {
     await q.waitForFunction(() => document.activeElement?.matches('[data-agents-may]'))
     const seen = await may.evaluate((e) => { let box = e.parentElement; while (box.scrollHeight <= box.clientHeight + 2 || !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement; const r = e.getBoundingClientRect(), p = box.getBoundingClientRect(); return r.top >= p.top && r.bottom <= p.bottom })
     assert.deepEqual([await may.getAttribute('aria-checked'), seen], ['false', true], 'the switch, off and in view')
+    // By the keys: the fold under the switch, at the foot of the panel.
+    await q.locator('[data-dialog="project"] [data-fold="connect"] summary').focus()
+    await q.keyboard.press('Enter')
+    await unfolds(q, '[data-dialog="project"]')
+    await may.focus()
     await q.keyboard.press('Space')
     await q.waitForFunction(() => document.querySelector('[data-agents-may]').getAttribute('aria-checked') === 'true')
     await q.keyboard.press('Escape')
