@@ -335,10 +335,15 @@ export async function keyboard({ open, outDir, errors }) {
   const kept = { opened: await after('[data-ui="status"] [data-tab="measure"]') }
   await ev(() => window.__studio.commands.run('arena.ground', 'light'))
   await wait(700)
-  // Esc right after it, on another control: the button gives the focus to nothing any more.
+  // Esc right after it, on another control: the button gives the focus to nothing any more. The control is a tab that
+  // shows: the dock's first one is hidden here, and a hidden one takes no focus, so Esc would have nothing to let go of.
   await ev(() => [...document.querySelectorAll('#studio [data-cmd="measure.dark"]')].find((b) => b.checkVisibility()).focus())
   await press('Enter')
-  await ev(() => document.querySelector('#studio [data-ui="dock"] [role="tab"]').focus())
+  assert.equal(await ev(() => {
+    const tab = [...document.querySelectorAll('#studio [data-ui="dock"] [role="tab"]')].find((b) => b.checkVisibility())
+    tab.focus()
+    return document.activeElement === tab
+  }), true, 'no tab of the dock took the focus')
   await press('Escape')
   await wait(700)
   kept.left = await ev(() => document.activeElement.tagName)

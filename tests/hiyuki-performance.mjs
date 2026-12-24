@@ -160,7 +160,8 @@ try{
     check(lines.at(-1).offset>.06&&lines.at(-1).speed===1,'resume')
     // Allure: the group lists six clips; the take starts on its cue, a rewind plays it again from the start,
     // and a pause holds the mouth.
-    check(list.filter(c=>c.group==='Quyến rũ').length===6,'allure group')
+    const charm=list.find(c=>c.name==='allure_secret').group
+    check(list.filter(c=>c.group===charm).length===6,'allure group')
     {
       const cue=words.allure_secret,before=lines.length
       hero.play('allure_secret')
