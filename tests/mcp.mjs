@@ -128,6 +128,29 @@ try {
     const clips = await every('describe_item', { item: item.id }, 'clips')
     assert.deepEqual(clips.map((c) => [c.name, c.fps, c.frames, c.hits]), item.clips.map((c) => [c.name, c.fps, c.frames, c.hits]), item.id)
   }
+  // An item answers with at most 4 KB: many clips are told by their groups first, and each group and page is no heavier.
+  const weigh = async (args) => {
+    const { data } = await a.call('describe_item', args), bytes = Buffer.byteLength(JSON.stringify(data))
+    assert.ok(bytes <= 4096, `describe_item ${JSON.stringify(args)}: ${bytes} bytes`)
+    return data
+  }
+  for (const { id, clips } of shipped.items) {
+    const said = await weigh({ item: id }), groups = Object.keys(said.groups ?? {})
+    assert.deepEqual([said.total, said.clips.length], [clips.length, said.page && clips.length], id)
+    for (const group of groups) for (let page = 1, pages = 1; page <= pages; page++) {
+      const got = await weigh({ item: id, group, page })
+      pages = got.pages
+    }
+    for (let page = 1; page <= said.pages; page++) await weigh({ item: id, page })
+  }
+  const many = await weigh({ item: 'hiyuki' })
+  assert.deepEqual([many.page, Object.values(many.groups).reduce((x, y) => x + y), Object.keys(many).slice(0, 3)], [0, many.total, ['project', 'item', 'groups']])
+  for (const { name } of shipped.items[0].clips) await weigh({ item: 'hiyuki', clip: name })
+  assert.match((await a.call('describe_item', { item: 'hiyuki', group: 'nothing' })).refused, /has no group "nothing"\. Its groups: /)
+  // A clip by what people call it, in either language, where that fits one; else those that fit.
+  for (const said of ['H1', 'h1', 'heavy downward cut', 'bổ trọng kiếm', 'bo trong kiem', 'HYK_H1', 'H1 · Heavy downward cut', 'đòn H1']) assert.equal((await a.get('describe_item', { item: 'hiyuki', clip: said })).clips[0].name, 'HYK_H1', said)
+  assert.match((await a.call('describe_item', { item: 'hiyuki', clip: 'sheathe' })).refused, /^3 clips of hiyuki fit "sheathe": N09 \(N09 · Sheathe\), U11 .*Take the name before the bracket/)
+  assert.match((await a.call('describe_item', { item: 'hiyuki', clip: 'big H1' })).refused, /has no clip "big H1"\. Near it: HYK_H1 \(H1 · Heavy downward cut\)/)
   const strike = await a.get('describe_item', { item: 'tacet', clip: 'Strike_Parry', frame: 30 })
   assert.equal(new URL(strike.open).search, '?project=studio-demo&item=tacet&clip=Strike_Parry&t=1')
   assert.equal((await a.get('find', { words: 'cau lua' })).found[0].id, 'fireball')
@@ -297,11 +320,13 @@ try {
   // T2: an effect at a frame of a clip, found by words and placed in three calls; moved, and undone.
   const fire = (await agent.get('find', { words: 'cau lua', list: 'effects' })).found[0]
   const heavy = (await agent.get('describe_item', { item: 'hiyuki', clip: 'HYK_H1' })).clips[0]
-  const put = await change('place_effect', { effect: fire.id, item: 'hiyuki', clip: heavy.name, frame: 20 })
+  const put = await change('place_effect', { effect: fire.id, item: 'hiyuki', clip: 'H1', frame: 20 })
   assert.equal(new URL(put.open).search, `?project=studio-demo&item=hiyuki&clip=HYK_H1&t=${+(20 / heavy.fps).toFixed(4)}`)
   const placed = put.changes[0].id
   const onHer = { effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20, offset: [0, 0, 0], scale: 1 }
   assert.deepEqual((await settings()).placed, [{ id: placed, ...onHer }])
+  assert.equal((await agent.get('place_effect', { placed, clip: 'A1', try: true })).changes[0].where.clip, 'HYK_A1')
+  assert.match((await agent.call('place_effect', { effect: fire.id, item: 'hiyuki', clip: 'stop', frame: 1 })).refused, /2 clips of hiyuki fit "stop": D12/)
   const moved = await change('place_effect', { placed, place: 'bone', bone: 'spine', scale: 0.5 })
   assert.deepEqual((await settings()).placed, [{ id: placed, ...onHer, anchor: 'socket', bone: 'spine', scale: 0.5 }])
   await change('undo_changes', { revision: moved.revision })

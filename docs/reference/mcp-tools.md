@@ -79,20 +79,20 @@ Answers: `project`, `total`, `page`, `pages`, `found`.
 
 ### describe_item
 
-What an item is, its clips with frame rate, length and the frames blows land on, and a link that opens it in the Studio. Name a clip to get all about that one, with its phases, and a link to a frame of it.
+What an item is, the groups of its clips and how many each has, and a link that opens it in the Studio. With "group" the clips of that group, with their frames a second, length and the frames blows land on; with "clip" all about that one, its phases too, and a link to a frame of it. An item with few clips lists them at once.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `item`, needed | string | Its id, as list_contents or find gives it. A saved model is "model:<id>", a character of the workshop "avatar:<id>". |
-| `clip` | string | The name of one of its clips, such as "idle". |
+| `clip` | string | The name of one of its clips, or what people call it where that fits only one, such as "slash_01" or "level slash". |
 | `frame` | integer | Of the clip, for the link. |
 | `group` | string | Only the clips of groups whose name contains this. |
-| `page` | integer | Long lists come in pages of 100; from 1. |
+| `page` | integer | Of the clips, from 1; without a group, of all of them. |
 | `project` | string | The id of the project; left out, the one studio_start names as "project". |
 
 For example `{"item":"knight","clip":"slash_01"}`.
 
-Answers: `project`, `item`, `moves`, `total`, `page`, `pages`, `groups`, `rates`, `clips`, `open`.
+Answers: `project`, `item`, `groups`, `rates`, `moves`, `total`, `page`, `pages`, `clips`, `open`.
 
 - `item.nameVi`: Its name in Vietnamese, where that differs.
 - `item.kind`: Of an item: character, boss, weapon.
@@ -105,10 +105,12 @@ Answers: `project`, `item`, `moves`, `total`, `page`, `pages`, `groups`, `rates`
 - `item.fixed`: What adjust_effect changes nothing with in this effect; "colors.0" is its first colour.
 - `item.level`: The key of a sound's level; without one the level cannot be changed.
 - `item.scope`: Who may have it: local-test or redistributable.
-- `moves`: Attacks that bring their own effects.
-- `pages`: Ask for the next page while "page" is below this.
-- `groups`: How many clips each group has, on the first page.
+- `groups`: How many clips each group has.
 - `rates`: How many clips play at each number of frames a second.
+- `moves`: Attacks that bring their own effects.
+- `total`: How many clips there are in what was asked for.
+- `page`: 0: too many to list here. Ask with a group, a clip or a page.
+- `pages`: Ask for the next page while "page" is below this.
 - `clips.name`: What a link and a note call it.
 - `clips.hits`: The frames its blows land on.
 - `clips.phases`: What begins at which frame.
@@ -346,7 +348,7 @@ Puts an effect of the library on a character, a boss or a weapon, from a frame o
 |---|---|---|
 | `effect` | string | The id of an effect with "placeable". |
 | `item` | string | The item it stands on, by its id. |
-| `clip` | string or null | The name of the clip it plays on; null, or left out for a new one: every clip of the item. |
+| `clip` | string or null | The name of one of its clips, or what people call it where that fits only one, such as "slash_01" or "level slash". null, or left out for a new one: every clip of the item. |
 | `frame` | integer | The frame of the clip it begins at; left out, the first. |
 | `place` | "bone", "item", "move" or null | "bone": it stays on a bone; "item": where the item stands; "move": along the swings, steps or throws of the move, for an effect with "follows" and without a frame, as the move says when. null or left out: the best place there is, the hand that holds the weapon as a rule. |
 | `bone` | string or null | For "bone". Only the open Studio knows the names; left out, the hand that holds the weapon. |
@@ -453,7 +455,7 @@ Writes a new note on an item, a clip of it or a frame of that. The user sees it 
 |---|---|---|
 | `text`, needed | string | What you want to say, for the user to read. |
 | `item`, needed | string | An id of list_contents. |
-| `clip` | string | The name of a clip of it. |
+| `clip` | string | The name of one of its clips, or what people call it where that fits only one, such as "slash_01" or "level slash". |
 | `frame` | integer | A frame of the clip. |
 | `project` | string | The id of the project; left out, the one studio_start names as "project". |
 
@@ -571,7 +573,7 @@ Shows an item in the user's window, at a frame of a clip or a step of a move, so
 | Takes | Form | Meaning |
 |---|---|---|
 | `item` | string | The id of an item, as list_contents gives it; left out, the one on the stage. |
-| `clip` | string | The name of a clip of the item, as describe_item gives it. It stands still at "frame". |
+| `clip` | string | The name of one of its clips, or what people call it where that fits only one, such as "slash_01" or "level slash". It stands still at "frame". |
 | `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
 | `move` | string | The id of a move with its effects, in place of a clip. |
 | `step` | integer | How far into the move, in steps of 1/60 s. |
@@ -638,7 +640,7 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | Takes | Form | Meaning |
 |---|---|---|
 | `item` | string | The id of an item, as list_contents gives it; left out, the one on the stage. |
-| `clip` | string | The name of a clip of the item, as describe_item gives it. It stands still at "frame". |
+| `clip` | string | The name of one of its clips, or what people call it where that fits only one, such as "slash_01" or "level slash". It stands still at "frame". |
 | `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
 | `move` | string | The id of a move with its effects, in place of a clip. |
 | `step` | integer | How far into the move, in steps of 1/60 s. |
@@ -674,7 +676,7 @@ Measures the stage of the user's window: draw calls, triangles, programs, textur
 | Takes | Form | Meaning |
 |---|---|---|
 | `item` | string | The id of an item, as list_contents gives it; left out, the one on the stage. |
-| `clip` | string | The name of a clip of the item, as describe_item gives it. It stands still at "frame". |
+| `clip` | string | The name of one of its clips, or what people call it where that fits only one, such as "slash_01" or "level slash". It stands still at "frame". |
 | `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
 | `move` | string | The id of a move with its effects, in place of a clip. |
 | `step` | integer | How far into the move, in steps of 1/60 s. |

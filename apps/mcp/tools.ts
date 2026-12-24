@@ -3,6 +3,7 @@
 // something. A hosted Studio serves them too (hosted.ts), so what is said here has to be true in both places.
 import { z } from 'zod'
 import { Told as ApiChange } from '../api/changes.ts'
+import { bare, clipNamed, notOne } from '../api/clip-name.ts'
 import { pages, readPage } from './pages.ts'
 import { Refused, ask, here, reached } from './reach.ts'
 
@@ -109,8 +110,6 @@ function entry(list: List, x: Record<string, unknown>): z.input<typeof Entry> {
 const listed = (c: Contents, list: List) => (c[API[list]] ?? []).map((x) => ({ list, x: x as Record<string, unknown>, e: entry(list, x) }))
 
 // ---- Words --------------------------------------------------------------------------------------------------------
-/** Lower case and without accents, so that "cau lua" finds "Cầu lửa". */
-const bare = (s: unknown) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase()
 /** How well an entry fits all the words: 0 not at all, 3 its id or a name exactly. */
 function fits(words: string, names: unknown[], rest: unknown[]) {
   const all = bare(words).split(/\s+/).filter(Boolean)
@@ -135,7 +134,33 @@ const Shown = z.strictObject({
 /** A clip in a list: short, for an item may have more than a hundred; the rest comes with the clip that is named. */
 const short = ({ name, label, group, fps, frames, seconds, hits }: Clip): z.input<typeof Shown> => ({ name, label, group, fps, frames, seconds, hits })
 const whole = ({ groupVi, phases, ...c }: Clip): z.input<typeof Shown> => ({ ...c, ...(phases && { phases: phases.map((p) => `${p.frame}: ${p.label}`) }) })
-const CLIPS = 150
+/** What an answer about an item may weigh, in bytes: an item with a hundred clips tells its groups first. */
+const HEAVIEST = 4096
+/** The clips in pages of what is left beside the rest. */
+function byWeight(clips: z.input<typeof Shown>[], room: number) {
+  const pages: (typeof clips)[] = [[]]
+  let left = room
+  for (const c of clips) {
+    const weight = Buffer.byteLength(JSON.stringify(c)) + 1
+    if (weight > left && pages.at(-1)!.length) pages.push([]), (left = room)
+    pages.at(-1)!.push(c)
+    left -= weight
+  }
+  return pages
+}
+/** What a tool says of the clip it takes. */
+export const CLIP = 'The name of one of its clips, or what people call it where that fits only one, such as "slash_01" or "level slash".'
+/** The clip that is meant by its name or by what people call it; refused with those that fit when it is not one. */
+export function clipOf<C extends { name: string }>(item: string, clips: C[], said: string) {
+  const r = clipNamed(clips, said)
+  if (!r.clip) throw new Refused(clips.length ? notOne(item, said, r) : `The clips of ${item} are not listed: only the open Studio knows them.`)
+  return r.clip
+}
+/** The same for a tool that hands it on: of an item whose clips are not listed it is handed on as it is said. */
+export async function clipIn(project: string, item: string | undefined, said: string) {
+  const clips = (await ask('contents', project, { query: { only: 'items' } })).items?.find((i) => i.id === item)?.clips
+  return clips?.length ? clipOf(item!, clips, said).name : said
+}
 /** A link that opens the Studio there. */
 const OPENS = 'on the user\'s own computer once the Studio runs (npm run dev), on a hosted Studio where they are signed in'
 export const link = (project: string, at: Record<string, string | undefined> = {}) => `${reached().studio}?${new URLSearchParams(Object.entries({ project, ...at }).filter((e): e is [string, string] => e[1] !== undefined))}`
@@ -269,23 +294,25 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'describe_item',
     title: 'One item and its clips',
-    description: 'What an item is, its clips with frame rate, length and the frames blows land on, and a link that opens it in the Studio. Name a clip to get all about that one, with its phases, and a link to a frame of it.',
+    description: 'What an item is, the groups of its clips and how many each has, and a link that opens it in the Studio. With "group" the clips of that group, with their frames a second, length and the frames blows land on; with "clip" all about that one, its phases too, and a link to a frame of it. An item with few clips lists them at once.',
     input: z.object({
       item: z.string().max(120).describe('Its id, as list_contents or find gives it. A saved model is "model:<id>", a character of the workshop "avatar:<id>".'),
-      clip: z.string().max(120).optional().describe('The name of one of its clips, such as "idle".'),
+      clip: z.string().max(120).optional().describe(CLIP),
       frame: z.number().int().nonnegative().optional().describe('Of the clip, for the link.'),
       group: z.string().max(80).optional().describe('Only the clips of groups whose name contains this.'),
-      page,
+      page: z.number().int().positive().optional().describe('Of the clips, from 1; without a group, of all of them.'),
       project,
     }),
     example: { item: 'knight', clip: 'slash_01' },
     output: z.strictObject({
       project: z.string(),
       item: Entry,
-      moves: z.array(z.strictObject({ id: z.string(), name: z.string(), nameVi: z.string().optional(), fps: z.number(), frames: z.number().int() })).optional().describe('Attacks that bring their own effects.'),
-      ...paged,
-      groups: z.record(z.string(), z.number().int()).optional().describe('How many clips each group has, on the first page.'),
+      groups: z.record(z.string(), z.number().int()).optional().describe('How many clips each group has.'),
       rates: z.record(z.string(), z.number().int()).optional().describe('How many clips play at each number of frames a second.'),
+      moves: z.array(z.strictObject({ id: z.string(), name: z.string(), nameVi: z.string().optional(), fps: z.number(), frames: z.number().int() })).optional().describe('Attacks that bring their own effects.'),
+      total: z.number().int().describe('How many clips there are in what was asked for.'),
+      page: z.number().int().describe('0: too many to list here. Ask with a group, a clip or a page.'),
+      pages: paged.pages,
       clips: z.array(Shown),
       open: z.string().describe(`The link that opens it; ${OPENS}.`),
     }),
@@ -296,23 +323,34 @@ export const TOOLS: Tool[] = [
       if (!found) throw new Refused(`No item "${a.item}" in ${id}. list_contents gives the ids.`)
       const item = found.x as Partial<Item>
       const clips = list === 'items' ? (item.clips ?? []) : []
-      const one = clips.find((c) => c.name === a.clip)
-      if (a.clip && !one) throw new Refused(clips.length ? `${a.item} has no clip "${a.clip}". Call this again without a clip, or find it by a word.` : `The clips of ${a.item} are not listed: only the open Studio knows them.`)
+      const one = a.clip === undefined ? undefined : clipOf(a.item, clips, a.clip)
       if (a.frame !== undefined && !(one && a.frame < one.frames)) throw new Refused(one ? `"${one.name}" has the frames 0 to ${one.frames - 1}.` : 'A frame needs its clip.')
-      const groups: Record<string, number> = {}
-      for (const c of clips) if (c.group) groups[c.group] = (groups[c.group] ?? 0) + 1
-      const { rows, ...n } = cut(one ? [one] : clips.filter((c) => !a.group || bare(c.group).includes(bare(a.group)) || bare(c.groupVi).includes(bare(a.group))), a.page, CLIPS)
-      const rates: Record<string, number> = {}
-      for (const c of clips) rates[c.fps] = (rates[c.fps] ?? 0) + 1
-      return {
-        project: id,
-        item: found.e,
-        ...(item.moves?.length && list === 'items' && !one && { moves: item.moves }),
-        ...n,
-        ...(!one && !a.group && a.page === 1 && clips.length && { groups, rates }),
-        clips: rows.map(one ? whole : short),
-        open: link(id, { item: a.item, clip: one?.name, t: one && a.frame !== undefined ? seconds(a.frame, one.fps) : undefined }),
+      const count = (of: (c: Clip) => unknown) => {
+        const n: Record<string, number> = {}
+        for (const c of clips) if (of(c)) n[String(of(c))] = (n[String(of(c))] ?? 0) + 1
+        return n
       }
+      const groups = count((c) => c.group)
+      const wanted = one ? [one] : clips.filter((c) => !a.group || bare(c.group).includes(bare(a.group)) || bare(c.groupVi).includes(bare(a.group)))
+      if (a.group && !wanted.length) throw new Refused(clips.length ? `${a.item} has no group "${a.group}". Its groups: ${Object.keys(groups).join(', ') || 'none'}.` : `The clips of ${a.item} are not listed: only the open Studio knows them.`)
+      const overview = !one && !a.group && a.page === undefined
+      const about = { project: id, item: found.e }
+      const first = {
+        ...about,
+        ...(overview && clips.length && { ...(Object.keys(groups).length && { groups }), rates: count((c) => c.fps) }),
+        ...(item.moves?.length && list === 'items' && overview && { moves: item.moves }),
+      }
+      const open = link(id, { item: a.item, clip: one?.name, t: one && a.frame !== undefined ? seconds(a.frame, one.fps) : undefined })
+      const rows = wanted.map(one ? whole : short)
+      const paged = (beside: object) => byWeight(rows, HEAVIEST - Buffer.byteLength(JSON.stringify({ ...beside, total: 9999, page: 999, pages: 999, clips: [], open })))
+      // Beside its groups all of them or none.
+      if (overview) {
+        const [all, ...more] = paged(first)
+        return more.length ? { ...first, total: rows.length, page: 0, pages: paged(about).length, clips: [], open } : { ...first, total: rows.length, page: 1, pages: 1, clips: all, open }
+      }
+      const pages = paged(about), page = a.page ?? 1
+      if (page > pages.length) throw new Refused(pages.length === 1 ? 'There is only page 1.' : `There are ${pages.length} pages.`)
+      return { ...about, total: wanted.length, page, pages: pages.length, clips: pages[page - 1] ?? [], open }
     },
   }),
   tool({

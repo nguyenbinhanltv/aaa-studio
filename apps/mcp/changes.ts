@@ -7,7 +7,7 @@ import { STATUS } from '../api/notes.ts'
 import { PLACING, SETTINGS } from '../api/placing.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
 import { ask } from './reach.ts'
-import { Change, Told, chosen, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
+import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
 const test = z.boolean().default(false).describe('true: say what it would do, and change nothing.')
 const Made = {
@@ -87,7 +87,7 @@ export const CHANGING: Tool[] = [
     input: z.object({
       effect: PLACING.effect,
       item: PLACING.item,
-      clip: PLACING.clip,
+      clip: PLACING.clip.describe(CLIP + ' null, or left out for a new one: every clip of the item.'),
       frame: PLACING.frame,
       place: z.enum(['bone', 'item', 'move']).nullable().optional().describe('"bone": it stays on a bone; "item": where the item stands; "move": along the swings, steps or throws of the move, for an effect with "follows" and without a frame, as the move says when. null or left out: the best place there is, the hand that holds the weapon as a rule.'),
       bone: PLACING.bone.describe('For "bone". Only the open Studio knows the names; left out, the hand that holds the weapon.'),
@@ -103,6 +103,11 @@ export const CHANGING: Tool[] = [
     changes: 'sets',
     async run({ project: at, try: only, place, ...c }, by) {
       const anchor = place && ({ bone: 'socket', item: 'pos', move: 'clip' } as const)[place]
+      if (c.clip) {
+        const id = await chosen(at)
+        const there = c.item ?? (c.placed && ((await ask('changes.read', id)).placedEffects[c.placed] as { item?: string } | undefined)?.item)
+        c.clip = await clipIn(id, there || undefined, c.clip)
+      }
       const r = await change({ project: at, try: only }, [{ change: 'placed-effect', ...c, ...(place !== undefined && { anchor }) }], by)
       const on = r.changes[0]?.where
       if (!r.saved || !on || c.remove) return r
@@ -154,7 +159,7 @@ export const CHANGING: Tool[] = [
     input: z.object({
       text: z.string().trim().min(1).max(16000).describe('What you want to say, for the user to read.'),
       item: z.string().max(200).describe('An id of list_contents.'),
-      clip: z.string().max(200).optional().describe('The name of a clip of it.'),
+      clip: z.string().max(200).optional().describe(CLIP),
       frame: z.number().int().nonnegative().optional().describe('A frame of the clip.'),
       project,
     }),
@@ -163,6 +168,7 @@ export const CHANGING: Tool[] = [
     changes: 'adds',
     async run({ project: at, ...body }, by) {
       const id = await chosen(at)
+      if (body.clip) body.clip = await clipIn(id, body.item, body.clip)
       return { project: id, note: told(id, await ask('notes.add', id, { body, by })) }
     },
   }),

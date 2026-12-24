@@ -3,6 +3,7 @@
 // window the user opened to agents; a hidden browser of the agent's own calls it as __studio.agent(), for a picture when no
 // window is open (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
 import type { Clip } from "../../../packages/project-api/scene";
+import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
 import { agentWork } from "../project/session";
 import type { StudioState } from "../state";
@@ -94,7 +95,6 @@ function state(o: AgentHost) {
 
 // ---- Commands -------------------------------------------------------------------------------------------------------
 const MOST = 40;
-const bare = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/g, "d").toLowerCase();
 function choices(id: string) {
   const list = id.startsWith("room.") ? roomChoices(id) : choicesOf(id)?.map((c) => ({ takes: c.args, is: c.label }));
   return list?.length ? { choices: list.slice(0, MOST), more: list.length > MOST ? list.length - MOST : undefined } : {};
@@ -174,6 +174,8 @@ async function run(o: AgentHost, a: Call["args"]) {
 }
 
 // ---- A place --------------------------------------------------------------------------------------------------------
+/** A clip's label in the language not shown; one put together ("S1 · Level slash") is known by its parts. */
+const inOther = (label: string) => otherWords(label) || label.split(" · ").map((p) => otherWords(p) || p).join(" · ");
 /** Workspaces where the stage, and with it a clip, shows. */
 const STAGES = ["character", "animation", "vfx", "library"];
 const PLACE = ["item", "clip", "frame", "move", "step", "workspace", "camera", "ground"] as const;
@@ -210,12 +212,13 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${choicesOf("camera.shot")?.map((c) => c.args).join(", ")}.`);
   }
   if (timed) {
-    const name = clip ?? now.clip!,
-      c = o.clips().find((x) => x.name === name);
-    if (!c) throw new No(`${o.item().id} has no clip "${name}". describe_item lists its clips.`);
+    const said = clip ?? now.clip!,
+      found = clipNamed(o.clips().map((c) => ({ c, name: c.name, label: c.label, labelVi: c.label && inOther(c.label) })), said),
+      c = found.clip?.c;
+    if (!c) throw new No(notOne(o.item().id, said, found));
     const frame = count(a.frame) ?? 0;
-    if (frame > framesOf(c)) throw new No(`The clip "${name}" has the frames 0 to ${framesOf(c)}.`);
-    await go({ clip: name, t: frame / (c.fps ?? 30) });
+    if (frame > framesOf(c)) throw new No(`The clip "${c.name}" has the frames 0 to ${framesOf(c)}.`);
+    await go({ clip: c.name, t: frame / (c.fps ?? 30) });
   }
   if (move) {
     if (!o.moves().some((m) => m.id === move)) throw new No(`${o.item().id} has no move "${move}". Its moves: ${o.moves().map((m) => m.id).join(", ") || "none"}.`);

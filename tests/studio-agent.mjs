@@ -196,6 +196,9 @@ try {
     assert.match(at.open, new RegExp(`clip=${clip.name}`))
     await refused('open', { item: 'nobody' }, /There is no item "nobody"/)
     await refused('open', { clip: 'none' }, /has no clip "none"/)
+    // By what people call it, in either language; of several, those are told.
+    for (const said of ['H1', 'bổ trọng kiếm']) assert.equal((await get('open', { clip: said, frame: 3 })).answer.clip.name, 'HYK_H1')
+    await refused('open', { clip: 'thu kiếm' }, /3 clips of hiyuki fit "thu kiếm": N09/)
     await refused('open', { clip: clip.name, frame: clip.frames + 1 }, new RegExp(`frames 0 to ${clip.frames}`))
     await refused('open', { clip: clip.name, move: 'x' }, /not both/)
     await refused('dance', {}, /"does" is one of/, 400)
@@ -416,6 +419,8 @@ try {
     assert.equal((await good('window_run', { command: 'arena.ground', args: 'dark' })).data.ran, 'arena.ground')
     assert.ok((await good('window_state', { commands: 'camera angle' })).data.commands.length)
     assert.ok((await good('window_cost', {})).data.frame.calls > 0)
+    for (const tool of ['take_picture', 'window_open']) assert.match((await call(tool, { item: 'hiyuki', clip: 'sheathe' })).bad, /3 clips of hiyuki fit "sheathe"/)
+    assert.equal((await good('window_open', { item: 'hiyuki', clip: 'heavy downward cut', frame: 40 })).data.clip.name, 'HYK_H1')
     assert.match((await call('take_picture', { item: 'ta-hoi-yen' })).bad, /keeps this model to themself/)
     await p.close()
     say('T2: placed, saved and seen in two calls, with a window and without')

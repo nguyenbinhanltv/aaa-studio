@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { Refused, ask, reached } from './reach.ts'
-import { chosen, project, privately, tool, type Tool } from './tools.ts'
+import { CLIP, chosen, clipIn, project, privately, tool, type Tool } from './tools.ts'
 
 /** Codex waits a minute for a tool; the server in between gives up after 50 s. */
 const PATIENCE = 55_000
@@ -38,7 +38,15 @@ async function studio(path: string, body?: unknown, patience = PATIENCE) {
   if (!res.ok) throw new Refused(said.error ?? `The Studio answered ${res.status}.`)
   return said
 }
-const inWindow = async (does: string, args: Record<string, unknown>, a: Asked, by: string) => heeded(args, await studio('/call', { does, args, by, window: a.window, project: a.project }))
+async function inWindow(does: string, said: Record<string, unknown>, a: Asked, by: string) {
+  let args = said
+  // A clip by the name people use, in both languages: the window has the words of one.
+  if (typeof said.item === 'string' && typeof said.clip === 'string') {
+    const of = a.project ? [a.project] : [...new Set(((await studio('')) as { window: string; project: string }[]).filter((w) => !a.window || w.window === a.window).map((w) => w.project))]
+    if (of.length === 1) args = { ...said, clip: await clipIn(of[0], said.item, said.clip) }
+  }
+  return heeded(args, await studio('/call', { does, args, by, window: a.window, project: a.project }))
+}
 /** A Studio started before it knew the grounds leaves the word out, and the picture would not be the one asked for. */
 function heeded(args: Record<string, unknown>, r: Said) {
   if (args.ground && (r.answer.window ?? r.answer).ground !== args.ground) throw new Refused(`The Studio that runs is an older one and did not take "ground". Ask the user to start it again (npm run dev), or leave "ground" out.`)
@@ -70,7 +78,7 @@ const window = z.string().max(12).optional().describe('Which window, such as "w1
 const which = z.string().max(64).optional().describe('Only a window with this project; left out, the window that is open to you, whatever its project.')
 const place = {
   item: z.string().max(120).optional().describe('The id of an item, as list_contents gives it; left out, the one on the stage.'),
-  clip: z.string().max(120).optional().describe('The name of a clip of the item, as describe_item gives it. It stands still at "frame".'),
+  clip: z.string().max(120).optional().describe(CLIP + ' It stands still at "frame".'),
   frame: z.number().int().nonnegative().optional().describe('The frame of the clip, at the clip\'s own frames a second; 0 when left out.'),
   move: z.string().max(120).optional().describe('The id of a move with its effects, in place of a clip.'),
   step: z.number().int().nonnegative().optional().describe('How far into the move, in steps of 1/60 s.'),
@@ -202,6 +210,7 @@ export const WINDOW: Tool[] = [
       const mine = privately(await ask('contents', id))
       const KEPT = 'the user keeps this model to themself, so no picture of it leaves this computer. Give the user the link and ask what they see.'
       if (args.item && mine(args.item)) throw new Refused(`No picture: ${KEPT}`)
+      if (own && args.clip) args.clip = await clipIn(id, args.item, args.clip)
       const r = await (own ? hidden('picture', args, id).then((said) => heeded(args, said)) : inWindow('picture', args, { window, project: id }, by))
       const kept = mine(r.answer.item.id)
       return {
