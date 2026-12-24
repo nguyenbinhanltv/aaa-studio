@@ -369,6 +369,8 @@ try {
   /** The Studio of somebody with a link, and of somebody who edits; then the pages. */
   async function inPages() {
     await inChrome({ site: SITE, at, google: 'cuc', pictures: process.argv[2], to: () => port }, async ({ page, context, look, wrong }) => {
+      /** The page goes first: a Studio left open still loads models, and without cookies the server refuses it every one. */
+      const leave = async () => (await page.goto('about:blank'), await context.clearCookies())
       const picture = (name) => process.argv[2] && page.screenshot({ path: join(process.argv[2], name + '.png') })
       const ready = () => page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 }).then(() => page.evaluate(() => window.__studio.ready))
       const toast = (words) => page.locator('[data-ui="toasts"] > *').filter({ hasText: words }).first().waitFor()
@@ -385,7 +387,7 @@ try {
       await picture('studio-look')
       assert.deepEqual(wrong.splice(0), [])
 
-      await context.clearCookies()
+      await leave()
       await context.addCookies(cookiesOf(binh, SITE))
       await page.goto(SITE + '/studio')
       await page.locator('[data-about]').filter({ hasText: 'Của An <b>, bạn được sửa' }).waitFor()
@@ -404,7 +406,7 @@ try {
       assert.deepEqual(wrong.splice(0), [])
 
       // The owner's own Studio: the way to the page, and whose save it was.
-      await context.clearCookies()
+      await leave()
       await context.addCookies(cookiesOf(an, SITE))
       await page.goto(`${SITE}/studio?project=${P}`)
       await ready()
@@ -415,14 +417,14 @@ try {
       await picture('studio-owner')
       await page.goto(`${SITE}/sharing?project=${P}`)
       await look('sharing')
-      await context.clearCookies()
+      await leave()
       await context.addCookies(cookiesOf(cuc, SITE))
       await an.form('/sharing', { do: 'remove', id: idIn(await sharing(an), 'Người 1') })
       await page.goto(SITE + (await invite('Cúc')))
       await look('join')
       await page.goto(SITE + '/look/' + 'x'.repeat(22))
       await look('over')
-      assert(wrong.splice(0).every((w) => /^404 \/look\//.test(w)))
+      assert.deepEqual(wrong.splice(0).filter((w) => !/^404 \/look\//.test(w)), [])
       await an.form('/sharing', { do: 'remove', id: idIn(await sharing(an), 'Cúc') })
     })
   }

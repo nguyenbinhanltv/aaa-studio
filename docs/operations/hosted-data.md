@@ -48,7 +48,7 @@ Before: the pull request with these files is on `main`, and `multipathd` is off 
 2. In Argo CD press Sync on `cnpg-operator`, and when it is green on `cnpg-backup-plugin`, then on `studio-data`. Two pods of `studio-data` wait for the next step, and the first backup fails, because it starts before there are keys.
 3. Make the keys: `sh k8s/data/secrets.sh`. It prints none of them.
 4. Tell the alarm where to go: make a bot with Telegram's `@BotFather`, write to it once, and run `sh k8s/data/secrets.sh alarm`. It asks for the bot's token and the number of the chat.
-5. Look: `kubectl --context alandev -n aaa-studio get cluster,backup`. The cluster is "in healthy state". The next backup is the one of the night, at half past one, or one made now with `kubectl --context alandev create -f k8s/data-restore/backup.yaml`; it is good when it says `completed`.
+5. Look: `kubectl --context alandev -n aaa-studio get clusters.postgresql.cnpg.io,backups.postgresql.cnpg.io`. With the short name `backup` kubectl shows Longhorn's own, of which there are none. The cluster is "in healthy state". The next backup is the one of the night, at half past one, or one made now with `kubectl --context alandev create -f k8s/data-restore/backup.yaml`; it is good when it says `completed`.
 6. See one alarm arrive: scale `kube-state-metrics` to 0 for ten minutes, wait for "Prometheus gets no answer from longhorn", and scale it back.
 7. [Practise the three restores](#bringing-something-back) before anything of value is in there.
 
@@ -60,7 +60,7 @@ Before: the pull request with these files is on `main`, and `multipathd` is off 
 | LonghornDiskUnknown | No figures of that disk for 30 minutes | Look at `kube-state-metrics`; an update of Longhorn may have changed its records |
 | SystemDiskFilling | A disk of the node itself is over 75 % | Remove old images and logs; at 85 % Kubernetes begins to throw pods out |
 | VolumeFilling | One of our volumes is over 80 % | Raise its size in the file. It can grow, never shrink |
-| NoBaseBackup | No good base backup for 26 hours | `kubectl -n aaa-studio get backup` says why |
+| NoBaseBackup | No good base backup for 26 hours | `kubectl -n aaa-studio get backups.postgresql.cnpg.io` says why |
 | NoCopyOutside | From the day the copy on R2 is turned on: none has worked for 26 hours | `kubectl -n aaa-studio logs job/<the newest mirror-…>` says why |
 | WalNotArchived | PostgreSQL cannot send its log to SeaweedFS for 10 minutes or more | Is SeaweedFS there? When the log's volume is full, after about two days, the database stops |
 | DoesNotAnswer | A part gives Prometheus no answer for 10 minutes | Look at that pod |
