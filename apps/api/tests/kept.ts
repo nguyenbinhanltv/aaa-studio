@@ -2,6 +2,8 @@
 // sets: the server's, PostgreSQL and a bucket, a new account for every folder a test names. The answers are the same.
 import { createHash } from 'node:crypto'
 import { after } from 'node:test'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { ensure, objectOf, type Store } from '../db.ts'
 import { LocalStore } from '../local.ts'
 import { verifyStore } from '../backup.ts'
@@ -25,4 +27,15 @@ export async function whole(s: Store) {
   for (const b of await s.all('select * from blobs')) ensure((await s.bytes(b.project, b.hash)).length === b.bytes, 'BAD_BYTES')
   for (const { id } of await s.all('select id from projects'))
     for (const f of await s.files.list(`projects/${id}/objects`)) ensure(f.name === objectOf(id, f.name.split('/').at(-1)!), 'BAD_PATH')
+}
+/** How much more the buffers of this program hold while the work runs, at most, in MB. What nobody holds any more is cleared
+ *  away before each look: how much of that lies about for a while is the computer's affair. */
+export async function growth(work: () => Promise<unknown>) {
+  setFlagsFromString('--expose-gc')
+  // Twice: the buffers that the first one finds are given back by the time the second one ends.
+  const gc = runInNewContext('gc'), held = () => (gc(), gc(), process.memoryUsage().arrayBuffers), before = held()
+  let most = before
+  const look = setInterval(() => (most = Math.max(most, held())), 50)
+  await work().finally(() => clearInterval(look))
+  return (most - before) / 1e6
 }

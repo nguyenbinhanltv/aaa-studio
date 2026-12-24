@@ -12,17 +12,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { hash, type Store } from '../db.ts'
 import { LocalStore } from '../local.ts'
 import { avatarIndex } from '../avatars.ts'
-import { open, servers } from './kept.ts'
+import { growth, open, servers } from './kept.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
-const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }] = await Promise.all(
-  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'pipelines/avatar/register-images.mjs', 'tests/lib/avatar-sample.mjs', 'packages/avatar/sample-vrm.mjs', 'tests/lib/kit-zip.mjs'].map(load),
+const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }, { moveStep }] = await Promise.all(
+  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'pipelines/avatar/register-images.mjs', 'tests/lib/avatar-sample.mjs', 'packages/avatar/sample-vrm.mjs', 'tests/lib/kit-zip.mjs', 'apps/api/avatar/requests/store.mjs'].map(load),
 )
 const spec = JSON.parse(readFileSync(join(root, 'tests/fixtures/avatar-workflow.json'), 'utf8'))
 const P = 'p-one'
@@ -184,16 +182,6 @@ test('a character from its picture to a finished VRM, by every kind of request, 
   await w.sound()
 })
 
-/** How much more the buffers of this program hold while the work runs, at most, in MB. */
-async function growth(work: () => Promise<unknown>) {
-  setFlagsFromString('--expose-gc')
-  runInNewContext('gc')()
-  const before = process.memoryUsage().arrayBuffers
-  let most = before
-  const look = setInterval(() => (most = Math.max(most, process.memoryUsage().arrayBuffers)), 2)
-  await work().finally(() => clearInterval(look))
-  return (most - before) / 1e6
-}
 // A temporary folder of its own: other tests that run now have theirs.
 const own = mkdtempDisposableSync(join(tmpdir(), 'aaa-workshop-test-'))
 process.env.TMPDIR = process.env.TEMP = own.path
@@ -210,7 +198,7 @@ test('a .charakit is unpacked a piece at a time, and one that is not what it say
   let made: Awaited<ReturnType<typeof send>> | undefined
   const more = await growth(async () => (made = await send(kit)))
   assert.equal(made?.status, 201, String(made?.bytes))
-  assert.ok(more < 70, `${more.toFixed(0)} MB more for files of 200`)
+  assert.ok(more < 25, `${more.toFixed(0)} MB more for files of 200`)
   assert.deepEqual([...(await w.at(made.json.id).stats(large.map((_, i) => `documents/${i}.bin`))).values()].map((f) => f.size), large.map((f) => f.data.length))
   await w.get('DELETE', '/' + made.json.id)
 
@@ -233,7 +221,7 @@ test('a .charakit is unpacked a piece at a time, and one that is not what it say
     let r: Awaited<ReturnType<typeof send>> | undefined
     const more = await growth(async () => (r = await send(bytes)))
     assert.equal(r?.json?.error?.code, code, what + ': ' + r?.bytes)
-    assert.ok(more < 60, `${what}: ${more.toFixed(0)} MB more`)
+    assert.ok(more < 25, `${what}: ${more.toFixed(0)} MB more`)
     assert.deepEqual([await w.shelf.ids(), await kept()], [[], files], what)
   }
   // A file that the character does not name is not unpacked. One content under two names is one file.
@@ -268,7 +256,7 @@ test('a large picture and a large motion go by way of the disk; a server opens n
     let status = 0
     const more = await growth(async () => (status = await pour(method, path, first)))
     assert.ok(status < 300, `${path}: ${status}`)
-    assert.ok(more < SIZE / 2, `${path}: ${more.toFixed(0)} MB more for ${SIZE}`)
+    assert.ok(more < SIZE / 3, `${path}: ${more.toFixed(0)} MB more for ${SIZE}`)
   }
   const whole = (first: Buffer) => hash(Buffer.concat([first, ...Array(SIZE - 1).fill(rest)]))
   assert.equal((await w.get('GET', '/' + id)).thumb.kind, 'video')
@@ -282,6 +270,16 @@ test('a large picture and a large motion go by way of the disk; a server opens n
 
   await w.get('PATCH', `/${id}/early`, { features: 'x' })
   for (const [method, path, body] of [['PUT', `/${id}/early/model/head`, new Uint8Array(10)], ['PATCH', `/${id}/early`, { turn: 'head' }]] as const) await w.no(servers ? 'hosted' : 'bad_stage', method, path, body)
+
+  // A mesh that cannot be given again there stays: another source would take it away. Without one the source is free.
+  const source = async (meshSource: string) => (await w.get('PATCH', `/${id}/early`, { meshSource })).candidates
+  await moveStep(w.at(id), 'images')
+  await source('file')
+  await early.updateCharacter(w.at(id), sample.models)
+  if (servers) await w.no('hosted', 'PATCH', `/${id}/early`, { meshSource: 'agent' })
+  const { meshSource, candidates } = await w.get('GET', `/${id}/early`)
+  assert.deepEqual([meshSource, !!candidates.head, !!candidates.body], ['file', true, true])
+  if (!servers) assert.equal(await source('agent'), null)
 })
 
 test('a request goes from stage to stage as the kit has it, and no other way', async () => {

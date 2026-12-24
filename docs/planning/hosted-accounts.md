@@ -270,7 +270,7 @@ Cloudflare's free plan stops a request at 100 MB, so a single file stays under 9
 
 The character engine is written once above a *shelf*, one project's characters, and there are two kinds of shelf: folders, as the kit has them, and rows with files in the bucket. The engine's rules, the `.charakit` format and the kit's test data are the same on both, and an exported character still opens in the kit ([what H4 built](#what-h4-built)).
 
-What an agent does with Blender still runs on the person's own computer, in a folder. The server never runs a script of a user.
+What an agent does with Blender still runs on the person's own computer, in a folder. The server never runs a script of a user. It opens no FBX either, because a small one can take a thousand times its size in memory: giving a mesh file, turning it, and choosing another source for a character that has meshes are refused there with the code `hosted`, and the page says to use the Studio on one's own computer.
 
 ## Accounts and sign-in
 
@@ -399,7 +399,7 @@ The store a second time, for the server. The hosted server can run on it since H
 | | Where |
 |---|---|
 | **Rows in PostgreSQL.** A `ServerStore` is one account's. Every transaction sets the account, and the database keeps the rows of others out of it | `apps/api/postgres.ts`, the tables in `apps/api/postgres/001-tables.sql` |
-| **Files in a bucket.** S3 with signed requests. The server checks each file against its SHA-256, and one kept by its content is written once (`If-None-Match`) | `apps/api/bucket.ts` |
+| **Files in a bucket.** S3 with signed requests. The server checks each file against its SHA-256, and one kept by its content is written once (`If-None-Match`). A file on the disk is sent from there with `http.request`: Node's `fetch` keeps all it has sent in memory until the answer | `apps/api/bucket.ts` |
 | **One SQL.** The rules above are the same lines for both databases; what only SQLite understood was written in another way | `apps/api/*.ts` |
 | **"Something was saved".** The database tells it when a save's transaction ends, to every server that listens; after a lost line the server reads what it missed | `apps/api/saves.ts` |
 | **Models as files.** `POST .../models` takes the raw file by way of the temporary folder, and the save names it by its SHA-256. The base64 form stays for programs | `apps/api/uploads.ts` |
