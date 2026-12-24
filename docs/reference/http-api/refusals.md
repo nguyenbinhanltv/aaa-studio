@@ -109,7 +109,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `RIGHTS_STALE` | 409 | The rights were written for another file than the one the model has now. | Read the document again and look at the new file first. |
 | `SEND_ACCOUNT` | 409 | This ticket is not for the account this computer sends to. Nothing was sent. | If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery. |
 | `SEND_BUSY` | 409 | Another project is on its way. | Wait until it is there, or let the user stop it on the page "Programs and keys". |
-| `SEND_SHIPPED` | 409 | This project comes with both Studios. Sending changes into it is not possible yet. | Send a project the user made in the Studio. |
+| `SEND_SHIPPED` | 409 | This project comes with both Studios, so it cannot become a new one online. Nothing was sent. | Call receive_project of the Studio online with the id of this project as "project", and give the ticket of that. |
 | `SEND_TICKET` | 422 | This is no ticket of receive_project. | Call receive_project of the Studio online, and give the ticket as it is. |
 | `SEND_UNSAVED` | 409 | This project was never saved, so there is nothing to send. | Open it in the Studio and save it once. |
 | `SITE_OLDER` | 409 | The Studio online is older than this one. Nothing was sent. | It has to be updated first. |
