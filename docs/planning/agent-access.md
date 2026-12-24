@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md). [AX8 to AX12](#next-one-sentence-is-enough) are proposed and wait for the user's approval.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md). [AX8 to AX12](#next-one-sentence-is-enough) were approved on 2026-12-24, with their three proposals.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -181,11 +181,11 @@ Said as a person says them, in Vietnamese and in English, from an empty folder, 
 9. Undo what you just changed.
 10. Share this project with my friend. (It says that this is the user's, and how.)
 
-### To be decided by the user
+### Decided by the user (2026-12-24)
 
-1. **Which Studio does "Use AAA Studio" mean?** Proposed: this computer; the server only when the user says "online". It is the complete one, and nothing leaves the computer but what the agent's own program sends.
-2. **Where does the package for friends come from?** Proposed: this repository, which is public already. Both programs can fetch only the package's folders, so nobody downloads the 190 MB. A repository of its own would have to be kept in step.
-3. **May the site show `/agents` to everybody?** Proposed: yes. It holds how to connect and what to say, which a friend's agent can read from one address. It names no project and no person, and connecting still needs an account.
+1. **"Use AAA Studio" means this computer;** the server only when the user says "online". It is the complete one, and nothing leaves the computer but what the agent's own program sends.
+2. **The package for friends comes from this repository,** which is public already. Both programs can fetch only the package's folders, so nobody downloads the 190 MB. A repository of its own would have to be kept in step.
+3. **The site shows `/agents` to everybody.** It holds how to connect and what to say, which a friend's agent can read from one address. It names no project and no person, and connecting still needs an account.
 
 ### Left out
 
