@@ -133,6 +133,9 @@ try {
   report.freshness.toast = told
   assert(told.text.includes('cổ tay gập quá') && told.button === 'Xem', 'the fixed message: ' + JSON.stringify(told))
   assert(await page.isVisible(`${PANE} [data-note="${A}"] [data-hook="note-reply"]`), 'the answer does not show')
+  // Its four buttons take a second row where they do not fit beside each other; none breaks its words.
+  const broken = await ev((sel) => [...document.querySelectorAll(sel)].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((k) => Math.round(k.top))).size !== 1 }).map((e) => e.textContent), `${PANE} [data-note="${A}"] [data-hook="note-actions"] button`)
+  assert.deepEqual([await page.locator(`${PANE} [data-note="${A}"] [data-hook="note-actions"] button`).count(), broken], [4, []], 'buttons of a fixed note with their words on two lines')
   assert(report.freshness.fixedMs < 5000, `a fix showed after ${report.freshness.fixedMs} ms`)
 
   t0 = Date.now()

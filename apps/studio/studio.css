@@ -257,10 +257,12 @@ html.studio-shell:not(.studio-practice) #notice {
 }
 #studio .st-notecard-act {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 #studio .st-notecard-act button {
   width: auto;
+  white-space: nowrap;
   min-height: var(--st-control-sm);
   padding: 0 10px;
   border: 1px solid var(--st-border-strong);
