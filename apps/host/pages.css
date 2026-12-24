@@ -51,5 +51,6 @@ code { font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: a
 fieldset { width: 100%; margin: 8px 0; padding: 0; border: 0; }
 legend { margin-bottom: 8px; padding: 0; }
 .some { margin-left: 32px; }
+pre { margin: 0 0 12px; padding: 12px; border-radius: 8px; background: var(--secondary); white-space: pre-wrap; }
 .link code { display: block; padding: 12px; border-radius: 8px; background: var(--secondary); overflow-wrap: anywhere; user-select: all; }
 @media (max-width: 480px) { dl > div { grid-template-columns: 1fr; } h1 { font-size: 30px; } }

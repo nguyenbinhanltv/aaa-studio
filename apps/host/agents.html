@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" data-l="en" content="Connect Claude Code, Codex or another agent to AAA Studio in a minute, then ask for what you want in one sentence.">
+    <meta name="description" data-l="vi" content="Kết nối Claude Code, Codex hoặc agent khác với AAA Studio trong một phút, rồi nhờ việc bằng một câu.">
+    <title data-l="en">Connect an agent to AAA Studio: Claude Code and Codex</title>
+    <title data-l="vi">Kết nối agent với AAA Studio: Claude Code và Codex</title>
+    <!-- The page for agents and for the people who ask them (docs/planning/agent-access.md, AX8). Both languages stand here;
+         tools/front-page.ts makes a page of each, with the site's address in it: English at /agents, Vietnamese at
+         /vi/agents. It names no project and no person, and needs no script.
+         data-for: the package of plugins/ connects to one site, and only that site shows it; another gives its own address. -->
+    <!-- look -->
+  </head>
+  <body>
+    <header>
+      <a class="brand" data-l="en" href="/">AAA Studio</a><a class="brand" data-l="vi" href="/vi">AAA Studio</a>
+      <nav><a data-l="en" href="/vi/agents" hreflang="vi" lang="vi">Tiếng Việt</a><a data-l="vi" href="/agents" hreflang="en" lang="en">English</a></nav>
+    </header>
+    <main>
+      <h1 data-l="en">Connect an agent to AAA Studio</h1>
+      <h1 data-l="vi">Kết nối agent với AAA Studio</h1>
+      <p data-l="en">AAA Studio is an editor for game characters, motion, effects and sound. Connect your agent once, then ask for what you want in one sentence. It works in your projects on this site through its own tools (MCP).</p>
+      <p data-l="vi">AAA Studio là công cụ làm nhân vật game, chuyển động, hiệu ứng và âm thanh. Bạn kết nối agent một lần, sau đó chỉ cần nhờ bằng một câu. Agent làm việc trong các dự án của bạn trên trang này bằng công cụ riêng của Studio (MCP).</p>
+      <p data-l="en">You need an account here, and the Studio is open by invitation for now.</p>
+      <p data-l="vi">Bạn cần có tài khoản ở đây. Hiện Studio chỉ mở cho người được mời.</p>
+
+      <section>
+        <h2 data-l="en">Connect</h2>
+        <h2 data-l="vi">Kết nối</h2>
+        <h3>Claude Code</h3>
+        <pre tabindex="0" data-for="package"><code>claude plugin marketplace add nguyenbinhanltv/aaa-studio --sparse .claude-plugin plugins/aaa-studio-online
+claude plugin install aaa-studio-online@aaa-studio</code></pre>
+        <pre tabindex="0" data-for="address"><code>claude mcp add --scope user --transport http aaa-studio-online {{site}}/mcp</code></pre>
+        <p data-l="en">Then type <code>/mcp</code> in Claude Code, choose <code>aaa-studio-online</code> and sign in.</p>
+        <p data-l="vi">Sau đó gõ <code>/mcp</code> trong Claude Code, chọn <code>aaa-studio-online</code> rồi đăng nhập.</p>
+        <h3>Codex</h3>
+        <pre tabindex="0" data-for="package"><code>codex plugin marketplace add nguyenbinhanltv/aaa-studio --sparse .agents/plugins --sparse plugins/aaa-studio-online
+codex plugin add aaa-studio-online@aaa-studio
+codex mcp login aaa-studio-online</code></pre>
+        <pre tabindex="0" data-for="address"><code>codex mcp add aaa-studio-online --url {{site}}/mcp</code></pre>
+        <h3 data-l="en">Another program</h3>
+        <h3 data-l="vi">Chương trình khác</h3>
+        <p data-l="en">Give it this address, as a remote MCP server (streamable HTTP). It signs in through your browser (OAuth); there is no key to copy.</p>
+        <p data-l="vi">Đưa cho chương trình địa chỉ này, dạng máy chủ MCP từ xa (streamable HTTP). Chương trình đăng nhập qua trình duyệt của bạn (OAuth), không có khóa nào phải chép.</p>
+        <pre tabindex="0"><code>{{site}}/mcp</code></pre>
+        <p data-l="en">Your browser opens this site. There you choose the projects the agent sees and whether it may change them; changing needs Premium. Start a new conversation afterwards: a running one does not see a new connection.</p>
+        <p data-l="vi">Trình duyệt sẽ mở trang này để bạn chọn dự án mà agent được thấy và cho phép sửa hay không. Muốn cho sửa thì tài khoản cần có Premium. Xong thì mở một cuộc trò chuyện mới, vì cuộc đang chạy không thấy kết nối mới.</p>
+      </section>
+
+      <section>
+        <h2 data-l="en">What to say</h2>
+        <h2 data-l="vi">Nói gì với agent</h2>
+        <ul>
+          <li data-l="en">Use AAA Studio online: which characters are there, and what can they do?</li>
+          <li data-l="vi">Dùng AAA Studio online: có những nhân vật nào, mỗi nhân vật làm được gì?</li>
+          <li data-l="en">Use AAA Studio online: how long is this move, and at which frame does it hit?</li>
+          <li data-l="vi">Dùng AAA Studio online: đòn này dài bao lâu, chém trúng ở khung nào?</li>
+          <li data-l="en">Use AAA Studio online: put a fireball on my character from frame 20 of the move and save it.</li>
+          <li data-l="vi">Dùng AAA Studio online: đặt quả cầu lửa lên nhân vật của tôi từ khung 20 của đòn rồi lưu.</li>
+          <li data-l="en">Use AAA Studio online: which of my notes has nobody answered? Do not answer them yet.</li>
+          <li data-l="vi">Dùng AAA Studio online: ghi chú nào của tôi chưa ai trả lời? Đừng trả lời vội.</li>
+          <li data-l="en">Undo what you just changed.</li>
+          <li data-l="vi">Hoàn tác thay đổi vừa rồi.</li>
+        </ul>
+        <p data-l="en">Add “change nothing” when you only ask, or “try it first and tell me” to hear what a change would do before it is saved.</p>
+        <p data-l="vi">Thêm “đừng sửa gì” khi bạn chỉ hỏi, hoặc “thử trước rồi nói tôi nghe” để biết thay đổi sẽ ra sao trước khi lưu.</p>
+      </section>
+
+      <section>
+        <h2 data-l="en">What an agent may do</h2>
+        <h2 data-l="vi">Agent được làm gì</h2>
+        <ul>
+          <li data-l="en">It looks from the start and changes nothing until you allow it, project by project: in the Studio, panel Assets, part Agents, choose May edit. Each change is listed there with Undo.</li>
+          <li data-l="vi">Lúc đầu agent chỉ xem, chưa sửa gì cho tới khi bạn cho phép với từng dự án: trong Studio, bảng Tài nguyên, phần Agent, chọn Được sửa. Mỗi thay đổi đều được ghi ở đó kèm nút Hoàn tác.</li>
+          <li data-l="en">On this site it gives you links instead of pictures.</li>
+          <li data-l="vi">Trên trang này agent đưa đường dẫn thay cho ảnh.</li>
+          <li data-l="en">Sharing, publishing, deleting for good and payments stay yours.</li>
+          <li data-l="vi">Chia sẻ, phát hành, xóa hẳn và thanh toán vẫn là việc của bạn.</li>
+          <li data-l="en">You disconnect it on your page <a href="/programs">Programs and keys</a>.</li>
+          <li data-l="vi">Bạn ngắt kết nối ở trang <a href="/programs">Chương trình và khóa</a>.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 data-l="en">On your own computer</h2>
+        <h2 data-l="vi">Trên máy của bạn</h2>
+        <p data-l="en">A copy of the Studio on your computer has more tools: pictures, your open window, models from files. No account is needed. Install it as the end of the <a href="/">front page</a> says, then run this in its folder and say “Use AAA Studio: …”, without “online”.</p>
+        <p data-l="vi">Bản Studio chạy trên máy bạn có nhiều công cụ hơn: chụp ảnh, làm việc trong cửa sổ bạn đang mở, thêm model từ file. Không cần tài khoản. Bạn cài theo hướng dẫn ở cuối <a href="/vi">trang đầu</a>, chạy lệnh này trong thư mục của Studio, rồi nói “Dùng AAA Studio: …”, không có chữ “online”.</p>
+        <pre tabindex="0"><code>node tools/studio/connect.mjs</code></pre>
+      </section>
+
+      <section>
+        <h2 data-l="en">If you are the agent</h2>
+        <h2 data-l="vi">Nếu bạn là agent</h2>
+        <p data-l="en">Run the commands above only when your user wants to be connected; the sign-in and the choice of projects are theirs. In the new conversation begin with <code>studio_start</code>. It says what is there, whether you may change it, and which page explains the work. “Use AAA Studio” means the user's own computer when both are connected, and this site when they say “online”.</p>
+        <p data-l="vi">Chỉ chạy các lệnh trên khi người dùng muốn kết nối. Việc đăng nhập và chọn dự án là của họ. Trong cuộc trò chuyện mới, hãy bắt đầu bằng <code>studio_start</code>: công cụ này cho biết có những gì, bạn được sửa hay không, và trang nào hướng dẫn cách làm. Khi cả hai cùng được kết nối, “Dùng AAA Studio” là Studio trên máy của người dùng, còn có chữ “online” là trang này.</p>
+      </section>
+    </main>
+  </body>
+</html>
