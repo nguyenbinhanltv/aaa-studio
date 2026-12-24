@@ -1,0 +1,24 @@
+# Agents: when something says no
+
+A refusal is a sentence that says what to do. These need more than the sentence. [Start](../agents.md)
+
+| Answer | Meaning and what to do |
+|---|---|
+| `look: nothing answers` | The Studio is not running. Start `npm run dev` or set `STUDIO` |
+| `PROJECT_NOT_FOUND` | No such project here. `studio_start` lists them |
+| The user lets agents only look | Tell the user what you want to change and where the switch is: panel **Assets**, **Agents**, **May edit**. Then stop until they answer |
+| Something was changed again since | The user or another agent changed it after you. Look at it as it is now, and ask before you change it again |
+| `No window of the Studio is open to agents` | Tell the user where the switch is ([the window](window.md)), and go on without it: a picture needs none |
+| `The user stopped you, or closed this window to agents` | Stop. Say what is done and what is not, and wait for the user |
+| Packages are missing | Ask the user to run `npm --prefix apps ci --ignore-scripts` in the repository and to start your program again |
+| `PROJECT_NOT_OPEN_IN_API` (503) | The separate API holds the store without this project. Ask the user to restart it |
+| Chrome closes as it starts | A sandbox. See [pictures](pictures.md#without-the-tools) |
+
+On a server:
+
+| Answer | Meaning and what to do |
+|---|---|
+| `KEY_REFUSED`, `TOKEN_REFUSED` (401) | The person removed you, or the key ended. Ask them to connect you again |
+| `CALLS_USED_UP`, `TOO_FAST` (429) | The day's or the minute's calls are used up. Say so, and go on after the time it names |
+
+Every code of the API is on [its own page](../../reference/http-api/refusals.md).
