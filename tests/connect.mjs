@@ -1,0 +1,179 @@
+// Connecting an agent once (docs/studio/ask-an-agent.md): the command tools/studio/connect.mjs and the package in plugins/, with
+// the Claude Code and the Codex of this computer. Every run has settings, a home and a store of its own; nobody signs in.
+//   node tests/connect.mjs
+//   here      this computer's Studio: written, found again, and the settings byte for byte as before when it is taken back
+//   others    another entry of the name, and comments that Codex would drop, stay until --replace; --remove leaves them too
+//   online    a site that asks for a sign-in is connected and taken back; one that does not answer is not
+//   lacks     without the packages of apps/, or without a program, it says so and writes nothing
+//   package   one name and one address in every file; what /agents says installs it from only the folders named there
+import './lib/tmp.mjs'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { agentPages } from '../tools/front-page.ts'
+
+process.chdir(resolve(import.meta.dirname, '..'))
+using tmp = mkdtempDisposableSync(join(realpathSync.native(tmpdir()), 'aaa-connect-test-')) // the store refuses a short name of Windows (RUNNER~1)
+const windows = process.platform === 'win32'
+const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '')
+const json = (file) => JSON.parse(read(file))
+const at = (name) => process.env.PATH.split(delimiter).some((dir) => (windows ? ['.exe', '.cmd'] : ['']).some((end) => existsSync(join(dir, name + end))))
+const has = { claude: at('claude'), codex: at('codex') }
+if (!has.claude || !has.codex) {
+  console.log(`connect: not tried, this computer has ${has.claude ? 'no Codex' : has.codex ? 'no Claude Code' : 'neither Claude Code nor Codex'}`)
+  process.exit(0)
+}
+const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(AAA_|CLAUDE|CODEX|ANTHROPIC|STUDIO)/.test(k)))
+const SERVER = resolve('apps/mcp/index.mjs').replaceAll('\\', '/')
+const OTHER = '[mcp_servers.other]\ncommand = "node"\nargs = ["other.mjs"]\n\n[projects."/somewhere"]\ntrust_level = "trusted"\n'
+
+/** A computer of its own: settings with something in them, and what a program or the command does there. */
+let port = 14401
+async function computer(name, toml = '# mine\nmodel = "x" # small\n\n' + OTHER) {
+  const dir = join(tmp.path, name)
+  for (const d of ['claude', 'codex', 'empty', 'home']) mkdirSync(join(dir, d), { recursive: true })
+  const files = { claude: join(dir, 'claude', '.claude.json'), codex: join(dir, 'codex', 'config.toml') }
+  const env = { ...clean, HOME: join(dir, 'home'), USERPROFILE: join(dir, 'home'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), CODEX_HOME: join(dir, 'codex'), DISABLE_AUTOUPDATER: '1', AAA_HOME: join(dir, 'store'), AAA_PORT: String(port++) }
+  const run = (file, args, more = {}) =>
+    new Promise((done) => execFile(file, args, { cwd: join(dir, 'empty'), env: { ...env, ...more }, shell: windows && file !== process.execPath, timeout: 120_000 }, (e, out, err) => done({ code: e ? (e.code ?? 1) : 0, out, said: out + err })))
+  const it = {
+    dir, env, run,
+    connect: (...args) => run(process.execPath, [resolve('tools/studio/connect.mjs'), ...args]),
+    settings: () => [read(files.claude), read(files.codex)],
+    entries: async (name) => {
+      const codex = await run('codex', ['mcp', 'get', name, '--json'])
+      return [json(files.claude).mcpServers?.[name], codex.code ? undefined : JSON.parse(codex.out).transport]
+    },
+  }
+  writeFileSync(files.codex, toml)
+  // Claude Code writes its own first lines on its first run.
+  assert.equal((await run('claude', ['mcp', 'add', '--scope', 'user', 'other', '--', 'node', 'other.mjs'])).code, 0)
+  return it
+}
+const ok = (r, ...words) => {
+  assert.equal(r.code, 0, r.said)
+  for (const w of words) assert.match(r.said, w)
+}
+/** It left something to the user, and nothing else happened. */
+const refused = async (it, before, r, ...words) => {
+  assert.equal(r.code, 1, r.said)
+  for (const w of words) assert.match(r.said, w)
+  assert.deepEqual(it.settings(), before)
+}
+
+async function here() {
+  const it = await computer('here'), before = it.settings()
+  ok(await it.connect('--try'), /Studio Demo/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /)
+  assert.deepEqual(it.settings(), before, '--try wrote something')
+  ok(await it.connect(), /Use AAA Studio: /, /two scopes/)
+  const store = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT }
+  const [claude, codex] = await it.entries('aaa-studio')
+  assert.deepEqual(claude, { type: 'stdio', command: 'node', args: [SERVER], env: store })
+  assert.deepEqual([codex.command, codex.args, codex.env], ['node', [SERVER], store])
+  ok(await it.run('claude', ['mcp', 'get', 'aaa-studio']), /Connected|Not checked/) // it starts no server in a folder nobody trusted yet
+  const after = it.settings()
+  ok(await it.connect(), /Connected already[\s\S]*Connected already/)
+  assert.deepEqual(it.settings(), after)
+  ok(await it.connect('--remove'), /Taken back[\s\S]*Taken back/)
+  assert.deepEqual(it.settings(), before, 'the settings are not as they were')
+  ok(await it.connect('--remove'), /Nothing to take back[\s\S]*Nothing to take back/)
+}
+
+async function others() {
+  const it = await computer('others')
+  for (const p of [['claude', ['mcp', 'add', '--scope', 'user', 'aaa-studio', '-e', 'KEY=hidden', '--', 'node', 'theirs.mjs']], ['codex', ['mcp', 'add', 'aaa-studio', '--env', 'KEY=hidden', '--', 'node', 'theirs.mjs']]]) ok(await it.run(...p))
+  const before = it.settings()
+  const no = await it.connect()
+  await refused(it, before, no, /another "aaa-studio" already: node theirs\.mjs \(KEY\)[\s\S]*another "aaa-studio"/)
+  assert.doesNotMatch(no.said, /hidden|Now start/)
+  await refused(it, before, await it.connect('--remove'), /Left as it is[\s\S]*Left as it is/)
+  ok(await it.connect('--replace'))
+  assert.deepEqual((await it.entries('aaa-studio')).map((e) => e.args), [[SERVER], [SERVER]])
+}
+async function comments() {
+  const it = await computer('comments', '# mine\nmodel = "a # b"\n\n# servers\n' + OTHER.replace('"node"', '"node" # why'))
+  const [, codex] = it.settings()
+  const r = await it.connect()
+  assert.equal(r.code, 1)
+  assert.match(r.said, /config\.toml has some in line 4, 6\./)
+  assert.equal(it.settings()[1], codex)
+  ok(await it.connect('--replace'), /Connected already[\s\S]*Connected, in every folder/)
+}
+
+async function online() {
+  const site = createServer((req, res) => res.writeHead(req.url === '/mcp' ? 401 : 404).end())
+  await new Promise((r) => site.listen(0, '127.0.0.1', r))
+  try {
+    const it = await computer('online'), before = it.settings(), address = 'http://127.0.0.1:' + site.address().port
+    ok(await it.connect('--site', address), /asks who you are/, /claude mcp login aaa-studio-online/, /codex mcp login aaa-studio-online/, /Use AAA Studio online: /)
+    assert.deepEqual((await it.entries('aaa-studio-online')).map((e) => e.url), [address + '/mcp', address + '/mcp'])
+    ok(await it.connect('--site', address, '--remove'), /Programs and keys/)
+    assert.deepEqual(it.settings(), before)
+    await refused(it, before, await it.connect('--site', 'http://127.0.0.1:9'), /Nothing was written, because it does not answer/)
+    await refused(it, before, await it.connect('--site', 'studio.example'), /--site takes an address/)
+    await refused(it, before, await it.connect('--nothing'), /Unknown option[\s\S]*--online/)
+  } finally {
+    site.close()
+  }
+}
+
+async function lacks() {
+  const it = await computer('lacks'), before = it.settings()
+  // A clone whose packages nobody installed.
+  for (const f of ['tools/studio/connect.mjs', 'plugins/aaa-studio-online/.mcp.json', 'apps/mcp/index.mjs']) cpSync(f, join(it.dir, 'clone', f))
+  const clone = join(it.dir, 'clone/tools/studio/connect.mjs')
+  await refused(it, before, await it.run(process.execPath, [clone]), /Nothing was written[\s\S]*npm --prefix apps ci --ignore-scripts/)
+  // Nobody there but Node; then Codex alone.
+  if (windows) return
+  const bin = join(it.dir, 'bin')
+  mkdirSync(bin)
+  symlinkSync(process.execPath, join(bin, 'node'))
+  const alone = (...args) => it.run(process.execPath, [resolve('tools/studio/connect.mjs'), ...args], { PATH: bin })
+  await refused(it, before, await alone(), /Neither Claude Code nor Codex/)
+  symlinkSync((await it.run('which', ['codex'])).said.trim(), join(bin, 'codex'))
+  ok(await alone(), /no "claude" on the PATH[\s\S]*Connected, in every folder/)
+  assert.equal(it.settings()[0], before[0])
+}
+
+async function packaged() {
+  const PLUGIN = 'plugins/aaa-studio-online'
+  const [[name, server]] = Object.entries(json(PLUGIN + '/.mcp.json').mcpServers)
+  const site = 'https://' + /- host: (\S+)/.exec(read('k8s/ingress.yaml'))[1]
+  assert.deepEqual([name, server.url, json(PLUGIN + '/.claude-plugin/plugin.json').homepage], ['aaa-studio-online', site + '/mcp', site + '/agents'])
+  assert(read('.agents/skills/use-aaa-studio/SKILL.md').includes(site + '/agents'))
+  const [claude, codex] = ['.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json'].map(json)
+  assert.deepEqual([claude.name, claude.plugins.map((p) => [p.name, p.source])], [codex.name, codex.plugins.map((p) => [p.name, p.source.path])])
+  assert.deepEqual(claude.plugins.map((p) => [p.name, p.source]), [[json(PLUGIN + '/.claude-plugin/plugin.json').name, './' + PLUGIN]])
+
+  // The page of that site: its commands, run on a copy that has only the folders they name.
+  const said = agentPages(read('apps/host/agents.html'), '', site, server.url).map(({ html }) => [...html.matchAll(/<pre[^>]*><code>([^<]+)/g)].flatMap((m) => m[1].split(/\r?\n/)))
+  assert.deepEqual(said[0], said[1], 'the two languages give other commands')
+  assert(said[0].includes(server.url) && !said[0].some((c) => c.includes('mcp add')))
+  const it = await computer('package')
+  const words = (c) => c.split(' ')
+  await Promise.all(['claude', 'codex'].map(async (program) => {
+    const [add, install] = said[0].filter((c) => c.startsWith(program + ' plugin')).map(words)
+    const copy = join(it.dir, program + '-copy')
+    for (const folder of add.slice(add.indexOf('--sparse')).filter((w) => w !== '--sparse')) cpSync(folder, join(copy, folder), { recursive: true })
+    ok(await it.run(program, [...add.slice(1, add.indexOf('--sparse') - 1), copy]))
+    ok(await it.run(program, install.slice(1)))
+    if (program === 'claude') {
+      ok(await it.run('claude', ['plugin', 'validate', copy]))
+      ok(await it.run('claude', ['plugin', 'validate', join(copy, PLUGIN)]))
+      ok(await it.run('claude', ['plugin', 'details', name]), /Skills \(1\)\s+use-aaa-studio/, /MCP servers \(1\)\s+aaa-studio-online/)
+    } else {
+      const root = /Installed plugin root: (.+)/.exec((await it.run('codex', install.slice(1))).said)[1].trim()
+      assert.equal(read(join(root, 'skills/use-aaa-studio/SKILL.md')), read('.agents/skills/use-aaa-studio/SKILL.md'))
+      ok(await it.run('codex', ['mcp', 'get', name, '--json']), new RegExp(server.url))
+    }
+  }))
+}
+
+const parts = { here, others, comments, online, lacks, packaged }
+const wrong = (await Promise.allSettled(Object.values(parts).map((part) => part()))).flatMap((r, i) => (r.status === 'rejected' ? [[Object.keys(parts)[i], r.reason]] : []))
+for (const [part, why] of wrong) console.error(`connect: ${part}:`, why)
+console.log(`connect: ${Object.keys(parts).length} parts with Claude Code and Codex, ${wrong.length} wrong`)
+process.exitCode = wrong.length ? 1 : 0

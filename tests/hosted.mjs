@@ -211,6 +211,18 @@ async function serve() {
     const file = await ask(open, p)
     assert.deepEqual([file.status, file.headers['cache-control']], [200, 'public, max-age=31536000, immutable'], p)
   }
+  // The page for agents, made the same way: this site's own address, not the one of the package in plugins/.
+  for (const [p, other, lang, title] of [['/agents', '/vi/agents', 'en', 'Connect an agent'], ['/vi/agents', '/agents', 'vi', 'Kết nối agent']]) {
+    const it = await ask(open, p)
+    assert.deepEqual([it.status, it.headers['content-type'], it.headers['cache-control']], [200, 'text/html; charset=utf-8', 'public, no-cache'], p)
+    assert(it.text.includes(`<html lang="${lang}">`) && it.text.includes(`<h1>${title}`), p)
+    assert.deepEqual([...it.text.matchAll(/<link rel="(?:canonical|alternate)"(?: hreflang="([\w-]+)")? href="([^"]+)"/g)].map((m) => [m[1], m[2]]), [[undefined, SITE + p], ['en', SITE + '/agents'], ['vi', SITE + '/vi/agents'], ['x-default', SITE + '/agents']])
+    assert(it.text.includes(`claude mcp add --scope user --transport http aaa-studio-online ${SITE}/mcp`) && it.text.includes(`codex mcp add aaa-studio-online --url ${SITE}/mcp`), p + ' does not name its own address')
+    assert.doesNotMatch(it.text, /\{\{|data-l=|data-for=|alandev|<img|plugin install/, p)
+    assert.equal(/[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđơư]/.test(it.text.replaceAll('Tiếng Việt', '')), lang === 'vi', p + ' speaks two languages')
+    for (const [, file] of it.text.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) assert.deepEqual([(await ask(open, file)).status, (await ask(open, file)).headers['cache-control']], [200, 'public, max-age=31536000, immutable'], file)
+    assert(it.text.includes(`href="${other}"`))
+  }
   const link = await ask(open, '/?project=studio-demo&ws=animation&t=0.2')
   assert.deepEqual([link.status, link.headers.location], [302, '/studio?project=studio-demo&ws=animation&t=0.2'])
   for (const q of ['practice', 'model=x', 'manage', 'item=hiyuki', 'qa']) assert.deepEqual([(await ask(open, '/?' + q)).headers.location, q], ['/studio?' + q, q])
@@ -218,10 +230,10 @@ async function serve() {
   for (const p of ['/?fbclid=x', '/?utm_source=chatgpt.com&utm_medium=x', '/?', '/?projects=1']) assert.deepEqual([(await ask(open, p)).text === page.text, p], [true, p])
   assert.equal((await ask(open, '/vi?fbclid=x')).text, vi.text)
   const robots = await ask(open, '/robots.txt')
-  assert.deepEqual([robots.headers['content-type'], robots.text.split('\n').filter(Boolean)], ['text/plain; charset=utf-8', ['User-agent: *', 'Allow: /$', 'Allow: /vi$', 'Allow: /landing/', 'Disallow: /', `Sitemap: ${SITE}/sitemap.xml`]])
+  assert.deepEqual([robots.headers['content-type'], robots.text.split('\n').filter(Boolean)], ['text/plain; charset=utf-8', ['User-agent: *', 'Allow: /$', 'Allow: /vi$', 'Allow: /agents$', 'Allow: /vi/agents$', 'Allow: /landing/', 'Disallow: /', `Sitemap: ${SITE}/sitemap.xml`]])
   const map = await ask(open, '/sitemap.xml')
-  assert.deepEqual([map.headers['content-type'], [...map.text.matchAll(/<loc>([^<]+)/g)].map((m) => m[1]), map.text.match(/hreflang="/g).length], ['application/xml; charset=utf-8', [SITE + '/', SITE + '/vi'], 6])
-  for (const p of ['/studio', editor, '/' + HIYUKI, '/index.htm', '/vi/', '/vi/x', '/landing/../package.json', '/landing/', '//evil.example']) assert.equal((await ask(open, p, { headers: own })).status, 404, p)
+  assert.deepEqual([map.headers['content-type'], [...map.text.matchAll(/<loc>([^<]+)/g)].map((m) => m[1]), map.text.match(/hreflang="/g).length], ['application/xml; charset=utf-8', ['/', '/vi', '/agents', '/vi/agents'].map((p) => SITE + p), 12])
+  for (const p of ['/studio', editor, '/' + HIYUKI, '/index.htm', '/vi/', '/vi/x', '/agents/', '/agents/x', '/landing/../package.json', '/landing/', '//evil.example']) assert.equal((await ask(open, p, { headers: own })).status, 404, p)
   assert.equal((await ask(open, '/', { method: 'POST' })).status, 405)
   front.child.kill('SIGTERM')
   assert.equal(await front.ended, STOPPED)
@@ -236,11 +248,11 @@ async function inChrome() {
   const [[a], [b]] = await Promise.all([ports(studio, 'Studio for'), ports(front, 'front page')])
   // The ingress's own rule, read from its file: an exact path first, then the longest prefix by whole parts.
   const rules = [...readFileSync('k8s/ingress.yaml', 'utf8').matchAll(/path: (\S+), pathType: (\w+), backend: \{ service: \{ name: (\w+)/g)].map(([, path, type, name]) => ({ path, type, name }))
-  assert.deepEqual(rules.filter((r) => r.name === 'landing').map((r) => r.type + ' ' + r.path), ['Exact /', 'Exact /vi', 'Exact /robots.txt', 'Exact /sitemap.xml', 'Prefix /landing'])
+  assert.deepEqual(rules.filter((r) => r.name === 'landing').map((r) => r.type + ' ' + r.path), ['Exact /', 'Exact /vi', 'Exact /agents', 'Exact /vi/agents', 'Exact /robots.txt', 'Exact /sitemap.xml', 'Prefix /landing'])
   const goesTo = (path) =>
     (rules.find((r) => r.type === 'Exact' && r.path === path) ??
       rules.filter((r) => r.type === 'Prefix' && (r.path === '/' || path === r.path || path.startsWith(r.path + '/'))).sort((a, b) => b.path.length - a.path.length)[0]).name
-  assert.deepEqual(['/', '/vi', '/vi/x', '/landing/a.jpg', '/landingx', '/studio', '/index.html', '/assets/a.js', '/projects/studio-demo/index.html'].map(goesTo), ['landing', 'landing', 'studio', 'landing', 'studio', 'studio', 'studio', 'studio', 'studio'])
+  assert.deepEqual(['/', '/vi', '/vi/x', '/agents', '/vi/agents', '/agents/x', '/landing/a.jpg', '/landingx', '/studio', '/index.html', '/assets/a.js', '/projects/studio-demo/index.html'].map(goesTo), ['landing', 'landing', 'studio', 'landing', 'landing', 'studio', 'landing', 'studio', 'studio', 'studio', 'studio', 'studio'])
   const asked = []
   const ingress = http.createServer((req, res) => {
     const path = req.url.split('?')[0]
@@ -266,6 +278,21 @@ async function inChrome() {
     await page.waitForSelector('.tile.playing', { timeout: 15000 })
     assert.match(await page.locator('.mid .site').innerText(), /private/)
     assert.deepEqual(asked.filter(([to]) => to === 'studio'), [], 'the front page asks for something behind the login')
+
+    // The page for agents: nothing behind the login, the commands inside a phone's width, no serious fault of axe.
+    await page.setViewportSize({ width: 360, height: 740 })
+    for (const p of ['/agents', '/vi/agents']) {
+      await page.goto(SITE + p)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360, p + ' is wider than a phone')
+      await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' })
+      const faults = await page.evaluate(async () => (await window.axe.run()).violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => v.id))
+      assert.deepEqual(faults, [], p)
+    }
+    await page.click('a[hreflang="en"]')
+    await page.waitForURL(SITE + '/agents')
+    assert.deepEqual(asked.filter(([to]) => to === 'studio'), [], 'the page for agents asks for something behind the login')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(SITE + '/')
 
     // A picture opens the Studio on its frame, one address further on.
     await page.locator('.tile:has(img[src*="long-an"])').click()

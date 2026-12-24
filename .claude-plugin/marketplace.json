@@ -1,0 +1,12 @@
+{
+  "name": "aaa-studio",
+  "description": "AAA Studio for agents: game characters, motion, effects and sound",
+  "owner": { "name": "AAA Studio" },
+  "plugins": [
+    {
+      "name": "aaa-studio-online",
+      "source": "./plugins/aaa-studio-online",
+      "description": "Work in your projects on the AAA Studio site: look at characters, moves and effects, answer notes, make small changes"
+    }
+  ]
+}
