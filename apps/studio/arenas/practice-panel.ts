@@ -6,6 +6,7 @@
 // practice.opponent, practice.hud, fight.reset, arena.neutral / arena.ink / arena.legacy. The fight itself loads with
 // the workspace (Studio v3 B2), behind the cover.
 import { t } from "../lang";
+import { onlyLook } from "../project/shared";
 import { button, offWhy } from "../ui/button";
 import { bind } from "../ui/commands";
 import { h } from "../ui/dom";
@@ -97,12 +98,15 @@ export function practicePanel(o: {
 
   const enter = button({ size: "lg", cmd: "practice.enter", attrs: { class: "st-pp-enter w-full", data: { act: "practice" }, title: t("Keyboard, mouse and camera for the fight; Esc gives them back") } }, icon("gamepad"), t("Enter the fight"));
 
+  // A fighter without its model says where to bring it: here is the way, as beside the same words elsewhere.
+  const bring = button({ variant: "outline", size: "sm", cmd: "project.edit", attrs: { class: "w-auto self-start", hidden: true } }, t("Open Assets"));
   const root = h(
     "section",
     { class: "sh-panel st-pp flex flex-col gap-2 *:flex-none", data: { pane: "practice" }, "aria-label": t("Training room") },
     head(t("Fighter")),
     away,
     list,
+    bring,
     help,
     head(t("Opponent")),
     chips,
@@ -130,6 +134,7 @@ export function practicePanel(o: {
       offWhy(b, why);
       b.querySelector("small")!.textContent = why ?? f.weapon;
     }
+    bring.hidden = !!onlyLook() || !o.fighters.some((f) => o.lacks(f.id));
     help.textContent = keysOf(o.fighters, now);
     away.hidden = !o.away();
     away.textContent = away.hidden ? "" : t("{name} cannot fight yet. The stand-in fighter stands here until you leave the Training room.", { name: o.away() });

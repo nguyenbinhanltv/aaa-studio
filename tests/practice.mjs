@@ -473,7 +473,14 @@ try {
     assert.deepEqual(r.away, { says: 'HIYUKI chưa đánh được. Đấu thủ tạm đứng thay cho tới khi bạn rời Phòng tập.', shots: ['portrait', 'full', 'portrait', 'back', 'full', 'full'].map((s) => [s, s]) }, 'who is put away, and the portrait of her: ' + JSON.stringify(r.away))
     // Tạ Hồi Yến's model is private: without it her card is off and names the file to import, and with her as the item the
     // stand-in stands and fights.
+    // Under the cards, only while a model is missing, the way to where it is brought in.
+    const bring = p.locator(`${panel} [data-cmd="project.edit"]`)
+    assert.equal(await bring.isVisible(), !vrm, 'Mở Tài nguyên under the fighters')
     if (!vrm) {
+      await bring.click()
+      await p.locator('[data-dialog="project"] [data-save]').waitFor({ timeout: 15000 })
+      await p.keyboard.press('Escape')
+      await p.locator('[data-dialog="project"]').waitFor({ state: 'detached', timeout: 5000 })
       const her = () => e((s) => { const c = document.querySelector(s + ' [data-fighter="ta-hoi-yen"]'); return [c.disabled, c.getAttribute('aria-pressed'), c.querySelector('small').textContent, document.querySelector(s + ' [data-fighter][aria-pressed="true"]')?.dataset.fighter] }, panel)
       r.missing = [await her()]
       await e(() => window.__studio.choose('ta-hoi-yen')); await w(1500)

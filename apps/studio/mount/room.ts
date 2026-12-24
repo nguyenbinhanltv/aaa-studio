@@ -10,9 +10,10 @@ import type { ShellHost } from "../project/host";
 import { resources } from "../project/installed";
 import type { ProjectSession } from "../project/lifecycle";
 import { watchDocument } from "../project/session";
+import { onlyLook } from "../project/shared";
 import { projectKey } from "../project/storage";
 import { toast } from "../toast";
-import { fire, type Command } from "../ui/commands";
+import { commands, fire, type Command } from "../ui/commands";
 import { computed, effect, signal, type Read } from "../ui/store";
 import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
@@ -172,7 +173,7 @@ export function practiceRoom(o: {
           const {entry,stand,fighter: duel} = fighter
           const [ok,build] = await Promise.all([stand.load(),duel.build()])
           if (!ok) {
-            toast(t("In Project, import exactly {file}, save, then open {name} again.", { file: entry.file ?? "", name: entry.name }))
+            toast(t("In Project, import exactly {file}, save, then open {name} again.", { file: entry.file ?? "", name: entry.name }), onlyLook() ? {} : { action: { label: t("Open Assets"), run: () => void commands.run("project.edit") } })
             return null
           }
           return () => {
