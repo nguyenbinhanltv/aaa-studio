@@ -1,7 +1,8 @@
 // What a program that only looks is told: which projects are open here, what one contains, and when it was saved.
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { ensure, type Store } from './db.ts'
+import { ensure, type Tx } from './db.ts'
+import type { LocalStore } from './local.ts'
 import { inspect } from './catalog.ts'
 import { headOf, savedAt } from './editor.ts'
 import { facts, finished, modelHash } from './models.ts'
@@ -22,31 +23,33 @@ function version() {
   return commit
 }
 /** The first thing to ask: no key, so names and addresses only. */
-export const index = (s: Store, open: string[]) => ({
+export const index = async (s: LocalStore, open: string[]) => ({
   name: 'AAA Studio',
   version: version(),
   description: '/studio-api/v1/openapi.json',
   keys: join(s.root, 'sessions', '<project>', 'read.key'),
-  projects: open.map((id) => {
-    const at = `/studio-api/v1/projects/${id}/`
-    const { name = id, kind = 'listed', editable } = projectInfo(id, s)
-    return { id, name, kind, editable, contents: at + 'contents', history: at + 'history' }
-  }),
+  projects: await Promise.all(
+    open.map(async (id) => {
+      const at = `/studio-api/v1/projects/${id}/`
+      const { name = id, kind = 'listed', editable } = await projectInfo(id, s)
+      return { id, name, kind, editable, contents: at + 'contents', history: at + 'history' }
+    }),
+  ),
 })
 
 export const LISTS = ['items', 'arenas', 'rooms', 'sounds', 'effects', 'models', 'characters'] as const
 type Lists = Record<(typeof LISTS)[number], { id: string }[]>
 /** A saved model or a finished character. Of one that is only for here, its id and its name: nothing about the file. */
-const told = (s: Store, p: string, id: string, name: string, rev: number, hash: string, { scope }: Rights) =>
-  scope === 'private' ? { id, name } : { id, name, rev, scope, ...facts(gltfHead(s.object(p, hash))) }
+const told = async (s: Tx, p: string, id: string, name: string, rev: number, hash: string, { scope }: Rights) =>
+  scope === 'private' ? { id, name } : { id, name, rev, scope, ...facts(await gltfHead(s, p, hash)) }
 
-export function contents(s: Store, p: string, only?: keyof Lists, item?: string) {
-  const { models } = savedAt(s, p, headOf(s, p))
+export async function contents(s: Tx, p: string, only?: keyof Lists, item?: string) {
+  const { models } = await savedAt(s, p, await headOf(s, p))
   const all: Lists = {
     items: [], arenas: [], rooms: [], sounds: [], effects: [],
     ...packageContents(p),
-    models: models.map((m) => told(s, p, m.id, m.label, m.rev, modelHash(s, p, m), rightsOf(s, p, inspect(s, p, m.id, m.rev)))),
-    characters: finished(s, p).map((c) => told(s, p, c.id, c.name, c.used.version, c.used.hash, characterRights(s, p, c.id, c.used.hash))),
+    models: await Promise.all(models.map(async (m) => told(s, p, m.id, m.label, m.rev, await modelHash(s, p, m), await rightsOf(s, p, await inspect(s, p, m.id, m.rev))))),
+    characters: await Promise.all((await finished(s, p)).map(async (c) => told(s, p, c.id, c.name, c.used.version, c.used.hash, await characterRights(s, p, c.id, c.used.hash)))),
   }
   if (item) {
     const items = all.items.filter((i) => i.id === item)
@@ -56,8 +59,8 @@ export function contents(s: Store, p: string, only?: keyof Lists, item?: string)
   return { project: p, ...(only ? { [only]: all[only] } : all) }
 }
 /** Where a new note stands: an item of the project, a saved model or a finished character, and maybe a clip of it. */
-export function noteOn(s: Store, p: string, at: Parameters<typeof placeOf>[1]) {
-  const { items = [], models = [], characters = [] } = contents(s, p) as Partial<Record<keyof Lists, Listed[]>>
+export async function noteOn(s: Tx, p: string, at: Parameters<typeof placeOf>[1]) {
+  const { items = [], models = [], characters = [] } = (await contents(s, p)) as Partial<Record<keyof Lists, Listed[]>>
   const place = placeOf([...items, ...[...models.map((m) => ['model:', m] as const), ...characters.map((c) => ['avatar:', c] as const)].map(([kind, { id, name }]) => ({ id: kind + id, name }))], at)
   ensure(place, 'UNKNOWN_ITEM')
   return place
@@ -65,8 +68,8 @@ export function noteOn(s: Store, p: string, at: Parameters<typeof placeOf>[1]) {
 
 const PAGE = 50
 /** When the working document was saved and by whom, newest first; what it held then stays the store's. */
-export function history(s: Store, p: string, before?: number) {
-  const rows = s.all(
+export async function history(s: Tx, p: string, before?: number) {
+  const rows = await s.all(
     "select rev, created, json_extract(metadata,'$.by') by_whom, json_extract(metadata,'$.action') action, json_extract(metadata,'$.changes') changes, json_extract(metadata,'$.undoes') undoes from asset_versions where project=? and asset=? and rev<? order by rev desc limit ?",
     p, STATE, before ?? Number.MAX_SAFE_INTEGER, PAGE + 1,
   )

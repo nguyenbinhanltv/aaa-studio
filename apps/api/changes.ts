@@ -6,11 +6,9 @@
 // Whether an agent may is the user's to say, project by project, and stays as they leave it: mayEdit(). Each set of
 // changes is a revision of its own that says who made it and what it did, so the revision before and the one it made are
 // all undo needs. Undoing puts back only what is still as the change left it: what somebody changed since stays.
-import { lstatSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
-import { extname } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { ensure, guardPath, hash, id, type Store } from './db.ts'
+import { ensure, hash, id, nameOf, type Store, type Tx } from './db.ts'
 import type { Doc } from './editor.ts'
 import { heldModel, modelHash } from './models.ts'
 import { ShaderPreset, SkillPreset } from './presets.ts'
@@ -51,12 +49,12 @@ export const CHANGES = {
     replace: id.optional().describe('A saved model whose file it takes the place of, as a new version.'),
   }),
 } as const
-export const change = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model])
-type Change = z.infer<typeof change>
+const one = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model])
+type Change = z.infer<typeof one>
 
 const test = z.boolean().optional().describe('true: say what it would do, and save nothing.')
 /** An agent's own two calls. */
-export const changesInput = z.strictObject({ changes: z.array(change).min(1).max(100).describe('Made together, in this order, or not at all.'), try: test })
+export const changesInput = z.strictObject({ changes: z.array(one).min(1).max(100).describe('Made together, in this order, or not at all.'), try: test })
 export const undoInput = z.strictObject({ revision: z.number().int().positive().describe('The revision the changes made.'), try: test })
 /** The user's, at the address of the working document. */
 export const agentCommand = z.discriminatedUnion('action', [
@@ -81,8 +79,8 @@ export type Told = z.infer<typeof Told>
 // ---- Whether agents may --------------------------------------------------------------------------------------------
 export type May = 'look' | 'edit'
 /** What the user said last; an agent only looks until then. */
-export const mayEdit = (s: Store, p: string): May =>
-  s.get("select json_extract(detail,'$.may') may from audit_events where project=? and event='agents' order by seq desc limit 1", p)?.may === 'edit' ? 'edit' : 'look'
+export const mayEdit = async (s: Tx, p: string): Promise<May> =>
+  (await s.get("select json_extract(detail,'$.may') may from audit_events where project=? and event='agents' order by seq desc limit 1", p))?.may === 'edit' ? 'edit' : 'look'
 
 // ---- One value of the document --------------------------------------------------------------------------------------
 type Kind = Change['change']
@@ -161,45 +159,58 @@ function told(p: string, key: Key, was: any, now: any): Told {
 
 // ---- The inbox ------------------------------------------------------------------------------------------------------
 /** Where files for a project are put, for add_model to take one by its name: no tool takes a path. */
-export const inboxOf = (s: Store, p: string) => s.file(p, 'inbox')
-function fromInbox(s: Store, p: string, name: string): Buffer {
-  const at = guardPath(s.file(p, 'inbox', name))
-  const found = lstatSync(at, { throwIfNoEntry: false })
-  ensure(found && found.isFile(), 'NOT_IN_INBOX')
-  ensure(found.size <= MODEL_BYTES, 'BODY_LIMIT')
-  return readFileSync(at)
+const inboxOf = (p: string) => nameOf(p, 'inbox')
+/** The files in it by their names; one in a folder of its own is not among them, nor is a link. */
+const lying = async (s: Store, p: string) =>
+  new Map((await s.files.list(inboxOf(p))).map((f) => [f.name.slice(inboxOf(p).length + 1), f] as const).filter(([name]) => !name.includes('/')))
+/** The files that changes ask for, by the name they are asked for by. */
+export async function inboxFiles(s: Store, p: string, changes: Change[]) {
+  const asked = new Set(changes.flatMap((c) => (c.change === 'model' ? [c.file] : [])))
+  const files = new Map<string, Buffer>()
+  if (!asked.size) return files
+  // A disk may write an accent in another way than whoever asks.
+  const there = new Map([...(await lying(s, p))].map(([name, f]) => [name.normalize(), f]))
+  for (const name of asked) {
+    const found = there.get(name.normalize())
+    ensure(found, 'NOT_IN_INBOX')
+    ensure(found.bytes <= MODEL_BYTES, 'BODY_LIMIT')
+    files.set(name, await s.files.get(found.name))
+  }
+  return files
 }
 /** What lies there, and which of it the project has already. */
-function inbox(s: Store, p: string, doc: Doc) {
-  const folder = inboxOf(s, p)
-  const held = new Map(doc.models.map((m) => [modelHash(s, p, m), m.id]))
-  const files = (lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(folder, { withFileTypes: true }) : [])
-    .filter((e) => e.isFile() && file.safeParse(e.name).success)
-    .slice(0, 100)
-    .map(({ name }) => {
-      const at = s.file(p, 'inbox', name)
-      const bytes = lstatSync(at).size
-      if (bytes > MODEL_BYTES) return { name, bytes, tooLarge: true as const }
-      const model = held.size ? held.get(hash(readFileSync(at))) : undefined
-      return { name, bytes, ...(model && { model }) }
-    })
-  return { folder, files }
+async function inbox(s: Store, p: string, doc: Doc) {
+  const held = new Map<string, string>()
+  for (const m of doc.models) held.set(await modelHash(s, p, m), m.id)
+  const files = []
+  for (const [name, { name: at, bytes }] of [...(await lying(s, p))].filter(([name]) => file.safeParse(name).success).slice(0, 100)) {
+    if (bytes > MODEL_BYTES) files.push({ name, bytes, tooLarge: true as const })
+    else {
+      const model = held.size ? held.get(hash(await s.files.get(at))) : undefined
+      files.push({ name, bytes, ...(model && { model }) })
+    }
+  }
+  return { folder: s.folder(inboxOf(p)) ?? inboxOf(p), files }
 }
 
 // ---- The commands ---------------------------------------------------------------------------------------------------
-/** What editor.ts lends: whose call it is, the document at a revision, its newest one, and the two ways to write. */
-export interface Desk {
+/** What editor.ts lends: the document at a revision, and its newest one. */
+export interface Reads {
+  at(revision: number): Promise<Doc>
+  head(): Promise<number>
+}
+/** And for a change whose call it is, and the two ways to write. */
+export interface Desk extends Reads {
   who: 'user' | 'agent'
-  at(revision: number): Doc
-  head(): number
   /** Writes the next revision; its number. */
-  write(doc: Doc, metadata: Record<string, unknown>): number
-  /** Keeps a model's file, after checking that it is one: the entry for the document. With `test` it only checks. */
-  model(bytes: Buffer, label: string, r: { author: string; source: string; licence: string }, replace: string | undefined, test: boolean): { id: string; label: string; rev: number }
+  write(doc: Doc, metadata: Record<string, unknown>): Promise<number>
+  /** Keeps a model's file, after checking that it is one: the entry for the document. With `test` it only checks. `nth`: which
+   *  of the changes asks. */
+  model(nth: number, bytes: Buffer, label: string, r: { author: string; source: string; licence: string }, replace: string | undefined, test: boolean): Promise<{ id: string; label: string; rev: number }>
 }
 
 /** Put one change on the document; what it touched. */
-function apply(s: Store, p: string, doc: Doc, c: Change, desk: Desk, test: boolean): { doc: Doc; key: Key } {
+async function apply(p: string, doc: Doc, c: Change, nth: number, files: Map<string, Buffer>, desk: Desk, test: boolean): Promise<{ doc: Doc; key: Key }> {
   const to = (id: string, value: unknown) => {
     const key = { change: c.change, id }
     return { doc: put(doc, key, value), key }
@@ -221,7 +232,7 @@ function apply(s: Store, p: string, doc: Doc, c: Change, desk: Desk, test: boole
     }
     case 'model': {
       ensure(!c.replace || doc.models.some((m) => m.id === c.replace), 'UNKNOWN_MODEL')
-      const { id, ...entry } = desk.model(fromInbox(s, p, c.file), c.name, c, c.replace, test)
+      const { id, ...entry } = await desk.model(nth, files.get(c.file)!, c.name, c, c.replace, test)
       return to(id, entry)
     }
     default: {
@@ -234,88 +245,93 @@ function apply(s: Store, p: string, doc: Doc, c: Change, desk: Desk, test: boole
 const keyOf = (k: Key) => k.change + ' ' + k.id
 /** The changes written down with a revision, or none. */
 const written = (metadata: any): Told[] | undefined => (metadata?.changes && z.array(Told).safeParse(metadata.changes).data) || undefined
-const metadataOf = (s: Store, p: string, revision: number) => {
-  const row = s.get('select metadata from asset_versions where project=? and asset=? and rev=?', p, STATE, revision)
+const metadataOf = async (s: Tx, p: string, revision: number) => {
+  const row = await s.get('select metadata from asset_versions where project=? and asset=? and rev=?', p, STATE, revision)
   ensure(row, 'NOT_FOUND')
   return JSON.parse(row.metadata)
 }
 
-export function agents(s: Store, p: string, cmd: Work, by: string | undefined, desk: Desk) {
-  if (cmd.action === 'agents') {
-    if (cmd.may && cmd.may !== mayEdit(s, p)) s.audit(p, 'agents', STATE, { may: cmd.may })
-    if (cmd.may === 'edit') mkdirSync(guardPath(inboxOf(s, p)), { recursive: true })
-    // A hosted Studio (AAA_ORIGIN, apps/host) has no store of this computer behind it: no agent's tools reach it.
-    return { may: mayEdit(s, p), tools: !process.env.AAA_ORIGIN, changes: recent(s, p, desk) }
-  }
-  return s.tx(() => {
-    const head = desk.head()
-    const before = desk.at(head)
-    let doc = before
-    const keys = new Map<string, Key>()
-    let left: Told[] | undefined
-    if (cmd.action === 'change')
-      for (const c of cmd.changes) {
-        const done = apply(s, p, doc, c, desk, !!cmd.try)
-        doc = done.doc
-        keys.set(keyOf(done.key), done.key)
-      }
-    else {
-      const metadata = metadataOf(s, p, cmd.revision), did = written(metadata)
-      // What the user took back stays taken back: only the user undoes an undoing.
-      ensure(did && (desk.who === 'user' || !metadata.undoes), 'NOT_A_CHANGE')
-      const was = desk.at(cmd.revision - 1), made = desk.at(cmd.revision)
-      left = []
-      // The last first: a model that was added and then renamed goes in one step either way.
-      for (const { change, id } of did.toReversed()) {
-        const key = { change, id }
-        const old = read(was, key), now = read(before, key)
-        if (isDeepStrictEqual(now, old)) continue
-        if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now))
-        else {
-          doc = put(doc, key, old)
-          keys.set(keyOf(key), key)
-        }
-      }
-      ensure(keys.size, left.length ? 'CHANGED_SINCE' : 'ALREADY_UNDONE')
-      ensure(doc.models.every((m) => heldModel(s, p, m)), 'UNKNOWN_MODEL')
-    }
-    const changes = [...keys.values()].flatMap((key) => {
-      const was = read(before, key), now = read(doc, key)
-      return isDeepStrictEqual(was, now) ? [] : [told(p, key, was, now)]
+/** Whether agents may, said anew when `may` is given, and what they did last. */
+export async function agents(s: Store, p: string, may: May | undefined, desk: Reads) {
+  if (may)
+    await s.tx(async (t) => {
+      if (may !== (await mayEdit(t, p))) await t.audit(p, 'agents', STATE, { may })
     })
-    const saved = !cmd.try && changes.length > 0
-    const revision = saved ? desk.write(doc, { action: cmd.action, changes, ...(by && { by }), ...(cmd.action === 'undo' && { undoes: cmd.revision }) }) : head
-    return { project: p, revision, saved, changes, ...(left && { left }) }
+  if (may === 'edit') s.folder(inboxOf(p), true)
+  // A hosted Studio (AAA_ORIGIN, apps/host) has no store of this computer behind it: no agent's tools reach it.
+  return { may: await mayEdit(s, p), tools: !process.env.AAA_ORIGIN, changes: await recent(s, p, desk) }
+}
+/** Make changes, or undo a set of them, inside a transaction. `files`: the ones they ask for (inboxFiles). */
+export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'agents' }>, by: string | undefined, files: Map<string, Buffer>, desk: Desk) {
+  const head = await desk.head()
+  const before = await desk.at(head)
+  let doc = before
+  const keys = new Map<string, Key>()
+  let left: Told[] | undefined
+  if (cmd.action === 'change')
+    for (const [nth, c] of cmd.changes.entries()) {
+      const done = await apply(p, doc, c, nth, files, desk, !!cmd.try)
+      doc = done.doc
+      keys.set(keyOf(done.key), done.key)
+    }
+  else {
+    const metadata = await metadataOf(t, p, cmd.revision), did = written(metadata)
+    // What the user took back stays taken back: only the user undoes an undoing.
+    ensure(did && (desk.who === 'user' || !metadata.undoes), 'NOT_A_CHANGE')
+    const was = await desk.at(cmd.revision - 1), made = await desk.at(cmd.revision)
+    left = []
+    // The last first: a model that was added and then renamed goes in one step either way.
+    for (const { change, id } of did.toReversed()) {
+      const key = { change, id }
+      const old = read(was, key), now = read(before, key)
+      if (isDeepStrictEqual(now, old)) continue
+      if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now))
+      else {
+        doc = put(doc, key, old)
+        keys.set(keyOf(key), key)
+      }
+    }
+    ensure(keys.size, left.length ? 'CHANGED_SINCE' : 'ALREADY_UNDONE')
+    for (const m of doc.models) ensure(await heldModel(t, p, m), 'UNKNOWN_MODEL')
+  }
+  const changes = [...keys.values()].flatMap((key) => {
+    const was = read(before, key), now = read(doc, key)
+    return isDeepStrictEqual(was, now) ? [] : [told(p, key, was, now)]
   })
+  const saved = !cmd.try && changes.length > 0
+  const revision = saved ? await desk.write(doc, { action: cmd.action, changes, ...(by && { by }), ...(cmd.action === 'undo' && { undoes: cmd.revision }) }) : head
+  return { project: p, revision, saved, changes, ...(left && { left }) }
 }
 
 const RECENT = 10
 /** The newest sets of changes, for the user: what each did, whether it was undone, and whether undo still has something to
  *  put back. */
-function recent(s: Store, p: string, desk: Desk) {
-  const rows = s.all("select rev, created, metadata from asset_versions where project=? and asset=? and json_extract(metadata,'$.changes') is not null order by rev desc limit ?", p, STATE, RECENT)
+async function recent(s: Tx, p: string, desk: Reads) {
+  const rows = await s.all("select rev, created, metadata from asset_versions where project=? and asset=? and json_extract(metadata,'$.changes') is not null order by rev desc limit ?", p, STATE, RECENT)
   if (!rows.length) return []
-  const now = desk.at(desk.head())
+  const now = await desk.at(await desk.head())
   const sets = rows.map(({ rev, created, metadata }) => ({ rev, created, ...JSON.parse(metadata) }))
-  return sets.flatMap(({ rev, created, by, undoes, ...rest }) => {
+  const out = []
+  for (const { rev, created, by, undoes, ...rest } of sets) {
     const changes = written(rest)
-    if (!changes || undoes) return []
-    const made = desk.at(Number(rev)), was = desk.at(Number(rev) - 1)
+    if (!changes || undoes) continue
+    const made = await desk.at(Number(rev)), was = await desk.at(Number(rev) - 1)
     const undo = changes.some((k) => isDeepStrictEqual(read(now, k), read(made, k)) && !isDeepStrictEqual(read(now, k), read(was, k)))
-    return [{ revision: Number(rev), at: Number(created), by: (by as string) ?? null, changes, undo, undone: sets.some((x) => x.undoes === rev) }]
-  })
+    out.push({ revision: Number(rev), at: Number(created), by: (by as string) ?? null, changes, undo, undone: sets.some((x) => x.undoes === rev) })
+  }
+  return out
 }
 
 /** What can be changed, as it is now: for an agent, which may not read the document itself. */
-export function settings(s: Store, p: string, doc: Doc, revision: number) {
+export async function settings(s: Store, p: string, doc: Doc, revision: number) {
   return {
     project: p,
     revision,
-    agents: mayEdit(s, p),
+    agents: await mayEdit(s, p),
     note: doc.note,
     levels: entries(doc, 'level') as Record<string, number>,
     skillPresets: entries(doc, 'skill-preset'),
     shaderPresets: entries(doc, 'shader-preset'),
-    inbox: inbox(s, p, doc),
+    inbox: await inbox(s, p, doc),
   }
 }

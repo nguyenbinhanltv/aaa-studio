@@ -38,7 +38,7 @@ export function studioRegistry(editorOnly: boolean, root = 'projects'): StudioRe
   const scan = editorOnly ? { root, packages: [], problems: [] } : assertValid(scanPackages(resolve(root)))
   const locals = async () => {
     const lib = await import(pathToFileURL(resolve('apps/api/projects.ts')).href)
-    return lib.listProjects() as { id: string; name: string }[]
+    return lib.listProjects() as Promise<{ id: string; name: string }[]>
   }
   const context = async (needLocals: boolean): Promise<Context> => {
     const rows = needLocals ? await locals() : []

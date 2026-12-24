@@ -22,13 +22,12 @@ const USAGE='Usage: node pipelines/avatar/import-legacy.mjs [--project <id>] [--
 // The project: --project, AAA_PROJECT or the legacy package, accepted when the avatar routes accept it (projectAccess:
 // installed packages, projects made in this editor, and the stores AAA_PROJECTS lists), so the copy lands where the
 // Studio will list it.
+const asked=orExit(()=>projectArg().id),access=asked?await projectAccess(asked):null;
 const picked=orExit(()=>{
  try{return cliProject({tool:'import-legacy',fallback:'legacy',local:true});}
  catch(e){
   if(!(e instanceof ProjectChoiceError))throw e;
-  const {id,rest}=projectArg();
-  const access=id?projectAccess(id):null;
-  if(access?.status==='available')return {id,args:rest};
+  if(access?.status==='available')return {id:asked,args:projectArg().rest};
   throw e;
  }
 });

@@ -1,9 +1,10 @@
 import { backup, DatabaseSync } from 'node:sqlite'
-import { join, relative, resolve, dirname } from 'node:path'
-import { mkdirSync, existsSync, readFileSync, readdirSync, statSync, statfsSync, renameSync } from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
+import { mkdirSync, existsSync, readFileSync, statSync, renameSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { Store, createFile, ensure, guardPath, hash, home, atomic } from './db.ts'
-import { releaseDir, checkRelease, reconcile } from './release.ts'
+import { ensure, hash, nameOf, objectOf, type Tx } from './db.ts'
+import { atomic, createFile, guardPath, home, LocalStore } from './local.ts'
+import { releaseOf, checkRelease, reconcile } from './release.ts'
 import { expire } from './jobs.ts'
 
 const extraFile =
@@ -11,41 +12,26 @@ const extraFile =
 // The characters' own folders (apps/api/avatar/store), whatever they hold; not a file that is just being written.
 const avatarFile = /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/avatars\/(?!.*\.(?:tmp|part)$)[^\\\0]+$/
 const plain = (file: string) => file.split('/').every((part) => part && part !== '.' && part !== '..')
-function flatFiles(s: Store) {
+async function flatFiles(s: Tx) {
   const result = new Map<string, string>()
-  for (const { id } of s.all('select id from projects')) {
-    for (const part of ['annotations', 'annotations/shots', 'backups']) {
-      const dir = s.file(id, part)
-      if (!existsSync(dir)) continue
-      for (const name of readdirSync(dir)) {
-        const key = 'projects/' + id + '/' + part + '/' + name
-        if (extraFile.test(key)) result.set(key, hash(readFileSync(s.file(id, part, name))))
-      }
-    }
-    const avatars = s.file(id, 'avatars')
-    if (existsSync(avatars))
-      for (const e of readdirSync(avatars, { recursive: true, withFileTypes: true })) {
-        const path = join(e.parentPath, e.name)
-        const key = relative(s.root, path).replaceAll('\\', '/')
-        if (e.isFile() && avatarFile.test(key)) result.set(key, hash(readFileSync(guardPath(path))))
-      }
+  for (const { id } of await s.all('select id from projects'))
+    for (const [part, wanted] of [['annotations', extraFile], ['backups', extraFile], ['avatars', avatarFile]] as const)
+      for (const { name } of await s.files.list(nameOf(id, part))) if (wanted.test(name)) result.set(name, hash(await s.files.get(name)))
+  for (const b of await s.all('select * from blobs')) {
+    ensure((await s.bytes(b.project, b.hash)).length === b.bytes, 'BAD_BYTES')
+    result.set(objectOf(b.project, b.hash), b.hash)
   }
-  for (const b of s.all('select * from blobs')) {
-    ensure(s.bytes(b.project, b.hash).length === b.bytes, 'BAD_BYTES')
-    result.set('projects/' + b.project + '/objects/' + b.hash, b.hash)
-  }
-  for (const r of s.all("select * from releases where status<>'publishing'")) {
-    const dir = releaseDir(s, r.project, r.name, r.version)
-    const m = checkRelease(dir, r.hash)
-    const prefix = 'projects/' + r.project + '/releases/' + r.name + '/' + r.version + '/'
-    result.set(prefix + 'manifest.json', r.hash)
-    for (const f of m.files) result.set(prefix + f.path, f.sha256)
+  for (const r of await s.all("select * from releases where status<>'publishing'")) {
+    const folder = releaseOf(r.project, r.name, r.version)
+    const m = await checkRelease(s, folder, r.hash)
+    result.set(folder + '/manifest.json', r.hash)
+    for (const f of m.files) result.set(folder + '/' + f.path, f.sha256)
   }
   return result
 }
-export function verifyStore(s: Store) {
+export async function verifyStore(s: Tx) {
   ensure(
-    s.one('pragma integrity_check').integrity_check === 'ok' && !s.all('pragma foreign_key_check').length,
+    (await s.one('pragma integrity_check')).integrity_check === 'ok' && !(await s.all('pragma foreign_key_check')).length,
     'INTEGRITY_FAILED',
   )
   const tables = [
@@ -69,9 +55,9 @@ export function verifyStore(s: Store) {
     'avatar_current',
     'schema_migrations',
   ]
-  const counts = Object.fromEntries(tables.map((t) => [t, s.one('select count(*) n from ' + t).n]))
-  const files = flatFiles(s)
-  return { counts, files: files.size }
+  const counts: Record<string, number> = {}
+  for (const t of tables) counts[t] = (await s.one('select count(*) n from ' + t)).n
+  return { counts, files: (await flatFiles(s)).size }
 }
 function fresh(path: string) {
   const target = guardPath(path)
@@ -81,16 +67,16 @@ function fresh(path: string) {
   mkdirSync(stage)
   return { target, stage }
 }
-export async function snapshot(s: Store, path: string) {
-  ensure(!s.get("select 1 from releases where status='publishing'"), 'PUBLISH_PENDING')
-  const state = verifyStore(s)
+export async function snapshot(s: LocalStore, path: string) {
+  ensure(!(await s.get("select 1 from releases where status='publishing'")), 'PUBLISH_PENDING')
+  const state = await verifyStore(s)
   const { target, stage } = fresh(path)
   const db = join(stage, 'studio.sqlite')
   await backup(s.db, db)
-  const files = flatFiles(s)
+  const files = await flatFiles(s)
   for (const [file, expected] of files) {
     const dest = join(stage, file)
-    createFile(dest, readFileSync(guardPath(join(s.root, file))))
+    createFile(dest, await s.files.get(file))
     ensure(hash(readFileSync(dest)) === expected, 'BACKUP_FAILED')
   }
   files.set('studio.sqlite', hash(readFileSync(db)))
@@ -102,7 +88,7 @@ export async function snapshot(s: Store, path: string) {
   atomic(join(s.root, 'last-backup.json'), JSON.stringify({ time: Date.now() }))
   return state
 }
-export function restore(path: string, to: string) {
+export async function restore(path: string, to: string) {
   const src = guardPath(path)
   const index = JSON.parse(readFileSync(guardPath(join(src, 'backup.json')), 'utf8'))
   ensure(index.schema === 1 && index.files['studio.sqlite'], 'BAD_BACKUP')
@@ -140,58 +126,56 @@ export function restore(path: string, to: string) {
   } finally {
     previous.close()
   }
-  const s = new Store(stage)
+  const s = await LocalStore.open(stage)
   try {
-    const check = verifyStore(s)
+    const check = await verifyStore(s)
     ensure(
       check.files === index.state.files &&
         Object.keys(index.state.counts).length === Object.keys(check.counts).length &&
         Object.entries(check.counts).every(([name, n]) => index.state.counts[name] === n),
       'RESTORE_MISMATCH',
     )
-    s.run("update job_attempts set expires=0 where status='running'")
-    expire(s)
-    reconcile(s)
+    await s.run("update job_attempts set expires=0 where status='running'")
+    await expire(s)
+    await reconcile(s)
   } finally {
-    s.close()
+    await s.close()
   }
   renameSync(stage, target)
   return index.state
 }
-export function diagnostics(s: Store) {
-  const disk = statfsSync(s.root)
+export async function diagnostics(s: LocalStore) {
   const wal = join(s.root, 'studio.sqlite-wal')
   const stamp = join(s.root, 'last-backup.json')
   const missing = [],
     orphan = []
-  for (const { id: p } of s.all('select id from projects')) {
-    const dir = s.file(p, 'objects')
-    const known = new Set(s.all('select hash from blobs where project=?', p).map((r) => r.hash))
-    for (const h of known) if (!existsSync(s.object(p, h))) missing.push([p, h])
-    if (existsSync(dir)) for (const h of readdirSync(dir)) if (!known.has(h)) orphan.push([p, h])
+  for (const { id: p } of await s.all('select id from projects')) {
+    const known = new Set((await s.all('select hash from blobs where project=?', p)).map((r) => String(r.hash)))
+    const here = new Set((await s.files.list(nameOf(p, 'objects'))).map((f) => f.name.slice(nameOf(p, 'objects').length + 1)))
+    for (const h of known) if (!here.has(h)) missing.push([p, h])
+    for (const h of here) if (!known.has(h)) orphan.push([p, h])
   }
   return {
-    free: disk.bavail * disk.bsize,
+    free: await s.files.free(),
     walBytes: existsSync(wal) ? statSync(wal).size : 0,
     lastBackup: existsSync(stamp) ? statSync(stamp).mtime : null,
-    expired: s.one("select count(*) n from job_attempts where status='running' and expires<=?", Date.now())
-      .n,
+    expired: (await s.one("select count(*) n from job_attempts where status='running' and expires<=?", Date.now())).n,
     missing,
     orphan,
   }
 }
 if (import.meta.main) {
   const [cmd, path] = process.argv.slice(2)
-  if (cmd === 'restore') console.log(restore(resolve(path), home()))
+  if (cmd === 'restore') console.log(await restore(resolve(path), home()))
   else {
     ensure(existsSync(join(home(), 'studio.sqlite')), 'NO_DATABASE')
-    const s = new Store()
+    const s = await LocalStore.open()
     try {
       console.log(
-        cmd === 'check' ? { ...diagnostics(s), ...verifyStore(s) } : await snapshot(s, resolve(cmd)),
+        cmd === 'check' ? { ...(await diagnostics(s)), ...(await verifyStore(s)) } : await snapshot(s, resolve(cmd)),
       )
     } finally {
-      s.close()
+      await s.close()
     }
   }
 }

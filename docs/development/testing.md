@@ -114,6 +114,7 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tools/studio/mcp-doc.mjs` | — | [MCP tools](../reference/mcp-tools.md) says what the server's list does; `--write` writes the page |
 | `tests/api-calls.mjs` | — | Some 500 calls to the local API and the Studio's server answer as recorded in `tests/fixtures/api-calls.json`, and as the route table (`apps/api/routes`) says |
 | `apps/api/tests/{contents,events,faults,notes,routes}.test.ts` | — | The API's lists, its stream of saves, its refusals, the user's notes, the route table |
+| `apps/api/tests/{store,promises}.test.ts` | — | Calls that reach the store at the same moment, files before rows; every promise in `apps/api` is waited for |
 | `tools/studio/api-doc.mjs` | — | [The HTTP API](../reference/http-api.md) says what the route table does; `--write` writes the page |
 | `tools/studio/contents.mjs` `<build>` | slot | `projects/studio-demo/catalog/contents.json` is what the build holds: items with their clips, effects, sounds, arenas, rooms; `--write` writes it. Run it after adding a clip, an effect or a sound |
 | `tests/independent.mjs` | slot | Creates two projects in a temporary store; a new one opens in Nhân vật, its cards beside the list at 1024 px, and looking around it is nothing to save; a name in use is refused under the name field. Checks a real GLB, its figures, a camera drag, timeline, workshop, scoped notes, save and reopen in the one shell, in both a standalone and a package-enabled build |

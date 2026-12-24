@@ -82,21 +82,22 @@ async function call(server, method, at, { as = '', body, raw, type, headers = {}
 const newCall = (server, method, at, o) => !WRITE && call(server, method, at, { ...o, fresh: true })
 
 // ---- The store's server -----------------------------------------------------------------------------------------------
-const { Store } = await from('apps/api/db.ts')
+// Code from before H1 has the store of a person's computer in db.ts, opened by "new" (commit 1a270ff0 and older).
+const openStore = fs.existsSync(path.join(ROOT, 'apps/api/local.ts')) ? async () => (await from('apps/api/local.ts')).LocalStore.open() : async () => new (await from('apps/api/db.ts')).Store()
 const { start } = await from('apps/api/server.ts')
 const { keyPath } = await from('apps/api/client.ts')
 const { chooseParts, glb, png } = files()
 const close = (s) => new Promise((ok) => (s.closeAllConnections?.(), s.close(ok)))
 
 async function storeServer() {
-  const store = new Store()
+  const store = await openStore()
   const http = await start(store, [P, 'alpha'], 0)
   const origin = 'http://127.0.0.1:' + http.address().port
   const key = (role, p) => fs.readFileSync(keyPath(role, p, process.env.AAA_HOME), 'utf8')
   /** An owner's write names itself, so a repeat is the same write. */
   const as = (role, p = 'alpha') => ({ kind: 'store', name: `store ${role}${p === 'alpha' ? '' : '@' + p}`, origin: origin + '/studio-api/v1/projects/' + p + '/', headers: { Authorization: 'Bearer ' + key(role, p) } })
   const nobody = { kind: 'store', name: 'store nobody', origin, headers: {} }
-  return { store, http, origin, as, nobody, key, stop: async () => (await close(http), store.close()) }
+  return { store, http, origin, as, nobody, key, stop: async () => (await close(http), await store.close()) }
 }
 
 async function theStore() {

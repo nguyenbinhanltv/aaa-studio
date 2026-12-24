@@ -37,7 +37,7 @@ const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
 const { characterFolder } = await import('../apps/api/avatar/store/characters.mjs')
 const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
 const sample = await import('./lib/avatar-sample.mjs')
-const { Store } = await import('../apps/api/db.ts')
+const { LocalStore } = await import('../apps/api/local.ts')
 const { avatarIndex } = await import('../apps/api/avatars.ts')
 const { start } = await import('../apps/api/server.ts')
 const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
@@ -92,9 +92,9 @@ let store = null
 let server = null
 try {
   // ---- 1. The migration.
-  store = new Store(home)
-  same(store.all('select version from schema_migrations order by version').map((r) => r.version), [1, 2, 3, 4, 5, 6, 7], 'store: seven migrations')
-  ok(store.get("select 1 from sqlite_master where type='table' and name='avatar_current'"), 'store: avatar_current exists')
+  store = await LocalStore.open(home)
+  same((await store.all('select version from schema_migrations order by version')).map((r) => r.version), [1, 2, 3, 4, 5, 6, 7], 'store: seven migrations')
+  ok(await store.get("select 1 from sqlite_master where type='table' and name='avatar_current'"), 'store: avatar_current exists')
   server = await start(store, [P], port)
 
   // ---- 2. A sample character at Chạy thử, Hoàn tất: version 1.
@@ -146,7 +146,7 @@ try {
   const picked = await api('POST', `${base}/${A}/versions/1/pick`, {})
   same([picked.status, picked.json.id, picked.json.current], [200, A, 1], 'pick version 1')
   same((await versions())[0].current, 1, 'version 1 in use')
-  same(store.one('select version from avatar_current where project=? and avatar=?', P, A).version, 1, 'SQLite: avatar_current says 1')
+  same((await store.one('select version from avatar_current where project=? and avatar=?', P, A)).version, 1, 'SQLite: avatar_current says 1')
   same((await api('POST', `${base}/${A}/versions/9/pick`, {})).status, 404, 'a version that does not exist: 404')
   same((await api('GET', `${base}/${A}/versions/9.vrm`)).status, 404, 'its file: 404')
   same((await api('GET', `${base}/${A}/versions/1/pick`)).status, 405, 'pick by GET: 405')
@@ -155,13 +155,13 @@ try {
   same((await versions())[0].current, 1, 'still version 1')
 } finally {
   if (server) await new Promise((r) => server.close(r))
-  store?.close()
+  await store?.close()
   store = null
 }
 try {
   // ---- The pick is kept by SQLite: the Store opened again.
-  store = new Store(home)
-  let row = avatarIndex(store, P)[0]
+  store = await LocalStore.open(home)
+  let row = (await avatarIndex(store, P))[0]
   same([row.current, row.versions.map((v) => v.version)], [1, [2, 1]], 'reopened: version 1 still in use')
   server = await start(store, [P], port)
   const A = row.id
@@ -174,7 +174,7 @@ try {
   same((await api('DELETE', `${base}/${A}`)).status, 200, 'delete the character')
   list = await versions()
   same([list[0].status, list[0].versions.length], ['trashed', 3], 'deleted: trashed, the versions kept')
-  row = avatarIndex(store, P)[0]
+  row = (await avatarIndex(store, P))[0]
   same([row.status, row.current], ['trashed', 3], 'SQLite: trashed, version 3')
   // The bin gives it back: the same id, name and versions, once; not over a character that is there.
   const back = await api('POST', `${base}/${A}/restore`)
@@ -189,7 +189,7 @@ try {
   say('versions', JSON.stringify(list[0].versions.map((v) => [v.version, v.hash.slice(0, 12), v.bytes])))
 } finally {
   if (server) await new Promise((r) => server.close(r))
-  store?.close()
+  await store?.close()
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 })
 }
 console.log(`avatar-versions: ${checks} checks OK`)
