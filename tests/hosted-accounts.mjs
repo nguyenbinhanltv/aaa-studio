@@ -421,14 +421,14 @@ async function inChrome(port, invite, chu, hers) {
       if (name === 'Ba') break
       await page.waitForURL(/\/editor\.html\?project=local-/)
       await page.goto(SITE + '/studio')
-      await page.locator('.project-row h2', { hasText: name }).waitFor()
+      await page.locator('[data-project] h2', { hasText: name }).waitFor()
     }
     await page.locator('#create-problem', { hasText: 'Bạn đã có đủ số dự án' }).waitFor()
     assert.deepEqual(wrong.splice(0), ['409 /__studio/projects'])
     await page.goto(`${SITE}/studio?project=${DEMO}`)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await page.evaluate(() => window.__studio.ready)
-    const items = await page.evaluate(() => [...document.querySelectorAll('.st-item')].map((e) => e.textContent))
+    const items = await page.evaluate(() => [...document.querySelectorAll('[data-hook="tree-item"]')].map((e) => e.textContent))
     assert(items.length && items.some((t) => /Tacet/.test(t)), items.join())
     assert(!items.some((t) => /HIYUKI/.test(t) || /^Tạ Hồi Yến/.test(t)), items.join())
     assert.deepEqual(wrong.splice(0).filter((w) => w !== '404 ' + hers), [], 'opening the Studio')

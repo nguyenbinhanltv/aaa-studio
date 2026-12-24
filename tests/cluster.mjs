@@ -32,7 +32,8 @@ async function until(what, test, seconds = 300) {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(1500)) {
     try { const got = await test(); if (got) return got } catch (e) { last = e }
   }
-  throw Error(`${what}: not after ${seconds} s. ${last?.stderr || last?.message || ''}\n${k('get', 'pods', '-A')}\n${k('get', 'events', '-A', '--sort-by=.lastTimestamp').split('\n').slice(-15).join('\n')}`)
+  const failed = JSON.parse(k('get', 'pods', '-A', '--field-selector=status.phase=Failed', '-o', 'json')).items.map(({ metadata: { namespace, name } }) => { try { return `${name}: ${k('-n', namespace, 'logs', name, '--all-containers', '--tail=5')}` } catch (e) { return `${name}: ${e.stdout}${e.stderr}` } })
+  throw Error(`${what}: not after ${seconds} s. ${last?.stderr || last?.message || ''}\n${failed.join('\n')}\n${k('get', 'pods', '-A')}\n${k('get', 'events', '-A', '--sort-by=.lastTimestamp').split('\n').slice(-15).join('\n')}`)
 }
 const ready = (kind, ns, name) => until(name, () => k('-n', ns, 'rollout', 'status', `${kind}/${name}`, '--timeout=1s'))
 const forwards = new Set()

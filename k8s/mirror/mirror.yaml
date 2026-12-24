@@ -21,7 +21,8 @@ spec:
           initContainers:
             - name: dump
               image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
-              command: [pg_dump, -Fc, -d, studio, -f, /tmp/studio.dump]
+              # The network lets a new pod out only after some seconds: every rule here goes by its labels.
+              command: [sh, -c, "for i in $(seq 60); do pg_isready -q -t 2 && break; sleep 2; done; exec pg_dump -Fc -d studio -f /tmp/studio.dump"]
               env:
                 - { name: PGHOST, value: studio-db-rw }
                 # It may read everything and change nothing (k8s/data/postgres.yaml).
