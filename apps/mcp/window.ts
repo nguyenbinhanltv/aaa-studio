@@ -112,6 +112,14 @@ async function kept(picture: Buffer, r: Record<string, any>) {
   return writeFile(file, picture).then(() => file, () => undefined)
 }
 
+/** The windows open to agents; none where no Studio runs. */
+const windows = (): Promise<{ window: string; project: string }[]> =>
+  studio('').catch((e) => {
+    if (!(e instanceof NoWindows)) throw e
+    return []
+  })
+const NAMED = new Refused('Name the "item": without a window of the user\'s there is none on the stage. list_contents gives the ids.')
+
 // ---- What they take and answer --------------------------------------------------------------------------------------
 const window = z.string().max(12).optional().describe('Such as "w1", where the user opened several.')
 const which = z.string().max(64).optional().describe('Only a window with this project; left out, any that is open to you.')
@@ -246,15 +254,9 @@ export const WINDOW: Tool[] = [
     output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
     async run({ window, project, hidden: apart, ...args }, by) {
       const id = await chosen(project)
-      // Without a Studio there is no window, and the picture comes from one of our own.
-      const none = (e: unknown) => {
-        if (!(e instanceof NoWindows)) throw e
-        return []
-      }
-      const windows: { window: string; project: string }[] = apart ? [] : await studio('').catch(none)
-      const open = windows.filter((w) => w.project === id && (!window || w.window === window))
+      const open = (apart ? [] : await windows()).filter((w) => w.project === id && (!window || w.window === window))
       const own = !open.length
-      if (own && !args.item) throw new Refused('Name the "item": without a window of the user\'s there is none on the stage. list_contents gives the ids.')
+      if (own && !args.item) throw NAMED
       // A picture goes to whoever runs the agent's model, so a model the user keeps to themself is in none.
       const mine = privately(await ask('contents', id))
       const KEPT = 'the user keeps this model to themself, so no picture of it leaves this computer. Give the user the link and ask what they see.'
@@ -283,7 +285,7 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_cost',
     title: 'What a frame costs',
-    description: 'Measures the stage of the user\'s window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.',
+    description: 'Measures the stage: draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also the frames a second while it is seen; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.',
     input: z.object({ ...place, placed: z.string().max(80).optional().describe('The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows.'), window, project: which }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, placed: 'a1b2c3d4' },
     output: z.object({
@@ -297,9 +299,17 @@ export const WINDOW: Tool[] = [
       now: Now.describe('Where the window is.'),
     }),
     async run({ window, project, ...args }, by) {
-      const r = await inWindow('cost', args, { window, project }, by)
-      const { window: now, ...said } = r.answer
-      return { window: r.window, ...said, now } as any
+      const id = project ?? (await chosen())
+      const open = (await windows()).filter((w) => (!project || w.project === id) && (!window || w.window === window))
+      if (open.length) {
+        const r = await inWindow('cost', args, { window, project }, by)
+        const { window: now, ...said } = r.answer
+        return { window: r.window, ...said, now } as any
+      }
+      if (!args.item) throw NAMED
+      if (args.clip) args.clip = await clipIn(id, args.item, args.clip)
+      const { window: now, without, ...said } = heeded(args, await hidden('cost', args, id)).answer
+      return { ...said, speed: null, ...(without && { without: { ...without, speed: null } }), why: 'Measured in a hidden browser, with the project as it was last saved: the numbers of a frame are right, a speed would say nothing. For the speed the user opens a window to you.', now } as any
     },
   }),
 ]

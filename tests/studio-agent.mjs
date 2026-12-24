@@ -474,6 +474,11 @@ try {
     assert.ok(/hiyuki-cheer-20-back.*\.jpg$/.test(data.file) && readFileSync(data.file).equals(taken), data.file)
     rmSync(dirname(data.file), { recursive: true })
     assert.match((await a.call('window_state', {})).content[0].text, /The Studio does not run at/)
+    // What a frame costs needs no window either; a speed would say nothing there.
+    let c = await a.call('window_cost', { item: 'hiyuki', clip: 'cheer', frame: 20 })
+    if (c.isError) assert.match(c.content[0].text, /not ready in time/), (c = await a.call('window_cost', { item: 'hiyuki', clip: 'cheer', frame: 20 }))
+    const cost = JSON.parse(c.content[0].text)
+    assert.ok(cost.frame.calls > 0 && cost.frame.triangles > 1000 && cost.speed === null && /hidden browser/.test(cost.why), c.content[0].text)
     const mine = children(a.pid)
     await a.client.close()
     for (let n = 0; n < 50 && mine.some((pid) => alive(+pid)); n++) await new Promise((done) => setTimeout(done, 100))

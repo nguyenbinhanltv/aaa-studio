@@ -47,6 +47,11 @@ test('what is missing, or of another form, is told with what it has to be', () =
   assert.ok(said(Find, { words: 1, ['x'.repeat(5000)]: 1 }).length < 11000)
 })
 
+test('a list of a fixed length says how many it takes', () => {
+  const said = (() => { try { read(z.strictObject({ colors: z.tuple([z.string(), z.string(), z.string()]).nullable() }), { colors: ['blue'] }) } catch (e) { return failureOf(e)?.message } })()
+  assert.match(String(said), /"colors" has 1: it takes 3\./)
+})
+
 test('what a form leaves open stays open', () => {
   const open = z.object({ any: z.unknown(), by: z.record(z.string(), z.number()), more: z.looseObject({ id: z.string() }), none: z.string().nullable() })
   const value = { any: { a: [{ b: 1 }] }, by: { x: 1, y: 2 }, more: { id: 'a', z: 1 }, none: null }

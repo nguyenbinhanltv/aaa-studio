@@ -27,7 +27,7 @@ ${HOW}
 
 ${DATA}
 
-Sharing, publishing, approving, deleting for good, resetting a project, paid services and allowing agents to change a project are the user's own. Say what you would do and let the user do it.`
+Sharing, publishing, approving, deleting for good, resetting a project, paid services and allowing agents to change a project are the user's own. Say what you would do and where the user does it. A friend is let in with a link from AAA Studio online, panel Assets, Sharing; the Studio on this computer has no such link.`
 
 const { values: opt } = parseArgs({ options: { project: { type: 'string', default: process.env.AAA_PROJECT }, packages: { type: 'boolean', default: false } } })
 

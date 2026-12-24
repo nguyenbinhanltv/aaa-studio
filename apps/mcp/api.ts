@@ -12,7 +12,8 @@ import { openWindows } from './window.ts'
 import { ROWS, Refused, refuse, type Answer, type Reach, type RowName, type Sent } from './reach.ts'
 
 const IDLE = 5 * 60_000
-const START = 15_000
+/** On a crowded computer a start takes long; a program waits a minute for the whole call. */
+const START = 35_000
 const origin = () => 'http://127.0.0.1:' + port()
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
@@ -32,6 +33,7 @@ async function launch() {
   // What the newest one that failed wrote; the next one may still be on its way when the time is up.
   for (let last = ''; ; ) {
     if (await answers()) return
+    if (Date.now() > end && child && !last) throw new Refused('The local API is still starting: the computer is busy. Try once more.')
     if (Date.now() > end)
       throw /WRITER_BUSY/.test(last) ? refuse('WRITER_BUSY') : new Refused('The local API does not start. Run "npm run local" in the repository to see why.' + (last && ' It said: ' + last))
     if (!child) {

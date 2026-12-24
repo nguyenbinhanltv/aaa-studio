@@ -9,6 +9,7 @@ export interface Form {
   additionalProperties?: boolean | Form
   required?: string[]
   items?: Form
+  prefixItems?: Form[]
   anyOf?: Form[]
   oneOf?: Form[]
   enum?: unknown[]
@@ -163,6 +164,9 @@ function told(issue: Issue, form: Form | undefined, given: unknown, all: Issue[]
   }
   const place = issue.path.length ? called(issue.path) : 'What was sent'
   const takes = wanted(here.form)
+  // A list of a fixed length, such as the three colours of an effect.
+  const each = [here.form, ...(either(here.form) ?? [])].find((f) => f?.prefixItems)?.prefixItems
+  if (each && Array.isArray(here.value) && here.value.length !== each.length) return [`${place} has ${here.value.length}: it takes ${each.length}.`]
   if (['invalid_type', 'invalid_value', 'invalid_union'].includes(issue.code ?? '') && takes !== 'nothing') return [`${place} is ${is(here.value)}: it has to be ${takes}.`]
   return [`${place}: ${issue.message.replace(/\.?$/, '.')}`]
 }

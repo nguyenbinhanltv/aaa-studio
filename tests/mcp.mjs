@@ -109,7 +109,9 @@ try {
   for (const [name, args, words] of [
     ['find', { words: 'fire', query: 'ice' }, /There is no "query"/],
     ['list_contents', { what: 'monsters' }, /"list" is the text "monsters": it has to be items, effects, /],
-    ['set_sound_levels', { levels: { sfx_parry_clang: 0.8 } }, /"levels" is an object: it has to be a list\. Example: \{"levels":\[/],
+    ['set_sound_levels', { levels: 0.8 }, /"levels" is 0\.8: it has to be a list\. Example: \{"levels":\[/],
+    ['set_sound_levels', { levels: { sfx_parry_clang: '80%' } }, /"levels\.0\.level" is the text "80%": it has to be a number or null\./],
+    ['adjust_effect', { effect: 'eteru-haste-amber', settings: { colors: ['#0000ff'] } }, /"settings\.colors" has 1: it takes 3\./],
     ['take_picture', { item: 'hiyuki', view: 'behind' }, /"camera" is the text "behind": it has to be full, portrait or back\./],
     ['take_picture', { item: 'hiyuki', clip: 'idle', time: 1 }, /There is no "time": the name is "frame"/],
     ['place_effect', { effect: 'fireball', character: 'hiyuki', clip: 'idle', frame: 1 }, /There is no "character": the name is "item"/],
@@ -313,7 +315,8 @@ try {
   await user((state) => (state.note = 'The parry is right. The dodge is slow.'))
   const tried = await agent.get('set_sound_levels', { levels: [{ sound: sound.id, level: 0.4 }], try: true })
   assert.deepEqual([tried.saved, (await settings()).levels], [false, {}])
-  const quiet = await change('set_sound_levels', { levels: [{ sound: sound.id, level: 0.4 }] })
+  // The form several programs send first means the same.
+  const quiet = await change('set_sound_levels', { levels: { [sound.id]: 0.4 } })
   assert.deepEqual(quiet.changes, [{ change: 'level', id: sound.level, name: sound.name, how: 'added', to: 0.4 }])
   await user((state) => (state.labels = { mine: 'Mine' }))
   assert.deepEqual((await settings()).levels, { [sound.level]: 0.4 })
