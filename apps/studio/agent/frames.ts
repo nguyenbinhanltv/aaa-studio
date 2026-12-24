@@ -62,6 +62,9 @@ export function ownFrames() {
   };
   window.cancelAnimationFrame = (id) => void (waiting.delete(id) || drop.call(window, id));
   return {
+    /** What asked the browser for a frame before now has had it, and asks here from then on: the Studio's own loop among
+     *  them, which a window covered sooner would leave standing. */
+    own: new Promise<void>((done) => ask.call(window, () => done())),
     /** An agent's call runs, or no longer. */
     work(on: boolean) {
       working = on;

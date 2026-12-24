@@ -18,7 +18,7 @@
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempDisposableSync, readFileSync } from 'node:fs'
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
@@ -332,6 +332,13 @@ try {
         if (!on) for (const f of held.splice(0)) ask(f)
       }
       Object.defineProperty(document, 'hidden', { get: () => window.covered })
+      // A computer with more to do: the clock of the covered window (apps/studio/agent/frames.ts) comes late.
+      window.Worker = class extends Worker {
+        postMessage(...m) {
+          if (window.slow && m[0] === 0) setTimeout(() => super.postMessage(...m), 700)
+          else super.postMessage(...m)
+        }
+      }
     })
     await open(p)
     const clip = await p.evaluate(() => window.__studio.timeline.list()[1].name)
@@ -339,8 +346,13 @@ try {
     const { answer: at } = await get('open', { item: 'tacet' })
     assert.deepEqual([at.item.id, at.seen], ['tacet', false])
     const { picture, answer } = await get('picture', { item: 'hiyuki', clip, frame: 5 })
-    assert.ok(picture.length > 5000)
+    if (process.env.STUDIO_AGENT_SHOTS) writeFileSync(join(process.env.STUDIO_AGENT_SHOTS, 'covered.jpg'), Buffer.from(picture, 'base64'))
+    assert.ok(picture.length > 5000, `an empty picture, ${picture.length}`)
     assert.deepEqual([answer.item.id, answer.clip.frame], ['hiyuki', 5])
+    await p.evaluate(() => (window.slow = true))
+    const { picture: late } = await get('picture')
+    assert.ok(late.length > picture.length / 2, `a frame that came late gave an empty picture, ${late.length} of ${picture.length}`)
+    await p.evaluate(() => (window.slow = false))
     const { answer: cost } = await get('cost', {})
     assert.equal(cost.speed, null)
     assert.match(cost.why, /in the background/)

@@ -93,7 +93,8 @@ const EDIT: Record<string, string> = {
   "room.theme": ROOM, "room.tone": ROOM, "room.emission": ROOM, "room.speed": ROOM, "room.count": ROOM, "room.limit": ROOM, "room.shape": ROOM, "room.roll": ROOM,
 };
 
-/** The reason, and the commands it holds for. */
+/** The reason, and the commands it holds for; `practice.*` is every other one with such a name, as a project brings one for
+ *  each of its fighters. */
 const NEVER: [why: string, commands: string][] = [
   ["The Studio stays silent while an agent uses it.", "audio.mute audio.mixMute sfx.play sfx.stop sfx.perform sfx.toggle sfx.auto room.cast.sfx"],
   ["It is a setting of the user's own.", "lang.next lang.set theme.next theme.set keys.single rail.labels scene.reduceFlash arena.follow tree.view"],
@@ -104,7 +105,7 @@ const NEVER: [why: string, commands: string][] = [
   ],
   ["It would take back what the user did. undo_changes takes back what your own tools changed.", "history.undo history.redo"],
   ["It ends work or clears results of the user's.", "task.cancel motion.clear perf.clear char.drop ref.close room.drop"],
-  ["The fight in the Training room is the user's to play.", "practice.enter practice.leave practice.swap practice.opponent practice.hud practice.hoiYen practice.standIn fight.reset"],
+  ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],
   ["Only the user opens this window to an agent, and the agent leaves it alone.", "agent.window agent.stop"],
   ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit"],
   ["Use the tools add_note and answer_note.", "notes.open notes.save notes.unmark notes.close"],
@@ -133,4 +134,4 @@ const marks = new Map<string, Mark>();
 for (const [use, list] of [["look", LOOK], ["edit", EDIT]] as const) for (const [id, takes] of Object.entries(list)) marks.set(id, { use, ...(takes && { takes, needs: !takes.includes("without it") }) });
 for (const [why, ids] of NEVER) for (const id of ids.split(" ")) marks.set(id, { use: "never", why });
 
-export const markOf = (id: string) => marks.get(id);
+export const markOf = (id: string) => marks.get(id) ?? marks.get(id.split(".")[0] + ".*");

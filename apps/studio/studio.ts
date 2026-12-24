@@ -523,7 +523,7 @@ export function mount(session: ProjectSession) {
     project: session.project.id,
     sh, tl, cast, cam, moves, placed, perf,
     state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
-    frame: qa.frame,
+    frame: () => qa.frame(true),
     hush: (on) => session.caps.audio?.hush?.(on),
     writing: () => notes.writing,
     playing: () => control.captured,
