@@ -509,7 +509,7 @@ try {
   await fit.waitForFunction(() => [...document.querySelectorAll('[data-hook="note-words"]')].some((e) => e.textContent.length > 200 && e.checkVisibility()))
   await fit.waitForTimeout(500)
   report.run = await fit.evaluate(() => {
-    const words = [...document.querySelectorAll('[data-hook="note-words"]')].find((e) => e.textContent.length > 200), card = words.closest('button').getBoundingClientRect(), pic = words.closest('button').querySelector('img').getBoundingClientRect()
+    const words = [...document.querySelectorAll('[data-hook="note-words"]')].find((e) => e.textContent.length > 200), card = words.closest('[data-note]').getBoundingClientRect(), pic = words.closest('[data-note]').querySelector('img').getBoundingClientRect()
     const r = document.createRange()
     r.selectNodeContents(words)
     // A line may be several boxes: where each starts, by its height on the page.
@@ -519,6 +519,29 @@ try {
     return { beside: starts.size - under.length, under: under.length, fromTheEdge: under.every(([, left]) => left <= pic.left + 1), inside: pic.bottom <= card.bottom + 1 && r.getBoundingClientRect().bottom <= card.bottom + 1 }
   })
   assert(report.run.beside > 2 && report.run.under > 0 && report.run.fromTheEdge && report.run.inside, 'a long note in the list: ' + JSON.stringify(report.run))
+  // Its words are text: dragged over they are selected, and the Studio stays where it is; a click on them goes to the note.
+  {
+    const clipNow = () => fit.evaluate(() => window.__studio.snapshot().clip)
+    const first = await fit.evaluate(() => {
+      const words = [...document.querySelectorAll('[data-hook="note-words"]')].find((e) => e.textContent.length > 200), r = document.createRange()
+      r.selectNodeContents(words)
+      const { x, y, width } = r.getClientRects()[0]
+      return { x, y, width }
+    })
+    const noted = await clipNow(), other = await fit.evaluate((now) => window.__studio.timeline.list().map((c) => c.name).find((n) => n !== now), noted)
+    await fit.evaluate((c) => window.__studio.commands.run('clip.play', c), other)
+    await fit.waitForFunction((c) => window.__studio.snapshot().clip === c, other, { timeout: 5000 })
+    await fit.mouse.move(first.x + 2, first.y + 6)
+    await fit.mouse.down()
+    await fit.mouse.move(first.x + first.width - 4, first.y + 8, { steps: 5 })
+    await fit.mouse.up()
+    await fit.waitForTimeout(400)
+    report.selecting = { selected: await fit.evaluate(() => getSelection().toString()), stays: (await clipNow()) === other }
+    assert(report.selecting.selected.startsWith('Tay trái') && report.selecting.stays, 'the words of a note cannot be selected: ' + JSON.stringify(report.selecting))
+    await fit.evaluate(() => getSelection().removeAllRanges())
+    await fit.mouse.click(first.x + 10, first.y + 6)
+    await fit.waitForFunction((c) => window.__studio.snapshot().clip === c, noted, { timeout: 5000 })
+  }
   for (const [size, c] of Object.entries(report.card)) {
     assert.deepEqual({ ...c, off: c.off < 0.5, ringEnds: c.ringEnds > 0.93 }, { hidden: [], picture: true, scrolls: false, off: true, ratio: true, ringEnds: true }, `the note card at ${size}: ${JSON.stringify(c)}`)
   }
