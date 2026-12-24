@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX5 are done (2026-12-24); AX6 is next.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md).** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -9,7 +9,7 @@ The goal, in the user's words: other agents know the project better and use it t
 
 ## What is there today
 
-Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3, AX5 item 9; item 6 is open (AX6).
+Read in the code and tried on 2026-12-23 with an empty store. Since then AX1 solved items 10 and 11, AX2 items 4, 5, 7 and 8, AX3 items 1 to 3, AX5 item 9, AX6 item 6.
 
 | | Today | Where |
 |---|---|---|
@@ -104,6 +104,18 @@ Each round is one pull request with its own tests, and is useful alone.
 - **Following the move excludes a frame of its own:** the move says when.
 - **Two more tools, not ten:** `place_effect` places, moves and takes out; `adjust_effect` gives an effect other colours and numbers in the project. That makes thirteen that change something, over the ten the plan wished for.
 - **Not saved:** effects on a model that is not saved in the project; the stage's look and light, which stay the browser's.
+
+## What AX6 settled
+
+- **The switch belongs to the page.** It is off in every new page and nothing but a press turns it on; it is not saved, and an agent's own calls cannot press it. Only a Studio opened at this computer's own address has it.
+- **Of 375 commands** (the 247 of the plan, and those the effect rooms, the model library and the workshop bring) an agent looks with 183, changes with 44 and leaves 148 to the user, each with the reason. A command without a mark is refused and fails the gate.
+- **What a command changes is not saved.** The user sees it, undoes it with Ctrl+Z and saves it. To change what the project keeps an agent has the tools of AX4 and AX5, which say who changed what.
+- **Esc stops at once** while a call runs, whatever else is open; between calls it first closes what is open, as it always did. A long job that an agent began ends with it.
+- **Silent** means that the window plays nothing from the agent's first call to the user's next click or key. The user's levels and **Mute** are not touched.
+- **A covered window works on.** Browsers stop drawing a page nobody sees, so while a call runs the page gives itself its frames. Only its speed cannot be measured then.
+- **One call at a time,** 50 seconds at most, since Codex waits a minute.
+- **A picture of a private model** is never sent, also when the user has it on the stage of a window that is open.
+- **Five tools,** which makes 28: more than the plan's 25, by the three of AX4 and AX5.
 
 ## Rules that hold
 
