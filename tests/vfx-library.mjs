@@ -693,6 +693,27 @@ try {
     say('follow', JSON.stringify(seen))
   }
 
+  // Where an effect goes stands at the end of long details. Placed, placed again, another chosen in the list, one taken out:
+  // the part in use stays where it was and the keyboard's place is seen. The panel went back up at each press.
+  {
+    await v(() => window.__studio.vfx.library().pick('eteru-haste-amber'))
+    await wait(500)
+    const press = async (sel, part) => {
+      const at = page.locator('#studio [data-hook="card-facts"] ' + sel).first()
+      await at.scrollIntoViewIfNeeded()
+      const top = () => v((s) => document.querySelector(s).getBoundingClientRect().top, part), was = await top()
+      await at.click()
+      await wait(1200)
+      return { moved: Math.round((await top()) - was), seen: await v(() => { const a = document.activeElement.getBoundingClientRect(), p = document.activeElement.closest('[role="tabpanel"]')?.getBoundingClientRect(); return !!p && a.top >= p.top && a.bottom <= p.bottom }) }
+    }
+    const WHERE = '#studio [role="group"][aria-label="Đặt vào cảnh"]', LIST = '#studio [data-hook="placed-list"]'
+    const steps = { place: await press('[data-cmd="lib.place"]', WHERE), again: await press('[data-cmd="lib.place"]', WHERE), other: await press('[data-hook="placed-list"] [data-cmd="lib.placed"][aria-pressed="false"]', LIST), out: await press('[data-hook="placed-list"] [data-cmd="lib.unplace"]', LIST) }
+    await v(() => window.__studio.commands.run('lib.unplace'))
+    say('placed, the panel', JSON.stringify(steps))
+    // The list ends the panel: a row less, and the end comes down by its height.
+    for (const [what, s] of Object.entries(steps)) assert(Math.abs(s.moved) <= (what === 'out' ? 40 : 2) && s.seen, `${what}: the panel moved ${s.moved} px, or the focus is out of sight: ` + JSON.stringify(s))
+  }
+
   // ---- scene ----
   assert(sceneOk.ok.includes(id), id + ' is not in vfx-scene-ok.json')
   await v((x) => window.__studio.vfx.library().pick(x), id)

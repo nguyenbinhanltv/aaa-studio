@@ -610,15 +610,31 @@ export function libraryPanel(ctx: LibraryCtx) {
     );
   }
   const heading = (c: Card, sub: string) => h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "vx-cardtitle m-0 text-lg font-semibold text-fg" }, c.label), h("p", { class: NOTE }, sub));
-  /** Draw the details again. The control in use keeps the keyboard; one that is gone hands it to what took its place. */
+  /** The card whose details were drawn last. */
+  let drawnFor: Card | null = null;
+  /** Draw the details again. The control in use keeps the keyboard; one that is gone hands it to what took its place. The
+   *  part in use stays where it is on the screen: drawn anew, the details are shorter for a moment, and the panel went up. */
   function drawProps() {
     const at = document.activeElement as HTMLElement | null,
-      inside = !!at && props.contains(at);
+      inside = !!at && props.contains(at),
+      panel = props.closest<HTMLElement>('[role="tabpanel"]'),
+      top = inside || drawnFor === picked ? (panel?.scrollTop ?? 0) : 0,
+      name = inside && at.closest('[role="group"]')?.getAttribute("aria-label"),
+      part = () => (name ? props.querySelector(`[role="group"][aria-label="${CSS.escape(name)}"]`)?.getBoundingClientRect().top : undefined),
+      was = part();
     draw();
+    drawnFor = picked;
+    if (panel) {
+      panel.scrollTop = top;
+      const now = part();
+      if (was !== undefined && now !== undefined) panel.scrollTop += now - was;
+    }
     if (!inside || document.activeElement === at) return;
     const { cmd, args } = at.dataset,
       same = cmd && [...props.querySelectorAll<HTMLElement>(`[data-cmd="${cmd}"]`)].find((b) => b.dataset.args === args);
-    (props.contains(at) ? at : same || props.querySelector<HTMLElement>('[data-cmd="lib.unplace"], [data-cmd="lib.place"]'))?.focus({ preventScroll: true });
+    const to = props.contains(at) ? at : same || props.querySelector<HTMLElement>('[data-cmd="lib.unplace"], [data-cmd="lib.place"]');
+    to?.focus({ preventScroll: true });
+    to?.scrollIntoView({ block: "nearest" });
   }
   function draw() {
     const c = picked;
