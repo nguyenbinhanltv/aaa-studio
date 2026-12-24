@@ -1,12 +1,15 @@
 # Agents: take a picture
 
-A picture of an item at a frame, and questions to the page itself. The Studio has to run. [Start](../agents.md)
+A picture of an item at a frame, and questions to the page itself. The Studio need not run: without one, both ways below start a hidden one of their own and end it. [Start](../agents.md)
 
 ## With the tools
 
 `take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full`, `portrait` (close) or `back` (from behind), `ground` is `light` or `dark`: there is no other colour. The answer says from where the picture was taken.
 
 - With no window open to you it uses a hidden browser and shows the project as it was saved last. With [an open window](window.md) it takes the picture there, and the user sees that place too; `hidden` leaves the window alone.
+- The user may not see the picture that you see. `file` is the same picture on their computer: give them that path.
+- The first picture without a running Studio takes longest. If the answer says that it was not ready in time, ask once more.
+- Some moves bring a dark sky of their own. `shown` says so, and `ground` changes nothing there.
 - A picture of a private model does not come. Give the user the link.
 - An effect only begins at the frame it was placed on: take the picture some frames later.
 
@@ -22,7 +25,7 @@ node tools/studio/look.mjs '?project=studio-demo&ws=vfx&item=tacet&fx=parry&step
 
 What the link can say is on [Look things up](look-up.md#a-link-for-the-user). It is a hidden, silent browser of its own, never the user's window, and it closes itself.
 
-**In a sandbox,** as Codex has one, Chrome closes as it starts. Ask the user to allow this command outside the sandbox. Without that, give the link and say that you have no picture.
+**In a sandbox,** as Codex has one, Chrome closes as it starts. Ask the user to allow this command outside the sandbox. Without that, `take_picture` answers with the link to the place: give it to the user, and say that you have no picture. The link needs the user's own Studio (`npm run dev`).
 
 ## Ask the page something
 

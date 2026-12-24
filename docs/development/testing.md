@@ -258,7 +258,7 @@ Run them by hand when you touch the related part, in the queue as above.
 | `node tools/studio/golden.mjs work/<name> [--compare work/<old>]` | Golden images: every VFX move of every item at fixed steps, written to `work/<name>/golden/`. `--compare` reports the share of changed pixels per frame and exits 1 above 2% (or above twice the frame's noise when the old build has been compared with itself). Runs inside `tools/test/locked.sh`, outside the gate; use it before merging changes that touch the runtime |
 | `node tools/studio/keys-doc.mjs work/<name> [--write]` | The key table from the command table against the table between the `keys:start` and `keys:end` markers in the [guide](../studio/guide.md); `--write` rewrites the table |
 | `node projects/studio-demo/pipelines/runtime-inventory/main-inventory.mjs --at <commit> [--statements]` | The parts of the old src/main.ts at that commit and what they read and write of each other. The old inventory: git show f7107d9:docs/research/runtime-inventory.md |
-| `node tools/studio/look.mjs '<link>' [--run '<script>'] [--out <png>]` | A running Studio at that link, in a hidden, silent browser: what the script returns, and a picture ([for agents](../studio/agents/pictures.md)) |
+| `node tools/studio/look.mjs '<link>' [--run '<script>'] [--out <png>]` | The Studio at that link, in a hidden, silent browser: what the script returns, and a picture. When none runs it starts one of its own (`tools/studio/own.mjs`) and ends it ([for agents](../studio/agents/pictures.md)) |
 | `node tools/probe.mjs`, `node tools/trace.mjs` | Frame time per action; a Chrome trace of one key press. Both read `dist/` |
 
 ## URL switches

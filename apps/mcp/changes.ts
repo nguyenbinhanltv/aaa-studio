@@ -37,6 +37,8 @@ export const CHANGING: Tool[] = [
     description: 'Sets the level of one or more sounds of the project. Only a sound with "level" in list_contents has one. The user hears it at once in an open Studio.' + ONLY,
     input: z.object({ levels: z.array(z.strictObject({ sound: CHANGES.level.shape.sound, level: CHANGES.level.shape.level })).min(1).max(100).describe('One or more sounds, set together.'), try: test, project }),
     example: { levels: [{ sound: 'sfx_parry_clang', level: 0.8 }] },
+    // As several programs send them: { "<sound>": level }.
+    means: (a) => (typeof a.levels === 'object' && a.levels !== null && !Array.isArray(a.levels) ? { ...a, levels: Object.entries(a.levels).map(([sound, level]) => ({ sound, level })) } : a),
     output: made,
     changes: 'sets',
     run: (a, by) => change(a, a.levels.map((l) => ({ change: 'level', ...l })), by),
@@ -130,7 +132,7 @@ export const CHANGING: Tool[] = [
     title: 'Change the look of an effect',
     description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. Change only what the user asked for. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
     input: z.object({ effect: CHANGES.effect.shape.effect, settings: SETTINGS.nullable().describe('What it has in this project; null: the effect as made.'), try: test, project }),
-    example: { effect: 'fireball', settings: { colors: ['#66ccff', null, null] } },
+    example: { effect: 'eteru-haste-amber', settings: { colors: ['#66ccff', null, null] } },
     output: made,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'effect', effect: a.effect, settings: a.settings }], by),

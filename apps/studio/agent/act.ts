@@ -36,6 +36,8 @@ export interface AgentHost {
   /** Where the camera stands; and from which side it looks, in radians round from the item's front and up. */
   eye(): number[];
   view(): { round: number; tilt: number };
+  /** A move brings dark surroundings of its own just now, whatever the ground is. */
+  dark(): boolean;
   /** A copy of the next frame drawn: the stage, without the panels and buttons over it. */
   frame(): Promise<HTMLCanvasElement>;
   /** Show the stage where the workspace has a page of its own over it. */
@@ -88,6 +90,7 @@ function state(o: AgentHost) {
     camera: s.shot,
     view: viewWords(o, s),
     ground: groundOf(s.arena),
+    ...(o.dark() && { surroundings: "dark, brought by the move itself: the ground does not show here" }),
     effects: o.placed().filter((p) => p.here).map(({ id, effect, name, shows, draws }) => ({ placed: id, effect, name, shows, meshes: draws })),
     running: tasks.peek().map((x) => ({ name: x.label, done: x.done.peek(), of: x.total })),
     seen: !document.hidden,

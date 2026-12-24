@@ -18,6 +18,6 @@ A GLB or VRM with everything inside it, at most 90 MB.
 
 `make_project` with a name no project has yet. It answers with the id and the link.
 
-To see that it opens, with a running Studio: `node tools/studio/look.mjs '?project=<id>' --out work/project.png`. An empty project opens in **Character**, and its stage says where a model comes from.
+To see that it opens: `node tools/studio/look.mjs '?project=<id>' --out work/project.png`. An empty project opens in **Character**, and its stage says where a model comes from.
 
 It starts closed to agents: the user opens it before you can change anything in it.

@@ -3,16 +3,25 @@
 // picture is the one thing they can have without such a window: a hidden, silent browser of their own takes it then
 // (tools/studio/look.mjs). A hosted Studio has none of this.
 import { spawn } from 'node:child_process'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { Refused, ask, reached } from './reach.ts'
-import { CLIP, chosen, clipIn, onStage, project, privately, tool, type Tool } from './tools.ts'
+import { ownStudio } from './studio.ts'
+import { CLIP, chosen, clipIn, link, onStage, project, privately, seconds, tool, type Tool } from './tools.ts'
 
 /** Codex waits a minute for a tool; the server in between gives up after 50 s. */
 const PATIENCE = 55_000
 const LOOK = fileURLToPath(new URL('../../tools/studio/look.mjs', import.meta.url))
-const OFF = () =>
-  `The Studio does not run at ${reached().studio}. Start it from the repository with "npm run dev", in the background, or ask the user to; for another address set STUDIO for this server.`
+const START = 'Start it from the repository with "npm run dev", in the background, or ask the user to; for another address set STUDIO for this server.'
+/** No window can be open to an agent there: no Studio, or one from before there were such windows. */
+class NoWindows extends Refused {}
+const off = () => new NoWindows(`The Studio does not run at ${reached().studio}. ${INSTEAD} ${START}`)
+/** What an agent that was asked to show something can do without a window. */
+const INSTEAD = 'To show the user something now, use take_picture: it takes the same item, clip, frame, camera and ground, and needs no window and no running Studio.'
+const OLDER = 'The Studio that runs is an older one. Ask the user to start it again (npm run dev).'
 
 interface Said {
   window?: string
@@ -31,10 +40,12 @@ async function studio(path: string, body?: unknown, patience = PATIENCE) {
       signal: AbortSignal.timeout(patience),
     })
   } catch (e) {
-    throw new Refused(e instanceof DOMException ? 'The window did not answer in time. Ask for window_state before you try again.' : OFF())
+    throw e instanceof DOMException ? new Refused('The window did not answer in time. Ask for window_state before you try again.') : off()
   }
   const said = await res.json().catch(() => undefined)
-  if (!said) throw new Refused(res.status === 404 ? 'The Studio that runs is an older one. Ask the user to start it again (npm run dev).' : OFF())
+  if (!said) throw res.status === 404 ? new NoWindows(OLDER) : off()
+  // No window is open to agents: only the user opens one (tools/vite-studio-window.ts).
+  if (res.status === 404 && said.error) throw new Refused(`${said.error} ${INSTEAD}`)
   if (!res.ok) throw new Refused(said.error ?? `The Studio answered ${res.status}.`)
   return said
 }
@@ -53,24 +64,64 @@ function heeded(args: Record<string, unknown>, r: Said) {
   return r
 }
 
+/** The hidden browser came back without a picture. */
+class Unseen extends Refused {}
+const own = () =>
+  ownStudio().catch((e) => {
+    throw new Unseen(e.message)
+  })
+/** The user's Studio when it runs, and else one of our own. */
+async function anyStudio(id: string) {
+  const user = reached().studio
+  const known = await fetch(`${user}__studio/projects/${encodeURIComponent(id)}`, { headers: { 'X-Studio': '1' }, signal: AbortSignal.timeout(5000) }).then((r) => r.json(), () => undefined)
+  return known?.status ? { studio: user, own: false } : { studio: (await own()) + '/', own: true }
+}
 /** The same call in a browser nobody sees, with the project as it was saved last. */
-function hidden(does: string, args: Record<string, unknown>, id: string): Promise<Said> {
+async function hidden(does: string, args: Record<string, unknown>, id: string): Promise<Said & { own: boolean }> {
+  const begun = performance.now()
+  const { studio, own } = await anyStudio(id)
+  // The whole of it within the minute Codex waits.
+  const limit = String(Math.max(15, Math.floor(52 - (performance.now() - begun) / 1000)))
   const at = '?' + new URLSearchParams({ project: id, ...(typeof args.item === 'string' && { item: args.item }) })
-  const run = `return studio.agent(${JSON.stringify({ does, args })}).catch((e) => ({ refused: e.message }))`
+  const run = `return !studio.agent ? { refused: ${JSON.stringify(OLDER)} } : studio.agent(${JSON.stringify({ does, args })}).catch((e) => ({ refused: e.message }))`
   return new Promise((done, fail) => {
-    const look = spawn(process.execPath, [LOOK, at, '--at', reached().studio, '--size', '1600x1000', '--limit', '52', '--run', run], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const look = spawn(process.execPath, [LOOK, at, '--at', studio, '--size', '1600x1000', '--limit', limit, '--run', run], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     const out: Buffer[] = []
     let err = ''
     look.stdout.on('data', (d) => out.push(d))
     look.stderr.on('data', (d) => (err = (err + d).slice(-1500)))
     look.once('error', fail)
     look.once('close', (code) => {
-      if (code !== 0) return fail(new Refused(/nothing answers at/.test(err) ? OFF() : `The hidden browser did not take the picture. ${err.trim()}`))
-      const said = JSON.parse(Buffer.concat(out).toString())
+      // On a busy computer the page may need longer than an agent's program waits; it is prepared then, and comes sooner.
+      if (code !== 0) return fail(new Unseen(/no end after/.test(err) ? 'The picture was not ready in time: the computer is busy. Try once more, it comes sooner now.' : `The hidden browser did not take the picture. ${err.trim()}.`))
+      // A link to our own Studio leads nowhere once it has ended.
+      const said = JSON.parse(Buffer.concat(out).toString().replaceAll(studio, reached().studio))
       if (said.refused) return fail(new Refused(said.refused))
-      done(said)
+      done({ ...said, own })
     })
   })
+}
+
+/** The picture as a file the user can open: most programs show an agent's picture to the agent alone. The folder is this
+ *  user's own, one for each run of this program, and the system clears it away in time. */
+let folder: Promise<string> | undefined
+async function kept(picture: Buffer, r: Record<string, any>) {
+  const at = await (folder ??= mkdtemp(join(tmpdir(), 'aaa-studio-pictures-')))
+  const name = [r.item.id, ...(r.clip ? [r.clip.name, r.clip.frame] : r.move ? [r.move.id, r.move.step ?? 0] : []), r.camera, new Date().toISOString().slice(11, 23)]
+  const file = join(at, name.filter((x) => x !== undefined).join('-').replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 150) + '.jpg')
+  return writeFile(file, picture).then(() => file, () => undefined)
+}
+
+/** The windows open to agents; none where no Studio runs. */
+const windows = (): Promise<{ window: string; project: string }[]> =>
+  studio('').catch((e) => {
+    if (!(e instanceof NoWindows)) throw e
+    return []
+  })
+/** An item is needed there: without a window of the user's none stands on the stage. */
+function unnamed(contents: Parameters<typeof onStage>[0]) {
+  const there = onStage(contents)
+  return new Refused(there.length ? `Name the "item": without a window of the user's there is none on the stage. There: ${there.slice(0, 12).join(', ')}${there.length > 12 ? ' and more, in list_contents' : ''}.` : 'This project has nothing yet that stands on a stage, so there is no picture of it. studio_start has the link that opens it.')
 }
 
 // ---- What they take and answer --------------------------------------------------------------------------------------
@@ -98,6 +149,7 @@ const Where = {
   camera: z.string().optional().describe('The angle chosen last; the user may have turned it since.'),
   view: z.string().optional().describe('From where it is really seen, such as "from behind, all of it".'),
   ground: z.string().optional().describe('light or dark; in the Training room also the id of another one.'),
+  surroundings: z.string().optional().describe('What a move has round it in place of the ground.'),
   effects: z.array(z.object({ placed: z.string(), effect: z.string(), name: z.string(), shows: z.boolean(), meshes: z.number().int() })).describe('The effects placed on this item and clip; "shows" at this frame.'),
   running: z.array(z.object({ name: z.string(), done: z.number(), of: z.number() })).describe('Long jobs, and how far they are.'),
   seen: z.boolean().describe('false: the window is covered or in the background. It still works for you; only its speed cannot be measured.'),
@@ -107,7 +159,7 @@ const Now = z.object(Where).meta({ sameAs: 'As window_state answers.' })
 const Frame = z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() })
 const Speed = z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable()
 /** What a picture shows, for one that cannot be told by looking at it. */
-const shows = ({ item, clip, move, view, ground }: Said['answer'], name = item.name) => `${name}${clip ? ` at frame ${clip.frame} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, on the ${ground} ground` : ''}`
+const shows = ({ item, clip, move, view, ground, surroundings }: Said['answer'], name = item.name) => `${name}${clip ? ` at frame ${clip.frame} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}`
 const at = (r: Said) => ({ window: r.window, ...r.answer }) as any
 
 /** What the open windows show, in a sentence for each, for studio_start (tools.ts). It never fails: a Studio that does not run
@@ -117,7 +169,7 @@ export async function openWindows(by: string) {
   try {
     open = await studio('', undefined, 1500)
   } catch {
-    return `The Studio's page does not run at ${reached().studio}: the tools for the window and take_picture need it. ${OFF().split('. ').slice(1).join('. ')}`
+    return `The Studio's page does not run at ${reached().studio}. take_picture works all the same; the tools for the window need it. ${START}`
   }
   if (!open.length) return 'No window of the Studio is open to you. When the user says "here", ask which item, clip and frame they mean, or for the link of the place; only they open a window to you (panel Assets, Agents).'
   const all = open.map(async ({ window, project }) => {
@@ -161,7 +213,7 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_open',
     title: 'Open a place in the user\'s window',
-    description: 'Shows an item in the user\'s window, at a frame of a clip or a step of a move, so that the user sees what you talk about. Answers where the window is then. It saves nothing.',
+    description: 'Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. Answers where the window is then. It saves nothing.',
     input: z.object({ ...place, workspace, window, project: which }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
     output: z.object(Where),
@@ -200,36 +252,45 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Take a picture of the stage',
     description:
-      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.',
+      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved, also when the Studio does not run. Look at it before you say how something looks.',
     input: z.object({ ...place, hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
-    output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.') }),
+    output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
     async run({ window, project, hidden: apart, ...args }, by) {
       const id = await chosen(project)
-      const open = !apart && ((await studio('')) as { window: string; project: string }[]).filter((w) => w.project === id && (!window || w.window === window))
-      const own = !(open && open.length)
+      const open = (apart ? [] : await windows()).filter((w) => w.project === id && (!window || w.window === window))
+      const own = !open.length
       const contents = await ask('contents', id)
-      if (own && !args.item) {
-        const there = onStage(contents)
-        throw new Refused(there.length ? `Name the "item": without a window of the user's there is none on the stage. There: ${there.slice(0, 12).join(', ')}${there.length > 12 ? ' and more, in list_contents' : ''}.` : 'This project has nothing yet that stands on a stage, so there is no picture of it. studio_start has the link that opens it.')
-      }
+      if (own && !args.item) throw unnamed(contents)
       // A picture goes to whoever runs the agent's model, so a model the user keeps to themself is in none.
       const mine = privately(contents)
       const KEPT = 'the user keeps this model to themself, so no picture of it leaves this computer. Give the user the link and ask what they see.'
       if (args.item && mine(args.item)) throw new Refused(`No picture: ${KEPT}`)
       if (own && args.clip) args.clip = await clipIn(id, args.item, args.clip)
-      const r = await (own ? hidden('picture', args, id).then((said) => heeded(args, said)) : inWindow('picture', args, { window, project: id }, by))
-      const kept = mine(r.answer.item.id)
+      // Without a picture the user can still look: a sandbox may keep the browser from starting.
+      const place = async () => {
+        const fps = (await ask('contents', id, { query: { only: 'items' } })).items?.find((i) => i.id === args.item)?.clips.find((k) => k.name === args.clip)?.fps
+        return link(id, { item: args.item, clip: args.clip, t: fps && args.frame !== undefined ? seconds(args.frame, fps) : undefined, fx: args.move, step: args.step?.toString() })
+      }
+      const alone = () =>
+        hidden('picture', args, id).then(
+          (said) => heeded(args, said),
+          async (e) => {
+            throw e instanceof Unseen ? new Refused(`${e.message} The link to that place, for the user: ${await place()}`) : e
+          },
+        )
+      const r = await (own ? alone() : inWindow('picture', args, { window, project: id }, by))
+      const secret = mine(r.answer.item.id), ours = 'own' in r && r.own, picture = secret || !r.picture ? undefined : Buffer.from(r.picture, 'base64')
       return {
-        data: { ...at(r), shown: kept ? `Not here: ${KEPT}` : `Below: ${shows(r.answer)}. Taken in ${own ? 'a hidden browser, with the project as it was last saved' : 'the user\'s window'}.` },
-        picture: kept || !r.picture ? undefined : Buffer.from(r.picture, 'base64'),
+        data: { ...at(r), shown: secret ? `Not here: ${KEPT}` : `Below: ${shows(r.answer)}. Taken in ${own ? 'a hidden browser, with the project as it was last saved' : 'the user\'s window'}.${ours ? ' The user\'s Studio does not run: for the link they start it first (npm run dev).' : ''}`, file: picture && (await kept(picture, r.answer)) },
+        picture,
       }
     },
   }),
   tool({
     name: 'window_cost',
     title: 'What a frame costs',
-    description: 'Measures the stage of the user\'s window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.',
+    description: 'Measures the stage: draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also the frames a second while it is seen; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.',
     input: z.object({ ...place, placed: z.string().max(80).optional().describe('The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows.'), window, project: which }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, placed: 'a1b2c3d4' },
     output: z.object({
@@ -243,9 +304,17 @@ export const WINDOW: Tool[] = [
       now: Now.describe('Where the window is.'),
     }),
     async run({ window, project, ...args }, by) {
-      const r = await inWindow('cost', args, { window, project }, by)
-      const { window: now, ...said } = r.answer
-      return { window: r.window, ...said, now } as any
+      const id = project ?? (await chosen())
+      const open = (await windows()).filter((w) => (!project || w.project === id) && (!window || w.window === window))
+      if (open.length) {
+        const r = await inWindow('cost', args, { window, project }, by)
+        const { window: now, ...said } = r.answer
+        return { window: r.window, ...said, now } as any
+      }
+      if (!args.item) throw unnamed(await ask('contents', id))
+      if (args.clip) args.clip = await clipIn(id, args.item, args.clip)
+      const { window: now, without, ...said } = heeded(args, await hidden('cost', args, id)).answer
+      return { ...said, speed: null, ...(without && { without: { ...without, speed: null } }), why: 'Measured in a hidden browser, with the project as it was last saved: the numbers of a frame are right, a speed would say nothing. For the speed the user opens a window to you.', now } as any
     },
   }),
 ]

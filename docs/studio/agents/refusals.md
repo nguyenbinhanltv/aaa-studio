@@ -4,7 +4,7 @@ A refusal is a sentence that says what to do. These need more than the sentence.
 
 | Answer | Meaning and what to do |
 |---|---|
-| `look: nothing answers` | The Studio is not running. Start `npm run dev` or set `STUDIO` |
+| `look: nothing answers at …` | No Studio runs at the address you gave with `--at` or `STUDIO`. Leave both out: `look.mjs` then starts one for itself |
 | `PROJECT_NOT_FOUND` | No such project here. `studio_start` lists them |
 | The user lets agents only look | Tell the user what you want to change and where the switch is: panel **Assets**, **Agents**, **May edit**. Then stop until they answer |
 | Something was changed again since | The user or another agent changed it after you. Look at it as it is now, and ask before you change it again |
