@@ -22,11 +22,11 @@ export interface Receiving {
   look(delivery: string): Promise<Stands>
 }
 const NEXT: Record<Stands['state'], string> = {
-  open: 'Give the ticket to the tool send_project of "aaa-studio", the Studio on the user\'s computer; it sends the list of what comes. If there is no such tool, that Studio is older than this one: say so and stop. Give the ticket to nothing else.',
+  open: 'Call the tool send_project of "aaa-studio", the Studio on the user\'s computer, with the project to send and this ticket. It answers with the link for the user. If there is no such tool, that Studio is older than this one: say so and stop. Give the ticket to nothing else, and write it nowhere.',
   listed: 'Ask the user to open "page", read what comes and say yes there. Nobody can do it for them. No file is taken before that.',
   agreed: 'The user said yes. send_project on their computer sends the files that are missing and finishes.',
   done: 'It is here. Give the user the link "open". Agents only look at it until the user allows more: panel Assets, Agents, "May edit".',
-  ended: 'Nothing was made: the user said no or stopped it, a new one took its place, or its time was over. Ask them before you begin again.',
+  ended: 'Nothing was made: the user said no or stopped it, a new one took its place, its time was over, or what came cannot be read here. Ask them before you begin again.',
 }
 const LOST = 'It waits for the list of what comes, from the Studio that has its ticket. A ticket is shown once: if it is lost, the program that opened this delivery opens a new one with "name", which ends this one.'
 export const RECEIVE = tool({
@@ -46,7 +46,7 @@ export const RECEIVE = tool({
     account: z.string().describe('Whose account it goes to.'),
     until: z.string().describe('When it ends. Until the user has said yes, another list gives it more time; from the yes on it has a day, and nothing changes that.'),
     page: z.string().describe('Where the user reads what comes, and says yes or no.'),
-    ticket: z.string().optional().describe('Shown once. With it a Studio brings this one delivery, and sees whose account it goes to. It opens nothing else.'),
+    ticket: z.string().optional().describe('Shown once. For send_project of "aaa-studio", the Studio on the user\'s computer, as it is. With it that Studio brings this one delivery, and sees whose account it goes to. It opens nothing else.'),
     missing: z.number().int().optional().describe('Files that are still to come.'),
     project: z.string().optional().describe('The id of the new project.'),
     open: z.string().optional().describe('The link that opens it.'),

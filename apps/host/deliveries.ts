@@ -4,14 +4,17 @@
 //   /api/v1/deliveries/<id>/files/<sha256>  POST one file of it, once the person has said yes
 //   /api/v1/deliveries/<id>/finish          POST: put it in place, all of it or nothing
 //   /arriving/<id>                          where the person reads the list, and says yes or no
+//   /arriving/<id>?computer=<word>          the same, for a browser that the Studio on their computer sent: by that word it
+//                                           knows whose account the ticket is for (postgres/011-computer.sql)
 //
 // The first three open for the ticket that receive_project gave (apps/mcp/receive.ts), the page for the person's own cookie,
 // and neither for the other. How a delivery stands is apps/api/deliveries.ts; what is taken is apps/api/delivery.ts.
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { Account } from '../api/account.ts'
 import type { Delivery } from '../api/deliveries.ts'
 import type { Contents } from '../api/delivery.ts'
-import type { Code } from '../api/faults.ts'
+import { failureOf, type Code } from '../api/faults.ts'
 import type { Person } from '../api/people.ts'
 import { planOf } from '../api/plans.ts'
 import type { Program } from '../api/programs.ts'
@@ -42,6 +45,14 @@ const LIST = 1_000_000
 const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 const DOOR = new RegExp(`^/api/v1/deliveries/(${ID})(?:/files/([0-9a-f]{64})|/(finish))?$`)
 const PAGE = new RegExp(`^/arriving/(${ID})$`)
+/** What a file is refused for although it is the one on the list: it would be refused each time it comes. */
+const HOPELESS: (Code | undefined)[] = ['DELIVERY_NEWER', 'DELIVERY_MISMATCH', 'INVALID_GLB', 'EXTERNAL_URI', 'JSON_LIMIT', 'RIGHTS_FORBIDDEN']
+/** The word of the computer that sends, from the first address until the person is signed in: ten minutes. */
+const WORD = /^[\w-]{43}$/
+const KEPT = new RegExp(`(?:^|; )__Host-studio\\.computer=(${ID})\\.([\\w-]{43})(?:;|$)`)
+const keep = (res: ServerResponse, value: string, seconds: number) => res.appendHeader('Set-Cookie', `__Host-studio.computer=${value}; Path=/; Max-Age=${seconds}; Secure; HttpOnly; SameSite=Lax`)
+/** How long the page waits for the list, in seconds: it comes right after the visit that brought the word. */
+const WAIT = 10
 
 export function deliveryDoors({ sign, home, origin, page, go, form, arrive, today, json, no, failed, secret, body }: Kit) {
   const { people, programs, deliveries } = sign
@@ -70,6 +81,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
   async function told(d: Delivery, { id, name, email }: Person) {
     return {
       delivery: d.id, state: d.state, name: d.name, until: d.until, page: pageOf(d.id), account: { id, name, email: email.replace(/^(.).*(?=@)/, '$1…') },
+      computer: d.computer, listed: d.listed, // both only as fingerprints: whether its word came here, and whether the list is its own
       ...(d.state === 'agreed' && { missing: await left(d) }),
       ...(d.state === 'done' && { project: d.project, revision: d.revision, open: place(d) }),
     }
@@ -118,7 +130,12 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     const { takeListed } = await rules(), full = arrive(person, req, res)
     if (full) throw Error(full)
     // One that the person stops while a file comes keeps what came until the night, which takes it away.
-    await takeListed(home(d.account).store.files, d.project, d.list!, hash, req, req.headers['content-length'])
+    try {
+      await takeListed(home(d.account).store.files, d.project, d.list!, hash, req, req.headers['content-length'])
+    } catch (e) {
+      if (HOPELESS.includes(failureOf(e)?.code)) await deliveries.fail(d.id)
+      throw e
+    }
   }
   let turns: import('../api/db.ts').Turns | undefined
   /** One at a time for an account: each has the whole document in memory while it waits for the store. */
@@ -138,9 +155,47 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     })
   }
 
+  /** The word leaves the address at once, whoever asks: a page for signing in would show it, and who reads it there could give
+   *  it to somebody else. */
+  function came(res: ServerResponse, url: URL) {
+    const id = PAGE.exec(url.pathname)?.[1], word = url.searchParams.get('computer') ?? ''
+    if (id && WORD.test(word)) keep(res, `${id}.${word}`, 600)
+    go(res, url.pathname)
+  }
+  const waiting = new Set<string>()
+  /** The delivery, once its list is here or the time is over. One wait at a time for an account: each asks the database again
+   *  and again, over the few connections that every program's call needs. */
+  async function awaited(d: Delivery, res: ServerResponse): Promise<Delivery | undefined> {
+    if (d.state !== 'open' || waiting.has(d.account)) return d
+    waiting.add(d.account)
+    try {
+      let now: Delivery | undefined = d
+      for (let i = 0; i < WAIT && now?.state === 'open' && !res.destroyed; i++) {
+        await sleep(1000)
+        now = await deliveries.of(d.account, d.id)
+      }
+      return now
+    } finally {
+      waiting.delete(d.account)
+    }
+  }
   /** The person's side. A delivery that is not theirs is not there. */
   async function arriving(req: IncomingMessage, res: ServerResponse, url: URL, at: Around & { person: Person }) {
-    const { person } = at, id = PAGE.exec(url.pathname)?.[1], d = id ? await deliveries.of(person.id, id) : undefined
+    const { person } = at, id = PAGE.exec(url.pathname)?.[1], visit = req.method === 'GET'
+    if (visit) {
+      try {
+        programs.hurry('arriving:' + person.id)
+      } catch (e) {
+        return failed(res, e)
+      }
+      const [, of, word] = KEPT.exec(req.headers.cookie ?? '') ?? []
+      if (id && of === id) {
+        await deliveries.seen(person.id, id, word)
+        keep(res, '', 0)
+      }
+    }
+    let d = id ? await deliveries.of(person.id, id) : undefined
+    if (visit && d) d = await awaited(d, res)
     const show = async (error?: string) => page(res, arrivingPage(at, d && { ...d, open: place(d), left: d.state === 'agreed' ? (await left(d)).length : 0, error }), !d ? 404 : error ? 400 : 200)
     if (req.method !== 'POST' || !d) return show()
     const f = await form(req)
@@ -164,7 +219,8 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
         await ensureNew(store, name)
         await room(person, 0)
         const { ticket, delivery } = await deliveries.open(person.id, { name: signature(program.name, 'A program'), consent: program.consent }, name)
-        return { ...(await said(delivery)), ticket }
+        // With the delivery's id, so that the agent carries one thing. The door takes the part after the dot.
+        return { ...(await said(delivery)), ticket: `${delivery.id}.${ticket}` }
       },
       async look(id) {
         const d = await deliveries.of(person.id, id)
@@ -173,5 +229,5 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       },
     }
   }
-  return { door, arriving, receiving, now: deliveries.now }
+  return { door, came, arriving, receiving, now: deliveries.now }
 }
