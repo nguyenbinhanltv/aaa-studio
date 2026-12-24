@@ -53,6 +53,7 @@
     "The command is copied. Paste it into a terminal, in the folder of this repository.": "Đã chép lệnh. Dán vào terminal, trong thư mục của repository này.",
     "It could not be copied to the clipboard. The command: {command}": "Không chép được vào bộ nhớ tạm. Lệnh: {command}",
     "Claude Code, Codex and your own scripts are connected on the page Programs and keys. There you choose the projects and whether they may edit.": "Claude Code, Codex và script của bạn được kết nối ở trang Chương trình và khóa. Ở đó bạn chọn dự án và cho sửa hay chỉ xem.",
+    "How to connect, step by step": "Cách kết nối từng bước",
     "Open the page Programs and keys": "Mở trang Chương trình và khóa",
     "Once: run this command in a terminal, in the folder of this repository. It connects Claude Code and Codex, whichever are on this computer.": "Chỉ cần một lần: chạy lệnh này trong terminal, ở thư mục của repository này. Lệnh kết nối Claude Code và Codex, tùy máy có chương trình nào.",
     "Copy @button": "Chép",

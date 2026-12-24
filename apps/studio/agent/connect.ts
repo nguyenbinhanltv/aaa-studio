@@ -1,6 +1,8 @@
 // How an agent gets to the Studio's tools: the one place in the interface with these words (docs/studio/ask-an-agent.md has
-// them for the documents). On this computer one command, on a hosted Studio its page Programs and keys.
+// them for the documents). On this computer one command, on a hosted Studio its pages: the commands on
+// /agents (apps/host/agents.html, there when the build knows its address), the projects and rights on Programs and keys.
 import { t } from "../lang";
+import { langNow } from "../lang/setting";
 import { inAccount } from "../project/session";
 import { toast } from "../toast";
 import { button } from "../ui/button";
@@ -33,6 +35,8 @@ export function connectCommand() {
 export function connectFold() {
   connectCommand();
   const say = (text: string) => h("p", { class: "m-0 text-xs text-dim" }, text);
+  const page = (href: string, text: string) =>
+    h("a", { class: "w-fit rounded-sm text-xs text-fg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus", href, target: "_blank", rel: "noopener" }, text);
   return h(
     "details",
     { class: "text-sm", data: { fold: "connect" } },
@@ -43,7 +47,7 @@ export function connectFold() {
       ...(inAccount()
         ? [
             say(t("Claude Code, Codex and your own scripts are connected on the page Programs and keys. There you choose the projects and whether they may edit.")),
-            h("a", { class: "w-fit rounded-sm text-xs text-fg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus", href: "/programs", target: "_blank", rel: "noopener" }, t("Open the page Programs and keys")),
+            h("div", { class: "flex flex-wrap gap-x-4 gap-y-2" }, page(langNow() === "vi" ? "/vi/agents" : "/agents", t("How to connect, step by step")), page("/programs", t("Open the page Programs and keys"))),
           ]
         : [
             say(t("Once: run this command in a terminal, in the folder of this repository. It connects Claude Code and Codex, whichever are on this computer.")),

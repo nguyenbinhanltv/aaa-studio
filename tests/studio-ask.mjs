@@ -273,7 +273,7 @@ try {
     assert.ok((await text(p)).startsWith(WORDS.vi.online))
     assert.ok(!(await p.locator('[data-example]').allTextContents()).some((e) => WORDS.vi.picture.test(e)))
     await p.locator(`${ASK} [data-fold="connect"] summary`).click()
-    assert.equal(await p.locator(`${ASK} [data-fold="connect"] a`).getAttribute('href'), '/programs')
+    assert.deepEqual(await p.locator(`${ASK} [data-fold="connect"] a`).evaluateAll((all) => all.map((a) => a.getAttribute('href'))), ['/vi/agents', '/programs'])
     assert.equal(await p.locator(`${ASK} [data-cmd="agent.connect"]`).count(), 0)
     await p.keyboard.press('Escape')
     await closed(p)
