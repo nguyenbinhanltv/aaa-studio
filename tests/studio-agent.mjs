@@ -198,6 +198,9 @@ try {
       await still(p)
       const rest = await looks()
       await get('state')
+      // The bar is painted a frame after the answer is sent, and stays lit for 4 s.
+      await until(`the bar is not lit in ${theme}`, async () => (await looks())[0] === 'true')
+      await still(p)
       const works = await looks(), title = await mark(p).getAttribute('title')
       const bad = await p.evaluate(async () => (await window.axe.run('[data-ui="agent"]', { runOnly: ['color-contrast'] })).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target}`)))
       assert.deepEqual([rest[0], works[0], bad], ['false', 'true', []], `the bar in ${theme}`)
@@ -214,11 +217,11 @@ try {
     assert.equal(await p.evaluate(() => window.__studio.snapshot().clip), clip.name)
     // The bar calls them what the lists call them: "HIYUKI · Tử Đoạn", not "hiyuki · Hiyuki_Violet"; an item that was not on
     // the stage, once it is.
-    const says = () => mark(p).locator('[data-hook="agent-words"]').textContent()
+    const says = (what) => until(`the bar does not say "${what}"`, async () => (await mark(p).locator('[data-hook="agent-words"]').textContent()) === what)
     await get('open', { item: 'tacet', clip: 'Strike_Parry' })
-    assert.equal(await says(), 'Codex: mở Tacet Construct · Strike Parry')
+    await says('Codex: mở Tacet Construct · Strike Parry')
     await get('open', { item: 'hiyuki', clip: 'Hiyuki_Violet' })
-    assert.equal(await says(), 'Codex: mở HIYUKI · ' + (await p.evaluate(() => document.querySelector('#studio [data-clip="Hiyuki_Violet"] span').textContent)))
+    await says('Codex: mở HIYUKI · ' + (await p.evaluate(() => document.querySelector('#studio [data-clip="Hiyuki_Violet"] span').textContent)))
     await get('open', { item: 'hiyuki', clip: clip.name, frame: 20 })
     assert.match(at.open, new RegExp(`clip=${clip.name}`))
     await refused('open', { item: 'nobody' }, /There is no item "nobody"/)
