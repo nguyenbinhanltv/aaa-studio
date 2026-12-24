@@ -139,7 +139,7 @@ One of the two pairs is enough; a button appears for each that is there.
 
 - **Closing** an account signs the person out and keeps their work. **Deleting** is theirs to do, on their account page; it takes everything at once, and the encrypted copies let go of it within about a month.
 - **At night,** at two in Vietnam, the server tidies: what was deleted longer ago than the plan keeps it, older history, versions of files above their limit. It also gives the months for friends. The log has one line, `tidied: …`.
-- **Uploads:** at most 900 MB may be on their way in at one time, 300 MB of them for one account; more is told to wait a moment. They stand in `/tmp`, which has 1 GiB.
+- **Uploads:** at most 900 MB may be on their way in at one time, 300 MB of them for one account; more is told to wait a moment. They stand in `/tmp`, which has 1 GiB. The rest of it is for the one file of a `.charakit`, 90 MB at most, that is unpacked at a time.
 - **Nobody can sign in any more** when Google or GitHub is away. Who is signed in stays so.
 
 - **One person's work back** to an earlier moment, without touching the others': [the data page](hosted-data.md#one-account-alone).

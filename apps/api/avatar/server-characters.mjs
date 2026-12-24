@@ -2,11 +2,12 @@
 import path from 'node:path';
 import {dataRoot,validId} from './store/paths.mjs';
 import {readSettings} from './store/settings.mjs';
+import {openJson} from '../json.ts';
 import {characterIn} from './store/folders.mjs';
-import {readProject,checkFiles,writeKit,StoreError,KIT_LIMIT} from './store/project-folder.mjs';
+import {readProject,checkFiles,writeKit,StoreError,KIT_LIMIT,STATE_LIMIT} from './store/project-folder.mjs';
 import {listCharacters,summarize,createCharacter,renameCharacter,duplicateCharacter,trashCharacter,restoreCharacter,importCharacter,setThumbnail,characterFile} from './store/characters.mjs';
 import {currentReviewVRM,finalizeVRM} from '../../../packages/avatar/review-vrm.mjs';
-import {sendJSON,sendError,readBody,readJSON,writer,attachment,ApiError,charactersBase} from './server-api.mjs';
+import {sendJSON,sendError,bodyFile,readJSON,writer,attachment,ApiError,charactersBase} from './server-api.mjs';
 import {lateDetail} from './server-late.mjs';   // ⑥
 import {requestStore,summary} from './requests/store.mjs';
 
@@ -34,8 +35,9 @@ export async function finishedVRM(root,id){
  if(!(await summarize(root,id)).finished)throw new ApiError('not_finished','完成したキャラクターだけ VRM を書き出せます。');
  if(p.vrmExport&&p.documents.some(d=>d.path===p.vrmExport.path)){const bytes=await c.read(p.vrmExport.path);if(bytes)return {name:p.name,bytes};}
  const review=currentReviewVRM(p),bytes=review&&await c.read(review.path);
- if(!bytes)throw new ApiError('no_vrm','書き出せる VRM がまだありません。');
- try{return {name:p.name,bytes:finalizeVRM(new Uint8Array(bytes),p.vrmMetadata??{},{gazeScale:p.gazeScale})};}
+ // Its description is opened: as large as a project.json may be, no larger, and with no more in it.
+ if(!bytes||bytes.length<20||bytes.readUInt32LE(12)>STATE_LIMIT)throw new ApiError('no_vrm','書き出せる VRM がまだありません。');
+ try{openJson(bytes.subarray(20,20+bytes.readUInt32LE(12)));return {name:p.name,bytes:finalizeVRM(new Uint8Array(bytes),p.vrmMetadata??{},{gazeScale:p.gazeScale})};}
  catch(e){throw new ApiError('no_vrm','VRM を書き出せません: '+e.message);}
 }
 
@@ -75,7 +77,8 @@ export function createCharactersHandler({root=dataRoot()}={}){
    }
    if(parts[0]==='import'&&parts.length===1){
     if(method!=='POST')throw new ApiError('method_not_allowed');
-    const id=await importCharacter(root,await readBody(req,KIT_LIMIT));
+    const gone=new AbortController();res.once('close',()=>gone.abort());
+    const id=await bodyFile(req,KIT_LIMIT,file=>importCharacter(root,file,{signal:gone.signal}));
     return sendJSON(res,201,await item(root,id)),true;
    }
    const id=parts[0];if(!validId(id))throw new StoreError('not_found','キャラクターが見つかりません。');
@@ -116,7 +119,7 @@ export function createCharactersHandler({root=dataRoot()}={}){
     if(method!=='PUT')throw new ApiError('method_not_allowed');
     const kind=route.searchParams.get('kind')||'custom';
     if(!['custom','snapshot'].includes(kind))throw new ApiError('bad_request','kind は custom か snapshot を指定してください。');
-    await setThumbnail(root,id,await readBody(req,THUMB_LIMIT),{kind});
+    await bodyFile(req,THUMB_LIMIT,file=>setThumbnail(root,id,file,{kind}));
     return sendJSON(res,200,await item(root,id)),true;
    }
    if(action==='files'&&parts.length>2){

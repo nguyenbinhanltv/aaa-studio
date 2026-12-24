@@ -4,6 +4,9 @@ import '../../../tests/lib/tmp.mjs'
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { mkdtempDisposableSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { accountOn } from '../account.ts'
 import { bringBack } from '../bring-back.ts'
 import { Bucket } from '../bucket.ts'
@@ -19,7 +22,7 @@ import { guardOf, useOf, within } from '../usage.ts'
 import { servers } from './kept.ts'
 
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
-const [{ RowShelf }, characters, sample, { copyOf }] = await Promise.all(['apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/characters.mjs', 'tests/lib/avatar-sample.mjs', 'tests/lib/servers.mjs'].map(load))
+const [{ RowShelf }, characters, sample, { copyOf }, { kitOf }] = await Promise.all(['apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/characters.mjs', 'tests/lib/avatar-sample.mjs', 'tests/lib/servers.mjs', 'tests/lib/kit-zip.mjs'].map(load))
 const MB = 1e6, DAY = days(1), NOBODY = '0'.repeat(64)
 
 test('the limits: up to them and no further, a small step a tenth over, and never against somebody who takes away', () => {
@@ -302,6 +305,32 @@ else {
     await tidy(home, PLANS.free, Date.now() + 91 * DAY, was)
     assert.equal((await store.all('select 1 from asset_versions where project=? and asset=?', p, STATE)).length, 10)
     assert.equal((await ask(p)).state.note, 'vẫn sửa được')
+  })
+
+  test('a .charakit that the plan has no room for is refused before a file of it is stored', async () => {
+    using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-plans-'))
+    const { home, store } = await person(), { id: p } = await home.create({ name: 'Của tôi' }), shelf = new RowShelf(store, p)
+    const kit = (name: string, sizes: number[]) => {
+      const file = join(tmp.path, name)
+      writeFileSync(file, kitOf(sizes.map((size, i) => ({ data: Buffer.alloc(size * MB, name + i) }))))
+      return file
+    }
+    const before = (await store.files.versions()).length
+    const full = kit('full', [85, 85, 85, 85, 85, 85])
+    assert.ok(statSync(full).size < 2 * MB) // what the plan says of one call does not hold it back
+    await assert.rejects(characters.importCharacter(shelf, full), /PLAN_STORAGE/)
+    assert.deepEqual([(await store.files.versions()).length, (await useOf(store)).bytes], [before, 0])
+
+    // Two at once, each with room for itself alone: one stays, and nothing of the other.
+    const both = await Promise.allSettled(['a', 'b'].map((name) => characters.importCharacter(shelf, kit(name, [10, 5]))))
+    assert.deepEqual(both.map((r) => r.status).sort(), ['fulfilled', 'rejected'])
+    assert.match(String((both.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason), /PLAN_CHARACTERS/)
+    assert.equal((await store.files.list(`projects/${p}/avatars/files`)).length, 2)
+    assert.deepEqual(await useOf(store), { bytes: 15 * MB, projects: 1, characters: 1 })
+    // Another one is refused without a file, too.
+    const now = (await store.files.versions()).length
+    await assert.rejects(characters.importCharacter(shelf, kit('c', [1])), /PLAN_CHARACTERS/)
+    assert.equal((await store.files.versions()).length, now)
   })
 
   test('a model may be as large as the largest call', () => assert.equal(MODEL_LIMIT, PLANS.premium.file))

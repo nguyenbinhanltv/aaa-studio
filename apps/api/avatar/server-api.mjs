@@ -3,6 +3,11 @@
 // language of the app (Japanese, English, Korean or Chinese; English for anything else). The status, the English
 // message and the hint of a code are in ../faults.ts.
 import {AsyncLocalStorage} from 'node:async_hooks';
+import {createWriteStream} from 'node:fs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {pipeline} from 'node:stream/promises';
 import {readSettings} from './store/settings.mjs';
 import {workshopRefusal} from '../faults.ts';
 import {noStrays} from '../form.ts';
@@ -105,11 +110,24 @@ export function refuse(res,code,message){
  const r=workshopRefusal(code)??workshopRefusal('internal');
  sendJSON(res,r.status,{error:{code,message:message??r.message,hint:r.hint}});
 }
+const SMALL=1024**2;
+/** A body in memory. A larger one waits on the disk until all of it is there: many on slow lines would fill the memory. */
 export async function readBody(req,limit){
+ if(limit>SMALL)return bodyFile(req,limit,file=>fs.readFile(file));
  if(Number(req.headers['content-length'])>limit)throw new ApiError('too_large');
  const chunks=[];let total=0;
  for await(const chunk of req){total+=chunk.length;if(total>limit)throw new ApiError('too_large');chunks.push(chunk);}
  return Buffer.concat(chunks);
+}
+/** A large body goes to the temporary folder of this computer as it comes, so that a memory shared with others does not hold
+ *  it; `work` gets its path there. */
+export async function bodyFile(req,limit,work){
+ if(Number(req.headers['content-length'])>limit)throw new ApiError('too_large');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'aaa-workshop-')),file=path.join(dir,'body');let total=0;
+ try{
+  await pipeline(req,async function*(chunks){for await(const chunk of chunks){if((total+=chunk.length)>limit)throw new ApiError('too_large');yield chunk;}},createWriteStream(file,{flags:'wx',mode:0o600}));
+  return await work(file);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
 }
 export async function readJSON(req,limit=64*1024){
  const bytes=await readBody(req,limit);

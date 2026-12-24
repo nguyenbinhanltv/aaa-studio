@@ -83,6 +83,8 @@ export abstract class Tx {
   /** Several questions about one moment: what is saved meanwhile is not seen. It only reads. */
   abstract look<T>(work: (t: Tx) => Promise<T>): Promise<T>
 
+  /** Refuses now what the end of the transaction would refuse of the rows written so far (ServerStore.guard). */
+  async allowed(): Promise<void> {}
   async one(sql: string, ...args: Value[]): Promise<Row> {
     const row = await this.get(sql, ...args)
     ensure(row, 'NOT_FOUND')
@@ -131,6 +133,8 @@ export class Open extends Tx {
   files: FileReads
   #does: Pick<Tx, 'get' | 'all' | 'run'>
   #over = false
+  /** What looks at the rows before they stay. */
+  leaves?: (t: Tx) => Promise<void>
   constructor(does: Pick<Tx, 'get' | 'all' | 'run'>, files: FileReads) {
     super()
     this.#does = does
@@ -154,6 +158,9 @@ export class Open extends Tx {
   }
   async look<T>(work: (t: Tx) => Promise<T>): Promise<T> {
     return work(this)
+  }
+  async allowed() {
+    await this.leaves?.(this)
   }
   end() {
     this.#over = true

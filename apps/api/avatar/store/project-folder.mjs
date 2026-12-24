@@ -21,15 +21,18 @@ import {validateProject,checkFBX,ignoreLegacyMarkers} from '../../../../packages
 import {newWorkflow} from '../../../../packages/avatar/workflow.mjs';
 import {emptyLibrary} from '../../../../packages/avatar/images.mjs';
 import {legacyMarkers} from '../../../../packages/avatar/schema.mjs';
-import {safePath,unzip,crc32 as jsCrc32} from '../../../../packages/avatar/archive.mjs';
+import {crc32 as jsCrc32} from '../../../../packages/avatar/archive.mjs';
 import {openJson} from '../../json.ts';
 import {digest,hashFile} from './atomic.mjs';
 import {pruneProject,listedFiles,fileDescriptors} from './prune.mjs';
 import {StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE,MANAGED} from './paths.mjs';
 import {characterOf,CharacterFiles,FolderFiles,fileIn} from './folders.mjs';
+import {openKit,Packed} from './kit.mjs';
 
 export {StoreError,FolderFiles,fileIn};
 export const KIT_LIMIT=1024**3,KIT_ENTRIES=512;
+/** A project.json has a few hundred kilobytes at most; one that is opened takes many times its size in memory. */
+export const STATE_LIMIT=8*1024**2;
 const crc32=zlib.crc32?(b=>zlib.crc32(b)>>>0):jsCrc32;
 const u8=b=>b instanceof Uint8Array?b:new Uint8Array(b);
 
@@ -74,7 +77,7 @@ export function prepareForSave(project,{keepRevision=false}={}){
 }
 
 // Save a project of a character.
-//   files     what files() gave (staged changes) or Map(path -> bytes); null when no file changed
+//   files     what files() gave (staged changes) or Map(path -> bytes, or what readKit gave); null when no file changed
 //   expected  stamp of the project.json the caller read (required when one exists)
 //   snapshot  true (default): the replaced project.json becomes project.prev.json, the
 //             one previous generation. false: replace without a new generation (small
@@ -95,8 +98,12 @@ export async function saveLocked(at,project,files,{expected,snapshot=true,keepRe
  let copy;try{copy=prepareForSave(project,{keepRevision});}catch(e){if(e instanceof StoreError)throw e;throw new StoreError('invalid_project','保存する内容が不正です: '+e.message);}
  const listed=fileDescriptors(copy),there=await c.stats(listed.map(d=>d.path)),given=files instanceof CharacterFiles?files:null;
  for(const d of listed){
-  const staged=given?.staged.get(d.path);
-  if(staged?.bytes||(files instanceof Map&&files.has(d.path))){
+  const staged=given?.staged.get(d.path),packed=files instanceof Map&&files.get(d.path);
+  if(packed instanceof Packed){
+   if(packed.hash!==d.sha256)throw new StoreError('broken_file','ファイルの内容が登録と一致しません: '+d.path);
+   if(there.get(d.path)?.size===packed.bytes)await packed.check();   // it is there already
+   else await c.unpack(d.path,packed);
+  }else if(staged?.bytes||(files instanceof Map&&files.has(d.path))){
    const bytes=staged?.bytes||u8(files.get(d.path));
    if(digest(bytes)!==d.sha256)throw new StoreError('broken_file','ファイルの内容が登録と一致しません: '+d.path);
    if(d.model)checkModel(bytes,d.path);
@@ -134,18 +141,23 @@ export async function sweep(at){
 
 /* ---------- .charakit: carrying a character ---------- */
 
-// Read a kit (2.0.0, or 1.1.x v4-v6). Every listed file is checked against its hash.
-export async function readKit(bytes){
- let entries;
- try{entries=await unzip(bytes,{maxBytes:KIT_LIMIT,maxEntries:KIT_ENTRIES});}catch(e){throw new StoreError('invalid_kit','キットを開けません: '+e.message);}
- if(!entries['project.json'])throw new StoreError('invalid_kit','キットに project.json がありません。');
- let project;try{project=parseProject(entries['project.json']);}catch(e){throw new StoreError('invalid_kit',e.message);}
- const files=new Map();
+// Read a kit (2.0.0, or 1.1.x v4-v6), a file of this computer: its project.json, and what it says of the listed files, which
+// stay packed. saveProject unpacks them, one after the other, and checks each against its size, CRC and hash as it is
+// written; the kit has to stay until then. `most`: the largest file that is taken.
+export async function readKit(file,{most=KIT_LIMIT,signal}={}){
+ let kit;
+ try{kit=await openKit(file,{signal,maxBytes:KIT_LIMIT,maxEntries:KIT_ENTRIES});}catch(e){throw new StoreError('invalid_kit','キットを開けません: '+e.message);}
+ if(!kit.has(PROJECT_FILE)||kit.size(PROJECT_FILE)>STATE_LIMIT)throw new StoreError('invalid_kit','キットに読み取れる project.json がありません。');
+ const state=await kit.file(PROJECT_FILE).read();
+ let project;try{project=parseProject(state);}catch(e){throw new StoreError('invalid_kit',e.message);}
+ // A content that stands under two names is one file of one size: that it is what it says is then looked at once.
+ const files=new Map(),known=new Map();
  for(const d of fileDescriptors(project)){
-  const data=entries[d.path];
-  if(!data||digest(data)!==d.sha256)throw new StoreError('invalid_kit','キットのファイルが欠けているか壊れています: '+d.path);
-  if(d.model)try{checkFBX(data);}catch(e){throw new StoreError('invalid_kit',e.message+' '+d.path);}
-  files.set(d.path,data);
+  const same=known.get(d.sha256);
+  if(!kit.has(d.path)||same&&same.bytes!==kit.size(d.path))throw new StoreError('invalid_kit','キットのファイルが欠けているか壊れています: '+d.path);
+  if(kit.size(d.path)>most)throw new StoreError('too_large','キットの中のファイルが大きすぎます: '+d.path);
+  const packed=same??kit.file(d.path,d.sha256);
+  packed.model||=d.model;known.set(d.sha256,packed);files.set(d.path,packed);
  }
  return {project,files};
 }

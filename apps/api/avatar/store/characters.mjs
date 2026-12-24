@@ -9,6 +9,7 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {newProject} from '../../../../packages/avatar/project.mjs';
 import {safePath} from '../../../../packages/avatar/archive.mjs';
+import {firstOf} from './atomic.mjs';
 import {dataRoot,charactersDir,validId,StoreError,PROJECT_FILE,PREVIOUS_FILE} from './paths.mjs';
 import {shelfOf,characterIn} from './folders.mjs';
 import {readProject,saveLocked,readKit} from './project-folder.mjs';
@@ -113,10 +114,10 @@ export async function restoreCharacter(root,id){
  return id;
 }
 
-// A .charakit (2.0.0 or 1.1.x v4-v6) becomes a new character. The bytes are read
-// from memory; the file the user picked is never touched.
-export async function importCharacter(root,bytes){
- const {project,files}=await readKit(bytes),shelf=shelfOf(root);
+// A .charakit (2.0.0 or 1.1.x v4-v6), a file of this computer, becomes a new character. It is only read, a piece at a
+// time: how large it is does not matter for the memory. `signal`: whoever asked is gone.
+export async function importCharacter(root,file,{signal}={}){
+ const shelf=shelfOf(root),{project,files}=await readKit(file,{most:shelf.most,signal});
  const taken=new Set();
  for(const other of await shelf.ids())try{taken.add(JSON.parse((await shelf.character(other).state()).toString('utf8')).id);}catch{}
  if(taken.has(project.id))project.id=randomUUID();
@@ -135,15 +136,16 @@ export function sniffThumbnail(bytes){
  if(b.length>=4&&b[0]===0x1a&&b[1]===0x45&&b[2]===0xdf&&b[3]===0xa3)return {ext:'webm',kind:'video'};
  return null;
 }
+// `picture`: its bytes, or its path on this computer.
 // kind 'custom': an image or video the user chose (wins over everything).
 // kind 'snapshot': a still the UI rendered from the 3D display (PNG/JPEG/WebP).
-export async function setThumbnail(root,id,bytes,{kind='custom'}={}){
+export async function setThumbnail(root,id,picture,{kind='custom'}={}){
  const c=characterIn(root,id);
  if(!await c.state())throw new StoreError('not_found','キャラクターが見つかりません。');
- const type=sniffThumbnail(bytes);
+ const held=typeof picture!=='string',type=sniffThumbnail(held?picture:await firstOf(picture,64));
  if(!type||(kind==='snapshot'&&(type.kind!=='image'||type.ext==='gif')))throw new StoreError('invalid_thumbnail',kind==='snapshot'?'スナップショットは PNG・JPEG・WebP の画像にしてください。':'サムネイルには画像（PNG・JPEG・WebP・GIF）か動画（MP4・WebM）を選んでください。');
  const name=`${THUMB_DIR}/${kind}.${type.ext}`;
- await c.write(name,bytes);
+ await (held?c.write(name,picture):c.take(name,picture));
  for(const old of await c.list(THUMB_DIR))if(old.name!==name&&old.name.startsWith(`${THUMB_DIR}/${kind}.`))await c.remove(old.name).catch(()=>{});
 }
 

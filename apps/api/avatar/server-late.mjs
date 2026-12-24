@@ -14,14 +14,15 @@ import {randomBytes} from 'node:crypto';
 import {openJson} from '../json.ts';
 import {dataRoot} from './store/paths.mjs';
 import {characterIn,shelfOf} from './store/folders.mjs';
-import {readProject,saveLocked,StoreError} from './store/project-folder.mjs';
+import {readProject,saveLocked,StoreError,STATE_LIMIT} from './store/project-folder.mjs';
+import {firstOf} from './store/atomic.mjs';
 import {isFinished} from './store/progress.mjs';
 import {currentReviewVRM,validGazeScale} from '../../../packages/avatar/review-vrm.mjs';
 import {currentExpressions,currentExpressionIntegration} from '../../../packages/avatar/expression-authoring.mjs';
 
 // 動作確認 shows the avatar with its faces on the body and the review VRM of it.
 export const reviewReady=p=>progressOf(p).step!=='expressions'?'表情の工程から進めます。':currentExpressionIntegration(p)&&currentReviewVRM(p)?null:'表情を体に付けた確認用 VRM がまだありません。';
-import {sendJSON,sendError,readBody,readJSON,ApiError,charactersBase,apiBase} from './server-api.mjs';
+import {sendJSON,sendError,bodyFile,readJSON,ApiError,charactersBase,apiBase} from './server-api.mjs';
 import {requestStore,moveStep} from './requests/store.mjs';
 import {progressOf} from './store/progress.mjs';
 
@@ -92,10 +93,12 @@ export function checkVRMA(bytes){
  if(!json.extensions?.VRMC_vrm_animation)throw new ApiError('bad_request','VRM アニメーション（VRMC_vrm_animation）を含むファイルを選んでください。');
  return json;
 }
-async function addMotion(root,bytes,name){
- checkVRMA(bytes);
+async function addMotion(root,file,name){
+ const head=await firstOf(file,28);
+ if(head.length>=20&&head.readUInt32LE(12)>STATE_LIMIT)throw new ApiError('bad_request','VRMA のファイルを読み取れません。');
+ checkVRMA(head.length<20?head:await firstOf(file,Math.max(28,20+head.readUInt32LE(12))));
  const shelf=shelfOf(root),id='m_'+randomBytes(5).toString('hex'),clean=String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
- await shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString()},bytes));
+ await shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString()},file));
  return {id,name:clean,url:motionURL({id})};
 }
 
@@ -106,7 +109,7 @@ export function createLateHandler({root=dataRoot()}={}){
    if(pathname==='/api/motions'||pathname.startsWith('/api/motions/')){
     if(pathname==='/api/motions'){
      if(req.method==='GET')return sendJSON(res,200,await listMotions(root)),true;
-     if(req.method==='POST'){const name=new URL(req.url,'http://localhost').searchParams.get('name');return sendJSON(res,201,await addMotion(root,await readBody(req,MOTION_LIMIT),name)),true;}
+     if(req.method==='POST'){const name=new URL(req.url,'http://localhost').searchParams.get('name');return sendJSON(res,201,await bodyFile(req,MOTION_LIMIT,file=>addMotion(root,file,name))),true;}
      throw new ApiError('method_not_allowed');
     }
     const m=/^\/api\/motions\/(m_[0-9a-f]{10})\.vrma$/.exec(pathname);
