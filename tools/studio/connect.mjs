@@ -34,7 +34,7 @@ const opt = (() => {
     return stop(e.message + '\n\n' + readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(2, 9).map((l) => l.slice(3)).join('\n'))
   }
 })()
-if (opt.site && !/^https?:$/.test(URL.parse(opt.site)?.protocol)) stop('--site takes an address such as https://studio.example')
+if (opt.site && !(URL.canParse(opt.site) && /^https?:$/.test(new URL(opt.site).protocol))) stop('--site takes an address such as https://studio.example')
 
 const online = opt.online || !!opt.site
 const NAME = online ? ONLINE : 'aaa-studio'
