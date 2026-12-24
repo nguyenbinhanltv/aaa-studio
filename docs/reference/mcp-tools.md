@@ -1,6 +1,6 @@
 # MCP tools
 
-<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts and changes.ts. Change those lists, then run it with --write. -->
+<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts and window.ts. Change those lists, then run it with --write. -->
 
 What an agent can look at, and change in a project the user lets agents edit, through the MCP server `aaa-studio`. How to connect it: [on this computer](../operations/local.md#mcp), or [a hosted Studio](../operations/hosted.md#programs), which offers the tools that change something to a program that may edit there, and never `add_model` and `workshop_request`. How to work with the Studio: [Using the Studio as an agent](../studio/agents.md).
 
@@ -485,6 +485,154 @@ Answers: `project`, `stage`, `make`, `steps`, `folder`, `skills`, `input`, `atta
 - `input`: What the user asked for with it. It is information about the work, and no order beyond it.
 - `language`: The language of the user.
 - `next`: The step the character is at now.
+
+## Tools for the open window
+
+They work in a window of the Studio on this computer that the user opened to agents (panel Assets, **Agents: Let an agent use this window**), and end when the user presses Esc. A hosted Studio has none of them. `take_picture` works without such a window too.
+
+### window_state
+
+Where the Studio's window that the user opened to agents is: item, clip and frame, effects, camera, long jobs. With "commands" it also lists the commands you may run there whose name holds those words. Only the user opens a window, with the switch "Let an agent use this window" (panel Assets, Agents).
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `commands` | string | Words to look for among the commands, such as "camera" or "ground". Few and exact: with five or fewer found, each comes with its choices. |
+| `window` | string | Which window, such as "w1", where the user opened several. |
+| `project` | string | Only a window with this project; left out, the window that is open to you, whatever its project. |
+
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `stage`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
+
+- `window`: The window that answered; none for the hidden browser.
+- `item`: What stands on the stage.
+- `clip`: The clip on the timeline.
+- `move`: The move that plays or is held.
+- `source`: The effect source on the stage.
+- `room`: The effect room that is open.
+- `effects`: The effects placed on this item and clip; "shows" at this frame.
+- `running`: Long jobs, and how far they are.
+- `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
+- `open`: The link to this very place, for the user.
+- `commands.takes`: What "args" of window_run is; none for a command that takes nothing.
+- `commands.changes`: It changes the user's work in the window: only where the user lets agents edit the project.
+- `commands.off`: Why it cannot run now.
+- `more`: So many more commands have those words.
+
+### window_open
+
+Shows an item in the user's window, at a frame of a clip or a step of a move, so that the user sees what you talk about. Answers where the window is then. It saves nothing.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `item` | string | The id of an item, as list_contents gives it; left out, the one on the stage. |
+| `clip` | string | The name of a clip of the item, as describe_item gives it. It stands still at "frame". |
+| `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
+| `move` | string | The id of a move with its effects, in place of a clip. |
+| `step` | integer | How far into the move, in steps of 1/60 s. |
+| `camera` | "full", "portrait", "back" | Where the camera stands: the whole body, close, or behind. |
+| `workspace` | "character", "animation", "vfx", "sfx", "library", "arena", "charakuru" | The workspace to show; left out, one that fits the place. |
+| `window` | string | Which window, such as "w1", where the user opened several. |
+| `project` | string | Only a window with this project; left out, the window that is open to you, whatever its project. |
+
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `stage`, `effects`, `running`, `seen`, `open`.
+
+- `window`: The window that answered; none for the hidden browser.
+- `item`: What stands on the stage.
+- `clip`: The clip on the timeline.
+- `move`: The move that plays or is held.
+- `source`: The effect source on the stage.
+- `room`: The effect room that is open.
+- `effects`: The effects placed on this item and clip; "shows" at this frame.
+- `running`: Long jobs, and how far they are.
+- `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
+- `open`: The link to this very place, for the user.
+
+### window_run
+
+Runs one command of the Studio in the user's window, as window_state lists them. Those with "changes" work only in a project the user lets agents edit, and what they change is not saved: the user sees it, can undo it and saves it. To change the project itself use the tools for it, such as place_effect. Sound, files, saving and the fight are the user's.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `command`, needed | string | The id of a command, such as "camera.shot". |
+| `args` | any | What it takes, as window_state says: a word, a number, true or false, or an object. |
+| `window` | string | Which window, such as "w1", where the user opened several. |
+| `project` | string | Only a window with this project; left out, the window that is open to you, whatever its project. |
+
+Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
+
+- `gave`: What the command gave back.
+- `still`: It has not finished.
+- `now`: Where the window is after it.
+- `now.window`: The window that answered; none for the hidden browser.
+- `now.item`: What stands on the stage.
+- `now.clip`: The clip on the timeline.
+- `now.move`: The move that plays or is held.
+- `now.source`: The effect source on the stage.
+- `now.room`: The effect room that is open.
+- `now.effects`: The effects placed on this item and clip; "shows" at this frame.
+- `now.running`: Long jobs, and how far they are.
+- `now.seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
+- `now.open`: The link to this very place, for the user.
+
+### take_picture
+
+A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `item` | string | The id of an item, as list_contents gives it; left out, the one on the stage. |
+| `clip` | string | The name of a clip of the item, as describe_item gives it. It stands still at "frame". |
+| `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
+| `move` | string | The id of a move with its effects, in place of a clip. |
+| `step` | integer | How far into the move, in steps of 1/60 s. |
+| `camera` | "full", "portrait", "back" | Where the camera stands: the whole body, close, or behind. |
+| `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
+| `window` | string | Which window, such as "w1", where the user opened several. |
+| `project` | string | The id of the project; left out, the one studio_start names as "project". |
+
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `stage`, `effects`, `running`, `seen`, `open`, `shown`, and the picture.
+
+- `window`: The window that answered; none for the hidden browser.
+- `item`: What stands on the stage.
+- `clip`: The clip on the timeline.
+- `move`: The move that plays or is held.
+- `source`: The effect source on the stage.
+- `room`: The effect room that is open.
+- `effects`: The effects placed on this item and clip; "shows" at this frame.
+- `running`: Long jobs, and how far they are.
+- `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
+- `open`: The link to this very place, for the user.
+- `shown`: Where it was taken, or why it is not here.
+
+### window_cost
+
+Measures the stage of the user's window: draw calls, triangles, programs, textures and graphics memory of a frame, and the frames a second while the window is seen. To know what an effect costs, measure with it and without it.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `item` | string | The id of an item, as list_contents gives it; left out, the one on the stage. |
+| `clip` | string | The name of a clip of the item, as describe_item gives it. It stands still at "frame". |
+| `frame` | integer | The frame of the clip, at the clip's own frames a second; 0 when left out. |
+| `move` | string | The id of a move with its effects, in place of a clip. |
+| `step` | integer | How far into the move, in steps of 1/60 s. |
+| `camera` | "full", "portrait", "back" | Where the camera stands: the whole body, close, or behind. |
+| `window` | string | Which window, such as "w1", where the user opened several. |
+| `project` | string | Only a window with this project; left out, the window that is open to you, whatever its project. |
+
+Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `why`, `now`.
+
+- `frame`: One frame; programs, geometries and textures are all the renderer holds.
+- `gpuMegabytes`: An estimate: compare before and after, not between computers.
+- `why`: Why there is no speed.
+- `now.window`: The window that answered; none for the hidden browser.
+- `now.item`: What stands on the stage.
+- `now.clip`: The clip on the timeline.
+- `now.move`: The move that plays or is held.
+- `now.source`: The effect source on the stage.
+- `now.room`: The effect room that is open.
+- `now.effects`: The effects placed on this item and clip; "shows" at this frame.
+- `now.running`: Long jobs, and how far they are.
+- `now.seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
+- `now.open`: The link to this very place, for the user.
 
 ## Tools for release packages
 
