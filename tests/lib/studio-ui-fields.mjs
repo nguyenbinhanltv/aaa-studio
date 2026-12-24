@@ -396,13 +396,24 @@ export async function fields({ open, outDir, errors }) {
   report.back.undone = await backs('rig.release')
   // The same body read again: the value stayed on the face, and its button went off.
   const value = () => ev(([m, s]) => window.__studio.rig.value(m, s), [morph.mesh, morph.shape])
-  await ev(() => window.__studio.commands.run('rig.reread')); await wait(400)
+  // Đọc lại and, in the Shader tab, Quét lại say what they found: most often nothing on the page moves.
+  const answers = async (cmd, text) => {
+    await ev((c) => { const b = document.querySelector(`#studio [role="tabpanel"] [data-cmd="${c}"]`); for (let d = b.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; b.click() }, cmd)
+    await wait(400)
+    const said = await ev(() => [...document.querySelectorAll('[data-hook="toast"]')].map((x) => x.textContent))
+    assert(said.some((x) => text.test(x)), `${cmd} answers a press with nothing: ` + JSON.stringify(said))
+    return said.find((x) => text.test(x))
+  }
+  report.answers = [await answers('rig.reread', /^Đã đọc lại: \d+ skin, [1-9][\d\u202f]* xương, [1-9]\d* blendshape\.$/)]
   report.back.reread = { ...(await backs('rig.release')), value: await value() }
   await ev((a) => window.__studio.commands.run('rig.release', a), { mesh: morph.mesh, name: morph.shape }); await wait(200)
   report.back.free = await value()
   await ev(([m, s]) => window.__studio.rig.hold(m, s, 0.9), [morph.mesh, morph.shape])
   await choose('tacet'); await choose(morphItem); await wait(600)
   report.back.away = [await value(), (await backs('rig.release')).on]
+  await ev(() => { window.__studio.ui.show('ws:vfx'); window.__studio.ui.show('tab:shader') }); await wait(400)
+  report.answers.push(await answers('shader.scan', /^Đã quét: \d+ vật liệu shader đang hiện, \d+ đang ẩn\.$/))
+  say('answers', JSON.stringify(report.answers))
   say('give back', JSON.stringify(report.back))
   const { uniforms, shapes, set: one, given, undone: held } = report.back
   for (const [what, x] of Object.entries({ uniforms, shapes })) assert(!x.on.length && x.off > 0 && x.why === WHY, `${what} as they were, and yet a button to give one back: ` + JSON.stringify(x))

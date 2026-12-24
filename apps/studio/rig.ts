@@ -20,6 +20,7 @@ import { effect, every, type Read } from "./ui/store";
 import { int } from "./ui/table";
 import { tokenColour } from "./ui/token-colour";
 import { icon, type IconName } from "./ui/icons";
+import { toast } from "./toast";
 import type { CharacterEntry } from "./characters/registry";
 import { isStudio, markStudio } from "./characters/model";
 
@@ -568,7 +569,18 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     },
     // The old toggle (docs/studio/guide.md): Trọng số on, or back to Gốc.
     { id: "rig.weights", title: t("Turn the Weights mode on or off"), group: "Rig", run: () => (refresh(), setMode(mode === "weight" ? "base" : "weight"), draw()) },
-    { id: "rig.reread", title: t("Find the rig of the item on view again"), group: "Rig", run: () => refresh(true) },
+    {
+      id: "rig.reread",
+      title: t("Find the rig of the item on view again"),
+      group: "Rig",
+      // It says what it found: most often that is what was there, and nothing on the page moves.
+      run() {
+        refresh(true);
+        const { meshes, skeletons } = info(),
+          sum = (list: number[]) => int(list.reduce((a, b) => a + b, 0));
+        toast(meshes.length ? t("Read again. Skins: {skins}, bones: {bones}, blendshapes: {shapes}.", { skins: int(meshes.length), bones: sum(skeletons.map((s) => s.joints)), shapes: sum(meshes.map((m) => m.morphs.length)) }) : missing || t("This item has no skeleton"));
+      },
+    },
     {
       id: "rig.release",
       title: t("Give a blendshape back to the game"),
