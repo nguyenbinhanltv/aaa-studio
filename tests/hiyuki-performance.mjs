@@ -83,7 +83,8 @@ try{
     const x=()=>scene.getObjectByName('hips').getWorldPosition(new T.Vector3()).x
     hero.inPlace(false)
     const z0=hero.at.z
-    const movement=list.filter(c=>c.group==='Di chuyển')
+    const {group}=list.find(c=>c.name==='walk') // its label is in the page's language
+    const movement=list.filter(c=>c.group===group)
     check(movement.map(c=>c.name).join(',')==='walk,jog,walk_jog','movement rows')
     check(list.slice(list.indexOf(movement[0]),list.indexOf(movement[0])+3).every(c=>movement.includes(c)),'split movement group')
     for(const [name,duration,travel] of [['walk',11.2,14.9205],['jog',2.8,6.32],['walk_jog',392/60,11.2935]]){
