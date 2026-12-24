@@ -77,7 +77,8 @@ For another program, give it this command, with the full path of the repository 
 - `--packages` adds the eight tools for release packages.
 - With a store or a port of your own, give the server the same `AAA_HOME` and `AAA_PORT` as the Studio. `STUDIO` is the address its links begin with, when that is not `http://127.0.0.1:5173`. Never copy a key into a configuration.
 - **It says that packages are missing:** run `npm --prefix apps ci --ignore-scripts` in the repository and start the program again.
-- **A backup says `WRITER_BUSY`** while an agent is connected: its server holds the store through the API for up to five minutes after the last call. Close the agent's program first.
+- **A backup says `WRITER_BUSY`** while an agent is connected: its server holds the store through the API for up to five minutes after the last call, and for as long as a project is on its way online. Close the agent's program first.
+- **A project sent online** goes on only while the agent's program is open and the computer is awake; else with the next use of the Studio. Which account is yours stands in `<AAA_HOME>/online.json`; `node tools/studio/connect.mjs --online --remove` forgets it.
 
 ## HTTP
 

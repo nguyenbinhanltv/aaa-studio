@@ -117,6 +117,68 @@ Authorization: Bearer <read.key>
 }
 ```
 
+## sending.read
+
+How it stands with sending this project to the user's account online; with nothing on its way, what would go. It asks nobody and sends nothing.
+
+- `GET /studio-api/v1/projects/{project}/sending`, with the key `owner` or `read`
+- An agent: look
+- Get `Sending`
+- Refused with `SEND_UNSAVED`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/sending
+Authorization: Bearer <read.key>
+```
+
+```json
+{
+  "project": "studio-demo",
+  "state": "look",
+  "name": "Studio Demo",
+  "revision": 8,
+  "saved": "2026-12-24T09:00:00.000Z",
+  "bytes": 192,
+  "models": [],
+  "stays": {"characters":0,"notes":0},
+  "why": "This project comes with both Studios. Sending changes into it is not possible yet."
+}
+```
+
+## sending.begin
+
+Sends this project to the user's account online, with a ticket of receive_project there. Without one it goes on with a sending that stopped, or says what would go. It answers as soon as the user is needed, within 20 seconds; the rest goes on by itself while the API runs, and with its next start. Nothing but the ticket leaves this computer before the user has shown whose account it is, and no file before their yes on the site. The site is the one this computer was connected with (tools/studio/connect.mjs); no call can name another.
+
+- `POST /studio-api/v1/projects/{project}/sending`, with the key `owner` or `read`
+- An agent: look
+- Send `{ ticket?: string, without?: id[] }`
+  - `ticket`: From receive_project, as it is.
+  - `without`: Ids of models that stay on this computer. They stay for this delivery, also when a later call leaves this out or empty; a new one begins with everything.
+- Get `Sending`
+- Refused with `TICKET_REFUSED`, `ALL_PROJECTS`, `PLAN_EDITS`, `PROGRAM_LOOKS`, `DELIVERY_AGREED`, `SEND_ACCOUNT`, `SEND_BUSY`, `SEND_SHIPPED`, `SEND_UNSAVED`, `SITE_OLDER`, `TICKET_USED`, `SEND_TICKET`, `UNKNOWN_MODEL`, `SITE_SILENT`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/sending
+Authorization: Bearer <read.key>
+Content-Type: application/json
+
+{}
+```
+
+```json
+{
+  "project": "studio-demo",
+  "state": "look",
+  "name": "Studio Demo",
+  "revision": 8,
+  "saved": "2026-12-24T09:00:00.000Z",
+  "bytes": 192,
+  "models": [],
+  "stays": {"characters":0,"notes":0},
+  "why": "This project comes with both Studios. Sending changes into it is not possible yet."
+}
+```
+
 ## registry
 
 Every project this computer knows, also one that does not open, and why.
@@ -225,5 +287,20 @@ X-Studio: 1
   - `status`: "available", or why the project does not open.
   - `editable`: It has a working document.
   - `code`: "OK", or the code of the refusal.
+- **Sending**: How it stands with sending a project to the user's account online. `{ project: string, state: "look" | "account" | "listed" | "sending" | "stopped" | "done" | "ended", name: string, revision: integer, saved: string, bytes: integer, models: { id: id, name: string, bytes: integer, onlyHere: boolean, cannot?: string }[], stays: { characters: integer, notes: integer }, account?: { name: string, email: string }, link?: string, until?: string, sent?: integer, of?: integer, why?: string }`
+  - `state`: "look": nothing is on its way, this is what would go. "account": the user still has to show, through "link", whose account it goes to. "listed": the site has the list and waits for their yes. "sending": files go, or the list does. "stopped": see "why"; the next call without a ticket goes on. "done": it is there. "ended": nothing was made.
+  - `revision`: The saved revision that goes. What was saved later does not.
+  - `saved`: When it was saved, as text (ISO 8601); of a project that never was, when it was made.
+  - `bytes`: All that goes: the document, and each file once.
+  - `models[].onlyHere`: Marked "Only here": it goes to the user's own account and to nobody else.
+  - `models[].cannot`: Why it cannot go, in words.
+  - `stays`: What of the project stays on this computer.
+  - `account`: Whose account it goes to; only once this computer knows that it is the user's.
+  - `account.email`: Shortened by the site.
+  - `link`: For the user to open: the page where they read what comes and say yes, or the project once it is there.
+  - `until`: When the site stops waiting (ISO 8601).
+  - `sent`: Bytes the site has, or that are on the line.
+  - `of`: Bytes in all.
+  - `why`: What stands in the way, or what ended it, in words.
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).

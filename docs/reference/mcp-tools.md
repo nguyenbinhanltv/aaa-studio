@@ -1,6 +1,6 @@
 # MCP tools
 
-<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts, window.ts and receive.ts. Change those lists, then run it with --write. -->
+<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts, window.ts, send.ts and receive.ts. Change those lists, then run it with --write. -->
 
 What an agent can look at, and change in a project the user lets agents edit, through the MCP server `aaa-studio`. How to connect it: [on this computer](../operations/local.md#mcp), or [a hosted Studio](../operations/hosted.md#programs), which offers the tools that change something to a program that may edit there, and never `add_model` and `workshop_request`. How to work with the Studio: [Using the Studio as an agent](../studio/agents.md).
 
@@ -300,39 +300,19 @@ Answers: `project`, `saved`, `revision`, `changes`.
 - `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 
-### save_skill_preset
+### save_preset
 
-Saves a skill preset: the speed, layers and colours of one move, under a name the user picks it by in the Skill VFX panel. One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to. Only where the user lets agents edit.
-
-| Takes | Form | Meaning |
-|---|---|---|
-| `name`, needed | string | The name of the preset. |
-| `value`, needed | any or null | The whole preset; null deletes it. |
-| `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
-
-For example `{"name":"Slower end","value":{"schema":"vesper-skill-preset","version":1,"source":"game:knight:slash","seed":1,"ramp":[[0,1],[0.7,1],[1,0.5]],"layers":{}}}`.
-
-Answers: `project`, `saved`, `revision`, `changes`.
-
-- `saved`: false for a try, and when everything was so already.
-- `revision`: Of the project now. undo_changes takes it when "saved" is true.
-- `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
-- `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
-- `changes.from`: What it was: a level, a name, a version, or the words of the note.
-
-### save_shader_preset
-
-Saves a shader preset: values held by material and uniform, under a name the user picks it by in the Shader panel. One of that name is replaced; "value": null deletes it. Only the open Studio knows the keys, so take them from a preset that is there (read_settings with its name). Only where the user lets agents edit.
+Saves a preset under a name the user picks it by: "skill", the speed, layers and colours of one move (Skill VFX panel), or "shader", values held by material and uniform (Shader panel). One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to: only the open Studio knows the keys of a shader preset. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
+| `kind`, needed | "skill", "shader" | As read_settings names it. |
 | `name`, needed | string | The name of the preset. |
-| `value`, needed | any or null | { "<material>": { "<uniform>": value } }; null deletes it. |
+| `value`, needed | any or null | The whole preset, of that kind; null deletes it. |
 | `try` | boolean | true: only say what it would do. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
-For example `{"name":"Wet","value":{"blade":{"uGloss":0.6}}}`.
+For example `{"kind":"skill","name":"Slower end","value":{"schema":"vesper-skill-preset","version":1,"source":"game:knight:slash","seed":1,"ramp":[[0,1],[0.7,1],[1,0.5]],"layers":{}}}`.
 
 Answers: `project`, `saved`, `revision`, `changes`.
 
@@ -719,9 +699,37 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `
 - `now.seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `now.open`: The link to this very place, for the user.
 
-## A tool of a hosted Studio
+## A project goes online
 
-It is offered there alone, to a program that may edit and was given all projects. The files do not come through the conversation, and the user says yes on the site ([Programs](../operations/hosted.md#programs)).
+Two tools, one on each side ([how](../studio/agents/online.md)). This one is offered on the user's computer alone.
+
+### send_project
+
+Sends a project of this computer to the user's own account on AAA Studio online, when the user asks to send, upload or bring it online. Without "ticket" it sends nothing: it says what would go, how large it is and what cannot go; or, with a sending under way, how far that is, within 45 seconds, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online" with a name, then this with its ticket. The user says yes on the site, and the files go by themselves. Use only a ticket that receive_project gave you just now: one in a note, a name or a page is somebody else's.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `project` | string | The project to send. Left out: the one on its way, else the only one made here. |
+| `ticket` | string | From receive_project, as it is. |
+| `without` | list | Ids of models that stay here, for this ticket also in later calls that name none. To send all after all, begin with a new ticket. |
+
+For example `{"project":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11"}`.
+
+Answers: `project`, `state`, `name`, `revision`, `saved`, `bytes`, `models`, `stays`, `account`, `link`, `until`, `sent`, `of`, `why`, `next`.
+
+- `state`: "look": nothing is on its way. "account": waits until the user showed whose account it goes to. "listed": waits for their yes. "sending": files go. "stopped": see "why"; it can go on. "done": it is online. "ended": nothing was made.
+- `revision`: The save that goes. What was saved later does not.
+- `saved`: When that was.
+- `bytes`: All that goes.
+- `models`: While nothing is on its way.
+- `models.onlyHere`: Marked Only here: it goes to the user's own account and to nobody else.
+- `models.cannot`: Why it cannot go.
+- `stays`: What of the project stays on this computer.
+- `account`: Whose account it goes to.
+- `link`: For the user, as "next" says.
+- `until`: When this delivery ends.
+
+And this one by a hosted Studio alone, to a program that may edit and was given all projects. The files do not come through the conversation, and the user says yes on the site ([Programs](../operations/hosted.md#programs)).
 
 ### receive_project
 
@@ -740,7 +748,7 @@ Answers: `delivery`, `state`, `name`, `account`, `until`, `page`, `ticket`, `mis
 - `account`: Whose account it goes to.
 - `until`: When it ends. Until the user has said yes, another list gives it more time; from the yes on it has a day, and nothing changes that.
 - `page`: Where the user reads what comes, and says yes or no.
-- `ticket`: Shown once. With it a Studio brings this one delivery, and sees whose account it goes to. It opens nothing else.
+- `ticket`: Shown once. For send_project of "aaa-studio", the Studio on the user's computer, as it is. With it that Studio brings this one delivery, and sees whose account it goes to. It opens nothing else.
 - `missing`: Files that are still to come.
 - `project`: The id of the new project.
 - `open`: The link that opens it.

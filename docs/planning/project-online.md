@@ -1,6 +1,6 @@
 # A project goes online, through agents
 
-**Status: approved by the user on 2026-12-24. AX13 is built: a hosted Studio can receive a new project ([what it settled](#what-ax13-settled)). Nothing sends one yet; that is AX14.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17.
+**Status: approved by the user on 2026-12-24. AX13 and AX14 are built: an agent brings a project made here online, as a new one there ([what they settled](#what-ax13-settled)). Sending it again is AX15.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17.
 
 ## What the user gets
 
@@ -78,7 +78,6 @@ It uses `rebase()`, moved to where the server can load it. Its behaviour stays, 
 |---|---|
 | `project` | The project |
 | `ticket` | From `receive_project`. Left out: only look |
-| `with` | `models` and, from AX16, `characters`, `notes`; left out: models |
 | `without` | Ids of models or characters to leave here |
 
 It answers with the contents and sizes, what cannot go and why, where the project is online already and what changed since, how far the sending is, and at the end the link.
@@ -103,7 +102,7 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 
 1. **The user says yes each time, on the site.** They are signed in there and see the list; no file is taken before, and a no deletes the list. It works from the phone too. A question in the agent's program (MCP calls it elicitation) is no yes: a hook can answer it, and the server cannot tell ([tried](#what-ax13-settled)).
 2. **A yes is to one list.** When another list comes while they read, the old page says so and agrees to nothing.
-3. **This computer sends to one account.** A ticket could come from somebody else's account, planted in a note or a shared project. The yes on the site would then be that other person's, and the files would go to them. So this computer has to know which account is its user's, from the user and not from a program. AX14 decides how: a command the user types once, or their browser on this computer coming back from the page with a one-time word, as at a sign-in. A ticket for another account is refused before the list goes.
+3. **This computer sends to one account.** A ticket could come from somebody else's account, planted in a note or a shared project. The yes on the site would then be that other person's, and the files would go to them. So this computer has to know which account is its user's, from the user and not from a program. Their browser on this computer tells it, once ([how](#what-ax14-settled)). From then on a ticket for another account is refused, and only the user's own command (`connect.mjs --online --remove`) makes this computer forget.
 4. **The address is not the agent's.** The tool sends to the site this copy is connected with. It takes no address, and a ticket holds none.
 5. **A ticket** is a random number of which the server keeps only the fingerprint. It is for one account, one program and one project, and only for the files on the list the user saw. All it tells is how that delivery stands and whose account it goes to: the id, the name and a shortened address. It waits an hour for a list and for the yes; from the yes on it has a day, so the computer may sleep in between. It also ends with the program's connection.
 6. **The server believes nothing.** The list has a form of its own with limits; every file is counted, hashed and checked as one that is added in the browser; a "may be shared" needs a maker and a licence again. No row and no name of a file is taken from outside.
@@ -133,7 +132,7 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 | Round | Contents | Done when |
 |---|---|---|
 | **AX13 · The question, and the place** (built) | First, half a day of proof: a small tool that asks, in Claude Code (terminal, desktop app, Remote Control) and Codex, in automatic mode too. Then the server's side: table, door, `receive_project` for a **new** project with document and models, the page with the question, limits, the night's work | A script with a ticket brings a project of 3 models; the same answers from both stores, as `move.ts` compares them. Broken off after each step, sent twice, too large, a wrong file, another account's ticket, an ended one: nothing half done and a refusal in words |
-| **AX14 · Send it** | How this computer knows its user's account (rule 3), first. Then `send_project`: look, send the list, wait for the yes, send, go on after a break; the one account; `save_preset`; the skill, the agents' pages and [the page for people](../studio/ask-an-agent.md). Then a deploy, which the user decides | A project made here is online after one sentence and one yes, in both programs. A ticket planted in a note sends nothing. The lines between the two are cut in the middle of a 90 MB file, and it still arrives whole |
+| **AX14 · Send it** (built) | How this computer knows its user's account (rule 3), first. Then `send_project`: look, send the list, wait for the yes, send, go on after a break; the one account; `save_preset`; the skill, the agents' pages and [the page for people](../studio/ask-an-agent.md). Then a deploy, which the user decides | A project made here is online after one sentence and one yes, in both programs. A ticket planted in a note sends nothing. The lines between the two are cut in the middle of a 90 MB file, and it still arrives whole |
 | **AX15 · Send it again** | The memory of the last delivery, the three-way join on the server, questions and answers, Studio Demo into Studio Demo | Changes on both sides since the last time: none is lost, the test asks exactly about what both changed; one Undo takes the delivery back |
 | **AX16 · Characters, notes, one model** | Characters file by file, notes with pictures, `add_model` online | A finished character opens online and exports the same `.charakit`; a second time sends only what is new |
 | **AX17 · Back, and the trial** | The same way from the server to this computer, also for a character that needs Blender: get it, work here, send it back. Then all sentences | The sentences below, in both programs, in two languages, on macOS and Windows |
@@ -203,6 +202,27 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - When the name is taken meanwhile, the project gets a number after it. Nothing is sent again for that.
 - What was on its way when an account was deleted is looked for once more, half an hour later.
 - An agent cannot end a delivery the person has said yes to by opening another.
+
+## What AX14 settled
+
+**How this computer knows whose account it sends to.** The first link of a computer begins with `http://127.0.0.1:` and leads over the Studio here to the page of the site. On the way it gives the browser a **word**, 32 random bytes. The site takes it out of the address before anything else, keeps it through the sign-in, and writes its fingerprint on the delivery, but only when the delivery is the signed-in person's own. The Studio here asks the door once a second; when its own word stands there, the account is the one of the person who sits at this computer. Only then does the list go, and only after their yes to it is the account kept (`<AAA_HOME>/online.json`).
+
+- A planted ticket therefore gets nothing: the user is signed in as themself, so their word never comes to the stranger's delivery. The page tells them that nothing is on its way to their account.
+- An account that waits for this proof is kept in memory alone, and never takes the place of a sending that is under way.
+- The word is only for a browser that opens the address as a page, which it says of itself in two headers (`Sec-Fetch-Mode`, `Sec-Fetch-Dest`; Safari does since 16.4). A program gets the page for a link that no longer works: with the word, an agent could be talked into carrying it to whoever planted the ticket.
+- Once an account is known, neither a ticket nor a visit changes it.
+- From the site this computer takes facts, never sentences: a code, for which it has its own words, and names cut to one short line. What the agent reads was written here. Nor can the site keep it busy: it goes at most 250 steps without a pause, and a wait lasts a second at least.
+
+**What is there.** The tool `send_project` here; in the local API `packing.ts` (what goes, checked by the rules of the other side first), `door.ts` (the line), `sending.ts` (one loop for the computer) and `online.ts`; two rows in the route table and the address `/online/<link>`.
+
+**Where it differs from what was planned:**
+
+- The ticket has the delivery's id in it, so the agent carries one thing.
+- The tool takes no `with`: there is nothing to choose before AX16.
+- Files go on file by file. One that was cut in the middle begins again, and is given up after ten tries.
+- The API is not left running by itself: it ends with the agent's program. What was on its way stands in `sessions/sending.json` and goes on when the Studio here is used the next time.
+- A document or a model the server can never take ends the delivery at once, so another can be opened.
+- `save_preset` takes the place of two tools. A conversation that is older than the change hears that the old name is not there, and has to be started anew.
 
 ## Left out
 

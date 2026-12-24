@@ -51,11 +51,14 @@ const W = {
     allowed: 'Allowed', denied: 'Not allowed', goesBack: (n: string) => `Your answer is on its way to ${n}. It says there whether it is connected.`, backTo: (n: string) => `Back to ${n}`,
     bringTitle: (n: string) => `Bring ${n} here?`, bringText: (p: string) => `${p} wants to bring a project from the Studio on your computer into your account here. It becomes a new project.`,
     bringSure: 'Say yes only if you asked for this yourself, just now. Files are taken only after your yes.', bringEmpty: (p: string) => `${p} is about to send the list of what comes. Then you read it here and decide.`,
+    bringFirst: 'The first time from a computer, your agent gives you a link that begins with http://127.0.0.1. Open that one, on the computer the project is on: the list comes only then.',
     calledThere: 'Its name there', contains: 'What comes', theDocument: 'The project itself: its note, sounds, presets, effects, names', together: 'Together', madeWith: 'Saved with Studio', whoSends: 'Program', noModels: 'No model comes with it.',
     scopes: { private: 'Only here', 'local-test': 'For testing', redistributable: 'May be shared' } as Record<string, string>, stays: 'Models marked "Only here" keep that mark: nobody else sees them unless you choose so.', noMaker: 'maker not named',
     bringYes: 'Yes, bring it', bringNo: 'No', bringStop: 'Stop it', cameTitle: (n: string) => `${n} is here`, cameText: 'All of it arrived. Agents only look at it until you allow more in the Studio: panel Assets, Agents.', openProject: 'Open the project',
     comingTitle: (n: string) => `${n} is on its way`, comingText: (n: number) => (n === 0 ? 'You said yes, and every file is here. The Studio on your computer still has to finish. If the project does not appear, ask your agent why: the account may be full.' : `You said yes. ${n === 1 ? 'One file is' : `${n} files are`} still to come. You can close this page.`),
-    bringOver: 'This has ended', bringOverText: 'No project was made. What had come of it already is deleted within two days, as other files are. To try again, ask your agent.', noBring: 'Nothing is on its way here', noBringText: 'There is no such delivery in the account you are signed in with.',
+    bringOver: 'This has ended', bringOverText: 'No project was made. What had come of it already is deleted within two days, as other files are. To try again, ask your agent.', noBring: 'Nothing is on its way to this account',
+    noBringText: (name: string, mail: string) => `You are signed in as ${name}, ${mail}. This account has no such delivery, or it ended long ago. If you have another account here, sign in with it and open the link again. If not, tell your agent to stop: somebody else may want your project.`,
+    intoAccount: 'Goes into the account', remembers: 'After your yes, the Studio that sends this remembers that this account is yours. Every project still needs its own yes.',
     onItsWay: 'On its way here', seeIt: 'Look at it',
     notConnected: 'Not connected', notConnectedText: 'This did not work, or it took too long. Start again in the program that sent you here.', technical: (code: string) => `The reason it gave: ${code}`,
     sharing: 'Sharing', sharingText: 'Let others into one of your projects. With a link they look at it, and with an invitation they edit it with you. It ends when you remove it here.', project: 'Project', noProject: 'You have no project yet. Make one in the Studio first.',
@@ -132,11 +135,14 @@ const W = {
     allowed: 'Đã cho phép', denied: 'Không cho phép', goesBack: (n: string) => `Câu trả lời của bạn đang tới ${n}. Chương trình đó sẽ cho biết đã kết nối hay chưa.`, backTo: (n: string) => `Quay lại ${n}`,
     bringTitle: (n: string) => `Đưa ${n} lên đây?`, bringText: (p: string) => `${p} muốn đưa một dự án từ Studio trên máy của bạn vào tài khoản này. Đó sẽ là một dự án mới.`,
     bringSure: 'Chỉ đồng ý nếu chính bạn vừa yêu cầu việc này. Tệp chỉ được nhận sau khi bạn đồng ý.', bringEmpty: (p: string) => `${p} sắp gửi danh sách những gì sẽ tới. Khi có danh sách, bạn đọc ở đây rồi quyết định.`,
+    bringFirst: 'Lần đầu gửi từ một máy, agent đưa bạn liên kết bắt đầu bằng http://127.0.0.1. Hãy mở liên kết đó trên máy đang có dự án: khi đó danh sách mới tới.',
     calledThere: 'Tên trên máy của bạn', contains: 'Những gì sẽ tới', theDocument: 'Bản thân dự án: ghi chú, âm thanh, preset, hiệu ứng, tên', together: 'Tổng cộng', madeWith: 'Lưu bằng Studio', whoSends: 'Chương trình', noModels: 'Không có model nào đi kèm.',
     scopes: { private: 'Chỉ dùng ở đây', 'local-test': 'Để thử', redistributable: 'Được chia sẻ' } as Record<string, string>, stays: 'Model ghi “Chỉ dùng ở đây” vẫn giữ dấu đó: không ai khác thấy chúng, trừ khi bạn chọn.', noMaker: 'chưa ghi tác giả',
     bringYes: 'Đồng ý, đưa lên', bringNo: 'Không', bringStop: 'Dừng lại', cameTitle: (n: string) => `${n} đã ở đây`, cameText: 'Mọi thứ đã tới đủ. Agent chỉ xem được dự án này cho tới khi bạn cho phép sửa trong Studio: bảng Tài nguyên, mục Agent.', openProject: 'Mở dự án',
     comingTitle: (n: string) => `${n} đang được đưa lên`, comingText: (n: number) => (n === 0 ? 'Bạn đã đồng ý và mọi tệp đã tới. Studio trên máy của bạn còn một bước hoàn tất. Nếu dự án không xuất hiện, hãy hỏi agent vì sao: tài khoản có thể đã đầy.' : `Bạn đã đồng ý. Còn ${n} tệp chưa tới. Bạn có thể đóng trang này.`),
-    bringOver: 'Lần gửi này đã kết thúc', bringOverText: 'Không có dự án nào được tạo. Những gì đã tới sẽ bị xóa trong vòng hai ngày, như các tệp khác bị xóa. Muốn thử lại, bạn nói với agent của mình.', noBring: 'Không có gì đang được gửi tới', noBringText: 'Tài khoản bạn đang đăng nhập không có lần gửi này.',
+    bringOver: 'Lần gửi này đã kết thúc', bringOverText: 'Không có dự án nào được tạo. Những gì đã tới sẽ bị xóa trong vòng hai ngày, như các tệp khác bị xóa. Muốn thử lại, bạn nói với agent của mình.', noBring: 'Không có gì đang được gửi tới tài khoản này',
+    noBringText: (name: string, mail: string) => `Bạn đang đăng nhập là ${name}, ${mail}. Tài khoản này không có lần gửi đó, hoặc nó đã kết thúc từ lâu. Nếu bạn có tài khoản khác ở đây, hãy đăng nhập bằng tài khoản đó rồi mở lại liên kết. Nếu không, hãy bảo agent dừng lại: có thể người khác muốn lấy dự án của bạn.`,
+    intoAccount: 'Vào tài khoản', remembers: 'Sau khi bạn đồng ý, Studio gửi dự án này sẽ nhớ đây là tài khoản của bạn. Mỗi dự án vẫn cần bạn đồng ý riêng.',
     onItsWay: 'Đang được đưa lên', seeIt: 'Xem',
     notConnected: 'Chưa kết nối được', notConnectedText: 'Việc này không thành công hoặc đã quá lâu. Bạn hãy bắt đầu lại trong chương trình đã đưa bạn tới đây.', technical: (code: string) => `Lý do được báo: ${code}`,
     sharing: 'Chia sẻ', sharingText: 'Cho người khác vào một dự án của bạn. Có liên kết thì họ xem được, có lời mời thì họ cùng sửa với bạn. Bạn gỡ ở đây thì họ hết quyền ngay.', project: 'Dự án', noProject: 'Bạn chưa có dự án nào. Hãy tạo một dự án trong Studio trước.',
@@ -365,8 +371,8 @@ export interface ArrivingView extends Delivery {
 /** Where the person says yes to a project that comes from their computer. What a program says of it is only text here, and
  *  each name stands for itself: one written from right to left turns nothing around it. */
 export function arrivingPage(a: Around & { person: Person }, v?: ArrivingView) {
-  const w = W[a.lang]
-  if (!v) return page(a, w.noBring, h`<p>${w.noBringText}</p>`)
+  const w = W[a.lang], { person } = a
+  if (!v) return page(a, w.noBring, h`<p>${w.noBringText(person.name, person.email)}</p>`)
   const { list, name, program, state } = v, act = (what: string, words: string, more?: Html) => h`<button${more} name="do" value="${what}">${words}</button>`
   const big = (bytes: number) => (bytes < 1e5 ? `< ${size(1e5, a.lang)}` : size(bytes, a.lang)) // never "0 MB" for something that comes
   const form = (inner: Html) => h`<form method="post" action="/arriving/${v.id}">${inner}</form>`
@@ -374,12 +380,12 @@ export function arrivingPage(a: Around & { person: Person }, v?: ArrivingView) {
   const comes = list && h`<h2>${w.contains}</h2>
 <ul class="rows"><li><span>${w.theDocument}</span><small>${big(list.document.bytes)}</small></li>${models.map((m) => h`<li><span><bdi>${m.label}</bdi><small>${w.scopes[m.rights.scope]}, <bdi>${m.rights.author || w.noMaker}</bdi>${m.rights.licence && h`, <bdi>${m.rights.licence}</bdi>`}</small></span><small>${big(m.bytes)}</small></li>`)}</ul>${!models.length && h`<p>${w.noModels}</p>`}
 <dl>${list.name !== name && h`<div><dt>${w.calledThere}</dt><dd><bdi>${list.name}</bdi></dd></div>`}<div><dt>${w.together}</dt><dd>${big([...sum.values()].reduce((x, y) => x + y, 0))}</dd></div><div><dt>${w.madeWith}</dt><dd>${list.studio}</dd></div></dl>${models.some((m) => m.rights.scope === 'private') && h`<p class="small">${w.stays}</p>`}`
-  const who = h`<dl><div><dt>${w.whoSends}</dt><dd>${program}</dd></div>${v.client && URL.canParse(v.client) && h`<div><dt>${w.comesFrom}</dt><dd><strong>${new URL(v.client).host}</strong></dd></div>`}</dl>`
+  const who = h`<dl><div><dt>${w.whoSends}</dt><dd>${program}</dd></div>${v.client && URL.canParse(v.client) && h`<div><dt>${w.comesFrom}</dt><dd><strong>${new URL(v.client).host}</strong></dd></div>`}<div><dt>${w.intoAccount}</dt><dd><bdi>${person.name}</bdi>, ${person.email}</dd></div></dl>`
   switch (state) {
     case 'open':
-      return page(a, w.bringTitle(name), h`${alarm(w, v.error)}<p>${w.bringText(program)}</p>${who}<p role="status">${w.bringEmpty(program)}</p><div class="acts"><a class="button go" href="/arriving/${v.id}">${w.lookAgain}</a>${form(act('stop', w.bringStop))}</div>`)
+      return page(a, w.bringTitle(name), h`${alarm(w, v.error)}<p>${w.bringText(program)}</p>${who}<p role="status">${w.bringEmpty(program)}</p>${!v.computer && h`<p>${w.bringFirst}</p>`}<div class="acts"><a class="button go" href="/arriving/${v.id}">${w.lookAgain}</a>${form(act('stop', w.bringStop))}</div>`)
     case 'listed':
-      return page(a, w.bringTitle(name), h`${alarm(w, v.error)}<p>${w.bringText(program)}</p>${who}${comes}<p class="wrong">${w.bringSure}</p>
+      return page(a, w.bringTitle(name), h`${alarm(w, v.error)}<p>${w.bringText(program)}</p>${who}${comes}${v.computer && h`<p>${w.remembers}</p>`}<p class="wrong">${w.bringSure}</p>
 ${form(h`<input type="hidden" name="listed" value="${v.listed}"><div class="acts">${act('yes', w.bringYes, h` class="go"`)}${act('stop', w.bringNo)}</div>`)}`)
     case 'agreed':
       return page(a, w.comingTitle(name), h`${alarm(w, v.error)}<p role="status">${w.comingText(v.left)}</p>${who}<div class="acts"><a class="button" href="/arriving/${v.id}">${w.lookAgain}</a>${form(act('stop', w.bringStop))}</div>${comes}`)

@@ -55,6 +55,7 @@ One sentence is enough, in any language the agent speaks. Name the project when 
 | What it costs | Use AAA Studio: what does the fireball on HIYUKI cost in a frame? |
 | An effect | Use AAA Studio: put a fireball on HIYUKI from frame 20 of H1 and save it. |
 | Sound | Use AAA Studio: turn the parry clang down to 80%. |
+| A project online | Use AAA Studio: send my project Harbour online. |
 | Your notes | Use AAA Studio: which of my notes has nobody answered? Do not answer them yet. |
 | To take it back | Undo what you just changed. |
 
@@ -71,6 +72,8 @@ An agent looks from the start and changes nothing until you say so. Both switche
 - **Agents may edit this project**: for this project, until you switch it off. Each change is listed there with **Undo**.
 - **Let an agent use this window**: for this window, until it closes. **Esc** stops the agent.
 
+**Sending a project online** needs none of the two. It needs both connections, Premium, and for the program "May edit" and all projects on the site's page **Programs and keys**. You say yes to it on the site, where you first read what comes. The first time open the agent's link on this computer, in the browser where you use the site: so the Studio here learns which account is yours. It makes a new project online; the one here stays as it is.
+
 Sharing, publishing, approving, deleting for good and paid services stay yours. An agent says what it would do, and you do it.
 
 ## When it does not work
@@ -83,4 +86,5 @@ Sharing, publishing, approving, deleting for good and paid services stay yours. 
 | Says that it may only look | Switch on **Agents may edit this project** |
 | Speaks of a picture you do not see | Ask for its file: every picture is also a file on this computer |
 | Has no picture | Its sandbox may keep a browser from starting. It gives you the link to the place instead; allow the browser when it asks |
+| Knows no `receive_project` | The server is not connected, or the program there may not edit or has not all projects: page **Programs and keys** |
 | Does not find a project | It may be in the other Studio: say "online", or leave it out |

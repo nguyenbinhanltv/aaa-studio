@@ -12,7 +12,7 @@ h1 { margin: 0 0 16px; font-size: 36px; line-height: 1.15; overflow-wrap: anywhe
 h2 { margin: 0 0 12px; font-size: 20px; }
 h3 { margin: 24px 0 8px; font-size: 16px; }
 article h3 { margin-top: 0; }
-p { margin: 0 0 12px; }
+p { margin: 0 0 12px; overflow-wrap: anywhere; }
 ul { margin: 0 0 16px; padding-left: 20px; }
 main > h2 { margin-top: 32px; }
 section { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
@@ -42,7 +42,7 @@ input:not([type="checkbox"], [type="radio"]), select { width: 100%; min-height: 
 dl { margin: 0 0 16px; }
 dl > div { display: grid; grid-template-columns: 9em 1fr; gap: 4px 16px; padding: 6px 0; }
 dt { color: var(--muted-foreground); }
-dd { margin: 0; }
+dd { margin: 0; overflow-wrap: anywhere; }
 meter { display: block; width: 100%; height: 12px; margin-top: 4px; }
 .acts { display: flex; flex-wrap: wrap; gap: 12px; }
 .acts form { display: flex; gap: 8px; }
