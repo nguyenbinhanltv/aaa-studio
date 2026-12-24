@@ -675,7 +675,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
             step: 0.01,
             value: mesh.morphTargetInfluences?.[i] ?? 0,
             attrs: { data: { shape: name } },
-            reset: { label: t("Give this blendshape back to the game"), cmd: "rig.release", args: { mesh: mesh.name, name } },
+            reset: { label: t("Give this blendshape back to the game"), cmd: "rig.release", args: { mesh: mesh.name, name }, changed: () => !!held.get(mesh)?.has(i) },
             onInput: (v) => hold(mesh.name, name, v),
             onCommit: history.seal,
           });

@@ -23,6 +23,8 @@
 //             U4.4: five Ctrl+Z in Nhân vật give back its three values and leave the two uniforms (the last two presses
 //             only say where those wait), two Ctrl+Z in Kỹ năng VFX give those back; Ctrl+Shift+Z applies them again
 //             each in its workspace; 60 input events of one drag are 1 entry; Ctrl+Z in a text field is the field's own
+//   give back the button that gives a row's value back is off, and says so, while the value is as it was: blendshapes, the
+//             uniforms; on for the row that was set and for no other; pressed, the slider has the focus
 //   toasts    "Trả hết" and deleting a preset come back from the message's "Hoàn tác", and the message goes when
 //             Ctrl+Z took the step back instead (Chuyển động's "Xóa"
 //             is no longer checked: since 2026-12-21 no item left has feet the motion lab finds, so its table stays empty)
@@ -365,6 +367,39 @@ export async function fields({ open, outDir, errors }) {
   assert(report.textField.after === report.textField.before && report.textField.speed === edited.speed, 'Ctrl+Z in a text field reached the history: ' + JSON.stringify(report.textField))
   // Back to the first state for what follows.
   await ev(() => { window.__studio.shader.release(); window.__studio.arena('studio'); window.__studio.commands.run('play.speed', 1) })
+
+  // ---- The button that gives a value back ----------------------------------------------------------------------
+  // [on, off, the title of one that is off] of the shown buttons of a command, and the rows whose button is on.
+  const backs = (cmd) => ev((cmd) => {
+    const all = [...document.querySelectorAll(`#studio [data-cmd="${cmd}"]`)].filter((b) => b.querySelector('svg') && b.checkVisibility()), on = all.filter((b) => !b.disabled)
+    return { on: on.map((b) => b.parentElement.querySelector('label').textContent), off: all.length - on.length, why: all.find((b) => b.disabled)?.title }
+  }, cmd)
+  const WHY = 'Chưa chỉnh: không có gì để trả lại'
+  report.back = {}
+  await ev(() => { window.__studio.ui.show('ws:vfx'); window.__studio.ui.show('tab:shader') })
+  await pickMaterial(prog.key)
+  report.back.uniforms = await backs('shader.release')
+  await choose(morphItem)
+  await ev(() => { window.__studio.ui.show('ws:character'); window.__studio.ui.show('tab:rig') })
+  await wait(600)
+  await ev((mesh) => (document.querySelector(`#studio details[data-mesh="${mesh}"]`).open = true), morph.mesh)
+  report.back.shapes = await backs('rig.release')
+  const row = page.locator(`#studio details[data-mesh="${morph.mesh}"] [data-shape="${morph.shape}"]`)
+  await row.focus()
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+  report.back.set = await backs('rig.release')
+  await page.locator('#studio [data-cmd="rig.release"]:enabled').first().focus()
+  await page.keyboard.press('Enter'); await wait(200)
+  report.back.given = { ...(await backs('rig.release')), focus: await row.evaluate((s) => s === document.activeElement), value: await row.inputValue() }
+  await page.keyboard.press('Control+z'); await wait(300)
+  report.back.undone = await backs('rig.release')
+  await ev((a) => window.__studio.commands.run('rig.release', a), { mesh: morph.mesh, name: morph.shape })
+  say('give back', JSON.stringify(report.back))
+  const { uniforms, shapes, set: one, given, undone: held } = report.back
+  for (const [what, x] of Object.entries({ uniforms, shapes })) assert(!x.on.length && x.off > 0 && x.why === WHY, `${what} as they were, and yet a button to give one back: ` + JSON.stringify(x))
+  assert.deepEqual([one.on, one.off], [[morph.shape], shapes.off - 1], 'one blendshape set: the buttons that are on')
+  assert(!given.on.length && given.focus, 'given back by the keyboard: ' + JSON.stringify(given))
+  assert.deepEqual(held.on, [morph.shape], 'Ctrl+Z holds it again, its button stays off')
 
   // ---- "Hoàn tác" in the message --------------------------------------------------------------------------------
   const undoToast = (text) => page.locator('[data-ui="toasts"] [data-hook="toast"]', { hasText: text }).getByRole('button', { name: 'Hoàn tác' })

@@ -544,8 +544,12 @@ try {
       return { colours: p.querySelectorAll('input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook="tweak"]')].map((e) => e.dataset.setting), reset: p.querySelector('[data-cmd="lib.tweak.reset"]').checkVisibility() }
     })
     assert.deepEqual(controls, { colours: 3, numbers: ['scale', 'density', 'turbulence', 'rate', 'seed'], reset: false })
+    // The settings whose own button back to the original can be pressed.
+    const backs = () => v(() => [...document.querySelectorAll('#studio [data-hook="tweaks"] [data-cmd="lib.tweak"]:enabled')].map((b) => b.parentElement.dataset.setting ?? 'colour ' + [...document.querySelectorAll('#studio [data-hook="tweaks"] input[type="color"]')].indexOf(b.parentElement.querySelector('input'))))
+    assert.deepEqual(await backs(), [], 'an effect as it was made offers to take a setting back')
     const first = await picture(), programs = await v(() => window.__studio.vfx.programs())
     await run('colors', '#0a7cff', 1)
+    assert.deepEqual(await backs(), ['colour 1'])
     const blue = await picture()
     assert(apart(first, blue) > 0.02, 'another main colour is the same picture')
     assert.equal(await v(() => window.__studio.vfx.programs()), programs, 'a colour links programs')
@@ -562,6 +566,7 @@ try {
     await picture()
     const slow = await v(() => ({ frames: window.__studio.vfx.active().frames, bar: Number(document.querySelector('#studio [data-ui="transport"] input[type="range"]').max) }))
     assert(Math.abs(slow.frames - 2 * frames) <= 2 && Math.abs(slow.bar - slow.frames / 60) < 0.02, 'half the speed: ' + frames + ' frames, then ' + JSON.stringify(slow))
+    assert.deepEqual(await backs(), ['colour 1', 'density', 'rate'])
     const text = JSON.parse(await v(() => window.__studio.commands.run('lib.tweak.copy')))
     assert(text.preset === 2597 && text.colors[1] === '#0a7cff' && text.density === 1.25 && text.rate === 0.5 && !('seed' in text), 'copied ' + JSON.stringify(text))
     const changed = await picture()
@@ -582,6 +587,7 @@ try {
     await show()
     await page.click('#studio [data-hook="tweaks"] [data-cmd="lib.tweak.reset"]')
     assert(apart(first, await picture()) <= 0.002, '"Về bản gốc" gives another picture')
+    assert.deepEqual(await backs(), [])
     assert.equal(await kept(), null)
     // A setting that changes nothing in an effect has no control; the measured GPU time is told, and why a heavy one stays here.
     const facts = (x) => v(async (x) => {

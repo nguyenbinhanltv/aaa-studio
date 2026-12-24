@@ -205,7 +205,7 @@ export function studioQa(c: QaCtx) {
     max: 1,
     step: 0.05,
     value: tuning.shake,
-    reset: { label: t("Back to 1"), cmd: "arena.shake", args: 1 },
+    reset: { label: t("Back to 1"), cmd: "arena.shake", args: 1, changed: () => tuning.shake !== 1 },
     attrs: { data: { qa: "shake" } },
     onInput: (v) => setShake(v, true),
     onCommit: () => history.seal(),

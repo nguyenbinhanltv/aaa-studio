@@ -60,7 +60,16 @@ export function tweakPanel(o: {
   function build(e: VendorEntry) {
     const now = tweakOf(e.id),
       works = (key: string) => !e.fixed?.includes(key),
-      reset = (key: TweakKey, at?: number) => ({ label: t("Back to the original"), cmd: "lib.tweak", args: { key, at } });
+      // What is kept is what differs from the original (keepTweak).
+      reset = (key: TweakKey, at?: number) => ({
+        label: t("Back to the original"),
+        cmd: "lib.tweak",
+        args: { key, at },
+        changed: () => {
+          const tw = tweakOf(e.id);
+          return key === "colors" ? !!tw.colors && tw.colors[at!] !== e.colors![at!] : tw[key] !== undefined;
+        },
+      });
     const wells = COLOURS.map((label, at) => ({ label, at }))
       .filter(({ at }) => works("colors." + at))
       .map(({ label, at }) => ({
