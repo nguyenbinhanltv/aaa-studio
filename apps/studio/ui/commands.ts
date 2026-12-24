@@ -131,17 +131,25 @@ export function fire(id: string, args?: unknown) {
   });
 }
 
+let releases = 0;
+/** Take the focus off a control on purpose, as Esc does: no button pressed before gives it to another any more. */
+export function release(e: HTMLElement) {
+  releases++;
+  e.blur();
+}
+
 /** A button pressed from the keyboard may go, or go off, with what it did ("Đặt vào cảnh", the last Undo), and the focus
  *  with it: Tab would start again from the top of the page. This gives the focus to the control after it in its region, to
  *  the one in its place where the region was drawn again, else to the last one before it, unless something else took it. */
 function keepPlace(b: HTMLElement) {
   const region = b.closest('[data-dialog], [role="tabpanel"], [data-ui]') ?? document.body,
     around = tabbables(region),
-    at = around.indexOf(b);
+    at = around.indexOf(b),
+    since = releases;
   const there = (x: HTMLElement) => x.isConnected && !x.matches(":disabled") && !x.closest("[inert]") && x.checkVisibility();
   return () => {
     const now = document.activeElement;
-    if ((now && now !== document.body && now !== b) || there(b)) return;
+    if (since !== releases || (now && now !== document.body && now !== b) || there(b)) return;
     const left = tabbables(region),
       after = around[at + 1];
     (after && there(after) ? after : (left[at] ?? left.at(-1)))?.focus();

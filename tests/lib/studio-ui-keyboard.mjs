@@ -335,12 +335,21 @@ export async function keyboard({ open, outDir, errors }) {
   const kept = { opened: await after('[data-ui="status"] [data-tab="measure"]') }
   await ev(() => window.__studio.commands.run('arena.ground', 'light'))
   await wait(700)
+  // Esc right after it, on another control: the button gives the focus to nothing any more.
+  await ev(() => [...document.querySelectorAll('#studio [data-cmd="measure.dark"]')].find((b) => b.checkVisibility()).focus())
+  await press('Enter')
+  await ev(() => document.querySelector('#studio [data-ui="dock"] [role="tab"]').focus())
+  await press('Escape')
+  await wait(700)
+  kept.left = await ev(() => document.activeElement.tagName)
+  await ev(() => window.__studio.commands.run('arena.ground', 'light'))
+  await wait(700)
   kept.off = await after('[data-cmd="measure.dark"]')
   await ev(() => window.__studio.commands.run('arena.ground', 'light'))
   await ev(async () => { await window.__studio.ui.show('ws:vfx'); await window.__studio.ui.show('tab:shader'); await window.__studio.commands.run('shader.scan') })
   kept.gone = await after('[data-pane="shader"] [data-cmd="play.toggle"]')
   report.kept = kept
-  assert.deepEqual(kept, { opened: 'tab Số đo', off: 'beside it', gone: 'beside it' }, 'the focus after a button that went: ' + JSON.stringify(kept))
+  assert.deepEqual(kept, { opened: 'tab Số đo', left: 'BODY', off: 'beside it', gone: 'beside it' }, 'the focus after a button that went: ' + JSON.stringify(kept))
 
   // The key table of docs/studio/guide.md is the English guide's.
   const english = await open(1366, 768, '', { studioLang: 'en' })
