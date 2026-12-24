@@ -20,7 +20,7 @@ import { button } from "../ui/button";
 import { commands } from "../ui/commands";
 import { finds, written, type Written } from "../ui/find";
 import { noMatch, searchField, selectField } from "../ui/field";
-import { effect, signal } from "../ui/store";
+import { effect, signal, type Read } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
 import { onTheme } from "../ui/theme";
@@ -32,8 +32,9 @@ import type { SoundLibrary } from "../../../packages/project-api/audio"
 type GroupBy = "source" | "who";
 const NO_USE = t("No move plays it");
 
-/** `library`: the project's sound library (its audio capability), loaded by the caller. */
-export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; shown(): boolean; own(cleanup: () => void): void }) {
+/** `library`: the project's sound library (its audio capability), loaded by the caller; `listed`: the browser, which holds
+ *  the list, is on screen. */
+export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; shown(): boolean; own(cleanup: () => void): void }) {
   const { output, catalogue, samplesOf, render, SOURCES, usesOf, performs, perform } = o.library;
   const sounds = catalogue();
   const byId = new Map(sounds.map((s) => [s.id, s]));
@@ -249,7 +250,14 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     h("details", { data: { fold: "numbers" } }, h("summary", null, t("All measurements")), numbers),
     measured,
   );
-  const start = h("div", { class: "grid h-full place-items-center p-6" }, emptyState({ icon: icon("audioLines"), class: "sfx-empty", say: t("Choose a sound on the left. Arrows move between sounds, Enter chooses, Space plays.") }));
+  // Under 1280 px the list is folded away, and nothing on this page led to it.
+  const openList = button({ variant: "outline", cmd: "ui.show", args: "panel:browser" }, t("Open the list"));
+  const start = h("div", { class: "grid h-full place-items-center p-6" }, emptyState({ icon: icon("audioLines"), class: "sfx-empty", hook: "sfx-start", say: t("Choose a sound in the list. Arrows move between sounds, Enter chooses, Space plays."), actions: [openList] }));
+  effect(() => {
+    const listed = o.listed();
+    if (listed && document.activeElement === openList) search.focus();
+    openList.hidden = listed;
+  });
   o.main.replaceChildren(h("div", { class: "sfx-main @container h-full overflow-auto font-sans" }, start, stage));
   let last: Measurement | null = null;
   function sized(c: HTMLCanvasElement) {

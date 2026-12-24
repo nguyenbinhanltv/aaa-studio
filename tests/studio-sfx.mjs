@@ -118,6 +118,23 @@ try {
   await page.waitForTimeout(300)
   assert(asked.some((p) => p.endsWith('/' + chunk[0])), 'opening the workspace did not ask for its chunk')
 
+  // ---- nothing chosen: with the list folded away (a window under 1280 px) the page leads to it, by the keys to its search
+  const leads = () => v(() => ({ way: !!document.querySelector('#studio [data-hook="sfx-start"] [data-cmd="ui.show"]')?.checkVisibility(), list: !!document.querySelector('#studio [data-sfx]')?.checkVisibility() }))
+  const settles = async (is, what) => {
+    let now
+    for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(50)) if (JSON.stringify((now = await leads())) === JSON.stringify(is)) return
+    assert.deepEqual(now, is, what)
+  }
+  await settles({ way: false, list: true }, 'a button to a list that is there')
+  await page.setViewportSize({ width: 1093, height: 700 })
+  await settles({ way: true, list: false }, 'no way to the list from the empty page')
+  await page.locator('#studio [data-hook="sfx-start"] [data-cmd="ui.show"]').focus()
+  await page.keyboard.press('Enter')
+  await settles({ way: false, list: true }, 'the button does not open the list')
+  await page.waitForFunction(() => document.activeElement?.dataset.hook === 'sfx-search', null, { timeout: 5000 })
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await settles({ way: false, list: true }, 'back in a wide window')
+
   // ---- list ----
   const ids = await v(() => [...new Set([...document.querySelectorAll('#studio [data-sfx]')].map((b) => b.dataset.sfx))])
   const missing = expected.filter((id) => !ids.includes(id)),
