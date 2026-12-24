@@ -159,6 +159,7 @@ It costs nothing up to 10 GB and then 0.015 USD for each GB and month.
 
 - the move refuses while something is missing, opens the old Studio again when it fails, and ends only when all of it is the same;
 - the Studio with accounts starts in its pod, asks everybody to sign in, and knows the owner's invitation;
+- `k8s/accounts/payos.sh` refuses before there are accounts, and afterwards the Studio takes payOS's messages;
 - every key opens its own bucket and no other, and pods without the label reach neither the database nor the files;
 - a deleted file comes back from its versions;
 - one account comes back as it was a moment ago, and what the other did since stays;
@@ -167,6 +168,6 @@ It costs nothing up to 10 GB and then 0.015 USD for each GB and month.
 - the database and all files are deleted and come back from an encrypted copy;
 - a disk that is 80 % full raises the alarm, and Alertmanager accepts what `k8s/data/secrets.sh` writes for Telegram.
 
-After each return `apps/api/move.ts compare` finds the store the same as before. It takes about ten minutes, needs Docker, helm and kubectl, and cannot reach another cluster: it has a kubeconfig of its own.
+After each return `apps/api/move.ts compare` finds the store the same as before. It takes about ten minutes, needs Docker, helm and kubectl, and cannot reach another cluster: it has a kubeconfig of its own. Run it while nothing else needs the computer: on a busy one the cluster in the container stops answering.
 
 **Not in the rehearsal:** Longhorn (its volumes, the trim, growing one), Argo CD, Google, GitHub and R2 themselves, the real node's speed, an alarm that arrives on a phone, and the removal of old versions after 30 days.
