@@ -147,7 +147,7 @@ run node tools/test/docs.mjs
 run node tools/test/layout.mjs
 run node tools/test/project-boundary.mjs
 run node tools/test/project-boundary.mjs --self-test # the seeded wrong import, Studio DOM use, project without combat, missing capability
-q node tests/agent-guide.mjs # the page for agents that use the Studio: its commands and scripts, run as printed
+q node tests/agent-guide.mjs # the pages for agents that use the Studio: their commands and scripts, run as printed
 q node tests/independent.mjs
 q node tests/independent.mjs "$DIST"
 q node tests/studio-one-shell.mjs "$DIST" # U4.8: a project made in the Studio in the one docked shell, with nothing of Studio Demo

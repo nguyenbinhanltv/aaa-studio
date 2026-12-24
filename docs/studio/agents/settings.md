@@ -1,0 +1,18 @@
+# Agents: sound levels, names and presets
+
+Single values that a project keeps. The project has to be open to agents ([start](../agents.md), which also says how to try a change and take it back).
+
+| To change | Tool |
+|---|---|
+| How loud a sound is | `set_sound_levels` with the sound and its level: 1 is as made, 0.8 is 80%, 0 is silent |
+| The name of a saved model | `rename_model` |
+| The project's one note | `edit_project_note` adds to it, or replaces a passage |
+| The look of one move: speed, layers, colours | `save_skill_preset` |
+| Held shader values | `save_shader_preset` |
+| An effect on a character, or an effect's colours | [Effects](effects.md) |
+
+- `find` with a word such as `parry` gives the sounds. Only one with a `level` has a volume to change. When several fit, choose by the name, and ask when it does not decide.
+- `read_settings` shows everything as it is now, a preset too when you name it. Begin a new preset from one that is there: only the open Studio knows the keys inside.
+- The user may work in the project meanwhile. Neither change is lost.
+- Tell the user the value before and after; the answer of each tool has both.
+- What the user wrote on a frame is not the project's note: see [notes](notes.md).
