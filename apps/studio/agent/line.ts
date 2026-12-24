@@ -100,6 +100,8 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
       }
       for (const job of tasks.peek()) if (!before.has(job)) begun.add(job);
       if (now !== mine) return;
+      // Once more: what came on the stage has its names now.
+      if (!said.error) worksOn({ by, what: workWords(o.host, { does, args }) });
       now = undefined;
       frames!.work(false);
       if (stop.signal.aborted) return worksOn(null);

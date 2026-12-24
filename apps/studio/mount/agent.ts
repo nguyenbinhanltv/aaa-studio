@@ -38,7 +38,7 @@ export function agentWindow(o: {
     clips: o.tl.list,
     frame: o.frame,
     item: () => ({ id: o.cast.item.id, name: o.cast.item.name }),
-    knows: (id) => !!o.cast.find(id),
+    nameOf: (id) => o.cast.find(id)?.name,
     moves: () => o.moves.of().map(({ id, name }) => ({ id, name })),
     placed: () => o.placed?.api.placed() ?? [],
     settled: async () => void (await o.placed?.api.settled()),

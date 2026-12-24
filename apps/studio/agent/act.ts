@@ -4,6 +4,7 @@
 // window is open (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
 import type { Clip } from "../../../packages/project-api/scene";
 import { loadOther, otherWords, t } from "../lang";
+import { clipTitle } from "../motion";
 import { agentWork } from "../project/session";
 import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
@@ -22,9 +23,9 @@ export interface AgentHost {
   snapshot(): StudioState;
   restore(s: Partial<StudioState>): Promise<{ applied: string[]; skipped: string[] }>;
   link(): string;
-  /** The item on the stage, and whether there is an item of an id. */
+  /** The item on the stage, and the name of the item of an id, where there is one. */
   item(): { id: string; name: string };
-  knows(id: string): boolean;
+  nameOf(id: string): string | undefined;
   clips(): Clip[];
   moves(): { id: string; name: string }[];
   /** The effects placed on the item, and a promise for when they stand there. */
@@ -169,7 +170,7 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     move = text(a.move),
     camera = text(a.camera),
     now = o.snapshot();
-  if (item && !o.knows(item)) throw new No(`There is no item "${item}" in ${o.project}. list_contents gives the ids.`);
+  if (item && !o.nameOf(item)) throw new No(`There is no item "${item}" in ${o.project}. list_contents gives the ids.`);
   if (a.frame !== undefined && !clip && !now.clip) throw new No('Name the "clip" the frame is of.');
   if (clip && move) throw new No("Name a clip or a move, not both.");
   const asked = text(a.workspace),
@@ -275,11 +276,17 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
   }
 }
 
+/** A clip or a move by the name its list shows. */
+function shownName(o: AgentHost, clip?: string, move?: string) {
+  if (clip) return clipTitle(o.clips().find((c) => c.name === clip) ?? { name: clip });
+  return move && (o.moves().find((m) => m.id === move)?.name ?? move);
+}
 /** What a call does, for the user to read in the top bar. */
 export function workWords(o: AgentHost, { does, args }: Call) {
   switch (does) {
     case "open":
-      return t("opens {place}", { place: [text(args.item) ?? o.item().name, text(args.clip) ?? text(args.move)].filter(Boolean).join(" · ") });
+      // By the names of the lists, not by the ids an agent calls them by. Another item's clips are known once it stands there.
+      return t("opens {place}", { place: [o.nameOf(text(args.item) ?? o.item().id) ?? text(args.item), shownName(o, text(args.clip), text(args.move))].filter(Boolean).join(" · ") });
     case "run":
       return t("runs “{command}”", { command: commands.all().find((c) => c.id === args.command)?.title ?? String(args.command) });
     case "picture":

@@ -212,6 +212,14 @@ try {
     assert.deepEqual([at.project, at.workspace, at.item.id, at.clip.name, at.clip.frame, at.clip.frames, at.clip.playing], [P, 'animation', 'hiyuki', clip.name, 20, clip.frames, false])
     assert.match(await mark(p).textContent(), /Codex/)
     assert.equal(await p.evaluate(() => window.__studio.snapshot().clip), clip.name)
+    // The bar calls them what the lists call them: "HIYUKI · Tử Đoạn", not "hiyuki · Hiyuki_Violet"; an item that was not on
+    // the stage, once it is.
+    const says = () => mark(p).locator('[data-hook="agent-words"]').textContent()
+    await get('open', { item: 'tacet', clip: 'Strike_Parry' })
+    assert.equal(await says(), 'Codex: mở Tacet Construct · Strike Parry')
+    await get('open', { item: 'hiyuki', clip: 'Hiyuki_Violet' })
+    assert.equal(await says(), 'Codex: mở HIYUKI · ' + (await p.evaluate(() => document.querySelector('#studio [data-clip="Hiyuki_Violet"] span').textContent)))
+    await get('open', { item: 'hiyuki', clip: clip.name, frame: 20 })
     assert.match(at.open, new RegExp(`clip=${clip.name}`))
     await refused('open', { item: 'nobody' }, /There is no item "nobody"/)
     await refused('open', { clip: 'none' }, /has no clip "none"/)
