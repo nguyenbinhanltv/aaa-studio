@@ -2,6 +2,7 @@
 import path from 'node:path';
 import {dataRoot,validId} from './store/paths.mjs';
 import {readSettings} from './store/settings.mjs';
+import {openJson} from '../json.ts';
 import {characterIn} from './store/folders.mjs';
 import {readProject,checkFiles,writeKit,StoreError,KIT_LIMIT,STATE_LIMIT} from './store/project-folder.mjs';
 import {listCharacters,summarize,createCharacter,renameCharacter,duplicateCharacter,trashCharacter,restoreCharacter,importCharacter,setThumbnail,characterFile} from './store/characters.mjs';
@@ -34,9 +35,9 @@ export async function finishedVRM(root,id){
  if(!(await summarize(root,id)).finished)throw new ApiError('not_finished','完成したキャラクターだけ VRM を書き出せます。');
  if(p.vrmExport&&p.documents.some(d=>d.path===p.vrmExport.path)){const bytes=await c.read(p.vrmExport.path);if(bytes)return {name:p.name,bytes};}
  const review=currentReviewVRM(p),bytes=review&&await c.read(review.path);
- // Its description is opened: as large as a project.json may be, no larger.
+ // Its description is opened: as large as a project.json may be, no larger, and with no more in it.
  if(!bytes||bytes.length<20||bytes.readUInt32LE(12)>STATE_LIMIT)throw new ApiError('no_vrm','書き出せる VRM がまだありません。');
- try{return {name:p.name,bytes:finalizeVRM(new Uint8Array(bytes),p.vrmMetadata??{},{gazeScale:p.gazeScale})};}
+ try{openJson(bytes.subarray(20,20+bytes.readUInt32LE(12)));return {name:p.name,bytes:finalizeVRM(new Uint8Array(bytes),p.vrmMetadata??{},{gazeScale:p.gazeScale})};}
  catch(e){throw new ApiError('no_vrm','VRM を書き出せません: '+e.message);}
 }
 
