@@ -1,6 +1,6 @@
 # Agent access: documents, API and MCP
 
-**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md). [AX8 to AX12](#next-one-sentence-is-enough) were approved on 2026-12-24, with their three proposals.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
+**Status: approved by the user on 2026-12-23, with the three proposals below. AX1 to AX6 are done (2026-12-24); the server (AX7) went to the [hosted accounts](hosted-accounts.md). [AX8 to AX12](#next-one-sentence-is-enough), approved on 2026-12-24 with their three proposals, are done on macOS; the site's page and the tools on the server wait for a deploy, and the ten sentences for a try on Windows.** This is milestone P9 of the [roadmap](../roadmap.md): "Grant MCP write access when approved, separate creating from publishing", with the documents and the API it needs.
 
 The goal, in the user's words: other agents know the project better and use it to work with the Studio. Two kinds of agent come here, and the plan keeps them apart:
 
@@ -187,12 +187,27 @@ Said as a person says them, in Vietnamese and in English, from an empty folder, 
 2. **The package for friends comes from this repository,** which is public already. Both programs can fetch only the package's folders, so nobody downloads the 190 MB. A repository of its own would have to be kept in step.
 3. **The site shows `/agents` to everybody.** It holds how to connect and what to say, which a friend's agent can read from one address. It names no project and no person, and connecting still needs an account.
 
+### What AX8 settled
+
+- **One command connects both programs:** `node tools/studio/connect.mjs`. It asks the Studio a harmless question first and writes nothing without an answer, shows each command, and uses the programs' own `mcp add`.
+- **Nothing of the user's is lost untold.** `codex mcp add` overwrites an entry of the same name and drops the comments in its list of servers, both in silence. The command names them and stops without `--replace`.
+- **One manifest and one skill serve both programs.** The skill's text has one source; `skill-pointers.mjs --write` copies it into the package.
+- **`/agents` is made at build time, like the front page,** and names no person and no project. A Studio hosted elsewhere shows its own address there.
+- **Not tried:** a signed-in conversation with the Studio on the server through the package, and an agent's conversation on Windows.
+
 ### What AX9 settled
 
 - **The key is J.** A was "walk left" in the Training room. No new command takes a key of the fight: W A S D E Q F X R T.
 - **The copied text names the place** by the names the tools take. A note's text is quoted on one line, for information, so that it cannot pass for the user's own words.
 - **A model the user keeps to themself** is named by its id alone, and one nobody has said anything about counts as kept.
 - **It switches nothing on.** When agents may only look, the window says so and where the user changes that.
+
+### What AX10 settled
+
+- **What is not known is refused, by the tools and by the API,** with the right name and an example. A program that sent the API a field it used to ignore is told so now.
+- **The list of the 28 tools is 49 KB, from 83.** The answers' forms keep every field and its type; the words are in the [reference](../reference/mcp-tools.md). Text and structure both stay: the specification asks for the one, older clients need the other.
+- **A clip goes by the name people say,** in both languages; where several fit, they are offered. An item answers with the groups of its clips, 850 bytes where it was 18 KB.
+- **An effect says its size in metres,** and whether it can be placed. All were measured alone (`tools/studio/vfx-size.mjs`).
 
 ### What AX11 settled
 
