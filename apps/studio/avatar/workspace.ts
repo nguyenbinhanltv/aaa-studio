@@ -822,6 +822,8 @@ export function avatarWorkshop(o: {
     const on = o.shown(),
       none = loaded() && !list().length;
     nav.hidden = !on || !chosen();
+    // Messages come up below the steps, not over them (.st-toasts).
+    document.documentElement.style.setProperty("--st-stage-top", nav.hidden ? "0px" : "50px");
     // What the step is and asks for is in Bước; the frame holds the step's own tools and what is on the stage. Before
     // the first read it says that the list is on its way; when that read fails, the browser says why.
     frame.hidden = !on || none || (!chosen() && !!failure());
