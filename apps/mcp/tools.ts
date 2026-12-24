@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { Told as ApiChange } from '../api/changes.ts'
 import { bare, clipNamed, notOne } from '../api/clip-name.ts'
-import { pages, readPage } from './pages.ts'
+import { pageNamed, pages, readPage } from './pages.ts'
 import { Refused, ask, here, reached } from './reach.ts'
 
 /** What a tool answers: the described data, and maybe a picture beside it. */
@@ -497,7 +497,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'read_page',
     title: 'Read the documents',
-    description: 'The Studio\'s documents. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.',
+    description: 'The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.',
     input: z.object({ page: z.string().max(120).optional().describe('A path from the list, such as "docs/studio/agents.md".'), heading: z.string().max(200).optional().describe('Only the part under this heading.') }),
     example: { page: 'docs/studio/agents.md' },
     output: z.strictObject({
@@ -508,9 +508,9 @@ export const TOOLS: Tool[] = [
     }),
     async run(a) {
       if (!a.page) return { pages: pages() }
-      const got = readPage(a.page, a.heading)
-      if (!got) throw new Refused(`No page "${a.page}". Call read_page without a page for the list.`)
-      return { page: a.page, ...got }
+      const page = pageNamed(a.page)
+      if (!page) throw new Refused(`No page "${a.page}" about using the Studio. Call read_page without a page for the list.`)
+      return { page, ...readPage(page, a.heading) }
     },
   }),
 ]

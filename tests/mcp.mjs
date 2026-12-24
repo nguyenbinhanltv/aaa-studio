@@ -434,6 +434,11 @@ try {
   const long = await a.get('read_page', { page: 'docs/studio/guide.md' })
   assert.ok(long.headings.length > 5 && !long.text)
   assert.match((await a.get('read_page', { page: 'docs/studio/guide.md', heading: 'deep links' })).text, /^#+ Deep links/)
+  // Those about using the Studio, not how it is planned and built; also as a page links to them.
+  const names = pages.map((p) => p.page)
+  for (const p of ['docs/reference/mcp-tools.md', 'docs/reference/http-api.md']) assert.ok(names.includes(p), p)
+  for (const p of names) assert.match(p, /^docs\/(studio|reference)\//)
+  for (const said of ['guide.md', '../studio/guide.md', 'studio://docs/studio/guide.md', 'guide.md#deep-links']) assert.equal((await a.get('read_page', { page: said })).page, 'docs/studio/guide.md', said)
   const { resources } = await a.client.listResources()
   assert.equal(resources.filter((r) => r.uri.startsWith('studio://docs/')).length, pages.length)
 
@@ -446,6 +451,7 @@ try {
     ['list_contents', { list: 'effects', page: 9 }, /There are 3 pages/],
     ['read_note', { note: 'n20200101-000000-abc' }, /list_notes gives the ids/],
     ['read_page', { page: '../AGENTS.md' }, /No page/],
+    ['read_page', { page: 'docs/roadmap.md' }, /No page "docs\/roadmap.md" about using the Studio/],
     ['read_page', { page: 'docs/../package.json' }, /No page/],
   ])
     assert.match((await a.call(name, args)).refused ?? '', words, name + JSON.stringify(args))

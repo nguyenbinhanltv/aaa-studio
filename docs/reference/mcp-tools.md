@@ -218,7 +218,7 @@ Answers: `project`, `total`, `page`, `pages`, `characters`, `request`.
 
 ### read_page
 
-The Studio's documents. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.
+The documents about using the Studio. Without a page: the list. Begin with "docs/studio/agents.md", which has the usual tasks step by step. A long page answers with its headings: ask again with one of them.
 
 | Takes | Form | Meaning |
 |---|---|---|

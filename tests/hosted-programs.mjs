@@ -328,7 +328,9 @@ try {
   assert.equal(answers.list_notes.data.notes[0].open, `${SITE}/studio?project=${DEMO}&item=tacet`)
   assert.equal((await all.call('studio_start')).data.project, ofAn) // her own before the one that came with the Studio
   const pages = (await all.client.listResources()).resources
-  assert(pages.length > 20)
+  // The documents about using the Studio, and none about how it is planned and built.
+  const documents = pages.map((r) => r.uri).filter((uri) => uri.startsWith('studio://docs/'))
+  assert(documents.length >= 4 && documents.every((uri) => /^studio:\/\/docs\/(studio|reference)\//.test(uri)), String(documents))
   assert.match((await all.client.readResource({ uri: 'studio://docs/studio/agents.md' })).contents[0].text, /^# /)
   // The day is over for her programs; a tool says it in words.
   await sql.query('update people.calls set n=300')
