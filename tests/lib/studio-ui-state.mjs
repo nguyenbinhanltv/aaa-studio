@@ -285,7 +285,12 @@ export async function state({ open, browser, base, outDir, errors }) {
   const found = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')].map((e) => ({ id: e.dataset.id, text: e.textContent })))
   const all = await ev(() => window.__studio.palette.find(''))
   const ids = new Set(all.map((r) => r.id.replace(/^recent:/, '').split('#')[0]))
-  const missing = (await ev(() => window.__studio.commands.list().map((c) => c.id))).filter((id) => !ids.has(id))
+  // These two only name a place, and each place has one row of its own: so none is asked of them, and one of every place.
+  const NAMING = ['ui.toggle', 'ws.show']
+  const missing = (await ev(() => window.__studio.commands.list().map((c) => c.id))).filter((id) => !ids.has(id) && !NAMING.includes(id))
+  const rowIds = new Set(all.map((r) => r.id.replace(/^recent:/, '')))
+  const places = (await ev(() => window.__studio.ui.list())).filter((id) => !/^panel:(browser|inspector|dock)$/.test(id)).map((id) => (id.startsWith('ws:') ? id.replace(':', '.') : 'ui.show#' + id))
+  const lost = places.filter((id) => !rowIds.has(id))
   const locked = all.filter((r) => r.disabled)
   const lockedText = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"][aria-disabled="true"]')].slice(0, 3).map((e) => e.textContent))
   // Run "Góc máy: chân dung" from it; it comes first the next time.
@@ -304,6 +309,8 @@ export async function state({ open, browser, base, outDir, errors }) {
   assert(focused, 'Ctrl+K does not put the focus in the palette')
   assert(found.some((f) => f.id.endsWith('perf.measureAll') && /Đo tất cả/.test(f.text)), '"do tat" does not find Đo tất cả: ' + JSON.stringify(found))
   assert.deepEqual(missing, [], 'commands not in the palette')
+  assert(places.length > 10)
+  assert.deepEqual(lost, [], 'places not in the palette')
   assert(lockedText.length && lockedText.every((t) => /Khóa/.test(t)), 'a locked command does not say why: ' + lockedText)
   assert.equal(shot, 'portrait', 'Enter in the palette did not run the command')
   // U3.12: a choice's row id ends in its argument, not its place in the list.
