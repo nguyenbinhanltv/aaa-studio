@@ -195,7 +195,7 @@
     "One of this character's files is missing.": "Thiếu một tệp của nhân vật này.",
     "Only a finished character can export a VRM.": "Chỉ nhân vật đã xong mới xuất được VRM.",
     "Open a workspace by id": "Mở workspace theo id",
-    "Open a workspace, tab, panel or floating layer": "Mở workspace, tab, bảng hoặc lớp nổi",
+    "Open": "Mở",
     "Open or close the guide": "Mở hoặc đóng hướng dẫn",
     "Open the Studio @step": "Mở Studio",
     "Open the bottom panel: the progress of the running task": "Mở bảng dưới: thanh tiến độ của việc đang chạy",

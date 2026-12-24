@@ -3,9 +3,9 @@
 // press or typed text, and the page is only read in between:
 //   choose HIYUKI (Alt+1, F6 to the browser, the tree's search or typeahead, Enter), play Hiyuki_Loi_Giang (Alt+3,
 //   Ctrl+K "clip hiyuki_loi_giang"), go to a frame (Esc, Space, →), write and save a note (N, text, Ctrl+Enter), open
-//   Hiệu năng (Ctrl+K "workspace tab hieu nang"), run and stop "Đo tất cả" on the construct, the item with moves since 2026-12-21 (Ctrl+K "chon muc tacet", Ctrl+K
+//   Hiệu năng (Ctrl+K "mo tab hieu nang"), run and stop "Đo tất cả" on the construct, the item with moves since 2026-12-21 (Ctrl+K "chon muc tacet", Ctrl+K
 //   "do tat ca tung chieu", then Ctrl+K "dung viec"), type a
-//   uniform's value (Alt+4, Ctrl+K "workspace tab shader", Ctrl+K "quet vat lieu", F6 to the inspector, Tab to the first number
+//   uniform's value (Alt+4, Ctrl+K "mo tab shader", Ctrl+K "quet vat lieu", F6 to the inspector, Tab to the first number
 //   box, the value, Enter), undo it (Esc, Ctrl+Z), open and close the guide (?, Esc).
 //   Then on the transport bar: with the focus on Play, Space presses it and ← → go frame by frame, the focus staying.
 // Then: single-character shortcuts turned off by keyboard (the guide's switch) leave R doing nothing and Ctrl+K working,
@@ -127,7 +127,7 @@ export async function keyboard({ open, outDir, errors }) {
 
   // 5. Hiệu năng.
   at = keys
-  report.perfRow = await palette('workspace tab hieu nang')
+  report.perfRow = await palette('mo tab hieu nang')
   assert(await ev(() => document.querySelector('#studio [data-ui="dock:performance"]').getAttribute('aria-selected') === 'true' && document.querySelector('#studio [data-ui="dock"]').checkVisibility()), 'Hiệu năng is not open: ' + report.perfRow)
   step('mở Hiệu năng', at)
 
@@ -151,7 +151,7 @@ export async function keyboard({ open, outDir, errors }) {
   at = keys
   await press('Alt+4')
   await wait(400)
-  await palette('workspace tab shader')
+  await palette('mo tab shader')
   await palette('quet vat lieu')
   await wait(300)
   await toRegion('inspector')

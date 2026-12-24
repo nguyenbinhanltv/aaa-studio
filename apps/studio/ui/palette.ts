@@ -49,6 +49,8 @@ export function find(cmd: string, names: Names) {
 }
 // Commands that take an argument but do something useful without one (a toggle given no side, a viewer on its list).
 const BARE = new Set(["scene.reduceFlash", "arena.ground", "skill.show", "perf.hud"]);
+// What these do has a row of its own: ui.show opens the same places, and each workspace is a command with its key.
+const TWICE = new Set(["ui.toggle", "ws.show"]);
 
 // Vừa dùng: { v: 2, rows: row ids, last first }. The plain array of before U3.12 held choices by their place in the
 // list, which may name another choice now, so it is not read.
@@ -92,7 +94,7 @@ export function palette() {
   };
   /** What a command is found by besides its label: its id, group and title, and all of them in the other language. */
   const words = (r: Row) => {
-    const here = [r.cmd.group, r.cmd.title];
+    const here = [r.cmd.group, r.cmd.title, r.cmd.also ?? ""];
     return [r.cmd.id, ...here, ...[...here, ...r.label.split(": ")].map(otherWords)].filter(Boolean);
   };
   const foundGroup = (rs: Row[]) => ({ heading: t("By name"), typed: true, items: rs.map((r) => ({ id: r.id, label: r.label, hint: r.hint, keywords: [r.hint ?? ""] })) });
@@ -101,6 +103,7 @@ export function palette() {
       used = recent();
     const out: Row[] = [];
     for (const c of all) {
+      if (TWICE.has(c.id)) continue;
       const on = !c.enabled || c.enabled(),
         why = on ? undefined : (c.why?.() ?? t("Not available right now")),
         keys = c.keys?.length ? keyText(keyLabel(c.keys[0])) : "",

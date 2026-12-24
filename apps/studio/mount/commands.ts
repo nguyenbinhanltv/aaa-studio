@@ -97,7 +97,7 @@ export function shellCommands(o: {
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
     // Its title says what is done there: Ctrl+K finds a command by these words ("save project" found nothing).
     { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async () => (await import("../project/panel")).openProject(true) },
-    { id: "ui.show", title: t("Open a workspace, tab, panel or floating layer"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
+    { id: "ui.show", title: t("Open"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
     {
       id: "ui.toggle",
       title: t("Open, or close when open"),
@@ -119,7 +119,7 @@ export function shellCommands(o: {
         setWorkspace(w);
       },
     },
-    ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: t("Navigation"), keys: [`Alt+${i + 1}`], scope: ["global", "text"], enabled: () => access.has(w.id), why: () => access.why(w.id), run: () => setWorkspace(w.id) })),
+    ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, also: t("Open"), group: t("Navigation"), keys: [`Alt+${i + 1}`], scope: ["global", "text"], enabled: () => access.has(w.id), why: () => access.why(w.id), run: () => setWorkspace(w.id) })),
     { id: "panel.toggle", title: t("Show or hide the Browser, Inspector or Tools panel"), group: t("Navigation"), run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
     { id: "panels.toggle", title: t("Hide or show every panel"), group: t("Navigation"), keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
     { id: "rail.labels", title: t("Show or hide the words in the sidebar"), group: t("Navigation"), run: () => sh.labels() },
