@@ -13,7 +13,7 @@ There are two Studios, each with its own projects. A change in one does not show
 | Projects | Those in the store of this computer | Those of your account on the site |
 | Look things up, read and answer notes, sound levels, presets, effects on a character | Yes | Yes |
 | Take pictures, work in your open window, add a model from a file, the Character workshop | Yes | No, it gives you links |
-| Needs | This repository on the computer; the Studio running (`npm run dev`) for pictures and the window only | A sign-in in the browser; Premium to change something |
+| Needs | This repository on the computer; the Studio running (`npm run dev`) only for your open window and for the links | A sign-in in the browser; Premium to change something |
 | Best for | Your daily work | Friends, another computer, away from home |
 
 ## Connect once
@@ -51,7 +51,8 @@ One sentence is enough, in any language the agent speaks. Name the project when 
 | You want | Say |
 |---|---|
 | To know something | Use AAA Studio: how long is HIYUKI's move H1, and at which frame does it hit? |
-| To see something | Use AAA Studio: take a picture of HIYUKI at frame 40 of H1, with the camera behind (`back`). |
+| To see something | Use AAA Studio: show me HIYUKI at frame 40 of H1 from behind, on a dark ground. |
+| What it costs | Use AAA Studio: what does the fireball on HIYUKI cost in a frame? |
 | An effect | Use AAA Studio: put a fireball on HIYUKI from frame 20 of H1 and save it. |
 | Sound | Use AAA Studio: turn the parry clang down to 80%. |
 | Your notes | Use AAA Studio: which of my notes has nobody answered? Do not answer them yet. |
@@ -78,7 +79,8 @@ Sharing, publishing, approving, deleting for good and paid services stay yours. 
 |---|---|
 | Looks for files or opens a browser, and knows no `studio_start` | It is not connected. Run `node tools/studio/connect.mjs` again: it says what is there and what is missing. Then start a new conversation |
 | Was connected, and is not any more | The repository was moved or deleted. Run the command in its new place, with `--replace` |
-| Says that the Studio does not run | `npm run dev` in the repository; only pictures and the window need it |
+| Says that the Studio does not run | `npm run dev` in the repository; only your open window and the links need it |
 | Says that it may only look | Switch on **Agents may edit this project** |
-| Shows a picture from the wrong side | Say it with the camera's own name: `full`, `portrait` or `back`. An agent that uses another word gets the usual view, and may not notice |
+| Speaks of a picture you do not see | Ask for its file: every picture is also a file on this computer |
+| Has no picture | Its sandbox may keep a browser from starting. It gives you the link to the place instead; allow the browser when it asks |
 | Does not find a project | It may be in the other Studio: say "online", or leave it out |

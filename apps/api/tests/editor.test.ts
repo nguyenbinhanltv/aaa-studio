@@ -492,6 +492,8 @@ test('a retried write whose answer was lost is applied once', async () => {
     const once = await editor(s, c, save) as any
     assert.equal(once.revision, 1)
     assert.deepEqual(await editor(s, c, save), once)
+    // The window heard of its own save before it asked again, so it starts from there.
+    assert.deepEqual(await editor(s, c, { ...save, base: 1 }), once)
     await assert.rejects(
       async () => editor(s, c, { ...save, request: '0d7c3a39-1a43-4c2e-8f55-2f4d4c3b0a77' }),
       /STALE_BASE/,
@@ -500,6 +502,7 @@ test('a retried write whose answer was lost is applied once', async () => {
     const reset = { action: 'reset', base: 1, request: '9b0e6a51-3c1d-4f7e-b2a8-5d4c3e2f1a00' }
     assert.equal((await editor(s, c, reset) as any).revision, 2)
     assert.equal((await editor(s, c, reset) as any).revision, 2)
+    assert.equal((await editor(s, c, { ...reset, base: 2 }) as any).revision, 2)
     await assert.rejects(async () => editor(s, c, { ...reset, action: 'restore', revision: 1 }), /STALE_BASE/)
     assert.equal((await editor(s, c) as any).backups.length, 1)
   } finally {

@@ -20,7 +20,7 @@ An effect of the library on an item, from a frame of a clip on, and its colours,
 
 ## Try one without saving
 
-In a hidden browser, with a running Studio. Here the effect begins at frame 20 of a clip of 60 frames a second and is seen 30 frames later:
+In a hidden browser. Here the effect begins at frame 20 of a clip of 60 frames a second and is seen 30 frames later:
 
 ```bash
 node tools/studio/look.mjs '?project=studio-demo&ws=library&item=hiyuki&clip=cheer&t=0.3333' --out work/effect.png --stage --run '

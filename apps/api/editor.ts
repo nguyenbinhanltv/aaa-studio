@@ -294,17 +294,20 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
   if (agent.success) return agentWork(s, contract, project, agent.data, saver, 'user')
   const cmd = documentCommand.parse(input)
   await ensureRoom(s)
-  /** True when this very request was saved before and only its answer was lost; STALE_BASE when another save came first. */
+  /** The revision, when this very request was saved before and only its answer was lost; STALE_BASE when another save
+   *  came first. The window may have heard of its own save meanwhile and start from it: it is still the same request. */
   const saved = async (t: Tx) => {
     const head = await headOf(t, project)
-    if (cmd.request && head === cmd.base + 1) {
+    if (cmd.request && head && (head === cmd.base + 1 || head === cmd.base)) {
       const last = (await inspect(t, project, STATE, head)).metadata
-      if (last.request === cmd.request && last.action === cmd.action && last.base === cmd.base) return true
+      if (last.request === cmd.request && last.action === cmd.action) return head
     }
     ensure(head === cmd.base, 'STALE_BASE')
-    return false
   }
-  const now = await s.look(async (t) => ((await saved(t)) ? { done: await answer(t, project, cmd.base + 1) } : { current: await savedAt(t, project, cmd.base) }))
+  const now = await s.look(async (t) => {
+    const before = await saved(t)
+    return before ? { done: await answer(t, project, before) } : { current: await savedAt(t, project, cmd.base) }
+  })
   if (now.done) return now.done
   const { current } = now
   // Preserve the last committed document plus references to verified immutable objects.
@@ -323,7 +326,8 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
   const upload = given && { ...given, bytes: given.hash ? await s.bytes(project, given.hash) : Buffer.from(given.base64!, 'base64'), asset: 'local-' + randomUUID() }
   // Everything a save rests on is looked at in the transaction that writes it.
   const revision = await keeping(s, project, async (t, keep) => {
-    if (await saved(t)) return cmd.base + 1
+    const before = await saved(t)
+    if (before) return before
     const { put, putDocument } = writes(t, keep, project, contract)
     let state = empty()
     if (cmd.action === 'save') {

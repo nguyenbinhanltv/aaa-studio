@@ -55,6 +55,7 @@ import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
 // The parts mount() puts together (U4.2), each with its own state and a named list of what it takes from the others.
 import { agentWindow } from "./mount/agent";
+import { surroundedByDark } from "../../packages/project-api/environment";
 import { askAgent } from "./mount/ask";
 import { itemBrowser } from "./mount/browser";
 import { stageCast } from "./mount/cast";
@@ -525,6 +526,7 @@ export function mount(session: ProjectSession) {
     sh, tl, cast, cam, moves, placed, perf,
     state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
     frame: () => qa.frame(true),
+    dark: () => surroundedByDark(host.scene),
     hush: (on) => session.caps.audio?.hush?.(on),
     writing: () => notes.writing,
     playing: () => control.captured,

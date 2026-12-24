@@ -101,7 +101,8 @@ export async function placing(was: Placed | undefined, c: z.infer<z.ZodObject<ty
 }
 
 export function adjusting(was: EffectSettings | undefined, given: z.infer<typeof SETTINGS> | null, effect: Effect | undefined): EffectSettings | undefined {
-  ensure(effect?.colors, 'UNKNOWN_EFFECT')
+  ensure(effect, 'UNKNOWN_EFFECT')
+  ensure(effect.colors, 'FIXED_LOOK')
   if (!given) return undefined
   const { colors, ...numbers } = given
   const now: EffectSettings = { ...was }

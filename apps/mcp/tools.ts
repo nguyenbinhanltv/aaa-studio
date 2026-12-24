@@ -16,6 +16,8 @@ export interface Tool {
   output: z.ZodObject
   /** Arguments that are right: a call with others is told them. */
   example: Record<string, unknown>
+  /** Another form of the arguments that says the same, put into the one of `input`. */
+  means?: (args: Record<string, unknown>) => Record<string, unknown>
   /** It may answer with a picture. A program that takes the described data leaves pictures out, so these answers are
    *  sent as text and picture only. */
   pictures?: true
@@ -31,6 +33,7 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
   input: I
   output: O
   example: z.input<I>
+  means?: Tool['means']
   pictures?: true
   changes?: 'sets' | 'adds'
   run: (args: z.output<I>, by: string) => Promise<z.input<O> | { data: z.input<O>; picture?: Buffer }>
@@ -78,6 +81,7 @@ type Clip = Item['clips'][number]
 
 const PLACEABLE = z.literal(true).optional().describe('The effect can stand in the scene, on a character: place_effect. The others cannot.')
 const SIZE = z.array(z.number()).optional().describe('How wide and how high an effect is most of the time, in metres, at scale 1.')
+const COLORS = z.array(z.string()).optional().describe('The three colours of an effect that adjust_effect can change, as made.')
 const LEVEL = z.string().optional().describe('The key of a sound\'s level, which set_sound_levels takes; without one the level cannot be changed.')
 const Entry = z.strictObject({
   id: z.string(),
@@ -96,7 +100,7 @@ const Entry = z.strictObject({
   size: SIZE,
   largest: z.array(z.number()).optional().describe('The same at its largest, where that is much more, as when it bursts.'),
   follows: z.literal(true).optional().describe('The effect can go along the swings, steps or throws of a move.'),
-  colors: z.array(z.string()).optional().describe('The three colours of an effect that adjust_effect can change, as made.'),
+  colors: COLORS,
   fixed: z.array(z.string()).optional().describe('What adjust_effect changes nothing with in this effect; "colors.0" is its first colour.'),
   level: LEVEL,
   rev: z.number().int().optional(),
@@ -269,6 +273,12 @@ export const TOOLS: Tool[] = [
       'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library; those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
     example: { list: 'effects', group: 'Projectile' },
+    means(a) {
+      // Programs look for a word here too; the other tool does that, over all lists.
+      const word = ['words', 'query', 'search', 'q', 'text', 'name'].find((k) => typeof a[k] === 'string')
+      if (word) throw new Refused(`list_contents did nothing: it gives a whole list. To look for a word use find: ${JSON.stringify({ words: a[word], ...(typeof a.list === 'string' && { list: a.list }) })}`)
+      return a
+    },
     output: z.strictObject({ project: z.string(), list: z.enum(LISTS), ...paged, groups: z.record(z.string(), z.number().int()).optional().describe('How many entries each group has, on the first page.'), entries: z.array(Entry) }),
     async run(a) {
       const id = await chosen(a.project)
@@ -282,19 +292,19 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'find',
     title: 'Find by name',
-    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it, of a sound the "level" that set_sound_levels takes.',
+    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it and adjust_effect give it other "colors", of a sound the "level" that set_sound_levels takes.',
     input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "ice lance".'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
     example: { words: 'fireball' },
     output: z.strictObject({
       project: z.string(),
       ...paged,
-      found: z.array(z.strictObject({ list: z.enum([...LISTS, 'clips']), id: z.string().describe('Of a clip, its name.'), name: z.string().optional(), nameVi: z.string().optional(), group: z.string().optional(), about: z.string().optional().describe('Where the words were found, when not in a name.'), placeable: PLACEABLE, size: SIZE, level: LEVEL, item: z.string().optional().describe('The item a clip belongs to.') })),
+      found: z.array(z.strictObject({ list: z.enum([...LISTS, 'clips']), id: z.string().describe('Of a clip, its name.'), name: z.string().optional(), nameVi: z.string().optional(), group: z.string().optional(), about: z.string().optional().describe('Where the words were found, when not in a name.'), placeable: PLACEABLE, size: SIZE, colors: COLORS, level: LEVEL, item: z.string().optional().describe('The item a clip belongs to.') })),
     }),
     async run(a) {
       const id = await chosen(a.project)
       const c = await ask('contents', id)
       const hits = [
-        ...LISTS.flatMap((l) => (a.list && a.list !== l ? [] : listed(c, l)).map(({ x, e }) => ({ fit: fits(a.words, [e.id, x.id, x.name, x.nameVi], [x.group, x.groupVi, x.about, x.aboutVi, x.kind]), list: l as List | 'clips', id: e.id, name: e.name, nameVi: e.nameVi, group: e.group, about: e.about, placeable: e.placeable, size: e.size, level: e.level }))),
+        ...LISTS.flatMap((l) => (a.list && a.list !== l ? [] : listed(c, l)).map(({ x, e }) => ({ fit: fits(a.words, [e.id, x.id, x.name, x.nameVi], [x.group, x.groupVi, x.about, x.aboutVi, x.kind]), list: l as List | 'clips', id: e.id, name: e.name, nameVi: e.nameVi, group: e.group, about: e.about, placeable: e.placeable, size: e.size, colors: e.colors, level: e.level }))),
         // The name of an item finds the item; its clips too only where clips are asked for.
         ...(a.list && a.list !== 'clips' ? [] : (c.items ?? []).filter((i) => a.list || !fits(a.words, [i.id, i.name], []))).flatMap((i) => i.clips.map((k) => ({ fit: fits(a.words, [k.name, k.label, k.labelVi], [k.group, k.groupVi, i.id, i.name]), list: 'clips' as const, id: k.name, name: k.label, nameVi: k.labelVi, group: k.group, about: undefined, item: i.id }))),
       ]

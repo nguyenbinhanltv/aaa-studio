@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { local, stop } from './api.ts'
+import { stopStudio } from './studio.ts'
 import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { PACKAGES } from './packages.ts'
@@ -26,7 +27,7 @@ ${HOW}
 
 ${DATA}
 
-Sharing, publishing, approving, deleting for good, resetting a project, paid services and allowing agents to change a project are the user's own. Say what you would do and let the user do it.`
+Sharing, publishing, approving, deleting for good, resetting a project, paid services and allowing agents to change a project are the user's own. Say what you would do and where the user does it. A friend is let in with a link from AAA Studio online, panel Assets, Sharing; the Studio on this computer has no such link.`
 
 const { values: opt } = parseArgs({ options: { project: { type: 'string', default: process.env.AAA_PROJECT }, packages: { type: 'boolean', default: false } } })
 
@@ -37,7 +38,7 @@ const skills = await loadSkills(fileURLToPath(new URL('../../.agents/skills', im
 const tools = opt.packages ? [...TOOLS, ...CHANGING, ...WINDOW, ...PACKAGES] : [...TOOLS, ...CHANGING, ...WINDOW]
 serveStdio(() => {
   const server = build(local(opt.project), tools, { instructions: INSTRUCTIONS, ...(skills && { extensions: [skills] }) })
-  server.server.onclose = stop
+  server.server.onclose = () => (stop(), stopStudio())
   return server
 })
 console.error('aaa-studio: ready')

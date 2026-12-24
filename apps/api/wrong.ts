@@ -9,6 +9,7 @@ export interface Form {
   additionalProperties?: boolean | Form
   required?: string[]
   items?: Form
+  prefixItems?: Form[]
   anyOf?: Form[]
   oneOf?: Form[]
   enum?: unknown[]
@@ -82,6 +83,9 @@ const SAME = [
   'revision change version',
   'placed placement instance',
 ].map((line) => line.split(' '))
+/** Of these the lines whose names mean the same and nothing measured: "time" for "frame" or "size" for "scale" would be heard
+ *  as another number than was meant. */
+const ALIKE = SAME.filter((line) => ['words', 'list', 'camera', 'ground', 'item', 'clip', 'page', 'heading'].includes(line[0]))
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '').replace(/(?<=..)(id|name)$/, '').replace(/(?<=...)s$/, '')
 /** How many letters part two words. */
 function apart(a: string, b: string) {
@@ -99,6 +103,20 @@ export function closest(name: string, names: string[], missing: string[] = []) {
     like((k) => k.length > 3 && apart(k, n) <= (k.length > 5 ? 2 : 1)) ??
     like((k) => k.length > 3 && n.includes(k)) ??
     (missing.length === 1 ? missing[0] : undefined)
+  )
+}
+
+/** What was meant by arguments that only look: a name the form does not have is read as the one it stands for, where just one
+ *  fits and is free, such as "query" for "words". Every other stays as it was sent, and is refused. */
+export function heard(form: Form, given: unknown): unknown {
+  if (!isObject(given) || !form.properties) return given
+  const names = Object.keys(form.properties), strange = Object.keys(given).filter((k) => !names.includes(k))
+  const right = strange.map((k) => names.filter((n) => ALIKE.some((line) => line.includes(plain(k)) && line.includes(n))))
+  return Object.fromEntries(
+    Object.entries(given).map(([k, v]) => {
+      const fits = right[strange.indexOf(k)] ?? []
+      return [fits.length === 1 && !Object.hasOwn(given, fits[0]) && right.filter((r) => r.includes(fits[0])).length === 1 ? fits[0] : k, v]
+    }),
   )
 }
 
@@ -146,6 +164,9 @@ function told(issue: Issue, form: Form | undefined, given: unknown, all: Issue[]
   }
   const place = issue.path.length ? called(issue.path) : 'What was sent'
   const takes = wanted(here.form)
+  // A list of a fixed length, such as the three colours of an effect.
+  const each = [here.form, ...(either(here.form) ?? [])].find((f) => f?.prefixItems)?.prefixItems
+  if (each && Array.isArray(here.value) && here.value.length !== each.length) return [`${place} has ${here.value.length}: it takes ${each.length}.`]
   if (['invalid_type', 'invalid_value', 'invalid_union'].includes(issue.code ?? '') && takes !== 'nothing') return [`${place} is ${is(here.value)}: it has to be ${takes}.`]
   return [`${place}: ${issue.message.replace(/\.?$/, '.')}`]
 }

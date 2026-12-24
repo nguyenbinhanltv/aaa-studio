@@ -110,7 +110,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `too_large` | 413 | The file is too large. | Send a smaller file. |
 | `TOO_MANY_PLACED` | 422 | Six effects play on this clip already, or the project holds 200 placed effects. | Take one out first, or place it on another clip. |
 | `UNAUTHORIZED` | 401 | The call has no session key, or one this server did not give out. | Send "Authorization: Bearer `<key>`" with the key in `<AAA_HOME>/sessions/<project>/<role>.key`. The server writes new keys each time it starts. |
-| `UNKNOWN_EFFECT` | 422 | The project has no such effect, or this effect cannot do that. | List the effects: one with "placeable" can stand on an item, one with "follows" can go with the move, one with "colors" can be adjusted. |
+| `UNKNOWN_EFFECT` | 422 | The project has no such effect, or this effect cannot do that. | List the effects: one with "placeable" can stand on an item, one with "follows" can go with the move. |
 | `UNKNOWN_ITEM` | 422 | The project has no such item, or the item has no such clip. | Read the contents of the project and use the ids in it. |
 | `UNKNOWN_MODEL` | 422 | The list names a model, or a version of one, that the store does not hold. | Read the document again and use the ids and versions in it. |
 | `UNKNOWN_PRESET` | 422 | There is no preset of that name to delete. | Read the settings of the project for the names. |
