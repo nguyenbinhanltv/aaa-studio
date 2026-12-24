@@ -622,6 +622,8 @@ What `tests/hosted-payment.mjs` showed, with a stand-in for payOS:
 | **Forged** | A wrong key, a changed amount, no signature, two fields that read as one: refused, and not a row was written |
 | **payOS away, or silent** | The page opens all the same. What was paid meanwhile is found at the next look or at night |
 
+[The rehearsal](../operations/hosted-data.md#the-rehearsal) was repeated with all rounds together, H1 to H10, and passed: the installation, the day of the switch, payOS's keys and the returns.
+
 **Not tried: payOS itself.** It has no test mode, so the first real payment is the test: [how to make it a small one](../operations/hosted.md#payment). Three things its documentation leaves open are only seen then: whether it tells of every transfer that is too small or too large, whether its page takes the rest of a payment, and whether it repeats a message.
 
 ## Rounds
