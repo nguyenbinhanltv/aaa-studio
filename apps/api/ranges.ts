@@ -43,7 +43,10 @@ export async function sendKept(req: IncomingMessage, res: ServerResponse, { file
       return void res.destroy()
     }
     if (last) return void res.end(part)
-    if (!res.write(part)) await Promise.race([once(res, 'drain'), once(res, 'close')])
+    if (!res.write(part)) {
+      const heard = new AbortController() // whichever comes first, neither goes on listening
+      await Promise.race(['drain', 'close'].map((what) => once(res, what, heard))).finally(() => heard.abort())
+    }
     if (res.destroyed) return // its reader left
   }
 }

@@ -109,7 +109,7 @@ An open Studio tells the user at once what you changed, with **Undo**, and lists
 
 ### 5. Add a model from a file
 
-A GLB or VRM with everything inside it, at most 22 MB. `read_settings` names the project's inbox folder: copy the file there, then `add_model` with its name. The model is always **Only here** (`private`), and only the user changes that. Say who made it, where it came from (a page, a path or a sentence) and its licence, each as you were told or as the file says; when you do not know, write "not stated" and tell the user. Never guess a licence. The answer has the link that opens the model; with `replace` the file becomes the next version of a model that is there.
+A GLB or VRM with everything inside it, at most 90 MB. `read_settings` names the project's inbox folder: copy the file there, then `add_model` with its name. The model is always **Only here** (`private`), and only the user changes that. Say who made it, where it came from (a page, a path or a sentence) and its licence, each as you were told or as the file says; when you do not know, write "not stated" and tell the user. Never guess a licence. The answer has the link that opens the model; with `replace` the file becomes the next version of a model that is there.
 
 ### 6. Make a project and see that it opens
 

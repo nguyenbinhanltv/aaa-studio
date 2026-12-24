@@ -374,7 +374,7 @@ export const TOOLS: Tool[] = [
       preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown() })).optional(),
       inbox: z.strictObject({
         folder: z.string().describe('Put a .glb or .vrm file here for add_model. A hosted Studio has none.'),
-        files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('Above 22 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),
+        files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('Above 90 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),
       }),
     }),
     async run(a) {

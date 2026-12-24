@@ -173,7 +173,7 @@ Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`,
 - `skillPresets`: Presets of the look of one move: speed, layers, colours.
 - `shaderPresets`: Presets of held shader values.
 - `inbox.folder`: Put a .glb or .vrm file here for add_model. A hosted Studio has none.
-- `inbox.files.tooLarge`: Above 22 MB.
+- `inbox.files.tooLarge`: Above 90 MB.
 - `inbox.files.model`: The saved model that has this very file.
 
 ### workshop_status
@@ -300,7 +300,7 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### add_model
 
-Adds a .glb or .vrm file (22 MB at most, with its textures inside) from the project's inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess. Works only in a project the user lets agents edit.
+Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project's inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess. Works only in a project the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|

@@ -140,7 +140,7 @@ test('refusals say what is wrong, and a set of changes is made whole or not at a
   const inbox = join(root, 'projects', demoId, 'inbox')
   writeFileSync(join(inbox, 'broken.glb'), 'glTF')
   writeFileSync(join(inbox, 'huge.glb'), glb)
-  truncateSync(join(inbox, 'huge.glb'), 23 * 1024 ** 2)
+  truncateSync(join(inbox, 'huge.glb'), 91e6)
   writeFileSync(join(root, 'outside.glb'), glb)
   symlinkSync(join(root, 'outside.glb'), join(inbox, 'link.glb'))
   mkdirSync(join(inbox, 'folder.glb'))

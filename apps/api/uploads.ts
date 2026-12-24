@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ensure, ensureRoom, objectOf, type Files } from './db.ts'
 
-/** The largest model a project takes. */
-export const MODEL_LIMIT = 22 * 1024 ** 2
+/** The largest model a project takes: a hosted Studio's largest call (plans.ts), and Cloudflare, before it, ends at 100. */
+export const MODEL_LIMIT = 90e6
 
 /** Refuses what is no GLB or VRM with everything in it. `read` gives a part of the file, which has `size` bytes; the answer
  *  is its JSON. */

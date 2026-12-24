@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The site still runs on its SQLite store; the installation and the move wait for the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6, H7 and H8 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built) and [H8 built](#what-h8-built)). The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The site still runs on its SQLite store; the installation and the move wait for the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -37,7 +37,7 @@ Read in the code of `main` at `8e911e81`, before H1. H1 took away rows 2 and 4, 
 | 4 | *Gone with H1.* Files are written while a transaction is open: a save stores the model and the document inside it | `editor` in `apps/api/editor.ts` |
 | 5 | *Gone with H4, on the server's store.* Characters, notes and their pictures are folders, not rows. The character engine reads its files synchronously and replaces `project.json` by a rename | `apps/api/avatar/store/project-folder.mjs`, `apps/api/notes.ts` |
 | 6 | `studio-demo` is the same project ID for everyone, so a project ID alone cannot say whose row it is | `apps/api/registry.ts` |
-| 7 | *Gone with H2 and H5.* A model travelled as base64 inside JSON; it may still be 22 MB at most | `checkGlb` in `apps/api/uploads.ts` |
+| 7 | *Gone with H2 and H5.* A model travelled as base64 inside JSON and could have 22 MB; since H8 it may have 90 | `checkGlb` in `apps/api/uploads.ts` |
 | 8 | The network policy lets the pods talk to nothing in the cluster | `k8s/network.yaml` |
 
 ## What H0 found
@@ -281,7 +281,7 @@ What an agent does with Blender still runs on the person's own computer, in a fo
 
 ## Free and Premium
 
-The user chose these numbers on 2026-12-24. In the code they stand in one file, `apps/api/plans.ts`. One more rule of the Studio is below them today: a model may have at most 22 MiB, on every plan. To be raised with H8, before anybody is told of 90 MB.
+The user chose these numbers on 2026-12-24. In the code they stand in one file, `apps/api/plans.ts`. The largest model a project takes, on every computer, is Premium's largest file: 90 MB.
 
 | | Free | Premium |
 |---|---|---|
@@ -305,18 +305,19 @@ The user chose these numbers on 2026-12-24. In the code they stand in one file, 
 - **Bytes are counted from the rows, not from the disk**, so a person can check them. Backups do not count.
 - **What is deleted counts until its 7 or 30 days are over**, because it can still be brought back. Then it goes, and the file store keeps its versions for up to 30 more days.
 - **Those versions have a limit of their own:** half of the account's storage. Above it the oldest go first, and the account page says so.
-- **The disk is the real limit.** A full Premium account takes 20 GiB of it with its deleted versions, a full Free one 1 GiB. The number of invitations follows [the rule of H0](#how-many-accounts).
+- **The disk is the real limit.** A full Premium account takes 20 GiB of it with its deleted versions, a full Free one 1 GiB. The server itself keeps to the numbers the user chose after H0: at most 10 large accounts and 60 in all.
 
 ### One rule for every kind of Premium
 
 An account is Premium while one of its rows in `grants` is running. A trial, a gift, a referral and a payment only differ in the row's source, so there is one place to check and one place to end it.
 
-| Way | Proposal |
+| Way | As built in H8 |
 |---|---|
+| Gift | From the user, 1, 6 or 12 months |
 | Trial | 14 days, no card, once for each account |
-| The first friends | A code for 6 months |
-| Referral | One month for both, once the new person has saved a project; at most 6 months for one account |
-| Discount code | With an end date and a number of uses, once for each account |
+| Code | 1, 3, 6 or 12 months, with an end date and a number of uses, once for each account; for the first friends 6 months |
+| Referral | One month for both, once the new person has saved a project; at most 6 months for one account. The user makes the invitation and says whose friend it is for, so the Studio stays by invitation only |
+| Code for a lower price | With H10, when there is a price |
 | Price, decided | 99,000 đ a month or 990,000 đ a year |
 
 The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody presses something that needs it. It never opens a dialog over work in progress.
@@ -531,6 +532,27 @@ After yes or no a page of ours sends the browser on to the program. Before, the 
 
 **Left for later:** editing (H9). A plan that shrinks keeps the keys it has until they end; only new ones are refused.
 
+## What H8 built
+
+Premium for a time, without money. Like the rest of the accounts it waits for [the day of the switch](../operations/hosted.md#the-day-of-the-switch); [how it is run](../operations/hosted.md#accounts).
+
+| | Where |
+|---|---|
+| **The four ways to Premium,** all ending in the one table: gift, trial, code, friend. What is had once stands in a table of its own, and one is given after the other on all servers, so that the last place is given once | `apps/api/premium.ts`, `apps/api/postgres/006-premium.sql` |
+| **The numbers:** length of the trial, months for friends, what a code can be made for, places on the disk | `apps/api/plans.ts` |
+| **The pages:** Get Premium on a person's account, codes and "Friend of" on the user's | `apps/host/pages.ts`, `apps/host/people.ts` |
+| **What was saved or deleted during Premium keeps Premium's time,** so going back to Free shortens nothing that was made before | `apps/api/tidy.ts` |
+| **A model of 90 MB** instead of 22, here and on a person's own computer | `apps/api/uploads.ts`, `apps/studio/project/panel.ts` |
+
+What the tests showed (`apps/api/tests/plans.test.ts`, `tests/hosted-accounts.mjs`):
+
+- Up to Premium, filled above Free, and down again: every project, model and version is there, readable and exportable; only adding is refused.
+- A trial or code pressed twice, also at the same moment, counts once. A code for one person does not serve two. With ten large accounts the next is refused, and its code is still good afterwards.
+- The month for a friend comes with the first saved project, for both, and never again for the same two.
+- A model of 90 MB (2 million triangles) was added in the Studio, saved in a second on the same computer, and shown. The hosted server took one and gave it back byte for byte.
+
+Two faults came up on the way and were mended: a large file sent to a slow reader left one listener behind for every part, and nothing kept several large uploads from filling the server's `/tmp`.
+
 ## Rounds
 
 Each round is one pull request or one approved change of the cluster. The letter H keeps them apart from the rounds of other plans.
@@ -545,7 +567,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H5 · The move** · code done 2026-12-24, the move is on the day of the switch (H6) | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64 | The comparison is clean and a restore of the new setup has been practised |
 | **H6 · Accounts** · done 2026-12-24 but for the switch, which waits for H3 and the user | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
 | **H7 · API and MCP, reading** · code done 2026-12-24, in use with the switch (H6) | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
-| **H8 · Premium without money** | Grants, trial, codes, referrals | Up and down between the plans loses nothing |
+| **H8 · Premium without money** · code done 2026-12-24, in use with the switch (H6) | Grants, trial, codes, referrals | Up and down between the plans loses nothing ([what it built](#what-h8-built)) |
 | **H9 · Editing and sharing** | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost. Needs AX4 |
 | **H10 · Payment** | payOS with VietQR, paid ahead for 1 or 12 months | Paid twice, too little, too late, refunded, and a forged message are each tried |
 

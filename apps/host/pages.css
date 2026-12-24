@@ -16,6 +16,8 @@ p { margin: 0 0 12px; }
 ul { margin: 0 0 16px; padding-left: 20px; }
 main > h2 { margin-top: 32px; }
 section { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+section > form + form { margin-top: 24px; }
+section > form + p { margin-top: 16px; }
 article { margin-top: 16px; padding: 20px; border-radius: 12px; background: var(--card); overflow-wrap: anywhere; }
 small, .small { color: var(--muted-foreground); font-size: 14px; }
 small { display: block; }

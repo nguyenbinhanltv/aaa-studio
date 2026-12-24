@@ -12,7 +12,9 @@ const { AAA_DATABASE_URL: url, AAA_ORIGIN: origin } = process.env
 if (!note || (account && !owner) || !url || !origin) throw Error('AAA_DATABASE_URL=… AAA_ORIGIN=… node apps/api/invite.ts <for whom> [--owner [<account>]]')
 const pool = connect(url)
 try {
-  console.log(`${origin}/sign-in?invite=${await new People(pool).invite({ note, ...(owner && { role: 'owner', account }) })}`)
+  const code = await new People(pool).invite({ note, ...(owner && { role: 'owner', account }) })
+  if (!code) throw Error('The server has no room for one more account (PLACES in apps/api/plans.ts)')
+  console.log(`${origin}/sign-in?invite=${code}`)
 } finally {
   await pool.end()
 }

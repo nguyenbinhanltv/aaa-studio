@@ -6,7 +6,7 @@ import { forget, sweep } from './catalog.ts'
 import { ensure, Fault, type Store, type Tx } from './db.ts'
 import { documentsOf } from './editor.ts'
 import { purge, purgeCharacter } from './models.ts'
-import { days, REMOVED, type Plan } from './plans.ts'
+import { days, PLANS, REMOVED, type Plan } from './plans.ts'
 import { STATE } from './registry.ts'
 
 // JavaScript, so loaded by URL.
@@ -18,17 +18,22 @@ const unlessUsed = (work: Promise<unknown>) =>
     throw e
   })
 
-/** Deleted models and characters whose time is over. */
-export async function emptyBin(s: Store, project: string, before: number) {
+/** Whether the account had Premium at that time (premium.ts). */
+export type Was = (at: number) => boolean
+const never: Was = () => false
+
+/** Deleted models and characters whose time is over: `over` says it of the time they were deleted at. */
+export async function emptyBin(s: Store, project: string, over: (at: number) => boolean) {
   let gone = 0
   const shelf = new RowShelf(s, project)
-  for (const id of await shelf.bin(before)) {
-    await shelf.erase(id)
-    gone++
-  }
+  for (const { id, at } of await shelf.bin())
+    if (over(at)) {
+      await shelf.erase(id)
+      gone++
+    }
   // Its finished versions stay in the index; one that a package or a job uses stays with them.
-  for (const { avatar } of await s.all("select avatar from avatars a where project=? and status='trashed' and synced<? and not exists(select 1 from characters c where c.project=a.project and c.id=a.avatar)", project, before))
-    await unlessUsed(purgeCharacter(s, project, avatar))
+  for (const { avatar, synced } of await s.all("select avatar,synced from avatars a where project=? and status='trashed' and not exists(select 1 from characters c where c.project=a.project and c.id=a.avatar)", project))
+    if (over(Number(synced))) await unlessUsed(purgeCharacter(s, project, avatar))
   const old = await s.look(async (t) => {
     const docs = await documentsOf(t, project), named = new Set((await docs.models(docs.head)).map((m) => m.id)), out = []
     const left = new Set((await t.all("select asset from assets where project=? and asset like 'local-%' and head>0", project)).map((r) => String(r.asset)).filter((a) => !named.has(a)))
@@ -37,7 +42,7 @@ export async function emptyBin(s: Store, project: string, before: number) {
     for (const r of docs.revisions) {
       if (!left.size) break
       for (const m of await docs.models(r))
-        if (left.delete(m.id) && next !== undefined && Number((await t.one('select created from asset_versions where project=? and asset=? and rev=?', project, STATE, next)).created) < before) out.push(m.id)
+        if (left.delete(m.id) && next !== undefined && over(Number((await t.one('select created from asset_versions where project=? and asset=? and rev=?', project, STATE, next)).created))) out.push(m.id)
       next = r
     }
     return out
@@ -47,12 +52,12 @@ export async function emptyBin(s: Store, project: string, before: number) {
 }
 
 /** Older revisions of the working document. The one that says the name of a deleted model stays as long as the model, and
- *  one that a restore can bring back stays. */
-export async function shorten(s: Store, project: string, history: Plan['history'], now = Date.now()) {
+ *  one that a restore can bring back stays. One of a time with Premium has Premium's time, whatever the plan is now. */
+export async function shorten(s: Store, project: string, history: Plan['history'], now = Date.now(), was = never) {
   const free = await s.tx(async (t) => {
     const docs = await documentsOf(t, project), backed = new Set(docs.backups)
     const at = new Map((await t.all('select rev,created from asset_versions where project=? and asset=?', project, STATE)).map((r) => [Number(r.rev), Number(r.created)]))
-    const young = (rev: number, nth: number) => ('last' in history ? nth < history.last : now - at.get(rev)! < days(history.days))
+    const young = (rev: number, nth: number) => ('last' in history ? nth < history.last || (now - at.get(rev)! < days(PLANS.premium.history.days) && was(at.get(rev)!)) : now - at.get(rev)! < days(history.days))
     const old = docs.revisions.filter((rev, nth) => rev !== docs.head && !backed.has(rev) && !young(rev, nth))
     if (!old.length) return []
     const held = new Set((await t.all("select asset from assets where project=? and asset like 'local-%'", project)).map((r) => String(r.asset)))
@@ -93,12 +98,12 @@ export async function trim(files: Bucket, storage: number) {
 }
 
 /** `now`: for a test. The answer is told in the log. */
-export async function tidy(home: Account, plan: Plan | undefined, now = Date.now()) {
+export async function tidy(home: Account, plan: Plan | undefined, now = Date.now(), was = never) {
   const s = home.store, did = { deleted: 0, revisions: 0, unnamed: 0, versions: 0 }
   for (const { id } of await s.all('select id from projects')) {
     if (plan) {
-      did.deleted += await emptyBin(s, id, now - days(plan.bin))
-      did.revisions += await shorten(s, id, plan.history, now)
+      did.deleted += await emptyBin(s, id, (at) => at < now - days(plan.bin) && !(at >= now - days(PLANS.premium.bin) && was(at)))
+      did.revisions += await shorten(s, id, plan.history, now, was)
     }
     did.unnamed += (await sweep(s, id)) + (await new RowShelf(s, id).sweep())
   }

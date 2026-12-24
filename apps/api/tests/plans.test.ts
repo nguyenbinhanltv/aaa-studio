@@ -9,10 +9,12 @@ import { bringBack } from '../bring-back.ts'
 import { Bucket } from '../bucket.ts'
 import type { Note } from '../notes.ts'
 import { People } from '../people.ts'
-import { days, PLANS } from '../plans.ts'
+import { days, PLACES, PLANS, REFERRAL, TRIAL } from '../plans.ts'
 import { connect, ServerStore } from '../postgres.ts'
+import { Premium } from '../premium.ts'
 import { STATE } from '../registry.ts'
 import { eraseAccount, shorten, tidy, trim } from '../tidy.ts'
+import { MODEL_LIMIT } from '../uploads.ts'
 import { guardOf, useOf, within } from '../usage.ts'
 import { servers } from './kept.ts'
 
@@ -48,16 +50,18 @@ if (!servers) test('plans on the server', { skip: 'node tests/server-store.mjs s
 else {
   const { app, owner, bucket } = servers
   const pools = [connect(app, 4), connect(app, 4)], people = new People(pools[0])
+  const homeOf = (pool: (typeof pools)[0]) => (id: string) => {
+    const store = new ServerStore(pool, id, new Bucket(bucket, id))
+    store.guard = guardOf(id)
+    return accountOn(store)
+  }
+  const [premium, second] = pools.map((pool) => new Premium(pool, new People(pool), homeOf(pool)))
   after(() => Promise.all(pools.map((p) => p.end())))
   /** A person's account, as two servers have it. */
   async function person(role = 'member') {
     const id: string = randomUUID()
     await pools[0].query('insert into people.accounts(id,name,email,email_verified,role,agreed_at) values($1,$2,$3,true,$4,now())', [id, 'Người', id + '@example.com', role])
-    const homes = pools.map((pool) => {
-      const store = new ServerStore(pool, id, new Bucket(bucket, id))
-      store.guard = guardOf(id)
-      return accountOn(store)
-    })
+    const homes = pools.map((pool) => homeOf(pool)(id))
     return { id, homes, home: homes[0], store: homes[0].store }
   }
   const glb = (name: string) => {
@@ -75,10 +79,10 @@ else {
     await home.create({ name: 'Một' })
     assert.deepEqual(told(await Promise.allSettled(homes.map((h, i) => h.create({ name: 'Hai ' + i })))), ['PLAN_PROJECTS', 'done'])
     assert.equal((await home.projects()).length, 2)
-    await people.give(id, 6)
+    assert.equal(await premium.gift(id, 6), undefined)
     assert.deepEqual(told(await Promise.allSettled(homes.map((h, i) => h.create({ name: 'Ba ' + i })))), ['done', 'done'])
     // Given again it goes on from its end; ended, it is over at once and nothing is lost.
-    await people.give(id, 6)
+    await premium.gift(id, 6)
     const { until } = (await people.person(id))!
     assert(Math.abs(until!.getTime() - Date.now() - 365 * DAY) < 5 * DAY, String(until))
     // For two weeks its limits stay.
@@ -161,6 +165,147 @@ else {
     assert.deepEqual(objects.sort(), [...named].sort())
   })
 
+  const code = async (uses = 1, months = 6) => premium.code({ note: 'bạn bè', months, uses, days: 30 })
+  const nobodyLarge = () => pools[0].query('delete from people.grants')
+
+  test('every way to Premium: once for each account, a code for as many as it says, and longer than what is running', async () => {
+    const [a, b, c] = [await person(), await person(), await person()]
+    // Two clicks on two servers.
+    assert.deepEqual((await Promise.all([premium.trial(a.id), second.trial(a.id)])).sort(), ['had', undefined])
+    const trial = (await people.person(a.id))!
+    assert.deepEqual([trial.plan, Math.round((+trial.until! - Date.now()) / DAY)], ['premium', TRIAL])
+    const word = await code(2)
+    assert.match(word, /^([A-HJ-NP-Z2-9]{4}-){2}[A-HJ-NP-Z2-9]{4}$/)
+    assert.deepEqual((await Promise.all([a, b, c].map(({ id }, i) => [premium, second][i % 2].use(id, i ? ' ' + word.toLowerCase().replaceAll('-', '') : word)))).sort(), ['bad_code', undefined, undefined])
+    assert.deepEqual(await premium.codes(), []) // used up
+    const used = (await Promise.all([a, b, c].map(({ id }) => premium.grants(id)))).map((g) => g.filter((x) => x.source === 'code').length)
+    assert.deepEqual(used.toSorted(), [0, 1, 1])
+    const more = await code(9, 1), [who] = [b, c].filter((_, i) => used[i + 1])
+    assert.deepEqual([await premium.use(who.id, more), await premium.use(who.id, more), await premium.use(who.id, 'ABCD-EFGH-JKMN'), await premium.use(who.id, '')], [undefined, 'had', 'bad_code', 'bad_code'])
+    const until = (await people.person(who.id))!.until!
+    assert(Math.abs(+until - Date.now() - 213 * DAY) < 4 * DAY, String(until)) // six months and one, one after the other
+    const [{ hash, used: uses }] = await premium.codes()
+    assert.equal(uses, 1)
+    await premium.withdraw(hash)
+    assert.equal(await premium.use((await person()).id, more), 'bad_code')
+    assert.equal((await people.person(who.id))!.until!.getTime(), until.getTime())
+    // The owner ends it: it is over, and what was had cannot be had again.
+    await people.endPremium(a.id)
+    await over(a.id)
+    assert.deepEqual([(await people.person(a.id))!.plan, await premium.trial(a.id)], ['free', 'had'])
+    await premium.gift(a.id)
+    assert.equal(await premium.use(a.id, await code()), 'no_end')
+    assert.equal(await premium.trial((await person('owner')).id), 'no_end')
+  })
+
+  test('no more large accounts than the disk has room for, and who is turned away has used nothing up', async () => {
+    await pools[0].query('delete from people.accounts')
+    await nobodyLarge()
+    const [chu, ...rest] = [await person('owner'), ...(await Promise.all(Array.from({ length: PLACES.large + 2 }, () => person())))]
+    // One was Premium and still holds what it made then.
+    const [heavy, ...others] = rest
+    const { id: p } = await heavy.home.create({ name: 'Nặng' })
+    await new ServerStore(pools[0], heavy.id, heavy.store.files).tx((t) => t.run('insert into blobs(project,hash,bytes) values(?,?,?)', p, NOBODY, 3e9))
+    const before = others.slice(0, PLACES.large - 3), [x, y, z] = others.slice(PLACES.large - 3)
+    for (const { id } of before) assert.equal(await premium.trial(id), undefined)
+    // The owner, the heavy one and those make one less than there is room for: of two at once one gets the last place.
+    assert.deepEqual((await Promise.all([premium.trial(x.id), second.trial(y.id)])).sort(), ['full', undefined])
+    const word = await code()
+    assert.deepEqual([await premium.use(z.id, word), await premium.gift(z.id, 1)], ['full', 'full'])
+    assert.deepEqual([(await premium.codes())[0].used, await premium.had(z.id)], [0, []])
+    // The heavy one has its place already, and so has one whose Premium is running.
+    assert.deepEqual([await premium.trial(heavy.id), await premium.gift(before[0].id, 1)], [undefined, undefined])
+    await people.endPremium(before[0].id)
+    assert.equal(await premium.use(z.id, word), 'full') // its days of grace
+    await over(before[0].id)
+    assert.equal(await premium.use(z.id, word), undefined)
+
+    // Accounts and open invitations together.
+    await pools[0].query("insert into people.accounts(id,name,email,email_verified,agreed_at) select gen_random_uuid(),'x',g||'@many.example',true,now() from generate_series(1,$1::int) g", [PLACES.all - 1 - rest.length - 1])
+    assert(await people.invite({ note: 'vừa đủ' }))
+    assert.equal(await people.invite({ note: 'quá' }), undefined)
+    assert(await people.invite({ note: 'chủ', role: 'owner' }))
+    await pools[0].query("delete from people.accounts where email like '%@many.example' or id<>all($1)", [[chu.id]])
+  })
+
+  test('a friend who came along: a month for both once a project is saved, once for each friend, six at most', async () => {
+    await nobodyLarge()
+    const host = await person(), came = await person()
+    const come = async (id: string, friend: string) => assert(await people.take((await people.invite({ note: 'bạn', friend }))!, id))
+    await come(came.id, host.id)
+    const months = async (id: string) => (await premium.grants(id)).filter((g) => g.source === 'referral').length
+    assert.deepEqual([await premium.brought(came.id), await premium.brought(host.id)], [true, false])
+    const { id: p } = await came.home.create({ name: 'Đầu tiên' })
+    assert.equal(await premium.friends(), 0) // made, and nothing saved in it
+    const doc = (await came.home.editor(undefined, p, undefined)) as any
+    await came.home.editor({ action: 'save', base: doc.revision, state: { ...doc.state, note: 'xong' } }, p, undefined)
+    const given = await Promise.all([premium.friends(came.id), second.friends()])
+    assert.equal(given[0] + given[1], 2)
+    assert.deepEqual([await premium.friends(), await months(came.id), await months(host.id), await premium.brought(came.id)], [0, 1, 1, false])
+    // Five more friends count, the sixth only for itself.
+    for (let i = 0; i < REFERRAL.most; i++) {
+      const next = await person()
+      await come(next.id, host.id)
+      const { id: p } = await next.home.create({ name: 'Của bạn' })
+      const doc = (await next.home.editor(undefined, p, undefined)) as any
+      await next.home.editor({ action: 'save', base: doc.revision, state: { ...doc.state, note: 'xong' } }, p, undefined)
+      assert.equal(await premium.friends(), i < REFERRAL.most - 1 ? 2 : 1)
+      await pools[0].query('delete from people.grants where account=$1', [next.id])
+    }
+    assert.equal(await months(host.id), REFERRAL.most)
+    assert.equal(await premium.friends(), 0)
+  })
+
+  test('up and down between the plans loses nothing', async () => {
+    await nobodyLarge()
+    const { id, home, store } = await person()
+    const ask = async (p: string, input?: unknown) => (await home.editor(input, p, undefined)) as any
+    await premium.trial(id)
+    const made: string[] = []
+    for (let i = 0; i < 4; i++) made.push((await home.create({ name: 'Dự án ' + i })).id)
+    const [p] = made
+    let doc = await ask(p)
+    const save = async (state: object, more = {}) => (doc = await ask(p, { action: 'save', base: doc.revision, state: { ...doc.state, ...state }, ...more }))
+    for (const label of ['Giữ', 'Bỏ']) await save({}, { upload: { label, base64: glb(label).toString('base64') } })
+    const [kept, gone] = doc.state.models
+    for (let i = 0; i < 14; i++) await save({ note: 'lần ' + i })
+    await save({ models: [kept] })
+    const shelf = new RowShelf(store, p)
+    for (const name of ['A', 'B', 'C']) await characters.createCharacter(shelf, { name })
+    const everything = async () => {
+      const revisions = (await store.all('select project,rev from asset_versions where asset=? order by project,rev', STATE)).map((r) => [r.project, Number(r.rev)])
+      const deleted = (await ask(p, { action: 'deleted' })).deleted.map((m: { id: string }) => m.id)
+      return { projects: await home.projects(), docs: await Promise.all(made.map((m) => ask(m))), revisions, deleted, use: await useOf(store) }
+    }
+    const top = await everything()
+    assert.deepEqual([top.projects.length, top.revisions.length > 16, top.deleted, top.use.characters], [4, true, [gone.id], 3])
+
+    // Premium ends, and its days of grace. The nights of the weeks after, on Free:
+    const was = await premium.was(id)
+    for (const day of [1, 20, 29]) await tidy(home, PLANS.free, Date.now() + day * DAY, was)
+    assert.deepEqual(await everything(), top)
+    await over(id) // the trial
+    await over(id) // the days of grace
+    assert.equal((await people.person(id))!.plan, 'free')
+    // Everything is read and taken along; the document can be changed, a model taken out; nothing is added.
+    assert(await home.model(p, kept.id, undefined))
+    await save({ note: 'vẫn sửa được' })
+    await assert.rejects(home.create({ name: 'Thứ năm' }), /PLAN_PROJECTS/)
+    await assert.rejects(characters.createCharacter(shelf, { name: 'D' }), /PLAN_CHARACTERS/)
+    // Up again, by a code: as it was, with room.
+    assert.equal(await premium.use(id, await code()), undefined)
+    await home.create({ name: 'Thứ năm' })
+    await characters.createCharacter(shelf, { name: 'D' })
+    // Only Premium's own time ends it: thirty days for what was deleted, ninety for the versions.
+    await tidy(home, PLANS.free, Date.now() + 31 * DAY, was)
+    assert.deepEqual((await ask(p, { action: 'deleted' })).deleted, [])
+    await tidy(home, PLANS.free, Date.now() + 91 * DAY, was)
+    assert.equal((await store.all('select 1 from asset_versions where project=? and asset=?', p, STATE)).length, 10)
+    assert.equal((await ask(p)).state.note, 'vẫn sửa được')
+  })
+
+  test('a model may be as large as the largest call', () => assert.equal(MODEL_LIMIT, PLANS.premium.file))
+
   test('ninety days of history for Premium; and nothing is taken from the owner', async () => {
     const { home, store } = await person('owner')
     const { id: p } = await home.create({ name: 'Của chủ' })
@@ -218,7 +363,7 @@ else {
       await notes.keepPicture(NOTE, PICTURE)
       return { p, c, model: doc.state.models[0].id as string }
     }
-    await people.give(a.id, 1)
+    await premium.gift(a.id, 1)
     const [mine, others] = [await work(a, 'A'), await work(b, 'B')]
     const all = async ({ home }: typeof a, { p }: typeof mine) => [await home.projects(), await home.editor(undefined, p, undefined), await home.notes(p, false).load()]
     const yesterday = await all(a, mine)

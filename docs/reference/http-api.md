@@ -477,7 +477,7 @@ What an agent can change in the project, as it is now, whether the user lets age
   - `skillPresets`: By name.
   - `shaderPresets`: By name.
   - `inbox.folder`: Where a model is put for the change "model".
-  - `inbox.files[].tooLarge`: Above 22 MB.
+  - `inbox.files[].tooLarge`: Above 90 MB.
   - `inbox.files[].model`: The saved model that has this very file.
 - Refused with `NEWER_PART`, `BAD_EXTENSION`.
 
@@ -594,7 +594,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 `POST /studio-api/v1/projects/{project}/models`, on the Studio's server `POST /__studio/projects/{project}/models`
 
-Takes the file of a model, as it is. The save that follows puts it in the project, by the SHA-256 this answers. The body is the file itself, 22 MiB at most. Sending the same file again changes nothing. A file no save names within a week may be taken away.
+Takes the file of a model, as it is. The save that follows puts it in the project, by the SHA-256 this answers. The body is the file itself, 90 MB at most. Sending the same file again changes nothing. A file no save names within a week may be taken away.
 
 - Send A GLB or VRM file with everything inside it..
 - Get `{ hash: sha256, bytes: integer }`

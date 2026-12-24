@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
+import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { hash } from '../db.ts'
 import type { KeptFile } from '../home.ts'
@@ -25,9 +25,10 @@ test('a damaged or cut file never arrives as a whole one, and one that is not th
     reads.push(length)
     return at[name].subarray(from, from + length)
   } } as unknown as KeptFile['files']
+  const left: number[] = [], listening = (res: ServerResponse) => ['close', 'error', 'drain'].reduce((sum, what) => sum + res.listenerCount(what), 0)
   const http = createServer((req, res) => {
-    const name = req.url!.slice(1), whole = name === 'small' ? small : good
-    void sendKept(req, res, { files, name, hash: hash(whole), bytes: whole.length }, 'x/y').catch((e: Error) => res.writeHead(500).end(e.message))
+    const name = req.url!.slice(1), whole = name === 'small' ? small : good, before = listening(res)
+    void sendKept(req, res, { files, name, hash: hash(whole), bytes: whole.length }, 'x/y').then(() => left.push(listening(res) - before)).catch((e: Error) => res.writeHead(500).end(e.message))
   })
   await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok))
   const ask = async (name: string, init?: RequestInit) => {
@@ -36,7 +37,7 @@ test('a damaged or cut file never arrives as a whole one, and one that is not th
   }
   try {
     const [status, body] = await ask('good')
-    assert.deepEqual([status, body.equals(good), Math.max(...reads)], [200, true, 4 * 1024 ** 2])
+    assert.deepEqual([status, body.equals(good), Math.max(...reads), left], [200, true, 4 * 1024 ** 2, [0]]) // and nothing goes on listening
     for (const name of ['bad', 'cut', 'small']) await assert.rejects(ask(name), name)
     assert.deepEqual(await ask('none'), [500, Buffer.from('MISSING_ARTIFACT')])
     reads.length = 0

@@ -501,7 +501,7 @@ export const STORE = {
       shaderPresets: z.record(z.string(), z.union([ShaderPreset, z.unknown()])).describe('By name.'),
       inbox: z.strictObject({
         folder: z.string().describe('Where a model is put for the change "model".'),
-        files: z.array(z.strictObject({ name: z.string(), bytes: count, tooLarge: z.literal(true).optional().describe('Above 22 MB.'), model: id.optional().describe('The saved model that has this very file.') })),
+        files: z.array(z.strictObject({ name: z.string(), bytes: count, tooLarge: z.literal(true).optional().describe('Above 90 MB.'), model: id.optional().describe('The saved model that has this very file.') })),
       }),
     }),
     errors: ['NOT_EDITABLE', 'NEWER_PART', 'BAD_EXTENSION'],
@@ -597,7 +597,7 @@ export const STORE = {
     who: ['owner'],
     agent: 'never',
     does: 'Takes the file of a model, as it is. The save that follows puts it in the project, by the SHA-256 this answers.',
-    more: 'The body is the file itself, 22 MiB at most. Sending the same file again changes nothing. A file no save names within a week may be taken away.',
+    more: 'The body is the file itself, 90 MB at most. Sending the same file again changes nothing. A file no save names within a week may be taken away.',
     body: { type: 'model/gltf-binary', is: 'A GLB or VRM file with everything inside it.' },
     answer: z.strictObject({ hash: digest, bytes: z.number().int() }),
     errors: ['INVALID_GLB', 'EXTERNAL_URI', 'DISK_FULL'],

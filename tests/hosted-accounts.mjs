@@ -238,6 +238,88 @@ try {
   assert.equal((await an.get('/__studio/projects')).json.length, 3) // nothing is lost
   { const { state, revision } = (await an.get(editorOf(DEMO))).json; await an.send(editorOf(DEMO), { action: 'save', base: revision, state: { ...state, note: 'vẫn ghi được' } }) }
 
+  // ---- Premium without money, each way once. The trial.
+  const mine = async (who, path = '/account') => (await who.visit(path)).text
+  const refused = async (r) => { const { status, text } = await r; return [status, /role="alert">([^<]+)</.exec(text)?.[1]] }
+  assert.match(await mine(binh), /Gói: Free[\s\S]*Dùng thử 14 ngày/)
+  assert.equal((await binh.form('/account', { do: 'trial' })).status, 303)
+  assert(/Gói: Premium/.test(await mine(binh)) && !/Dùng thử 14 ngày/.test(await mine(binh)))
+  const TWICE = 'Bạn đã dùng cái này rồi. Mỗi tài khoản chỉ dùng được một lần.'
+  assert.deepEqual(await refused(binh.form('/account', { do: 'trial' })), [400, TWICE])
+  // A code: made by the owner, told once, opened by its link also before signing in.
+  const codeOf = async (uses) => /<code>([A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4})<\/code>[\s\S]*<code>https:\/\/studio\.test\/account\?code=\1<\/code>/.exec((await chu.form('/people', { do: 'code', note: 'Hội chợ', months: '3', uses: String(uses), days: '30' })).text)[1]
+  for (const bad of [{ months: '4' }, { uses: '0' }, { uses: '1.5' }, { days: '9999' }]) assert.equal((await chu.form('/people', { do: 'code', note: 'x', months: '3', uses: '1', days: '30', ...bad })).status, 422)
+  assert.equal((await binh.form('/people', { do: 'code', note: 'x', months: '12', uses: '1', days: '30' })).status, 404)
+  const forOne = await codeOf(1)
+  assert(!JSON.stringify(await rows('select * from people.codes')).includes(forOne.slice(0, 4)) && !(await mine(chu, '/people')).includes(forOne), 'the code itself is kept nowhere')
+  assert.match(await mine(chu, '/people'), /Hội chợ<small>3 tháng, đã dùng 0 trên 1/)
+  const away = browser(), door = (await away.visit('/account?code=' + forOne)).headers.location
+  assert.equal(await away.through('github', 'an', { to: new URL(door, SITE).searchParams.get('to') }).then((to) => new URL(to, SITE).search), '?code=' + forOne)
+  assert.match(await mine(away, '/account?code=' + forOne), new RegExp(`name="code"[^>]*value="${forOne}"`))
+  assert.match(await mine(away, '/account?code=%22%3E%3Cb%3E'), /value="&#34;&#62;&#60;b&#62;"/)
+  assert.equal((await away.form('/account', { do: 'code', code: ` ${forOne.toLowerCase().replaceAll('-', ' ')} ` })).status, 303)
+  assert.match(await mine(an), /Gói: Premium/)
+  await away.form('/sign-out', {})
+  // As large a model as Premium takes; and one account does not fill the folder where they arrive.
+  {
+    const big = glb('lớn', 90e6 - 200), models = `/__studio/projects/${ofAn.mine}/models`, type = { ...own, 'Content-Type': 'model/gltf-binary' }
+    assert(big.length > 89.9e6 && big.length <= 90e6)
+    const sent = await an.ask(models, { method: 'POST', headers: type, body: big })
+    assert.equal(sent.status, 200, sent.text)
+    const { state, revision } = (await an.get(editorOf(ofAn.mine))).json
+    const saved = await an.send(editorOf(ofAn.mine), { action: 'save', base: revision, state, upload: { label: 'Lớn', hash: sent.json.hash } }), { id } = saved.state.models.find((m) => m.label === 'Lớn' || m.name === 'Lớn') ?? saved.state.models.at(-1)
+    assert((await an.ask(`${models}/${id}`, { headers: own })).bytes.equals(big))
+    /** Says that 90 MB come, and sends four bytes: the answer is there before the rest only when it is a no. */
+    const begin = () => {
+      const r = http.request({ host: '127.0.0.1', port, path: models, method: 'POST', headers: { ...type, Host: 'studio.test', 'Content-Length': 90e6, Cookie: [...an.jar].map(([k, v]) => k + '=' + v).join('; ') } })
+      r.on('error', () => {}).write('glTF')
+      return { r, status: new Promise((done) => (r.on('response', (res) => (res.resume(), done(res.statusCode))), setTimeout(done, 1000, 'waits'))) }
+    }
+    const four = Array.from({ length: 4 }, begin)
+    assert.deepEqual((await Promise.all(four.map((f) => f.status))).map(String).sort(), ['409', 'waits', 'waits', 'waits'])
+    assert.equal((await binh.ask(`/__studio/projects/${ofBinh.mine}/models`, { method: 'POST', headers: type, body: glb('nhỏ', 1000) })).status, 200) // Bình is not held up
+    for (const { r } of four) r.destroy()
+    let again
+    for (let i = 0; i < 100 && again !== 'waits'; i++) { const f = begin(); again = await f.status; f.r.destroy() }
+    assert.equal(again, 'waits') // room again
+  }
+  const GONE_CODE = 'Không có mã này, hoặc mã đã dùng hết hay đã hết hạn. Bạn xem lại mã nhé.'
+  assert.deepEqual([await refused(binh.form('/account', { do: 'code', code: forOne })), await refused(binh.form('/account', { do: 'code', code: 'AAAA' })), await refused(an.form('/account', { do: 'code', code: forOne }))], [[400, GONE_CODE], [400, GONE_CODE], [400, TWICE]])
+  assert(!(await mine(chu, '/people')).includes('Hội chợ')) // used up, so no longer open
+  // No place for one more: nothing is used up. Then there is.
+  const crowd = (n, premium) => sql.query("with a as (insert into people.accounts(id,name,email,email_verified,agreed_at) select gen_random_uuid(),'Đông',gen_random_uuid()||'@example.com',true,now() from generate_series(1,$1) returning id) insert into people.grants(account,source,starts,ends) select id,'gift',now(),now()+interval '1 month' from a where $2", [n, premium])
+  const home = () => sql.query("delete from people.accounts where name='Đông'"), forTwo = await codeOf(2)
+  await sql.query('delete from people.grants where account=$1', [binhId])
+  await crowd(8, true) // with the owner and An they are ten
+  assert.deepEqual(await refused(binh.form('/account', { do: 'code', code: forTwo })), [400, 'Hiện chưa còn chỗ cho thêm một tài khoản Premium. Bạn chưa mất gì, hãy thử lại sau.'])
+  assert.deepEqual((await refused(chu.form('/people', { do: 'premium', account: binhId, months: '1' })))[0], 400)
+  assert.match(await mine(chu, '/people'), /Tài khoản lớn[^.]*: 10 trên 10\./)
+  await home()
+  assert.equal((await binh.form('/account', { do: 'code', code: forTwo })).status, 303)
+  assert.match(await mine(chu, '/people'), /đã dùng 1 trên 2/)
+  await chu.form('/people', { do: 'withdraw-code', code: /name="code" value="([0-9a-f]{64})"/.exec(await mine(chu, '/people'))[1] })
+  assert.deepEqual(await refused(an.form('/account', { do: 'code', code: forTwo })), [400, GONE_CODE])
+  await crowd(60, false)
+  assert.deepEqual(await refused(chu.form('/people', { do: 'invite', note: 'Một nữa' })), [400, 'Hết chỗ cho thêm một tài khoản. Lời mời chưa dùng cũng được tính.'])
+  await home()
+  // A friend: a month for both, once the one who came has saved a project.
+  const until = async (id) => (await rows('select max(ends) at from people.grants where account=$1', id))[0].at, ofAnEnds = await until(anId), friend = browser()
+  const forFriend = inviteOf(/<code>([^<]+)<\/code>/.exec((await chu.form('/people', { do: 'invite', note: 'Lạ', friend: anId })).text)[1].replaceAll('&#38;', '&'))
+  assert.match(await mine(chu, '/people'), /Lạ<small>[^<]*bạn của An &#60;b&#62;/)
+  assert.equal((await chu.form('/people', { do: 'invite', note: 'x', friend: randomUUID() })).status, 422)
+  await friend.through('google', 'la', { invite: forFriend, agree: 'yes' })
+  assert.match(await mine(friend), /Gói: Free[\s\S]*Một người bạn đã rủ bạn vào đây/)
+  await fill(friend, 'Lạ')
+  assert.match(await mine(friend), /Gói: Premium/)
+  assert(!/Một người bạn đã rủ/.test(await mine(friend)))
+  assert.deepEqual((await rows('select ends-$2::timestamptz>interval \'27 days\' more from people.grants where account=$1 order by starts desc limit 1', anId, ofAnEnds)), [{ more: true }])
+  const months = async () => (await rows("select count(*)::int n from people.grants where source='referral'"))[0].n
+  await mine(friend)
+  assert.equal(await months(), 2) // and not again
+  await friend.form('/account', { do: 'delete', confirm: PEOPLE.la.email })
+  for (let i = 0; i < 100 && (await rows('select 1 from people.accounts where email=$1', PEOPLE.la.email)).length; i++) await new Promise((r) => setTimeout(r, 100))
+  assert.equal(await months(), 1)
+
   // ---- The pages: only the owner sees the people; what a person typed stays text; a form says whose it is by the cookie.
   assert.equal((await an.visit('/people')).status, 404)
   assert.equal((await an.form('/people', { do: 'premium', account: anId, months: '12' })).status, 404)
@@ -364,8 +446,28 @@ async function inPages(port, invite, chu, hers) {
       await page.goto(SITE + path)
       await look(path.slice(1))
     }
+    await page.goto(SITE + '/account')
+    await page.getByRole('button', { name: 'Dùng thử 14 ngày' }).click()
+    await page.getByRole('heading', { name: 'Gói: Premium' }).waitFor()
+    await page.getByLabel('Bạn có mã').fill('ABCD')
+    await page.getByRole('button', { name: 'Dùng mã' }).click()
+    await page.getByRole('alert').waitFor()
+    assert.deepEqual([wrong.splice(0), await page.getByLabel('Bạn có mã').inputValue()], [['400 /account'], 'ABCD'])
+    await page.goto(SITE + '/account')
+    await look('account-premium')
     await context.clearCookies()
     await context.addCookies(cookiesOf(chu, SITE))
+    await page.goto(SITE + '/people')
+    const invites = page.locator('section', { has: page.getByRole('heading', { name: 'Mời người mới' }) }), codes = page.locator('section', { has: page.getByRole('heading', { name: 'Mã', exact: true }) })
+    await codes.getByLabel('Ghi chú của bạn').fill('Nhóm vẽ')
+    await codes.getByLabel('Cho mấy người').fill('5')
+    await codes.getByRole('button', { name: 'Tạo mã' }).click()
+    const word = await codes.locator('[role=status] + p code').textContent()
+    assert.match(word, /^[A-Z2-9]{4}(?:-[A-Z2-9]{4}){2}$/)
+    await invites.getByLabel('Mời ai').fill('Bạn của Mai')
+    await invites.getByLabel('Bạn của').selectOption({ label: 'Mai, mai@example.com' })
+    await invites.getByRole('button', { name: 'Tạo thư mời' }).click()
+    await page.getByText('bạn của Mai').waitFor()
     await page.goto(SITE + '/people')
     await look('people')
   })

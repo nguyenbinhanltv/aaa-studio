@@ -338,7 +338,7 @@ async function sentModels(who, at) {
   const sent = await send('', Buffer.from(glb, 'base64'))
   await send('no GLB', Buffer.from('AQID', 'base64'))
   await send('with a file outside', Buffer.from(chooseParts.external, 'base64'))
-  await send('too large', Buffer.alloc(40 * 1024 ** 2))
+  await send('too large', Buffer.alloc(91e6))
   const { state, revision } = (await newCall(who, 'GET', at + 'editor', { as: 'before a file is named' })).doc
   const save = (as, upload) => newCall(who, 'POST', at + 'editor', { as, body: { action: 'save', base: revision, state, upload: { label: 'Tệp', ...upload } } })
   await save('names a file that was not sent', { hash: 'a'.repeat(64) })
