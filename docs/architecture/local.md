@@ -150,6 +150,8 @@ erDiagram
 ```text
 <AAA_HOME>/
   studio.sqlite  writer.lock  last-backup.json  before-v<N>-<uuid>.sqlite
+  online.json                                        the Studio online this one sends to, and whose account there is the user's
+  sessions/sending.json                              the project on its way online, with its ticket; gone when it is over
   sessions/<project>/owner.key  read.key  agent.key  worker.key
   projects/<project>/inbox/                          files an agent may add as models
   projects/<project>/objects/<sha256>
@@ -301,13 +303,14 @@ The server `aaa-studio` shows an agent what a project contains, and changes sing
 | `index.mjs` | Starts it. Plain JavaScript with no package: on a clone without its packages, or with an older Node, it still answers, with one tool that says what to run |
 | `server.ts` | Offers the tools, the documents (`studio://docs/…`) and the skills of `.agents/skills`; holds the words every agent reads first |
 | `tools.ts` | The ten tools that look: name, description, what each takes and answers |
-| `changes.ts` | The thirteen that change something |
+| `changes.ts` | The twelve that change something |
+| `send.ts` | The one that sends a project to the user's account online; `receive.ts` is its other end, on a server |
 | `pages.ts` | The documents by path, a long one by its headings |
 | `packages.ts` | The eight tools for release packages, only with `--packages` |
 | `window.ts` | The five that work in a window the user opened to agents |
 | `api.ts` | The one way to the store: HTTP with the project's `read` key for the rows of the route table marked `look`, with its `agent` key for `edit` and `asked`; a row marked `never` has no way at all |
 
-- **It starts the API** (`apps/api/server.ts`) when none answers on `AAA_PORT`, as its child. The API ends with the server, also when that is killed, and after five minutes without a call. The Studio's dev server uses it while it runs, as it does any other. Two servers share one API; when the first ends, the second starts its own.
+- **It starts the API** (`apps/api/server.ts`) when none answers on `AAA_PORT`, as its child. The API ends with the server, also when that is killed, and after five minutes without a call and with no project on its way. The Studio's dev server uses it while it runs, as it does any other. Two servers share one API; when the first ends, the second starts its own.
 - **The project** is an argument of every tool, else `--project` or `AAA_PROJECT`, else the one installed package.
 - **A private model** is its id and its name. A note's picture is not sent when the note names such a model: a picture goes to whoever runs the agent's model.
 - **Changes** ([changes.ts](../../apps/api/changes.ts)) are named one by one and made on the newest version of the working document, in one transaction: together or not at all. The new revision keeps in its metadata what changed, from what to what, and the name the agent's program gave when it connected. **Undo** is a new revision too: it puts back what is still as that call left it and names the rest. An agent never undoes an undoing.

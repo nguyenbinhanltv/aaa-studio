@@ -7,6 +7,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | Code | Status | What happened | What to do |
 |---|---|---|---|
 | `AGENTS_LOOK_ONLY` | 403 | The user lets agents only look at this project. | Tell the user what you want to change. They allow it in the Studio, in the panel Assets of this project: Agents, "May edit". |
+| `ALL_PROJECTS` | 403 | This program was given some projects, and a new one would not be among them. | Let the user make it, or give the program all projects on the page "Programs and keys". |
 | `ALREADY_UNDONE` | 409 | Everything that revision changed is as it was before. | Nothing to do. |
 | `APPROVAL_CHANGED` | 409 | An approval changed while the package was being published. | Read the review again, then publish again. |
 | `APPROVAL_REQUIRED` | 409 | The package has not been approved for publishing. | The user approves the content, then the publishing. |
@@ -82,7 +83,9 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `NOT_IN_INBOX` | 422 | There is no such file in the inbox of the project. | Put the file in the inbox folder, which the settings of the project name, and give its name alone. |
 | `NOT_PLACED` | 422 | No effect is placed under this id. | Read the settings of the project for the ids of the effects placed in it. |
 | `not_ready` | 409 | The result is not complete yet. Register what the next step needs, then complete again. | See the text of the request. |
+| `PLAN_EDITS` | 403 | Programs may edit only in an account with Premium. | Tell the user what you want to change. The account page shows the ways to Premium. |
 | `PROFILE_CONFLICT` | 409 | The store knows this project id with another profile. | Use another id, or the store the project was made in. |
+| `PROGRAM_LOOKS` | 403 | The user lets this program only look. | Tell the user what you want to change. They let it edit on the page "Programs and keys". |
 | `PROJECT_CONFLICT` | 409 | What the store holds here is not a document of the Studio. | Nothing was overwritten. Check which store this is (AAA_HOME). |
 | `PROJECT_CREATE_FAILED` | 503 | The local API did not make the project. | Check that the local API answers, then try again. |
 | `project_invalid` | 422 | The project.json of this project breaks a rule. | The sentence says which one. Correct the file. |
@@ -103,11 +106,19 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `RIGHTS_FORBIDDEN` | 422 | The terms inside the model's own file do not allow sharing it. | Keep it on this computer (scope "local-test" or "private"). |
 | `RIGHTS_INCOMPLETE` | 422 | A model that may be shared needs its maker and its licence. | Give author and licence, or leave the scope as it was. |
 | `RIGHTS_STALE` | 409 | The rights were written for another file than the one the model has now. | Read the document again and look at the new file first. |
+| `SEND_BUSY` | 409 | Another project is on its way. | Wait until it is there, or let the user stop it on the page "Programs and keys". |
+| `SEND_SHIPPED` | 409 | This project comes with both Studios. Sending changes into it is not possible yet. | Send a project the user made in the Studio. |
+| `SEND_TICKET` | 422 | This is no ticket of receive_project. | Call receive_project of the Studio online, and give the ticket as it is. |
+| `SEND_UNSAVED` | 409 | This project was never saved, so there is nothing to send. | Open it in the Studio and save it once. |
+| `SITE_OLDER` | 409 | The Studio online is older than this one. Nothing was sent. | It has to be updated first. |
+| `SITE_SILENT` | 503 | The Studio online does not answer. Nothing was sent. | Try again in a while. |
 | `STALE_BASE` | 412 | Someone saved after you read: the revision you follow is not the newest. | Read again, put your change on top of what you read, and send it with the new revision. |
 | `STALE_CANDIDATE` | 409 | The asset has a newer version than the one named. | Name the newest version. |
 | `STALE_PREVIEW` | 409 | The decision is about another preview than the one the package has now. | Read the review again and decide on what it shows. |
 | `store_busy` | 503 | The store is busy. | Send the same call again in a moment. |
 | `STORE_UNAVAILABLE` | 503 | The project store cannot be read just now. | Check the disk and the store's folder (AAA_HOME), then try again. |
+| `TICKET_REFUSED` | 401 | The ticket opens no delivery here: it is not one of this Studio, or its time is over, or the program that asked for it is not connected any more. | Ask the user, then receive_project for a new one. It needs the list, their yes and every file again. |
+| `TICKET_USED` | 409 | This ticket was used already, or it is somebody else's. | Open a new delivery with receive_project. |
 | `too_large` | 413 | The file is too large. | Send a smaller file. |
 | `TOO_MANY_PLACED` | 422 | Six effects play on this clip already, or the project holds 200 placed effects. | Take one out first, or place it on another clip. |
 | `UNAUTHORIZED` | 401 | The call has no session key, or one this server did not give out. | Send "Authorization: Bearer `<key>`" with the key in `<AAA_HOME>/sessions/<project>/<role>.key`. The server writes new keys each time it starts. |
