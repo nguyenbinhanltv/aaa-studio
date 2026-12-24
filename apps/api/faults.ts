@@ -124,6 +124,13 @@ const FAULTS = {
   PLAN_CHARACTERS: [409, 'This account has as many characters in the workshop as its plan allows.', 'Delete one first. Nothing was made.'],
   PLAN_FILE: [413, 'The file is larger than the plan of this account allows.', 'Send a smaller file.'],
   PLAN_TODAY: [429, 'This account sent as much today as it may in one day.', 'Go on tomorrow. What was sent before is saved.'],
+  PLAN_KEYS: [409, 'This account has as many keys as its plan allows.', 'Remove one on the page "Programs and keys" first.'],
+
+  // Its programs: the personal API and /mcp (programs.ts).
+  KEY_REFUSED: [401, 'The key is not one of this Studio, was removed, or its time is over.', 'Send "Authorization: Bearer <key>" with a key from the page "Programs and keys". A key opens /api/v1 and nothing else.'],
+  TOKEN_REFUSED: [401, 'The program is not connected to an account of this Studio, or not any more.', 'Connect it again. A key for /api/v1 does not open this address.'],
+  CALLS_USED_UP: [429, 'The programs of this account made all the calls its plan allows for one day.', 'Go on tomorrow: the count begins again at midnight in Vietnam (UTC+7). The page "Programs and keys" shows it.'],
+  TOO_FAST: [429, 'The programs of this account call too often: more than 120 times in a minute.', 'Wait for the time in Retry-After, then go on more slowly.'],
 
   // Only at the command line (backup.ts).
   NEW_LOCAL_DIRECTORY_REQUIRED: [422, 'The target exists already, or is on a network drive.', 'Name a new folder on this computer.'],

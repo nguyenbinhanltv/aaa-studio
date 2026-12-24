@@ -165,6 +165,7 @@ run npm --prefix apps test # the store's rules, its backups, saves at the same m
 run node tests/server-store.mjs # the same rules on PostgreSQL and SeaweedFS, two accounts, two servers at once; needs Docker
 run node tests/hosted-store.mjs # the hosted Studio on both: an old store moved to an account, the same answers from two servers; needs Docker
 q node tests/hosted-accounts.mjs # people sign in there by invitation: two accounts and every address, the limits, the pages in Chrome; needs Docker
+q node tests/hosted-programs.mjs # their programs: keys for the API, OAuth and the tools for agents, what a forger tries; needs Docker
 run node tools/studio/api-doc.mjs # docs/reference/http-api.md says what that table does
 run node tests/mcp.mjs # the MCP server as an agent's program sees it: tools, answers, notes, private models, the API it starts, a clone without packages
 run node tools/studio/mcp-doc.mjs # docs/reference/mcp-tools.md says what its tools are

@@ -60,6 +60,7 @@ jobs:
       - run: node tests/server-store.mjs
       - run: node tests/hosted-store.mjs
       - run: node tests/hosted-accounts.mjs
+      - run: node tests/hosted-programs.mjs
 
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

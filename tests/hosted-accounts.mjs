@@ -10,15 +10,13 @@ import { execFile, execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
-import https from 'node:https'
 import net from 'node:net'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { chromium } from 'playwright-core'
 import { ask, clean, image, killAll, own, ports, STOPPED, write } from './lib/hosted.mjs'
+import { browsers, cookiesOf, formOf, inChrome, settings } from './lib/hosted-people.mjs'
 import { studioServers } from './lib/servers.mjs'
 import { NAMES, ROUTES } from '../apps/api/routes/index.ts'
 
@@ -36,7 +34,6 @@ const glb = (name, size = 0) => {
   return Buffer.concat([head, json])
 }
 const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
-const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 
 const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
 process.once('exit', db.stop)
@@ -51,9 +48,7 @@ try {
   mkdirSync(join(at('private') + hers, '..'), { recursive: true })
   writeFileSync(at('private') + hers, her)
 
-  const base = { AAA_ORIGIN: SITE, AAA_DATABASE_URL: db.app, AAA_S3_ENDPOINT: db.s3.endpoint, AAA_S3_BUCKET: db.s3.bucket, AAA_S3_KEY: db.s3.accessKey, AAA_S3_SECRET: db.s3.secretKey }
-  const env = { ...base, AAA_AUTH_SECRET: 'k'.repeat(16) + randomUUID(), AAA_GOOGLE_ID: 'google-id', AAA_GOOGLE_SECRET: 's', AAA_GITHUB_ID: 'github-id', AAA_GITHUB_SECRET: 's', AAA_CONTACT: 'owner@example.com',
-    PEOPLE: JSON.stringify(PEOPLE), NODE_OPTIONS: '--import ' + pathToFileURL(join(import.meta.dirname, 'lib/sign-in.mjs')).href }
+  const env = settings(SITE, db, PEOPLE), base = Object.fromEntries(Object.entries(env).filter(([k]) => /^AAA_(?:ORIGIN|DATABASE|S3)/.test(k)))
   const program = async (args, more) => (await promisify(execFile)(process.execPath, args, { cwd: at('app'), env: { ...clean, ...base, ...more } })).stdout
   await program(['apps/api/postgres.ts', 'migrate'], { AAA_DATABASE_URL: db.owner })
   const sql = new pg.Pool({ connectionString: db.owner, max: 2 })
@@ -88,47 +83,7 @@ try {
   const it = start('studio', env)
   const [{ port, host }] = await ports(it, 'Studio for')
   assert.equal(host, '0.0.0.0') // no proxy stands before it
-  const FORM = { Origin: SITE, 'Accept-Language': 'vi', 'Content-Type': 'application/x-www-form-urlencoded' }
-
-  /** A person's browser: it keeps cookies as one does, and follows nothing by itself. */
-  function browser(agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/143.0.0.0 Safari/537.36') {
-    const jar = new Map()
-    const b = {
-      jar,
-      async ask(path, { headers, ...rest } = {}) {
-        const r = await ask(port, path, { ...rest, headers: { 'User-Agent': agent, ...(jar.size && { Cookie: [...jar].map(([k, v]) => k + '=' + v).join('; ') }), ...headers } })
-        for (const c of r.headers['set-cookie'] ?? []) {
-          const [pair, ...said] = c.split(/;\s*/), [name, value] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)]
-          if (name.startsWith('__Host-')) assert.deepEqual([said.includes('Secure'), said.includes('Path=/'), said.includes('HttpOnly'), said.includes('SameSite=Lax'), said.some((s) => /^Domain/i.test(s))], [true, true, true, true, false], c)
-          else assert.equal(name, 'lang', 'a cookie nobody knows: ' + c)
-          if (value && !said.includes('Max-Age=0')) jar.set(name, value)
-          else jar.delete(name)
-        }
-        return r
-      },
-      visit: (path) => b.ask(path, { headers: { 'Sec-Fetch-Mode': 'navigate', 'Accept-Language': 'vi,en;q=0.8' } }),
-      form: (path, fields, headers = {}) => b.ask(path, { method: 'POST', headers: { ...FORM, ...headers }, body: new URLSearchParams(fields).toString() }),
-      get: (path) => b.ask(path, { headers: own }),
-      async send(path, body, method = 'POST') {
-        const r = await b.ask(path, Buffer.isBuffer(body) ? { method, headers: { ...own, 'Content-Type': 'application/octet-stream' }, body } : { ...write(body), method })
-        assert(r.status < 300, `${method} ${path}: ${r.status} ${r.text}`)
-        return r.json
-      },
-      /** To Google or GitHub and back, as the person `code`. The answer is where it ends. */
-      async through(provider, code, fields, path = '/sign-in') {
-        const out = await b.form(path, { provider, ...fields })
-        assert.equal(out.status, 303, out.text)
-        const to = new URL(out.headers.location)
-        assert.equal(to.host, { google: 'accounts.google.com', github: 'github.com' }[provider])
-        assert.equal(to.searchParams.get('redirect_uri'), `${SITE}/auth/callback/${provider}`)
-        const back = await b.ask(`/auth/callback/${provider}?code=${code}&state=${encodeURIComponent(to.searchParams.get('state'))}`, { headers: { 'Sec-Fetch-Mode': 'navigate' } })
-        assert.equal(back.status, 302, back.text)
-        assert(!/error=other/.test(back.headers.location), it.said)
-        return back.headers.location
-      },
-    }
-    return b
-  }
+  const FORM = formOf(SITE), browser = browsers(port, SITE, it)
 
   // ---- A stranger: the pages that are for everyone, and nothing else.
   const nobody = browser()
@@ -348,7 +303,7 @@ try {
   assert.equal((await binh.get('/__studio/projects')).status, 401)
   assert(!/never-kept|k{16}|invite=[\w-]{22}/.test(it.said), 'a secret in the log')
 
-  await inChrome(port, await invite('Mai'), chu, hers)
+  await inPages(port, await invite('Mai'), chu, hers)
   await sql.end()
   it.child.kill('SIGTERM')
   assert.equal(await it.ended, STOPPED, it.said)
@@ -359,53 +314,23 @@ try {
 }
 process.exit()
 
-/** Mai's first visit, then what the owner sees. Chrome is at the real addresses, over TLS: every name leads to a server
- *  here that hands the request on, as the ingress does, and is Google for the one address of Google. */
-async function inChrome(port, invite, chu, hers) {
-  const pictures = process.argv[2], wrong = []
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=studio.test', '-keyout', at('tls.key'), '-out', at('tls.crt')], { stdio: 'ignore' })
+/** Mai's first visit, then what the owner sees. */
+async function inPages(port, invite, chu, hers) {
   const front = start('landing', {}), [{ port: landing }] = await ports(front, 'front page')
   const open = [...readFileSync('k8s/ingress.yaml', 'utf8').matchAll(/path: (\S+), pathType: (Exact|Prefix), backend: \{ service: \{ name: landing/g)].map(([, path, type]) => (at) => at === path || (type === 'Prefix' && at.startsWith(path + '/')))
-  const ingress = https.createServer({ key: readFileSync(at('tls.key')), cert: readFileSync(at('tls.crt')) }, (req, res) => {
-    if (req.headers.host === 'accounts.google.com')
-      return res.writeHead(302, { Location: `${SITE}/auth/callback/google?code=mai&state=${encodeURIComponent(new URL(req.url, SITE).searchParams.get('state'))}` }).end()
-    if (req.headers.host !== 'studio.test') return void (wrong.push('asks ' + req.headers.host), res.writeHead(404).end())
-    req.pipe(http.request({ host: '127.0.0.1', port: open.some((is) => is(req.url.split('?')[0])) ? landing : port, path: req.url, method: req.method, headers: req.headers }, (up) => (res.writeHead(up.statusCode, up.headers), up.pipe(res))).on('error', () => res.destroy()))
-  })
-  await new Promise((r) => ingress.listen(0, '127.0.0.1', r))
-  // What the operator asks as a stranger after a deploy (tools/host-check.mjs), by way of a proxy that leads every name here.
-  const plain = http.createServer((_, res) => res.writeHead(308, { Location: SITE }).end())
-  const proxy = http.createServer().on('connect', ({ url }, socket) => {
-    const to = net.connect((url.endsWith(':443') ? ingress : plain).address().port, '127.0.0.1', () => (socket.write('HTTP/1.1 200 OK\r\n\r\n'), to.pipe(socket).pipe(to)))
-    for (const s of [to, socket]) s.on('error', () => (to.destroy(), socket.destroy()))
-  })
-  await Promise.all([plain, proxy].map((s) => new Promise((r) => s.listen(0, '127.0.0.1', r))))
-  const by = `http://127.0.0.1:${proxy.address().port}`
-  const { stdout } = await promisify(execFile)(process.execPath, ['tools/host-check.mjs', SITE], { env: { ...process.env, NODE_USE_ENV_PROXY: '1', HTTP_PROXY: by, HTTPS_PROXY: by, NO_PROXY: '', NODE_TLS_REJECT_UNAUTHORIZED: '0' } }).catch((e) => { throw Error(e.stdout + e.stderr) })
-  assert.match(stdout, / 0 wrong/)
-  for (const s of [plain, proxy]) (s.closeAllConnections(), s.close())
-  const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', `--host-resolver-rules=MAP * 127.0.0.1:${ingress.address().port}`] })
-  try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'vi-VN', ignoreHTTPSErrors: true })
-    const page = await context.newPage()
-    page.on('pageerror', (e) => wrong.push(e.message))
-    page.on('response', (r) => r.status() >= 400 && wrong.push(r.status() + ' ' + new URL(r.url()).pathname))
-    page.on('console', (m) => m.type() === 'error' && /Content Security|Refused/.test(m.text()) && wrong.push(m.text()))
-    /** Nothing cut off, nothing axe objects to, at a phone's, a tablet's and a desk's width, in both languages. */
-    const look = async (name) => {
-      for (const lang of ['en', 'vi']) {
-        const at = new URL(page.url())
-        at.searchParams.set('lang', lang)
-        await page.goto(at.href)
-        for (const width of [360, 768, 1440]) {
-          await page.setViewportSize({ width, height: 900 })
-          assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main *, header *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.outerHTML.slice(0, 120))), [], `${name} ${lang} ${width}: cut off`)
-          if (pictures) await page.screenshot({ path: join(pictures, `${name}-${lang}-${width}.png`), fullPage: true })
-        }
-        await page.evaluate(AXE) // the pages allow no script; this one comes from outside
-        assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map((v) => v.id + ': ' + v.nodes.map((n) => n.html).join(' '))), [], `${name} ${lang}`)
-      }
-    }
+  await inChrome({ site: SITE, at, google: 'mai', pictures: process.argv[2], to: (path) => (open.some((is) => is(path)) ? landing : port) }, async ({ page, context, look, wrong, ingress }) => {
+    // What the operator asks as a stranger after a deploy (tools/host-check.mjs), by way of a proxy that leads every name here.
+    const plain = http.createServer((_, res) => res.writeHead(308, { Location: SITE }).end())
+    const proxy = http.createServer().on('connect', ({ url }, socket) => {
+      const to = net.connect((url.endsWith(':443') ? ingress : plain).address().port, '127.0.0.1', () => (socket.write('HTTP/1.1 200 OK\r\n\r\n'), to.pipe(socket).pipe(to)))
+      for (const s of [to, socket]) s.on('error', () => (to.destroy(), socket.destroy()))
+    })
+    await Promise.all([plain, proxy].map((s) => new Promise((r) => s.listen(0, '127.0.0.1', r))))
+    const by = `http://127.0.0.1:${proxy.address().port}`
+    const { stdout } = await promisify(execFile)(process.execPath, ['tools/host-check.mjs', SITE], { env: { ...process.env, NODE_USE_ENV_PROXY: '1', HTTP_PROXY: by, HTTPS_PROXY: by, NO_PROXY: '', NODE_TLS_REJECT_UNAUTHORIZED: '0' } }).catch((e) => { throw Error(e.stdout + e.stderr) })
+    assert.match(stdout, / 0 wrong/)
+    for (const s of [plain, proxy]) (s.closeAllConnections(), s.close())
+
     await page.goto(`${SITE}/sign-in?invite=${invite}`)
     await look('sign-in')
     await page.getByRole('checkbox').check()
@@ -440,13 +365,8 @@ async function inChrome(port, invite, chu, hers) {
       await look(path.slice(1))
     }
     await context.clearCookies()
-    await context.addCookies([...chu.jar].map(([name, value]) => ({ name, value, url: SITE, secure: true, httpOnly: true, sameSite: 'Lax' })))
+    await context.addCookies(cookiesOf(chu, SITE))
     await page.goto(SITE + '/people')
     await look('people')
-    assert.deepEqual(wrong, [])
-  } finally {
-    await browser.close()
-    ingress.closeAllConnections()
-    ingress.close()
-  }
+  })
 }

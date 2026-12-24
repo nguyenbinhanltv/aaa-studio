@@ -392,7 +392,7 @@ export async function modelFileAt(s: Tx, project: string, asset: string, rev?: n
 /** The Studio's own page asks: its projects need no contract of a game's. */
 export async function studioEditor(store: Store, input: unknown, project: string, by: unknown) {
   id.parse(project)
-  const contract = await register(store, project, { projectId: project, sdk: 1, profile: 'generic' }, { projectId: project, schema: 1 })
+  const contract = await register(store, project)
   return editor(store, contract, input, project, by)
 }
 /** Whoever holds the store: a file kept by its content is only read. */

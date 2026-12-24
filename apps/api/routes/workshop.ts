@@ -160,7 +160,7 @@ const CHANGES = [...BROKEN, 'busy', 'conflict', 'locked'] as const
 export const WORKSHOP = {
   // ---- Characters ----
   'characters.list': route({
-    ...LIST, ...READ, ...at(), method: 'GET', agent: 'look',
+    ...LIST, ...READ, ...at(), method: 'GET', agent: 'look', remote: true,
     does: 'The characters in the workshop, the last changed first.',
     answer: z.array(Item),
     example: { answer: [row] },
@@ -421,7 +421,7 @@ export const WORKSHOP = {
     example: { body: { characterId: C, kind: 'images' }, answer: { request: asked, text: '[AAA Studio] Knight …' } },
   }),
   'requests.current': route({
-    ...AGENT, ...READ, ...at('/requests/current'), method: 'GET', agent: 'look',
+    ...AGENT, ...READ, ...at('/requests/current'), method: 'GET', agent: 'look', remote: true,
     does: 'The request in progress, or null.',
     answer: Request.nullable(),
     example: { answer: asked },
@@ -486,7 +486,7 @@ export const WORKSHOP = {
 
   // ---- Motions and settings ----
   'motions.list': route({
-    ...REST, ...READ, ...at('/motions'), method: 'GET', agent: 'look',
+    ...REST, ...READ, ...at('/motions'), method: 'GET', agent: 'look', remote: true,
     does: 'The motions of the project to try a character with.',
     answer: z.array(z.strictObject({ id: z.string(), name: z.string(), url: z.string(), createdAt: z.string() })),
     example: { answer: [{ id: M, name: 'Wave', url: `/studio-api/v1/projects/my-game/avatars/motions/${M}.vrma`, createdAt: DAY }] },

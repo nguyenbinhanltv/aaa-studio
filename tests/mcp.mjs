@@ -142,7 +142,7 @@ try {
   const seen = await a.call('read_note', { note: written[0].id }), hidden = await a.call('read_note', { note: written[1].id })
   assert.deepEqual(seen.pictures.map((p) => [p.mimeType, p.data]), [['image/jpeg', jpeg.toString('base64')]])
   assert.equal(hidden.pictures.length, 0, 'a picture with a private model was sent')
-  assert.match(hidden.data.shown, /only for this computer/)
+  assert.match(hidden.data.shown, /keeps a model in it to themself/)
   assert.deepEqual((await a.get('read_note', { note: written[2].id })).history.map((h) => [h.status, h.text]), [['new', undefined], ['fixed', 'Mended in the clip']])
   await a.get('workshop_status')
   say('private model and notes: ok')

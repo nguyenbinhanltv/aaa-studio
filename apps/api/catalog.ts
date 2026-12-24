@@ -25,7 +25,9 @@ export const revision = about.extend({
     .min(1)
     .max(64),
 })
-export async function register(s: Tx, p: string, profile: unknown, contract: unknown) {
+/** What a project of the Studio is registered with: the same for all of them. */
+export const contractOf = (p: string): unknown => ({ projectId: p, schema: 1 })
+export async function register(s: Tx, p: string, profile: unknown = { projectId: p, sdk: 1, profile: 'generic' }, contract = contractOf(p)) {
   id.parse(p)
   const a = fingerprint(profile),
     b = fingerprint(contract)

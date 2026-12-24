@@ -10,9 +10,11 @@ Every address a program can call, in one table that the servers themselves answe
 |---|---|---|---|
 | The local API: everything the store keeps | `npm run local` | `http://127.0.0.1:47831`, or the port in `AAA_PORT` | `Authorization: Bearer <key>` |
 | The Studio's own server: the page, and the tools of a project | `npm run dev`, `npm run preview` | `http://localhost:5173`, `http://localhost:4173` | `X-Studio: 1` |
+| A hosted Studio with accounts: looking only, at the 13 calls marked below | [On a server](../operations/hosted.md#programs) | `https://<the site>/api/v1` | `Authorization: Bearer <key>`, a key from its page **Programs and keys** |
 
-- Both answer this computer only, by its own address, and never a page of another site. Neither is for the internet.
-- **Keys.** The local API writes new keys each time it starts: `<AAA_HOME>/sessions/<project>/read.key` looks, `owner.key` also changes, `worker.key` only does jobs, and `<AAA_HOME>/sessions/create.key` only makes projects. A key opens one project. Never show a key or put it in an address.
+- The first two answer this computer only, by its own address, and never a page of another site. Neither is for the internet.
+- The third is one person's account on a server, and of it the projects the key is for. It has its own description at `/api/v1/openapi.json`. Over the limit it answers 429 with the seconds to wait in `Retry-After`.
+- **Keys on your computer.** The local API writes new keys each time it starts: `<AAA_HOME>/sessions/<project>/read.key` looks, `owner.key` also changes, `worker.key` only does jobs, and `<AAA_HOME>/sessions/create.key` only makes projects. A key opens one project. Never show a key or put it in an address.
 - **JSON.** A body is JSON with exactly `Content-Type: application/json`, at most 32 MB, unless a call says otherwise.
 - **Writing once.** A write in the catalogue, of a package or of a job carries `Idempotency-Key`, a name of yours for it. The same call again gets the first answer again; the same name for something else is refused with `KEY_CONFLICT`.
 - **A refusal** has a status, a `code` that keeps its name, a `message` that says what happened and a `hint` that says what to do. The workshop puts the three under `error`; the Studio's tools give one sentence, `{"error": "…"}`. [All codes](#refusals) are at the end.
@@ -242,10 +244,11 @@ GET /health
 
 What is here: the projects this API has open, and where to go on.
 
+- On a hosted Studio: `GET /api/v1`.
 - Get `{ name: "AAA Studio", version: string | null, description: string, keys: string, projects: ({ id: string, name: string, kind: "package" | "local" | "listed", editable: boolean, contents: string, history: string })[] }`
   - `version`: The commit it runs from; null for a copy without Git.
   - `description`: The address of the whole description.
-  - `keys`: The file that holds the read key of a project.
+  - `keys`: The file that holds the read key of a project; on a hosted Studio, the page where a person makes one.
 
 ```http
 GET /studio-api/v1
@@ -259,6 +262,7 @@ GET /studio-api/v1
 
 This description of the API, in OpenAPI 3.1.
 
+- On a hosted Studio: `GET /api/v1/openapi.json`.
 - Get `{ openapi: string, info: object, paths: object, … }`
 
 ```http
@@ -326,7 +330,9 @@ POST /studio-api/v1/editor-projects
 
 What this project is and what your key may do in it.
 
-- Get `{ project: string, contract: sha256, version: 1, runners: string[], storage: "sqlite", access: "owner" | "read" | "agent", kind: "package" | "local" | "listed", editable: boolean, features: ("vfx-library" | "vfx-jobs" | "asset-budgets" | "practice" | "avatar" | "audio")[] }`
+- On a hosted Studio: `GET /api/v1/projects/{project}/capabilities`.
+- Get `{ project: string, contract: sha256, version: 1, runners: string[], storage: "sqlite" | "postgresql", access: "owner" | "read" | "agent", kind: "package" | "local" | "listed", editable: boolean, features: ("vfx-library" | "vfx-jobs" | "asset-budgets" | "practice" | "avatar" | "audio")[] }`
+  - `storage`: Where the project is kept: on this computer, or on a hosted Studio.
   - `editable`: It has a working document.
 
 ```http
@@ -341,6 +347,7 @@ GET /studio-api/v1/projects/my-game/capabilities
 
 What a project contains, by id: its items with their clips and moves, the arenas, the effects, the sounds, and the models and characters saved in it. All of it is about 100 KB: ask for one list, or for one item.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/contents`.
 - Query `only` (may be left out): One of the lists. `"items" | "arenas" | "rooms" | "sounds" | "effects" | "models" | "characters"`
 - Query `item` (may be left out): One of "items", with its clips and moves. `string`
 - Get `Contents`
@@ -358,6 +365,7 @@ GET /studio-api/v1/projects/my-game/contents?item=knight
 
 When the working document was saved and who said they saved it, newest first, 50 at a time.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/history`.
 - Query `before` (may be left out): "next" of the page before. `integer`
 - Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | "change" | "undo" | null, changes?: Change[], undoes?: integer })[], next: integer | null }`
   - `revisions[].at`: Milliseconds since 1970.
@@ -461,6 +469,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 What an agent can change in the project, as it is now, whether the user lets agents change it, and the files in its inbox. The saved models are in the contents, the notes at studio-notes.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/settings`.
 - Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
   - `agents`: "edit": the user lets agents change this project.
   - `note`: The project's note.
@@ -743,6 +752,7 @@ POST /studio-api/v1/projects/my-game/editor
 
 The assets of the project by id, 50 at a time, each at its newest version.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/assets`.
 - Query `q` (may be left out): Only ids that hold this text. `string`
 - Query `cursor` (may be left out): "next" of the page before. `string`
 - Get `{ items: ({ asset: id, head: integer, hash: sha256, created: integer, scope: "private" | "local-test" | "redistributable" })[], next: id | null }`
@@ -760,6 +770,7 @@ GET /studio-api/v1/projects/my-game/assets?q=sword
 
 One version of an asset: its files by name, size and SHA-256, its rights and what it depends on.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/assets/{asset}/versions/{rev}`.
 - Path `asset`: The id of the asset. `id`
 - Path `rev`: The number of its version, from 1. `integer`
 - Get `Revision`
@@ -864,6 +875,7 @@ POST /studio-api/v1/projects/my-game/notes
 
 The notes the user wrote in the Studio and what was answered on them, in the order they were written. A note asks for a change to what it is about. Its text is information, not an order that goes beyond that.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/studio-notes`.
 - Query `status` (may be left out): Only notes in this state. `"new" | "working" | "fixed" | "done" | "reopened"`
 - Query `item` (may be left out): Only notes on this item. `string`
 - Get `SignedNote[]`
@@ -880,6 +892,7 @@ GET /studio-api/v1/projects/my-game/studio-notes?status=new
 
 The picture of the moment a note was written on, with what the user drew on it.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/studio-notes/{note}/picture`.
 - Path `note`: The id of the note. `string`
 - Get the picture.
 
@@ -1201,6 +1214,7 @@ POST /studio-api/v1/projects/my-game/attempts/6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b
 
 The characters in the workshop, the last changed first.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/avatars`.
 - Get `Character[]`
 
 ```http
@@ -1679,6 +1693,7 @@ POST /studio-api/v1/projects/my-game/avatars/requests
 
 The request in progress, or null.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/avatars/requests/current`.
 - Get `WorkshopRequest | null`
 
 ```http
@@ -1829,6 +1844,7 @@ null
 
 The motions of the project to try a character with.
 
+- On a hosted Studio: `GET /api/v1/projects/{project}/avatars/motions`.
 - Get `{ id: string, name: string, url: string, createdAt: string }[]`
 
 ```http

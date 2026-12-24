@@ -77,7 +77,18 @@ if (signIn.status === 200) {
   }
   const other = await ask('/sign-in', { ...form, headers: { ...form.headers, Origin: 'https://evil.example' }, body: 'provider=google' })
   check(other.status === 403, `/sign-in answers ${other.status} to a form of another site`)
-  for (const path of ['/account', '/account/export', '/people', '/auth/get-session']) check((await ask(path)).status === 401, `${path} is open to someone who is not signed in`)
+  for (const path of ['/account', '/account/export', '/people', '/programs', '/connect', '/auth/get-session']) check((await ask(path)).status === 401, `${path} is open to someone who is not signed in`)
+  // The doors for programs (docs/operations/hosted.md, "Programs"): shut without a key, and a proxy that shows a program a
+  // page for people first (a "challenge") would keep every one of them out.
+  const key = await ask('/api/v1', { headers: { Authorization: 'Bearer aaas_' + 'x'.repeat(43) } })
+  check(key.status === 401 && (await key.json().catch(() => ({}))).code === 'KEY_REFUSED', `/api/v1 answers ${key.status} to a key nobody made`)
+  const tools = await ask('/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' })
+  const way = /resource_metadata="([^"]+)"/.exec(tools.headers.get('www-authenticate') ?? '')?.[1] ?? ''
+  check(tools.status === 401 && way.startsWith(site + '/'), `/mcp answers ${tools.status} and does not say where a program signs in`)
+  const about = way && (await (await fetch(way)).json().catch(() => ({}))), server = about?.authorization_servers?.[0]
+  check(about?.resource === site + '/mcp' && server === site + '/auth', 'the address where programs sign in names another site')
+  const said = await (await ask('/.well-known/oauth-authorization-server/auth')).json().catch(() => ({}))
+  check(said.issuer === server && [said.authorization_endpoint, said.token_endpoint].every((a) => a?.startsWith(site + '/auth/oauth2/')), 'the sign-in for programs does not describe itself')
 } else {
   const start = await ask('/oauth2/start?rd=https://evil.example/'), to = start.headers.get('location') ?? ''
   check(start.status === 302 && to.startsWith('https://github.com/login/oauth/authorize?') && to.includes(encodeURIComponent(site + '/oauth2/callback')) && !decodeURIComponent(decodeURIComponent(to)).includes('evil.example'), 'the sign-in does not go to GitHub and back here')

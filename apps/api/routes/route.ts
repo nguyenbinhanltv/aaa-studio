@@ -38,6 +38,8 @@ export interface Route {
   old?: string
   /** The hosted Studio answers at `studio` too. */
   hosted?: true
+  /** The personal API of a hosted Studio answers it at /api/v1 to a key of the account (remote.ts). Only for looking. */
+  remote?: true
   /** The keys the local API takes for it; none for an address only the Studio's server has. That one takes no key: it
    *  serves its own page and programs of this computer. */
   who: readonly Who[]
@@ -85,11 +87,17 @@ export const isWorkshop = (r: Route) => !!r.api?.startsWith(WORKSHOP)
 
 /** Why the registry does not open a project; the workshop says it in small letters. */
 const UNOPENED: Code[] = ['BAD_PROJECT_ID', 'PROJECT_NOT_FOUND', 'PROJECT_UNSUPPORTED', 'PROJECT_INVALID', 'PROJECT_NOT_AUTHORIZED']
-/** Every code a row may answer with, and its status. */
-export function errorsOf(r: Route): { code: string; status: number }[] {
-  const codes = new Set<string>(r.errors)
+/** Every code a row may answer with, and its status; `remote`: on the personal API of a hosted Studio. */
+export function errorsOf(r: Route, remote = false): { code: string; status: number }[] {
+  const codes = new Set<string>(remote && isWorkshop(r) ? ['CAPABILITY_MISSING'] : r.errors)
   const project = [r.api, r.studio].some((a) => a?.includes('{project}'))
   const add = (...more: string[]) => more.forEach((c) => codes.add(c))
+  if (remote) {
+    add('KEY_REFUSED', 'BAD_METHOD', 'CALLS_USED_UP', 'TOO_FAST', 'INTERNAL')
+    if (project) add('NOT_FOUND')
+    if (r.params || r.query) add('BAD_INPUT')
+    return stated([...codes])
+  }
   if (r.api) {
     add('BAD_ORIGIN', 'INTERNAL')
     if (!r.who.includes('anyone')) add('UNAUTHORIZED')
@@ -106,10 +114,12 @@ export function errorsOf(r: Route): { code: string; status: number }[] {
     if (!r.says) add('FORBIDDEN', 'STORE_UNAVAILABLE', 'BUSY')
     if (project && r.studio !== '/__studio/projects/{project}') add(...UNOPENED, 'PROJECT_NOT_OPEN_IN_API', 'NOT_EDITABLE', 'CAPABILITY_MISSING')
   }
-  return [...codes]
+  return stated([...codes])
+}
+const stated = (codes: string[]) =>
+  codes
     .map((code) => ({ code, status: (workshopRefusal(code) ?? refusalOf(code as Code)).status }))
     .sort((a, b) => a.status - b.status || a.code.localeCompare(b.code))
-}
 
 const quote = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The parts of an address, or undefined when it is not this row's: `assets/{asset}/versions/{rev}` against a path. */

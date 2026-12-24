@@ -27,11 +27,11 @@ const vite = (name, env) =>
   promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', join(out, 'dist', name), '--logLevel', 'error'], { env: { ...process.env, VITE_EDITOR_ONLY: '', VITE_FRONT_ONLY: '', ...env } })
 await Promise.all([vite('studio', {}), vite('landing', { VITE_FRONT_ONLY: '1' })])
 
-// The server, the modules it imports by path while it runs (tools/vite-home.ts, apps/api/account.ts), and the programs an
-// operator runs in the image (docs/operations/hosted.md), with everything they import. A package from npm goes in whole; its licence with it.
+// The server, the modules it imports by path while it runs (tools/vite-home.ts, apps/api/account.ts, apps/host/programs.ts),
+// and the programs an operator runs in the image (docs/operations/hosted.md), with everything they import. A package from npm goes in whole; its licence with it.
 await build({ entryPoints: ['apps/host/server.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24', loader: { '.css': 'text' }, outfile: join(out, 'server.mjs'), logLevel: 'warning' })
 const { metafile } = await build({
-  entryPoints: ['account.ts', 'avatar/store/rows.mjs', 'avatar/studio.mjs', 'backup.ts', 'bring-back.ts', 'editor.ts', 'export.ts', 'invite.ts', 'local.ts', 'mirror.ts', 'move.ts', 'postgres.ts', 'projects.ts', 'signin.ts', 'tidy.ts', 'uploads.ts', 'usage.ts'].map((f) => 'apps/api/' + f),
+  entryPoints: ['account.ts', 'avatar/store/rows.mjs', 'avatar/studio.mjs', 'backup.ts', 'bring-back.ts', 'editor.ts', 'export.ts', 'invite.ts', 'local.ts', 'mirror.ts', 'move.ts', 'postgres.ts', 'projects.ts', 'remote.ts', 'signin.ts', 'tidy.ts', 'uploads.ts', 'usage.ts', '../mcp/hosted.ts'].map((f) => join('apps/api', f)),
   bundle: true, write: false, metafile: true, platform: 'node', format: 'esm', outdir: join(out, 'unused'), logLevel: 'warning', preserveSymlinks: true,
 })
 const npm = new Set()
@@ -51,11 +51,14 @@ for (const id of readdirSync('projects')) {
   const at = 'projects/' + id + '/'
   if (!existsSync(at + 'project.json')) continue
   const manifest = json(at + 'project.json')
-  for (const f of ['project.json', 'index.html', 'studio/index.ts', manifest.catalog, manifest.front, 'catalog/assets.json', 'catalog/sources.json', 'catalog/budgets.json'])
+  for (const f of ['project.json', 'index.html', 'studio/index.ts', manifest.catalog, manifest.front, 'catalog/assets.json', 'catalog/contents.json', 'catalog/sources.json', 'catalog/budgets.json'])
     if (f && existsSync(at + f)) copy(at + f)
   if (existsSync(at + 'catalog/sources.json')) for (const f of json(at + 'catalog/sources.json').optional ?? []) optional.add(f)
 }
 for (const f of optional) rmSync(join(out, 'dist/studio', f.replace(/^public\//, '')), { force: true })
+
+// The documents, which an agent reads at /mcp (apps/mcp/pages.ts).
+for (const f of readdirSync('docs', { recursive: true, encoding: 'utf8' })) if (f.endsWith('.md')) copy(join('docs', f))
 
 // The reference effects and their cards; the material samples stay out (vendor/README.md).
 for (const f of ['vendor/00gamedevs', 'vendor/eteru', 'vendor/thumbs', 'vendor/README.md', 'LICENSES']) copy(f)

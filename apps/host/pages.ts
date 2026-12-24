@@ -1,11 +1,12 @@
-// The pages of a hosted Studio that are not the Studio: signing in, your account, the people, personal data. Plain pages
+// The pages of a hosted Studio that are not the Studio: signing in, your account, its programs, the people, personal data. Plain pages
 // made here, in the two languages, with forms and without a script. Their colours are the Studio's. The words of both stand
 // in one table, W, which the compiler compares:
 // words: list
 import tokens from '../studio/styles/tokens.css'
 import own from './pages.css'
 import type { Person } from '../api/people.ts'
-import { days, GRACE, NEARLY, PLANS, planOf, type Plan } from '../api/plans.ts'
+import { days, GRACE, LIVES, NEARLY, PLANS, planOf, type Plan } from '../api/plans.ts'
+import type { Connected, Key } from '../api/programs.ts'
 import type { Use } from '../api/usage.ts'
 
 export const styles = tokens + own // no script here, so no theme to choose: the dark one, as the Studio before it is told
@@ -27,8 +28,19 @@ const W = {
       invite_needed: 'There is no account for this sign-in, and no invitation came with it. If you were sent a link, open it again.', blocked: 'This account is closed.',
       account_not_linked: 'There is an account with this e-mail address, made with the other button. Sign in with that one. You can add this one on the account page.',
       bad_invite: 'This invitation was used already, or its time is over. Ask for a new one.', agree: 'Tick the box to go on.', access_denied: 'The sign-in was stopped.',
-      'account_already_linked_to_different_user': 'This one belongs to another account here.', confirm: 'The address you typed is not the one of this account. Nothing was deleted.', other: 'The sign-in did not work. Try again.',
+      'account_already_linked_to_different_user': 'This one belongs to another account here.', confirm: 'The address you typed is not the one of this account. Nothing was deleted.', choose: 'Tick a project, or choose all of them.', keys: 'You have as many keys as your plan allows. Remove one first.', other: 'The sign-in did not work. Try again.',
     } as Record<string, string>,
+    programs: 'Programs and keys', programsText: 'Programs can look at your projects without a browser: an agent such as Claude or Codex, or a script of your own. They only look. Each one ends when you remove it here.',
+    agents: 'Connect an agent', agentsText: 'Give it this address. It opens this site, and you say yes there.', inApp: 'In the Claude app', inAppText: 'Settings, Connectors, Add custom connector.', thenMcp: 'then type /mcp in it and choose aaa-studio-online', connected: 'Connected', nobodyYet: 'None yet.', disconnect: 'Disconnect',
+    allProjects: 'all projects', usedOn: (d: string) => `last used ${d}`, usedNever: 'not used yet', keys: 'Keys for your own programs',
+    keysText: 'A key opens the personal API and nothing else. Ask this address first: it names your projects and says where every call is described (OpenAPI).', yourKey: 'your key',
+    keyMade: 'Your new key. It is shown once: keep it like a password, and never in a file you share.', keyFor: 'What it is for', lives: 'Ends after', inDays: (n: number) => (n === 365 ? '1 year' : `${n} days`), makeKey: 'Make a key',
+    which: 'Which projects', whichAll: 'All of them, also those you make later', whichSome: 'Only these', calls: 'Calls', today: 'Today', callsText: 'All your keys and connected programs together, since midnight in Vietnam.',
+    connect: (n: string) => `Connect ${n}?`, connectText: (n: string) => `${n} wants to look at your work in this Studio.`, comesFrom: 'It comes from', goesTo: 'Your answer goes to', ownComputer: 'a program on the computer you are using',
+    startedIt: 'Go on only if you started this yourself, just now, in a program on this computer. Any program on it can say that it is called so.', may: 'What it can do', maysee: 'Look at your projects: what is in them, your notes with their pictures, when they were saved, and the list of the workshop.', maynot: 'It cannot change, share or delete anything, nor open your account.',
+    reads: 'What it reads goes to whoever makes it, and to the company whose model it uses.', before: 'You allowed it before. What you choose now takes its place.', allow: 'Allow', deny: 'No',
+    allowed: 'Allowed', denied: 'Not allowed', goesBack: (n: string) => `Your answer is on its way to ${n}. It says there whether it is connected.`, backTo: (n: string) => `Back to ${n}`,
+    notConnected: 'Not connected', notConnectedText: 'This did not work, or it took too long. Start again in the program that sent you here.', technical: (code: string) => `The reason it gave: ${code}`,
     plan: 'Plan', plans: { free: 'Free', premium: 'Premium', owner: 'Owner' }, until: (d: string) => `until ${d}`, noEnd: 'without an end', over: (d: string, stay: string) => `ended on ${d}; its limits stay until ${stay}`,
     storage: 'Storage', projects: 'Projects', characters: 'Characters', of: (a: string, b: string) => `${a} of ${b}`,
     nearly: 'Nearly full.', full: 'Full. Delete what you do not need: models for good, in the library, or characters in the workshop.',
@@ -36,7 +48,7 @@ const W = {
     keeps: (bin: number, history: string) => `Deleted models and characters can be brought back for ${bin} days. Of a project's history ${history} stay. Of files that are gone the server keeps copies for up to 30 days, at most half as much as your storage; above that the oldest go first.`,
     last: (n: number) => `the last ${n} versions`, days: (n: number) => `the versions of the last ${n} days`,
     ways: 'How you sign in', add: (p: string) => `Add ${p}`, remove: 'Remove',
-    sessions: 'Where you are signed in', here: 'this browser', seen: (d: string) => `last used ${d}`, end: 'Sign out there', endAll: 'Sign out everywhere', unknown: 'Unknown browser',
+    sessions: 'Where you are signed in', here: 'this browser', seen: (d: string) => `last used ${d}`, end: 'Sign out there', endAll: 'Sign out everywhere', programsStay: 'Programs you connected and keys you made go on until you remove them on the page Programs and keys.', unknown: 'Unknown browser',
     take: 'Take your work with you', takeText: 'One file with everything: projects with their history, models, characters, notes.', download: 'Download everything',
     leave: 'Delete the account', leaveText: 'Your projects, models, characters and notes are deleted at once and nobody can bring them back. The encrypted backups let go of them within about a month. Download your work first.',
     leaveConfirm: (mail: string) => `Type ${mail} to confirm`, leaveDo: 'Delete everything', gone: 'Your account is deleted', goneText: 'What you made is being erased now. You can close this page.',
@@ -45,8 +57,8 @@ const W = {
     everybody: 'Accounts', since: (d: string) => `since ${d}`, blocked: 'closed', leaving: 'being deleted', block: 'Close', unblock: 'Open again', give: 'Give Premium', months: (n: number) => (n === 1 ? '1 month' : `${n} months`), endPremium: 'End Premium',
     room: (a: string, b: string) => `Used by everybody: ${a}. Promised: ${b}.`, language: 'Tiếng Việt',
     data: h`<p>The Studio on this site is run by one person, for friends who were invited. This page says what it keeps about you.</p>
-      <h2>What is kept</h2><ul><li>Your name, e-mail address and the address of your picture, as Google or GitHub gives them when you sign in. Never your password, and no key to your account there.</li><li>When you signed in last and with which browser, so that you can see it and end it. Not your Internet address.</li><li>What you make: projects, models, characters, notes.</li></ul>
-      <h2>What for</h2><p>To let you in, and to keep your work for you. It is not sold, not used for advertising and not given to anybody. There is no tracking. The owner of the server sees your name, address, plan and how much you use. Their page does not open your projects.</p>
+      <h2>What is kept</h2><ul><li>Your name, e-mail address and the address of your picture, as Google or GitHub gives them when you sign in. Never your password, and no key to your account there.</li><li>When you signed in last and with which browser, so that you can see it and end it. Not your Internet address.</li><li>What you make: projects, models, characters, notes.</li><li>The programs you connect and the keys you make: the name, for which projects, the day of the last use, and for a month how many calls came on each day. Of a key only a fingerprint.</li></ul>
+      <h2>What for</h2><p>To let you in, and to keep your work for you. It is not sold, not used for advertising and not given to anybody. There is no tracking. The owner of the server sees your name, address, plan and how much you use. Their page does not open your projects. A program you connect yourself, such as Claude or Codex, reads the projects you choose, and what it reads goes to its maker. You end that on the page Programs and keys.</p>
       <h2>Where, and how long</h2><p>On the owner's own server in Vietnam. Encrypted copies leave it: to the owner's computer, and to Cloudflare, which carries this site and cannot read the copies. Your data stays until you delete it. Backups let go of it within about a month.</p>
       <h2>What you can do</h2><p>On the account page you can see it, download all of it and delete the account. You can take back your agreement at any time by deleting the account.</p>
       <h2>If something is wrong</h2><p>If work here is yours and should not be, or if you find a hole in the server, write to the owner:`,
@@ -60,8 +72,19 @@ const W = {
       invite_needed: 'Chưa có tài khoản nào cho lần đăng nhập này, và không có thư mời đi kèm. Nếu được gửi một liên kết, bạn mở lại liên kết đó.', blocked: 'Tài khoản này đã bị đóng.',
       account_not_linked: 'Đã có tài khoản dùng địa chỉ email này, tạo bằng nút kia. Bạn đăng nhập bằng nút đó, rồi thêm nút này trong trang Tài khoản.',
       bad_invite: 'Thư mời này đã được dùng hoặc đã hết hạn. Bạn hãy xin thư mới.', agree: 'Bạn cần đánh dấu vào ô đồng ý để tiếp tục.', access_denied: 'Lần đăng nhập đã bị dừng.',
-      'account_already_linked_to_different_user': 'Tài khoản này đang thuộc về một người khác ở đây.', confirm: 'Địa chỉ bạn gõ không phải địa chỉ của tài khoản này. Chưa có gì bị xóa.', other: 'Đăng nhập không thành công. Bạn thử lại nhé.',
+      'account_already_linked_to_different_user': 'Tài khoản này đang thuộc về một người khác ở đây.', confirm: 'Địa chỉ bạn gõ không phải địa chỉ của tài khoản này. Chưa có gì bị xóa.', choose: 'Bạn hãy đánh dấu một dự án, hoặc chọn tất cả.', keys: 'Bạn đã có đủ số khóa mà gói cho phép. Hãy gỡ bớt một khóa trước.', other: 'Đăng nhập không thành công. Bạn thử lại nhé.',
     } as Record<string, string>,
+    programs: 'Chương trình và khóa', programsText: 'Chương trình có thể xem dự án của bạn mà không cần trình duyệt: một agent như Claude hay Codex, hoặc script của riêng bạn. Chúng chỉ xem. Bạn gỡ ở đây thì chương trình đó hết quyền ngay.',
+    agents: 'Kết nối một agent', agentsText: 'Đưa cho agent địa chỉ này. Nó sẽ mở trang này để bạn đồng ý.', inApp: 'Trong ứng dụng Claude', inAppText: 'Settings, Connectors, Add custom connector.', thenMcp: 'rồi gõ /mcp trong đó và chọn aaa-studio-online', connected: 'Đang kết nối', nobodyYet: 'Chưa có.', disconnect: 'Ngắt kết nối',
+    allProjects: 'mọi dự án', usedOn: (d: string) => `dùng lần cuối ${d}`, usedNever: 'chưa dùng', keys: 'Khóa cho chương trình của bạn',
+    keysText: 'Khóa chỉ mở API cá nhân, không mở gì khác. Hãy gọi địa chỉ này trước: nó cho biết các dự án của bạn và nơi mô tả mọi lệnh gọi (OpenAPI).', yourKey: 'khóa của bạn',
+    keyMade: 'Khóa mới của bạn. Khóa chỉ hiện một lần: hãy giữ như mật khẩu, đừng để trong file bạn chia sẻ.', keyFor: 'Dùng để làm gì', lives: 'Hết hạn sau', inDays: (n: number) => (n === 365 ? '1 năm' : `${n} ngày`), makeKey: 'Tạo khóa',
+    which: 'Dự án nào', whichAll: 'Tất cả, kể cả dự án bạn tạo sau này', whichSome: 'Chỉ những dự án này', calls: 'Lượt gọi', today: 'Hôm nay', callsText: 'Tính chung mọi khóa và chương trình đã kết nối, từ 0 giờ theo giờ Việt Nam.',
+    connect: (n: string) => `Kết nối ${n}?`, connectText: (n: string) => `${n} muốn xem những gì bạn làm trong Studio này.`, comesFrom: 'Chương trình đến từ', goesTo: 'Câu trả lời của bạn được gửi tới', ownComputer: 'một chương trình trên máy bạn đang dùng',
+    startedIt: 'Chỉ tiếp tục nếu chính bạn vừa bắt đầu việc này, trong một chương trình trên máy này. Chương trình nào trên máy cũng có thể tự nhận tên đó.', may: 'Chương trình làm được gì', maysee: 'Xem dự án của bạn: bên trong có gì, ghi chú kèm ảnh, các lần lưu, và danh sách trong xưởng nhân vật.', maynot: 'Không sửa, chia sẻ hay xóa được gì, cũng không mở được tài khoản của bạn.',
+    reads: 'Những gì chương trình đọc sẽ tới người làm ra nó, và tới công ty có model mà nó dùng.', before: 'Bạn đã cho phép chương trình này trước đây. Lựa chọn lần này thay cho lần trước.', allow: 'Cho phép', deny: 'Không',
+    allowed: 'Đã cho phép', denied: 'Không cho phép', goesBack: (n: string) => `Câu trả lời của bạn đang tới ${n}. Chương trình đó sẽ cho biết đã kết nối hay chưa.`, backTo: (n: string) => `Quay lại ${n}`,
+    notConnected: 'Chưa kết nối được', notConnectedText: 'Việc này không thành công hoặc đã quá lâu. Bạn hãy bắt đầu lại trong chương trình đã đưa bạn tới đây.', technical: (code: string) => `Lý do được báo: ${code}`,
     plan: 'Gói', plans: { free: 'Free', premium: 'Premium', owner: 'Chủ máy chủ' }, until: (d: string) => `đến ${d}`, noEnd: 'không có ngày kết thúc', over: (d: string, stay: string) => `đã hết ngày ${d}; hạn mức của gói còn giữ đến ${stay}`,
     storage: 'Dung lượng', projects: 'Dự án', characters: 'Nhân vật', of: (a: string, b: string) => `${a} trên ${b}`,
     nearly: 'Sắp đầy.', full: 'Đã đầy. Bạn hãy xóa những gì không cần: xóa hẳn model trong thư viện, hoặc xóa nhân vật trong xưởng.',
@@ -69,7 +92,7 @@ const W = {
     keeps: (bin: number, history: string) => `Model và nhân vật đã xóa khôi phục được trong ${bin} ngày. Lịch sử dự án giữ ${history}. Với file đã mất, máy chủ giữ bản sao tối đa 30 ngày và không quá một nửa dung lượng của bạn; vượt mức đó thì bản cũ nhất bị bỏ trước.`,
     last: (n: number) => `${n} phiên bản gần nhất`, days: (n: number) => `các phiên bản trong ${n} ngày gần nhất`,
     ways: 'Cách bạn đăng nhập', add: (p: string) => `Thêm ${p}`, remove: 'Gỡ',
-    sessions: 'Nơi bạn đang đăng nhập', here: 'trình duyệt này', seen: (d: string) => `dùng lần cuối ${d}`, end: 'Đăng xuất ở đó', endAll: 'Đăng xuất mọi nơi', unknown: 'Trình duyệt không rõ',
+    sessions: 'Nơi bạn đang đăng nhập', here: 'trình duyệt này', seen: (d: string) => `dùng lần cuối ${d}`, end: 'Đăng xuất ở đó', endAll: 'Đăng xuất mọi nơi', programsStay: 'Chương trình bạn đã kết nối và khóa bạn đã tạo vẫn dùng được cho tới khi bạn gỡ trong trang Chương trình và khóa.', unknown: 'Trình duyệt không rõ',
     take: 'Mang dữ liệu đi', takeText: 'Một file chứa tất cả: dự án kèm lịch sử, model, nhân vật, ghi chú.', download: 'Tải tất cả',
     leave: 'Xóa tài khoản', leaveText: 'Dự án, model, nhân vật và ghi chú của bạn bị xóa ngay, không ai khôi phục được. Các bản sao lưu đã mã hóa sẽ hết trong vòng 30 ngày. Bạn nên tải dữ liệu về trước.',
     leaveConfirm: (mail: string) => `Gõ ${mail} để xác nhận`, leaveDo: 'Xóa tất cả', gone: 'Đã xóa tài khoản', goneText: 'Những gì bạn đã làm đang được xóa. Bạn có thể đóng trang này.',
@@ -78,8 +101,8 @@ const W = {
     everybody: 'Các tài khoản', since: (d: string) => `từ ${d}`, blocked: 'đã đóng', leaving: 'đang xóa', block: 'Đóng', unblock: 'Mở lại', give: 'Tặng Premium', months: (n: number) => `${n} tháng`, endPremium: 'Dừng Premium',
     room: (a: string, b: string) => `Mọi người đang dùng: ${a}. Đã hứa: ${b}.`, language: 'English',
     data: h`<p>Studio trên trang này do một người vận hành, cho những người bạn được mời. Trang này nói Studio lưu gì về bạn.</p>
-      <h2>Lưu những gì</h2><ul><li>Tên, địa chỉ email và địa chỉ ảnh đại diện của bạn, đúng như Google hoặc GitHub đưa khi bạn đăng nhập. Không bao giờ có mật khẩu, và không giữ khóa nào vào tài khoản của bạn ở đó.</li><li>Lần đăng nhập gần nhất và trình duyệt đã dùng, để bạn xem và kết thúc được. Không lưu địa chỉ Internet của bạn.</li><li>Những gì bạn làm: dự án, model, nhân vật, ghi chú.</li></ul>
-      <h2>Để làm gì</h2><p>Để cho bạn vào và giữ công sức của bạn. Không bán, không dùng cho quảng cáo, không đưa cho ai. Không có theo dõi. Chủ máy chủ thấy tên, địa chỉ, gói và mức dùng của bạn. Trang của họ không mở được dự án của bạn.</p>
+      <h2>Lưu những gì</h2><ul><li>Tên, địa chỉ email và địa chỉ ảnh đại diện của bạn, đúng như Google hoặc GitHub đưa khi bạn đăng nhập. Không bao giờ có mật khẩu, và không giữ khóa nào vào tài khoản của bạn ở đó.</li><li>Lần đăng nhập gần nhất và trình duyệt đã dùng, để bạn xem và kết thúc được. Không lưu địa chỉ Internet của bạn.</li><li>Những gì bạn làm: dự án, model, nhân vật, ghi chú.</li><li>Chương trình bạn kết nối và khóa bạn tạo: tên, dùng cho dự án nào, ngày dùng gần nhất, và số lượt gọi mỗi ngày trong một tháng. Với khóa thì chỉ lưu dấu vân tay của nó.</li></ul>
+      <h2>Để làm gì</h2><p>Để cho bạn vào và giữ công sức của bạn. Không bán, không dùng cho quảng cáo, không đưa cho ai. Không có theo dõi. Chủ máy chủ thấy tên, địa chỉ, gói và mức dùng của bạn. Trang của họ không mở được dự án của bạn. Chương trình do chính bạn kết nối, như Claude hay Codex, đọc được những dự án bạn chọn, và những gì nó đọc sẽ tới người làm ra nó. Bạn dừng việc đó trong trang Chương trình và khóa.</p>
       <h2>Ở đâu và bao lâu</h2><p>Trên máy chủ riêng của chủ máy chủ, ở Việt Nam. Có bản sao đã mã hóa rời khỏi máy chủ: tới máy tính của chủ máy chủ, và tới Cloudflare, nơi chuyển trang này và không đọc được các bản sao. Dữ liệu của bạn được giữ đến khi bạn xóa. Các bản sao lưu sẽ hết trong vòng 30 ngày.</p>
       <h2>Bạn làm được gì</h2><p>Trong trang Tài khoản, bạn xem được, tải về được tất cả và xóa được tài khoản. Bạn rút lại sự đồng ý bất cứ lúc nào bằng cách xóa tài khoản.</p>
       <h2>Khi có gì không ổn</h2><p>Nếu ở đây có thứ thuộc về bạn mà không nên có, hoặc nếu bạn tìm thấy lỗ hổng của máy chủ, hãy viết cho chủ máy chủ:`,
@@ -99,12 +122,13 @@ export interface Around {
   person?: Person
 }
 const other = ({ lang, here }: Around) => here + (here.includes('?') ? '&' : '?') + 'lang=' + (lang === 'vi' ? 'en' : 'vi')
-function page(a: Around, title: string, body: Html) {
+/** `to`: where the browser goes on by itself. */
+function page(a: Around, title: string, body: Html, to?: string) {
   const w = W[a.lang]
   return (
     '<!doctype html>' +
-    h`<html lang="${a.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} · AAA Studio</title><link rel="stylesheet" href="/people.css">
-<header><a class="brand" href="${a.lang === 'vi' ? '/vi' : '/'}">AAA Studio</a><nav>${a.person && [h`<a href="/studio">${w.studio}</a><a href="/account">${w.account}</a>`, a.person.role === 'owner' && h`<a href="/people">${w.people}</a>`]}<a href="${other(a)}" lang="${a.lang === 'vi' ? 'en' : 'vi'}">${w.language}</a>${a.person && h`<form method="post" action="/sign-out"><button>${w.signOut}</button></form>`}</nav></header>
+    h`<html lang="${a.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${to && h`<meta http-equiv="refresh" content="0;url=${to}">`}<title>${title} · AAA Studio</title><link rel="stylesheet" href="/people.css">
+<header><a class="brand" href="${a.lang === 'vi' ? '/vi' : '/'}">AAA Studio</a><nav>${a.person && [h`<a href="/studio">${w.studio}</a><a href="/account">${w.account}</a><a href="/programs">${w.programs}</a>`, a.person.role === 'owner' && h`<a href="/people">${w.people}</a>`]}<a href="${other(a)}" lang="${a.lang === 'vi' ? 'en' : 'vi'}">${w.language}</a>${a.person && h`<form method="post" action="/sign-out"><button>${w.signOut}</button></form>`}</nav></header>
 <main><h1>${title}</h1>${body}</main></html>`.html
   )
 }
@@ -154,7 +178,7 @@ ${part !== undefined && part >= NEARLY && h`<p class="wrong">${part >= 1 ? w.ful
     return h`<li><span>${NAMES[p]}</span>${(!has || v.identities.length > 1) && h`<form method="post" action="/account"><input type="hidden" name="provider" value="${p}"><button name="do" value="${has ? 'unlink' : 'link'}">${has ? w.remove : w.add(NAMES[p])}</button></form>`}</li>`
   })}</ul></section>
 <section><h2>${w.sessions}</h2><ul class="rows">${v.sessions.toSorted((a, b) => +(b.id === v.session) - +(a.id === v.session)).map((s) => h`<li><span>${browser(s.agent, w.unknown)}<small>${s.id === v.session ? w.here : w.seen(day(s.seen, lang))}</small></span>${s.id !== v.session && h`<form method="post" action="/account"><input type="hidden" name="session" value="${s.id}"><button name="do" value="end">${w.end}</button></form>`}</li>`)}</ul>
-<form method="post" action="/account"><button name="do" value="end-all">${w.endAll}</button></form></section>
+<form method="post" action="/account"><button name="do" value="end-all">${w.endAll}</button></form><p class="small">${w.programsStay}</p></section>
 <section><h2>${w.take}</h2><p>${w.takeText}</p><p><a class="button" href="/account/export">${w.download}</a></p></section>
 <section><h2>${w.leave}</h2>${person.role === 'owner' ? h`<p>${w.ownerStays}</p>` : h`<p>${w.leaveText}</p><form class="stack" method="post" action="/account"><label>${w.leaveConfirm(person.email)}<input name="confirm" type="email" autocomplete="off" required></label><button class="danger" name="do" value="delete">${w.leaveDo}</button></form>`}</section>`)
 }
@@ -175,4 +199,65 @@ ${invites.length > 0 && h`<h3>${w.open}</h3><ul class="rows">${invites.map((i) =
 <section><h2>${w.everybody}</h2><p class="small">${w.room(size(people.reduce((sum, p) => sum + p.use.bytes, 0), lang), size(promised, lang))}</p>
 ${people.map(({ person: p, use }) => h`<article><h3>${p.name}</h3><p>${p.email}<br>${w.plans[p.plan]}${p.plan === 'premium' && ` ${end(w, lang, p)}`}, ${w.since(day(p.created, lang))}${p.leaving ? `, ${w.leaving}` : p.blocked ? `, ${w.blocked}` : ''}<br><small>${p.id}</small></p>${figures(w, lang, use, planOf(p.plan))}
 ${p.role !== 'owner' && !p.leaving && h`<div class="acts">${act(p.id, 'premium', w.give, h`<select name="months" aria-label="${w.give}">${[1, 6, 12].map((n) => h`<option value="${n}">${w.months(n)}</option>`)}</select>`)}${p.plan === 'premium' && act(p.id, 'end-premium', w.endPremium)}${act(p.id, p.blocked ? 'unblock' : 'block', p.blocked ? w.unblock : w.block)}</div>`}</article>`)}</section>`)
+}
+
+type Named = { id: string; name: string }
+const names = (w: (typeof W)[Lang], projects: string[] | null, all: Named[]) => projects?.map((id) => all.find((p) => p.id === id)?.name).filter(Boolean).join(', ') || (projects ? '-' : w.allProjects)
+/** All projects or some; what was chosen before is chosen. */
+const which = (w: (typeof W)[Lang], all: Named[], before: string[] | null = null) => h`<fieldset><legend>${w.which}</legend><label class="tick"><input type="radio" name="which" value="all"${!before && h` checked`}><span>${w.whichAll}</span></label>
+<label class="tick"><input type="radio" name="which" value="some"${before && h` checked`}><span>${w.whichSome}</span></label><div class="some">${all.map((p) => h`<label class="tick"><input type="checkbox" name="project" value="${p.id}"${before?.includes(p.id) && h` checked`}><span>${p.name}</span></label>`)}</div></fieldset>`
+
+export interface ConnectView {
+  /** Its name, as it says itself; its address, which nobody else can have; and where the answer goes. */
+  name: string | null
+  client: string
+  back: string
+  known: boolean
+  projects: string[] | null
+  all: Named[]
+  query: string
+  error?: string
+}
+export function connectPage(a: Around, v: ConnectView) {
+  const w = W[a.lang], from = new URL(v.client).host, to = new URL(v.back), name = v.name || from
+  // An address that is no site's (cursor://…) opens a program on this computer, whatever name stands in it.
+  const site = /^https?:$/.test(to.protocol), here = !site || /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(to.hostname)
+  return page(a, w.connect(name), h`<p>${w.connectText(name)}</p>${alarm(w, v.error)}
+<dl><div><dt>${w.comesFrom}</dt><dd><strong>${from}</strong></dd></div><div><dt>${w.goesTo}</dt><dd><strong>${!here ? (to.protocol === 'https:' ? to.host : to.origin) : site ? w.ownComputer : `${w.ownComputer} (${to.protocol})`}</strong></dd></div></dl>
+${here && h`<p class="wrong">${w.startedIt}</p>`}<h2>${w.may}</h2><ul><li>${w.maysee}</li><li>${w.maynot}</li><li>${w.reads}</li></ul>${v.known && h`<p>${w.before}</p>`}
+<form class="stack" method="post" action="/connect"><input type="hidden" name="query" value="${v.query}">${which(w, v.all, v.projects)}<div class="acts"><button class="go" name="do" value="allow">${w.allow}</button><button name="do" value="deny">${w.deny}</button></div></form>`)
+}
+/** The answer goes back with the browser. A form that leads to another site would need each address on the way named in the
+ *  rules of the page; a page that goes on by itself does not. */
+export const backPage = (a: Around, { name, client, to, accept }: { name: string | null; client: string; to: string; accept: boolean }) => {
+  const w = W[a.lang], who = name || new URL(client).host
+  return page(a, accept ? w.allowed : w.denied, h`<p>${w.goesBack(who)}</p><p><a class="button" href="${to}">${w.backTo(who)}</a></p>`, to)
+}
+export const notConnectedPage = (a: Around, code: string) => page(a, W[a.lang].notConnected, h`<p>${W[a.lang].notConnectedText}</p><p class="small">${W[a.lang].technical(code)}</p>`)
+
+export interface ProgramsView {
+  origin: string
+  /** The address of the tools. */
+  resource: string
+  keys: Key[]
+  connected: Connected[]
+  calls: number
+  all: Named[]
+  /** The key that was just made. */
+  made?: string
+  error?: string
+}
+/** What a person's programs call this server: not as .mcp.json names the one on this project's own computer. */
+const NAME = 'aaa-studio-online'
+export function programsPage(a: Around & { person: Person }, v: ProgramsView) {
+  const { lang, person } = a, w = W[lang], plan = planOf(person.plan)
+  const used = (d: Date | null) => (d ? w.usedOn(day(d, lang)) : w.usedNever)
+  return page(a, w.programs, h`<p>${w.programsText}</p>${alarm(w, v.error)}
+<section><h2>${w.agents}</h2><p>${w.agentsText}</p><p class="link"><code>${v.resource}</code></p>
+<dl class="how"><div><dt>Claude Code</dt><dd><code>claude mcp add --transport http ${NAME} ${v.resource}</code> ${w.thenMcp}</dd></div><div><dt>Codex</dt><dd><code>codex mcp add ${NAME} --url ${v.resource}</code></dd></div><div><dt>${w.inApp}</dt><dd>${w.inAppText}</dd></div></dl>
+<h3>${w.connected}</h3>${v.connected.length ? h`<ul class="rows">${v.connected.map((c) => h`<li><span>${c.name || new URL(c.client).host}<small>${new URL(c.client).host}, ${names(w, c.projects, v.all)}, ${used(c.used)}</small></span><form method="post" action="/programs"><input type="hidden" name="client" value="${c.client}"><button name="do" value="disconnect">${w.disconnect}</button></form></li>`)}</ul>` : h`<p class="small">${w.nobodyYet}</p>`}</section>
+<section><h2>${w.keys}</h2><p>${w.keysText}</p><p class="link"><code>curl -H "Authorization: Bearer &lt;${w.yourKey}&gt;" ${v.origin}/api/v1</code></p>${v.made && h`<p role="status">${w.keyMade}</p><p class="link"><code>${v.made}</code></p>`}
+${v.keys.length > 0 && h`<ul class="rows">${v.keys.map((k) => h`<li><span>${k.name}<small>${names(w, k.projects, v.all)}, ${w.ends(day(k.until, lang))}, ${used(k.used)}</small></span><form method="post" action="/programs"><input type="hidden" name="key" value="${k.id}"><button name="do" value="remove">${w.remove}</button></form></li>`)}</ul>`}
+<form class="stack" method="post" action="/programs"><label>${w.keyFor}<input name="name" maxlength="80" required></label><label>${w.lives}<select name="days">${LIVES.map((n) => h`<option value="${n}"${n === 90 && h` selected`}>${w.inDays(n)}</option>`)}</select></label>${which(w, v.all)}<button class="go" name="do" value="make">${w.makeKey}</button></form></section>
+<section><h2>${w.calls}</h2><dl>${bar(w, w.today, v.calls, plan?.calls, (n) => n.toLocaleString(lang))}</dl><p class="small">${w.callsText}</p></section>`)
 }

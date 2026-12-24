@@ -1,10 +1,10 @@
-// What an agent can look at, tool by tool. Each says what it is for, what it takes and what it answers; the program that
-// serves them is server.ts, and docs/reference/mcp-tools.md is written from this list and the one of changes.ts, where the
-// tools are that change something.
+// What an agent can look at, tool by tool. Each says what it is for, what it takes and what it answers; build.ts serves them,
+// and docs/reference/mcp-tools.md is written from this list and the one of changes.ts, where the tools are that change
+// something. A hosted Studio serves this list alone (hosted.ts), so what is said here has to be true in both places.
 import { z } from 'zod'
 import { Told as ApiChange } from '../api/changes.ts'
-import { Refused, ask, here } from './api.ts'
 import { pages, readPage } from './pages.ts'
+import { Refused, ask, here, reached } from './reach.ts'
 
 /** What a tool answers: the described data, and maybe a picture beside it. */
 export interface Tool {
@@ -39,15 +39,14 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
 })
 
 // ---- The project a call means -------------------------------------------------------------------------------------
-/** Named when this server was started. */
-let given: string | undefined
-export const useProject = (id?: string) => void (given = id)
 export const project = z.string().max(64).optional().describe('The id of the project; left out, the one studio_start names as "project".')
 export async function chosen(id?: string) {
-  if (id ?? given) return (id ?? given)!
+  const { project, account } = reached(), named = id ?? project
+  if (named) return named
   const { projects } = await here()
-  const shipped = projects.filter((p) => p.kind === 'package')
-  const one = shipped.length === 1 ? shipped[0] : projects.length === 1 ? projects[0] : undefined
+  const made = account ? projects.filter((p) => p.kind === 'local') : [], shipped = projects.filter((p) => p.kind === 'package')
+  const meant = made.length ? made : shipped
+  const one = meant.length === 1 ? meant[0] : projects.length === 1 ? projects[0] : undefined
   if (!one) throw new Refused(`Say which project. Open here: ${projects.map((p) => `${p.id} (${p.name})`).join(', ') || 'none'}.`)
   return one.id
 }
@@ -76,7 +75,7 @@ const Entry = z.strictObject({
   kind: z.string().optional().describe('Of an item: character, boss, weapon.'),
   group: z.string().optional(),
   about: z.string().optional(),
-  private: z.literal(true).optional().describe('Only for this computer: nothing more is told.'),
+  private: z.literal(true).optional().describe('The user keeps it to themself: nothing more is told.'),
   clips: z.number().int().optional().describe('How many clips it has; describe_item lists them.'),
   moves: z.number().int().optional(),
   seconds: z.number().optional(),
@@ -129,9 +128,9 @@ const Shown = z.strictObject({
 const short = ({ name, label, group, fps, frames, seconds, hits }: Clip): z.input<typeof Shown> => ({ name, label, group, fps, frames, seconds, hits })
 const whole = ({ groupVi, phases, ...c }: Clip): z.input<typeof Shown> => ({ ...c, ...(phases && { phases: phases.map((p) => `${p.frame}: ${p.label}`) }) })
 const CLIPS = 150
-/** A link that opens the Studio there. The address is the usual one of npm run dev. */
-const STUDIO = (process.env.STUDIO ?? 'http://127.0.0.1:5173').replace(/\/$/, '')
-export const link = (project: string, at: Record<string, string | undefined> = {}) => `${STUDIO}/?${new URLSearchParams(Object.entries({ project, ...at }).filter((e): e is [string, string] => e[1] !== undefined))}`
+/** A link that opens the Studio there. */
+const OPENS = 'on the user\'s own computer, once the Studio runs (npm run dev)'
+export const link = (project: string, at: Record<string, string | undefined> = {}) => `${reached().studio}?${new URLSearchParams(Object.entries({ project, ...at }).filter((e): e is [string, string] => e[1] !== undefined))}`
 
 // ---- Notes --------------------------------------------------------------------------------------------------------
 type Note = Awaited<ReturnType<typeof ask<'notes.list'>>>[number]
@@ -147,7 +146,7 @@ export const Told = z.strictObject({
   written: z.string(),
   answer: z.string().optional().describe('The last answer.'),
   picture: z.boolean().describe('read_note shows it.'),
-  open: z.string().describe('The link that opens the place it is about, once the Studio runs (npm run dev); "t" is in seconds.'),
+  open: z.string().describe(`The link that opens the place it is about; ${OPENS}. "t" is in seconds.`),
 })
 const seconds = (frame: number, fps: number) => String(+(frame / fps).toFixed(4))
 export const told = (project: string, n: Note): z.input<typeof Told> => ({
@@ -169,7 +168,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'studio_start',
     title: 'What is here',
-    description: 'Call this first. It names the projects on this computer, says how much the chosen one contains and when it was last saved, and which page explains how to work with the Studio.',
+    description: 'Call this first. It names the projects that are open to you, says how much the chosen one contains and when it was last saved, and which page explains how to work with the Studio.',
     input: z.object({ project }),
     output: z.strictObject({
       project: z.string().describe('The project the other tools mean when none is named.'),
@@ -177,7 +176,7 @@ export const TOOLS: Tool[] = [
       contains: z.record(z.string(), z.number().int()).describe('How many entries each list of list_contents has.'),
       notes: z.record(z.string(), z.number().int()).describe('The user\'s notes by state.'),
       saved: z.strictObject({ revision: z.number().int(), at: z.string(), by: z.string().nullable() }).nullable().describe('The last save; null for a project never saved.'),
-      open: z.string().describe('The link that opens the project, once the Studio runs (npm run dev).'),
+      open: z.string().describe(`The link that opens the project; ${OPENS}.`),
       agents: z.enum(['look', 'edit']).optional().describe('"edit": the user lets agents change this project. "look": the tools that change something refuse. None for a project that is not edited here.'),
       next: z.string(),
     }),
@@ -198,7 +197,7 @@ export const TOOLS: Tool[] = [
         agents: now?.agents,
         next:
           'read_page with page "docs/studio/agents.md" says how to do the usual tasks and what is never an agent\'s to do. ' +
-          (now?.agents === 'edit' ? 'The user lets agents change this project; each change can be undone.' : 'These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it in the Studio, in the panel Assets: Agents, "May edit".'),
+          (now?.agents === 'edit' ? 'The user lets agents change this project; each change can be undone.' : reached().lookOnly),
       }
     },
   }),
@@ -206,7 +205,7 @@ export const TOOLS: Tool[] = [
     name: 'list_contents',
     title: 'List what a project contains',
     description:
-      'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model that is only for this computer. Use find when you know a word of the name, and describe_item for an item\'s clips.',
+      'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
     output: z.strictObject({ project: z.string(), list: z.enum(LISTS), ...paged, groups: z.record(z.string(), z.number().int()).optional().describe('How many entries each group has, on the first page.'), entries: z.array(Entry) }),
     async run(a) {
@@ -261,7 +260,7 @@ export const TOOLS: Tool[] = [
       groups: z.record(z.string(), z.number().int()).optional().describe('How many clips each group has, on the first page.'),
       rates: z.record(z.string(), z.number().int()).optional().describe('How many clips play at each number of frames a second.'),
       clips: z.array(Shown),
-      open: z.string().describe('The link that opens it, once the Studio runs (npm run dev).'),
+      open: z.string().describe(`The link that opens it; ${OPENS}.`),
     }),
     async run(a) {
       const id = await chosen(a.project)
@@ -317,7 +316,7 @@ export const TOOLS: Tool[] = [
       const id = await chosen(a.project)
       const n = (await ask('notes.list', id)).find((x) => x.id === a.note)
       if (!n) throw new Refused(`No note "${a.note}" in ${id}. list_notes gives the ids.`)
-      // A picture goes to whoever runs the agent's model, so one with a model that is only for this computer stays here.
+      // A picture goes to whoever runs the agent's model, so one with a model the user keeps to themself stays here.
       const c = await ask('contents', id)
       const mine = [...(c.items ?? []).filter((i) => i.private), ...(c.models ?? []).filter((m) => !m.scope), ...(c.characters ?? []).filter((m) => !m.scope)].map((m) => m.id)
       const all = JSON.stringify(n)
@@ -329,7 +328,7 @@ export const TOOLS: Tool[] = [
           project: id,
           note: told(id, n),
           history,
-          shown: picture ? 'Yes, below.' : kept && n.shot ? 'No: a model in it is only for this computer. Ask the user what it shows.' : 'The note has no picture.',
+          shown: picture ? 'Yes, below.' : kept && n.shot ? 'No: the user keeps a model in it to themself. Ask the user what it shows.' : 'The note has no picture.',
         },
         picture,
       }
@@ -374,7 +373,7 @@ export const TOOLS: Tool[] = [
       shaderPresets: z.array(z.string()).describe('Presets of held shader values.'),
       preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown() })).optional(),
       inbox: z.strictObject({
-        folder: z.string().describe('Put a .glb or .vrm file here for add_model.'),
+        folder: z.string().describe('Put a .glb or .vrm file here for add_model. A hosted Studio has none.'),
         files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('Above 22 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),
       }),
     }),

@@ -32,8 +32,9 @@ main .danger { background: var(--st-danger-fill); color: var(--destructive-foreg
 .stack { display: grid; gap: 12px; justify-items: start; }
 label { display: grid; gap: 6px; width: 100%; }
 label.tick { display: flex; }
-input:not([type="checkbox"]), select { width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--st-border-strong); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; }
+input:not([type="checkbox"], [type="radio"]), select { width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--st-border-strong); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; }
 .rows { padding: 0; list-style: none; }
+.rows form { flex: none; }
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 dl { margin: 0 0 16px; }
 dl > div { display: grid; grid-template-columns: 9em 1fr; gap: 4px 16px; padding: 6px 0; }
@@ -43,5 +44,9 @@ meter { display: block; width: 100%; height: 12px; margin-top: 4px; }
 .acts { display: flex; flex-wrap: wrap; gap: 12px; }
 .acts form { display: flex; gap: 8px; }
 .acts select { width: auto; }
+code { font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+fieldset { width: 100%; margin: 8px 0; padding: 0; border: 0; }
+legend { margin-bottom: 8px; padding: 0; }
+.some { margin-left: 32px; }
 .link code { display: block; padding: 12px; border-radius: 8px; background: var(--secondary); overflow-wrap: anywhere; user-select: all; }
 @media (max-width: 480px) { dl > div { grid-template-columns: 1fr; } h1 { font-size: 30px; } }
