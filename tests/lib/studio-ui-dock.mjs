@@ -213,7 +213,7 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.equal(tp.shotButtons, 0, 'shot buttons are left in the row')
   assert.deepEqual([tp.onPicture, tp.cameraInRow], [3, 0], 'the shots, Xoay and Cảnh do not lie on the picture')
   assert.deepEqual(tp.group, ['speed', 'loop', 'still'], 'speed, Lặp and Tại chỗ are not one group')
-  assert.deepEqual(tp.speeds, [['1', '1x'], ['0.5', '0,5x'], ['0.25', '0,25x']], 'the speeds')
+  assert.deepEqual(tp.speeds, [['1', '1x'], ['0.5', '0.5x'], ['0.25', '0.25x']], 'the speeds')
   const speed = () => ev(() => [window.__studio.tl.speed, document.querySelector('#studio select[data-act="speed"]').value])
   await page.selectOption('#studio select[data-act="speed"]', '0.25'); await wait(100)
   assert.deepEqual(await speed(), [0.25, '0.25'], 'the speed select does not run play.speed')

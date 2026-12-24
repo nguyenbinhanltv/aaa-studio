@@ -26,7 +26,7 @@ const VERSION =
 const PARTS =
   "inline-flex h-7 min-h-7 w-auto flex-none cursor-pointer items-center gap-0.5 rounded-pill border-0 bg-transparent px-1 py-0 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus [&>svg]:size-3.5 [&>svg]:transition-transform aria-expanded:[&>svg]:rotate-180";
 
-/** A row's words: its name without the length the clip's own name carries ("Iai katana (9,9 s)"): the row has it. */
+/** A row's words: its name without the length the clip's own name carries ("Iai katana (9.9 s)"): the row has it. */
 const nameOf = (c: Clip) => (c.label ?? c.name).replace(/\s*\([\d.,]+ s\)$/, "");
 const last = (group: string) => group.split(" · ").at(-1)!;
 /** What the list calls each take it has shown, by source id: the Kỹ năng tab names a preset's move by it. */

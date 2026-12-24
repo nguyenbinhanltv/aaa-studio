@@ -19,7 +19,7 @@
 //             1366x768, all through the walk
 //   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
 //             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
-//   size      a file of over a megabyte is written the page's way: 1,2 MB in Vietnamese, 1.2 MB in English
+//   size      a file of over a megabyte has a decimal point in both languages, as every measure: 1.2 MB
 // Writes <buildDir>/studio-avatar-steps57.json and .png.
 //   node tests/studio-avatar-steps57.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
@@ -450,7 +450,7 @@ try {
     await p.waitForFunction(() => / MB$/.test(document.querySelector('#studio [data-late="file-facts"] [data-fact="size"]')?.textContent), null, { timeout: 15000 })
     report.size.push(await p.evaluate(() => document.querySelector('#studio [data-late="file-facts"] [data-fact="size"]').textContent))
   }
-  assert.deepEqual(report.size, ['1,2 MB', '1.2 MB'], 'the size of a file in Vietnamese and in English')
+  assert.deepEqual(report.size, ['1.2 MB', '1.2 MB'], 'the size of a file in Vietnamese and in English')
   await english.close()
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-avatar-steps57.json'), JSON.stringify(report, null, 2))
