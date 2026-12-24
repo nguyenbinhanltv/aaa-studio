@@ -1,5 +1,5 @@
 # The Studio on the user's server (docs/planning/deploy.md).
-#   pull request   types, the quick checks, and the server's own test on the folder the image is made of
+#   pull request   types, the quick checks, the server's own test on the folder the image is made of, and the image itself
 #   by hand        Actions > Studio > Run workflow, on main: image to GHCR, manifest to the branch `deploy`, which Argo CD follows
 # The full browser gate (tools/test/suite.sh) runs on the user's machines, not here. No private model is ever on GitHub.
 name: Studio
@@ -40,6 +40,15 @@ jobs:
           cp -r k8s "$RUNNER_TEMP/k8s" && cd "$RUNNER_TEMP/k8s"
           sed -i '/^components:/d' kustomization.yaml && echo 'components: [accounts, mirror]' >> kustomization.yaml
           kubectl kustomize . > /dev/null && kubectl kustomize data-beside > /dev/null
+
+  # The image itself, made and thrown away: .dockerignore leaves out what nobody named there.
+  image:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --build-arg AAA_SITE=https://studio.example .
 
   # The store on the server's database and files (docs/planning/hosted-accounts.md), in two containers: its rules, then the
   # hosted Studio on it, for one account and with accounts.
