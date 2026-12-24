@@ -91,7 +91,7 @@ spec:
         env:
         - name: PORT
           value: "8080"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:e3a8126805c29a377af0e0d988aaa774dba73214
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:64196d33e5f3c830547d7303aa7bbe58de7dbd32
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -147,25 +147,53 @@ spec:
     metadata:
       labels:
         app: studio
+        database: "yes"
+        files: "yes"
     spec:
       automountServiceAccountToken: false
       containers:
       - args:
         - studio
         env:
+        - name: DATABASE_USER
+          valueFrom:
+            secretKeyRef:
+              key: username
+              name: studio-db-studio
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: studio-db-studio
+        - name: AAA_DATABASE_URL
+          value: postgres://$(DATABASE_USER):$(DATABASE_PASSWORD)@studio-db-rw:5432/studio
+        - name: AAA_S3_ENDPOINT
+          value: http://seaweedfs.seaweedfs:8333
+        - name: AAA_S3_BUCKET
+          value: studio-files
+        - name: AAA_S3_KEY
+          valueFrom:
+            secretKeyRef:
+              key: access-key
+              name: studio-files-s3
+        - name: AAA_S3_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: secret-key
+              name: studio-files-s3
         - name: AAA_ORIGIN
           value: https://studio3d.alandev.io.vn
-        - name: AAA_HOME
-          value: /data/home
-        - name: AAA_PRIVATE
-          value: /data/private
-        - name: AAA_BACKUPS
-          value: /data/backups
         - name: PORT
           value: "8080"
         - name: HEALTH_PORT
           value: "8081"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:e3a8126805c29a377af0e0d988aaa774dba73214
+        envFrom:
+        - secretRef:
+            name: studio-people
+        - secretRef:
+            name: studio-payos
+            optional: true
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:64196d33e5f3c830547d7303aa7bbe58de7dbd32
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -174,11 +202,13 @@ spec:
           periodSeconds: 20
         name: studio
         ports:
+        - containerPort: 8080
+          name: http
         - containerPort: 8081
           name: health
         readinessProbe:
           httpGet:
-            path: /healthz
+            path: /readyz
             port: health
           periodSeconds: 10
         resources:
@@ -200,83 +230,34 @@ spec:
             port: health
           periodSeconds: 2
         volumeMounts:
-        - mountPath: /data
-          name: data
         - mountPath: /tmp
           name: tmp
-      - args:
-        - --http-address=0.0.0.0:4180
-        - --upstream=http://127.0.0.1:8080/
-        - --upstream-timeout=300s
-        - --provider=github
-        - --github-user=nguyenbinhanltv
-        - --email-domain=*
-        - --redirect-url=https://studio3d.alandev.io.vn/oauth2/callback
-        - --cookie-name=__Host-studio
-        - --cookie-secure=true
-        - --cookie-httponly=true
-        - --cookie-samesite=lax
-        - --cookie-expire=168h
-        - --session-cookie-minimal=true
-        - --pass-user-headers=false
-        - --pass-basic-auth=false
-        - --pass-access-token=false
-        - --proxy-websockets=false
-        - --api-route=^/(__studio|studio-api)/
-        - --banner=The Studio on this site is private. Sign in with its owner's GitHub
-          account.
-        - --custom-sign-in-logo=/etc/sign-in/logo.svg
-        - --footer=-
-        - --silence-ping-logging=true
+      enableServiceLinks: false
+      initContainers:
+      - command:
+        - node
+        - apps/api/postgres.ts
+        - migrate
         env:
-        - name: OAUTH2_PROXY_CLIENT_ID
+        - name: AAA_DATABASE_URL
           valueFrom:
             secretKeyRef:
-              key: client-id
-              name: studio-login
-        - name: OAUTH2_PROXY_CLIENT_SECRET
-          valueFrom:
-            secretKeyRef:
-              key: client-secret
-              name: studio-login
-        - name: OAUTH2_PROXY_COOKIE_SECRET
-          valueFrom:
-            secretKeyRef:
-              key: cookie-secret
-              name: studio-login
-        image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
-        livenessProbe:
-          failureThreshold: 3
-          httpGet:
-            path: /ping
-            port: http
-          periodSeconds: 20
-        name: login
-        ports:
-        - containerPort: 4180
-          name: http
-        readinessProbe:
-          httpGet:
-            path: /ping
-            port: http
-          periodSeconds: 10
+              key: uri
+              name: studio-db-app
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:64196d33e5f3c830547d7303aa7bbe58de7dbd32
+        name: tables
         resources:
           limits:
-            memory: 128Mi
+            memory: 256Mi
           requests:
-            cpu: 10m
-            memory: 32Mi
+            cpu: 50m
+            memory: 64Mi
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
             drop:
             - ALL
           readOnlyRootFilesystem: true
-        volumeMounts:
-        - mountPath: /etc/sign-in
-          name: sign-in
-          readOnly: true
-      enableServiceLinks: false
       securityContext:
         fsGroup: 10001
         fsGroupChangePolicy: OnRootMismatch
@@ -287,15 +268,9 @@ spec:
           type: RuntimeDefault
       terminationGracePeriodSeconds: 15
       volumes:
-      - name: data
-        persistentVolumeClaim:
-          claimName: studio-data
       - emptyDir:
-          sizeLimit: 256Mi
+          sizeLimit: 1Gi
         name: tmp
-      - configMap:
-          name: sign-in-g467hb46mc
-        name: sign-in
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
