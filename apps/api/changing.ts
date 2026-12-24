@@ -19,6 +19,18 @@ export interface Work extends Omit<Look, 'inbox'> {
   by: string
 }
 const same = (name: string) => name.trim().toLowerCase()
+const names = async (s: Store) => new Set(describeProjects(await context(s)).map((x) => same(x.name ?? x.id)))
+/** Refuses a name that a project here has already: a program and a person would mean two different ones by it. */
+export async function ensureNew(s: Store, name: string) {
+  ensure(!(await names(s)).has(same(name)), 'NAME_TAKEN')
+}
+/** The name, or the same with a number after it when it was given to another project meanwhile. */
+export async function freeName(s: Store, name: string) {
+  const taken = await names(s)
+  let free = name
+  for (let n = 2; taken.has(same(free)); n++) free = `${name.slice(0, 75).replace(/[\ud800-\udbff]$/, '')} ${n}`
+  return free
+}
 
 export const CHANGING = {
   async 'changes.make'({ s, p, contract, body, by }: Work) {
@@ -32,7 +44,7 @@ export const CHANGING = {
   async 'projects.add'({ s, p, body, by }: Work) {
     ensure(await editableProject(s, p), 'NOT_EDITABLE')
     const { name } = projectInput.parse(body)
-    ensure(!describeProjects(await context(s)).some((x) => same(x.name ?? x.id) === same(name)), 'NAME_TAKEN')
+    await ensureNew(s, name)
     return s.tx(async (t) => {
       const project = await insertProject(t, { name })
       await t.audit(project.id, 'created', project.id, { by, from: p })

@@ -27,11 +27,14 @@ const PEOPLE = {
 }
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-accounts-'))
 const at = (...p) => join(tmp.path, ...p)
+/** `size` bytes stand behind the description, as the shapes and pictures of a real model do. */
 const glb = (name, size = 0) => {
-  const text = JSON.stringify({ asset: { version: '2.0', generator: name, extras: 'x'.repeat(size) }, scenes: [{ nodes: [0] }], nodes: [{}] })
+  const text = JSON.stringify({ asset: { version: '2.0', generator: name }, scenes: [{ nodes: [0] }], nodes: [{}] })
   const json = Buffer.from(text + ' '.repeat(3 - ((Buffer.byteLength(text) + 3) % 4))), head = Buffer.alloc(20)
-  ;[0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
-  return Buffer.concat([head, json])
+  const bin = size ? Buffer.alloc(8 + Math.ceil(size / 4) * 4, 'x') : Buffer.alloc(0)
+  if (size) [bin.length - 8, 0x004e4942].forEach((v, i) => bin.writeUInt32LE(v, i * 4))
+  ;[0x46546c67, 2, 20 + json.length + bin.length, json.length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
+  return Buffer.concat([head, json, bin])
 }
 const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
 

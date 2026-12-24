@@ -114,11 +114,12 @@ export class Objects implements Files {
   async remove(name: string) {
     await this.#ask('DELETE', name, [404])
   }
-  /** Every version of every file, the ones taken away and replaced too, which the server keeps for 30 days (k8s/data). */
-  async versions() {
+  /** Every version of every file, or of those below a folder, the ones taken away and replaced too, which the server keeps for
+   *  30 days (k8s/data). */
+  async versions(folder = '') {
     const found: Version[] = []
     for (let next: Record<string, string> = {}; ; ) {
-      const xml = await (await this.#send(this.#root + '?' + new URLSearchParams({ versions: '', prefix: this.#prefix, ...next }), 'GET', [], {})).text()
+      const xml = await (await this.#send(this.#root + '?' + new URLSearchParams({ versions: '', prefix: this.#prefix + (folder && safeName(folder) + '/'), ...next }), 'GET', [], {})).text()
       for (const [, kind, one] of xml.matchAll(/<(Version|DeleteMarker)>(.*?)<\/\1>/gs))
         found.push({ name: field(one, 'Key').slice(this.#prefix.length), version: field(one, 'VersionId'), bytes: Number(field(one, 'Size')), at: Date.parse(field(one, 'LastModified')), here: field(one, 'IsLatest') === 'true', mark: kind === 'DeleteMarker' })
       if (field(xml, 'IsTruncated') !== 'true') return found

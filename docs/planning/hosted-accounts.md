@@ -199,9 +199,10 @@ New tables:
 | `workshop_papers`, `motions` | The workshop's settings and its one request, and the motions of a project |
 | `studio_notes` | The notes people write in the Studio, one row each with its history in it |
 | `private_files` | Which account may load which file that is in no build, such as HIYUKI's model |
+| `deliveries` | A project on its way here from the person's computer: the program, the ticket (hashed), the list of what comes, how it stands ([AX13](project-online.md)) |
 | `orders`, `transfers` | What somebody wants to buy, and each bank transfer payOS told of ([H10](#what-h10-built)) |
 
-What people are, from `accounts` to `redemptions`, stands in a schema of its own, `people`: there the server has to find a person before it knows whose rows to open, so row security by `tenant` cannot be the lock. No table there holds anything of a project.
+What people are, from `accounts` to `redemptions`, stands in a schema of its own, `people`: there the server has to find a person before it knows whose rows to open, so row security by `tenant` cannot be the lock. Only `deliveries` holds something of a project there: the names, sizes and makers on its list, until 30 days after it came.
 
 ### Several writers
 

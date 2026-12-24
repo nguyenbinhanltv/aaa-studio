@@ -11,6 +11,7 @@
 // Motions are kept for the whole shelf (store/folders.mjs), not per character: a
 // motion is the user's, used to try any character, and a .charakit stays a character.
 import {randomBytes} from 'node:crypto';
+import {openJson} from '../json.ts';
 import {dataRoot} from './store/paths.mjs';
 import {characterIn,shelfOf} from './store/folders.mjs';
 import {readProject,saveLocked,StoreError} from './store/project-folder.mjs';
@@ -87,7 +88,7 @@ const listMotions=async root=>(await shelfOf(root).motions()).map(m=>({id:m.id,n
 export function checkVRMA(bytes){
  const b=Buffer.from(bytes);
  if(b.length<28||b.readUInt32LE(0)!==0x46546c67||b.readUInt32LE(16)!==0x4e4f534a)throw new ApiError('bad_request','VRMA（VRM アニメーション）のファイルを選んでください。');
- let json;try{json=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString('utf8'));}catch{throw new ApiError('bad_request','VRMA のファイルを読み取れません。');}
+ let json;try{json=openJson(b.subarray(20,20+b.readUInt32LE(12)));}catch{throw new ApiError('bad_request','VRMA のファイルを読み取れません。');}
  if(!json.extensions?.VRMC_vrm_animation)throw new ApiError('bad_request','VRM アニメーション（VRMC_vrm_animation）を含むファイルを選んでください。');
  return json;
 }

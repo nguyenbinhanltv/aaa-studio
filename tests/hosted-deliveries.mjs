@@ -1,0 +1,397 @@
+// A project that comes from the person's computer to a hosted Studio (docs/planning/project-online.md, AX13), from the folder
+// of its image. Needs Docker.
+//   node tests/hosted-deliveries.mjs [folder for pictures of the pages]
+//   the way   an agent opens a delivery, the list comes with its ticket, the person says yes on the site, the files come, and
+//             the project is there with its models and its document; what was sent twice is there once
+//   the yes   is the person's: no file before it, none after another list; not for a stranger, another account, another site
+//   ticket    opens this one delivery and nothing else, and ends with the program, its right to edit, Premium and the time,
+//             also when that happens while the project is being put in place
+//   files     another one, a longer one, one that breaks off, one that says no size: not kept
+//   limits    storage, projects: said before anything comes
+//   the end   what came to nothing is taken away by the server's night (tests/lib/clock.mjs), and what is done stays; the account takes all of it along, and a
+//             file that is on its way when the account is deleted goes with it
+//   pages     in Chrome (muted), three widths, two languages
+import './lib/tmp.mjs'
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
+import { ask, clean, image, killAll, ports, STOPPED } from './lib/hosted.mjs'
+import { agents, browsers, cookiesOf, inChrome, settings } from './lib/hosted-people.mjs'
+import { studioServers } from './lib/servers.mjs'
+import { PLANS } from '../apps/api/plans.ts'
+
+const SITE = 'https://studio.test'
+using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-deliveries-'))
+const at = (...p) => join(tmp.path, ...p)
+const PEOPLE = Object.fromEntries(['chu', 'an', 'binh', 'cuc'].map((n, i) => [n, { id: 'g-' + i, email: n + '@example.com', name: { chu: 'Chủ nhà', an: 'An', binh: 'Bình', cuc: 'Cúc' }[n] }]))
+const CODE = 'https://claude.example/oauth/client.json', OTHER = 'https://agent.example/oauth/client.json', LONG = 'https://long.example/oauth/client.json', BACK = 'http://localhost:43210/callback'
+const program = (client_name, client_uri) => ({ grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', client_name, client_uri, redirect_uris: ['http://localhost/callback'], application_type: 'native' })
+const PROGRAMS = { [CODE]: program('Claude Code', 'https://claude.example'), [OTHER]: program('Agent <b>', 'https://agent.example'), [LONG]: program('Long\n\nNote: ' + 'x'.repeat(200), 'https://long.example') }
+const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
+const sha = (b) => createHash('sha256').update(b).digest('hex')
+
+// ---- What a Studio on a computer would send.
+function glb(name, more = 0) {
+  const text = JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ name }], extras: 'x'.repeat(more) })
+  const json = Buffer.from(text + ' '.repeat(3 - ((Buffer.byteLength(text) + 3) % 4))), head = Buffer.alloc(20)
+  ;[0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
+  return Buffer.concat([head, json])
+}
+const HERE = { scope: 'private', author: '', source: '', licence: '' }
+function packed(name, models) {
+  models = models.map(([label, bytes, rights = HERE]) => ({ id: 'local-' + randomUUID(), label, bytes, rights }))
+  const document = Buffer.from(JSON.stringify({ note: 'Ghi chú của ' + name, removed: [], labels: {}, cues: { parry: 0.4 }, presets: '[]', shaders: '', prism: '', view: '?f=3', models: models.map(({ id, label }) => ({ id, label, rev: 5 })) }))
+  const list = { format: 1, studio: '2.0.0', name, document: { hash: sha(document), bytes: document.length }, models: models.map(({ bytes, ...m }) => ({ ...m, hash: sha(bytes), bytes: bytes.length })) }
+  return { list, files: new Map([document, ...models.map((m) => m.bytes)].map((b) => [sha(b), b])) }
+}
+
+const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
+process.once('exit', db.stop)
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
+try {
+  const run = async (args, more) => (await promisify(execFile)(process.execPath, args, { cwd: at('app'), env: { ...clean, AAA_DATABASE_URL: db.app, AAA_ORIGIN: SITE, ...more } })).stdout
+  const env = settings(SITE, db, PEOPLE, PROGRAMS), flag = at('night')
+  await run(['apps/api/postgres.ts', 'migrate'], { AAA_DATABASE_URL: db.owner })
+  const sql = new pg.Pool({ connectionString: db.owner, max: 2 }), rows = async (q, ...args) => (await sql.query(q, args)).rows
+  const it = start('studio', { ...env, NIGHT_FLAG: flag, NODE_OPTIONS: `${env.NODE_OPTIONS} --import ${pathToFileURL(join(import.meta.dirname, 'lib/clock.mjs')).href}` }), [{ port }] = await ports(it, 'Studio for')
+  const browser = browsers(port, SITE, it), { begin, allow, connect } = await agents(port, SITE)
+  const inviteOf = (link) => new URL(link).searchParams.get('invite')
+  const who = { chu: browser(), an: browser(), binh: browser(), cuc: browser() }, { chu, an, binh, cuc } = who
+  await chu.through('google', 'chu', { invite: inviteOf((await run(['apps/api/invite.ts', 'Chủ nhà', randomUUID(), '--owner'])).trim()), agree: 'yes' })
+  for (const name of ['an', 'binh', 'cuc']) await who[name].through('google', name, { invite: inviteOf(/<code>([^<]+)<\/code>/.exec((await chu.form('/people', { do: 'invite', note: name })).text)[1].replaceAll('&#38;', '&')), agree: 'yes' })
+  const id = Object.fromEntries((await rows('select id,email from people.accounts')).map((r) => [r.email.split('@')[0], r.id]))
+  const premium = (name) => sql.query("insert into people.grants(account,source,starts,ends) values($1,'gift',now(),now()+interval '30 days')", [id[name]])
+  await premium('an'), await premium('binh')
+  /** An agent of a person, connected; `may`: 'edit' or 'look'. */
+  async function agent(person, client = CODE, fields = {}, mode = 'auto') {
+    const begun = begin(client, BACK), token = (await begun.token(await allow(person, begun, { which: 'all', may: 'edit', ...fields }))).json.access_token
+    const { client: c, call } = await connect(token, mode)
+    return { token, offered: (await c.listTools()).tools.map((t) => t.name), receive: (args) => call('receive_project', args), done: async (args) => { const r = await call('receive_project', args); assert.equal(r.refused, undefined, r.refused); return r.data } }
+  }
+  /** Calls with a ticket. */
+  const door = (d, ticket = d.ticket) => {
+    const go = (path, more = {}) => ask(port, `/api/v1/deliveries/${d.delivery}${path}`, { ...more, headers: { ...(ticket && { Authorization: 'Bearer ' + ticket }), ...more.headers } })
+    return {
+      go, how: () => go(''),
+      list: (list, headers = {}) => go('', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof list === 'string' ? list : JSON.stringify(list) }),
+      file: (hash, body, headers = {}) => go('/files/' + hash, { method: 'POST', headers: { 'Content-Length': body.length, ...headers }, body }),
+      finish: () => go('/finish', { method: 'POST', headers: { 'Content-Length': 0 } }),
+    }
+  }
+  const fault = async (r) => { const { status, json, text } = await r; return [status, json.code ?? text] }
+  const good = async (r) => { const { status, json, text } = await r; assert.equal(status, 200, text + it.said); return json }
+  const listedOn = (r) => /name="listed" value="([^"]+)"/.exec(r.text)?.[1]
+  const yes = async (person, d) => person.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(await person.visit('/arriving/' + d.delivery)) ?? '' })
+  /** The files whose name has this in it; `all`: also what was taken away and is still kept for a time. */
+  const objects = async (project, all = false) => JSON.parse(await run(['--input-type=module', '-e', `
+    import { Objects } from './apps/api/bucket.ts'
+    console.log(JSON.stringify((await new Objects(${JSON.stringify(db.s3)}).versions()).filter((v) => ${all} || (v.here && !v.mark)).map((v) => v.name).filter((n) => n.includes('${project}'))))`]))
+  const projectOf = async (d) => (await rows('select project from people.deliveries where id=$1', d.delivery))[0].project
+  const everything = async (d, it) => { for (const [h, b] of it.files) await good(door(d).file(h, b)) }
+
+  // ---- Who is offered it: a program that may edit, in an account with Premium, with every project.
+  const claude = await agent(an), few = await agent(binh, OTHER, { which: 'some', project: (await binh.send('/__studio/projects', { name: 'Của Bình' })).id })
+  assert(claude.offered.includes('receive_project') && claude.offered.includes('make_project'))
+  assert(!few.offered.includes('receive_project') && few.offered.includes('undo_changes'))
+  for (const a of [await agent(cuc), await agent(binh, CODE, { may: 'look' })]) assert(!a.offered.includes('receive_project') && !a.offered.includes('undo_changes'))
+  assert.match((await claude.receive({})).refused, /Give either "name"/)
+  assert.match((await claude.receive({ delivery: randomUUID() })).refused, /no project was made[\s\S]*DELIVERY_GONE/)
+
+  // ---- The way. The name is free, one is under way at a time, and the ticket is kept nowhere.
+  const forest = (await an.send('/__studio/projects', { name: 'Rừng' })).id
+  assert.match((await claude.receive({ name: ' rừng ' })).refused, /NAME_TAKEN/)
+  const old = await claude.done({ name: 'Bến cảng' }), d = await claude.done({ name: 'Bến cảng' }) // it lost the first ticket
+  assert.deepEqual([d.state, d.name, d.account, d.page, /send_project/.test(d.next)], ['open', 'Bến cảng', 'An', `${SITE}/arriving/${d.delivery}`, true])
+  assert.equal((await good(door(old).how())).state, 'ended')
+  assert.deepEqual(await fault(door(old).list(packed('x', []).list)), [409, 'DELIVERY_OVER'])
+  assert(!JSON.stringify(await rows('select * from people.deliveries')).includes(d.ticket.slice(5)))
+  assert.match((await claude.done({ delivery: d.delivery })).next, /if it is lost, the program that opened this delivery opens a new one/)
+  const second = await agent(an, OTHER)
+  assert.match((await second.receive({ name: 'Khác' })).refused, /DELIVERY_OPEN/)
+
+  // The ticket opens this delivery and nothing else, and nothing else opens the delivery.
+  const { ticket } = d, binhs = await agent(binh), his = await binhs.done({ name: 'Bến cảng' }) // his own may have the name
+  const key = /<code>(aaas_[\w-]{43})<\/code>/.exec((await an.form('/programs', { do: 'make', name: 'Thử', days: '30', which: 'all', may: 'edit' })).text)[1]
+  for (const other of ['', 'x', key, claude.token, his.ticket, old.ticket]) assert.deepEqual(await fault(door(d, other).how()), [401, 'TICKET_REFUSED'])
+  assert.deepEqual(await fault(an.ask('/api/v1/deliveries/' + d.delivery)), [401, 'TICKET_REFUSED'])
+  assert.deepEqual(await fault(door({ delivery: randomUUID(), ticket }).how()), [401, 'TICKET_REFUSED'])
+  for (const path of ['/api/v1', '/mcp', '/__studio/projects', '/api/v1/deliveries', `/api/v1/deliveries/${d.delivery}/list`]) assert.equal((await ask(port, path, { method: path === '/mcp' ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + ticket } })).status, 401, path)
+  const first = await good(door(d).how())
+  assert.deepEqual([first.state, first.account, first.missing], ['open', { id: id.an, name: 'An', email: 'a…@example.com' }, undefined])
+
+  // The list. Whatever is wrong with it is said before a file comes.
+  const shared = { scope: 'redistributable', author: 'Lan <i>', source: '', licence: 'CC BY' }
+  const sword = glb('Kiếm'), pack = packed('Harbour', [['Kiếm <b>', sword], ['Áo choàng', glb('Áo', 300_000), shared], ['Kiếm đôi', sword]]), { list } = pack
+  assert.match((await an.visit('/arriving/' + d.delivery)).text, /Đưa Bến cảng lên đây\?[\s\S]*sắp gửi danh sách/)
+  assert.deepEqual(await fault(door(d).list(list, { 'Content-Type': 'text/plain' })), [415, 'BAD_TYPE'])
+  assert.deepEqual(await fault(door(d).list('{')), [422, 'BAD_INPUT'])
+  assert.deepEqual(await fault(door(d).list('x'.repeat(1_000_001))), [413, 'BODY_LIMIT'])
+  assert.deepEqual(await fault(door(d).list({ ...list, project: 'studio-demo' })), [422, 'BAD_INPUT'])
+  assert.deepEqual(await fault(door(d).list({ ...list, format: 2 })), [422, 'DELIVERY_NEWER'])
+  // As far as the rows know, the account is nearly full.
+  const inHers = (q) => sql.query(`begin; set local app.tenant='${id.an}'; ${q}; commit`), NONE = '0'.repeat(64)
+  const inTenant = async (q) => (await inHers(q)).findLast((r) => r.command === 'SELECT').rows
+  const fill = (project, bytes) => inHers(`insert into blobs(project,hash,bytes) values('${project}','${NONE}',${bytes})`), empty = () => inHers(`delete from blobs where hash='${NONE}'`)
+  const big = { ...list, models: Array.from({ length: 100 }, (_, i) => ({ ...list.models[0], id: 'local-' + randomUUID(), hash: sha('big ' + i), bytes: 89e6 })) }
+  await fill(forest, PLANS.premium.storage - 5e9)
+  assert.deepEqual(await fault(door(d).list(big)), [409, 'PLAN_STORAGE'])
+  await empty()
+  // As many projects as the plan allows: said when it is opened, and again when the last place went in between.
+  const projects = (n) => inHers(n ? `insert into projects(id,created) select 'local-000000'||i||'-0000-4000-8000-000000000000',0 from generate_series(10,${9 + n}) i; insert into editor_projects(project,name) select id,id from projects where id like 'local-000000%'` : `delete from editor_projects where project like 'local-000000%'; delete from projects where id like 'local-000000%'`)
+  await projects(PLANS.premium.projects - 1)
+  assert.deepEqual(await fault(door(d).list(list)), [409, 'PLAN_PROJECTS'])
+  assert.match((await claude.receive({ name: 'Nữa' })).refused, /PLAN_PROJECTS/)
+  await projects(0)
+  assert.deepEqual(await fault(door(d).finish()), [409, 'DELIVERY_WAITS'])
+  const [h] = pack.files.keys(), one = pack.files.get(h)
+  assert.deepEqual(await fault(door(d).file(h, one)), [409, 'DELIVERY_WAITS'])
+  const listed = await good(door(d).list(list))
+  assert.deepEqual([listed.state, listed.missing], ['listed', undefined])
+  assert.deepEqual(await fault(door(d).file(h, one)), [409, 'DELIVERY_WAITS']) // the list alone is no yes
+  const waits = await claude.done({ delivery: d.delivery })
+  assert.deepEqual([waits.state, waits.ticket, /Nobody can do it for them/.test(waits.next)], ['listed', undefined, true])
+
+  // ---- The yes. The person reads what comes, and what a program wrote is only text.
+  const shown = await an.visit('/arriving/' + d.delivery)
+  assert.match(shown.text, /Claude Code[\s\S]*claude\.example[\s\S]*Kiếm &#60;b&#62;[\s\S]*Chỉ dùng ở đây[\s\S]*Áo choàng[\s\S]*Được chia sẻ, <bdi>Lan &#60;i&#62;<\/bdi>, <bdi>CC BY<\/bdi>[\s\S]*Harbour[\s\S]*Chỉ đồng ý nếu chính bạn/)
+  assert(!shown.text.includes('<b>') && !shown.text.includes(ticket))
+  assert.match((await an.visit('/programs')).text, new RegExp(`Đang được đưa lên[\\s\\S]*Bến cảng[\\s\\S]*/arriving/${d.delivery}`))
+  for (const r of [await binh.visit('/arriving/' + d.delivery), await an.visit('/arriving/' + randomUUID()), await an.visit('/arriving/x')]) assert.deepEqual([r.status, /Bến cảng|Kiếm/.test(r.text)], [404, false])
+  assert.equal((await browser().visit('/arriving/' + d.delivery)).headers.location, '/sign-in?to=' + encodeURIComponent('/arriving/' + d.delivery))
+  assert.equal((await binh.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(shown) })).status, 404)
+  assert.equal((await an.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(shown) }, { Origin: 'https://evil.example' })).status, 403)
+  // Only her browser says yes: not the ticket, not a program's token, not a key, not nobody.
+  for (const other of [ticket, claude.token, key, ''])
+    assert.equal((await ask(port, '/arriving/' + d.delivery, { method: 'POST', headers: { Origin: SITE, 'Content-Type': 'application/x-www-form-urlencoded', ...(other && { Authorization: 'Bearer ' + other }) }, body: new URLSearchParams({ do: 'yes', listed: listedOn(shown) }).toString() })).status, 401)
+  const hours = async (x = d) => Math.round((await rows('select extract(epoch from until-now())/360 h from people.deliveries where id=$1', x.delivery))[0].h) / 10
+  const state = async (x = d) => (await rows('select state from people.deliveries where id=$1', x.delivery))[0].state
+  // Another list comes while she reads: her yes was to the first one.
+  assert.equal(await state(), 'listed')
+  await sql.query("update people.deliveries set until=now()+interval '5 minutes' where id=$1", [d.delivery])
+  await good(door(d).list({ ...list, name: 'Another' }))
+  assert.equal(await hours(), 1)
+  const stale = await an.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(shown) })
+  assert.deepEqual([stale.status, /Danh sách đã đổi/.test(stale.text), await state()], [400, true, 'listed'])
+  await sql.query("update people.deliveries set made_at=now()-interval '23 hours 30 minutes' where id=$1", [d.delivery])
+  await good(door(d).list(list))
+  assert.equal(await hours(), 0.5) // a day at most, however often another list comes
+  assert.deepEqual([(await yes(an, d)).status, await state(), await hours()], [303, 'agreed', 24])
+  assert.match((await claude.receive({ name: 'Bến khác' })).refused, /DELIVERY_OPEN/) // nor does the program itself end what she said yes to
+  assert.equal(await state(), 'agreed')
+  assert.deepEqual(await fault(door(d).list({ ...list, name: 'Another' })), [409, 'DELIVERY_AGREED'])
+  const agreed = await good(door(d).list(list)) // the same one again: the answer was lost
+  assert.deepEqual([agreed.state, new Set(agreed.missing)], ['agreed', new Set(pack.files.keys())])
+
+  // ---- The files. Only what was said, whole, once.
+  const bent = Buffer.from(sword); bent[bent.length - 2] ^= 1
+  const s = sha(sword)
+  assert.deepEqual(await fault(door(d).finish()), [409, 'DELIVERY_FILES'])
+  assert.deepEqual(await fault(door(d).file(s, bent)), [422, 'DELIVERY_FILE'])
+  assert.deepEqual(await fault(door(d).file(s, Buffer.concat([sword, sword]))), [422, 'DELIVERY_FILE'])
+  assert.deepEqual(await fault(door(d).file(sha('other'), sword)), [404, 'DELIVERY_UNLISTED'])
+  assert.deepEqual(await fault(door(d).go('/files/' + s, { method: 'POST', headers: { 'Transfer-Encoding': 'chunked' }, body: sword })), [413, 'BODY_LIMIT'])
+  assert.deepEqual(await fault(door(d).file(s, sword, { 'Content-Encoding': 'gzip' })), [413, 'BODY_LIMIT'])
+  assert.deepEqual(await fault(door(d).go('/files/' + s)), [405, 'BAD_METHOD'])
+  await new Promise((over) => { // the lines are cut half way
+    const req = http.request({ host: '127.0.0.1', port, path: `/api/v1/deliveries/${d.delivery}/files/${s}`, method: 'POST', headers: { Host: 'studio.test', Authorization: 'Bearer ' + ticket, 'Content-Length': sword.length } })
+    req.on('error', over).on('close', over)
+    req.write(sword.subarray(0, 40), () => setTimeout(() => req.destroy(), 100))
+  })
+  assert.deepEqual(await objects(await projectOf(d)), [])
+  const after1 = await good(door(d).file(s, sword)), after2 = await good(door(d).file(s, sword))
+  assert.deepEqual([after1.missing.length, after2.missing], [2, after1.missing])
+  assert.equal((await claude.done({ delivery: d.delivery })).missing, 2)
+  assert.match((await an.visit('/arriving/' + d.delivery)).text, /Còn 2 tệp chưa tới/)
+  assert.equal((await an.get('/__studio/projects')).json.some((p) => p.name === 'Bến cảng'), false) // nothing half there
+  await everything(d, pack)
+  assert.deepEqual((await good(door(d).how())).missing, [])
+  assert.match((await an.visit('/arriving/' + d.delivery)).text, /mọi tệp đã tới[\s\S]*một bước hoàn tất/)
+
+  // ---- It is put in place once, also when that is asked twice at the same time and again.
+  const ends = await Promise.all(Array.from({ length: 6 }, () => good(door(d).finish()))), again = await good(door(d).finish())
+  assert.equal(again.state, 'done')
+  for (const e of ends) assert.deepEqual(e, again)
+  const p = again.project, stored = (await an.get(`/__studio/projects/${p}/editor`)).json
+  assert.equal(again.open, `${SITE}/studio?project=${p}`)
+  assert.deepEqual([stored.revision, stored.state.note, stored.state.cues, stored.state.view, stored.state.models.map((m) => [m.id, m.label, m.rev])], [again.revision, 'Ghi chú của Harbour', { parry: 0.4 }, '', list.models.map((m) => [m.id, m.label, 1])])
+  const file = await an.get(`/__studio/projects/${p}/models/${list.models[1].id}?rev=1`)
+  assert.deepEqual([file.status, sha(file.bytes)], [200, list.models[1].hash])
+  assert.deepEqual((await an.get('/__studio/projects')).json.filter((x) => x.name === 'Bến cảng').map((x) => x.id), [p])
+  assert.equal((await good(door(d).file(s, sword))).state, 'done') // late, and nothing happens
+  const here = await claude.done({ delivery: d.delivery })
+  assert.deepEqual([here.state, here.project, here.open], ['done', p, again.open])
+  assert.match((await an.visit('/arriving/' + d.delivery)).text, /Bến cảng đã ở đây[\s\S]*Mở dự án/)
+  // As every new project it is closed to agents, and its history says who brought it.
+  assert.deepEqual(await fault(ask(port, `/api/v1/projects/${p}/changes`, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'Idempotency-Key': 'k-1' }, body: JSON.stringify({ changes: [{ change: 'note', text: 'x' }] }) })), [403, 'AGENTS_LOOK_ONLY'])
+  const history = (await ask(port, `/api/v1/projects/${p}/history`, { headers: { Authorization: 'Bearer ' + key } })).json
+  assert.deepEqual(history.revisions.map((r) => [r.by, r.action]), [['Claude Code', 'deliver']])
+  assert.deepEqual(await inTenant(`select scope from rights where project='${p}' and asset like 'local-%' order by scope`), [{ scope: 'private' }, { scope: 'private' }, { scope: 'redistributable' }])
+  assert.match((await claude.receive({ name: 'Bến cảng' })).refused, /NAME_TAKEN/)
+
+  // ---- What ends it: the person, the program's rights, Premium, the time.
+  const small = packed('Nhỏ', [['Khiên', glb('Khiên')]])
+  const upTo = async (state, a = claude, person = an) => {
+    const d = await a.done({ name: 'Thử ' + randomUUID().slice(0, 8) })
+    if (state !== 'open') await good(door(d).list(small.list))
+    if (state === 'agreed') assert.equal((await yes(person, d)).status, 303)
+    return d
+  }
+  const stopped = await upTo('agreed'), [first1, last] = small.files
+  await good(door(stopped).file(...first1))
+  await an.form('/arriving/' + stopped.delivery, { do: 'stop' })
+  assert.deepEqual([await fault(door(stopped).file(...last)), await fault(door(stopped).finish()), await fault(door(stopped).list(small.list))], Array(3).fill([409, 'DELIVERY_OVER']))
+  assert.match((await an.visit('/arriving/' + stopped.delivery)).text, /đã kết thúc/)
+  assert.equal((await claude.done({ delivery: stopped.delivery })).state, 'ended')
+  assert.deepEqual(await rows('select list from people.deliveries where id=$1', stopped.delivery), [{ list: null }])
+
+  // The same while the project is being put in place: the account's store is held, the call waits for it, and what allowed it
+  // goes in between.
+  const late = async (d, change) => {
+    const held = await sql.connect()
+    try {
+      await held.query('begin')
+      await held.query('select pg_advisory_xact_lock(hashtextextended($1,0))', [id.an])
+      const end = fault(door(d).finish())
+      for (let i = 0; i < 100 && !(await rows("select 1 from pg_locks where locktype='advisory' and not granted")).length; i++) await new Promise((r) => setTimeout(r, 50))
+      await change()
+      await held.query('commit')
+      return await end
+    } finally {
+      held.release()
+    }
+  }
+  const set = (what) => sql.query(`update people.consents set ${what} where user_id=$1 and client_id=$2`, [id.an, CODE])
+  for (const [change, back, says] of [
+    [(d) => an.form('/arriving/' + d.delivery, { do: 'stop' }), undefined, [409, 'DELIVERY_OVER']],
+    [() => set('edits=false'), () => set('edits=true'), [403, 'PROGRAM_LOOKS']],
+    [() => set(`projects='{${forest}}'`), () => set('projects=null'), [403, 'ALL_PROJECTS']],
+    [() => sql.query("update people.grants set ends=now()-interval '20 days', starts=now()-interval '40 days' where account=$1", [id.an]), () => premium('an'), [403, 'PLAN_EDITS']],
+    [(d) => sql.query("update people.deliveries set until=now()-interval '1 second' where id=$1", [d.delivery]), undefined, [409, 'DELIVERY_OVER']],
+    [() => sql.query('update people.accounts set blocked_at=now() where id=$1', [id.an]), () => sql.query('update people.accounts set blocked_at=null where id=$1', [id.an]), [409, 'DELIVERY_OVER']],
+  ]) {
+    const d = await upTo('agreed')
+    await everything(d, small)
+    assert.deepEqual(await late(d, () => change(d)), says)
+    await back?.()
+    assert.deepEqual(await inTenant(`select id from projects where id='${await projectOf(d)}'`), [])
+    await an.form('/arriving/' + d.delivery, { do: 'stop' })
+  }
+
+  const cut = await upTo('agreed')
+  await everything(cut, small)
+  const let_ = (may) => an.form('/programs', { do: 'let-program', client: CODE, may })
+  await let_('look')
+  assert.deepEqual(await fault(door(cut).finish()), [403, 'PROGRAM_LOOKS'])
+  await let_('edit')
+  await sql.query("update people.grants set ends=now()-interval '20 days', starts=now()-interval '40 days' where account=$1", [id.an])
+  assert.deepEqual(await fault(door(cut).finish()), [403, 'PLAN_EDITS'])
+  await premium('an')
+  await sql.query("update people.deliveries set until=now()-interval '1 second' where id=$1", [cut.delivery])
+  assert.deepEqual(await fault(door(cut).finish()), [401, 'TICKET_REFUSED'])
+  assert.equal((await claude.done({ delivery: cut.delivery })).state, 'ended')
+  const gone = await upTo('agreed')
+  await everything(gone, small)
+  await an.form('/programs', { do: 'disconnect', client: CODE })
+  assert.deepEqual(await fault(door(gone).finish()), [401, 'TICKET_REFUSED'])
+  await sql.query('update people.accounts set blocked_at=now() where id=$1', [id.binh])
+  assert.deepEqual(await fault(door(his).how()), [401, 'TICKET_REFUSED'])
+  await sql.query('update people.accounts set blocked_at=null where id=$1', [id.binh])
+  // The account is full by the time the files are here: it says so, stays agreed, and goes on when there is room.
+  const claude2 = await agent(an), full = await upTo('agreed', claude2)
+  await everything(full, small)
+  await fill(p, PLANS.premium.storage * 2)
+  assert.deepEqual([await fault(door(full).finish()), await state(full)], [[409, 'PLAN_STORAGE'], 'agreed'])
+  await empty()
+  // And by then she has made a project of that name herself: this one gets a number, and every answer says so.
+  const { name } = await claude2.done({ delivery: full.delivery })
+  await an.send('/__studio/projects', { name })
+  const numbered = await good(door(full).finish())
+  assert.deepEqual([numbered.state, numbered.name, (await claude2.done({ delivery: full.delivery })).name], ['done', name + ' 2', name + ' 2'])
+  assert.equal((await an.get('/__studio/projects')).json.find((x) => x.id === numbered.project).name, name + ' 2')
+  // What a program calls itself is cleaned before anybody else reads it.
+  await binh.form('/arriving/' + his.delivery, { do: 'stop' })
+  const long = await (await agent(binh, LONG)).done({ name: 'Tên dài' })
+  assert.match((await rows('select program from people.deliveries where id=$1', long.delivery))[0].program, /^Long  Note: x{68}$/)
+
+  // ---- The night: every version of what came to nothing goes, after an hour in which something could still be on its way.
+  const left = { stopped: await projectOf(stopped), cut: await projectOf(cut), gone: await projectOf(gone) }
+  /** One night of the server; the number of deliveries it took away. */
+  const night = async () => {
+    const said = () => [...it.said.matchAll(/tidied: .*?(\d+) deliveries that came to nothing/g)], before = said().length
+    writeFileSync(flag, '')
+    for (let i = 0; i < 300 && said().length === before; i++) await new Promise((r) => setTimeout(r, 100))
+    assert.equal(said().length, before + 1, it.said)
+    assert(!existsSync(flag))
+    return Number(said().at(-1)[1])
+  }
+  assert.equal(await night(), 0)
+  for (const project of Object.values(left)) assert((await objects(project)).length)
+  const kept = (await objects(p)).sort()
+  await sql.query("update people.deliveries set until=now()-interval '61 minutes' where account=$1", [id.an]) // the done ones too
+  await sql.query("update people.deliveries set done_at=now()-interval '31 days' where id=$1", [d.delivery])
+  const nothing = (await rows("select id from people.deliveries where state<>'done' and account=$1", id.an)).length
+  assert.equal(await night(), nothing) // nothing of Bình's
+  // They are gone as every deleted file is: the file store keeps them for its 30 days, should the database be brought back.
+  for (const project of Object.values(left)) assert.deepEqual([await objects(project), (await objects(project, true)).length > 0], [[], true])
+  assert.equal((await rows('select 1 from people.deliveries where account=$1', id.binh)).length > 0, true)
+  assert.deepEqual((await objects(p)).sort(), kept)
+  assert.deepEqual(await rows('select id from people.deliveries where state<>\'done\' and account=$1', id.an), [])
+  assert.deepEqual((await rows('select list is null gone from people.deliveries where account=$1 order by made_at', id.an)).map((r) => r.gone), [true, false])
+  assert.equal((await an.get(`/__studio/projects/${p}/editor`)).json.state.models.length, 3)
+
+  // ---- The pages.
+  await inChrome({ site: SITE, at, google: 'an', pictures: process.argv[2], to: () => port }, async ({ page, context, look }) => {
+    await context.addCookies(cookiesOf(an, SITE))
+    const d = await claude2.done({ name: 'Bến cảng <b> thứ hai, với một cái tên dài hơn' }), to = `${SITE}/arriving/${d.delivery}`
+    await page.goto(to), await look('arriving-open')
+    await good(door(d).list(list))
+    await page.goto(`${SITE}/programs`), await look('arriving-programs')
+    await page.goto(to), await look('arriving-listed')
+    await page.click('button[value="yes"]')
+    await page.getByText('4 tệp').or(page.getByText('3 tệp')).first().waitFor()
+    await look('arriving-agreed')
+    await everything(d, pack)
+    await good(door(d).finish())
+    await page.goto(to), await look('arriving-done')
+    const over = await claude2.done({ name: 'Không' })
+    await good(door(over).list(small.list))
+    await page.goto(`${SITE}/arriving/${over.delivery}`)
+    await page.click('button[value="stop"]')
+    await page.getByRole('heading', { name: 'đã kết thúc' }).waitFor()
+    await look('arriving-ended')
+  })
+
+  // ---- What the account takes along, and what is left of it: nothing.
+  const tar = (await an.ask('/account/export')).bytes.toString()
+  assert(/"arrived": \[[\s\S]*"Bến cảng"/.test(tar) && !tar.includes(ticket))
+  // She deletes it while a file is on its way: it comes to its end when she is gone, and goes with the second look.
+  const slow = await upTo('agreed', claude2), [, shield] = small.files, [shieldHash, shieldBytes] = shield
+  const sending = http.request({ host: '127.0.0.1', port, path: `/api/v1/deliveries/${slow.delivery}/files/${shieldHash}`, method: 'POST', headers: { Host: 'studio.test', Authorization: 'Bearer ' + slow.ticket, 'Content-Length': shieldBytes.length } })
+  const answered = new Promise((done, no) => sending.on('error', no).on('response', (r) => (r.resume(), done(r.statusCode))))
+  await new Promise((r) => sending.write(shieldBytes.subarray(0, 40), r))
+  await new Promise((r) => setTimeout(r, 300))
+  await an.form('/account', { do: 'delete', confirm: PEOPLE.an.email })
+  for (let i = 0; i < 100 && (await rows('select 1 from people.accounts where id=$1', id.an)).length; i++) await new Promise((r) => setTimeout(r, 100))
+  assert.deepEqual([await rows('select 1 from people.accounts where id=$1', id.an), await rows('select 1 from people.deliveries where account=$1', id.an)], [[], []])
+  sending.end(shieldBytes.subarray(40))
+  assert.equal(await answered, 401)
+  for (let i = 0; i < 20 && (await objects(id.an, true)).length; i++) await new Promise((r) => setTimeout(r, 500))
+  assert.deepEqual(await objects(id.an, true), [])
+  assert(!new RegExp([ticket, his.ticket, 'aaat_'].join('|')).test(it.said), 'a ticket in the log')
+  assert(!/studio-host: |aaa-studio: /.test(it.said.replace(/studio-host: (?:Studio for|health on|an account was deleted|tidied).*/g, '')), it.said)
+  await sql.end()
+  it.child.kill('SIGTERM')
+  assert.equal(await it.ended, STOPPED, it.said)
+  console.log('hosted-deliveries ok: a project of three models came with a ticket and the person\'s yes, once and whole; nothing without the yes, and nothing left of what came to nothing')
+} finally {
+  killAll()
+  db.stop()
+}
+process.exit()

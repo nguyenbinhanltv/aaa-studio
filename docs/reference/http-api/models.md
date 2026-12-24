@@ -14,7 +14,7 @@ Takes the file of a model, as it is. The save that follows puts it in the projec
 - An agent: never
 - Send A GLB or VRM file with everything inside it.
 - Get `{ hash: sha256, bytes: integer }`
-- Refused with `EXTERNAL_URI`, `INVALID_GLB`
+- Refused with `JSON_LIMIT`, `EXTERNAL_URI`, `INVALID_GLB`
 
 ```http
 POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/models

@@ -192,7 +192,7 @@ async function modelFile(s: Tx, project: string, item: z.infer<typeof model>) {
 /** What writes a project's documents and models in a transaction of keeping(); each answers with the new revision's number. */
 function writes(t: Tx, keep: Keep, project: string, contract: string) {
   /** The document's next revision, or a version of a model. */
-  const put = (asset: string, base: number, name: string, data: Buffer, r?: Rights, metadata: Record<string, unknown> = {}) =>
+  const put = (asset: string, base: number, name: string, file: Buffer | { hash: string; bytes: number }, r?: Rights, metadata: Record<string, unknown> = {}) =>
     addRevision(t, keep, project, asset, contract, sealed(
       {
         base,
@@ -201,7 +201,7 @@ function writes(t: Tx, keep: Keep, project: string, contract: string) {
         proof: r ? proofOf(r) : 'Local workspace only',
         metadata: { editor: true, base, ...(r && { rights: { author: r.author, source: r.source, licence: r.licence } }), ...metadata },
       },
-      [{ name, data }],
+      [Buffer.isBuffer(file) ? { name, data: file } : { name, ...file }],
     ))
   const putDocument = (base: number, state: Doc, metadata: Record<string, unknown>) => {
     const doc = toStored({ ...state, extensions: parts(state.extensions) })
@@ -209,6 +209,18 @@ function writes(t: Tx, keep: Keep, project: string, contract: string) {
     return put(STATE, base, 'workspace.json', Buffer.from(JSON.stringify(doc)), undefined, metadata)
   }
   return { put, putDocument }
+}
+/** A document as another Studio keeps it. One this Studio does not know the form of is refused. */
+export const readDocument = (json: unknown) => fromStored(json)
+/** The first save of a project that came whole (delivery.ts): each model under the id it had, for the document's parts name
+ *  it, at its first version here, and the document. The models' files were checked and stand in the store. */
+export async function firstSave(t: Tx, keep: Keep, project: string, contract: string, doc: Doc, files: Map<string, { hash: string; bytes: number; rights: Rights }>, metadata: Record<string, unknown>) {
+  const { put, putDocument } = writes(t, keep, project, contract), models = []
+  for (const { id, label } of doc.models) {
+    const { hash, bytes, rights } = files.get(id)!
+    models.push({ id, label, rev: await put(id, 0, 'model.glb', { hash, bytes }, rights) })
+  }
+  return putDocument(0, { ...doc, view: '', models }, metadata)
 }
 /** Its newest revision; 0 before the first save. */
 export const headOf = async (s: Tx, project: string) => Number((await s.get('select head from assets where project=? and asset=?', project, STATE))?.head ?? 0)
