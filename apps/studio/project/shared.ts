@@ -8,7 +8,8 @@ export interface SharedRow {
   of?: string
   may?: 'look' | 'edit'
 }
-const page = document.documentElement.dataset
+// The workspaces ask here too, and their rules are also tested without a page.
+const page: DOMStringMap = globalThis.document?.documentElement.dataset ?? {}
 export function markShared({ of, may }: SharedRow) {
   if (of === undefined) return
   page.shared = may
