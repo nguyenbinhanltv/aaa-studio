@@ -177,7 +177,7 @@ export interface RoomHost {
   rate(r?: number): number;
   /** A short message; `error` for a room that could not open or close cleanly, with **Thử lại** for one that could
    *  not open (apps/studio/toast.ts). */
-  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): void;
+  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): () => void;
   /** Sample the room's frames in the Lab's cost meter (apps/studio/perf.ts watch); returns the undo. */
   watch(scene: T.Scene): () => void;
   /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */

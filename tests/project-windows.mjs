@@ -645,6 +645,11 @@ try {
     await a.waitForFunction(() => window.__studio.vfx.library().placed(), null, { timeout: 30000 })
     const first = await v(a, () => window.__studio.vfx.library().placed())
     assert.deepEqual([first.clip, first.frame, first.anchor.kind], [CLIP, FRAME, 'socket'], JSON.stringify(first))
+    // The message that asks to save the project has the button that goes where it is saved, and goes with the effect.
+    const KEEP = 'Lưu dự án để giữ lại.'
+    await told(a, KEEP)
+    const asks = () => toasts(a).filter({ hasText: KEEP }).allInnerTexts()
+    assert.match((await asks()).join(), /Mở Dự án$/, 'the message asks to save the project and shows no way there')
     // Five frames later, by its field.
     const field = a.locator('#studio [data-hook="placed-frame"] input[type="number"]')
     await field.fill(String(FRAME + 5))
@@ -656,6 +661,7 @@ try {
     assert.equal(await frame(), FRAME, 'one Undo')
     await v(a, () => window.__studio.commands.run('history.undo'))
     assert.deepEqual(await v(a, () => window.__studio.vfx.placed()), [], 'undone altogether')
+    assert.deepEqual(await asks(), [], 'nothing is placed, and the message still asks to save it')
     await v(a, () => window.__studio.commands.run('history.redo'))
     assert.equal(await frame(), FRAME)
     const before = await heldAt(a, FRAME - 5), after = await heldAt(a, FRAME + 5)
@@ -685,6 +691,11 @@ try {
     await v(b, () => window.__studio.vfx.library().pick('eteru-haste-amber'))
     await b.click('#studio [data-cmd="lib.place"]')
     await b.waitForFunction(() => window.__studio.vfx.library().placed()?.id === 'eteru-haste-amber', null, { timeout: 30000 })
+    await (await told(b, KEEP)).getByRole('button', { name: 'Mở Dự án' }).click()
+    await el(b, 'save').waitFor({ timeout: 15000 })
+    await check(b, 'Hiệu ứng đặt trên nhân vật')
+    await b.keyboard.press('Escape')
+    await el(b, 'save').waitFor({ state: 'hidden', timeout: 5000 })
     await v(b, () => window.__studio.commands.run('lib.tweak', { key: 'scale', value: 1.5 }))
     await b.locator('#studio [data-hook="placed-clip"] select').selectOption('')
     await row.getByRole('button', { name: /^Gỡ / }).click()

@@ -24,6 +24,7 @@ import { drawn, type SceneEffects } from "./scene";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { projectKey } from "../project/storage";
+import { onlyLook } from "../project/shared";
 import { finds, fold } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
@@ -246,7 +247,8 @@ export interface LibraryCtx {
   roomCost(): EffectCost | null;
   /** The cost of an object in the Studio's scene. */
   cost(root: T.Object3D): EffectCost | null;
-  toast(text: string): void;
+  /** Says it, with a button or not; returns what takes the message away. */
+  toast(text: string, o?: { action?: { label: string; run(): void } }): () => void;
 }
 
 const frames = (n: number) => new Promise<void>((r) => (function go(k: number) { requestAnimationFrame(() => (k > 1 ? go(k - 1) : r())); })(n));
@@ -820,7 +822,10 @@ export function libraryPanel(ctx: LibraryCtx) {
   }
   /** Something of the project's placed effects is another: a project opened, an agent's change, an undo, another clip. */
   let own = false;
+  /** The message about the last one placed: one at a time, and gone with it (taken out, undone). */
+  let told: { id: string; close(): void } | null = null;
   function changed() {
+    if (told && !placements().has(told.id)) told.close(), (told = null);
     if (own) return;
     take(pickPlaced());
     drawProps();
@@ -876,13 +881,16 @@ export function libraryPanel(ctx: LibraryCtx) {
     // While the clip plays it starts again: in the middle of a long one nothing would show until it came round.
     ctx.begin();
     void sceneCost();
-    ctx.toast(
+    told?.close();
+    const close = ctx.toast(
       kind === "clip"
         ? t("{label} follows the move. Save the project to keep it.", { label: c.label })
         : next.frame
           ? t("{label} placed at {ANCHORS}, from frame {n}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind], n: next.frame })
           : t("{label} placed at {ANCHORS}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind] }),
+      onlyLook() ? {} : { action: { label: t("Open Project"), run: () => void commands.run("project.edit") } },
     );
+    told = { id, close };
     return p;
   }
   /** What the chosen one costs in the scene, taken once it draws: at its first frame most have nothing yet. An undo and a
