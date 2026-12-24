@@ -159,7 +159,8 @@ export function studioShell(o: {
     help = corner?.querySelector<HTMLElement>("#help");
   if (fps) {
     fps.nextSibling?.remove(); // The word after it in the page.
-    status.append(h("span", { class: "order-last tabular-nums" }, fps, " FPS"));
+    // Room for three figures: between 99 and 100 the row beside it moved 7 px, many times a minute.
+    status.append(h("span", { data: { hook: "status-fps" }, class: "order-last min-w-[7ch] text-right tabular-nums" }, fps, " FPS"));
   }
   if (corner) {
     // The page's own <aside>: here a group of the bar, not one more part of the page with no name.

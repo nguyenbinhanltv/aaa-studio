@@ -199,6 +199,14 @@ export async function shell({ open, browser, base, outDir, errors }) {
   const wait = (ms) => page.waitForTimeout(ms)
   const ui = (fn, id) => ev(([fn, id]) => window.__studio.ui[fn](id), [fn, id])
   const run = (id, args) => ev(([id, args]) => window.__studio.commands.run(id, args), [id, args])
+  // The frame rate changes every second: what stands beside it does not move for it.
+  report.fps = await ev(() => {
+    const n = document.querySelector('#studio [data-hook="status-fps"] #fps'), keys = document.querySelector('#studio [data-hook="status-keys"]'), was = n.textContent
+    const at = ['9', '60', '99', '100', '240'].map((v) => ((n.textContent = v), Math.round(keys.getBoundingClientRect().left * 10) / 10))
+    n.textContent = was
+    return { shown: keys.checkVisibility(), places: new Set(at).size }
+  })
+  assert.deepEqual(report.fps, { shown: true, places: 1 }, 'the row beside the frame rate moves with it: ' + JSON.stringify(report.fps))
   const muted = () => ev(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
   const mute = () => ev(() => {
     const b = document.getElementById('mute'), r = b.getBoundingClientRect(), pic = b.querySelector('svg')?.getBoundingClientRect()
