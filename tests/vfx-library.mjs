@@ -545,8 +545,22 @@ try {
       return { colours: p.querySelectorAll('input[type="color"]').length, numbers: [...p.querySelectorAll('[data-hook="tweak"]')].map((e) => e.dataset.setting), reset: p.querySelector('[data-cmd="lib.tweak.reset"]').checkVisibility() }
     })
     assert.deepEqual(controls, { colours: 3, numbers: ['scale', 'density', 'turbulence', 'rate', 'seed'], reset: false })
+    // At 1366 x 768, with nothing scrolled, what can be done with the effect is in sight; whose it is and what it costs comes
+    // under that. The facts stood between, and "Đặt vào cảnh" 135 px under the edge.
+    const order = await v(() => {
+      const p = document.querySelector('#studio [data-hook="card-facts"]'), box = p.closest('[role="tabpanel"]')
+      box.scrollTop = 0
+      const place = p.querySelector('[data-cmd="lib.place"]').getBoundingClientRect()
+      return { under: Math.round(place.bottom - box.getBoundingClientRect().bottom), facts: Math.round(p.querySelector('dl').getBoundingClientRect().top - place.bottom) }
+    })
+    say('details', JSON.stringify(order))
+    assert(order.under <= 0 && order.facts > 0, '"Đặt vào cảnh" is under the edge of the panel, or under the facts: ' + JSON.stringify(order))
+    // The settings whose own button back to the original can be pressed.
+    const backs = () => v(() => [...document.querySelectorAll('#studio [data-hook="tweaks"] [data-cmd="lib.tweak"]:enabled')].map((b) => b.parentElement.dataset.setting ?? 'colour ' + [...document.querySelectorAll('#studio [data-hook="tweaks"] input[type="color"]')].indexOf(b.parentElement.querySelector('input'))))
+    assert.deepEqual(await backs(), [], 'an effect as it was made offers to take a setting back')
     const first = await picture(), programs = await v(() => window.__studio.vfx.programs())
     await run('colors', '#0a7cff', 1)
+    assert.deepEqual(await backs(), ['colour 1'])
     const blue = await picture()
     assert(apart(first, blue) > 0.02, 'another main colour is the same picture')
     assert.equal(await v(() => window.__studio.vfx.programs()), programs, 'a colour links programs')
@@ -565,6 +579,7 @@ try {
     await picture()
     const slow = await v(() => ({ frames: window.__studio.vfx.active().frames, bar: Number(document.querySelector('#studio [data-ui="transport"] input[type="range"]').max) }))
     assert(Math.abs(slow.frames - 2 * frames) <= 2 && Math.abs(slow.bar - slow.frames / 60) < 0.02, 'half the speed: ' + frames + ' frames, then ' + JSON.stringify(slow))
+    assert.deepEqual(await backs(), ['colour 1', 'density', 'rate'])
     const text = JSON.parse(await v(() => window.__studio.commands.run('lib.tweak.copy')))
     assert(text.preset === 2597 && text.colors[1] === '#0a7cff' && text.density === 1.25 && text.rate === 0.5 && !('seed' in text), 'copied ' + JSON.stringify(text))
     const changed = await picture()
@@ -585,6 +600,7 @@ try {
     await show()
     await page.click('#studio [data-hook="tweaks"] [data-cmd="lib.tweak.reset"]')
     assert(apart(first, await picture()) <= 0.002, '"Về bản gốc" gives another picture')
+    assert.deepEqual(await backs(), [])
     assert.equal(await kept(), null)
     // A setting that changes nothing in an effect has no control; the measured GPU time is told, and why a heavy one stays here.
     const facts = (x) => v(async (x) => {
@@ -685,6 +701,27 @@ try {
     await wait(300)
     assert.deepEqual(await v(() => [...document.querySelector('#studio [data-hook="card-facts"] select').options].map((o) => o.value)), ['pos', 'tip', 'hilt', 'socket'], 'the places of ' + id)
     say('follow', JSON.stringify(seen))
+  }
+
+  // Where an effect goes stands at the end of long details. Placed, placed again, another chosen in the list, one taken out:
+  // the part in use stays where it was and the keyboard's place is seen. The panel went back up at each press.
+  {
+    await v(() => window.__studio.vfx.library().pick('eteru-haste-amber'))
+    await wait(500)
+    const press = async (sel, part) => {
+      const at = page.locator('#studio [data-hook="card-facts"] ' + sel).first()
+      await at.scrollIntoViewIfNeeded()
+      const top = () => v((s) => document.querySelector(s).getBoundingClientRect().top, part), was = await top()
+      await at.click()
+      await wait(1200)
+      return { moved: Math.round((await top()) - was), seen: await v(() => { const a = document.activeElement.getBoundingClientRect(), p = document.activeElement.closest('[role="tabpanel"]')?.getBoundingClientRect(); return !!p && a.top >= p.top && a.bottom <= p.bottom }) }
+    }
+    const WHERE = '#studio [role="group"][aria-label="Đặt vào cảnh"]', LIST = '#studio [data-hook="placed-list"]'
+    const steps = { place: await press('[data-cmd="lib.place"]', WHERE), again: await press('[data-cmd="lib.place"]', WHERE), other: await press('[data-hook="placed-list"] [data-cmd="lib.placed"][aria-pressed="false"]', LIST), out: await press('[data-hook="placed-list"] [data-cmd="lib.unplace"]', LIST) }
+    await v(() => window.__studio.commands.run('lib.unplace'))
+    say('placed, the panel', JSON.stringify(steps))
+    // The list ends the panel: a row less, and the end comes down by its height.
+    for (const [what, s] of Object.entries(steps)) assert(Math.abs(s.moved) <= (what === 'out' ? 40 : 2) && s.seen, `${what}: the panel moved ${s.moved} px, or the focus is out of sight: ` + JSON.stringify(s))
   }
 
   // ---- scene ----

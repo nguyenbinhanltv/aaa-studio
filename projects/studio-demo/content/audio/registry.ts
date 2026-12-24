@@ -214,7 +214,7 @@ export const SOUNDS = [
   line('hiyuki-combat', 'thunder', say('Thunder', 'Lôi'), VOICE, [use(HIYUKI, say('Lôi Giáng (Falling Thunder)', 'Lôi Giáng'), R1, 'thunder')]),
   line('hiyuki-combat', 'shadow', say('Picture', 'Ảnh'), VOICE, [use(HIYUKI, say('Ảnh Liệt (Shadow Rend)', 'Ảnh Liệt'), R1, 'shadow')]),
   line('hiyuki-combat', 'fire', say('Fire', 'Hỏa'), VOICE, [use(HIYUKI, say('Hỏa Luân (Fire Wheel)', 'Hỏa Luân'), R1, 'fire')]),
-  line('hiyuki-katana', 'sora-freeze', '凍れ。', VOICE, [use(HIYUKI, say('Iai sword, frame 128', 'Kiếm Iai, khung 128'), 'projects/studio-demo/content/characters/hiyuki-katana/sfx.ts', 'sora-freeze')]),
+  line('hiyuki-katana', 'sora-freeze', '凍れ。', VOICE, [use(HIYUKI, say('Iai sword, frame 128', 'Kiếm Iai, frame 128'), 'projects/studio-demo/content/characters/hiyuki-katana/sfx.ts', 'sora-freeze')]),
   line('hiyuki-performance', 'allure_bye', 'allure_bye', ACTING, acted('allure_bye')),
   line('hiyuki-performance', 'allure_glance', 'allure_glance', ACTING, acted('allure_glance')),
   line('hiyuki-performance', 'allure_hair', 'allure_hair', ACTING, acted('allure_hair')),

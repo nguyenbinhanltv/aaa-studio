@@ -14,7 +14,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { base, catalog } from "virtual:vfx-materials";
 import { materialSource, objectStudy, shaderStudy, REFERENCE, type MaterialEntry, type SampleModule, type Study, type View } from "../adapters/material";
 import { h } from "../../ui/dom";
-import { finds, fold } from "../../ui/find";
+import { finds, written } from "../../ui/find";
 import type { LabHost } from "../labhost";
 
 const entries = catalog as MaterialEntry[];
@@ -62,7 +62,7 @@ const FILTERS: { kind: "" | "shader" | "object"; label: string }[] = [
 /** The words a sample is found by: its name, id, family, the lab's lesson heading and category. */
 function words(a: MaterialEntry) {
   const label = lesson(a).split(" · ")[0] + " " + (a.id === "sword" ? t("sword", "search word") : a.id === "custom-fire" ? t("fire", "search word") : a.id.includes("shield") ? t("shield", "search word") : "");
-  return fold([a.name, a.id, a.sourceEffect ?? "", label, CATEGORIES[a.category ?? ""] ?? ""].join(" "));
+  return written([a.name, a.id, a.sourceEffect ?? "", label, CATEGORIES[a.category ?? ""] ?? ""].join(" "));
 }
 /** The lab's transmission backdrop for the distortion sample: an opaque pattern behind the cut. */
 function backdrop(scene: T.Scene) {

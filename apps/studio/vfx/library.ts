@@ -24,7 +24,8 @@ import { drawn, type SceneEffects } from "./scene";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
 import { projectKey } from "../project/storage";
-import { finds, fold } from "../ui/find";
+import { onlyLook } from "../project/shared";
+import { finds, fold, written, type Written } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
 import { button, offWhy } from "../ui/button";
@@ -185,7 +186,7 @@ export function vendorRoom(): VendorRoom {
 
 type Entry = ReturnType<typeof list>[number];
 /** A card of the grid: a reference effect, or a test room of the project. `key` tells them apart ("room:<id>"). */
-type Card = { key: string; id: string; label: string; group: string; words: string[]; own: string; hay: string } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
+type Card = { key: string; id: string; label: string; group: string; words: string[]; own: Written; hay: Written } & ({ fx: Entry; cell: number } | { room: RoomInfo; cmd: string });
 /** V3: what the chips over the grid ask of an effect; one value of a kind at a time, "" for any. */
 const PLAYS = { once: t("Plays once"), on: t("Continuous") };
 const FILTERS = {
@@ -246,7 +247,8 @@ export interface LibraryCtx {
   roomCost(): EffectCost | null;
   /** The cost of an object in the Studio's scene. */
   cost(root: T.Object3D): EffectCost | null;
-  toast(text: string): void;
+  /** Says it, with a button or not; returns what takes the message away. */
+  toast(text: string, o?: { action?: { label: string; run(): void } }): () => void;
 }
 
 const frames = (n: number) => new Promise<void>((r) => (function go(k: number) { requestAnimationFrame(() => (k > 1 ? go(k - 1) : r())); })(n));
@@ -267,7 +269,7 @@ const NOTE = "m-0 text-xs text-dim";
 export function libraryPanel(ctx: LibraryCtx) {
   const cells = new Map(Object.values(THUMBS).flatMap((s) => s.effects.map((t) => [t.id, t.cell])));
   const effects: Card[] = ctx.reference
-    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, words: [e.id, e.name, e.label, e.group], own: "", hay: "" }))
+    ? list().map((e) => ({ key: e.id, id: e.id, label: e.label, group: e.category, fx: e, cell: cells.get(e.id) ?? -1, words: [e.id, e.name, e.label, e.group], own: written(""), hay: written("") }))
     : [];
   const rooms: Card[] = ctx.rooms
     .filter((r) => r.ready)
@@ -279,15 +281,16 @@ export function libraryPanel(ctx: LibraryCtx) {
       room: r,
       cmd: ctx.casts.some((c) => c.id === r.id) ? "vfx.cast." + r.id : "vfx.room.open",
       words: [t("Test room"), r.id, r.title, r.range, r.topics],
-      own: "",
-      hay: "",
+      own: written(""),
+      hay: written(""),
     }));
   const cards = [...effects, ...rooms];
   /** What each card is found by: its own words, in both languages, and what they mean. */
   const index = () => {
     for (const c of cards) {
-      c.own = fold(c.words.flatMap((w) => [w, otherWords(w)]).join(" "));
-      c.hay = c.own + " " + meaningsOf(c.own);
+      const own = c.words.flatMap((w) => [w, otherWords(w)]).join(" ");
+      c.own = written(own);
+      c.hay = written(own + " " + meaningsOf(fold(own)));
     }
   };
   index();
@@ -610,15 +613,31 @@ export function libraryPanel(ctx: LibraryCtx) {
     );
   }
   const heading = (c: Card, sub: string) => h("div", { class: "flex flex-col gap-1" }, h("h3", { class: "vx-cardtitle m-0 text-lg font-semibold text-fg" }, c.label), h("p", { class: NOTE }, sub));
-  /** Draw the details again. The control in use keeps the keyboard; one that is gone hands it to what took its place. */
+  /** The card whose details were drawn last. */
+  let drawnFor: Card | null = null;
+  /** Draw the details again. The control in use keeps the keyboard; one that is gone hands it to what took its place. The
+   *  part in use stays where it is on the screen: drawn anew, the details are shorter for a moment, and the panel went up. */
   function drawProps() {
     const at = document.activeElement as HTMLElement | null,
-      inside = !!at && props.contains(at);
+      inside = !!at && props.contains(at),
+      panel = props.closest<HTMLElement>('[role="tabpanel"]'),
+      top = inside || drawnFor === picked ? (panel?.scrollTop ?? 0) : 0,
+      name = inside && at.closest('[role="group"]')?.getAttribute("aria-label"),
+      part = () => (name ? props.querySelector(`[role="group"][aria-label="${CSS.escape(name)}"]`)?.getBoundingClientRect().top : undefined),
+      was = part();
     draw();
+    drawnFor = picked;
+    if (panel) {
+      panel.scrollTop = top;
+      const now = part();
+      if (was !== undefined && now !== undefined) panel.scrollTop += now - was;
+    }
     if (!inside || document.activeElement === at) return;
     const { cmd, args } = at.dataset,
       same = cmd && [...props.querySelectorAll<HTMLElement>(`[data-cmd="${cmd}"]`)].find((b) => b.dataset.args === args);
-    (props.contains(at) ? at : same || props.querySelector<HTMLElement>('[data-cmd="lib.unplace"], [data-cmd="lib.place"]'))?.focus({ preventScroll: true });
+    const to = props.contains(at) ? at : same || props.querySelector<HTMLElement>('[data-cmd="lib.unplace"], [data-cmd="lib.place"]');
+    to?.focus({ preventScroll: true });
+    to?.scrollIntoView({ block: "nearest" });
   }
   function draw() {
     const c = picked;
@@ -665,7 +684,6 @@ export function libraryPanel(ctx: LibraryCtx) {
         ),
       !viewing && h("div", null, button({ variant: "default", cmd: "lib.room", args: c.id }, t("Try it on the stage"))),
       !!e.colors && (adjusts ? tweaks.root : h("p", { class: NOTE }, t("Try it on the stage to change its colours, size and density."))),
-      dl,
     ];
     tweaks.show(adjusts ? e : null);
     // "Đặt vào cảnh" exists only for the effects that passed tests/vfx-vendor-all.mjs in the Studio's scene.
@@ -700,7 +718,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     } else if (heavy(c.fx)) kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: even its lightest version takes more of the GPU than a fight leaves for one effect.")));
     else kids.push(h("p", { class: NOTE }, t("It can only be tried alone on the stage: this effect has not passed the test in the Studio's scene (tools/studio/vfx-scene-ok.json).")));
     kids.push(h("div", null, button({ variant: "outline", size: "sm", cmd: "agent.ask", args: p ? { placed: chosen } : { effect: c.id }, attrs: { title: p ? t("Ask an agent to change this placed effect") : t("Ask an agent about this effect, or to place it") } }, t("Ask an agent"))));
-    kids.push(placedList() ?? false);
+    // What it is made of and whose it is comes last: over the part above, it sent "Đặt vào cảnh" out of sight at 768 px.
+    kids.push(placedList() ?? false, h("div", { class: "flex flex-col gap-1" }, h("h4", { class: HEAD }, t("Details")), dl));
     props.replaceChildren(...kids.filter((k): k is Node => !!k));
   }
 
@@ -805,7 +824,10 @@ export function libraryPanel(ctx: LibraryCtx) {
   }
   /** Something of the project's placed effects is another: a project opened, an agent's change, an undo, another clip. */
   let own = false;
+  /** The message about the last one placed: one at a time, and gone with it (taken out, undone). */
+  let told: { id: string; close(): void } | null = null;
   function changed() {
+    if (told && !placements().has(told.id)) told.close(), (told = null);
     if (own) return;
     take(pickPlaced());
     drawProps();
@@ -861,13 +883,16 @@ export function libraryPanel(ctx: LibraryCtx) {
     // While the clip plays it starts again: in the middle of a long one nothing would show until it came round.
     ctx.begin();
     void sceneCost();
-    ctx.toast(
+    told?.close();
+    const close = ctx.toast(
       kind === "clip"
         ? t("{label} follows the move. Save the project to keep it.", { label: c.label })
         : next.frame
           ? t("{label} placed at {ANCHORS}, from frame {n}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind], n: next.frame })
           : t("{label} placed at {ANCHORS}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind] }),
+      onlyLook() ? {} : { action: { label: t("Open Project"), run: () => void commands.run("project.edit") } },
     );
+    told = { id, close };
     return p;
   }
   /** What the chosen one costs in the scene, taken once it draws: at its first frame most have nothing yet. An undo and a

@@ -110,10 +110,10 @@ html[data-studio-bar="off"].studio-shell #field {
 /* ---- Rail: the project, the workspaces in their groups, the guide and the theme ---- */
 #studio .sh-rail,
 #studio .sh-rail .ui-tablist {
-  @apply flex h-auto w-auto flex-none flex-col items-stretch gap-1 bg-transparent p-0;
+  @apply flex h-auto w-auto flex-none flex-col items-stretch gap-(--rail-gap,4px) bg-transparent p-0;
 }
 #studio :is(.sh-rail .ui-tab, .sh-rail-row) {
-  @apply flex h-10 w-full flex-none cursor-pointer items-center justify-start gap-3 rounded-xl border border-solid border-transparent bg-transparent px-2.5 font-sans text-sm font-medium whitespace-nowrap text-dim shadow-none;
+  @apply flex h-(--rail-row,2.5rem) w-full flex-none cursor-pointer items-center justify-start gap-3 rounded-xl border border-solid border-transparent bg-transparent px-2.5 font-sans text-sm font-medium whitespace-nowrap text-dim shadow-none;
 }
 #studio :is(.sh-rail .ui-tab, .sh-rail-row) svg {
   @apply size-[18px] flex-none;
@@ -141,7 +141,7 @@ html[data-studio-bar="off"].studio-shell #field {
   @apply flex h-7 flex-none items-end px-2.5 pb-1 font-sans text-xs text-dim;
 }
 #studio .sh-rail-foot {
-  @apply mt-auto flex flex-none flex-col gap-1 pt-2;
+  @apply mt-auto flex flex-none flex-col gap-(--rail-gap,4px) pt-2;
 }
 /* Icons only: each button has its name as a tooltip, and a group is a short line. */
 #studio[data-rail="icons"] .sh-rail-label {
@@ -159,6 +159,30 @@ html[data-studio-bar="off"].studio-shell #field {
 }
 #studio[data-bp="narrow"] > [data-ui="rail"] {
   @apply px-1;
+}
+/* Lower still (a laptop at 125 %) its buttons come closer: the last ones were under the edge, and nothing said so. With
+   the words in it the names of the groups take room too. */
+@media (max-height: 600px) {
+  #studio[data-rail="labels"] {
+    --rail-row: 2rem;
+  }
+}
+@media (max-height: 540px) {
+  #studio {
+    --rail-row: 2rem;
+  }
+}
+@media (max-height: 510px) {
+  #studio[data-rail="labels"] {
+    --rail-row: 1.75rem;
+    --rail-gap: 2px;
+  }
+}
+@media (max-height: 450px) {
+  #studio {
+    --rail-row: 1.75rem;
+    --rail-gap: 2px;
+  }
 }
 
 /* ---- Browser: the item tree, then the workspace's own list ---- */

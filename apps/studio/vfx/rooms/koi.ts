@@ -12,7 +12,7 @@ import * as T from "three";
 import { catalog, markers, recordSockets, validate, type Variant } from "../../../../packages/vfx/library/koi-runtime.mjs";
 import { tide } from "../../../../packages/vfx/library/koi-stage.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
-import { finds, fold } from "../../ui/find";
+import { finds, written } from "../../ui/find";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
@@ -141,7 +141,7 @@ export function koiRoom(): LabHost {
 
       // ---- The six moments.
       const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
-      const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
+      const { note } = ctx;
       for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), t("Go to {ms} ms", { ms: int(ms) }));
       ctx.panel.append(stats);
 
@@ -150,7 +150,7 @@ export function koiRoom(): LabHost {
       ctx.text("room.find", t("Search"), "", (text) => {
         const wanted = finds(text);
         // A style, not `hidden`: the buttons' own display would win over the attribute.
-        names.forEach(({ b }, i) => (b.style.display = wanted(fold(libName(look.variants[i].name))) ? "" : "none"));
+        names.forEach(({ b }, i) => (b.style.display = wanted(written(libName(look.variants[i].name))) ? "" : "none"));
       }, t("Find a move by name"), () => names.map(({ b }) => b));
       const names = look.variants.map((p, i) => {
         const b = ctx.command("room.variant", libName(p.name), () => choose(i), t("{name}: see and edit this move", { name: libName(p.name) }));

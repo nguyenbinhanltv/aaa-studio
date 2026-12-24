@@ -56,7 +56,7 @@ const LOOK: Record<string, string> = {
   // A part of the Studio that did not open, once more
   "lib.load": "", "sfx.load": "", "dossier.load": "",
   // Looking closer
-  "rig.skeleton": "", "rig.sockets": "", "rig.gaze": "", "rig.mode": "the id of a mode", "rig.weights": "", "rig.reread": "", "rig.wire": "",
+  "rig.skeleton": "", "rig.sockets": "", "rig.gaze": "", "rig.mode": "the id of a mode", "rig.weights": "", "rig.reread": "", "rig.wire": "", "rig.face": "",
   "measure.ruler": "", "measure.live": "", "measure.dark": "", "measure.run": "",
   "motion.record": "", "motion.scanAll": "", "motion.trail": "", "shader.scan": "",
   "anim.markers.bones": ON, "anim.markers.feet": ON, "anim.markers.add": "the name of a bone", "anim.markers.remove": "the name of a bone", "anim.markers.bake": "",

@@ -7,7 +7,7 @@
 //   lazy     the workspace's chunk is not asked for before the workspace opens, and is once it does; with a base build
 //            as second argument, the gzip bytes of what `/` asks for first are compared (within 1 KB)
 //   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows each "who" of the registry,
-//            HIYUKI's cues and the moves no row names
+//            HIYUKI's cues and the moves no row names; a sound is found by its name in either language, on a page in either
 //   measure  one slot measured twice gives the same numbers (waveform, spectrum, loudness), also a cue and a take of a
 //            slot with variants; a Foley region, an extra and a cue measure to finite numbers; the main region draws them (UX12)
 //   mute     with #mute on, "Nghe" plays nothing and the page says why; with it off it plays (Chrome --mute-audio)
@@ -118,6 +118,23 @@ try {
   await page.waitForTimeout(300)
   assert(asked.some((p) => p.endsWith('/' + chunk[0])), 'opening the workspace did not ask for its chunk')
 
+  // ---- nothing chosen: with the list folded away (a window under 1280 px) the page leads to it, by the keys to its search
+  const leads = () => v(() => ({ way: !!document.querySelector('#studio [data-hook="sfx-start"] [data-cmd="ui.show"]')?.checkVisibility(), list: !!document.querySelector('#studio [data-sfx]')?.checkVisibility() }))
+  const settles = async (is, what) => {
+    let now
+    for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(50)) if (JSON.stringify((now = await leads())) === JSON.stringify(is)) return
+    assert.deepEqual(now, is, what)
+  }
+  await settles({ way: false, list: true }, 'a button to a list that is there')
+  await page.setViewportSize({ width: 1093, height: 700 })
+  await settles({ way: true, list: false }, 'no way to the list from the empty page')
+  await page.locator('#studio [data-hook="sfx-start"] [data-cmd="ui.show"]').focus()
+  await page.keyboard.press('Enter')
+  await settles({ way: false, list: true }, 'the button does not open the list')
+  await page.waitForFunction(() => document.activeElement?.dataset.hook === 'sfx-search', null, { timeout: 5000 })
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await settles({ way: false, list: true }, 'back in a wide window')
+
   // ---- list ----
   const ids = await v(() => [...new Set([...document.querySelectorAll('#studio [data-sfx]')].map((b) => b.dataset.sfx))])
   const missing = expected.filter((id) => !ids.includes(id)),
@@ -140,6 +157,31 @@ try {
   const slash = await v(() => [...document.querySelectorAll('#studio [data-sfx]')].map((b) => [b.dataset.sfx, b.closest('[data-group]').querySelector('h3').textContent]))
   const named = slash.map(([, group]) => /chém/.test(group))
   assert(named[0] && slash.some(([id]) => id === 'slot:sfx_dodge_whoosh') && named.lastIndexOf(true) < named.indexOf(false), 'search "chém": ' + slash.map((s) => s[0]).join(', '))
+  // By the words of either language, on a page in either, as in the VFX library.
+  const inBoth = async (p) => {
+    const box = p.locator('#studio [data-hook="sfx-search"]'), list = {}
+    await box.focus()
+    for (const pair of [['nhạc', 'music'], ['bước chân', 'footstep'], ['báo hiệu', 'warning'], ['kiếm', 'sword']]) {
+      const got = []
+      for (const q of pair) {
+        await box.fill(q)
+        const rows = () => p.locator('#studio [data-sfx]').evaluateAll((l) => l.map((b) => b.dataset.sfx))
+        // The list is drawn a frame later; an English page brings the Vietnamese words as its box is used.
+        for (let i = 0; i < 20; i++) if ((await p.waitForTimeout(150), (await rows()).length)) break
+        got.push(await rows())
+      }
+      list[pair.join('/')] = [got[0].length, got[1].length, got[0].filter((id) => got[1].includes(id)).length]
+    }
+    return list
+  }
+  const english = await browser.newPage({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })
+  await english.goto(demoURL(base + '?ws=sfx'))
+  await english.locator('#studio [data-sfx]').first().waitFor({ timeout: 90000 })
+  report.both = { vi: await inBoth(page), en: await inBoth(english) }
+  await english.close()
+  say('by either language', JSON.stringify(report.both))
+  for (const [lang, list] of Object.entries(report.both))
+    for (const [pair, [vi, en, shared]] of Object.entries(list)) assert(vi && en && shared >= Math.min(vi, en) * 0.8, `${pair} on a page in ${lang} finds ${vi} and ${en} sounds, ${shared} of them the same`)
   await search.fill('')
   await page.selectOption('#studio [data-hook="sfx-groupby"] select', 'who')
   await page.waitForTimeout(100)

@@ -121,11 +121,7 @@ export function tempestRoom(): LabHost {
         },
         t("Keep the camera still, stop the turning rings and leave out the distortion wave; particles and lightning still run"),
       );
-      const tip = document.createElement("em");
-      tip.className = "vx-note";
-      tip.dataset.hook = "room-note";
-      tip.textContent = t("Turn each layer on or off above. Scrub past 1,200 ms to compare the charge with the discharge.");
-      ctx.panel.append(tip);
+      ctx.note(t("Turn each layer on or off above. Scrub past 1,200 ms to compare the charge with the discharge."));
       unmount = () => {
         fx.dispose();
       };

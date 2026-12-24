@@ -212,7 +212,7 @@ export function studioQa(c: QaCtx) {
     max: 1,
     step: 0.05,
     value: tuning.shake,
-    reset: { label: t("Back to 1"), cmd: "arena.shake", args: 1 },
+    reset: { label: t("Back to 1"), cmd: "arena.shake", args: 1, changed: () => tuning.shake !== 1 },
     attrs: { data: { qa: "shake" } },
     onInput: (v) => setShake(v, true),
     onCommit: () => history.seal(),
@@ -375,7 +375,7 @@ export function studioQa(c: QaCtx) {
   commands.add(
     { id: "arena.hitstop", title: t("Turn hit-stop on a hit on or off"), group, run: (on) => setStop(typeof on === "boolean" ? on : !tuning.stop) },
     { id: "arena.shake", title: t("Camera shake on a hit: on or off, or a level from 0 to 1"), group, run: (v) => setShake(typeof v === "number" ? v : tuning.shake > 0 ? 0 : 1) },
-    { id: "qa.shot", title: t("Capture the picture as a PNG"), group, keys: ["P"], run: () => shot() },
+    { id: "qa.shot", title: t("Capture the picture as a PNG (screenshot)"), group, keys: ["P"], run: () => shot() },
     // U1.4: an exclusive job (it holds the fight step by step): off while Đo tất cả or another such job runs.
     job({ id: "qa.sequence", title: t("Capture a sequence of frames at a fixed step (240 at most)"), group, run: (n) => sequence(typeof n === "number" ? n : Number(countBox.value)) }),
     { id: "qa.export", title: t("Export a QA bundle (state, performance numbers, pictures, presets)"), group, run: () => exportBundle() },

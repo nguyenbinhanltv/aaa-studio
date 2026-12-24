@@ -622,7 +622,17 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     source = v;
     if (v) void fill(v === "mine" ? mine.clips! : loadClips(v), sourceSelect.select.selectedOptions[0].textContent!);
   }
+  /** Thêm says why the chosen bone cannot be added; turned off under the keyboard, as after a press, it hands the place to
+   *  the box where the next bone is chosen. */
+  function drawAdd() {
+    const had = addBone.matches(":focus-visible"),
+      full = marks.bones.length >= MAX_BONES;
+    offWhy(addBone, full ? t("{MAX_BONES} bones at most: remove one first", { MAX_BONES }) : marks.bones.includes(boneSelect.select.value) && t("This bone is in the list already: choose another one"));
+    if (had && addBone.disabled) boneSelect.select.focus();
+  }
+  boneSelect.select.addEventListener("change", drawAdd);
   function drawChips() {
+    drawAdd();
     refill(
       chips,
       marks.bones.map((n, i) =>
@@ -633,10 +643,9 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
           button({ variant: "ghost", size: "sm", cmd: "anim.markers.remove", args: n, label: t("Remove the trace of {n}", { n }), attrs: { class: "h-[22px] min-h-0 w-auto px-1.5" } }, "×"),
         ),
       ),
-      addBone,
+      addBone.disabled ? boneSelect.select : addBone,
     );
     chips.hidden = !marks.bones.length;
-    offWhy(addBone, marks.bones.length >= MAX_BONES && t("{MAX_BONES} bones at most: remove one first", { MAX_BONES }));
   }
   /** The item has no skeleton (the boss, a weapon, an empty stage), and is not one still coming in. */
   const bare = () => !host.bones().length && (!!host.clips().length || host.whole() || host.lost());
@@ -650,6 +659,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     noBones.hidden = !bare() || host.lost();
     bonePart.hidden = feetPart.hidden = attachPart.hidden = bare();
     boneSelect.select.replaceChildren(...names.map((n) => h("option", { value: n }, n)));
+    drawAdd();
   }
   function drawLocks() {
     pressed(feetToggle, marks.feet);

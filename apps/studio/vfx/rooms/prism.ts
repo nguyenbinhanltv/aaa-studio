@@ -229,7 +229,7 @@ export function prismRoom(): LabHost {
       });
 
       // ---- The panel. Every control is a command (labhost.ts).
-      const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
+      const { note } = ctx;
       const mark = (b: HTMLElement, on: boolean) => {
         b.classList.toggle("on", on);
         b.setAttribute("aria-pressed", String(on));

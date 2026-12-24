@@ -40,7 +40,7 @@ export function agentWindow(o: {
     frame: o.frame,
     dark: o.dark,
     item: () => ({ id: o.cast.item.id, name: o.cast.item.name }),
-    knows: (id) => !!o.cast.find(id),
+    nameOf: (id) => o.cast.find(id)?.name,
     moves: () => o.moves.of().map(({ id, name }) => ({ id, name })),
     placed: () => o.placed?.api.placed() ?? [],
     without: (id) => o.placed?.api.without(id) ?? (() => {}),

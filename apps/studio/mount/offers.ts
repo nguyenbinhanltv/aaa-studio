@@ -11,7 +11,7 @@ import { SHOTS } from "../stagekit/shots";
 import { offer, palette } from "../ui/palette";
 import { taskInfo } from "../ui/tasks";
 import { THEME_NAMES } from "../ui/theme";
-import { WORKSPACES, type WorkspaceId } from "../workspaces";
+import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Item, Shell } from "./parts";
@@ -42,13 +42,11 @@ export function paletteRows(o: {
   const choicesOf = (list: readonly (readonly [unknown, string])[]) => () => list.map(([args, label]) => ({ args, label }));
   offer("camera.shot", choicesOf(SHOTS.map((s) => [s.id, s.label] as const)));
   offer("theme.set", choicesOf(Object.entries(THEME_NAMES)));
-  offer("ws.show", choicesOf(WORKSPACES.filter((w) => has(w.id)).map((w) => [w.id, w.label] as const)));
   // Studio v3 F2: the two commands the keyboard could not reach from Ctrl+K, choosing an item and stopping a long job
   // ("Đo tất cả"), with a row per choice.
   offer("item.choose", () => ITEMS.map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
   offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
   offer("ui.show", () => o.opens.uiChoices(has));
-  offer("ui.toggle", () => o.opens.uiChoices(has));
   offer("panel.toggle", choicesOf([["browser", t("Browser")], ["inspector", t("Inspector")], ["dock", t("Bottom panel")]]));
   offer("fx.play", () => moves.of().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.loop", () => moves.of().map((f) => ({ args: f.id, label: f.name })));

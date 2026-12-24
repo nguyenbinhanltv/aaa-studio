@@ -5,7 +5,8 @@
 //            agent may look with it, change with it or not use it, and no mark is left of a command that went
 //   switch   off after every load, and nothing reaches the window then; on only by the user's press in Tài nguyên or the
 //            palette, no command an agent may run opens it; the bar says so in either theme; three windows at most; off again
-//            by the same switch, by a reload and by closing
+//            by the same switch, by a reload and by closing; the bar is lit while an agent works, in a narrow window too, where
+//            its words are for a screen reader only
 //   calls    a place, a command, a picture of the stage alone, a frame's cost; a command that changes work only once the user
 //            lets agents edit; the user's own commands refused with what to do instead; silent, without touching the mix the
 //            user set; left alone while the user writes a note
@@ -199,12 +200,41 @@ try {
     const mix = () => p.evaluate(() => localStorage.getItem('vesper_audio_mix_v1'))
     const before = await mix()
     await open(p)
+    // Lit while a call runs and for a moment after, in either theme; at 1024 px, where no words show, that is all that tells it.
+    await p.addScriptTag({ path: AXE })
+    await p.setViewportSize({ width: 1024, height: 768 })
+    const looks = () => mark(p).evaluate((e) => { const s = getComputedStyle(e); return [e.dataset.works, s.backgroundColor, s.borderColor, getComputedStyle(e.querySelector('svg')).color] })
+    for (const theme of ['light', 'dark']) {
+      await p.evaluate((t) => void (document.documentElement.dataset.theme = t), theme)
+      await p.waitForFunction(() => document.querySelector('[data-ui="agent"]').dataset.works === 'false')
+      await still(p)
+      const rest = await looks()
+      await get('state')
+      // The bar is painted a frame after the answer is sent, and stays lit for 4 s.
+      await until(`the bar is not lit in ${theme}`, async () => (await looks())[0] === 'true')
+      await still(p)
+      const works = await looks(), title = await mark(p).getAttribute('title')
+      const bad = await p.evaluate(async () => (await window.axe.run('[data-ui="agent"]', { runOnly: ['color-contrast'] })).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target}`)))
+      assert.deepEqual([rest[0], works[0], bad], ['false', 'true', []], `the bar in ${theme}`)
+      assert(works.slice(1).every((x, i) => x !== rest[i + 1]), `in ${theme} the bar looks the same at work as at rest: ` + JSON.stringify([rest, works]))
+      assert.match(title, /^Codex: /, 'pointed at, the bar says who works')
+    }
+    await p.evaluate(() => delete document.documentElement.dataset.theme)
+    await p.setViewportSize({ width: 1366, height: 768 })
     const clips = await p.evaluate(() => window.__studio.timeline.list().map(({ name, dur, fps = 30 }) => ({ name, frames: Math.round(dur * fps) })))
     const clip = clips.find((c) => c.frames > 40)
     const { answer: at } = await get('open', { item: 'hiyuki', clip: clip.name, frame: 20 })
     assert.deepEqual([at.project, at.workspace, at.item.id, at.clip.name, at.clip.frame, at.clip.frames, at.clip.playing], [P, 'animation', 'hiyuki', clip.name, 20, clip.frames, false])
     assert.match(await mark(p).textContent(), /Codex/)
     assert.equal(await p.evaluate(() => window.__studio.snapshot().clip), clip.name)
+    // The bar calls them what the lists call them: "HIYUKI · Tử Đoạn", not "hiyuki · Hiyuki_Violet"; an item that was not on
+    // the stage, once it is.
+    const says = (what) => until(`the bar does not say "${what}"`, async () => (await mark(p).locator('[data-hook="agent-words"]').textContent()) === what)
+    await get('open', { item: 'tacet', clip: 'Strike_Parry' })
+    await says('Codex: mở Tacet Construct · Strike Parry')
+    await get('open', { item: 'hiyuki', clip: 'Hiyuki_Violet' })
+    await says('Codex: mở HIYUKI · ' + (await p.evaluate(() => document.querySelector('#studio [data-clip="Hiyuki_Violet"] span').textContent)))
+    await get('open', { item: 'hiyuki', clip: clip.name, frame: 20 })
     assert.match(at.open, new RegExp(`clip=${clip.name}`))
     await refused('open', { item: 'nobody' }, /There is no item "nobody"/)
     await refused('open', { clip: 'none' }, /has no clip "none"/)

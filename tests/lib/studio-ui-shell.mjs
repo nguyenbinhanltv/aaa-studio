@@ -197,6 +197,26 @@ export async function shell({ open, browser, base, outDir, errors }) {
     await page.close()
   }
 
+  // The rail scrolls without a scrollbar, so a button under its edge is one nobody finds: each is in sight down to the 410 px
+  // a browser leaves of that screen at 150 %, with the words in the rail too, and none is under 28 px high.
+  {
+    const page = await open(1366, 768)
+    for (const words of [false, true]) {
+      if (words) await page.evaluate(() => window.__studio.commands.run('rail.labels'))
+      for (const [w, h] of [[1366, 768], [1366, 600], [1366, 560], [1366, 520], [1093, 500], [911, 410]]) {
+        await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200)
+        const rail = await page.evaluate(() => {
+          const all = [...document.querySelectorAll('#studio [data-ui="rail"] button')].filter((b) => b.checkVisibility()).map((b) => [b.dataset.ui ?? b.dataset.cmd, b.getBoundingClientRect()])
+          return { buttons: all.length, under: all.filter(([, r]) => r.bottom > innerHeight).map(([id]) => id), least: Math.round(Math.min(...all.map(([, r]) => r.height))) }
+        })
+        report.small[`rail ${w}x${h}${words ? ', words' : ''}`] = rail
+        assert(rail.buttons > WORKSPACES.length && !rail.under.length && rail.least >= 28, `${w}x${h}${words ? ' with words' : ''}: the rail ${JSON.stringify(rail)}`)
+      }
+      await page.setViewportSize({ width: 1366, height: 768 })
+    }
+    await page.close()
+  }
+
   // ---- places: the seven workspaces ----
   // On a first visit in a tall window the bottom panel is open where it holds a tool, and closed where it holds the numbers of
   // Hiệu năng or the agent's progress alone: there it is a choice of its own, which stays, and leaves the others as they are.

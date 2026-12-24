@@ -1024,8 +1024,9 @@ export function avatarWorkshop(o: {
   const none = h("p", { class: "av-muted" }, t("The agent has no job."));
   const current = h("div", { data: { hook: "request-now" }, class: "av-current", hidden: true }, h("div", { data: { hook: "request-head" }, class: "av-current-head" }, reqTitle, reqStage), reqBar.root, reqSteps, reqLine, reqNotice);
   const logList = h("ol", { class: "av-log", "aria-label": t("Log") });
+  const noLog = h("p", { class: "av-muted", data: { hook: "log-none" } }, t("Nothing yet. What you and the agent do here is listed until the page reloads."));
   o.panes.progress.replaceChildren(
-    h("div", { class: "av-progress" }, h("section", { class: "av-col", "aria-label": t("The agent's job") }, h("h3", { class: "av-pane-title" }, t("Job now")), none, current), h("section", { class: "av-col", "aria-label": t("Log") }, h("h3", { class: "av-pane-title" }, t("Log")), logList)),
+    h("div", { class: "av-progress" }, h("section", { class: "av-col", "aria-label": t("The agent's job") }, h("h3", { class: "av-pane-title" }, t("Job now")), none, current), h("section", { class: "av-col", "aria-label": t("Log") }, h("h3", { class: "av-pane-title" }, t("Log")), noLog, logList)),
   );
   effect(() => {
     const r = request();
@@ -1047,7 +1048,10 @@ export function avatarWorkshop(o: {
     });
     if (reqLine.textContent !== r.line) reqLine.textContent = r.line;
   });
-  effect(() => keyed(logList, log(), (l) => l.at + l.text, (l) => h("li", null, h("time", null, l.at), " ", l.text)));
+  effect(() => {
+    noLog.hidden = log().length > 0;
+    keyed(logList, log(), (l) => l.at + l.text, (l) => h("li", null, h("time", null, l.at), " ", l.text));
+  });
   // Round A5: step 4 Tỉ lệ.
   const proportion = proportionStep({ api, chosen, place, view, locked, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
 

@@ -65,7 +65,14 @@ export function requestWindow(o: {
       o.after.say ?? null,
       manual,
     );
-  const copyButton = button({ onClick: () => void copy(), attrs: { data: { act: "copy-request" } } }, t("Copy the request"));
+  const copyButton = button({ onClick: () => void copy(), attrs: { title: keyText(t("Copy the whole text (Ctrl+Enter)")), data: { act: "copy-request" } } }, t("Copy the request"));
+  // From the box one writes in, as a note is saved: the button is past the examples and the text.
+  before.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!copyButton.disabled) void copy();
+  });
   const kept = () => !done && !!o.own?.changed();
   let done = false,
     asking = false;

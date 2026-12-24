@@ -68,7 +68,7 @@ export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement
       // Private mode: the choice lasts this page.
     }
   }
-  commands.add({ id: "perf.hud", title: t("Show or hide the performance strip in the status bar"), group: t("Performance"), run: (on) => set(typeof on === "boolean" ? on : !open) });
+  commands.add({ id: "perf.hud", title: t("Show or hide the FPS and performance strip in the status bar"), group: t("Performance"), run: (on) => set(typeof on === "boolean" ? on : !open) });
   let saved = false;
   try {
     saved = localStorage.getItem(KEY) === "1";

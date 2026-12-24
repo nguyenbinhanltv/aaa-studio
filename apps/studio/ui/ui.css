@@ -230,7 +230,7 @@
   animation: ui-fade 150ms ease-out;
 }
 .ui-dialog {
-  @apply fixed top-1/2 left-1/2 z-[1000] grid max-w-lg gap-4 overflow-auto rounded-2xl border border-line bg-panel p-6 font-sans text-sm text-fg shadow-float outline-none;
+  @apply fixed top-1/2 left-1/2 z-[1000] flex max-w-lg flex-col gap-4 overflow-auto rounded-2xl border border-line bg-panel p-6 font-sans text-sm text-fg shadow-float outline-none;
   width: calc(100% - 2rem);
   max-height: calc(100% - 2rem);
   translate: -50% -50%;
@@ -250,6 +250,21 @@
 }
 .ui-dialog-footer {
   @apply flex flex-wrap justify-end gap-2;
+}
+/* In a window too low for it a dialog scrolls, and its buttons stay at its foot: on a laptop the one that does the work was
+   under the edge, with nothing to say so. What passes behind them fades; what has the focus stops above them. A sheet, the
+   palette and the project's panel hold their own foot. */
+.ui-dialog:not(.ui-sheet, .ui-palette, .project-editor) {
+  scroll-padding-bottom: 5rem;
+}
+.ui-dialog:not(.ui-sheet, .ui-palette, .project-editor) > .ui-dialog-footer {
+  @apply sticky z-1 -mx-6 -mb-6 bg-panel px-6 pb-6;
+  bottom: -1.5rem;
+}
+.ui-dialog:not(.ui-sheet, .ui-palette, .project-editor) > .ui-dialog-footer::before {
+  @apply pointer-events-none absolute inset-x-0 bottom-full h-4;
+  content: "";
+  background: linear-gradient(to top, var(--st-surface-1), transparent);
 }
 .ui-dialog-x {
   @apply absolute top-4 right-4 grid size-7 cursor-pointer place-items-center rounded-pill border border-transparent bg-transparent p-0 text-dim transition-colors duration-150 hover:bg-hover hover:text-fg;
