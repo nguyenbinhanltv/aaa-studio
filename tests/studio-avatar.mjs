@@ -142,7 +142,9 @@ try {
 
   // ---- webgl and memory ----
   const mem = () => v(() => ({ ...window.__studio.perf.memory(), spot: window.__studio.avatar.stage() }))
-  // Every step's content once, so programs and the stage's own buffers are made, then measured around three rounds.
+  // Every step's content once, so programs and the stage's own buffers are made, then measured around three rounds. On a
+  // busy computer a step can be left before its model came: round again until the count is the same twice. One that grows
+  // at every round never is, and grows on below.
   const c = (await byName('Nhân vật mẫu C')).id
   await run('avatar.pick', c)
   const round = async () => {
@@ -154,8 +156,13 @@ try {
     await page.waitForFunction(() => !window.__studio.avatar.stage().loading, null, { timeout: 20000 })
     await page.waitForTimeout(200)
   }
-  await round()
-  const m0 = await mem()
+  let m0 = null
+  for (let i = 0, same = false; i < 5 && !same; i++) {
+    await round()
+    const m = await mem()
+    same = m.geometries === m0?.geometries && m.textures === m0?.textures
+    m0 = m
+  }
   for (let i = 0; i < 3; i++) await round()
   const m1 = await mem()
   report.memory = { before: { geometries: m0.geometries, textures: m0.textures, spot: m0.spot }, after: { geometries: m1.geometries, textures: m1.textures, spot: m1.spot } }
