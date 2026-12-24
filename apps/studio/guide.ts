@@ -98,7 +98,17 @@ export function studioGuide(place: () => { label: string; room: boolean; capture
   const here = button({ variant: "outline", size: "sm", cmd: "guide.here" }, ""),
     whole = button({ variant: "outline", size: "sm", cmd: "guide.all" }, t("Every key"));
   const head = h("div", { class: "flex flex-wrap items-center gap-2" }, find, h("div", { class: "flex gap-1", role: "group", "aria-label": t("Keys shown") }, here, whole));
-  const none = emptyState({ say: t("No key matches. Try another name, or look for a command in the search box above the picture."), compact: true, hidden: true });
+  // What has no key is not here but in Ctrl+K: one press, or Enter in the box, takes the words there.
+  const further = () => (close(), void commands.run("palette.open", asked));
+  const noKey = document.createTextNode(""),
+    none = emptyState({ say: noKey, compact: true, hidden: true, actions: [button({ variant: "outline", size: "sm", onClick: further, attrs: { data: { act: "further" } } }, keyText(t("Look in Ctrl+K")))] });
+  none.setAttribute("role", "status");
+  find.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || none.hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    further();
+  });
   const single = h(
     "label",
     { class: "flex items-center gap-3 rounded-lg bg-inset p-3 text-sm" },
@@ -144,6 +154,7 @@ export function studioGuide(place: () => { label: string; room: boolean; capture
       s.hidden = !n;
       shown += n;
     }
+    if (!shown) noKey.data = t("No key matches “{text}”. What has no key may be a command.", { text: asked });
     none.hidden = !!shown;
     pressed(here, !asked && !everything);
     pressed(whole, !asked && everything);

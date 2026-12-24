@@ -232,7 +232,14 @@ export function palette() {
     group: t("Help"),
     keys: ["Ctrl+K"],
     scope: ["global", "text"],
-    run: () => (d ? close() : open()),
+    // With words, from a search that did not have them: they are typed already.
+    run(...[words]: unknown[]) {
+      if (typeof words !== "string") return d ? close() : open();
+      open();
+      if (!list) return;
+      list.input.value = words;
+      list.input.dispatchEvent(new Event("input"));
+    },
   });
   return {
     open,

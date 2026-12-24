@@ -3,6 +3,7 @@
 // same rows in the clip list, the item tree, the move list, Thư viện SFX, Thư viện VFX and Tài nguyên; an empty box
 // shows every row again. In each, ArrowDown goes to the first row found, Enter chooses it and Esc empties the box. A clip search that finds nothing says so and can be cleared. The clip list
 // and the move list bring the clip or move on the bar into view when another one comes on it. Words left in a box never hide what is chosen from Ctrl+K.
+// What the guide does not have is one press away in Ctrl+K, with the words typed.
 // A mark that is typed has to be there: "ẩn" finds what hides, not every row with "phần" or "toàn"; without marks all is found.
 import assert from 'node:assert/strict'
 import { finds, written } from '../../apps/studio/ui/find.ts'
@@ -59,6 +60,25 @@ export async function search({ browser, base, errors }) {
     if (await page.locator(`[data-dialog="${dialog}"]`).isVisible()) await page.keyboard.press('Escape') // the first Esc empties the box
     await page.locator(`[data-dialog="${dialog}"]`).waitFor({ state: 'hidden', timeout: 5000 })
   }
+  // What the guide has no key for: it says so, and Enter in its box, or its button, takes the words to Ctrl+K.
+  report.further = []
+  for (const by of ['Enter', 'button']) {
+    await page.evaluate(() => window.__studio.commands.run('guide.toggle'))
+    const box = page.locator('[data-dialog="guide"] input[type=search]'), on = page.locator('[data-dialog="guide"] [data-act="further"]')
+    await box.waitFor({ timeout: 10000 })
+    assert.equal(await on.isVisible(), false, 'the guide offers Ctrl+K with every key on show')
+    await box.fill('lưu dự án')
+    await on.waitFor({ timeout: 5000 })
+    if (by === 'Enter') await box.press('Enter')
+    else await on.click()
+    const typed = page.locator('[data-dialog="palette"] input').first()
+    await typed.waitFor({ timeout: 5000 })
+    await page.waitForTimeout(250)
+    report.further.push([await typed.inputValue(), await typed.evaluate((e) => e === document.activeElement), await page.locator('[data-dialog="guide"]').isVisible(), await page.evaluate(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]')].find((e) => e.checkVisibility())?.dataset.id)])
+    await page.keyboard.press('Escape')
+    await page.locator('[data-dialog="palette"]').waitFor({ state: 'hidden', timeout: 5000 })
+  }
+  assert.deepEqual(report.further, Array(2).fill(['lưu dự án', true, false, 'project.edit']), 'from the guide to Ctrl+K: [the words, the focus, the guide still open, the first row]')
   for (const [where, placeholder, rows, name] of BOXES) {
     await page.evaluate((w) => (w === 'project' ? window.__studio.commands.run('project.edit') : window.__studio.ui.show(w)), where)
     const box = page.getByPlaceholder(placeholder)
