@@ -197,13 +197,15 @@ export const told = (project: string, n: Note): z.input<typeof Told> => ({
   open: link(project, { item: n.item, clip: n.clip, t: n.clip && n.frame !== undefined ? seconds(n.frame, n.fps ?? 30) : undefined }),
 })
 
+/** What can stand on the stage, by the ids the tools take. */
+export const onStage = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items ?? []).map((i) => i.id), ...(c.models ?? []).map((m) => 'model:' + m.id), ...(c.characters ?? []).map((m) => 'avatar:' + m.id)]
 /** The ids of what the user keeps to themself, a saved model's and a character's without the word before it. */
 const keptIds = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items ?? []).filter((i) => i.private), ...(c.models ?? []).filter((m) => !m.scope), ...(c.characters ?? []).filter((m) => !m.scope)].map((m) => m.id)
 /** Whether what stands on the stage under an id is the user's own: a private model, or one the project does not know, such
  *  as a file they opened. */
 export function privately(c: Awaited<ReturnType<typeof ask<'contents'>>>) {
   const kept = new Set(keptIds(c))
-  const known = new Set([...(c.items ?? []).map((i) => i.id), ...(c.models ?? []).map((m) => 'model:' + m.id), ...(c.characters ?? []).map((m) => 'avatar:' + m.id)])
+  const known = new Set(onStage(c))
   return (id: string) => !known.has(id) || kept.has(id) || kept.has(id.replace(/^(model|avatar):/, ''))
 }
 

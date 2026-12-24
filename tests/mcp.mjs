@@ -266,7 +266,7 @@ try {
   assert.equal((await w.get('studio_start')).here, 'Window w1, project studio-demo: X (hiyuki) at frame 40 of idle, from behind, all of it, on the dark ground, in the workspace animation. Window w2, project other: busy, ask window_state in a moment.')
   open1 = []
   assert.match((await w.get('studio_start')).here, /^No window of the Studio is open to you\. When the user says "here", ask/)
-  assert.match((await w.call('take_picture')).refused, /Name the "item"/)
+  assert.match((await w.call('take_picture')).refused, /Name the "item".* There: hiyuki, /)
   standIn.closeAllConnections()
   await new Promise((ok) => standIn.close(ok))
   say('the open window: ok')
@@ -406,6 +406,7 @@ try {
   assert.deepEqual([(await agent.get('studio_start', { project: made.project })).agents, new URL(made.open).searchParams.get('project')], ['look', made.project])
   assert.match((await agent.call('edit_project_note', { project: made.project, text: 'Hi' })).refused, /only look/)
   assert.match((await agent.call('make_project', { name: 'forest' })).refused, /of this name/)
+  assert.match((await agent.call('take_picture', { project: made.project, hidden: true })).refused, /nothing yet that stands on a stage/)
 
   // A request of the workshop: only what the user asked for.
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='

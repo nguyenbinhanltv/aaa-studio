@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { Refused, ask, reached } from './reach.ts'
-import { CLIP, chosen, clipIn, project, privately, tool, type Tool } from './tools.ts'
+import { CLIP, chosen, clipIn, onStage, project, privately, tool, type Tool } from './tools.ts'
 
 /** Codex waits a minute for a tool; the server in between gives up after 50 s. */
 const PATIENCE = 55_000
@@ -208,9 +208,13 @@ export const WINDOW: Tool[] = [
       const id = await chosen(project)
       const open = !apart && ((await studio('')) as { window: string; project: string }[]).filter((w) => w.project === id && (!window || w.window === window))
       const own = !(open && open.length)
-      if (own && !args.item) throw new Refused('Name the "item": without a window of the user\'s there is none on the stage. list_contents gives the ids.')
+      const contents = await ask('contents', id)
+      if (own && !args.item) {
+        const there = onStage(contents)
+        throw new Refused(there.length ? `Name the "item": without a window of the user's there is none on the stage. There: ${there.slice(0, 12).join(', ')}${there.length > 12 ? ' and more, in list_contents' : ''}.` : 'This project has nothing yet that stands on a stage, so there is no picture of it. studio_start has the link that opens it.')
+      }
       // A picture goes to whoever runs the agent's model, so a model the user keeps to themself is in none.
-      const mine = privately(await ask('contents', id))
+      const mine = privately(contents)
       const KEPT = 'the user keeps this model to themself, so no picture of it leaves this computer. Give the user the link and ask what they see.'
       if (args.item && mine(args.item)) throw new Refused(`No picture: ${KEPT}`)
       if (own && args.clip) args.clip = await clipIn(id, args.item, args.clip)
