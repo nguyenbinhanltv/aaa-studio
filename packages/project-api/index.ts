@@ -48,6 +48,9 @@ export interface StudioServices {
   /** The viewport's canvas, made by the Studio: the project draws its picture into it. */
   canvas: HTMLCanvasElement
   pinnedModel(pin:{sha256:string,file:string,legacyLabel:string}):Promise<ArrayBuffer>
+  /** Whether the person signed in to a hosted Studio has no such file, the address of a public one or a pinned model: the
+   *  project then leaves its item out. On a computer of one's own always false: there the stage says how to get the file. */
+  lacks(file:string|{sha256:string}):Promise<boolean>
   /** Give the Studio the project's own stage and what it contributes (scene.ts ProjectStage). */
   mount(stage:ProjectStage):Promise<void>
   /** This page stays the project's own (a test page such as ?qa): the Studio does not mount and drops its frame. */

@@ -8,6 +8,7 @@ import { markOpened } from "../project/opened";
 import { projectErrorWords } from "../project/errors";
 import { followProject } from "../project/follow";
 import { resumeProject, type Model } from "../project/session";
+import { onlyLook } from "../project/shared";
 import { activeProject } from "../project/storage";
 import type { studioState, StudioState } from "../state";
 import { toast } from "../toast";
@@ -98,7 +99,13 @@ export function startUp(o: {
       toast,
       ...resumed,
     });
-    if (opened.has("manage")) await (await import("../project/panel")).openProject(true).catch((e) => report(t("Project"), e));
+    // Somebody with a link came to see: the first thing there is stands on the stage, unless the view the project was saved
+    // on, or the address, has put one there.
+    if (onlyLook() && cast.item.id === STAGE_ITEM) {
+      await Promise.all([cast.documentNow(), cast.made.refresh()]);
+      await o.pick(ITEMS.find((i) => i.id !== STAGE_ITEM));
+    }
+    if (opened.has("manage") && !onlyLook()) await (await import("../project/panel")).openProject(true).catch((e) => report(t("Project"), e));
   }).then(() => ({ item: cast.item.id, set: { ...host.items } }));
   /** U2.3: Tài nguyên's Xem 3D and ?model=: the saved model on stage, in Nhân vật unless Hoạt ảnh shows. False for a
    *  model the project pins (it opens as its character) or one not in the document. */

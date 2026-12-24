@@ -35,10 +35,38 @@ jobs:
       - run: node tools/test/words.mjs
       - run: node tests/hosted.mjs serve
       - run: kubectl kustomize k8s > /dev/null
+      # With accounts and the nightly copy turned on, as on the day of the switch (docs/operations/hosted.md).
+      - run: |
+          cp -r k8s "$RUNNER_TEMP/k8s" && cd "$RUNNER_TEMP/k8s"
+          sed -i '/^components:/d' kustomization.yaml && echo 'components: [accounts, mirror]' >> kustomization.yaml
+          kubectl kustomize . > /dev/null && kubectl kustomize data-beside > /dev/null
+
+  # The store on the server's database and files (docs/planning/hosted-accounts.md), in two containers: its rules, then the
+  # hosted Studio on it, for one account and with accounts.
+  server-store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps ci --ignore-scripts --no-audit --no-fund
+      - run: node tests/server-store.mjs
+      - run: node tests/hosted-store.mjs
+      - run: node tests/hosted-accounts.mjs
+      - run: node tests/hosted-programs.mjs
+      - run: node tests/hosted-sharing.mjs
+      - run: node tests/hosted-payment.mjs
 
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, server-store]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

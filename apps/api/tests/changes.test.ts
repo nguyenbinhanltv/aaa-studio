@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Store } from '../db.ts'
+import { LocalStore } from '../local.ts'
 import { client, keyPath, type Role } from '../client.ts'
 import { ROUTES, NAMES, addressOf } from '../routes/index.ts'
 import { opens } from '../routes/route.ts'
@@ -19,12 +19,12 @@ const skill = { schema: 'vesper-skill-preset', version: 1, source: 'game:tacet:p
 /** An API on a store of its own, and calls into one project. */
 async function api(t: { after(fn: () => unknown): void }) {
   const tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-changes-'))
-  const s = new Store(tmp.path)
+  const s = await LocalStore.open(tmp.path)
   const server = await start(s, [demoId], 0)
   t.after(async () => {
     server.closeAllConnections()
     await new Promise<void>((ok) => server.close(() => ok()))
-    s.close()
+    await s.close()
     tmp[Symbol.dispose]()
   })
   const { port } = server.address() as { port: number }
@@ -140,7 +140,7 @@ test('refusals say what is wrong, and a set of changes is made whole or not at a
   const inbox = join(root, 'projects', demoId, 'inbox')
   writeFileSync(join(inbox, 'broken.glb'), 'glTF')
   writeFileSync(join(inbox, 'huge.glb'), glb)
-  truncateSync(join(inbox, 'huge.glb'), 23 * 1024 ** 2)
+  truncateSync(join(inbox, 'huge.glb'), 91e6)
   writeFileSync(join(root, 'outside.glb'), glb)
   symlinkSync(join(root, 'outside.glb'), join(inbox, 'link.glb'))
   mkdirSync(join(inbox, 'folder.glb'))

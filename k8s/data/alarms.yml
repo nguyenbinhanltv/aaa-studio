@@ -1,0 +1,41 @@
+# Each alarm says what is wrong and what to do; docs/operations/hosted-data.md has the steps.
+groups:
+  - name: room
+    rules:
+      - alert: LonghornDiskFilling
+        expr: 1 - longhorn_disk_available_bytes / longhorn_disk_maximum_bytes > 0.75
+        for: 10m
+        annotations: { summary: "Longhorn's disk is {{ $value | humanizePercentage }} full. From 75 % on it takes no new volume. Send no more invitations; make room." }
+      - alert: LonghornDiskUnknown
+        expr: absent(longhorn_disk_maximum_bytes)
+        for: 30m
+        annotations: { summary: "Nobody watches Longhorn's disk: its records give no figures." }
+      - alert: SystemDiskFilling
+        expr: container_fs_usage_bytes{id="/", device=~"/dev/.+"} / container_fs_limit_bytes > 0.75
+        for: 10m
+        annotations: { summary: "The node's disk {{ $labels.device }} is {{ $value | humanizePercentage }} full. Kubernetes begins to throw pods out at 85 %." }
+      - alert: VolumeFilling
+        expr: kubelet_volume_stats_used_bytes{namespace=~"aaa-studio|seaweedfs|studio-monitoring"} / kubelet_volume_stats_capacity_bytes > 0.8
+        for: 10m
+        annotations: { summary: 'The volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is {{ $value | humanizePercentage }} full. Make it larger, or find out what fills it.' }
+  - name: backups
+    rules:
+      - alert: NoBaseBackup
+        expr: time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > 26 * 3600 or absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp)
+        for: 30m
+        annotations: { summary: 'The database has had no base backup for more than a day.' }
+      - alert: WalNotArchived
+        expr: cnpg_pg_stat_archiver_seconds_since_last_archival > 1800 or cnpg_collector_pg_wal_archive_status{value="ready"} > 10
+        for: 10m
+        annotations: { summary: 'PostgreSQL cannot send its WAL to SeaweedFS. When the WAL volume is full the database stops.' }
+      - alert: NoCopyOutside
+        # From the day the job is there; one that never worked counts from the day it was made.
+        expr: time() - (kube_cronjob_status_last_successful_time{cronjob="mirror"} or kube_cronjob_created{cronjob="mirror"}) > 26 * 3600
+        for: 30m
+        annotations: { summary: 'No copy of everything has left the cluster for more than a day: a lost disk would now cost what people made since.' }
+  - name: alive
+    rules:
+      - alert: DoesNotAnswer
+        expr: up == 0
+        for: 10m
+        annotations: { summary: 'Prometheus gets no answer from {{ $labels.job }} for ten minutes.' }

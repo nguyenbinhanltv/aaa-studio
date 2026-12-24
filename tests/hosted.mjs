@@ -6,7 +6,7 @@
 //           everyone, a picture that opens the Studio, a project made, saved and there again, an agent's step refused in words
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
@@ -14,75 +14,20 @@ import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { eteruCatalog } from '../tools/vite-vfx-vendor.ts'
+import { ask, clean, image, killAll, listen, own, ports, SITE, STOPPED, write } from './lib/hosted.mjs'
 
 const part = process.argv[2]
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-'))
 const at = (...p) => join(tmp.path, ...p)
 const HIYUKI = 'assets/hiyuki/HIYUKI.glb'
 const hasModel = existsSync('public/' + HIYUKI)
-const SITE = 'http://studio.test' // the test's own name: Chrome is told where it is, nothing asks a name server
-
-// It stops by itself when a private model would be in there (this machine may have HIYUKI's in public/).
-console.log(execFileSync(process.execPath, ['tools/host-image.mjs', at('app')], { encoding: 'utf8', env: { ...process.env, AAA_SITE: SITE } }).trim())
-
-/** How a program ends that is asked to stop. Windows has no way to ask: the signal ends it at once. */
-const STOPPED = process.platform === 'win32' ? 'SIGTERM' : 0
-const running = new Set()
-const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^AAA_|^PORT$|^HEALTH_PORT$|^STUDIO_NOTES_DIR$/.test(k)))
-function start(mode, env) {
-  const child = spawn(process.execPath, ['server.mjs', mode], { cwd: at('app'), env: { ...clean, PORT: '0', HEALTH_PORT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
-  const it = { child, said: '', ended: new Promise((r) => child.once('exit', (code, signal) => r(code ?? signal))) }
-  for (const s of [child.stdout, child.stderr]) s.on('data', (b) => (it.said += b))
-  running.add(child)
-  child.once('exit', () => running.delete(child))
-  return it
-}
-/** The ports a program says it listens on, by what it calls them. */
-async function ports(it, ...names) {
-  for (let i = 0; i < 200; i++) {
-    const found = names.map((n) => new RegExp(n + '.* on ([\\d.]+):(\\d+)').exec(it.said))
-    if (found.every(Boolean)) return found.map((m) => ({ host: m[1], port: Number(m[2]) }))
-    if (it.child.exitCode !== null) break
-    await new Promise((r) => setTimeout(r, 50))
-  }
-  throw Error('did not start: ' + it.said)
-}
+const start = image(at('app'))
 const studioEnv = { AAA_ORIGIN: SITE, AAA_HOME: at('home'), AAA_PRIVATE: at('private') }
-/** One request, its path and Host sent exactly as written. */
-const ask = (port, path, { method = 'GET', headers = {}, body } = {}) =>
-  new Promise((done, fail) => {
-    const req = http.request({ host: '127.0.0.1', port, path, method, headers: { Host: 'studio.test', ...headers } }, (res) => {
-      const parts = []
-      res.on('data', (b) => parts.push(b)).on('end', () => {
-        const bytes = Buffer.concat(parts)
-        done({ status: res.statusCode, headers: res.headers, bytes, text: bytes.toString(), get json() { return JSON.parse(bytes) } })
-      })
-    })
-    req.on('error', fail)
-    req.end(body)
-  })
-/** An answer that stays open: what it said so far, and when it ends. */
-const listen = (port, path) =>
-  new Promise((done, fail) => {
-    http.get({ host: '127.0.0.1', port, path, headers: { Host: 'studio.test' } }, (res) => {
-      let text = ''
-      res.on('data', (b) => (text += b))
-      done({
-        type: res.headers['content-type'], cache: res.headers['cache-control'], ended: new Promise((r) => res.once('close', r)),
-        async has(what) {
-          for (let i = 0; i < 100 && !text.includes(what); i++) await new Promise((r) => setTimeout(r, 50))
-          assert(text.includes(what), what + ' in ' + text)
-        },
-      })
-    }).on('error', fail)
-  })
 const answers = (host, port) =>
   new Promise((r) => {
     const s = net.connect({ host, port, timeout: 1500 }, () => (s.destroy(), r(true)))
     s.on('error', () => r(false)).on('timeout', () => (s.destroy(), r(false)))
   })
-const own = { 'X-Studio': '1' }
-const write = (body, headers = {}) => ({ method: 'POST', headers: { ...own, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
 const editor = '/__studio/projects/studio-demo/editor'
 const avatars = '/studio-api/v1/projects/studio-demo/avatars'
 
@@ -367,5 +312,5 @@ try {
   if (!part || part === 'serve') await serve()
   if (!part || part === 'page') await inChrome()
 } finally {
-  for (const child of running) child.kill('SIGKILL')
+  killAll()
 }

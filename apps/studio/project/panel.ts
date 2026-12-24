@@ -14,6 +14,7 @@ import { switchControl } from '../ui/toggle'
 import { changeLines, undoWords } from './agents'
 import { localProjects, resources } from './installed'
 import { KEPT, projectLink } from './links'
+import { ownerName, shared } from './shared'
 import { activeProject, projectTool } from './storage'
 import { extensions, readPart, writePart } from './extensions'
 import { cueLevels } from './parts'
@@ -33,6 +34,7 @@ import {
   draft,
   finishedCharacters,
   followWindows,
+  inAccount,
   lastSaved,
   modelBytes,
   modelVersions,
@@ -80,7 +82,8 @@ const SCOPES: Record<Scope, { name: string; say: string }> = {
   'local-test': { name: t('For testing'), say: t('May go into a test package, never into a published one.') },
   redistributable: { name: t('May be shared'), say: t('May go out in a published package.') },
 }
-const MAX_BYTES = 22 * 1024 ** 2
+/** MODEL_LIMIT in apps/api/uploads.ts. */
+const MAX_BYTES = 90e6
 const CARD =
   'pe-item group flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-panel p-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-selected:border-transparent aria-selected:bg-tint aria-selected:shadow-glow'
 const HEAD = 'm-0 text-sm font-semibold text-fg'
@@ -92,14 +95,6 @@ type Row = { id: string; name: string; folder?: string; label: string; kind: str
 /** A model file to show a picture of. */
 type Shown = Pick<Row, 'id' | 'hash' | 'url' | 'rev'>
 
-function encode(file: File) {
-  return new Promise<string>((ok, fail) => {
-    const r = new FileReader()
-    r.onload = () => ok(String(r.result).split(',')[1])
-    r.onerror = () => fail(r.error)
-    r.readAsDataURL(file)
-  })
-}
 const dated = (ms: number) => when(ms, { dateStyle: 'short', timeStyle: 'short' })
 const size = (bytes: number) => (bytes >= 104858 ? num(bytes / 1048576, { maximumFractionDigits: 1 }) + ' MB' : num(Math.max(1, Math.round(bytes / 1024))) + ' KB')
 
@@ -144,7 +139,7 @@ export async function openProject(inStudio: boolean) {
     filter.value = byRights.select.value = ''
     rows()
   }
-  const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 22 MiB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
+  const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 90 MB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
   const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
   const kinds = tabs({
     label: t('Kinds of asset'),
@@ -197,11 +192,19 @@ export async function openProject(inStudio: boolean) {
     agentWords,
     agentSets,
   )
+  // Whom the person lets in is on a page of the hosted Studio (apps/host/sharing.ts), as their account is.
+  const sharing = h(
+    'section',
+    { class: 'flex flex-col items-start gap-2 text-sm', hidden: !inAccount() || !!shared(), 'aria-label': t('Sharing'), ...data('sharing') },
+    h('span', { class: 'font-semibold text-fg' }, t('Sharing')),
+    h('p', { class: 'm-0 text-xs text-dim' }, t('Let others look at this project with a link, or edit it with you.')),
+    h('a', { class: 'rounded-sm text-xs text-fg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus', href: '/sharing?project=' + encodeURIComponent(activeProject()), target: '_blank', rel: 'noopener' }, t('Open the page Sharing')),
+  )
   const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, t('Reset the project'))
   const restore = h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0', ...data('restore') })
   const backups = h(
     'details',
-    { class: 'text-sm' },
+    { class: 'text-sm', hidden: !!shared() },
     h('summary', { class: '-mx-1 min-h-6 cursor-pointer rounded-sm px-1 font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2' }, t('Backups and restore')),
     h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, restore),
   )
@@ -209,7 +212,7 @@ export async function openProject(inStudio: boolean) {
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
     h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: '-m-0.5 min-h-0 flex-1 overflow-auto p-0.5 max-[760px]:max-h-80' }, list, none, first)),
-    h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, agentPart, backups),
+    h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, agentPart, sharing, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
 
@@ -235,7 +238,7 @@ export async function openProject(inStudio: boolean) {
   box.content.querySelector<HTMLElement>('.ui-dialog-x')!.dataset.done = ''
   box.content.append(drop)
   box.open()
-  void projectName().then((name) => name && box.content.querySelector('.ui-dialog-desc')!.replaceChildren(t('Project {name}', { name })))
+  void projectName().then((name) => name && box.content.querySelector('.ui-dialog-desc')!.replaceChildren(shared() ? t('Project {name} of {owner}', { name, owner: ownerName() }) : t('Project {name}', { name })))
 
   let dirty = false,
     busy = false,
@@ -579,7 +582,7 @@ export async function openProject(inStudio: boolean) {
           },
           model ? t('Delete') : r.removed ? t('Put back') : t('Remove from the catalog'),
         ),
-        gone?.stored && !gone.stored.inBackup && button({ variant: 'destructive', size: 'sm', attrs: data('purge'), onClick: () => purge(gone.stored!) }, t('Delete for good')),
+        gone?.stored && !gone.stored.inBackup && !shared() && button({ variant: 'destructive', size: 'sm', attrs: data('purge'), onClick: () => purge(gone.stored!) }, t('Delete for good')),
       ),
       gone ? h('p', { class: 'm-0 text-xs text-dim', ...data('gone') }, kept(gone.stored)) : '',
       mine ? h('p', { class: 'm-0 text-xs text-dim empty:hidden', ...data('uses') }) : '',
@@ -608,6 +611,8 @@ export async function openProject(inStudio: boolean) {
     const record = recordOf(model),
       hash = hashOf(model)
     if (!record || !hash) return root.replaceChildren()
+    // What a model may be used for says who sees it: the owner's word.
+    if (shared()) return root.replaceChildren(h('p', { class: 'm-0 text-sm' }, h('span', { class: 'font-semibold text-fg' }, t('Rights') + ': '), h('span', { class: 'text-dim', ...data('scope') }, SCOPES[record.scope].name)))
     const { forbids, ...saved } = record
     const now: Rights = { ...(written.get(model.id) ?? { ...saved, hash }) }
     // The file goes with the next save: what it may be used for is written once it is in.
@@ -721,11 +726,15 @@ export async function openProject(inStudio: boolean) {
     const said = await Promise.all(work.changes.map((c) => changeLines(c.changes, 5)))
     if (!box.opened) return
     const on = work.may === 'edit'
-    agentPart.hidden = !work.tools
+    agentPart.hidden = !work.tools || !!shared()
     letAgents.set(on)
-    agentWords.textContent = on
-      ? t('Claude, Codex and other agents of this computer may change names, sound levels, presets and notes, and add models. You can undo each change here.')
-      : t('Claude, Codex and other agents of this computer only look at this project.')
+    agentWords.textContent = inAccount()
+      ? on
+        ? t('Programs you let edit on the page Programs and keys may change names, sound levels, presets, notes and models here, while your account has Premium. You can undo each change here.')
+        : t('The programs connected to your account only look at this project.')
+      : on
+        ? t('Claude, Codex and other agents of this computer may change names, sound levels, presets and notes, and add models. You can undo each change here.')
+        : t('Claude, Codex and other agents of this computer only look at this project.')
     if (may) status.textContent = on ? t('Agents may edit this project from now on.') : t('Agents only look at this project from now on.')
     // The button that had the focus is drawn again.
     if (agentSets.contains(document.activeElement)) letAgents.root.focus()
@@ -914,7 +923,7 @@ export async function openProject(inStudio: boolean) {
     if (taken) change()
     showQueue()
     if (replace) showDetail()
-    if (bad.length) status.textContent = t('Not accepted: {bad}. Choose GLB or VRM files of 22 MiB at most.', { bad: bad.join(', ') })
+    if (bad.length) status.textContent = t('Not accepted: {bad}. Choose GLB or VRM files of 90 MB at most.', { bad: bad.join(', ') })
   }
   file.onchange = () => {
     take(file.files ?? [], replacing)
@@ -1068,7 +1077,7 @@ export async function openProject(inStudio: boolean) {
             id: attempt.id,
             // The store takes a name of 120 characters.
             rights: written.size ? [...written].map(([id, r]) => ({ id, ...r })) : undefined,
-            upload: up && { label: up.file.name.slice(0, 120), base64: await encode(up.file), replace: up.replace },
+            upload: up && { label: up.file.name.slice(0, 120), file: up.file, replace: up.replace },
             names,
             ask: askConflicts,
           }).catch((e) => {

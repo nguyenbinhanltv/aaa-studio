@@ -204,19 +204,19 @@ try {
   servers.pop()
 
   // ---- 5. The index after the dev server.
-  const { Store } = await import('../apps/api/db.ts')
+  const { LocalStore } = await import('../apps/api/local.ts')
   const { avatarIndex } = await import('../apps/api/avatars.ts')
-  store0 = new Store(home)
-  let rows = avatarIndex(store0, 'p-one')
+  store0 = await LocalStore.open(home)
+  let rows = await avatarIndex(store0, 'p-one')
   same(rows.map((r) => r.id).sort(), Object.values(copied).sort(), 'index: p-one\'s characters')
   const rb = rows.find((r) => r.id === copied[B])
   same([rb.finished, rb.step, rb.versions.length, rb.versions[0]?.hash], [true, 'review', 1, sha(final)], 'index: one finished VRM version')
   same(sha(fs.readFileSync(path.join(home, 'projects', 'p-one', 'objects', sha(final)))), sha(final), 'index: the version is a blob')
   same(rows.find((r) => r.id === copied[C]).request?.stage, 'copied', 'index: the request of p-one')
-  same(store0.one("select count(*) n from assets where project='p-one'").n, 3, 'index: each character is an asset of the project')
-  rows = avatarIndex(store0, 'p-two')
+  same((await store0.one("select count(*) n from assets where project='p-one'")).n, 3, 'index: each character is an asset of the project')
+  rows = await avatarIndex(store0, 'p-two')
   same([rows.length, rows.find((r) => r.id === two).request?.stage], [2, 'failed'], 'index: p-two apart')
-  store0.close()
+  await store0.close()
   store0 = null
 
   // ---- 3. Reopening: the preview server on the same data.
@@ -233,7 +233,7 @@ try {
   // ---- 4. The local API holds the Store; the preview server forwards to it.
   await wait(300) // the preview server's last index write
   const { start } = await import('../apps/api/server.ts')
-  store0 = new Store(home)
+  store0 = await LocalStore.open(home)
   const http = await start(store0, ['p-one', 'p-two'], apiPort)
   const key = (role, p) => fs.readFileSync(path.join(home, 'sessions', p, role + '.key'), 'utf8')
   const local = `http://127.0.0.1:${apiPort}`
@@ -256,18 +256,18 @@ try {
     same((await agent('begin', local + base('p-two'), direct.json.request.id)).code, 0, 'agent: begin on the local API with the owner key')
     same((await api(origin, 'POST', `${base('p-two')}/requests/${direct.json.request.id}/cancel`, {})).status, 200, 'forward: stop')
     await wait(300) // the index follows each answer
-    rows = avatarIndex(store0, 'p-two')
+    rows = await avatarIndex(store0, 'p-two')
     same([rows.length, rows.every((r) => r.request === null)], [3, true], 'index: kept by the API process')
   } finally {
     await new Promise((r) => http.close(r))
-    store0.close()
+    await store0.close()
     store0 = null
   }
   await view.close()
   servers.pop()
 } finally {
   for (const s of servers) await s.close().catch(() => {})
-  store0?.close()
+  await store0?.close()
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 })
 }
 console.log(`avatar-store: ${checks} checks OK`)

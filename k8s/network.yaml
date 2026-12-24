@@ -8,7 +8,8 @@ spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
 ---
-# The login asks GitHub who signed in: names from the cluster's DNS, then HTTPS to public addresses only.
+# The login asks GitHub who signed in, or with accounts the Studio asks Google and GitHub, and reads what a program says of
+# itself at an address of its choice: names from the cluster's DNS, then HTTPS to public addresses only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { Store, id, ensure, hash, fingerprint, digest, atomic } from './db.ts'
+import { digest, ensure, fingerprint, hash, id, nameOf, type Store, type Tx } from './db.ts'
 import { ref, inspect } from './catalog.ts'
 
-export function plan(s: Store, p: string, input: unknown) {
+export async function plan(s: Tx, p: string, input: unknown) {
   const r = ref.parse(input)
-  const v = inspect(s, p, r.asset, r.rev)
+  const v = await inspect(s, p, r.asset, r.rev)
   ensure(!v.files.some((f) => f.missing), 'MISSING_ARTIFACT')
   return {
     kind: 'verify',
@@ -16,9 +16,9 @@ export function plan(s: Store, p: string, input: unknown) {
     cost: 0,
   }
 }
-export function status(s: Store, p: string, j: string) {
-  const row = s.one('select * from jobs where project=? and id=?', p, j)
-  const report = s.get('select report from job_outputs where project=? and job=?', p, j)
+export async function status(s: Tx, p: string, j: string) {
+  const row = await s.one('select * from jobs where project=? and id=?', p, j)
+  const report = await s.get('select report from job_outputs where project=? and job=?', p, j)
   return {
     ...row,
     id: j,
@@ -28,17 +28,17 @@ export function status(s: Store, p: string, j: string) {
     report: report ? JSON.parse(report.report) : null,
   }
 }
-export function submit(s: Store, p: string, key: string, input: unknown) {
+export async function submit(s: Tx, p: string, key: string, input: unknown) {
   id.parse(key)
-  const payload = plan(s, p, input)
-  return s.tx(() => {
-    const prior = s.get('select * from jobs where project=? and request_key=?', p, key)
+  const payload = await plan(s, p, input)
+  return s.tx(async (t) => {
+    const prior = await t.get('select * from jobs where project=? and request_key=?', p, key)
     if (prior) {
       ensure(prior.payload === JSON.stringify(payload), 'KEY_CONFLICT')
-      return status(s, p, prior.id)
+      return status(t, p, prior.id)
     }
     const j = randomUUID()
-    s.run(
+    await t.run(
       'insert into jobs values(?,?,?,?,?,?,0,?)',
       p,
       j,
@@ -48,49 +48,49 @@ export function submit(s: Store, p: string, key: string, input: unknown) {
       'queued',
       Date.now(),
     )
-    s.run('insert into job_inputs values(?,?,?,?)', p, j, payload.input.asset, payload.input.rev)
-    s.audit(p, 'queued', j, payload.input)
-    return status(s, p, j)
+    await t.run('insert into job_inputs values(?,?,?,?)', p, j, payload.input.asset, payload.input.rev)
+    await t.audit(p, 'queued', j, payload.input)
+    return status(t, p, j)
   })
 }
-export function expire(s: Store, now = Date.now()) {
-  s.tx(() => {
-    for (const a of s.all("select * from job_attempts where status='running' and expires<=?", now)) {
-      const j = status(s, a.project, a.job)
+export async function expire(s: Tx, now = Date.now()) {
+  await s.tx(async (t) => {
+    for (const a of await t.all("select * from job_attempts where status='running' and expires<=?", now)) {
+      const j = await status(t, a.project, a.job)
       const next = j.status === 'cancelling' ? 'cancelled' : j.attempt >= 3 ? 'failed' : 'queued'
-      s.run(
+      await t.run(
         "update job_attempts set status='expired' where project=? and job=? and n=?",
         a.project,
         a.job,
         a.n,
       )
-      s.run('update jobs set status=? where project=? and id=? and attempt=?', next, a.project, a.job, a.n)
-      s.audit(a.project, 'expired', a.job, { attempt: a.n, next })
+      await t.run('update jobs set status=? where project=? and id=? and attempt=?', next, a.project, a.job, a.n)
+      await t.audit(a.project, 'expired', a.job, { attempt: a.n, next })
     }
   })
 }
 const ttl = 30000
-export function claim(s: Store, p: string, worker: string) {
+export async function claim(s: Tx, p: string, worker: string) {
   id.parse(worker)
-  expire(s)
-  return s.tx(() => {
-    const row = s.get(
+  await expire(s)
+  return s.tx(async (t) => {
+    const row = await t.get(
       "select id from jobs where project=? and status='queued' order by created,rowid limit 1",
       p,
     )
     if (!row) return null
-    const j = row.id,
+    const j = String(row.id),
       token = randomUUID()
     ensure(
-      s.run(
+      await t.run(
         "update jobs set status='running',attempt=attempt+1 where project=? and id=? and status='queued'",
         p,
         j,
       ),
       'BUSY',
     )
-    const { attempt, payload } = status(s, p, j)
-    s.run(
+    const { attempt, payload } = await status(t, p, j)
+    await t.run(
       'insert into job_attempts values(?,?,?,?,?,?,?)',
       p,
       j,
@@ -100,7 +100,7 @@ export function claim(s: Store, p: string, worker: string) {
       Date.now() + ttl,
       'running',
     )
-    s.audit(p, 'claim', j, { worker, attempt })
+    await t.audit(p, 'claim', j, { worker, attempt })
     return { job: j, worker, attempt, token, payload }
   })
 }
@@ -111,10 +111,10 @@ const report = z
   .array(z.object({ name: z.string(), hash: digest, bytes: z.number().int().positive() }).strict())
   .max(64)
 export const attemptInput = grant.extend({ report: report.optional() })
-export function attempt(s: Store, p: string, j: string, action: string, input: unknown) {
+export async function attempt(s: Store, p: string, j: string, action: string, input: unknown) {
   const g = attemptInput.parse(input)
-  const lease = () =>
-    s.one(
+  const lease = (t: Tx) =>
+    t.one(
       'select * from job_attempts where project=? and job=? and worker=? and n=? and token_hash=?',
       p,
       j,
@@ -122,8 +122,8 @@ export function attempt(s: Store, p: string, j: string, action: string, input: u
       g.attempt,
       hash(g.token),
     )
-  const a = lease(),
-    job = status(s, p, j)
+  const a = await lease(s),
+    job = await status(s, p, j)
   if (
     action === 'complete' &&
     a.status === 'succeeded' &&
@@ -133,15 +133,13 @@ export function attempt(s: Store, p: string, j: string, action: string, input: u
   ensure(a.status === 'running' && a.expires > Date.now() && job.attempt === a.n, 'LEASE_LOST')
   if (action === 'input') {
     ensure(job.status === 'running', 'CANCELLING')
-    return {
-      files: job.payload.files.map((f: { hash: string; name: string }) => ({
-        name: f.name,
-        base64: s.bytes(p, f.hash).toString('base64'),
-      })),
-    }
+    const files = []
+    for (const f of job.payload.files as { hash: string; name: string }[])
+      files.push({ name: f.name, base64: (await s.bytes(p, f.hash)).toString('base64') })
+    return { files }
   }
   if (action === 'heartbeat') {
-    s.run(
+    await s.run(
       'update job_attempts set expires=? where project=? and job=? and n=?',
       Date.now() + ttl,
       p,
@@ -151,32 +149,33 @@ export function attempt(s: Store, p: string, j: string, action: string, input: u
     return { status: job.status }
   }
   ensure(['complete', 'fail', 'cancel'].includes(action), 'BAD_ACTION')
-  const next = job.status === 'cancelling' ? 'cancelled' : action === 'complete' ? 'succeeded' : 'failed'
-  if (next === 'succeeded') {
+  const nextOf = (job: { status: string }) => (job.status === 'cancelling' ? 'cancelled' : action === 'complete' ? 'succeeded' : 'failed')
+  if (nextOf(job) === 'succeeded') {
     ensure(g.report && fingerprint(job.payload.files) === fingerprint(g.report), 'WRONG_OUTPUT')
-    for (const f of g.report) ensure(s.bytes(p, f.hash).length === f.bytes, 'WRONG_BYTES')
-    atomic(s.file(p, 'staging', id.parse(j), String(a.n), 'report.json'), JSON.stringify(g.report))
+    for (const f of g.report) ensure((await s.bytes(p, f.hash)).length === f.bytes, 'WRONG_BYTES')
+    await s.files.put(nameOf(p, 'staging', id.parse(j), String(a.n), 'report.json'), JSON.stringify(g.report))
   }
-  return s.tx(() => {
-    const fresh = lease()
+  return s.tx(async (t) => {
+    const fresh = await lease(t)
     ensure(fresh.expires > Date.now() && fresh.status === 'running', 'LEASE_LOST')
+    const next = nextOf(await status(t, p, j)) // it may have been cancelled since
     if (next === 'succeeded')
-      s.run('insert into job_outputs values(?,?,?,?)', p, j, a.n, JSON.stringify(g.report))
-    s.run('update job_attempts set status=? where project=? and job=? and n=?', next, p, j, a.n)
-    s.run('update jobs set status=? where project=? and id=? and attempt=?', next, p, j, a.n)
-    s.audit(p, next, j, { attempt: a.n })
+      await t.run('insert into job_outputs values(?,?,?,?)', p, j, a.n, JSON.stringify(g.report))
+    await t.run('update job_attempts set status=? where project=? and job=? and n=?', next, p, j, a.n)
+    await t.run('update jobs set status=? where project=? and id=? and attempt=?', next, p, j, a.n)
+    await t.audit(p, next, j, { attempt: a.n })
     return { status: next }
   })
 }
-export function cancel(s: Store, p: string, j: string) {
-  return s.tx(() => {
-    s.run(
+export async function cancel(s: Tx, p: string, j: string) {
+  return s.tx(async (t) => {
+    await t.run(
       "update jobs set status=case when status='queued' then 'cancelled' else 'cancelling' end where project=? and id=? and status in ('running','queued')",
       p,
       j,
     )
-    const result = status(s, p, j)
-    s.audit(p, 'cancel', j, { status: result.status })
+    const result = await status(t, p, j)
+    await t.audit(p, 'cancel', j, { status: result.status })
     return result
   })
 }

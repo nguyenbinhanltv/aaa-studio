@@ -1,5 +1,6 @@
 // The description of the API in OpenAPI 3.1, written from the table (index.ts). The local API answers it at
-// /studio-api/v1/openapi.json; tools/studio/api-doc.mjs makes the page docs/reference/http-api.md of it.
+// /studio-api/v1/openapi.json; tools/studio/api-doc.mjs makes the page docs/reference/http-api.md of it. A hosted Studio has
+// one of its personal API at /api/v1/openapi.json: the rows marked `remote`, with the keys and refusals they have there.
 import { z } from 'zod'
 import { refusalOf, workshopRefusal, type Code } from '../faults.ts'
 import { AGENT, NAMES, ROUTES, errorsOf, isBytes, isWorkshop, type Bytes, type Route, type RouteName } from './index.ts'
@@ -55,23 +56,24 @@ const ERRORS: Json = {
 }
 
 /** What a row may be refused with, by status: the codes, which "x-refusals" explains, or a tool's sentence. */
-function refusals(rows: Route[], codes: Json): Json {
+function refusals(rows: Route[], codes: Json, remote: boolean): Json {
   const by = new Map<number, Set<string>>()
   const say = (status: number, what: string) => by.set(status, (by.get(status) ?? new Set()).add(what))
   for (const r of rows) {
-    for (const { code, status } of errorsOf(r)) {
+    for (const { code, status } of errorsOf(r, remote)) {
       codes[code] = workshopRefusal(code) ?? refusalOf(code as Code)
       say(status, code)
     }
     for (const [status, what] of Object.entries(r.says ?? {})) say(+status, what)
   }
-  const forms = [...new Set(rows.flatMap((r) => [isWorkshop(r) ? 'WorkshopRefusal' : 'Refusal', ...(r.says ? ['ToolRefusal'] : [])]))].map((n) => ({ $ref: '#/components/schemas/' + n }))
+  const forms = [...new Set(rows.flatMap((r) => [isWorkshop(r) && !remote ? 'WorkshopRefusal' : 'Refusal', ...(r.says ? ['ToolRefusal'] : [])]))].map((n) => ({ $ref: '#/components/schemas/' + n }))
   const schema = forms.length > 1 ? { anyOf: forms } : forms[0]
   return Object.fromEntries([...by].sort(([a], [b]) => a - b).map(([status, what]) => [status, { description: [...what].join(' · '), content: { 'application/json': { schema } } }]))
 }
 
 /** One address and method. Several rows share it only where "action" in the body says which is meant. */
-function operation(names: RouteName[], servers: Json[], onStudio: boolean, shapes: Json, codes: Json): Json {
+function operation(names: RouteName[], servers: Json[], on: 'api' | 'studio' | 'remote', shapes: Json, codes: Json): Json {
+  const onStudio = on === 'studio', remote = on === 'remote'
   const rows = names.map((n) => ROUTES[n])
   const [r] = rows
   const parameters: Json[] = []
@@ -86,7 +88,8 @@ function operation(names: RouteName[], servers: Json[], onStudio: boolean, shape
   if (r.once) header('Idempotency-Key', 'A name of yours for this write: small letters, digits, - and _, at most 64. The same call again gets the first answer again.')
   // A page's EventSource sends no header of its own.
   if (onStudio && r.hosted && !r.says && !isWorkshop(r) && !(isBytes(r.answer) && r.answer.type === 'text/event-stream')) header('X-Studio', '1')
-  for (const [name, what] of Object.entries(r.headers ?? {})) header(name, what, !/optional$/.test(what))
+  // A hosted Studio knows the program's name itself.
+  for (const [name, what] of Object.entries(r.headers ?? {})) if (!remote || name !== 'X-Studio-By') header(name, what, !/optional$/.test(what))
   const either = (schemas: Json[]) => (schemas.length > 1 ? { anyOf: schemas } : schemas[0])
   const examples = Object.fromEntries(names.map((n) => [n, { summary: ROUTES[n].does, value: ROUTES[n].example.body }]))
   const bodies = rows.flatMap((x) => (x.body && !isBytes(x.body) ? [schemaOf(x.body, 'input', shapes)] : []))
@@ -102,24 +105,25 @@ function operation(names: RouteName[], servers: Json[], onStudio: boolean, shape
     ...(several ? { description: names.map((n) => `${n}: ${ROUTES[n].does}${ROUTES[n].more ? ' ' + ROUTES[n].more : ''}`).join('\n') } : r.more && { description: r.more }),
     ...(r.instead && { deprecated: true }),
     servers,
-    ...(!onStudio && { security: r.who.includes('anyone') ? [] : [{ session: [] }] }),
-    'x-who': onStudio ? 'the Studio\'s page, or a program of this computer; no key' : r.who,
-    'x-agent': several ? Object.fromEntries(names.map((n) => [n, ROUTES[n].agent])) : r.agent,
+    ...(on === 'api' && { security: r.who.includes('anyone') ? [] : [{ session: [] }] }),
+    'x-who': remote ? 'a key of the account' : onStudio ? 'the Studio\'s page, or a program of this computer; no key' : r.who,
+    'x-agent': remote ? (r.agent === 'look' ? 'look' : 'edit') : several ? Object.fromEntries(names.map((n) => [n, ROUTES[n].agent])) : r.agent,
     ...(parameters.length && { parameters }),
     ...(r.body && { requestBody: { required: true, content: several ? { 'application/json': { schema: { oneOf: bodies, discriminator: { propertyName: 'action' } }, examples } } : content(r.body, 'input', shapes, r.example.body) } }),
-    responses: { [r.status ?? 200]: good, ...(r.or === 304 ? { 304: { description: 'Not changed.' } } : r.or && { [r.or]: good }), ...refusals(rows, codes) },
+    responses: { [r.status ?? 200]: good, ...(r.or === 304 ? { 304: { description: 'Not changed.' } } : r.or && { [r.or]: good }), ...refusals(rows, codes, remote) },
   }
 }
 
-let made: Json | undefined
-/** The whole description. */
-export function openapi(): Json {
-  if (made) return made
-  const shapes: Json = { ...ERRORS }
+let made: Json | undefined, hosted: Json | undefined
+/** The whole description; with the address of a hosted Studio, the one of its personal API. */
+export const openapi = (site?: string): Json => (site ? (hosted ??= described(site)) : (made ??= described()))
+function described(site?: string): Json {
+  const shapes: Json = site ? { Refusal: ERRORS.Refusal } : { ...ERRORS }
   const paths: Json = {}
   const codes: Json = {}
-  const add = (at: string, names: RouteName[], servers: Json[], onStudio: boolean) => ((paths[at] ??= {})[ROUTES[names[0]].method.toLowerCase()] = operation(names, servers, onStudio, shapes, codes))
-  for (const kind of ['api', 'studio'] as const) {
+  const add = (at: string, names: RouteName[], servers: Json[], on: 'api' | 'studio' | 'remote') => ((paths[at] ??= {})[ROUTES[names[0]].method.toLowerCase()] = operation(names, servers, on, shapes, codes))
+  if (site) for (const n of NAMES.filter((n) => ROUTES[n].remote)) add(ROUTES[n].api!.replace('/studio-api', '/api'), [n], [{ url: site }], 'remote')
+  else for (const kind of ['api', 'studio'] as const) {
     const same = new Map<string, RouteName[]>()
     for (const n of NAMES) {
       const at = ROUTES[n][kind]
@@ -127,23 +131,26 @@ export function openapi(): Json {
     }
     for (const names of same.values()) {
       const r = ROUTES[names[0]]
-      add(r[kind]!, names, kind === 'studio' ? [STUDIO] : isWorkshop(r) ? [LOCAL_API, STUDIO] : [LOCAL_API], kind === 'studio')
+      add(r[kind]!, names, kind === 'studio' ? [STUDIO] : isWorkshop(r) ? [LOCAL_API, STUDIO] : [LOCAL_API], kind)
     }
   }
-  return (made = {
+  return {
     openapi: '3.1.0',
     info: {
       title: 'AAA Studio',
       version: '1',
-      description: `The local API of AAA Studio and the addresses of the Studio's own server. Both answer this computer only. The page docs/reference/http-api.md says the same for a reader. "x-agent" says what an agent may do with a call: ${Object.entries(AGENT).map(([k, v]) => `${k}: ${v}`).join('; ')}. "x-refusals" explains every code.`,
+      description: site
+        ? 'Your projects on this hosted Studio, for your own programs. What changes something needs three things: you let the program edit (on /programs), the account has Premium, and the project is open to agents (in the Studio, panel Assets). An address of a file in an answer opens in the browser you are signed in with, not with the key. "x-refusals" explains every code.'
+        : `The local API of AAA Studio and the addresses of the Studio's own server. Both answer this computer only. The page docs/reference/http-api.md says the same for a reader. "x-agent" says what an agent may do with a call: ${Object.entries(AGENT).map(([k, v]) => `${k}: ${v}`).join('; ')}. "x-refusals" explains every code.`,
     },
-    servers: [LOCAL_API],
-    tags: [...new Set(NAMES.map((n) => ROUTES[n].group))].map((name) => ({ name })),
+    servers: [site ? { url: site } : LOCAL_API],
+    ...(site && { security: [{ key: [] }] }),
+    tags: [...new Set(NAMES.filter((n) => !site || ROUTES[n].remote).map((n) => ROUTES[n].group))].map((name) => ({ name })),
     paths,
     components: {
-      securitySchemes: { session: { type: 'http', scheme: 'bearer', description: 'The key in <AAA_HOME>/sessions/<project>/<owner|read|worker>.key. The API writes new ones each time it starts.' } },
+      securitySchemes: site ? { key: { type: 'http', scheme: 'bearer', description: `A key made on ${site}/programs. It opens the projects chosen there, for looking or for editing too.` } } : { session: { type: 'http', scheme: 'bearer', description: 'The key in <AAA_HOME>/sessions/<project>/<owner|read|worker>.key. The API writes new ones each time it starts.' } },
       schemas: shapes,
     },
     'x-refusals': Object.fromEntries(Object.entries(codes).sort(([a], [b]) => a.localeCompare(b))),
-  })
+  }
 }

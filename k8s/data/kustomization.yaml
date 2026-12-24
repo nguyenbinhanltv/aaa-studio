@@ -1,0 +1,7 @@
+# The data services of the hosted Studio (docs/planning/hosted-accounts.md, round H3). Apart from the Studio's own files: Argo CD
+# shows a change here and applies it only when the user presses Sync (argocd.yaml).
+resources: [storage.yaml, seaweedfs.yaml, postgres.yaml, monitoring.yaml]
+configMapGenerator:
+  - name: prometheus
+    namespace: studio-monitoring
+    files: [prometheus.yml, alarms.yml, longhorn.yml]

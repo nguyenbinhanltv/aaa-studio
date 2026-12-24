@@ -29,6 +29,7 @@ import { effect, every, type Read } from "./ui/store";
 import { tokenColour } from "./ui/token-colour";
 import { modeLabel } from "./stagekit";
 import type { StudioState } from "./state";
+import { onlyLook } from "./project/shared";
 import { projectKey } from "./project/storage";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
@@ -59,7 +60,8 @@ export interface Note {
   /** Offline only: the picture itself. */
   thumb?: string;
   reply?: string;
-  history?: { at: string; status: string; text?: string }[];
+  /** `by`: who wrote the entry; none for the owner of the project, in the Studio. */
+  history?: { at: string; status: string; text?: string; by?: string }[];
 }
 export type Where = Pick<Note, "item" | "itemName" | "clip" | "clipName" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "state">;
 
@@ -580,7 +582,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       go.append(img);
     }
     const words = h("span", { class: "st-notecard-text" });
-    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { data: { hook: "note-words" }, class: "st-notecard-body" }, n.text), h("small", null, whereText(n, host.arenas).replace(/(\d) s\b/, "$1\u00a0s")));
+    const where = whereText(n, host.arenas).replace(/(\d) s\b/, "$1\u00a0s");
+    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { data: { hook: "note-words" }, class: "st-notecard-body" }, n.text), h("small", null, [n.history?.[0]?.by, where].filter(Boolean).join(" · ")));
     if (n.reply) words.append(h("small", { data: { hook: "note-reply" }, class: "st-reply" }, t("Fixed: {reply}", { reply: n.reply.replace(/^Đã sửa:\s*/, "") })));
     go.append(words);
     el.append(go);
@@ -684,7 +687,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   const group = t("Notes"),
     byId = (id: unknown) => notes.find((n) => n.id === id);
   commands.add(
-    { id: "notes.open", title: t("Note on this frame"), group, keys: ["N"], run: () => open() },
+    { id: "notes.open", title: t("Note on this frame"), group, keys: ["N"], enabled: () => !onlyLook(), why: onlyLook, run: () => open() },
     { id: "notes.save", title: t("Save the note"), group, keys: ["Ctrl+Enter"], scope: ["global", "text"], dialog: true, enabled: () => !!sheet, run: () => sheet?.save() },
     { id: "notes.unmark", title: t("Clear the ring on the picture"), group, dialog: true, enabled: () => !!sheet?.ringed(), run: () => sheet?.unmark() },
     { id: "notes.close", title: t("Cancel the note being written"), group, dialog: true, enabled: () => !!modal, run: close },

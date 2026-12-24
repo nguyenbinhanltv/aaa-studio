@@ -31,7 +31,7 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 | Component | File | Role |
 |---|---|---|
 | Project registry | `apps/api/registry.ts` | The one list of projects and the one policy ([Projects](#projects)). Vite, the API, the avatar routes, MCP, the worker and the command line all ask it |
-| Store | `apps/api/db.ts` | Opens `studio.sqlite`, runs migrations, reads and writes the file store. Every write goes through here |
+| Store | `apps/api/db.ts`, `apps/api/local.ts` | `db.ts` says what a store is: rows and files, behind the ports `Tx` and `Store`, which every rule stands on. `local.ts` is the one on this computer: it opens `studio.sqlite`, runs migrations, reads and writes the files, and lets one write through at a time. Every write goes through here |
 | HTTP backend | `apps/api/server.ts` | Listens on `127.0.0.1`, port `AAA_PORT` (default 47831). Serves the API and the admin page |
 | Table of routes | `apps/api/routes/` | Every address of the three servers, once ([HTTP API](#http-api)) |
 | Table of refusals | `apps/api/faults.ts` | Every code with its status, sentence and hint |
@@ -86,7 +86,11 @@ One registry, `apps/api/registry.ts`, decides which projects exist and which a p
 | `/__studio/projects` | The projects made in this editor: `[{id, name, models}]` | Makes one: `{name}` gives `{id, name}` |
 | `/__studio/projects/<id>` | The decision: `{id, status, kind, editable, capabilities, http, code, message}`, with the status of its code | - |
 | `/__studio/projects/<id>/editor` | The working document | A command of it: save, reset, restore, and what reads models |
+| `/__studio/projects/<id>/models` | - | Takes a model's file as it is; the save that follows names it by its SHA-256 |
+| `/__studio/projects/<id>/models/<model>` | The file of a saved model or of a finished character, an older one with `rev=<n>` in the query, with ranges and an ETag | - |
 | `/__studio/projects/<id>/events` | Each save as it happens. Needs no header, because a page's `EventSource` cannot send one | - |
+
+These routes, the notes and the workshop ask a home (`apps/api/home.ts`) for what they answer: this computer's store here, an account's on the server.
 
 Another method answers `BAD_METHOD` (405). The API's `capabilities` adds `kind`, `editable` and `features` (the declared capabilities).
 
@@ -171,7 +175,7 @@ Objects are stored by SHA-256, once per project. The integration run creates its
 1. Compute the SHA-256 of each file, check that JSON is valid, and refuse empty files and duplicate names.
 2. Walk the dependency tree and refuse cycles (`DEPENDENCY_CYCLE`).
 3. The revision hash covers the contract, metadata, rights, evidence, dependencies and the file list. If the hash already exists, return the old revision and write `import_map`. Importing the same data again creates no duplicate.
-4. If it does not exist yet, the base revision must equal the head (`STALE_BASE`, 412). Write the objects first, then raise the head conditionally in one transaction. If two sessions both edit revision 7, only one reaches 8.
+4. If it does not exist yet, the base revision must equal the head (`STALE_BASE`, 412). The objects are written first; then the rows, with the head raised conditionally, in one transaction (`keeping()`). If two sessions both edit revision 7, only one reaches 8.
 
 Over HTTP, the create-revision command also needs an `If-Match` header equal to the base revision. Only the editor may write the `studio-editor` and `local-*` assets of an editable project.
 
@@ -189,7 +193,7 @@ What a model may be used for is the `rights` of its revision (`apps/api/rights.t
 
 The characters finished in the workshop stand in the same list without being in the document. `characters` names each with its version in use, and `model` and `versions` take a character's id and a version number and read `avatar_versions`; nothing here changes them. A record of what one may be used for is a catalog revision of the character's own asset, with the same file: of several for one file the newest counts, and a file nobody has written about is `private`. The save names it by its file, as for a model.
 
-- **Save** names the base revision and a request id. Repeating the same request id returns the revision already written. An uploaded GLB model becomes a `local-<uuid>` asset, up to 22 MB, with no external URIs.
+- **Save** names the base revision and a request id. Repeating the same request id returns the revision already written. A GLB model becomes a `local-<uuid>` asset, up to 90 MB, with no external URIs. The Studio sends its file first, as it is, to `POST .../models` (`apps/api/uploads.ts`): the file goes to this computer's temporary folder while its bytes are counted and its SHA-256 is made, is looked at, and is put with the project's objects; the save then names it by that SHA-256 (`upload.hash`). A program may still put a small file into the save itself (`upload.base64`).
 - **Reset** writes a copy of the current document to `backups/`, checks its hash, writes an `editor-reset` event to `audit_events`, then saves an empty document.
 - **Restore** only accepts a revision that has a copy from an earlier reset.
 - **A save from an older revision** answers `STALE_BASE` (412). The Studio then reads the newer document and joins the two ([two windows](#two-windows)); another client reads it again and repeats its change.
@@ -262,7 +266,7 @@ A new address is a row and its function. A row also says what an agent may do wi
 
 - **Keys.** On each start the server makes three random keys per project and writes them to `sessions/<project>/`: `read` looks, `owner` also changes, `worker` only takes jobs. `sessions/create.key` only makes projects. The projects come from the registry's policy ([Projects](#projects)): every installed package and local project, or the allow list in `AAA_PROJECTS` (or `AAA_PROJECT`) plus the local projects.
 - **Contents.** `GET .../contents` lists what a project has, by id. For an installed package the list is `projects/<id>/catalog/contents.json`, which `node tools/studio/contents.mjs <build> --write` reads from an open, hidden and muted page, because the clips and effects are code; the gate compares it with the build. Saved models and finished characters come from the store. A `private` one shows its id and its name, nothing more.
-- The server checks that `Host` and `Origin` are exactly `127.0.0.1:<cổng>` (`<cổng>` = the port), accepts only GET and POST, JSON bodies up to 32 MB, a 30 s timeout, and sends a strict CSP. `/health`, `/studio-api/v1` and the description need no key.
+- The server checks that `Host` and `Origin` are exactly `127.0.0.1:<cổng>` (`<cổng>` = the port), accepts only GET and POST, JSON bodies up to 32 MB, a model's file up to 90 MB, a 30 s timeout, and sends a strict CSP. `/health`, `/studio-api/v1` and the description need no key.
 - Owner write commands must have an `Idempotency-Key`, except those of the working document, which name a `request` instead. Results are stored in `requests`. Sending the same key again returns the old result. The same key with different content returns `KEY_CONFLICT`.
 - A refusal returns `{code, message, hint, requestId, retryable, fieldErrors}`: a stable code, what happened, and what to do. `apps/api/faults.ts` is the one table of codes. A code has the same status, sentence and hint on the local API, the development server and the hosted server; the workshop's codes (lower case, `{error: {code, message, hint}}`) are in the same file.
 - The admin page (`apps/api/index.html`, `apps/api/app.js`, `apps/api/style.css`) is at the backend's `/`. The machine owner pastes the owner key to view the catalog, prepare bundles, review, release, submit jobs and write remarks.
@@ -271,7 +275,7 @@ A new address is a row and its function. A row also says what an agent may do wi
 
 Round A2 of the [character workshop plan](../planning/charakuru.md) puts each project's characters in its own store and mounts the avatar engine (`apps/api/avatar`, from the Charakuru kit 2.0.0) under the project. `apps/api/avatar/studio.mjs` maps the routes to the engine's handlers; the engine's own server (`apps/api/avatar/server.mjs`, `/api` on port 8766) stays for tests and agents without the Studio.
 
-- **Store.** `AAA_HOME/projects/<project>/avatars/` holds the character folders directly (`store/paths.mjs` `isProjectStore`). Writing a character follows the engine's rule: files first with their SHA-256, then `project.json` in one rename, refused when it changed since it was read. `project.json` stays the kit's `charakit` format (version 4–6), so a `.charakit` exported here opens in the kit. A project's store defaults its agent texts to English.
+- **Store.** `AAA_HOME/projects/<project>/avatars/` holds the character folders directly (`store/paths.mjs` `isProjectStore`). The engine asks a shelf (`store/folders.mjs`), so the same code runs on the server's rows and bucket ([plan](../planning/hosted-accounts.md#what-h4-built)); scripts go on naming folders. Writing a character follows the engine's rule: files first with their SHA-256, then `project.json` in one rename, refused when it changed since it was read. `project.json` stays the kit's `charakit` format (version 4–6), so a `.charakit` exported here opens in the kit. A project's store defaults its agent texts to English.
 - **Where it runs.** On the Vite server in dev and preview (`tools/vite-avatars.ts`), for the projects of `projects/` and AAA_PROJECTS, only through `fromStudio` (loopback, same origin), and every write must carry `X-Studio: 1`. When another process holds `writer.lock` and the local API answers `/health`, Vite forwards the request to the API with the project's owner key and `X-Avatar-Callback` (its own address). On the local API the routes need the project's owner key (the read key may only GET); they also take PUT, PATCH, DELETE and HEAD, and bodies that are not JSON. Vite no longer takes `/api`, `/__vrm/api` or, since round A9, any `/__vrm/` route.
 - **Callback.** A request's text names the exact address to call back: the project's routes on the server the screen used (`http://<host>/studio-api/v1/projects/<project>/avatars`). `pipelines/avatar/agent-session.mjs` takes that address, sends `X-Studio: 1`, and adds the agent key from `AAA_HOME/sessions/<project>/agent.key` when the address is the local API's port.
 - **Index.** After every write that succeeds, and for every project when the local API starts, `syncIndex()` reads the store (characters and **request.json**) and `indexAvatars()` updates `assets` (head 0 until the character has catalog revisions) and `avatars`; a character gone from the store is marked `trashed`. **Hoàn tất**, and an agent's `complete` on a finished character, keep the finished VRM (the same bytes as `export.vrm`) as an object and a numbered row in `avatar_versions`. The index is derived: the folders are the source of truth.
@@ -307,7 +311,7 @@ The server `aaa-studio` shows an agent what a project contains, and changes sing
 - **A private model** is its id and its name. A note's picture is not sent when the note names such a model: a picture goes to whoever runs the agent's model.
 - **Changes** ([changes.ts](../../apps/api/changes.ts)) are named one by one and made on the newest version of the working document, in one transaction: together or not at all. The new revision keeps in its metadata what changed, from what to what, and the name the agent's program gave when it connected. **Undo** is a new revision too: it puts back what is still as that call left it and names the rest. An agent never undoes an undoing.
 - **Whether agents may** is the last `agents` line of the project's `audit_events`; none means they only look. The API refuses the agent key everything marked `edit` until then (`AGENTS_LOOK_ONLY`). The steps of a workshop request need no switch, because the user made the request. The Studio's own address asks for no key, so the switch is a rule for the tools and no wall against a program of this computer.
-- **A model** comes from `projects/<project>/inbox` by its bare name, at most 22 MiB, and is saved as `private` whatever the agent says.
+- **A model** comes from `projects/<project>/inbox` by its bare name, at most 90 MB, and is saved as `private` whatever the agent says.
 - **An answer** stays under 24,000 characters, about 6,000 tokens. Lists have pages. A refusal is a sentence that says what to do.
 - **Nothing writes.** `api.ts` refuses every row that is not `look`, and the key could not do more.
 

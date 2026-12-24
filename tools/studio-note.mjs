@@ -31,7 +31,7 @@ function open() {
     const p = orExit(() => cliProject({ tool: 'studio-note', fallback: 'legacy', local: true, env: picked ? { ...process.env, AAA_PROJECT: picked } : process.env, args: [] }))
     const store = notesStore(p.id, p.package?.legacy === true)
     console.error(`studio-note: the notes of ${p.id} in ${store.dir}`)
-    return { project: p.id, load: store.load, change: async (edit) => store.change(edit) }
+    return { project: p.id, load: store.load, change: store.change }
   }
   const project = picked ?? process.env.AAA_PROJECT ?? stop('name a project with --project <id> or AAA_PROJECT')
   const url = new URL(`/__studio/projects/${encodeURIComponent(project)}/notes`, opt.at)
@@ -70,7 +70,7 @@ if (cmd === 'list') {
   const items = packageContents(notes.project)?.items
   const place = placeOf(items && !/^(model|avatar|skill):/.test(id) ? items : [{ id, name: id }], { item: id, clip: opt.clip, frame })
   if (!place) stop(`no item "${id}"${opt.clip ? ` with a clip "${opt.clip}"` : ''} in ${notes.project}: projects/${notes.project}/catalog/contents.json lists them`)
-  const note = await notes.change((all) => (all.push(newNote(place, text, by)), all.at(-1)))
+  const note = await notes.change((all) => (all.push(newNote(place, text, by, all)), all.at(-1)))
   console.log(note.id)
 } else if (cmd === 'set') {
   const [status, ...reply] = words

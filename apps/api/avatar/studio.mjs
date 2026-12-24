@@ -33,11 +33,13 @@ import {createEarlyHandler} from './server-early.mjs';
 import {createLateHandler} from './server-late.mjs';
 import {createRequestsHandler} from './server-requests.mjs';
 import {listCharacters} from './store/characters.mjs';
+import {shelfOf} from './store/folders.mjs';
 import {requestStore} from './requests/store.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
-import {Store,Fault,home,guardPath,id as projectId} from '../db.ts';
+import {Fault,id as projectId,objectOf} from '../db.ts';
+import {guardPath,home,withStore} from '../local.ts';
 import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion} from '../avatars.ts';
-
+import {sendKept} from '../ranges.ts';
 import { listProjects } from '../projects.ts';
 import { repoPackages, resolveProject } from '../registry.ts';
 import { WORKSHOP } from '../routes/workshop.ts';
@@ -58,8 +60,9 @@ export function avatarRoot(project,h=home()){
 /** The registry's decision on a project (apps/api/registry.ts): the same one the editor, notes, QA and VFX routes use.
  *  An installed package, a local project or an id the owner lists in AAA_PROJECTS; a folder with only project.json is
  *  not opened (PROJECT_UNSUPPORTED), and a package left out of the allow list is refused (PROJECT_NOT_AUTHORIZED). */
-export function projectAccess(project,env=process.env){
- return resolveProject(project,{scan:repoPackages(),locals:listProjects,env});
+export async function projectAccess(project,env=process.env){
+ const locals=String(project).startsWith('local-')?await listProjects():[];
+ return resolveProject(project,{scan:repoPackages(),locals:()=>locals,env});
 }
 
 // The engine's path for the part after <base>.
@@ -70,8 +73,8 @@ export function enginePath(rest=''){
  return (TOP.has(parts[0])?'/api/':'/api/characters/')+parts.join('/');
 }
 
-// One set of handlers per store, so each project keeps its own request state.
-const engines=new Map();
+// One set of handlers per shelf, so each project keeps its own request state.
+const engines=new WeakMap();
 function engine(root){
  if(!engines.has(root))engines.set(root,[
   createSettingsHandler({root}),createEarlyHandler({root}),createLateHandler({root}),
@@ -80,50 +83,54 @@ function engine(root){
 }
 
 /** Bring the project's index up to date; `finished`: a character whose finished VRM is kept as a new version. */
-export async function syncIndex(index,project,root,finished=null){
- const items=await listCharacters(root),r=await requestStore(root).current();
- let vrm=null;
- if(finished&&items.find(c=>c.id===finished)?.finished)vrm=(await finishedVRM(root,finished).catch(()=>null))?.bytes??null;
- return index(s=>{
-  indexAvatars(s,project,items.map(({id,name,updatedAt,step,level,finished,error})=>({id,name,updatedAt,step,level,finished,error})),
-   r&&{id:r.id,characterId:r.characterId,kind:r.kind,stage:r.stage});
-  if(vrm)return addAvatarVersion(s,project,finished,vrm);
- });
+export async function syncIndex(index,project,at,finished=null){
+ const root=shelfOf(at);
+ await root.indexed(index,async()=>[await listCharacters(root),await requestStore(root).current()],
+  (s,[items,r])=>indexAvatars(s,project,items.map(({id,name,updatedAt,step,level,finished,error})=>({id,name,updatedAt,step,level,finished,error})),
+   r&&{id:r.id,characterId:r.characterId,kind:r.kind,stage:r.stage}));
+ const vrm=finished&&await finishedVRM(root,finished).catch(()=>null);
+ if(vrm)return index(s=>addAvatarVersion(s,project,finished,vrm.bytes));
 }
 
 // Round A8: the finished VRM versions are read from the index, not the engine (docs/architecture/local.md#characters).
 const VERSIONS=/^\/(?:versions|(c_[0-9a-z]{8})\/versions\/([1-9][0-9]{0,8})(\.vrm|\/pick|\/lod\/[12]\.glb))$/;
 /** One character of the index as the Studio's item list reads it: the versions with their URLs, newest first. */
-const versionsOf=(base,r,root)=>({id:r.id,name:r.name,status:r.status,current:r.current,
- versions:r.versions.map(v=>{const url=`${base}/${r.id}/versions/${v.version}`,levels=levelsOf(root,r.id,v.hash);
-  return {...v,url:url+'.vrm',...(levels.length?{levels:levels.map((l,i)=>({url:`${url}/lod/${i+1}.glb`,distance:l.distance,triangles:l.triangles}))}:{})};})});
-/** The lower levels of one finished VRM (its SHA-256), as pipelines/avatar/lod.mjs left them in the character's work folder; none before. */
-function levelsOf(root,avatar,hash){
- const dir=path.join(root,avatar,'work','lod',hash);
- try{const r=JSON.parse(fs.readFileSync(path.join(dir,'report.json'),'utf8'));return r.source===hash?[1,2].map(i=>({...r.levels[i],file:path.join(dir,`lod${i}.glb`)})).filter(l=>Number.isFinite(l.distance)&&fs.existsSync(l.file)):[];}
- catch{return [];}
+const versionsOf=async(base,r,root)=>({id:r.id,name:r.name,status:r.status,current:r.current,
+ versions:await Promise.all(r.versions.map(async v=>{const url=`${base}/${r.id}/versions/${v.version}`,levels=await levelsOf(root,r.id,v.hash);
+  return {...v,url:url+'.vrm',...(levels.length?{levels:levels.map((l,i)=>({url:`${url}/lod/${i+1}.glb`,distance:l.distance,triangles:l.triangles}))}:{})};}))});
+/** The lower levels of one finished VRM (its SHA-256), as pipelines/avatar/lod.mjs left them among the character's work files; none before. */
+async function levelsOf(root,avatar,hash){
+ const c=root.character(avatar),dir=`work/lod/${hash}`;
+ try{
+  const r=JSON.parse(await c.read(dir+'/report.json'));if(r?.source!==hash)return [];
+  const levels=[1,2].map(i=>({...r.levels[i],name:`${dir}/lod${i}.glb`})),there=await c.stats(levels.map(l=>l.name));
+  return levels.filter(l=>Number.isFinite(l.distance)&&there.has(l.name)).map(l=>({...l,at:there.get(l.name).at}));
+ }catch{return [];}
 }
-async function serveVersions(req,res,{project,m,index,root}){
+async function serveVersions(req,res,{project,m,index,root,only}){
  const base=baseOf(project),[,avatar,n,what]=m,version=Number(n),method=req.method;
  const want=what==='/pick'?'POST':'GET';
  if(method!==want&&!(want==='GET'&&method==='HEAD'))return refuse(res,'method_not_allowed');
  if(!index)return refuse(res,'store_busy');
  try{
-  const out=await index(s=>{
-   if(!avatar)return avatarIndex(s,project).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root));
+  const out=await index(async s=>{
+   if(!avatar)return Promise.all((await avatarIndex(s,project)).map(r=>only?{...r,versions:r.versions.filter(v=>only.has(v.hash))}:r).filter(r=>r.versions.length).map(r=>versionsOf(base,r,root)));
    if(want==='GET'){
-    const file=avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];if(!level)return file;
-    const l=levelsOf(root,avatar,file.hash)[level-1];if(!l)throw new Fault('NOT_FOUND');
-    return {hash:`${file.hash}-lod${level}-${Math.round(fs.statSync(l.file).mtimeMs)}`,file:l.file};
+    const {hash,bytes}=await avatarVersionFile(s,project,avatar,version),level=/^\/lod\/([12])/.exec(what)?.[1];
+    if(only&&!only.has(hash))throw new Fault('NOT_FOUND');
+    if(!level)return {kept:{files:s.files,name:objectOf(project,hash),hash,bytes}};
+    const l=(await levelsOf(root,avatar,hash))[level-1];if(!l)throw new Fault('NOT_FOUND');
+    const etag=`"${hash}-lod${level}-${Math.round(l.at)}"`;
+    return req.headers['if-none-match']===etag?{etag}:{etag,bytes:await root.character(avatar).read(l.name)};
    }
-   pickAvatarVersion(s,project,avatar,version);
-   return versionsOf(base,avatarIndex(s,project).find(r=>r.id===avatar),root);
+   await pickAvatarVersion(s,project,avatar,version);
+   return versionsOf(base,(await avatarIndex(s,project)).find(r=>r.id===avatar),root);
   });
   if(out===null||out===undefined)return refuse(res,'store_busy');
   if(!avatar||want==='POST')return sendJSON(res,200,out);
-  const etag=`"${out.hash}"`;
-  if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag});return res.end();}
-  const bytes=await fs.promises.readFile(out.file);
+  if(out.kept)return await sendKept(req,res,out.kept,'model/gltf-binary');
+  const {etag,bytes}=out;
+  if(!bytes){res.writeHead(304,{ETag:etag});return res.end();}
   res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length,'Cache-Control':'no-cache',ETag:etag,'X-Content-Type-Options':'nosniff'});
   res.end(method==='HEAD'?undefined:bytes);
  }catch(e){
@@ -140,13 +147,17 @@ function refusedByTable(method,project,rest){
  return here.length?'method_not_allowed':'not_found';
 }
 
-/** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had). */
-export async function serveAvatars(req,res,{project,rest='',search='',callback,index,root=avatarRoot(project)}){
+/** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had); `root`: where the
+ *  project's characters stand, a folder or a shelf (store/folders.mjs). `only`: for somebody who looks at the project, the
+ *  finished versions with these files and nothing else. */
+export async function serveAvatars(req,res,{project,rest='',search='',callback,index,only,root:at=avatarRoot(project)}){
+ const root=shelfOf(at);
  const no=refusedByTable(req.method,project,rest);
  if(no)return refuse(res,no);
  const m=VERSIONS.exec(rest);
+ if(only&&(!m||!['GET','HEAD'].includes(req.method)))return refuse(res,'look_only');
  // The versions are read once the writes that came before have reached the index (it follows each answer).
- if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root}));
+ if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root,only}));
  const write=!['GET','HEAD'].includes(req.method);
  if(!write)return serveEngine(req,res,{project,rest,search,callback,index,root});
  const job=serveEngine(req,res,{project,rest,search,callback,index,root});
@@ -155,7 +166,7 @@ export async function serveAvatars(req,res,{project,rest='',search='',callback,i
  try{return await job;}finally{if(writing.get(root)===all)writing.delete(root);}
 }
 /** The writes of each store still being served or indexed. */
-const writing=new Map();
+const writing=new WeakMap();
 async function serveEngine(req,res,{project,rest,search,callback,index,root}){
  const base=baseOf(project),pathname=enginePath(rest);
  req.url=pathname+search;
@@ -174,16 +185,12 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root}){
  if(write&&index&&res.statusCode<400)await syncIndex(index,project,root,finished).catch(e=>console.warn('avatar index: '+e.message));
 }
 
-/** Run fn with the Store opened in this process, one at a time; skipped while another process holds it. */
-let queue=Promise.resolve();
-export function localIndex(fn){
- const run=queue.then(()=>{
-  let s;
-  try{s=new Store();}catch(e){if(e instanceof Fault&&e.message==='WRITER_BUSY'){console.warn('avatar index: the Store is busy; the local API indexes the project when it starts');return null;}throw e;}
-  try{return fn(s);}finally{s.close();}
- });
- queue=run.catch(()=>{});
- return run;
+/** Run fn with the Store opened in this process; skipped while another process holds it. */
+export async function localIndex(fn){
+ try{return await withStore(fn);}
+ catch(e){if(!(e instanceof Fault&&e.message==='WRITER_BUSY'))throw e;}
+ console.warn('avatar index: the Store is busy; the local API indexes the project when it starts');
+ return null;
 }
 
 /** The address the agent calls back: this server as the screen reached it (loopback only), at the project's base. */
@@ -230,7 +237,7 @@ function forward(req,res,{key,callback,port}){
 /** The Vite server's side: a known project, served here or by the local API when that holds the Store. */
 export async function serveStudio(req,res,{project,rest='',search=''}){
  try{
-  const access=projectAccess(project);
+  const access=await projectAccess(project);
   if(access.status!=='available')return refuse(res,access.code.toLowerCase(),access.message);
   const callback=callbackFor(req,project),port=apiPort();
   if(storeHeld()){

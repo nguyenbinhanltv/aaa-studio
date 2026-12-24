@@ -6,6 +6,7 @@ import { commands } from '../ui/commands'
 import type { toast } from '../toast'
 import { changeWords, undoAction } from './agents'
 import { projectErrorWords } from './errors'
+import { onlyLook, ownerName, shared } from './shared'
 import { followWindows, leftPlace, trackPlace, type Place } from './session'
 
 export function followProject(o: {
@@ -21,7 +22,8 @@ export function followProject(o: {
   bare?: boolean
 }) {
   const open = { label: t('Open Project'), run: () => void commands.run('project.edit') }
-  o.own(trackPlace(o.place))
+  if (shared()) o.toast(onlyLook() ? t('{owner} shared this project with you. Look round as you like: nothing here is saved.', { owner: ownerName() }) : t('This project is {owner}’s. What you save, {owner} has at once.', { owner: ownerName() }))
+  if (!onlyLook()) o.own(trackPlace(o.place))
   // One message at a time: the next save's takes the place of the last one's.
   let close = () => {}
   o.own(

@@ -1,0 +1,46 @@
+# The hosted Studio with accounts: it signs people in itself and keeps its store in PostgreSQL and SeaweedFS (k8s/data). The login
+# beside it and its folder go. Turned on by one line in k8s/kustomization.yaml, `components: [accounts]`, on the day of the switch
+# (docs/operations/hosted.md); until then nothing here reaches the cluster.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: studio }
+      spec:
+        template:
+          metadata: { labels: { database: "yes", files: "yes" } }
+          spec:
+            initContainers:
+              # The tables of the new version, before it starts; nothing to do most of the time. Only this one signs in as their owner.
+              - name: tables
+                image: ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE
+                command: [node, apps/api/postgres.ts, migrate]
+                env: [{ name: AAA_DATABASE_URL, valueFrom: { secretKeyRef: { name: studio-db-app, key: uri } } }]
+                resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+                securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+            containers:
+              - name: studio
+                env:
+                  - { name: AAA_HOME, $patch: delete }
+                  - { name: AAA_PRIVATE, $patch: delete }
+                  - { name: AAA_BACKUPS, $patch: delete }
+                  - { name: DATABASE_USER, valueFrom: { secretKeyRef: { name: studio-db-studio, key: username } } }
+                  - { name: DATABASE_PASSWORD, valueFrom: { secretKeyRef: { name: studio-db-studio, key: password } } }
+                  - { name: AAA_DATABASE_URL, value: "postgres://$(DATABASE_USER):$(DATABASE_PASSWORD)@studio-db-rw:5432/studio" }
+                  - { name: AAA_S3_ENDPOINT, value: "http://seaweedfs.seaweedfs:8333" }
+                  - { name: AAA_S3_BUCKET, value: studio-files }
+                  - { name: AAA_S3_KEY, valueFrom: { secretKeyRef: { name: studio-files-s3, key: access-key } } }
+                  - { name: AAA_S3_SECRET, valueFrom: { secretKeyRef: { name: studio-files-s3, key: secret-key } } }
+                # AAA_AUTH_SECRET, AAA_CONTACT and the apps at Google and GitHub: secrets.sh. Selling Premium, once it is there: payos.sh
+                envFrom: [{ secretRef: { name: studio-people } }, { secretRef: { name: studio-payos, optional: true } }]
+                ports: [{ name: http, containerPort: 8080 }]
+                readinessProbe: { httpGet: { path: /readyz, port: health } }
+                volumeMounts: [{ mountPath: /data, $patch: delete }]
+              - { name: login, $patch: delete }
+            volumes:
+              # An upload waits here until its SHA-256 is known.
+              - { name: tmp, emptyDir: { sizeLimit: 1Gi } }
+              - { name: data, $patch: delete }
+              - { name: sign-in, $patch: delete }

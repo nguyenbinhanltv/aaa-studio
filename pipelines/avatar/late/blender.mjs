@@ -43,7 +43,7 @@ export const background=(script,args,{blend,factory=true}={})=>[
 export async function openCharacter(target){
  if(!target)throw Error('キャラクター（ID かフォルダ）を指定してください。');
  const folder=resolveCharacter(target);
- return loadProject(folder);
+ return {...await loadProject(folder),folder};
 }
 export async function workDir(folder,...parts){const dir=path.join(folder,'work',...parts);await fs.mkdir(dir,{recursive:true});return dir;}
 // A fresh path for a Blender output that refuses to overwrite.

@@ -57,7 +57,7 @@ try {
 async function endpoints() {
   const registry = await import('../apps/api/registry.ts')
   registry.useProjectsRootForTests(FIXTURE)
-  const { Store } = await import('../apps/api/db.ts')
+  const { LocalStore } = await import('../apps/api/local.ts')
   const { start, configuredProjects } = await import('../apps/api/server.ts')
   const { client, keyPath } = await import('../apps/api/client.ts')
   const { preview } = await import('vite')
@@ -154,10 +154,10 @@ async function endpoints() {
     for (const [mode, list] of [['default', ''], ['explicit', 'alpha'], ['data', 'alpha,plain']]) {
       if (list) process.env.AAA_PROJECTS = list
       else delete process.env.AAA_PROJECTS
-      const s = new Store()
+      const s = await LocalStore.open()
       let api
       try {
-        const opened = configuredProjects(s)
+        const opened = await configuredProjects(s)
         report[mode + '_opened'] = opened
         api = await start(s, opened, 0)
         const port = api.address().port
@@ -190,7 +190,7 @@ async function endpoints() {
         expectAgree(rows, mode)
       } finally {
         if (api) await new Promise((done) => api.close(done))
-        s.close()
+        await s.close()
       }
     }
   } finally {
