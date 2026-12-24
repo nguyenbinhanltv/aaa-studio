@@ -96,9 +96,10 @@ export class Programs {
   asks = async (account: string, client: string) =>
     (await this.#rows<{ name: string | null; projects: string[] | null; known: boolean }>(
       'select c.name,k.projects,k.id is not null known from people.clients c left join people.consents k on k.client_id=c.client_id and k.user_id=$2 where c.client_id=$1 and c.disabled is not true', client, account))[0]
-  /** What a person chose on the page where they allowed it; the consent itself is the library's. */
+  /** What a person chose on the page where they allowed it; the consent itself is the library's, and for no project until this. */
   give = (account: string, client: string, projects: string[] | null) => this.#rows('update people.consents set projects=$3 where user_id=$1 and client_id=$2', account, client, projects)
-  /** Its tokens end at once. A code that is on its way opens nothing either: a token counts only with the consent. */
+  /** Its tokens end at once. A code that is on its way opens nothing either: a token counts only with the consent. One that it
+   *  still brought goes when the program is allowed again (programDoors), or in the night. */
   disconnect = (account: string, client: string) =>
     this.#rows(
       `with a as (delete from people.access_tokens where user_id=$1 and client_id=$2), r as (delete from people.refresh_tokens where user_id=$1 and client_id=$2)
@@ -131,13 +132,17 @@ export class Programs {
   }
   calls = async (account: string) => (await this.#rows<{ n: number }>(`select n from people.calls where account=$1 and day=${TODAY}`, account))[0]?.n ?? 0
 
+  /** The encrypted answers of renewals, once nobody may ask for them again. */
+  forget = () => this.#rows('update people.refresh_tokens set rotation_replay_response=null where rotation_replay_response is not null and rotation_replay_expires_at<now()')
   /** What nobody needs any more: a night's work. A program that asked and was never allowed is forgotten after a day. */
   async tidy() {
+    await this.forget()
     for (const sql of [
       `delete from people.calls where day<${TODAY}-31`,
       'delete from people.keys where until<now()',
       'delete from people.access_tokens where expires_at<now()',
       'delete from people.refresh_tokens where expires_at<now()',
+      ...['access_tokens', 'refresh_tokens'].map((t) => `delete from people.${t} t where not exists(select 1 from people.consents k where k.user_id=t.user_id and k.client_id=t.client_id) and t.created_at<now()-interval '1 day'`),
       'delete from people.assertions where expires_at<now()',
       'delete from people.verifications where expires_at<now()',
       "delete from people.clients c where updated_at<now()-interval '1 day' and not exists(select 1 from people.consents k where k.client_id=c.client_id)",

@@ -71,6 +71,9 @@ export function signIn(at: SignInAt, database: string) {
   const pool = new pg.Pool({ connectionString: database, max: 5, options: '-c search_path=people', application_name: 'aaa-studio-sign-in', connectionTimeoutMillis: 10000, statement_timeout: 10000 })
   pool.on('error', (e) => console.error('postgres: an idle connection ended: ' + e.message))
   const people = new People(pool)
+  // Another for the programs, so that a flood of wrong keys keeps nobody from signing in.
+  const theirs = new pg.Pool({ connectionString: database, max: 3, application_name: 'aaa-studio-programs', connectionTimeoutMillis: 5000, statement_timeout: 10000 })
+  theirs.on('error', (e) => console.error('postgres: an idle connection ended: ' + e.message))
   const resource = at.origin + '/mcp'
   const { google, github } = at
   const auth = betterAuth({
@@ -97,7 +100,8 @@ export function signIn(at: SignInAt, database: string) {
         // A token is a random word that is looked up at each call, so one that was taken away is dead at once.
         disableJwtPlugin: true, storeClientSecret: 'encrypted',
       })),
-      cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
+      // A program whose address does not answer for a while stays connected: its token is renewed by what was read there last.
+      cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28', metadataStaleIfError: '24h' }),
     ],
     advanced: {
       database: { generateId: 'uuid' },
@@ -131,6 +135,6 @@ export function signIn(at: SignInAt, database: string) {
       account: { create: { before: noKeys }, update: { before: noKeys } },
     },
   })
-  return { auth, people, premium: (home: (id: string) => Account) => new Premium(pool, people, home), programs: new Programs(pool, resource), resource, providers: PROVIDERS.filter((p) => at[p]), close: () => pool.end() }
+  return { auth, people, premium: (home: (id: string) => Account) => new Premium(pool, people, home), programs: new Programs(theirs, resource), resource, providers: PROVIDERS.filter((p) => at[p]), close: () => Promise.all([pool.end(), theirs.end()]) }
 }
 export type SignIn = ReturnType<typeof signIn>

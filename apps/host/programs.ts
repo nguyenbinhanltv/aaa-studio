@@ -20,7 +20,7 @@ import { LIVES } from '../api/plans.ts'
 import type { Program } from '../api/programs.ts'
 import type { SignIn } from '../api/signin.ts'
 import { api } from '../../tools/vite-home'
-import { connectPage, notConnectedPage, programsPage, type Around } from './pages'
+import { backPage, connectPage, notConnectedPage, programsPage, type Around } from './pages'
 
 export interface Kit {
   sign: SignIn
@@ -28,7 +28,7 @@ export interface Kit {
   origin: string
   /** What of a browser's request the sign-in library is told: its cookie, where it comes from. */
   headersOf(req: IncomingMessage): Headers
-  page(res: ServerResponse, html: string, status?: number, formsTo?: string): void
+  page(res: ServerResponse, html: string, status?: number): void
   go(res: ServerResponse, to: string, status?: number): void
   form(req: IncomingMessage): Promise<URLSearchParams | undefined>
 }
@@ -139,6 +139,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
   async function token(req: IncomingMessage, res: ServerResponse, url: URL) {
     const f = await form(req), client = f?.get('client_id')
     if (!f || !client || !(await programs.known(client))) return json(res, 401, { error: 'invalid_client', error_description: 'This program was never connected here, or not for a long time. Connect it again.' })
+    await programs.forget()
     await answer(res, await auth.handler(new Request(origin + url.pathname, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: f })))
   }
 
@@ -149,8 +150,9 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
     const r = await auth.handler(new Request(`${origin}${url.pathname}?${q}`, { headers: headersOf(req) }))
     const to = r.headers.get('location')
     if (to?.startsWith('/connect?')) return go(res, to, 302)
-    // An answer for the program goes there. A mistake that has nowhere to go is told here.
-    if (to && URL.canParse(to)) return go(res, to, 302)
+    // Its question had a mistake. A program this person connected is told so; any other address that a link names gets no
+    // visitor from here, and the person reads it on this page.
+    if (to && URL.canParse(to) && (await programs.asks(at.person.id, q.get('client_id') ?? ''))?.known) return go(res, to, 302)
     const why = to ? new URL(to, origin).searchParams.get('error') : ((await r.json().catch(() => ({}))) as { error?: string }).error
     page(res, notConnectedPage(at, why ?? String(r.status)), 400)
   }
@@ -168,10 +170,15 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
     const client = q.get('client_id') ?? '', back = q.get('redirect_uri') ?? ''
     const asks = await programs.asks(person.id, client)
     if (!asks || !URL.canParse(back) || !URL.canParse(client)) return page(res, notConnectedPage(at, 'invalid_client'), 400)
-    const show = async (error?: string) => page(res, connectPage(at, { ...asks, client, back, query, all: await projectsOf(person), error }), error ? 400 : 200, back)
+    const show = async (error?: string) => page(res, connectPage(at, { ...asks, client, back, query, all: await projectsOf(person), error }), error ? 400 : 200)
     if (!f) return show()
     const accept = f.get('do') === 'allow', projects = accept ? await chosen(f, person) : null
     if (projects === undefined) return show('choose')
+    // The library writes that it is allowed, may then read the program's address once more, and fail there. So nothing may be
+    // left that would open more than was chosen now: no token of an earlier time, and of an allowed one only what both name.
+    const before = asks.projects
+    if (accept && !asks.known) await programs.disconnect(person.id, client)
+    else if (accept) await programs.give(person.id, client, before && projects ? before.filter((p) => projects.includes(p)) : (before ?? projects))
     let to: string
     try {
       to = (await auth.api.oauth2Consent({ body: { accept, oauth_query: query }, headers: headersOf(req) })).url
@@ -181,7 +188,7 @@ export function programDoors({ sign, home, origin, headersOf, page, go, form }: 
     }
     // Before the program hears of it. Its name for the code is not known to anybody until then.
     if (accept) await programs.give(person.id, client, projects)
-    go(res, to)
+    page(res, backPage(at, { name: asks.name, client, to, accept }))
   }
 
   async function mine(req: IncomingMessage, res: ServerResponse, at: Asked) {

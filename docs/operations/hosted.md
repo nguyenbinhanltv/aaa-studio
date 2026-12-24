@@ -132,9 +132,11 @@ Part of accounts, and with them not in use yet. A person's programs look at thei
 | `/api/v1` | A script of their own. [The calls marked for it](../reference/http-api.md) | A key made on the page, shown once |
 
 - **Limits:** 300 calls a day on Free, 5,000 on Premium, 120 in a minute for everybody (`apps/api/plans.ts`). Vietnam's midnight begins a new day.
-- **To stop a program,** the person removes it on that page. Closing an account on **People** stops all of its programs at once, and opening it again lets them in again.
+- **To stop a program,** the person removes it on that page. Closing an account on **People** stops all of its programs at once, and opening it again lets them in again. "Sign out everywhere" ends browsers only, and the account page says so.
 - **Cloudflare must not ask programs to prove they are people.** Should a rule there show a "challenge", it has to leave out `/mcp`, `/api/v1`, `/auth/oauth2/token`, `/auth/oauth2/revoke` and `/.well-known/`. `node tools/host-check.mjs <the site>` asks all but the revoking as a program does.
-- **The server reads one page on the Internet for each new program:** the address at which the program describes itself (`https://claude.ai/oauth/…`, `https://chatgpt.com/oauth/…`). It never goes to an address inside the cluster: the library refuses them, and so does `k8s/network.yaml`.
+- **The server reads one page on the Internet for each program,** again every hour while it is used: the address at which the program describes itself (`https://claude.ai/oauth/…`, `https://chatgpt.com/oauth/…`). When that does not answer, connected programs go on for 24 hours by what was read last. It never goes to an address inside the cluster: the library refuses them, and so does `k8s/network.yaml`.
+- **Wrong keys and tokens are not counted.** They cannot be guessed, and they use database connections apart from those of the sign-in. Should somebody send them in a flood, limit those same addresses in Cloudflare by the caller's address.
+- **A program asks to be connected again although nobody removed it:** two computers had the same token, and one of them renewed it with a copy that was already used. The library then ends that program for the person everywhere, as it would for a stolen token.
 - **A restored database brings back what was removed since:** keys and programs that a person took away after that moment open again. After a restore tell everybody to look at their page.
 
 ## The day of the switch
