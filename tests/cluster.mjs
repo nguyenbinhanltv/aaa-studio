@@ -14,8 +14,9 @@ import { createRequire } from 'node:module'
 import { chmodSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { image, own, SITE, write, ask } from './lib/hosted.mjs'
+import { image, own, write, ask } from './lib/hosted.mjs'
 
+const SITE = 'https://studio.test' // https as the real one: the sign-in for programs takes nothing else
 const NAME = 'aaa-test-cluster', K3S = 'rancher/k3s:v1.37.4-k3s1', CERTS = 'v1.21.3'
 const keep = process.argv.includes('--keep')
 const home = join(tmpdir(), NAME) // its own kubeconfig: no command here can reach another cluster
@@ -23,7 +24,15 @@ mkdirSync(home, { recursive: true })
 const env = { ...process.env, KUBECONFIG: join(home, 'config'), KUBE_CONTEXT: 'rehearsal', AAA_DATA_COPIES: join(home, 'copies') }
 const run = (cmd, args, more = {}) => execFileSync(cmd, args, { encoding: 'utf8', env, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 2 ** 28, ...more }).trim()
 const k = (...args) => run('kubectl', ['--context', 'rehearsal', ...args])
-const apply = (yaml, ...more) => run('kubectl', ['--context', 'rehearsal', 'apply', '--server-side', '--force-conflicts', '-f', '-', ...more], { input: yaml })
+/** Asked again when the cluster is too busy to answer, which says nothing about the files. */
+const apply = (yaml, ...more) => {
+  for (let tries = 3; ; tries--)
+    try {
+      return run('kubectl', ['--context', 'rehearsal', 'apply', '--server-side', '--force-conflicts', '-f', '-', ...more], { input: yaml })
+    } catch (e) {
+      if (tries === 1 || !/context deadline exceeded|TLS handshake timeout/.test(e.stderr)) throw e
+    }
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let since = Date.now()
 const done = (what) => { console.log(`${((Date.now() - since) / 1000).toFixed(0).padStart(4)} s  ${what}`); since = Date.now() }
@@ -32,7 +41,12 @@ async function until(what, test, seconds = 300) {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(1500)) {
     try { const got = await test(); if (got) return got } catch (e) { last = e }
   }
-  const failed = JSON.parse(k('get', 'pods', '-A', '--field-selector=status.phase=Failed', '-o', 'json')).items.map(({ metadata: { namespace, name } }) => { try { return `${name}: ${k('-n', namespace, 'logs', name, '--all-containers', '--tail=5')}` } catch (e) { return `${name}: ${e.stdout}${e.stderr}` } })
+  // What a pod that failed said last, or the one before it when it was started again.
+  const states = ({ status: { initContainerStatuses: first = [], containerStatuses: then = [] } }) => [...first, ...then]
+  const failed = JSON.parse(k('get', 'pods', '-A', '-o', 'json')).items.filter((pod) => pod.status.phase === 'Failed' || states(pod).some((c) => c.restartCount > 0)).map((pod) => {
+    const { namespace, name } = pod.metadata, c = states(pod).find((c) => c.restartCount > 0)
+    try { return `${name}: ${k('-n', namespace, 'logs', name, '--tail=25', ...(c ? ['-c', c.name, '--previous'] : ['--all-containers']))}` } catch (e) { return `${name}: ${e.stdout}${e.stderr}` }
+  })
   throw Error(`${what}: not after ${seconds} s. ${last?.stderr || last?.message || ''}\n${failed.join('\n')}\n${k('get', 'pods', '-A')}\n${k('get', 'events', '-A', '--sort-by=.lastTimestamp').split('\n').slice(-15).join('\n')}`)
 }
 const ready = (kind, ns, name) => until(name, () => k('-n', ns, 'rollout', 'status', `${kind}/${name}`, '--timeout=1s'))
@@ -146,7 +160,7 @@ done('PostgreSQL runs')
 // ---- The Studio of today beside them: a folder on a volume, and the login. Its image is the folder the real one is made from.
 const at = (...p) => join(home, ...p)
 for (const f of ['app', 'k8s', 'copies', 'key.txt']) rmSync(at(f), { recursive: true, force: true })
-image(at('app'))
+image(at('app'), SITE)
 // The private model is this test's own.
 const catalog = (f) => at('app/projects/studio-demo/catalog', f), her = Buffer.from('glTF of her'), [source] = JSON.parse(readFileSync(catalog('sources.json'), 'utf8')).optional
 const assets = JSON.parse(readFileSync(catalog('assets.json'), 'utf8'))

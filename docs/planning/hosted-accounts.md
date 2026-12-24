@@ -1,6 +1,6 @@
 # The hosted Studio for friends: accounts, plans, API and MCP
 
-**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6 to H9 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built), [H8](#what-h8-built) and [H9 built](#what-h9-built)). So is the code of H10, payment ([what it built](#what-h10-built)): it sells nothing until the user gives the server the keys of payOS. The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The site still runs on its SQLite store; the installation and the move wait for the user's word. Nothing is installed in the cluster.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
+**Status: under way, 2026-12-24. Round H0 is done: the cluster was measured, read only ([what it found](#what-h0-found)). Round H1 is done: the store stands on two ports ([what it built](#what-h1-built)). Rounds H2 and H4 are done: the same store on PostgreSQL and SeaweedFS ([what H2 built](#what-h2-built), [what H4 built](#what-h4-built)). The code of round H5 is done: the server runs on either store, and a program moves one to the other ([what it built](#what-h5-built)). The code of rounds H6 to H9 is done too, and comes into use on one day with the move ([what H6](#what-h6-built), [H7](#what-h7-built), [H8](#what-h8-built) and [H9 built](#what-h9-built)). So is the code of H10, payment ([what it built](#what-h10-built)): it sells nothing until the user gives the server the keys of payOS. The files of round H3 are written and rehearsed in a throwaway cluster, with a restore from all three layers of backups ([what it built](#what-h3-built)). The user had them installed in the cluster the same day ([how it stands](../operations/hosted-data.md)). The site still runs on its SQLite store; the move waits for the user's word.** The user asked for the Studio on the server to be shared with friends: a sign-in, a free and a Premium plan, and a personal API and MCP. The same day the user chose the database and the storage and, after H0, the copy outside the cluster, the plans with their price, the local store and the licence ([decisions](#decided-by-the-user-2026-12-24)). The same day the user gave the word to work through the whole plan, round by round; what still needs the user is under [Open decisions](#open-decisions).
 
 This page replaces two lines of older plans: "[Cloud](cloud.md) is on hold", for the parts named here, and "the server (AX7) waits" in [agent access](agent-access.md). Until then the site stays as [the deployment plan](deploy.md) describes it: one user, one SQLite store.
 
@@ -449,7 +449,7 @@ The server that the site runs can stand on PostgreSQL and a bucket, and a progra
 
 ## What H3 built
 
-Nothing is installed. The files are in `k8s/data`, the steps, the exact list and the restores in [The data services](../operations/hosted-data.md). A K3s in a container took the same files and [passed](../operations/hosted-data.md#the-rehearsal): a database and its volumes were deleted and brought back from SeaweedFS with the last row, a deleted file from its versions, and both from an encrypted copy after nothing was left.
+Installed on 2026-12-24, after the user's yes, and not in use before the move. The files are in `k8s/data`, the steps, the exact list and the restores in [The data services](../operations/hosted-data.md). A K3s in a container took the same files and [passed](../operations/hosted-data.md#the-rehearsal): a database and its volumes were deleted and brought back from SeaweedFS with the last row, a deleted file from its versions, and both from an encrypted copy after nothing was left.
 
 The rehearsal and a look at the real node found what reading had not:
 
@@ -622,6 +622,8 @@ What `tests/hosted-payment.mjs` showed, with a stand-in for payOS:
 | **Forged** | A wrong key, a changed amount, no signature, two fields that read as one: refused, and not a row was written |
 | **payOS away, or silent** | The page opens all the same. What was paid meanwhile is found at the next look or at night |
 
+[The rehearsal](../operations/hosted-data.md#the-rehearsal) was repeated with all rounds together, H1 to H10, and passed: the installation, the day of the switch, payOS's keys and the returns.
+
 **Not tried: payOS itself.** It has no test mode, so the first real payment is the test: [how to make it a small one](../operations/hosted.md#payment). Three things its documentation leaves open are only seen then: whether it tells of every transfer that is too small or too large, whether its page takes the rest of a payment, and whether it repeats a message.
 
 ## Rounds
@@ -633,7 +635,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H0 · Measure and decide** · done 2026-12-24 | Read the cluster: Kubernetes version, free disk and memory, whether the operator and SeaweedFS are there. Settle the open decisions and the rights below | The number of accounts the node carries is written here with how it was measured |
 | **H1 · Ports** · done 2026-12-24 | The store's database and file calls become asynchronous behind two ports, still on SQLite and folders | The full gate passes and every recorded API call answers as before; nothing visible changed |
 | **H2 · Adapters** · done 2026-12-24 | PostgreSQL and S3 adapters, the tables with `tenant` and row security, uploads without base64 | The same tests pass on both sets, on throwaway PostgreSQL and SeaweedFS containers; the race tests of [several writers](#several-writers) pass |
-| **H3 · The cluster** · files done 2026-12-24, the installation waits for the user | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
+| **H3 · The cluster** · installed 2026-12-24; the alarm on the phone and the restores there are open | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** · done 2026-12-24 | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
 | **H5 · The move** · code done 2026-12-24, the move is on the day of the switch (H6) | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64 | The comparison is clean and a restore of the new setup has been practised |
 | **H6 · Accounts** · done 2026-12-24 but for the switch, which waits for H3 and the user | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
@@ -698,8 +700,7 @@ Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing abo
 
 The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What is left needs the user, not a choice between ways:
 
-- **A yes to [the exact list](../operations/hosted-data.md#what-the-installation-changes)** of what H3 installs and changes in the cluster, before anything is applied. The user types every secret.
-- **Where the alarm goes.** It is written for Telegram: a bot of the user's own, and nobody else to sign up with.
+- **The rest of [H3's installation](../operations/hosted-data.md#installing):** the alarm to the user's phone, written for a Telegram bot of the user's own, and the three restores practised in the real cluster.
 - **A yes to the day of the move** (H5), after H3: the site is closed for some minutes, and the old volume stays for 30 days.
 
 ## Not checked
@@ -707,7 +708,7 @@ The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What i
 - The disk itself: SSD or not, its health, and how fast it confirms a write, which PostgreSQL depends on. It needs a command on the node or a test pod.
 - The speed of the site's Internet line.
 - That a version of a file is really gone after 30 days. SeaweedFS has the rule and the worker for it; the first can be seen a month after the installation.
-- In the user's cluster no part of this was run. PostgreSQL, SeaweedFS and the services of H3 ran in containers on the Mac, the first two also on GitHub. Better Auth ran against stand-ins for Google and GitHub, never the real ones.
+- In the user's cluster the services of H3 run since 2026-12-24, without the Studio; accounts and all that comes with them were never run there. They ran in containers on the Mac, PostgreSQL and SeaweedFS also on GitHub. Better Auth ran against stand-ins for Google and GitHub, never the real ones.
 - The Claude app and claude.ai against `/mcp`: they call from the Internet, and the site has no accounts yet.
 - The user's real store was not read by the program that moves it. The stores it was tried on were made by its tests.
 
