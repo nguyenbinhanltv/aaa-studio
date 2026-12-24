@@ -7,8 +7,8 @@ Single values that a project keeps. The project has to be open to agents ([start
 | How loud a sound is | `set_sound_levels` with the sound and its level: 1 is as made, 0.8 is 80%, 0 is silent |
 | The name of a saved model | `rename_model` |
 | The project's one note | `edit_project_note` adds to it, or replaces a passage |
-| The look of one move: speed, layers, colours | `save_skill_preset` |
-| Held shader values | `save_shader_preset` |
+| The look of one move: speed, layers, colours | `save_preset`, kind `skill` |
+| Held shader values | `save_preset`, kind `shader` |
 | An effect on a character, or an effect's colours | [Effects](effects.md) |
 
 - `find` with a word such as `parry` gives the sounds. Only one with a `level` has a volume to change. When several fit, choose by the name, and ask when it does not decide.

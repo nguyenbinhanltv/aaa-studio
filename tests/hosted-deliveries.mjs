@@ -3,10 +3,14 @@
 //   node tests/hosted-deliveries.mjs [folder for pictures of the pages]
 //   the way   an agent opens a delivery, the list comes with its ticket, the person says yes on the site, the files come, and
 //             the project is there with its models and its document; what was sent twice is there once
+//   the word  with which the Studio on the computer sends its user's browser to the page: out of the address at once, kept
+//             through a sign-in, told to the ticket only when that person's own delivery is under way, and never in a log;
+//             then the page waits a little for the list
 //   the yes   is the person's: no file before it, none after another list; not for a stranger, another account, another site
 //   ticket    opens this one delivery and nothing else, and ends with the program, its right to edit, Premium and the time,
 //             also when that happens while the project is being put in place
-//   files     another one, a longer one, one that breaks off, one that says no size: not kept
+//   files     another one, a longer one, one that breaks off, one that says no size: not kept; one that is the right one and
+//             can never be put in place ends the delivery, and the next can begin
 //   limits    storage, projects: said before anything comes
 //   the end   what came to nothing is taken away by the server's night (tests/lib/clock.mjs), and what is done stays; the account takes all of it along, and a
 //             file that is on its way when the account is deleted goes with it
@@ -14,7 +18,7 @@
 import { tempDir } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
@@ -24,6 +28,8 @@ import { promisify } from 'node:util'
 import { ask, clean, image, killAll, ports, STOPPED } from './lib/hosted.mjs'
 import { agents, browsers, cookiesOf, inChrome, settings } from './lib/hosted-people.mjs'
 import { studioServers } from './lib/servers.mjs'
+import { fingerprint } from '../apps/api/db.ts'
+import { readContents } from '../apps/api/delivery.ts'
 import { PLANS } from '../apps/api/plans.ts'
 
 const SITE = 'https://studio.test'
@@ -35,14 +41,16 @@ const program = (client_name, client_uri) => ({ grant_types: ['authorization_cod
 const PROGRAMS = { [CODE]: program('Claude Code', 'https://claude.example'), [OTHER]: program('Agent <b>', 'https://agent.example'), [LONG]: program('Long\n\nNote: ' + 'x'.repeat(200), 'https://long.example') }
 const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
 const sha = (b) => createHash('sha256').update(b).digest('hex')
+/** The fingerprint of a list, as the site takes it: in the order of the form, whatever order it was written in. */
+const print = (list) => fingerprint(readContents(list))
 
 // ---- What a Studio on a computer would send.
-function glb(name, more = 0) {
-  const text = JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ name }], extras: 'x'.repeat(more) })
+function glbOf(text) {
   const json = Buffer.from(text + ' '.repeat(3 - ((Buffer.byteLength(text) + 3) % 4))), head = Buffer.alloc(20)
   ;[0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
   return Buffer.concat([head, json])
 }
+const glb = (name, more = 0) => glbOf(JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ name }], extras: 'x'.repeat(more) }))
 const HERE = { scope: 'private', author: '', source: '', licence: '' }
 function packed(name, models) {
   models = models.map(([label, bytes, rights = HERE]) => ({ id: 'local-' + randomUUID(), label, bytes, rights }))
@@ -68,11 +76,17 @@ try {
   const id = Object.fromEntries((await rows('select id,email from people.accounts')).map((r) => [r.email.split('@')[0], r.id]))
   const premium = (name) => sql.query("insert into people.grants(account,source,starts,ends) values($1,'gift',now(),now()+interval '30 days')", [id[name]])
   await premium('an'), await premium('binh')
+  /** What the tool answered, with the ticket as the Studio that sends uses it: the delivery's id goes into the address, the
+   *  part after the dot opens the door. */
+  const split = ({ ticket, ...d }) => {
+    if (ticket) assert.match(ticket, new RegExp(`^${d.delivery}\\.aaat_[\\w-]{43}$`))
+    return ticket ? { ...d, ticket: ticket.split('.')[1] } : d
+  }
   /** An agent of a person, connected; `may`: 'edit' or 'look'. */
   async function agent(person, client = CODE, fields = {}, mode = 'auto') {
     const begun = begin(client, BACK), token = (await begun.token(await allow(person, begun, { which: 'all', may: 'edit', ...fields }))).json.access_token
     const { client: c, call } = await connect(token, mode)
-    return { token, offered: (await c.listTools()).tools.map((t) => t.name), receive: (args) => call('receive_project', args), done: async (args) => { const r = await call('receive_project', args); assert.equal(r.refused, undefined, r.refused); return r.data } }
+    return { token, offered: (await c.listTools()).tools.map((t) => t.name), receive: (args) => call('receive_project', args), done: async (args) => { const r = await call('receive_project', args); assert.equal(r.refused, undefined, r.refused); return split(r.data) } }
   }
   /** Calls with a ticket. */
   const door = (d, ticket = d.ticket) => {
@@ -87,6 +101,9 @@ try {
   const fault = async (r) => { const { status, json, text } = await r; return [status, json.code ?? text] }
   const good = async (r) => { const { status, json, text } = await r; assert.equal(status, 200, text + it.said); return json }
   const listedOn = (r) => /name="listed" value="([^"]+)"/.exec(r.text)?.[1]
+  /** What the Studio on the computer sends its user's browser with. */
+  const words = [], word = () => words[words.push(randomBytes(32).toString('base64url')) - 1]
+  const WORD = '__Host-studio.computer', computerOf = async (d) => (await rows('select computer from people.deliveries where id=$1', d.delivery))[0].computer
   const yes = async (person, d) => person.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(await person.visit('/arriving/' + d.delivery)) ?? '' })
   /** The files whose name has this in it; `all`: also what was taken away and is still kept for a time. */
   const objects = async (project, all = false) => JSON.parse(await run(['--input-type=module', '-e', `
@@ -118,17 +135,68 @@ try {
   // The ticket opens this delivery and nothing else, and nothing else opens the delivery.
   const { ticket } = d, binhs = await agent(binh), his = await binhs.done({ name: 'Bến cảng' }) // his own may have the name
   const key = /<code>(aaas_[\w-]{43})<\/code>/.exec((await an.form('/programs', { do: 'make', name: 'Thử', days: '30', which: 'all', may: 'edit' })).text)[1]
-  for (const other of ['', 'x', key, claude.token, his.ticket, old.ticket]) assert.deepEqual(await fault(door(d, other).how()), [401, 'TICKET_REFUSED'])
+  for (const other of ['', 'x', key, claude.token, his.ticket, old.ticket, `${d.delivery}.${ticket}`]) assert.deepEqual(await fault(door(d, other).how()), [401, 'TICKET_REFUSED'])
   assert.deepEqual(await fault(an.ask('/api/v1/deliveries/' + d.delivery)), [401, 'TICKET_REFUSED'])
   assert.deepEqual(await fault(door({ delivery: randomUUID(), ticket }).how()), [401, 'TICKET_REFUSED'])
   for (const path of ['/api/v1', '/mcp', '/__studio/projects', '/api/v1/deliveries', `/api/v1/deliveries/${d.delivery}/list`]) assert.equal((await ask(port, path, { method: path === '/mcp' ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + ticket } })).status, 401, path)
   const first = await good(door(d).how())
-  assert.deepEqual([first.state, first.account, first.missing], ['open', { id: id.an, name: 'An', email: 'a…@example.com' }, undefined])
+  assert.deepEqual([first.state, first.account, first.missing, first.computer, first.listed], ['open', { id: id.an, name: 'An', email: 'a…@example.com' }, undefined, null, null])
+
+  // ---- The word. It proves that a browser on the computer that sends is signed in to the account of the ticket.
+  const to = '/arriving/' + d.delivery, w1 = word()
+  /** A browser with a word, at the address without it. */
+  const sent = async (b, w, at = to) => {
+    const r = await b.visit(`${at}?computer=${w}`)
+    assert.deepEqual([r.status, r.headers.location, r.text], [303, at, ''])
+    return r
+  }
+  // She is not signed in on this computer: the word is in no address and on no page on the way, and still there afterwards.
+  const away = browser()
+  await sent(away, w1)
+  assert.equal(away.jar.get(WORD), `${d.delivery}.${w1}`)
+  const asks = await away.visit(to), signIn = await away.visit(asks.headers.location)
+  assert.deepEqual([asks.status, asks.headers.location, JSON.stringify([asks.headers, signIn.headers, signIn.text]).includes(w1)], [302, '/sign-in?to=' + encodeURIComponent(to), false])
+  assert.equal(await computerOf(d), null)
+  assert.equal(new URL(await away.through('google', 'an', { to }), SITE).href, SITE + to)
+  assert.equal(await computerOf(d), null) // signed in is not enough: the page has to open
+  // The page waits for the list. While it does, a second one is answered at once.
+  let over = false
+  const slowly = away.visit(to).then((r) => ((over = true), r))
+  for (let i = 0; i < 100 && !(await computerOf(d)); i++) await new Promise((r) => setTimeout(r, 50))
+  const proven = await good(door(d).how())
+  assert.deepEqual([proven.computer, proven.state], [sha(w1), 'open'])
+  assert.match((await away.visit(to)).text, /sắp gửi danh sách/)
+  assert.equal(over, false)
+  const early = packed('Harbour', [['Kiếm sớm', glb('Sớm')]]).list
+  assert.equal((await good(door(d).list(early))).listed, print(early))
+  const came = await slowly
+  assert.deepEqual([came.status, /Kiếm sớm/.test(came.text), listedOn(came), away.jar.has(WORD)], [200, true, print(early), false])
+  assert.match(came.text, /Vào tài khoản<\/dt><dd><bdi>An<\/bdi>, an@example\.com[\s\S]*sẽ nhớ đây là tài khoản của bạn[\s\S]*value="yes"/)
+  assert(!came.text.includes(sha(w1)) && !came.text.includes(w1))
+  await sql.query("update people.deliveries set state='open',list=null,list_hash=null,computer=null where id=$1", [d.delivery])
+
+  // Not hers, or no word at all: nothing is written, and nothing stays in the browser.
+  const w2 = word()
+  await sent(binh, w2)
+  const wrongOne = await binh.visit(to)
+  assert.deepEqual([wrongOne.status, binh.jar.has(WORD), await computerOf(d), await computerOf(his)], [404, false, null, null])
+  assert.match(wrongOne.text, /Không có gì đang được gửi tới tài khoản này[\s\S]*Bạn đang đăng nhập là Bình, binh@example\.com\.[\s\S]*bảo agent dừng lại/)
+  assert.match((await binh.visit(to + '?lang=en')).text, /Nothing is on its way to this account[\s\S]*You are signed in as Bình, binh@example\.com\.[\s\S]*somebody else may want your project/)
+  binh.jar.delete('lang')
+  for (const [at, w] of [[to, 'x'], [to, ''], [to, w2 + 'x'], [to, w2.slice(1) + '%3B'], ['/arriving/x', w2], [to.toUpperCase().replace('/ARRIVING', '/arriving'), w2]]) assert.equal((await sent(an, w, at)).headers['set-cookie'], undefined, `${at} ${w}`)
+  // One for another delivery waits for its own page; one for a delivery that is over is of no use to anybody.
+  an.jar.set(WORD, `${old.delivery}.${w2}`)
+  assert.equal((await an.visit('/arriving/' + randomUUID())).status, 404)
+  assert.equal(an.jar.has(WORD), true)
+  assert.match((await an.visit('/arriving/' + old.delivery)).text, /đã kết thúc/)
+  assert.deepEqual([an.jar.has(WORD), await computerOf(old), await computerOf(d)], [false, null, null])
 
   // The list. Whatever is wrong with it is said before a file comes.
   const shared = { scope: 'redistributable', author: 'Lan <i>', source: '', licence: 'CC BY' }
   const sword = glb('Kiếm'), pack = packed('Harbour', [['Kiếm <b>', sword], ['Áo choàng', glb('Áo', 300_000), shared], ['Kiếm đôi', sword]]), { list } = pack
+  const since = Date.now()
   assert.match((await an.visit('/arriving/' + d.delivery)).text, /Đưa Bến cảng lên đây\?[\s\S]*sắp gửi danh sách/)
+  assert(Date.now() - since > 9000) // it waited for the list, and not for ever
   assert.deepEqual(await fault(door(d).list(list, { 'Content-Type': 'text/plain' })), [415, 'BAD_TYPE'])
   assert.deepEqual(await fault(door(d).list('{')), [422, 'BAD_INPUT'])
   assert.deepEqual(await fault(door(d).list('x'.repeat(1_000_001))), [413, 'BODY_LIMIT'])
@@ -152,7 +220,7 @@ try {
   const [h] = pack.files.keys(), one = pack.files.get(h)
   assert.deepEqual(await fault(door(d).file(h, one)), [409, 'DELIVERY_WAITS'])
   const listed = await good(door(d).list(list))
-  assert.deepEqual([listed.state, listed.missing], ['listed', undefined])
+  assert.deepEqual([listed.state, listed.missing, listed.listed], ['listed', undefined, print(list)])
   assert.deepEqual(await fault(door(d).file(h, one)), [409, 'DELIVERY_WAITS']) // the list alone is no yes
   const waits = await claude.done({ delivery: d.delivery })
   assert.deepEqual([waits.state, waits.ticket, /Nobody can do it for them/.test(waits.next)], ['listed', undefined, true])
@@ -161,6 +229,14 @@ try {
   const shown = await an.visit('/arriving/' + d.delivery)
   assert.match(shown.text, /Claude Code[\s\S]*claude\.example[\s\S]*Kiếm &#60;b&#62;[\s\S]*Chỉ dùng ở đây[\s\S]*Áo choàng[\s\S]*Được chia sẻ, <bdi>Lan &#60;i&#62;<\/bdi>, <bdi>CC BY<\/bdi>[\s\S]*Harbour[\s\S]*Chỉ đồng ý nếu chính bạn/)
   assert(!shown.text.includes('<b>') && !shown.text.includes(ticket))
+  assert(/Vào tài khoản/.test(shown.text) && !/sẽ nhớ đây là tài khoản/.test(shown.text)) // no word came: nothing will be remembered
+  assert.equal(listedOn(shown), print(list))
+  // Each visit has a word of its own, and the last one counts.
+  for (const w of [word(), word()]) {
+    await sent(an, w)
+    assert.match((await an.visit(to)).text, /sẽ nhớ đây là tài khoản/)
+    assert.equal((await good(door(d).how())).computer, sha(w))
+  }
   assert.match((await an.visit('/programs')).text, new RegExp(`Đang được đưa lên[\\s\\S]*Bến cảng[\\s\\S]*/arriving/${d.delivery}`))
   for (const r of [await binh.visit('/arriving/' + d.delivery), await an.visit('/arriving/' + randomUUID()), await an.visit('/arriving/x')]) assert.deepEqual([r.status, /Bến cảng|Kiếm/.test(r.text)], [404, false])
   assert.equal((await browser().visit('/arriving/' + d.delivery)).headers.location, '/sign-in?to=' + encodeURIComponent('/arriving/' + d.delivery))
@@ -174,7 +250,7 @@ try {
   // Another list comes while she reads: her yes was to the first one.
   assert.equal(await state(), 'listed')
   await sql.query("update people.deliveries set until=now()+interval '5 minutes' where id=$1", [d.delivery])
-  await good(door(d).list({ ...list, name: 'Another' }))
+  assert.equal((await good(door(d).list({ ...list, name: 'Another' }))).listed, print({ ...list, name: 'Another' })) // who sent the first one sees that it is not theirs
   assert.equal(await hours(), 1)
   const stale = await an.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(shown) })
   assert.deepEqual([stale.status, /Danh sách đã đổi/.test(stale.text), await state()], [400, true, 'listed'])
@@ -249,6 +325,28 @@ try {
   assert.match((await an.visit('/arriving/' + stopped.delivery)).text, /đã kết thúc/)
   assert.equal((await claude.done({ delivery: stopped.delivery })).state, 'ended')
   assert.deepEqual(await rows('select list from people.deliveries where id=$1', stopped.delivery), [{ list: null }])
+
+  // What can never be put in place ends it, in the words of the refusal, and the same program begins again at once.
+  const model = (bytes, rights) => packed('Hỏng', [['Mẫu', bytes, rights]]), of = (more) => glbOf(`{"asset":{"version":"2.0"},"scenes":[],${more}}`)
+  const documentWith = (change) => {
+    const { list } = small, document = Buffer.from(JSON.stringify(change(JSON.parse([...small.files.values()][0])))), hash = sha(document)
+    return { list: { ...list, document: { hash, bytes: document.length } }, files: new Map([[hash, document]]) }
+  }
+  for (const [it, says, which] of [
+    [documentWith((doc) => ({ ...doc, weather: 'rain' })), 'DELIVERY_NEWER', 0],
+    [documentWith((doc) => ({ ...doc, models: [] })), 'DELIVERY_MISMATCH', 0],
+    [model(Buffer.from('no model at all, only words')), 'INVALID_GLB', 1],
+    [model(of('"images":[{"uri":"https://example.com/x.png"}]')), 'EXTERNAL_URI', 1],
+    [model(of(`"extras":${'['.repeat(2000)}${']'.repeat(2000)}`)), 'JSON_LIMIT', 1],
+    [model(of('"extensions":{"VRMC_vrm":{"meta":{"authors":["Mai"],"licenseUrl":"https://vrm.dev/licenses/1.0/"}}}'), shared), 'RIGHTS_FORBIDDEN', 1],
+  ]) {
+    const d = await claude.done({ name: 'Hỏng' })
+    await good(door(d).list(it.list))
+    assert.equal((await yes(an, d)).status, 303)
+    assert.equal((await fault(door(d).file(...[...it.files][which])))[1], says)
+    assert.deepEqual([(await good(door(d).how())).state, await fault(door(d).finish())], ['ended', [409, 'DELIVERY_OVER']], says)
+    assert.deepEqual(await rows('select list from people.deliveries where id=$1', d.delivery), [{ list: null }])
+  }
 
   // The same while the project is being put in place: the account's store is held, the call waits for it, and what allowed it
   // goes in between.
@@ -350,7 +448,18 @@ try {
     await context.addCookies(cookiesOf(an, SITE))
     const d = await claude2.done({ name: 'Bến cảng <b> thứ hai, với một cái tên dài hơn' }), to = `${SITE}/arriving/${d.delivery}`
     await page.goto(to), await look('arriving-open')
-    await good(door(d).list(list))
+    // From an address of the computer, as send_project gives it, to the page: the browser keeps the word on the way.
+    const w = word(), computer = http.createServer((_, res) => res.writeHead(303, { Location: `${to}?computer=${w}` }).end()).listen(0, '127.0.0.1')
+    await new Promise((r) => computer.once('listening', r))
+    try {
+      const opened = page.goto(`http://127.0.0.1:${computer.address().port}/online/x`)
+      for (let i = 0; i < 100 && (await good(door(d).how())).computer !== sha(w); i++) await new Promise((r) => setTimeout(r, 100))
+      await good(door(d).list(list))
+      await opened
+    } finally {
+      computer.close()
+    }
+    assert.deepEqual([page.url(), await page.getByText('sẽ nhớ đây là tài khoản của bạn').count(), (await context.cookies()).some((c) => c.name === WORD)], [to, 1, false])
     await page.goto(`${SITE}/programs`), await look('arriving-programs')
     await page.goto(to), await look('arriving-listed')
     await page.click('button[value="yes"]')
@@ -383,7 +492,7 @@ try {
   assert.equal(await answered, 401)
   for (let i = 0; i < 20 && (await objects(id.an, true)).length; i++) await new Promise((r) => setTimeout(r, 500))
   assert.deepEqual(await objects(id.an, true), [])
-  assert(!new RegExp([ticket, his.ticket, 'aaat_'].join('|')).test(it.said), 'a ticket in the log')
+  assert(!new RegExp([ticket, his.ticket, 'aaat_', ...words].join('|')).test(it.said), 'a ticket or a word in the log')
   assert(!/studio-host: |aaa-studio: /.test(it.said.replace(/studio-host: (?:Studio for|health on|an account was deleted|tidied).*/g, '')), it.said)
   await sql.end()
   it.child.kill('SIGTERM')

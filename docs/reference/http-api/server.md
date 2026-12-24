@@ -27,12 +27,13 @@ What is here: the projects this API has open, and where to go on.
 - `GET /studio-api/v1`, without a key
 - On a hosted Studio: `GET /api/v1`
 - An agent: look
-- Get `{ name: "AAA Studio", version: string | null, description: string, part: string, groups: { <string>: string }, keys: string, projects: ({ id: string, name: string, kind: "package" | "local" | "listed", editable: boolean, contents: string, history: string })[] }`
+- Get `{ name: "AAA Studio", version: string | null, description: string, part: string, groups: { <string>: string }, keys: string, projects: ({ id: string, name: string, kind: "package" | "local" | "listed", editable: boolean, contents: string, history: string })[], sending: string | null }`
   - `version`: The commit it runs from; null for a copy without Git.
   - `description`: The address of the whole description.
   - `part`: The address of one group's part of it.
   - `groups`: The groups that go into that address, with their names.
   - `keys`: The file that holds the read key of a project; on a hosted Studio, the page where a person makes one.
+  - `sending`: The project that is on its way to the Studio online, or waits there for the user's yes; always null on a hosted Studio.
 
 ```http
 GET http://127.0.0.1:47831/studio-api/v1
@@ -55,7 +56,8 @@ GET http://127.0.0.1:47831/studio-api/v1
       "contents": "/studio-api/v1/projects/studio-demo/contents",
       "history": "/studio-api/v1/projects/studio-demo/history"
     }
-  ]
+  ],
+  "sending": null
 }
 ```
 
@@ -128,6 +130,19 @@ The styles of the admin page.
 
 ```http
 GET http://127.0.0.1:47831/style.css
+```
+
+## online.open
+
+Leads the user's browser to the page of the Studio online where they read what comes, so that this computer learns whose account it goes to. The user opens the "link" of a sending in the state "account" themselves. A good one answers 303 and leads on; one that no longer works, or a program that is no browser, gets this page.
+
+- `GET /online/{link}`, without a key
+- An agent: never
+- Path `link`: `string`
+- Get a page that says that the link does not work any more
+
+```http
+GET http://127.0.0.1:47831/online/4fJ2mT9xQ0aLr7VbYk3ZsA
 ```
 
 

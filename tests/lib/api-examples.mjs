@@ -249,10 +249,10 @@ async function knight(w, step, how = () => {}) {
 }
 
 const SCENES = {
-  server: (w) => w.all('health', 'index', 'description', 'description.group', 'admin.page', 'admin.script', 'admin.style'),
+  server: (w) => w.all('health', 'index', 'description', 'description.group', 'admin.page', 'admin.script', 'admin.style', 'online.open'),
   async projects(w) {
     await saved(w, 8)
-    await w.all('projects.create', 'capabilities', 'contents', 'history', 'registry', 'projects.list', 'projects.read')
+    await w.all('projects.create', 'capabilities', 'contents', 'history', 'sending.read', 'sending.begin', 'registry', 'projects.list', 'projects.read')
   },
   async document(w) {
     await demo(w, 7)
