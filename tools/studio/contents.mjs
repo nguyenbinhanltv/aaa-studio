@@ -29,6 +29,8 @@ async function read() {
   }
   const text = (el) => el?.textContent.trim() ?? ''
   const files = new Map(studio.characters.list().map((c) => [c.item, c.files]))
+  /** How high the item on the stage is, for its size beside an effect's. */
+  const tall = () => (({ low, high }) => +(high - low).toFixed(1))(studio.view().box)
   const items = []
   for (const { id, kind, name, about } of [...document.querySelectorAll('[data-item][data-kind]')].map((e) => ({ id: e.dataset.item, kind: e.dataset.kind, name: text(e.querySelector('[data-hook="item-picture"] + span > span')), about: text(e.querySelector('em')) }))) {
     await studio.choose(id)
@@ -38,6 +40,7 @@ async function read() {
       about: hidden ? undefined : about,
       private: hidden,
       files: files.get(id),
+      tall: hidden ? undefined : tall(),
       clips: studio.timeline.list().map(({ name, label, group, dur, fps = 30, hits, phases }) => ({
         name, label, group, fps,
         frames: Math.round(dur * fps),
@@ -67,6 +70,10 @@ async function read() {
     effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id), follows: e.follows, colors: e.colors, fixed: e.fixed })),
   }
 }
+
+/** How large an effect is (vfx-size.mjs), beside what the page says of it. */
+const { sizes } = JSON.parse(fs.readFileSync('tools/studio/vfx-size.json', 'utf8'))
+const withSize = ({ effects, ...lists }) => ({ ...lists, effects: effects.map((e) => ({ ...e, ...sizes[e.id] })) })
 
 /** The English page's list, with `vi` after a label the Vietnamese page words otherwise. */
 function both(en, vi) {
@@ -107,7 +114,7 @@ async function check(project) {
   const [en, vi] = [await list('en'), await list('vi')]
   const missing = en.items.flatMap((i) => i.files ?? []).filter((f) => !fs.existsSync(f))
   if (missing.length) throw Error(`${missing.join(', ')} not here, so its clips cannot be listed: build it first (docs/production/assets.md)`)
-  const want = print(both(en, vi))
+  const want = print(withSize(both(en, vi)))
   const count = Object.entries(JSON.parse(want)).map(([k, v]) => `${v.length} ${k}`).join(', ')
   const have = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n') : ''
   if (WRITE) {

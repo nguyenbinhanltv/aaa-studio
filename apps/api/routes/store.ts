@@ -167,6 +167,7 @@ export const Contents = z
           kind: z.string(),
           ...about,
           private: z.literal(true).optional().describe('Its model is not part of the Studio, so nothing more is told.'),
+          tall: z.number().optional().describe('How high it is, in metres.'),
           clips: z.array(Clip),
           moves: z.array(z.strictObject({ id: z.string(), ...says, fps: z.number(), frames: count })).describe('Attacks that bring their own effects.'),
         }),
@@ -175,7 +176,7 @@ export const Contents = z
     arenas: z.array(z.strictObject({ id: z.string(), ...says })),
     rooms: z.array(z.strictObject({ id: z.string(), ...says, ...about })).describe('Test rooms of effects.'),
     sounds: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, level: z.string().optional().describe('The name under which the project saves its level, in the part "cue-levels".') })),
-    effects: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, from: z.string(), seconds: z.number(), placeable: z.literal(true).optional().describe('It can stand in the scene, on a character.'), follows: z.literal(true).optional().describe('It can go with a move: along its swings, steps or throws.'), colors: z.array(z.string()).length(3).optional().describe('Its colours as made. An effect that has them can have colours and numbers of its own in a project.'), fixed: z.array(z.string()).optional().describe('Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.') })).describe('The VFX library.'),
+    effects: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, from: z.string(), seconds: z.number(), placeable: z.literal(true).optional().describe('It can stand in the scene, on a character.'), size: z.array(z.number()).length(2).optional().describe('How wide and high it is there for most of its time, in metres at scale 1.'), largest: z.array(z.number()).length(2).optional().describe('The same at its largest, where that is much more.'), follows: z.literal(true).optional().describe('It can go with a move: along its swings, steps or throws.'), colors: z.array(z.string()).length(3).optional().describe('Its colours as made. An effect that has them can have colours and numbers of its own in a project.'), fixed: z.array(z.string()).optional().describe('Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.') })).describe('The VFX library.'),
     models: z.array(owned).describe('Saved models: on the stage, the item "model:<id>". One with only a name is private.'),
     characters: z.array(owned).describe('Characters finished in the workshop: on the stage, the item "avatar:<id>". One with only a name is private.'),
   })

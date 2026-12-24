@@ -74,6 +74,9 @@ type Contents = Awaited<ReturnType<typeof ask<'contents'>>>
 type Item = NonNullable<Contents['items']>[number]
 type Clip = Item['clips'][number]
 
+const PLACEABLE = z.literal(true).optional().describe('The effect can stand in the scene, on a character: place_effect. The others cannot.')
+const SIZE = z.array(z.number()).optional().describe('How wide and how high an effect is most of the time, in metres, at scale 1.')
+const LEVEL = z.string().optional().describe('The key of a sound\'s level, which set_sound_levels takes; without one the level cannot be changed.')
 const Entry = z.strictObject({
   id: z.string(),
   name: z.string(),
@@ -86,11 +89,14 @@ const Entry = z.strictObject({
   moves: z.number().int().optional(),
   seconds: z.number().optional(),
   from: z.string().optional().describe('The library an effect comes from.'),
-  placeable: z.literal(true).optional().describe('The effect can stand in the scene, on a character: place_effect.'),
+  tall: z.number().optional().describe('How high an item is, in metres.'),
+  placeable: PLACEABLE,
+  size: SIZE,
+  largest: z.array(z.number()).optional().describe('The same at its largest, where that is much more, as when it bursts.'),
   follows: z.literal(true).optional().describe('The effect can go along the swings, steps or throws of a move.'),
   colors: z.array(z.string()).optional().describe('The three colours of an effect that adjust_effect can change, as made.'),
   fixed: z.array(z.string()).optional().describe('What adjust_effect changes nothing with in this effect; "colors.0" is its first colour.'),
-  level: z.string().optional().describe('The key of a sound\'s level; without one the level cannot be changed.'),
+  level: LEVEL,
   rev: z.number().int().optional(),
   scope: z.string().optional().describe('Who may have it: local-test or redistributable.'),
   triangles: z.number().int().optional(),
@@ -100,7 +106,7 @@ const FIELDS = Object.keys(Entry.shape) as (keyof typeof Entry.shape)[]
 /** A line of a list: what tells one entry from another. */
 function entry(list: List, x: Record<string, unknown>): z.input<typeof Entry> {
   const out: Record<string, unknown> = {}
-  for (const k of FIELDS) if (x[k] !== undefined) out[k] = Array.isArray(x[k]) && k !== 'colors' && k !== 'fixed' ? (x[k] as unknown[]).length || undefined : x[k]
+  for (const k of FIELDS) if (x[k] !== undefined) out[k] = k === 'clips' || k === 'moves' ? (x[k] as unknown[] | undefined)?.length || undefined : x[k]
   if ((list === 'saved_models' || list === 'workshop_characters') && !x.scope) out.private = true
   // The id under which the stage and a note know it.
   if (list === 'saved_models') out.id = 'model:' + x.id
@@ -254,7 +260,7 @@ export const TOOLS: Tool[] = [
     name: 'list_contents',
     title: 'List what a project contains',
     description:
-      'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
+      'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library; those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
     example: { list: 'effects', group: 'Projectile' },
     output: z.strictObject({ project: z.string(), list: z.enum(LISTS), ...paged, groups: z.record(z.string(), z.number().int()).optional().describe('How many entries each group has, on the first page.'), entries: z.array(Entry) }),
@@ -270,19 +276,19 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'find',
     title: 'Find by name',
-    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last.',
+    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it, of a sound the "level" that set_sound_levels takes.',
     input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "cau lua" (fireball).'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
     example: { words: 'cau lua' },
     output: z.strictObject({
       project: z.string(),
       ...paged,
-      found: z.array(z.strictObject({ list: z.enum([...LISTS, 'clips']), id: z.string().describe('Of a clip, its name.'), name: z.string().optional(), nameVi: z.string().optional(), group: z.string().optional(), about: z.string().optional().describe('Where the words were found, when not in a name.'), item: z.string().optional().describe('The item a clip belongs to.') })),
+      found: z.array(z.strictObject({ list: z.enum([...LISTS, 'clips']), id: z.string().describe('Of a clip, its name.'), name: z.string().optional(), nameVi: z.string().optional(), group: z.string().optional(), about: z.string().optional().describe('Where the words were found, when not in a name.'), placeable: PLACEABLE, size: SIZE, level: LEVEL, item: z.string().optional().describe('The item a clip belongs to.') })),
     }),
     async run(a) {
       const id = await chosen(a.project)
       const c = await ask('contents', id)
       const hits = [
-        ...LISTS.flatMap((l) => (a.list && a.list !== l ? [] : listed(c, l)).map(({ x, e }) => ({ fit: fits(a.words, [e.id, x.id, x.name, x.nameVi], [x.group, x.groupVi, x.about, x.aboutVi, x.kind]), list: l as List | 'clips', id: e.id, name: e.name, nameVi: e.nameVi, group: e.group, about: e.about }))),
+        ...LISTS.flatMap((l) => (a.list && a.list !== l ? [] : listed(c, l)).map(({ x, e }) => ({ fit: fits(a.words, [e.id, x.id, x.name, x.nameVi], [x.group, x.groupVi, x.about, x.aboutVi, x.kind]), list: l as List | 'clips', id: e.id, name: e.name, nameVi: e.nameVi, group: e.group, about: e.about, placeable: e.placeable, size: e.size, level: e.level }))),
         ...(a.list && a.list !== 'clips' ? [] : (c.items ?? [])).flatMap((i) => i.clips.map((k) => ({ fit: fits(a.words, [k.name, k.label, k.labelVi], [k.group, k.groupVi, i.id, i.name]), list: 'clips' as const, id: k.name, name: k.label, nameVi: k.labelVi, group: k.group, about: undefined, item: i.id }))),
       ]
         .filter((h) => h.fit)

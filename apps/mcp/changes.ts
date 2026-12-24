@@ -27,7 +27,8 @@ async function change(a: { project?: string; try: boolean }, changes: Wanted, by
 const model = z.string().max(80).describe('A saved model: "model:<id>", as list_contents gives it.')
 const idOf = (m: string) => m.replace(/^model:/, '')
 /** What each of them says last. */
-const ONLY = ' Works only in a project the user lets agents edit.'
+const ONLY = ' Only where the user lets agents edit.'
+const short = (metres: number) => +metres.toFixed(metres < 1 ? 2 : 1)
 
 export const CHANGING: Tool[] = [
   tool({
@@ -83,7 +84,7 @@ export const CHANGING: Tool[] = [
   tool({
     name: 'place_effect',
     title: 'Put an effect on an item',
-    description: 'Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on.' + ONLY,
+    description: 'Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on. The answer says how large the effect is beside the item, in metres: tell the user, and give "scale" only when the user asked for another size.' + ONLY,
     input: z.object({
       effect: PLACING.effect,
       item: PLACING.item,
@@ -92,14 +93,14 @@ export const CHANGING: Tool[] = [
       place: z.enum(['bone', 'item', 'move']).nullable().optional().describe('"bone": it stays on a bone; "item": where the item stands; "move": along the swings, steps or throws of the move, for an effect with "follows" and without a frame, as the move says when. null or left out: the best place there is, the hand that holds the weapon as a rule.'),
       bone: PLACING.bone.describe('For "bone". Only the open Studio knows the names; left out, the hand that holds the weapon.'),
       offset: PLACING.offset,
-      scale: PLACING.scale,
+      scale: PLACING.scale.describe('1 is as made. Only when the user asked for another size: left out, a new one is as made and one that is there keeps its own.'),
       placed: PLACING.placed,
       remove: PLACING.remove,
       try: test,
       project,
     }),
     example: { effect: 'fireball', item: 'knight', clip: 'slash_01', frame: 20 },
-    output: z.strictObject({ ...Made, open: z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).') }),
+    output: z.strictObject({ ...Made, size: z.string().optional().describe('How large the effect is there, beside the item it stands on.'), open: z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).') }),
     changes: 'sets',
     async run({ project: at, try: only, place, ...c }, by) {
       const anchor = place && ({ bone: 'socket', item: 'pos', move: 'clip' } as const)[place]
@@ -109,16 +110,25 @@ export const CHANGING: Tool[] = [
         c.clip = await clipIn(id, there || undefined, c.clip)
       }
       const r = await change({ project: at, try: only }, [{ change: 'placed-effect', ...c, ...(place !== undefined && { anchor }) }], by)
-      const on = r.changes[0]?.where
-      if (!r.saved || !on || c.remove) return r
-      const fps = on.clip && (await ask('contents', r.project, { query: { only: 'items' } })).items?.find((i) => i.id === on.item)?.clips.find((k) => k.name === on.clip)?.fps
-      return { ...r, open: link(r.project, { item: on.item, clip: on.clip, t: fps && on.frame !== undefined ? seconds(on.frame, fps) : undefined }) }
+      if (c.remove) return r
+      const [{ items, effects }, now] = await Promise.all([ask('contents', r.project), ask('changes.read', r.project)])
+      // Where nothing changed it stands as it did.
+      const on = r.changes[0]?.where ?? (now.placedEffects[c.placed ?? ''] as { effect: string; item: string; clip?: string; frame?: number } | undefined)
+      if (!on) return r
+      const item = items?.find((i) => i.id === on.item), effect = effects?.find((e) => e.id === on.effect)
+      // Its own scale, and the one the project gave this effect wherever it is shown (adjust_effect).
+      const scaleOf = (x: unknown) => (x as { scale?: number } | undefined)?.scale
+      const scale = (c.scale ?? scaleOf(now.placedEffects[c.placed ?? '']) ?? 1) * (scaleOf(now.effects[on.effect]) ?? 1)
+      const metres = ([wide, high]: number[]) => `${short(wide * scale)} m wide and ${short(high * scale)} m high`
+      const size = effect?.size && `${effect.name} is ${metres(effect.size)}${effect.largest ? `, at its largest ${metres(effect.largest)}` : ''}${item?.tall ? `; ${item.name} is ${item.tall} m high` : ''}.`
+      const fps = item?.clips.find((k) => k.name === on.clip)?.fps
+      return { ...r, ...(size && { size }), ...(r.saved && { open: link(r.project, { item: on.item, clip: on.clip, t: fps && on.frame !== undefined ? seconds(on.frame, fps) : undefined }) }) }
     },
   }),
   tool({
     name: 'adjust_effect',
     title: 'Change the look of an effect',
-    description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
+    description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. Change only what the user asked for. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
     input: z.object({ effect: CHANGES.effect.shape.effect, settings: SETTINGS.nullable().describe('What it has in this project; null: the effect as made.'), try: test, project }),
     example: { effect: 'fireball', settings: { colors: ['#66ccff', null, null] } },
     output: made,

@@ -2364,10 +2364,11 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
 - **Clip**: One animation of an item. `{ name: string, label?: string, labelVi?: string, group?: string, groupVi?: string, fps: number, frames: integer, seconds: number, hits?: integer[], phases?: { frame: integer, label: string, labelVi?: string }[] }`
   - `name`: What a link and the Studio call it.
   - `hits`: The frames its blows land on.
-- **Contents**: What a project contains; the lists that were not asked for are left out. `{ project: string, items?: { id: string, name: string, nameVi?: string, kind: string, about?: string, aboutVi?: string, private?: true, clips: Clip[], moves: { id: string, name: string, nameVi?: string, fps: number, frames: integer }[] }[], arenas?: { id: string, name: string, nameVi?: string }[], rooms?: { id: string, name: string, nameVi?: string, about?: string, aboutVi?: string }[], sounds?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, level?: string }[], effects?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, from: string, seconds: number, placeable?: true, follows?: true, colors?: string[], fixed?: string[] }[], models?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[], characters?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[] }`
+- **Contents**: What a project contains; the lists that were not asked for are left out. `{ project: string, items?: { id: string, name: string, nameVi?: string, kind: string, about?: string, aboutVi?: string, private?: true, tall?: number, clips: Clip[], moves: { id: string, name: string, nameVi?: string, fps: number, frames: integer }[] }[], arenas?: { id: string, name: string, nameVi?: string }[], rooms?: { id: string, name: string, nameVi?: string, about?: string, aboutVi?: string }[], sounds?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, level?: string }[], effects?: { id: string, name: string, nameVi?: string, group?: string, groupVi?: string, from: string, seconds: number, placeable?: true, size?: number[], largest?: number[], follows?: true, colors?: string[], fixed?: string[] }[], models?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[], characters?: ({ id: id, name: string, rev?: integer, scope?: "private" | "local-test" | "redistributable", triangles?: integer, bones?: integer, clips?: integer })[] }`
   - `items`: What stands on the stage: characters, bosses, weapons.
   - `items[].nameVi`: Its name in Vietnamese, where that differs.
   - `items[].private`: Its model is not part of the Studio, so nothing more is told.
+  - `items[].tall`: How high it is, in metres.
   - `items[].moves`: Attacks that bring their own effects.
   - `items[].moves[].nameVi`: Its name in Vietnamese, where that differs.
   - `arenas[].nameVi`: Its name in Vietnamese, where that differs.
@@ -2378,6 +2379,8 @@ A `?` marks a field that may be left out, `…` a shape that may hold more, `sha
   - `effects`: The VFX library.
   - `effects[].nameVi`: Its name in Vietnamese, where that differs.
   - `effects[].placeable`: It can stand in the scene, on a character.
+  - `effects[].size`: How wide and high it is there for most of its time, in metres at scale 1.
+  - `effects[].largest`: The same at its largest, where that is much more.
   - `effects[].follows`: It can go with a move: along its swings, steps or throws.
   - `effects[].colors`: Its colours as made. An effect that has them can have colours and numbers of its own in a project.
   - `effects[].fixed`: Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.

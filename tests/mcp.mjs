@@ -74,8 +74,8 @@ try {
   assert.ok(tools.length <= 28, `${tools.length} tools`)
   for (const t of tools) {
     assert.ok(t.title && t.description.length > 60, t.name + ' is not described')
-    assert.equal(t.annotations.destructiveHint, false, t.name)
-    if (CHANGE.includes(t.name) && !['make_project', 'workshop_request'].includes(t.name)) assert.match(t.description, /only in a project the user lets agents edit/, t.name)
+    assert.ok(t.annotations.readOnlyHint || t.annotations.destructiveHint === false, t.name)
+    if (CHANGE.includes(t.name) && !['make_project', 'workshop_request'].includes(t.name)) assert.match(t.description, /Only where the user lets agents edit/, t.name)
     for (const [k, v] of Object.entries(t.inputSchema.properties ?? {})) assert.ok(v.description, `${t.name}: ${k} is not described`)
   }
   const words = a.client.getInstructions()
@@ -153,7 +153,14 @@ try {
   assert.match((await a.call('describe_item', { item: 'hiyuki', clip: 'big H1' })).refused, /has no clip "big H1"\. Near it: HYK_H1 \(H1 · Heavy downward cut\)/)
   const strike = await a.get('describe_item', { item: 'tacet', clip: 'Strike_Parry', frame: 30 })
   assert.equal(new URL(strike.open).search, '?project=studio-demo&item=tacet&clip=Strike_Parry&t=1')
-  assert.equal((await a.get('find', { words: 'cau lua' })).found[0].id, 'fireball')
+  // What can be placed says so, and how large it is; what cannot does not. A sound says what its level goes by.
+  const listedEffects = await every('list_contents', { list: 'effects' }, 'entries')
+  assert.deepEqual(listedEffects.map((e) => [e.placeable, e.size]), shipped.effects.map((e) => [e.placeable, e.size]))
+  assert.ok(listedEffects.filter((e) => !e.placeable).length && listedEffects.filter((e) => e.placeable && !e.size).length <= 1)
+  const [ball] = (await a.get('find', { words: 'cau lua' })).found, still = listedEffects.find((e) => !e.placeable)
+  assert.deepEqual([ball.id, ball.placeable, ball.size.length], ['fireball', true, 2])
+  assert.equal((await a.get('find', { words: still.id, list: 'effects' })).found[0].placeable, undefined)
+  assert.equal((await a.get('find', { words: 'parry clang', list: 'sounds' })).found[0].level, 'sfx_parry_clang')
   assert.ok((await a.get('find', { words: 'idle', list: 'clips' })).found.every((f) => f.list === 'clips' && f.item))
   const b = await connect({ mode: 'auto' })
   assert.equal(b.client.getProtocolEra(), 'modern')
@@ -322,7 +329,11 @@ try {
   const heavy = (await agent.get('describe_item', { item: 'hiyuki', clip: 'HYK_H1' })).clips[0]
   const put = await change('place_effect', { effect: fire.id, item: 'hiyuki', clip: 'H1', frame: 20 })
   assert.equal(new URL(put.open).search, `?project=studio-demo&item=hiyuki&clip=HYK_H1&t=${+(20 / heavy.fps).toFixed(4)}`)
+  // How large it is, beside her: as made, and by the scale it is given.
+  assert.match(put.size, /^Blazing Fireball is [\d.]+ m wide and [\d.]+ m high, at its largest [\d.]+ m wide .*; HIYUKI is 1\.\d m high\.$/)
   const placed = put.changes[0].id
+  const wide = async (scale) => Number(/is ([\d.]+) m wide/.exec((await agent.get('place_effect', { placed, scale, try: true })).size)[1])
+  assert.ok(Math.abs((await wide(2)) - 2 * (await wide())) < 0.2, `${await wide(2)} ${await wide()}`)
   const onHer = { effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20, offset: [0, 0, 0], scale: 1 }
   assert.deepEqual((await settings()).placed, [{ id: placed, ...onHer }])
   assert.equal((await agent.get('place_effect', { placed, clip: 'A1', try: true })).changes[0].where.clip, 'HYK_A1')

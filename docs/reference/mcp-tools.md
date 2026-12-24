@@ -30,7 +30,7 @@ Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, 
 
 ### list_contents
 
-One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item's clips.
+One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library; those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item's clips.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -50,16 +50,19 @@ Answers: `project`, `list`, `total`, `page`, `pages`, `groups`, `entries`.
 - `entries.private`: The user keeps it to themself: nothing more is told.
 - `entries.clips`: How many clips it has; describe_item lists them.
 - `entries.from`: The library an effect comes from.
-- `entries.placeable`: The effect can stand in the scene, on a character: place_effect.
+- `entries.tall`: How high an item is, in metres.
+- `entries.placeable`: The effect can stand in the scene, on a character: place_effect. The others cannot.
+- `entries.size`: How wide and how high an effect is most of the time, in metres, at scale 1.
+- `entries.largest`: The same at its largest, where that is much more, as when it bursts.
 - `entries.follows`: The effect can go along the swings, steps or throws of a move.
 - `entries.colors`: The three colours of an effect that adjust_effect can change, as made.
 - `entries.fixed`: What adjust_effect changes nothing with in this effect; "colors.0" is its first colour.
-- `entries.level`: The key of a sound's level; without one the level cannot be changed.
+- `entries.level`: The key of a sound's level, which set_sound_levels takes; without one the level cannot be changed.
 - `entries.scope`: Who may have it: local-test or redistributable.
 
 ### find
 
-Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last.
+Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it, of a sound the "level" that set_sound_levels takes.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -75,6 +78,9 @@ Answers: `project`, `total`, `page`, `pages`, `found`.
 - `pages`: Ask for the next page while "page" is below this.
 - `found.id`: Of a clip, its name.
 - `found.about`: Where the words were found, when not in a name.
+- `found.placeable`: The effect can stand in the scene, on a character: place_effect. The others cannot.
+- `found.size`: How wide and how high an effect is most of the time, in metres, at scale 1.
+- `found.level`: The key of a sound's level, which set_sound_levels takes; without one the level cannot be changed.
 - `found.item`: The item a clip belongs to.
 
 ### describe_item
@@ -99,11 +105,14 @@ Answers: `project`, `item`, `groups`, `rates`, `moves`, `total`, `page`, `pages`
 - `item.private`: The user keeps it to themself: nothing more is told.
 - `item.clips`: How many clips it has; describe_item lists them.
 - `item.from`: The library an effect comes from.
-- `item.placeable`: The effect can stand in the scene, on a character: place_effect.
+- `item.tall`: How high an item is, in metres.
+- `item.placeable`: The effect can stand in the scene, on a character: place_effect. The others cannot.
+- `item.size`: How wide and how high an effect is most of the time, in metres, at scale 1.
+- `item.largest`: The same at its largest, where that is much more, as when it bursts.
 - `item.follows`: The effect can go along the swings, steps or throws of a move.
 - `item.colors`: The three colours of an effect that adjust_effect can change, as made.
 - `item.fixed`: What adjust_effect changes nothing with in this effect; "colors.0" is its first colour.
-- `item.level`: The key of a sound's level; without one the level cannot be changed.
+- `item.level`: The key of a sound's level, which set_sound_levels takes; without one the level cannot be changed.
 - `item.scope`: Who may have it: local-test or redistributable.
 - `groups`: How many clips each group has.
 - `rates`: How many clips play at each number of frames a second.
@@ -236,7 +245,7 @@ They refuse until the user opens the project for agents (panel Assets, **Agents:
 
 ### set_sound_levels
 
-Sets the level of one or more sounds of the project. Only a sound with "level" in list_contents has one. The user hears it at once in an open Studio. Works only in a project the user lets agents edit.
+Sets the level of one or more sounds of the project. Only a sound with "level" in list_contents has one. The user hears it at once in an open Studio. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -258,7 +267,7 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### rename_model
 
-Gives a saved model another name in the project. The names of the items that come with the Studio, and of the workshop's characters, stay. Works only in a project the user lets agents edit.
+Gives a saved model another name in the project. The names of the items that come with the Studio, and of the workshop's characters, stay. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -279,7 +288,7 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### edit_project_note
 
-Adds to the one note of the project, or puts "text" in the place of a passage of it; read_settings shows the note as it is. To say something about an item or a clip, use add_note. Works only in a project the user lets agents edit.
+Adds to the one note of the project, or puts "text" in the place of a passage of it; read_settings shows the note as it is. To say something about an item or a clip, use add_note. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -300,7 +309,7 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### save_skill_preset
 
-Saves a skill preset: the speed, layers and colours of one move, under a name the user picks it by in the Skill VFX panel. One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to. Works only in a project the user lets agents edit.
+Saves a skill preset: the speed, layers and colours of one move, under a name the user picks it by in the Skill VFX panel. One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -321,7 +330,7 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### save_shader_preset
 
-Saves a shader preset: values held by material and uniform, under a name the user picks it by in the Shader panel. One of that name is replaced; "value": null deletes it. Only the open Studio knows the keys, so take them from a preset that is there (read_settings with its name). Works only in a project the user lets agents edit.
+Saves a shader preset: values held by material and uniform, under a name the user picks it by in the Shader panel. One of that name is replaced; "value": null deletes it. Only the open Studio knows the keys, so take them from a preset that is there (read_settings with its name). Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -342,7 +351,7 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### place_effect
 
-Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on. Works only in a project the user lets agents edit.
+Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on. The answer says how large the effect is beside the item, in metres: tell the user, and give "scale" only when the user asked for another size. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -353,7 +362,7 @@ Puts an effect of the library on a character, a boss or a weapon, from a frame o
 | `place` | "bone", "item", "move" or null | "bone": it stays on a bone; "item": where the item stands; "move": along the swings, steps or throws of the move, for an effect with "follows" and without a frame, as the move says when. null or left out: the best place there is, the hand that holds the weapon as a rule. |
 | `bone` | string or null | For "bone". Only the open Studio knows the names; left out, the hand that holds the weapon. |
 | `offset` | list | Metres from there: x, y (up), z. |
-| `scale` | number | 1 is as made. |
+| `scale` | number | 1 is as made. Only when the user asked for another size: left out, a new one is as made and one that is there keeps its own. |
 | `placed` | string | The id of an effect already placed, to change it: what you leave out stays as it is. Left out, one more is placed. |
 | `remove` | boolean | Takes the effect "placed" out; nothing else is given then. |
 | `try` | boolean | true: say what it would do, and change nothing. |
@@ -361,18 +370,19 @@ Puts an effect of the library on a character, a boss or a weapon, from a frame o
 
 For example `{"effect":"fireball","item":"knight","clip":"slash_01","frame":20}`.
 
-Answers: `project`, `saved`, `revision`, `changes`, `open`.
+Answers: `project`, `saved`, `revision`, `changes`, `size`, `open`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
 - `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project's note.
 - `changes.where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
+- `size`: How large the effect is there, beside the item it stands on.
 - `open`: The link that shows it at its frame, once the Studio runs (npm run dev).
 
 ### adjust_effect
 
-Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. To make one placed effect larger, use the "scale" of place_effect. Works only in a project the user lets agents edit.
+Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. Change only what the user asked for. To make one placed effect larger, use the "scale" of place_effect. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -399,7 +409,7 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### add_model
 
-Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project's inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess. Works only in a project the user lets agents edit.
+Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project's inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -425,7 +435,7 @@ Answers: `project`, `saved`, `revision`, `changes`, `open`.
 
 ### undo_changes
 
-Undoes what one call of these tools changed, by its revision (project_history has them). Only what is still as that call left it is put back: what the user changed since stays, and is told as "left". A save of the user's cannot be undone this way. Works only in a project the user lets agents edit.
+Undoes what one call of these tools changed, by its revision (project_history has them). Only what is still as that call left it is put back: what the user changed since stays, and is told as "left". A save of the user's cannot be undone this way. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -449,7 +459,7 @@ Answers: `project`, `saved`, `revision`, `changes`, `left`.
 
 ### add_note
 
-Writes a new note on an item, a clip of it or a frame of that. The user sees it in the Studio beside their own, with your name. Works only in a project the user lets agents edit.
+Writes a new note on an item, a clip of it or a frame of that. The user sees it in the Studio beside their own, with your name. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -471,7 +481,7 @@ Answers: `project`, `note`.
 
 ### answer_note
 
-Answers one of the user's notes: a text, a state, or both. "working" says that you are at it, "fixed" (fixed, waiting for you) that it is done and the user should look. Only the user closes a note. Works only in a project the user lets agents edit.
+Answers one of the user's notes: a text, a state, or both. "working" says that you are at it, "fixed" (fixed, waiting for you) that it is done and the user should look. Only the user closes a note. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
