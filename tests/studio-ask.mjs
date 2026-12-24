@@ -198,7 +198,8 @@ try {
   if (wants('window')) {
     const p = await page('?project=studio-demo&ws=animation&item=hiyuki&clip=HYK_H1&t=0.3333')
     const words = p.locator('[data-field="ask-words"]'), copy = p.locator(`${ASK} [data-act="copy-request"]`)
-    const clipboard = () => p.evaluate(() => navigator.clipboard.readText())
+    // Windows gives a line of the clipboard back with its own end.
+    const clipboard = () => p.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'))
     const focused = (is) => p.waitForFunction((is) => document.activeElement?.matches(is), is)
     // ---- the keys alone
     await p.evaluate(() => navigator.clipboard.writeText('trước'))
@@ -225,7 +226,7 @@ try {
     await focused('[data-act="recopy"]')
     await p.evaluate(() => navigator.clipboard.writeText('khác'))
     await p.keyboard.press('Enter')
-    await p.waitForFunction(async (t) => (await navigator.clipboard.readText()) === t, whole)
+    await p.waitForFunction(async (t) => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n') === t, whole)
     await p.keyboard.press('Escape')
     await closed(p)
     // ---- an example takes the place of another, and stands after what the person wrote
