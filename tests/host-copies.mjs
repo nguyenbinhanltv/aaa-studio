@@ -91,4 +91,32 @@ for (const n of here()) if (n > night(4)) rmSync(at('here', n), { recursive: tru
 it = run('--daily')
 assert.match(readFileSync(at('told'), 'utf8'), /No new copy of the hosted Studio for [45] days/)
 assert.equal(run('--what').status, 1)
-console.log('host backup ok: brought once, refused when damaged or cut off, fourteen kept, five tries and a word after three days')
+
+// The daily job as macOS gets it, for both kinds of copies: one file that needs nothing beside it, and a description macOS reads.
+if (process.platform === 'darwin') {
+  rmSync(at('down'))
+  writeFileSync(at('bin/launchctl'), `#!/bin/sh
+echo "$*" >> '${at('launched')}'
+case $1 in print) [ -e '${at('loaded')}' ] ;; bootstrap) touch '${at('loaded')}' ;; bootout) rm '${at('loaded')}' ;; esac
+`, { mode: 0o755 })
+  const account = '0f4d1a52-7a0c-4c1b-9d55-2f1f6a2f9f10'
+  for (const [tool, folder, args] of [['host-copies.mjs', 'AAA_SERVER_BACKUPS', []], ['data-copies.mjs', 'AAA_DATA_COPIES', [account]]]) {
+    const dir = at('job', tool), env = { ...process.env, HOME: at('user'), PATH: at('bin') + delimiter + process.env.PATH, [folder]: dir }
+    const go = (file, ...more) => {
+      const r = spawnSync(process.execPath, [file, ...more], { encoding: 'utf8', env, cwd: file.startsWith('/') ? tmp.path : undefined })
+      assert.equal(r.status, 0, r.stdout + r.stderr)
+      return r.stdout
+    }
+    for (const time of ['first', 'again']) go('tools/' + tool, '--install', ...args), assert(existsSync(at('loaded')), time)
+    const [name, ...others] = readdirSync(at('user/Library/LaunchAgents'))
+    assert.deepEqual(others, [])
+    const plist = JSON.parse(spawnSync('plutil', ['-convert', 'json', '-o', '-', at('user/Library/LaunchAgents', name)], { encoding: 'utf8' }).stdout)
+    assert.deepEqual([plist.Label + '.plist', plist.ProgramArguments.slice(1), plist.EnvironmentVariables[folder]], [name, [join(dir, tool), '--daily', ...args], dir])
+    assert.deepEqual(readdirSync(dir), [tool])
+    if (tool === 'data-copies.mjs') assert.equal(go(join(dir, tool), 'list').trim(), 'none')
+    else assert.match(go(join(dir, tool)), /all with the right SHA-256/)
+    go('tools/' + tool, '--uninstall')
+    assert.deepEqual([readdirSync(at('user/Library/LaunchAgents')), existsSync(join(dir, tool)), existsSync(at('loaded'))], [[], false, false])
+  }
+}
+console.log('host backup ok: brought once, refused when damaged or cut off, fourteen kept, five tries and a word after three days, and the daily job is one file')

@@ -13,8 +13,8 @@ const running = new Set()
 export const killAll = () => running.forEach((child) => child.kill('SIGKILL'))
 
 /** Make the folder at `app`, and start programs from it. It stops by itself when a private model would be in there. */
-export function image(app) {
-  console.log(execFileSync(process.execPath, ['tools/host-image.mjs', app], { encoding: 'utf8', env: { ...process.env, AAA_SITE: SITE } }).trim())
+export function image(app, site = SITE) {
+  console.log(execFileSync(process.execPath, ['tools/host-image.mjs', app], { encoding: 'utf8', env: { ...process.env, AAA_SITE: site } }).trim())
   return function start(mode, env) {
     const child = spawn(process.execPath, ['server.mjs', mode], { cwd: app, env: { ...clean, PORT: '0', HEALTH_PORT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
     const it = { child, said: '', ended: new Promise((r) => child.once('exit', (code, signal) => r(code ?? signal))) }

@@ -1,0 +1,5 @@
+# The database as it was at an earlier moment, beside the real one, which goes on: for bringing one account back
+# (docs/operations/hosted-data.md#one-account-alone). It reads the backups in SeaweedFS and writes none. Applied by hand and
+# deleted afterwards. Put the moment in below.
+namespace: aaa-studio
+resources: [before.yaml]

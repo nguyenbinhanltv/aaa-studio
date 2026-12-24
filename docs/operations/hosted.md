@@ -80,7 +80,7 @@ kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c
 
 ## The store on PostgreSQL and SeaweedFS
 
-**Not in use yet:** the site runs on the folder store above. The two servers behind it have [a page of their own](hosted-data.md). This is for the day of [the move](../planning/hosted-accounts.md#moving-the-users-hosted-store), which waits for the cluster's side and the user's word.
+**Not in use yet:** the site runs on the folder store above. The two servers behind it have [a page of their own](hosted-data.md). It comes on [the day of the switch](#the-day-of-the-switch), which waits for the cluster's side and the user's word.
 
 The server takes one of two stores from its environment. With both named it does not start:
 
@@ -89,7 +89,7 @@ The server takes one of two stores from its environment. With both named it does
 | A folder | `AAA_HOME`, and `AAA_BACKUPS`, `AAA_PRIVATE` |
 | PostgreSQL and a bucket | `AAA_DATABASE_URL` (as `studio_app`, straight to the database), `AAA_S3_ENDPOINT`, `AAA_S3_BUCKET`, `AAA_S3_KEY`, `AAA_S3_SECRET`, and either `AAA_ACCOUNT` (a UUID: one account behind the login of today) or what [accounts](#accounts) need |
 
-The programs that make the tables and move the store sign in as `studio_migrate`, the owner of the tables, and take the same names from their environment. They are in the image:
+The programs that make the tables and move the store sign in as `studio_migrate`, the owner of the tables, and take the same names from their environment. They are in the image, and on the day of the switch a script runs them in this order:
 
 1. Make the tables, or bring them up to date: `node apps/api/postgres.ts migrate`
 2. Move a copy of the folder store to the account. The second folder is the one with the private files: `node apps/api/move.ts import /data/backups/<time> /data/private`
@@ -112,29 +112,36 @@ An account that has projects already is never written to. The copy on the volume
 
 One of the two pairs is enough; a button appears for each that is there.
 
-**The owner first.** The account the store was moved to has nobody yet. This prints an invitation for it, and only once:
-
-```bash
-node apps/api/invite.ts "<your name>" <account> --owner
-```
-
-It runs in the Studio's pod, where the environment is right. Open the link, sign in, and the page **People** is there.
+**The owner first.** The account the store was moved to has nobody yet. Step 8 of [the switch](#the-day-of-the-switch) prints an invitation for it. Open the link, sign in, and the page **People** is there.
 
 **Then everybody else,** on **People** (`/people`): make an invitation, give Premium, close an account, see how much each uses. An invitation is a link that works once, for 14 days. [How many accounts the disk carries](../planning/hosted-accounts.md#how-many-accounts) is a limit you keep yourself: at the 75 % alarm send no more.
 
-- **Closing** an account signs the person out and keeps their work. **Deleting** is theirs to do, on their account page; it takes everything at once, and the encrypted copies let go of it within 30 days.
+- **Closing** an account signs the person out and keeps their work. **Deleting** is theirs to do, on their account page; it takes everything at once, and the encrypted copies let go of it within about a month.
 - **At night,** at two in Vietnam, the server tidies: what was deleted longer ago than the plan keeps it, older history, versions of files above their limit. The log has one line, `tidied: …`.
 - **Nobody can sign in any more** when Google or GitHub is away. Who is signed in stays so.
 
-## One account back to an earlier moment
+- **One person's work back** to an earlier moment, without touching the others': [the data page](hosted-data.md#one-account-alone).
 
-When one person's work is damaged and the others must not lose theirs: restore the database to that moment under another name, beside the real one ([how](hosted-data.md#the-database-to-a-moment) it comes back; with another name for the cluster the real one stays), then
+## The day of the switch
 
-```bash
-AAA_FROM_URL=<the restored one> AAA_ACCOUNT=<account> node apps/api/bring-back.ts
-```
+From the folder store and the login for one to PostgreSQL, SeaweedFS and accounts, in one go. The site is closed for some minutes, in step 7 only. [The rehearsal](hosted-data.md#the-rehearsal) goes through the same steps with the same script.
 
-signed in as `studio_migrate`, like the move. It says what would change. With `--write` it does it: the account's rows as they were, and the files deleted since. A file that is gone for good stops it before anything is written.
+**Before that day:** [the data services](hosted-data.md#installing) are installed and their three restores practised, and the Studio on the site is a version that has these programs (`k8s/accounts` is on `main`, and it was deployed).
+
+1. Make the two apps, at Google and at GitHub, as the table above says. The present app at GitHub has another callback address and stays as it is until all is well.
+2. Give them to the cluster: `sh k8s/accounts/secrets.sh`
+3. Let Argo CD look away: `sh k8s/accounts/move.sh pause`
+4. Turn the accounts on: the line `components: [accounts]` at the end of `k8s/kustomization.yaml`, in a pull request. Merge it.
+5. On GitHub: **Actions > Studio > Run workflow**. The new version is made and waits; the site stays as it is.
+6. Close the Studio in your browser.
+7. `sh k8s/accounts/move.sh`. It looks whether everything is there, closes the Studio, copies its store once more, moves that copy to your account, and compares every row, every file and every answer. Then Argo CD brings the new version. If anything is not the same it says so, opens the old Studio again and changes nothing in its store.
+8. The script ends with a command and the number of your account. When the new Studio runs, the command prints your invitation. Open it and sign in. Until you have, the same command makes another one, and the one before stops working.
+9. Look: `node tools/host-check.mjs https://studio3d.alandev.io.vn` ends with `0 wrong`. Open both characters, save, reload, bring back an earlier version.
+10. Copies on the Mac: `node tools/data-copies.mjs key <new file>`, the key into your password manager, then `node tools/data-copies.mjs --install <account>`, and `node tools/host-copies.mjs --uninstall`.
+
+Before the first friend: [the copy of everything on R2](hosted-data.md#the-copy-of-everything-on-r2).
+
+**Going back.** The volume with the old store stays for 30 days. Revert the last commit on the branch `deploy`: Argo CD brings the old version, with its store as it was in step 7 and its login. What was saved since the switch is not in it, so do step 9 before anybody else works there. After 30 days the volume `studio-data`, the Secret `studio-login` and the old app at GitHub can go.
 
 ## Going back to an earlier version
 

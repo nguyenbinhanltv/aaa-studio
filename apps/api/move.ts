@@ -38,6 +38,8 @@ const FOLDERS = ['characters', 'character_files', 'workshop_papers', 'motions', 
 const ORDER: Record<string, string> = { motions: 'seq', studio_notes: 'seq', jobs: 'rowid', editor_projects: 'rowid' }
 /** When a file was written: a snapshot does not keep it, so it is the hour of the restore. A character says itself when it was saved. */
 const TIMES: Record<string, string> = { characters: 'updated', character_files: 'written' }
+/** What a project that comes with the Studio writes when it is opened for the first time, on whichever side that is. */
+const OPENED = ['project_profiles', 'move_contracts']
 const STATES: Record<string, string> = { 'project.json': 'state', 'project.prev.json': 'previous', 'project.request.json': 'base' }
 const CHARACTER = /^(\.trash\/)?(c_[0-9a-z]{8})(?:-(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d))?\/(.+)$/
 
@@ -152,7 +154,8 @@ const line = (r: Row, without?: string) => JSON.stringify(Object.entries(r).filt
 export function differences(from: Held, to: Held) {
   const out: string[] = []
   for (const [table, rows] of from.rows) {
-    const [here, there] = [rows, to.rows.get(table) ?? []].map((all) => all.map((r) => line(r, TIMES[table])))
+    const theirs = (to.rows.get(table) ?? []).filter((r) => !OPENED.includes(table) || rows.some((h) => h.project === r.project))
+    const [here, there] = [rows, theirs].map((all) => all.map((r) => line(r, TIMES[table])))
     if (!ORDER[table]) for (const all of [here, there]) all.sort()
     if (here.length !== there.length) out.push(`${table}: ${here.length} rows, ${there.length} on the server`)
     const other = here.find((l, i) => l !== there[i])

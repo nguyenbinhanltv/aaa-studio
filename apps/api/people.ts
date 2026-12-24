@@ -44,10 +44,15 @@ export class People {
   everybody = () => this.#rows<Person>(PERSON + ' order by a.created_at')
 
   // Invitations.
-  /** The code of a new one. It is told once: the table keeps its hash. */
+  /** The code of a new one. It is told once: the table keeps its hash. One for an account that is there already, the owner's,
+   *  takes the place of the one before it, until somebody has come in with it. */
   async invite({ note, days = 14, role = 'member', account = null }: { note: string; days?: number; role?: Person['role']; account?: string | null }) {
     const code = randomBytes(16).toString('base64url')
-    await this.#rows('insert into people.invites(hash,note,role,account,until) values($1,$2,$3,$4,now()+make_interval(days=>$5))', inviteHash(code), note, role, account, days)
+    const [made] = await this.#rows(
+      `insert into people.invites(hash,note,role,account,until) values($1,$2,$3,$4,now()+make_interval(days=>$5))
+       on conflict(account) do update set hash=excluded.hash, note=excluded.note, made_at=now(), until=excluded.until, used_by=null, used_at=null
+         where not exists(select 1 from people.accounts where id=excluded.account) returning hash`, inviteHash(code), note, role, account, days)
+    if (!made) throw Error('The account has its person already: nobody else is invited to it')
     return code
   }
   invites = () => this.#rows<{ hash: string; note: string; made: Date; until: Date }>('select hash,note,made_at made,until from people.invites where used_by is null and until>now() order by made_at desc')
