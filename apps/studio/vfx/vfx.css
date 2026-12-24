@@ -67,6 +67,25 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+/* A moment named in a note: pressed in the middle of its sentence, so a link there and not a button of the panel. */
+#studio .vx-roompanel .vx-note button[data-cmd] {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--st-radius-sm);
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#studio .vx-roompanel .vx-note button[data-cmd]:hover {
+  background: none;
+  text-decoration: none;
+}
 /* A room's sections, value rows and picture buttons (V7), and the paint pad (paintpad.ts). */
 #studio .vx-panel .vx-head {
   width: 100%;

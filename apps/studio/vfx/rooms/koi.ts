@@ -141,7 +141,7 @@ export function koiRoom(): LabHost {
 
       // ---- The six moments.
       const head = (text: string) => ctx.panel.appendChild(h("strong", { data: { hook: "room-head" }, class: "vx-head" }, text));
-      const note = (text: string) => ctx.panel.appendChild(h("em", { data: { hook: "room-note" }, class: "vx-note" }, text));
+      const { note } = ctx;
       for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), t("Go to {ms} ms", { ms: int(ms) }));
       ctx.panel.append(stats);
 

@@ -981,6 +981,12 @@ try {
       assert.equal(await page.$$eval('#studio [data-hook="layer-row"] [data-hook="resim"]', (n) => n.length), 1, 'another layer is marked as resimulated')
       assert(notes.includes('1\u202f024 hạt GPU · 30 bước/giây'), 'the embers note: ' + notes)
     } else assert(notes.includes('Thiếu EXT_color_buffer_float. Đã tắt hạt GPU.'), 'the missing extension is not said: ' + notes)
+    // The moment a note names stands in its sentence and goes there.
+    await v(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
+    const moment = page.locator('#studio [data-hook="room-note"] [data-cmd="room.moment"]')
+    assert.deepEqual(await moment.evaluateAll((l) => l.map((b) => [b.textContent, getComputedStyle(b).display.startsWith('inline')])), [['1\u202f420 ms', true]])
+    await moment.click()
+    await page.waitForFunction(() => Math.abs(document.querySelector('#studio [data-ui="transport"] input[type="range"]').value - 1.42) < 0.02, null, { timeout: 5000 })
     await cmd('room.motion', false) // whatever this machine prefers
     const base = await shot(at(1520))
     const when = { mask: 1420, scarf: 1210, embers: 1520, rays: 1130, burst: 1920, trail: 1420, echoes: 1420, gate: 1310, grass: 1920, camera: 910 }
