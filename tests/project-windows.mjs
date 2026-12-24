@@ -22,7 +22,7 @@
 //            from that frame, on that clip only; one taken out in one browser leaves the other after the save; an effect's
 //            own colours follow too; a project saved before there were any opens as it was, and shows none
 //   errors   each refusal of the store is said in its own words, never as a code or as a lost connection
-//   files    four files chosen at once, two of them no model: those are left out by name with why, the others and the note
+//   files    five files chosen at once, three of them no model it can open: those are left out by name with why, the others and the note
 //            are saved and shown; a file left out alone still saves the edits, and keeps the panel open when it was closing.
 //            A project with no model says how to add one, with the focus on it: chosen from there, the focus goes to Lưu
 //            and stays there after the save; the last model deleted, it says so again
@@ -773,7 +773,7 @@ try {
     await el(p, 'note').fill('Năm tệp')
     await el(p, 'file').setInputFiles([file('hỏng.glb', 'không phải model'), file('một.glb', clipGlb()), file('rời.glb', apart), file('rối.glb', deep), file('hai.glb', clipGlb())])
     await save(p)
-    assert.equal(await status(p), 'Đã lưu. Đã bỏ hỏng.glb ra: đây không phải tệp GLB hoặc VRM mà Studio đọc được. Đã bỏ rời.glb ra: một phần dữ liệu của tệp nằm ở tệp khác. Xuất lại thành một tệp GLB duy nhất.')
+    assert.equal(await status(p), 'Đã lưu. Đã bỏ hỏng.glb ra: đây không phải tệp GLB hoặc VRM mà Studio đọc được. Đã bỏ rời.glb ra: một phần dữ liệu của tệp nằm ở tệp khác. Xuất lại thành một tệp GLB duy nhất. Đã bỏ rối.glb ra: tệp quá phức tạp nên Studio không mở được. Xuất lại với ít node hoặc clip hơn.')
     assert.deepEqual(await shown(), [['một.glb', 'hai.glb'], []], 'the two models are shown, no file waits')
     assert.equal((await empty())[2], 'Lưu dự án', 'the focus stays on Lưu after a save')
     let now = await state()
