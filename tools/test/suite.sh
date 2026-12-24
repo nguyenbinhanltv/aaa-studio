@@ -166,6 +166,7 @@ run node tests/server-store.mjs # the same rules on PostgreSQL and SeaweedFS, tw
 run node tests/hosted-store.mjs # the hosted Studio on both: an old store moved to an account, the same answers from two servers; needs Docker
 q node tests/hosted-accounts.mjs # people sign in there by invitation: two accounts and every address, the limits, the pages in Chrome; needs Docker
 q node tests/hosted-deliveries.mjs # a project that comes from the person's computer: ticket, their yes on the site, files, the end; needs Docker
+q node tests/hosted-sending.mjs # a project from a Studio on this computer to that one, with the tool send_project: the first time, again, a stranger's ticket, a broken line; needs Docker
 q node tests/hosted-programs.mjs # their programs: keys for the API, OAuth and the tools for agents, what a forger tries; needs Docker
 q node tests/hosted-payment.mjs # Premium paid through payOS (a stand-in): too little, twice, too late, given back, forged; needs Docker
 q node tests/hosted-sharing.mjs # a project shared there: a link to look, people who edit together, and everybody else at every address; needs Docker

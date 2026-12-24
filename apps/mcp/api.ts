@@ -1,7 +1,7 @@
 // The local API as an agent's tools reach it: the addresses the table (apps/api/routes) marks for looking, with the
 // project's read key, and those it marks for changing, with the agent key. When no API answers, one is started for this
-// program. It ends with the program, or after some minutes without a call: while it runs it holds the store, and a backup
-// would have to wait.
+// program. It ends with the program, or after some minutes without a call and with no project on its way: while it runs it
+// holds the store, and a backup would have to wait.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -62,9 +62,17 @@ export function stop() {
   clearTimeout(idle)
   if (child?.connected) child.disconnect()
 }
+/** Nobody called for a while. A project that is on its way still needs the API (apps/api/sending.ts). */
+async function rest() {
+  const asked = idle
+  const said = await fetch(origin() + STORE.index.api, { signal: AbortSignal.timeout(3000) }).then((r) => r.json()).catch(() => undefined)
+  if (idle !== asked) return // a call came meanwhile
+  if (said?.sending) idle = setTimeout(rest, IDLE).unref()
+  else stop()
+}
 async function call(path: string, init: RequestInit) {
   clearTimeout(idle)
-  idle = setTimeout(stop, IDLE).unref()
+  idle = setTimeout(rest, IDLE).unref()
   const go = () => fetch(origin() + path, { ...init, redirect: 'error', signal: AbortSignal.timeout(30_000) })
   try {
     return await go()

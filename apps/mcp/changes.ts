@@ -6,7 +6,7 @@ import { CHANGES, type changesInput } from '../api/changes.ts'
 import { STATUS } from '../api/notes.ts'
 import { PLACING, SETTINGS } from '../api/placing.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
-import { ask } from './reach.ts'
+import { Refused, ask } from './reach.ts'
 import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
 const test = z.boolean().default(false).describe('true: only say what it would do.')
@@ -64,24 +64,19 @@ export const CHANGING: Tool[] = [
     run: (a, by) => change(a, [{ change: 'note', text: a.text, passage: a.passage }], by),
   }),
   tool({
-    name: 'save_skill_preset',
-    title: 'Save the look of a move',
-    description: 'Saves a skill preset: the speed, layers and colours of one move, under a name the user picks it by in the Skill VFX panel. One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to.' + ONLY,
-    input: z.object({ name: CHANGES['skill-preset'].shape.name, value: SkillPreset.nullable().describe('The whole preset; null deletes it.'), try: test, project }),
-    example: { name: 'Slower end', value: { schema: 'vesper-skill-preset', version: 1, source: 'game:knight:slash', seed: 1, ramp: [[0, 1], [0.7, 1], [1, 0.5]], layers: {} } },
+    name: 'save_preset',
+    title: 'Save a look under a name',
+    description: 'Saves a preset under a name the user picks it by: "skill", the speed, layers and colours of one move (Skill VFX panel), or "shader", values held by material and uniform (Shader panel). One of that name is replaced; "value": null deletes it. Begin from one that is there (read_settings with its name) and change what you mean to: only the open Studio knows the keys of a shader preset.' + ONLY,
+    input: z.object({ kind: z.enum(['skill', 'shader']).describe('As read_settings names it.'), name: CHANGES['skill-preset'].shape.name, value: z.union([SkillPreset, ShaderPreset]).nullable().describe('The whole preset, of that kind; null deletes it.'), try: test, project }),
+    example: { kind: 'skill', name: 'Slower end', value: { schema: 'vesper-skill-preset', version: 1, source: 'game:knight:slash', seed: 1, ramp: [[0, 1], [0.7, 1], [1, 0.5]], layers: {} } },
+    exampleFor: (a) => (a.kind === 'shader' ? { kind: 'shader' as const, name: 'Wet', value: { blade: { uGloss: 0.6 } } } : undefined),
     output: made,
     changes: 'sets',
-    run: (a, by) => change(a, [{ change: 'skill-preset', name: a.name, value: a.value }], by),
-  }),
-  tool({
-    name: 'save_shader_preset',
-    title: 'Save held shader values',
-    description: 'Saves a shader preset: values held by material and uniform, under a name the user picks it by in the Shader panel. One of that name is replaced; "value": null deletes it. Only the open Studio knows the keys, so take them from a preset that is there (read_settings with its name).' + ONLY,
-    input: z.object({ name: CHANGES['shader-preset'].shape.name, value: ShaderPreset.nullable().describe('{ "<material>": { "<uniform>": value } }; null deletes it.'), try: test, project }),
-    example: { name: 'Wet', value: { blade: { uGloss: 0.6 } } },
-    output: made,
-    changes: 'sets',
-    run: (a, by) => change(a, [{ change: 'shader-preset', name: a.name, value: a.value }], by),
+    run(a, by) {
+      // The form lets either in; the wrong one of the two is told here, not by the API in words of its own.
+      if (a.value && !{ skill: SkillPreset, shader: ShaderPreset }[a.kind].safeParse(a.value).success) throw new Refused(`save_preset did nothing. "kind" is ${a.kind}, and "value" is a preset of the other kind.`)
+      return change(a, [{ change: `${a.kind}-preset`, name: a.name, value: a.value } as Wanted[number]], by)
+    },
   }),
   tool({
     name: 'place_effect',

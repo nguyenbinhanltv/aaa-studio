@@ -3,7 +3,8 @@
 //   node tests/connect.mjs
 //   here      this computer's Studio: written, found again, and the settings byte for byte as before when it is taken back
 //   others    another entry of the name, and comments that Codex would drop, stay until --replace; --remove leaves them too
-//   online    a site that asks for a sign-in is connected and taken back; one that does not answer is not
+//   online    a site that asks for a sign-in is connected and taken back; one that does not answer is not; the store knows
+//             the site then, and forgets the account when it is another one or taken back
 //   lacks     without the packages of apps/, or without a program, it says so and writes nothing
 //   package   one name and one address in every file; what /agents says installs it from only the folders named there
 import './lib/tmp.mjs'
@@ -110,8 +111,19 @@ async function online() {
     const it = await computer('online'), before = it.settings(), address = 'http://127.0.0.1:' + site.address().port
     ok(await it.connect('--site', address), /asks who you are/, /claude mcp login aaa-studio-online/, /codex mcp login aaa-studio-online/, /Use AAA Studio online: /)
     assert.deepEqual((await it.entries('aaa-studio-online')).map((e) => e.url), [address + '/mcp', address + '/mcp'])
+    const kept = join(it.env.AAA_HOME, 'online.json'), mine = { id: 'a', name: 'An', email: 'a…@example.com' }
+    assert.equal(json(kept).site, address)
+    writeFileSync(kept, JSON.stringify({ ...json(kept), account: mine }))
+    ok(await it.connect('--site', address), /Connected already/)
+    assert.deepEqual(json(kept).account, mine, 'the same site again forgot the account')
+    ok(await it.connect('--site', address, '--remove', '--try'))
+    assert.deepEqual(json(kept).account, mine, '--try wrote something')
     ok(await it.connect('--site', address, '--remove'), /Programs and keys/)
     assert.deepEqual(it.settings(), before)
+    assert.equal(json(kept).account, undefined, 'the account is still known')
+    writeFileSync(kept, JSON.stringify({ ...json(kept), account: mine }))
+    ok(await it.connect('--site', address, '--remove'), /Nothing to take back/)
+    assert.equal(json(kept).account, undefined, 'without an entry the account stayed')
     await refused(it, before, await it.connect('--site', 'http://127.0.0.1:9'), /Nothing was written, because it does not answer/)
     await refused(it, before, await it.connect('--site', 'studio.example'), /--site takes an address/)
     await refused(it, before, await it.connect('--nothing'), /Unknown option[\s\S]*--online/)

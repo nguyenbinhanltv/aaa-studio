@@ -1,6 +1,6 @@
 // People on a hosted Studio, for a test: a browser that keeps cookies and goes to Google or GitHub and back (their stand-ins:
 // sign-in.mjs), and Chrome at the real addresses over TLS. tests/hosted-accounts.mjs, tests/hosted-programs.mjs,
-// tests/hosted-sharing.mjs, tests/hosted-payment.mjs and tests/hosted-deliveries.mjs use it.
+// tests/hosted-sharing.mjs, tests/hosted-payment.mjs, tests/hosted-deliveries.mjs and tests/hosted-sending.mjs use it.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -65,8 +65,8 @@ export const browsers = (port, site, it) =>
 /** Programs that a person connects (OAuth), and that call the tools at /mcp then. */
 export async function agents(port, site) {
   const { Client, StreamableHTTPClientTransport } = await import(new URL('../../apps/node_modules/@modelcontextprotocol/client/dist/index.mjs', import.meta.url).href)
-  const MCP = site + '/mcp', server = (await ask(port, '/.well-known/oauth-authorization-server/auth')).json, path = (address) => new URL(address).pathname
-  const post = (path, fields, headers = {}) => ask(port, path, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams(fields).toString() })
+  const MCP = site + '/mcp', Host = new URL(site).host, server = (await ask(port, '/.well-known/oauth-authorization-server/auth', { headers: { Host } })).json, path = (address) => new URL(address).pathname
+  const post = (path, fields, headers = {}) => ask(port, path, { method: 'POST', headers: { Host, 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams(fields).toString() })
   /** Where the page after yes or no sends the browser on to. */
   const onward = (r) => new URL(/http-equiv="refresh" content="0;url=([^"]+)"/.exec(r.text)[1].replaceAll('&#38;', '&'))
   const field = (r) => /name="query" value="([^"]+)"/.exec(r.text)[1].replaceAll('&#38;', '&')
@@ -93,7 +93,7 @@ export async function agents(port, site) {
       await client.connect(new StreamableHTTPClientTransport(new URL(MCP), {
         requestInit: { headers: { Authorization: 'Bearer ' + token } },
         fetch: async (url, init) => {
-          const r = await ask(port, path(url), { method: init.method, headers: Object.fromEntries(new Headers(init.headers)), body: init.body })
+          const r = await ask(port, path(url), { method: init.method, headers: { Host, ...Object.fromEntries(new Headers(init.headers)) }, body: init.body })
           return new Response(r.status === 202 || r.status === 204 ? null : r.bytes, { status: r.status, headers: Object.entries(r.headers).filter((h) => typeof h[1] === 'string') })
         },
       }))

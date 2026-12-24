@@ -1,8 +1,9 @@
 // Connects the agents of this computer to AAA Studio, once and for every folder: Claude Code and Codex, whichever are
 // here, through their own `mcp add` (docs/studio/ask-an-agent.md). It writes no settings file itself.
 //   node tools/studio/connect.mjs            the Studio of this computer, as "aaa-studio"
-//   node tools/studio/connect.mjs --online   the Studio on the server, as "aaa-studio-online"; you sign in there afterwards
-//     --remove    take back what this command added, and nothing else
+//   node tools/studio/connect.mjs --online   the Studio on the server, as "aaa-studio-online"; you sign in there afterwards.
+//                                            Projects of this computer are sent to that one then (apps/api/online.ts)
+//     --remove    take back what this command added, and nothing else; with --online also which account there is yours
 //     --try       say what would be written, and write nothing
 //     --replace   also where something of yours would be lost: another entry of the same name, or comments Codex drops
 //     --site <address>   another hosted Studio, instead of the one of the package in plugins/
@@ -30,7 +31,7 @@ const opt = (() => {
     const flag = { type: 'boolean', default: false }
     return parseArgs({ options: { online: flag, remove: flag, try: flag, replace: flag, site: { type: 'string' } } }).values
   } catch (e) {
-    return stop(e.message + '\n\n' + readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(2, 8).map((l) => l.slice(3)).join('\n'))
+    return stop(e.message + '\n\n' + readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(2, 9).map((l) => l.slice(3)).join('\n'))
   }
 })()
 if (opt.site && !/^https?:$/.test(URL.parse(opt.site)?.protocol)) stop('--site takes an address such as https://studio.example')
@@ -219,6 +220,17 @@ for (const p of here) {
   else (opt.remove ? takeBack : connect)(p, p.at)
 }
 
+// Where the projects of this computer go, and to whose account, is the store's to know.
+if (online && !opt.try) {
+  const { forget, setSite } = await import('../../apps/api/online.ts')
+  const store = process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local')
+  try {
+    if (opt.remove) forget(store)
+    else setSite(store, new URL(want.url).origin)
+  } catch (e) {
+    yours(`\nNo project can be sent there from this computer: ${e.message}`)
+  }
+}
 if (opt.remove) {
   if (online) console.log(`\nThe site still lists the program under "Programs and keys" until you disconnect it there: ${new URL('/programs', want.url)}`)
 } else if (!opt.try && !left) {

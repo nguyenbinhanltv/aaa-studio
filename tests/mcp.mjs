@@ -14,6 +14,8 @@
 //             program's name and undone, also while the user saves; a model comes from the inbox and stays private; a new
 //             project; a request of the workshop from its first step to its last
 //   presets   what the API takes is what the Studio reads (apps/studio/vfx/preset.ts)
+//   online    a project goes to a stand-in of the site: looking asks nobody, a stranger's ticket gets no list, the first
+//             visit proves the account, then the list, the yes, the files; the ticket is on no disk afterwards
 //   server    starts the API when none runs; two servers share one, and the second starts its own when the first ends; a
 //             server that is killed takes its API with it
 //   refusals  an unknown project, item, clip or page, a port of another program, another store: each says what to do
@@ -21,8 +23,9 @@
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer, get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -67,9 +70,10 @@ try {
   assert.equal(await alive(), false, `port ${PORT} is taken`)
   const a = await connect()
   const { tools } = await a.client.listTools()
-  const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_skill_preset', 'save_shader_preset', 'place_effect', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
+  const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
   const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'window_cost']
-  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'window_run'])
+  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'send_project', 'window_run'])
+  assert.deepEqual(tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['send_project'], 'what leaves this computer')
   assert.deepEqual(tools.slice(-5).map((t) => t.name), WINDOW)
   assert.ok(tools.length <= 28, `${tools.length} tools`)
   for (const t of tools) {
@@ -90,21 +94,22 @@ try {
   say('tools', tools.length, 'list', listBytes, 'instructions', words.length)
 
   // ---- Wrong arguments ----
-  const { TOOLS } = await at2('apps/mcp/tools.ts'), { CHANGING } = await at2('apps/mcp/changes.ts'), OPEN = (await at2('apps/mcp/window.ts')).WINDOW, { PACKAGES } = await at2('apps/mcp/packages.ts')
-  assert.deepEqual([...TOOLS, ...CHANGING, ...OPEN].map((t) => t.name).sort(), tools.map((t) => t.name).sort())
-  for (const t of [...TOOLS, ...CHANGING, ...OPEN]) {
+  const { TOOLS } = await at2('apps/mcp/tools.ts'), { CHANGING } = await at2('apps/mcp/changes.ts'), OPEN = (await at2('apps/mcp/window.ts')).WINDOW, { PACKAGES } = await at2('apps/mcp/packages.ts'), { SEND } = await at2('apps/mcp/send.ts'), LOCAL = [...TOOLS, ...CHANGING, SEND, ...OPEN]
+  assert.deepEqual(LOCAL.map((t) => t.name), tools.map((t) => t.name))
+  for (const t of LOCAL) {
     const { outputSchema: told } = tools.find((x) => x.name === t.name), full = t.output.toJSONSchema()
     if (t.pictures) assert.equal(told, undefined, t.name)
     else assert.deepEqual([Object.keys(told.properties), told.required], [Object.keys(full.properties), full.required], t.name)
   }
   assert.deepEqual(Object.keys(tools.find((t) => t.name === 'list_notes').outputSchema.properties.notes.items.properties).slice(0, 4), ['id', 'status', 'text', 'item'])
   for (const t of tools) assert.equal(t.inputSchema.additionalProperties, false, t.name + ' does not say that it takes no other name')
-  for (const t of [...TOOLS, ...CHANGING, ...OPEN, ...PACKAGES]) assert.ok(t.input.safeParse(t.example).success, `${t.name}: its example is not one it takes: ${JSON.stringify(t.example)}`)
-  for (const t of [...TOOLS, ...CHANGING, ...OPEN]) {
+  for (const t of [...LOCAL, ...PACKAGES]) assert.ok(t.input.safeParse(t.example).success, `${t.name}: its example is not one it takes: ${JSON.stringify(t.example)}`)
+  for (const t of LOCAL) {
     const { refused } = await a.call(t.name, { ...t.example, colour: 'red' })
     assert.ok(refused?.startsWith(`${t.name} did nothing. There is no "colour": it takes `) && refused.endsWith('Example: ' + JSON.stringify(t.example)), refused)
   }
   assert.equal(await alive(), false, 'a refused call reached the API')
+  const SLOW = CHANGING.find((t) => t.name === 'save_preset').example.value
   // What fresh sessions sent (2026-12-23), and what they are told now.
   for (const [name, args, words] of [
     ['find', { words: 'fire', query: 'ice' }, /There is no "query"/],
@@ -116,6 +121,10 @@ try {
     ['take_picture', { item: 'hiyuki', view: 'behind' }, /"camera" is the text "behind": it has to be full, portrait or back\./],
     ['take_picture', { item: 'hiyuki', clip: 'idle', time: 1 }, /There is no "time": the name is "frame"/],
     ['place_effect', { effect: 'fireball', character: 'hiyuki', clip: 'idle', frame: 1 }, /There is no "character": the name is "item"/],
+    ['save_preset', { kind: 'shader', name: 'Wet', value: { blade: 0.6 } }, /"value\.blade".*Example: \{"kind":"shader"/],
+    ['save_preset', { kind: 'skill', name: 'Slow', value: { ...SLOW, seed: 1.5 } }, /"value\.seed".*Example: \{"kind":"skill"/],
+    ['save_preset', { kind: 'skill', name: 'Slow', value: { blade: { uGloss: 0.6 } } }, /a preset of the other kind/],
+    ['save_preset', { name: 'Slow', value: null }, /"kind" is missing/],
     ['describe_item', {}, /"item" is missing \(text\)\./],
     ['describe_item', { item: 'hiyuki', clip: 'HYK_H1', frame: '40' }, /"frame" is the text "40": it has to be a whole number\./],
   ])
@@ -292,8 +301,7 @@ try {
     ['set_sound_levels', { levels: [{ sound: sound.id, level: 0.4 }] }],
     ['rename_model', { model: secret, name: 'Crate' }],
     ['edit_project_note', { text: 'Checked' }],
-    ['save_skill_preset', { name: 'Soft', value: null }],
-    ['save_shader_preset', { name: 'Warm', value: null }],
+    ['save_preset', { kind: 'skill', name: 'Soft', value: null }],
     ['place_effect', { effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20 }],
     ['adjust_effect', { effect: 'eteru-haste-amber', settings: { rate: 0.5 } }],
     ['add_model', { file: 'crate.glb', name: 'Crate', author: 'not stated', source: 'not stated', licence: 'not stated' }],
@@ -338,11 +346,11 @@ try {
   const good = { schema: 'vesper-skill-preset', version: 1, source: 'game:tacet:parry', seed: 7, ramp: [[0, 1], [0.5, 0.2], [1, 1]], layers: { shake: { on: true, gain: 0.5 } }, blade: { glow: 1.5, tint: [1, 0.5, 0] }, uniforms: { 'Blade|uGlow': 0.4, 'Blade|uTint': '#ff8800', 'Blade|uAt': [0, 1] } }
   for (const more of [{}, { version: 2 }, { schema: 'x' }, { source: 3 }, { seed: -1 }, { seed: 1.5 }, { ramp: [[0, 1]] }, { ramp: [[0, 1], [0.5, 1]] }, { ramp: [[0, 1], [0.5, 5], [1, 1]] }, { ramp: [[0, 1], [0.6, 1], [0.6, 1], [1, 1]] }, { layers: null }, { layers: { shake: { gain: 1 } } }, { layers: { shake: { on: true, gain: 2 } } }, { blade: { tint: [1, 2] } }, { uniforms: { uGlow: 1 } }, { uniforms: { 'Blade|uTint': 'red' } }, { uniforms: { 'Blade|uAt': [1] } }])
     assert.equal(SkillPreset.safeParse({ ...good, ...more }).success, validate({ ...good, ...more }).ok, 'the API and the Studio disagree about ' + JSON.stringify(more))
-  await change('save_skill_preset', { name: 'Soft', value: good })
-  await change('save_shader_preset', { name: 'Warm', value: { Blade: { uGlow: 0.4 } } })
+  await change('save_preset', { kind: 'skill', name: 'Soft', value: good })
+  await change('save_preset', { kind: 'shader', name: 'Warm', value: { Blade: { uGlow: 0.4 } } })
   const named = await settings({ preset: 'Soft' })
   assert.deepEqual([named.skillPresets, named.shaderPresets, named.preset], [['Soft'], ['Warm'], [{ kind: 'skill', value: good }]])
-  await change('save_shader_preset', { name: 'Warm', value: null })
+  await change('save_preset', { kind: 'shader', name: 'Warm', value: null })
   assert.match((await agent.call('read_settings', { preset: 'Warm' })).refused, /No preset "Warm"/)
 
   // T2: an effect at a frame of a clip, found by words and placed in three calls; moved, and undone.
@@ -439,6 +447,86 @@ try {
   for (const [name, args] of everyone) assert.match((await agent.call(name, args)).refused, /lets agents only look/, name)
   await agent.client.close()
   say('changes: ok')
+
+  // ---- A project goes online ----
+  // The site is a stand-in: it keeps what it is told, and writes down what it is asked. The real one is in tests/hosted-sending.mjs.
+  const sha = (b) => createHash('sha256').update(b).digest('hex'), SECRET = 'aaat_' + 'k'.repeat(43)
+  const AN = { id: 'an', name: 'An', email: 'a…@example.com' }, BINH = { id: 'binh', name: 'Bình', email: 'b…@example.com' }
+  const rows = new Map(), calls = []
+  const site = createServer(async (req, res) => {
+    const [, id, file, finish] = /^\/api\/v1\/deliveries\/([\w-]{36})(?:\/files\/(\w{64})|\/(finish))?$/.exec(req.url) ?? [], parts = []
+    for await (const part of req) parts.push(part)
+    const data = Buffer.concat(parts), d = rows.get(id)
+    calls.push(`${req.method} ${file ? 'file' : finish ? 'finish' : 'delivery'}`)
+    const send = (status, doc) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(doc))
+    if (!d || req.headers.authorization !== 'Bearer ' + SECRET) return send(401, { code: 'TICKET_REFUSED', message: 'No such ticket.', hint: '' })
+    if (file) d.files.set(file, data)
+    else if (finish) Object.assign(d, { state: 'done', project: 'local-there', revision: 1 })
+    else if (req.method === 'POST') Object.assign(d, { state: 'listed', list: JSON.parse(data), listed: sha(JSON.stringify(JSON.parse(data))) })
+    const { files, list, ...said } = d, wanted = list ? [...new Set([list.document, ...list.models].map((f) => f.hash))] : []
+    send(200, { ...said, ...(d.state === 'agreed' && { missing: wanted.filter((h) => !files.has(h)) }), ...(d.state === 'done' && { open: `${SITE}/studio?project=local-there` }) })
+  }).listen(0, '127.0.0.1')
+  await new Promise((ok) => site.once('listening', ok))
+  const SITE = `http://127.0.0.1:${site.address().port}`
+  const deliver = (account) => {
+    const id = crypto.randomUUID(), until = new Date(Date.now() + 3600_000).toISOString()
+    rows.set(id, { delivery: id, state: 'open', name: 'Forest', until, page: `${SITE}/arriving/${id}`, account, computer: null, listed: null, files: new Map() })
+    return [rows.get(id), `${id}.${SECRET}`]
+  }
+  const known = join(env.AAA_HOME, 'online.json')
+  writeFileSync(known, JSON.stringify({ site: SITE, at: 0 }))
+  const own = readFileSync(join(env.AAA_HOME, 'sessions', made.project, 'owner.key'), 'utf8')
+  const forest = { note: 'Tall trees', removed: [], labels: {}, view: '', models: [], extensions: {} }
+  const kept1 = await fetch(`http://127.0.0.1:${PORT}/studio-api/v1/projects/${made.project}/editor`, { method: 'POST', headers: { authorization: 'Bearer ' + own, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ action: 'save', base: 0, state: forest, upload: { label: 'Crate', base64: glb } }) })
+  assert.ok(kept1.ok, await kept1.text())
+  // The program that starts a session looks first: nothing leaves, and what is private is named, for it is the user's to send.
+  const looked = await a.get('send_project')
+  assert.deepEqual([looked.project, looked.state, looked.name, looked.revision, looked.models.map((m) => [m.name, m.onlyHere]), looked.link], [made.project, 'look', 'Forest', 1, [['Crate', true]], undefined])
+  assert.ok(looked.bytes > Buffer.from(glb, 'base64').length && /receive_project/.test(looked.next))
+  assert.match((await a.get('send_project', { project: P })).why, /comes with both Studios/)
+  assert.match((await a.call('send_project', { project: P, ticket: deliver(AN)[1] })).refused, /SEND_SHIPPED/)
+  assert.match((await a.call('send_project', { project: made.project, ticket: 'aaat_x' })).refused, /SEND_TICKET/)
+  assert.deepEqual(calls, [], 'looking asked the site')
+
+  // A ticket somebody else planted: their site is asked whose it is, and no more.
+  const [binhs, planted] = deliver(BINH)
+  const stranger = await a.get('send_project', { project: made.project, ticket: planted })
+  assert.deepEqual([stranger.state, stranger.account, new URL(stranger.link).origin, binhs.list], ['account', undefined, `http://127.0.0.1:${PORT}`, undefined])
+  // Not with fetch: Node's writes a Sec-Fetch-Mode of its own over the browser's.
+  const visit = (link, headers = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', accept: 'text/html' }) => new Promise((ok, fail) => get(link, { headers, agent: false }, (res) => ok(res.resume())).on('error', fail))
+  assert.equal((await visit(stranger.link, {})).statusCode, 200, 'a program was given the word')
+
+  // Their own: the visit leads to the site with a word, which the site shows to this computer again.
+  const [mine1, ticket] = deliver(AN)
+  const first1 = await a.get('send_project', { project: made.project, ticket })
+  assert.equal(first1.state, 'account')
+  const to = new URL((await visit(first1.link)).headers.location)
+  assert.equal(to.origin + to.pathname, mine1.page)
+  mine1.computer = sha(to.searchParams.get('computer'))
+  await until('the list did not go', () => mine1.state === 'listed')
+  assert.deepEqual([[...new Set(calls)], binhs.list], [['GET delivery', 'POST delivery'], undefined], 'more than a question went to a stranger')
+  const asks = await a.get('send_project', { project: made.project })
+  assert.deepEqual([asks.state, asks.link, asks.account, asks.until], ['listed', mine1.page, 'An, a…@example.com', mine1.until])
+  assert.equal(JSON.parse(readFileSync(known, 'utf8')).account, undefined, 'the account was kept before the yes')
+  mine1.state = 'agreed'
+  let gone = await a.get('send_project')
+  for (let i = 0; gone.state !== 'done' && i < 5; i++) gone = await a.get('send_project')
+  assert.deepEqual([gone.state, gone.link], ['done', `${SITE}/studio?project=local-there`], gone.why)
+  for (const f of [mine1.list.document, ...mine1.list.models]) assert.deepEqual([sha(mine1.files.get(f.hash)), mine1.files.get(f.hash).length], [f.hash, f.bytes])
+  assert.equal(JSON.parse(readFileSync(known, 'utf8')).account.id, 'an')
+
+  // From now on no first link is needed; a stranger's ticket is told apart, and a no is said.
+  const [mine2, second] = deliver(AN)
+  assert.equal((await a.get('send_project', { project: made.project, ticket: second })).link, mine2.page)
+  const doubted = await a.call('send_project', { project: made.project, ticket: planted })
+  assert.match(doubted.refused ?? doubted.data.next, /SEND_BUSY|not for the account this computer sends to/)
+  assert.equal(binhs.list, undefined)
+  mine2.state = 'ended'
+  assert.equal((await a.get('send_project', { project: made.project })).state, 'ended')
+  for (const f of readdirSync(env.AAA_HOME, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())) assert.ok(!readFileSync(join(f.parentPath, f.name)).includes(SECRET), `the ticket is still in ${f.name}`)
+  site.closeAllConnections()
+  await new Promise((ok) => site.close(ok))
+  say('a project goes online: ok')
 
   // ---- Documents ----
   const { pages } = await a.get('read_page')
