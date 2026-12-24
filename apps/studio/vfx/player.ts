@@ -19,6 +19,7 @@ import { takeBrowser } from "./browser";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost, type RoomHost } from "./labhost";
 import type { PlaceHost } from "./place";
+import type { SceneEffects } from "./scene";
 import { commands } from "../ui/commands";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
@@ -548,8 +549,6 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
   const frames: Frame[] = [];
 
   // ---- The card grid of the "Thư viện VFX" workspace (V4) -----------------------------
-  /** Called every frame with the frame's time: a placed reference effect's own clock. */
-  const tickers = new Set<(raw: number) => void>();
   let page: ReturnType<(typeof import("./library"))["libraryPanel"]> | null = null;
   /** The active source's own cost, measured where it is drawn (a room's renderer, or the Studio's); a room draws again. */
   function cost() {
@@ -582,7 +581,6 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
       const now = performance.now(),
         real = wall ? (now - wall) / 1000 : 0;
       wall = now;
-      for (const f of tickers) f(raw);
       if (!own(active) || !active) return;
       // A room runs on its own clock: the game under it stands still. Fixed steps (the replay check) step it too.
       if (shell.room && active.stage === "room" && !fixed)
@@ -694,7 +692,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
      *  chosen card in `inspector` over the open room's panel and the test sources (Studio v3 W6). Built (with its chunk
      *  loaded) the first time `shown` is true, so a Studio that never opens the workspace asks for none of it. U1.2: a
      *  chunk that does not load says so in the page, with Thử lại (command lib.load, apps/studio/ui/lazy.ts). */
-    library(o: { main: HTMLElement; browser: HTMLElement; inspector: HTMLElement; shown: Read<boolean>; casts: readonly Cast[]; reference: boolean; stage(): void }) {
+    library(o: { main: HTMLElement; browser: HTMLElement; inspector: HTMLElement; shown: Read<boolean>; casts: readonly Cast[]; reference: boolean; placed(): Promise<SceneEffects | null>; stage(): void }) {
       o.inspector.append(libraryPart);
       return lazyPart({
         pane: o.main,
@@ -702,7 +700,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
         what: t("the grid of effects"),
         cmd: "lib.load",
         group: t("VFX library"),
-        load: () => import("./library").then((m) => {
+        load: () => Promise.all([import("./library"), o.placed()]).then(([m, scene]) => {
           page = m.libraryPanel({
             main: o.main,
             browser: o.browser,
@@ -713,16 +711,16 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
             room: () => shell.room?.id ?? null,
             stage: o.stage,
             place: host.stage,
+            scene,
+            item: () => host.item(),
+            play: (clip) => void host.timeline()?.pick(clip),
+            held: () => !roomHost.rate(),
             begin: () => void (roomHost.rate() && host.clips.seek(0)),
             shelf: async (id) => void (await shelf(id)),
             relength,
             closeRoom: async () => void (shell.room?.id === "vendor" && (await shell.close())),
             roomCost: cost,
             cost: (root) => host.cost?.(root) ?? null,
-            ticker(fn) {
-              tickers.add(fn);
-              return () => void tickers.delete(fn);
-            },
             toast: roomHost.toast,
           });
         }),

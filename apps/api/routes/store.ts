@@ -12,6 +12,7 @@ import { NOTE_ID, STATUS } from '../notes.ts'
 import { pictureCommand } from '../pictures.ts'
 import { projectInput } from '../projects.ts'
 import { decision } from '../release.ts'
+import { EffectSettings, Placed } from '../placing.ts'
 import { ShaderPreset, SkillPreset } from '../presets.ts'
 import { CAPABILITIES } from '../registry.ts'
 import { rights } from '../rights.ts'
@@ -174,7 +175,7 @@ export const Contents = z
     arenas: z.array(z.strictObject({ id: z.string(), ...says })),
     rooms: z.array(z.strictObject({ id: z.string(), ...says, ...about })).describe('Test rooms of effects.'),
     sounds: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, level: z.string().optional().describe('The name under which the project saves its level, in the part "cue-levels".') })),
-    effects: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, from: z.string(), seconds: z.number(), placeable: z.literal(true).optional().describe('It can stand in the scene, on a character.') })).describe('The VFX library.'),
+    effects: z.array(z.strictObject({ id: z.string(), ...says, ...grouped, from: z.string(), seconds: z.number(), placeable: z.literal(true).optional().describe('It can stand in the scene, on a character.'), follows: z.literal(true).optional().describe('It can go with a move: along its swings, steps or throws.'), colors: z.array(z.string()).length(3).optional().describe('Its colours as made. An effect that has them can have colours and numbers of its own in a project.'), fixed: z.array(z.string()).optional().describe('Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.') })).describe('The VFX library.'),
     models: z.array(owned).describe('Saved models: on the stage, the item "model:<id>". One with only a name is private.'),
     characters: z.array(owned).describe('Characters finished in the workshop: on the stage, the item "avatar:<id>". One with only a name is private.'),
   })
@@ -499,13 +500,15 @@ export const STORE = {
       levels: z.record(z.string(), z.number()).describe('The sounds that are not as made, by their "level".'),
       skillPresets: z.record(z.string(), z.union([SkillPreset, z.unknown()])).describe('By name.'),
       shaderPresets: z.record(z.string(), z.union([ShaderPreset, z.unknown()])).describe('By name.'),
+      placedEffects: z.record(z.string(), z.union([Placed, z.unknown()])).describe('The effects placed on items, by their ids.'),
+      effects: z.record(z.string(), z.union([EffectSettings, z.unknown()])).describe('The effects that have colours or numbers of their own here, by their ids.'),
       inbox: z.strictObject({
         folder: z.string().describe('Where a model is put for the change "model".'),
         files: z.array(z.strictObject({ name: z.string(), bytes: count, tooLarge: z.literal(true).optional().describe('Above 90 MB.'), model: id.optional().describe('The saved model that has this very file.') })),
       }),
     }),
     errors: ['NOT_EDITABLE', 'NEWER_PART', 'BAD_EXTENSION'],
-    example: { answer: { project: 'my-game', revision: 8, agents: 'edit', note: 'Second pass on the sword', levels: { slash: 0.8 }, skillPresets: {}, shaderPresets: {}, inbox: { folder: '<AAA_HOME>/projects/my-game/inbox', files: [{ name: 'crate.glb', bytes: 48213 }] } } },
+    example: { answer: { project: 'my-game', revision: 8, agents: 'edit', note: 'Second pass on the sword', levels: { slash: 0.8 }, skillPresets: {}, shaderPresets: {}, placedEffects: { '5f0c2a71': { effect: 'spark', item: 'knight', clip: 'slash', frame: 12, offset: [0, 0, 0], scale: 1 } }, effects: { spark: { rate: 0.5 } }, inbox: { folder: '<AAA_HOME>/projects/my-game/inbox', files: [{ name: 'crate.glb', bytes: 48213 }] } } },
   }),
   'changes.make': route({
     group: AGENTS,
@@ -520,7 +523,7 @@ export const STORE = {
     once: true,
     body: changesInput,
     answer: Changed,
-    errors: ['NOT_EDITABLE', 'UNKNOWN_SOUND', 'UNKNOWN_MODEL', 'UNKNOWN_PRESET', 'NO_SUCH_PASSAGE', 'NOT_IN_INBOX', 'INVALID_GLB', 'EXTERNAL_URI', 'NEWER_PART', 'BAD_EXTENSION', 'WRITER_BUSY'],
+    errors: ['NOT_EDITABLE', 'UNKNOWN_SOUND', 'UNKNOWN_MODEL', 'UNKNOWN_PRESET', 'UNKNOWN_EFFECT', 'UNKNOWN_ITEM', 'NOT_PLACED', 'NO_SUCH_FRAME', 'TOO_MANY_PLACED', 'NO_SUCH_PASSAGE', 'NOT_IN_INBOX', 'INVALID_GLB', 'EXTERNAL_URI', 'NEWER_PART', 'BAD_EXTENSION', 'WRITER_BUSY'],
     example: { body: { changes: [{ change: 'level', sound: 'slash', level: 0.6 }] }, answer: { project: 'my-game', revision: 9, saved: true, changes: [louder] } },
   }),
   'changes.undo': route({

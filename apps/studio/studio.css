@@ -314,7 +314,8 @@ html.studio-shell:not(.studio-practice) #notice {
 .st-toasts {
   position: fixed;
   left: calc(var(--vp-left, 0px) + var(--vp-width, 100vw) / 2);
-  top: calc(var(--vp-top, 0px) + 12px);
+  /* Under what a workspace keeps at the stage's top edge, such as the workshop's steps. */
+  top: calc(var(--vp-top, 0px) + var(--st-stage-top) + 12px);
   transform: translateX(-50%);
   z-index: 1060;
   display: flex;

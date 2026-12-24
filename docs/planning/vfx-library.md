@@ -10,7 +10,7 @@
 | 2 | Cards in ten groups by shape (projectile, beam, area…). Search by name. No filter by element, by source, or by "loops" | `apps/studio/vfx/library.ts`, `apps/studio/vfx/shots.ts` |
 | 3 | An effect plays as its author set it. Colour, size and seed cannot be changed | `apps/studio/vfx/adapters/vendor.ts` |
 | 4 | Licence, author and page are written once, for one source | `apps/studio/vfx/library.ts` |
-| 5 | An effect can be placed in the scene at the character, blade tip, hilt or a socket, when it passed a check | `apps/studio/vfx/place.ts`, `tools/studio/vfx-scene-ok.json` |
+| 5 | An effect can be placed in the scene at the character, blade tip, hilt or a socket, when it passed a check | `apps/studio/vfx/place.ts`, `scene.ts`, `placed.ts`, `tools/studio/vfx-scene-ok.json` |
 | 6 | The number 98 and the total size are fixed in the tests, the picture tool and the server's image | `tests/vfx-vendor.mjs`, `tests/vfx-vendor-all.mjs`, `tools/studio/vfx-thumbs.mjs`, `tools/host-image.mjs` |
 
 **Missing:** weapon sweeps by weapon, parries and clashes, footsteps and landings, water, weather, buffs, status, level-up and loot, camp and wall fire, marks on the ground.
@@ -67,7 +67,7 @@ For comparison, four effects of 00GameDevs in their cards' framing: Fireball 0.1
 - **Groups by use** beside the ones by shape: melee, hits and parries, steps and landings, water, buffs and healing. Weather, fires, ground marks, status and feedback come with their first effects in V4.
 - **Filters**: element, plays once or continuous, source. Eteru's presets say their element and whether they loop; for 00GameDevs the elements are the schools of its own catalogue (`apps/studio/vfx/tags.ts`), and the 12 effects it gives none have none here.
 - **Adjust** on an Eteru effect: three colours, size, density, turbulence, speed, variation. The effect is built again from its settings, which compiles nothing, and shows in the next frame or two. All of them change the picture in each of the five effects, and taking them back gives the same picture to the pixel.
-- **Kept** in the browser and with the project, as the document's part `vfx.effects`.
+- **Kept** in the browser and with the project, as the document's part `vfx.effects`. Where effects are placed is the part `vfx.placed` since AX5 of the [plan for agents](agent-access.md#what-ax5-settled).
 
 ## What V4 built
 

@@ -102,6 +102,13 @@ test('each kind of change, tried first, then made and undone', async (t) => {
     { ask: { change: 'shader-preset', name: 'Warm', value: { 'Blade': { uGlow: 0.4, uTint: '#ff8800' } } }, tells: { id: 'Warm', how: 'added' }, now: async () => (await read('settings')).shaderPresets.Warm, is: { Blade: { uGlow: 0.4, uTint: '#ff8800' } } },
     { ask: { change: 'note', passage: 'The dodge is slow.', text: 'The dodge is quicker now.' }, tells: { id: 'note', how: 'changed', from: 'slow.', to: 'quicker now.' }, now: async () => (await read('settings')).note.split('\n')[1], is: 'The dodge is quicker now.' },
     { ask: { change: 'model', file: 'crate.glb', name: 'Crate', ...from }, tells: { name: 'Crate', how: 'added', to: 1 }, now: async () => (await read('contents?only=models')).models.map((m: any) => m.name)[0], is: 'Crate' },
+    {
+      ask: { change: 'placed-effect', effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20 },
+      tells: { how: 'added', where: { effect: 'fireball', item: 'hiyuki', itemName: 'HIYUKI', clip: 'HYK_H1', frame: 20 } },
+      now: async () => Object.values((await read('settings')).placedEffects)[0],
+      is: { effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20, offset: [0, 0, 0], scale: 1 },
+    },
+    { ask: { change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 0.5, density: 1 } }, tells: { id: 'eteru-haste-amber', name: 'Haste', how: 'added' }, now: async () => (await read('settings')).effects['eteru-haste-amber'], is: { rate: 0.5 } },
   ]
   for (const { ask, tells, now, is } of kinds) {
     const was = await now(), before = await owner('editor')
@@ -116,7 +123,9 @@ test('each kind of change, tried first, then made and undone', async (t) => {
     assert.deepEqual((await agent('changes/undo', { revision: made.revision, try: true })).saved, false)
     const back = await agent('changes/undo', { revision: made.revision })
     assert.deepEqual(await now(), was, ask.change + ' is not as it was')
-    assert.deepEqual((await owner('editor')).state, before.state)
+    // A part nobody had yet stays, empty: the Studio saves it so too.
+    const filled = ({ extensions, ...state }: any) => ({ ...state, extensions: Object.fromEntries(Object.entries<any>(extensions).filter(([, part]) => part.data !== '')) })
+    assert.deepEqual(filled((await owner('editor')).state), filled(before.state))
     await assert.rejects(agent('changes/undo', { revision: made.revision }), code('ALREADY_UNDONE'))
     await assert.rejects(agent('changes/undo', { revision: back.revision }), code('NOT_A_CHANGE'), 'an agent brings back what was undone')
   }
@@ -145,6 +154,7 @@ test('refusals say what is wrong, and a set of changes is made whole or not at a
   symlinkSync(join(root, 'outside.glb'), join(inbox, 'link.glb'))
   mkdirSync(join(inbox, 'folder.glb'))
   const add = (file: string) => ({ change: 'model', file, name: 'X', author: 'a', source: 'b', licence: 'c' })
+  const place = (more: object) => ({ change: 'placed-effect', effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20, ...more })
   for (const [ask, why] of [
     [{ change: 'level', sound: 'none', level: 1 }, 'UNKNOWN_SOUND'],
     [{ change: 'level', sound: 'sfx_dodge_whoosh', level: 3 }, 'BAD_INPUT'],
@@ -153,6 +163,20 @@ test('refusals say what is wrong, and a set of changes is made whole or not at a
     [{ change: 'skill-preset', name: 'X', value: { ...skill, ramp: [[0, 1]] } }, 'BAD_INPUT'],
     [{ change: 'shader-preset', name: 'X', value: { Blade: { uTint: 'red' } } }, 'BAD_INPUT'],
     [{ change: 'note', passage: 'not there', text: '' }, 'NO_SUCH_PASSAGE'],
+    [place({ effect: 'none' }), 'UNKNOWN_EFFECT'],
+    [place({ anchor: 'clip', frame: undefined }), 'UNKNOWN_EFFECT'],
+    [place({ item: 'nobody' }), 'UNKNOWN_ITEM'],
+    [place({ item: 'model:none', clip: undefined, frame: undefined }), 'UNKNOWN_ITEM'],
+    [place({ clip: 'none' }), 'UNKNOWN_ITEM'],
+    [place({ frame: 78 }), 'NO_SUCH_FRAME'],
+    [place({ clip: undefined }), 'NO_SUCH_FRAME'],
+    [place({ effect: 'eteru-rock-splitter-iron', anchor: 'clip' }), 'NO_SUCH_FRAME'],
+    [place({ placed: '00000000' }), 'NOT_PLACED'],
+    [{ change: 'placed-effect', remove: true }, 'NOT_PLACED'],
+    [place({ anchor: 'tip' }), 'BAD_INPUT'],
+    [place({ scale: 9 }), 'BAD_INPUT'],
+    [{ change: 'effect', effect: 'fireball', settings: { rate: 2 } }, 'UNKNOWN_EFFECT'],
+    [{ change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 9 } }, 'BAD_INPUT'],
     [add('none.glb'), 'NOT_IN_INBOX'],
     [add('folder.glb'), 'NOT_IN_INBOX'],
     [add('../outside.glb'), 'BAD_INPUT'],
@@ -169,6 +193,46 @@ test('refusals say what is wrong, and a set of changes is made whole or not at a
   await assert.rejects(agent('changes/undo', { revision: 5 }), code('NOT_FOUND'))
   await owner('editor', { action: 'save', base: 0, state: { note: 'x', removed: [], labels: {}, view: '', models: [], extensions: {} } }, 'Studio')
   await assert.rejects(agent('changes/undo', { revision: 1 }), code('NOT_A_CHANGE'), 'an agent undoes a save of the user')
+})
+
+test('a placed effect is changed bit by bit, and only so many play at once', async (t) => {
+  const { change, let_, read, save } = await api(t)
+  await let_('edit')
+  const place = (more: object) => change({ change: 'placed-effect', ...more })
+  const placed = async () => (await read('settings')).placedEffects
+  const { id } = (await place({ effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20, anchor: 'socket', bone: 'spine', offset: [0, 1, 0], scale: 1.5 })).changes[0]
+  const base = { effect: 'fireball', item: 'hiyuki', scale: 1.5, offset: [0, 1, 0] }
+  for (const [more, is] of [
+    [{ frame: 5 }, { ...base, clip: 'HYK_H1', frame: 5, anchor: 'socket', bone: 'spine' }],
+    // Another clip begins at its own first frame.
+    [{ clip: 'jog' }, { ...base, clip: 'jog', frame: 0, anchor: 'socket', bone: 'spine' }],
+    // A bone goes with the place it was chosen for.
+    [{ anchor: 'pos' }, { ...base, clip: 'jog', frame: 0, anchor: 'pos' }],
+    [{ anchor: null, clip: null, scale: 1 }, { ...base, scale: 1, frame: 0 }],
+    [{ effect: 'eteru-rock-splitter-iron', anchor: 'clip' }, { ...base, scale: 1, effect: 'eteru-rock-splitter-iron', frame: 0, anchor: 'clip' }],
+  ] as const) {
+    assert.partialDeepStrictEqual((await place({ placed: id, ...more })).changes, [{ id, how: 'changed' }])
+    assert.deepEqual(await placed(), { [id]: is })
+  }
+  // The colours an effect had stay where only one is named; the numbers as made are not written down.
+  const look = async (settings: object | null) => (await change({ change: 'effect', effect: 'eteru-haste-amber', settings }), (await read('settings')).effects['eteru-haste-amber'])
+  const [one, two, three] = (await read('contents?only=effects')).effects.find((e: any) => e.id === 'eteru-haste-amber').colors.map((c: string) => c.toLowerCase())
+  assert.deepEqual(await look({ colors: [null, '#0A7CFF', null], rate: 2 }), { colors: [one, '#0a7cff', three], rate: 2 })
+  assert.deepEqual(await look({ colors: ['#ffffff', null, null], rate: null }), { colors: ['#ffffff', '#0a7cff', three] })
+  assert.deepEqual(await look({ colors: [one, two, null], scale: 1 }), undefined)
+  await look({ seed: 7 })
+  assert.deepEqual(await look(null), undefined)
+  // Five more beside the one on every clip; the seventh is too many, on this clip only.
+  await change(...Array.from({ length: 5 }, (_, frame) => ({ change: 'placed-effect', effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame })))
+  assert.equal(new Set(Object.keys(await placed())).size, 6)
+  await assert.rejects(place({ effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1' }), code('TOO_MANY_PLACED'))
+  await assert.rejects(place({ effect: 'fireball', item: 'hiyuki' }), code('TOO_MANY_PLACED'))
+  await place({ effect: 'fireball', item: 'hiyuki', clip: 'jog' })
+  await place({ placed: id, remove: true })
+  assert.equal(Object.keys(await placed()).includes(id), false)
+  await place({ effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1' })
+  // On a saved model, whose clips only the open Studio knows.
+  await save((state) => (state.note = 'x'))
 })
 
 test('the user and an agent change one project at once, and nothing is lost', async (t) => {

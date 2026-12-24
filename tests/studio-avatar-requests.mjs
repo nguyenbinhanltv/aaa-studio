@@ -413,6 +413,9 @@ try {
   assert(freeUi.shown && freeUi.skills.length === 5 && freeUi.skills[0] === 'color:true' && freeUi.attach === 'true' && freeUi.ask === true, 'the free request panel: ' + JSON.stringify(freeUi))
   await run('avatar.ask', 'free')
   assert((await toasts()).includes('Chưa nhờ được: chưa ghi việc cần làm.'), 'the free request went without words')
+  // The message stands under the row of steps: over it, it hid half of a button for some seconds.
+  const under = await v(() => { const box = (sel) => document.querySelector(sel)?.getBoundingClientRect(), m = box('[data-hook="toast"]'), s = box('#studio [data-ui="avatar-steps"] ol, #studio [data-ui="avatar-steps"] ul'); return m && s ? Math.round(m.top - s.bottom) : null })
+  assert(under === null || under >= 4, `a message ${under} px under the steps`)
   assert.equal(await run('avatar.freeSkill', 'shape'), true)
   await page.fill('#studio [data-field="free-text"]', 'Cắt mái ngắn hơn một chút')
   await frames()

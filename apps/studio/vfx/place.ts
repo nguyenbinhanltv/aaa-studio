@@ -3,7 +3,8 @@
 // are offered (tests/vfx-vendor-all.mjs writes it: after warm() their second play links no program and the scene's
 // light count stays). Every light of the effect is hidden: a light would change every lit program of the scene.
 // The effect follows an anchor each frame, at render time (the weapon point is the fight's own of that frame), plus an
-// offset and a scale, and plays on the time of the clip the timeline has, from its first frame. Reference only: the
+// offset and a scale, and plays on the time of the clip the timeline has, from the frame it was given. Which effects stand
+// there, and when, is scene.ts. Reference only: the
 // scene goes through ACES and bloom, so the colours differ from the room, which stays the faithful view.
 // V7: at the anchor "clip" a weapon effect, a volley or prints follow the move itself (follow.ts): the blade, the hand and
 // the target, the feet.
@@ -59,6 +60,14 @@ export const hasBlade = (host: PlaceHost) => !!host.tip && new T.Vector3().fromA
 /** The bone of `names` a weapon is held by: the weapon's own, else the right hand, else the first. */
 export const weaponHand = (names: string[]) => names.find((n) => /grip|weapon/i.test(n)) ?? names.find((n) => /hand[_.]?r(ight)?$|right_?hand$|_r_hand$/i.test(n)) ?? names[0];
 
+/** Where an effect goes when nobody chose: with the move, when it `follows` one and the subject plays one of its own; else
+ *  the blade, the hand that holds a weapon, or where the subject stands. */
+export function bestAnchor(host: PlaceHost, follows: boolean): Pick<Anchor, "kind" | "bone"> {
+  const names = socketsOf(host).map((b) => b.name),
+    bone = weaponHand(names);
+  return { kind: follows && host.bones?.().length && host.clip?.() ? "clip" : hasBlade(host) ? "tip" : names.length ? "socket" : "pos", ...(bone && { bone }) };
+}
+
 /** The scene's lights that draw (three counts only visible ones into its programs). */
 export function lightCount(scene: T.Object3D) {
   let n = 0;
@@ -71,8 +80,8 @@ const hideLights = (group: T.Object3D) => group.traverse((o) => void ((o as T.Li
 let target: T.WebGLRenderTarget | null = null;
 
 /** `follow` (follow.ts) is what the effect follows while the anchor is "clip"; `changed` is called when the clip it follows
- *  is another. */
-export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, anchor: Anchor, follow: Follower | null = null, changed = () => {}) {
+ *  is another. `starts`: the second of the clip it begins at, or null while it does not play: on another clip or item. */
+export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, anchor: Anchor, { follow = null, changed = () => {}, starts = () => 0 }: { follow?: Follower | null; changed?(): void; starts?(): number | null } = {}) {
   const d = host.device();
   if (!d) throw Error(t("The Studio's scene has not drawn a frame yet"));
   const { gl } = d,
@@ -117,10 +126,31 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   }
   scale0 = group.scale.x;
   hideLights(group);
-  // Time: the timeline's clip, or a clock of its own looping on the effect's length when nothing plays.
+  // Shown and hidden here: what the effect does with the visibility of its own objects stays its own.
+  const stand = new T.Group();
+  stand.name = "vfx.placed";
+  stand.visible = false;
+  stand.add(group);
+  host.scene.add(stand);
+  // Time: the timeline's clip; past the end of one that ran out, what it began goes on; or a clock of its own, looping on
+  // the effect's length, where no clip ever plays.
   let own = 0,
-    held: number | null = null;
-  const at = () => held ?? host.now?.()?.t ?? own;
+    held: number | null = null,
+    last: number | null = null,
+    over = 0,
+    warming = false;
+  /** Seconds into the effect now; null while it does not show. */
+  function at(): number | null {
+    if (held !== null) return held;
+    const from = warming ? null : starts();
+    if (from === null) return null;
+    const now = host.now?.(),
+      t = now ? now.t : last === null ? own : last + over;
+    // A clip moved to a frame may stand a hair before it.
+    if (t < from - 1e-4) return null;
+    const seconds = Math.max(0, t - from);
+    return !now && last !== null && seconds > src.duration ? null : seconds;
+  }
   const pose = (seconds: number) => {
     where(here);
     src.pose(seconds);
@@ -141,7 +171,7 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   }
   /** Take up the move, or leave it, and build the effect again when it is another. Not while the scene is drawn. */
   function bind() {
-    if (!follow) return;
+    if (!follow || starts() === null) return;
     const was = following,
       looked = anchor.kind === "clip" && follow.look();
     following = anchor.kind === "clip" ? follow.plan : null;
@@ -154,7 +184,10 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   bind();
   // Each time the scene is drawn, after three has updated the world matrices (render hook vfx.place).
   const undo = renderHooks(host.scene).before("vfx.place", () => {
-    if (!following) return pose(at());
+    const seconds = at();
+    stand.visible = seconds !== null;
+    if (seconds === null) return;
+    if (!following) return pose(seconds);
     const b = follow!.beat(held);
     where(here);
     src.pose(b.t, b);
@@ -162,7 +195,10 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
   return {
     entry,
     group,
+    /** The effect with whether it shows now. */
+    stand,
     follow,
+    seconds: at,
     get duration() {
       return src.duration;
     },
@@ -174,6 +210,9 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
     },
     /** Each frame (player.tick): the clock used when no clip plays. */
     tick(raw: number) {
+      const now = host.now?.();
+      if (now) (last = now.t), (over = 0);
+      else over += raw;
       own = (own + raw) % src.duration;
       follow?.tick(raw);
       bind();
@@ -184,9 +223,9 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
     },
     where: () => where(new T.Vector3()).toArray(),
     /** Compile every program it draws with, every quarter second and once with all its objects shown, into a render target
-     *  as the main pass draws (packages/renderer/render.ts warmup): playing it then links nothing. */
+     *  as the main pass draws (packages/renderer/render.ts warmup): playing it then links nothing. It shows only then. */
     async warm() {
-      const was = held;
+      warming = true;
       const compile = () => asDrawn(() => gl.compileAsync(group, camera, host.scene));
       // Every quarter second, and at least eight moments: a long effect makes some of its materials late.
       const n = Math.max(8, Math.ceil(src.duration * 4));
@@ -200,12 +239,13 @@ export function placeEffect(entry: VendorEntry, build: Build, host: PlaceHost, a
       });
       await compile();
       for (const [o, v] of flipped) o.visible = v;
-      held = was;
-      pose(at());
+      warming = false;
+      pose(at() ?? 0);
     },
     dispose() {
       undo();
       src.dispose();
+      stand.removeFromParent();
     },
   };
 }

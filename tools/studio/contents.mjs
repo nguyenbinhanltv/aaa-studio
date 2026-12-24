@@ -64,7 +64,7 @@ async function read() {
   const sounds = heard.map((s) => ({ ...s, level: ((key) => (settable.has(key) ? key : undefined))(s.id.slice(s.id.indexOf(':') + 1)) }))
   return {
     items, arenas, rooms, sounds,
-    effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id) })),
+    effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id), follows: e.follows, colors: e.colors, fixed: e.fixed })),
   }
 }
 
