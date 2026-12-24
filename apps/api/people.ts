@@ -17,11 +17,13 @@ export interface Person {
   plan: PlanName
   /** The end of Premium, which may be some days ago (GRACE); null without one. */
   until: Date | null
+  /** That end is past, by the clock that set it. */
+  ended: boolean
 }
 export const inviteHash = (code: string) => createHash('sha256').update(code).digest('hex')
 /** An account's rows, with its plan: Premium while a grant is running, and for the days of grace after it. One given meanwhile
  *  goes on from its end (give), so the last to end counts. */
-const PERSON = `select a.id, a.name, a.email, a.role, a.created_at created, a.blocked_at blocked, a.leaving_at leaving, g.until,
+const PERSON = `select a.id, a.name, a.email, a.role, a.created_at created, a.blocked_at blocked, a.leaving_at leaving, g.until, coalesce(g.until<=now(),false) ended,
     case when a.role='owner' then 'owner' when g.running then 'premium' else 'free' end plan
   from people.accounts a left join lateral (
     select bool_or(starts<=now()) running, case when bool_or(ends is null) then null else max(ends) end until from people.grants
