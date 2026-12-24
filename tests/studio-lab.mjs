@@ -901,13 +901,22 @@ try {
     }
     assert.deepEqual([await dark('light'), await dark('dark'), await dark('light')], [false, true, false], 'Nền tối does not follow the stage')
     // A reading taken on the light stage says so, also once the stage is dark, and names the clip as the list does.
+    const PLAIN = 'greet'
+    await page.evaluate((c) => window.__studio.tl.pick(c), PLAIN)
+    // Before it is measured: the button and the clip that is chosen, not to choose one; and, on the light stage, that the
+    // coverage would be wrong. A move under a dark sky of its own stands on no light stage: nothing of it before or after.
+    const LIGHT = ' Nền đang sáng nên số phủ sẽ không đúng: hãy bấm Nền tối trước.'
+    const ready = (c, more) => page.waitForFunction(([c, more]) => document.querySelector('#studio [data-hook="measure-status"]').textContent === `Bấm Đo chiêu: “${document.querySelector(`#studio [data-clip="${c}"] span`).textContent}” phát lại từ đầu và được đo.${more}`, [c, more], { timeout: 5000 })
+    await ready(PLAIN, LIGHT)
     await page.evaluate((c) => window.__studio.tl.pick(c), CLIP)
-    // Before it is measured: the button and the clip that is chosen, not to choose one.
-    await page.waitForFunction((c) => document.querySelector('#studio [data-hook="measure-status"]').textContent === `Bấm Đo chiêu: “${document.querySelector(`#studio [data-clip="${c}"] span`).textContent}” phát lại từ đầu và được đo.`, CLIP, { timeout: 5000 })
+    await ready(CLIP, '')
+    const own = await page.evaluate(async () => (await window.__studio.measure.move(), [document.querySelector('#studio [data-hook="measure-status"]').textContent, document.querySelector('#studio [data-ground="light"]').getAttribute('aria-pressed')]))
+    assert(/: \d+ frame/.test(own[0]) && !own[0].includes('nền sáng') && own[1] === 'true', 'a move under its own dark sky, measured with the stage light: ' + JSON.stringify(own))
+    await page.evaluate((c) => window.__studio.tl.pick(c), PLAIN)
     await page.evaluate(() => window.__studio.measure.move())
     await dark('dark')
-    const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), CLIP)
-    assert(read.text.includes(read.name + ': ') && read.text.includes('đo trên nền sáng') && !read.text.includes(CLIP), 'what Số đo says of a reading on the light stage: ' + JSON.stringify(read))
+    const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), PLAIN)
+    assert(read.text.includes(read.name + ': ') && read.text.includes('đo trên nền sáng') && !read.text.includes(PLAIN), 'what Số đo says of a reading on the light stage: ' + JSON.stringify(read))
     // A number stands beside its name, not at the far edge of the panel.
     const apart = await page.evaluate(() => [...document.querySelectorAll('#studio [data-pane="measure"] table tr')].slice(1).map((tr) => {
       const [name, value] = [...tr.children].map((c) => { const r = document.createRange(); r.selectNodeContents(c); return r.getBoundingClientRect() })

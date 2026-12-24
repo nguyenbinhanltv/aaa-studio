@@ -491,7 +491,9 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     if (lastResult || rec) return;
     const none = host.none(),
       name = host.chosen(),
-      say = none ? none + "." : (busyWhy() ?? (name ? t("Press Measure the move: “{name}” plays again and is measured.", { name }) : begin));
+      // Said before the move is played through for numbers that are wrong.
+      ready = [t("Press Measure the move: “{name}” plays again and is measured.", { name }), ...(host.dark() ? [] : [t("The background is light, which makes the coverage numbers wrong: press Dark background first.")])].join(" "),
+      say = none ? none + "." : (busyWhy() ?? (name ? ready : begin));
     if (status.textContent !== say) status.textContent = say;
   }
   function sync() {

@@ -12,6 +12,7 @@ import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Panes } from "./panes";
 import type { Player, Stage, Timeline } from "./parts";
+import { surroundedByDark } from "../../../packages/project-api/environment";
 
 export function labTools(o: {
   panes: Panes;
@@ -70,7 +71,8 @@ export function labTools(o: {
     ref: () => o.ref()?.info() ?? null,
     setRefTall: (px) => o.ref()?.setTall(px),
     // Studio v3 N1: the shared stage's Tối mode is the dark backdrop the coverage needs (the old arena still counts).
-    dark: () => stage.mode === "arena" || stage.key === "neutral-grid:dark",
+    // A move with effects brings a dark sky of its own, whatever the stage is in.
+    dark: () => stage.mode === "arena" || stage.key === "neutral-grid:dark" || surroundedByDark(host.scene),
     goDark: () => (stage.arena === "neutral-grid" ? commands.run("arena.ground", "dark") : o.setArena("neutral-grid:dark")),
   });
   return { motion, shader, measure };

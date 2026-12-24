@@ -709,6 +709,7 @@
     "Choose a move or a clip first": "Chọn một chiêu hoặc một clip trước",
     "Choose a move or a clip, then press Measure the move.": "Chọn một chiêu hoặc một clip, rồi bấm Đo chiêu.",
     "Press Measure the move: “{name}” plays again and is measured.": "Bấm Đo chiêu: “{name}” phát lại từ đầu và được đo.",
+    "The background is light, which makes the coverage numbers wrong: press Dark background first.": "Nền đang sáng nên số phủ sẽ không đúng: hãy bấm Nền tối trước.",
     "Choose an item": "Chọn mục",
     "Clear": "Xóa",
     "Clear the Motion table": "Xóa bảng Chuyển động",
