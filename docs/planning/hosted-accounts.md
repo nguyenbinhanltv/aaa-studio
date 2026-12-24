@@ -175,7 +175,7 @@ The ports are asynchronous in both. The rules (revisions, rights, releases) are 
 
 - **Every project table starts its key with `tenant`**, a UUID, before `project`. Foreign keys carry it too, so a row cannot point into another account even by a mistake in the code.
 - **Row-level security is on and forced.** Each request opens a transaction, sets `app.tenant` for that transaction only, and sees nothing else. With no tenant set, every table is empty.
-- **Three database roles.** *studio_migrate* owns the tables and is used only by the migration job. *studio_app* reads and writes rows and can neither change the schema nor pass row security. *studio_admin* reads counts for the user's own page: accounts, plans and bytes, never the contents of a project.
+- **Two database roles.** *studio_migrate* owns the tables and is used only by the migration job. *studio_app* reads and writes rows and can neither change the schema nor pass row security. A third one for the user's own page was planned and is not needed: the page opens each account in turn and shows its counts, never the contents of a project.
 - **The tenant comes from the session, the key or the token.** It is never read from the address, the body or a header.
 
 ### Tables
@@ -186,19 +186,20 @@ New tables:
 
 | Table | Holds |
 |---|---|
-| `accounts`, `identities`, `sessions` | A person, the Google or GitHub identities they signed in with, and their open sessions |
-| `invites` | Code (hashed), how many uses are left, until when, who used it |
+| `accounts`, `identities`, `sessions`, `verifications` | A person, the Google or GitHub identities they signed in with, their open sessions, and sign-ins under way |
+| `invites` | Code (hashed), for whom, until when, who used it. Each works once |
 | `api_keys` | Name, first characters, hash, scopes, expiry, last use, revoked |
 | `oauth_clients`, `oauth_grants`, `oauth_tokens` | The programs a person connected by MCP, and what each may do |
 | `grants` | One row for each stretch of Premium: source, start, end ([below](#one-rule-for-every-kind-of-premium)) |
 | `codes`, `redemptions`, `referrals` | Gift and discount codes, and who used them |
-| `usage` | Bytes, projects and characters in use for each account, one row that a write locks |
 | `rate_windows` | Calls of the day by API and by MCP |
 | `characters`, `character_files` | A character's `project.json`, the one before it and the one before a request that runs, and the files it holds. The JSON is `text`: the stamp a save names is the SHA-256 of exactly these bytes |
 | `workshop_papers`, `motions` | The workshop's settings and its one request, and the motions of a project |
 | `studio_notes` | The notes people write in the Studio, one row each with its history in it |
 | `private_files` | Which account may load which file that is in no build, such as HIYUKI's model |
 | `orders`, `payments` | Only from the payment round on |
+
+What people are, from `accounts` to `redemptions`, stands in a schema of its own, `people`: there the server has to find a person before it knows whose rows to open, so row security by `tenant` cannot be the lock. No table there holds anything of a project.
 
 ### Several writers
 
@@ -212,7 +213,7 @@ New tables:
 | The next number of a finished character, or of a release | Counted in the transaction that writes it |
 | A job taken by a worker | Taken only where it is still `queued` |
 | A file deleted while another save names it | The file goes inside a transaction that looks again whether a row names it |
-| Quota | The account's row in `usage` changes in the same transaction that adds the file |
+| Quota | Counted from the rows at the end of the transaction that writes, inside the account's lock; over the limit it is undone. A table `usage` was planned: it would have been a second number that can be wrong |
 | Migrations | One advisory lock, so two pods cannot both migrate |
 
 ## Files in SeaweedFS
@@ -256,7 +257,7 @@ Files are never shared between accounts, not even equal ones. Otherwise a person
 
 1. **Upload.** The Studio takes the raw file, not base64, writes it to its temporary volume, counts the bytes, computes the SHA-256 and checks what kind of file it is.
 2. **Object first.** It puts the object with `If-None-Match: *`. SeaweedFS makes the check and the write one step, so two equal uploads cannot spoil each other.
-3. **Row second.** One short transaction locks the account's `usage`, checks the quota, and writes the row. No file is written while a transaction is open.
+3. **Row second.** One short transaction takes the account's lock, writes the row and checks the quota. No file is written while a transaction is open.
 4. **What is left over.** An upload that fails between 2 and 3 leaves an object no row names. A nightly sweep lists such objects and removes those older than seven days, after asking the database again.
 5. **Download.** Always through the Studio, which checks the account first and answers with `Cache-Control: private`, a strong ETag and byte ranges. No signed links: a link that works for whoever holds it is a leak waiting to happen, and it would need a public address for SeaweedFS.
 
@@ -271,7 +272,7 @@ What an agent does with Blender still runs on the person's own computer, in a fo
 ## Accounts and sign-in
 
 - **Google and GitHub, no passwords.** The library is Better Auth, because it also gives the OAuth server that MCP needs and works with PostgreSQL. The version is pinned, and round H6 begins with a trial.
-- **By invitation.** A code is used once and expires. Without a code, a sign-in ends on a page that says so and makes no account.
+- **By invitation.** A code is used once and ends after 14 days. Without a code, a sign-in ends on a page that says so and makes no account.
 - **Two identities are never joined by e-mail address alone.** A person adds the second one while signed in with the first.
 - **Sessions** are rows, so signing out everywhere works at once. The cookie is `__Host-`, `Secure`, `HttpOnly` and `SameSite=Lax`.
 - **The account page:** plan, storage, open sessions, API keys, connected programs, export of everything, deletion of the account.
@@ -280,7 +281,7 @@ What an agent does with Blender still runs on the person's own computer, in a fo
 
 ## Free and Premium
 
-The user chose these numbers on 2026-12-24. In the code they stand in one file.
+The user chose these numbers on 2026-12-24. In the code they stand in one file, `apps/api/plans.ts`. One more rule of the Studio is below them today: a model may have at most 22 MiB, on every plan. To be raised with H8, before anybody is told of 90 MB.
 
 | | Free | Premium |
 |---|---|---|
@@ -302,7 +303,8 @@ The user chose these numbers on 2026-12-24. In the code they stand in one file.
 - **Safety is never Premium.** Sign-in security, export and deletion are the same for all.
 - **The end of Premium loses nothing.** After 14 days of grace, what is above the free limits can be read and exported but not changed. Nothing is deleted.
 - **Bytes are counted from the rows, not from the disk**, so a person can check them. Backups do not count.
-- **Deleted versions have a limit of their own:** half of the account's storage. Above it the oldest go first, also before their 7 or 30 days are over, and the account page says so.
+- **What is deleted counts until its 7 or 30 days are over**, because it can still be brought back. Then it goes, and the file store keeps its versions for up to 30 more days.
+- **Those versions have a limit of their own:** half of the account's storage. Above it the oldest go first, and the account page says so.
 - **The disk is the real limit.** A full Premium account takes 20 GiB of it with its deleted versions, a full Free one 1 GiB. The number of invitations follows [the rule of H0](#how-many-accounts).
 
 ### One rule for every kind of Premium
@@ -455,6 +457,32 @@ The rehearsal and a look at the real node found what reading had not:
 
 **Left for later:** the mirror of all files on R2 (H6, before the first friend), the daily job on the Mac and the Studio's pod on the new store (both on the day of the move).
 
+## What H6 built
+
+People sign in to the hosted server themselves, each to an account with a plan. The site does not run it yet: that waits for the cluster (H3) and [the day of the switch](../operations/hosted.md#accounts). On a person's own computer nothing changed.
+
+| | Where |
+|---|---|
+| **The door.** Every address first asks who it is; without an answer a page goes to `/sign-in` and a call gets `SIGN_IN` | `apps/host/people.ts` |
+| **Sign-in.** Better Auth 1.7.31, called by the server only: of its own addresses just the two that Google and GitHub send people back to are open. No password, no token of Google or GitHub and no Internet address is kept | `apps/api/signin.ts` |
+| **People,** their identities, sessions, invitations and stretches of Premium | `apps/api/people.ts`, `apps/api/postgres/004-people.sql` |
+| **The pages:** sign-in, account, the owner's page and the one about personal data, in both languages, without a script | `apps/host/pages.ts` |
+| **The limits.** Checked at the end of every transaction that writes, so no route can forget them. A small save may go a tenth over, so that a full account can still be emptied | `apps/api/plans.ts`, `apps/api/usage.ts` |
+| **The night's work:** what was deleted long enough ago, older history, versions of files above their limit, and what is left of an account that was deleted | `apps/api/tidy.ts` |
+| **Everything in one file** to take away: each project in a folder with its document, history, models, characters and notes as ordinary files, and every row of the database beside them | `apps/api/export.ts` |
+| **One account back** as it was at an earlier moment, from a restored copy of the database | `apps/api/bring-back.ts` |
+| **What an account does not have.** A project asks `lacks()` and leaves an item out instead of opening an empty stage | `packages/project-api`, `projects/studio-demo/studio/scene.ts` |
+
+`tests/hosted-accounts.mjs` runs it from the folder of the image, with stand-ins for Google and GitHub, and `apps/api/tests/plans.test.ts` the limits and the night. What they showed:
+
+- **Two accounts and every address.** 92 calls to all 49 addresses that the hosted Studio has, each on the other's work, got nothing, and nothing of the other changed.
+- Of two people with one invitation one gets in. Of two last projects made at once one is kept. An invitation is not used up by a sign-in that was broken off.
+- Two identities with the same e-mail address stay two; the second is added from the account page.
+- An account that was brought back is what it was, with its files, while the other went on working and did not change.
+- In Chrome, from the link of an invitation into the Studio; a friend sees Studio Demo without HIYUKI and Tạ Hồi Yến. The four pages at three widths, in both languages, have nothing cut off and no accessibility fault.
+
+**Left for later:** the real Google and GitHub, which need the user's two apps; the copy of all files outside the cluster and the files of the switch, which are the second part of this round; blocking one file, not only a person.
+
 ## Rounds
 
 Each round is one pull request or one approved change of the cluster. The letter H keeps them apart from the rounds of other plans.
@@ -467,7 +495,7 @@ Each round is one pull request or one approved change of the cluster. The letter
 | **H3 · The cluster** · files done 2026-12-24, the installation waits for the user | Operator, PostgreSQL, SeaweedFS, keys, network policies, all three backups, a storage class that keeps data, the weekly trim, monitoring with the alarm at 75 %. No Studio traffic | A database is deleted and brought back from each layer that should be able to do it; the alarm has been seen to arrive |
 | **H4 · Characters and notes** · done 2026-12-24 | Both move onto the ports | The kit's workflow data and the `.charakit` round trip pass on both sets |
 | **H5 · The move** · code done 2026-12-24, the move waits for H3 | The user's hosted store goes to PostgreSQL and SeaweedFS; the nightly sweep runs; models are read as files too, with ranges, not as base64; oauth2-proxy still in front, one account | The comparison is clean and a restore of the new setup has been practised |
-| **H6 · Accounts** | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
+| **H6 · Accounts** · code done 2026-12-24, the switch waits for H3 and H5 | Sign-in, invitations, quotas, account page, the user's page. oauth2-proxy goes | Two accounts try every route and every file of each other and get nothing; **the first friends are invited** |
 | **H7 · API and MCP, reading** | Keys, limits, OAuth for MCP | Claude and Codex connect from another computer. Needs AX2 and AX3 |
 | **H8 · Premium without money** | Grants, trial, codes, referrals | Up and down between the plans loses nothing |
 | **H9 · Editing and sharing** | Agents may edit, links, people who may edit together | A person and an agent change one project at once and nothing is lost. Needs AX4 |
@@ -538,7 +566,7 @@ The four questions of H0 are [answered](#decided-by-the-user-2026-12-24). What i
 - The disk itself: SSD or not, its health, and how fast it confirms a write, which PostgreSQL depends on. It needs a command on the node or a test pod.
 - The speed of the site's Internet line.
 - That a version of a file is really gone after 30 days. SeaweedFS has the rule and the worker for it; the first can be seen a month after the installation.
-- In the user's cluster no part of this was run. PostgreSQL, SeaweedFS and the services of H3 ran in containers on the Mac, the first two also on GitHub; Better Auth not at all.
+- In the user's cluster no part of this was run. PostgreSQL, SeaweedFS and the services of H3 ran in containers on the Mac, the first two also on GitHub. Better Auth ran against stand-ins for Google and GitHub, never the real ones.
 - The user's real store was not read by the program that moves it. The stores it was tried on were made by its tests.
 
 ## Sources

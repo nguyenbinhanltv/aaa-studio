@@ -8,7 +8,7 @@ import { verifyStore } from '../backup.ts'
 import { connect, ServerStore } from '../postgres.ts'
 import { Bucket, type BucketAt } from '../bucket.ts'
 
-export const servers = process.env.AAA_TEST_SERVERS ? (JSON.parse(process.env.AAA_TEST_SERVERS) as { app: string; owner: string; bucket: BucketAt }) : undefined
+export const servers = process.env.AAA_TEST_SERVERS ? (JSON.parse(process.env.AAA_TEST_SERVERS) as { app: string; owner: string; bucket: BucketAt; container: string }) : undefined
 /** For a test of what only this computer's store has: folders, a lock, a backup by hand, its own HTTP server. */
 export const localOnly = { skip: servers ? "this computer's store" : false }
 

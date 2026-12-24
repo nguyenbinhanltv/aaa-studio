@@ -17,7 +17,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { accountOn, homeOn, privateOf, serversOf } from './account.ts'
 import { Bucket } from './bucket.ts'
 import { restore } from './backup.ts'
-import { hash, nameOf, type Row, type Value } from './db.ts'
+import { hash, nameOf, type Row, type Tx, type Value } from './db.ts'
 import type { Home } from './home.ts'
 import { LocalStore } from './local.ts'
 import { notesStore } from './notes.ts'
@@ -130,17 +130,21 @@ export async function put(held: Held, to: ServerStore) {
   })
   await to.tx(async (t) => {
     if (await t.get('select 1 from projects')) throw Error('The account is not empty')
-    for (const [table, rows] of held.rows) {
-      for (let at = 0; at < rows.length; at += ROWS) {
-        const some = rows.slice(at, at + ROWS), columns = Object.keys(some[0])
-        const values = some.map(() => `(${columns.map(() => '?').join(',')})`).join(',')
-        await t.run(`insert into ${table}(${columns.join(',')}) overriding system value values ${values}`, ...some.flatMap((r) => columns.map((c) => r[c] as Value)))
-      }
-      // The numbers that came along are taken: the next one is above them.
-      const counter = `pg_get_serial_sequence('${table}','seq')`
-      if (rows.length && 'seq' in rows[0]) await t.get(`select setval(${counter},greatest(nextval(${counter}),cast(? as bigint)))`, Math.max(...rows.map((r) => Number(r.seq))))
-    }
+    await writeRows(t, held.rows)
   })
+}
+/** Tables in the order they need each other. */
+export async function writeRows(t: Tx, all: Map<string, Row[]>) {
+  for (const [table, rows] of all) {
+    for (let at = 0; at < rows.length; at += ROWS) {
+      const some = rows.slice(at, at + ROWS), columns = Object.keys(some[0])
+      const values = some.map(() => `(${columns.map(() => '?').join(',')})`).join(',')
+      await t.run(`insert into ${table}(${columns.join(',')}) overriding system value values ${values}`, ...some.flatMap((r) => columns.map((c) => r[c] as Value)))
+    }
+    // The numbers that came along are taken: the next one is above them.
+    const counter = `pg_get_serial_sequence('${table}','seq')`
+    if (rows.length && 'seq' in rows[0]) await t.get(`select setval(${counter},greatest(nextval(${counter}),cast(? as bigint)))`, Math.max(...rows.map((r) => Number(r.seq))))
+  }
 }
 
 const line = (r: Row, without?: string) => JSON.stringify(Object.entries(r).filter(([k]) => k !== without).sort(([a], [b]) => (a < b ? -1 : 1)))

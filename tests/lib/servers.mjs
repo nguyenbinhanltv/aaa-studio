@@ -17,12 +17,19 @@ const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', std
 /** The last lines a container wrote, wherever it wrote them. */
 const said = (name) => spawnSync('docker', ['logs', '--tail', '20', name], { encoding: 'utf8' }).output.join('')
 
+/** A database restored from the backups, as it is now, beside the real one: its address for whoever signs in as in `from`. */
+export function copyOf(container, from) {
+  const at = new URL(from), name = 'copy_' + randomBytes(3).toString('hex')
+  docker('exec', container, 'sh', '-c', `createdb -U postgres -T template0 --locale-provider=icu --icu-locale=en --locale=C ${name} && pg_dump -U postgres ${at.pathname.slice(1)} | psql -qX -v ON_ERROR_STOP=1 -U postgres ${name}`)
+  return Object.assign(at, { pathname: '/' + name }).href
+}
+
 /** Start both; `stop` takes them and all they hold away. */
 export async function servers() {
   const run = randomBytes(4).toString('hex'), word = () => randomBytes(18).toString('hex')
   const dir = mkdtempSync(join(tmpdir(), 'aaa-servers-'))
   const names = { pg: 'aaa-test-pg-' + run, s3: 'aaa-test-s3-' + run }
-  const password = word(), key = { accessKey: 'test' + run, secretKey: word() }
+  const password = word(), key = { accessKey: 'test' + run, secretKey: word() }, admin = { accessKey: 'admin' + run, secretKey: word() }
   const stop = () => {
     for (const name of Object.values(names)) try { docker('rm', '-f', '-v', name) } catch {} // it never started
     rmSync(dir, { recursive: true, force: true })
@@ -33,13 +40,14 @@ export async function servers() {
     throw Error('Docker does not answer: start it, then run this test again')
   }
   try {
-    writeFileSync(join(dir, 's3.json'), JSON.stringify({ identities: [{ name: 'studio', credentials: [key], actions: ['Admin', 'Read', 'Write', 'List'] }] }))
+    writeFileSync(join(dir, 's3.json'), JSON.stringify({ identities: [{ name: 'admin', credentials: [admin], actions: ['Admin'] }, { name: 'studio', credentials: [key], actions: ['Read', 'Write', 'List'].map((may) => `${may}:${BUCKET}`) }] }))
     docker('run', '-d', '--name', names.pg, '-p', '127.0.0.1::5432', '-e', 'POSTGRES_PASSWORD=' + password, '--tmpfs', '/var/lib/postgresql', POSTGRES, '-c', 'fsync=off')
     docker('run', '-d', '--name', names.s3, '-p', '127.0.0.1::8333', '-v', join(dir, 's3.json') + ':/etc/s3.json:ro', '--tmpfs', '/data', SEAWEEDFS, 'server', '-dir=/data', '-s3', '-s3.config=/etc/s3.json', '-volume.max=20', '-master.volumeSizeLimitMB=64')
     const at = (name, port) => docker('port', name, String(port)).split('\n')[0]
     const out = {
       postgres: `postgres://postgres:${password}@${at(names.pg, 5432)}/postgres`,
       s3: { endpoint: 'http://' + at(names.s3, 8333), bucket: BUCKET, ...key },
+      container: names.pg,
       stop,
     }
     let db, files
@@ -51,9 +59,9 @@ export async function servers() {
         fetch(out.s3.endpoint, { signal: AbortSignal.timeout(2000) }).then((r) => r.status < 500, () => false),
       ])
       if (!db || !files) continue
-      const client = new AwsClient({ accessKeyId: key.accessKey, secretAccessKey: key.secretKey, service: 's3', region: 'us-east-1' })
+      const client = new AwsClient({ accessKeyId: admin.accessKey, secretAccessKey: admin.secretKey, service: 's3', region: 'us-east-1' })
       // The first file waits some seconds, until SeaweedFS' parts have found each other; no test shall pay for that.
-      for (const [name, more] of [['', {}], ['/first', { body: 'x', headers: { 'If-None-Match': '*' } }]]) {
+      for (const [name, more] of [['', {}], ['?versioning', { body: '<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>' }], ['/first', { body: 'x', headers: { 'If-None-Match': '*' } }]]) {
         const { ok, status } = await client.fetch(out.s3.endpoint + '/' + BUCKET + name, { method: 'PUT', ...more })
         if (!ok) throw Error('the file store does not take a file: ' + status)
       }

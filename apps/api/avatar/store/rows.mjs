@@ -145,6 +145,17 @@ export class RowShelf{
   if(!await this.change(({t})=>t.run('update characters set trashed=null where project=? and id=? and trashed is not null',this.project,id)))throw new StoreError('not_found','キャラクターが見つかりません。');
  }
 
+ /** Deleted characters, the oldest first, and what takes one away for good. */
+ async bin(before){return (await this.rows.all('select id from characters where project=? and trashed<? order by trashed',this.project,before)).map(r=>r.id);}
+ erase(id){
+  return this.change(async({t,gone})=>{
+   if(!await t.get('select 1 from characters where project=? and id=? and trashed is not null',this.project,id))return;
+   for(const f of await t.all('select hash from character_files where project=? and character=?',this.project,id))gone.add(f.hash);
+   await t.run('delete from character_files where project=? and character=?',this.project,id);
+   await t.run('delete from characters where project=? and id=?',this.project,id);
+  });
+ }
+
  async paper(name){return (await this.rows.get('select body from workshop_papers where project=? and name=?',this.project,name))?.body??null;}
  /** Never the same: a row is as quick to read as its stamp. */
  async paperStamp(){return Symbol();}

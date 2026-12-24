@@ -307,7 +307,8 @@ const RECENT = 10
 /** The newest sets of changes, for the user: what each did, whether it was undone, and whether undo still has something to
  *  put back. */
 async function recent(s: Tx, p: string, desk: Reads) {
-  const rows = await s.all("select rev, created, metadata from asset_versions where project=? and asset=? and metadata->>'changes' is not null order by rev desc limit ?", p, STATE, RECENT)
+  // One whose revision before is gone (tidy.ts) can no longer be compared, or undone.
+  const rows = await s.all("select rev, created, metadata from asset_versions v where project=? and asset=? and metadata->>'changes' is not null and (rev=1 or exists(select 1 from asset_versions b where b.project=v.project and b.asset=v.asset and b.rev=v.rev-1)) order by rev desc limit ?", p, STATE, RECENT)
   if (!rows.length) return []
   const now = await desk.at(await desk.head())
   const sets = rows.map(({ rev, created, metadata }) => ({ rev, created, ...JSON.parse(metadata) }))

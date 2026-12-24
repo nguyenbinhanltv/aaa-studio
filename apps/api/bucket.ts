@@ -10,6 +10,12 @@ export interface BucketAt {
   accessKey: string
   secretKey: string
 }
+/** One version of a file; `here`: the one that is read; `mark`: only the word that the file was taken away. */
+export interface Version extends Kept {
+  version: string
+  here: boolean
+  mark: boolean
+}
 const LIMIT = 120000
 const text = (xml: string) => xml.replace(/&(?:#(\d+)|(\w+));/g, (all, n, word) => (n ? String.fromCodePoint(Number(n)) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[word as string] ?? all)))
 const field = (xml: string, name: string) => text(new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1] ?? '')
@@ -91,6 +97,22 @@ export class Bucket implements Files {
   }
   async remove(name: string) {
     await this.#ask('DELETE', name, [404])
+  }
+  /** Every version of every file, the ones taken away and replaced too, which the server keeps for 30 days (k8s/data). */
+  async versions() {
+    const found: Version[] = []
+    for (let next: Record<string, string> = {}; ; ) {
+      const xml = await (await this.#send(this.#root + '?' + new URLSearchParams({ versions: '', prefix: this.#prefix, ...next }), 'GET', [], {})).text()
+      for (const [, kind, one] of xml.matchAll(/<(Version|DeleteMarker)>(.*?)<\/\1>/gs))
+        found.push({ name: field(one, 'Key').slice(this.#prefix.length), version: field(one, 'VersionId'), bytes: Number(field(one, 'Size')), at: Date.parse(field(one, 'LastModified')), here: field(one, 'IsLatest') === 'true', mark: kind === 'DeleteMarker' })
+      if (field(xml, 'IsTruncated') !== 'true') return found
+      next = { 'key-marker': field(xml, 'NextKeyMarker'), 'version-id-marker': field(xml, 'NextVersionIdMarker') }
+    }
+  }
+  /** Nobody brings this version back. */
+  async erase({ name, version }: Version) {
+    const at = this.#root + '/' + (this.#prefix + safeName(name)).split('/').map(encodeURIComponent).join('/')
+    await this.#send(at + '?versionId=' + encodeURIComponent(version), 'DELETE', [404], {})
   }
   /** S3 does not say. What an account may take is asked of its quota, and a full disk refuses the file. */
   async free() {

@@ -6,7 +6,8 @@
 // it ends. Two accounts never wait for each other. Reading waits for nobody.
 import { readdirSync, readFileSync } from 'node:fs'
 import pg from 'pg'
-import { ensure, hash, Open, Store, type Files, type Row, type Tx, type Value } from './db.ts'
+import type { Bucket } from './bucket.ts'
+import { ensure, hash, Open, Store, type Row, type Tx, type Value } from './db.ts'
 
 const BIGINT = 20, JSON_TEXT = 114
 const types = {
@@ -61,10 +62,12 @@ function statements(c: pg.PoolClient) {
 }
 
 export class ServerStore extends Store {
-  files: Files
+  files: Bucket
   readonly tenant: string
+  /** Looks at what a transaction that writes begins with; the answer looks at what it leaves, and may refuse it (usage.ts). */
+  guard?: (t: Tx) => Promise<((t: Tx) => Promise<void>) | undefined>
   #pool: pg.Pool
-  constructor(pool: pg.Pool, tenant: string, files: Files) {
+  constructor(pool: pg.Pool, tenant: string, files: Bucket) {
     super()
     ensure(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(tenant), 'BAD_PATH')
     this.#pool = pool
@@ -80,7 +83,9 @@ export class ServerStore extends Store {
     const back = (end: Promise<unknown>) => void end.then(() => c.release(), (e: Error) => c.release(e))
     try {
       await c.query(begin)
+      const leaves = writes ? await this.guard?.(t) : undefined
       const result = await this.within(() => work(t))
+      await leaves?.(t)
       t.end()
       const end = c.query('commit')
       // After a statement that failed PostgreSQL undoes everything and calls that an answer too.

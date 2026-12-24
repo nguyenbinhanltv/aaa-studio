@@ -9,7 +9,7 @@ import { agentCommand, agents, change, inboxFiles, type Work } from './changes.t
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
 import { checkGlb } from './uploads.ts'
-import { heldCharacter, heldModel, modelAt, modelCommand, modelHash, models, purge } from './models.ts'
+import { heldCharacter, heldModel, modelAt, modelCommand, modelHash, models, purge, type Documents } from './models.ts'
 import { characterRights, checkRights, fileTerms, proofOf, rights, rightsOf, sameRights, termsOf, type Rights } from './rights.ts'
 
 // Default only for callers of the original single-project API: the package whose project.json says "legacy": true
@@ -272,17 +272,19 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
     })
   })
 }
+export const documentsOf = async (t: Tx, project: string): Promise<Documents> => ({
+  models: async (revision) => (await savedAt(t, project, revision)).models,
+  head: await headOf(t, project),
+  revisions: (await t.all('select rev from asset_versions where project=? and asset=? order by rev desc', project, STATE)).map((r) => Number(r.rev)),
+  backups: (await t.all("select detail from audit_events where project=? and event='editor-reset'", project)).map((row) => JSON.parse(row.detail).revision as number),
+})
 export async function editor(s: Store, contract: string, input?: unknown, project: string = demoId, by?: unknown) {
   id.parse(project)
   const saver = author.parse(by)
   if (input === undefined) return s.look(async (t) => answer(t, project, await headOf(t, project)))
   const library = modelCommand.safeParse(input)
   if (library.success) {
-    const documents = async (t: Tx) => ({
-      models: async (revision: number) => (await savedAt(t, project, revision)).models,
-      head: await headOf(t, project),
-      backups: (await t.all("select detail from audit_events where project=? and event='editor-reset'", project)).map((row) => JSON.parse(row.detail).revision as number),
-    })
+    const documents = (t: Tx) => documentsOf(t, project)
     const { data } = library
     return data.action === 'purge' ? purge(s, project, data.id, documents) : s.look(async (t) => models(t, project, data, await documents(t)))
   }

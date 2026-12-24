@@ -42,7 +42,7 @@ async function handle(registry: StudioRegistry, homeOf: HomeOf, req: IncomingMes
   }
 }
 
-export function studioAvatars(registry: StudioRegistry, homeOf = thisComputer): Plugin {
+export function studioAvatars(registry: StudioRegistry, homeOf: HomeOf = thisComputer): Plugin {
   const use = (server: { middlewares: { use: (f: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) => void } }) => {
     server.middlewares.use((req, res, next) => void handle(registry, homeOf, req, res, next))
   }

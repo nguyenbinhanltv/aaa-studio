@@ -77,7 +77,7 @@ async function handle(homeOf: HomeOf, req: IncomingMessage, res: ServerResponse,
   }
 }
 
-export function studioNotes(homeOf = thisComputer): Plugin {
+export function studioNotes(homeOf: HomeOf = thisComputer): Plugin {
   return {
     name: 'studio-notes',
     configureServer(server) {

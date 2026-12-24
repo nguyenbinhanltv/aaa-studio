@@ -85,6 +85,8 @@ export function sendJSON(res,status,data){
  res.end(JSON.stringify(data));
 }
 export async function sendError(res,error,root){
+ // A Fault of the store below (../db.ts) has its code as its message; ../faults.ts has the words.
+ if(error?.status&&!error.code&&workshopRefusal(error.message))return refuse(res,error.message);
  const code=error?.code&&workshopRefusal(error.code)?error.code:'internal';
  if(code==='internal')console.error(error);
  let language='ja';try{language=(await readSettings(root)).language;}catch{}

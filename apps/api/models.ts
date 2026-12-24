@@ -22,10 +22,12 @@ export interface Named {
   label: string
   rev: number
 }
-/** The working document's models at a revision of it, its newest revision, and the revisions a restore can bring back. */
+/** The working document's models at a revision of it, its revisions from the newest on (an account's plan may let the old
+ *  ones go), and those a restore can bring back. */
 export interface Documents {
   models(revision: number): Promise<Named[]>
   head: number
+  revisions: number[]
   backups: number[]
 }
 
@@ -121,12 +123,14 @@ export async function models(s: Tx, project: string, cmd: Exclude<z.infer<typeof
     )
     const out = []
     // Its name and version are the ones it had last: the newest document that names it.
-    for (let r = docs.head; r > 0 && gone.size; r--)
+    for (const r of docs.revisions) {
+      if (!gone.size) break
       for (const m of await docs.models(r))
         if (gone.delete(m.id)) {
           const all = await files(s, project, m.id)
           out.push({ ...m, hash: await modelHash(s, project, m), versions: all.length, bytes: sum(new Map(all.map((f) => [f.hash, Number(f.bytes)]))), inBackup: backed.has(m.id) })
         }
+    }
     return { deleted: out }
   }
   if (cmd.action === 'model') return { base64: (await s.bytes(project, (await modelAt(s, project, cmd.id, cmd.rev, now)).hash)).toString('base64') }
@@ -146,15 +150,27 @@ export async function models(s: Tx, project: string, cmd: Exclude<z.infer<typeof
   return { versions: await Promise.all(all.map(async (v) => ({ ...v, ...facts(await gltfHead(s, project, v.hash)), forbids: (await fileTerms(s, project, v.hash)).forbids }))) }
 }
 /** Delete for good: the model's versions, and each file nothing else uses. */
-export async function purge(s: Store, project: string, asset: string, documents: (t: Tx) => Promise<Documents>) {
-  const free = await s.tx(async (t) => {
+export function purge(s: Store, project: string, asset: string, documents: (t: Tx) => Promise<Documents>) {
+  return erase(s, project, asset, 'model-purge', async (t) => {
     ensure(asset.startsWith('local-') && (await t.get('select 1 from assets where project=? and asset=?', project, asset)), 'NOT_FOUND')
     const docs = await documents(t)
     ensure(!(await docs.models(docs.head)).some((m) => m.id === asset), 'MODEL_IN_USE')
     ensure(!(await inBackup(docs)).has(asset), 'MODEL_IN_BACKUP')
+  })
+}
+/** The same of the finished versions of a character that is no more. Its record in the index goes too. */
+export const purgeCharacter = (s: Store, project: string, avatar: string) =>
+  erase(s, project, avatar, 'character-purge', async (t) => ensure(await t.get("select 1 from avatars where project=? and avatar=? and status='trashed'", project, avatar), 'NOT_FOUND'))
+
+/** `may`: refuses what must stay. */
+async function erase(s: Store, project: string, asset: string, event: string, may: (t: Tx) => Promise<void>) {
+  const free = await s.tx(async (t) => {
+    await may(t)
     for (const [table, column] of [['bundle_items', 'asset'], ['job_inputs', 'asset'], ['dependencies', 'input'], ['notes', 'asset']])
       ensure(!(await t.get(`select 1 from ${table} where project=? and ${column}=?`, project, asset)), 'MODEL_IN_USE')
     const held = new Map((await files(t, project, asset)).map((f) => [String(f.hash), Number(f.bytes)]))
+    for (const f of await t.all('select hash,bytes from avatar_versions where project=? and avatar=?', project, asset)) held.set(String(f.hash), Number(f.bytes))
+    for (const table of ['avatar_current', 'avatar_versions', 'avatars']) await t.run(`delete from ${table} where project=? and avatar=?`, project, asset)
     for (const table of ['version_files', 'rights', 'dependencies', 'import_map', 'asset_versions', 'assets'])
       await t.run(`delete from ${table} where project=? and asset=?`, project, asset)
     for (const hash of [...held.keys()]) {
@@ -163,7 +179,7 @@ export async function purge(s: Store, project: string, asset: string, documents:
       if (used) held.delete(hash)
       else await t.run('delete from blobs where project=? and hash=?', project, hash)
     }
-    await t.audit(project, 'model-purge', asset, { files: held.size, bytes: sum(held) })
+    await t.audit(project, event, asset, { files: held.size, bytes: sum(held) })
     return held
   })
   await forget(s, project, [...free.keys()])

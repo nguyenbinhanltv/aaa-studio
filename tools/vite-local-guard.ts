@@ -2,8 +2,10 @@
 // own page or a tool on this machine, never another site open in the same browser.
 import type { IncomingMessage } from 'node:http'
 
-/** From this machine's loopback address. */
+/** From this machine's loopback address. A hosted Studio (below) listens there when a login proxy stands before it, and to
+ *  everybody when it asks who they are itself (apps/host/people.ts): there the address says nothing. */
 export function local(req: IncomingMessage) {
+  if (hosted()) return true
   const a = req.socket.remoteAddress ?? ''
   return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1'
 }

@@ -41,6 +41,12 @@ const WORDS: Record<string, string> = {
   CHANGED_SINCE: t("This was changed again since, so there is nothing left to undo."),
   ALREADY_UNDONE: t("This is undone already."),
   NEWER_PART: t("A newer Studio saved a tool's data, and this one cannot undo changes in it. Update the Studio."),
+  SIGN_IN: t("You are signed out. Open the Studio again in another tab and sign in; then try again here."),
+  PLAN_STORAGE: t("Your account's storage is full, so nothing was saved. Delete models for good, or characters you do not need."),
+  PLAN_PROJECTS: t("You have as many projects as your plan allows."),
+  PLAN_CHARACTERS: t("You have as many characters in the workshop as your plan allows. Delete one first."),
+  PLAN_FILE: t("The file is larger than your plan allows."),
+  PLAN_TODAY: t("You have sent as much today as your account may in a day. Go on tomorrow; what was saved stays."),
   NO_STUDIO: t("Open the project in the Studio to see the model."),
 }
 
