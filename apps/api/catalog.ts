@@ -29,6 +29,9 @@ export async function register(s: Tx, p: string, profile: unknown, contract: unk
   id.parse(p)
   const a = fingerprint(profile),
     b = fingerprint(contract)
+  // Every opening of a project comes here: what is there already is only read, and waits for nobody who saves.
+  const there = 'select 1 from move_contracts c where project=? and hash=? and profile=? and not exists(select 1 from project_profiles f where f.project=c.project and f.hash<>c.profile)'
+  if (await s.get(there, p, b, a)) return b
   await s.tx(async (t) => {
     if (await editableProject(t, p)) {
       ensure(!(await t.get('select 1 from project_profiles where project=? and hash<>?', p, a)), 'PROFILE_CONFLICT')

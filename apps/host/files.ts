@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, relative } from 'node:path'
+import { rangeOf } from '../api/ranges.ts'
 
 export interface Served {
   path: string
@@ -69,17 +70,10 @@ export function send(req: IncomingMessage, res: ServerResponse, file: Served, ke
   res.setHeader('Accept-Ranges', 'bytes')
   res.setHeader('Cache-Control', kept === 'no-store' ? kept : kept + (file.fixed ? ', max-age=31536000, immutable' : ', no-cache'))
   if (req.headers['if-none-match'] === file.etag) return void res.writeHead(304).end()
-  let from = 0,
-    to = file.size - 1
-  // One range, as browsers ask for a film or a sound; anything else gets the whole file.
-  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '')
-  const same = !req.headers['if-range'] || req.headers['if-range'] === file.etag
-  if (range && (range[1] || range[2]) && same) {
-    if (range[1]) {
-      from = Number(range[1])
-      if (range[2]) to = Math.min(to, Number(range[2]))
-    } else from = Math.max(0, file.size - Number(range[2]))
-    if (from > to) return void res.writeHead(416, { 'Content-Range': `bytes */${file.size}` }).end()
+  const range = rangeOf(req.headers, file.size, file.etag)
+  if (range === 'none') return void res.writeHead(416, { 'Content-Range': `bytes */${file.size}` }).end()
+  const { from, to } = range ?? { from: 0, to: file.size - 1 }
+  if (range) {
     res.statusCode = 206
     res.setHeader('Content-Range', `bytes ${from}-${to}/${file.size}`)
   }

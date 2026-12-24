@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
 
-const { AwsClient } = createRequire(new URL('../../apps/package.json', import.meta.url))('aws4fetch')
+const apps = createRequire(new URL('../../apps/package.json', import.meta.url))
+const { AwsClient } = apps('aws4fetch')
 export const BUCKET = 'studio-files'
 export const POSTGRES = 'postgres:18-alpine'
 export const SEAWEEDFS = 'chrislusf/seaweedfs:4.59'
@@ -60,6 +61,28 @@ export async function servers() {
     }
   } catch (e) {
     stop()
+    throw e
+  }
+}
+
+/** Both, and in PostgreSQL the roles and the empty database as in the cluster: the tables' owner is not the one the Studio
+ *  signs in as, and neither is above the rules. */
+export async function studioServers() {
+  const running = await servers()
+  try {
+    const admin = new (apps('pg').Client)({ connectionString: running.postgres }), url = {}
+    await admin.connect()
+    for (const role of ['studio_migrate', 'studio_app']) {
+      const password = randomBytes(18).toString('hex')
+      await admin.query(`create role ${role} login password '${password}'`)
+      url[role] = Object.assign(new URL(running.postgres), { username: role, password, pathname: '/studio' }).href
+    }
+    // Words in the order of a language: what must be in the order of its bytes has to say so itself.
+    await admin.query("create database studio owner studio_migrate template template0 locale_provider icu icu_locale 'en' locale 'C'")
+    await admin.end()
+    return { ...running, app: url.studio_app, owner: url.studio_migrate }
+  } catch (e) {
+    running.stop()
     throw e
   }
 }

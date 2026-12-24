@@ -27,11 +27,11 @@ const vite = (name, env) =>
   promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', join(out, 'dist', name), '--logLevel', 'error'], { env: { ...process.env, VITE_EDITOR_ONLY: '', VITE_FRONT_ONLY: '', ...env } })
 await Promise.all([vite('studio', {}), vite('landing', { VITE_FRONT_ONLY: '1' })])
 
-// The server, and the modules it imports by path while it runs (tools/vite-project.ts, vite-avatars.ts, project-packages.ts)
-// with everything they import. A package from npm goes in whole; its licence with it.
+// The server, the modules it imports by path while it runs (tools/vite-home.ts, apps/api/account.ts), and the programs an
+// operator runs in the image (docs/operations/hosted.md), with everything they import. A package from npm goes in whole; its licence with it.
 await build({ entryPoints: ['apps/host/server.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24', outfile: join(out, 'server.mjs'), logLevel: 'warning' })
 const { metafile } = await build({
-  entryPoints: ['apps/api/projects.ts', 'apps/api/editor.ts', 'apps/api/backup.ts', 'apps/api/avatar/studio.mjs'],
+  entryPoints: ['account.ts', 'avatar/store/rows.mjs', 'avatar/studio.mjs', 'backup.ts', 'editor.ts', 'local.ts', 'move.ts', 'postgres.ts', 'projects.ts', 'uploads.ts'].map((f) => 'apps/api/' + f),
   bundle: true, write: false, metafile: true, platform: 'node', format: 'esm', outdir: join(out, 'unused'), logLevel: 'warning', preserveSymlinks: true,
 })
 const npm = new Set()
@@ -41,7 +41,7 @@ for (const file of Object.keys(metafile.inputs)) {
   else copy(file)
 }
 for (const name of npm) copy(name)
-for (const f of readdirSync('apps/api').filter((f) => f.endsWith('.sql'))) copy('apps/api/' + f)
+for (const f of [...readdirSync('apps/api'), ...readdirSync('apps/api/postgres').map((f) => 'postgres/' + f)]) if (f.endsWith('.sql')) copy('apps/api/' + f)
 writeFileSync(join(out, 'package.json'), JSON.stringify({ name: 'aaa-studio-host', private: true, type: 'module' }) + '\n')
 copy('apps/package.json')
 

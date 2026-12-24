@@ -18,18 +18,20 @@ export const madeHere = async (s: Tx) =>
 export async function listProjects() {
   const root = home()
   if (!localProjectsAt(guardPath(join(root, 'studio.sqlite'))).length) return []
-  return peek(root, async (s) => {
-    const rows = []
-    for (const p of await madeHere(s)) {
-      const saved = await s.get(
-        `select f.hash from assets a join version_files f on f.project=a.project and f.asset=a.asset and f.rev=a.head
+  return peek(root, listed)
+}
+/** The same of a store that is open. */
+export async function listed(s: Tx) {
+  const rows = []
+  for (const p of await madeHere(s)) {
+    const saved = await s.get(
+      `select f.hash from assets a join version_files f on f.project=a.project and f.asset=a.asset and f.rev=a.head
          where a.project=? and a.asset='studio-editor' and f.name='workspace.json'`,
-        p.id,
-      )
-      rows.push({ ...p, models: await countModels(s, p.id, saved?.hash) })
-    }
-    return rows
-  })
+      p.id,
+    )
+    rows.push({ ...p, models: await countModels(s, p.id, saved?.hash) })
+  }
+  return rows
 }
 
 async function countModels(s: Tx, project: string, hash: unknown) {

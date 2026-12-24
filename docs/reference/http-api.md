@@ -77,6 +77,7 @@ An agent looks with the read key. It changes something with the agent key, in a 
 | Call | Address | Key | Agent | What it is for |
 |---|---|---|---|---|
 | [models.send](#modelssend) | `POST /studio-api/v1/projects/{project}/models` | owner | never | Takes the file of a model, as it is. The save that follows puts it in the project, by the SHA-256 this answers. |
+| [models.open](#modelsopen) | `GET /__studio/projects/{project}/models/{model}` | - | never | The file of a saved model or a finished character as it is, at the version in use or at the one named. |
 | [models.versions](#modelsversions) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | Every version of a saved model, or of a finished character, newest first, with what the file holds and its rights. |
 | [models.characters](#modelscharacters) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The characters finished in the workshop, each at the version in use. |
 | [models.deleted](#modelsdeleted) | `POST /studio-api/v1/projects/{project}/editor` | owner | never | The models taken out of the document that the store still holds. A save that names one again puts it back. |
@@ -594,6 +595,21 @@ Takes the file of a model, as it is. The save that follows puts it in the projec
 POST /studio-api/v1/projects/my-game/models
 
 {"hash":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","bytes":48213}
+```
+
+#### models.open
+
+`GET /__studio/projects/{project}/models/{model}`, on the Studio's server
+
+The file of a saved model or a finished character as it is, at the version in use or at the one named. A part of it can be asked for with Range. Its ETag is its SHA-256: send it in If-None-Match and the same file answers 304.
+
+- Path `model`: `string`
+- Query `rev` (may be left out): `integer`
+- Get the file.
+- Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`.
+
+```http
+GET /__studio/projects/my-game/models/local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11?rev=1
 ```
 
 #### models.versions

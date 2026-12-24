@@ -16,8 +16,7 @@ const read = (dir: string) =>
 test('every code is used, says what happened and what to do, and has the status of a refusal', () => {
   // The table of addresses and the page written from it name the codes that others throw.
   const code = ['apps/api', 'apps/host', 'pipelines/avatar', 'tools'].map(read).join('\n')
-  // failureOf itself says BAD_INPUT, from the error of a schema.
-  assert.deepEqual([...CODES, ...WORKSHOP_CODES].filter((c) => !new RegExp(`\\b${c}\\b`).test(code)), ['BAD_INPUT'], 'codes used nowhere')
+  assert.deepEqual([...CODES, ...WORKSHOP_CODES].filter((c) => !new RegExp(`\\b${c}\\b`).test(code)), [], 'codes used nowhere')
   for (const c of [...CODES.map((c) => refusalOf(c)), ...WORKSHOP_CODES.map((c) => workshopRefusal(c)!)]) {
     assert.ok(c.status >= 400 && c.status < 600, c.message)
     for (const s of [c.message, c.hint]) assert.match(s, /^[A-Zn"{].*[.}]$/s, s)
