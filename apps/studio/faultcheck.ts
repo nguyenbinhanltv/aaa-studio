@@ -8,12 +8,14 @@ import { armReader, armView, faultList, WIDE, type Fault, type What } from "./fa
 import { t, tn } from "./lang";
 import type { Arms, SubjectKind } from "./subject";
 import { fpsOf, type Clip } from "./timeline";
+import { toast } from "./toast";
 import { button, offWhy } from "./ui/button";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { icon } from "./ui/icons";
 import { offer } from "./ui/palette";
 import { lockWhileBusy } from "./ui/progress";
+import type { Read } from "./ui/store";
 import { dataTable, int, measure as unit } from "./ui/table";
 import { job, startTask } from "./ui/tasks";
 
@@ -34,6 +36,8 @@ export interface FaultHost {
   go(clip: string, t: number): boolean;
   /** The camera close to a point, from `round` and `up` (radians), `far` metres away. */
   near(v: { point: T.Vector3; round: number; up: number; far: number }): void;
+  /** The tab is on screen. */
+  shown: Read<boolean>;
 }
 export interface Checked {
   item: string;
@@ -49,8 +53,9 @@ const SIDE = [t("Left"), t("Right")];
 const muchOf = ({ what, much }: Fault) => (what === "wrist" ? `${Math.round(much)}°` : unit(much, 1, "cm"));
 const said = (places: number, clips: number) => (places === 1 ? t("1 place in 1 clip") : tn("{places} places in 1 clip", "{places} places in {n} clips", clips, { places: int(places) }));
 
-/** `titleOf`: a clip's name as the lists show it; `noClip`: why the item has no clip to look at. */
-export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "label">) => string, noClip: () => string | undefined) {
+/** `titleOf`: a clip's name as the lists show it; `noClip`: why the item has no clip to look at; `onFound`: the user's check
+ *  is over and its list stands. */
+export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "label">) => string, noClip: () => string | undefined, onFound: () => void) {
   let found: Checked | null = null,
     // The row the clip and the camera last went to.
     at = -1;
@@ -175,6 +180,12 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
     table.root,
     h("p", { class: "st-soon" }, t("Only the arms are checked. Cloth, hair, the blade and the feet are not looked at here.")),
   );
+  /** The list of a check, or none. */
+  function put(got: Checked | null) {
+    found = got;
+    at = -1;
+    draw();
+  }
   /** The faults of the last check, while its item is on stage. */
   function draw() {
     const places = here();
@@ -216,9 +227,9 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
       async run() {
         const got = await check();
         if (!got) return;
-        found = got;
-        at = -1;
-        draw();
+        put(got);
+        onFound();
+        if (!host.shown.peek()) toast(t("Motion checked: {sum}", { sum: sum.textContent! }), { action: { label: t("Open Motion"), run: () => void commands.run("ui.show", "dock:motion") } });
       },
     }),
     { id: "motion.fault", title: t("Go to a place the motion check found"), group, enabled: () => here().length > 0, why: () => t("press Check for faults first"), run: (i) => go(Number(i)) },
@@ -235,7 +246,8 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
     check,
     look,
     go,
-    /** The last check, for tests. */
+    put,
+    /** The last check. */
     get found() {
       return found;
     },

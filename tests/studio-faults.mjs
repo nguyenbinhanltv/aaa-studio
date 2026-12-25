@@ -7,8 +7,11 @@
 //            independent calculation had them, and the 5 arms inside the body; no idle, walk, jog or greeting, and no chain
 //            or cut piece, which stand in "also in" of the clip they come from. Meanwhile the stage keeps the user's clip on
 //            its frame and goes on drawing. A clip that is held, one that plays and one that ran out are there again
-//            afterwards, with the camera. Stop leaves the list as it was. A row holds its clip on the worst frame with the
-//            camera at that arm, also from the keyboard and in a link; a camera angle ends that. "Ask an agent" has the rows
+//            afterwards, with the camera; what the user holds or chooses meanwhile stays. Stop leaves the list as it was. A
+//            row holds its clip on the worst frame with the camera at that arm, also from the keyboard and in a link; a
+//            camera angle ends that. "Ask an agent" has the rows, each on one line. The list and the foot measures share
+//            the tab: the one asked for last is in view, Clear takes both and Undo brings them back. Started in another
+//            workspace, a message says what was found and opens the tab
 //   others   a VRM is read by its own map of bones, on boxes from packages/avatar/sample-vrm.mjs: no fault in its walk, and
 //            one that is put there is found; a model without arms and one without clips say why the button is off
 //   agents   __studio.agent and the tool check_motion, without the MCP library (which is not on every computer): all clips,
@@ -204,9 +207,46 @@ try {
     await p.evaluate(() => window.__studio.choose('hiyuki'))
     await p.evaluate(() => (window.__studio.timeline.setLoop(false), window.__studio.commands.run('clip.play', 'HYK_A2')))
     await p.waitForFunction(() => window.__studio.now().name === '', null, { timeout: 10000 })
-    await p.evaluate(() => window.__studio.motion.faults.check(['HYK_A1']))
-    await p.waitForFunction(() => window.__studio.now().name === '')
-    assert.deepEqual(await p.evaluate(() => { const { name, t, dur } = window.__studio.timeline.at(); return [name, t === dur] }), ['HYK_A2', true], 'a clip that ran out stands at its end')
+    // The bar says so all the while.
+    const bar = await p.evaluate(async () => {
+      const text = document.querySelector('#studio [data-act="frame"]').firstChild, seen = new Set([text.data]), watch = new MutationObserver(() => seen.add(text.data))
+      watch.observe(text, { characterData: true })
+      await window.__studio.motion.faults.check(['HYK_A1', 'HYK_S1'])
+      watch.disconnect()
+      return [...seen].map((s) => s.split('\n')[1])
+    })
+    assert.deepEqual(bar, ['frame 40/40'], 'the bar during the check')
+    await p.waitForFunction(() => { const { name, t, dur } = window.__studio.timeline.at(); return name === 'HYK_A2' && t === dur })
+    // ---- beside the foot measures
+    /** Whether the top of it shows in the panel, which has room for a few lines. */
+    const inView = (what) => p.evaluate((what) => {
+      const e = document.querySelector('#studio [data-ui="dock"] ' + what), box = e.closest('[role="tabpanel"]').getBoundingClientRect(), { top, height } = e.getBoundingClientRect()
+      return height > 0 && top >= box.top && top < box.bottom - 20
+    }, what)
+    const down = () => p.evaluate(() => { const box = document.querySelector('#studio [data-hook="faults"]').closest('[role="tabpanel"]'); box.scrollTop = box.scrollHeight })
+    const both = () => p.evaluate(() => [window.__studio.motion.results.length, window.__studio.motion.faults.found?.places.length ?? 0, document.querySelector('#studio [data-ui="dock"] [data-cmd="motion.clear"]').hidden])
+    await p.evaluate(() => window.__studio.commands.run('clip.play', 'hit_light'))
+    await down()
+    await p.evaluate(() => window.__studio.commands.run('motion.record'))
+    await p.waitForFunction(() => !window.__studio.tasks.list().length && window.__studio.motion.results.length)
+    assert.deepEqual([await inView('canvas'), await inView('[data-hook="faults-sum"]')], [true, false], 'a measure after a check is in view')
+    await down()
+    await p.evaluate(() => window.__studio.commands.run('motion.faults'))
+    assert.deepEqual([await inView('canvas'), await inView('[data-hook="faults-sum"]')], [false, true], 'a check after a measure is in view')
+    assert.deepEqual(await both(), [1, rows, false])
+    await p.click('#studio [data-ui="dock"] [data-cmd="motion.clear"]')
+    assert.deepEqual(await both(), [0, 0, true], 'Clear takes both')
+    assert.equal(await p.locator('#studio [data-hook="faults"]').isVisible(), false)
+    await p.click('[data-hook="toast"] button')
+    assert.deepEqual(await both(), [1, rows, false], 'Undo brings both back')
+    // Started from another workspace, a message says how it ended and leads there.
+    await show(p, 'ws:character')
+    await p.evaluate(() => window.__studio.commands.run('motion.faults'))
+    const told = p.locator('[data-hook="toast"]').last()
+    assert.match(await told.textContent(), /47 .* 23 clip/)
+    await told.locator('button').click()
+    await p.waitForFunction((at) => document.querySelector(at)?.checkVisibility() && window.__studio.snapshot().ws === 'animation', ROWS)
+    say('beside the foot measures: the last one asked for shows, Clear and Undo take both, a message from afar')
     // The take that grows as it is played would begin again.
     await p.evaluate(() => window.__studio.commands.run('clip.play', 'HYK_LINK'))
     await p.waitForFunction((at) => document.querySelector(at).disabled, PRESS)
