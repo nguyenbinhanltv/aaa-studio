@@ -91,7 +91,7 @@ spec:
         env:
         - name: PORT
           value: "8080"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:e42b390d5fe20ba87231b469549925869daf10c4
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:0678a28ac0cca74098133bf7589389577b1b6123
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -193,7 +193,7 @@ spec:
         - secretRef:
             name: studio-payos
             optional: true
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:e42b390d5fe20ba87231b469549925869daf10c4
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:0678a28ac0cca74098133bf7589389577b1b6123
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -244,7 +244,7 @@ spec:
             secretKeyRef:
               key: uri
               name: studio-db-app
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:e42b390d5fe20ba87231b469549925869daf10c4
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:0678a28ac0cca74098133bf7589389577b1b6123
         name: tables
         resources:
           limits:
@@ -332,6 +332,20 @@ spec:
               name: http
         path: /sitemap.xml
         pathType: Exact
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
+        path: /llms.txt
+        pathType: Exact
+      - backend:
+          service:
+            name: landing
+            port:
+              name: http
+        path: /docs
+        pathType: Prefix
       - backend:
           service:
             name: landing
