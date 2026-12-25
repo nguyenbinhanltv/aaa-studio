@@ -92,6 +92,7 @@ export function zoneOf(f) {
   if (f.startsWith('apps/studio/') || f === 'index.html' || f === 'editor.html') return { zone: 'studio' }
   if ((m = /^apps\/(api|mcp|worker)\//.exec(f)))
     return { zone: /(^|\/)tests?\/|\.test\.[cm]?[jt]s$/.test(f) ? 'fixture' : 'backend', app: m[1] }
+  if (f.startsWith('apps/landing/')) return { zone: 'site' } // the front page of the site, which shows Studio Demo
   if ((m = /^apps\/([^/]+)\//.exec(f))) return { zone: 'backend', app: m[1] }
   if ((m = /^packages\/([^/]+)\//.exec(f))) return { zone: 'package', name: m[1] }
   if (f.startsWith('projects/')) {

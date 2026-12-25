@@ -39,7 +39,7 @@ These come first, while the demo is still here, or they break with it.
 | # | What | Why | Where |
 |---|---|---|---|
 | 1 | **The library of effects** in every project, also the user's own | It is on only when an installed package declares `vfx-library`, and the list of its 220 effects is read from the demo's catalogue | `apps/api/registry.ts`, `apps/studio/project/installed.ts`, `vite.config.ts`, `apps/host/server.ts` |
-| 2 | **The public front page**, `/vi`, `/agents`, `robots.txt`, the sitemap | They are made from the `front` page of a package | `vite.config.ts`, `tools/front-page.ts`, `projects/studio-demo/landing/` |
+| 2 | **The public front page**, `/vi`, `/agents`, `robots.txt`, the sitemap | They are made from the `front` page of a package | `vite.config.ts`, `tools/front-page.ts`, the demo's folder *landing* |
 | 3 | **Pictures of the docs site** and its share pictures | Taken from the front page's folder; the docs build stops without them | `apps/docs/front.mjs`, `apps/docs/src/shots.ts` |
 | 4 | **The server's image and the site check** | Both list the folder `projects` and stop when it is gone | `tools/host-image.mjs`, `tools/host-check.mjs`, `tests/e-sources.mjs` |
 | 5 | **The pages of the API** | Printed with names out of the demo's `examples.json`; the tool stops without one | `tools/studio/api-doc.mjs`, `tests/api-calls.mjs` |

@@ -24,7 +24,7 @@ export async function theme({ open, browser, base, outDir, errors }) {
   const report = { first: {} }
 
   // ---- first
-  const pages = { front: base, home: base + 'studio', studio: demoURL(base + 'studio'), editor: base + 'editor.html' }
+  const pages = { home: base + 'studio', studio: demoURL(base + 'studio'), editor: base + 'editor.html' }
   for (const colorScheme of ['light', 'dark'])
     for (const kept of [null, colorScheme === 'light' ? 'dark' : 'light']) {
       const context = await browser.newContext({ colorScheme })

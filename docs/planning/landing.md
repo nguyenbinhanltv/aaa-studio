@@ -1,6 +1,6 @@
 # Landing page: concept and plan
 
-A page shown before the Studio: what is made in it, and the way in. **Status: approved by the user and built on 2026-12-22.** The page is `projects/studio-demo/landing/`. An earlier concept, one timeline around the Huyết Hoa flower, was turned down; the user chose a wall of works in the spirit of niji・journey, without the red flower and with characters.
+A page shown before the Studio: what is made in it, and the way in. **Status: approved by the user and built on 2026-12-22.** The page is `apps/landing/`, the site's own since 2026-12-26: a Studio on your computer opens the project list at `/`. An earlier concept, one timeline around the Huyết Hoa flower, was turned down; the user chose a wall of works in the spirit of niji・journey, without the red flower and with characters.
 
 The work is guided by the Hallmark design skill, installed on the user's Mac only and kept out of Git; inside the Studio, `$studio-ui` stays the only guide.
 
@@ -48,7 +48,7 @@ The work is guided by the Hallmark design skill, installed on the user's Mac onl
 | Lôi Trảm | `Hiyuki_Lightning`, 2.6 to 4.1 s | Yes |
 | Long Ấn, Nguyệt Môn, Tứ Linh | Effect rooms `wyrm`, `moon`, `bloom` | Yes |
 
-The exact times, crops and frame rates are `landing/works.json`, the one list behind the wall, the four groups of HIYUKI and the screens. `node projects/studio-demo/pipelines/landing/capture.mjs <build> [id …]` makes every still, loop and screen again from a build that has HIYUKI's model (needs ffmpeg). After changing the list, change the same link in `page.html`; `tests/landing.mjs` fails while they differ.
+The exact times, crops and frame rates are `apps/landing/works.json`, the one list behind the wall, the four groups of HIYUKI and the screens. `node projects/studio-demo/pipelines/landing/capture.mjs <build> [id …]` makes every still, loop and screen again from a build that has HIYUKI's model (needs ffmpeg). After changing the list, change the same link in `apps/landing/page.html`; `tests/landing.mjs` fails while they differ.
 
 Ảnh Liệt is not used: its opponent is the construct. Pictures of HIYUKI are action or portrait shots, never suggestive ones.
 
@@ -102,5 +102,5 @@ One pull request, a commit for each piece.
 
 - **Decided by the user (2026-12-22):** the wall with Hồng Nguyệt as its largest picture, the landing page at `/` with `/studio` as the daily bookmark, and a local start page first.
 - **Phòng tập's picture shows the stand-in.** The only fighter there is Tạ Hồi Yến, who may not appear on the page.
-- **Two languages** ([plan](languages.md), L7): both stand in `page.html`, `data-l="en"` and `data-l="vi"`, and `tools/front-page.ts` makes a page of each: English at `/`, Vietnamese at `/vi`, neither with a word of the other ([why](seo.md)). The language button is a link to the other page and keeps the choice for the Studio; whoever chose Vietnamese gets it at `/` too. A move keeps its name in English, with its meaning under it. The pictures of the Studio's screens are taken in both languages and both themes (`man-<id>-<en|vi>-<light|dark>.jpg`), and the page shows the one that fits.
+- **Two languages** ([plan](languages.md), L7): both stand in `apps/landing/page.html`, `data-l="en"` and `data-l="vi"`, and `tools/front-page.ts` makes a page of each: English at `/`, Vietnamese at `/vi`, neither with a word of the other ([why](seo.md)). The language button is a link to the other page and keeps the choice for the Studio; whoever chose Vietnamese gets it at `/` too. A move keeps its name in English, with its meaning under it. The pictures of the Studio's screens are taken in both languages and both themes (`man-<id>-<en|vi>-<light|dark>.jpg`), and the page shows the one that fits.
 - **Publishing on the web** (the user, 2026-12-23): the landing page alone is public, from its own build (`VITE_FRONT_ONLY=1`) with no model in it and a line that says the Studio there is private; the Studio is behind a login. See [the deployment plan](deploy.md).

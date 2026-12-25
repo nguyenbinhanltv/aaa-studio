@@ -56,8 +56,7 @@ const ICONS =
 export const studioPage = (p: Package) =>
   `<!doctype html>\n<html lang="vi">\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width,initial-scale=1" />\n    <title>${p.name.replace(/[<>&"]/g, '')} · Studio</title>\n  </head>\n  <body>\n    <!-- studio entry -->\n  </body>\n</html>\n`
 
-/** `front`: the URL of the page a package brings for `/`; the Studio gives it its colours and its theme button. */
-export function projectPackages(installed: Package[], front?: string): Plugin[] {
+export function projectPackages(installed: Package[]): Plugin[] {
   let root = process.cwd()
   const pageless = installed.filter((p) => !p.ownPage)
   /** The package whose generated page this module id or URL path names. */
@@ -101,11 +100,6 @@ export function projectPackages(installed: Package[], front?: string): Plugin[] 
       handler(page, ctx) {
         // In the head: a browser that reads the page's body before it knows the icon asks for /favicon.ico.
         const html = page.replace('</head>', ICONS + '</head>')
-        if (front && ctx.filename.replaceAll('\\', '/').endsWith(front))
-          return html.replace(
-            '<!-- studio front -->',
-            '<link rel="stylesheet" href="/apps/studio/styles/tokens.css"><script type="module" src="/apps/studio/ui/page-theme.ts"></script>',
-          )
         if (installed.some((p) => ctx.filename.replaceAll('\\', '/').endsWith(p.entry)))
           return html.replace(
             '<!-- studio entry -->',

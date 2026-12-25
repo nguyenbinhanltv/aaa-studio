@@ -16,12 +16,6 @@
     "name": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S", "description": "The name people see." },
     "integration": { "const": "studio/index.ts", "description": "The module that hands the project to the Studio. The file must be there. Without this field the package is a manifest only and does not open." },
     "entry": { "type": "string", "pattern": "^/projects/[a-z0-9][a-z0-9_-]{0,63}/index\\.html$", "description": "Only when the package ships its own page: `/projects/<id>/index.html`. Left out, the Studio supplies the page at the same address." },
-    "front": {
-      "type": "string",
-      "pattern": "^[a-z0-9_-]+(/[a-z0-9_-]+)*\\.html$",
-      "not": { "const": "index.html" },
-      "description": "An HTML page of the package that the site shows at `/`, before the Studio. At most one installed package may have one."
-    },
     "capabilities": {
       "type": "array",
       "uniqueItems": true,

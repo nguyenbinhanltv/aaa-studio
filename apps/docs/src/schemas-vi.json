@@ -5,7 +5,6 @@
     "name": "Tên người dùng nhìn thấy.",
     "integration": "Module đưa dự án vào Studio. Tệp này phải có. Thiếu trường này thì gói chỉ là một manifest và không mở được.",
     "entry": "Chỉ khi gói có trang riêng: `/projects/<id>/index.html`. Bỏ trống thì Studio cấp trang ở đúng địa chỉ đó.",
-    "front": "Một trang HTML của gói để site hiện ở `/`, trước khi vào Studio. Nhiều nhất một gói được có trang này.",
     "capabilities": "Các dịch vụ tùy chọn của Studio mà dự án dùng. Dịch vụ không khai ở đây sẽ không chạy. `asset-budgets` còn cần `catalog/sources.json` và `catalog/budgets.json`.",
     "catalog": "Danh sách tài nguyên của gói, một tệp JSON nằm trong gói, thường là `catalog/assets.json`.",
     "storage": "Nơi giữ dữ liệu làm việc của dự án: kho trên máy này.",

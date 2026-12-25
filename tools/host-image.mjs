@@ -64,7 +64,7 @@ for (const id of readdirSync('projects')) {
   const at = 'projects/' + id + '/'
   if (!existsSync(at + 'project.json')) continue
   const manifest = json(at + 'project.json')
-  for (const f of ['project.json', 'index.html', 'studio/index.ts', manifest.catalog, manifest.front, 'catalog/assets.json', 'catalog/contents.json', 'catalog/sources.json', 'catalog/budgets.json'])
+  for (const f of ['project.json', 'index.html', 'studio/index.ts', manifest.catalog, 'catalog/assets.json', 'catalog/contents.json', 'catalog/sources.json', 'catalog/budgets.json'])
     if (f && existsSync(at + f)) copy(at + f)
   if (existsSync(at + 'catalog/sources.json')) for (const f of json(at + 'catalog/sources.json').optional ?? []) optional.add(f)
 }

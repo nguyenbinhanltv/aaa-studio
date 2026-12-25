@@ -170,8 +170,8 @@ async function endpoints() {
           same(note, 'alpha in off', 'default: alpha reopens with what was saved while the API was off')
           same((await ask('/studio-api/v1/projects/alpha/avatars')).doc.length, 1, 'default: alpha\'s character through the API')
           const read = (p) => client('read', p, fs.readFileSync(keyPath('read', p, process.env.AAA_HOME), 'utf8'), port)
-          same((await read('alpha')('capabilities')).features, [], 'default: alpha declares nothing')
-          same((await read('beta')('capabilities')).features, ['practice'], 'default: beta declares practice')
+          same((await read('alpha')('capabilities')).features, ['vfx-library'], 'default: alpha declares nothing, and has the library')
+          same((await read('beta')('capabilities')).features, ['vfx-library', 'practice'], 'default: beta declares practice')
         } else if (mode === 'explicit') {
           same(opened, ['alpha'], 'explicit: the API opens the allow list')
           same(rows.alpha, { editor: [200, 'OK'], avatar: [200, 'OK'] }, 'explicit: alpha')

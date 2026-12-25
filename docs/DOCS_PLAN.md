@@ -304,7 +304,6 @@ Trang *contracts/overview* phải cảnh báo một chỗ dễ nhầm: thư mụ
 | `name` | Có | 1 đến 80 ký tự |
 | `integration` | Để mở được | Đúng chuỗi `studio/index.ts`, tệp phải có; thiếu thì gói là "unsupported" |
 | `entry` | Không | Chỉ nhận `/projects/<id>/index.html`; bỏ trống thì Studio cấp trang |
-| `front` | Không | Một trang HTML của gói, khác *index.html*; toàn repo tối đa một gói |
 | `capabilities` | Không | Trong `vfx-library`, `vfx-jobs`, `asset-budgets`, `practice`, `avatar`, `audio`; không lặp |
 | `catalog` | Không | Tệp JSON nằm trong gói |
 | `storage` | Không | Chỉ `local` |

@@ -71,7 +71,6 @@ One registry, `apps/api/registry.ts`, decides which projects exist and which a p
 | `id`, `name` | The folder's name; a text of 1 to 80 characters |
 | `integration` | `"studio/index.ts"`, which must exist. Without it the folder is unsupported |
 | `entry` | Optional. `"/projects/<id>/index.html"` when the package ships its own page; left out, the Studio supplies a page at that URL (`studioPage()` in `tools/project-packages.ts`: in the build and on the dev server, nothing written into the package) |
-| `front` | Optional, at most one package: an HTML page of the package (not `index.html`) served at `/` alone, in dev, preview and build. `/studio` stays the project list, and any query at `/` works as without it. The page belongs to the project, so it imports nothing from `apps/`; where it writes `<!-- studio front -->` the Studio links its tokens and wires every `[data-page-theme]` button (`tools/project-packages.ts`). Without such a package, and in the standalone editor, `/` is the project list. Studio Demo's is the [landing page](../planning/landing.md) |
 | `capabilities` | Optional, default none: `vfx-jobs` (`/__studio/vfx`), `asset-budgets` (`/__studio/assets`; needs `catalog/sources.json` and `catalog/budgets.json`), `practice` (a Phòng tập: `capture`, `probe`, `trace`), `avatar`, `audio` |
 | `legacy` | `true` for at most one package: old URLs without a project (`/__studio/notes`, `?qa`, `?teamQA`) and old command lines without `--project` mean it |
 | `lightItem`, `storage`, `catalog` | An item id; `"local"`; a JSON file inside the package |

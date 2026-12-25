@@ -48,7 +48,7 @@ export const LIBRARY = 'vfx-library'
 export type Capability = keyof typeof CAPABILITIES | typeof LIBRARY
 
 // $schema is the editor's: it names the JSON Schema that completes and checks the file as it is written.
-const KEYS = new Set(['$schema', 'id', 'name', 'entry', 'front', 'integration', 'legacy', 'lightItem', 'storage', 'catalog', 'capabilities', 'qa'])
+const KEYS = new Set(['$schema', 'id', 'name', 'entry', 'integration', 'legacy', 'lightItem', 'storage', 'catalog', 'capabilities', 'qa'])
 
 export interface Package {
   id: string
@@ -58,7 +58,6 @@ export interface Package {
   /** The package ships that page itself; otherwise the Studio supplies it (tools/project-packages.ts). */
   ownPage: boolean
   /** The URL of the page this package brings for `/`, before the Studio (docs/planning/landing.md). */
-  front?: string
   legacy: boolean
   lightItem?: string
   capabilities: Capability[]
@@ -140,8 +139,6 @@ export function parseManifest(
   const entry = `/projects/${folder}/index.html`
   if (m.entry !== undefined && m.entry !== entry) return bad(`"entry" must be "${entry}", or left out for the Studio's page`)
   if (m.entry !== undefined && !has('index.html')) return bad('index.html is missing')
-  if (m.front !== undefined && (typeof m.front !== 'string' || !/^[a-z0-9_-]+(\/[a-z0-9_-]+)*\.html$/.test(m.front) || m.front === 'index.html' || !has(m.front)))
-    return bad('"front" must name an HTML page of the package other than index.html')
   if (caps.includes('asset-budgets') && !(has('catalog/sources.json') && has('catalog/budgets.json')))
     return bad('"asset-budgets" needs catalog/sources.json and catalog/budgets.json')
   return {
@@ -150,7 +147,6 @@ export function parseManifest(
       name: m.name,
       entry,
       ownPage: m.entry !== undefined,
-      ...(typeof m.front === 'string' && { front: `/projects/${folder}/${m.front}` }),
       legacy: m.legacy === true,
       ...(typeof m.lightItem === 'string' && { lightItem: m.lightItem }),
       capabilities: caps as Capability[],
@@ -187,12 +183,6 @@ export function scanPackages(root: string): Scan {
     for (const p of legacy) {
       packages.splice(packages.indexOf(p), 1)
       problems.push({ id: p.id, status: 'invalid', reason: 'more than one package says "legacy": true' })
-    }
-  const fronts = packages.filter((p) => p.front)
-  if (fronts.length > 1)
-    for (const p of fronts) {
-      packages.splice(packages.indexOf(p), 1)
-      problems.push({ id: p.id, status: 'invalid', reason: 'more than one package brings a "front" page' })
     }
   return { root, packages, problems }
 }

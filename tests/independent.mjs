@@ -191,8 +191,8 @@ try {
   await p.waitForFunction(() => document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
   await p.click('[data-home]')
   await p.waitForURL(base + 'studio')
-  // On a phone the header's words stand whole in both themes, nothing runs off the side, and its mark is the way to the
-  // front page (this list again in a build without one).
+  // On a phone the header's words stand whole in both themes, nothing runs off the side, and its mark leads to `/`: the
+  // front page of a site, here this list again.
   await p.goto(base + 'studio')
   for (const width of [390, 320]) {
     await p.setViewportSize({ width, height: 844 })
@@ -203,8 +203,8 @@ try {
     }
   }
   await p.click('header a')
-  await p.waitForURL(standalone ? base : base + 'vi') // the front page of the page's language
-  assert.equal(await p.locator('#project-list').count(), standalone ? 1 : 0, 'the mark does not lead to the front page')
+  await p.waitForURL(base)
+  assert.equal(await p.locator('#project-list').count(), 1, 'the mark leads nowhere')
   await p.setViewportSize({ width: 1366, height: 768 })
   // A name in use makes no second project: the form says so under the name, and typing takes the words away.
   await p.goto(base + 'studio')

@@ -1,6 +1,6 @@
 import { studioRegistry, projectPackages } from './tools/project-packages'
 import { projectScope } from './tools/project-scope'
-import { pageFor, type Pages } from './tools/project-route'
+import { opensStudio, pageFor } from './tools/project-route'
 import { agentPages, frontPage, robots, sitemap, siteOf } from './tools/front-page'
 import { projectEditor } from './tools/vite-project'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
@@ -22,33 +22,34 @@ import { THEME_BOOT } from './apps/studio/ui/theme'
 import { studioWindow } from './tools/vite-studio-window' // The windows of the Studio open to agents, dev and preview only
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
 
+// The site's front page (apps/landing, docs/planning/landing.md), alone: VITE_FRONT_ONLY=1 builds and serves it for a site
+// that shows it to everyone while the Studio is behind a login (docs/planning/deploy.md). Its files go to landing/, and
+// nothing of the Studio is built with it. AAA_SITE is that site's address, for the page's canonical address, its two
+// languages and the sitemap (tools/front-page.ts). In the Studio itself `/` is the project list.
+const FRONT = 'apps/landing/page.html'
+const frontOnly = process.env.VITE_FRONT_ONLY === '1'
+const site = frontOnly ? siteOf(process.env.AAA_SITE) : undefined
+const isFront = (file: string) => file.replaceAll('\\', '/').endsWith('/' + FRONT)
+
 // The one project registry (apps/api/registry.ts): which packages are installed and what each declares. Optional
 // services start only for a declared capability, never because some package is installed.
-const registry = studioRegistry(editorOnly)
+const registry = studioRegistry(editorOnly || frontOnly)
 const installed = registry.installed
 const entries = Object.fromEntries(installed.map((p) => ['project-' + p.id, p.entry.slice(1)]))
 // The dependency scan reads files: a page the Studio supplies (no "entry" in project.json) has none on disk.
 const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
-// The front page (docs/planning/landing.md): a package may bring one ("front" in project.json). `/` with nothing after it
-// shows it; without one `/` is the project list, which always has /studio.
-const front = installed.find((p) => p.front)?.front
-
-// The front page alone (VITE_FRONT_ONLY=1), for a site that shows it to everyone while the Studio is behind a login
-// (docs/planning/deploy.md): its files go to landing/, and nothing of the Studio is built with it. AAA_SITE is that
-// site's address, for the page's canonical address, its two languages and the sitemap (tools/front-page.ts).
-const frontOnly = process.env.VITE_FRONT_ONLY === '1' && !!front
-const site = frontOnly ? siteOf(process.env.AAA_SITE) : undefined
-const isFront = (file: string) => !!front && file.replaceAll('\\', '/').endsWith(front)
 
 const DOCS_SITE = 'https://studio3d.alandev.io.vn'
 
 function studioRoute(): Plugin {
   let outDir = ''
-  // In a build the root's index.html is the front page, so the project list is read from /studio.
   // The docs are a site of their own (apps/docs): a server here has none, so their address leads to the published ones.
-  const rewrite = (pages: Omit<Pages, 'installed'>) => (req: { url?: string }, res: ServerResponse, next: () => void) => {
-    if (/^\/docs(?:[/?]|$)/.test(req.url ?? '')) return void res.writeHead(302, { location: DOCS_SITE + req.url }).end()
-    req.url = pageFor(req.url ?? '/', { installed, ...pages }) ?? req.url
+  // `front`: the file of the front page in each language, where this server shows it.
+  const rewrite = (front?: { '/': string; '/vi': string }) => (req: { url?: string }, res: ServerResponse, next: () => void) => {
+    const url = req.url ?? '/', [path, query = ''] = url.split(/\?(.*)/s)
+    if (/^\/docs(?:\/|$)/.test(path)) return void res.writeHead(302, { location: DOCS_SITE + url }).end()
+    const page = opensStudio('?' + query) ? undefined : front?.[path as '/']
+    req.url = page ?? pageFor(url, { installed, list: '/index.html' }) ?? url
     next()
   }
   return {
@@ -57,37 +58,34 @@ function studioRoute(): Plugin {
       outDir = resolve(c.root, c.build.outDir)
     },
     configureServer(server) {
-      server.middlewares.use(rewrite({ front: front && { en: front, vi: front }, list: '/index.html' }))
+      server.middlewares.use(rewrite(frontOnly ? { '/': '/' + FRONT, '/vi': '/' + FRONT } : undefined))
     },
     // In development the front page answers at `/` and `/vi`, out of its own folder: its relative addresses are written in
     // full. A build writes its own, and is cut into its two languages at the end, when the files of both are in it.
     transformIndexHtml: {
       order: 'pre',
       handler: (html, ctx) =>
-        // Alone on a public site: the page says that the Studio behind its button is private (page.css .site).
-        frontOnly
-          ? html.replace('<html ', '<html data-site ')
-          : ctx.server && isFront(ctx.filename)
-            ? frontPage(html, /^\/vi(?:\?|$)/.test(ctx.originalUrl ?? '') ? 'vi' : 'en').replace(/(\s(?:src|href|poster)=")(?:\.\/)?(?![a-z]+:|[/#"])/g, (_, at) => at + front!.slice(0, front!.lastIndexOf('/') + 1))
-            : html,
+        ctx.server && isFront(ctx.filename)
+          ? frontPage(html, /^\/vi(?:\?|$)/.test(ctx.originalUrl ?? '') ? 'vi' : 'en').replace(/(\s(?:src|href|poster)=")(?:\.\/)?(?![a-z]+:|[/#"])/g, (_, at) => at + '/' + dirname(FRONT) + '/')
+          : html,
     },
     configurePreviewServer(server) {
-      server.middlewares.use(rewrite(front ? { front: { en: '/index.html', vi: '/vi.html' }, list: '/studio/index.html' } : { list: '/index.html' }))
+      server.middlewares.use(rewrite(frontOnly ? { '/': '/index.html', '/vi': '/vi.html' } : undefined))
     },
     closeBundle() {
       const page = resolve(outDir, 'index.html')
-      if (!frontOnly && existsSync(page)) {
+      if (!frontOnly) {
+        if (!existsSync(page)) return
         mkdirSync(resolve(outDir, 'studio'), { recursive: true })
-        copyFileSync(page, resolve(outDir, 'studio', 'index.html'))
+        return copyFileSync(page, resolve(outDir, 'studio', 'index.html'))
       }
-      const both = front && resolve(outDir, front.slice(1))
-      if (!both || !existsSync(both)) return
+      const both = resolve(outDir, FRONT)
+      if (!existsSync(both)) return // the build stopped with an error
       const html = readFileSync(both, 'utf8')
       writeFileSync(page, frontPage(html, 'en', site))
       writeFileSync(resolve(outDir, 'vi.html'), frontPage(html, 'vi', site))
       rmSync(both)
       for (let dir = dirname(both); dir !== outDir && !readdirSync(dir).length; dir = dirname(dir)) rmdirSync(dir)
-      if (!frontOnly) return
       writeFileSync(resolve(outDir, 'robots.txt'), robots(site))
       if (!site) return
       writeFileSync(resolve(outDir, 'sitemap.xml'), sitemap(site))
@@ -147,7 +145,7 @@ export default defineConfig({
     studioRoute(),
     studioTheme(),
     studioWords(),
-    projectPackages(installed, front),
+    projectPackages(installed),
     projectEditor(registry), // studio-1
     studioReferences(registry), // the videos kept with clips; not in a hosted Studio
     projectScope(registry),
@@ -203,14 +201,14 @@ export default defineConfig({
   optimizeDeps: {
     // The project packages load through a generated import the scan cannot follow, so their code is named here. A library
     // found only once the page is open rebuilds the cache under it: 504, and the Studio does not open.
-    entries: ['index.html', 'editor.html', ...(front ? [front.slice(1)] : []), ...pages, ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
+    entries: frontOnly ? [FRONT] : ['index.html', 'editor.html', ...pages, ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
     include: ['three/addons/postprocessing/Pass.js'],
   }, // scan only the app, not worktrees or work/
   build: {
     copyPublicDir: false,
     assetsDir: frontOnly ? 'landing' : 'assets',
     rollupOptions: {
-      input: frontOnly ? { front: front!.slice(1) } : { home: 'index.html', editor: 'editor.html', ...entries, ...(front && { front: front.slice(1) }) },
+      input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
       output: {
         manualChunks(id) {
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'

@@ -5,7 +5,6 @@
   "storage": "local",
   "catalog": "catalog/assets.json",
   "entry": "/projects/studio-demo/index.html",
-  "front": "landing/page.html",
   "legacy": true,
   "integration": "studio/index.ts",
   "lightItem": "hiyuki",
