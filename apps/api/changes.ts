@@ -75,15 +75,15 @@ export const agentCommand = z.discriminatedUnion('action', [
 export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infer<typeof changesInput>)
 
 /** What no tool changes, but a project that comes again does (delivery.ts): the name of an asset, whether an asset is in the
- *  project ("removed": it was taken out), and the part of a tool as one value. */
-const MORE = ['asset-name', 'asset', 'part'] as const
+ *  project ("removed": it was taken out), the part of a tool as one value, and a sound on a clip. */
+const MORE = ['asset-name', 'asset', 'part', 'placed-sound'] as const
 /** One change as it is told and written down: what, of which thing, and from what to what where that is one value. */
 export const Told = z
   .strictObject({
     change: z.enum([...(Object.keys(CHANGES) as (keyof typeof CHANGES)[]), ...MORE]),
-    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect, or the effect; the asset; the part of a tool; "note" for the project\'s note.'),
+    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect or sound, or the effect; the asset; the part of a tool; "note" for the project\'s note.'),
     name: z.string().optional(),
-    where: z.strictObject({ effect: z.string(), item: z.string(), itemName: z.string().optional(), clip: z.string().optional(), frame: z.number().int().optional() }).optional().describe('Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.'),
+    where: z.strictObject({ effect: z.string().optional(), sound: z.string().optional(), item: z.string(), itemName: z.string().optional(), clip: z.string().optional(), frame: z.number().int().optional() }).optional().describe('Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at.'),
     how: z.enum(['added', 'changed', 'removed']),
     from: z.union([z.string(), z.number()]).optional().describe('What it was: a level, a name, a version, or the words of the note.'),
     to: z.union([z.string(), z.number()]).optional(),
@@ -102,7 +102,7 @@ type Kind = Told['change']
 export type Key = { change: Kind; id: string }
 /** A document, whatever tells the versions of its models apart. */
 type Any = Joinable<any>
-const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects' } as const
+const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects', 'placed-sound': 'sfx.placed' } as const
 const KIND = new Map(Object.entries(PART).map(([kind, part]) => [part as string, kind as keyof typeof PART]))
 const inPart = (kind: Kind): kind is keyof typeof PART => kind in PART
 /** What stands in a map of the document by its name. */
@@ -242,10 +242,10 @@ export function choiceOf(a: string, b: string): [string, string] {
   if (a.length <= 200 && b.length <= 200) return [a, b]
   return differing(a, b).map((t, i) => (t === [a, b][i].trim() ? t : t ? `… ${t} …` : '…')) as [string, string]
 }
-/** A placed effect, as far as it is one: the server never looks at what a tool's part holds. */
+/** A placed effect or sound, as far as it is one: the server never looks at what a tool's part holds. */
 function placedAs(value: unknown) {
-  const { effect, item, clip, frame } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>, text = (v: unknown) => (typeof v === 'string' ? clean(v) : undefined)
-  return { effect: text(effect), item: text(item), clip: text(clip), frame: Number.isSafeInteger(frame) ? (frame as number) : undefined }
+  const { effect, sound, item, clip, frame } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>, text = (v: unknown) => (typeof v === 'string' ? clean(v) : undefined)
+  return { effect: text(effect), sound: text(sound), item: text(item), clip: text(clip), frame: Number.isSafeInteger(frame) ? (frame as number) : undefined }
 }
 /** What it says can always be written down (Told), whatever stands in the document: else a revision could not be undone. */
 function told(p: string, key: Key, was: any, now: any, models: Any['models'] = []): Told {
@@ -267,11 +267,12 @@ function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [
       return say(now ?? was, was, now)
     case 'model':
       return say((now ?? was).label, was?.rev, now?.rev)
-    case 'placed-effect': {
-      const { effect, item, clip, frame } = placedAs(now ?? was)
-      if (!effect || !item) return say(undefined, undefined, undefined)
+    case 'placed-effect':
+    case 'placed-sound': {
+      const { item, clip, frame, ...of } = placedAs(now ?? was), kind = key.change === 'placed-effect' ? 'effect' : 'sound', id = of[kind]
+      if (!id || !item) return say(undefined, undefined, undefined)
       const name = items(p).find((i) => i.id === item)?.name ?? models.find((m) => 'model:' + m.id === item)?.label
-      return { ...say(effects(p).find((e) => e.id === effect)?.name ?? effect, undefined, undefined), where: { effect, item, ...(name && { itemName: clean(name) }), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
+      return { ...say((kind === 'effect' ? effects(p) : sounds(p)).find((x) => x.id === id)?.name ?? id, undefined, undefined), where: { [kind]: id, item, ...(name && { itemName: clean(name) }), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
     }
     case 'effect':
       return say(effects(p).find((e) => e.id === key.id)?.name, undefined, undefined)

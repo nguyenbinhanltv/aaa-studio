@@ -28,6 +28,11 @@ function one(c: AgentChange, sounds: Record<string, string | undefined>, effect:
       if (c.how === 'changed') return t('effect {name} on {item} moved or changed', words)
       return clip ? t('effect {name} placed on {item}: {clip}, from frame {n}', { ...words, clip, n: frame }) : t('effect {name} placed on {item}, on every clip', words)
     }
+    case 'placed-sound': {
+      const { sound: id = '', item = '', itemName = item, clip = '', frame = 0 } = c.where ?? {}, words = { name: sounds[id.slice(id.indexOf(':') + 1)] ?? name, item: itemName }
+      if (c.how === 'removed') return t('sound {name} taken off {item}', words)
+      return c.how === 'changed' ? t('sound {name} on {item} moved or changed', words) : t('sound {name} placed on {item}: {clip}, frame {n}', { ...words, clip, n: frame })
+    }
     case 'effect': {
       const own = effect(c.id, name)
       return c.how === 'removed' ? t('effect {name} looks as made again', { name: own }) : t('colours and settings of the effect {name}', { name: own })

@@ -8,7 +8,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { bytesOf, compare as compareAt, DOCUMENT_LIMIT, filesOf, meant, missing, putInPlace, putInto, readContents, sinceOf, takeListed, type Answers, type Contents, type Since } from '../delivery.ts'
+import { MAPS } from '../../../packages/project-api/join.ts'
 import { hash, objectOf, type Store } from '../db.ts'
+import { asksOf, changesOf } from '../joining.ts'
 import { DEPTH, openJson, PIECES } from '../json.ts'
 import { agentWork, editor } from '../editor.ts'
 import { register } from '../catalog.ts'
@@ -352,6 +354,34 @@ test('again: whatever stands in a document can be told, and taken back', () => o
   assert.equal(Object.keys(JSON.parse(before)).length, 7)
   assert.deepEqual((await p.undo(revision)).left, [])
   assert.deepEqual(Object.keys(JSON.parse((await p.now()).state.extensions['vfx.placed'].data)).sort(), ['gone', 'was'])
+}))
+
+test('again: the sounds placed on clips come one by one, as the effects do', () => on(async (s) => {
+  const heard = (all: object) => ({ 'sfx.placed': { version: 1, data: JSON.stringify(all) } }), sound = (frame: number, more: object = {}) => ({ sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame, level: 1, ...more })
+  const p = await came(s, []), now = async () => JSON.parse((await p.now()).state.extensions['sfx.placed'].data)
+  await p.save((d) => { Object.assign(d.extensions, heard({ here: sound(3), odd: null })) })
+  const list = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...heard({ there: sound(12), odd2: { sound: 7 } }) } }))
+  const it = await compare(s, p.project, list, p.since), [added] = it.changes.filter((c) => c.id === 'there')
+  assert.deepEqual([kinds(it.changes), it.asks], [['placed-sound odd2 added', 'placed-sound there added'], []])
+  assert.deepEqual([added.name, added.where], ['slot:sfx_dodge_whoosh', { sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame: 12 }])
+  await p.add(p.since, {}, list)
+  assert.deepEqual(Object.keys(await now()).sort(), ['here', 'odd', 'odd2', 'there'])
+  // Moved on both sides: one question, and the answer that stands.
+  const next = sinceOf(list, p.since)
+  await p.save((d) => { Object.assign(d.extensions, heard({ here: sound(3), there: sound(20) })) })
+  const again = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...heard({ there: sound(30, { level: 0.5 }) }) } }), { since: next.document }), { asks } = await compare(s, p.project, again, next)
+  assert.deepEqual(asks.map((a) => a.field), ['entry sfx.placed there'])
+  await p.add(next, { 'entry sfx.placed there': { keep: 'here', of: asks[0].of } }, again)
+  assert.deepEqual(await now(), { here: sound(3), there: sound(30, { level: 0.5 }) }, 'as it is on the computer it came from')
+}))
+
+test('again: each part that is joined entry by entry can be asked about, in words', () => on(async (s) => {
+  const at = (n: number) => Object.fromEntries([...MAPS].map((id) => [id, { version: 1, data: id === 'cue-levels' ? { x: n / 10 } : JSON.stringify({ x: { n } }) }])), p = await came(s, [], (d) => ({ ...d, presets: '', extensions: at(0) }))
+  await p.save((d) => { Object.assign(d.extensions, at(1)) })
+  const list = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...at(2) } })), it = await compare(s, p.project, list, p.since)
+  assert.deepEqual(it.asks.map((a) => a.field).sort(), [...MAPS].map((id) => `entry ${id} x`).sort())
+  for (const { here, there } of it.asks) assert.ok(here.change && there.change, 'a kind of its own')
+  for (const lang of ['en', 'vi'] as const) for (const side of ['online', 'computer'] as const) assert.ok(!/undefined/.test(`${asksOf(lang, it, side)}${changesOf(lang, it, true, side)}`))
 }))
 
 test('again: a model with other rights, another name or another file says so, before the yes', () => on(async (s) => {
