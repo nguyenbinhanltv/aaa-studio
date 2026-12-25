@@ -1,9 +1,12 @@
 // The notes people write in the Studio, on the server: a row each (postgres/002-workshop.sql), their pictures in the
 // account's files. On a person's computer they are the folder of notes.ts, which says what both answer to.
-import { nameOf, type Store } from './db.ts'
+import { nameOf, type Files, type Store, type Tx } from './db.ts'
 import { NOTE_ID, type Note, type Notes } from './notes.ts'
 
-export function rowNotes(s: Store, p: string): Notes {
+/** `s`: the store, or an open transaction, in which nothing but the rows can be written. */
+export function rowNotes(s: Store, p: string): Notes
+export function rowNotes(s: Tx, p: string): Pick<Notes, 'load' | 'change'>
+export function rowNotes(s: Store | Tx, p: string): Notes {
   const shot = (note: string) => nameOf(p, 'annotations', 'shots', note + '.jpg')
   const rows = 'select id,body from studio_notes where project=? order by seq'
   return {
@@ -27,7 +30,7 @@ export function rowNotes(s: Store, p: string): Notes {
       return NOTE_ID.test(note) && (await s.files.has(shot(note))) ? s.files.get(shot(note)) : undefined
     },
     async keepPicture(note, jpeg) {
-      await s.files.put(shot(note), jpeg)
+      await (s.files as Files).put(shot(note), jpeg)
       return `shots/${note}.jpg`
     },
   }

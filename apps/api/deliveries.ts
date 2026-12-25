@@ -15,11 +15,12 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type pg from 'pg'
 import type { Account } from './account.ts'
-import { sinceOf, type Answers, type Contents, type Ends, type Since } from './delivery.ts'
+import { arrivingOf, sinceOf, type Answers, type Contents, type Ends, type Since } from './delivery.ts'
 import { mayEdit } from './changes.ts'
 import { ensure, Fault, fingerprint, nameOf, type Files, type Tx } from './db.ts'
 import { inTurn, planFor, type Person } from './people.ts'
 import type { Program } from './programs.ts'
+import { rowNotes } from './notes-rows.ts'
 import { newProjectId } from './projects.ts'
 import { STATE } from './registry.ts'
 
@@ -55,6 +56,8 @@ export interface Said {
   at?: number
   /** Whether anything was known of the last time. */
   before?: boolean
+  /** What was to become of the characters (Compared). */
+  takes?: string
   /** They had said yes, and there is something new to look at. */
   again?: true
   /** It is done, and nothing in the project had to be another. */
@@ -185,6 +188,15 @@ export class Deliveries {
         const stays = kept.get(f.name)
         if (stays || (stays === false && (bytes += f.bytes) <= KEPT) || f.at > Date.now() - HOUR) continue
         await store.files.remove(f.name)
+      }
+    // What was read at the end of one, or would have been: nothing needs it when none is on its way there.
+    const live = new Set(came.filter((d) => d.live).map((d) => d.project))
+    for (const project of new Set([...came.map((d) => d.project), ...also]))
+      if (!live.has(project)) {
+        const old = (await store.files.list(arrivingOf(project))).concat(await store.files.list(nameOf(project, 'annotations', 'shots'))).filter((f) => f.at < Date.now() - HOUR)
+        // The picture of a note comes before the note does.
+        const shots = new Set(old.length ? (await rowNotes(store, project).load()).map((n) => nameOf(project, 'annotations', 'shots', n.id + '.jpg')) : [])
+        for (const f of old) if (!shots.has(f.name)) await store.files.remove(f.name)
       }
   }
   /** Another list took the place of the one with this document: nothing needs it, unless it came before. */

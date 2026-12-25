@@ -1,14 +1,14 @@
 // How a project of this computer goes to the user's account online (sending.ts, door.ts), with a stand-in for the site: it
 // keeps states as the real one does, and can refuse, be slow and break off. The real one is in tests/hosted-sending.mjs.
 import '../../../tests/lib/tmp.mjs'
-import { existsSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage } from 'node:http'
 import { createServer as createTcp, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { register } from '../catalog.ts'
 import { keyPath } from '../client.ts'
 import { fingerprint, hash, objectOf } from '../db.ts'
@@ -20,10 +20,16 @@ import { atomic, LocalStore } from '../local.ts'
 import { accountOf, forget, remember, setSite, siteOf } from '../online.ts'
 import { insertProject } from '../projects.ts'
 import { STORE } from '../routes/index.ts'
+import { notesStore, type Note } from '../notes.ts'
+import { besideIn } from '../packing.ts'
 import { Sending } from '../sending.ts'
 import { start } from '../server.ts'
 import { takeModel } from '../uploads.ts'
 
+const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
+const [studio, { shelfOf }, characters, early, sample] = await Promise.all(
+  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'tests/lib/avatar-sample.mjs'].map(load),
+)
 const AN = { id: 'an', name: 'An', email: 'a…@example.com' }, BINH = { id: 'binh', name: 'Bình', email: 'b…@example.com' }
 const BROWSER = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', 'sec-fetch-site': 'cross-site' }
 /** Of the loop, short enough for a test. */
@@ -80,10 +86,11 @@ class Site {
     if (bad === 'cut') return void req.socket.destroy()
     if (bad === 'page') return void res.writeHead(502, { 'Content-Type': 'text/html' }).end('<h1>Bad gateway</h1>')
     if (typeof bad === 'object') return no(bad.status, bad.code, bad.message, bad.after)
-    const parts: Buffer[] = []
+    const parts: Buffer[] = [], sum = createHash('sha256')
     try {
       for await (const part of req) {
         c.bytes += part.length
+        sum.update(part)
         if (c.what !== 'file' || d.list!.document.hash === file) parts.push(part)
         if (file && (await this.during(c.bytes, c, req))) return void req.socket.destroy()
       }
@@ -100,7 +107,7 @@ class Site {
       if (d.state !== 'agreed' && !(d.into && d.state === 'listed' && file === d.list!.document.hash)) return no(409, 'DELIVERY_WAITS')
       const on = filesOf(d.list!).get(file)
       if (!on) return no(404, 'DELIVERY_UNLISTED')
-      if (on.bytes !== c.bytes) return no(422, 'DELIVERY_FILE')
+      if (on.bytes !== c.bytes || sum.digest('hex') !== file) return no(422, 'DELIVERY_FILE')
       d.files.add(file)
     }
     if (finish && d.state !== 'done') {
@@ -212,6 +219,21 @@ async function on(work: (t: Set_) => Promise<void>, clock: object = {}) {
 }
 const refused = (work: Promise<unknown>, code: string) => assert.rejects(work, (e: Error) => e.message === code || assert.fail(`${e.message}, not ${code}`))
 
+/** The workshop and the notes of the project. */
+function room({ p, root }: Set_) {
+  const shelf = shelfOf(studio.avatarRoot(p, root)), notes = notesStore(p, false, root)
+  const make = async (name: string) => {
+    const id: string = await characters.createCharacter(shelf, { name })
+    await early.updateCharacter(shelf.character(id), sample.models)
+    return id
+  }
+  const write = (text = 'Too high') => {
+    const at = new Date().toISOString()
+    return notes.change((all) => void all.push({ id: 'n20261224-080000-aaa', created: at, updated: at, status: 'new', text, item: 'tacet', itemName: 'Tacet' } as Note))
+  }
+  return { shelf, notes, make, write }
+}
+
 test('looking sends nothing and asks nobody', () =>
   on(async ({ s, p, site, it, save }) => {
     const now = await it().read(p)
@@ -224,6 +246,7 @@ test('looking sends nothing and asks nobody', () =>
     const { id: empty } = await insertProject(s, { name: 'Empty' }), { ticket } = site.deliver()
     await refused(it().begin(empty, { ticket }), 'SEND_UNSAVED')
     await refused(it().read(empty), 'SEND_UNSAVED')
+    await refused(it().begin(empty, { notes: true }), 'SEND_UNSAVED')
     await register(s, 'studio-demo')
     await refused(it().read('studio-demo'), 'SEND_UNSAVED')
     await save('Again')
@@ -258,7 +281,7 @@ test('from the ticket to the project: a visit proves the account, then the list,
     assert.deepEqual([row.made, ...filesOf(row.list!).keys()].slice(1).map((h) => site.count('file', h as string)), [1, 1, 1])
     assert.deepEqual(site.calls.filter((c) => c.what === 'file').map((c) => c.hash), [row.list!.document.hash, hash(glb('crate')), hash(glb('tree', 3000))], 'the document first, then the smallest')
     const [entry, ...more] = await s.all("select * from audit_events where project=? and event='sent'", p)
-    assert.deepEqual([more, entry.subject, JSON.parse(entry.detail)], [[], row.id, { site: site.at, account: 'an', revision: 2, there: { project: 'local-there', revision: 1 }, document: row.list!.document.hash, without: [], listed: fingerprint(row.list) }])
+    assert.deepEqual([more, entry.subject, JSON.parse(entry.detail)], [[], row.id, { site: site.at, account: 'an', revision: 2, there: { project: 'local-there', revision: 1 }, document: row.list!.document.hash, without: [], listed: fingerprint(row.list), characters: false, notes: false, beside: besideIn({}) }])
     assert.ok(STORE['sending.begin'].answer.safeParse(done).success)
     // The same ticket again: what became of it. In another project it is used up.
     assert.deepEqual(await it().begin(p, { ticket }), done)
@@ -901,4 +924,214 @@ test('the addresses of the API: whose key, a link for browsers, and what is on i
       http.closeAllConnections()
       await new Promise((ok) => http.close(ok))
     }
+  }))
+
+test('characters and notes go as they were when the list was made, whatever becomes of them here', () =>
+  on(async (t) => {
+    const { p, site, root, it, is, anew } = t, { shelf, notes, make } = room(t), held = join(root, 'sessions/sending')
+    const lan = await make('Lan'), mai = await make('Mai'), at = new Date().toISOString(), N = 'n20261224-080000-aaa', picture = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2])
+    await notes.change((all) => void all.push({ id: N, created: at, updated: at, status: 'new', text: 'Too high', item: 'tacet', itemName: 'Tacet' } as Note))
+    await notes.keepPicture(N, picture)
+    let now = await it().read(p)
+    assert.deepEqual([now.characters.map((c) => [c.name, c.finished]).sort(), now.notes], [[['Lan', false], ['Mai', false]], { count: 1, go: false }])
+    assert.ok(STORE['sending.read'].answer.safeParse(now).success)
+
+    // Without a word the notes stay. Then the user wants them, and one of the characters to stay.
+    const { row, ticket } = site.deliver()
+    now = await it().begin(p, { ticket })
+    site.arrive(it().visit(now.link!.split('/').at(-1)!, BROWSER))
+    await is('listed')
+    assert.deepEqual([row.list!.format, row.list!.characters!.length, row.list!.notes], [2, 2, undefined])
+    now = await it().begin(p, { notes: true, without: [mai] })
+    assert.deepEqual([now.notes, now.characters.map((c) => c.id)], [{ count: 1, go: true }, [lan]])
+    await until('the other list', () => row.list!.notes)
+    assert.deepEqual([row.list!.characters!.map((c) => c.id), row.list!.notes!.pictures], [[lan], [{ note: N, hash: hash(picture), bytes: picture.length }]])
+    const beside = [...filesOf(row.list!)].filter(([, f]) => !f.as.has('document') && !f.as.has('model')).map(([h]) => h)
+    assert.deepEqual(beside.filter((h) => !existsSync(join(held, h))), [], 'what goes is not held')
+
+    // All of it is another here before the yes, and the program starts again: what was on the list goes.
+    await early.updateCharacter(shelf.character(lan), (c: { name: string }) => void (c.name = 'Lan Anh'))
+    await characters.trashCharacter(shelf, lan)
+    await notes.change((all) => void (all[0].text = 'Never mind'))
+    await notes.keepPicture(N, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 3, 4]))
+    await anew()
+    row.state = 'agreed'
+    now = await is('done')
+    assert.deepEqual([site.missing(row), row.made], [[], 1])
+    assert.deepEqual(readdirSync(held), [], 'nothing is held any more')
+    assert.equal(now.online!.changed, true)
+    // What was sent is known: the next time only what differs is asked for, and that there were characters.
+    const last = await it().read(p)
+    assert.equal(last.state, 'done')
+    const again = site.deliver(AN, { into: 'local-there' })
+    await it().begin(p, { ticket: again.ticket })
+    await is('listed')
+    assert.deepEqual([again.row.list!.format, again.row.list!.characters!.map((c) => c.id), again.row.list!.into], [2, [mai], { project: 'local-there', from: p, since: row.list!.document.hash, without: [] }])
+  }))
+
+test('the last character that was kept back once and is deleted then is said to be gone', () =>
+  on(async (t) => {
+    const { p, site, it, is, root } = t, { shelf, make } = room(t)
+    remember(root, AN)
+    const lan = await make('Lan')
+    const go = async (more: object, picks: object) => {
+      const { row, ticket } = site.deliver(AN, more)
+      await it().begin(p, { ticket, ...picks })
+      await is('listed')
+      row.state = 'agreed'
+      await is('done')
+      return row.list!
+    }
+    await go({}, {})
+    const two = await go({ into: 'local-there' }, { without: [lan] })
+    assert.deepEqual([two.characters, two.into!.without], [[], [lan]])
+    await characters.trashCharacter(shelf, lan)
+    assert.deepEqual((await go({ into: 'local-there' }, {})).characters, [])
+  }))
+
+test('a file of a character that is damaged goes once it is whole again, and one cut off before is not taken', () =>
+  on(async (t) => {
+    const { p, site, it, is, root } = t, { shelf, make } = room(t), held = join(root, 'sessions/sending')
+    remember(root, AN)
+    const lan = await make('Lan'), c = shelf.character(lan), [f] = await c.list('documents'), at = join(c.folder, f.name), right = readFileSync(at)
+    // A try that broke off left half of it.
+    mkdirSync(held, { recursive: true })
+    writeFileSync(join(held, hash(right)), 'half')
+    // Before the user is asked it is said.
+    writeFileSync(at, 'damaged in place')
+    const { row, ticket } = site.deliver(), now = await it().begin(p, { ticket })
+    assert.deepEqual([now.state, row.list], ['look', null])
+    assert.match(now.why!, /^Lan cannot go/)
+    assert.match(now.characters[0].cannot!, /missing|damaged/)
+    await c.write(f.name, right)
+    await it().begin(p, { ticket })
+    await is('listed')
+    // After the yes: this one stands in both places, so it is damaged in both.
+    writeFileSync(at, 'damaged in place')
+    row.state = 'agreed'
+    assert.match((await is('stopped')).why!, /^The file of the character Lan on this computer is missing or damaged/)
+    await c.write(f.name, right)
+    await it().begin(p, {})
+    await is('done')
+    assert.deepEqual([site.missing(row), readdirSync(held)], [[], []])
+  }))
+
+test('what was to stay is known after a new start too, and one that is deleted since is no hindrance', () =>
+  on(async (t) => {
+    const { p, site, it, is, root, anew } = t, { shelf, make, write } = room(t), picks = join(root, 'sessions/sending-picks.json')
+    await make('Lan')
+    await write()
+    const mai = await make('Mai'), { row, ticket } = site.deliver(), names = (x: { characters: { name: string }[] }) => x.characters.map((c) => c.name)
+    assert.deepEqual(names(await it().begin(p, { ticket, without: [mai], notes: true })), ['Lan'])
+    assert.ok(!readFileSync(picks, 'utf8').includes('aaat_'), 'a ticket whose account is not proven stands on the disk')
+    await anew()
+    const now = await it().begin(p, { ticket })
+    assert.deepEqual([now.state, names(now), now.notes.go], ['account', ['Lan'], true])
+    // Another ticket knows nothing of it.
+    assert.deepEqual(names(await it().begin(p, { ticket: site.deliver().ticket })).sort(), ['Lan', 'Mai'])
+
+    const last = await it().begin(p, { ticket, without: [mai] })
+    site.arrive(it().visit(last.link!.split('/').at(-1)!, BROWSER))
+    await is('listed')
+    assert.ok(!existsSync(picks))
+    await characters.trashCharacter(shelf, mai)
+    for (const say of [{ ticket }, { notes: true }, { ticket, without: [] }]) assert.deepEqual(names(await it().begin(p, say)), ['Lan'])
+    await refused(it().begin(p, { without: [mai] }), 'UNKNOWN_MODEL') // named now
+    await until('the list', () => row.list?.notes)
+  }))
+
+test('a program that says the same in each call only asks how far it is', () =>
+  on(async (t) => {
+    const { s, p, site, it, is, root } = t, { make, write } = room(t)
+    remember(root, AN)
+    await write()
+    const lan = await make('Lan'), mai = await make('Mai'), { row, ticket } = site.deliver(), say = { without: [mai], notes: true }
+    await it().begin(p, { ticket, ...say })
+    await is('listed')
+    const listed = fingerprint(row.list!), calls = () => site.calls.filter((c) => c.what === 'list').length, before = calls()
+    await early.updateCharacter(room(t).shelf.character(lan), (c: { name: string }) => void (c.name = 'Lan Anh'))
+    assert.equal((await it().begin(p, say)).state, 'listed')
+    assert.deepEqual([fingerprint(row.list!), calls()], [listed, before], 'the page changed under the eyes of the user')
+    row.state = 'agreed'
+    const link = (await is('done')).link
+    for (const more of [say, { notes: true }, {}]) {
+      const now = await it().begin(p, more)
+      assert.deepEqual([now.state, now.link], ['done', link])
+    }
+    // Something else is a look at what would go now.
+    assert.equal((await it().begin(p, { notes: false })).state, 'look')
+
+    const two = site.deliver(AN, { into: 'local-there' })
+    await it().begin(p, { ticket: two.ticket, ...say })
+    await is('listed')
+    two.row.state = 'ended'
+    const { why } = await is('ended')
+    const now = await it().begin(p, say)
+    assert.deepEqual([now.state, now.why], ['ended', why])
+    assert.ok(s)
+  }))
+
+test('notes that cannot go, and too much for one delivery: the user is told what to leave out', () =>
+  on(async (t) => {
+    const { p, site, it, is, root } = t, { shelf, make, notes, write } = room(t)
+    remember(root, AN)
+    await make('Lan')
+    await write('x'.repeat(100_001))
+    const { row, ticket } = site.deliver()
+    let now = await it().begin(p, { ticket, notes: true })
+    assert.deepEqual([now.state, now.notes], ['look', { count: 1, go: true }])
+    assert.match(now.why!, /^The notes cannot go: one is longer than 100,000 characters.*The rest goes without them/)
+    assert.equal(row.list, null)
+    assert.equal((await it().begin(p, { ticket, notes: false })).notes.go, false)
+    await is('listed')
+
+    // They went once, and one is another since that could not go: that is a change, and no error.
+    await notes.change((all) => void (all[0].text = 'Too high'))
+    await it().begin(p, { notes: true })
+    await until('the notes', () => row.list!.notes)
+    row.state = 'agreed'
+    assert.equal((await is('done')).online, undefined)
+    await notes.change((all) => void (all[0].text = 'x'.repeat(100_001)))
+    now = await it().read(p)
+    assert.deepEqual([now.state, now.online!.changed], ['done', true])
+
+    for (let i = 0; i < 100; i++) await characters.createCharacter(shelf, { name: `C${i}` })
+    const more = site.deliver(AN, { into: 'local-there' })
+    now = await it().begin(p, { ticket: more.ticket })
+    assert.deepEqual([now.state, now.characters.length], ['look', 101])
+    assert.match(now.why!, /100 characters.*"without"/)
+    await it().begin(p, { ticket: more.ticket, without: [now.characters[0].id] })
+    await is('listed')
+    assert.equal(more.row.list!.characters!.length, 100)
+  }))
+
+test('a list says nothing of characters to a Studio online that may not know them, when none goes', () =>
+  on(async (t) => {
+    const { p, site, it, is, root } = t, { make } = room(t)
+    remember(root, AN)
+    const lan = await make('Lan')
+    for (const into of [undefined, 'local-there']) {
+      const { row, ticket } = site.deliver(AN, { into })
+      await it().begin(p, { ticket, without: [lan] })
+      await is('listed')
+      assert.deepEqual([row.list!.format, 'characters' in row.list!, row.list!.into?.without], [1, false, into && []])
+      row.state = 'ended'
+      await is('ended')
+    }
+  }))
+
+test('a picture that is a link to somewhere else does not go', () =>
+  on(async (t) => {
+    const { p, site, it, is, root } = t, { shelf, make } = room(t)
+    remember(root, AN)
+    const lan = await make('Lan'), outside = join(root, 'outside.txt'), thumbs = join(shelf.character(lan).folder, 'thumb')
+    writeFileSync(outside, 'the private text of another file')
+    mkdirSync(thumbs, { recursive: true })
+    symlinkSync(outside, join(thumbs, 'custom.png'))
+    const first = site.deliver()
+    const now = await it().begin(p, { ticket: first.ticket })
+    assert.deepEqual([now.state, now.characters[0].cannot !== undefined], ['look', true])
+    rmSync(join(thumbs, 'custom.png'))
+    await it().begin(p, { ticket: first.ticket })
+    await is('listed')
   }))

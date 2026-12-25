@@ -13,15 +13,14 @@
 //             person's own has no address and no tool. A person and programs change one project at once and nothing is lost,
 //             in the store and in an open Studio
 //   pages     in Chrome (muted), three widths, two languages; the way back to a program on this computer
-import './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
@@ -31,7 +30,7 @@ import { studioServers } from './lib/servers.mjs'
 import { NAMES, ROUTES, addressOf, isBytes } from '../apps/api/routes/index.ts'
 
 const SITE = 'https://studio.test', DEMO = 'studio-demo', MCP = SITE + '/mcp'
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-programs-'))
+const tmp = temporary('aaa-hosted-programs-')
 const at = (...p) => join(tmp.path, ...p)
 const PEOPLE = { chu: { id: 'g-1', email: 'owner@example.com', name: 'Chủ nhà' }, an: { id: 'g-2', email: 'an@example.com', name: 'An' }, binh: { id: 'g-3', email: 'binh@example.com', name: 'Bình' } }
 /** Programs as they describe themselves: one on a person's computer, one on a site of its own, one that only looks like it. */

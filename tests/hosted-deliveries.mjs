@@ -17,14 +17,13 @@
 //   the end   what came to nothing is taken away by the server's night (tests/lib/clock.mjs), and what is done stays; the account takes all of it along, and a
 //             file that is on its way when the account is deleted goes with it
 //   pages     in Chrome (muted), three widths, two languages
-import './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { existsSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
@@ -37,7 +36,7 @@ import { readContents } from '../apps/api/delivery.ts'
 import { PLANS } from '../apps/api/plans.ts'
 
 const SITE = 'https://studio.test'
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-deliveries-'))
+const tmp = temporary('aaa-hosted-deliveries-')
 const at = (...p) => join(tmp.path, ...p)
 const PEOPLE = Object.fromEntries(['chu', 'an', 'binh', 'cuc'].map((n, i) => [n, { id: 'g-' + i, email: n + '@example.com', name: { chu: 'Chủ nhà', an: 'An', binh: 'Bình', cuc: 'Cúc' }[n] }]))
 const CODE = 'https://claude.example/oauth/client.json', OTHER = 'https://agent.example/oauth/client.json', LONG = 'https://long.example/oauth/client.json', BACK = 'http://localhost:43210/callback'
@@ -204,9 +203,9 @@ try {
   assert(Date.now() - since > 9000) // it waited for the list, and not for ever
   assert.deepEqual(await fault(door(d).list(list, { 'Content-Type': 'text/plain' })), [415, 'BAD_TYPE'])
   assert.deepEqual(await fault(door(d).list('{')), [422, 'BAD_INPUT'])
-  assert.deepEqual(await fault(door(d).list('x'.repeat(1_000_001))), [413, 'BODY_LIMIT'])
+  assert.deepEqual(await fault(door(d).list('x'.repeat(2_000_001))), [413, 'BODY_LIMIT'])
   assert.deepEqual(await fault(door(d).list({ ...list, project: 'studio-demo' })), [422, 'BAD_INPUT'])
-  assert.deepEqual(await fault(door(d).list({ ...list, format: 2 })), [422, 'DELIVERY_NEWER'])
+  assert.deepEqual(await fault(door(d).list({ ...list, format: 3 })), [422, 'DELIVERY_NEWER'])
   // As far as the rows know, the account is nearly full.
   const inHers = (q) => sql.query(`begin; set local app.tenant='${id.an}'; ${q}; commit`), NONE = '0'.repeat(64)
   const inTenant = async (q) => (await inHers(q)).findLast((r) => r.command === 'SELECT').rows
@@ -411,7 +410,7 @@ try {
     const live = await claude.done({ project: p }), older = 'f'.repeat(64)
     await good(door(live).list({ ...again, into: { ...again.into, since: older } }))
     const gone = [], stray = 'e'.repeat(64), beside = (where) => [list.document.hash, next.document.hash, older, stray].map((h) => ({ name: `${where}/${h}.json`, bytes: 9, at: 0 }))
-    await new Deliveries(sql).sweep(id.an, { store: { files: { list: async (where) => beside(where), remove: async (name) => gone.push(name) } } })
+    await new Deliveries(sql).sweep(id.an, { store: { files: { list: async (where) => (where.endsWith('/delivered') ? beside(where) : []), remove: async (name) => gone.push(name) } } })
     assert.deepEqual(gone.map((n) => n.split('/').slice(-3)).sort(), [...[list.document.hash, next.document.hash, older, stray].map((h) => ['studio-demo', 'delivered', h + '.json']), [p, 'delivered', stray + '.json']].sort())
     assert.deepEqual(await rows('select 1 from people.deliveries where id=$1', none.delivery), [])
     await an.form('/arriving/' + live.delivery, { do: 'stop' })

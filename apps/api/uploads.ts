@@ -6,7 +6,8 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, open, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ensure, ensureRoom, objectOf, type Files } from './db.ts'
+import { setImmediate as others } from 'node:timers/promises'
+import { ensure, ensureRoom, objectOf, type FileReads, type Files } from './db.ts'
 import { openJson } from './json.ts'
 
 /** The largest model a project takes: a hosted Studio's largest call (plans.ts), and Cloudflare, before it, ends at 100. */
@@ -74,3 +75,16 @@ export async function takeFile(files: Files, body: AsyncIterable<Buffer>, { most
 }
 export const takeModel = (files: Files, project: string, body: AsyncIterable<Buffer>, length?: string) =>
   takeFile(files, body, { most: MODEL_LIMIT, length, check: checkGlb, to: (hash) => objectOf(project, hash) })
+
+const PART = 4 * 1024 ** 2
+/** A file of the store, a part at a time; other work goes on between two parts. A damaged one breaks off before its last. */
+export async function* kept(files: FileReads, name: string, f: { hash: string; bytes: number }): AsyncGenerator<Buffer> {
+  const sum = createHash('sha256')
+  for (let at = 0; at < f.bytes; await others()) {
+    const part = await files.part(name, at, Math.min(PART, f.bytes - at))
+    sum.update(part)
+    at += part.length
+    ensure(part.length && (at < f.bytes || sum.digest('hex') === f.hash), 'CHECKSUM_FAILED')
+    yield part
+  }
+}

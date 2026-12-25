@@ -66,9 +66,9 @@ test('three models and the document arrive, and are what was sent', () => on(asy
   const twin = of('Kiếm'), it = packed([twin, of('Áo choàng', { rights: shared }), { ...of('Kiếm đôi'), bytes: twin.bytes }]), project = newProjectId()
   assert.equal(it.files.size, 3) // two models are one file
   assert.equal(bytesOf(it.list), [...it.files.values()].reduce((n, b) => n + b.length, 0))
-  assert.deepEqual(new Set(await missing(s.files, project, it.list)), new Set(it.files.keys()))
+  assert.deepEqual(new Set(await missing(s, project, it.list)), new Set(it.files.keys()))
   await sendAll(s, project, it)
-  assert.deepEqual(await missing(s.files, project, it.list), [])
+  assert.deepEqual(await missing(s, project, it.list), [])
   assert.equal(await s.get('select 1 from projects where id=?', project), undefined, 'nothing is there before all of it is')
   const revision = await place(s, project, it.list)
 
@@ -176,7 +176,8 @@ test('what would fill the memory is refused before it is opened', () => on(async
 test('the list has a form of its own', () => {
   const m = of('Rìu'), { list } = packed([m]), one = list.models[0]
   const no = (input: unknown, says = 'ZodError') => assert.throws(() => readContents(input), (e: Error) => why(e) === says, JSON.stringify(input)?.slice(0, 90))
-  no({ ...list, format: 2 }, 'DELIVERY_NEWER')
+  no({ ...list, format: 3 }, 'DELIVERY_NEWER')
+  no({ ...list, format: 2 }) // the second form is for characters and notes
   for (const bad of [null, [], 'x', {}, { ...list, path: '../x' }, { ...list, name: '' }, { ...list, name: 'x'.repeat(81) }]) no(bad)
   for (const bad of [{ id: 'hiyuki' }, { id: '../x' }, { hash: 'x' }, { bytes: 0 }, { bytes: 1.5 }, { bytes: 1e12 }, { label: '' }, { file: 'x' }, { rights: { ...one.rights, scope: 'public' } }]) no({ ...list, models: [{ ...one, ...bad }] })
   no({ ...list, document: { ...list.document, bytes: DOCUMENT_LIMIT + 1 } })
@@ -203,7 +204,7 @@ async function came(s: Store, models: Model[], doc?: (doc: any) => unknown) {
   const contract = await register(s, project), now = async () => (await editor(s, contract, undefined, project)) as any
   /** `at`: the revision the page was compared with, when that is not the newest. */
   const add = async (since: Since | undefined, keep: Answers, list: Contents, { at, before, ends = never }: { at?: number; before?: boolean; ends?: Parameters<typeof putInto>[4] } = {}) =>
-    putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, { keep, at: at ?? (await now()).revision, before: before ?? !!since }, ends)
+    putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, { keep, at: at ?? (await now()).revision, before: before ?? !!since, takes: list.characters ? (await compareAt(s, project, list, since)).it.takes : '' }, ends)
   return {
     project, since: sinceOf(first.list), now, add,
     async save(change: (state: any) => void) {
@@ -424,7 +425,7 @@ test('again: a file that is here already is looked at too', () => on(async (s) =
   await s.files.put(objectOf(p.project, hash(page.bytes)), page.bytes)
   const { list, document } = packed([page], undefined, { project: p.project, from: THERE, since: p.since.document, without: [] })
   await takeListed(s.files, p.project, list, list.document.hash, parts(document), String(document.length))
-  assert.deepEqual(await missing(s.files, p.project, list), [], 'the door does not ask for it')
+  assert.deepEqual(await missing(s, p.project, list), [], 'the door does not ask for it')
   await assert.rejects(p.add(p.since, {}, list), code('INVALID_GLB'))
   assert.equal(await p.revisions(), 1)
 }))

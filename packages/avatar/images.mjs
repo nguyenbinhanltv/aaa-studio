@@ -29,7 +29,9 @@ export function adoptImage(p,slot,id){const l=library(p);if(!imageSlots.some(s=>
 export function adoptedVersions(p){const l=library(p);return l.versions.filter(v=>imageSlots.some(s=>s.id===v.slot)&&l.slots[v.slot]?.adopted===v.id);}
 export function modelImageStatus(p,path){const l=library(p),source=l.modelSources[path];if(!source?.length)return 'unknown';return source.some(id=>{const v=l.versions.find(v=>v.id===id);return !v||l.slots[v.slot]?.adopted!==id;})?'stale':'current';}
 export function selectedOnly(p){const copy=structuredClone(p),l=library(copy),keep=new Set(adoptedVersions(copy).map(v=>v.id));for(const v of l.versions)if(inactiveImageSlot(v.slot))keep.add(v.id);for(const ids of Object.values(l.modelSources))for(const id of ids)keep.add(id);
- let changed=true;while(changed){changed=false;for(const v of l.versions.filter(v=>keep.has(v.id)))for(const r of v.references){const ref=l.versions.find(v=>v.path===r);if(ref&&!keep.has(ref.id)){keep.add(ref.id);changed=true;}}}
+ // The pictures those were made from, and what these were made from: each is looked at once.
+ const at=new Map(l.versions.map(v=>[v.path,v])),todo=l.versions.filter(v=>keep.has(v.id));
+ for(const v of todo)for(const r of v.references){const ref=at.get(r);if(ref&&!keep.has(ref.id)){keep.add(ref.id);todo.push(ref);}}
  l.versions=l.versions.filter(v=>keep.has(v.id));return copy;
 }
 export function imageHandoff(p){return 'Use character-parts-images and character-material-brushup for 8 neutral views: head including all hair, and clothed T-pose body, each front/left/right/back. Preserve legacy separate-hair, expression and pupil data; do not produce new expressions or pupil textures.';}
