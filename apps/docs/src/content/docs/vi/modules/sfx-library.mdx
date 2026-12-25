@@ -1,0 +1,101 @@
+---
+title: Thư viện SFX
+description: Nghe và đo từng âm của dự án, so với lúc nó vang lên trong trận, và đặt mức phát cho nó.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../../components/Shot.astro'
+
+**Thư viện SFX** (Alt+5) liệt kê mọi âm của một dự án. Nó trả lời ba câu hỏi: âm này nghe ra sao, so với các âm khác thì to hay nhỏ, và chiêu nào dùng nó. Ở đây bạn chỉ đổi một thứ là mức phát. Bản thân âm thanh do mã hoặc script tạo ra, ở ngoài Studio.
+
+<Shot of="sfx-library" alt="Thư viện SFX: dạng sóng, phổ, mức phát và số đo của một âm." />
+
+## Nghe một âm
+
+<Steps>
+
+1. Gõ vào ô **Tìm âm**: tên âm, khe âm hoặc tên chiêu, có dấu hay không đều được. **Nhóm theo** xếp danh sách theo **Nguồn** hoặc theo **Ai dùng**.
+
+2. Chọn một âm. Dạng sóng, phổ và các số đo hiện ở giữa; những chiêu dùng nó hiện ở thẻ **Âm đang chọn**.
+
+3. Bấm **Nghe**, hoặc phím cách. Bấm phím cách lần nữa để dừng.
+
+4. Âm có nhiều bản thì chọn bản khác ở **Biến thể**.
+
+</Steps>
+
+Trong danh sách, ↑ và ↓ để di chuyển, Enter để chọn, phím cách để chọn và phát luôn. Khi bật **Nghe ngay khi chọn**, chọn âm nào là nghe âm đó.
+
+## Nghe, và nghe như trong trận
+
+| Nút | Bạn nghe được |
+|---|---|
+| **Nghe** | Âm nguyên bản. Mức phát của dự án không tính vào đây |
+| **Nghe như trong trận** | Âm đi qua bàn trộn của trận đấu: có vang, cao độ và độ to lệch ngẫu nhiên một chút, và theo mức phát của dự án |
+
+Nút thứ hai dùng được với những âm mà trận đấu gọi thẳng theo tên. Với cue của clip và mẫu foley, nút này tắt.
+
+## Đọc số đo
+
+Studio đo trong bộ nhớ chứ không qua loa, nên đang tắt tiếng vẫn có số.
+
+| Số đo | Dùng để |
+|---|---|
+| **Thời lượng** | Xem âm có dứt trước khi đòn sau của combo bắt đầu không |
+| **Đỉnh** | Xem còn chừa bao nhiêu khoảng trống. Gần 0 dBFS thì nhiều âm vang cùng lúc có thể bị méo |
+| **Độ to** | So các âm dài với nhau, tính bằng LUFS |
+| **Trọng tâm phổ** | So hai âm xem âm nào sáng hơn, tính bằng Hz |
+
+**Mọi số đo** mở phần còn lại. Với tiếng va chạm và tiếng vung, hãy so **To nhất 100 ms**: âm ngắn hơn 400 ms chỉ cho LUFS đúng một đoạn để đo. **Tương quan trái/phải** bằng 1 là âm mono; dưới 0 thì âm sẽ mỏng đi khi gộp hai kênh làm một.
+
+Số đo giúp bạn so sánh. Âm có hợp hay không vẫn phải nghe bằng tai.
+
+## Đặt mức phát
+
+**Mức phát** đi từ 0 đến 200 %. 100 % là âm nguyên bản, 0 % là im lặng. Mức này thuộc về dự án và có hiệu lực ở mọi nơi dự án phát âm đó: trong **Phòng tập**, trong clip và trong **Nghe như trong trận**.
+
+- Đổi xong là nghe được ngay ở lần **Nghe như trong trận** kế tiếp.
+- **Lưu dự án** cạnh mức phát sẽ lưu mọi mức bạn đã đổi. Dòng chữ bên cạnh cho biết âm nào chưa lưu.
+- Ctrl+Z trả lại mức cũ, kể cả khi đang xem âm khác. Nếu đã lưu rồi mới lùi, hãy lưu lần nữa để giữ mức cũ.
+
+Nếu chỉ muốn chỉnh cho tai mình, dùng các thanh **Tổng**, **Hiệu ứng**, **Lời thoại** và **Nhạc** cạnh nút loa. Chúng được nhớ trong trình duyệt này và không đổi gì trong dự án.
+
+## Âm từ đâu ra
+
+Dự án mẫu có năm nguồn, danh sách chia nhóm theo đó:
+
+| Nguồn | Là gì |
+|---|---|
+| **Khe âm tổng hợp** | Những âm trận đấu gọi theo tên, do mã tính ra. Nhiều âm có trộn thêm foley |
+| **Âm phụ tổng hợp** | Thêm vài âm do mã tính ra, cho những lúc đặc biệt |
+| **Kho foley** | Các đoạn thu ngắn: tiếng vung, kim loại, băng, bước chân, vải. Chúng được trộn vào âm khác nên không có mức phát riêng |
+| **Cue** | Âm gắn với một frame của clip |
+| **Âm thu sẵn** | Tệp hoàn chỉnh: lời thoại và nhạc của clip |
+
+Mọi bản thu foley đều theo CC0. Tác giả và trang gốc ghi trong [LICENSES/foley.md](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/foley.md). Khi chọn một mẫu foley, thẻ **Âm đang chọn** liệt kê những âm dùng nó; khi chọn âm khác, thẻ này liệt kê các mẫu được trộn vào và những tham số mã đặt cho âm, chỉ để xem.
+
+## Âm thanh trong dự án của bạn
+
+Không gian này hiện khi gói dự án khai `audio` trong [project.json](/docs/vi/contracts/project#năng-lực) và đưa cho Studio một thư viện âm thanh: danh sách âm, chiêu nào dùng âm nào, và cách dựng, cách phát từng âm. Giao diện đó là `SoundLibrary` trong [packages/project-api/audio.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/audio.ts).
+
+## Giới hạn
+
+- Thư viện không ghi ra tệp âm thanh nào. Muốn làm hoặc thay một âm, dùng [quy trình âm thanh](/docs/vi/pipeline/audio-foley).
+- Dòng thời gian không có làn cho âm thanh. Frame của một cue được ghi ở thẻ **Âm đang chọn**.
+
+## Khi có gì đó không ổn
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| Bấm **Nghe** mà không có tiếng | Studio đang tắt tiếng, có một dòng chữ báo. Bấm M hoặc nút loa |
+| **Nghe như trong trận** bị tắt | Trận đấu không gọi thẳng âm này. Dùng **Nghe** |
+| Không có **Mức phát** | Dự án không có mức cho âm này, ví dụ mẫu foley |
+| "Không đo được" | Tệp của âm chưa tải được. Bấm **Thử lại** |
+| Không thấy danh sách | Cửa sổ hẹp thì danh sách được gấp lại: bấm **Mở danh sách** |
+
+## Tiếp theo
+
+- [Thu và trộn foley](/docs/vi/pipeline/audio-foley)
+- [Làm lời thoại](/docs/vi/pipeline/audio-voice)
+- [Nghe âm thanh trong trận](/docs/vi/modules/training-room)
+- [Từng nút của Thư viện SFX](/docs/reference/studio/sfx-library) (tiếng Anh)

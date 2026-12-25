@@ -1,6 +1,6 @@
 # Characters
 
-The Studio has the following entries. The **Sổ nhân vật** (character book; `apps/studio/characters/registry.ts`, a tab in the **Nhân vật** (character) workspace) records the file, rig root, attachment points and look-at bones of each entry. The Phòng tập starts with Qingxiao by default. Select Tạ Hồi Yến before taking control to use Xuyên Vũ. Each session has one fighter.
+The Studio has the following entries. The **Sổ nhân vật** (character book; `apps/studio/characters/registry.ts`, a tab in the **Nhân vật** (character) workspace) records the file, rig root, attachment points and look-at bones of each entry. The Phòng tập starts with the stand-in. Select Tạ Hồi Yến before taking control to use Xuyên Vũ. Each session has one fighter.
 
 | Entry | Type | Code | Notes |
 |---|---|---|---|

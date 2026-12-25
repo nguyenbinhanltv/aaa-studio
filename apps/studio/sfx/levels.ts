@@ -57,7 +57,7 @@ export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: st
     step: 1,
     unit: "%",
     value: 100,
-    attrs: { title: t("This sound's level in the project, heard wherever the project plays it: the Training room, the clips and Hear it as in a fight") },
+    attrs: { title: t("This sound's level in the project, heard wherever the project plays it: the Training room, the clips and Listen as in the fight") },
     onInput(v) {
       if (!key) return;
       const k = key,

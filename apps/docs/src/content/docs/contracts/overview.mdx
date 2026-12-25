@@ -1,0 +1,85 @@
+---
+title: JSON contracts
+description: Which JSON files a project is made of, who writes each one, who checks it, and where its JSON Schema is.
+sidebar:
+  label: Overview
+---
+
+There is no single manifest. Each file answers one question and has one writer.
+
+| File | Question it answers | Written by |
+|---|---|---|
+| [project.json](/docs/contracts/project) | What is this package and what does it use? | You |
+| [catalog/sources.json](/docs/contracts/sources) | Which files does it ship, from where, under what terms? | You |
+| [catalog/assets.json](/docs/contracts/assets) | Which assets are there, how big, with which SHA-256? | A script |
+| [catalog/budgets.json](/docs/contracts/budgets) | How heavy may a model be? | You |
+| [catalog/contents.json](/docs/contracts/contents) | Which items, clips, moves, effects and sounds does it have? | A script |
+| [Working document](/docs/contracts/workspace) | What did the user change and save? | The Studio |
+| [Release bundle](/docs/contracts/release-bundle) | Exactly what was approved and released? | The store |
+| [Asset manifest](/docs/contracts/asset-manifest) | How heavy is each model, and is it within its budget? | A script |
+| [QA bundle](/docs/contracts/qa-bundle) | Where was the Studio when someone saw a fault? | The Studio |
+
+:::caution[Two files are called project.json]
+A character of the **Character workshop** also has a `project.json`, in its folder in the store. That one is the workshop's own data. It has other fields and is never edited by hand.
+:::
+
+## Which ones you need
+
+- **A project made in the Studio:** none. The Studio writes the working document.
+- **A package with one model:** `project.json` and `studio/index.ts`.
+- **A package that ships files:** also `sources.json` and `assets.json`.
+- **A package with budgets:** also `sources.json`, `budgets.json` and the capability `asset-budgets`.
+- **A package that agents look things up in:** also `contents.json`.
+
+## Rules for all of them
+
+- UTF-8 JSON without comments.
+- You write only `project.json`, `sources.json` and `budgets.json`. The others are written by a tool: run the tool again, never edit them by hand.
+- An unknown field is refused in `project.json` and in the entries of `rights`. In the rest of `sources.json` and in `budgets.json` it is ignored: a typing mistake there silently does nothing.
+- Paths use `/` and start at the root of the repository, unless the field says otherwise. They never contain `..`.
+- A SHA-256 is written as 64 small hexadecimal digits.
+- Ids are small letters, digits, `-` and `_`, up to 64. They are kept: links, notes and saves point at them.
+
+## JSON Schema
+
+Each contract has a schema at `/docs/schemas/<name>.schema.json`, for example [project.schema.json](/docs/schemas/project.schema.json). In VS Code, connect it in the settings of the workspace:
+
+```json
+{
+  "json.schemas": [
+    { "fileMatch": ["projects/*/project.json"], "url": "https://studio3d.alandev.io.vn/docs/schemas/project.schema.json" },
+    { "fileMatch": ["projects/*/catalog/sources.json"], "url": "https://studio3d.alandev.io.vn/docs/schemas/sources.schema.json" },
+    { "fileMatch": ["projects/*/catalog/budgets.json"], "url": "https://studio3d.alandev.io.vn/docs/schemas/budgets.schema.json" }
+  ]
+}
+```
+
+A `project.json` may also name its schema itself, and then every editor finds it without a setting. The path starts at the file:
+
+```json
+{
+  "$schema": "../../apps/docs/src/schemas/project.schema.json",
+  "id": "harbour",
+  "name": "Harbour",
+  "integration": "studio/index.ts"
+}
+```
+
+A schema checks one file by itself. Whether a file it names exists, or an id is used twice in the repository, is checked when the Studio starts and by the tests.
+
+## Changing a contract
+
+The code that reads a file decides what is right. The schema and the page describe it. Change all of them in one commit:
+
+1. The code that writes the file and the code that reads it.
+2. The schema in `apps/docs/src/schemas/`, with an English `description` for each field.
+3. The same words in Vietnamese in `apps/docs/src/schemas-vi.json`. A build of the docs stops when one is missing.
+4. The page, in both languages.
+5. `tests/docs-contracts.mjs`: one example that passes, and one broken example for each new rule. Then run it:
+
+```bash
+npm --prefix apps/docs ci --ignore-scripts
+node tests/docs-contracts.mjs
+```
+
+Files that carry a name such as `tt-bundle/1`, or a `version`, live on outside the repository. Raise the number when an older reader would misunderstand the new form. A new field that may be left out needs no new number.

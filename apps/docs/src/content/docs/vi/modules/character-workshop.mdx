@@ -1,0 +1,109 @@
+---
+title: Xưởng nhân vật
+description: Từ một bức hình tới VRM hoàn chỉnh qua bảy bước, agent làm gì và bạn duyệt gì, khoản nào tốn tiền và kết quả nằm ở đâu.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../../components/Shot.astro'
+
+**Xưởng nhân vật** (Alt+2) dựng một VRM có xương và 26 biểu cảm từ một bức vẽ. Công việc chia làm hai: phiên Claude Code hoặc Codex của chính bạn vẽ, dựng và gắn xương bằng Blender; bạn xem từng kết quả rồi quyết định có đi tiếp không. Studio viết lời nhờ, hiện tiến trình và giữ các tệp.
+
+<Shot of="workshop" alt="Xưởng nhân vật khi chưa có nhân vật nào: làm nhân vật mới hoặc nhập tệp .charakit, bảy bước ở bên phải." />
+
+## Cần có gì
+
+- Studio trên máy của bạn, chạy bằng `npm run dev`. Studio trên máy chủ không nhận tệp mesh, và ở đó không có agent lẫn Blender.
+- Claude Code hoặc Codex, mở trong thư mục của repository.
+- Blender 5.2 trở lên kèm VRM Add-on for Blender. Nếu Studio không tìm thấy Blender, đặt biến `BLENDER` là đường dẫn tới tệp chạy của nó.
+- Tripo Studio MCP, chỉ khi mesh hoặc xương lấy từ Tripo.
+- Một bức vẽ: PNG, JPEG hoặc WebP tối đa 20 MB, thấy cả người, một nhân vật, ít bị che, nền đơn giản.
+
+## Bảy bước
+
+| Bước | Bạn | Agent |
+|---|---|---|
+| 1 · **Nguồn** | Đưa hình vào, ghi **Đặc điểm cần giữ** | Vẽ 8 ảnh (đầu và thân từ bốn phía) và 3 ảnh ba mặt |
+| 2 · **Ảnh** | Đánh dấu chỗ sai, chọn nguồn mesh | Vẽ lại ảnh đã đánh dấu, rồi dựng đầu và thân |
+| 3 · **Kiểm mesh** | Xoay xem cả hai, nhờ dựng lại một phần nếu cần | Tách phần, trải UV, vẽ texture, ghép lại |
+| 4 · **Tỉ lệ** | Chỉnh cỡ và vị trí đầu, thân theo ảnh ba mặt | Thêm xương, trọng số và lò xo |
+| 5 · **Rig** | Thử khớp, lắc thử tóc và áo | Dựng biểu cảm và hướng nhìn |
+| 6 · **Biểu cảm** | Xem từng biểu cảm, chỉnh độ xoay mắt | Sửa những biểu cảm bạn nêu |
+| 7 · **Chạy thử** | Cho nhân vật đi, điền **Thông tin VRM**, bấm **Hoàn tất** | Không làm gì |
+
+Sau đó nhân vật sang **Đã xong**. Ở đây bạn xuất tệp, hoặc nhờ sửa bằng lời của mình.
+
+## Nhờ agent
+
+<Steps>
+
+1. Trong thẻ **Bước**, bấm nút của lời nhờ, ví dụ **Nhờ agent: Vẽ 8 ảnh và 3 ảnh ba mặt**.
+
+2. Đọc lời nhờ, sửa nếu muốn, rồi bấm **Chép lời nhờ**.
+
+3. Dán vào Claude Code hoặc Codex. Nhân vật bị khóa, và **Tiến trình** hiện từng công đoạn.
+
+4. Khi xong, nhân vật sang bước kế tiếp. Xem kết quả ở đó.
+
+</Steps>
+
+Mỗi lúc chỉ một nhân vật làm việc với agent. **Dừng việc của agent** đưa nhân vật về như trước khi agent bắt đầu. Sau 30 phút không có tín hiệu, lời nhờ được ghi là **Quá hạn, agent chưa báo**: **Rút lại** đưa nhân vật về như cũ, **Đóng việc** giữ những gì đã lưu.
+
+## Nguồn mesh
+
+Bạn chọn ở bước 2. Rời bước đó thì lựa chọn được chốt; làm lại từ bước đó thì chọn lại được.
+
+| | **Tripo** | **Agent tự dựng** | **Tệp FBX của tôi** |
+|---|---|---|---|
+| Cách làm | Dịch vụ tạo mesh dựng đầu và thân | Script trong Blender, dựa trên 8 ảnh và một tệp công thức | Bạn đưa vào hai tệp |
+| Hợp khi | Muốn có nhanh | Muốn các phần tách rời sẵn, không tốn credit mesh | Đã có sẵn model |
+| Lưu ý | Tóc, quần áo và da có thể dính vào nhau | Chậm hơn | Một FBX nhị phân cho đầu kèm tóc, một cho thân kèm quần áo, không có xương |
+
+## Tốn những gì
+
+Studio không gọi dịch vụ trả tiền nào. Chỉ agent của bạn gọi, theo lời nhờ bạn đưa cho nó. **Chỉ chép lời nhờ khi bạn đồng ý trả cho những lượt chạy ghi trong đó:** agent sẽ làm hết các công đoạn mà không hỏi lại từng lần. Nó phải hỏi trước khi mua credit hoặc đổi gói.
+
+| Lời nhờ | Tripo | Agent tự dựng | Tệp FBX của tôi |
+|---|---|---|---|
+| Vẽ hoặc vẽ lại ảnh | Công cụ vẽ | Công cụ vẽ | Công cụ vẽ |
+| Mesh đầu và thân | Credit Tripo | Miễn phí | Không cần nhờ |
+| Tách phần, UV, texture | Credit Tripo, công cụ vẽ | Công cụ vẽ | Công cụ vẽ, ở chỗ tệp chưa có texture |
+| Xương, trọng số, lò xo | Credit Tripo | Miễn phí | Credit Tripo |
+
+Công cụ vẽ là của agent. Codex có sẵn; Claude Code mặc định dùng trang vẽ ảnh của Tripo Studio trong trình duyệt của bạn, và trang đó cũng trừ credit. Biểu cảm được dựng trong Blender; agent có thể vẽ trước một ảnh làm mẫu.
+
+:::caution
+Mọi công cụ vẽ và dịch vụ tạo mesh đều nhận hình của bạn. Đừng dùng nhân vật mà bạn không được phép chia sẻ.
+:::
+
+## Kết quả nằm ở đâu
+
+- **Hoàn tất** giữ VRM thành một phiên bản mới trong dự án. Từ đó nhân vật mở được ở [Nhân vật](/docs/vi/modules/character) và [Hoạt ảnh](/docs/vi/modules/animation).
+- **Xuất VRM** (Shift+E) tải tệp về. Nút này dùng được ở **Đã xong**, khi **Thông tin VRM** đã có **Tác giả**. Tên, tác giả, liên hệ và giấy phép được ghi vào tệp.
+- **Xuất .charakit** (Shift+K) dùng được ở mọi bước. Tệp chứa cả nhân vật, để làm tiếp ở nơi khác bằng **Nhập .charakit**.
+- Tệp làm việc nằm trong `<AAA_HOME>/projects/<project>/avatars/c_…`, mỗi nhân vật một thư mục. `AAA_HOME` là `~/AAAStudio/local` trên macOS và Linux, `%LOCALAPPDATA%\AAAStudio\local` trên Windows.
+
+Muốn có bản nhẹ hơn của nhân vật đã xong, xem [Mức LOD](/docs/vi/modules/character#mức-lod).
+
+## Giới hạn
+
+- Bộ công cụ chỉ có một thân mẫu, là phụ nữ trưởng thành. **Agent tự dựng** nặn mọi nhân vật từ thân này, nên nhân vật nam, trẻ em hay sinh vật khác cần nguồn mesh khác.
+- Nếp vải dày, lông và quần áo cầu kỳ là những hình khó nhất với **Agent tự dựng**.
+- Thân mẫu, các dáng biểu cảm và dáng đi mẫu theo giấy phép AGPL phiên bản 3. Đọc [điều khoản](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/charakuru.md) trước khi phát hành nhân vật.
+
+## Khi có gì không ổn
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| Một bước ra kết quả không đạt | Mở bước đó trên dải bước rồi bấm **Làm lại từ bước này**. Phần làm sau nó bị hoàn tác; chọn **Làm lại trên bản sao** nếu muốn giữ |
+| Báo FBX có xương | Xuất mesh mà không kèm bộ xương |
+| Mesh từ FBX của bạn không quay mặt về phía bạn | **Xoay 90°** ở bước 3 |
+| Báo agent đang làm nhân vật khác | Chờ lời nhờ đó xong, hoặc dừng nó |
+| **Xuất VRM** bị tắt | Bấm **Hoàn tất** trước, rồi điền **Tác giả** |
+| Agent báo "The app is not running" | Chạy `npm run dev`, rồi để agent chạy lại đúng lệnh cũ |
+| Trên Windows, Blender không mở được tệp | Đường dẫn dài hơn 260 ký tự: dùng `AAA_HOME` ngắn hơn |
+
+## Tiếp theo
+
+- [Từng nút của xưởng](/docs/reference/studio/character-workshop) (tiếng Anh)
+- [Kết nối agent](/docs/vi/start/connect-agent)
+- [Cài Blender](/docs/vi/pipeline/blender-setup)

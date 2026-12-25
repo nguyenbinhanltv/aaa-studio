@@ -1,0 +1,100 @@
+---
+title: Cài đặt Blender
+description: Các script cần Blender bản nào, tìm nó ở đâu, chạy ngầm ra sao, cùng đơn vị và cách đặt tên phải theo.
+---
+
+Một phần nội dung của gói dự án do script chạy Blender không mở cửa sổ làm ra: nhân vật, chuyển động, mesh hiệu ứng, sân đấu. Cài một lần là dùng được cho mọi trang trong mục này.
+
+## Cần cài gì
+
+| Bạn chạy | Blender | Cần thêm |
+|---|---|---|
+| Nhân vật: mọi thứ trong `pipelines/avatar` | 5.2 trở lên | [VRM Add-on for Blender](https://vrm-addon-for-blender.info) từ bước rig; Python có Pillow và NumPy để so với ảnh |
+| Các mức LOD của nhân vật: `pipelines/avatar/lod.mjs` | Chỉ để thu nhỏ texture | Không cần gì nếu có `--no-images` |
+| Mesh hiệu ứng và sân đấu: `projects/studio-demo/pipelines/blender` | Script không ghi phiên bản; bộ mesh hiệu ứng đang dùng được xuất từ 5.3 | |
+| Kiểm chuyển động: `tools/audit` | Script không ghi phiên bản | |
+| Flipbook: `projects/studio-demo/pipelines/flipbooks` | Không cần | Python có Pillow và NumPy |
+
+Cài bản 5.3 là đáp ứng được tất cả.
+
+## Script tìm Blender ở đâu
+
+Các script nhân vật tìm theo thứ tự này và lấy bản đầu tiên đủ mới:
+
+1. Biến môi trường `BLENDER`, tức đường dẫn đầy đủ tới chương trình. Đã đặt biến này thì script không tìm chỗ khác.
+2. Thư mục cài quen thuộc: `Program Files/Blender Foundation` trên Windows, bản mới nhất trước, hoặc `/Applications/Blender.app` trên macOS.
+3. Từng thư mục trong `PATH`.
+
+```bash
+export BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+"$BLENDER" --version
+```
+
+`pipelines/avatar/lod.mjs` cũng đọc biến này nhưng không kiểm phiên bản.
+
+Với Python, đặt `AVATAR_PYTHON` là bản Python có Pillow và NumPy. Không đặt thì script dùng `~/.venvs/aaa-studio` nếu có, sau đó tới `python3` (trên Windows là `python`).
+
+```bash
+python3 -m venv ~/.venvs/aaa-studio
+~/.venvs/aaa-studio/bin/pip install pillow numpy
+```
+
+## Chạy ngầm một script
+
+```bash
+blender -b <file.blend> --python-exit-code 1 --python <script.py> -- <tham số>
+```
+
+| Phần | Tác dụng |
+|---|---|
+| `-b` | Không mở cửa sổ. Ngay sau nó là tệp cần mở; bỏ trống khi script tự bắt đầu từ cảnh rỗng |
+| `--factory-startup` | Bỏ qua thiết lập và add-on của riêng bạn, để hai máy cho cùng một kết quả |
+| `--python-exit-code 1` | Python gặp lỗi thì lệnh báo thất bại. Thiếu nó, Blender vẫn kết thúc như không có gì xảy ra |
+| `--` | Mọi thứ phía sau là của script |
+
+Mấy dòng đầu của mỗi script ghi nó nhận gì và ghi ra gì. Hãy đọc trước khi chạy.
+
+:::caution
+`projects/studio-demo/pipelines/blender/vfx_kit.py` và `projects/studio-demo/pipelines/blender/sanctuary.py` ghi thẳng vào `public/assets/`. Chạy xong hãy xem `git status`, và dùng Git trả lại những tệp bạn không định đổi.
+:::
+
+## Đơn vị và trục
+
+| | Trong Blender | Trong GLB |
+|---|---|---|
+| Độ dài | 1 đơn vị là 1 mét | Mét |
+| Hướng lên | +Z | +Y |
+| Nhân vật nhìn về | −Y | +Z |
+| Bên trái của nhân vật | +X | +X |
+| Mặt đất | Z = 0, đế giày chạm đúng mức này | Y = 0 |
+
+Khi xuất glTF từ Blender, để nguyên **+Y Up** (trong script là `export_yup=True`): nó tự xoay trục cho bạn. Áp dụng xoay và tỉ lệ trước khi gắn skin, để không object nào còn mang tỉ lệ khác 1.
+
+Với model mở từ máy, Studio bỏ qua cho bạn một lỗi: model thấp hơn 0,3 m hoặc cao hơn 6 m được hiện ở chiều cao 1,8 m. Bản thân tệp vẫn sai, và model trong gói dự án không được chỉnh giúp như vậy.
+
+## Đặt tên
+
+Mã tìm mesh, xương và clip theo tên. Tên đổi thì coi như mất phần đó.
+
+- **Xương** kết thúc bằng `.L` và `.R`, tính theo bên trái và bên phải của chính nhân vật.
+- **three.js bỏ bớt ký tự trong tên node.** Loader bỏ `.`, `:`, `/`, `[` và `]`, và đổi dấu cách thành `_`. Xương `katana_grip.R` được tìm bằng tên `katana_gripR`.
+- **Blender thêm `.001`** vào tên đã có người dùng. Hãy tìm đuôi này trước khi xuất: nó báo rằng có thứ gì đó đang bị trùng.
+- **Clip** giữ đúng tên của action, từng chữ một. Clip không có tên hiện là "Clip 1".
+
+## Kết quả nằm ở đâu
+
+Bản thử nằm trong `work/<tên>/`, nơi Git bỏ qua. Git cũng bỏ qua tệp `.blend` ở mọi chỗ, nên hãy giữ tệp nguồn ở nơi có sao lưu. GLB đã duyệt mới được chép vào `public/assets/` rồi [kiểm](/docs/vi/pipeline/verify).
+
+## Khi không chạy được
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| "Blender 5.2 or newer was not found. BLENDER can name it." | Cài Blender, hoặc đặt `BLENDER` là đường dẫn đầy đủ tới nó |
+| Lệnh kết thúc ngay và không có tệp nào | Thêm `--python-exit-code 1` rồi đọc mấy dòng cuối |
+| Một thông báo tiếng Nhật có nhắc VRM Add-on | Cài add-on vào đúng bản Blender đó và bật nó lên |
+| "No module named PIL" hoặc "numpy" | Đặt `AVATAR_PYTHON`, hoặc tạo môi trường Python như trên |
+
+## Tiếp theo
+
+- Làm [nhân vật](/docs/vi/pipeline/blender-character), [chuyển động](/docs/vi/pipeline/blender-animation) hoặc [mesh hiệu ứng](/docs/vi/pipeline/blender-vfx) từ Blender
+- [Giảm dung lượng tệp](/docs/vi/pipeline/optimize)

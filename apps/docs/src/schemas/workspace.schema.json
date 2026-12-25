@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Working document (workspace.json, format 1)",
+  "description": "What the user changed and saved in a project. The store keeps one of these for each save.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["note", "removed", "labels", "cues", "presets", "view", "models"],
+  "properties": {
+    "note": { "type": "string", "maxLength": 16000, "description": "The project's note." },
+    "removed": { "type": "array", "maxItems": 1024, "items": { "$ref": "#/$defs/id" }, "description": "Items of the project's own list that the user took off it, by id." },
+    "labels": { "type": "object", "propertyNames": { "$ref": "#/$defs/id" }, "additionalProperties": { "$ref": "#/$defs/label" }, "description": "New names of items of the project's own list, by id." },
+    "cues": { "type": "object", "propertyNames": { "$ref": "#/$defs/id" }, "additionalProperties": { "type": "number", "minimum": 0, "maximum": 2 }, "description": "How loud each sound is, by the name in `level` of `contents.json`: 0 is silent, 1 as made, 2 the most. The part `cue-levels`." },
+    "presets": { "type": "string", "maxLength": 500000, "description": "The presets of Skill VFX, as JSON text. The part `vfx.presets`." },
+    "shaders": { "type": "string", "maxLength": 500000, "default": "", "description": "The presets of the Shader tab, as JSON text. The part `shader.presets`." },
+    "prism": { "type": "string", "maxLength": 500000, "default": "", "description": "The pictures of the Prism room, as JSON text. The part `prism.presets`." },
+    "view": { "type": "string", "maxLength": 16000, "description": "Where the Studio was at the save, as JSON text: the item, the clip, the frame, the camera. Empty: nowhere in particular." },
+    "models": {
+      "type": "array",
+      "maxItems": 100,
+      "description": "The saved models in use. Their files are kept beside the document, not in it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "rev"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id", "description": "The model's id in the store: `local-` and a UUID." },
+          "label": { "$ref": "#/$defs/label", "description": "Its name." },
+          "rev": { "type": "integer", "minimum": 1, "description": "The version in use." }
+        }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]{0,31}(\\.[a-z][a-z0-9-]{0,31}){0,3}$" },
+      "description": "What every other tool saved, by the id of its part: small words joined by dots, `vfx.placed`. Left out when there is none.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "data"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1, "maximum": 1000000, "description": "The version of the part, counted by its tool." },
+          "data": { "maxLength": 500000, "description": "What the tool saved. The store never reads it. What is not text counts by the length of its JSON." }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "not": { "pattern": "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$" } },
+    "label": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" }
+  }
+}

@@ -95,7 +95,10 @@ function listen(server: http.Server, n: number, host: string, what: string, clos
 }
 
 function landing() {
-  const files = filesOf(build('landing'), 'landing')
+  const files = filesOf(build('landing'), 'landing', 'docs/_a')
+  // The docs (apps/docs): a page is a folder with its index.html, and has one address, without a slash behind it.
+  const docsOf = (path: string) => (path === '/llms.txt' ? files.get('/docs/llms.txt') : /^\/docs(\/|$)/.test(path) ? (files.get(path) ?? files.get(path + '/index.html')) : undefined)
+  const nothing = files.get('/docs/404.html')
   const server = http.createServer((req, res) => {
     common(res)
     if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405, { Allow: 'GET, HEAD' }).end()
@@ -104,11 +107,13 @@ function landing() {
     // query is another site's note on its own link.
     if (path === '/' && query && opensStudio(query)) return void res.writeHead(302, { Location: '/studio?' + query, 'Cache-Control': 'no-store' }).end()
     if (path === '/healthz') return void res.writeHead(200, { 'Cache-Control': 'no-store' }).end('ok')
-    const file = files.get(path === '/' ? '/index.html' : ['/vi', '/agents', '/vi/agents'].includes(path) ? path + '.html' : path)
+    if (/^\/docs\/.*[^/]\/$|^\/docs\/$/.test(path) && docsOf(path.slice(0, -1))) return void res.writeHead(301, { Location: path.slice(0, -1) + (query ? '?' + query : ''), 'Cache-Control': 'public, no-cache' }).end()
+    const file = docsOf(path) ?? files.get(path === '/' ? '/index.html' : ['/vi', '/agents', '/vi/agents'].includes(path) ? path + '.html' : path)
+    if (!file && nothing && /^\/docs(\/|$)/.test(path)) return void res.writeHead(404, { 'Content-Type': nothing.type, 'Cache-Control': 'no-store', 'Content-Length': nothing.size }).end(req.method === 'HEAD' ? undefined : readFileSync(nothing.path))
     if (!file) return void res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('Not found')
     // Cloudflare keeps a text file for as long as the domain's browser setting says, `no-cache` or not: a crawler then
     // reads last year's rules. It does keep to `no-store`.
-    send(req, res, file, path === '/robots.txt' ? 'no-store' : 'public')
+    send(req, res, file, path.endsWith('.txt') ? 'no-store' : 'public')
   })
   listen(server, port('PORT', 8080), '0.0.0.0', 'front page')
 }

@@ -21,6 +21,7 @@ export type Files = Map<string, Served>
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -51,14 +52,14 @@ export function made(text: string, type: string): Served {
   return { path: '', body, size: body.length, etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"`, type, fixed: false }
 }
 
-/** Every file under `root` by its address. `hashed`: the folder Vite writes named-by-content files to. */
-export function filesOf(root: string, hashed: string): Files {
+/** Every file under `root` by its address. `hashed`: the folders Vite writes named-by-content files to. */
+export function filesOf(root: string, ...hashed: string[]): Files {
   const files: Files = new Map()
   for (const e of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!e.isFile()) continue
     const path = join(e.parentPath, e.name)
     const at = '/' + relative(root, path).replaceAll('\\', '/')
-    files.set(at, served(path, new RegExp(`^/${hashed}/[^/]+-[\\w-]{8}\\.[a-z0-9]+$`).test(at)))
+    files.set(at, served(path, new RegExp(`^/(?:${hashed.join('|')})/[^/]+-[\\w-]{8}\\.[a-z0-9]+$`).test(at)))
   }
   return files
 }

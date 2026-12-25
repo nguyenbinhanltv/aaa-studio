@@ -1,0 +1,32 @@
+---
+// A picture of a screen of the Studio, in the page's language, light and dark (src/shots.ts).
+//   <Shot of="animation" alt="…" />
+// The browser loads only the one of its theme: a picture that is not displayed and is lazy is never asked for.
+import { shotOf } from '../shots'
+interface Props {
+  of: string
+  alt: string
+}
+const { of, alt } = Astro.props
+const { lang } = Astro.locals.starlightRoute
+---
+
+<figure class="shot not-content">
+  {(['light', 'dark'] as const).map((theme) => <img class={theme + '-only'} src={shotOf(of, lang, theme)} alt={alt} width="1280" height="800" loading="lazy" decoding="async" />)}
+</figure>
+
+<style>
+  .shot {
+    margin: 1.5rem 0;
+  }
+  .shot img {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  :global(:root[data-theme='dark']) .light-only,
+  :global(:root[data-theme='light']) .dark-only {
+    display: none;
+  }
+</style>

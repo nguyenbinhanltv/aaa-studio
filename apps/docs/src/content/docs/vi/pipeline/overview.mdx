@@ -1,0 +1,50 @@
+---
+title: Quy trình tài nguyên
+description: Một model, chuyển động, hiệu ứng hay âm thanh đi từ nguồn vào dự án ra sao, và phải qua những bước kiểm nào.
+sidebar:
+  label: Tổng quan
+---
+
+Có hai đường vào. Hãy đi đường thứ nhất, trừ khi bạn làm gói dự án.
+
+| | Qua Studio | Qua gói dự án |
+|---|---|---|
+| Dành cho | Dự án của riêng bạn, từng model một | Nội dung đi cùng mã: chiêu, hiệu ứng, bộ âm thanh |
+| Việc bạn làm | Thả GLB hoặc VRM vào **Tài nguyên** rồi lưu | Chạy script, đặt kết quả vào gói, ghi vào danh mục |
+| Được giữ ở | Kho dữ liệu, ngoài mã nguồn | Git, trừ tệp từ 5 MB trở lên |
+| Ai kiểm | Studio, lúc đọc tệp | Danh mục, ngân sách và bài kiểm |
+
+Phần còn lại của trang nói về gói dự án.
+
+## Từ nguồn tới bản build
+
+1. **Nguồn.** Tệp `.blend`, bản thu, bản vẽ. Nguồn không vào Git; nó nằm trong `assets/` hoặc ngoài kho mã.
+2. **Bản nháp.** Script ghi các bản thử vào `work/<tên>/`, nơi Git bỏ qua. Không bản thử nào được ghi vào `public/`.
+3. **Tệp phát hành.** Kết quả đã duyệt vào `public/assets/`, hoặc nằm cạnh mã đọc nó trong `projects/<id>/content/`.
+4. **Danh mục.** Một dòng trong [sources.json](/docs/vi/contracts/overview) ghi tệp từ đâu ra và theo điều khoản nào, một dòng trong `assets.json` ghi dung lượng và SHA-256.
+5. **Kiểm.** Ngân sách và bài kiểm chạy. Tệp không ghi nguồn sẽ bị báo lỗi.
+
+```bash
+node tools/studio/project-catalog.mjs --project <id>
+npm run studio:assets
+```
+
+Lệnh đầu so danh mục với các tệp, lệnh sau đo model theo ngân sách.
+
+## Quy tắc áp dụng ở mọi nơi
+
+- **Đơn vị.** Mét, +Y hướng lên, nhân vật nhìn về +Z, bàn chân chạm đất ở 0.
+- **Dung lượng.** Model từ 5 MB không vào Git. Nó được dựng lại từ quy trình, và danh mục ghi nó là `optional`.
+- **Quyền trước đã.** Ghi nguồn, tác giả và giấy phép trước khi dùng tệp, không phải sau đó. Chưa rõ thì ghi `unrecorded`; như vậy là trung thực. Hãy làm rõ trước khi đưa gói cho người khác.
+- **Không sửa tay lên kết quả.** Sửa ở nguồn rồi chạy lại script, nếu không lần chạy sau sẽ mất chỗ bạn sửa.
+- **Dịch vụ trả tiền phải hỏi trước.** Không script nào ở đây tự gọi dịch vụ trả tiền.
+
+## Công cụ có thể cần
+
+| Công cụ | Để | Cần khi |
+|---|---|---|
+| Blender 5.2 trở lên | Nhân vật, chuyển động, mesh hiệu ứng, flipbook | Bạn chạy một script trong thư mục `pipelines` có ghi cần Blender |
+| Python có NumPy | Trộn và đo âm thanh | Bạn dựng bộ âm thanh |
+| VOICEVOX hoặc AivisSpeech | Lời thoại, tạo ngay trên máy | Bạn làm giọng nói |
+
+Chỉ dùng Studio thì không cần công cụ nào trong số này.

@@ -1,0 +1,116 @@
+---
+title: Skill VFX
+description: Play a move, hold it on one frame, drag the values of its shaders, and prove what changed before you put it in the code.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../components/Shot.astro'
+
+**Skill VFX** (Alt+4) is for the effects that a project draws with its own code. You play a move slowly, stop it, turn its shader values by hand and compare pictures before and after. When it looks right, you or an agent write the values into the code.
+
+<Shot of="skill-vfx" alt="The workspace Skill VFX: a move held on one frame, with a setting of its shader on the right." />
+
+The workspace shows only in a project whose package declares moves. To put a finished effect on any character, use the [VFX library](/docs/modules/vfx-library).
+
+## The short way
+
+<Steps>
+
+1. Choose the character and click a move under **Moves**. **½** and **¼** beside it play it slowly.
+
+2. In the tab **Shader**, press **Hold the picture** (Space) while the effect shows.
+
+3. Choose a material under **Showing** and drag its settings. Progress, colours, strength, size and speed come first, when the material has them.
+
+4. Press **Save a preset** to keep the values under a name, and **Release all** to give them back to the game.
+
+5. Write the good values into the effect's code.
+
+</Steps>
+
+:::caution
+A held value or a preset never changes the code. The game and the build look as before until step 5.
+:::
+
+## Where an effect comes from
+
+What you can do with an effect depends on how it is drawn. There are three kinds; the word in brackets is the one the code uses.
+
+| Kind | On the bar | Example |
+|---|---|---|
+| The picture depends only on the frame (`pure`) | Drag to any frame, forward or back | A clip with effects, the test source |
+| It is simulated step by step (`resim`) | Going back replays it from its start | Some effects of the VFX library |
+| The fight plays it (`live`) | No dragging: use **Go to frame** | A strike of the opponent |
+
+**Go to frame** plays the move again in fixed steps of 1/60 s and holds it at the number you typed. **▶ Go on** lets it run.
+
+An effect that depends only on the frame is the easiest to work on: you look at, compare and measure exactly the frame you mean.
+
+## Layers, speed and presets
+
+The tab **Skill** works on the move as a whole.
+
+| Section | For | Notes |
+|---|---|---|
+| **Layers** | Switch off a part to see the others | Hides the drawing only. For moves of the fight |
+| **Shake factor** | Less camera shake, down to none | For moves of the fight |
+| **Speed curve** | Try another rhythm: **Even**, **Slow middle**, **Speeding up**, **Slowing down** | 2 to 8 points, each 0.05 to 4 times the speed |
+| **Preset** | Keep all of this together with the held shader values | **Save a file** and **Open a file** move it to another computer |
+
+Presets are in this browser at once. **Save the project** in **Assets** keeps them with the project.
+
+## Show what changed
+
+<Steps>
+
+1. In **Compare**, choose the move under **Effect sources** and press **Save baseline**. Do this before you edit.
+
+2. Change the code.
+
+3. Press **Compare with baseline**. Drag the divider between the old and the new picture.
+
+</Steps>
+
+**Differences** shows the changed places in red, and **Table of numbers** marks each step that differs by more than 2 %. **Play twice** tells whether a move looks the same each time; if it does not, a difference may be chance.
+
+Every picture is 1280 x 720, whatever the size of your window. Baselines stay in this browser.
+
+## Dossiers
+
+A dossier is the working folder of one larger effect, `work/vfx-ref/<character>/<effect>/`: the brief, the layers with their frames, the budget and the pictures. **Create a dossier from this effect**, in the tab **Dossier**, makes one from the effect on the bar.
+
+| Part | Holds |
+|---|---|
+| **Brief** | What the player must see, where, and when it ends |
+| **Steps** | The 22 steps of the [effect workflow](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/.agents/skills/aaa-combat-vfx/references/workflow.md), and which are approved |
+| **Run** | The measuring scripts, one at a time |
+| **Spec** | Layers, frames and the draw call budget, each field checked |
+| **Stills** | The pictures of the key frames |
+
+You approve a step in the chat with your agent; the tab only shows it. Dossiers need `npm run dev` or the preview on your own computer, and the folder is not in Git: keep a copy of what matters.
+
+## Test rooms
+
+A test room plays one effect alone, with its layers and its endings: hit, miss, cancelled. The rooms are cards in the [VFX library](/docs/modules/vfx-library#test-rooms), in the group **Test rooms**.
+
+## Add a move to your project
+
+Moves, layers and rooms are declared in code, in the effects part of the project's integration. The types are in `packages/project-api/effects.ts`. Studio Demo is the example: `projects/studio-demo/studio/effects/moves.ts` for the list and `catalog.ts` beside it for layers and rooms.
+
+In a fresh clone the list has two strikes of the opponent, Tacet Construct. The clips of HIYUKI need her model, which is not in the repository.
+
+## When something is wrong
+
+| You see | Reason | Do |
+|---|---|---|
+| No **Skill VFX** in the menu | The project declares no moves | Use the **VFX library**, or declare them |
+| No material in **Shader** | Nothing was being drawn when you stopped | Hold while the effect shows, or **Scan again** under **Advanced** |
+| "Not found in the scene: …" on a preset | Its material is not there now | Play the move, hold it, apply the preset again |
+| The move cannot be dragged | The fight plays it | **Go to frame** |
+| The film buttons in **Run** are off | No character is set up for filming | Work with **Compare** instead |
+
+## Next
+
+- [Every control of this workspace](/docs/reference/studio/skill-vfx)
+- [Make effect meshes and textures](/docs/pipeline/blender-vfx)
+- [Rules for effects in a fight](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/docs/production/vfx.md)

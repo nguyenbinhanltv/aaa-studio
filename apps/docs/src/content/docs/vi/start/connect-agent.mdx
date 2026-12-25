@@ -1,0 +1,58 @@
+---
+title: Kết nối agent
+description: Cho Claude Code, Codex hoặc một MCP client khác dùng công cụ của Studio, và quyết định nó được sửa những gì.
+---
+
+Agent nhìn thấy Studio qua một máy chủ MCP tên là `aaa-studio`. Mới đầu nó chỉ xem được. Nó không sửa gì cho đến khi bạn cho phép, theo từng dự án.
+
+## Trên máy của bạn
+
+Trong thư mục mã nguồn, chạy một lần:
+
+```bash
+node tools/studio/connect.mjs
+```
+
+Lệnh này kết nối Claude Code và Codex, có cái nào thì kết nối cái đó, cho mọi thư mục. Nó cho bạn xem từng lệnh trước khi chạy. `--try` không ghi gì, `--remove` gỡ kết nối.
+
+Với MCP client khác, dùng lệnh sau và điền đường dẫn đầy đủ tới bản clone của bạn:
+
+```json
+{
+  "mcpServers": {
+    "aaa-studio": { "command": "node", "args": ["<repository>/apps/mcp/index.mjs"] }
+  }
+}
+```
+
+Mở một cuộc trò chuyện mới rồi nói điều bạn muốn bằng lời của mình:
+
+> Dùng AAA Studio: trong thư viện có những hiệu ứng băng nào? Đừng sửa gì.
+
+> Dùng AAA Studio: cho tôi xem model của tôi từ phía sau, ở frame 40 của clip đi bộ.
+
+> Dùng AAA Studio: đặt một quả cầu lửa lên model của tôi từ frame 20 rồi lưu lại.
+
+## Những gì bạn tự bật
+
+Cả hai công tắc nằm trong bảng **Tài nguyên**, phần **Agent**.
+
+| Công tắc | Cho phép | Trong bao lâu |
+|---|---|---|
+| **Được sửa** | Tên, mức âm thanh, preset, ghi chú, hiệu ứng trên một mục, model mới từ hộp nhận của dự án | Đến khi bạn tắt |
+| **Cho agent dùng cửa sổ này** | Di chuyển, chạy lệnh và chụp hình trong đúng cửa sổ này | Đến khi bạn bấm Esc hoặc đóng cửa sổ |
+
+Mỗi thay đổi của agent được liệt kê ngay tại đó, kèm nút **Hoàn tác**. Dù thế nào, chia sẻ, công bố, duyệt, xóa hẳn và dịch vụ trả tiền vẫn là việc của bạn.
+
+## Trên bản Studio có máy chủ
+
+Bản Studio trên máy chủ có cùng bộ công cụ ở `/mcp`, đăng nhập qua trình duyệt. Trang [Dành cho agent](/vi/agents) có sẵn các lệnh. Muốn sửa ở đó, tài khoản phải thuộc gói cho phép.
+
+## Dành cho chính agent
+
+| Agent muốn | Đọc |
+|---|---|
+| Làm việc với Studio | [Using the Studio as an agent](/docs/reference/agents) |
+| Biết các công cụ | [MCP tools](/docs/reference/mcp-tools) |
+| Viết chương trình | [HTTP API](/docs/reference/http-api) |
+| Nạp các trang này | [llms.txt](/docs/llms.txt), hoặc địa chỉ trang bất kỳ thêm `.md` |

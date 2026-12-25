@@ -1,0 +1,97 @@
+---
+title: catalog/budgets.json
+description: Mỗi model của gói được nặng tới đâu, một trang được tải bao nhiêu cho tới lúc sẵn sàng, và cách đặt các con số.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+`projects/<id>/catalog/budgets.json` quy định một model được nặng tới đâu: dung lượng, số tam giác, số xương và cỡ texture. Nhờ đó lần kiểm phát hiện model lỡ phình to, trước khi một người chơi có máy yếu phát hiện. Cũng tệp này giữ lượng mà mỗi trang được tải.
+
+- **Ai ghi:** bạn. Riêng khối `load` do công cụ ghi
+- **Ai đọc:** `tools/studio/manifest.mjs` đọc phần model, `tools/studio/load-budget.mjs` đọc `load`
+- **Schema:** [budgets.schema.json](/docs/schemas/budgets.schema.json)
+
+Gói khai năng lực `asset-budgets` phải có tệp này và [sources.json](/docs/vi/contracts/sources). Khi đó ngân sách hiện ở **Ngân sách model** trong không gian **Nhân vật**.
+
+## Bản nhỏ nhất
+
+```json
+{
+  "assets": {
+    "public/assets/harbour/crane.glb": {
+      "maxBytes": 3000000,
+      "maxTriangles": 40000
+    }
+  }
+}
+```
+
+Đo gói theo ngân sách này:
+
+```bash
+node tools/studio/manifest.mjs --project harbour
+```
+
+```text
+ok   public/assets/harbour/crane.glb                              0.0 MB  1 tris, 0 joints, 0 clips, 0 morphs
+1 assets, 0 over budget. Manifest: work/harbour/asset-manifest.json
+```
+
+Lệnh ghi ra [manifest tài nguyên](/docs/vi/contracts/asset-manifest), và kết thúc với mã thoát 1 khi có ngân sách bị vượt.
+
+## Các trường
+
+<Fields of="budgets" />
+
+## Đặt một con số
+
+Lấy số đo của model đã hoàn chỉnh rồi cộng thêm khoảng 10%. Chừa rộng hơn nhiều thì lần kiểm không còn phát hiện được gì. Dung lượng tính bằng byte, và báo cáo tính 1.048.576 byte là một MB: 4 MB là `4194304`. Có ba trường cố ý đòi đúng tuyệt đối:
+
+| Trường | Vì sao |
+|---|---|
+| `joints` | Mã tìm xương theo tên. Rig đổi thì phải có người biết |
+| `clips` | Clip mà mã phát phải có mặt, đúng tên đó |
+| `extensions` | Model có thể hiển thị sai hoặc không mở được khi trang không đọc được một phần mở rộng |
+
+Model có mục riêng thì không lấy gì từ `default`. Điều gì vẫn cần áp dụng, ví dụ `maxTexture`, hãy ghi lại trong mục đó.
+
+## Điều schema không kiểm được
+
+- Đường dẫn trong `assets` là một model của gói: nằm trong `public/assets/` và có tên trong `sources.json`, hoặc nằm trong `projects/<id>/content/`. Model không có trên đĩa được liệt kê là thiếu; lần kiểm chỉ thất bại khi có `"required": true`.
+- `load.pages` có đúng các trang mà `sources.json` nêu trong `pages`.
+- `load` là trường cuối cùng của tệp. `--write` thay mọi thứ từ đó tới hết tệp.
+
+:::caution
+Các công cụ tin tệp này. Trường lạ bị bỏ qua, nên `"maxTriangle"` không giới hạn gì cả. Giới hạn viết bằng chữ, như `"3 MB"`, cũng vậy. Hãy [nối schema vào trình soạn thảo](/docs/vi/contracts/overview#json-schema): nó đánh dấu chỗ nào là chữ mà đáng ra phải là số. Còn tên trường thì so với bảng trên.
+:::
+
+## Lỗi
+
+Ngân sách bị vượt là một câu trong báo cáo, đứng sau chữ `FAIL`:
+
+| Thông báo | Ý nghĩa | Cách xử lý |
+|---|---|---|
+| `bytes 12000000 > 11010048` | Quá nặng. Tương tự với `triangles` và `joints` | [Làm nhẹ model](/docs/vi/pipeline/optimize), hoặc cố ý nâng mức |
+| `texture skin 4096x4096 > 2048` | Một texture quá lớn | Thu nhỏ texture |
+| `joints 140 != 138` | Rig đã khác | Xem lại đoạn mã dùng rig, rồi đổi con số |
+| `clips 3 < 5`, `clip walk absent` | Mất clip khi xuất | Xuất lại với đủ clip |
+| `clip … has no length` | Một clip dài 0 giây | Bỏ clip đó khỏi bản xuất |
+| `extension … not allowed` | Bản xuất dùng thứ mới | Xuất lại không có nó, hoặc thêm vào `extensions` |
+| `missing on disk` | Thiếu một model có `required` | Dựng lại hoặc đưa tệp trở lại |
+
+`"asset-budgets" needs catalog/sources.json and catalog/budgets.json` là lỗi của [project.json](/docs/vi/contracts/project): thiếu một trong hai tệp.
+
+## Một trang được tải những gì
+
+`load` có được nhờ đo trên một bản build xong, trong một cửa sổ Chrome ẩn:
+
+```bash
+node tools/studio/load-budget.mjs work/<build> --project harbour
+node tools/studio/load-budget.mjs work/<build> --project harbour --write
+```
+
+Lệnh đầu so sánh. Lệnh sau lấy số đo hôm nay làm mức mới và tăng `rev` thêm một. Chỉ chạy nó sau một thay đổi cố ý làm trang tải nhiều hơn hoặc ít hơn. Bằng tay, bạn chỉ sửa `headroom`, `_about` và các danh sách `forbid`.
+
+## Phiên bản
+
+Tệp không có số phiên bản: nó và những gì đọc nó nằm trong cùng một commit. `rev` đếm số lần đo, không phải dạng của tệp. [Cách đổi một hợp đồng](/docs/vi/contracts/overview#đổi-một-hợp-đồng).

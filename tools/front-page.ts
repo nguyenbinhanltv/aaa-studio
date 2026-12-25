@@ -60,9 +60,10 @@ export function agentPages(html: string, look: string, site: string, packaged: s
   return LANGS.map((l) => ({ file: AGENT_PATHS[l].slice(1) + '.html', html: frontPage(page, l, site, AGENT_PATHS) }))
 }
 
-/** What a public site tells crawlers. The Studio's addresses are behind a login; asking for them is wasted on both sides. */
+/** What a public site tells crawlers. The Studio's addresses are behind a login; asking for them is wasted on both sides.
+ *  The docs are a site of their own (apps/docs), with a sitemap of their own. */
 export const robots = (site?: string) =>
-  ['User-agent: *', ...pagesOf(site).flatMap((paths) => LANGS.map((l) => `Allow: ${paths[l]}$`)), 'Allow: /landing/', 'Disallow: /', ...(site ? ['', `Sitemap: ${site}/sitemap.xml`] : []), ''].join('\n')
+  ['User-agent: *', ...pagesOf(site).flatMap((paths) => LANGS.map((l) => `Allow: ${paths[l]}$`)), 'Allow: /landing/', 'Allow: /docs$', 'Allow: /docs/', 'Allow: /llms.txt$', 'Disallow: /', ...(site ? ['', `Sitemap: ${site}/sitemap.xml`, `Sitemap: ${site}/docs/sitemap-index.xml`] : []), ''].join('\n')
 
 /** Each language's page, and in each the other: search engines ask for the pair both ways. */
 export const sitemap = (site: string) => {
