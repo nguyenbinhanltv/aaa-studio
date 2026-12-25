@@ -18,4 +18,4 @@ export const encoding = (width: number, height: number, bitrate: number): VideoE
 });
 
 /** This browser has an encoder for it. */
-export const canFilm = async () => typeof VideoEncoder === "function" && !!(await VideoEncoder.isConfigSupported(encoding(1920, 1080, 10e6)).catch(() => null))?.supported;
+export const canFilm = async () => typeof VideoEncoder === "function" && !!(await VideoEncoder.isConfigSupported(encoding(1920, 1080, 16e6)).catch(() => null))?.supported;

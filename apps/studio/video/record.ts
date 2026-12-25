@@ -24,15 +24,10 @@ export type SizeId = keyof typeof SIZES;
 export type Quality = "full" | "phone";
 
 /** Bits a second the encoder may spend; where little changes it leaves a part. Upright less than its size says: the stage is
- *  wide, so most of the picture is floor. */
-const RATES: Record<Quality, Record<SizeId, number>> = {
-  full: { "1920x1080": 10e6, "1280x720": 5e6, "1080x1920": 7e6 },
-  phone: { "1920x1080": 5e6, "1280x720": 2.2e6, "1080x1920": 4e6 },
-};
-/** A film for a phone stays under this (bytes), however long it is. */
+ *  wide, so most of the picture is floor. Below half of it a glow on dark ground comes in blocks. */
+const RATES: Record<SizeId, number> = { "1920x1080": 16e6, "1280x720": 8e6, "1080x1920": 11e6 };
+/** A film for a phone has that half, and stays under this (bytes) however long it is. */
 const PHONE = 28e6;
-const bitrate = (size: SizeId, quality: Quality, seconds: number) =>
-  Math.round(Math.min(RATES[quality][size], quality === "phone" ? (PHONE * 8) / seconds : Infinity));
 
 export interface Film {
   /** The first and the last frame of the clip, in its own rate. */
@@ -60,15 +55,17 @@ export interface FilmHost {
 export const lastFrame = (c: Clip) => Math.round(c.dur * fpsOf(c));
 /** The film's frames, from the clip's frame `from` to `to`, both in it. */
 export const framesOf = (c: Clip, from: number, to: number) => Math.round(((to - from) * RATE) / fpsOf(c)) + 1;
+/** The bits a second of this film. */
+const bitrate = (c: Clip, { from, to, size, quality }: Film) => (quality === "full" ? RATES[size] : Math.min(RATES[size] / 2, (PHONE * 8 * RATE) / framesOf(c, from, to)));
 
 /** The clip runs up to half a second before its first frame in the film, so that hair and cloth hang as they do there. */
 const RUN_UP = RATE / 2;
 /** Frames the encoder may have waiting: more would only hold memory. */
 const WAITING = 6;
 
-/** Take frames of the film, from its frame `first` to `last` in each piece, one after another; null when it was stopped. The
- *  stage is as it was once this is done, whatever ended it. */
-async function shoot(o: FilmHost, clip: Clip, film: Film, pieces: [first: number, last: number][], signal: AbortSignal, runUp: number, taken = () => {}): Promise<Coded | null> {
+/** Take frames of the film, from its frame `first` to `last` in each piece, one after another, at `rate` bits a second; null
+ *  when it was stopped. The stage is as it was once this is done, whatever ended it. */
+async function shoot(o: FilmHost, clip: Clip, film: Film, rate: number, pieces: [first: number, last: number][], signal: AbortSignal, runUp: number, taken = () => {}): Promise<Coded | null> {
   const { host, replay, cam, tl, playback, moves } = o,
     size = SIZES[film.size];
   await o.settled();
@@ -108,7 +105,7 @@ async function shoot(o: FilmHost, clip: Clip, film: Film, pieces: [first: number
   const show = hideLines(host.scene);
   o.hush(true);
   try {
-    encoder.configure(encoding(size.width, size.height, bitrate(film.size, film.quality, framesOf(clip, film.from, film.to) / RATE)));
+    encoder.configure(encoding(size.width, size.height, Math.round(rate)));
     await replay.film(size, async (step) => {
       const start = film.from / fpsOf(clip),
         // Never the very end, where a clip starts again.
@@ -149,34 +146,39 @@ async function shoot(o: FilmHost, clip: Clip, film: Film, pieces: [first: number
 /** The film, or null when the task was stopped. */
 export async function record(o: FilmHost, clip: Clip, film: Film, task: Task): Promise<Blob | null> {
   const { width, height } = SIZES[film.size],
-    coded = await shoot(o, clip, film, [[0, framesOf(clip, film.from, film.to) - 1]], task.signal, RUN_UP, task.step);
+    coded = await shoot(o, clip, film, bitrate(clip, film), [[0, framesOf(clip, film.from, film.to) - 1]], task.signal, RUN_UP, task.step);
   return coded && new Blob(mp4(coded, width, height), { type: "video/mp4" });
 }
 
-/** The frames of one piece that the size is told from. */
-const PIECE = 15;
-/** How large the film will be (bytes), told from three short pieces of it, half a second of the stage in all: somebody who
- *  stands and listens takes half of what a move does whose effects fill the picture, and a plain model a tenth. Null when it
- *  was stopped. */
+/** The size is told from so many pieces of the film, each of so many frames. */
+const PIECES = 7,
+  PIECE = 8;
+const TOLD_FROM = PIECES * PIECE;
+/** With so much more to spend than the film: its pieces begin with a frame that stands alone, which the film has once a second. */
+const ROOM = 1.25;
+/** How large the film will be (bytes), told from short pieces spread over it, a second of the stage in all: somebody who
+ *  stands and listens takes half of what a move does whose effects fill the picture, and a plain model a tenth; and a clip
+ *  that holds still for a while takes next to nothing there. Null when it was stopped. */
 export async function measure(o: FilmHost, clip: Clip, film: Film, signal: AbortSignal): Promise<number | null> {
   const n = framesOf(clip, film.from, film.to),
-    short = n <= 3 * PIECE,
-    firsts = short ? [0] : [1 / 6, 1 / 2, 5 / 6].map((part) => Math.round((n - PIECE) * part));
-  const coded = await shoot(o, clip, film, firsts.map((k) => [k, short ? n - 1 : k + PIECE - 1]), signal, 0);
+    rate = bitrate(clip, film),
+    short = n <= TOLD_FROM,
+    firsts = short ? [0] : Array.from({ length: PIECES }, (_, i) => Math.round(((n - PIECE) * (i + 0.5)) / PIECES));
+  const coded = await shoot(o, clip, film, short ? rate : rate * ROOM, firsts.map((k) => [k, short ? n - 1 : k + PIECE - 1]), signal, 0);
   if (!coded) return null;
   const sizes = coded.frames.map((f) => f.bytes.length),
     sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
   if (short) return sum(sizes);
-  // Of a piece its first frame, which stands alone, and the later half of the others, where the encoder has found its measure.
-  const alone = sum(sizes.filter((_, i) => i % PIECE === 0)) / 3,
-    others = sizes.filter((_, i) => i % PIECE >= PIECE / 2),
+  // Of a piece its first frame, which stands alone, and those after the third, where the encoder has found its measure.
+  const alone = sum(sizes.filter((_, i) => i % PIECE === 0)) / PIECES,
+    others = sizes.filter((_, i) => i % PIECE >= 3),
     seconds = Math.ceil(n / RATE);
-  // A little more than that, as each piece begins coarser than the film goes on; never more than the encoder may spend.
-  return Math.min(1.08 * (alone * seconds + (sum(others) / others.length) * (n - seconds)), (bitrate(film.size, film.quality, n / RATE) * n) / RATE / 8);
+  // Never more than the encoder may spend.
+  return Math.min(alone * seconds + (sum(others) / others.length) * (n - seconds), (rate * n) / RATE / 8);
 }
 
-/** Leave the Studio's own lines out of every frame drawn from now on (skeleton, sockets, gaze, bone paths, foot marks), until
- *  what this gives back is called. A look of the model itself, Wireframe or Weights, is the view the user has. */
+/** Leave the Studio's own lines out of every frame drawn from now on (skeleton, sockets, gaze, bone paths, foot marks, joint
+ *  points), until what this gives back is called. A look of the model itself, Wireframe or Weights, is the view the user has. */
 function hideLines(scene: T.Scene) {
   const lines: T.Object3D[] = [];
   scene.traverse((o) => void (isStudio(o) && !(o as T.Mesh).isMesh && lines.push(o)));

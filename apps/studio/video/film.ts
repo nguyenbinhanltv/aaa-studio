@@ -89,7 +89,7 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "s
     if (!part.hidden) (from.value = String(a)), (to.value = String(b));
     const s = seconds(n);
     about.textContent = t("{s} s", { s });
-    // The stage tells the size, half a second after the choice. Only the last choice counts, one after another.
+    // The stage tells the size, about a second after the choice. Only the last choice counts, one after another.
     sizing.abort();
     const { signal } = (sizing = new AbortController());
     sized = sized.then(async () => {
