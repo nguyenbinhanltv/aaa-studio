@@ -264,6 +264,8 @@ try {
     await page.waitForFunction(() => window.__studio.commands.list().find((c) => c.id === 'video.open').enabled)
     // A move the fight plays, held on a frame, would go on with the film.
     await run(page, 'item.choose', 'tacet')
+    // It is on stage once the page has loaded the fight, and only then has this move: asked for earlier, nothing plays.
+    await page.waitForFunction(() => window.__studio.snapshot().item === 'tacet')
     await run(page, 'ws.show', 'vfx')
     await run(page, 'fx.play', 'parry')
     // It plays once the fight is loaded.
