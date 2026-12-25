@@ -17,19 +17,18 @@ export type Audition = {
 
 export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Audition) {
   const buffers = new Map<string, AudioBuffer>();
-  let started = false;
+  let rendered: Promise<void> | undefined;
   let last = -1;
   const active = new Map<string, { handle: AudioVoiceHandle; start: number; end: number; stretch: boolean }>();
   let lastRate = 1;
   let line: AudioBuffer | undefined;
-  let loadingLine = false;
+  let loadingLine: Promise<void> | undefined;
   let speech: { handle: AudioVoiceHandle; origin: number } | undefined;
   let resumeAt: number | undefined;
   let spoken = false;
 
-  async function loadLine() {
-    if (line || loadingLine) return;
-    loadingLine = true;
+  const loadLine = () => (loadingLine ??= fetchLine());
+  async function fetchLine() {
     try {
       const response = await fetch(new URL("./sora-freeze.wav", import.meta.url));
       if (!response.ok) throw new Error("HTTP " + response.status);
@@ -37,8 +36,7 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Audit
     } catch (error) {
       // A missing take must never block the animation or the procedural cues.
       console.warn("HIYUKI: Sora dialogue unavailable", error);
-    } finally {
-      loadingLine = false;
+      loadingLine = undefined;
     }
   }
 
@@ -58,15 +56,15 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Audit
     last = -1;
   }
   /** Stream PCM in cue order. Keep playback independent of worker availability. */
-  async function preload() {
-    if (started) return;
-    started = true;
+  const preload = () => (rendered ??= new Promise((all) => void stream(all)));
+  async function stream(all: () => void) {
     const bank = await load();
     function cache(id: string, pcm: Pcm) {
       const b = new AudioBuffer({ numberOfChannels: 2, length: pcm.l.length, sampleRate: pcm.sr });
       b.copyToChannel(pcm.l as Float32Array<ArrayBuffer>, 0);
       b.copyToChannel(pcm.r as Float32Array<ArrayBuffer>, 1);
       buffers.set(id, b);
+      if (buffers.size === CUES.length) all();
     }
     let k = 0;
     const fallback = () => {
@@ -139,9 +137,7 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Audit
   }
   function prepare() {
     combatAudio.unlock();
-    void audition?.load();
-    void loadLine();
-    preload();
+    combatAudio.loading(Promise.all([audition?.load(), loadLine(), preload()]));
   }
   // Combat swings use the single katana sample. Reserve the longer Samurai
   // draw for unsheathing, even in the default local audition.

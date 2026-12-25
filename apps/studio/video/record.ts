@@ -2,9 +2,11 @@
 // drawn frame each (replay.ts film()), and every frame goes to the encoder before the next step: none is lost however slow
 // the computer is, and what moves by the frame (hair, cloth, sparks) moves as it does when the clip plays. The film shows
 // the stage alone, at the clips' real speed, in the view the user has now or once round from there, on the ground of the stage
-// or on none. Whatever ends it, the stage is as it was.
+// or on none. With sound, the clips play once more before that, at their own speed (sound.ts). Whatever ends it, the stage is
+// as it was.
 import * as T from "three";
 import type { ShellHost } from "../project/host";
+import type { Listening } from "../../../packages/project-api/audio";
 import { groundsIn } from "../../../packages/project-api/environment";
 import { isStudio } from "../characters/model";
 import { SaidError, t } from "../lang";
@@ -12,10 +14,12 @@ import type { Moves } from "../mount/moves";
 import type { Camera, Replay, Timeline } from "../mount/parts";
 import { renderHooks } from "../renderhooks";
 import type { subjects } from "../subject";
-import { fpsOf, type Clip } from "../timeline";
+import type { Clip } from "../timeline";
 import type { Task } from "../ui/tasks";
-import { encoding, RATE } from "./codec";
+import { encoding, RATE, SOUND } from "./codec";
 import { mp4, type Coded } from "./mp4";
+import { encodeSound, hear } from "./sound";
+import { framesOf, lengthOf, shownIn, type Reel } from "./takes";
 
 export const SIZES = {
   "1920x1080": { width: 1920, height: 1080 },
@@ -34,24 +38,16 @@ const RATES: Record<SizeId, number> = { "1920x1080": 16e6, "1280x720": 8e6, "108
 /** A film for a phone has that half, and stays under this (bytes) however long it is. */
 const PHONE = 28e6;
 
-/** A clip from its frame `from` to `to`, both in it, in its own rate. */
-export interface Take {
-  clip: Clip;
-  from: number;
-  to: number;
-}
-export interface Film {
-  /** One after another; in a turn, again and again until it is round. */
-  takes: Take[];
+export interface Film extends Reel {
   size: SizeId;
   quality: Quality;
   ground: Ground;
-  /** The camera goes once round the character in so many seconds: the film's length. */
-  turn?: number;
+  /** What the project sounds like meanwhile. */
+  sound: boolean;
 }
 export interface FilmHost {
   host: Pick<ShellHost, "scene" | "canvas">;
-  replay: Pick<Replay, "film">;
+  replay: Pick<Replay, "film" | "heard">;
   cam: Pick<Camera, "state" | "restore" | "cut">;
   tl: Pick<Timeline, "current" | "at" | "pick" | "stop" | "stopped">;
   /** What plays under the bar (mount/playback.ts): the film moves it and the bar's own settings stay as they are. */
@@ -62,38 +58,57 @@ export interface FilmHost {
   moves: Pick<Moves, "looped" | "loop">;
   /** Nothing of the project sounds. */
   hush(on: boolean): void;
+  /** Its sounds for the film, of a project that has any. */
+  listen?(): Promise<Listening>;
 }
 
-/** The last frame a clip has. */
-export const lastFrame = (c: Clip) => Math.round(c.dur * fpsOf(c));
-const lengthOf = ({ clip, from, to }: Take) => Math.round(((to - from) * RATE) / fpsOf(clip)) + 1;
-/** The film's frames. */
-export const framesOf = ({ takes, turn }: Pick<Film, "takes" | "turn">) => (turn ? turn * RATE : takes.reduce((n, take) => n + lengthOf(take), 0));
 /** The bits a second of this film. */
 const bitrate = (film: Film) => (film.quality === "full" ? RATES[film.size] : Math.min(RATES[film.size] / 2, (PHONE * 8 * RATE) / framesOf(film)));
-/** What the film shows in its frame `k`: the clip, the second in it, and whether the clip begins there. */
-function shownIn({ takes }: Film) {
-  const lengths = takes.map(lengthOf),
-    all = lengths.reduce((a, b) => a + b);
-  return (k: number) => {
-    let own = k % all,
-      i = 0;
-    while (own >= lengths[i]) own -= lengths[i++];
-    const { clip, from } = takes[i];
-    // Never the very end, where a clip starts again.
-    return { clip, t: Math.min(from / fpsOf(clip) + own / RATE, clip.dur - 1e-3), begins: own === 0 };
-  };
-}
-
 /** The first clip runs up to half a second before its first frame in the film, so that hair and cloth hang as they do there. */
 const RUN_UP = RATE / 2;
 /** Frames the encoder may have waiting: more would only hold memory. */
 const WAITING = 6;
 
+/** Lends the stage to a film: `run` puts clips on it with `begin`, a clip from a second of it, and the stage is as it was once
+ *  this is done, whatever ended it. */
+async function lent<R>(o: FilmHost, run: (begin: (clip: Clip, second: number) => Promise<void>, view: ReturnType<Camera["state"]>) => Promise<R>): Promise<R> {
+  const { cam, tl, playback, moves } = o,
+    before = { clip: tl.current!.name, stopped: tl.stopped, t: tl.at().t ?? 0, rate: playback.rate(), view: cam.state(), looped: moves.looped };
+  let on = before.clip;
+  o.hush(true);
+  try {
+    return await run(async (clip, second) => {
+      if (on !== clip.name) {
+        if (!tl.pick(clip.name)) throw new SaidError(t("{name} is not on the list any more, so the film was not made.", { name: clip.name }));
+        on = clip.name;
+        await o.settled();
+        cam.cut();
+      }
+      playback.play(clip.name);
+      playback.rate(1);
+      playback.seek(second);
+    }, before.view);
+  } finally {
+    // Not when somebody else changed the clip meanwhile: the stage is theirs.
+    if (tl.current?.name === on) {
+      if (on !== before.clip) {
+        tl.pick(before.clip);
+        if (before.stopped) tl.stop(true);
+      }
+      playback.seek(before.t);
+      playback.rate(before.rate);
+      if (before.looped) moves.loop(before.looped);
+    }
+    cam.restore(before.view);
+    cam.cut();
+    o.hush(false);
+  }
+}
+
 /** Take frames of the film, from its frame `first` to `last` in each piece, one after another, at `rate` bits a second; null
  *  when it was stopped. The stage is as it was once this is done, whatever ended it. */
 async function shoot(o: FilmHost, film: Film, rate: number, pieces: [first: number, last: number][], { signal, step: taken }: Task, runUp: number): Promise<Coded | null> {
-  const { host, replay, cam, tl, playback, moves } = o,
+  const { host, replay, cam, tl } = o,
     size = SIZES[film.size],
     shown = shownIn(film),
     frames = framesOf(film);
@@ -130,25 +145,10 @@ async function shoot(o: FilmHost, film: Film, rate: number, pieces: [first: numb
     if (fault) throw fault;
     taken();
   }
-  const before = { clip: tl.current!.name, stopped: tl.stopped, t: tl.at().t ?? 0, rate: playback.rate(), view: cam.state(), looped: moves.looped };
-  let on = before.clip;
-  /** A clip begins at this second of it, or begins again. */
-  async function begin(clip: Clip, second: number) {
-    if (on !== clip.name) {
-      if (!tl.pick(clip.name)) throw new SaidError(t("{name} is not on the list any more, so the film was not made.", { name: clip.name }));
-      on = clip.name;
-      await o.settled();
-      cam.cut();
-    }
-    playback.play(clip.name);
-    playback.rate(1);
-    playback.seek(second);
-  }
   const undress = dress(host.scene, film.ground);
-  o.hush(true);
   try {
     encoder.configure(encoding(size.width, size.height, Math.round(rate)));
-    await replay.film(size, async (step) => {
+    await lent(o, (begin, view) => replay.film(size, async (step) => {
       for (const [first, last] of pieces) {
         const start = shown(first),
           from = first - Math.min(runUp, Math.floor(start.t * RATE + 1e-6));
@@ -161,7 +161,7 @@ async function shoot(o: FilmHost, film: Film, rate: number, pieces: [first: numb
             again = k > first && now.begins;
           if (again) await begin(now.clip, now.t);
           if (film.turn) {
-            cam.restore({ ...before.view, yaw: before.view.yaw + (2 * Math.PI * k) / frames });
+            cam.restore({ ...view, yaw: view.yaw + (2 * Math.PI * k) / frames });
             cam.cut();
           }
           await step(again ? 0 : now.t - was);
@@ -174,32 +174,38 @@ async function shoot(o: FilmHost, film: Film, rate: number, pieces: [first: numb
       // The stage waits on its last frame until the encoder is through.
       if (!signal.aborted) await encoder.flush();
       if (fault) throw fault;
-    });
+    }));
     return signal.aborted ? null : coded;
   } finally {
     if (encoder.state !== "closed") encoder.close();
     undress();
-    // Not when somebody else changed the clip meanwhile: the stage is theirs.
-    if (tl.current?.name === on) {
-      if (on !== before.clip) {
-        tl.pick(before.clip);
-        if (before.stopped) tl.stop(true);
-      }
-      playback.seek(before.t);
-      playback.rate(before.rate);
-      if (before.looped) moves.loop(before.looped);
-    }
-    cam.restore(before.view);
-    cam.cut();
-    o.hush(false);
   }
 }
 
-/** The film, or null when the task was stopped. */
-export async function record(o: FilmHost, film: Film, task: Task): Promise<Blob | null> {
+/** Steps of the task that takes the film: its frames, and before them those of each clip for its sound. */
+export const stepsOf = (film: Film) => framesOf(film) + (film.sound ? film.takes.reduce((n, take) => n + lengthOf(take), 0) : 0);
+
+/** What the film sounds like, null when the task was stopped. */
+async function heard(o: FilmHost, film: Film, task: Task) {
+  await o.settled();
+  const takes = await lent(o, (begin) => o.replay.heard(async () => {
+    const listening = await o.listen!();
+    try {
+      return await hear({ scene: o.host.scene, tl: o.tl, begin }, listening, film.takes, task);
+    } finally {
+      listening.end();
+    }
+  }));
+  return takes && encodeSound(film, takes);
+}
+
+/** The film and whether anything sounds in it, or null when the task was stopped. */
+export async function record(o: FilmHost, film: Film, task: Task): Promise<{ file: Blob; sounds: boolean } | null> {
   const { width, height } = SIZES[film.size],
-    coded = await shoot(o, film, bitrate(film), [[0, framesOf(film) - 1]], task, RUN_UP);
-  return coded && new Blob(mp4(coded, width, height), { type: "video/mp4" });
+    sound = film.sound ? await heard(o, film, task) : undefined;
+  if (sound === null) return null;
+  const coded = await shoot(o, film, bitrate(film), [[0, framesOf(film) - 1]], task, RUN_UP);
+  return coded && { file: new Blob(mp4(coded, width, height, sound), { type: "video/mp4" }), sounds: !!sound };
 }
 
 /** The size is told from so many pieces of the film, each of so many frames. */
@@ -208,6 +214,8 @@ const PIECES = 7,
 export const TOLD_FROM = PIECES * PIECE;
 /** With so much more to spend than the film: its pieces begin with a frame that stands alone, which the film has once a second. */
 const ROOM = 1.25;
+/** How large the film's sound will be (bytes). */
+const soundSize = (film: Film) => (film.sound ? ((SOUND.bitrate / 8) * framesOf(film)) / RATE : 0);
 /** How large the film will be (bytes), told from short pieces spread over it, a second of the stage in all: somebody who
  *  stands and listens takes half of what a move does whose effects fill the picture, and a plain model a tenth; and a clip
  *  that holds still for a while takes next to nothing there. Null when it was stopped. */
@@ -220,13 +228,13 @@ export async function measure(o: FilmHost, film: Film, task: Task): Promise<numb
   if (!coded) return null;
   const sizes = coded.frames.map((f) => f.bytes.length),
     sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-  if (short) return sum(sizes);
+  if (short) return sum(sizes) + soundSize(film);
   // Of a piece its first frame, which stands alone, and those after the third, where the encoder has found its measure.
   const alone = sum(sizes.filter((_, i) => i % PIECE === 0)) / PIECES,
     others = sizes.filter((_, i) => i % PIECE >= 3),
     seconds = Math.ceil(n / RATE);
   // Never more than the encoder may spend.
-  return Math.min(alone * seconds + (sum(others) / others.length) * (n - seconds), (rate * n) / RATE / 8);
+  return Math.min(alone * seconds + (sum(others) / others.length) * (n - seconds), (rate * n) / RATE / 8) + soundSize(film);
 }
 
 /** Leave the Studio's own lines out of every frame drawn from now on (skeleton, sockets, gaze, bone paths, foot marks, joint

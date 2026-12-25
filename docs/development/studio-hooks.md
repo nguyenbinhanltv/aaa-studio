@@ -173,7 +173,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |
 | `perf-now`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the strip of numbers over the stage and its row. |
 | `measure-overlay` | The canvas Đo trên màn draws on. |
-| `film-clips`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
+| `film-clips`, `film-sound`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; **With the clip's sound**; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
 | `ref-kept`, `ref-keep`, `ref-agents` | Tham khảo: the box of what is kept with the clip; its two switches, **Giữ cùng clip này** and **Cho agent xem**. |
 | `clip-filmed` | The camera in the clip list on a clip that has a reference video. |

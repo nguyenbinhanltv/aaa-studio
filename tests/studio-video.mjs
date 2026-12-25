@@ -20,7 +20,12 @@
 //   round  once round the character on black: as long as was asked, its end goes on into its first picture, seen from behind
 //          half way, and nothing of the stage or of a move's own floor and sky behind it; several clips on green, a group by
 //          one box: each clip whole, one after another, the bar back on the clip it was on; without a clip Record is off
-//   node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long]
+//   sound  with the project muted: the film has AAC beside the picture, as long as it; every sound lies within a frame of its
+//          place on the clip, of one clip, of two one after another and in a turn; the speakers get nothing, and the mute
+//          button and what is stored stay; Stop and a covered page leave all as before; a clip that is silent
+//          gives a film without the track and says so; unmuted, the stage sounds again; off with its reason in a browser
+//          without the encoder
+//   node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long|sound]
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -30,7 +35,7 @@ import { join } from 'node:path'
 import { temporary } from './lib/tmp.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long]', true)
+const outDir = buildDir('node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long|sound]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const say = (...a) => console.log('[studio-video]', ...a)
@@ -98,7 +103,7 @@ async function same(page, before, when) {
   assert.deepEqual(await state(page), before, when)
 }
 /** Open the window, choose, and press Record. */
-async function start(page, { range, clips, camera, ground, size, quality }) {
+async function start(page, { range, clips, camera, ground, size, quality, heard = false }) {
   await page.locator('#studio [data-ui="camera"] [data-cmd="video.open"]').click()
   await box(page).waitFor()
   if (range) {
@@ -113,6 +118,8 @@ async function start(page, { range, clips, camera, ground, size, quality }) {
   if (ground) await box(page).getByLabel('Background', { exact: true }).selectOption(ground)
   if (size) await box(page).getByLabel('Size').selectOption(size)
   if (quality) await box(page).getByLabel('Quality').selectOption(quality)
+  const own = box(page).getByRole('checkbox', { name: "With the clip's sound" })
+  if ((await own.count()) && ((await own.getAttribute('aria-checked')) === 'true') !== heard) await own.click()
   // The stage tells the size from a few pieces of the clip, and goes back each time.
   const line = box(page).locator('[data-hook="film-estimate"]')
   await line.filter({ hasText: / MB$/ }).waitFor({ timeout: 20000 })
@@ -123,7 +130,9 @@ async function start(page, { range, clips, camera, ground, size, quality }) {
 }
 async function film(page, o) {
   const said = await start(page, o)
-  await button(page, 'Save').waitFor({ timeout: 90000 })
+  // The film, or the choices again with what went wrong.
+  await page.waitForFunction(() => ['video.save', 'video.record'].some((cmd) => document.querySelector(`[data-dialog="film"] [data-cmd="${cmd}"]`)?.checkVisibility()), null, { timeout: 90000 })
+  assert(await button(page, 'Save').isVisible(), 'no film: ' + (await page.locator('[data-hook="toast"]').allTextContents()).join(' / '))
   const bytes = Buffer.from(await box(page).locator('video').evaluate(async (v) => {
     const b = new Uint8Array(await (await fetch(v.src)).arrayBuffer())
     let s = ''
@@ -135,53 +144,63 @@ async function film(page, o) {
 
 /** The boxes of the file: the frames with where they lie and how long they show, and what the picture is. */
 function read(file) {
-  const all = {}, order = []
+  const all = {}, order = [], tracks = []
   const INSIDE = ['moov', 'trak', 'mdia', 'minf', 'stbl', 'dinf']
   const walk = (from, to, top) => {
     for (let at = from; at < to; ) {
       const size = file.readUInt32BE(at), type = file.toString('latin1', at + 4, at + 8)
       assert(size >= 8 && at + size <= to, `the box ${type} ends outside the one around it`)
       if (top) order.push(type)
-      all[type] = file.subarray(at + 8, at + size)
+      if (type === 'trak') tracks.push({})
+      const of = tracks.at(-1) ?? all
+      of[type] = file.subarray(at + 8, at + size)
       if (INSIDE.includes(type)) walk(at + 8, at + size)
       at += size
     }
   }
   walk(0, file.length, true)
-  const table = (type, width, head = 8) => {
-    const b = all[type], n = b.readUInt32BE(head - 4)
+  const table = (of, type, width, head = 8) => {
+    const b = of[type], n = b.readUInt32BE(head - 4)
     return Array.from({ length: n }, (_, i) => Array.from({ length: width }, (_, k) => b.readUInt32BE(head + (i * width + k) * 4)))
   }
-  const sizes = table('stsz', 1, 12).flat(), chunks = table('stco', 1).flat(), runs = table('stsc', 3)
-  const times = table('stts', 2), keys = new Set(table('stss', 1).flat())
-  const frames = []
-  chunks.forEach((from, c) => {
-    const held = runs.findLast(([first]) => first <= c + 1)[1]
-    for (let k = 0, at = from; k < held; k++) { const size = sizes[frames.length]; frames.push({ at, size, key: keys.has(frames.length + 1) }); at += size }
+  const [picture, heard] = tracks.map((of) => {
+    const sizes = table(of, 'stsz', 1, 12).flat(), chunks = table(of, 'stco', 1).flat(), runs = table(of, 'stsc', 3)
+    const keys = of.stss && new Set(table(of, 'stss', 1).flat()), frames = []
+    chunks.forEach((from, c) => {
+      const held = runs.findLast(([first]) => first <= c + 1)[1]
+      for (let k = 0, at = from; k < held; k++) { const size = sizes[frames.length]; frames.push({ at, size, key: !keys || keys.has(frames.length + 1) }); at += size }
+    })
+    const times = table(of, 'stts', 2)
+    return { of, frames, times, scale: of.mdhd.readUInt32BE(12), long: of.mdhd.readUInt32BE(16), lasts: times.reduce((n, [many, long]) => n + many * long, 0) }
   })
+  const { frames, times, scale } = picture
   // The picture's own boxes come after the 78 bytes of avc1, itself after 8 of stsd.
-  const avc1 = all.stsd.subarray(16), width = avc1.readUInt16BE(24), height = avc1.readUInt16BE(26)
+  const avc1 = picture.of.stsd.subarray(16), width = avc1.readUInt16BE(24), height = avc1.readUInt16BE(26)
   const own = {}
   for (let at = 78; at < avc1.length; at += avc1.readUInt32BE(at)) own[avc1.toString('latin1', at + 4, at + 8)] = avc1.subarray(at + 8, at + avc1.readUInt32BE(at))
-  const scale = all.mdhd.readUInt32BE(12)
-  return { order, frames, width, height, times, scale, avcC: own.avcC, colour: { kind: own.colr.toString('latin1', 0, 4), primaries: own.colr.readUInt16BE(4), matrix: own.colr.readUInt16BE(8), full: own.colr[10] >> 7 }, seconds: all.mvhd.readUInt32BE(16) / all.mvhd.readUInt32BE(12) }
+  return { order, frames, heard, width, height, times, scale, avcC: own.avcC, colour: { kind: own.colr.toString('latin1', 0, 4), primaries: own.colr.readUInt16BE(4), matrix: own.colr.readUInt16BE(8), full: own.colr[10] >> 7 }, seconds: all.mvhd.readUInt32BE(16) / all.mvhd.readUInt32BE(12) }
 }
 /** What must hold of every film: `n` frames of w x h, evenly 60 a second, each inside the file. */
-function sound(file, n, [w, h]) {
+function whole(file, n, [w, h], heard = false) {
   const v = read(file)
+  assert.equal(!!v.heard, heard, 'a track of sound')
   assert.deepEqual(v.order, ['ftyp', 'moov', 'mdat'], 'the index is not before the frames')
   assert.deepEqual([v.width, v.height, v.frames.length], [w, h, n], 'size and frames')
   assert.deepEqual(v.times, [[n, v.scale / 60]], 'the frames are not an even sixtieth of a second long')
   assert.equal(v.seconds, n / 60, 'the length of the film')
   assert.deepEqual(v.colour, { kind: 'nclx', primaries: 1, matrix: 1, full: 0 }, 'not the limited range of BT.709')
-  assert.equal(v.frames.at(-1).at + v.frames.at(-1).size, file.length, 'the last frame does not end the file')
-  assert(v.frames.every((f, i) => !i || f.at === v.frames[i - 1].at + v.frames[i - 1].size), 'a gap between two frames')
+  const inOrder = [...v.frames, ...(v.heard?.frames ?? [])].sort((a, b) => a.at - b.at)
+  assert.equal(inOrder.at(-1).at + inOrder.at(-1).size, file.length, 'the last frame does not end the file')
+  assert(inOrder.every((f, i) => !i || f.at === inOrder[i - 1].at + inOrder[i - 1].size), 'a gap between two frames')
+  if (v.heard) assert.deepEqual([v.heard.scale, v.heard.long, v.heard.lasts], [48000, n * 800, n * 800], 'the sound is not as long as the film')
   assert(v.frames.every((f, i) => f.key === (i % 60 === 0)), 'not one frame a second that can be read alone')
   const probe = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-show_entries', 'stream=codec_name,pix_fmt,color_range,color_space,color_primaries,avg_frame_rate,nb_read_frames,width,height,has_b_frames', '-of', 'json', '-'], { input: file })
   if (probe.error) say('no ffprobe here: read by the test alone')
   else {
     assert.equal(probe.stderr.toString(), '', 'ffprobe complains')
-    assert.deepEqual(JSON.parse(probe.stdout).streams, [{ codec_name: 'h264', width: w, height: h, has_b_frames: 0, pix_fmt: 'yuv420p', color_range: 'tv', color_space: 'bt709', color_primaries: 'bt709', avg_frame_rate: '60/1', nb_read_frames: String(n) }])
+    const [picture, ...more] = JSON.parse(probe.stdout).streams
+    assert.deepEqual(more.map((x) => [x.codec_name, x.nb_read_frames]), heard ? [['aac', String(v.heard.frames.length)]] : [])
+    assert.deepEqual([picture], [{ codec_name: 'h264', width: w, height: h, has_b_frames: 0, pix_fmt: 'yuv420p', color_range: 'tv', color_space: 'bt709', color_primaries: 'bt709', avg_frame_rate: '60/1', nb_read_frames: String(n) }])
   }
   return v
 }
@@ -284,7 +303,7 @@ try {
     // The film first: what fixed steps give is asked for after it, so nothing of it can help.
     const { bytes, said, facts } = await film(page, { range: [FROM, FROM + N - 1], size: '1280x720', quality: 'full' })
     assert(asked.some((p) => /\/film-[^/]+\.js$/.test(p)))
-    const v = sound(bytes, N, [1280, 720]), mb = bytes.length / 1e6
+    const v = whole(bytes, N, [1280, 720]), mb = bytes.length / 1e6
     assert.equal(said.seconds, 1)
     assert(Math.abs(said.mb - mb) <= mb / 3, `said ${said.mb} MB, it is ${mb}`)
     assert.equal(facts, `1 s, ${+mb.toFixed(1)} MB, 1280 × 720`)
@@ -314,7 +333,7 @@ try {
     await run(page, 'anim.markers.bones', true)
     await joints.check()
     const lined = await film(page, { range: [FROM, FROM + 19], size: '1280x720', quality: 'full' })
-    const w = sound(lined.bytes, 20, [1280, 720]), pair = [{ at: 10, png: png(FROM + 10) }]
+    const w = whole(lined.bytes, 20, [1280, 720]), pair = [{ at: 10, png: png(FROM + 10) }]
     const [marked, plain] = [(await compare(page, lined.bytes, w, pair)).apart[0], (await compare(page, bytes, v, pair)).apart[0]]
     say(`pixels of another colour than the stage: ${marked} with every mark on, ${plain} without`)
     assert(marked < plain + 150, `marks of the Studio in the film: ${marked} pixels, ${plain} without them`)
@@ -328,7 +347,7 @@ try {
     await page.evaluate(() => { window.__studio.tl.setSpeed(0.5); return window.__studio.commands.run('camera.spin') })
     const playing = await state(page)
     const slow = await film(page, { range: [10, 20], size: '1280x720', quality: 'phone' })
-    sound(slow.bytes, 21, [1280, 720])
+    whole(slow.bytes, 21, [1280, 720])
     await same(page, playing, 'after a film of a clip that plays, at half speed, with the camera turning')
     await page.keyboard.press('Escape')
     const t = () => page.evaluate(() => window.__studio.now().t)
@@ -357,7 +376,7 @@ try {
     assert.deepEqual([effect?.effect, effect?.here], ['fireball', true])
     const lit = await film(page, { range: [50, 70], size: '1280x720', quality: 'full' })
     await page.keyboard.press('Escape')
-    await stage(page, lit.bytes, sound(lit.bytes, 21, [1280, 720]), 50, 'a placed effect')
+    await stage(page, lit.bytes, whole(lit.bytes, 21, [1280, 720]), 50, 'a placed effect')
 
     await page.evaluate((id) => window.__studio.choose(id), 'model:' + saved.state.models[0].id)
     await run(page, 'ws.show', 'animation')
@@ -366,7 +385,7 @@ try {
     await page.evaluate(() => window.__studio.tl.seek(0))
     const swung = await film(page, { range: [20, 30], size: '1280x720', quality: 'full' })
     await page.keyboard.press('Escape')
-    await stage(page, swung.bytes, sound(swung.bytes, 21, [1280, 720]), 40, 'hair on springs')
+    await stage(page, swung.bytes, whole(swung.bytes, 21, [1280, 720]), 40, 'hair on springs')
     assert.deepEqual(errors, [])
     await close()
   }
@@ -436,7 +455,7 @@ try {
     const before = await state(page), n = 4 * 60
     const { bytes, said } = await film(page, { range: [0, 1], camera: '4', ground: 'black', size: '1280x720', quality: 'phone' })
     assert.equal(said.seconds, 4)
-    const v = sound(bytes, n, [1280, 720])
+    const v = whole(bytes, n, [1280, 720])
     const { found: [step, seam, half], corners } = await compare(page, bytes, v, [{ at: 0, to: 1 }, { at: n - 1, to: 0 }, { at: 0, to: n / 2 }])
     say(`round: a step ${step}, from the last frame to the first ${seam}, half way ${half}`)
     assert(seam < step * 2 + 0.3 && half > step * 3, `the turn is not closed, or none: ${[step, seam, half]}`)
@@ -449,7 +468,7 @@ try {
     await pick(page, 'greet', 1)
     const held = await state(page), length = (c) => Math.round((Math.round(c.dur * c.fps) * 60) / c.fps) + 1
     const clips = await film(page, { clips: [group], camera: '', ground: 'green', size: '1280x720', quality: 'phone' })
-    const w = sound(clips.bytes, [greet, ...own].reduce((sum, c) => sum + length(c), 0), [1280, 720])
+    const w = whole(clips.bytes, [greet, ...own].reduce((sum, c) => sum + length(c), 0), [1280, 720])
     const { corners: green } = await compare(page, clips.bytes, w, [{ at: 10, to: length(greet) + 20 }])
     assert(green.every((c) => [1, 4, 7, 10].every((i) => c[i + 1] > c[i] * 2 + 20 && c[i + 1] > c[i + 2] * 1.5)), 'not green behind her: ' + JSON.stringify(green))
     await same(page, held, 'after a film of several clips')
@@ -472,7 +491,7 @@ try {
     await pick(page, 'Hiyuki_Water', 1)
     const before = await state(page), n = 18 * 60 + 1
     const { bytes, said } = await film(page, { size: '1080x1920', quality: 'phone' })
-    const v = sound(bytes, n, [1080, 1920])
+    const v = whole(bytes, n, [1080, 1920])
     // The lens of an upright picture from the first frame on, in a page whose stage is wide.
     const { found: [step] } = await compare(page, bytes, { ...v, frames: v.frames.slice(0, 2) }, [{ at: 0, to: 1 }])
     assert(step < 1, 'the first frame is seen in another way than the second: ' + step)
@@ -487,6 +506,141 @@ try {
     assert.equal(await page.evaluate(() => window.__film.urls.size), 0, 'the film is held after the window closed')
     assert.deepEqual(errors, [])
     await close()
+  }
+  if (wants('sound')) {
+    const KEY = 'vesper_audio_mix_v1', STILL = 1000 / 60 + 1 // ms: a frame, and one for the rounding
+    // Muted, as the user has it here. Every sound that starts is written down with the clip's second, and what the speakers get.
+    const ears = () => {
+      localStorage.setItem('vesper_audio_mix_v1', localStorage.getItem('vesper_audio_mix_v1') ?? JSON.stringify({ master: 0.85, sfx: 0.92, voice: 0.92, music: 0.92, muted: true }))
+      const w = (window.__heard = { starts: [], loudest: 0 }), start = AudioBufferSourceNode.prototype.start, connect = AudioNode.prototype.connect
+      AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0, ...more) {
+        const now = this.context instanceof AudioContext && window.__studio?.now?.()
+        if (now) w.starts.push({ clip: now.name, t: now.t + Math.max(0, when - this.context.currentTime), offset, rate: this.playbackRate.value, sr: this.buffer.sampleRate, pcm: this.buffer.getChannelData(0).slice(Math.floor(offset * this.buffer.sampleRate), Math.floor((offset + 0.4) * this.buffer.sampleRate)) })
+        return start.call(this, when, offset, ...more)
+      }
+      AudioNode.prototype.connect = function (to, ...more) {
+        if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) {
+          const ear = this.context.createAnalyser(), now = new Float32Array((ear.fftSize = 4096))
+          connect.call(this, ear)
+          const listen = () => { ear.getFloatTimeDomainData(now); for (const v of now) w.loudest = Math.max(w.loudest, Math.abs(v)); requestAnimationFrame(listen) }
+          listen()
+        }
+        return connect.call(this, to, ...more)
+      }
+    }
+    /** How far each sound that started lies in the film from where the clip had it (ms), and how much it is that sound: the
+     *  sound's first 0.2 s are looked for 100 ms around. `takes`: what stands from which second. */
+    const places = (page, bytes, takes) => page.evaluate(async ({ b64, takes }) => {
+      const c = new OfflineAudioContext(2, 48000, 48000), film = await c.decodeAudioData(Uint8Array.from(atob(b64), (x) => x.charCodeAt(0)).buffer)
+      const change = (z) => z.map((v, i) => v - (z[i - 1] ?? 0)), [l, r] = [0, 1].map((i) => film.getChannelData(i)), all = change(l.map((v, i) => (v + r[i]) / 2)), out = []
+      const seen = new Map()
+      // The clip begins twice: once for its sounds to be there. The last time counts.
+      for (const s of window.__heard.starts) seen.set(s.clip + Math.round(s.t * 20) + s.pcm.length + s.pcm[2000], s)
+      for (const s of seen.values()) for (const take of takes.filter((x) => x.clip === s.clip)) {
+        const o = new OfflineAudioContext(1, 9600, 48000), own = new AudioBuffer({ numberOfChannels: 1, length: s.pcm.length, sampleRate: s.sr }), node = new AudioBufferSourceNode(o, { buffer: own, playbackRate: s.rate })
+        own.copyToChannel(s.pcm, 0); node.connect(o.destination); node.start()
+        const q = change((await o.startRendering()).getChannelData(0)), at = Math.round((take.at + s.t) * 48000), best = [0, 0]
+        let mine = 0; for (const v of q) mine += v * v
+        for (let lag = -4800; lag <= 4800; lag++) {
+          if (at + lag < 0 || at + lag + q.length > all.length) continue
+          let both = 0, its = 0
+          for (let i = 0; i < q.length; i += 2) (both += q[i] * all[at + lag + i]), (its += all[at + lag + i] ** 2)
+          const like = Math.abs(both * 2) / Math.sqrt(mine * its * 2 + 1e-12)
+          if (like > best[1]) (best[0] = lag / 48), (best[1] = like)
+        }
+        out.push({ clip: s.clip, t: +s.t.toFixed(3), late: +best[0].toFixed(1), like: +best[1].toFixed(2) })
+      }
+      return out
+    }, { b64: bytes.toString('base64'), takes })
+    const reset = (page) => page.evaluate(() => Object.assign(window.__heard, { starts: [], loudest: 0 }))
+    /** The user's own setting is as it was, and the speakers had nothing. */
+    const silent = async (page, when) => assert.deepEqual(await page.evaluate((key) => [window.__heard.loudest, JSON.parse(localStorage.getItem(key)).muted, document.getElementById('mute').getAttribute('aria-pressed')], KEY), [0, true, 'true'], when)
+    const { page, errors, close } = await open('ws=animation&item=hiyuki', ears)
+    await pick(page, 'HYK_CHAIN_1', 0.5)
+    const list = await page.evaluate(() => window.__studio.tl.list().map(({ name, dur, fps = 30 }) => ({ name, n: Math.round((Math.round(dur * fps) * 60) / fps) + 1 })))
+    const length = (name) => list.find((c) => c.name === name).n
+    const right = (found, least, when) => {
+      say(`${when}: ` + found.map((x) => `${x.t} s ${x.late} ms (${x.like})`).join(', '))
+      const sure = found.filter((x) => x.like > 0.7)
+      assert(sure.length >= least, `${when}: only ${sure.length} sounds are found again`)
+      assert(sure.every((x) => Math.abs(x.late) <= STILL), `${when}: a sound more than a frame from its place`)
+    }
+    const before = await state(page)
+    await reset(page)
+    const one = await film(page, { size: '1280x720', heard: true })
+    whole(one.bytes, length('HYK_CHAIN_1'), [1280, 720], true)
+    assert.match(one.facts, /1280 × 720$/)
+    assert(Math.abs(one.said.mb - one.bytes.length / 1e6) <= one.bytes.length / 3e6, `said ${one.said.mb} MB, it is ${one.bytes.length / 1e6}`)
+    right(await places(page, one.bytes, [{ clip: 'HYK_CHAIN_1', at: 0 }]), 3, 'one clip')
+    await silent(page, 'after a film with sound')
+    await same(page, before, 'after a film with sound')
+    await page.keyboard.press('Escape')
+
+    // Stop while the sound is taken; then a page that is covered meanwhile.
+    const hearing = () => page.waitForFunction(() => { const t = window.__studio.tasks.list()[0]; return t?.done > 5 && !window.__film.made })
+    await start(page, { size: '1280x720', heard: true })
+    await hearing()
+    await button(page, 'Stop').click()
+    await button(page, 'Record').waitFor()
+    await same(page, before, 'after Stop in the sound')
+    await button(page, 'Record').click()
+    await hearing()
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')) })
+    await page.getByText('The page was covered while the sound was taken', { exact: false }).first().waitFor()
+    await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')) })
+    await button(page, 'Record').waitFor()
+    await same(page, before, 'after a covered page')
+    await silent(page, 'after Stop and a covered page')
+    await page.keyboard.press('Escape')
+
+    // Two clips, and a turn that has one again and again.
+    await reset(page)
+    const name = (clip) => page.evaluate((c) => document.querySelector(`#studio [data-clip="${c}"]`).textContent.replace(/[\d.]+ s.*$/, '').trim(), clip)
+    const two = await film(page, { clips: [await name('HYK_CHAIN_3')], size: '1280x720', heard: true })
+    whole(two.bytes, length('HYK_CHAIN_1') + length('HYK_CHAIN_3'), [1280, 720], true)
+    right(await places(page, two.bytes, [{ clip: 'HYK_CHAIN_1', at: 0 }, { clip: 'HYK_CHAIN_3', at: length('HYK_CHAIN_1') / 60 }]), 4, 'two clips')
+    await page.keyboard.press('Escape')
+    await pick(page, 'HYK_CHAIN_3', 0.5)
+    await reset(page)
+    const n = length('HYK_CHAIN_3') / 60, round = await film(page, { camera: '4', size: '1280x720', heard: true })
+    whole(round.bytes, 240, [1280, 720], true)
+    right(await places(page, round.bytes, [0, 1, 2].map((k) => ({ clip: 'HYK_CHAIN_3', at: k * n }))), 3, 'a turn')
+    await page.keyboard.press('Escape')
+
+    // A move that sounds from one file, which an element plays on the stage.
+    await pick(page, 'Hiyuki_Moon', 0.5)
+    await reset(page)
+    const own = await film(page, { range: [0, 89], camera: '', size: '1280x720', heard: true })
+    whole(own.bytes, 90, [1280, 720], true)
+    right(await places(page, own.bytes, [{ clip: 'Hiyuki_Moon', at: 0 }]), 1, 'a move with its own track')
+    await page.keyboard.press('Escape')
+
+    // A clip that says nothing.
+    await pick(page, 'evade_side', 0.2)
+    const still = await film(page, { camera: '', size: '1280x720', heard: true })
+    whole(still.bytes, length('evade_side'), [1280, 720])
+    assert.match(still.facts, /Nothing sounds in it\.$/)
+    await silent(page, 'after all of them')
+    await page.keyboard.press('Escape')
+    // The stage has its sounds back: unmuted (the browser itself stays silent), the speakers get the track again.
+    await page.locator('#mute').click()
+    await page.evaluate(() => window.__studio.tl.pick('Hiyuki_Moon'))
+    await page.waitForFunction(() => window.__heard.loudest > 0.01, null, { timeout: 15000 })
+    assert.deepEqual(errors.filter((e) => !/was covered/.test(e)), [])
+    await close()
+
+    // A browser without the encoder says why, and films without the sound.
+    const none = await open('ws=animation&item=hiyuki&clip=evade_side', () => delete window.AudioEncoder)
+    await none.page.locator('#studio [data-ui="camera"] [data-cmd="video.open"]').click()
+    const off = box(none.page).getByRole('checkbox', { name: "With the clip's sound" })
+    await none.page.waitForFunction(() => document.querySelector('[data-hook="film-sound"]')?.getAttribute('aria-checked') === 'false')
+    assert.match(String(await off.getAttribute('title')), /cannot make the sound of a film/)
+    await off.click({ force: true })
+    assert.equal(await off.getAttribute('aria-checked'), 'false', 'the sound can be asked for without an encoder')
+    await none.page.keyboard.press('Escape')
+    assert.deepEqual(none.errors, [])
+    await none.close()
+    say('sound: in its place, for the film alone')
   }
   say('all good')
 } finally {

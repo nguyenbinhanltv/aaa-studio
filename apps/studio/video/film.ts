@@ -15,11 +15,12 @@ import { lockWhileBusy, taskBar } from "../ui/progress";
 import { select } from "../ui/select";
 import { busy, busyWhy, startTask, type Task } from "../ui/tasks";
 import { checkbox } from "../ui/toggle";
-import { RATE } from "./codec";
-import { framesOf, lastFrame, measure, record, SIZES, TOLD_FROM, type Film, type FilmHost, type Ground, type Quality, type SizeId, type Take } from "./record";
+import { canHear, RATE } from "./codec";
+import { measure, record, SIZES, stepsOf, TOLD_FROM, type Film, type FilmHost, type Ground, type Quality, type SizeId } from "./record";
+import { framesOf, lastFrame, type Take } from "./takes";
 
 /** Chosen last, for the next film of this page. */
-const chosen: Omit<Film, "takes"> = { size: "1920x1080", quality: "full", ground: "stage" };
+const chosen: Omit<Film, "takes"> = { size: "1920x1080", quality: "full", ground: "stage", sound: true };
 /** Once round the character in one of these (seconds). */
 const TURNS = [4, 6, 8, 12];
 /** The stage tells one size at a time, also when a window closes and the next one opens at once. */
@@ -39,6 +40,8 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
     taken: { url: string; name: string } | null = null,
     sizing = new AbortController(),
     telling: Task | null = null;
+  /** This browser can make the sound. */
+  let able = true;
   /** No other job has the stage. The film may be asked for while the stage tells the size: it begins right after. */
   const free = () => !busy() || busy() === telling;
 
@@ -84,6 +87,14 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
     value: chosen.quality,
     onChange: (v) => ((chosen.quality = v as Quality), draw()),
   });
+  const sound = o.listen && checkbox({ checked: chosen.sound, attrs: { data: { hook: "film-sound" } }, onChange: (on) => ((chosen.sound = on), draw()) });
+  if (sound)
+    void canHear().then((can) => {
+      if (can) return;
+      offWhy(sound.root, t("This browser cannot make the sound of a film. Chrome and Edge on Windows and macOS can."));
+      sound.set((able = false));
+      draw();
+    });
   const about = h("p", { class: "m-0 text-sm text-dim tabular-nums", role: "status", data: { hook: "film-estimate" } });
   const form = h(
     "div",
@@ -93,8 +104,16 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
     several.root,
     h("div", { class: "grid grid-cols-2 gap-4" }, field({ label: t("Camera"), control: camera.select }).root, field({ label: t("Background"), control: ground.select }).root),
     h("div", { class: "grid grid-cols-2 gap-4" }, field({ label: t("Size"), control: size.select }).root, field({ label: t("Quality"), control: quality.select }).root),
+    sound &&
+      h(
+        "div",
+        { class: "grid gap-1" },
+        h("label", { class: "flex min-h-7 w-fit cursor-pointer items-center gap-2 text-sm font-semibold" }, sound.root, t("With the clip's sound")),
+        h("p", { class: "m-0 text-sm text-dim" }, t("The clip plays once at its own speed for it, and nothing comes from the speakers.")),
+      ),
     about,
   );
+  const film = (takes: Take[]): Film => ({ takes, ...chosen, sound: !!sound && able && chosen.sound });
   /** What is chosen; of a part the frames, each in the clip and the last one after the first. */
   function asked(): Take[] {
     if (range.select.value === "several") return several.chosen().map((c) => ({ clip: c, from: 0, to: lastFrame(c) }));
@@ -113,8 +132,8 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
       several.root.querySelector('[aria-checked="true"]:last-of-type')?.scrollIntoView({ block: "nearest" });
     }
     const takes = asked(),
-      film = { takes, ...chosen },
-      n = takes.length && framesOf(film);
+      wanted = film(takes),
+      n = takes.length && framesOf(wanted);
     if (!part.hidden) (from.value = String(takes[0].from)), (to.value = String(takes[0].to));
     const s = seconds(n);
     about.textContent = n ? t("{s} s", { s }) : t("Choose at least one clip");
@@ -129,7 +148,7 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
       if (signal.aborted) return;
       const mine = (telling = startTask(t("Measure the film's size"), Math.min(n, TOLD_FROM)));
       signal.addEventListener("abort", mine.cancel);
-      const bytes = await measure(o, film, mine).catch((e) => console.warn("film size:", e));
+      const bytes = await measure(o, wanted, mine).catch((e) => console.warn("film size:", e));
       mine.end();
       if (bytes && !signal.aborted) about.textContent = t("{s} s, about {mb} MB", { s, mb: megabytes(bytes) });
     });
@@ -180,16 +199,25 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
   }
   async function take() {
     const takes = asked(),
-      film = { takes, ...chosen },
-      n = framesOf(film);
+      wanted = film(takes),
+      n = framesOf(wanted);
     if (!n) return null;
-    task = startTask(t("Record video"), n);
-    taking.replaceChildren(taskBar(task), h("p", { class: "m-0 text-sm text-dim" }, t("The stage goes through the film frame by frame. Keep this page in front.")));
+    task = startTask(t("Record video"), stepsOf(wanted));
+    taking.replaceChildren(
+      taskBar(task),
+      h(
+        "p",
+        { class: "m-0 text-sm text-dim" },
+        wanted.sound
+          ? t("First the clip plays at its own speed for the sound, which you do not hear. Then the stage goes through the film frame by frame. Keep this page in front.")
+          : t("The stage goes through the film frame by frame. Keep this page in front."),
+      ),
+    );
     show("taking");
-    let made: Blob | null = null;
+    let made: Awaited<ReturnType<typeof record>> = null;
     try {
       await sized;
-      made = await record(o, film, task);
+      made = await record(o, wanted, task);
     } catch (e) {
       // In its own words it says nothing to a person; the console has them.
       if (e instanceof SaidError) throw e;
@@ -201,14 +229,14 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "l
       if (!made) show("form");
     }
     if (!made) return null;
-    taken = { url: URL.createObjectURL(made), name: `${slug(o.item())}-${takes.length > 1 ? "clips" : slug(takes[0].clip.name)}.mp4` };
+    taken = { url: URL.createObjectURL(made.file), name: `${slug(o.item())}-${takes.length > 1 ? "clips" : slug(takes[0].clip.name)}.mp4` };
     video.src = taken.url;
     const { width, height } = SIZES[chosen.size];
     Object.assign(video, { width, height });
-    facts.textContent = t("{s} s, {mb} MB, {width} × {height}", { s: seconds(n), mb: megabytes(made.size), width, height });
+    facts.textContent = t("{s} s, {mb} MB, {width} × {height}", { s: seconds(n), mb: megabytes(made.file.size), width, height }) + (wanted.sound && !made.sounds ? ". " + t("Nothing sounds in it.") : "");
     show("seen");
     void video.play().catch(() => {});
-    return { frames: n, bytes: made.size };
+    return { frames: n, bytes: made.file.size, sound: made.sounds };
   }
   const locks = lockWhileBusy(start, undefined, () => telling);
   const group = t("Testing");

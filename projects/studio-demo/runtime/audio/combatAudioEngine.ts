@@ -14,11 +14,62 @@ import {
 } from '../../content/audio/registry'
 import { synthJobs, type SynthMsg } from '../../content/audio/sfxSynth'
 import type { Pcm } from '../../../../packages/audio/dsp'
+import type { Listening } from '../../../../packages/project-api/audio'
 
 
 const MASTER_HEADROOM = 0.42
 const FILTER_OPEN = 19000
 const STORAGE_KEY = 'vesper_audio_mix_v1'
+
+const soon = <T>(what: Promise<T>, ms: number) =>
+  Promise.race([what, new Promise<never>((_, late) => setTimeout(late, ms, Error('NO_ANSWER')))])
+/** While a film listens, what an element plays comes from its file's samples: an element begins late, by another amount each
+ *  time, and the samples keep to the mixer's clock. */
+function sampled(element: HTMLMediaElement, own: AudioNode, out: AudioNode) {
+  const c = out.context as AudioContext
+  const level = c.createGain()
+  const files = new Map<string, AudioBuffer>()
+  let playing: { node: AudioBufferSourceNode; since: number } | undefined
+  const stop = () => {
+    playing?.node.stop()
+    playing = undefined
+  }
+  const follow = () => {
+    const file = files.get(element.src)
+    level.gain.value = element.volume
+    if (element.paused || !file) return stop()
+    const at = element.currentTime
+    // The element was put right by a little: the samples need no such thing.
+    if (playing && Math.abs(c.currentTime - playing.since - at) < 0.1) return
+    stop()
+    const node = c.createBufferSource()
+    node.buffer = file
+    node.connect(level)
+    node.start(0, at)
+    playing = { node, since: c.currentTime - at }
+  }
+  const events = ['play', 'pause', 'seeking', 'ended', 'volumechange']
+  events.forEach((name) => element.addEventListener(name, follow))
+  level.connect(out)
+  return {
+    /** The file it has now; without one the element is heard itself. */
+    async load() {
+      const { src } = element
+      try {
+        if (src && !files.has(src)) files.set(src, await c.decodeAudioData(await (await fetch(src)).arrayBuffer()))
+      } finally {
+        if (files.has(src)) own.disconnect()
+        else own.connect(out)
+      }
+    },
+    end() {
+      events.forEach((name) => element.removeEventListener(name, follow))
+      stop()
+      level.disconnect()
+      own.connect(out)
+    },
+  }
+}
 
 /** Optional movement in the stereo field and space for a spoken line.
  * Times are seconds from the scheduled onset, independent of buffer rate. */
@@ -105,6 +156,11 @@ export class CombatAudioEngine {
   private live = false
   /** Held silent for a while by somebody else than the user, whose own setting stays as it is. */
   private hushed = false
+  /** A film takes the sounds (listen). */
+  private listening = false
+  private glue: AudioNode | null = null
+  private loads = new Set<Promise<unknown>>()
+  private tracks = new Map<HTMLMediaElement, { own: AudioNode; out: AudioNode }>()
   private hybrid = false
   private warmed = false
   private warming: Promise<void> | null = null
@@ -164,7 +220,7 @@ export class CombatAudioEngine {
     if (this.ctx) return this.ctx
     const c = new AudioContext()
     const masterGain = c.createGain()
-    masterGain.gain.value = this.isMuted ? 0 : this.mix.master * MASTER_HEADROOM
+    masterGain.gain.value = this.silent ? 0 : this.mix.master * MASTER_HEADROOM
     masterGain.connect(c.destination)
 
     const glue = c.createDynamicsCompressor()
@@ -174,6 +230,7 @@ export class CombatAudioEngine {
     glue.attack.value = 0.003
     glue.release.value = 0.18
     glue.connect(masterGain)
+    this.glue = glue
 
     const filter = c.createBiquadFilter()
     filter.type = 'lowpass'
@@ -230,7 +287,10 @@ export class CombatAudioEngine {
    *  the track it plays (a registry key). Returns the setter for an element that changes track. */
   attachStudioAudio(element: HTMLMediaElement, sound?: string): (sound: string) => void {
     const context = this.prepare()
-    return this.levelled(context.createMediaElementSource(element), sound)
+    const own = context.createMediaElementSource(element), out = context.createGain()
+    own.connect(out)
+    this.tracks.set(element, { own, out })
+    return this.levelled(out, sound)
   }
 
   /** A room's own soundtrack node, into the music bus (the cast rooms' synthesized tracks have no registry row yet). */
@@ -251,9 +311,47 @@ export class CombatAudioEngine {
     }
   }
 
-  /** Nothing sounds: the user's own setting, or hush(). */
+  /** Nothing sounds: the user's own setting, or hush(). While a film listens everything does, for it alone. */
   get isMuted(): boolean {
-    return this.mix.muted || this.hushed
+    return !this.listening && (this.mix.muted || this.hushed)
+  }
+  /** Nothing comes from the speakers. */
+  private get silent(): boolean {
+    return this.isMuted || this.listening
+  }
+
+  /** What a clip sounds with is being loaded: a film waits for it (`listen`). */
+  loading(load: Promise<unknown>) {
+    const done = () => this.loads.delete(load)
+    this.loads.add(load)
+    load.then(done, done)
+  }
+
+  /** AudioCapability.listen: the sounds of a film. */
+  async listen(): Promise<Listening> {
+    const c = this.prepare()
+    this.unlock()
+    await soon(c.resume(), 3000)
+    await this.warm()
+    const mix = c.createGain()
+    mix.gain.value = MASTER_HEADROOM
+    this.glue!.connect(mix)
+    this.listening = true
+    this.applyBusGains()
+    const stands = new Map<HTMLMediaElement, ReturnType<typeof sampled>>()
+    return {
+      mix,
+      ready: async () => {
+        for (const [element, { own, out }] of this.tracks) if (!stands.has(element)) stands.set(element, sampled(element, own, out))
+        await Promise.all([...this.loads, ...[...stands.values()].map((stand) => stand.load())].map((load) => soon(load, 15_000).catch(() => {})))
+      },
+      end: () => {
+        stands.forEach((stand) => stand.end())
+        this.listening = false
+        this.applyBusGains()
+        this.glue!.disconnect(mix)
+      },
+    }
   }
 
   /** Silent while an agent uses the Studio (AudioCapability.hush): the setting, its button and what is stored stay. */
@@ -278,7 +376,7 @@ export class CombatAudioEngine {
   private applyBusGains() {
     if (!this.ctx || !this.masterGain || !this.sfxBus || !this.loopBus) return
     const t = this.ctx.currentTime
-    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : this.mix.master * MASTER_HEADROOM, t, 0.02)
+    this.masterGain.gain.setTargetAtTime(this.silent ? 0 : this.mix.master * MASTER_HEADROOM, t, 0.02)
     this.sfxBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
     this.loopBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
     this.voiceBus?.gain.setTargetAtTime(this.mix.voice, t, 0.025)

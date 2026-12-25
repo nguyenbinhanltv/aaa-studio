@@ -90,5 +90,5 @@ export function battleVoice(model: T.Object3D) {
     const pos = active.handle ? combatAudio.context().currentTime - active.origin : active.offset;
     return Math.max(0, active.clip.duration - pos);
   }
-  return { prepare: (...lines: Line[]) => lines.forEach(id => void load(id)), speak, tick, stop, pause, remaining };
+  return { prepare: (...lines: Line[]) => lines.forEach(id => combatAudio.loading(load(id))), speak, tick, stop, pause, remaining };
 }

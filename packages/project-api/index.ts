@@ -70,5 +70,5 @@ export type {CharacterEntry, EquipmentModel, VrmRow, VrmCharacter, MotionPlayer,
 export type {PracticeFighter, FighterBuilder, FighterEntry, FighterData, FighterMove, FighterAction, FighterPick, FighterSound, FighterInput, PressResult, PracticeHost, PracticeBoss, PracticeSlot, PracticeCapability} from "./practice"
 export type {Arena, ArenaId, Ground, EnvironmentCapability} from "./environment"
 export type {Fx, FxHost, EffectsCapability, Cast, CastRoom, RoomInfo, EffectSource} from "./effects"
-export type {Sound, SoundLibrary, AudioCapability} from "./audio"
+export type {Sound, SoundLibrary, AudioCapability, Listening} from "./audio"
 export type {Control, ControlPlace, ActionControl, ToggleControl, ChoiceControl, RangeControl, ControlsCapability} from "./controls"

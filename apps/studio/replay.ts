@@ -93,6 +93,8 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   // A film is being taken: the step asked for (null: none, the stage waits) and what tells that it is drawn; `eye`, the
   // camera's time of this frame.
   let filming: { asked: { seconds: number; drawn(): void } | null; eye: number } | null = null;
+  // Its sound is being taken: the clip plays at its own speed.
+  let hearing = false;
   const small = document.createElement("canvas");
   small.width = W;
   small.height = H;
@@ -213,6 +215,15 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
         fixFrame(null);
       }
     });
+  /** Take the sound of a film: while `hear` runs, the clip plays at its own speed, in real time. */
+  const heard = async <R>(hear: () => Promise<R>) => {
+    hearing = true;
+    try {
+      return await hear();
+    } finally {
+      hearing = false;
+    }
+  };
   function compare(a: Frame, b: Frame): Difference {
     let sum = 0,
       changed = 0;
@@ -231,9 +242,10 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     holdAt,
     scout,
     film,
-    /** A film is being taken. */
+    heard,
+    /** A film is being taken, its picture or its sound. */
     get filming() {
-      return !!filming;
+      return !!filming || hearing;
     },
     /** Held after fixed steps: the steps taken since the move started; null otherwise. */
     get heldAt() {

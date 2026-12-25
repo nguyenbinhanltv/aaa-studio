@@ -17,5 +17,11 @@ export const encoding = (width: number, height: number, bitrate: number): VideoE
   avc: { format: "avc" },
 });
 
-/** This browser has an encoder for it. */
+/** The film's sound: AAC-LC in stereo, as phones and pages play it. */
+export const SOUND_RATE = 48000;
+export const SOUND = { codec: "mp4a.40.2", sampleRate: SOUND_RATE, numberOfChannels: 2, bitrate: 192000 } as const;
+
+/** This browser has an encoder for the picture. */
 export const canFilm = async () => typeof VideoEncoder === "function" && !!(await VideoEncoder.isConfigSupported(encoding(1920, 1080, 16e6)).catch(() => null))?.supported;
+/** And one for the sound. */
+export const canHear = async () => typeof AudioEncoder === "function" && !!(await AudioEncoder.isConfigSupported(SOUND).catch(() => null))?.supported;
