@@ -7,14 +7,16 @@
 //   film   frames 10 to 69 of a clip at 1280x720: 60 frames at an even 60 a second, H.264 yuv420p in the limited range of
 //          BT.709, the index before the frames; the first, the middle and the last one are the pictures that fixed steps
 //          from the clip's start give (qa.sequence), nearer to them than to the step before and after; the size said before
-//          is within a third of the real one; Save gives <character>-<clip>.mp4; a clip of 30 frames a second keeps its
-//          length; the skeleton and the bone paths on the stage are not in the film; clip, frame, speed, camera and size
-//          are as before, of a clip that was held and of one that played with the camera turning; axe has nothing to say
+//          is within a third of the real one; Save gives <character>-<clip>.mp4; a press beside the window does not drop the
+//          film; a clip of 30 frames a second keeps its length; the skeleton, the bone paths and the joint points on the
+//          stage are not in the film; clip, frame, speed, camera and size are as before, of a clip that was held and of one
+//          that played with the camera turning; axe has nothing to say
 //   steps  what moves by the frame is as on the stage from the middle of a clip too: an effect placed on it, hair on springs
 //   stop   the window closed at once, Stop and Esc in the middle, and an encoder that fails: no film, the choices again, all
-//          as before
-//   long   the 18 s of a move, upright, for a phone: every frame, drawn upright, at most one picture and a few in the
-//          encoder at a time, and the page gives the film back when the window closes
+//          as before; no other job while the size is told, and none told while another job has the stage; a press beside the
+//          window stops nothing
+//   long   the 18 s of a move, upright, for a phone: every frame, drawn upright from the first one on, at most one picture
+//          and a few in the encoder at a time, and the page gives the film back when the window closes
 //   node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|long]
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -174,21 +176,26 @@ function sound(file, n, [w, h]) {
   }
   return v
 }
-/** The frames `at` of the film decoded in the page, each against pictures (PNG): the mean difference of a channel, 0 to 255. */
+/** The frames `at` of the film decoded in the page, each against a picture (`png`) or another frame (`to`): `found`, the mean
+ *  difference of a channel, 0 to 255, and `apart`, how many pixels are clearly another colour. */
 const compare = (page, file, v, pairs) => page.evaluate(async ({ file, frames, avcC, width, height, pairs }) => {
   const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
   const film = bytes(file), out = new Map(), g = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
   const pixels = (x) => (g.drawImage(x, 0, 0), g.getImageData(0, 0, width, height).data)
-  const wanted = new Set(pairs.map((p) => p.at))
+  const wanted = new Set(pairs.flatMap((p) => [p.at, p.to]))
   let n = 0
   const d = new VideoDecoder({ output(f) { if (wanted.has(n)) out.set(n, pixels(f)); n++; f.close() }, error(e) { throw e } })
   d.configure({ codec: 'avc1.64002A', description: bytes(avcC), codedWidth: width, codedHeight: height })
   frames.forEach((f, i) => d.decode(new EncodedVideoChunk({ type: f.key ? 'key' : 'delta', timestamp: Math.round((i * 1e6) / 60), data: film.subarray(f.at, f.at + f.size) })))
   await d.flush()
   const far = (a, b) => { let sum = 0; for (let i = 0; i < a.length; i += 4) sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return +(sum / (a.length * 0.75)).toFixed(3) }
-  const found = []
-  for (const { at, png } of pairs) found.push(far(out.get(at), pixels(await createImageBitmap(new Blob([bytes(png)])))))
-  return { decoded: n, found }
+  const other = (a, b) => { let sum = 0; for (let i = 0; i < a.length; i += 4) sum += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 60; return sum }
+  const found = [], apart = []
+  for (const { at, png, to } of pairs) {
+    const b = png ? pixels(await createImageBitmap(new Blob([bytes(png)]))) : out.get(to)
+    found.push(far(out.get(at), b)), apart.push(other(out.get(at), b))
+  }
+  return { decoded: n, found, apart }
 }, { file: file.toString('base64'), frames: v.frames, avcC: v.avcC.toString('base64'), width: v.width, height: v.height, pairs })
 
 /** The first, the middle and the last frame of a film from step `from` of a clip are the pictures that fixed steps from the
@@ -274,6 +281,8 @@ try {
     assert.equal(facts, `1 s, ${+mb.toFixed(1)} MB, 1280 × 720`)
     await same(page, before, 'after a film of a held clip')
     await usable(page, 'Save')
+    await page.mouse.click(20, 400)
+    assert(await button(page, 'Save').isVisible(), 'a press beside the window dropped the film')
     const down = page.waitForEvent('download')
     await button(page, 'Save').click()
     const file = await down
@@ -289,16 +298,20 @@ try {
 
     const png = await stage(page, bytes, v, FROM, 'a move')
 
-    // The Studio's own lines on the stage: not in the film, and there again after it.
+    // The Studio's own marks on the stage: none is in the film.
+    const joints = page.getByLabel('Joint points')
     await run(page, 'rig.skeleton')
     await run(page, 'anim.markers.bones', true)
+    await joints.check()
     const lined = await film(page, { range: [FROM, FROM + 19], size: '1280x720', quality: 'full' })
-    const w = sound(lined.bytes, 20, [1280, 720])
-    const seen = await compare(page, lined.bytes, w, [{ at: 10, png: png(FROM + 10) }])
-    assert(seen.found[0] < 3, 'lines of the Studio in the film: ' + seen.found[0])
+    const w = sound(lined.bytes, 20, [1280, 720]), pair = [{ at: 10, png: png(FROM + 10) }]
+    const [marked, plain] = [(await compare(page, lined.bytes, w, pair)).apart[0], (await compare(page, bytes, v, pair)).apart[0]]
+    say(`pixels of another colour than the stage: ${marked} with every mark on, ${plain} without`)
+    assert(marked < plain + 150, `marks of the Studio in the film: ${marked} pixels, ${plain} without them`)
     await page.keyboard.press('Escape')
     await run(page, 'rig.skeleton')
     await run(page, 'anim.markers.bones', false)
+    await joints.uncheck()
 
     // 30 frames a second of its own: 10 frames are a third of a second, and the film still has 60.
     await pick(page, 'ue_katana_iai')
@@ -359,9 +372,10 @@ try {
       assert.deepEqual(await page.evaluate(() => [window.__studio.tasks.list().length, window.__film.open]), [0, 0], when + ': a task or a picture is left')
       await same(page, before, when)
     }
-    // Closed again while the stage still tells the size.
+    // Closed again while the stage still tells the size: a job like any other, but the film may be asked for.
     await run(page, 'video.open')
-    await page.waitForFunction(() => window.__film.made > 3)
+    const on = await page.waitForFunction(() => window.__film.made > 3 && Object.fromEntries(window.__studio.commands.list().filter((c) => ['video.record', 'qa.sequence'].includes(c.id)).map((c) => [c.id, c.enabled])))
+    assert.deepEqual(await on.jsonValue(), { 'video.record': true, 'qa.sequence': false }, 'while the size is told')
     await page.keyboard.press('Escape')
     assert.equal(await box(page).count(), 0)
     await same(page, before, 'after closing at once')
@@ -372,6 +386,9 @@ try {
     assert.equal(await page.evaluate(() => window.__studio.commands.list().find((c) => c.id === 'qa.sequence').enabled), false)
     assert.equal(await box(page).getByRole('progressbar').getAttribute('aria-valuemax'), String(18 * 60 + 1))
     await usable(page, 'Stop')
+    await page.mouse.click(20, 400)
+    await going()
+    assert(await button(page, 'Stop').isVisible(), 'a press beside the window stopped the film')
     await button(page, 'Stop').click()
     await chosen('after Stop')
     await button(page, 'Record').click()
@@ -383,6 +400,18 @@ try {
     await page.getByText('The film could not be made', { exact: false }).first().waitFor({ timeout: 30000 })
     await page.evaluate(() => (window.__film.open = 0)) // the picture that failed was never given out
     await chosen('after a failure')
+    // A job begun elsewhere, by an agent, with the window open: the stage is its own to its end, and tells the size then.
+    const [shots, locked] = await page.evaluate(async () => {
+      const job = window.__studio.qa.sequence(20), size = document.querySelector('[data-dialog="film"] select:has([value="1080x1920"])')
+      size.value = '1080x1920'
+      size.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const why = [...document.querySelectorAll('[data-dialog="film"] [data-cmd="video.record"]')].map((b) => b.getAttribute('aria-disabled') && b.title)[0]
+      return [(await job).map((x) => `${x.w}x${x.h}`), why]
+    })
+    assert.deepEqual([...new Set(shots)], ['1280x720'], 'the size was told on top of another job')
+    assert.match(String(locked), /^Frame sequence is running/, 'Record, while another job has the stage')
+    await box(page).locator('[data-hook="film-estimate"]').filter({ hasText: / MB$/ }).waitFor({ timeout: 20000 })
     await page.keyboard.press('Escape')
     assert.equal(await box(page).count(), 0, 'Esc closes the window when no film is being taken')
     assert.equal(errors.filter((e) => !/could not be made/.test(e)).length, 0, errors.join('\n'))
@@ -395,7 +424,10 @@ try {
     await pick(page, 'Hiyuki_Water', 1)
     const before = await state(page), n = 18 * 60 + 1
     const { bytes, said } = await film(page, { size: '1080x1920', quality: 'phone' })
-    sound(bytes, n, [1080, 1920])
+    const v = sound(bytes, n, [1080, 1920])
+    // The lens of an upright picture from the first frame on, in a page whose stage is wide.
+    const { found: [step] } = await compare(page, bytes, { ...v, frames: v.frames.slice(0, 2) }, [{ at: 0, to: 1 }])
+    assert(step < 1, 'the first frame is seen in another way than the second: ' + step)
     const mb = bytes.length / 1e6, w = await page.evaluate(() => ({ ...window.__film, urls: window.__film.urls.size }))
     say(`long: ${n} frames, ${mb.toFixed(1)} MB (said ${said.mb}), at most ${w.most} picture and ${w.waiting} in the encoder`)
     assert(Math.abs(said.mb - mb) <= mb / 3, `said ${said.mb} MB, it is ${mb}`)
