@@ -47,4 +47,5 @@ The licence does not cover:
 | What | Terms |
 |---|---|
 | Characters, models, pictures, clips, sound and voices: `public`, the content data in `projects/studio-demo/content`, and the pictures in `docs` | All rights reserved unless a file's own record says otherwise ([rights of the public files](docs/operations/data.md), [voice and foley](LICENSES/foley.md)) |
+| Motions of the Motion library: the texts in `packages/animation/shelf`, and the clips made from them | Free for any use without credit: [CC0 1.0](LICENSES/motions.md) (user, 2026-12-25) |
 | Third-party code, effects, fonts and icons: `vendor`, `LICENSES` | Each under the licence that lies beside it |

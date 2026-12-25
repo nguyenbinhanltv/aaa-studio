@@ -2,7 +2,8 @@
 //   last     the last whole check of each character, in this browser, so that the next one can say what became of it
 //   meant    the places the user marked as meant, saved with the project ("motion.meant", project/parts.ts): the check
 //            leaves them out, also for an agent
-import type { Fault, What } from "./faults";
+import type { What } from "../../packages/animation/arms";
+import type { Fault } from "./faults";
 import { beginsAt, frameIn, laid, newId, text, within, type Laid } from "./project/laid";
 import { projectKey } from "./project/storage";
 import { history } from "./ui/history";

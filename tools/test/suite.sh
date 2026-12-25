@@ -189,6 +189,7 @@ run node tests/vfx-follow.mjs # V7: effects that follow a move, on a rig whose b
 q node tests/studio-vfx-hosts.mjs "$DIST" # U4.3: the VFX player's two hosts, in the code and on the page
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
 q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
+run node tests/motion-gate.mjs # ML1a: every motion of the library on five bodies made in code, a broken example of each rule, and the numbers kept beside the shelf
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/studio-agent.mjs "$DIST" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
 q node tests/studio-ask.mjs "$DIST" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys

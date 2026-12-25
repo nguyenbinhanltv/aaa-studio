@@ -1,0 +1,133 @@
+// The gate of the Motion library as a program: every motion of the shelf on five bodies made in code (bodies.ts), by the
+// rules of rules.ts, and a broken example for each rule that has to fail. tests/motion-gate.mjs runs it in Node.
+import * as T from "three";
+import { bodyOf, placeOf, type Body, type Rig, type Spot } from "../body";
+import { clipOf, FPS, motionOf, type Motion } from "../clip";
+import { roomOf } from "../clothes";
+import { SIDES, type Human } from "../human";
+import { BASE } from "../shelf/base";
+import type { Entry, Gait, Pose, Text } from "../text";
+import { BODIES } from "./bodies";
+import { fileRig } from "./file";
+import { aboutOf, judge, LATER, LIMITS, play, type About, type Rule, type Verdict } from "./rules";
+
+export { BASE, BODIES, fileRig, LATER, LIMITS };
+
+/** A character read and dressed, as the Studio does it when one comes on stage. */
+export function dressed(rig: Rig): Body {
+  const body = bodyOf(rig);
+  body.room = roomOf(body);
+  return body;
+}
+export interface Tried {
+  motion: Motion;
+  clip: T.AnimationClip;
+  verdicts: Verdict[];
+}
+export function tried(entry: Pick<Entry, "id" | "is" | "from">, body: Body): Tried {
+  const motion = motionOf(entry.is, body),
+    clip = clipOf(entry.id, motion, body);
+  return { motion, clip, verdicts: judge(play(clip, body), aboutOf(entry, motion)) };
+}
+
+/** A motion as the first trial solved it: the foot held at its toe joint, and the arms as if beside bare legs. The five bodies
+ *  have their shoes and clothes so that the rules find the faults of that. */
+export function careless(entry: Pick<Entry, "id" | "is" | "from">, body: Body): Verdict[] {
+  const motion = motionOf(entry.is, { ...body, soles: { left: [], right: [] }, room: 0 });
+  return judge(play(clipOf(entry.id, motion, body), body), aboutOf(entry, motion));
+}
+
+/** The rules read the skin by arithmetic of their own, since a page and a test have to read alike and a skin of three.js is
+ *  slow to ask. This asks it: how far apart the two are at worst, millimetres, over some moments of a clip. */
+export function skinApart(clip: T.AnimationClip, body: Body) {
+  const { rig, space } = body,
+    { carried } = play(clip, body),
+    mixer = new T.AnimationMixer(rig.root),
+    action = mixer.clipAction(clip).play(),
+    here = new T.Vector3(),
+    there = new T.Vector3(),
+    spots: Spot[] = [...body.clothes, ...SIDES.flatMap((side) => [...body.soles[side], ...body.hands[side]])];
+  let worst = 0;
+  for (const share of [0, 0.3, 0.55, 0.8]) {
+    const frame = Math.round(share * (carried.length - 1));
+    action.time = frame / FPS;
+    mixer.update(0);
+    rig.follow?.();
+    rig.root.updateWorldMatrix(true, true);
+    const toBody = space.clone().multiply(rig.root.matrixWorld.clone().invert());
+    for (const spot of spots) {
+      const { mesh, i } = spot.from;
+      mesh.getVertexPosition(i, there).applyMatrix4(mesh.matrixWorld).applyMatrix4(toBody);
+      worst = Math.max(worst, placeOf(spot, carried[frame], here).distanceTo(there) * 1000);
+    }
+  }
+  mixer.stopAllAction();
+  rig.follow?.();
+  rig.root.updateWorldMatrix(true, true);
+  return worst;
+}
+
+/** Where hands, feet, hips and head are at four moments, millimetres: a change of the solver that moves an approved motion
+ *  shows here. */
+export function placesOf({ frames }: Motion) {
+  const at = (share: number) => frames[Math.round((frames.length - 1) * share)],
+    round = (v: T.Vector3) => v.toArray().map((x) => Math.round(x * 1000));
+  return Object.fromEntries((["hips", "head", "leftHand", "rightHand", "leftFoot", "rightFoot"] as const).map((bone) => [bone, [0, 0.25, 0.5, 0.75].map((share) => round(at(share).at.get(bone)!))]));
+}
+
+// ---- What has to fail -----------------------------------------------------------------------------------------------------
+const entry = (id: string) => BASE.find((e) => e.id === id)!;
+const { gait: WALK } = entry("walk-1").is as { gait: Gait },
+  { pose: STAND } = entry("stand-1").is as { pose: Pose };
+const ours = entry("walk-1").from;
+/** A text with the fault in it. */
+const text = (rule: Rule, is: Text, from = ours) => ({ rule, verdicts: (body: Body) => tried({ id: "broken-1", is, from }, body).verdicts });
+/** A finished clip with the fault in it, where the solver would not let it through. */
+const clip = (rule: Rule, id: string, spoil: (clip: T.AnimationClip, body: Body, about: About) => void) => ({
+  rule,
+  verdicts(body: Body) {
+    const { motion, clip } = tried(entry(id), body),
+      about = aboutOf(entry(id), motion);
+    spoil(clip, body, about);
+    return judge(play(clip, body), about);
+  },
+});
+const turnsOf = (clip: T.AnimationClip, body: Body, bone: Human) => clip.tracks.find((t) => t.name === `${body.rig.bones.get(bone)!.name}.quaternion`)!.values;
+const hipsOf = (clip: T.AnimationClip) => clip.tracks.find((t) => t.name.endsWith(".position"))!.values;
+/** Turns a bone further, in the axes of the character's T-pose, over some frames. */
+function turn(clip: T.AnimationClip, body: Body, bone: Human, axis: T.Vector3, deg: number, from: number, to: number) {
+  const values = turnsOf(clip, body, bone),
+    rest = body.rest.get(bone)!,
+    tpose = body.tpose.get(bone) ?? new T.Quaternion(),
+    lies = tpose.clone().multiply(rest),
+    more = lies.clone().invert().multiply(new T.Quaternion().setFromAxisAngle(axis, (deg * Math.PI) / 180)).multiply(lies);
+  for (let i = from; i <= to; i++) new T.Quaternion().fromArray(values, i * 4).multiply(more).toArray(values, i * 4);
+}
+const FORE = new T.Vector3(1, 0, 0),
+  BEND = new T.Vector3(0, 0, 1);
+
+/** By what is wrong. */
+export const BROKEN: Record<string, { rule: Rule; verdicts(body: Body): Verdict[] }> = {
+  "the floor goes 3 % faster than the feet": clip("planted", "walk-1", (_, __, about) => (about.speed *= 1.03)),
+  "the hips are 1 cm too low": clip("floor", "walk-1", (clip, body) => {
+    const down = new T.Vector3(0, -0.01, 0).applyMatrix4(body.toHips).sub(new T.Vector3().applyMatrix4(body.toHips)),
+      places = hipsOf(clip);
+    for (let i = 0; i < places.length; i += 3) (places[i] += down.x), (places[i + 1] += down.y), (places[i + 2] += down.z);
+  }),
+  "a foot is written into the floor": text("floor", { pose: { ...STAND, l: { ankle: [0.1, 0.05, 0.05], yaw: 13 } } }),
+  "the last frame is not the first": clip("loop", "run-1", (clip, body) => turn(clip, body, "leftUpperArm", BEND, 0.05, 40, 40)),
+  "a hand folds back along its forearm": clip("arms", "walk-1", (clip, body) => turn(clip, body, "rightHand", BEND, 150, 20, 26)),
+  "a hand is written into the chest": text("arms", { pose: { ...STAND, L: { from: "chest", at: [0.02, 0.02, 0] } } }),
+  "a hanging hand is written into the thigh": text("clothes", { pose: { ...STAND, R: { from: "shoulder", at: [0.12, -0.97, 0], wrist: STAND.R.wrist } } }),
+  "the feet stand in each other": text("legs", { pose: { ...STAND, l: { toe: [-0.03, 0.1], yaw: 13 }, r: { toe: [0.03, 0.06], yaw: -17 } } }),
+  "a forearm is wrung": clip("wrist", "stand-1", (clip, body) => turn(clip, body, "leftHand", FORE, 120, 0, 288)),
+  "a hand waits behind the back": text("behind", { pose: { ...STAND, L: { from: "chest", at: [0.16, -0.22, -0.24], elbow: [0.6, 0, -1] } } }),
+  "one frame lies beside the others": clip("even", "walk-1", (clip) => {
+    const places = hipsOf(clip);
+    for (let c = 0; c < 3; c++) places[20 * 3 + c] = places[20 * 3 + c] * 1.06;
+  }),
+  "nobody says who made it": text("source", { gait: WALK }, { ...ours, author: "" }),
+  "it was written after a picture": text("source", { gait: WALK }, { ...ours, seen: "a picture" }),
+};
+/** The same with a word that allows it, and that has to pass. */
+export const ALLOWED = text("behind", { pose: { ...STAND, L: { from: "chest", at: [0.16, -0.22, -0.24], elbow: [0.6, 0, -1], behind: true } } });

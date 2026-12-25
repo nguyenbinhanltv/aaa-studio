@@ -1,0 +1,126 @@
+// The gate of the Motion library (docs/planning/motion-library.md, "The gate every entry passes"), in Node: no browser, no
+// build, no model file. The package is bundled in memory by esbuild.
+//   node tests/motion-gate.mjs            the check, about 4 s
+//   node tests/motion-gate.mjs --write    writes the numbers beside the shelf (packages/animation/shelf/base.json) anew
+//   node tests/motion-gate.mjs --table    shows every number
+//   node tests/motion-gate.mjs --bodies <file>   measures real characters too: a list {"name": "path of a VRM"} that stays
+//                                         on this computer, work/motion-library/bodies.json when there is one
+// Proves: every motion of the shelf passes every rule on five bodies made in code, read on the clip as it plays; the
+// arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
+// rule, and what cannot be read fails too; each of the five bodies shows the faults its shoes and clothes were made for, when
+// a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head are
+// those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names and rights are as
+// the library needs them. Rules that come with a later round are named and not counted as passed. A real character is
+// measured only where its file lies; what breaks a rule on it is said and stops nothing, since its clothes and its skin are
+// not the library's.
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+
+const PINS = 'packages/animation/shelf/base.json'
+const out = await build({ entryPoints: ['packages/animation/gate/index.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
+const gate = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
+const { BASE, BODIES, BROKEN, LIMITS, LATER } = gate
+const say = (...a) => console.log('[motion-gate]', ...a)
+const bad = []
+const check = (ok, text) => ok || bad.push(text)
+const told = ({ rule, worst, limit, at, side }) => `${rule} ${worst === null ? 'could not be read' : `${+worst.toFixed(3)} ${LIMITS[rule].unit}`} (at most ${limit})${at === undefined ? '' : ` at frame ${at}`}${side ? `, ${side}` : ''}`
+
+// ---- the shelf itself
+assert.equal(new Set(BASE.map((e) => e.id)).size, BASE.length, 'two entries have one id')
+for (const e of BASE) {
+  assert.match(e.id, /^[a-z]+(-[a-z]+)*-\d+$/, `${e.id}: a word and a number`)
+  assert.ok(e.name.en && e.name.vi, `${e.id} has no name in both languages`)
+}
+for (const use of ['stand', 'walk', 'run']) assert.equal(BASE.filter((e) => e.as === use).length, 1, `one entry is what a character uses to ${use}`)
+assert.deepEqual(BASE.map((e) => e.order), BASE.map((e) => e.order).sort((a, b) => a - b), 'the shelf is not in its order')
+
+// ---- every motion on every body
+const bodies = Object.fromEntries(Object.entries(BODIES).map(([name, make]) => [name, gate.dressed(make())]))
+const round = (x) => (x === null ? null : Math.round(x * 100) / 100 + 0)
+const now = {}
+for (const entry of BASE) {
+  const kept = (now[entry.id] = { frames: 0, gate: {}, places: {} })
+  for (const [name, body] of Object.entries(bodies)) {
+    const { motion, verdicts } = gate.tried(entry, body)
+    for (const v of verdicts) check(v.ok, `${entry.id} on ${name}: ${told(v)}`)
+    assert.ok(!kept.frames || kept.frames === motion.frames.length - 1, `${entry.id} has another length on ${name}`)
+    kept.frames = motion.frames.length - 1
+    kept.gate[name] = Object.fromEntries(verdicts.filter((v) => v.rule !== 'source').map((v) => [v.rule, round(v.worst)]))
+    if (name === 'figure') kept.places = gate.placesOf(motion)
+  }
+}
+const rules = Object.keys(LIMITS).filter((r) => r !== 'source')
+function table(name, body, of) {
+  console.log(`\n${name}: leg ${(body.k * 0.767).toFixed(2)} m, arms out ${Math.round(body.room * 100)} cm`)
+  console.log(['', ...rules].map((x) => x.padStart(9)).join(' '))
+  for (const { id } of BASE) console.log([id, ...rules.map((r) => String(of(id)[r]))].map((x) => x.padStart(9)).join(' '))
+}
+if (process.argv.includes('--table')) for (const [name, body] of Object.entries(bodies)) table(name, body, (id) => now[id].gate[name])
+
+// ---- real characters, on the computer that has them
+const asked = process.argv.indexOf('--bodies')
+const listed = asked > 0 ? process.argv[asked + 1] : 'work/motion-library/bodies.json'
+const real = asked > 0 || existsSync(listed) ? Object.entries(JSON.parse(readFileSync(listed, 'utf8'))) : []
+for (const [name, file] of real) {
+  const body = gate.dressed(await gate.fileRig(readFileSync(file)))
+  const found = Object.fromEntries(BASE.map((e) => [e.id, gate.tried(e, body).verdicts]))
+  table(name, body, (id) => Object.fromEntries(found[id].map((v) => [v.rule, round(v.worst)])))
+  for (const [id, verdicts] of Object.entries(found)) for (const v of verdicts) if (!v.ok) say(`${id} breaks a rule on ${name}: ${told(v)}`)
+  for (const id of ['walk-1', 'run-1']) {
+    const apart = gate.skinApart(gate.tried(BASE.find((e) => e.id === id), body).clip, body)
+    check(apart < 0.1, `${id} on ${name}: the rules read the skin ${apart.toFixed(3)} mm beside what three.js draws`)
+  }
+}
+
+// ---- the arithmetic
+for (const [name, body] of Object.entries(bodies))
+  for (const id of ['walk-1', 'run-1']) {
+    const apart = gate.skinApart(gate.tried(BASE.find((e) => e.id === id), body).clip, body)
+    check(apart < 0.1, `${id} on ${name}: the rules read the skin ${apart.toFixed(3)} mm beside what three.js draws`)
+  }
+
+// ---- what has to fail
+for (const [what, { rule, verdicts }] of Object.entries(BROKEN)) {
+  const v = verdicts(bodies.figure).find((v) => v.rule === rule)
+  check(!v.ok, `not found: ${what} (${told(v)})`)
+}
+check(gate.ALLOWED.verdicts(bodies.figure).find((v) => v.rule === 'behind').ok, 'a hand that the text holds behind the back counts as a fault')
+check(Object.keys(LIMITS).every((rule) => Object.values(BROKEN).some((b) => b.rule === rule)), 'a rule has no broken example')
+// Skin and shoes switched off: nobody can say how the feet stand and where the hands are.
+const rig = BODIES.figure()
+rig.root.traverse((o) => { if (/^(body|shoes)$/.test(o.name)) o.visible = false })
+const unread = gate.tried(BASE[0], gate.dressed(rig)).verdicts.filter((v) => ['planted', 'floor', 'clothes'].includes(v.rule))
+check(unread.length === 3 && unread.every((v) => !v.ok && v.worst === null), `a body whose feet and hands cannot be read passes: ${unread.map(told).join('; ')}`)
+
+// ---- what the five bodies are for
+for (const [name, body] of Object.entries(bodies)) {
+  const { planted, floor, clothes } = Object.fromEntries(gate.careless(BASE.find((e) => e.as === 'walk'), body).map((v) => [v.rule, v]))
+  check(planted.worst > 20 && floor.worst > 10, `a shoe held at its toe joint does not show on ${name}: ${told(planted)}, ${told(floor)}`)
+  if (name === 'robe' || name === 'coat') check(clothes.worst > 2, `arms without room do not show on ${name}: ${told(clothes)}`)
+}
+
+// ---- the numbers beside the shelf
+if (process.argv.includes('--write')) {
+  const line = (o) => JSON.stringify(o).replaceAll(',"', ', "').replaceAll('":', '": ')
+  const block = (o) => Object.entries(o).map(([k, v]) => `      ${JSON.stringify(k)}: ${line(v)}`).join(',\n')
+  writeFileSync(PINS, '{\n' + Object.entries(now).map(([id, e]) => `  ${JSON.stringify(id)}: {\n    "frames": ${e.frames},\n    "gate": {\n${block(e.gate)}\n    },\n    "places": {\n${block(e.places)}\n    }\n  }`).join(',\n') + '\n}\n')
+  say(`wrote ${PINS}`)
+} else {
+  const kept = JSON.parse(readFileSync(PINS, 'utf8'))
+  check(Object.keys(kept).join() === Object.keys(now).join(), `${PINS} has other entries than the shelf`)
+  // Another processor rounds the last digit another way.
+  const near = (a, b, by) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= by : a === b)
+  for (const [id, was] of Object.entries(kept)) {
+    const is = now[id]
+    if (!is) continue
+    check(is.frames === was.frames, `${id} has ${is.frames} frames, ${was.frames} are kept`)
+    for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) check(near(is.gate[body]?.[rule], x, 0.02), `${id} on ${body}: ${rule} is ${is.gate[body]?.[rule]}, ${x} is kept`)
+    for (const [bone, at] of Object.entries(was.places)) check(at.flat().every((x, i) => near(is.places[bone].flat()[i], x, 1)), `${id}: ${bone} is not where it was: ${JSON.stringify(is.places[bone])}, kept ${JSON.stringify(at)}`)
+  }
+}
+
+for (const text of bad) say('FAIL', text)
+say(`${BASE.length} motions on ${Object.keys(bodies).length} bodies made in code and ${real.length || 'no'} real ${real.length === 1 ? 'one' : 'ones'}, ${Object.keys(BROKEN).length} broken examples. Not checked yet: ${Object.entries(LATER).map(([what, when]) => `${what} (${when})`).join(', ')}`)
+if (bad.length) process.exit(1)
+say('ok')

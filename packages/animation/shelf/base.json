@@ -1,0 +1,146 @@
+{
+  "stand-1": {
+    "frames": 288,
+    "gate": {
+      "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.99, "legs": -9.89, "wrist": -40, "behind": 0, "even": 0},
+      "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.49, "legs": -6.46, "wrist": -40, "behind": 0, "even": 0.02},
+      "robe": {"planted": 0, "floor": 0.49, "loop": 0, "arms": 0, "clothes": -2.2, "legs": -10.31, "wrist": -40, "behind": 0, "even": 0},
+      "small": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.85, "legs": -1.03, "wrist": -40, "behind": 0, "even": 0.02},
+      "coat": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -3.15, "legs": -8.21, "wrist": -40, "behind": 0, "even": 0}
+    },
+    "places": {
+      "hips": [[0,888,-2],[29,888,4],[0,888,2],[-29,888,-4]],
+      "head": [[7,1393,-8],[37,1392,-1],[-5,1393,-6],[-35,1392,-12]],
+      "leftHand": [[263,819,61],[303,825,61],[268,829,65],[237,826,66]],
+      "rightHand": [[-273,829,38],[-243,825,50],[-268,819,41],[-308,825,29]],
+      "leftFoot": [[82,75,43],[82,75,43],[82,75,43],[82,75,43]],
+      "rightFoot": [[-85,75,-48],[-85,75,-48],[-85,75,-48],[-85,75,-48]]
+    }
+  },
+  "ease-1": {
+    "frames": 288,
+    "gate": {
+      "figure": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.99, "legs": -11.9, "wrist": -25.21, "behind": 0, "even": 0},
+      "stiff": {"planted": 0, "floor": 0, "loop": 0, "arms": 0, "clothes": -1.36, "legs": -8.33, "wrist": -27.17, "behind": 0, "even": 0},
+      "robe": {"planted": 0.01, "floor": 0.69, "loop": 0, "arms": 0, "clothes": -2.38, "legs": -12.44, "wrist": -24.91, "behind": 0, "even": 0},
+      "small": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.61, "legs": -2.59, "wrist": -11.84, "behind": 0, "even": 0},
+      "coat": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.89, "legs": -11.05, "wrist": -28.69, "behind": 0, "even": 0}
+    },
+    "places": {
+      "hips": [[52,875,0],[60,875,1],[52,875,0],[43,875,-1]],
+      "head": [[57,1379,-14],[66,1379,-11],[53,1379,-13],[44,1379,-16]],
+      "leftHand": [[263,949,29],[273,947,29],[263,949,30],[253,952,30]],
+      "rightHand": [[-237,814,63],[-231,814,67],[-236,811,64],[-251,815,60]],
+      "leftFoot": [[75,75,-9],[75,75,-9],[75,75,-9],[75,75,-9]],
+      "rightFoot": [[-132,75,69],[-132,75,69],[-132,75,69],[-132,75,69]]
+    }
+  },
+  "walk-1": {
+    "frames": 64,
+    "gate": {
+      "figure": {"planted": 0.23, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.59, "legs": -7.75, "wrist": -40, "behind": 0, "even": 1.27},
+      "stiff": {"planted": 0.05, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.55, "legs": -4.85, "wrist": -40, "behind": 0, "even": 1.22},
+      "robe": {"planted": 0.18, "floor": 0.01, "loop": 0, "arms": 0, "clothes": -1.74, "legs": -8.14, "wrist": -40, "behind": 0, "even": 1.24},
+      "small": {"planted": 0.03, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.82, "legs": -1.96, "wrist": -40, "behind": 0, "even": 1.14},
+      "coat": {"planted": 0.11, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.2, "legs": -5.95, "wrist": -40, "behind": 0, "even": 1.18}
+    },
+    "places": {
+      "hips": [[-6,851,0],[20,876,0],[6,851,0],[-20,876,0]],
+      "head": [[-8,1355,27],[12,1381,16],[8,1355,27],[-12,1381,16]],
+      "leftHand": [[269,797,-104],[291,814,-5],[251,798,170],[251,817,76]],
+      "rightHand": [[-251,798,170],[-251,817,76],[-269,797,-104],[-291,814,-5]],
+      "leftFoot": [[75,84,267],[77,75,-14],[80,107,-298],[86,209,-205]],
+      "rightFoot": [[-80,107,-298],[-86,209,-205],[-75,84,267],[-77,75,-14]]
+    }
+  },
+  "back-1": {
+    "frames": 68,
+    "gate": {
+      "figure": {"planted": 0.12, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.46, "legs": -9.63, "wrist": -40, "behind": 0, "even": 1.3},
+      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.54, "legs": -6.84, "wrist": -40, "behind": 0, "even": 1.21},
+      "robe": {"planted": 0.08, "floor": 0.01, "loop": 0, "arms": 0, "clothes": -1.71, "legs": -10.12, "wrist": -40, "behind": 0, "even": 1.28},
+      "small": {"planted": 0.09, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.9, "legs": -1.92, "wrist": -40, "behind": 0, "even": 1.1},
+      "coat": {"planted": 0.04, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.11, "legs": -7.86, "wrist": -40, "behind": 0, "even": 1.21}
+    },
+    "places": {
+      "hips": [[-7,858,0],[-22,879,0],[7,858,0],[22,879,0]],
+      "head": [[-9,1361,41],[-15,1383,30],[9,1361,41],[15,1383,30]],
+      "leftHand": [[271,800,-46],[250,817,57],[269,793,108],[292,817,8]],
+      "rightHand": [[-269,793,108],[-292,817,8],[-271,800,-46],[-250,817,57]],
+      "leftFoot": [[86,80,213],[96,192,-228],[89,98,-259],[88,75,-24]],
+      "rightFoot": [[-89,98,-259],[-88,75,-24],[-86,80,213],[-96,192,-228]]
+    }
+  },
+  "jog-1": {
+    "frames": 44,
+    "gate": {
+      "figure": {"planted": 0.14, "floor": 0, "loop": 0, "arms": 0, "clothes": -4.98, "legs": -5.44, "wrist": -40, "behind": 0, "even": 2.41},
+      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.59, "legs": -2.91, "wrist": -40, "behind": 0, "even": 2.1},
+      "robe": {"planted": 0.1, "floor": 0, "loop": 0, "arms": 0, "clothes": -8.51, "legs": -6.06, "wrist": -40, "behind": 0, "even": 2.23},
+      "small": {"planted": 0.03, "floor": 0, "loop": 0, "arms": 0, "clothes": -3.95, "legs": -2.05, "wrist": -40, "behind": 0, "even": 2.06},
+      "coat": {"planted": 0.13, "floor": 0, "loop": 0, "arms": 0, "clothes": -6.28, "legs": -2.84, "wrist": -40, "behind": 0, "even": 1.93}
+    },
+    "places": {
+      "hips": [[-4,853,0],[12,823,0],[4,853,0],[-12,823,0]],
+      "head": [[-5,1354,62],[6,1325,54],[5,1354,62],[-6,1325,54]],
+      "leftHand": [[271,928,-50],[262,935,91],[173,1072,310],[210,966,165]],
+      "rightHand": [[-173,1072,310],[-210,966,165],[-271,928,-50],[-262,935,91]],
+      "leftFoot": [[56,77,202],[57,87,-173],[67,263,-288],[61,300,94]],
+      "rightFoot": [[-67,263,-288],[-61,300,94],[-56,77,202],[-57,87,-173]]
+    }
+  },
+  "run-1": {
+    "frames": 40,
+    "gate": {
+      "figure": {"planted": 0.12, "floor": 0, "loop": 0, "arms": 0, "clothes": -4.21, "legs": -5.52, "wrist": -40, "behind": 0, "even": 2.79},
+      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -1.82, "legs": -3.88, "wrist": -40, "behind": 0, "even": 3.02},
+      "robe": {"planted": 0.02, "floor": 0, "loop": 0, "arms": 0, "clothes": -6.37, "legs": -6.28, "wrist": -40, "behind": 0, "even": 2.75},
+      "small": {"planted": 0.13, "floor": 0, "loop": 0, "arms": 0, "clothes": -4.11, "legs": -3.35, "wrist": -40, "behind": 0, "even": 2.7},
+      "coat": {"planted": 0.02, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.01, "legs": -2.96, "wrist": -40, "behind": 0, "even": 2}
+    },
+    "places": {
+      "hips": [[-3,830,0],[8,794,0],[3,830,0],[-8,794,0]],
+      "head": [[-3,1323,105],[4,1288,99],[3,1323,105],[-4,1288,99]],
+      "leftHand": [[272,908,-111],[261,893,83],[147,1054,392],[210,924,188]],
+      "rightHand": [[-147,1054,392],[-210,924,188],[-272,908,-111],[-261,893,83]],
+      "leftFoot": [[51,78,250],[53,109,-214],[64,368,-207],[55,366,188]],
+      "rightFoot": [[-64,368,-207],[-55,366,188],[-51,78,250],[-53,109,-214]]
+    }
+  },
+  "tired-1": {
+    "frames": 86,
+    "gate": {
+      "figure": {"planted": 0.03, "floor": 0, "loop": 0, "arms": 0, "clothes": -1.33, "legs": -12.61, "wrist": -40, "behind": 0, "even": 1.03},
+      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.07, "legs": -10.12, "wrist": -40, "behind": 0, "even": 1},
+      "robe": {"planted": 0.06, "floor": 0.01, "loop": 0, "arms": 0, "clothes": -0.71, "legs": -13.31, "wrist": -40, "behind": 0, "even": 1.01},
+      "small": {"planted": 0.08, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.87, "legs": -3.12, "wrist": -40, "behind": 0, "even": 0.98},
+      "coat": {"planted": 0.02, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.41, "legs": -11.04, "wrist": -40, "behind": 0, "even": 0.99}
+    },
+    "places": {
+      "hips": [[-11,833,0],[36,864,0],[11,833,0],[-36,864,0]],
+      "head": [[-13,1314,138],[28,1347,128],[13,1314,138],[-28,1347,128]],
+      "leftHand": [[264,762,16],[304,788,51],[270,751,126],[234,786,96]],
+      "rightHand": [[-270,751,126],[-234,786,96],[-264,762,16],[-304,788,51]],
+      "leftFoot": [[102,79,238],[103,75,-25],[104,92,-273],[111,178,-342]],
+      "rightFoot": [[-104,92,-273],[-111,178,-342],[-102,79,238],[-103,75,-25]]
+    }
+  },
+  "proud-1": {
+    "frames": 68,
+    "gate": {
+      "figure": {"planted": 0.21, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.19, "legs": -12.81, "wrist": -40, "behind": 0, "even": 1.19},
+      "stiff": {"planted": 0.01, "floor": 0, "loop": 0, "arms": 0, "clothes": -2.94, "legs": -10.3, "wrist": -40, "behind": 0, "even": 1.17},
+      "robe": {"planted": 0.12, "floor": 0.01, "loop": 0, "arms": 0, "clothes": -1.9, "legs": -13.44, "wrist": -40, "behind": 0, "even": 1.19},
+      "small": {"planted": 0.04, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.87, "legs": -3.24, "wrist": -40, "behind": 0, "even": 1.12},
+      "coat": {"planted": 0.07, "floor": 0, "loop": 0, "arms": 0, "clothes": -0.98, "legs": -11.25, "wrist": -40, "behind": 0, "even": 1.2}
+    },
+    "places": {
+      "hips": [[-9,833,0],[27,863,0],[9,833,0],[-27,863,0]],
+      "head": [[-14,1336,-40],[20,1365,-51],[14,1336,-40],[-20,1365,-51]],
+      "leftHand": [[259,770,-140],[300,801,-1],[236,821,230],[240,817,104]],
+      "rightHand": [[-236,821,230],[-240,817,104],[-259,770,-140],[-300,801,-1]],
+      "leftFoot": [[100,85,289],[103,75,-48],[106,113,-386],[111,216,-235]],
+      "rightFoot": [[-106,113,-386],[-111,216,-235],[-100,85,289],[-103,75,-48]]
+    }
+  }
+}

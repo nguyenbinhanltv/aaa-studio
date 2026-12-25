@@ -1,14 +1,15 @@
 // The motion check of the Motion tab (docs/studio/guide.md; docs/planning/studio-next.md, MC1): "Check for faults" poses
 // every clip of the item frame by frame, by seeking, and lists where an arm is wrong, the worst first; a row holds its clip
-// on the worst frame with the camera close to that arm. What is measured, and why only that, is in faults.ts; what became
-// of the places since the check before, and which the user marked as meant, in faultkept.ts.
+// on the worst frame with the camera close to that arm. What is measured, and why only that, is in
+// packages/animation/arms.ts; which places are one fault seen in several clips, in faults.ts; what became of the places
+// since the check before, and which the user marked as meant, in faultkept.ts.
 // Nothing plays and nothing of it is seen (posed.ts).
 import type * as T from "three";
+import { armReader, WIDE, type Arms, type What } from "../../packages/animation/arms";
 import { compared, isMeant, last, mean, onMeant, type Checked, type Since } from "./faultkept";
-import { armReader, armView, faultList, WIDE, type Fault, type What } from "./faults";
+import { armView, faultList, type Fault } from "./faults";
 import { t, tn, when } from "./lang";
 import { eachPose, framesOf, type PosedHost } from "./posed";
-import type { Arms } from "./subject";
 import { fpsOf, type Clip } from "./timeline";
 import { toast } from "./toast";
 import { onlyLook } from "./project/shared";
