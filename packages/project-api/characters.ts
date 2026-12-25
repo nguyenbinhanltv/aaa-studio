@@ -57,7 +57,7 @@ export interface VrmCharacter {
   name: string
   /** The file: its URL, or its bytes (a model pinned in the project's editor). */
   source(): string | Promise<ArrayBuffer>
-  /** The file the person imports in Dự án when a pinned model is missing. */
+  /** The file the person imports in Tài nguyên when a pinned model is missing. */
   file?: string
   /** Its clips, in the list's order. */
   rows: readonly VrmRow[]

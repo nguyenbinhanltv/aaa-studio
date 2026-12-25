@@ -61,12 +61,34 @@ export const GUIDE = {
   ],
 }
 
+//   API         packages/project-api, for whoever writes a project's own code: made from its types by project-api.mjs
+export const API = {
+  label: 'Project API',
+  vi: 'API của dự án',
+  // `also`: what the types alone do not say.
+  pages: [
+    { slug: 'reference/project-api', title: 'Project API', files: ['index.ts', 'scene.ts'], about: 'What the code of a project and the Studio say to each other: the integration, the services and the stage.', also: 'A project hands the Studio one `Integration` from `studio/index.ts`. [Your first project](/docs/start/first-project) has the smallest one that works. Everything after `ProjectStage` is optional: the Studio shows a workspace only when the part it needs is there.' },
+    { slug: 'reference/project-api/characters', title: 'Characters', files: ['characters.ts'], about: 'Project API: the items of the tree, VRM characters, rigs, motions, what they hold, and a showcase.' },
+    { slug: 'reference/project-api/practice', title: 'Training room and fighters', files: ['practice.ts'], about: 'Project API: fighters and their moves, opponents, a boss, hit-stop, and who has the controls.' },
+    { slug: 'reference/project-api/effects', title: 'Effects', files: ['effects.ts', 'stage-source.ts'], about: 'Project API: moves with effects, their layers and shader values, effect sources and test rooms.' },
+    { slug: 'reference/project-api/audio', title: 'Audio', files: ['audio.ts'], about: 'Project API: the sounds of a project, how one is made and played, and who uses it.' },
+    { slug: 'reference/project-api/environment', title: 'Backdrops', files: ['environment.ts'], about: 'Project API: the test backdrops a project brings beside the shared stage.' },
+    { slug: 'reference/project-api/controls', title: 'Controls', files: ['controls.ts'], about: 'Project API: buttons, switches, choices and sliders of a project, and where the Studio puts them.' },
+    { slug: 'reference/project-api/helpers', title: 'Words and elements', files: ['words.ts', 'elements.ts'], about: 'Project API: labels in two languages, numbers, and a short way to make an element.' },
+  ],
+  without: ['join.ts'], // how the Studio and the server join two sides of a working document: no project calls it
+  // The longer name first: each is replaced wherever it stands. `names` stay as they are.
+  words: { 'Xưởng nhân vật': 'Character workshop', 'Thư viện SFX': 'SFX library', 'Thư viện VFX': 'VFX library', 'Kỹ năng VFX': 'Skill VFX', 'Kỹ năng': 'Skill', 'Nhân vật': 'Character', 'Phòng tập': 'Training room', 'HUD trận đấu': 'Fight HUD', 'Trận đấu': 'Fight', 'Âm thanh': 'Sound', 'Âm lượng': 'Volume', 'Kiểm thử': 'Testing', 'Tài nguyên': 'Assets', Cảnh: 'Scene', Chuôi: 'Hilt', Sáng: 'Light', Tối: 'Dark' },
+  names: ['Hồng Nguyệt', 'Nguyệt Môn'],
+}
+
 const side = (g, items) => ({ label: g.label, translations: { vi: g.vi }, items })
 export const sidebar = [
   ...NAV.map((g) => side(g, g.items.map((slug) => ({ slug })))),
   {
     ...side({ label: 'Reference', vi: 'Tham chiếu' }, [
       { ...side(GUIDE, GUIDE.pages.map((p) => ({ slug: p.slug }))), collapsed: true },
+      { ...side(API, API.pages.map((p) => ({ slug: p.slug }))), collapsed: true },
       ...REFERENCE.map((g) => ({ ...side(g, g.pages.map(([, slug]) => ({ slug }))), collapsed: true })),
     ]),
   },

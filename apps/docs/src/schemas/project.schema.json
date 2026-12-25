@@ -6,6 +6,7 @@
   "additionalProperties": false,
   "required": ["id", "name"],
   "properties": {
+    "$schema": { "type": "string", "description": "For your editor only: where this schema is, so that it completes and checks the file. The Studio does not read it." },
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",

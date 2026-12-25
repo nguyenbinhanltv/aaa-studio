@@ -5,7 +5,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, posix, resolve } from 'node:path'
 import { createRequire } from 'node:module'
-import { ABOUT, GUIDE, REFERENCE } from './nav.mjs'
+import { ABOUT, API, GUIDE, REFERENCE } from './nav.mjs'
+import { apiPages } from './project-api.mjs'
 
 const root = resolve(import.meta.dirname, '../..'), out = resolve(import.meta.dirname, 'src/content/docs')
 const REPO = 'https://github.com/nguyenbinhanltv/aaa-studio/blob/main/'
@@ -34,9 +35,9 @@ const anchors = new Map()
 const links = (text, from) =>
   outside(text, (t) =>
     t.replace(/(\]\()([^)\s]+)(\))/g, (all, open, to, close) => {
-      if (/^[a-z]+:|^\//i.test(to)) return all
+      if (/^[a-z]+:|^\/(?!(?:docs|packages)\/.*\.(?:md|ts)\b)/i.test(to)) return all
       const [path, hash = ''] = to.split(/(?=#)/)
-      const file = path ? posix.normalize(posix.join(posix.dirname(from), path)) : from
+      const file = path ? posix.join(path.startsWith('/') ? '.' : posix.dirname(from), path) : from
       if (file === GUIDE.document) {
         const at = anchors.get(hash.slice(1))
         if (hash && !at) throw Error(`${from} links to ${to}, which is no heading of the guide`)
@@ -67,4 +68,5 @@ for (const p of GUIDE.pages) {
   const text = p.parts.map((name) => (whole ? outside(parts.get(name).replace(/^## .*\n/, ''), (t) => t.replace(/^###/gm, '##')) : parts.get(name))).join('\n')
   write(p.slug, p.title, p.about, text, GUIDE.document)
 }
-console.log(`docs: ${pages.length} documents and the guide's ${parts.size} parts on ${pages.length + GUIDE.pages.length} reference pages`)
+for (const p of apiPages()) write(p.slug, p.title, p.about, p.text, p.from)
+console.log(`docs: ${pages.length} documents and the guide's ${parts.size} parts on ${pages.length + GUIDE.pages.length} reference pages, the project API on ${API.pages.length}`)
