@@ -65,7 +65,10 @@ export function pageCommands(o: {
         else {
           const at = document.activeElement as HTMLElement | null;
           if (at && at !== document.body && at.tagName !== "CANVAS" && at.dataset.hook !== "avatar-art") release(at);
-          else void commands.run(sh.ws.peek() === "charakuru" ? "avatar.imageBack" : "lib.grid", "Escape");
+          else {
+            release();
+            void commands.run(sh.ws.peek() === "charakuru" ? "avatar.imageBack" : "lib.grid", "Escape");
+          }
         }
       },
     },

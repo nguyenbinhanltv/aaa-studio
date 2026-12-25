@@ -134,10 +134,11 @@ export function fire(id: string, args?: unknown) {
 }
 
 let releases = 0;
-/** Take the focus off a control on purpose, as Esc does: no button pressed before gives it to another any more. */
-export function release(e: HTMLElement) {
+/** Take the focus off a control on purpose, as Esc does, also when the button that had it has just gone: no button pressed
+ *  before gives it to another any more. */
+export function release(e?: HTMLElement) {
   releases++;
-  e.blur();
+  e?.blur();
 }
 
 /** A button pressed from the keyboard may go, or go off, with what it did ("Đặt vào cảnh", the last Undo), and the focus
