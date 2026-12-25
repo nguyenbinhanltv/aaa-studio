@@ -1,8 +1,10 @@
 // "Record video" (docs/planning/studio-next.md, VD1): the clip on the bar as an MP4. Here only where it is offered and why it
-// is not; its window and the recorder come with the first film (apps/studio/video/film.ts).
+// is not; its window and the recorder come with the first film (apps/studio/video/film.ts). An agent takes one without the
+// window, in a browser of its own (apps/studio/agent/act.ts).
 import { mode as control } from "../arenas/mode";
 import { t } from "../lang";
-import { canFilm } from "../video/codec";
+import type { AgentHost } from "../agent/act";
+import { canFilm, canHear } from "../video/codec";
 import type { FilmHost } from "../video/record";
 import { offWhy } from "../ui/button";
 import type { Command } from "../ui/commands";
@@ -12,7 +14,7 @@ import { job } from "../ui/tasks";
 import type { Cast } from "./cast";
 import type { Player, Replay, Shell, Timeline } from "./parts";
 
-export function filmCommand(o: Omit<FilmHost, "tl" | "replay"> & {
+export function filming(o: Omit<FilmHost, "tl" | "replay"> & {
   replay: Pick<Replay, "film" | "heard" | "heldAt">;
   sh: Pick<Shell, "ws">;
   cast: Pick<Cast, "item">;
@@ -20,7 +22,7 @@ export function filmCommand(o: Omit<FilmHost, "tl" | "replay"> & {
   vfx: Pick<Player, "onRow">;
   /** On the camera's bar (mount/topbar.ts). */
   button: HTMLButtonElement;
-}): Command {
+}): { command: Command; film: AgentHost["film"] } {
   // Until the browser has answered it counts as able: the answer is there before anybody can press.
   const able = signal(true);
   void canFilm().then(able.set);
@@ -36,7 +38,7 @@ export function filmCommand(o: Omit<FilmHost, "tl" | "replay"> & {
   };
   every(computed(() => true), () => offWhy(o.button, why()), 300);
   lockWhileBusy(o.button);
-  return job({
+  const command = job({
     id: "video.open",
     title: t("Record video"),
     group: t("Testing"),
@@ -45,4 +47,12 @@ export function filmCommand(o: Omit<FilmHost, "tl" | "replay"> & {
     why,
     run: async () => (await import("../video/film")).openFilm({ ...o, item: () => o.cast.item.name }),
   });
+  return {
+    command,
+    film: {
+      why,
+      heard: async () => !!o.listen && canHear(),
+      take: async (film, task) => (await import("../video/record")).record(o, film, task),
+    },
+  };
 }

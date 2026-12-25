@@ -19,6 +19,7 @@ const Made = {
 const made = z.strictObject(Made)
 /** The same for the tools after the first: the list of tools tells each form once (build.ts). */
 const Again = { ...Made, changes: Made.changes.meta({ sameAs: 'See set_sound_levels.' }) }, again = z.strictObject(Again)
+const noted = z.strictObject({ project: z.string(), note: Told.meta({ sameAs: 'As list_notes has them.' }) })
 type Wanted = z.input<typeof changesInput>['changes']
 async function change(a: { project?: string; try: boolean }, changes: Wanted, by: string): Promise<z.input<typeof made>> {
   const id = await chosen(a.project)
@@ -158,7 +159,7 @@ export const CHANGING: Tool[] = [
     description: 'Undoes what one call of these tools changed, by its revision (project_history has them). Only what is still as that call left it is put back: what the user changed since stays, and is told as "left". A save of the user\'s cannot be undone this way.' + ONLY,
     input: z.object({ revision: z.number().int().positive().describe('The one the change answered with.'), try: test, project }),
     example: { revision: 9 },
-    output: z.strictObject({ ...Again, left: z.array(Change).optional().describe('Not put back, because it was changed again since.').meta({ sameAs: 'Changes not put back, because they were changed again since.' }) }),
+    output: z.strictObject({ ...Again, left: z.array(Change).optional().describe('Not put back, because it was changed again since.').meta({ sameAs: 'Changes not put back: changed again since.' }) }),
     changes: 'sets',
     async run(a, by) {
       const id = await chosen(a.project)
@@ -178,7 +179,7 @@ export const CHANGING: Tool[] = [
       project,
     }),
     example: { item: 'knight', clip: 'slash_01', frame: 20, text: 'The fireball begins here.' },
-    output: z.strictObject({ project: z.string(), note: Told }),
+    output: noted,
     changes: 'adds',
     async run({ project: at, ...body }, by) {
       const id = await chosen(at)
@@ -192,7 +193,7 @@ export const CHANGING: Tool[] = [
     description: `Answers one of the user's notes: a text, a state, or both. "working" says that you are at it, "fixed" (${STATUS.fixed.toLowerCase()}) that it is done and the user should look. Only the user closes a note.` + ONLY,
     input: z.object({ note: z.string().max(40).describe('An id of list_notes.'), text: z.string().trim().min(1).max(16000).optional().describe('What was changed, or what you need to know.'), status: z.enum(['working', 'fixed']).optional().describe('Left out: the state stays.'), project }),
     example: { note: 'n20261224-093000-k3f', text: 'The guard is wider now.', status: 'fixed' },
-    output: z.strictObject({ project: z.string(), note: Told }),
+    output: noted,
     changes: 'adds',
     async run({ project: at, note, ...body }, by) {
       const id = await chosen(at)

@@ -335,7 +335,7 @@ export const TOOLS: Tool[] = [
     example: { item: 'knight', clip: 'slash_01' },
     output: z.strictObject({
       project: z.string(),
-      item: ItemEntry,
+      item: ItemEntry.meta({ sameAs: 'As an entry of "items" in list_contents.' }),
       groups: z.record(z.string(), z.number().int()).optional().describe('How many clips each group has.'),
       rates: z.record(z.string(), z.number().int()).optional().describe('How many clips play at each number of frames a second.'),
       moves: z.array(z.strictObject({ id: z.string(), name: z.string(), nameVi: z.string().optional(), fps: z.number(), frames: z.number().int() })).optional().describe('Attacks that bring their own effects.'),

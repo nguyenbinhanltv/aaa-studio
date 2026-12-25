@@ -11,7 +11,7 @@ A picture of an item at a frame, and questions to the page itself. The Studio ne
 - The first picture without a running Studio takes longest. If the answer says that it was not ready in time, ask once more.
 - Some moves bring a dark sky of their own. `shown` says so, and `ground` changes nothing there.
 - A picture of a private model does not come. Give the user the link.
-- There is no film for you yet: look at a move in pictures of several frames. The user makes a film of a clip with **Record video** on the camera's bar.
+- To see how a clip moves, take a picture of [several moments](#several-moments); for a film of it, see [films](film.md).
 - An effect only begins at the frame it was placed on: take the picture some frames later.
 
 **Look at the picture before you say how something looks or send it on.**

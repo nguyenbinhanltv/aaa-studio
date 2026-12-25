@@ -210,6 +210,7 @@ try {
     const place = { item, clip: 'Đi' }
     // The user keeps a video with the other clip.
     await page.context().close()
+    const asked = errors.length
     page = await visit('Xoay')
     await page.setInputFiles('#studio [data-act="ref-file"]', VIDEO)
     await until({ loaded: true })
@@ -217,6 +218,8 @@ try {
     await page.locator('#studio [data-hook="ref-keep"]').click()
     await until({ kept: true })
     await settled()
+    // The last step before took the file away, so this page asked for one that is gone.
+    same(errors.splice(asked).filter((e) => !e.startsWith('404')), [], 'agent: an error of the page')
     const none = await agent('picture', { ...place, frame: 3, reference: true })
     assert.match(none.refused, /No reference video is kept with the clip "Đi"/, 'agent: none is kept')
     let told = await agent('picture', { item, clip: 'Xoay', frame: 3, reference: true })

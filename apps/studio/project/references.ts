@@ -3,6 +3,7 @@
 import { t } from '../lang'
 import { computed, signal } from '../ui/store'
 import { toast } from '../toast'
+import { videoAt } from '../videoat'
 import { projectErrorWords } from './errors'
 import { activeProject } from './storage'
 
@@ -149,33 +150,15 @@ export const references = {
   /** A kept video for itself, beside the one in the panel, which stays as the user has it: `at` puts it on the frame that
    *  goes with a moment of the clip (in seconds) and says which; undefined where the video has none. */
   async film(ref: Reference) {
-    const video = document.createElement('video')
-    const until = (event: string) =>
-      new Promise<void>((done, fail) => {
-        const late = setTimeout(fail, 15000, Error('NO_ANSWER'))
-        const end = (then: () => void) => () => (clearTimeout(late), then())
-        video.addEventListener(event, end(done), { once: true })
-        video.addEventListener('error', end(() => fail(Error('BAD_VIDEO'))), { once: true })
-      })
-    const ready = until('canplay')
-    Object.assign(video, { muted: true, preload: 'auto', src: references.url(ref) })
-    await ready
+    const { video, to, end } = await videoAt(references.url(ref))
     return {
       video,
+      end,
       async at(t: number) {
         const frame = Math.floor((ref.offset + t) * ref.fps + 1e-4)
         if (frame < 0 || frame >= Math.ceil(video.duration * ref.fps - 1e-4)) return undefined
-        const there = (frame + 0.5) / ref.fps
-        if (Math.abs(video.currentTime - there) > 1e-4) {
-          const come = until('seeked')
-          video.currentTime = there
-          await come
-        }
+        await to((frame + 0.5) / ref.fps)
         return frame
-      },
-      end() {
-        video.removeAttribute('src')
-        video.load()
       },
     }
   },

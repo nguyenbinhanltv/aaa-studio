@@ -61,7 +61,7 @@ try {
   assert.ok(effects.length === shipped.effects.length && effects.every((e) => e.length === 5 && !e.includes('undefined')), 'effects: ' + effects[0])
   const cues = sounds.map((x) => x[2]).filter((k) => k !== '-')
   assert.ok(cues.length > 100, 'sounds')
-  for (const picture of ['look.png', 'effect.png']) assert.ok(statSync(join(work, picture)).size > 20000, picture)
+  for (const picture of ['look.png', 'effect.png', 'film.mp4', 'film.jpg']) assert.ok(statSync(join(work, picture)).size > 20000, picture)
   const placed = JSON.parse(outs.find((o) => o.includes('"anchor"')))
   assert.deepEqual([placed.id, placed.anchor.kind], ['fireball', 'socket'])
   assert.ok(JSON.parse(outs.find((o) => o.includes('"camera.shot"'))).every((c) => c.startsWith('camera.')), 'the commands of the camera')

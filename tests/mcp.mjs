@@ -71,11 +71,11 @@ try {
   const a = await connect()
   const { tools } = await a.client.listTools()
   const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
-  const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'check_motion', 'window_cost']
+  const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'take_video', 'check_motion', 'window_cost']
   assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'send_project', 'receive_project', 'window_run'])
   assert.deepEqual(tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['send_project'], 'what leaves this computer')
-  assert.deepEqual(tools.slice(-6).map((t) => t.name), WINDOW)
-  assert.ok(tools.length <= 30, `${tools.length} tools`)
+  assert.deepEqual(tools.slice(-7).map((t) => t.name), WINDOW)
+  assert.ok(tools.length <= 32, `${tools.length} tools`)
   for (const t of tools) {
     assert.ok(t.title && t.description.length > 60, t.name + ' is not described')
     assert.ok(t.annotations.readOnlyHint || t.annotations.destructiveHint === false, t.name)

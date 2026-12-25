@@ -5,11 +5,13 @@
 //   node tools/studio/look.mjs '?project=studio-demo' --run 'return studio.commands.list().map((c) => c.id)'
 //   --at <address>   the server (default: STUDIO, else http://127.0.0.1:5173, as npm run dev prints); this computer only
 //   --run <script>   the body of an async function given `studio` (window.__studio); what it returns is printed
-//   --out <file>     the page as a PNG; --stage saves only the stage, without the panels, buttons and messages over it
+//   --out <file>     the page as a PNG; --stage saves only the stage, without the panels, buttons and messages over it.
+//                    A name that ends in .mp4: the film that the script gives back, as studio.agent({ does: "film" }) does,
+//                    and beside it, as a .jpg, the picture of its moments
 //   --size 1366x768  the window's size
 //   --limit <s>      give up after so many seconds (100) and say at which step
 // The browser starts empty and is thrown away: a change the script makes is lost unless it saves the project.
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { needed, ownStudio } from './own.mjs'
@@ -36,6 +38,8 @@ if (!url.searchParams.get('project')) usage('the address names no project: add ?
 let step = 'asking the Studio for the project'
 const end = setTimeout(() => fail(`no end after ${opt.limit} s, while ${step}`), opt.limit * 1000)
 if (opt.out) opt.out = resolve(opt.out)
+const FILM = /\.mp4$/i.test(opt.out ?? '')
+if (FILM && !opt.run) usage('a film comes from --run: studio.agent({ does: "film", args })')
 
 const { chromium } = await needed('playwright-core').catch((e) => fail(e.message))
 
@@ -57,7 +61,7 @@ if (known.status !== 'available') fail(`${known.code}: ${known.message}`)
 const NONE = /is not found at/
 const launch = (channel) => chromium.launch({ channel, args: ['--mute-audio'] })
 step = 'starting Chrome'
-let browser, page, code = 0
+let browser, page, answer, code = 0
 try {
   // On a busy computer Chrome now and then starts and never opens a window: once more with a new one.
   for (let tries = 0; !page && tries < 2; tries++) {
@@ -78,11 +82,23 @@ try {
   await page.evaluate(() => window.__studio.ready) // the item the address names, with its clips
   if (opt.run) {
     step = 'running the script'
-    const answer = await page.evaluate((body) => new (Object.getPrototypeOf(async function () {}).constructor)('studio', body)(window.__studio), opt.run)
-    // A link to a Studio that ends in a moment leads nowhere: it gets the address the user's own one has.
-    console.log(JSON.stringify(answer ?? null, null, 1).replaceAll(url.origin, asked))
+    answer = await page.evaluate((body) => new (Object.getPrototypeOf(async function () {}).constructor)('studio', body)(window.__studio), opt.run)
   }
-  if (opt.out) {
+  if (FILM) {
+    step = 'saving the film'
+    if (answer?.film) {
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.evaluate((href) => Object.assign(document.createElement('a'), { href, download: 'film.mp4' }).click(), answer.film),
+      ])
+      mkdirSync(dirname(opt.out), { recursive: true })
+      await file.saveAs(opt.out)
+      if (answer.picture) writeFileSync(opt.out.replace(/mp4$/i, 'jpg'), Buffer.from(answer.picture, 'base64'))
+      delete answer.film
+      delete answer.picture
+      console.error('film: ' + opt.out)
+    } else if (!answer?.refused) throw Error('the script gave no film back: studio.agent({ does: "film", args }) does')
+  } else if (opt.out) {
     step = 'taking the picture'
     await page.evaluate(() => window.__studio.vfx?.settled?.()) // the effects placed on the item, where the project has some
     const box = opt.stage && (await page.evaluate(() => { const { x, y, width, height } = window.__studio.ui.viewport(); return { x, y, width, height } }))
@@ -90,6 +106,8 @@ try {
     await page.screenshot({ path: opt.out, ...(box ? { clip: box, style: 'body * { visibility: hidden !important } canvas[data-ready] { visibility: visible !important }' } : {}) })
     console.error('picture: ' + opt.out)
   }
+  // A link to a Studio that ends in a moment leads nowhere: it gets the address the user's own one has.
+  if (opt.run) console.log(JSON.stringify(answer ?? null, null, 1).replaceAll(url.origin, asked))
 } catch (e) {
   const none = NONE.test(e.message)
   console.error('look: ' + (none ? 'neither Chrome nor Edge is installed here, and a picture needs one of them' : e.message.split('\n')[0]))
