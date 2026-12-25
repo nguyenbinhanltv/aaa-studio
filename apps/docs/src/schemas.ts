@@ -56,7 +56,7 @@ export function fieldsOf(name: string, at = '', lang: Lang = 'en'): Field[] {
     const one = (t: string) => (t === 'array' && s.items ? `${say.of} ${typeOf(s.items)}` : t === 'null' ? 'null' : (say[t as 'string'] ?? say.any))
     return s.type ? [s.type].flat().map(one).join(lang === 'vi' ? ' hoặc ' : ' or ') : say.any
   }
-  const code = (v: unknown) => '`' + (typeof v === 'string' ? v : JSON.stringify(v)) + '`'
+  const code = (v: unknown) => '`' + (typeof v === 'string' && v ? v : JSON.stringify(v)) + '`'
   const ruleOf = (s: Schema): string => {
     s = deref(s)
     const each = s.items && deref(s.items)
@@ -75,7 +75,13 @@ export function fieldsOf(name: string, at = '', lang: Lang = 'en'): Field[] {
       .filter(Boolean)
       .join('; ')
   }
+  // An object that several fields share by the same $ref is listed after the first of them; the others name that field.
+  const shown = new Set<string>()
   const walk = (s: Schema, path: string) => {
+    if (s.$ref) {
+      if (shown.has(s.$ref)) return
+      shown.add(s.$ref)
+    }
     s = deref(s)
     if (s.items) return walk(s.items, path + '[]')
     for (const [key, raw] of Object.entries(s.properties ?? {})) {
@@ -83,7 +89,7 @@ export function fieldsOf(name: string, at = '', lang: Lang = 'en'): Field[] {
       const about = lang === 'vi' ? words[name]?.[f] : field.description
       if (!about) throw Error(`${name}: ${f} has no description${lang === 'vi' ? ' in src/schemas-vi.json' : ''}`)
       out.push({ path: f, type: typeOf(raw), required: !!s.required?.includes(key), rule: ruleOf(raw), about })
-      walk(field, f)
+      walk(raw, f)
     }
     if (typeof s.additionalProperties === 'object') walk(s.additionalProperties, path ? path + '.*' : '*')
   }

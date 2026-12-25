@@ -1,0 +1,100 @@
+---
+title: Asset manifest
+description: What the budget check measured in every model of a package, from its triangles to its textures, and which budgets are broken.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+The budget check opens each `.glb` of a package and writes down what is in it: size, triangles, joints, clips, textures. The result is `work/<id>/asset-manifest.json`, in the form `studio-manifest/1`.
+
+- **Written by** `tools/studio/manifest.mjs`. Never edit it by hand: it is measured again at the next run
+- **Read by** **Model budgets** in the workspace **Character**, on the development server
+- **Schema** [asset-manifest.schema.json](/docs/schemas/asset-manifest.schema.json)
+
+The file is a report. Git does not hold it, and no build needs it.
+
+## Making one
+
+```bash
+node tools/studio/manifest.mjs --project harbour
+```
+
+| Option | Does |
+|---|---|
+| `--out <file>` | Writes the report somewhere else |
+| `--budgets <file>` | Measures against another file of budgets |
+| `--quiet` | Prints only the last line |
+
+The command ends with exit code 1 when a budget is broken. The file is written either way. In the Studio, **Read again** does the same.
+
+## A small one
+
+One model was measured, one is not on this computer although its budget says it must be:
+
+```json
+{
+  "schema": "studio-manifest/1",
+  "written": "2026-12-25T06:24:12.527Z",
+  "budgets": "projects/harbour/catalog/budgets.json",
+  "assets": [
+    {
+      "path": "public/assets/harbour/crane.glb",
+      "kind": "model",
+      "bytes": 456,
+      "sha256": "5e89f647d635f792ea38c494c78481ca0d1c183151b8bcc2ac3ae663385dd559",
+      "generator": "Khronos glTF Blender I/O",
+      "extensions": [],
+      "nodes": 1,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 0,
+      "triangles": 1,
+      "skins": [],
+      "joints": 0,
+      "morphs": [],
+      "clips": [],
+      "images": [],
+      "broken": []
+    },
+    {
+      "path": "public/assets/harbour/ship.glb",
+      "kind": "model",
+      "missing": true,
+      "broken": ["missing on disk"]
+    }
+  ]
+}
+```
+
+## Fields
+
+<Fields of="asset-manifest" />
+
+## Three kinds of entry
+
+| The entry has | Meaning |
+|---|---|
+| `sha256` and all measurements | The model was read |
+| `missing` | It is not on this computer. `broken` is empty unless its budget has `"required": true` |
+| `error` and `bytes` | The file is there and is not a model that can be read. This always counts as broken |
+
+## What the schema cannot check
+
+- The numbers are those of the files as they are now. Compare `sha256` when in doubt, or measure again.
+- Triangles are counted once for each mesh. A mesh that the scene shows ten times costs more than this number says.
+- Only `.glb` files are measured: no `.vrm`, no sound, no picture beside the model.
+
+## Errors
+
+The sentences in `broken` are explained on the page of the [budgets](/docs/contracts/budgets#errors). Two more can stand in `error`:
+
+| Message | Cause | Do |
+|---|---|---|
+| `not a binary glTF` | The file is named `.glb` and is something else | Export it again as glTF Binary |
+| Any other message | The file is damaged or cut off | Copy or export it again |
+
+When the Studio says that the file is missing, run the command above, then choose **Read again**.
+
+## Its version
+
+`schema` is `studio-manifest/1`. Nothing has to read an old report, so a new field needs no new number: change the tool, the schema and this page together. Raise the number when a field gets another meaning, and look at what reads it, `apps/studio/characters/panel.ts`. [How a contract is changed](/docs/contracts/overview#changing-a-contract).

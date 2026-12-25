@@ -1,0 +1,105 @@
+---
+title: Release bundle
+description: The manifest of a release, which names every file with its SHA-256 and the approvals behind it, and how a game reads it safely.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+A release is a folder that never changes: files that the user approved, and a `manifest.json` that names each of them with its SHA-256. A game reads that folder and nothing else of the store. The form of the manifest is `tt-bundle/1`.
+
+- **Written by** the store, `apps/api/release.ts`, when an approved bundle is published. Never edit it by hand: one changed character and it is refused
+- **Read by** a game or another program, and by the store itself before it answers with it
+- **Schema** [release-bundle.schema.json](/docs/schemas/release-bundle.schema.json)
+
+## Where it lies
+
+In the folder of the store:
+
+```text
+projects/harbour/published.json                   which releases there are, each with the SHA-256 of its manifest
+projects/harbour/releases/crane/1/manifest.json   the first release of "crane"
+projects/harbour/releases/crane/1/crane.glb       its files, beside the manifest
+```
+
+## The smallest one
+
+A release of one asset with one file:
+
+```json
+{
+  "projectId": "harbour",
+  "root": { "asset": "crane", "rev": 1 },
+  "gameProfileHash": "4cab8d191e1d25d669b01d81c0689d93b3c32a39961196d006f0aa9350a0f623",
+  "moveContractHash": "78ee7d02418b078416fad04db6ae7972bf028a8fa8f7dc75c01e4f9e46d11aa1",
+  "rigHash": null,
+  "dependencies": [
+    {
+      "asset": "crane",
+      "rev": 1,
+      "hash": "2825ec3913052a39424dfd0da6f953223eaa882a167d1618d7ac00f8dea03316",
+      "dependencies": []
+    }
+  ],
+  "files": [
+    {
+      "id": "crane/crane.glb",
+      "role": "crane",
+      "path": "crane.glb",
+      "bytes": 456,
+      "sha256": "5e89f647d635f792ea38c494c78481ca0d1c183151b8bcc2ac3ae663385dd559",
+      "scope": "redistributable",
+      "required": true,
+      "dependencies": []
+    }
+  ],
+  "schema": "tt-bundle/1",
+  "bundleId": "crane",
+  "version": 1,
+  "studioCommit": "75103c1d80dd24267eb37eb6174c47f7e3c4042a",
+  "sourceFingerprint": "7d3da0a6943be20cbbb427c908f94f5c2896f0f58fd7a316e693ef0c98768a74",
+  "exporterVersion": "1.0.0",
+  "sdkRange": "1.x",
+  "approvals": [1, 2]
+}
+```
+
+## Fields
+
+<Fields of="release-bundle" />
+
+## Reading a release
+
+1. Read `published.json`. A release that is not in it was taken back, or is not finished.
+2. Read `manifest.json` in the folder `releases/<name>/<version>/`. Its SHA-256 must be the `hash` in `published.json`.
+3. Check each file you load: `bytes` and `sha256`.
+
+Keep the release's number and hash in your game. A release with the same number never has other files, and a new one gets the next number. Over the API, [releases.read](/docs/reference/http-api/packages) does steps 1 to 3 for you.
+
+## Before there is a release
+
+The user approves twice, on the content and then on the release. Both approvals are for exactly these files. If an asset gets a new version in between, both must be given again. Only files with the right **May be shared** can go into a release.
+
+## What the schema cannot check
+
+- The files lie beside the manifest with the size and SHA-256 it names, and the folder holds nothing else.
+- `sourceFingerprint` is right for the content above it.
+- `approvals` are real approvals in the store's record.
+
+## Errors
+
+| Code | Status | Meaning | Do |
+|---|---|---|---|
+| `RIGHTS_DENIED` | 403 | A file may not be shared | The user decides on its rights in **Assets** |
+| `CONTENT_REQUIRED` | 409 | The release was to be approved before the content | Approve the content first |
+| `APPROVAL_REQUIRED` | 409 | One of the two approvals is missing | Ask the user for it |
+| `STALE_CANDIDATE` | 409 | An asset has a newer version than the one in the bundle | Prepare again with the newest, then approve that |
+| `STALE_PREVIEW` | 409 | The decision is about another preview than the bundle has now | Read the review again and decide on what it shows |
+| `VERSION_CONFLICT` | 409 | The number is taken, or is not the next one | Use the number after the last |
+| `MIXED_CONTRACT` | 422 | The assets were saved under different contracts | Save them again with the server that runs now |
+| `MANIFEST_MISMATCH` | 409 | The manifest has another SHA-256 than the one recorded | Do not use the release. Restore the store from a backup |
+| `CHECKSUM_FAILED` | 409 | A file is not the one that was released | The same |
+| `EXTRA_FILE` | 422 | The folder holds a file the manifest does not name | The same |
+
+## Its version
+
+`schema` is `tt-bundle/1`. Published releases are never written again, so a program must go on reading this form for as long as such releases are used. A change that an old reader would not understand gets a new name, `tt-bundle/2`. A reader refuses a name it does not know.
