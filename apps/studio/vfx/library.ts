@@ -19,7 +19,8 @@ import { tweakPanel } from "./library-tweaks";
 import type { LabHost } from "./labhost";
 import { followOf } from "./follow";
 import { ANCHORS, bestAnchor, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
-import { keepPlacement, newId, PER_CLIP, placements, SCALE, tooMany, type Placement } from "./placed";
+import { beginsAt, newId, PER_CLIP, placements, SCALE, startOf, tooMany, type Placement } from "./placed";
+import { placeStep, startStep } from "./steps";
 import { drawn, type SceneEffects } from "./scene";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
@@ -230,8 +231,12 @@ export interface LibraryCtx {
   item(): string;
   /** Play one of its clips. */
   play(clip: string): void;
+  /** Frames a second of one of its clips. */
+  fps(clip?: string): number;
   /** Whether the timeline is held on a frame. */
   held(): boolean;
+  /** Back to where the effect was asked for: what the button of the message after it is placed says and does. */
+  back(): { label: string; run(): void } | null;
   /** Play the clip on the stage from its start, unless it is held on a frame. */
   begin(): void;
   /** Open the reference room on one effect, or switch the open one. */
@@ -561,6 +566,8 @@ export function libraryPanel(ctx: LibraryCtx) {
   }
   /** What a clip is called: its label while it plays, its name otherwise. */
   const clipWords = (name: string) => ((c) => (c?.name === name && c.label) || name)(ctx.place.clip?.());
+  /** The frame it begins at, counted as the clip is that it is on. */
+  const frameOf = (p: Placement) => startOf(p, ctx.fps(p.clip));
   /** From which frame of which clip the chosen one plays. What follows the move begins with the move. */
   let start: { key: string; field: ReturnType<typeof numberField> } | null = null;
   function whenRows(p: Placement): Node[] {
@@ -576,11 +583,11 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (!p.clip || anchor.kind === "clip") return [plays];
     // The bar tells how long its clip is; of another clip only that it is long enough for the frame chosen.
     const c = ctx.place.clip?.(),
-      last = c?.name === p.clip ? Math.max(1, Math.round(c.dur * fpsOf(c)) - 1) : Math.max(60, p.frame),
+      last = c?.name === p.clip ? Math.max(1, Math.round(c.dur * fpsOf(c)) - 1) : Math.max(60, frameOf(p)),
       key = `${chosen}|${p.clip}|${last}`;
     if (start?.key !== key)
-      start = { key, field: numberField({ label: t("Starts at frame"), hook: "placed-frame", min: 0, max: last, step: 1, value: p.frame, onInput: (frame) => void commands.run("lib.start", { frame }), onCommit: () => history.seal() }) };
-    start.field.set(p.frame);
+      start = { key, field: numberField({ label: t("Starts at frame"), hook: "placed-frame", min: 0, max: last, step: 1, value: frameOf(p), onInput: (frame) => void commands.run("lib.start", { frame }), onCommit: () => history.seal() }) };
+    start.field.set(frameOf(p));
     const here = button({ variant: "ghost", size: "sm", cmd: "lib.start", attrs: { title: t("The effect begins at the frame the timeline shows now") } }, t("Start at the frame shown"));
     offWhy(here, c?.name !== p.clip && t("play its clip first"));
     return [plays, start.field.root, here];
@@ -597,9 +604,9 @@ export function libraryPanel(ctx: LibraryCtx) {
       ...mine.map(([id, p]) => {
         const label = ctx.scene!.labelOf(p.effect),
           why = ctx.scene!.failed(id),
-          where = !p.clip ? t("every clip") : p.anchor === "clip" ? clipWords(p.clip) : t("{clip}, frame {n}", { clip: clipWords(p.clip), n: p.frame }),
+          where = !p.clip ? t("every clip") : p.anchor === "clip" ? clipWords(p.clip) : t("{clip}, frame {n}", { clip: clipWords(p.clip), n: frameOf(p) }),
           // On the clip that plays, its frame says enough.
-          brief = p.clip && p.clip !== clip ? clipWords(p.clip) : p.clip && p.anchor !== "clip" ? t("frame {n}", { n: p.frame }) : where;
+          brief = p.clip && p.clip !== clip ? clipWords(p.clip) : p.clip && p.anchor !== "clip" ? t("frame {n}", { n: frameOf(p) }) : where;
         return h(
           "div",
           { class: "flex items-center gap-1", data: { placed: id } },
@@ -837,12 +844,9 @@ export function libraryPanel(ctx: LibraryCtx) {
   }
   /** Keep a placed effect as it is now, with a step of the history. `quiet`: the controls show it already. */
   function put(id: string, next: Placement | null, step: { label: string; mergeKey?: string }, quiet = false) {
-    const was = placements().get(id) ?? null,
-      go = (to: Placement | null) => () => keepPlacement(id, to);
     own = quiet;
-    go(next)();
+    placeStep(id, next, step);
     own = false;
-    history.push({ ...step, by: "workspace", undo: go(was), redo: go(next) });
   }
   const nameOfEffect = (id: string) => ctx.scene!.labelOf(placements().get(id)!.effect);
   function unplace(id = chosen) {
@@ -867,8 +871,8 @@ export function libraryPanel(ctx: LibraryCtx) {
       was = placedNow(),
       id = chosen ?? newId(),
       next: Placement = {
-        ...(was ?? { effect: c.id, item: ctx.item(), ...(clip && kind !== "clip" && { clip: clip.name }), frame: held }),
-        ...(kind === "clip" && { frame: 0 }),
+        ...(was ?? { effect: c.id, item: ctx.item(), ...(clip && kind !== "clip" && { clip: clip.name }), ...beginsAt(ctx.item(), held) }),
+        ...(kind === "clip" && beginsAt("", 0)),
         anchor: kind,
         ...((kind === "socket" || kind === "clip") && anchor.bone && { bone: anchor.bone }),
         offset: [...anchor.offset],
@@ -895,7 +899,7 @@ export function libraryPanel(ctx: LibraryCtx) {
         : next.frame
           ? t("{label} placed at {ANCHORS}, from frame {n}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind], n: next.frame })
           : t("{label} placed at {ANCHORS}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind] }),
-      { action: { label: t("Open Project"), run: () => void commands.run("project.edit") } },
+      { action: ctx.back() ?? { label: t("Open Project"), run: () => void commands.run("project.edit") } },
     );
     told = { id, close };
     return p;
@@ -935,7 +939,7 @@ export function libraryPanel(ctx: LibraryCtx) {
         // Its own best place stays its own until somebody chooses one.
         where = chose || p.anchor ? { anchor: anchor.kind, ...((anchor.kind === "socket" || anchor.kind === "clip") && anchor.bone && { bone: anchor.bone }) } : {},
         { anchor: _, bone: __, ...rest } = p;
-      put(chosen, { ...rest, ...where, ...(anchor.kind === "clip" && { frame: 0 }), offset: [...anchor.offset], scale: anchor.scale }, { label: t("Place on the character"), mergeKey: `lib.anchor:${chosen}:${a.offset ?? (a.scale !== undefined ? "scale" : "kind")}` }, !chose);
+      put(chosen, { ...rest, ...where, ...(anchor.kind === "clip" && beginsAt("", 0)), offset: [...anchor.offset], scale: anchor.scale }, { label: t("Place on the character"), mergeKey: `lib.anchor:${chosen}:${a.offset ?? (a.scale !== undefined ? "scale" : "kind")}` }, !chose);
     }
     if (picked && "fx" in picked) fillAnchors(picked.fx);
     keep();
@@ -945,12 +949,13 @@ export function libraryPanel(ctx: LibraryCtx) {
     const p = placedNow();
     if (!chosen || !p) return;
     const c = ctx.place.clip?.(),
-      shown = c?.name === p.clip ? Math.round((ctx.place.now?.()?.t ?? 0) * fpsOf(c)) : p.frame,
+      shown = c?.name === p.clip ? Math.round((ctx.place.now?.()?.t ?? 0) * fpsOf(c)) : frameOf(p),
       { clip: was, ...rest } = p,
       clip = a.clip ?? was,
-      next = { ...rest, ...(clip && { clip }), frame: clip && clip === was ? (a.frame ?? (a.clip === undefined ? shown : p.frame)) : 0 };
+      stays = clip === was && a.clip !== undefined,
+      next = { ...rest, ...(clip && { clip }), ...(!stays && beginsAt(p.item, clip && clip === was ? (a.frame ?? shown) : 0)) };
     if (tooMany(next, chosen)) return ctx.toast(t("At most {n} effects play on one clip. Take one out first.", { n: PER_CLIP })), drawProps();
-    put(chosen, next, { label: t("When it plays"), mergeKey: a.frame === undefined ? undefined : `lib.start:${chosen}` }, a.frame !== undefined);
+    put(chosen, next, { label: t("When it plays"), mergeKey: a.frame === undefined ? undefined : startStep(chosen) }, a.frame !== undefined);
   }
   /** The controls for one of the placed effects, on its clip. */
   function goTo(id: string) {
@@ -967,7 +972,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     const c = picked;
     if (!c || !("fx" in c)) return null;
     const p = placedNow(),
-      text = JSON.stringify({ effect: c.id, name: c.fx.name, ...(p?.clip && { clip: p.clip, frame: p.frame }), anchor: anchor.kind, ...(anchor.kind === "socket" && { bone: anchor.bone }), offset: anchor.offset, scale: anchor.scale });
+      text = JSON.stringify({ effect: c.id, name: c.fx.name, ...(p?.clip && { clip: p.clip, frame: frameOf(p) }), anchor: anchor.kind, ...(anchor.kind === "socket" && { bone: anchor.bone }), offset: anchor.offset, scale: anchor.scale });
     try {
       await navigator.clipboard.writeText(text);
       ctx.toast(t("The settings are copied."));
@@ -1067,7 +1072,7 @@ export function libraryPanel(ctx: LibraryCtx) {
           ctx.scene!.list().find((x) => x.id === chosen)?.built && {
             id: p.entry.id,
             placement: chosen,
-            frame: placedNow()!.frame,
+            frame: frameOf(placedNow()!),
             clip: placedNow()!.clip ?? null,
             anchor: { ...p.anchor },
             at: p.group.getWorldPosition(new T.Vector3()).toArray(),

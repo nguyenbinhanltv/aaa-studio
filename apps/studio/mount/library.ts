@@ -2,14 +2,15 @@
 import { t } from "../lang";
 import type { ProjectSession } from "../project/lifecycle";
 import { button } from "../ui/button";
-import type { Command } from "../ui/commands";
+import { commands, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { lazyPart } from "../ui/lazy";
 import { computed, effect } from "../ui/store";
+import { toast } from "../toast";
 import { tabName } from "../tabnames";
-import type { WorkspaceId } from "../workspaces";
-import type { Player, Shell } from "./parts";
+import { STAGE_ITEM, type WorkspaceId } from "../workspaces";
+import type { Player, Shell, Timeline } from "./parts";
 import type { PlacedEffects } from "./placed";
 
 /** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows; the wheel does nothing in a fight. */
@@ -31,6 +32,9 @@ export function libraryWorkspace(o: {
   reference: boolean;
   hints: HTMLElement;
   vfx(): Player | null;
+  tl(): Timeline | null;
+  /** The item on the stage. */
+  item(): string;
   setWorkspace(id: WorkspaceId): void;
 }) {
   const { sh, session } = o;
@@ -56,6 +60,28 @@ export function libraryWorkspace(o: {
   for (const c of session.caps.controls?.list ?? [])
     if (c.kind === "action" && c.place === "practice" && c.key)
       o.hints.append(button({ variant: "ghost", size: "sm", cmd: c.command.id, attrs: { class: "st-hint-fight", title: c.hint } }, c.label, h("kbd", null, c.key)));
+  // An effect asked for on the timeline (time.effect): the library opens, and the message after placing leads back there.
+  let asked: WorkspaceId | null = null,
+    /** Takes the message that says what to do away: it is done, or the library is left. */
+    told = () => {};
+  effect(() => {
+    if (sh.ws() !== "library") told();
+    // Whoever went elsewhere meanwhile did not come from there any more.
+    if (sh.ws() !== "library" && sh.ws() !== asked) asked = null;
+  });
+  const goBack = () => {
+    const to = asked;
+    told();
+    return to && { label: t("Back to the timeline"), run: () => (o.setWorkspace(to), void commands.run("ui.show", "dock:timeline")) };
+  };
+  /** The library open, with what it can do. */
+  async function opened() {
+    asked = sh.ws.peek() === "library" ? asked : sh.ws.peek();
+    o.setWorkspace("library");
+    for (let n = 0; n < 1200 && !commands.has("lib.placed") && sh.ws.peek() === "library"; n++) await new Promise((r) => requestAnimationFrame(r));
+    return commands.has("lib.placed") && sh.ws.peek() === "library";
+  }
+  const noRoom = () => (!o.reference ? t("the project does not use the reference VFX library") : o.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : !o.tl()?.clip ? t("choose a clip first") : undefined);
   /** The grid of cards and rooms, once the player is there. */
   function start(vfx: Player, placed: PlacedEffects | null) {
     // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
@@ -67,6 +93,7 @@ export function libraryWorkspace(o: {
       casts,
       reference: o.reference,
       placed: async () => placed && (await placed.load()),
+      back: goBack,
       stage: () => sh.stage(true),
     });
   }
@@ -99,6 +126,23 @@ export function libraryWorkspace(o: {
         back = true;
         await o.vfx()?.stop();
         sh.stage(false);
+      },
+    },
+    {
+      id: "time.effect", title: t("Put an effect at the frame shown"), group: t("Timeline"),
+      enabled: () => !noRoom(), why: noRoom,
+      async run() {
+        const tl = o.tl()!;
+        // Held where it is: there the effect will begin.
+        tl.seek(tl.at().t ?? 0);
+        if (await opened()) told = toast(t("Choose an effect, then press Place it in the scene: it begins at frame {n}.", { n: Math.round((tl.at().t ?? 0) * tl.fps) }));
+      },
+    },
+    {
+      id: "time.effectOpen", title: t("The settings of an effect on the timeline"), group: t("Timeline"),
+      enabled: () => o.reference, why: () => t("the project does not use the reference VFX library"),
+      async run(id) {
+        if (typeof id === "string" && (await opened())) await commands.run("lib.placed", id);
       },
     },
     { id: "vfx.cast.close", title: t("Close the VFX room"), group: "VFX", run: () => o.vfx()?.api.close() },

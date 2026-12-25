@@ -9,6 +9,9 @@ import type { ShellHost } from "../project/host";
 import type { subjects } from "../subject";
 import { timeline } from "../timeline";
 import { commands } from "../ui/commands";
+import type { BarHost } from "../ui/bars";
+import { button } from "../ui/button";
+import { icon } from "../ui/icons";
 import { timelineLanes } from "../ui/lanes";
 import type { Cast } from "./cast";
 import type { Panes } from "./panes";
@@ -28,6 +31,10 @@ export function clipBar(o: {
   /** Where the clip list goes, and the transport. */
   list: HTMLElement;
   transport: HTMLElement;
+  /** The effects placed on the clip (apps/studio/mount/placed.ts), in a project that declares the effect library. */
+  effects?: BarHost;
+  /** That library opens here. */
+  library: boolean;
 }) {
   const { sh, host, cast, book, playback: measured, motion } = o;
   /** The item's file is read: what it has no clip or bone of now, it never has. */
@@ -79,6 +86,7 @@ export function clipBar(o: {
     shown: o.panes.shown("timeline"),
     feet: () => insp.feet() ?? null,
     none: noClip,
+    effects: o.effects && { ...o.effects, add: o.library ? button({ variant: "outline", size: "sm", cmd: "time.effect", attrs: { class: "w-auto" } }, icon("plus"), t("Put an effect here")) : undefined },
   });
   return { insp, tl, lanes };
 }

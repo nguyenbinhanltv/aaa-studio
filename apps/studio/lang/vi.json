@@ -1858,7 +1858,17 @@
     "When it plays": "Lúc hiệu ứng phát",
     "Choose an effect placed on the character": "Chọn một hiệu ứng đã đặt trên nhân vật",
     "The clip and the frame the chosen effect begins at": "Clip và frame mà hiệu ứng đang chọn bắt đầu",
-    "frame {n}": "frame {n}"
+    "frame {n}": "frame {n}",
+    "it follows the move": "bám theo động tác",
+    "it plays on every clip": "phát trên mọi clip",
+    "{label} starts at": "{label} bắt đầu ở",
+    "Drag an effect to move its start (← → one frame), Enter opens its settings, Delete takes it out · ": "Kéo hiệu ứng để dời lúc bắt đầu (← → từng frame), Enter mở tùy chỉnh, Delete gỡ ra · ",
+    "Put an effect here": "Đặt hiệu ứng ở đây",
+    "Put an effect at the frame shown": "Đặt hiệu ứng ở frame đang xem",
+    "choose a clip first": "chọn một clip trước",
+    "Choose an effect, then press Place it in the scene: it begins at frame {n}.": "Chọn một hiệu ứng rồi bấm Đặt vào cảnh: hiệu ứng bắt đầu ở frame {n}.",
+    "The settings of an effect on the timeline": "Tùy chỉnh của một hiệu ứng trên dòng thời gian",
+    "Back to the timeline": "Về dòng thời gian"
   },
   "rooms": {
     "0 ms Charge · 1,120 ms Seal opens · 1,880 ms Dissolve.": "0 ms Tụ lực · 1 120 ms Khai ấn · 1 880 ms Tan biến.",

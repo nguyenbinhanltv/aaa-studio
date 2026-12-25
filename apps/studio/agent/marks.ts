@@ -44,7 +44,7 @@ const LOOK: Record<string, string> = {
   "play.toggle": "", "play.replay": "", "play.speed": "1, 0.5 or 0.25", "play.loop": "", "play.still": "",
   "clip.play": "the name of a clip", "clip.prev": "", "clip.next": "",
   "time.back": "", "time.forward": "", "time.back10": "", "time.forward10": "", "time.start": "", "time.end": "", "time.markNext": "", "time.markPrev": "",
-  "time.goto": "the number of a frame", "time.mark": "which mark of the clip, from 0",
+  "time.goto": "the number of a frame", "time.mark": "which mark of the clip, from 0", "time.effect": "", "time.effectOpen": "the id of a placed effect",
   "fx.play": "the id of a move", "fx.slow": '{"id": "<move>", "rate": 0.5}', "fx.loop": "the id of a move", "fx.again": "",
   "vfx.goto": "the number of a frame", "vfx.resume": "", "vfx.outcome": "hit, miss or cancel", "vfx.layer": '{"id": "<layer>", "on": true}', "vfx.pick": "the id of an effect source", "vfx.parts": "the id of a move",
   "vfx.room.open": "the id of a room", "vfx.cast.eclipse-13": "", "vfx.cast.crystal-prism-slash": "", "vfx.cast.crimson-starburst-leap": "", "vfx.cast.close": "", "vfx.vendor": "", "skill.show": "",

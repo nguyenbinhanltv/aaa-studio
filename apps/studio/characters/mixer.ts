@@ -11,6 +11,24 @@ export interface RootMotion {
   keys: T.KeyframeTrack;
 }
 
+/** Rates a clip is made at, the likeliest first. */
+const RATES = [30, 60, 24, 25, 50, 48, 120];
+/** The frames a second a clip was made at: the first rate whose frames its keys lie on, with some on frames that follow each
+ *  other. A few keys far apart, or a take that was slowed by a number of its own, tell nothing: 30, as without a file. */
+export function madeAt(clip: T.AnimationClip): number {
+  const tracks = clip.tracks.filter((k) => k.times.length > 1),
+    // The last key may stand where the clip was cut.
+    most = tracks.reduce((n, k) => n + k.times.length, 0) * 0.05;
+  let gap = Infinity;
+  for (const { times } of tracks) for (let i = 1; i < times.length; i++) gap = Math.min(gap, times[i] - times[i - 1]);
+  const fps = RATES.find((fps) => {
+    let off = 0;
+    for (const { times } of tracks) for (const t of times) if (Math.abs(t * fps - Math.round(t * fps)) > 0.05 && ++off > most) return false;
+    return true;
+  });
+  return fps && gap * fps < 1.5 ? fps : 30;
+}
+
 export function clipMixer(root: T.Object3D, clips: T.AnimationClip[]) {
   clips.forEach((c, i) => {
     if (!c.name) c.name = "Clip " + (i + 1);

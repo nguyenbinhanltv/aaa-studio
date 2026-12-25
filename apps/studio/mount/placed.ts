@@ -1,7 +1,12 @@
 // The effects placed on the project's characters, on the stage (apps/studio/vfx/scene.ts): its chunk is asked for once the
 // project has one on the item that stands there, or by the VFX library, where they are placed.
 import { t } from "../lang";
-import { onPlacements, placements } from "../vfx/placed";
+import { onlyLook } from "../project/shared";
+import type { Bar, BarHost } from "../ui/bars";
+import { commands } from "../ui/commands";
+import { history } from "../ui/history";
+import { beginsAt, onPlacements, placements } from "../vfx/placed";
+import { placeStep, startStep } from "../vfx/steps";
 import type { SceneEffects, SceneHost } from "../vfx/scene";
 
 export function placedEffects(o: SceneHost & { /** Stop with the project. */ own(cleanup: () => void): void }) {
@@ -25,6 +30,9 @@ export function placedEffects(o: SceneHost & { /** Stop with the project. */ own
   const here = () => [...placements().values()].some((p) => p.item === item);
   return {
     load,
+    /** Those on the clip that plays (scene.ts); null while the project shows none. */
+    rows: () => scene?.rows() ?? null,
+    labelOf: (effect: string) => scene?.labelOf(effect) ?? effect,
     tick(raw: number) {
       if (scene) return scene.tick(raw);
       if (coming || (!changed && item === o.item())) return;
@@ -47,3 +55,21 @@ export function placedEffects(o: SceneHost & { /** Stop with the project. */ own
   };
 }
 export type PlacedEffects = ReturnType<typeof placedEffects>;
+
+const NONE: readonly Bar[] = [];
+/** They on the timeline of the clip they are on (apps/studio/ui/bars.ts). */
+export const effectRows = (placed: () => PlacedEffects | null): BarHost => ({
+  kind: "effect",
+  list: () => placed()?.rows() ?? NONE,
+  move(id, frame) {
+    const p = placements().get(id);
+    if (p) placeStep(id, { ...p, ...beginsAt(p.item, frame) }, { label: t("When it plays"), mergeKey: startStep(id) });
+  },
+  settled: () => history.seal(),
+  open: (id) => void commands.run("time.effectOpen", id),
+  remove(id) {
+    const p = placements().get(id);
+    if (p) placeStep(id, null, { label: t("{label} taken out of the scene", { label: placed()!.labelOf(p.effect) }) });
+  },
+  locked: () => onlyLook() ?? "",
+});

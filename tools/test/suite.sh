@@ -247,6 +247,7 @@ q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agen
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
 q node tests/studio-video.mjs "$DIST" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s
+q node tests/timeline-effects.mjs "$DIST" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
 q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
 q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$DIST"
