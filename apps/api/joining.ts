@@ -27,7 +27,7 @@ const W = {
       level: (n: Html) => h`Level of the sound ${n}`, name: (n: Html) => h`Name of the model ${n}`, model: (n: Html) => h`Model ${n}`, character: (n: Html) => h`Character ${n}`, 'skill-preset': (n: Html) => h`Skill preset ${n}`, 'shader-preset': (n: Html) => h`Shader preset ${n}`,
       effect: (n: Html) => h`Colours and settings of the effect ${n}`, 'asset-name': (n: Html) => h`Name of the asset ${n}`, asset: (n: Html) => h`Asset ${n}`, part: (n: Html) => h`Data of the tool ${n}`,
     },
-    placed: (n: Html, item: Html) => h`Effect ${n} on ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'another file', called: (n: Html) => h`now called “${n}”`,
+    placed: { 'placed-effect': (n: Html, item: Html) => h`Effect ${n} on ${item}`, 'placed-sound': (n: Html, item: Html) => h`Sound ${n} on ${item}`, meant: (_: Html, item: Html) => h`Place of the motion check marked as meant, on ${item}` }, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'another file', called: (n: Html) => h`now called “${n}”`,
     /** On the computer that fetches (fetching-page.ts), where the other side is the account. */
     home: { here: 'From your account online', staysText: 'Your account online has something else for these, or nothing. They were changed here, so they stay. To bring one of them all the same, change it once more online.' },
     one: {
@@ -52,7 +52,7 @@ const W = {
       level: (n: Html) => h`Mức âm của ${n}`, name: (n: Html) => h`Tên của model ${n}`, model: (n: Html) => h`Model ${n}`, character: (n: Html) => h`Nhân vật ${n}`, 'skill-preset': (n: Html) => h`Preset kỹ năng ${n}`, 'shader-preset': (n: Html) => h`Preset shader ${n}`,
       effect: (n: Html) => h`Màu và thông số của hiệu ứng ${n}`, 'asset-name': (n: Html) => h`Tên của tài nguyên ${n}`, asset: (n: Html) => h`Tài nguyên ${n}`, part: (n: Html) => h`Dữ liệu của công cụ ${n}`,
     },
-    placed: (n: Html, item: Html) => h`Hiệu ứng ${n} trên ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'tệp khác', called: (n: Html) => h`nay tên là “${n}”`,
+    placed: { 'placed-effect': (n: Html, item: Html) => h`Hiệu ứng ${n} trên ${item}`, 'placed-sound': (n: Html, item: Html) => h`Âm thanh ${n} trên ${item}`, meant: (_: Html, item: Html) => h`Chỗ của phần soát lỗi được đánh dấu là cố ý, trên ${item}` }, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'tệp khác', called: (n: Html) => h`nay tên là “${n}”`,
     home: { here: 'Từ tài khoản online', staysText: 'Trên tài khoản online, những thứ này khác hoặc không có. Chúng đã được đổi ở đây nên giữ nguyên. Nếu vẫn muốn lấy một thứ về, hãy sửa lại nó trên bản online.' },
     one: {
       title: (model: string, project: string) => `Thêm ${model} vào ${project}?`, text: (program: string) => `${program} muốn thêm một model vào dự án này, từ một tệp trên máy mà chương trình đang làm việc.`,
@@ -79,7 +79,9 @@ function thing(w: Words, c: Change): Html {
     case 'note': return h`${w.note}`
     case 'part': return Object.hasOwn(w.part, c.id) ? h`${w.part[c.id]}` : w.thing.part(name)
     case 'name': return w.thing.name(b(c.from ?? c.name))
-    case 'placed-effect': return c.where ? w.placed(name, b(c.where.itemName ?? c.where.item)) : w.placed(name, h`…`)
+    case 'meant':
+    case 'placed-effect':
+    case 'placed-sound': return w.placed[c.change](name, c.where ? b(c.where.itemName ?? c.where.item) : h`…`)
     default: return w.thing[c.change](name)
   }
 }
@@ -99,7 +101,7 @@ function value(w: Words, c: Change): Html {
       return said.length ? h`${said}` : h`${w.in}`
     }
     case 'character': return c.how === 'removed' ? h`${w.gone}` : h`${list([h`${w[c.how]}`, !!c.label && w.called(b(c.label))])}`
-    default: return h`${list([c.change === 'placed-effect' && c.how !== 'removed' && c.where?.clip ? w.at(b(c.where.clip), c.where.frame) : h`${w[c.how]}`, !!c.detail && b(c.detail)])}`
+    default: return h`${list([c.where?.clip && c.how !== 'removed' ? w.at(b(c.where.clip), c.where.frame) : h`${w[c.how]}`, !!c.detail && b(c.detail)])}`
   }
 }
 /** The same of a thing that stays: nothing happens to it. */
