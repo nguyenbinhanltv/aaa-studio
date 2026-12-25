@@ -268,15 +268,16 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 
 - **Who may ask:** a program that sees the project, with any plan, also one that only looks. It is the person's own work, and the export of an account is open to all as well.
 - **A ticket alone brings nothing.** The link is always one of the computer, not only the first time. It leads to the page of the site, and the yes there makes a word that the browser takes back to `127.0.0.1`. So only the Studio on the computer where the person said yes gets it, whoever else has the ticket. It is shown with every question for the list or a file. The page has no yes for one who opens it without that link.
+- **A ticket belongs to the first computer that shows it.** That computer tells the site the SHA-256 of its own random link, and the page offers the yes only to a browser that comes from there. So nobody can say yes in advance with a ticket of their own and plant it in a note, and a leaked ticket cannot lead the word to another program. While one that the user said yes to is under way, another ticket is refused.
 - **The first yes is on the site,** to what leaves it: the project, its size, the models marked **Only here** by name. What cannot go is named and stays. A ticket of somebody else's account ends there: its page does not exist for the person who is signed in.
 - **As a new project** it is made after that yes, without another question.
-- **Into a project that is here** the computer compares, as the site does, and shows the same page with the changes and the questions at its own address, `/online/…`. Only the browser that brought the word sees it and can answer: it has a cookie from then on. The project has to be open to agents, and one Undo takes it back, except characters and notes.
+- **Into a project that is here** the computer compares, as the site does, and shows the same page with the changes and the questions at its own address, `/online/…`, with the account and the program it comes from, and a warning when nothing has gone between the two before. Only the browser that brought the word sees it and can answer: it has a cookie from then on. The project has to be open to agents, and one Undo takes it back, except characters and notes.
 - **Which project:** the one it was sent from or brought to before, by the project's log, or the one the user names. Else a new one. Studio Demo goes into Studio Demo.
 - **What both know of the last time serves both directions.** Each side keeps the document of the last delivery, whichever way it went, and writes the same entry. So after a way back the next `send_project` compares with what came back.
 - **What was agreed to is what comes.** Models and files of characters stand under their SHA-256 and do not change. The document is made from its revision, and the small rest (`project.json` of characters, pictures, notes) is put aside with the yes until the delivery is over.
-- **Characters here are folders,** which no transaction covers. A new one is filled beside the others and then appears whole; of one that is there `project.json` is written last, and the state before stays, as with every save of the workshop.
+- **Characters here are folders,** which no transaction covers. A new one is filled beside the others and then appears whole; of one that is there `project.json` is written last, and the state before stays, as with every save of the workshop. They are written in the last round of the transaction only (`keeping`, `counts`).
 - **The account is not remembered** by a way back. That stays with the first sending, where the person's yes on the site names the computer.
-- **Database:** migration `013`, the direction of a delivery.
+- **Database:** migration `013`, the direction of a delivery and the link it goes to.
 
 ## Left out
 

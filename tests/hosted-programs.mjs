@@ -490,7 +490,7 @@ try {
     await look('look')
     assert.equal((await edits.call('rename_model', { project: ofAn, model: 'model:' + added.id, name: 'x' }).catch((e) => ({ refused: e.message }))).data, undefined)
     const closed2 = await connect(token, 'auto')
-    assert.deepEqual((await closed2.client.listTools()).tools.length, TOOLS.length)
+    assert.deepEqual((await closed2.client.listTools()).tools.map((t) => t.name), [...TOOLS.map((t) => t.name), 'send_project']) // a copy for the person's own computer changes nothing here
     assert.match((await closed2.call('studio_start', { project: ofAn })).data.next, /only look[\s\S]*studio\.test\/programs, for this program/)
     await look('edit')
 
