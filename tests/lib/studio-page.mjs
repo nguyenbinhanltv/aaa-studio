@@ -45,7 +45,9 @@ export const drawers = (page) => page.evaluate(() => window.__studio.ui.list().f
 
 /** Until what fades or moves has arrived (at most 5 s): colours measured before are half-way ones. A pause of 200 ms is
  *  not enough on a busy computer. */
-export const still = (page) => page.evaluate(() => {
+export const still = (page) => page.evaluate(async () => {
+  // What was just changed (a theme) begins with the next frame.
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   const moving = document.getAnimations().filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
   return Promise.race([Promise.allSettled(moving.map((a) => a.finished)), new Promise((r) => setTimeout(r, 5000))]).then(() => undefined)
 })
