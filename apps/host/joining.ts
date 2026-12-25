@@ -3,8 +3,7 @@
 // here, each on its own (bdi), so that one written from right to left turns nothing around it. The words of both languages
 // stand in one table, W, which the compiler compares:
 // words: list
-import type { Told } from '../api/changes.ts'
-import type { Ask, Change, Compared } from '../api/delivery.ts'
+import type { Ask, Change, Compared, Contents } from '../api/delivery.ts'
 import type { Rights } from '../api/rights.ts'
 import { h, type Html, type Lang } from './html'
 
@@ -18,11 +17,13 @@ const W = {
     clash: 'Both sides changed these. Which one stays?', differ: 'The two differ in these. Which one stays?', here: 'From your computer', there: 'As it is here',
     rest: 'All that you do not choose one by one', restNone: 'Nothing: I choose each one', unnamed: (n: number) => `And ${n} more, for which the last choice below counts.`,
     stays: 'What stays as it is here', staysText: 'Your computer has something else for these, or nothing. They were changed here, so they stay. To bring one of them all the same, change it once more on your computer.',
-    undo: 'One Undo in the Studio takes all of it back: panel Assets, Agents.', files: 'Files that come', again: 'You had said yes. Since then something was changed here too, so look at it once more. What you chose before still counts.',
+    undo: 'One Undo in the Studio takes it back, except characters and notes: panel Assets, Agents.', files: 'Files that come', again: 'You had said yes. Since then something was changed here too, so look at it once more. What you chose before still counts.',
+    finished: 'finished', unfinished: 'not finished yet', copied: 'the one from here stays beside it as a copy', gone: 'taken out, and Undo does not bring it back',
+    notes: 'Notes on frames', noteCount: (n: number) => (n === 1 ? '1 note' : `${n} notes`), pictures: (n: number) => (n === 1 ? '1 picture' : `${n} pictures`), notesJoin: 'Notes that are new here are added. Of one that is on both sides every answer stays, and the words that were changed last. No note is deleted.',
     scopes: { private: 'Only here', 'local-test': 'For testing', redistributable: 'May be shared' } as Record<string, string>, noMaker: 'maker not named',
     note: 'The note of the project', part: { 'prism.presets': 'Pictures of the Prism room' } as Record<string, string>,
     thing: {
-      level: (n: Html) => h`Level of the sound ${n}`, name: (n: Html) => h`Name of the model ${n}`, model: (n: Html) => h`Model ${n}`, 'skill-preset': (n: Html) => h`Skill preset ${n}`, 'shader-preset': (n: Html) => h`Shader preset ${n}`,
+      level: (n: Html) => h`Level of the sound ${n}`, name: (n: Html) => h`Name of the model ${n}`, model: (n: Html) => h`Model ${n}`, character: (n: Html) => h`Character ${n}`, 'skill-preset': (n: Html) => h`Skill preset ${n}`, 'shader-preset': (n: Html) => h`Shader preset ${n}`,
       effect: (n: Html) => h`Colours and settings of the effect ${n}`, 'asset-name': (n: Html) => h`Name of the asset ${n}`, asset: (n: Html) => h`Asset ${n}`, part: (n: Html) => h`Data of the tool ${n}`,
     },
     placed: (n: Html, item: Html) => h`Effect ${n} on ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'another file', called: (n: Html) => h`now called “${n}”`,
@@ -34,25 +35,28 @@ const W = {
     clash: 'Cả hai bên đều đã đổi những thứ này. Giữ bên nào?', differ: 'Hai bên khác nhau ở những thứ này. Giữ bên nào?', here: 'Từ máy của bạn', there: 'Như đang có ở đây',
     rest: 'Mọi thứ bạn không chọn riêng', restNone: 'Không có: tôi chọn từng mục', unnamed: (n: number) => `Và ${n} mục nữa, theo lựa chọn cuối cùng ở dưới.`,
     stays: 'Những gì giữ nguyên như ở đây', staysText: 'Trên máy của bạn, những thứ này khác hoặc không có. Chúng đã được đổi ở đây nên giữ nguyên. Nếu vẫn muốn đưa một thứ lên, hãy sửa lại nó trên máy của bạn.',
-    undo: 'Hoàn tác một lần trong Studio là gỡ được tất cả: bảng Tài nguyên, mục Agent.', files: 'Tệp sẽ tới', again: 'Bạn đã đồng ý. Từ lúc đó ở đây cũng có thứ thay đổi, nên bạn xem lại một lần nữa. Những gì bạn đã chọn vẫn tính.',
+    undo: 'Hoàn tác một lần trong Studio là gỡ được, trừ nhân vật và ghi chú: bảng Tài nguyên, mục Agent.', files: 'Tệp sẽ tới', again: 'Bạn đã đồng ý. Từ lúc đó ở đây cũng có thứ thay đổi, nên bạn xem lại một lần nữa. Những gì bạn đã chọn vẫn tính.',
+    finished: 'đã làm xong', unfinished: 'chưa làm xong', copied: 'nhân vật đang có ở đây được giữ thành một bản sao bên cạnh', gone: 'bỏ đi, và Hoàn tác không lấy lại được',
+    notes: 'Ghi chú trên khung hình', noteCount: (n: number) => `${n} ghi chú`, pictures: (n: number) => `${n} ảnh`, notesJoin: 'Ghi chú mà ở đây chưa có sẽ được thêm. Ghi chú có ở cả hai bên thì giữ mọi câu trả lời, và giữ lời được sửa sau cùng. Không ghi chú nào bị xóa.',
     scopes: { private: 'Chỉ dùng ở đây', 'local-test': 'Để thử', redistributable: 'Được chia sẻ' } as Record<string, string>, noMaker: 'chưa ghi tác giả',
     note: 'Ghi chú của dự án', part: { 'prism.presets': 'Ảnh của phòng Prism' } as Record<string, string>,
     thing: {
-      level: (n: Html) => h`Mức âm của ${n}`, name: (n: Html) => h`Tên của model ${n}`, model: (n: Html) => h`Model ${n}`, 'skill-preset': (n: Html) => h`Preset kỹ năng ${n}`, 'shader-preset': (n: Html) => h`Preset shader ${n}`,
+      level: (n: Html) => h`Mức âm của ${n}`, name: (n: Html) => h`Tên của model ${n}`, model: (n: Html) => h`Model ${n}`, character: (n: Html) => h`Nhân vật ${n}`, 'skill-preset': (n: Html) => h`Preset kỹ năng ${n}`, 'shader-preset': (n: Html) => h`Preset shader ${n}`,
       effect: (n: Html) => h`Màu và thông số của hiệu ứng ${n}`, 'asset-name': (n: Html) => h`Tên của tài nguyên ${n}`, asset: (n: Html) => h`Tài nguyên ${n}`, part: (n: Html) => h`Dữ liệu của công cụ ${n}`,
     },
     placed: (n: Html, item: Html) => h`Hiệu ứng ${n} trên ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'tệp khác', called: (n: Html) => h`nay tên là “${n}”`,
   },
 }
 type Words = (typeof W)[Lang]
-/** The most changes, and the most questions, that the page names one by one. What is taken out, and every model, always is. */
+/** The most changes, and the most questions, that the page names one by one. What is taken out, and every
+ *  model and character, always is. */
 const LINES = 60, ASKS = 200
 
 /** What a model may be used for, and whose it is. */
 const mark = (w: Words, r: Rights) => h`${w.scopes[r.scope]}, ${r.author ? b(r.author) : w.noMaker}${r.licence && h`, ${b(r.licence)}`}`
 export const rightsOf = (lang: Lang, r: Rights) => mark(W[lang], r)
 
-function thing(w: Words, c: Told): Html {
+function thing(w: Words, c: Change): Html {
   const name = b(c.name ?? c.id)
   switch (c.change) {
     case 'note': return h`${w.note}`
@@ -77,29 +81,42 @@ function value(w: Words, c: Change): Html {
       const said = list([c.how === 'added' ? h`${w.added}` : c.file && h`${w.file}`, !!c.label && w.called(b(c.label)), c.rights && mark(w, c.rights)])
       return said.length ? h`${said}` : h`${w.in}`
     }
+    case 'character': return c.how === 'removed' ? h`${w.gone}` : h`${list([h`${w[c.how]}`, !!c.label && w.called(b(c.label))])}`
     default: return h`${list([c.change === 'placed-effect' && c.how !== 'removed' && c.where?.clip ? w.at(b(c.where.clip), c.where.frame) : h`${w[c.how]}`, !!c.detail && b(c.detail)])}`
   }
 }
 /** The same of a thing that stays: nothing happens to it. */
-const standing = (w: Words, c: Told) => (['level', 'note', 'name', 'asset-name'].includes(c.change) ? value(w, c) : h`${c.how === 'removed' ? w.out : w.in}`)
+const standing = (w: Words, c: Change) => (['level', 'note', 'name', 'asset-name'].includes(c.change) ? value(w, c) : h`${c.how === 'removed' ? w.out : w.in}`)
 function line(w: Words, c: Change): Html {
   const from = c.change === 'level' ? h`${percent(c.from) ?? w.asMade}` : c.from !== undefined && ['name', 'asset-name', 'note'].includes(c.change) ? h`“${b(c.from)}”` : undefined
   const now = c.change === 'note' && from && c.to === undefined ? h`${from}: ${w.removed}` : from ? w.to(from, value(w, c)) : value(w, c)
   return h`<li><span>${thing(w, c)}</span><small>${now}</small></li>`
 }
 function choice(w: Words, ask: Ask, i: number, required: boolean): Html {
-  const one = (keep: 'here' | 'there', words: string) => h`<label class="tick"><input type="radio" name="q${i}" value="${keep}"${required && h` required`}><span>${words}: ${value(w, ask[keep])}</span></label>`
+  const copied = ask.here.change === 'character' && ask.here.how === 'changed'
+  const one = (keep: 'here' | 'there', words: string) => h`<label class="tick"><input type="radio" name="q${i}" value="${keep}"${required && h` required`}><span>${words}: ${value(w, ask[keep])}${keep === 'here' && copied && h`<small>${w.copied}</small>`}</span></label>`
   return h`<fieldset><legend>${thing(w, ask.there.from !== undefined || ask.here.from === undefined ? ask.there : ask.here)}</legend>${one('here', w.here)}${one('there', w.there)}</fieldset>`
 }
 const rows = (lines: Html[], more = 0, w: Words) => h`<ul class="rows">${lines}${more > 0 && h`<li><span>${w.more(more)}</span></li>`}</ul>`
 
-/** What will be another here, whatever is chosen below, before the yes; and what differs and stays. */
-export function changesOf(lang: Lang, { changes, asks, stays, more, before }: Compared): Html {
-  const w = W[lang], first = changes.filter((c) => c.how === 'removed').concat(changes.filter((c) => c.how !== 'removed' && c.change === 'model')), rest = changes.filter((c) => !first.includes(c))
+/** What will be another here, whatever is chosen below, before the yes; and what differs and stays. `comes`: something else
+ *  comes all the same, such as notes. */
+export function changesOf(lang: Lang, { changes, asks, stays, more, before }: Compared, comes: boolean): Html {
+  const w = W[lang], first = changes.filter((c) => c.how === 'removed').concat(changes.filter((c) => c.how !== 'removed' && (c.change === 'model' || c.change === 'character'))), rest = changes.filter((c) => !first.includes(c))
   const some = changes.length > 0
-  return h`${!before && h`<p>${w.first}</p>`}${(some || !asks.length) && h`<h2>${w.changes}</h2>`}${some ? rows([...first, ...rest.slice(0, LINES)].map((c) => line(w, c)), rest.length - LINES, w) : !asks.length && h`<p>${stays.length ? w.none : w.nothing}</p>`}${(some || asks.length > 0) && h`<p class="small">${w.undo}</p>`}
+  return h`${!before && h`<p>${w.first}</p>`}${(some || (!asks.length && !comes)) && h`<h2>${w.changes}</h2>`}${some ? rows([...first, ...rest.slice(0, LINES)].map((c) => line(w, c)), rest.length - LINES, w) : !asks.length && !comes && h`<p>${stays.length ? w.none : w.nothing}</p>`}${(some || asks.length > 0) && h`<p class="small">${w.undo}</p>`}
 ${stays.length > 0 && h`<details${!some && !asks.length && h` open`}><summary>${w.stays} (${stays.length + more})</summary><p class="small">${w.staysText}</p>${rows(stays.map((c) => h`<li><span>${thing(w, c)}</span><small>${standing(w, c)}</small></li>`), more, w)}</details>`}`
 }
+type Row = { name: Html; said?: string; files: { hash: string; bytes: number }[] }
+/** What comes of the workshop, and the notes: each with its files. */
+export function workshopRows(lang: Lang, { characters = [], notes }: Contents): Row[] {
+  const w = W[lang]
+  return [
+    ...characters.map((c): Row => ({ name: w.thing.character(b(c.label)), said: c.finished ? w.finished : w.unfinished, files: [c.state, ...c.files, ...c.thumbs, ...(c.vrm ? [c.vrm] : [])] })),
+    ...(notes ? [{ name: h`${w.notes}`, said: [w.noteCount(notes.count), ...(notes.pictures.length ? [w.pictures(notes.pictures.length)] : [])].join(', '), files: [notes, ...notes.pictures] }] : []),
+  ]
+}
+export const notesJoined = (lang: Lang) => h`<p class="small">${W[lang].notesJoin}</p>`
 /** The questions, inside the form of the yes. */
 export function asksOf(lang: Lang, { asks, before }: Compared): Html {
   const w = W[lang], many = asks.length > 1

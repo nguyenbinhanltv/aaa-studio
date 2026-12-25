@@ -42,8 +42,8 @@ export interface Kit {
   secret(req: IncomingMessage): string | undefined
   body(req: IncomingMessage, most: number): Promise<string | undefined>
 }
-/** A list of a hundred models, each with all that may be said of it. */
-const LIST = 1_000_000
+/** A list of a hundred models, each with all that may be said of it, and of a hundred characters with their files. */
+const LIST = 2_000_000
 const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 const DOOR = new RegExp(`^/api/v1/deliveries/(${ID})(?:/files/([0-9a-f]{64})|/(finish))?$`)
 const PAGE = new RegExp(`^/arriving/(${ID})$`)
@@ -63,17 +63,18 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
   const pageOf = (id: string) => `${origin}/arriving/${id}`
 
   /** Whether the account has room for it, before anything of it comes. The store asks again when it is put in place. */
-  async function room(person: Person, bytes: number, projects: 0 | 1) {
+  async function room(person: Person, bytes: number, projects: 0 | 1, characters = 0) {
     const plan = planOf(person.plan)
     if (!plan) return
     const { useOf, within } = (await api('usage.ts')) as typeof import('../api/usage.ts')
     const was = await useOf(home(person.id).store)
-    within(plan, was, { ...was, projects: was.projects + projects, bytes: was.bytes + bytes })
+    within(plan, was, { projects: was.projects + projects, bytes: was.bytes + bytes, characters: was.characters + characters })
   }
   async function roomFor(d: Delivery, person: Person, list: Contents) {
     const { bytesOf, filesOf, missing } = await rules(), all = filesOf(list)
     const bytes = d.joins ? (await missing(home(d.account).store.files, d.project, list)).reduce((sum, h) => sum + all.get(h)!.bytes, 0) : bytesOf(list)
-    await room(person, bytes, d.joins ? 0 : 1)
+    const { added } = (await api('characters.ts')) as typeof import('../api/characters.ts')
+    await room(person, bytes, d.joins ? 0 : 1, await added(home(d.account).store, d.project, list.characters ?? []))
     if (!today(person, bytes)) throw Error('PLAN_TODAY')
   }
   const left = async (d: Delivery) => (await rules()).missing(home(d.account).store.files, d.project, d.list!)
@@ -191,8 +192,8 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       if ((await left(d)).length) throw Error('DELIVERY_FILES')
       if (d.joins) {
         try {
-          const last = await since(d), { keep = {}, at = 0, before = false } = d.answers ?? {}
-          await paced(account, () => putInto(home(account).store, { project: d.project, contents: d.list!, by: d.program, delivery: d.id }, last, { keep, at, before }, endOf(d, last)))
+          const last = await since(d), { keep = {}, at = 0, before = false, takes = '' } = d.answers ?? {}
+          await paced(account, () => putInto(home(account).store, { project: d.project, contents: d.list!, by: d.program, delivery: d.id }, last, { keep, at, before, takes }, endOf(d, last)))
         } catch (e) {
           const { code } = failureOf(e) ?? {}
           if (code === 'DELIVERY_ASKS') await deliveries.ask(d.id) // the page asks, and the answer says that it waits again
@@ -265,7 +266,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       if (d.joins && (!it || it.seen !== f.get('seen'))) return show('other_list')
       const keep = it && answersIn(f, it.asks)
       if (it && !keep) return show('open_question')
-      if (!(await deliveries.agree(person.id, d.id, f.get('listed') ?? '', it ? { keep: { ...d.answers?.keep, ...keep }, at: it.at, before: it.before } : { agents: f.get('agents') === 'edit' }))) return show('other_list')
+      if (!(await deliveries.agree(person.id, d.id, f.get('listed') ?? '', it ? { keep: { ...d.answers?.keep, ...keep }, at: it.at, before: it.before, takes: it.takes } : { agents: f.get('agents') === 'edit' }))) return show('other_list')
     }
     go(res, '/arriving/' + d.id)
   }

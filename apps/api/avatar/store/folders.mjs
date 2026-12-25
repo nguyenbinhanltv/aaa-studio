@@ -10,7 +10,7 @@
 //               dir: the folder, for a person to open; the server has none
 //   character   state(which)  keepState(which,bytes): project.json, the one before it, and the one before a request
 //               held(work): one writer at a time
-//               stats(names)  read(name)  file(name)  list(dir)  write  take  unpack  copy  remove: its files, by their relative names
+//               stats(names)  read(name)  hashOf(name)  file(name)  list(dir)  write  take  unpack  copy  remove: its files, by their relative names
 //               (take: a file of this computer, by its path; unpack: one out of a .charakit, kit.mjs)
 //               files(): the same as the package's functions use them, kept until the project is saved
 //               folder: where a script opens it; the server has none
@@ -22,7 +22,7 @@ import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {safePath} from '../../../../packages/avatar/archive.mjs';
 import {dataRoot,charactersDir,trashDir,isProjectStore,newId,validId,StoreError,PROJECT_FILE,MANAGED} from './paths.mjs';
-import {exists,atomicWrite,atomicCopy,atomicMake,rename,retry,TEMP_PATTERN} from './atomic.mjs';
+import {exists,atomicWrite,atomicCopy,atomicMake,hashFile,rename,retry,TEMP_PATTERN} from './atomic.mjs';
 
 export const LOCK_FILE='project.json.lock';
 const STALE_LOCK=10*60*1000,LOCK_WAIT=5000;
@@ -100,6 +100,8 @@ class FolderCharacter{
   return new Map(found.filter(([,s])=>s?.isFile()).map(([name,s])=>[name,{size:s.size,at:s.mtimeMs}]));
  }
  async read(name){try{return await fs.readFile(fileIn(this.folder,name));}catch(e){if(missing(e))return null;throw e;}}
+ /** Its SHA-256; nothing when there is no such file. */
+ async hashOf(name){return hashFile(fileIn(this.folder,name)).catch(e=>{if(missing(e))return undefined;throw e;});}
  /** To send it: never a file outside the folder, also not through a link. */
  async file(name){
   let real;try{real=await fs.realpath(fileIn(this.folder,name));}catch(e){if(missing(e))return null;throw e;}

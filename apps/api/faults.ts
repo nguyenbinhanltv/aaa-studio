@@ -123,6 +123,9 @@ const FAULTS = {
   BAD_AVATAR: [422, 'A character has an id that is not one.', 'An id is c_ and eight letters or digits.'],
   BAD_VERSION: [422, 'The version is not a whole number from 1.', 'Use a number from the list of versions.'],
 
+  CHARACTER_BUSY: [409, 'An agent works on this character just now, for a request of the workshop.', 'Wait until the request is done, or stop it in the workshop.'],
+  CHARACTER_BROKEN: [409, 'The character cannot be read: its project.json, or a file it names, is missing or damaged.', 'Open it in the workshop, which names the file.'],
+
   // What an account of the hosted Studio may hold (plans.ts).
   SIGN_IN: [401, 'Nobody is signed in.', 'Open /sign-in in the browser and sign in.'],
   PLAN_STORAGE: [409, 'The storage of this account is full.', 'Delete models for good or characters that are not needed, then send the call again. Nothing was saved.'],

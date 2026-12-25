@@ -7,23 +7,36 @@
 import { z, ZodError } from 'zod'
 import { canonical, join, MAPS, type Joinable, type Question, type Side } from '../../packages/project-api/join.ts'
 import { keeping, register } from './catalog.ts'
+import { CHARACTER, checkParts, FILES, filesOf as filesOfOne, partOf, put, readState, standing, STATE_LIMIT, type Taken } from './characters.ts'
 import { alike, choiceOf, clean, entryKey, open, read as valueOf, tell, touched, type Key, type Told } from './changes.ts'
 import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type Files, type Store, type Tx } from './db.ts'
 import { firstSave, hasRevision, holds, joinedSave, printed, printOf, readDocument, type Doc } from './editor.ts'
 import { openJson } from './json.ts'
+import { joinNotes, NOTE_ID, STATUS, type Note, type Status } from './notes.ts'
+import { rowNotes } from './notes-rows.ts'
 import { insertProject, projectInput } from './projects.ts'
 import { packageContents } from './registry.ts'
 import { checkRights, rights, termsOf, type Rights } from './rights.ts'
-import { checkGlb, MODEL_LIMIT, takeFile } from './uploads.ts'
+import { checkGlb, kept, MODEL_LIMIT, takeFile } from './uploads.ts'
+
+/** All notes of a project together, and one picture (tools/vite-studio-notes.ts takes no more in one call). */
+export const NOTES_LIMIT = 8e6, PICTURE_LIMIT = 12e6
 
 /** The largest document: what a save may bring. */
 export const DOCUMENT_LIMIT = 32e6
 const words = (most: number) => z.string().trim().min(1).max(most)
 const model = z.string().regex(/^local-[a-f0-9-]{36}$/)
 const file = { hash: digest, bytes: z.number().int().positive() }
+const upTo = (most: number) => ({ ...file, bytes: file.bytes.max(most) })
+const character = z.strictObject({
+  id: z.string().regex(CHARACTER), label: words(200), print: digest, finished: z.boolean(),
+  state: z.strictObject(upTo(STATE_LIMIT)), files: z.array(z.strictObject(upTo(MODEL_LIMIT))).max(FILES),
+  thumbs: z.array(z.strictObject({ name: z.string().regex(/^(custom|snapshot)\.(png|jpg|webp|gif|mp4|webm)$/), ...upTo(MODEL_LIMIT) })).max(2),
+  vrm: z.strictObject(upTo(MODEL_LIMIT)).optional(),
+})
 /** The list of what comes. The person reads it and says yes to exactly this. */
 const form = z.strictObject({
-  format: z.literal(1),
+  format: z.union([z.literal(1), z.literal(2)]).describe('2: with characters or notes, which the first Studios online did not take.'),
   studio: words(40).describe('The version of the Studio that sends it.'),
   name: words(80).describe('What the project is called there.'),
   document: z.strictObject({ ...file, bytes: file.bytes.max(DOCUMENT_LIMIT) }),
@@ -32,8 +45,13 @@ const form = z.strictObject({
     project: id,
     from: id.describe('The project it is there.'),
     since: digest.optional().describe('The document that came from there the last time.'),
-    without: z.array(model).max(100).describe('Models of it that stay there: nothing is said of them.'),
+    without: z.array(z.union([model, z.string().regex(CHARACTER)])).max(200).describe('Models and characters of it that stay there: nothing is said of them.'),
   }).optional().describe('The project here that it is joined with. Left out: a new one.'),
+  characters: z.array(character).max(100).optional().describe('Those of the workshop. Left out: nothing is said of them.'),
+  notes: z.strictObject({
+    ...upTo(NOTES_LIMIT), count: z.number().int().positive().max(5000),
+    pictures: z.array(z.strictObject({ note: z.string().regex(NOTE_ID), ...upTo(PICTURE_LIMIT) })).max(5000),
+  }).optional().describe('The notes on frames, all in one file, and their pictures.'),
 })
 export type Contents = z.infer<typeof form>
 export const contents = form
@@ -44,29 +62,45 @@ export const contents = form
     JSON.stringify(c, (_, v) => (typeof v === 'string' && v !== clean(v) && (kept = false), v))
     return kept
   }, { message: 'A name holds a NUL or half a character, which the store does not keep' })
-  .refine((c) => !c.models.some((m) => c.into?.without.includes(m.id)), { path: ['into', 'without'], message: 'A model that comes cannot be one that stays there' })
-  .refine((c) => filesOf(c).size === new Set([c.document, ...c.models].map((f) => f.hash + f.bytes)).size, { path: ['models'], message: 'One file has two sizes' })
+  .refine((c) => ![...c.models, ...(c.characters ?? [])].some((m) => c.into?.without.includes(m.id)), { path: ['into', 'without'], message: 'What comes cannot be one that stays there' })
+  .refine((c) => (c.format === 2) === !!(c.characters || c.notes), { path: ['format'], message: 'Characters and notes are of the second form' })
+  .refine((c) => new Set(c.characters?.map((x) => x.id)).size === (c.characters?.length ?? 0) && new Set(c.notes?.pictures.map((x) => x.note)).size === (c.notes?.pictures.length ?? 0), { path: ['characters'], message: 'Two characters, or two pictures, are the same one\'s' })
+  .refine((c) => (c.characters ?? []).every((x) => new Set(x.thumbs.map((f) => f.name.split('.')[0])).size === x.thumbs.length && new Set(x.files.map((f) => f.hash)).size === x.files.length), { path: ['characters'], message: 'A character has one file twice' })
+  .refine((c) => filesOf(c).size === new Set(all(c).map((f) => f.hash + f.bytes)).size, { path: ['models'], message: 'One file has two sizes' })
 export function readContents(input: unknown): Contents {
   // A later form is no mistake of the caller's: this Studio is the older one.
-  ensure(!(Number((input as { format?: unknown } | null)?.format) > 1), 'DELIVERY_NEWER')
+  ensure(!(Number((input as { format?: unknown } | null)?.format) > 2), 'DELIVERY_NEWER')
   return contents.parse(input)
 }
-/** Each file once, by its SHA-256. */
-export function filesOf(c: Pick<Contents, 'document' | 'models'>) {
-  const all = new Map<string, { bytes: number; model: boolean }>([[c.document.hash, { bytes: c.document.bytes, model: false }]])
-  for (const m of c.models) if (!all.has(m.hash)) all.set(m.hash, { bytes: m.bytes, model: true })
-  return all
+/** What a file of the list is. "part": of a character of the workshop. */
+export type Kind = 'document' | 'model' | 'state' | 'part' | 'notes' | 'picture'
+const all = (c: Contents): { hash: string; bytes: number; as: Kind }[] => [
+  { ...c.document, as: 'document' }, ...c.models.map(({ hash, bytes }) => ({ hash, bytes, as: 'model' as const })), ...(c.characters ?? []).flatMap(filesOfOne),
+  ...(c.notes ? [{ hash: c.notes.hash, bytes: c.notes.bytes, as: 'notes' as const }, ...c.notes.pictures.map(({ hash, bytes }) => ({ hash, bytes, as: 'picture' as const }))] : []),
+]
+/** Each file once, by its SHA-256, with all that it is: a finished character may be a saved model too. */
+export function filesOf(c: Contents) {
+  const files = new Map<string, { bytes: number; as: Set<Kind> }>()
+  for (const { hash, bytes, as } of all(c)) if (files.has(hash)) files.get(hash)!.as.add(as)
+  else files.set(hash, { bytes, as: new Set([as]) })
+  return files
 }
 export const bytesOf = (c: Contents) => [...filesOf(c).values()].reduce((sum, f) => sum + f.bytes, 0)
 
 /** The document as it came stands beside the project's objects, and stays: the next delivery compares with it. */
 const documentOf = (project: string, h: string) => nameOf(project, 'delivered', digest.parse(h) + '.json')
-const placeOf = (project: string, h: string, model: boolean) => (model ? objectOf(project, h) : documentOf(project, h))
+/** What is read at the end, and not kept as it came, stands in a folder of its own until then. */
+export const arrivingOf = (project: string) => nameOf(project, 'arriving')
+const arriving = (project: string, h: string) => `${arrivingOf(project)}/${digest.parse(h)}`
+const PLACE: Record<Kind, (project: string, h: string) => string> = { document: documentOf, model: objectOf, part: partOf, state: arriving, notes: arriving, picture: arriving }
+const FOLDERS: Record<Kind, string[]> = { document: ['delivered'], model: ['objects'], part: ['avatars', 'files'], state: ['arriving'], notes: ['arriving'], picture: ['arriving'] }
+const placesOf = (project: string, h: string, f: { as: Set<Kind> }) => [...new Set([...f.as].map((kind) => PLACE[kind](project, h)))]
 /** The files of the list that are not here. It looks at this project alone: whether the account has such a file elsewhere, or
  *  somebody else has, is not said. */
 export async function missing(files: Files, project: string, c: Contents) {
-  const here = new Map((await Promise.all(['objects', 'delivered'].map((f) => files.list(nameOf(project, f))))).flat().map((f) => [f.name, f.bytes]))
-  return [...filesOf(c)].filter(([h, f]) => here.get(placeOf(project, h, f.model)) !== f.bytes).map(([h]) => h)
+  const listed = filesOf(c), folders = new Set([...listed.values()].flatMap((f) => [...f.as]).map((kind) => nameOf(project, ...FOLDERS[kind])))
+  const here = new Map((await Promise.all([...folders].map((f) => files.list(f)))).flat().map((f) => [f.name, f.bytes]))
+  return [...listed].filter(([h, f]) => placesOf(project, h, f).some((name) => here.get(name) !== f.bytes)).map(([h]) => h)
 }
 
 /** Whether the document is one this Studio can read, with the models of the list under the same names. */
@@ -86,21 +120,49 @@ function read(json: Buffer, c: Contents): Doc {
 export async function takeListed(files: Files, project: string, c: Contents, h: string, parts: AsyncIterable<Buffer>, length?: string) {
   const f = filesOf(c).get(h)
   ensure(f, 'DELIVERY_UNLISTED')
-  const shared = f.model && c.models.some((m) => m.hash === h && m.rights.scope === 'redistributable')
+  const shared = c.models.some((m) => m.hash === h && m.rights.scope === 'redistributable'), [place, ...more] = placesOf(project, h, f)
   await takeFile(files, parts, {
-    most: f.model ? MODEL_LIMIT : DOCUMENT_LIMIT, length, expected: { hash: h, bytes: f.bytes }, to: (hash) => placeOf(project, hash, f.model),
+    most: Math.max(DOCUMENT_LIMIT, MODEL_LIMIT), length, expected: { hash: h, bytes: f.bytes }, to: () => place,
     async check(size, part) {
-      if (!f.model) return read(await part(0, size), c)
-      const glb = await checkGlb(size, part)
-      ensure(!shared || !termsOf(glb).forbids, 'RIGHTS_FORBIDDEN')
+      if (f.as.has('document')) read(await part(0, size), c)
+      if (f.as.has('model')) {
+        const glb = await checkGlb(size, part)
+        ensure(!shared || !termsOf(glb).forbids, 'RIGHTS_FORBIDDEN')
+      }
+      if (f.as.has('state')) for (const one of c.characters!) if (one.state.hash === h) readState(await part(0, size), one)
+      if (f.as.has('notes')) notesIn(await part(0, size), c)
+      if (f.as.has('picture')) ensure((await part(0, 3)).equals(JPEG), 'DELIVERY_MISMATCH')
     },
   })
+  // The same bytes stand for two things: they are kept for each.
+  for (const name of more) await takeFile(files, kept(files, place, { hash: h, bytes: f.bytes }), { most: MODEL_LIMIT, expected: { hash: h, bytes: f.bytes }, to: () => name, check: async () => {} })
+}
+const JPEG = Buffer.from([0xff, 0xd8, 0xff])
+const at = z.string().min(10).max(40), status = z.enum(Object.keys(STATUS) as [Status, ...Status[]])
+const noteForm = z.array(z.looseObject({
+  id: z.string().regex(NOTE_ID), created: at, updated: at, status, text: z.string().max(100_000), item: z.string().max(200), itemName: z.string().max(200), reply: z.string().max(100_000).optional(),
+  history: z.array(z.strictObject({ at, status: z.string().max(40), text: z.string().max(100_000).optional(), by: z.string().max(200).optional() })).max(10_000).optional(),
+}))
+/** Notes as they travel. Whether one has a picture says the list: its name there, and a copy inside the note, stay behind. */
+export const readNotes = (input: unknown): Note[] => noteForm.parse(input).map(({ shot, thumb, ...n }) => n as Note)
+/** The notes as they came: as many as the list says, and a picture for no other. */
+function notesIn(json: Buffer, c: Contents): Note[] {
+  let notes: Note[]
+  try {
+    notes = readNotes(openJson(json))
+  } catch (e) {
+    if (e instanceof ZodError || e instanceof SyntaxError || e instanceof Fault) throw new Fault('DELIVERY_NEWER')
+    throw e
+  }
+  const ids = new Set(notes.map((n) => n.id))
+  ensure(notes.length === c.notes!.count && ids.size === notes.length && c.notes!.pictures.every((p) => ids.has(p.note)), 'DELIVERY_MISMATCH')
+  return notes
 }
 
 // ---- Joined with a project that is there ----
 
-/** What is known of the other side from the last time: the document that came, and each model by its name and by what tells
- *  its file from another. One that was kept back stands as it was before that. */
+/** What is known of the other side from the last time: the document that came, and each model and each character by its name
+ *  and by what tells it from another. One that was kept back stands as it was before that. */
 export interface Since {
   document: string
   models: Record<string, { label: string; print: string }>
@@ -108,10 +170,11 @@ export interface Since {
 /** `before`: what was known until this one came. */
 export function sinceOf(c: Contents, before?: Since): Since {
   const kept = (c.into?.without ?? []).flatMap((id) => (before && Object.hasOwn(before.models, id) ? [[id, before.models[id]] as const] : []))
-  return { document: c.document.hash, models: Object.fromEntries([...kept, ...c.models.map((m) => [m.id, { label: m.label, print: printOf(m.hash, m.rights) }] as const)]) }
+  return { document: c.document.hash, models: Object.fromEntries([...kept, ...c.models.map((m) => [m.id, { label: m.label, print: printOf(m.hash, m.rights) }] as const), ...(c.characters ?? []).map((x) => [x.id, { label: x.label, print: x.print }] as const)]) }
 }
 /** A change, and of a model or an entry of a tool what makes it another one: a number of a version says nothing to a person. */
-export interface Change extends Told {
+export interface Change extends Omit<Told, 'change'> {
+  change: Told['change'] | 'character'
   /** Another file; what it may be used for now; and what it is called now. */
   file?: boolean
   rights?: Rights
@@ -135,10 +198,12 @@ export interface Compared {
   asks: Ask[]
   /** What differs from what comes and stays as it is here, the first of them, and how many more: it was changed here alone,
    *  or the person said so. */
-  stays: Told[]
+  stays: Change[]
   more: number
   /** Whether anything came from there before, as this Studio knows it. */
   before: boolean
+  /** The characters that come as other ones than the last time, and which stood here then: whatever is answered. */
+  takes: string
 }
 /** So many things may differ. Nobody reads more on one page, and each is written down with the revision. */
 const MOST = 2000, NAMED = 60
@@ -188,7 +253,7 @@ function apart(a: unknown, b: unknown): (string | undefined)[] {
 /** What is known of a model on one side; of the last time only its name and its print. */
 interface Held { label: string; print: string; hash?: string; rights?: Rights }
 const sameRights = (a: Rights, b: Rights) => a.scope === b.scope && a.author === b.author && a.source === b.source && a.licence === b.licence
-function about(told: Told, own: Held | undefined, other: Held | undefined): Change {
+function about(told: Change, own: Held | undefined, other: Held | undefined): Change {
   if (told.change !== 'model' || told.how === 'removed' || !own) return told
   const out: Change = { ...told, ...(other && { name: other.label }), ...(other && other.label !== own.label && { label: own.label }) }
   if (own.print === other?.print) return out
@@ -198,7 +263,7 @@ function about(told: Told, own: Held | undefined, other: Held | undefined): Chan
 const OUT = fingerprint('taken out')
 function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<ReturnType<typeof printed>>, said: Answers) {
   const comes = new Map(c.models.map((m) => [m.id, { label: m.label, print: printOf(m.hash, m.rights), hash: m.hash, rights: m.rights }])), stays = new Set(c.into?.without)
-  const theirs = plain(now.prints), base = last ? plain({ ...last.doc, view: '', models: Object.entries(last.models).map(([id, m]) => ({ id, label: m.label, rev: m.print })) }) : EMPTY
+  const theirs = plain(now.prints), base = last ? plain({ ...last.doc, view: '', models: Object.entries(last.models).flatMap(([id, m]) => (CHARACTER.test(id) ? [] : [{ id, label: m.label, rev: m.print }])) }) : EMPTY
   // Of a model that stays there nothing is said: it is as it was the last time.
   const mine = plain({ ...doc, view: '', models: [...doc.models.map((m) => ({ ...m, rev: comes.get(m.id)!.print })), ...base.models.filter((m) => stays.has(m.id))] })
   const answer = (field: string, of: string): Side | undefined => {
@@ -227,7 +292,7 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
   const asks = (): Ask[] => [
     ...questions.map((q): Ask => {
       const key = keyOf(q)
-      let [mine1] = tell(project, [key], base, mine) as Change[], [theirs1] = tell(project, [key], base, theirs) as Change[]
+      let [mine1]: Change[] = tell(project, [key], base, mine), [theirs1]: Change[] = tell(project, [key], base, theirs)
       if (q.of === 'note') [mine1.to, theirs1.to] = choiceOf(mine.note, theirs.note).map((t) => t || undefined)
       if (key.change === 'model') {
         const [a, b] = [our.get(key.id), their.get(key.id)]
@@ -240,7 +305,7 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
     }),
     ...taken.map((id): Ask => ({ field: 'removed ' + id, here: { change: 'asset', id, how: 'removed' }, there: { change: 'asset', id, how: 'changed' }, of: OUT })),
   ]
-  const compared = (): Compared => {
+  const compared = (): Omit<Compared, 'takes'> => {
     const name = (k: Key) => JSON.stringify([k.change, k.id]), asked = new Set([...questions.map(keyOf), ...taken.map((id): Key => ({ change: 'asset', id }))].map(name)), after = known(state.models, (id) => comes.get(id))
     const changes = keys.flatMap((k): Change[] => {
       if (k.change !== 'model') return asked.has(name(k)) ? [] : tell(project, [k], theirs, state)
@@ -255,6 +320,33 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
   }
   return { state, open: questions.length + taken.length, compared, writes: () => keys.map((k) => canonical([k, valueOf(state, k)])) }
 }
+/** The characters of both sides, each as a whole: nobody can join two shapes of a face. The person is asked where both sides
+ *  changed one. What `mine` does not say anything of, because an older Studio sends it, stays as it is. */
+function characters(c: Contents, last: Came['last'], now: Map<string, { label: string; print: string }>, said: Answers) {
+  type One = { label: string; print: string }
+  const mine = new Map<string, One>((c.characters ?? []).map((x) => [x.id, x])), was = new Map<string, One>(c.characters ? Object.entries(last?.models ?? {}).filter(([id]) => CHARACTER.test(id)) : [])
+  const changes: Change[] = [], asks: Ask[] = [], stays: Change[] = [], comes: { id: string; copy: boolean }[] = [], goes: string[] = [], seen: (string | null)[][] = []
+  const how = (a: One | undefined, b: One | undefined): Change['how'] => (!a ? 'removed' : b ? 'changed' : 'added')
+  for (const id of c.characters ? new Set([...mine.keys(), ...was.keys(), ...now.keys()]) : []) {
+    const a = mine.get(id), b = was.get(id), there = now.get(id), name = (there ?? a ?? b)!.label
+    const told = (x: One | undefined, other: One | undefined): Change => ({ change: 'character', id, name, how: how(x, other), ...(x && x.label !== name && { label: x.label }) })
+    if (c.into?.without.includes(id) || a?.print === there?.print) continue
+    const field = 'character ' + id, of = fingerprint([a?.print ?? null, there?.print ?? null]), clash = a?.print !== b?.print && there?.print !== b?.print
+    const answer = Object.hasOwn(said, field) && said[field].of === of ? said[field].keep : undefined
+    if (a?.print !== b?.print) seen.push([id, there?.print ?? null])
+    if (clash && !answer) {
+      const [x, y] = [told(a, b ?? there), told(there, b ?? a)]
+      if (a && there) x.how = y.how = 'changed'
+      asks.push({ field, here: x, there: y, of })
+    } else if (a?.print === b?.print || answer === 'there') stays.push(told(there, a))
+    else {
+      changes.push(told(a, there))
+      if (a) comes.push({ id, copy: clash && !!there })
+      else goes.push(id)
+    }
+  }
+  return { changes, asks, stays, comes, goes, takes: seen.length ? fingerprint(seen) : '' }
+}
 /** Two documents are joined without a look at anything else: what fails once fails each time. */
 function surely<T>(work: () => T): T {
   try {
@@ -268,11 +360,11 @@ function surely<T>(work: () => T): T {
 /** What came is joined with the project as it is now; nothing is written. `at`: the revision it was compared with. */
 export async function compare(s: Store, project: string, c: Contents, since: Since | undefined, answers: Answers = {}): Promise<{ at: number; it: Compared }> {
   const it = await came(s.files, project, c, since)
-  const now = await s.look((t) => printed(t, project))
+  const [now, workshop] = await s.look(async (t) => [await printed(t, project), c.characters ? await standing(s, t, project) : new Map()] as const)
   return surely(() => {
-    const { state, compared } = joined(project, c, it, now, answers)
+    const { state, compared } = joined(project, c, it, now, answers), of = characters(c, it.last, workshop, answers), out = compared()
     ensure(holds(state), 'DELIVERY_LIMIT')
-    return { at: now.head, it: compared() }
+    return { at: now.head, it: { ...out, changes: [...of.changes, ...out.changes], asks: [...of.asks, ...out.asks], stays: [...of.stays, ...out.stays], takes: of.takes } }
   })
 }
 /** A project that came with the Studio is the same everywhere, and nothing else goes into it. */
@@ -280,14 +372,16 @@ export function meant(c: Contents, into: string | undefined) {
   ensure(c.into?.project === into, 'DELIVERY_ELSEWHERE')
   if (c.into) ensure(c.into.from === into || !(packageContents(into!) || packageContents(c.into.from)), 'DELIVERY_ELSEWHERE')
 }
-/** The yes: the answers, the revision that the page was compared with, and whether anything was known of the last time. */
-export interface Yes { keep: Answers; at: number; before: boolean }
+/** The yes: the answers, the revision that the page was compared with, whether anything was known of the last time, and what
+ *  was to become of the characters. */
+export interface Yes { keep: Answers; at: number; before: boolean; takes: string }
 /** Joined with the project that is there, as one revision, or nothing of it. Refused with DELIVERY_ASKS when the person has to
  *  look again: where both changed the same and `keep` does not say what stays, and when a save since the yes makes this
  *  change something that did not stand on the page. */
 export async function putInto(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>, since: Since | undefined, yes: Yes, ends: Ends) {
   const it = await came(s.files, project, c, since), files = new Map(c.models.map((m) => [m.id, m]))
   ensure(yes.before === !!it.last, 'DELIVERY_ASKS')
+  const workshop = await workshopOf(s, { project, contents: c, by, delivery })
   for (const m of c.models) {
     // One that was here already did not come through the door, where each file is looked at.
     if (!(await s.get("select 1 from version_files where project=? and hash=? and name='model.glb' limit 1", project, m.hash))) await checkGlb(m.bytes, (start, length) => s.files.part(objectOf(project, m.hash), start, length))
@@ -313,10 +407,50 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
       }
       return { state, all }
     })
+    const there = c.characters ? await standing(s, t, project) : new Map(), of = characters(c, it.last, there, yes.keep)
+    ensure(!of.asks.length && of.takes === yes.takes, 'DELIVERY_ASKS')
     const revision = all.length ? await joinedSave(t, keep, project, await register(t, project), now, state, files, (doc) => ({ by, action: 'deliver', delivery, changes: tell(project, touched(plain(now.doc), plain(doc)), now.doc, doc) })) : now.head
-    await ends.after(t, revision, revision !== now.head)
+    const noted = await workshop.into(t, of)
+    await ends.after(t, revision, revision !== now.head || noted)
     return revision
   })
+}
+/** The characters and the notes that came, read and looked at before the transaction, which would wait for every one of them.
+ *  `into` writes them in it, and says whether anything is another afterwards. */
+async function workshopOf(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>) {
+  const get = async (h: string) => {
+    const json = await s.files.get(arriving(project, h))
+    ensure(hash(json) === h, 'CHECKSUM_FAILED')
+    return json
+  }
+  const states = new Map<string, Taken['state']>()
+  for (const one of c.characters ?? []) {
+    const state = readState(await get(one.state.hash), one)
+    await checkParts(s.files, project, one, state)
+    if (one.vrm) await checkGlb(one.vrm.bytes, (start, length) => s.files.part(objectOf(project, one.vrm!.hash), start, length))
+    states.set(one.id, state)
+  }
+  const notes = c.notes ? notesIn(await get(c.notes.hash), c) : [], shots = new Map(c.notes?.pictures.map((p) => [p.note, p.hash])), on = rowNotes(s, project)
+  // A picture of a note that is there already stays; one that comes too early is seen by nobody, and is the same one later.
+  for (const [note, h] of shots) if (!(await on.picture(note))) await on.keepPicture(note, await get(h))
+  return {
+    async into(t: Tx, of: Pick<ReturnType<typeof characters>, 'comes' | 'goes'>) {
+      const day = new Date().toISOString().slice(0, 10), named = new Map(c.characters?.map((x) => [x.id, x]))
+      const comes = of.comes.map(({ id, copy }): Taken => ({ character: named.get(id)!, state: states.get(id)!, ...(copy && { copy: day }) }))
+      if (comes.length || of.goes.length) await put(s, t, project, comes, of.goes)
+      const other = notes.length > 0 && (await rowNotes(t, project).change((all) => {
+        const was = JSON.stringify(all), at = new Map(all.map((n, i) => [n.id, i]))
+        for (const n of notes) {
+          const i = at.get(n.id), shot = shots.has(n.id) && { shot: `shots/${n.id}.jpg` }
+          if (i === undefined) all.push({ ...n, ...shot })
+          else all[i] = { ...joinNotes(all[i], n), ...(all[i].shot ? { shot: all[i].shot } : shot) }
+        }
+        return JSON.stringify(all) !== was
+      }))
+      if (other || comes.length + of.goes.length) await t.audit(project, 'delivered', delivery, { by, characters: of.comes.map((x) => x.id), removed: of.goes, notes: other ? notes.length : 0 })
+      return other || comes.length + of.goes.length > 0
+    },
+  }
 }
 
 // ---- A new one ----
@@ -340,6 +474,7 @@ export async function putInPlace(s: Store, { project, name, contents: c, by, del
   const { doc } = await came(s.files, project, c, undefined), files = new Map(c.models.map((m) => [m.id, m]))
   // Looked at before the transaction, which would wait for every one of them: a file never changes.
   for (const m of c.models) await checkRights(s, project, m.rights, m.hash)
+  const workshop = await workshopOf(s, { project, contents: c, by, delivery })
   return keeping(s, project, async (t, keep) => {
     const was = await ends.before(t)
     if (was !== undefined) return was
@@ -347,6 +482,7 @@ export async function putInPlace(s: Store, { project, name, contents: c, by, del
     await insertProject(t, projectInput.parse({ name }), project)
     const revision = await firstSave(t, keep, project, await register(t, project), doc, files, { by, action: 'deliver', delivery })
     await t.audit(project, 'created', project, { by, delivery })
+    await workshop.into(t, { comes: (c.characters ?? []).map(({ id }) => ({ id, copy: false })), goes: [] })
     await ends.after(t, revision, true)
     return revision
   })

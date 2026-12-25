@@ -211,7 +211,16 @@ const Sending = z
         cannot: z.string().optional().describe('Why it cannot go, in words.'),
       }),
     ),
-    stays: z.strictObject({ characters: count, notes: count }).describe('What of the project stays on this computer.'),
+    characters: z.array(
+      z.strictObject({
+        id,
+        name: z.string(),
+        bytes: count,
+        finished: z.boolean().describe('Whether it was finished in the workshop; an unfinished one goes with its step.'),
+        cannot: z.string().optional().describe('Why it cannot go, in words.'),
+      }),
+    ).describe('Characters of the workshop: each goes with its files, its picture and the finished version in use.'),
+    notes: z.strictObject({ count, go: z.boolean() }).describe('How many notes the project has, and whether they go with their pictures and answers. They stay unless that is asked for.'),
     online: z.strictObject({
       project: z.string().describe('Its id there: what receive_project takes as "project".'),
       link: z.string(),
@@ -282,7 +291,7 @@ const state = {
 const document = { project: GAME, revision: 8, state, modelHashes: { [MODEL]: MODEL_HASH }, modelRights: { [MODEL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [], backupTimes: [] }
 const { cues, presets, shaders, prism, ...sent } = state
 /** Of the project that comes with the Studio: it is online too, and nothing is on its way. */
-const looked = { project: GAME, state: 'look', name: 'My game', revision: 8, saved: '2026-12-24T09:00:00.000Z', bytes: 192, models: [], stays: { characters: 0, notes: 0 }, online: { project: GAME, link: 'https://studio3d.alandev.io.vn/studio?project=' + GAME } }
+const looked = { project: GAME, state: 'look', name: 'My game', revision: 8, saved: '2026-12-24T09:00:00.000Z', bytes: 192, models: [], characters: [], notes: { count: 0, go: false }, online: { project: GAME, link: 'https://studio3d.alandev.io.vn/studio?project=' + GAME } }
 const softer = { change: 'level', id: 'clang', name: 'Clang', how: 'changed', from: 0.8, to: 0.6 }
 const louder = { ...softer, from: 0.6, to: 0.8 }
 
@@ -522,7 +531,8 @@ export const STORE = {
     more: 'It answers as soon as the user is needed, within 20 seconds; the rest goes on by itself while the API runs, and with its next start. Nothing but the ticket leaves this computer before the user has shown whose account it is, and no file before their yes on the site. The site is the one this computer was connected with (tools/studio/connect.mjs); no call can name another.',
     body: z.strictObject({
       ticket: z.string().max(200).optional().describe('From receive_project, as it is.'),
-      without: z.array(id).max(200).optional().describe('Ids of models that stay on this computer. They stay for this delivery, also when a later call leaves this out or empty; a new one begins with everything.'),
+      without: z.array(id).max(200).optional().describe('Ids of models and characters that stay on this computer. They stay for this delivery, also when a later call leaves this out or empty; a new one begins with everything.'),
+      notes: z.boolean().optional().describe('Whether the notes on frames go too, with their pictures and answers. It counts for this delivery, also when a later call leaves it out; a new one begins without them.'),
     }),
     answer: Sending,
     errors: ['NOT_EDITABLE', 'SEND_SHIPPED', 'SEND_UNSAVED', 'SEND_BUSY', 'SEND_TICKET', 'TICKET_USED', 'TICKET_REFUSED', 'SEND_ACCOUNT', 'SITE_OLDER', 'SITE_SILENT', 'UNKNOWN_MODEL', 'PROGRAM_LOOKS', 'PLAN_EDITS', 'ALL_PROJECTS', 'DELIVERY_AGREED', 'DISK_FULL'],

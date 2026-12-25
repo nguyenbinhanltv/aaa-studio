@@ -176,7 +176,8 @@ test('what would fill the memory is refused before it is opened', () => on(async
 test('the list has a form of its own', () => {
   const m = of('Rìu'), { list } = packed([m]), one = list.models[0]
   const no = (input: unknown, says = 'ZodError') => assert.throws(() => readContents(input), (e: Error) => why(e) === says, JSON.stringify(input)?.slice(0, 90))
-  no({ ...list, format: 2 }, 'DELIVERY_NEWER')
+  no({ ...list, format: 3 }, 'DELIVERY_NEWER')
+  no({ ...list, format: 2 }) // the second form is for characters and notes
   for (const bad of [null, [], 'x', {}, { ...list, path: '../x' }, { ...list, name: '' }, { ...list, name: 'x'.repeat(81) }]) no(bad)
   for (const bad of [{ id: 'hiyuki' }, { id: '../x' }, { hash: 'x' }, { bytes: 0 }, { bytes: 1.5 }, { bytes: 1e12 }, { label: '' }, { file: 'x' }, { rights: { ...one.rights, scope: 'public' } }]) no({ ...list, models: [{ ...one, ...bad }] })
   no({ ...list, document: { ...list.document, bytes: DOCUMENT_LIMIT + 1 } })
@@ -203,7 +204,7 @@ async function came(s: Store, models: Model[], doc?: (doc: any) => unknown) {
   const contract = await register(s, project), now = async () => (await editor(s, contract, undefined, project)) as any
   /** `at`: the revision the page was compared with, when that is not the newest. */
   const add = async (since: Since | undefined, keep: Answers, list: Contents, { at, before, ends = never }: { at?: number; before?: boolean; ends?: Parameters<typeof putInto>[4] } = {}) =>
-    putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, { keep, at: at ?? (await now()).revision, before: before ?? !!since }, ends)
+    putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, { keep, at: at ?? (await now()).revision, before: before ?? !!since, takes: list.characters ? (await compareAt(s, project, list, since)).it.takes : '' }, ends)
   return {
     project, since: sinceOf(first.list), now, add,
     async save(change: (state: any) => void) {

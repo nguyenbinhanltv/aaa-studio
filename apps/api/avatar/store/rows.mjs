@@ -10,7 +10,7 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 import fs from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import {keeping} from '../../catalog.ts';
-import {digest as sha256,id as projectId,nameOf} from '../../db.ts';
+import {digest as sha256,ensure,id as projectId,nameOf} from '../../db.ts';
 import {MODEL_LIMIT} from '../../uploads.ts';
 import {hashFile} from './atomic.mjs';
 import {newId,StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE} from './paths.mjs';
@@ -54,6 +54,8 @@ class RowCharacter{
  }
  #hash(name){return this.#get(`select f.hash,f.bytes ${FILES} and f.path=?`,name);}
  async read(name){const f=await this.#hash(name);return f?this.shelf.rows.files.get(this.shelf.fileOf(f.hash)):null;}
+ /** Its SHA-256; nothing when there is no such file. */
+ async hashOf(name){return (await this.#hash(name))?.hash;}
  async file(name){
   const f=COLUMNS[name]?null:await this.#hash(name);
   if(f)return {size:f.bytes,stream:(start,end)=>Readable.from(this.#parts(f.hash,start,end))};
@@ -126,6 +128,20 @@ export class RowShelf{
   return out;
  }
  alone(work){return this.change(work);}
+ /** The work as a part of the transaction `t`, whose end is somebody else's. The files it names are here already; those it lets
+  *  go are taken away by the sweep. */
+ within(t,work){
+  const keep=async f=>{ensure(await t.files.has(this.fileOf(f.hash)),'DELIVERY_FILES');return f.hash;};
+  return this.#inside.run({t,keep,gone:new Set()},work);
+ }
+ /** The character with this id, to be written into: the one that is there, or was in the bin, or a new one without a state. */
+ take(id){
+  return this.change(async({t})=>{
+   if(!await t.run('update characters set trashed=null where project=? and id=?',this.project,id))
+    await t.run("insert into characters(project,id,state,updated) values(?,?,'',?)",this.project,id,Date.now());
+   return this.character(id);
+  });
+ }
  /** In one transaction: a server that read earlier never writes later. */
  indexed(index,read,write){return this.change(async({t})=>write(t,await read()));}
  // Asked and done in one transaction: a save that counts on such a file at the same moment comes before, and keeps it, or

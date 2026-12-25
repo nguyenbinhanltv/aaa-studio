@@ -10,7 +10,7 @@ import { studioServers } from './lib/servers.mjs'
 
 const APPS = path.resolve(import.meta.dirname, '../apps')
 const { migrate } = await import('../apps/api/postgres.ts')
-const FILES = ['core', 'contents', 'editor', 'store', 'server', 'workshop', 'notes', 'move', 'plans', 'copies', 'delivery', 'packing']
+const FILES = ['core', 'contents', 'editor', 'store', 'server', 'workshop', 'notes', 'move', 'plans', 'copies', 'delivery', 'packing', 'characters']
 const asked = process.argv.slice(2)
 const wanted = readdirSync(path.join(APPS, 'api/tests')).filter((f) => FILES.includes(f.split('.')[0]) && f.endsWith('.test.ts') && (!asked.length || asked.some((a) => f.includes(a))))
 if (!wanted.length) throw Error('no such test: ' + asked) // without a name Node would run all of them

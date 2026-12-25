@@ -20,6 +20,7 @@ import { atomic, LocalStore } from '../local.ts'
 import { accountOf, forget, remember, setSite, siteOf } from '../online.ts'
 import { insertProject } from '../projects.ts'
 import { STORE } from '../routes/index.ts'
+import { besideIn } from '../packing.ts'
 import { Sending } from '../sending.ts'
 import { start } from '../server.ts'
 import { takeModel } from '../uploads.ts'
@@ -258,7 +259,7 @@ test('from the ticket to the project: a visit proves the account, then the list,
     assert.deepEqual([row.made, ...filesOf(row.list!).keys()].slice(1).map((h) => site.count('file', h as string)), [1, 1, 1])
     assert.deepEqual(site.calls.filter((c) => c.what === 'file').map((c) => c.hash), [row.list!.document.hash, hash(glb('crate')), hash(glb('tree', 3000))], 'the document first, then the smallest')
     const [entry, ...more] = await s.all("select * from audit_events where project=? and event='sent'", p)
-    assert.deepEqual([more, entry.subject, JSON.parse(entry.detail)], [[], row.id, { site: site.at, account: 'an', revision: 2, there: { project: 'local-there', revision: 1 }, document: row.list!.document.hash, without: [], listed: fingerprint(row.list) }])
+    assert.deepEqual([more, entry.subject, JSON.parse(entry.detail)], [[], row.id, { site: site.at, account: 'an', revision: 2, there: { project: 'local-there', revision: 1 }, document: row.list!.document.hash, without: [], listed: fingerprint(row.list), characters: false, notes: false, beside: besideIn({}) }])
     assert.ok(STORE['sending.begin'].answer.safeParse(done).success)
     // The same ticket again: what became of it. In another project it is used up.
     assert.deepEqual(await it().begin(p, { ticket }), done)

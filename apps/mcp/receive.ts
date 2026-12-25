@@ -25,7 +25,7 @@ const NEXT: Record<Stands['state'], string> = {
   open: 'Call the tool send_project of "aaa-studio", the Studio on the user\'s computer, with the project to send and this ticket. It answers with the link for the user: there they read what comes, or what changes, and say yes. If there is no such tool, that Studio is older than this one: say so and stop. Give the ticket to nothing else, and write it nowhere.',
   listed: 'Ask the user to open "page", read what comes or what changes, choose where both sides changed the same thing, and say yes there. Nobody can do it for them. If they had said yes before, something changed online since, and they have to look at it once more.',
   agreed: 'The user said yes. send_project on their computer sends the files that are missing and finishes.',
-  done: 'It is here. Give the user the link "open". Agents only look at a new project until the user allows more: panel Assets, Agents, "May edit". What went into one that was there is one set of changes: undo_changes takes it back when the user asks.',
+  done: 'It is here. Give the user the link "open". Agents only look at a new project until the user allows more: panel Assets, Agents, "May edit". What went into one that was there is one set of changes: undo_changes takes it back when the user asks, except characters and notes.',
   ended: 'Nothing was made or changed: the user said no or stopped it, a new one took its place, its time was over, or what came cannot be read here. Ask them before you begin again.',
 }
 const LOST = 'It waits for the list of what comes, from the Studio that has its ticket. A ticket is shown once: if it is lost, the program that opened this delivery opens a new one in the same way, which ends this one.'

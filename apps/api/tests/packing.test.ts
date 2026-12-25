@@ -10,9 +10,9 @@ import { register } from '../catalog.ts'
 import { fingerprint, hash, objectOf, type Store } from '../db.ts'
 import { bytesOf, putInPlace, readContents, takeListed } from '../delivery.ts'
 import { editor } from '../editor.ts'
-import { documentOf, kept, pack } from '../packing.ts'
+import { documentOf, pack } from '../packing.ts'
 import { insertProject, newProjectId } from '../projects.ts'
-import { MODEL_LIMIT } from '../uploads.ts'
+import { kept, MODEL_LIMIT } from '../uploads.ts'
 import { localOnly, open } from './kept.ts'
 
 const glb = (name: string, more = {}, fill = 0) => {
@@ -52,7 +52,7 @@ test('one save goes: the same bytes each time, without where the camera stood, a
     const one = await pack(s, p), two = await pack(s, p), doc = JSON.parse(one.document.toString())
     assert.ok(one.document.equals(two.document))
     assert.deepEqual([doc.view, doc.note, doc.extensions['some.tool'].data], ['', 'Cây cao', { kept: 'as it is' }])
-    assert.deepEqual([one.name, one.revision, one.models.map((m) => [m.name, m.onlyHere, m.cannot]), one.stays, one.cannot], ['Rừng', now.revision, [['Thùng', true, undefined]], { characters: 0, notes: 0 }, undefined])
+    assert.deepEqual([one.name, one.revision, one.models.map((m) => [m.name, m.onlyHere, m.cannot]), one.characters, one.notes, one.cannot], ['Rừng', now.revision, [['Thùng', true, undefined]], [], { count: 0, go: false }, undefined])
     assert.ok(Math.abs(one.saved - Date.now()) < 60_000)
     assert.deepEqual([one.bytes, one.list.document], [bytesOf(one.list), { hash: hash(one.document), bytes: one.document.length }])
     // The site takes the fingerprint of the list as its form reads it, so the order of the names has to be that one.
