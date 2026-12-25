@@ -53,7 +53,7 @@ node tools/host-copies.mjs
 
 brings what is missing now. `--install` sets the daily job up, also after a change to the tool; `--uninstall` takes it away and leaves the copies.
 
-Not in a copy: `HIYUKI.glb` in `/data/private`. It comes from the private release, see [assets](../production/assets.md).
+Not in a copy: `HIYUKI.glb` in `/data/private`. It comes from the [release](https://github.com/nguyenbinhanltv/aaa-studio-demo-assets/releases) of the private repository.
 
 ## Going back to a copy
 
@@ -89,10 +89,11 @@ With an empty volume the Studio starts with an empty store. Send a copy from the
 COPYFILE_DISABLE=1 tar --no-xattrs -C ~/AAAStudio/server-backups -cf - <time> | kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- tar -C /data/backups -xf -
 ```
 
-HIYUKI's model goes back from the project folder, before the restart in step 3:
+HIYUKI's model goes back from the release of the private repository, before the restart in step 3:
 
 ```bash
-kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c 'mkdir -p /data/private/assets/hiyuki && cat > /data/private/assets/hiyuki/HIYUKI.glb' < public/assets/hiyuki/HIYUKI.glb
+gh release download --repo nguyenbinhanltv/aaa-studio-demo-assets --pattern HIYUKI.glb --pattern SHA256SUMS
+kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c 'mkdir -p /data/private/assets/hiyuki && cat > /data/private/assets/hiyuki/HIYUKI.glb' < HIYUKI.glb
 ```
 
 ## The store on PostgreSQL and SeaweedFS
