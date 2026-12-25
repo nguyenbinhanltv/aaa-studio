@@ -561,7 +561,7 @@ Shows an item in a window the user has opened to you, at a frame of a clip or a 
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | "full": all of it from the front; "portrait": close to the head; "back": from behind. Left out, as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `workspace` | "character", "animation", "vfx", "sfx", "library", "arena", "charakuru" | The workspace to show; left out, one that fits the place. |
 | `window` | string | Such as "w1", where the user opened several. |
@@ -630,7 +630,7 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | "full": all of it from the front; "portrait": close to the head; "back": from behind. Left out, as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
 | `window` | string | Such as "w1", where the user opened several. |
@@ -657,6 +657,31 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 - `shown`: What it shows, from where and on which ground, and where it was taken; or why it is not here.
 - `file`: The picture as a file on this computer. The user may not see the picture itself: give them this path.
 
+### check_motion
+
+Looks through a character's clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. Call it when you made or changed a clip, before you say that it is done; then look at each place with take_picture. The user's window stays as it is.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `item`, needed | string | The id of a character. |
+| `clips` | list | Only these clips, by their names; left out, all of them. |
+| `project` | string | Left out: the one studio_start names. |
+
+For example `{"item":"knight","clips":["slash_01"]}`.
+
+Answers: `checked`, `places`, `more`, `said`.
+
+- `checked`: How many clips were looked through.
+- `places`: The worst first.
+- `places.what`: wrist: the hand is folded back along its forearm, by more than 130 degrees; inside: the hand or the forearm is more than 1 cm in the body.
+- `places.side`: The character's own.
+- `places.worst`: The frame where it is worst: take the picture there.
+- `places.degrees`: Between the forearm and the hand; 180 lies flat on it.
+- `places.cm`: How deep under the skin.
+- `places.also`: Clips with the same frames, a chain or a piece cut from this one: repairing this clip where it is made repairs them.
+- `more`: So many more places, less bad: name the clips to see them.
+- `said`: The result in words, and what to do next.
+
 ### window_cost
 
 Measures the stage: draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also the frames a second while it is seen; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.
@@ -668,7 +693,7 @@ Measures the stage: draw calls, triangles, programs, textures and graphics memor
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | "full": all of it from the front; "portrait": close to the head; "back": from behind. Left out, as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `placed` | string | The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows. |
 | `window` | string | Such as "w1", where the user opened several. |

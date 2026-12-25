@@ -13,45 +13,23 @@ import { pressed } from "./ui/field";
 import { icon } from "./ui/icons";
 import { busyWhy, job, startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
-import { effect, every, type Read } from "./ui/store";
+import { effect, every } from "./ui/store";
 import { dataTable, measure as unit } from "./ui/table";
 import { history } from "./ui/history";
 import { toast } from "./toast";
 import type { Feet, Now } from "./subject";
+import { footLocks, PLANT, STILL, type Sample } from "./footlocks";
 import { fpsOf, type Clip } from "./timeline";
+import { faultCheck, type FaultHost } from "./faultcheck";
 import { onTheme } from "./ui/theme";
 import { tokenColour } from "./ui/token-colour";
 
-const PLANT = 0.025,
-  STILL = 0.3,
-  // A planted ankle or toe is this close to the fighter's ground point.
-  FLOOR = 0.2;
 /** The graph's line for the left and the right foot (Studio v2 L5): blue and orange, apart for colour-blind eyes. */
 const FOOT = ["--st-foot-l", "--st-foot-r"] as const;
 
 /** A clip's name as the clip list shows it. */
 export const clipTitle = (c: Pick<Clip, "name" | "label">) => c.label ?? c.name.replace(/_/g, " ");
 
-export interface Sample {
-  t: number;
-  root: [number, number, number];
-  /** The lower of ankle and toe, per foot. */
-  feet: [number, number, number][];
-  /** Studio v2 A3: the watched bones (apps/studio/inspect.ts), in the order they were asked for. */
-  bones?: [number, number, number][];
-}
-/** One planted stretch of one foot (Studio v2 A3): from and to (seconds), the samples it spans, how far the foot slid
- *  while planted with the speed both planted feet share taken out (cm, the skate of the motion table), and where it
- *  stood (the mean of its frames, its lowest height). */
-export interface FootLock {
-  foot: 0 | 1;
-  from: number;
-  to: number;
-  first: number;
-  last: number;
-  slide: number;
-  at: [number, number, number];
-}
 export interface Motion {
   clip: string;
   /** Its name on the clip list. */
@@ -68,7 +46,7 @@ export interface Motion {
   feet: { planted: number; slide: number; skate: number; fastest: number; spans: number; worst: number }[];
 }
 /** U2.1: the lab measures the subject (apps/studio/subject.ts): its root, its feet, its clips, never the hidden fighter's. */
-interface MotionHost {
+interface MotionHost extends FaultHost {
   /** The subject's root on its floor, world space, written into `out`. */
   root(out: T.Vector3): T.Vector3;
   /** Ankle and toe of each foot, or null when the subject's skeleton has none. */
@@ -77,11 +55,8 @@ interface MotionHost {
   play(name: string): boolean;
   inPlace(on: boolean): void;
   still(): boolean;
-  clips(): Clip[];
   /** The clip on the bar: it stays there once it has run out, when now() names no clip. */
   clip(): Clip | null;
-  /** The tab is on screen. */
-  shown: Read<boolean>;
   /** Back to the idle stance, nothing left from the last clip. */
   settle(): void;
 }
@@ -89,60 +64,6 @@ interface MotionHost {
 /** The numbers of one recording. */
 /** Seconds at the start of a clip where it still blends from the pose before: left out of the slide. */
 const BLEND = 0.2;
-
-/** Each planted step of each foot (between two samples: its horizontal velocity and length of time), the speed the
- *  planted feet share (`mx`, `mz`: the travel a clip drawn in place leaves out) and the planted stretches the steps make,
- *  by the game's rule, each with its skate (cm: the slide with that shared speed taken out). The one code the motion
- *  table and the foot-lock markers of apps/studio/inspect.ts both count with (Studio v2 A3). */
-export function footLocks(s: Sample[]) {
-  const lows = [0, 1].map((f) => Math.min(...s.map((x) => x.feet[f][1])));
-  const steps = ([0, 1] as const).map((f) => {
-    const out: { i: number; vx: number; vz: number; dt: number }[] = [];
-    // Near its lowest and near the floor: a clip spent in the air (a fall, a flight) has a lowest point too.
-    const down = (p: [number, number, number], root: [number, number, number]) => p[1] - lows[f] < PLANT && p[1] - root[1] < FLOOR;
-    for (let i = 1; i < s.length; i++) {
-      const a = s[i - 1].feet[f],
-        b = s[i].feet[f],
-        dt = s[i].t - s[i - 1].t;
-      if (dt > 0 && down(a, s[i - 1].root) && down(b, s[i].root) && Math.abs(b[1] - a[1]) / dt < STILL) out.push({ i, vx: (b[0] - a[0]) / dt, vz: (b[2] - a[2]) / dt, dt });
-    }
-    return out;
-  });
-  // A clip drawn without its travel (an in-place take) carries both planted feet backwards
-  // at the travel speed: the median planted velocity is that travel, and what is left over is the skate.
-  const median = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[v.length >> 1] : 0);
-  const flat = steps.flat(),
-    mx = median(flat.map((x) => x.vx)),
-    mz = median(flat.map((x) => x.vz));
-  const spans = steps.map((st, f) => {
-    // Steps on consecutive samples are one stretch.
-    const out: FootLock[] = [];
-    for (const x of st) {
-      const last = out.at(-1);
-      const d = Math.hypot(x.vx - mx, x.vz - mz) * x.dt * 100;
-      if (last && last.last === x.i - 1) {
-        last.last = x.i;
-        last.to = s[x.i].t;
-        last.slide += d;
-      } else out.push({ foot: f as 0 | 1, from: s[x.i - 1].t, to: s[x.i].t, first: x.i - 1, last: x.i, slide: d, at: [0, 0, 0] });
-    }
-    for (const sp of out) {
-      let px = 0,
-        pz = 0,
-        y = Infinity;
-      for (let i = sp.first; i <= sp.last; i++) {
-        const p = s[i].feet[f];
-        px += p[0];
-        pz += p[2];
-        y = Math.min(y, p[1]);
-      }
-      const n = sp.last - sp.first + 1;
-      sp.at = [px / n, y, pz / n];
-    }
-    return out;
-  });
-  return { steps, mx, mz, spans };
-}
 
 function measure(clip: string, title: string, all: Sample[]): Motion {
   // Short clips are kept whole: their blend is most of them.
@@ -264,6 +185,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     const m = measure(r.clip, r.title, r.samples);
     results.unshift(m);
     if (results.length > 120) results.pop();
+    first(slides);
     draw();
     trail();
     r.done(m);
@@ -339,7 +261,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
 
   // ---- Drawer ----------------------------------------------------------------
   // UX9: the two recordings first, the trail and the clearing at the other end; the graph and its key come with a recording.
-  const head = h("div", { class: "flex flex-wrap items-center gap-2 pb-2 [&>button]:w-auto" });
+  const head = h("div", { class: "flex scroll-mt-5 flex-wrap items-center gap-2 pb-2 [&>button]:w-auto" });
   const graph = h("canvas", { class: "lab-graph", width: 600, height: 240 });
   const key = h("p", { class: "m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dim" });
   const line2 = (f: number) => h("span", { class: "inline-block h-0 w-5 border-0 border-t-2 " + (f ? "border-dashed" : "border-solid"), style: { borderTopColor: `var(${FOOT[f]})` }, "aria-hidden": "true" });
@@ -379,7 +301,16 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     { class: "st-soon" },
     t("Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Travel column): the clips in the list do not hold the game's travel."),
   );
-  pane.append(head, drawn, table.root, foot);
+  const noClip = () => (host.clips().length ? undefined : t("This item has no clip to measure"));
+  const faults = faultCheck(host, clipTitle, noClip, () => (first(faults.root), offs())),
+    slides = h("div", { class: "mb-5" }, drawn, table.root, foot);
+  pane.append(head, slides, faults.root);
+  /** What was asked for last stands first, and in view. It is the one that moves: the keyboard may be in the other. */
+  function first(part: HTMLElement) {
+    if (head.nextSibling === part) return;
+    head.after(part);
+    head.scrollIntoView({ block: "nearest" });
+  }
   /** A button in the drawer's head, as a command (Studio v2 L1); `why` says what keeps it from doing anything now, `plays` that it plays clips on the stage. */
   const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, why?: () => string | undefined, plays = false) => {
     const c = { id, title, group: t("Motion"), run: act, ...(why && { enabled: () => !why(), why }) };
@@ -390,7 +321,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     return b;
   };
   /** Why no clip of the item, or not the one on the bar, can be measured. */
-  const noScan = () => (!host.clips().length ? t("This item has no clip to measure") : !host.feet() ? t("This item has no feet to measure") : undefined);
+  const noScan = () => noClip() ?? (host.feet() ? undefined : t("This item has no feet to measure"));
   const noRecord = () => noScan() ?? (host.clip() ? undefined : t("Choose a clip in the list first"));
   let busy = false;
   const record1 = add("motion.record", "circleDot", "secondary", t("Measure this clip"), t("Play the chosen clip once, travelling, and measure both feet"), () => {
@@ -410,6 +341,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     void scan().finally(() => (busy = false));
   }, noScan, true);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
+  head.append(faults.button);
   /** Why there is no path to draw. */
   const noTrail = () => (lastSamples.length > 1 ? undefined : (noScan() ?? t("Measure a clip first: there is no path to draw yet")));
   const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
@@ -417,11 +349,29 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     trail();
   }, noTrail);
   pressed(trailButton, false);
+  // Studio v2 L6: at once, with "Hoàn tác" in the message for 8 s (apps/studio/ui/history.ts). Both lists of the tab go.
+  const clearButton = add("motion.clear", "trash", "ghost", t("Clear"), t("Clear the Motion results"), () => {
+    if (!results.length && !lastSamples.length && !faults.found) return;
+    const was = [results.slice(), lastSamples, faults.found] as const;
+    const put = (r: readonly Motion[], s: Sample[], f: typeof faults.found) => {
+      results.splice(0, results.length, ...r);
+      lastSamples = s;
+      faults.put(f);
+      trail();
+      draw();
+    };
+    put([], [], null);
+    const e = history.push({ label: t("Clear the Motion results"), undo: () => put(...was), redo: () => put([], [], null) });
+    toast(t("Motion results cleared"), { action: { label: t("Undo"), run: () => history.take(e) } });
+  });
+  clearButton.hidden = true;
   // They follow the item and the clip on the bar while the tab is on screen.
   const offs = () => {
     offWhy(record1, noRecord());
     offWhy(scanAll, noScan());
     offWhy(trailButton, noTrail());
+    faults.follow();
+    clearButton.hidden = !results.length && !lastSamples.length && faults.root.hidden;
     // The empty table asks for a press only where one can measure something, and while no job locks the buttons.
     const none = noScan(),
       say = none ? none + "." : (busyWhy() ?? begin);
@@ -431,22 +381,6 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     if (host.shown()) offs();
   });
   every(host.shown, offs, 300);
-  // Studio v2 L6: at once, with "Hoàn tác" in the message for 8 s (apps/studio/ui/history.ts).
-  const clearButton = add("motion.clear", "trash", "ghost", t("Clear"), t("Clear the table"), () => {
-    if (!results.length && !lastSamples.length) return;
-    const was = { results: results.slice(), samples: lastSamples };
-    const put = (r: Motion[], s: Sample[]) => {
-      results.splice(0, results.length, ...r);
-      lastSamples = s;
-      trail();
-      draw();
-    };
-    put([], []);
-    const e = history.push({ label: t("Clear the Motion table"), undo: () => put(was.results, was.samples), redo: () => put([], []) });
-    toast(t("Motion table cleared"), { action: { label: t("Undo"), run: () => history.take(e) } });
-  });
-
-  clearButton.hidden = true;
 
   function plot() {
     // As many pixels as it shows, so the lines keep their width at any size of the panel (0 while its tab is closed).
@@ -499,7 +433,6 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   function draw() {
     plot();
     table.set(results);
-    clearButton.hidden = !results.length && !lastSamples.length;
     offs();
   }
   onTheme(plot);
@@ -507,6 +440,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   return {
     record,
     scan,
+    faults,
     /** The frames of the last recording. */
     samples: () => lastSamples.slice(),
     feet: () => host.feet()?.map((s) => s.map((b) => b.name)) ?? null,

@@ -6,6 +6,7 @@ import { askText, examples, type AskPlace } from "../agent/words";
 import { copyText, requestWindow, TEXT_BOX } from "../agent/window";
 import { PROJECT_ITEM } from "../characters/project";
 import { isModelItem } from "../characters/saved";
+import type { Fault } from "../faults";
 import { t } from "../lang";
 import { roomOf, type studioNotes } from "../notes";
 import { projectLink } from "../project/links";
@@ -24,7 +25,7 @@ import type { Moves } from "./moves";
 import type { Player, Timeline } from "./parts";
 
 /** What it is about, when not what is on view. */
-type About = { note?: string; effect?: string; placed?: string };
+type About = { note?: string; effect?: string; placed?: string; faults?: readonly Fault[] };
 
 export function askAgent(o: {
   project: string;
@@ -97,8 +98,12 @@ export function askAgent(o: {
       return { place, hints };
     }
 
-    const s = o.read(),
-      placed = about.placed === undefined ? undefined : placements().get(about.placed),
+    const s = o.read();
+    if (about.faults) {
+      if (await stand(s.item)) place.faults = about.faults;
+      return { place, hints };
+    }
+    const placed = about.placed === undefined ? undefined : placements().get(about.placed),
       library = o.vfx.api.library(),
       // In the library the chosen card is what the person looks at, as a character is elsewhere.
       chosen = about.effect === undefined && !placed && s.ws === "library" ? library?.asked() : null,

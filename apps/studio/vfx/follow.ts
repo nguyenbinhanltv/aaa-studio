@@ -9,7 +9,7 @@
 // land. The two sweeps of 00GameDevs that follow a weapon are given the blade as theirs (adapters/vendor.ts).
 import * as T from "three";
 import type { Clip } from "../../../packages/project-api/scene";
-import { footLocks, type Sample } from "../motion";
+import { footLocks, type Sample } from "../footlocks";
 import { feetOf } from "../subject";
 import type { VendorEntry } from "./adapters/vendor";
 import { hasBlade, socketsOf, weaponHand, type Anchor, type PlaceHost } from "./place";

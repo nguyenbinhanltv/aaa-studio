@@ -59,6 +59,7 @@ const LOOK: Record<string, string> = {
   "rig.skeleton": "", "rig.sockets": "", "rig.gaze": "", "rig.mode": "the id of a mode", "rig.weights": "", "rig.reread": "", "rig.wire": "", "rig.face": "",
   "measure.ruler": "", "measure.live": "", "measure.dark": "", "measure.run": "",
   "motion.record": "", "motion.scanAll": "", "motion.trail": "", "shader.scan": "",
+  "motion.faults": "", "motion.fault": "the number of a row of the last check, from 0, the worst first",
   "anim.markers.bones": ON, "anim.markers.feet": ON, "anim.markers.add": "the name of a bone", "anim.markers.remove": "the name of a bone", "anim.markers.bake": "",
   "anim.attach": "the id of a clip in the list of the Clip tab", "anim.detach": "",
   "perf.measureAll": "", "compare.against": "", "compare.twice": "", "compare.step": "which step, from 0", "compare.diff": "", "compare.zoom": "",

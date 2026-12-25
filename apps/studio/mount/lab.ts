@@ -11,7 +11,7 @@ import { commands } from "../ui/commands";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Panes } from "./panes";
-import type { Player, Stage, Timeline } from "./parts";
+import type { Camera, Player, Stage, Timeline } from "./parts";
 import { surroundedByDark } from "../../../packages/project-api/environment";
 
 export function labTools(o: {
@@ -19,6 +19,7 @@ export function labTools(o: {
   host: Pick<ShellHost, "scene" | "canvas">;
   cast: Pick<Cast, "item">;
   stage: Pick<Stage, "mode" | "key" | "arena">;
+  cam: Pick<Camera, "close">;
   subject: Subject;
   playback: ReturnType<typeof subjects>;
   moves: Moves;
@@ -41,6 +42,26 @@ export function labTools(o: {
     clip: () => o.tl()?.current ?? null,
     shown: o.panes.shown("motion"),
     settle: () => measured.settle(),
+    item: () => cast.item.id,
+    borrowed: () => measured.borrowed(),
+    arms: () => measured.arms(),
+    subject: () => measured.current(),
+    hold() {
+      const tl = o.tl()!,
+        ran = !tl.stopped,
+        here = () => `${tl.clip} ${tl.at().t?.toFixed(3)}`;
+      tl.stop(true);
+      // One that ran out stands on its last frame meanwhile, and runs out again.
+      if (tl.current && measured.now().name !== tl.clip) tl.seek(tl.current.dur);
+      const was = here();
+      // Another clip chosen meanwhile, or another frame of this one, stays as it was asked for.
+      return () => ran && here() === was && tl.stop(false);
+    },
+    go(clip, t) {
+      const tl = o.tl()!;
+      return tl.pick(clip) && (tl.seek(t), true);
+    },
+    near: (v) => o.cam.close(v),
   });
   const shader = studioShaderLab(host.scene, o.panes.lab("shader"), {
     shown: o.panes.shown("shader"),

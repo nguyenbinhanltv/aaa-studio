@@ -17,7 +17,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const JOBS = ['perf.measureAll', 'anim.markers.bake', 'qa.sequence', 'motion.scanAll', 'motion.record', 'compare.save', 'compare.against', 'compare.twice', 'compare.addFrame']
+const JOBS = ['perf.measureAll', 'anim.markers.bake', 'qa.sequence', 'motion.scanAll', 'motion.record', 'motion.faults', 'compare.save', 'compare.against', 'compare.twice', 'compare.addFrame']
 const TOP = '#studio [data-ui="tasks-top"]'
 const HOLD = '#studio [data-ui="transport"] [data-ui="hold"]'
 
