@@ -34,12 +34,12 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 |---|---|
 | `[data-cmd="<id>"]` | Every Studio button that runs a command from `apps/studio/ui/commands.ts`; the attribute is the command id (`play.toggle`, `perf.measureAll`). The `keys` part of `tests/studio-ui.mjs` reports an error when a visible button lacks it. |
 | `[data-act="<việc>"]` | A bar button whose command takes no item: `play`, `back`, `fwd`, `loop`, `still`, `spin`, `frame` (the transport's readout, command `time.goto`; U3.2), `dummy`, `again`, `hud`, `single-keys`, `practice` (enter **Phòng tập**, the practice room), `leave` (leave control), `place` (**Đặt vào cảnh**, place in scene), `measure-run`, `measure-set-tall`, `ref-file`, `ref-follow`, `ref-match`, `ref-diff`. |
-| `[data-item="<id>"]`, `[data-kind="<loại>"]` | A row of the item tree (`hiyuki`, `tacet`, `w:xuyen-vu`…) and its kind. A character finished in **Xưởng nhân vật** is `avatar:<c_id>` (round A8), of kind `character`. |
+| `[data-item="<id>"]`, `[data-kind="<loại>"]` | A row of the item tree (a package's own id such as `hiyuki`, or `w:…` for a weapon) and its kind. A character finished in **Xưởng nhân vật** is `avatar:<c_id>` (round A8), of kind `character`. |
 | `[data-hook="tree"][data-view]` | The tree's look (UX7): `grid` or `list` in **Nhân vật** (switched by `tree.view`), `rows` over another list. `[data-hook="item-picture"]` is the item's picture, `[data-ui="rig"]` the rig switches on the stage, `[data-hook="item-cost"] dd[data-cost]` the item's cost in Hiệu năng (`calls`, `triangles`, `programs`, `bytes`); `__studio.perf.item()` measures it again. |
 | `[data-versions="<item>"] [data-version="<n>"]` | **Sổ nhân vật**, the **Phiên bản** row of a character finished in Xưởng nhân vật (round A8): one button per finished VRM version, newest first, running `char.version` with `{item, version}`; `aria-pressed="true"` the version in use. |
 | `[data-clip="<tên>"]` | A row of the clip list; the text is the clip id, with `translate="no"`. |
 | `[data-fx="<id>"]` | A row of the move list (`E`, `R`, `chain`); `[data-slow]`, `[data-loop]` are the row's small buttons. |
-| `[data-cmd="practice.hoiYen"]`, `[data-cmd="practice.standIn"]` | The fighter cards of **Phòng tập** (`[data-fighter]`, `aria-pressed` on the one who fights): Tạ Hồi Yến, or the stand-in, who also fights for any other item. |
+| `[data-cmd="practice.standIn"]`, and the command each fighter of the package names (Studio Demo: `practice.hoiYen`) | The fighter cards of **Phòng tập** (`[data-fighter]`, `aria-pressed` on the one who fights): a fighter of the package, or the stand-in, who also fights for any other item. |
 | `#hud[data-boss]` | `fights` while the opponent fights back, `still` when it does not. |
 | `[data-cmd="arena.follow"]` | UX14, in **Cảnh**: **Theo giao diện**, the stage takes the theme's mode (`aria-pressed`). |
 | `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. Since U3.2 `[data-shot]` is on the `<option>`s of the one shot select, `select[data-act="shot"]` (choose with `selectOption`, read its `value`); since UX5 it lies on the picture, in `[data-ui="viewport"] > [data-ui="camera"]` with `[data-act="spin"]` and **Cảnh**, and `[data-speed]` is on the `<option>`s of `select[data-act="speed"]`, in the group `[data-hook="rate"]` with `[data-act="loop"]` and `[data-act="still"]`. |
@@ -106,7 +106,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-cmd="room.brush"][data-brush]`, `[data-cmd="room.sheet"][data-sheet]`, `[data-cmd="room.element"][data-element]`, `[data-cmd="room.variant"][data-variant]`, `[data-scene]` | The choices of the VFX rooms (`apps/studio/vfx/rooms/`): the ink and its flipbook, the element, the eclipse's variant and scene; `aria-pressed` on the one in use. |
 | `[data-hook="bench"] tr[data-preset]`, `[data-hook="sockets"] tr[data-ms][data-tip]` | The rows of a room's measurements: the preset measured; a moment of the koi sweep in ms, with the blade's tip as `x,y,z`. |
 | `[data-hook="dossier-job"] [data-file="<name>"]` | A picture, a clip or a table a job of Hồ sơ wrote. |
-| `[data-hook="hiyuki-tools"]`, `[data-r1]`, `[data-to="<clip>"]` | The demo project's own tools for HIYUKI (`projects/studio-demo/studio/hiyuki/`): the combat panel, the R1 panel, and the move a combo step goes to. |
+| `[data-hook="hiyuki-tools"]`, `[data-r1]`, `[data-to="<clip>"]` | Studio Demo's own tools for HIYUKI, there only with that package: the combat panel, the R1 panel, and the move a combo step goes to. |
 | `[data-kit-page]`, `[data-kit="<part>"]`, `[data-kit-*]` | The kit's own page (`apps/studio/ui/kit.ts`, for `tests/studio-kit.mjs`): the page, a part's section and its controls: `data-kit-btn`, `data-kit-field`, `data-kit-group`, `data-kit-menu`, `data-kit-context`, `data-kit-open`, `data-kit-tip`, `data-kit-run`, `data-kit-runs`, `data-kit-locked`, `data-kit-store`, `data-kit-background`, `data-kit-out` (what the part last did). |
 
 ## Dialogs: `data-dialog`
@@ -204,7 +204,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `mesh-source`, `mesh-change`, `mesh-turn` | **Nguồn mesh**: what the choice means. Step Kiểm mesh with the user's own files: **Đổi FBX** and **Xoay 90°**, with `data-part`. |
 | `request-route`, `request-skills`, `request-error`, `request-fault`, `notice-text` | The request to the agent: the step it is for, the kinds of free request, why it was refused, the agent's reason when it failed, the notice's line. |
 | `request-now`, `request-head`, `request-stage`, `request-steps`, `request-line`, `log-none` | The request in Tiến trình: the block, its head and state, the steps of the work, the agent's last line; the line that stands in for an empty log. |
-| `hiyuki-tools` | The demo project's tools for HIYUKI (`projects/studio-demo/studio/hiyuki/`). |
+| `hiyuki-tools` | Studio Demo's tools for HIYUKI, there only with that package. |
 
 ## Page state
 

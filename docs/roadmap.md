@@ -33,7 +33,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 | Check import direction | `layout.mjs` blocks reverse imports by the rules in the [architecture](architecture/overview.md); the existing count of reverse imports goes to 0 |
 | Stop using `packages/core` as a catch-all | Its code moves to the right packages; no import cycles between packages |
 | One shared GPU lock | `queued.sh` and `work/.perf-lock` share one lock |
-| Organize `work/` | Each pipeline has one input folder with an owner; the cleanup of 2026-12-22 and what is left are in the [record](planning/work-cleanup.md) |
+| Organize `work/` | Each pipeline has one input folder with an owner; the cleanup of 2026-12-22 and what is left are in the cleanup record among Studio Demo's documents; the rules are in [keeping `work/` small](production/assets.md#keeping-work-small) |
 
 ### 5. Studio upgrade
 

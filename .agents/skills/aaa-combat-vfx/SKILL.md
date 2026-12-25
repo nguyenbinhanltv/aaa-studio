@@ -49,7 +49,7 @@ Read the row matching the immediate decision. IDs are capabilities, distinct fro
 - [P3 · 41–50](references/p3-production.md) for reference evidence, camera uncertainty, shape and timing analysis.
 - [P4 · 51–60](references/p4-production.md) for visual identity, color, rhythm and critique.
 - [P5 · 61–70](references/p5-production.md) for Three.js geometry, GLSL, simulation and controlled composition.
-- [Shader Skills for WebGL2](references/shader-lab.md) for extracting tested GLSL functions, debugging Three.js materials, comparing quality tiers and measuring GPU cost on five isolated HIYUKI effects.
+- [Shader Skills for WebGL2](references/shader-lab.md) for extracting tested GLSL functions, debugging Three.js materials, comparing quality tiers and measuring GPU cost on five isolated effects.
 - [P6 · 71–80](references/p6-production.md) for assisted authoring, provider selection, licensing and per-operation consent.
 - [P7 · 81–90](references/p7-production.md) for visual comparison, performance, correction and retention. Use [offline diagnostics](references/verification.md) for matched evidence only. The internal rubric never substitutes for user approval.
 

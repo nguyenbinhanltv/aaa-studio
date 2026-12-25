@@ -79,4 +79,15 @@ The six full mixes peak at ≤ −9.5 dBTP. The Iai SFX measures −19.1 LUFS an
 
 ## AivisSpeech voice trial
 
-The takes come from [the MCP bridge](../../pipelines/voice/aivis/README.md). The HIYUKI trial 「凍れ。」 in the Kohaku voice is kept as a reference. The Studio uses VOICEVOX:九州そら.
+The takes come from [the MCP bridge](../../pipelines/voice/aivis/README.md). The trial 「凍れ。」 in the Kohaku voice is kept as a reference.
+
+The old Iai audition uses Kohaku ノーマル (style 1878365376) for 「凍れ。」. The [archived WAV](../../pipelines/voice/aivis/kohaku-freeze.wav) is take `1878365376-bca64f4b4d81` (Kohaku 1.1.0), with 7,563 samples at 44.1 kHz trimmed so the first voiced sample falls on frame 128. The Studio now uses [VOICEVOX:九州そら](../../pipelines/voice/voicevox/README.md).
+
+The source take is in `work/voice/hiyuki/ue_katana_iai/freeze/`. To rebuild the 48 kHz mix you need FFmpeg on PATH. Both commands take the same optional output folder (default `work/vfx-ref/hiyuki/ue-katana-iai/audio`):
+
+```powershell
+node projects/studio-demo/pipelines/audio/hiyuki-katana.mjs
+node projects/studio-demo/pipelines/voice/aivis/mix-hiyuki.mjs
+```
+
+The second command reads the saved take and the built SFX, and writes the sample offset and levels to `<output>/kohaku.json`. Mixing needs no Engine or audio device.
