@@ -29,6 +29,6 @@ export function cloneTree(dir, packages, links) {
 }
 /** Delete the copy: its links first, so that nothing reaches through them into the checkout. */
 export function removeTree(dir, links) {
-  for (const l of links) if (lstatSync(join(dir, l), { throwIfNoEntry: false })) unlinkSync(join(dir, l))
+  for (const l of links) if (lstatSync(join(dir, l), { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(join(dir, l))
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
 }
