@@ -22,3 +22,7 @@ __pycache__/
 
 # The avatar engine's donor rig (1.1 MB, from the Charakuru kit; docs/planning/charakuru.md 3.1)
 !/packages/avatar/assets/donor/weighted-body.blend
+
+# The docs site: its cache, and the pages sync.mjs copies out of docs/ (docs/development/docs-site.md)
+/apps/docs/.astro/
+/apps/docs/src/content/docs/reference/

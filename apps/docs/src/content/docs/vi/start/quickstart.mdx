@@ -1,0 +1,67 @@
+---
+title: Bắt đầu nhanh
+description: Cài Studio từ một bản clone mới, mở dự án mẫu và phát hiệu ứng đầu tiên.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+Bạn cần Git, một máy tính có card đồ họa chạy được WebGL 2, và Node 24 (từ 24.14 trở lên, vẫn thuộc bản 24). Studio cần màn hình rộng: hãy dùng máy tính, không dùng điện thoại.
+
+<Steps>
+
+1. Lấy mã nguồn và cài hai bộ gói của nó.
+
+   ```bash
+   git clone https://github.com/nguyenbinhanltv/aaa-studio.git
+   cd aaa-studio
+   npm ci
+   npm --prefix apps ci --ignore-scripts
+   ```
+
+   Trong PowerShell trên Windows, viết `npm.cmd` thay cho `npm`.
+
+2. Khởi động.
+
+   ```bash
+   npm run dev
+   ```
+
+   Vite in ra một địa chỉ, thường là `http://localhost:5173`. Giữ cửa sổ dòng lệnh này mở trong lúc làm việc; Ctrl+C để dừng Studio.
+
+3. Mở `http://localhost:5173/studio`. Đây là danh sách dự án. Ở thẻ **Studio Demo**, bấm **Mở dự án**.
+
+4. Bấm Alt+6 để sang **Thư viện VFX**, chọn một thẻ, ví dụ **Fireball**, và hiệu ứng chạy trên sân khấu.
+
+</Steps>
+
+## Bản clone mới có gì
+
+HIYUKI, nhân vật chính của dự án mẫu, là model riêng tư nên không có trong kho mã. Studio sẽ báo thiếu tệp của cô ấy; như vậy là bình thường.
+
+| Dùng được ngay | Cần có model |
+|---|---|
+| **Thư viện VFX**: 220 hiệu ứng tham khảo và các phòng thử | Clip của HIYUKI trong **Hoạt ảnh** và **Kỹ năng VFX** |
+| **Thư viện SFX**: mọi âm thanh của dự án mẫu | Hồ sơ của cô ấy trong **Nhân vật** |
+| **Phòng tập**: đi lại bằng đấu sĩ thế chỗ | Trận đấu với nhân vật hoàn chỉnh |
+
+Muốn xem chuyển động, hãy [thêm model của bạn](/docs/vi/start/first-project). VRM đi bộ được ngay sau khi lưu; GLB dùng các clip có sẵn trong tệp.
+
+## Dữ liệu của bạn nằm ở đâu
+
+Dự án được lưu trong một thư mục ngoài mã nguồn, nên cập nhật hay xóa bản clone không ảnh hưởng tới chúng.
+
+| Hệ điều hành | Thư mục |
+|---|---|
+| Windows | `%LOCALAPPDATA%\AAAStudio\local` |
+| macOS, Linux | `~/AAAStudio/local` |
+
+Muốn dùng thư mục khác, đặt biến `AAA_HOME` trước khi khởi động. Không thư mục nào trên đường dẫn được là liên kết tượng trưng (symlink).
+
+## Khi không khởi động được
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| Thông báo về phiên bản Node, hoặc lỗi cú pháp trong tệp `.ts` | `node -v` phải ra 24.14 hoặc bản 24 mới hơn |
+| Cổng 5173 đang bận | Vite tự lấy cổng trống kế tiếp: mở địa chỉ nó in ra |
+| Danh sách dự án báo không tới được kho | Chạy lại lệnh cài thứ hai: `npm --prefix apps ci --ignore-scripts` |
+| Studio Demo thiếu một model | Với HIYUKI thì đúng là vậy, xem ở trên |

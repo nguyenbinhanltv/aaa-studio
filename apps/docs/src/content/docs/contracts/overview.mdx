@@ -1,0 +1,52 @@
+---
+title: JSON contracts
+description: Which JSON files a project is made of, who writes each one, who checks it, and where its JSON Schema is.
+sidebar:
+  label: Overview
+---
+
+There is no single manifest. Each file answers one question and has one writer.
+
+| File | Question it answers | Written by |
+|---|---|---|
+| [project.json](/docs/contracts/project) | What is this package and what does it use? | You |
+| `catalog/sources.json` | Which files does it ship, from where, under what terms? | You |
+| `catalog/assets.json` | Which assets are there, how big, with which SHA-256? | A script |
+| `catalog/budgets.json` | How heavy may a model be? | You |
+| `catalog/contents.json` | Which items, clips, moves, effects and sounds does it have? | A script |
+| Working document | What did the user change and save? | The Studio |
+| Release bundle | Exactly what was approved and released? | The store |
+| Asset manifest, QA bundle | What did a check measure? | A tool |
+
+:::caution[Two files are called project.json]
+A character of the **Character workshop** also has a `project.json`, in its folder in the store. That one is the workshop's own data. It has other fields and is never edited by hand.
+:::
+
+## Which ones you need
+
+- **A project made in the Studio:** none. The Studio writes the working document.
+- **A package with one model:** `project.json` and `studio/index.ts`.
+- **A package that ships files:** also `sources.json` and `assets.json`.
+- **A package with budgets:** also `budgets.json`, and the capability `asset-budgets`.
+
+## Rules for all of them
+
+- UTF-8 JSON without comments.
+- A field that is not in the contract is refused in the files you write. A typing mistake is an error, not a setting that silently does nothing.
+- Paths use `/` and start at the root of the repository, unless the field says otherwise. They never contain `..`.
+- A SHA-256 is written as 64 small hexadecimal digits.
+- Ids are small letters, digits, `-` and `_`, up to 64. They are kept: links, notes and saves point at them.
+
+## JSON Schema
+
+Each contract has a schema at `/docs/schemas/<name>.schema.json`, for example [project.schema.json](/docs/schemas/project.schema.json). In VS Code, connect it in the settings of the workspace:
+
+```json
+{
+  "json.schemas": [
+    { "fileMatch": ["projects/*/project.json"], "url": "https://studio3d.alandev.io.vn/docs/schemas/project.schema.json" }
+  ]
+}
+```
+
+A schema checks one file by itself. Whether a file it names exists, or an id is used twice in the repository, is checked when the Studio starts and by the tests.

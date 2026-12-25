@@ -1,0 +1,50 @@
+---
+title: Asset pipeline
+description: How a model, a motion, an effect or a sound gets from its source into a project, and which checks it passes.
+sidebar:
+  label: Overview
+---
+
+There are two ways in. Take the first unless you ship a package.
+
+| | Through the Studio | Through a package |
+|---|---|---|
+| For | Your own project, one model at a time | Content that belongs to code: moves, effects, sound banks |
+| You do | Drop a GLB or VRM on **Assets** and save | Run a script, put the result in the package, list it in the catalog |
+| Kept in | The store, outside the code | Git, except files of 5 MB or more |
+| Checked by | The Studio, when it reads the file | The catalog, the budgets and the tests |
+
+The rest of this page is about packages.
+
+## From source to build
+
+1. **Source.** The `.blend`, the recording, the drawing. It stays out of Git, in `assets/` or outside the repository.
+2. **Work.** A script writes its trials to `work/<name>/`, which Git ignores. Nothing else writes to `public/`.
+3. **Release file.** The approved result goes to `public/assets/`, or beside the code that reads it in `projects/<id>/content/`.
+4. **Catalog.** One entry in [sources.json](/docs/contracts/overview) says where the file came from and under what terms, one in `assets.json` its size and SHA-256.
+5. **Check.** Budgets and tests run. A file without a recorded source fails.
+
+```bash
+node tools/studio/project-catalog.mjs --project <id>
+npm run studio:assets
+```
+
+The first compares the catalog with the files, the second measures the models against their budgets.
+
+## Rules that hold everywhere
+
+- **Units.** Metres, +Y up, the character facing +Z, feet on the ground at 0.
+- **Size.** A model of 5 MB or more is not committed. It is rebuilt from its pipeline, and the catalog lists it as `optional`.
+- **Rights first.** Write down the source, its author and its licence before you use a file, not after. `unrecorded` is an honest answer while you find out; it cannot be released.
+- **Nothing is overwritten by hand.** Change the source and run the script again, or the next run loses your edit.
+- **Paid services ask first.** Scripts here call no paid service by themselves.
+
+## Tools you may need
+
+| Tool | For | Needed when |
+|---|---|---|
+| Blender 5.2 or newer | Characters, motion, effect meshes, flipbooks | You run a script under a `pipelines` folder that says so |
+| Python with NumPy | Sound mixing and measuring | You build sound banks |
+| VOICEVOX or AivisSpeech | Voice lines, on your computer | You make voices |
+
+None of them is needed to use the Studio.

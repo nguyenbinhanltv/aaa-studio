@@ -1,0 +1,67 @@
+---
+title: Quickstart
+description: Install the Studio from a fresh clone, open the sample project and play the first effect.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+You need Git, a computer with a graphics card that runs WebGL 2, and Node 24 (24.14 or a later 24). The Studio needs a wide screen: use a computer, not a phone.
+
+<Steps>
+
+1. Get the code and install its two sets of packages.
+
+   ```bash
+   git clone https://github.com/nguyenbinhanltv/aaa-studio.git
+   cd aaa-studio
+   npm ci
+   npm --prefix apps ci --ignore-scripts
+   ```
+
+   In PowerShell on Windows write `npm.cmd` in place of `npm`.
+
+2. Start it.
+
+   ```bash
+   npm run dev
+   ```
+
+   Vite prints an address, normally `http://localhost:5173`. Keep this terminal open while you work; Ctrl+C stops the Studio.
+
+3. Open `http://localhost:5173/studio`. This is the list of projects. On the card **Studio Demo** choose **Open the project**.
+
+4. Press Alt+6 for the **VFX library**, choose a card, for example **Fireball**, and it plays on the stage.
+
+</Steps>
+
+## What a fresh clone has
+
+The sample's main character, HIYUKI, is a private model and is not in the repository. The Studio says that her file is missing; that is expected.
+
+| Works at once | Needs a model |
+|---|---|
+| **VFX library**: 220 reference effects and the test rooms | HIYUKI's clips in **Animation** and **Skill VFX** |
+| **SFX library**: every sound of the sample | Her character sheet in **Character** |
+| **Training room**: walk around with a stand-in fighter | A fight with a finished character |
+
+To see motion, [add a model of your own](/docs/start/first-project). A VRM can walk as soon as it is saved; a GLB brings its own clips.
+
+## Where your work is kept
+
+Projects are saved in a folder outside the code, so updating or deleting the clone does not touch them.
+
+| System | Folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\AAAStudio\local` |
+| macOS, Linux | `~/AAAStudio/local` |
+
+Set the variable `AAA_HOME` before starting to use another folder. No folder on its path may be a symbolic link.
+
+## When it does not start
+
+| You see | Do |
+|---|---|
+| A message about the Node version, or a syntax error in a `.ts` file | `node -v` must say 24.14 or a later 24 |
+| Port 5173 is in use | Vite takes the next free port: open the address it prints |
+| The project list says the store cannot be reached | Run the second install again: `npm --prefix apps ci --ignore-scripts` |
+| A model is missing in Studio Demo | Expected for HIYUKI, see above |

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Project package (project.json)",
+  "description": "The manifest of a package in projects/<id>/ of AAA Studio.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "not": { "anyOf": [{ "pattern": "^local-" }, { "pattern": "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$" }, { "enum": ["home", "editor", "prototype", "constructor"] }] },
+      "description": "The project's name in addresses, links and the store. It is the name of the package's folder. `local-` and a few names such as `home` and `editor` are taken."
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S", "description": "The name people see." },
+    "integration": { "const": "studio/index.ts", "description": "The module that hands the project to the Studio. The file must be there. Without this field the package is a manifest only and does not open." },
+    "entry": { "type": "string", "pattern": "^/projects/[a-z0-9][a-z0-9_-]{0,63}/index\\.html$", "description": "Only when the package ships its own page: `/projects/<id>/index.html`. Left out, the Studio supplies the page at the same address." },
+    "front": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+(/[a-z0-9_-]+)*\\.html$",
+      "not": { "const": "index.html" },
+      "description": "An HTML page of the package that the site shows at `/`, before the Studio. At most one installed package may have one."
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["vfx-library", "vfx-jobs", "asset-budgets", "practice", "avatar", "audio"] },
+      "default": [],
+      "description": "The optional services of the Studio that the project uses. One that is not named here does not start. `asset-budgets` also needs `catalog/sources.json` and `catalog/budgets.json`."
+    },
+    "catalog": { "type": "string", "pattern": "^(?!.*\\.\\.)[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*\\.json$", "description": "The list of the package's assets, a JSON file inside the package, usually `catalog/assets.json`." },
+    "storage": { "const": "local", "description": "Where the project's working data is kept: the store on this computer." },
+    "lightItem": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "description": "The id of the item the Studio opens on, one that loads fast." },
+    "legacy": { "type": "boolean", "default": false, "description": "Links made before projects existed lead to this package. At most one installed package may say `true`." },
+    "qa": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the shared test tools look at in this project.",
+      "properties": {
+        "golden": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" }, "default": [], "description": "Ids of the items whose pictures are compared with approved ones." }
+      }
+    }
+  }
+}

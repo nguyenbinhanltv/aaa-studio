@@ -1,0 +1,52 @@
+---
+title: Hợp đồng JSON
+description: Một dự án gồm những tệp JSON nào, ai ghi, ai kiểm từng tệp, và JSON Schema của nó ở đâu.
+sidebar:
+  label: Tổng quan
+---
+
+Không có một manifest duy nhất. Mỗi tệp trả lời một câu hỏi và chỉ có một nơi ghi.
+
+| Tệp | Trả lời câu hỏi | Ai ghi |
+|---|---|---|
+| [project.json](/docs/vi/contracts/project) | Gói này là gì và dùng những gì? | Bạn |
+| `catalog/sources.json` | Gói phát hành tệp nào, từ đâu, theo điều khoản nào? | Bạn |
+| `catalog/assets.json` | Có những tài nguyên nào, nặng bao nhiêu, SHA-256 là gì? | Script |
+| `catalog/budgets.json` | Một model được nặng tới đâu? | Bạn |
+| `catalog/contents.json` | Có những mục, clip, chiêu, hiệu ứng, âm thanh nào? | Script |
+| Tài liệu làm việc | Người dùng đã sửa và lưu gì? | Studio |
+| Gói phát hành | Chính xác thứ gì đã được duyệt và phát hành? | Kho dữ liệu |
+| Manifest tài nguyên, gói QA | Một lần kiểm đã đo được gì? | Công cụ |
+
+:::caution[Có hai tệp cùng tên project.json]
+Mỗi nhân vật của **Xưởng nhân vật** cũng có một `project.json`, nằm trong thư mục của nhân vật ở kho dữ liệu. Tệp đó là dữ liệu của riêng xưởng, có các trường khác, và không bao giờ sửa bằng tay.
+:::
+
+## Bạn cần những tệp nào
+
+- **Dự án tạo trong Studio:** không cần tệp nào. Studio tự ghi tài liệu làm việc.
+- **Gói có một model:** `project.json` và `studio/index.ts`.
+- **Gói có tệp phát hành:** thêm `sources.json` và `assets.json`.
+- **Gói có ngân sách:** thêm `budgets.json` và năng lực `asset-budgets`.
+
+## Quy tắc chung
+
+- JSON mã hóa UTF-8, không có chú thích.
+- Trong các tệp bạn viết, trường nào không có trong hợp đồng sẽ bị từ chối. Gõ sai thì có lỗi, chứ không lặng lẽ thành một thiết lập vô tác dụng.
+- Đường dẫn dùng `/` và tính từ gốc kho mã, trừ khi trường đó ghi khác. Không bao giờ có `..`.
+- SHA-256 viết bằng 64 chữ số thập lục phân, chữ thường.
+- Id gồm chữ thường, chữ số, `-` và `_`, tối đa 64 ký tự. Đã đặt thì giữ: liên kết, ghi chú và bản lưu đều trỏ tới id.
+
+## JSON Schema
+
+Mỗi hợp đồng có một schema ở `/docs/schemas/<tên>.schema.json`, ví dụ [project.schema.json](/docs/schemas/project.schema.json). Trong VS Code, nối nó trong thiết lập của workspace:
+
+```json
+{
+  "json.schemas": [
+    { "fileMatch": ["projects/*/project.json"], "url": "https://studio3d.alandev.io.vn/docs/schemas/project.schema.json" }
+  ]
+}
+```
+
+Schema chỉ kiểm riêng một tệp. Tệp được nhắc tới có tồn tại không, một id có bị dùng hai lần không: những việc đó được kiểm khi Studio khởi động và trong bài kiểm.

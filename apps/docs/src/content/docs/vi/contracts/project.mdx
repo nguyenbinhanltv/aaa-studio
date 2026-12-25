@@ -1,0 +1,101 @@
+---
+title: project.json
+description: Manifest của một gói dự án, từng trường và quy định, mỗi năng lực bật những gì, và ý nghĩa của từng lỗi.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+Có `projects/<id>/project.json` thì thư mục đó là một gói. Studio, API trên máy, công cụ của agent và bản build đều đọc tệp này qua cùng một hàm, nên chúng luôn thống nhất về những gì đã cài.
+
+- **Ai ghi:** bạn
+- **Ai đọc:** sổ đăng ký, `apps/api/registry.ts`, khi máy chủ hoặc bản build khởi động
+- **Schema:** [project.schema.json](/docs/schemas/project.schema.json)
+
+## Bản nhỏ nhất
+
+```json
+{
+  "id": "harbour",
+  "name": "Harbour",
+  "integration": "studio/index.ts"
+}
+```
+
+Đi cùng là `projects/harbour/studio/index.ts`, module đưa nội dung của dự án cho Studio:
+
+```ts
+import { emptyResources, type Integration } from '../../../packages/project-api'
+
+export const integration: Integration = {
+  async resources() {
+    return {
+      ...emptyResources(),
+      assets: [{ id: 'crane', category: 'models', source: 'projects/harbour/content/crane.glb' }],
+    }
+  },
+  async start(services) {
+    services.boot.done()
+  },
+}
+```
+
+Khởi động lại `npm run dev`. Harbour có mặt trong danh sách dự án.
+
+## Các trường
+
+<Fields of="project" />
+
+## Năng lực
+
+| Tên | Bật |
+|---|---|
+| `vfx-library` | 220 hiệu ứng tham khảo và hình thu nhỏ trong **Thư viện VFX** |
+| `vfx-jobs` | Các script hiệu ứng chạy dưới dạng tác vụ, và thẻ **Hồ sơ** |
+| `asset-budgets` | Ngân sách model. Cần `catalog/sources.json` và `catalog/budgets.json` |
+| `practice` | Công cụ điều khiển phòng tập: chụp, dò, ghi dấu |
+| `avatar` | **Xưởng nhân vật**, và nhân vật làm xong ở đó thành mục của dự án |
+| `audio` | Bộ âm thanh và bàn trộn riêng của dự án |
+
+Chỉ khai những gì bạn dùng. Năng lực đã khai mà không dùng vẫn tốn thời gian tải.
+
+## Bản đầy đủ
+
+Dự án mẫu dùng đủ mọi trường:
+
+```json
+{
+  "id": "studio-demo",
+  "name": "Studio Demo",
+  "storage": "local",
+  "catalog": "catalog/assets.json",
+  "entry": "/projects/studio-demo/index.html",
+  "front": "landing/page.html",
+  "legacy": true,
+  "integration": "studio/index.ts",
+  "lightItem": "hiyuki",
+  "capabilities": ["vfx-library", "vfx-jobs", "asset-budgets", "practice", "avatar", "audio"],
+  "qa": { "golden": ["tacet"] }
+}
+```
+
+## Lỗi
+
+Manifest hỏng làm bản build dừng lại, kèm tên gói và lý do. Khi Studio đang chạy, chỉ riêng dự án đó không mở được.
+
+| Mã | Trạng thái | Ý nghĩa | Cách xử lý |
+|---|---|---|---|
+| `PROJECT_INVALID` | 422 | Một trường sai quy định. Thông báo nêu tên trường | Sửa trường đó |
+| `PROJECT_UNSUPPORTED` | 404 | Không có `integration` | Thêm trường này và tệp nó trỏ tới |
+| `PROJECT_NOT_FOUND` | 404 | Không gói nào, không dự án nào trong kho có id này | Kiểm tên thư mục |
+| `PROJECT_NOT_AUTHORIZED` | 403 | Đã đặt `AAA_PROJECTS` mà không có id này | Thêm id vào đó, hoặc bỏ biến |
+| `BAD_PROJECT_ID` | 400 | Không phải là id | Chữ thường, chữ số, `-` và `_`, tối đa 64 ký tự |
+
+Các thông báo hay gặp của `PROJECT_INVALID`:
+
+| Thông báo | Nguyên nhân |
+|---|---|
+| `"id" must be "harbour", the folder's name` | Đổi tên thư mục mà chưa sửa tệp |
+| `unknown field "…"` | Gõ sai, hoặc là trường của tệp khác |
+| `studio/index.ts is missing` | Có `integration` nhưng thiếu module |
+| `"entry" must be …, or left out for the Studio's page` | `entry` trỏ tới địa chỉ khác |
+| `more than one package says "legacy": true` | Hai gói cùng nhận liên kết cũ; cả hai bị từ chối |

@@ -50,6 +50,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - Studio UX Loop for Claude Code · [15 prompts](../tools/studio/ux-loop/PROMPTS.md) · [Playbook](../tools/studio/ux-loop/PLAYBOOK.md) · [90 UX checks](../tools/studio/ux-loop/LENSES.md)
 - [Coordinating work on the Studio](development/studio-agents.md): worktrees, one branch per task, the gate before merging, PRs into main
 - [Studio testing](development/testing.md): the full gate, the browser test queue, a table of every test
+- [The docs site](development/docs-site.md): how the public pages at `/docs` are written, built and checked
 - [Studio interface hooks: `data-*` and `window.__studio`](development/studio-hooks.md)
 
 ## Decisions

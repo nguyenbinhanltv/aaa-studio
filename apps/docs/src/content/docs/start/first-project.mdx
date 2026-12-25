@@ -1,0 +1,52 @@
+---
+title: Your first project
+description: Make an empty project, add a GLB or VRM, play its clips, and learn what saving keeps.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+A project made in the Studio is data in your store. It needs no code. It has three workspaces: **Character**, **Character workshop** and **Animation**. The others belong to [packages](/docs/contracts/project), which bring moves, effects or a fight.
+
+<Steps>
+
+1. Open `/studio`. In the card **New project** type a name and choose **Create an empty project**. The project opens with an empty stage.
+
+2. Choose **Open Assets** in the middle of the stage, or **Project** at the head of the left rail.
+
+3. Drop your files on the panel, or choose **Add models**. Wait for the picture of each one.
+
+4. Choose **Save the project**. Only now are the models in the store.
+
+5. Close the panel. In **Character** (Alt+1) the models stand in the group **The project's models**. Choose one to look at its skeleton, materials and triangles.
+
+6. Press Alt+3 for **Animation**, choose a clip and press Space to play or stop. The keys ← and → step one frame.
+
+</Steps>
+
+## What a file must be
+
+| Rule | Value |
+|---|---|
+| Kind | GLB or VRM, with everything inside the one file |
+| Size | At most 90 MB each |
+| Scale | Metres, standing on the ground, facing +Z |
+| Motion | The clips in the GLB. A VRM without clips gets a sample walk |
+
+A file the Studio cannot read is left out with the reason. The others are still saved.
+
+## Rights
+
+A new model is **Only here**: it may be used on this computer and nowhere else. Say more on its sheet in **Assets** when you know the terms: who made it, under what licence, and what shows it. Nothing marked **Only here** goes into a release.
+
+## Saving and going back
+
+- **Save the project** keeps the models, names, notes, sound levels, presets and the view you stand on.
+- **Ctrl+Z** takes back steps in the open window. After saving, use **Backups and restore** in **Assets**.
+- Two windows on one project tell each other what was saved. Only a field that both changed is asked about.
+- **Delete** moves a model to the tab **Removed**. **Delete for good** frees its file and cannot be undone.
+
+## Next
+
+- [What each module does](/docs/modules/overview)
+- [Every control of the Assets panel](/docs/reference/studio/projects)
+- [Make a project from code](/docs/contracts/project), when you want your own moves, effects or fight

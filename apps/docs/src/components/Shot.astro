@@ -1,0 +1,29 @@
+---
+// A picture of the Studio in the page's own language, light and dark: public/shots/<name>-<en|vi>-<light|dark>.webp.
+interface Props {
+  name: string
+  alt: string
+}
+const { name, alt } = Astro.props
+const lang = Astro.locals.starlightRoute.lang === 'vi' ? 'vi' : 'en'
+---
+
+<figure class="shot not-content">
+  {["light", "dark"].map((theme) => <img class={theme + '-only'} src={`/docs/shots/${name}-${lang}-${theme}.webp`} alt={alt} width="1440" height="900" loading="lazy" decoding="async" />)}
+</figure>
+
+<style>
+  .shot {
+    margin: 1.5rem 0;
+  }
+  .shot img {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  :global(:root[data-theme='dark']) .light-only,
+  :global(:root[data-theme='light']) .dark-only {
+    display: none;
+  }
+</style>

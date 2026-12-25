@@ -1,0 +1,41 @@
+---
+title: Modules
+description: The seven workspaces of the Studio, what each is for, and what a project must bring for one to show.
+sidebar:
+  label: Overview
+---
+
+The Studio is one window with seven workspaces. They share the stage, the timeline, notes, undo and the command palette, so an item stays chosen when you go from one to another.
+
+| Workspace | Key | For | Shows when the project |
+|---|---|---|---|
+| **Character** | Alt+1 | Look over a model: skeleton, materials, levels of detail, versions | always |
+| **Character workshop** | Alt+2 | Build a VRM from one picture, step by step, with an agent | has the capability `avatar` |
+| **Animation** | Alt+3 | Play a clip, step through frames, check feet and speed, compare with a video | always |
+| **Skill VFX** | Alt+4 | Stop a move and tune its effects on that frame | brings moves |
+| **SFX library** | Alt+5 | Hear and measure every sound, set its level | brings a sound library |
+| **VFX library** | Alt+6 | Try 220 reference effects and put one on a character | has test rooms or the capability `vfx-library` |
+| **Training room** | Alt+7 | The sandbox: walk, fight, change the opponent, capture frames | brings a practice room |
+
+A workspace that is not offered keeps its key. Pressing it says what is missing.
+
+## The usual way through
+
+1. A model comes in through **Assets**, or is built in the **Character workshop**.
+2. **Character** answers whether it is fit to use: bones, triangles, textures, budget.
+3. **Animation** answers whether the motion is right: contact, speed, length in frames.
+4. **VFX library** and **Skill VFX** put effects on the frames that need them.
+5. **SFX library** sets how loud each sound is.
+6. **Training room** answers whether it all works while you play.
+
+Leave a note on any frame (N) for what is still wrong. A note keeps the frame, the camera and a picture; you or an agent answer it later.
+
+## Projects and packages
+
+| | Made in the Studio | Package |
+|---|---|---|
+| What it is | Data in your store | A folder `projects/<id>/` with code and content |
+| Workspaces | Character, Character workshop, Animation | Those its code and [capabilities](/docs/contracts/project#capabilities) bring |
+| Made with | **New project** in the project list | [project.json](/docs/contracts/project) and `studio/index.ts` |
+
+The sample, Studio Demo, is a package that uses everything.

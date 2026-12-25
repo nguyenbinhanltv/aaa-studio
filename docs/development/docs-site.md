@@ -1,0 +1,44 @@
+# The docs site
+
+`apps/docs` makes the public documentation at `/docs`: a site of plain files, built with Astro Starlight, in its own package with its own lock. Nothing of it is in the Studio's bundle. Why it is made this way: [the plan](../DOCS_PLAN.md).
+
+## Commands
+
+From the root of the repository:
+
+```bash
+npm --prefix apps/docs ci --ignore-scripts
+npm run docs:dev
+npm run docs:build
+npm --prefix apps/docs run check
+node tests/docs-site.mjs
+```
+
+`docs:dev` opens at `http://localhost:4321/docs` and follows your edits; search works only in a build. `docs:build` writes `work/docs-site`. `DOCS_OUT` names another folder, `AAA_SITE` the public address.
+
+## Where a page comes from
+
+| Pages | Source | Languages |
+|---|---|---|
+| Start, Modules, Asset pipeline, JSON contracts | Written by hand: `apps/docs/src/content/docs/<slug>.mdx`, Vietnamese in the same place under `vi/` | English and Vietnamese |
+| Reference | Copied out of `docs/` by `apps/docs/sync.mjs` before every build. Never edit the copies: Git ignores them | English |
+| Every control | `docs/studio/guide.md`, cut at its `## ` headings | English |
+| Field tables | `<Fields of="project" />` reads `apps/docs/src/schemas/project.schema.json`; the Vietnamese words are in `apps/docs/src/schemas-vi.json` | English and Vietnamese |
+| `/docs/llms.txt`, `/docs/llms-small.txt`, `/docs/llms-full.txt`, and each page with `.md` behind its address | Made from the same pages, `apps/docs/src/markdown.ts` | as the page |
+
+`apps/docs/nav.mjs` is the side bar and the list of documents that are on the site. A document that is not named there stays off it, and a link to it goes to GitHub. The build stops when a heading of the guide has no page, a page has no description, or a schema and its Vietnamese words do not match.
+
+## Writing a page
+
+- **Front matter:** `title`, and `description` of 20 to 200 characters: one sentence that says what the reader gets. It stands under the title, in search results and in `llms.txt`.
+- **Both languages in one change.** The Vietnamese page says the same as the English one, in its own words and with the same sections. A page without one is shown in English under `/docs/vi`.
+- **Links** are addresses, not files: `/docs/pipeline/overview`, `/docs/vi/pipeline/overview#từ-nguồn-tới-bản-build`. A Vietnamese page links to Vietnamese pages; reference pages exist in English only and say "(tiếng Anh)" where it helps.
+- **Components:** `Steps`, `CardGrid` and `LinkCard` from `@astrojs/starlight/components`, `Fields` and `Shot` from `apps/docs/src/components`, and the boxes `:::note`, `:::tip`, `:::caution`. The Markdown for agents knows these and no others: the build stops at any other.
+- **Words of the Studio** are written as the screen has them, in bold: **Training room**, **Phòng tập**. The Vietnamese ones are in `apps/studio/lang/vi.json`.
+- **Facts come from the code.** Try a command before you write it down. Numbers that change (clips, files) belong to a script or stay out.
+- **No model files and no private characters.** Pictures show HIYUKI only.
+- Colours are greys. Emphasis is weight and space.
+
+## What the test looks at
+
+`node tests/docs-site.mjs` builds the site and serves it with the program of the server (`apps/host/server.ts`). `links` alone takes seconds: every link and anchor in both languages, the pairs of pages, the texts for agents. `page` uses Chrome: widths from 320 to 1920, light and dark, search in both languages, the keyboard, axe.

@@ -1,0 +1,16 @@
+{
+  "project": {
+    "id": "Tên của dự án trong địa chỉ, liên kết và kho dữ liệu. Phải trùng tên thư mục của gói. `local-` và vài tên như `home`, `editor` đã được dùng.",
+    "name": "Tên người dùng nhìn thấy.",
+    "integration": "Module đưa dự án vào Studio. Tệp này phải có. Thiếu trường này thì gói chỉ là một manifest và không mở được.",
+    "entry": "Chỉ khi gói có trang riêng: `/projects/<id>/index.html`. Bỏ trống thì Studio cấp trang ở đúng địa chỉ đó.",
+    "front": "Một trang HTML của gói để site hiện ở `/`, trước khi vào Studio. Nhiều nhất một gói được có trang này.",
+    "capabilities": "Các dịch vụ tùy chọn của Studio mà dự án dùng. Dịch vụ không khai ở đây sẽ không chạy. `asset-budgets` còn cần `catalog/sources.json` và `catalog/budgets.json`.",
+    "catalog": "Danh sách tài nguyên của gói, một tệp JSON nằm trong gói, thường là `catalog/assets.json`.",
+    "storage": "Nơi giữ dữ liệu làm việc của dự án: kho trên máy này.",
+    "lightItem": "Id của mục mà Studio mở đầu tiên, nên chọn mục tải nhanh.",
+    "legacy": "Các liên kết có từ trước khi có dự án sẽ dẫn tới gói này. Nhiều nhất một gói được ghi `true`.",
+    "qa": "Những gì công cụ kiểm thử chung xem trong dự án này.",
+    "qa.golden": "Id của các mục có hình được so với hình đã duyệt."
+  }
+}
