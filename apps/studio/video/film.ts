@@ -11,11 +11,11 @@ import { commands } from "../ui/commands";
 import { dialog } from "../ui/dialog";
 import { h } from "../ui/dom";
 import { field, input } from "../ui/field";
-import { taskBar } from "../ui/progress";
+import { lockWhileBusy, taskBar } from "../ui/progress";
 import { select } from "../ui/select";
-import { job, startTask, type Task } from "../ui/tasks";
+import { busy, busyWhy, startTask, type Task } from "../ui/tasks";
 import { RATE } from "./codec";
-import { framesOf, lastFrame, measure, record, SIZES, type FilmHost, type Quality, type SizeId } from "./record";
+import { framesOf, lastFrame, measure, record, SIZES, TOLD_FROM, type FilmHost, type Quality, type SizeId } from "./record";
 
 /** Chosen last, for the next film of this page. */
 const chosen = { size: "1920x1080" as SizeId, quality: "full" as Quality };
@@ -35,7 +35,10 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "s
     name = `${slug(o.item())}-${slug(clip.name)}.mp4`;
   let task: Task | null = null,
     film: { url: string } | null = null,
-    sizing = new AbortController();
+    sizing = new AbortController(),
+    telling: Task | null = null;
+  /** No other job has the stage. The film may be asked for while the stage tells the size: it begins right after. */
+  const free = () => !busy() || busy() === telling;
 
   // ---- What to take -------------------------------------------------------------------------------------------------
   const range = select({
@@ -89,11 +92,17 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "s
     if (!part.hidden) (from.value = String(a)), (to.value = String(b));
     const s = seconds(n);
     about.textContent = t("{s} s", { s });
-    // The stage tells the size, about a second after the choice. Only the last choice counts, one after another.
+    // The stage tells the size, about a second after the choice: a job of its own, so that nothing else takes the stage. Only
+    // the last choice counts, one after another, and after a job that began elsewhere, an agent's.
     sizing.abort();
     const { signal } = (sizing = new AbortController());
     sized = sized.then(async () => {
-      const bytes = signal.aborted ? null : await measure(o, clip!, { from: a, to: b, ...chosen }, signal).catch((e) => console.warn("film size:", e));
+      while (!signal.aborted && busy.peek() && busy.peek() !== task) await new Promise(requestAnimationFrame);
+      if (signal.aborted) return;
+      const mine = (telling = startTask(t("Measure the film's size"), Math.min(n, TOLD_FROM)));
+      signal.addEventListener("abort", mine.cancel);
+      const bytes = await measure(o, clip!, { from: a, to: b, ...chosen }, mine).catch((e) => console.warn("film size:", e));
+      mine.end();
       if (bytes && !signal.aborted) about.textContent = t("{s} s, about {mb} MB", { s, mb: megabytes(bytes) });
     });
   }
@@ -115,11 +124,12 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "s
     description: `${o.item()} · ${clipTitle(clip)}`,
     body: [form, taking, seen],
     footer: [cancel, start, again, save],
-    // While it is taken the first Esc or X stops it, as Stop does.
-    canClose: () => !task || (task.cancel(), false),
+    // While it is taken the first Esc or X stops it, as Stop does. A press beside the window neither stops nor drops a film.
+    canClose: (beside) => (beside ? !task && !film : !task || (task.cancel(), false)),
     onClose() {
       sizing.abort();
       forget();
+      locks();
       off();
       open = null;
     },
@@ -170,9 +180,10 @@ export function filmWindow(o: FilmHost & { item(): string; tl: Pick<Timeline, "s
     void video.play().catch(() => {});
     return { frames: n, bytes: made.size };
   }
+  const locks = lockWhileBusy(start, undefined, () => telling);
   const group = t("Testing");
   const off = commands.add(
-    job({ id: "video.record", title: t("Record video"), group, enabled: () => !film, run: take }),
+    { id: "video.record", title: t("Record video"), group, enabled: () => !film && !task && free(), why: () => busyWhy(), run: take },
     { id: "video.save", title: t("Save the film just taken"), group, enabled: () => !!film, why: () => t("no film was taken yet"), run: () => h("a", { href: film!.url, download: name }).click() },
   );
   open = () => {

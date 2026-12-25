@@ -27,18 +27,18 @@ export interface DialogOptions {
   closeLabel?: string;
   onClose?: () => void;
   /** Asked before the X, the overlay or Esc closes it; false keeps it open (a note being written asks first, U1.5).
-   *  close() called from code always closes. */
-  canClose?: () => boolean;
+   *  close() called from code always closes. `beside`: by a press on the overlay, which may be a slip of the hand. */
+  canClose?: (beside: boolean) => boolean;
 }
 
 export function dialog(o: DialogOptions) {
   const kind = o.kind ?? "dialog";
   const titleId = uid("dlg-title"),
     descId = o.description ? uid("dlg-desc") : undefined;
-  const close = () => {
-    if (o.canClose?.() !== false) api.close();
+  const close = (beside = false) => {
+    if (o.canClose?.(beside) !== false) api.close();
   };
-  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", data: { hook: "dialog-close" }, class: "ui-dialog-x", "aria-label": o.closeLabel ?? t("Close"), on: { click: close } }, glyph("close")) : null;
+  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", data: { hook: "dialog-close" }, class: "ui-dialog-x", "aria-label": o.closeLabel ?? t("Close"), on: { click: () => close() } }, glyph("close")) : null;
   const content = h(
     "div",
     {
@@ -55,7 +55,7 @@ export function dialog(o: DialogOptions) {
     o.footer && h("div", { data: { hook: "dialog-footer" }, class: "ui-dialog-footer" }, o.footer),
     x,
   );
-  const overlay = h("div", { class: "ui-overlay", data: { state: "open" }, on: { click: () => kind !== "alert" && close() } });
+  const overlay = h("div", { class: "ui-overlay", data: { state: "open" }, on: { click: () => kind !== "alert" && close(true) } });
   const root = h("div", { class: "ui-dialog-layer" }, overlay, content);
   content.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return;
@@ -85,7 +85,7 @@ export function dialog(o: DialogOptions) {
       // live region (apps/studio/toast.ts, U1.3): an inert region is not read out, and its Hoàn tác stays usable.
       muted = [...document.body.children, ...host.children].filter((e) => e !== host && e !== root && !e.hasAttribute("inert") && !e.matches('[data-ui="toasts"]'));
       for (const e of muted) e.setAttribute("inert", "");
-      pop = layer({ el: content, dismiss: close });
+      pop = layer({ el: content, dismiss: () => close() });
       const first = kind === "alert" ? content.querySelector<HTMLElement>("[data-cancel]") : null;
       (first ?? tabbables(content).find((e) => e !== x) ?? x ?? content).focus();
     },

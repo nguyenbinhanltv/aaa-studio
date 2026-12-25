@@ -65,7 +65,7 @@ const WAITING = 6;
 
 /** Take frames of the film, from its frame `first` to `last` in each piece, one after another, at `rate` bits a second; null
  *  when it was stopped. The stage is as it was once this is done, whatever ended it. */
-async function shoot(o: FilmHost, clip: Clip, film: Film, rate: number, pieces: [first: number, last: number][], signal: AbortSignal, runUp: number, taken = () => {}): Promise<Coded | null> {
+async function shoot(o: FilmHost, clip: Clip, film: Film, rate: number, pieces: [first: number, last: number][], { signal, step: taken }: Task, runUp: number): Promise<Coded | null> {
   const { host, replay, cam, tl, playback, moves } = o,
     size = SIZES[film.size];
   await o.settled();
@@ -146,25 +146,25 @@ async function shoot(o: FilmHost, clip: Clip, film: Film, rate: number, pieces: 
 /** The film, or null when the task was stopped. */
 export async function record(o: FilmHost, clip: Clip, film: Film, task: Task): Promise<Blob | null> {
   const { width, height } = SIZES[film.size],
-    coded = await shoot(o, clip, film, bitrate(clip, film), [[0, framesOf(clip, film.from, film.to) - 1]], task.signal, RUN_UP, task.step);
+    coded = await shoot(o, clip, film, bitrate(clip, film), [[0, framesOf(clip, film.from, film.to) - 1]], task, RUN_UP);
   return coded && new Blob(mp4(coded, width, height), { type: "video/mp4" });
 }
 
 /** The size is told from so many pieces of the film, each of so many frames. */
 const PIECES = 7,
   PIECE = 8;
-const TOLD_FROM = PIECES * PIECE;
+export const TOLD_FROM = PIECES * PIECE;
 /** With so much more to spend than the film: its pieces begin with a frame that stands alone, which the film has once a second. */
 const ROOM = 1.25;
 /** How large the film will be (bytes), told from short pieces spread over it, a second of the stage in all: somebody who
  *  stands and listens takes half of what a move does whose effects fill the picture, and a plain model a tenth; and a clip
  *  that holds still for a while takes next to nothing there. Null when it was stopped. */
-export async function measure(o: FilmHost, clip: Clip, film: Film, signal: AbortSignal): Promise<number | null> {
+export async function measure(o: FilmHost, clip: Clip, film: Film, task: Task): Promise<number | null> {
   const n = framesOf(clip, film.from, film.to),
     rate = bitrate(clip, film),
     short = n <= TOLD_FROM,
     firsts = short ? [0] : Array.from({ length: PIECES }, (_, i) => Math.round(((n - PIECE) * (i + 0.5)) / PIECES));
-  const coded = await shoot(o, clip, film, short ? rate : rate * ROOM, firsts.map((k) => [k, short ? n - 1 : k + PIECE - 1]), signal, 0);
+  const coded = await shoot(o, clip, film, short ? rate : rate * ROOM, firsts.map((k) => [k, short ? n - 1 : k + PIECE - 1]), task, 0);
   if (!coded) return null;
   const sizes = coded.frames.map((f) => f.bytes.length),
     sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
