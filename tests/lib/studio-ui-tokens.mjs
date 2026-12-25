@@ -155,7 +155,7 @@ export async function tokens({ open, outDir, colorScheme }) {
       surfaces: ['--st-surface-1', '--st-surface-2', '--st-surface-3'].map(hex),
       borderStrong: hex('--st-border-strong'),
       focus: hex('--st-focus'),
-      ticks: ['--st-tick-hit', '--st-tick-swing', '--st-tick-cut', '--st-tick-stop', '--st-tick-cancel', '--st-tick-note', '--st-tick-phase', '--st-tick-effect'].map(hex),
+      ticks: ['--st-tick-hit', '--st-tick-swing', '--st-tick-cut', '--st-tick-stop', '--st-tick-cancel', '--st-tick-note', '--st-tick-phase', '--st-tick-effect', '--st-tick-sound'].map(hex),
     }
   })
   const [s1, s2, s3] = report.pairs.surfaces

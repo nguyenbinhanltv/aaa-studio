@@ -433,9 +433,13 @@
 /* What is laid on the clip (apps/studio/ui/bars.ts): a bar as long as it lasts, with the number of its first frame, which
    goes on over the empty track where the bar is short. */
 #studio .ui-bars {
+  --bar: var(--st-tick-effect);
   display: flex;
   flex-direction: column;
   gap: var(--st-space-1);
+}
+#studio .ui-bars[data-kind="sound"] {
+  --bar: var(--st-tick-sound);
 }
 #studio .ui-bars[hidden] {
   display: none;
@@ -448,9 +452,9 @@
   /* Never too small to take hold of. */
   width: max(24px, calc(var(--long) * (100% - 12px)));
   padding-left: 6px;
-  border-left: 3px solid var(--st-tick-effect);
+  border-left: 3px solid var(--bar);
   border-radius: 2px;
-  background: color-mix(in srgb, var(--st-tick-effect) 34%, transparent);
+  background: color-mix(in srgb, var(--bar) 34%, transparent);
   color: var(--foreground);
   font-size: var(--st-text-xs);
   line-height: 24px;
@@ -468,16 +472,16 @@
   cursor: pointer;
 }
 #studio .ui-bar:hover {
-  background: color-mix(in srgb, var(--st-tick-effect) 50%, transparent);
+  background: color-mix(in srgb, var(--bar) 50%, transparent);
 }
 #studio .ui-bar:focus-visible {
   outline: 2px solid var(--st-focus);
   outline-offset: 1px;
 }
-#studio .ui-lane-key[data-kind="effect"] {
+#studio .ui-bars .ui-lane-key {
   height: 8px;
-  border-left: 3px solid var(--st-tick-effect);
-  background: color-mix(in srgb, var(--st-tick-effect) 34%, transparent);
+  border-left: 3px solid var(--bar);
+  background: color-mix(in srgb, var(--bar) 34%, transparent);
 }
 /* Running text, its lines as far apart as a key cap is high: as a flex row the words left the keys they are about. */
 #studio .ui-lanes-hint {

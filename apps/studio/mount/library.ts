@@ -1,6 +1,9 @@
 // The two library workspaces in the shell, Thư viện VFX and Thư viện SFX; taken out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
 import type { ProjectSession } from "../project/lifecycle";
+import { onlyLook } from "../project/shared";
+import type { ClipHost } from "../sfx/onclip";
+import type { Clip } from "../timeline";
 import { button } from "../ui/button";
 import { commands, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
@@ -23,6 +26,40 @@ export function pointerHints() {
   }
 
   return hints;
+}
+
+/** A library that was opened from the timeline, for something to put on the clip: the message after that leads back there.
+ *  `ready`: a command that is there once the library is. */
+function fromTimeline(o: { sh: Pick<Shell, "ws">; setWorkspace(id: WorkspaceId): void }, id: WorkspaceId, ready: string) {
+  const { ws } = o.sh;
+  let asked: WorkspaceId | null = null,
+    /** Takes the message that says what to do away: it is done, or the library is left. */
+    told = () => {};
+  effect(() => {
+    if (ws() !== id) told();
+    // Whoever went elsewhere meanwhile did not come from there any more.
+    if (ws() !== id && ws() !== asked) asked = null;
+  });
+  return {
+    tell: (text: string) => void (told = toast(text)),
+    back() {
+      const to = asked;
+      told();
+      return to && { label: t("Back to the timeline"), run: () => (o.setWorkspace(to), void commands.run("ui.show", "dock:timeline")) };
+    },
+    /** The library open, with what it can do. */
+    async open() {
+      asked = ws.peek() === id ? asked : ws.peek();
+      o.setWorkspace(id);
+      for (let n = 0; n < 1200 && !commands.has(ready) && ws.peek() === id; n++) await new Promise((r) => requestAnimationFrame(r));
+      return commands.has(ready) && ws.peek() === id;
+    },
+  };
+}
+/** Hold the clip where it is: there what is chosen will begin. The number of that frame. */
+function hold(tl: Timeline) {
+  tl.seek(tl.at().t ?? 0);
+  return Math.round((tl.at().t ?? 0) * tl.fps);
 }
 
 export function libraryWorkspace(o: {
@@ -60,27 +97,7 @@ export function libraryWorkspace(o: {
   for (const c of session.caps.controls?.list ?? [])
     if (c.kind === "action" && c.place === "practice" && c.key)
       o.hints.append(button({ variant: "ghost", size: "sm", cmd: c.command.id, attrs: { class: "st-hint-fight", title: c.hint } }, c.label, h("kbd", null, c.key)));
-  // An effect asked for on the timeline (time.effect): the library opens, and the message after placing leads back there.
-  let asked: WorkspaceId | null = null,
-    /** Takes the message that says what to do away: it is done, or the library is left. */
-    told = () => {};
-  effect(() => {
-    if (sh.ws() !== "library") told();
-    // Whoever went elsewhere meanwhile did not come from there any more.
-    if (sh.ws() !== "library" && sh.ws() !== asked) asked = null;
-  });
-  const goBack = () => {
-    const to = asked;
-    told();
-    return to && { label: t("Back to the timeline"), run: () => (o.setWorkspace(to), void commands.run("ui.show", "dock:timeline")) };
-  };
-  /** The library open, with what it can do. */
-  async function opened() {
-    asked = sh.ws.peek() === "library" ? asked : sh.ws.peek();
-    o.setWorkspace("library");
-    for (let n = 0; n < 1200 && !commands.has("lib.placed") && sh.ws.peek() === "library"; n++) await new Promise((r) => requestAnimationFrame(r));
-    return commands.has("lib.placed") && sh.ws.peek() === "library";
-  }
+  const visit = fromTimeline(o, "library", "lib.placed");
   const noRoom = () => (!o.reference ? t("the project does not use the reference VFX library") : o.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : !o.tl()?.clip ? t("choose a clip first") : undefined);
   /** The grid of cards and rooms, once the player is there. */
   function start(vfx: Player, placed: PlacedEffects | null) {
@@ -93,7 +110,7 @@ export function libraryWorkspace(o: {
       casts,
       reference: o.reference,
       placed: async () => placed && (await placed.load()),
-      back: goBack,
+      back: visit.back,
       stage: () => sh.stage(true),
     });
   }
@@ -132,17 +149,15 @@ export function libraryWorkspace(o: {
       id: "time.effect", title: t("Put an effect at the frame shown"), group: t("Timeline"),
       enabled: () => !noRoom(), why: noRoom,
       async run() {
-        const tl = o.tl()!;
-        // Held where it is: there the effect will begin.
-        tl.seek(tl.at().t ?? 0);
-        if (await opened()) told = toast(t("Choose an effect, then press Place it in the scene: it begins at frame {n}.", { n: Math.round((tl.at().t ?? 0) * tl.fps) }));
+        const n = hold(o.tl()!);
+        if (await visit.open()) visit.tell(t("Choose an effect, then press Place it in the scene: it begins at frame {n}.", { n }));
       },
     },
     {
       id: "time.effectOpen", title: t("The settings of an effect on the timeline"), group: t("Timeline"),
       enabled: () => o.reference, why: () => t("the project does not use the reference VFX library"),
       async run(id) {
-        if (typeof id === "string" && (await opened())) await commands.run("lib.placed", id);
+        if (typeof id === "string" && (await visit.open())) await commands.run("lib.placed", id);
       },
     },
     { id: "vfx.cast.close", title: t("Close the VFX room"), group: "VFX", run: () => o.vfx()?.api.close() },
@@ -151,22 +166,60 @@ export function libraryWorkspace(o: {
   return { rooms: ROOMS, start, commands: list };
 }
 
-export function sfxWorkspace(o: { sh: Pick<Shell, "ws" | "section" | "main" | "tabs" | "seen">; sounds: ProjectSession["caps"]["audio"]; own: ProjectSession["own"] }) {
+export function sfxWorkspace(o: {
+  sh: Pick<Shell, "ws" | "section" | "main" | "tabs" | "seen">;
+  sounds: ProjectSession["caps"]["audio"];
+  own: ProjectSession["own"];
+  tl(): Timeline | null;
+  clips(): readonly Clip[];
+  /** The item on the stage. */
+  item(): string;
+  setWorkspace(id: WorkspaceId): void;
+}) {
   const { sh } = o;
+  const visit = fromTimeline(o, "sfx", "sfx.placed");
+  const clips: ClipHost = {
+    item: o.item,
+    clip: () => o.tl()?.current ?? null,
+    // While the clip plays, and after it, a sound goes on its first frame.
+    frame: () => ((tl) => (tl?.stopped && tl.at().name === tl.clip ? Math.round((tl.at().t ?? 0) * tl.fps) : 0))(o.tl()),
+    clips: o.clips,
+    play: (name) => void o.tl()?.pick(name),
+    back: visit.back,
+    toast,
+  };
+  const none = () => (!o.sounds ? t("the project has no sound") : (onlyLook() ?? (o.tl()?.clip ? undefined : t("choose a clip first"))));
+  if (o.sounds)
+    o.own(commands.add(
+      {
+        id: "time.sound", title: t("Put a sound at the frame shown"), group: t("Timeline"), enabled: () => !none(), why: none,
+        async run() {
+          const n = hold(o.tl()!);
+          if (await visit.open()) visit.tell(t("Choose a sound, then press Put on frame {n}.", { n }));
+        },
+      },
+      {
+        id: "time.soundOpen", title: t("The settings of a sound on the timeline"), group: t("Timeline"),
+        async run(id) {
+          if (typeof id === "string" && (await visit.open())) await commands.run("sfx.placed", id);
+        },
+      },
+    ));
   // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
   const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "sounds" } }), "sfx");
   const sfxMain = sh.main("sfx", tabName("sound"));
+  const shown = computed(() => sh.ws() === "sfx");
   return lazyPart({
     pane: sfxPane,
-    shown: computed(() => sh.ws() === "sfx"),
+    shown,
     what: t("the sound library"),
     cmd: "sfx.load",
     group: t("SFX library"),
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
       (o.sounds ? Promise.all([import("../sfx/panel"), o.sounds.sounds()]) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
-        m.sfxLibrary({ browser: sfxPane, listed: sh.seen("browser"), inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: o.own }),
+        m.sfxLibrary({ browser: sfxPane, listed: sh.seen("browser"), inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, clips, shown, own: o.own }),
       ),
   });
 }

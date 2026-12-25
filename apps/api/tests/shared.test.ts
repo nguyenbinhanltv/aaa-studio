@@ -23,7 +23,7 @@ const glb = (name: string) => {
   return out.toString('base64')
 }
 
-test('a link shows the effects placed on what it shows, and names nothing it leaves out', async () => {
+test('a link shows the effects and the sounds placed on what it shows, and names nothing it leaves out', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-shared-'))
   const s = await open(join(tmp.path, 'home'))
   try {
@@ -40,14 +40,17 @@ test('a link shows the effects placed on what it shows, and names nothing it lea
     await save({}, { rights: [{ id: shown, hash: modelHashes[shown], scope: 'local-test', author: 'A', source: 'here', licence: 'CC0' }] })
     const on = (id: string, clip: string) => ({ effect: 'fireball', item: 'model:' + id, clip, frame: 3, offset: [0, 0, 0], scale: 1 })
     const all = { a: on(shown, 'Open'), b: on(kept, 'Hidden') }, placed = (d: any) => d.state.extensions['vfx.placed'].data
-    await save({ extensions: { ...state.extensions, 'vfx.placed': { version: 1, data: JSON.stringify(all) } } })
+    const sound = (id: string, clip: string) => ({ sound: 'slot:clang', item: 'model:' + id, clip, frame: 3, level: 1 })
+    const heard = { c: sound(shown, 'Open'), d: sound(kept, 'Hidden') }, sounds = (d: any) => d.state.extensions['sfx.placed'].data
+    await save({ extensions: { ...state.extensions, 'vfx.placed': { version: 1, data: JSON.stringify(all) }, 'sfx.placed': { version: 1, data: JSON.stringify(heard) } } })
     const look = sharedHome(own, { project: p, everyModel: false })
     const seen = await doc(look)
     assert.deepEqual(seen.state.models.map((m: { label: string }) => m.label), ['Shown'])
-    assert.deepEqual(JSON.parse(placed(seen)), { a: all.a })
+    assert.deepEqual([JSON.parse(placed(seen)), JSON.parse(sounds(seen))], [{ a: all.a }, { c: heard.c }])
     assert.ok(![kept, 'Hidden', 'Kept'].some((secret) => JSON.stringify(seen).includes(secret)))
     // With every model it is there too; nobody who looks saves one.
-    assert.deepEqual(JSON.parse(placed(await doc(sharedHome(own, { project: p, everyModel: true })))), all)
+    const every = await doc(sharedHome(own, { project: p, everyModel: true }))
+    assert.deepEqual([JSON.parse(placed(every)), JSON.parse(sounds(every))], [all, heard])
     await assert.rejects(async () => look.editor({ action: 'save', base: seen.revision, state: seen.state }, p, undefined), /LOOK_ONLY/)
     // The view is as saved where it stands on what is shown, and empty on a model or a character that is left out.
     const view = (item: string) => JSON.stringify({ v: 2, ws: 'animation', item, clip: 'Hidden' })

@@ -44,7 +44,7 @@ const LOOK: Record<string, string> = {
   "play.toggle": "", "play.replay": "", "play.speed": "1, 0.5 or 0.25", "play.loop": "", "play.still": "",
   "clip.play": "the name of a clip", "clip.prev": "", "clip.next": "",
   "time.back": "", "time.forward": "", "time.back10": "", "time.forward10": "", "time.start": "", "time.end": "", "time.markNext": "", "time.markPrev": "",
-  "time.goto": "the number of a frame", "time.mark": "which mark of the clip, from 0", "time.effect": "", "time.effectOpen": "the id of a placed effect",
+  "time.goto": "the number of a frame", "time.mark": "which mark of the clip, from 0", "time.effect": "", "time.effectOpen": "the id of a placed effect", "time.sound": "", "time.soundOpen": "the id of a placed sound",
   "fx.play": "the id of a move", "fx.slow": '{"id": "<move>", "rate": 0.5}', "fx.loop": "the id of a move", "fx.again": "",
   "vfx.goto": "the number of a frame", "vfx.resume": "", "vfx.outcome": "hit, miss or cancel", "vfx.layer": '{"id": "<layer>", "on": true}', "vfx.pick": "the id of an effect source", "vfx.parts": "the id of a move",
   "vfx.room.open": "the id of a room", "vfx.cast.eclipse-13": "", "vfx.cast.crystal-prism-slash": "", "vfx.cast.crimson-starburst-leap": "", "vfx.cast.close": "", "vfx.vendor": "", "skill.show": "",
@@ -52,7 +52,7 @@ const LOOK: Record<string, string> = {
   "lib.grid": "", "lib.search": "words", "lib.group": "the id of a group", "lib.filter": '{"kind": "<filter>", "value": "<value>"}', "lib.filter.clear": "",
   "lib.pick": "the id of an effect", "lib.room": "the id of an effect; without it, the chosen one", "lib.placed": "the id of a placed effect",
   // Sounds, looked at only
-  "sfx.pick": "the id of a sound", "sfx.variant": "which take, from 0", "sfx.measure": "",
+  "sfx.pick": "the id of a sound", "sfx.placed": "the id of a placed sound", "sfx.measure": "",
   // A part of the Studio that did not open, once more
   "lib.load": "", "sfx.load": "", "dossier.load": "",
   // Looking closer
@@ -81,6 +81,7 @@ const LOOK: Record<string, string> = {
 
 const EDIT: Record<string, string> = {
   "lib.place": '{"again": true} for a second one of the same effect; without it, the chosen effect',
+  "sfx.place": "", "sfx.variant": "which take, from 0; the chosen sound on the clip has it from then on", "sfx.start": "the number of a frame", "sfx.loud": "a number of per cent, from 0 to 200", "sfx.unplace": "the id of a placed sound; without it, the chosen one",
   "lib.start": '{"clip": "<clip>", "frame": 20}; the clip null for every clip',
   "ref.match": "", "ref.nudge": "1 or -1",
   "lib.unplace": "the id of a placed effect; without it, the chosen one",

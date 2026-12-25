@@ -10,7 +10,8 @@ import type { Sound, AudioVoiceHandle } from "../../../packages/project-api/audi
 //            it; its parameters as the code sets them (read only)
 // Listening goes through the project's own output (library.output.play), so the top bar's #mute silences it; the panel
 // says so instead of playing. Nothing is saved: editing a sound's parameters is a later step (docs/roadmap.md 1.2).
-// The timeline has no SFX lane yet (apps/studio/ui/lanes.ts): a cue's frame on its clip is shown here instead.
+// A cue of a move is the project's own: its frame on its clip is shown here. A sound laid on a frame of a clip is the user's
+// (./onclip.ts), and stands on the timeline too.
 // Commands: sfx.pick (id), sfx.variant (n), sfx.play, sfx.perform, sfx.stop, sfx.toggle (Space), sfx.auto, sfx.measure (id or { id, variant }; gives the numbers).
 import "./sfx.css";
 import { h, keyed } from "../ui/dom";
@@ -23,6 +24,8 @@ import { noMatch, searchField, selectField } from "../ui/field";
 import { effect, signal, type Read } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
+import { onClips, type ClipHost } from "./onclip";
+import { takeOf } from "./takes";
 import { onTheme } from "../ui/theme";
 import { tokenColour } from "../ui/token-colour";
 
@@ -34,7 +37,7 @@ const NO_USE = t("No move plays it");
 
 /** `library`: the project's sound library (its audio capability), loaded by the caller; `listed`: the browser, which holds
  *  the list, is on screen. */
-export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; shown(): boolean; own(cleanup: () => void): void }) {
+export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; inspector: HTMLElement; main: HTMLElement; library: SoundLibrary; clips: ClipHost; shown: Read<boolean>; own(cleanup: () => void): void }) {
   const { output, catalogue, samplesOf, render, SOURCES, usesOf, performs, perform } = o.library;
   const sounds = catalogue();
   const byId = new Map(sounds.map((s) => [s.id, s]));
@@ -146,8 +149,10 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
   const usesBox = h("div", { data: { hook: "sfx-uses" }, class: "sfx-uses" });
   const body = h("div", { data: { hook: "sfx-facts" }, class: "sfx-inspector", hidden: true }, usesBox, h("h3", null, t("Parameters (view only)")), params, h("h3", null, t("Name in the code")), key);
   const empty = emptyState({ compact: true, class: "sfx-empty", say: t("Choose a sound to see the moves that use it and its parameters.") });
-  o.inspector.replaceChildren(empty, body);
+  const placed = onClips({ ...o.clips, shown: o.shown, own: o.own, byId, picked: () => ((sound) => sound && { sound, variant: variant.peek() })(picked.peek()) });
+  o.inspector.replaceChildren(empty, body, h("div", { class: "sfx-inspector" }, placed.list));
 
+  let take: ReturnType<typeof selectField> | null = null;
   let reverse: Map<string, string[]> | null = null;
   /** Which sounds mix in each sample; worked out once, the first time a sample is picked. */
   const usersOfSample = (id: string) => {
@@ -181,14 +186,15 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
     asPlayed.hidden = !performs?.(s);
     levels.show(s.sample ? null : s.key);
     takes.replaceChildren();
+    take = null;
     if (s.variants > 1)
       takes.append(
-        selectField({
+        (take = selectField({
           label: t("Variant"),
           value: String(variant.peek()),
           options: Array.from({ length: s.variants }, (_, i) => ({ value: String(i), label: `${i + 1} / ${s.variants}` })),
           onChange: (v) => void commands.run("sfx.variant", Number(v)),
-        }).root,
+        })).root,
       );
     params.replaceChildren(...s.params.flatMap(([k, v]) => [h("dt", null, k), h("dd", null, v)]));
     const uses = usesOf(s.key);
@@ -246,6 +252,7 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
     trouble,
     h("div", { data: { hook: "sfx-plots" }, class: "sfx-plots" }, plot(t("Waveform"), wave, head), plot(t("Spectrum, 20 Hz to 20 kHz"), spec)),
     levels.root,
+    placed.root,
     facts,
     h("details", { data: { fold: "numbers" } }, h("summary", null, t("All measurements")), numbers),
     measured,
@@ -332,7 +339,6 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
   }
 
   // ---- doing ----
-  const buffers = new Map<string, AudioBuffer>();
   let voice: AudioVoiceHandle | null = null;
   /** When the sound that plays is over, by performance.now(): a voice does not say. */
   let ends = 0;
@@ -414,6 +420,7 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
         // Chosen elsewhere while the words in the box leave it out: they were for another sound.
         if (query.peek() && !finds(query.peek())(haystack.get(s.id)!)) query.set((search.value = ""));
         picked.set(s);
+        placed.picked(s.id);
         showPicked(s);
         measureOrTell(s, 0);
         // The list is drawn again in the next frame when the words went.
@@ -433,6 +440,9 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
         const v = Number(n);
         if (!(v >= 0 && v < s.variants)) return;
         variant.set(v);
+        // Also "Try again" comes here, for a sound with one take, which has no list of them.
+        if (take) take.select.value = String(v);
+        placed.variant(v);
         measureOrTell(s, v);
       },
     },
@@ -446,15 +456,7 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
         const { s, v } = sourceOf(undefined);
         output.unlock();
         if (output.isMuted) return false;
-        const key = s.id + "#" + v;
-        let b = buffers.get(key);
-        if (!b) {
-          const p = await render(s, v);
-          b = output.context().createBuffer(2, p.l.length, p.sr);
-          b.copyToChannel(p.l as Float32Array<ArrayBuffer>, 0);
-          b.copyToChannel(p.r as Float32Array<ArrayBuffer>, 1);
-          buffers.set(key, b);
-        }
+        const b = await takeOf(o.library, s, v);
         stop();
         voice = output.play(b, s.gain ?? 1);
         ends = performance.now() + b.duration * 1000;

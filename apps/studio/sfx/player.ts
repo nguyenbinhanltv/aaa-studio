@@ -1,0 +1,155 @@
+// The placed sounds (placed.ts) while their clip plays, through the project's mixer, so its mute and its volumes hold. A
+// sound is told to begin ahead of its frame, on the mixer's own clock: begun when the frame is there it would come late by as
+// much as the picture does. Holding, seeking and another clip silence it; at half speed it begins when its frame does and
+// sounds as it always does. When the clip begins again what sounds rings out, and stops where its own frame comes again.
+import type { AudioVoiceHandle, SoundLibrary } from "../../../packages/project-api/audio";
+import { t } from "../lang";
+import { startOf } from "../project/laid";
+import type { Now } from "../subject";
+import type { Bar } from "../ui/bars";
+import { placedSounds, type SoundPlacement } from "./placed";
+import { takeOf } from "./takes";
+
+/** So far ahead a sound is told to begin, and so late it still may (seconds). */
+const AHEAD = 0.045,
+  LATE = 0.075;
+
+export interface SoundHost {
+  /** The item on the stage, its clip that plays, how fast (0: held) and at how many frames a second it is counted. */
+  item(): string;
+  now(): Now;
+  rate(): number;
+  fps(): number;
+  /** The stage shows the clip, and time goes by itself there. */
+  on(): boolean;
+  toast(text: string): void;
+}
+
+export function soundPlayer(o: SoundHost, library: SoundLibrary) {
+  const { output } = library,
+    byId = new Map(library.catalogue().map((s) => [s.id, s]));
+  const buffers = new Map<string, AudioBuffer>(),
+    failed = new Set<string>(),
+    coming = new Set<string>();
+  const keyOf = (p: SoundPlacement) => `${p.sound}#${p.variant ?? 0}`;
+  /** What was told to begin, by placement; `start` on the mixer's clock. */
+  const voices = new Map<string, { handle: AudioVoiceHandle; start: number }>(),
+    /** Those told since the clip began or went on. */
+    told = new Set<string>();
+  let item = "",
+    clip = "",
+    /** Those on the clip that plays. */
+    here: [string, SoundPlacement][] = [],
+    rows: Bar[] | null = null,
+    going = false,
+    speed = 1,
+    /** The second of the clip at the last frame; null before its first. */
+    last: number | null = null,
+    /** Those before this second were not passed since it went on. */
+    since = -Infinity;
+
+  /** Take back what has not begun. */
+  function recall() {
+    for (const [id, v] of voices)
+      if (v.start > output.context().currentTime) {
+        v.handle.stop(0);
+        voices.delete(id);
+        told.delete(id);
+      }
+  }
+  function silence() {
+    for (const v of voices.values()) v.handle.stop(0.015);
+    voices.clear();
+    told.clear();
+  }
+  async function load(p: SoundPlacement) {
+    const key = keyOf(p),
+      s = byId.get(p.sound);
+    if (!s || buffers.has(key) || failed.has(key) || coming.has(key)) return;
+    coming.add(key);
+    try {
+      buffers.set(key, await takeOf(library, s, p.variant));
+      rows = null;
+    } catch (e) {
+      failed.add(key);
+      o.toast(t("{label} is on a clip, but it could not be loaded: {why}", { label: s.label, why: e instanceof Error ? e.message : String(e) }));
+    }
+    coming.delete(key);
+  }
+  function look() {
+    const its = [...placedSounds.all()].filter(([, p]) => p.item === item);
+    here = its.filter(([, p]) => p.clip === clip);
+    rows = null;
+    for (const [id, v] of voices) if (!here.some(([k]) => k === id)) v.handle.stop(0.03), voices.delete(id);
+    // Those on its other clips too: one on the first frame of a clip is there when the clip begins.
+    for (const [, p] of [...here, ...its]) void load(p);
+  }
+  const forget = placedSounds.on(() => {
+    failed.clear();
+    look();
+  });
+
+  return {
+    /** Each frame, once the clip has moved. */
+    tick() {
+      const { name, t: at } = o.now(),
+        rate = o.rate(),
+        on = o.item();
+      // A clip that has run out is the last one still: what it began rings out.
+      if (on !== item || (name && name !== clip)) {
+        silence();
+        [item, clip, last, going] = [on, name, null, false];
+        look();
+      }
+      if (!here.length) return;
+      if (!o.on() || !(rate > 0)) {
+        if (going || voices.size) silence();
+        going = false;
+        if (name && at !== undefined) last = at;
+        return;
+      }
+      if (!name || at === undefined) return recall();
+      if (last === null || at < last - 1e-3) {
+        // Its beginning, or its beginning again.
+        recall();
+        told.clear();
+        since = -Infinity;
+      } else if (!going) {
+        told.clear();
+        since = last - 0.5 / o.fps();
+      } else if (rate !== speed) recall();
+      [going, speed, last] = [true, rate, at];
+      if (output.isMuted) return;
+      const clock = output.context().currentTime,
+        fps = o.fps();
+      for (const [id, p] of here) {
+        const when = startOf(p, fps) / fps,
+          ahead = (when - at) / rate,
+          s = byId.get(p.sound),
+          buffer = buffers.get(keyOf(p));
+        if (told.has(id) || when < since || ahead > AHEAD || ahead < -LATE || !s || !buffer) continue;
+        told.add(id);
+        voices.get(id)?.handle.stop(0.015);
+        const start = clock + Math.max(0, ahead);
+        voices.set(id, { handle: output.play(buffer, (s.gain ?? 1) * p.level, { at: start, sound: s }), start });
+      }
+    },
+    /** Those on the clip that plays, as rows of the timeline: a new list when one of them is another. */
+    rows(): readonly Bar[] {
+      return (rows ??= here.map(([id, p]) => {
+        const fps = o.fps();
+        return { id, label: byId.get(p.sound)?.label ?? p.sound, frame: startOf(p, fps), frames: Math.max(1, Math.round((buffers.get(keyOf(p))?.duration ?? 0) * fps)), fixed: "" };
+      }));
+    },
+    labelOf: (sound: string) => byId.get(sound)?.label ?? sound,
+    /** Once the sounds on the clips of the item are there, or could not be made. */
+    async settled() {
+      while (coming.size) await new Promise((r) => setTimeout(r, 20));
+    },
+    dispose() {
+      forget();
+      silence();
+    },
+  };
+}
+export type SoundPlayer = ReturnType<typeof soundPlayer>;

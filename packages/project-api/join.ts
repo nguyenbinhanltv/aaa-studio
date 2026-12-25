@@ -63,7 +63,7 @@ export interface Rules {
 }
 
 /** The Studio's own parts that are maps by name or id. */
-export const MAPS: ReadonlySet<string> = new Set(['cue-levels', 'vfx.presets', 'shader.presets', 'vfx.effects', 'vfx.placed'])
+export const MAPS: ReadonlySet<string> = new Set(['cue-levels', 'vfx.presets', 'shader.presets', 'vfx.effects', 'vfx.placed', 'sfx.placed'])
 
 /** JSON with every object's keys in order: two equal documents give one text whatever wrote them. */
 export function canonical(value: unknown): string {

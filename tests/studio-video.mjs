@@ -23,7 +23,7 @@
 //   sound  with the project muted: the film has AAC beside the picture, as long as it; every sound lies within a frame of its
 //          place on the clip, of one clip, of two one after another and in a turn; the speakers get nothing, and the mute
 //          button and what is stored stay; Stop and a covered page leave all as before; a clip that is silent
-//          gives a film without the track and says so; unmuted, the stage sounds again; off with its reason in a browser
+//          gives a film without the track and says so; with a sound laid on it, it has that one, as another clip does; unmuted, the stage sounds again; off with its reason in a browser
 //          without the encoder
 //   node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long|sound]
 import { demoURL } from './lib/demo-url.mjs'
@@ -193,7 +193,8 @@ function whole(file, n, [w, h], heard = false) {
   assert.equal(inOrder.at(-1).at + inOrder.at(-1).size, file.length, 'the last frame does not end the file')
   assert(inOrder.every((f, i) => !i || f.at === inOrder[i - 1].at + inOrder[i - 1].size), 'a gap between two frames')
   if (v.heard) assert.deepEqual([v.heard.scale, v.heard.long, v.heard.lasts], [48000, n * 800, n * 800], 'the sound is not as long as the film')
-  assert(v.frames.every((f, i) => f.key === (i % 60 === 0)), 'not one frame a second that can be read alone')
+  // One frame a second can be read alone; the encoder adds one where the picture becomes another altogether.
+  assert(v.frames.every((f, i) => f.key || i % 60), 'not one frame a second that can be read alone')
   const probe = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-show_entries', 'stream=codec_name,pix_fmt,color_range,color_space,color_primaries,avg_frame_rate,nb_read_frames,width,height,has_b_frames', '-of', 'json', '-'], { input: file })
   if (probe.error) say('no ffprobe here: read by the test alone')
   else {
@@ -265,6 +266,8 @@ try {
     await run(page, 'item.choose', 'tacet')
     await run(page, 'ws.show', 'vfx')
     await run(page, 'fx.play', 'parry')
+    // It plays once the fight is loaded.
+    await page.waitForFunction(() => document.documentElement.dataset.studioFx === 'parry')
     await page.evaluate(() => window.__studio.vfx.seek(20))
     await off('A frame of the move is held')
     await run(page, 'vfx.resume')
@@ -620,6 +623,25 @@ try {
     const still = await film(page, { camera: '', size: '1280x720', heard: true })
     whole(still.bytes, length('evade_side'), [1280, 720])
     assert.match(still.facts, /Nothing sounds in it\.$/)
+    await page.keyboard.press('Escape')
+    // The same clip and another, each with a sound laid on a frame (TL3): both are in the film, on their frames.
+    await run(page, 'ws.show', 'sfx')
+    await page.waitForFunction(() => window.__studio.commands.has?.('sfx.place') ?? document.querySelector('#studio [data-sfx]'))
+    const slot = await page.locator('#studio [data-sfx^="slot:"]').nth(2).getAttribute('data-sfx')
+    for (const [clip, frame] of [['evade_side', 12], ['HYK_CHAIN_1', 0]]) {
+      await pick(page, clip, frame / 60)
+      await run(page, 'sfx.pick', slot)
+      await run(page, 'sfx.place')
+    }
+    assert.deepEqual((await page.evaluate(() => window.__studio.sounds.settled())).map((p) => [p.clip, p.frame]), [['evade_side', 12], ['HYK_CHAIN_1', 0]])
+    await run(page, 'ws.show', 'animation')
+    await pick(page, 'evade_side', 0.2)
+    await reset(page)
+    const laid = await film(page, { clips: [await name('HYK_CHAIN_1')], size: '1280x720', heard: true })
+    whole(laid.bytes, length('evade_side') + length('HYK_CHAIN_1'), [1280, 720], true)
+    const found = await places(page, laid.bytes, [{ clip: 'evade_side', at: 0 }, { clip: 'HYK_CHAIN_1', at: length('evade_side') / 60 }])
+    right(found, 4, 'with sounds laid on two clips')
+    for (const [clip, t] of [['evade_side', 0.2], ['HYK_CHAIN_1', 0]]) assert(found.some((x) => x.clip === clip && Math.abs(x.t - t) * 1000 <= STILL && x.like > 0.7), `the sound laid on ${clip} is not in the film`)
     await silent(page, 'after all of them')
     await page.keyboard.press('Escape')
     // The stage has its sounds back: unmuted (the browser itself stays silent), the speakers get the track again.

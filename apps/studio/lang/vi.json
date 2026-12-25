@@ -989,7 +989,8 @@
     "{place} takes no dropped file. Drop a .glb, .gltf or .vrm model in Character.": "{place} không nhận file thả vào. Hãy thả model .glb, .gltf hoặc .vrm ở Nhân vật.",
     "● Measuring {name}": "● Đang đo {name}",
     "Changed effects of the VFX library": "Hiệu ứng đã chỉnh trong Thư viện VFX",
-    "Effects placed on the characters": "Hiệu ứng đặt trên nhân vật"
+    "Effects placed on the characters": "Hiệu ứng đặt trên nhân vật",
+    "Sounds placed on the clips": "Âm thanh đặt trên clip"
   },
   "characters": {
     " over the default budget: {over}": " vượt ngân sách default: {over}",
@@ -1888,7 +1889,7 @@
     "it follows the move": "bám theo động tác",
     "it plays on every clip": "phát trên mọi clip",
     "{label} starts at": "{label} bắt đầu ở",
-    "Drag an effect to move its start (← → one frame), Enter opens its settings, Delete takes it out · ": "Kéo hiệu ứng để dời lúc bắt đầu (← → từng frame), Enter mở tùy chỉnh, Delete gỡ ra · ",
+    "Drag a bar to move its start (← → one frame), Enter opens its settings, Delete takes it out · ": "Kéo thanh để dời lúc bắt đầu (← → từng frame), Enter mở tùy chỉnh, Delete gỡ ra · ",
     "Put an effect here": "Đặt hiệu ứng ở đây",
     "Put an effect at the frame shown": "Đặt hiệu ứng ở frame đang xem",
     "choose a clip first": "chọn một clip trước",
@@ -3438,6 +3439,32 @@
     "{variants} variants": "{variants} biến thể",
     "{yaw}° across · {pitch}° up or down · {off}° off": "{yaw}° ngang · {pitch}° dọc · {off}° lệch",
     "▶ Go on": "▶ Tiếp",
-    "The effects placed here could not be loaded: {why}": "Không tải được các hiệu ứng đặt ở đây: {why}"
+    "The effects placed here could not be loaded: {why}": "Không tải được các hiệu ứng đặt ở đây: {why}",
+    "The sounds placed here could not be loaded: {why}": "Không tải được các âm thanh đặt ở đây: {why}",
+    "{label} taken off the clip": "Đã gỡ {label} khỏi clip",
+    "Take it off the clip": "Gỡ khỏi clip",
+    "Loudness here": "Độ to ở đây",
+    "How loud this one is on its clip; the project's level of the sound holds as well": "Âm này to bao nhiêu trên clip của nó; mức của âm trong dự án vẫn được tính",
+    "Sounds on the clips of this character": "Các âm thanh trên clip của nhân vật này",
+    "Put on frame {n} of {clip}": "Đặt vào frame {n} của {clip}",
+    "Put on a clip": "Đặt vào clip",
+    "On {clip}": "Trên {clip}",
+    "On the clips of this character": "Trên các clip của nhân vật này",
+    "Take {label} off the clip": "Gỡ {label} khỏi clip",
+    "At most {n} sounds lie on one clip. Take one out first.": "Một clip có nhiều nhất {n} âm thanh. Hãy gỡ bớt một âm trước.",
+    "{label} put on the clip": "Đã đặt {label} lên clip",
+    "{label} is on frame {n} of {clip}. Save the project to keep it.": "{label} nằm ở frame {n} của {clip}. Lưu dự án để giữ lại.",
+    "Put the chosen sound on the clip, at the frame shown": "Đặt âm đang chọn lên clip, ở frame đang xem",
+    "Choose a sound on a clip": "Chọn một âm trên clip",
+    "The frame the chosen sound begins at on its clip": "Frame mà âm đang chọn bắt đầu trên clip",
+    "How loud the chosen sound is on its clip": "Độ to của âm đang chọn trên clip",
+    "Take a sound off its clip": "Gỡ một âm khỏi clip",
+    "{label} is on a clip, but it could not be loaded: {why}": "{label} nằm trên một clip nhưng không tải được: {why}",
+    "Put a sound here": "Đặt âm thanh ở đây",
+    "Put a sound at the frame shown": "Đặt âm thanh ở frame đang xem",
+    "Choose a sound, then press Put on frame {n}.": "Chọn một âm rồi bấm Đặt vào frame {n}.",
+    "The settings of a sound on the timeline": "Tùy chỉnh của một âm thanh trên dòng thời gian",
+    "When the sound plays": "Lúc âm thanh phát",
+    "The sound's take": "Biến thể của âm"
   }
 }

@@ -19,7 +19,8 @@ import { tweakPanel } from "./library-tweaks";
 import type { LabHost } from "./labhost";
 import { followOf } from "./follow";
 import { ANCHORS, bestAnchor, hasBlade, lightCount, placeEffect, socketsOf, weaponHand, type Anchor, type AnchorKind, type PlaceHost, type Placed } from "./place";
-import { beginsAt, newId, PER_CLIP, placements, SCALE, startOf, tooMany, type Placement } from "./placed";
+import { beginsAt, newId, startOf } from "../project/laid";
+import { PER_CLIP, placements, SCALE, tooMany, type Placement } from "./placed";
 import { placeStep, startStep } from "./steps";
 import { drawn, type SceneEffects } from "./scene";
 import type { EffectCost } from "../perf";
@@ -30,6 +31,7 @@ import { finds, fold, written, type Written } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
 import { button, offWhy } from "../ui/button";
+import { laidRow } from "../ui/laidrow";
 import { numberField, numbersField, searchField, selectField } from "../ui/field";
 import { emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
@@ -261,9 +263,6 @@ const frames = (n: number) => new Promise<void>((r) => (function go(k: number) {
 /** With a filter on, `data-left` marks the groups that still have effects: they stand out from those with none. */
 const GROUP =
   "vx-group flex h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg aria-pressed:bg-tint aria-pressed:font-medium aria-pressed:text-accent not-aria-pressed:data-left:font-medium not-aria-pressed:data-left:text-fg";
-/** One placed effect in the list of them. */
-const ROW =
-  "vx-placedrow flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-lg border-0 bg-transparent px-2 text-left font-sans text-sm text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:bg-tint aria-pressed:text-accent";
 const HEAD = "m-0 font-sans text-xs font-semibold text-dim";
 /** The chips of every kind run on in one flow (their groups are `contents`), so a kind that breaks leaves no line of its own;
  *  the last of a kind keeps the next one 16 px away. */
@@ -607,16 +606,17 @@ export function libraryPanel(ctx: LibraryCtx) {
           where = !p.clip ? t("every clip") : p.anchor === "clip" ? clipWords(p.clip) : t("{clip}, frame {n}", { clip: clipWords(p.clip), n: frameOf(p) }),
           // On the clip that plays, its frame says enough.
           brief = p.clip && p.clip !== clip ? clipWords(p.clip) : p.clip && p.anchor !== "clip" ? t("frame {n}", { n: frameOf(p) }) : where;
-        return h(
-          "div",
-          { class: "flex items-center gap-1", data: { placed: id } },
-          button(
-            { variant: "bare", cmd: "lib.placed", args: id, attrs: { class: ROW, "aria-pressed": String(id === chosen), title: why ?? `${label}: ${where}` } },
-            h("span", { class: "min-w-0 flex-1 truncate" }, label),
-            h("small", { class: "max-w-[60%] flex-none truncate text-xs tabular-nums " + (p.clip && p.clip !== clip ? "text-faint" : "text-dim") }, why ? t("not loaded") : brief),
-          ),
-          button({ variant: "ghost", size: "icon", cmd: "lib.unplace", args: id, label: t("Take {label} out of the scene", { label }), attrs: { class: "size-7 flex-none" } }, icon("trash")),
-        );
+        return laidRow({
+          id,
+          label,
+          title: why ?? `${label}: ${where}`,
+          at: why ? t("not loaded") : brief,
+          away: !!p.clip && p.clip !== clip,
+          chosen: id === chosen,
+          cmd: "lib.placed",
+          out: "lib.unplace",
+          outSays: t("Take {label} out of the scene", { label }),
+        });
       }),
     );
   }

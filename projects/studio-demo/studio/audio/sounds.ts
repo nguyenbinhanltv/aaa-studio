@@ -64,7 +64,7 @@ export async function soundLibrary(): Promise<SoundLibrary> {
       unlock: () => combatAudio.unlock(),
       subscribe: (cb) => combatAudio.subscribe((mix) => cb(mix)),
       context: () => combatAudio.context(),
-      play: (buffer, gain) => combatAudio.playBuffer(buffer, 1, gain, 2, "sfx-library"),
+      play: (buffer, gain, on) => (on ? combatAudio.playOnFrame(buffer, gain, on.at, on.sound.key) : combatAudio.playBuffer(buffer, 1, gain, 2, "sfx-library")),
     },
   };
 }

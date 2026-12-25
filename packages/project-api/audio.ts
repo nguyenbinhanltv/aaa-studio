@@ -20,7 +20,7 @@ export interface Sound {
   params: Param[]
   /** A sample other sounds mix in: the inspector lists the sounds that use it rather than moves. */
   sample?: boolean
-  /** A cue on a clip: who owns the clip, the cue's group, and the frame it starts on (the timeline has no SFX lane yet). */
+  /** A cue on a clip: who owns the clip, the cue's group, and the frame it starts on. */
   cue?: { owner: string; group: string; frame: string }
   /** The gain the library plays it at; 1 without. */
   gain?: number
@@ -49,7 +49,9 @@ export interface SoundLibrary {
     unlock(): void
     subscribe(cb: (mix: { muted: boolean }) => void): void
     context(): AudioContext
-    play(buffer: AudioBuffer, gain: number): AudioVoiceHandle
+    /** `on`: the sound lies on a frame of a clip (apps/studio/sfx/player.ts). It begins at `at` on the context's clock and
+     *  sounds as a fight has it, at the project's level of it. */
+    play(buffer: AudioBuffer, gain: number, on?: { at: number; sound: Sound }): AudioVoiceHandle
   }
 }
 
