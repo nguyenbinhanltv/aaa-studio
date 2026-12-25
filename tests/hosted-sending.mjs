@@ -120,6 +120,22 @@ try {
     assert.equal((await an.form(pageOf(d), { do: 'yes', listed: listedOn(page) ?? '', ...(seen && { seen }), ...more })).status, 303)
   }
 
+  /** The page as she sees it, at a phone's and a desk's width, for whoever looks at them afterwards. */
+  const pictures = async (name, path) => {
+    const chrome = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+    try {
+      const context = await chrome.newContext({ locale: 'vi-VN', ignoreHTTPSErrors: true }), page = await context.newPage()
+      await context.addCookies(cookiesOf(an, SITE))
+      for (const width of [390, 1100]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(SITE + path)
+        await page.screenshot({ path: join(process.argv[2], `${name}-${width}.png`), fullPage: true })
+      }
+    } finally {
+      await chrome.close()
+    }
+  }
+
   // ---- The Studio on this computer, as an agent's program starts it.
   const home = at('home'), free = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)) }) })
   const { Client } = await import(new URL('../apps/node_modules/@modelcontextprotocol/client/dist/index.mjs', import.meta.url).href), { StdioClientTransport } = await import(new URL('../apps/node_modules/@modelcontextprotocol/client/dist/stdio.mjs', import.meta.url).href)
@@ -232,10 +248,11 @@ try {
     await an.send(online, { action: 'save', base: revision, state: { note: was.note, removed: [], labels: { tacet: 'Người gác' }, view: '', models: name(was.models, 'Kiếm', 'Kiếm ngắn'), extensions: {} } })
     const post = as(harbour.project), bow = glb('Cung', 50_000), { hash } = await post('models', 'model/gltf-binary', bow)
     await post('editor', 'application/json', JSON.stringify({ action: 'save', base: harbour.saved.revision, state: { note: 'Sóng lặng', removed: [], labels: {}, view: '', models: name(harbour.saved.state.models, 'Kiếm', 'Kiếm dài'), extensions: {} }, upload: { label: 'Cung', hash } }))
-    const d = await receive({ project: there1 }), asks = await send({ project: harbour.project, ticket: d.ticket }), from = files().length
+    const d = await receive({ project: there1 }), asks = await send({ project: harbour.project, ticket: d.ticket })
     assert.deepEqual([d.name, asks.state, asks.into, asks.link], ['Bến cảng', 'listed', there1, SITE + pageOf(d)])
     const text = await until('the page does not say what changes', async () => { const { text } = await an.visit(pageOf(d)); return /Những gì sẽ đổi ở đây/.test(text) && text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') })
     assert.match(text, /Model Cung mới, Chỉ dùng ở đây.*Ghi chú của dự án từ “ ?Sóng to ở khung 12 ?” thành “ ?Sóng lặng ?”.*Những gì giữ nguyên như ở đây.*Tên của tài nguyên tacet “ ?Người gác ?”.*Cả hai bên đều đã đổi.*Từ máy của bạn: “ ?Kiếm dài ?”.*Như đang có ở đây: “ ?Kiếm ngắn ?”/)
+    const from = files().length // the document went before the page could say this
     await yes(d, { q0: 'there' })
     const done = await comes(harbour.project, 'done'), { state } = await now()
     assert.equal(done.link, `${SITE}/studio?project=${there1}`)
@@ -288,6 +305,23 @@ try {
     assert.match(JSON.stringify(await online()), /Đã hạ tay/)
     assert.equal(files().slice(from).length, 2, 'more went than the state of one character and the notes')
     assert.deepEqual(readdirSync(join(home, 'sessions/sending')), [])
+
+    // Lan is changed on both sides: the page asks, and the one that was there stays as a copy, finished as it was.
+    await updateCharacter(shelf.character(lan), (p) => void (p.name = 'Lan ở nhà'))
+    await updateCharacter(shelf.character(mai), (p) => void (p.name = 'Mai lần nữa'))
+    await an.send(`${site}/${lan}`, { name: 'Lan trên mạng' }, 'PATCH')
+    const d7 = await receive({ project: there })
+    assert.equal((await send({ project, ticket: d7.ticket, notes: true })).state, 'listed')
+    const asks = await until('the page asks nothing', async () => { const { text } = await an.visit(pageOf(d7)); return /name="q0"/.test(text) && text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') })
+    assert.match(asks, /Nhân vật Lan trên mạng/)
+    if (process.argv[2]) await pictures('sending-characters', pageOf(d7))
+    await yes(d7, { q0: 'here' })
+    await comes(project, 'done')
+    const all = (await an.get(site)).json, copy = all.find((c) => ![lan, mai].includes(c.id)), versions = async (id) => (await an.get(`${site}/${id}/export.charakit`)).status
+    assert.deepEqual(all.map((c) => c.name).sort(), ['Lan ở nhà', `Lan trên mạng (${new Date().toISOString().slice(0, 10)})`, 'Mai lần nữa'].sort())
+    assert.deepEqual([sha((await an.get(`${site}/${copy.id}/versions/1.vrm`)).bytes), await versions(copy.id)], [sha(await here(`/${lan}/versions/1.vrm`)), 200])
+    assert.equal(sha((await an.get(`${site}/${lan}/export.charakit`)).bytes), sha(await here(`/${lan}/export.charakit`)))
+    assert.equal((await send({ project })).online?.changed ?? false, false, 'what went is still said to be another')
   }
 
   // ---- Bình's ticket once more. Now this computer knows whose account it sends to.
@@ -336,14 +370,14 @@ try {
   await mine.close()
   await until('its API did not end with it', () => fetch(`http://127.0.0.1:${free}/health`).then(() => false, () => true))
   const secrets = tickets.map((t) => t.split('.')[1])
-  assert(secrets.length === 9 && secrets.every((t) => /^aaat_[\w-]{43}$/.test(t)))
+  assert(secrets.length === 10 && secrets.every((t) => /^aaat_[\w-]{43}$/.test(t)))
   assert.deepEqual([odd, secrets.filter((t) => (it.said + said).includes(t)), /aaat_/.test(it.said + said)], [[], [], false])
   for (const f of readdirSync(home, { recursive: true, withFileTypes: true })) if (f.isFile()) assert(!readFileSync(join(f.parentPath, f.name)).includes('aaat_'), 'a ticket is still in ' + f.name)
   assert(existsSync(join(home, 'online.json')))
   await sql.end()
   it.child.kill('SIGTERM')
   await it.ended
-  console.log('hosted-sending ok: six projects from this computer, two of them sent again, one with characters and notes, one of 88 MB over a line that broke twice, one on after its program ended, one refused; and nothing for a stranger')
+  console.log('hosted-sending ok: six projects from this computer, two of them sent again, one with characters and notes three times, one of 88 MB over a line that broke twice, one on after its program ended, one refused; and nothing for a stranger')
 } finally {
   killAll()
   db.stop()
