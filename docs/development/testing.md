@@ -28,7 +28,7 @@ Run it from the worktree root; you do not need to hold a lock. The command type-
 
 ## The package the tests run on
 
-The Studio's own tests run on **harbour** (`tests/fixtures/projects/harbour`), a small package made in code for them: a humanoid with 39 clips at 60 and 30 frames a second, a crane without a skeleton with two moves in layers, a weapon, a character whose model Git never holds, seven sounds and all five catalogue files. A test about one project's content stays with that project.
+The Studio's own tests run on **harbour** (`tests/fixtures/projects/harbour`), a small package made in code for them: a humanoid with 40 clips at 60 and 30 frames a second, a crane without a skeleton with two moves in layers, a weapon, a character whose model Git never holds, seven sounds and all five catalogue files. A test about one project's content stays with that project.
 
 ```sh
 node tools/test/harbour.mjs <command> [args...]
