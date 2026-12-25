@@ -91,7 +91,7 @@ spec:
         env:
         - name: PORT
           value: "8080"
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:528aebf8123dfe7fa5a6fb7f9aa383f4fc2455be
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:e42b390d5fe20ba87231b469549925869daf10c4
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -193,7 +193,7 @@ spec:
         - secretRef:
             name: studio-payos
             optional: true
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:528aebf8123dfe7fa5a6fb7f9aa383f4fc2455be
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:e42b390d5fe20ba87231b469549925869daf10c4
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -244,7 +244,7 @@ spec:
             secretKeyRef:
               key: uri
               name: studio-db-app
-        image: ghcr.io/nguyenbinhanltv/aaa-studio:528aebf8123dfe7fa5a6fb7f9aa383f4fc2455be
+        image: ghcr.io/nguyenbinhanltv/aaa-studio:e42b390d5fe20ba87231b469549925869daf10c4
         name: tables
         resources:
           limits:
