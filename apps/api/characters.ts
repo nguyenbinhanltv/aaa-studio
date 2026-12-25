@@ -62,8 +62,16 @@ const customOf = async (c: any): Promise<string | undefined> => {
   const [file] = (await c.list('thumb')).filter((f: { name: string }) => THUMB.exec(f.name)?.[1].startsWith('custom.'))
   return file && c.hashOf(file.name)
 }
-/** The same project.json gives the same bytes on every side, and stays the revision it is. */
-const written = (p: Project) => Buffer.from(JSON.stringify(projects.prepareForSave(p, { keepRevision: true }), null, 2))
+/** The same project.json gives the same bytes on every side, and stays the revision it is. What nothing names is left out,
+ *  until nothing more is: one thing that goes may have been the last to name another. */
+function written(p: Project): Buffer {
+  for (let was = ''; ; ) {
+    p = projects.prepareForSave(p, { keepRevision: true })
+    const now = JSON.stringify(p, null, 2)
+    if (now === was) return Buffer.from(now)
+    was = now
+  }
+}
 const used = async (t: Tx, project: string) =>
   new Map((await avatarIndex(t, project)).map((c) => [c.id, c.versions.find((v) => v.version === c.current)]))
 
@@ -93,13 +101,14 @@ export async function going(s: Store, project: string, without: string[]): Promi
 async function one(c: any, id: string, version: Sized | undefined, busy: boolean, project: string, name: (id: string, path: string, h: string) => string): Promise<Going> {
   const out: Going = { id, label: id, bytes: 0, finished: false, from: new Map() }
   try {
-    const { project: p } = (await projects.readProject(c)) as { project: Project }, state = written(p), listed = filesIn(p)
+    const state = written(((await projects.readProject(c)) as { project: Project }).project), p = projects.parseProject(state) as Project, listed = filesIn(p)
     const thumbs: { name: string; size: number }[] = (await c.list('thumb')).filter((f: { name: string }) => THUMB.test(f.name))
     const there: Map<string, { size: number }> = await c.stats(listed.map((d) => d.path))
-    ensure(listed.every((d) => there.has(d.path)), 'CHARACTER_BROKEN')
+    ensure(listed.every((d) => there.get(d.path)?.size) && thumbs.every((f) => f.size), 'CHARACTER_BROKEN')
     out.label = [...p.name.trim()].slice(0, 200).join('') || id
     out.finished = !!(p.app as { finished?: boolean } | undefined)?.finished || !!p.vrmExport
     const files = new Map(listed.map((d) => [d.sha256, there.get(d.path)!.size])), held = [] as Travelling['thumbs']
+    for (const f of thumbs) await c.file(f.name) // refuses one that is a link to somewhere else
     for (const f of thumbs) held.push({ name: THUMB.exec(f.name)![1], hash: await c.hashOf(f.name), bytes: f.size })
     out.goes = {
       id, label: out.label, finished: out.finished, state: { hash: hash(state), bytes: state.length }, files: [...files].map(([hash, bytes]) => ({ hash, bytes })), thumbs: held,
@@ -108,7 +117,7 @@ async function one(c: any, id: string, version: Sized | undefined, busy: boolean
     out.from = new Map<string, Buffer | string>([...listed.map((d) => [d.sha256, name(id, d.path, d.sha256)] as const), ...held.map((f) => [f.hash, name(id, 'thumb/' + f.name, f.hash)] as const), ...(version ? [[version.hash, objectOf(project, version.hash)] as const] : []), [hash(state), state]])
     out.bytes = [...new Map(filesOf(out.goes).map((f) => [f.hash, f.bytes])).values()].reduce((sum, n) => sum + n, 0)
     ensure(!busy, 'CHARACTER_BUSY')
-    ensure(state.length <= STATE_LIMIT && files.size <= FILES && filesOf(out.goes).every((f) => f.bytes > 0 && f.bytes <= MODEL_LIMIT), 'BODY_LIMIT')
+    ensure(state.length <= STATE_LIMIT && files.size <= FILES && filesOf(out.goes).every((f) => f.bytes <= MODEL_LIMIT), 'BODY_LIMIT')
     return out
   } catch (e) {
     const known = e instanceof Fault ? (e.message as Going['cannot']) : 'CHARACTER_BROKEN'

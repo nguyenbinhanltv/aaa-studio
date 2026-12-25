@@ -74,7 +74,7 @@ function markdown(notes: Note[]) {
 }
 
 /** Whole or not at all: whoever reads meanwhile gets the file before. */
-function replace(file: string, data: string) {
+function replace(file: string, data: string | Buffer) {
   const next = `${file}.${randomUUID()}.tmp`
   writeFileSync(next, data)
   renameSync(next, file)
@@ -136,7 +136,7 @@ export function notesStore(id: string, legacy = false, home = homeDir()): Notes 
     },
     async keepPicture(note, jpeg) {
       mkdirSync(shots, { recursive: true })
-      writeFileSync(resolve(shots, note + '.jpg'), jpeg)
+      replace(resolve(shots, note + '.jpg'), jpeg) // the one before may be on its way to the Studio online
       return `shots/${note}.jpg`
     },
   }

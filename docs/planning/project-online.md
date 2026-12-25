@@ -209,7 +209,7 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - An account that waits for this proof is kept in memory alone, and never takes the place of a sending that is under way.
 - The word is only for a browser that opens the address as a page, which it says of itself in two headers (`Sec-Fetch-Mode`, `Sec-Fetch-Dest`; Safari does since 16.4). A program gets the page for a link that no longer works: with the word, an agent could be talked into carrying it to whoever planted the ticket.
 - Once an account is known, neither a ticket nor a visit changes it.
-- From the site this computer takes facts, never sentences: a code, for which it has its own words, and names cut to one short line. What the agent reads was written here. Nor can the site keep it busy: it goes at most 250 steps without a pause, and a wait lasts a second at least.
+- From the site this computer takes facts, never sentences: a code, for which it has its own words, and names cut to one short line. What the agent reads was written here. Nor can the site keep it busy: it goes at most 150 steps, and two for each file, without a pause, and a wait lasts a second at least.
 
 **What is there.** The tool `send_project` here; in the local API `packing.ts` (what goes, checked by the rules of the other side first), `door.ts` (the line), `sending.ts` (one loop for the computer) and `online.ts`; two rows in the route table and the address `/online/<link>`.
 
@@ -244,12 +244,13 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 **A character goes as a whole.** Nobody can join two shapes of a face, so a character is one thing in the comparison: its `project.json`, every file that names, its picture and the finished version in use. What scripts made beside them (`work/`), requests, the state before and older finished versions stay here. It keeps its id, because the project's effects and notes call it by that.
 
 - **Characters go unless they are kept back** (`without`), notes only when the user asks for them (`"notes": true`). The list has a second form for these; without them it stays the first, which an older server reads.
-- **Each file goes once and by itself,** so a change of a name sends one small file. Until it is over, this computer holds what is on the list under `sessions/sending/`: a character can be changed or deleted meanwhile, and what the user said yes to still arrives.
+- **Each file goes once and by itself,** so a change of a name sends one small file. Until it is over, this computer holds what is on the list under `sessions/sending/`: a character can be changed or deleted meanwhile, and what the user said yes to still arrives. The content of each is read before the user is asked, so a damaged file is said then, with the name of the character.
 - **Where both sides changed a character,** the page asks. If the one from the computer is taken, the one online stays beside it as a copy with the day after its name. One deleted here goes into the bin there, unless it was changed there.
+- **What was said to stay holds for later calls** with the same ticket, also after the program that sends has started again. An agent that repeats its words in each call changes nothing on the page that the user reads.
 - **Notes are joined without a question:** a note has an id and a history, so each entry of both sides stays, in order of time, with the words that were changed last. A picture that is there stays. No note is deleted by a delivery.
 - **Undo takes back neither,** since both live outside the project's document. The page says so beside each character that is taken out, and in the sentence about Undo.
 - **The yes counts for the characters as they stood on the page.** When one that would be written over was changed online since, the page asks again.
-- **A character an agent works on cannot go,** nor one with a file missing. The tool names it and why; the rest goes without it when the user wants that.
+- **A character an agent works on cannot go,** nor one with a file missing or damaged. The tool names it and why; the rest goes without it when the user wants that.
 - The same finished character exports the same `.charakit` on both sides, byte for byte (`tests/hosted-sending.mjs`).
 - **Not measured:** this Mac's store has no characters of its own, so no real one's size is known. A file may have 90 MB, and one character as many files as a `.charakit`.
 - **Single models** (`add_model` online) come in a pull request of their own.

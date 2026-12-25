@@ -25,7 +25,7 @@ const NEXT: Record<Exclude<Stands['state'], 'look'>, string> = {
   ended: 'Tell the user "why", and ask them before you begin again.',
 }
 const CANNOT = 'Nothing was sent. Tell the user "why". Models and characters that cannot go have "cannot": when the user wants to send the rest without them, call receive_project of "aaa-studio-online", with "project" when it is "online" and else with a name, then this with its ticket and their ids in "without".'
-const NOT_THIS = 'Nothing was sent, and this project cannot be: tell the user "why". Do not call receive_project for it.'
+const NOT_YET = 'Nothing was sent. Tell the user "why", and settle that first: until then receive_project is of no use.'
 
 /** The one on its way, else the only one made here: never the one that came with the Studio, which others mean by default. */
 async function meant(named?: string, ticket?: string) {
@@ -93,7 +93,7 @@ export const SEND = tool({
       online: now.online, into: now.into,
       ...(now.account && { account: `${now.account.name}, ${now.account.email}` }),
       link: now.link, until: now.until, sent: now.sent, of: now.of, why: now.why,
-      next: now.state === 'done' && now.online?.changed ? `${NEXT.done} What was saved here since is not there. To send that too, when the user asks: receive_project of "aaa-studio-online" with "project": "${now.online.project}", then this with its ticket.` : now.state !== 'look' ? NEXT[now.state] : !now.why ? look(now.online) : tells && [...now.models, ...now.characters].some((m) => m.cannot) ? CANNOT : NOT_THIS,
+      next: now.state === 'done' && now.online?.changed ? `${NEXT.done} What was saved here since is not there. To send that too, when the user asks: receive_project of "aaa-studio-online" with "project": "${now.online.project}", then this with its ticket.` : now.state !== 'look' ? NEXT[now.state] : !now.why ? look(now.online) : tells && [...now.models, ...now.characters].some((m) => m.cannot) ? CANNOT : NOT_YET,
     }
   },
 })

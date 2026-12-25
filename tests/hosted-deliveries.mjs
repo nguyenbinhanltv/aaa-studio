@@ -203,9 +203,9 @@ try {
   assert(Date.now() - since > 9000) // it waited for the list, and not for ever
   assert.deepEqual(await fault(door(d).list(list, { 'Content-Type': 'text/plain' })), [415, 'BAD_TYPE'])
   assert.deepEqual(await fault(door(d).list('{')), [422, 'BAD_INPUT'])
-  assert.deepEqual(await fault(door(d).list('x'.repeat(1_000_001))), [413, 'BODY_LIMIT'])
+  assert.deepEqual(await fault(door(d).list('x'.repeat(2_000_001))), [413, 'BODY_LIMIT'])
   assert.deepEqual(await fault(door(d).list({ ...list, project: 'studio-demo' })), [422, 'BAD_INPUT'])
-  assert.deepEqual(await fault(door(d).list({ ...list, format: 2 })), [422, 'DELIVERY_NEWER'])
+  assert.deepEqual(await fault(door(d).list({ ...list, format: 3 })), [422, 'DELIVERY_NEWER'])
   // As far as the rows know, the account is nearly full.
   const inHers = (q) => sql.query(`begin; set local app.tenant='${id.an}'; ${q}; commit`), NONE = '0'.repeat(64)
   const inTenant = async (q) => (await inHers(q)).findLast((r) => r.command === 'SELECT').rows

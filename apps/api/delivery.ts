@@ -21,6 +21,8 @@ import { checkGlb, kept, MODEL_LIMIT, takeFile } from './uploads.ts'
 
 /** All notes of a project together, and one picture (tools/vite-studio-notes.ts takes no more in one call). */
 export const NOTES_LIMIT = 8e6, PICTURE_LIMIT = 12e6
+/** The most of each in one delivery, and the largest list. */
+export const COUNTS = { models: 100, characters: 100, notes: 5000 }, LIST_LIMIT = 2_000_000
 
 /** The largest document: what a save may bring. */
 export const DOCUMENT_LIMIT = 32e6
@@ -40,17 +42,17 @@ const form = z.strictObject({
   studio: words(40).describe('The version of the Studio that sends it.'),
   name: words(80).describe('What the project is called there.'),
   document: z.strictObject({ ...file, bytes: file.bytes.max(DOCUMENT_LIMIT) }),
-  models: z.array(z.strictObject({ id: model, label: words(120), ...file, bytes: file.bytes.max(MODEL_LIMIT), rights })).max(100),
+  models: z.array(z.strictObject({ id: model, label: words(120), ...file, bytes: file.bytes.max(MODEL_LIMIT), rights })).max(COUNTS.models),
   into: z.strictObject({
     project: id,
     from: id.describe('The project it is there.'),
     since: digest.optional().describe('The document that came from there the last time.'),
     without: z.array(z.union([model, z.string().regex(CHARACTER)])).max(200).describe('Models and characters of it that stay there: nothing is said of them.'),
   }).optional().describe('The project here that it is joined with. Left out: a new one.'),
-  characters: z.array(character).max(100).optional().describe('Those of the workshop. Left out: nothing is said of them.'),
+  characters: z.array(character).max(COUNTS.characters).optional().describe('Those of the workshop. Left out: nothing is said of them.'),
   notes: z.strictObject({
-    ...upTo(NOTES_LIMIT), count: z.number().int().positive().max(5000),
-    pictures: z.array(z.strictObject({ note: z.string().regex(NOTE_ID), ...upTo(PICTURE_LIMIT) })).max(5000),
+    ...upTo(NOTES_LIMIT), count: z.number().int().positive().max(COUNTS.notes),
+    pictures: z.array(z.strictObject({ note: z.string().regex(NOTE_ID), ...upTo(PICTURE_LIMIT) })).max(COUNTS.notes),
   }).optional().describe('The notes on frames, all in one file, and their pictures.'),
 })
 export type Contents = z.infer<typeof form>

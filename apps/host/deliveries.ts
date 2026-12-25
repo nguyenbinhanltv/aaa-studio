@@ -42,8 +42,6 @@ export interface Kit {
   secret(req: IncomingMessage): string | undefined
   body(req: IncomingMessage, most: number): Promise<string | undefined>
 }
-/** A list of a hundred models, each with all that may be said of it, and of a hundred characters with their files. */
-const LIST = 2_000_000
 const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 const DOOR = new RegExp(`^/api/v1/deliveries/(${ID})(?:/files/([0-9a-f]{64})|/(finish))?$`)
 const PAGE = new RegExp(`^/arriving/(${ID})$`)
@@ -155,9 +153,9 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
   }
   async function list(d: Delivery, person: Person, req: IncomingMessage) {
     if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? '')) throw Error('BAD_TYPE')
-    const said = await body(req, LIST)
+    const { readContents, meant, LIST_LIMIT } = await rules(), said = await body(req, LIST_LIMIT)
     if (said === undefined) throw Error('BODY_LIMIT')
-    const { readContents, meant } = await rules(), it = readContents(JSON.parse(said))
+    const it = readContents(JSON.parse(said))
     meant(it, d.joins ? d.project : undefined)
     if (d.state === 'open' || d.state === 'listed') await roomFor(d, person, it)
     await deliveries.list(d.id, it)

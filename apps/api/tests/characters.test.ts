@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { addAvatarVersion, avatarIndex } from '../avatars.ts'
 import { register } from '../catalog.ts'
+import { readState } from '../characters.ts'
 import { hash, type Store } from '../db.ts'
 import { arrivingOf, bytesOf, compare, filesOf, missing, putInPlace, putInto, readContents, sinceOf, takeListed, type Answers, type Contents, type Since } from '../delivery.ts'
 import { editor } from '../editor.ts'
@@ -109,13 +110,36 @@ test('what goes of a character is what it names, its pictures and the version in
 
     // One stays: said in the list when it goes into a project that is there. One the project does not have is refused.
     assert.deepEqual((await pack(s, p, { without: [begun] })).list.characters!.map((c) => c.id), [done])
-    assert.deepEqual((await pack(s, p, { without: [done, begun], into: { project: 'studio-demo' } })).list.into!.without, [done, begun])
+    assert.deepEqual((await pack(s, p, { without: [done, begun], into: { project: 'studio-demo', characters: true } })).list.into!.without, [done, begun])
     await assert.rejects(pack(s, p, { without: ['c_aaaaaaaa'] }), /UNKNOWN_MODEL/)
     // What tells one time from another: a change of a character or of a note, and nothing else.
     const was = besideIn(all.list), now = () => besideOf(s, p, [], true)
     assert.deepEqual([await now(), await besideOf(s, p, [], false)], [was, besideIn(it.list)])
     await here.change(done, (c) => void (c.name = 'Lan Anh'))
     assert.notEqual(await now(), was)
+  }))
+
+test('an old one names what nothing uses any more: that stays here, and it is read where it arrives', () =>
+  within(async (here) => {
+    const id = await here.make('Lan'), path = 'assets/an-old-one/assembled.fbx'
+    await early.updateCharacter(here.shelf.character(id), (it: any, files: Map<string, Buffer>) => {
+      // An assembled model of long ago, and the picture that it was made from. The model goes, and the picture only after it.
+      const put = (path: string, b: Buffer) => (files.set(path, b), { path, sha256: hash(b) })
+      const image = (id: string, value: number) => ({ id, ...put(`images/${id}.png`, sample.png(4, 4, value)), mime: 'image/png', slot: 'head/front/neutral', width: 4, height: 4, references: [], note: '', prompt: null })
+      it.imageLibrary ??= { slots: {}, versions: [], modelSources: {} }
+      it.imageLibrary.versions.push(image('old', 1), image('new', 2))
+      it.imageLibrary.slots['head/front/neutral'] = { adopted: 'new', note: '' }
+      const fbx = Buffer.alloc(27)
+      fbx.write('Kaydara FBX Binary  \0\x1a\0', 0, 'latin1')
+      fbx.writeUInt32LE(7400, 23)
+      it.assets.push({ ...put(path, Buffer.concat([fbx, Buffer.from('old model')])), role: 'assembled', filename: 'assembled.fbx', resources: [] })
+      it.imageLibrary.modelSources[path] = ['old']
+    })
+    await here.save({ note: 'x' })
+    const it = await pack(here.s, here.p), [c] = it.list.characters!, state = await bytesFrom(here.s, it.from.get(c.state.hash)!)
+    assert.deepEqual([it.cannot, it.characters[0].cannot], [undefined, undefined])
+    assert.deepEqual([state.includes(path), state.includes('images/old.png'), state.includes('images/new.png')], [false, false, true])
+    assert.equal(readState(state, c).name, 'Lan')
   }))
 
 test('one an agent works on, and one with a file missing, stay and say why', () =>
