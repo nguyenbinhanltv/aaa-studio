@@ -1,0 +1,71 @@
+---
+import { Icon } from '@astrojs/starlight/components'
+const vi = Astro.locals.starlightRoute.lang === 'vi'
+const words = vi ? { system: 'Giao diện: theo máy', light: 'Giao diện: sáng', dark: 'Giao diện: tối' } : { system: 'Theme: system', light: 'Theme: light', dark: 'Theme: dark' }
+---
+
+<theme-button data-words={JSON.stringify(words)}>
+  <button type="button" class="icon-button" aria-label={words.system} title={words.system}>
+    <Icon name="laptop" class="is-system" /><Icon name="sun" class="is-light" /><Icon name="moon" class="is-dark" />
+  </button>
+</theme-button>
+
+<script>
+  // System, then the theme that is not showing, then the other one: the round of the Studio's own button.
+  type Setting = 'system' | 'light' | 'dark'
+  const KEY = 'aaa_studio_theme_v1'
+  const light = matchMedia('(prefers-color-scheme: light)')
+  const root = document.documentElement
+  let setting: Setting = read()
+  function read(): Setting {
+    try {
+      const s = localStorage.getItem(KEY)
+      return s === 'light' || s === 'dark' ? s : 'system'
+    } catch {
+      return 'system'
+    }
+  }
+  function apply() {
+    const theme = setting === 'system' ? (light.matches ? 'light' : 'dark') : setting
+    root.dataset.theme = theme
+    root.style.colorScheme = theme
+    for (const e of document.querySelectorAll<HTMLElement>('theme-button')) {
+      const button = e.querySelector('button')!
+      e.dataset.setting = setting
+      button.ariaLabel = button.title = JSON.parse(e.dataset.words!)[setting]
+    }
+  }
+  function next(): Setting {
+    const system = light.matches ? 'light' : 'dark', other = system === 'light' ? 'dark' : 'light'
+    return setting === 'system' ? other : setting === other ? system : 'system'
+  }
+  class ThemeButton extends HTMLElement {
+    connectedCallback() {
+      this.querySelector('button')!.onclick = () => {
+        setting = next()
+        try {
+          if (setting === 'system') localStorage.removeItem(KEY)
+          else localStorage.setItem(KEY, setting)
+        } catch {}
+        apply()
+      }
+      apply()
+    }
+  }
+  customElements.define('theme-button', ThemeButton)
+  light.addEventListener('change', apply)
+  addEventListener('storage', (e) => e.key === KEY && ((setting = read()), apply()))
+  addEventListener('pageshow', (e) => e.persisted && ((setting = read()), apply()))
+</script>
+
+<style>
+  theme-button :global(svg) {
+    display: none;
+  }
+  theme-button:not([data-setting]) :global(.is-system),
+  theme-button[data-setting='system'] :global(.is-system),
+  theme-button[data-setting='light'] :global(.is-light),
+  theme-button[data-setting='dark'] :global(.is-dark) {
+    display: block;
+  }
+</style>

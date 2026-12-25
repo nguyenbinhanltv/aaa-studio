@@ -1,0 +1,100 @@
+---
+title: Blender setup
+description: Which Blender the scripts need, how they find it, how to run them in the background, and the units and names to use.
+---
+
+Some content of a package is made by scripts that run Blender without its window: characters, motion, effect meshes, the arena. Set it up once and every page of this section works.
+
+## What to install
+
+| You run | Blender | Also needed |
+|---|---|---|
+| A character: anything under `pipelines/avatar` | 5.2 or newer | [VRM Add-on for Blender](https://vrm-addon-for-blender.info) from the rig on; Python with Pillow and NumPy to compare with the pictures |
+| Levels of a character: `pipelines/avatar/lod.mjs` | Only to shrink textures | Nothing with `--no-images` |
+| Effect meshes and the arena: `projects/studio-demo/pipelines/blender` | The scripts name no version; the shipped effect meshes came out of 5.3 | |
+| Motion checks: `tools/audit` | The scripts name no version | |
+| Flipbooks: `projects/studio-demo/pipelines/flipbooks` | None | Python with Pillow and NumPy |
+
+Install 5.3 and all of them have what they ask for.
+
+## How the scripts find Blender
+
+The character scripts look in this order and take the first Blender that is new enough:
+
+1. The variable `BLENDER`, the full path of the program. If it is set, nothing else is tried.
+2. The usual folder: `Program Files/Blender Foundation` on Windows, newest first, or `/Applications/Blender.app` on macOS.
+3. Every folder of `PATH`.
+
+```bash
+export BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+"$BLENDER" --version
+```
+
+`pipelines/avatar/lod.mjs` reads the same variable but does not check the version.
+
+For Python, set `AVATAR_PYTHON` to a Python that has Pillow and NumPy. Without it the scripts take `~/.venvs/aaa-studio` if that exists, then `python3` (`python` on Windows).
+
+```bash
+python3 -m venv ~/.venvs/aaa-studio
+~/.venvs/aaa-studio/bin/pip install pillow numpy
+```
+
+## Run a script in the background
+
+```bash
+blender -b <file.blend> --python-exit-code 1 --python <script.py> -- <arguments>
+```
+
+| Part | What it does |
+|---|---|
+| `-b` | No window. The file to open follows it; leave it out when the script starts from an empty scene |
+| `--factory-startup` | Ignores your own settings and add-ons, so that two computers give the same result |
+| `--python-exit-code 1` | A Python error makes the command fail. Without it Blender ends as if all went well |
+| `--` | Everything after it belongs to the script |
+
+The first lines of each script say what it takes and what it writes. Read them before you run it.
+
+:::caution
+`projects/studio-demo/pipelines/blender/vfx_kit.py` and `projects/studio-demo/pipelines/blender/sanctuary.py` write straight into `public/assets/`. Run `git status` afterwards, and take back with Git what you did not mean to change.
+:::
+
+## Units and axes
+
+| | In Blender | In the GLB |
+|---|---|---|
+| Length | 1 unit is 1 metre | Metres |
+| Up | +Z | +Y |
+| The character looks to | −Y | +Z |
+| The character's left | +X | +X |
+| Ground | Z = 0, soles on it | Y = 0 |
+
+Leave **+Y Up** on in Blender's glTF export (`export_yup=True` in a script): it turns the axes for you. Apply rotation and scale before you bind a skin, so that no object carries a scale other than 1.
+
+A model you open from your own computer is forgiven one mistake: when it is shorter than 0.3 m or taller than 6 m, the Studio shows it 1.8 m tall. The file itself stays wrong, and a package gets no such help.
+
+## Names
+
+Code finds meshes, bones and clips by name. A changed name is a missing part.
+
+- **Bones** end in `.L` and `.R` for the character's own left and right.
+- **three.js takes characters out of node names.** The loader drops `.`, `:`, `/`, `[` and `]`, and turns a space into `_`. The bone `katana_grip.R` is found as `katana_gripR`.
+- **Blender adds `.001`** to a name that is taken. Look for it before you export: it means there are two of something.
+- **Clips** keep the name of their action, letter for letter. A clip without a name shows as "Clip 1".
+
+## Where output goes
+
+Trials go to `work/<name>/`, which Git ignores. `.blend` files are ignored everywhere, so keep your source somewhere that is backed up. The approved GLB is then copied to `public/assets/` and [checked](/docs/pipeline/verify).
+
+## When it does not work
+
+| You see | Do |
+|---|---|
+| "Blender 5.2 or newer was not found. BLENDER can name it." | Install it, or set `BLENDER` to its full path |
+| The command ends at once and nothing was written | Add `--python-exit-code 1` and read the last lines |
+| A message in Japanese that names the VRM Add-on | Install the add-on in the same Blender and enable it |
+| "No module named PIL" or "numpy" | Set `AVATAR_PYTHON`, or make the environment above |
+
+## Next
+
+- [A character](/docs/pipeline/blender-character), [motion](/docs/pipeline/blender-animation) or [effect meshes](/docs/pipeline/blender-vfx) from Blender
+- [Make the files smaller](/docs/pipeline/optimize)

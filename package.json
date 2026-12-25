@@ -11,6 +11,8 @@
     "test:project": "node tools/test/projects.mjs",
     "test:matrix": "node tests/projects-matrix.mjs",
     "check:layout": "node tools/test/docs.mjs && node tools/test/layout.mjs && node tools/test/project-boundary.mjs && node .agents/skills/studio-ui/scripts/check-ui.mjs && node tools/test/studio-hooks.mjs && node tools/studio/skill-pointers.mjs && node tools/test/deadcode.mjs && node tools/test/words.mjs && node tests/studio-render-hooks.mjs && node tests/studio-vfx-hosts.mjs && node tests/studio-mount.mjs && node tools/test/projects.mjs --no-tests",
+    "docs:dev": "npm --prefix apps/docs run dev",
+    "docs:build": "npm --prefix apps/docs run build",
     "local": "npm --prefix apps start",
     "local:check": "npm --prefix apps run check && npm --prefix apps test",
     "studio:assets": "node tools/studio/manifest.mjs"

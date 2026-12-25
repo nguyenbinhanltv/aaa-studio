@@ -1,0 +1,125 @@
+---
+title: Thư viện VFX
+description: Thử 220 hiệu ứng tham khảo, chỉnh hình dạng và màu, rồi đặt một hiệu ứng lên nhân vật ở đúng frame cần nó.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../../components/Shot.astro'
+
+**Thư viện VFX** (Alt+6) có 220 hiệu ứng làm sẵn của hai tác giả, dự án nào cũng có như nhau, và các phòng thử do gói dự án mang theo. Dùng nó để tìm một kiểu hình, xem hiệu ứng to nhỏ ra sao bên cạnh nhân vật, và biết nó tốn bao nhiêu trước khi tự làm.
+
+<Shot of="vfx-library" alt="Thư viện VFX đang mở một phòng thử: các nhóm bên trái, hiệu ứng rồng, các lớp và thông số của nó bên phải." />
+
+Đây là tài liệu tham khảo. Không chiêu nào của dự án dùng chúng, và bản build của Studio không chứa chúng.
+
+## Tìm hiệu ứng
+
+Bảng bên trái liệt kê các nhóm: theo công dụng như **Cận chiến**, **Trúng đòn, đỡ đòn**, **Vết trên đất**, và theo hình dạng như **Đạn**, **Tia**. Ô tìm phía trên lưới tìm theo tên và theo nghĩa, bằng tiếng Việt hoặc tiếng Anh, có dấu hay không đều được: gõ `chém lửa` sẽ ra các hiệu ứng kiếm lửa.
+
+Các nút nhỏ phía trên lưới dùng để lọc. Mỗi loại bật được một nút; **Bỏ lọc** tắt hết.
+
+| Loại | Lựa chọn |
+|---|---|
+| Nguyên tố | **Lửa**, **Băng**, **Nước** và mười nguyên tố khác |
+| Cách phát | **Phát một lần**, hoặc **Liên tục**: vùng, tia, mưa chạy mãi tới khi bị dừng |
+| Nguồn | **00GameDevs** hoặc **Eteru** |
+
+Ctrl+K tìm được hiệu ứng theo tên từ mọi không gian làm việc.
+
+## Thử
+
+Bấm một thẻ để chọn. Chi tiết của nó hiện ở thẻ **Hiệu ứng** bên phải. Bấm lần nữa, hoặc bấm **Thử trên sân**, để phát riêng hiệu ứng đó. **Hiệu ứng trước** và **Hiệu ứng sau** đi qua những hiệu ứng lưới đang liệt kê, kể cả khi đang lọc. **Về lưới** hoặc Esc để quay lại.
+
+## Chỉnh hình dạng và màu
+
+Hiệu ứng của Eteru có phần **Tinh chỉnh** khi đang ở trên sân khấu. Thông số nào không có tác dụng với hiệu ứng thì không hiện.
+
+| Thông số | Khoảng |
+|---|---|
+| **Màu tối**, **Màu chính**, **Màu sáng** | Màu bất kỳ |
+| **Cỡ** | 25 đến 250 % |
+| **Mật độ** | 20 đến 200 % |
+| **Độ xoáy** | 0 đến 200 % |
+| **Tốc độ** | 25 đến 300 % |
+| **Biến thể** | 1 đến 9999: một lần gieo khác của cùng hiệu ứng |
+
+Thay đổi có hiệu lực với hiệu ứng đó ở mọi nơi trong dự án, kể cả chỗ đã đặt lên nhân vật. Ctrl+Z lùi một bước, **Về bản gốc** bỏ hết thay đổi. Hiệu ứng của 00GameDevs không có các thông số này; khi đặt lên nhân vật, bạn chỉnh được tỉ lệ của nó.
+
+## Đặt lên nhân vật
+
+<Steps>
+
+1. Trong **Hoạt ảnh** (Alt+3), chọn nhân vật và clip. Dừng ở frame mà hiệu ứng cần bắt đầu.
+
+2. Sang **Thư viện VFX** (Alt+6) và chọn thẻ.
+
+3. Ở thẻ **Hiệu ứng**, phần **Đặt cạnh nhân vật**, giữ **Điểm neo** Studio gợi ý hoặc chọn điểm khác.
+
+4. Bấm **Đặt vào cảnh**. Sân khấu hiện ra thay cho lưới, hiệu ứng đã nằm trên nhân vật.
+
+5. Chỉnh lại bằng **Bắt đầu ở frame**, **Độ lệch (m)** và **Tỉ lệ** (0.1 đến 3). **Phát trong** gắn hiệu ứng với một clip hoặc với **Mọi clip**.
+
+6. Bấm **Lưu dự án** trong **Tài nguyên**.
+
+</Steps>
+
+| Điểm neo | Hiệu ứng |
+|---|---|
+| **Bám theo động tác** | Chạy dọc lưỡi kiếm, rời tay ở mỗi đòn, hoặc hiện ở chỗ bàn chân chạm đất. Chỉ hiệu ứng làm được việc này mới có lựa chọn này |
+| **Vị trí nhân vật** | Đứng ở chỗ nhân vật đứng |
+| **Mũi kiếm**, **Chuôi** | Đi theo thanh kiếm của đấu thủ |
+| **Điểm gắn** | Đi theo bàn tay, chỗ cầm hoặc một điểm khác; chọn ở **Xương gắn** |
+
+Trong **Hoạt ảnh**, mỗi hiệu ứng đặt trên clip có một hàng ở **Dòng thời gian**: kéo thanh của nó để đổi frame bắt đầu. **Đặt hiệu ứng ở đây** mở thư viện cho frame bạn đang giữ.
+
+Một clip phát tối đa sáu hiệu ứng. Hiệu ứng đã đặt hiện ở mọi không gian làm việc, trừ **Phòng tập**, nơi trận đấu tự vẽ hiệu ứng của nó.
+
+## Cái gì được lưu, lưu ở đâu
+
+| Cái gì | Lưu ở |
+|---|---|
+| Hiệu ứng trên nhân vật, và những gì bạn sửa trong **Tinh chỉnh** | Trình duyệt này ngay lập tức, dự án sau khi **Lưu dự án** |
+| Hiệu ứng trên model chưa lưu vào dự án | Chỉ trang đang mở |
+| Nhóm, thẻ đang chọn và điểm neo gần nhất | Trình duyệt này |
+
+## Tốn bao nhiêu
+
+- **Chi phí riêng** cho biết hiệu ứng cần bao nhiêu lệnh vẽ, tam giác và chương trình shader. Số này được đo khi bạn thử.
+- **Trong cảnh** cho biết cùng những số đó khi hiệu ứng nằm trên nhân vật.
+- **GPU khi nhìn gần** chỉ có ở hiệu ứng của Eteru: thời gian giữa và cao nhất, tính bằng mili giây, đo một lần ở 1920 x 1080 từ cách 7 m. Dùng nó để so các hiệu ứng với nhau, đừng dùng để đoán thời gian trên máy người chơi.
+- **GPU trong cảnh** có ở những hiệu ứng tốn hơn 2 ms. Trên nhân vật, chúng chạy bản nhẹ hơn.
+
+Muốn biết cả khung hình, mở thẻ **Hiệu năng** ở bảng dưới rồi so lúc có và không có hiệu ứng.
+
+## Phòng thử
+
+Nhóm **Phòng thử** chứa các phòng mà dự án mang theo cho hiệu ứng của mình: nơi phát một hiệu ứng, tắt từng lớp, xem nó khi trúng, trượt hoặc bị hủy. Chọn thẻ rồi bấm **Mở phòng**. Sang không gian khác thì phòng đóng lại. Hình vẽ trong phòng còn tới khi tải lại trang; muốn giữ lâu hơn, dùng **Xuất PNG**.
+
+## Hiệu ứng từ đâu ra
+
+| Nguồn | Số hiệu ứng | Giấy phép | Trong kho mã |
+|---|---|---|---|
+| [00GameDevs](https://00gamedevs.com/) | 100 | MIT, thông báo bản quyền ở đầu mỗi tệp | `vendor/00gamedevs/` |
+| [Eteru-ThreeJS-VFX](https://github.com/sunnev/Eteru-ThreeJS-VFX) của SunneV | 120 | Apache 2.0, kèm `LICENSE`, `NOTICE` và `THIRD_PARTY.md` | `vendor/eteru/` |
+
+Mỗi hiệu ứng ghi giấy phép và trang gốc trong phần **Chi tiết**. Khi đưa mã vào game của bạn, hãy mang theo thông báo bản quyền. Đừng sửa tệp trong `vendor/`: máy chủ và bản build đều kiểm các tệp này, sai một byte là dừng.
+
+## Khi có gì đó không ổn
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| Đặt xong mà không thấy gì | Tới thêm vài frame. Nhiều hiệu ứng để trống nửa giây đầu, hoặc bay vào từ ngoài khung hình |
+| Hiệu ứng che mất nhân vật | Giảm **Tỉ lệ** |
+| Nút **Đặt vào cảnh** bị tắt | Đưa một model hoặc nhân vật lên sân khấu trước |
+| Không có nút **Đặt vào cảnh** | Hiệu ứng quá nặng cho một cảnh, hoặc chưa qua phép thử trong cảnh. Dòng chữ ở chỗ đó nói rõ lý do |
+| Màu khác lúc thử riêng | Đúng như vậy: cảnh có thêm tone mapping và bloom |
+| **Mũi kiếm** và **Chuôi** bị tắt | Cần một đấu thủ cầm kiếm đang trên sân khấu |
+| "Không mở được …" | Bấm **Thử lại**. Tệp do máy chủ của Studio cung cấp; bản build chép ra dạng tĩnh không có chúng |
+| “Bản Studio này không có thư viện hiệu ứng” | Khai báo `vfx-library` trong [project.json](/docs/vi/contracts/project#năng-lực) của một gói đã cài. Khi đó dự án nào cũng có thư viện |
+
+## Tiếp theo
+
+- [Tinh chỉnh hiệu ứng của một chiêu](/docs/vi/modules/skill-vfx)
+- [Tự làm mesh và texture cho hiệu ứng](/docs/vi/pipeline/blender-vfx)
+- [Từng nút của Thư viện VFX](/docs/reference/studio/vfx-library) (tiếng Anh)
+- [Nhờ agent đặt hiệu ứng](/docs/reference/agents/effects) (tiếng Anh)

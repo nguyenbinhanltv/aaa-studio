@@ -75,10 +75,13 @@ S1 to S3 are one build and one deployment each, in this order. S4 can run beside
 3. **A licence for the code,** if others may use it. Without one, S2 answers "may I use it" with no.
 4. **Posting about it** where makers of browser games meet (the three.js forum has several such posts). Drafts can be written here; the user posts them.
 
+## `llms.txt`
+
+Google does not use it, and it is no work for search. The [docs site](../development/docs-site.md) has one for the agents that read the documentation: `/llms.txt` and `/docs/llms.txt` are the same file (the user asked for it, 2026-12-25).
+
 ## Not planned
 
 - Paid links, invented reviews, pages written in bulk for search words, or comparisons with other tools that nobody has tested.
-- `llms.txt`: Google does not use it. Reopen if a service the user cares about documents that it does.
 - Opening any part of the Studio to crawlers.
 - New characters or effects on the page: the [landing page's rules](landing.md) on what may be shown still hold.
 

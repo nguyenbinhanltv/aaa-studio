@@ -1,0 +1,120 @@
+---
+title: Smaller files
+description: Pack a GLB without changing a value, turn textures into WebP, open packed files in a loader, and check nothing broke.
+---
+import { Steps } from '@astrojs/starlight/components'
+
+A model that loads fast is packed twice: its geometry with meshopt, its pictures with WebP. Both can damage a file without an error message. This page says which tool fits which file, and how to see that nothing changed.
+
+Work on a copy in `work/<name>/`. Keep the file as Blender exported it; every tool here starts from that one.
+
+## Choose the tool
+
+| The file | Geometry | Why |
+|---|---|---|
+| Effect meshes | [Lossless packer](#pack-without-loss) | Shaders read metres and vertex data as they are |
+| Characters with shapes for the face, VRM | Lossless packer; [`lod.mjs`](/docs/pipeline/blender-character) does it for you | Small shapes suffer first from rounding |
+| A GLB with clips | `gltf-transform meshopt --level medium` | The default level filters rotation keys and breaks them |
+| Arenas, props without a shader of their own | `gltf-transform meshopt` | Rounding positions to 16 bits is not visible |
+
+```bash
+npx -y @gltf-transform/cli meshopt <in.glb> <out.glb> --level medium
+```
+
+## Pack without loss
+
+```bash
+node tools/glb-meshopt-lossless.mjs <in.glb> <out.glb>
+```
+
+The tool stores geometry, face shapes and animation in packed form and changes no value: nothing is rounded, filtered or put in another order. It unpacks each piece and compares it with the original before it writes. Pictures stay as they are.
+
+For the effect meshes of the sample project it prints:
+
+```text
+33 of 33 views packed, 0.63 MB → 0.33 MB, each checked to decode to its own bytes
+```
+
+## Textures
+
+<Steps>
+
+1. Convert the colour textures to WebP before you pack the geometry.
+
+   ```bash
+   npx -y @gltf-transform/cli webp <in.glb> <webp.glb> --slots '{baseColorTexture,emissiveTexture}' --quality 90
+   ```
+
+2. Leave normal maps and other data textures out. Lossy WebP is made for colours; on a normal map it shows as noise in the light.
+
+3. Pack `<webp.glb>` with the tool from the table above.
+
+</Steps>
+
+If the file is packed already, `gltf-transform webp` writes its geometry back unpacked, and the file can grow. Then put only the new pictures into the packed file:
+
+```bash
+python3 tools/glb-splice-images.py <packed.glb> <webp.glb> <out.glb>
+```
+
+Pictures that carry data, such as [flipbooks](/docs/pipeline/blender-vfx), are lossless WebP or PNG.
+
+A texture wider than 2048 px costs more than it shows for most models, and the default budget refuses it. A model that is loaded but never drawn needs no pictures at all: `node tools/glb-tiny-images.mjs <in.glb> <out.glb>` puts one pixel in place of each.
+
+## Open a packed file
+
+A loader needs a decoder, or it stops with "setMeshoptDecoder must be called before loading compressed files".
+
+```ts
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+```
+
+The Studio's own loaders have it, so a packed model opens from **Assets**. The code of a package makes its own loader and has to add this line. WebP needs nothing: three.js reads it by itself.
+
+The file names what it needs under `extensionsUsed`:
+
+| Extension | Means |
+|---|---|
+| `EXT_meshopt_compression` | Packed geometry; the loader needs the decoder |
+| `KHR_mesh_quantization` | Values were rounded. The lossless packer never adds it |
+| `EXT_texture_webp` | WebP pictures |
+
+## What never to do
+
+- **No quantizing of effect meshes.** Neither `gltfpack` nor `gltf-transform meshopt`. [Why](/docs/pipeline/blender-vfx#do-not-quantize-effect-meshes).
+- **No Draco, no KTX2.** The Studio does not read them, and the budgets do not allow them.
+- **No packing twice.** Always start from the unpacked file.
+- **No packing before the levels of detail.** `lod.mjs` wants the finished VRM.
+- **No packed file as your only copy.** Keep the source and the export it came from.
+
+## Check the result
+
+<Steps>
+
+1. Compare the figures. Triangles, joints, clips and shapes must be the same before and after; only bytes and texture sizes may change. The [manifest](/docs/pipeline/verify) prints them for the files of a package.
+
+2. For a GLB with clips, run `node tools/glb-quats.mjs <file.glb>` on both. The total must not grow.
+
+3. Open it in the Studio beside the original: face close up, hands, thin cloth, one fast clip. **Wireframe** in **Character** shows edges that moved.
+
+4. Look at the effect at a quarter of the speed, where a wrong mask shows.
+
+</Steps>
+
+## When it goes wrong
+
+| You see | Do |
+|---|---|
+| "expected one buffer (already packed?)" | The input is packed. Start from the export |
+| "it is packed with Draco or KTX2, which the Studio does not read" | Export again without them |
+| "no image to swap" | The second file has no WebP. Run the `webp` step first, with the right slots |
+| The file grew after the WebP step | It was packed before. Use `glb-splice-images.py` |
+| A joint twitches in one clip | Pack again with `--level medium`, or without loss |
+
+## Next
+
+- [Run the checks of the package](/docs/pipeline/verify)
+- [Budgets: the limits for each file](/docs/contracts/budgets)

@@ -52,6 +52,8 @@ test('manifest rules: required fields, unknown fields and capabilities, data-onl
   assert.equal(problem({ ...base, id: 'b' }).status, 'invalid')
   assert.match(problem({ ...base, capabilities: ['vfx'] }).reason, /capabilities/)
   assert.match(problem({ ...base, capabilites: ['practice'] }).reason, /unknown field "capabilites"/)
+  assert.ok('package' in parseManifest('a', { $schema: 'https://studio.example/docs/schemas/project.schema.json', ...base }, has), 'an editor finds its schema by $schema')
+  assert.match(problem({ $schema: 1, ...base }).reason, /schema/)
   assert.match(problem({ ...base, entry: '/x.html' }).reason, /entry/)
   const pageless = parseManifest('a', { id: 'a', name: 'A', integration: 'studio/index.ts' }, (rel) => rel !== 'index.html')
   assert.ok('package' in pageless && pageless.package.entry === '/projects/a/index.html' && !pageless.package.ownPage, 'no page of its own')

@@ -1,0 +1,37 @@
+---
+title: AAA Studio
+description: An editor for 3D game characters, their motion, combat effects and sounds, in the browser and on your own computer.
+sidebar:
+  label: Introduction
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+AAA Studio opens a character, stops a move on any frame, puts an effect or a sound on that frame and tries the result in a fight. It is built with Three.js, runs from a server on your computer, and keeps your projects in a store beside the code, not in it.
+
+<CardGrid>
+  <LinkCard title="Quickstart" href="/docs/start/quickstart" description="Three commands from a fresh clone to an open Studio." />
+  <LinkCard title="Your first project" href="/docs/start/first-project" description="Add a GLB or VRM of yours, play its clips, save." />
+  <LinkCard title="Connect an agent" href="/docs/start/connect-agent" description="Let Claude Code or Codex look things up, take pictures and make changes." />
+  <LinkCard title="JSON contracts" href="/docs/contracts/overview" description="The files a project is made of, field by field, each with a JSON Schema." />
+</CardGrid>
+
+## What it is for
+
+| You want to | Go to |
+|---|---|
+| Know which part of the Studio does what | [Modules](/docs/modules/overview) |
+| Bring models, motion, effects and sound into a project | [Asset pipeline](/docs/pipeline/overview) |
+| Write a package of your own | [project.json](/docs/contracts/project) |
+| Call the Studio from a program | [HTTP API](/docs/reference/http-api) |
+| Look up one button or key | [The screen](/docs/reference/studio/screen), [Keyboard shortcuts](/docs/reference/studio/shortcuts) |
+
+## What it is not
+
+- It is not a modelling program. Models and motion are made in Blender or another tool and brought in as GLB or VRM.
+- It is not a game engine. A project shows its content through the Studio's stage and may bring a fight of its own to try moves in.
+- The Studio on this site is private. Run your own copy to use it; the code is free software under the AGPL-3.0. Characters, pictures and sounds of the sample project have [terms of their own](https://github.com/nguyenbinhanltv/aaa-studio#licence).
+
+## For agents
+
+Every page here is also plain Markdown at its address with `.md` behind it. [llms.txt](/docs/llms.txt) lists them all.

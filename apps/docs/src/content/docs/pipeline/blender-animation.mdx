@@ -1,0 +1,120 @@
+---
+title: Motion from Blender
+description: Make or retarget a clip, keep the feet on the ground, export it as GLB or VRMA, register it in a package and check it.
+---
+import { Steps } from '@astrojs/starlight/components'
+
+A clip is one action of an armature, exported with its name. This page takes it from Blender to the clip list of **Animation**. [Blender setup](/docs/pipeline/blender-setup) has the units and the rules for names.
+
+## GLB or VRMA
+
+| | GLB | VRMA |
+|---|---|---|
+| Holds | The model with all its clips | One motion for any VRM, without a model |
+| Fits | The skeleton it was made on, bone for bone | Every VRM character, whatever its proportions |
+| Use it for | One character with a fixed rig, creatures, props | Workshop characters, moves that several characters share |
+| Exported by | Blender's glTF export | The VRM add-on, "VRM Animation (.vrma)" |
+
+To try a motion you need neither a package nor code. Drop a GLB on **Assets**: the Studio lists its clips by itself. For a VRMA, open a character in the **Character workshop**, go to **Test run** and press **Add a motion**.
+
+## Make the clip
+
+<Steps>
+
+1. Set the frame rate of the scene first. The fight moves of the sample project use 60. A GLB stores seconds, so a rate you change later stretches the clip.
+
+2. Pose and key on your control rig. Keep the controls in Blender.
+
+3. Bake constraints, IK and springs into keys on the bones that deform the skin. What is not baked does not leave Blender.
+
+4. Name the action as the code will ask for it, for example `slash_01`.
+
+5. Export into `work/<name>/`, look at it in the Studio, and copy it to its place only then.
+
+</Steps>
+
+The Studio reads a clip at 30 frames a second unless the package says otherwise. That changes the frame numbers on screen, not the speed.
+
+## Retarget a motion
+
+Between two skeletons the bones have different rest poses, so copying rotations bends the arms the wrong way. Match the rest pose bone by bone, then transfer the difference from rest.
+
+`mocap_blender.py` does this for a recorded or sampled motion. Its input is a small JSON file; its output is a new action in `candidate.blend` and a report. The output folder must not exist yet.
+
+```bash
+blender -b --factory-startup --python-exit-code 1 \
+  --python .agents/skills/aaa-combat-animation/scripts/mocap_blender.py \
+  -- retarget <retarget.json> work/<name>
+```
+
+It knows the bone names of VRoid models (`"map": "vrm"`) and of Mixamo (`"map": "mixamo"`). For any other rig you list the bones yourself. [The guide for motion from video](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/.agents/skills/aaa-combat-animation/references/video-mocap.md) has every field, and how to get the motion out of a recording of one person.
+
+## Keep the feet on the ground
+
+- **Height first.** Raise or lower the hips on each frame until the lower sole touches the floor. A retargeted clip nearly always needs this.
+- **Then lock.** While a foot is planted, hold it in place with IK. Let the lock come in and go out over several frames; ending it in one frame is a visible jerk.
+- **Scale by time.** When you stretch a start, a stop or a turn, stretch the time, not the distance, or the feet slide.
+- **Travel.** For a loop that stays in place, say how fast it is meant to move, or the ground speed and the steps will not match.
+
+Look at the result in **Animation**. In **Clip inspector**, turn on **Foot lock** and press **Take every frame**. Each time a foot touches the ground it gets a ring.
+
+| Ring | The foot slides |
+|---|---|
+| Green | Less than 1 cm |
+| Yellow | 1 to 3 cm |
+| Red | 3 cm or more |
+
+A foot counts as planted when it is within 2.5 cm of its lowest point and rises or falls slower than 0.3 m/s. **Motion** → **Scan every clip** makes the same measurement for a whole character.
+
+## Register it in a package
+
+A VRM character of a package lists its clips as rows, in the `vrms` part of `characters`. Each row names one or more VRMA files.
+
+```ts
+import type { VrmCharacter } from '../../../packages/project-api/characters'
+
+export const mira: VrmCharacter = {
+  id: 'mira',
+  name: 'Mira',
+  source: () => '/assets/mira/mira.vrm',
+  motion: (file) => `/assets/mira/${file}`,
+  size: { tall: 1.65, wide: 1.2 },
+  first: 'idle',
+  rows: [
+    { name: 'idle', label: 'Idle', loop: true, files: ['idle.vrma'] },
+    { name: 'run', label: 'Run', loop: true, files: ['run.vrma'], speed: 4.2 },
+    { name: 'slash_01', label: 'Slash', loop: false, files: ['slash_01.vrma'], fps: 60,
+      marks: { hits: [0.28], swings: [[0.2, 0.33]], cancel: 0.5 } },
+  ],
+}
+```
+
+All times are seconds. `speed` is the metres per second of a loop that stays in place. `marks` become the lanes of the timeline. The package hands this over with `services.mount(…)` when it starts; [the project API](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/docs/architecture/overview.md#project-api) lists everything else it may hand over.
+
+List the clips of a GLB in the [budgets](/docs/contracts/budgets) (`clips`, `minClips`). The check then fails when an export loses one.
+
+## Check it
+
+| Check | Command | Look for |
+|---|---|---|
+| Rotation keys point the same way | `node tools/glb-quats.mjs <file.glb>` | A total of 0, and never more than before packing. Each count is a key turned over against the one before it; code that blends keys by itself then takes the joint the long way round |
+| Feet, joints, loop | `blender -b --python tools/audit/rigaudit.py -- <file.glb> <out.json>` | `slideSpeed`, `popDeg` (largest turn of a joint in one frame), `lockedFrames` (straight knees and elbows), `seamDeg` (jump at the loop) |
+| Before and after | `python3 tools/audit/auditdiff.py <before.json> <after.json> slideSpeed,popDeg` | Numbers that got worse |
+| Clips are there | `node tools/studio/manifest.mjs --project <id>` | "clip … absent", "clip … has no length" |
+
+To make an animated GLB smaller, read [Smaller files](/docs/pipeline/optimize) first: the usual compression level breaks rotation keys.
+
+## When it goes wrong
+
+| You see | Do |
+|---|---|
+| The clip is missing from the list | Compare the name letter by letter. Blender adds `.001` to a name that is taken |
+| The clip is too fast or too slow | The scene had another frame rate at export |
+| The Studio refuses to attach a clip to a character | Fewer than 90% of the bones have the same name, or the root bone is missing. Retarget it, or use a VRMA |
+| "it has no VRM animation" | The file is a plain GLB with another ending. Export it with the VRM add-on |
+| A hand or a skirt stays in its rest pose | Its motion came from a constraint or a simulation that was not baked |
+
+## Next
+
+- [Every control of Animation](/docs/reference/studio/animation)
+- [Effect meshes](/docs/pipeline/blender-vfx)

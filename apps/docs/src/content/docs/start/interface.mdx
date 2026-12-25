@@ -1,0 +1,111 @@
+---
+title: The screen in five minutes
+description: The regions of the window, how to choose an item, the command palette, the keys to learn first, and links that open one frame.
+sidebar:
+  label: The screen
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../components/Shot.astro'
+
+The window has fixed regions around one picture. No region covers another, and the page does not scroll.
+
+<Shot of="timeline" alt="The screen in the workspace Animation: rail and Browser on the left, the picture with its transport row, the Inspector on the right, and the Tools open on Timeline." />
+
+| Region | Where | What it is for |
+|---|---|---|
+| Top bar | Top | Search, **Undo**, **Redo**, sound, **Volume panel**, **Panel layout**, **Notes** |
+| Rail | Left edge | **Project**, the seven [workspaces](/docs/modules/overview), and at the foot **Guide**, the language and the theme |
+| **Browser** | Beside the rail | What there is to choose: items, clips, moves, sounds |
+| The picture | Middle | The stage, with the camera's bar at the bottom right |
+| Transport row | Under the picture | Play, step, scrub, speed, **Loop**, **In place** |
+| **Inspector** | Right edge | Tabs about the thing you chose, and **Notes** |
+| **Tools** | Bottom | Measuring tabs: **Timeline**, **Performance** and others |
+| Status bar | Bottom edge | Buttons that open **Tools**, hints for mouse and keys, FPS |
+
+Drag the edge between two regions to resize them. **Panel layout** shows and hides each one. The browser remembers both.
+
+## Try it
+
+<Steps>
+
+1. With the Studio running, open this address. The sample's opponent, Tacet Construct, strikes, and the move is held half a second in.
+
+   ```text
+   http://localhost:5173/?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30
+   ```
+
+2. Drag on the picture to turn the view, scroll to come closer. **Camera angle** goes back to **Whole body**.
+
+3. Press R. The move plays again from its start.
+
+4. Press Ctrl+K, type `fireball`, and press Enter on **Blazing Fireball**. The Studio goes to **VFX library** by itself and plays the effect. Space stops it; each press of → is then one frame.
+
+5. Press Alt+4 to go back to **Skill VFX**, then N. Write what you see and press Ctrl+Enter. The note keeps the frame, the camera and a picture.
+
+</Steps>
+
+## Choose an item
+
+In **Character** the items stand in a grid with pictures. In **Animation** and **Skill VFX** they are one row at the head of **Browser**, with the clips or moves of the chosen one below. An item stays chosen when you change the workspace.
+
+The search box over a list needs no accents. Enter takes the first match, Esc empties the box.
+
+## The command palette
+
+Ctrl+K finds everything by name: moves, clips, sounds, effects, items and every command of the Studio. It works while you type in a field, too.
+
+- The first letters of three or more words are enough.
+- A row shows its key, so this is also how you learn the keys.
+- A dimmed row is a command that is locked now, with the reason.
+- With nothing typed, the commands you used last come first.
+
+## Keys worth learning first
+
+| Key | Does |
+|---|---|
+| Alt+1 to Alt+7 | Goes to a workspace |
+| Space | Plays or stops |
+| ← → | One frame back or on. `[` and `]` are ten |
+| Ctrl+← Ctrl+→ | The last or next mark: a hit, a swing, a note |
+| R | Plays the clip or move from the start |
+| N | Writes a note on this frame |
+| J | Writes a request to an [agent](/docs/start/connect-agent) about what is on view |
+| M | Sound off or on |
+| Ctrl+Z | Undoes, for the place you are in |
+| Ctrl+\ | Hides or shows every panel |
+| Esc | Closes what was opened last |
+| ? | The guide, with every key of the open workspace |
+
+The frame keys need a clip or an effect on the bar. A move of the fight has none: it plays from its start, and **Go to frame** in **Browser** stops it at a step.
+
+On a Mac, Ctrl is ⌘ and Alt is ⌥. The keys of the transport row work while the picture or the row is in use, not in a list or a text field. If single letters get in your way, switch on **Turn off single-key shortcuts** in the guide.
+
+## Links that open one frame
+
+The address follows you: item, clip, frame, camera and open tab. **Copy the link** at the head of **Browser** copies it, for a colleague with the same project or for a note.
+
+| Part | Means |
+|---|---|
+| `project=studio-demo` | The project |
+| `ws=vfx` | The workspace: `character`, `charakuru` (the workshop), `animation`, `vfx`, `sfx`, `library`, `arena` (the training room) |
+| `item=tacet` | The item |
+| `clip=Walk&t=0.4` | A clip, held at a second |
+| `fx=parry&step=30` | A move, held at a step of 1/60 second. Without `step` it plays |
+| `shot=portrait` | The camera angle: `full`, `portrait`, `back` |
+
+A link carries the place, not the content. Somebody without the model sees which file is missing. If a part cannot be restored, the Studio opens the rest and names what it left out.
+
+## Language and theme
+
+Both buttons are at the foot of the rail. The language button changes between **English** and **Tiếng Việt** and loads the page again at the same place; names you gave stay as they are. The theme button goes through **System**, **Light** and **Dark**. It colours the panels only: the ground of the stage is under **Scene**, on the camera's bar.
+
+## Small windows
+
+Under 1280 px **Browser** is folded away: press a workspace in the rail, or use **Panel layout**, to open it over the picture. When space runs out, **Tools** gives way first; the picture keeps its place. A phone is too small for the Studio.
+
+## Next
+
+- [Every region with its sizes](/docs/reference/studio/screen), [every key](/docs/reference/studio/shortcuts), [every part of a link](/docs/reference/studio/commands-and-links)
+- [What each module does](/docs/modules/overview)
+- [When something does not work](/docs/start/troubleshooting)

@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Asset manifest (asset-manifest.json, studio-manifest/1)",
+  "description": "What every model of a package holds, and which budgets it breaks. Written by tools/studio/manifest.mjs.",
+  "type": "object",
+  "required": ["schema", "written", "budgets", "assets"],
+  "properties": {
+    "schema": { "const": "studio-manifest/1", "description": "The form of this file." },
+    "written": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", "description": "When it was measured, in UTC." },
+    "budgets": { "type": "string", "description": "The budgets it was measured against, from the root of the repository." },
+    "assets": {
+      "type": "array",
+      "description": "One entry for each `.glb` the package ships or names in its budgets.",
+      "items": {
+        "type": "object",
+        "required": ["path", "kind", "broken"],
+        "if": { "not": { "required": ["missing"] } },
+        "then": {
+          "required": ["bytes"],
+          "if": { "not": { "required": ["error"] } },
+          "then": { "required": ["sha256", "generator", "extensions", "nodes", "meshes", "primitives", "materials", "triangles", "skins", "joints", "morphs", "clips", "images"] }
+        },
+        "properties": {
+          "path": { "type": "string", "description": "The model, from the root of the repository." },
+          "kind": { "type": "string", "description": "`kind` of its budget, or `model`." },
+          "missing": { "const": true, "description": "The file is not on this computer. The entry then holds no measurement." },
+          "error": { "type": "string", "description": "Why the file could not be read. The entry then holds only its size." },
+          "bytes": { "type": "integer", "minimum": 0, "description": "Its size." },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "The SHA-256 of its content." },
+          "generator": { "type": "string", "description": "The program that wrote the file, as the file says." },
+          "extensions": { "type": "array", "items": { "type": "string" }, "description": "The glTF extensions it uses." },
+          "nodes": { "type": "integer", "minimum": 0, "description": "Nodes." },
+          "meshes": { "type": "integer", "minimum": 0, "description": "Meshes." },
+          "primitives": { "type": "integer", "minimum": 0, "description": "Parts of meshes. Each is drawn by itself." },
+          "materials": { "type": "integer", "minimum": 0, "description": "Materials." },
+          "triangles": { "type": "integer", "minimum": 0, "description": "Triangles of all meshes, each mesh counted once." },
+          "skins": {
+            "type": "array",
+            "description": "Its skeletons.",
+            "items": {
+              "type": "object",
+              "required": ["name", "joints", "root"],
+              "properties": {
+                "name": { "type": "string", "description": "The name of the skin." },
+                "joints": { "type": "integer", "minimum": 0, "description": "How many joints it has." },
+                "root": { "type": "string", "description": "The name of its first node." }
+              }
+            }
+          },
+          "joints": { "type": "integer", "minimum": 0, "description": "The joints of the largest skeleton." },
+          "morphs": {
+            "type": "array",
+            "description": "The meshes that have blendshapes.",
+            "items": {
+              "type": "object",
+              "required": ["mesh", "targets", "names"],
+              "properties": {
+                "mesh": { "type": "string", "description": "The name of the mesh." },
+                "targets": { "type": "integer", "minimum": 1, "description": "How many blendshapes it has." },
+                "names": { "type": "array", "items": { "type": "string" }, "description": "Their names, when the file gives them." }
+              }
+            }
+          },
+          "clips": {
+            "type": "array",
+            "description": "The animations in the file.",
+            "items": {
+              "type": "object",
+              "required": ["name", "seconds", "channels"],
+              "properties": {
+                "name": { "type": "string", "description": "The name of the clip." },
+                "seconds": { "type": "number", "minimum": 0, "description": "Its length. A clip of length 0 breaks the budget." },
+                "channels": { "type": "integer", "minimum": 0, "description": "How many tracks it has." }
+              }
+            }
+          },
+          "images": {
+            "type": "array",
+            "description": "The textures in the file.",
+            "items": {
+              "type": "object",
+              "required": ["name", "mime", "bytes", "size"],
+              "properties": {
+                "name": { "type": "string", "description": "The name of the picture." },
+                "mime": { "type": "string", "description": "Its type, `image/webp`. `uri`: it lies outside the file." },
+                "bytes": { "type": "integer", "minimum": 0, "description": "Its size in the file." },
+                "size": { "type": ["array", "null"], "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "Width and height in pixels; `null` when its header could not be read." }
+              }
+            }
+          },
+          "broken": { "type": "array", "items": { "type": "string" }, "description": "Each broken budget as a sentence: `bytes 12000000 > 11010048`. Empty: all is well." }
+        }
+      }
+    }
+  }
+}

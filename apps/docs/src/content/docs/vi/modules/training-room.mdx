@@ -1,0 +1,104 @@
+---
+title: Phòng tập
+description: Sandbox của Studio, nơi bạn điều khiển nhân vật đi lại và đánh, đổi đối thủ và chụp lại từng frame.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+**Phòng tập** (Alt+7) là sandbox của Studio: bạn cầm điều khiển và chơi. Clip, hiệu ứng, âm thanh và camera được kiểm riêng từng thứ ở các không gian khác; vào đây mới biết chúng có ăn khớp với nhau không.
+
+Phòng tập chỉ hiện với gói dự án có mang theo nó, như dự án mẫu Studio Demo. Dự án tạo trong Studio thì không có.
+
+## Cầm điều khiển và trả lại
+
+<Steps>
+
+1. Bấm Alt+7. Trận đấu được tải ở lần mở đầu tiên.
+
+2. Ở **Đấu sĩ vào trận**, chọn người sẽ đánh. Phím của người đó ghi ngay dưới các thẻ.
+
+3. Ở **Đối thủ**, chọn ai đứng trước mặt.
+
+4. Bấm **Vào trận**. Từ lúc này bàn phím, chuột và camera thuộc về trận đấu, các bảng gấp lại.
+
+5. Bấm Esc hoặc **Thoát điều khiển**. Mục đang xem, clip và frame, camera và các bảng trở lại như trước.
+
+</Steps>
+
+Thêm `&practice` vào địa chỉ, ví dụ `/?project=studio-demo&practice`, để vào thẳng trận đấu.
+
+## Phím trong trận
+
+| Phím | Tác dụng |
+|---|---|
+| W A S D | Đi |
+| Kéo chuột | Xoay camera |
+| Alt | Bật hoặc tắt nhìn tự do: rê chuột là xoay camera, không cần giữ nút |
+| Tab, hoặc nút giữa của chuột | Khóa hoặc thả mục tiêu |
+| T | Đổi đối thủ |
+| X | Đặt lại trận đấu |
+| M | Tắt hoặc bật tiếng |
+| Esc | Thoát điều khiển |
+
+Mỗi đấu sĩ có thêm phím riêng để đánh, né và dùng kỹ năng. Trong dự án mẫu, **Đấu thủ tạm** chỉ biết chạy (Shift) và gọi Tiếng Vọng (Q): nó chưa có đòn đánh, và sẽ báo như vậy khi bạn bấm phím đánh. Trong trận, các phím khác của Studio đều tắt, kể cả N để ghi chú và P để chụp.
+
+## Nên thử gì
+
+| Muốn kiểm | Đặt |
+|---|---|
+| Chiêu nhìn có rõ không | Đối thủ **Hình nộm**: không đánh trả, không gục |
+| Thời điểm đỡ hoặc né | Đối thủ **Tacet đánh trả**: báo trước màu vàng thì đỡ, màu đỏ thì né. Việc này cần một đấu sĩ có chiêu |
+| Chiêu khi không có khoảng dừng lúc trúng đòn | Tắt **Hit-stop** |
+| Rung có che mất cú đánh không | **Rung camera** ở 0, rồi ở 1 |
+| Dáng nhân vật trên nền khác | **Phông thử**: **Sân chung**, **Sân thủy mặc** hoặc **Đấu trường cũ**, hoặc phím 1, 2, 3 khi chưa vào trận |
+| Hình không có thanh máu | Tắt **HUD trận đấu** |
+
+**Hit-stop** và **Rung camera** (0 đến 1) nằm ở thẻ **Kiểm thử**. Ctrl+Z trả lại giá trị trước; tải lại trang thì hit-stop bật và rung về 1. Đối thủ và **HUD trận đấu** được nhớ theo dự án trong trình duyệt này.
+
+## Chụp frame
+
+Khi bạn không cầm điều khiển, các công cụ nằm ở thẻ **Kiểm thử**. Phím P và các lệnh trong Ctrl+K dùng được cả ở những không gian khác.
+
+| Nút | Bạn nhận được |
+|---|---|
+| **Chụp ảnh** (P) | Một tệp PNG của khung hình, đặt tên theo mục, clip và frame |
+| **Chuỗi frame** | Chiêu vừa xem, hoặc clip từ đầu, chạy từng bước 1/60 giây, mỗi bước một PNG. Mặc định 60 frame, tối đa 240 |
+| **Xuất gói QA** | Tệp JSON có trạng thái Studio, hit-stop và rung, các số hiệu năng, tên và SHA-256 của ảnh đã chụp, cùng preset của bạn |
+| **Nhập gói** | Studio trở về trạng thái ghi trong tệp |
+
+Khi chạy `npm run dev`, tệp được ghi vào `work/<dự án>/qa/<ngày>/`. Ở nơi không có máy chủ trên máy, trình duyệt sẽ tải tệp về. Gói QA chỉ ghi tên ảnh chứ không chứa ảnh: hãy gửi ảnh kèm theo. Các trường của gói có ở trang [Gói QA](/docs/vi/contracts/qa-bundle).
+
+## Dự án phải mang theo những gì
+
+Khai `practice` trong [project.json](/docs/vi/contracts/project#năng-lực), và đưa cho Studio một `PracticeCapability` cùng với sân khấu mà gói dựng lên. Nếu không khai, Studio bỏ phòng tập ra và ghi lý do trong console của trình duyệt.
+
+| Thành phần | Cho biết |
+|---|---|
+| `fighters`, `standIn` | Ai đánh được, và ai đứng thay khi chưa có người nào |
+| `opponents`, `opponent` | Các lựa chọn ở **Đối thủ**, và đối thủ gặp đầu tiên |
+| `fight` | Phần mã chỉ tải khi cần tới trận đấu |
+| `host` | Đấu sĩ và mục tiêu đứng ở đâu, các clip của đấu sĩ, hit-stop và rung |
+| `enter`, `leave`, `capture` | Nhận điều khiển và trả lại |
+| `keys`, `hud`, `boss`, `probe` | Không bắt buộc: phím thêm cho bảng hướng dẫn, thanh máu, boss có clip, chiêu dùng để kiểm hit-stop |
+
+Một đấu sĩ gồm một tệp dữ liệu và một module. Tệp dữ liệu, `FighterData`, giữ lượng máu, các `actions` kèm phím gọi chúng, và các `moves` kèm sát thương, số giây hit-stop và âm thanh của từng chiêu. Module biến những thứ đó thành chuyển động.
+
+Các phông khác đến từ `environment` của dự án, còn những nút như **Đặt lại trận đấu** đến từ `controls`.
+
+Xem toàn bộ giao diện trong [packages/project-api/practice.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/practice.ts), và đấu sĩ nhỏ nhất trong [stand-in.data.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/projects/studio-demo/content/practice/stand-in.data.ts) và [stand-in.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/projects/studio-demo/content/practice/stand-in.ts) của dự án mẫu.
+
+## Khi có gì đó không ổn
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| "Dự án chưa có Phòng tập" | Dự án không mang theo phòng tập, hoặc chưa khai `practice` |
+| Thẻ của một đấu sĩ bị tắt | Model của đấu sĩ đó chưa có trong dự án. Bấm **Mở Tài nguyên** và thêm tệp mà thẻ nêu tên |
+| Đấu thủ tạm đứng thay nhân vật của bạn | Chỉ đấu sĩ của dự án mới đánh được. Model thêm trong **Tài nguyên** thì xem ở **Nhân vật** và **Hoạt ảnh** |
+| Bấm phím không có gì xảy ra | Bấm **Vào trận** trước |
+| Không thấy ảnh trong thư mục | Tìm trong mục tải về của trình duyệt |
+
+## Tiếp theo
+
+- [Tinh chỉnh hiệu ứng của một chiêu](/docs/vi/modules/skill-vfx)
+- [Đặt mức phát của một âm](/docs/vi/modules/sfx-library)
+- [Từng nút của Phòng tập](/docs/reference/studio/training-room) (tiếng Anh)

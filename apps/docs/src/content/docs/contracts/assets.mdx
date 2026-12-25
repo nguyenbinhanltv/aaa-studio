@@ -1,0 +1,90 @@
+---
+title: catalog/assets.json
+description: The list of every asset of a package with its size and SHA-256, written by a script and compared at every check and build.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+`projects/<id>/catalog/assets.json` records what each asset of a package was when someone last approved it: which file, how big, and the SHA-256 of its content. When a file changes without anyone meaning it to, the check and the build stop.
+
+- **Written by** `tools/studio/project-catalog.mjs --write`. Never edit it by hand
+- **Read by** the same tool, which compares it with the disk, the build, and a hosted Studio for the files that Git does not hold
+- **Schema** [assets.schema.json](/docs/schemas/assets.schema.json)
+
+## The smallest one
+
+One file, `public/assets/harbour/crane.glb`:
+
+```json
+{
+  "project": "harbour",
+  "scope": "private",
+  "assets": [
+    {
+      "id": "harbour-crane-glb",
+      "category": "models",
+      "source": "public/assets/harbour/crane.glb",
+      "bytes": 456,
+      "sha256": "5e89f647d635f792ea38c494c78481ca0d1c183151b8bcc2ac3ae663385dd559"
+    }
+  ]
+}
+```
+
+## Fields
+
+<Fields of="assets" />
+
+## What gets into it
+
+- Every file in `public` of [sources.json](/docs/contracts/sources).
+- Every file under the package's `content/` that ends in `.wav`, `.mp3`, `.ogg`, `.gz`, `.glb`, `.vrm`, `.vrma`, `.webp`, `.png`, `.jpg`, `.bin` or `.mp4`, and every `foley-index.json`. You declare these nowhere; the tool finds them.
+
+Code and other files are not in it. An asset you name in `studio/index.ts` is a different list: that one is for the open Studio.
+
+## Checking and writing
+
+```bash
+node tools/studio/project-catalog.mjs --project harbour
+node tools/studio/project-catalog.mjs --project harbour --write
+```
+
+The first only reads. When all is well, it prints one line:
+
+```text
+harbour: 1 assets, 0 external files not installed, 1 public sources with rights and pinned URLs (0 with rights not recorded)
+```
+
+The second writes the list anew from the disk, then checks it. Run it after you add, replace or remove a file on purpose, and look at the difference in Git before you commit: every changed `sha256` is a file you mean to change.
+
+:::caution
+`--write` accepts whatever is on the disk. Do not use it to silence `Changed source …` for a file you did not touch.
+:::
+
+## What the schema cannot check
+
+- `project` is the name of the package's folder.
+- No two entries have the same `id`.
+- Every file of the two groups above is in the list, and every file in the list is on the disk with that size and SHA-256. Only a file that `optional` in `sources.json` names may be missing.
+- `id` and `category` are what the tool makes of the path.
+
+An unknown field at the top or in an entry is ignored, and the next `--write` drops it.
+
+## Errors
+
+| Message | Cause | Do |
+|---|---|---|
+| `Changed source …` | The file is not the one that was recorded | Bring the old file back, or `--write` if the change is meant |
+| `Missing …` | It is in the list and not on the disk | Bring the file back. If it is gone for good, take it out of `sources.json`, then `--write` |
+| `Unassigned …` | It is on the disk and not in the list | `--write` |
+| `Unowned file …` | The list names a file that `sources.json` does not | Add it there, or `--write` |
+| `Install external file before indexing …` | `--write` cannot record an `optional` file that is not here | Build or copy the file first |
+| `Duplicate asset key` | Two paths make the same `id`, such as `a-b.glb` and `a_b.glb` | Rename one |
+| `Invalid asset ID …` | The `id` is longer than 64 characters, or is there twice | Use a shorter path, then `--write` |
+| `Wrong owner` | `project` or `scope` is another | The file was copied from another package: `--write` |
+
+The build has the same rules in other words: `Invalid project catalog …` is `Wrong owner`, `Asset changed: …` is `Changed source …`. `Conflicting asset …` means that two packages ship different files at one address.
+
+## Its version
+
+The file has no version number. The tool writes it whole, so a new field appears in every package at the next `--write`. [How a contract is changed](/docs/contracts/overview#changing-a-contract).

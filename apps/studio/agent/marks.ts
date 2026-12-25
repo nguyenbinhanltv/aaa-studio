@@ -102,7 +102,7 @@ const NEVER: [why: string, commands: string][] = [
   ["It is a setting of the user's own.", "lang.next lang.set theme.next theme.set keys.single rail.labels scene.reduceFlash arena.follow tree.view"],
   [
     "It is for the hand at the keyboard and the mouse.",
-    "guide.close guide.here guide.all guide.toggle palette.open find.open list.next list.prev region.next region.prev ui.escape tree.fold tree.clearFind clip.clearFind vfx.clearFind sfx.clearFind table.sort " +
+    "guide.close guide.here guide.all guide.toggle docs.open palette.open find.open list.next list.prev region.next region.prev ui.escape tree.fold tree.clearFind clip.clearFind vfx.clearFind sfx.clearFind table.sort " +
       "measure.line measure.setTall pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
   ],
   ["It would take back what the user did. undo_changes takes back what your own tools changed.", "history.undo history.redo"],

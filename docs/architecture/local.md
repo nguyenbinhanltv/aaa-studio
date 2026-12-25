@@ -67,6 +67,7 @@ One registry, `apps/api/registry.ts`, decides which projects exist and which a p
 
 | Field | Rule |
 |---|---|
+| `$schema` | Optional, for editors: the address of the [JSON Schema](../../apps/docs/src/schemas/project.schema.json) that completes and checks the file. Nothing here reads it |
 | `id`, `name` | The folder's name; a text of 1 to 80 characters |
 | `integration` | `"studio/index.ts"`, which must exist. Without it the folder is unsupported |
 | `entry` | Optional. `"/projects/<id>/index.html"` when the package ships its own page; left out, the Studio supplies a page at that URL (`studioPage()` in `tools/project-packages.ts`: in the build and on the dev server, nothing written into the package) |

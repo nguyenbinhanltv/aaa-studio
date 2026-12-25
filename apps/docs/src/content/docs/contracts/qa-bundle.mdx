@@ -1,0 +1,62 @@
+---
+title: QA bundle
+description: One JSON file that brings another person to the exact state you tested, with the performance numbers and the list of pictures.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+You see a fault and want someone else to see the same. A QA bundle holds where the Studio was, what the last frame cost, and which pictures you took. Whoever imports it stands at the same frame, with the same camera.
+
+- **Written by** the Studio, `apps/studio/qa.ts`: **Export a QA bundle** in the tab **Testing** of the **Training room**
+- **Read by** the Studio, with **Import a bundle** in the same place
+- **Schema** [qa-bundle.schema.json](/docs/schemas/qa-bundle.schema.json)
+
+On the development server and in a preview the bundle goes to `work/<id>/qa/<date>/`, beside the pictures. Otherwise the browser downloads it. Its pictures are not inside it: send them along.
+
+## The smallest one
+
+An import needs four fields:
+
+```json
+{
+  "schema": "vesper-studio-qa",
+  "version": 1,
+  "state": { "ws": "animation", "item": "tacet", "clip": "Strike_Parry", "t": 1.13 },
+  "shots": []
+}
+```
+
+## Fields
+
+<Fields of="qa-bundle" />
+
+## What an import does
+
+1. It checks `schema`, `version`, `state` and `shots`. If one is wrong, nothing changes.
+2. It applies `state`, part by part. A part that this project does not have, such as an unknown clip, is named in the message **Could not restore …**; the others are applied.
+3. It sets hit-stop and camera shake from `tuning`.
+4. It puts on the first entry of `presets`.
+
+An import saves nothing in the project.
+
+## What the schema cannot check
+
+- The item, clip, move and room exist in the project that is open. Open the same project first: the bundle does not name it.
+- The pictures in `shots` still lie where they were written.
+- `perf` was measured on another computer. Compare it only with numbers of the same one.
+
+An unknown field is ignored.
+
+## Errors
+
+| Message | Cause | Do |
+|---|---|---|
+| **The file is not the JSON of a QA bundle.** | The file is not JSON, or holds something else than an object | Choose the `.json` file, not a picture |
+| **Wrong schema: "…", it must be "vesper-studio-qa".** | It is another kind of file | Choose a file whose name begins with `qa-` |
+| **A bundle of version …: this Studio reads version 1 only.** | It comes from a newer Studio | Open it there, or update this one |
+| **The bundle has no state.** | `state` is missing | Export it again |
+| **The bundle has no list of pictures (shots).** | `shots` is missing. An empty list is fine | Export it again |
+
+## Its version
+
+`version` is 1, and the Studio reads that one only. A field that may be left out needs no new number. A change that an older Studio would read wrongly does: raise `version` in `apps/studio/qa.ts`, decide there what happens to files of version 1, and change the schema and this page together. [How a contract is changed](/docs/contracts/overview#changing-a-contract).

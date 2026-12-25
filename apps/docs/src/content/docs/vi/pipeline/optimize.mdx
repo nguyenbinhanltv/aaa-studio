@@ -1,0 +1,120 @@
+---
+title: Giảm dung lượng
+description: Nén GLB mà không đổi giá trị nào, chuyển texture sang WebP, mở tệp đã nén bằng loader, và kiểm xem có hỏng gì không.
+---
+import { Steps } from '@astrojs/starlight/components'
+
+Model tải nhanh là model được nén hai lần: hình khối bằng meshopt, ảnh bằng WebP. Cả hai đều có thể làm hỏng tệp mà không báo lỗi. Trang này cho biết công cụ nào hợp với tệp nào, và cách nhìn ra tệp có bị thay đổi hay không.
+
+Hãy làm trên một bản sao trong `work/<tên>/`. Giữ lại tệp đúng như Blender xuất ra; mọi công cụ ở đây đều bắt đầu từ tệp đó.
+
+## Chọn công cụ
+
+| Tệp | Hình khối | Vì sao |
+|---|---|---|
+| Mesh hiệu ứng | [Nén không mất dữ liệu](#nén-không-mất-dữ-liệu) | Shader đọc thẳng số mét và dữ liệu trên đỉnh |
+| Nhân vật có biểu cảm, VRM | Nén không mất dữ liệu; [`lod.mjs`](/docs/vi/pipeline/blender-character) làm sẵn cho bạn | Biểu cảm nhỏ hỏng trước tiên khi số bị làm tròn |
+| GLB có clip | `gltf-transform meshopt --level medium` | Mức mặc định lọc key xoay và làm hỏng chúng |
+| Sân đấu, đạo cụ không có shader riêng | `gltf-transform meshopt` | Làm tròn vị trí về 16 bit thì mắt không nhận ra |
+
+```bash
+npx -y @gltf-transform/cli meshopt <in.glb> <out.glb> --level medium
+```
+
+## Nén không mất dữ liệu
+
+```bash
+node tools/glb-meshopt-lossless.mjs <in.glb> <out.glb>
+```
+
+Công cụ này nén hình khối, biểu cảm và chuyển động mà không đổi giá trị nào: không làm tròn, không lọc, không xếp lại thứ tự. Trước khi ghi, nó giải nén từng phần và so với bản gốc. Ảnh được giữ nguyên.
+
+Với bộ mesh hiệu ứng của dự án mẫu, nó in ra:
+
+```text
+33 of 33 views packed, 0.63 MB → 0.33 MB, each checked to decode to its own bytes
+```
+
+## Texture
+
+<Steps>
+
+1. Chuyển texture màu sang WebP trước khi nén hình khối.
+
+   ```bash
+   npx -y @gltf-transform/cli webp <in.glb> <webp.glb> --slots '{baseColorTexture,emissiveTexture}' --quality 90
+   ```
+
+2. Chừa normal map và các texture dữ liệu khác ra. WebP nén có mất được làm cho màu sắc; dùng cho normal map thì ánh sáng sẽ lốm đốm.
+
+3. Nén `<webp.glb>` bằng công cụ chọn từ bảng trên.
+
+</Steps>
+
+Nếu tệp đã nén sẵn, `gltf-transform webp` sẽ ghi hình khối trở lại dạng chưa nén, và tệp có thể to ra. Khi đó, chỉ đưa ảnh mới vào tệp đã nén:
+
+```bash
+python3 tools/glb-splice-images.py <packed.glb> <webp.glb> <out.glb>
+```
+
+Ảnh mang dữ liệu, chẳng hạn [flipbook](/docs/vi/pipeline/blender-vfx), phải là WebP không mất dữ liệu hoặc PNG.
+
+Với phần lớn model, texture rộng hơn 2048 px tốn nhiều hơn phần đẹp thêm, và ngân sách mặc định không cho qua. Model được tải nhưng không bao giờ vẽ thì chẳng cần ảnh: `node tools/glb-tiny-images.mjs <in.glb> <out.glb>` thay mỗi ảnh bằng một điểm ảnh.
+
+## Mở tệp đã nén
+
+Loader cần một decoder, nếu không nó dừng với lỗi "setMeshoptDecoder must be called before loading compressed files".
+
+```ts
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+```
+
+Các loader của Studio đã có sẵn, nên model đã nén mở được từ **Tài nguyên**. Mã của gói dự án tự tạo loader thì phải tự thêm dòng này. WebP không cần gì thêm: three.js tự đọc được.
+
+Tệp ghi những gì nó cần trong `extensionsUsed`:
+
+| Extension | Nghĩa là |
+|---|---|
+| `EXT_meshopt_compression` | Hình khối đã nén; loader cần decoder |
+| `KHR_mesh_quantization` | Giá trị đã bị làm tròn. Công cụ nén không mất dữ liệu không bao giờ thêm mục này |
+| `EXT_texture_webp` | Ảnh WebP |
+
+## Những việc không bao giờ làm
+
+- **Không lượng tử hóa mesh hiệu ứng.** Cả `gltfpack` lẫn `gltf-transform meshopt` đều không. [Vì sao](/docs/vi/pipeline/blender-vfx#đừng-lượng-tử-hóa-mesh-hiệu-ứng).
+- **Không Draco, không KTX2.** Studio không đọc được, và ngân sách không cho phép.
+- **Không nén hai lần.** Luôn bắt đầu từ tệp chưa nén.
+- **Không nén trước khi làm các mức LOD.** `lod.mjs` cần VRM hoàn chỉnh.
+- **Không giữ mỗi bản đã nén.** Giữ cả tệp nguồn và tệp đã xuất từ nguồn.
+
+## Kiểm kết quả
+
+<Steps>
+
+1. So các con số. Số tam giác, khớp, clip và biểu cảm phải bằng nhau trước và sau; chỉ dung lượng và cỡ texture được đổi. [Manifest](/docs/vi/pipeline/verify) in các số này cho tệp của gói dự án.
+
+2. Với GLB có clip, chạy `node tools/glb-quats.mjs <file.glb>` trên cả hai tệp. Tổng không được tăng.
+
+3. Mở trong Studio cạnh bản gốc: nhìn gần khuôn mặt, bàn tay, vải mỏng, và một clip nhanh. **Wireframe** trong **Nhân vật** cho thấy cạnh nào bị xê dịch.
+
+4. Xem hiệu ứng ở một phần tư tốc độ, mặt nạ sai sẽ lộ ra.
+
+</Steps>
+
+## Khi có lỗi
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| "expected one buffer (already packed?)" | Tệp vào đã nén rồi. Bắt đầu lại từ tệp Blender xuất ra |
+| "tệp nén bằng Draco hoặc KTX2" | Xuất lại, không dùng hai kiểu nén đó |
+| "no image to swap" | Tệp thứ hai chưa có WebP. Chạy bước `webp` trước, chọn đúng slot |
+| Tệp to ra sau bước WebP | Tệp đã được nén từ trước. Dùng `glb-splice-images.py` |
+| Một khớp giật trong một clip | Nén lại với `--level medium`, hoặc nén không mất dữ liệu |
+
+## Tiếp theo
+
+- [Chạy các bước kiểm của gói dự án](/docs/vi/pipeline/verify)
+- [Ngân sách: giới hạn của từng tệp](/docs/vi/contracts/budgets)
