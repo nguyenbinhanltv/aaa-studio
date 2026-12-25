@@ -8,7 +8,7 @@
 // all undo needs. Undoing puts back only what is still as the change left it: what somebody changed since stays.
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { entriesOf, same, type Joinable } from '../../packages/project-api/join.ts'
+import { canonical, entriesOf, type Joinable } from '../../packages/project-api/join.ts'
 import { ensure, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import type { Doc } from './editor.ts'
 import { finished, heldModel, modelHash } from './models.ts'
@@ -108,23 +108,53 @@ const inMap = (kind: Kind): kind is InMap => inPart(kind) || kind === 'asset-nam
 
 /** An entry of a part, by what it is. */
 export const entryKey = (part: string, id: string): Key => ({ change: KIND.get(part)!, id })
+/** Text that PostgreSQL gives back out of a JSON column: it has no NUL, and no half of a character. */
+export const clean = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
 /** Each part is opened once: it may hold thousands of entries, and is asked for each of them. A part is never changed, put()
- *  makes another. */
+ *  makes another. One with a name that cannot be written down is no map: it counts as a whole. */
 const opened = new WeakMap<object, { all: Record<string, unknown> | undefined }>()
-function open(held: Any['extensions'][string] | undefined) {
+export function open(held: Any['extensions'][string] | undefined) {
   if (!held) return {}
   let now = opened.get(held)
-  if (!now) opened.set(held, (now = { all: entriesOf(held) }))
+  if (!now) {
+    const all = entriesOf(held)
+    opened.set(held, (now = { all: all && Object.keys(all).every((k) => k === clean(k)) ? all : undefined }))
+  }
   return now.all
 }
+/** What a part or an entry holds, as text; once for each, since a large one is compared again and again. */
+const texts = new WeakMap<object, string>()
+function textOf(v: unknown) {
+  if (!v || typeof v !== 'object') return canonical(v)
+  let text = texts.get(v)
+  if (text === undefined) {
+    text = canonical(v)
+    texts.set(v, (text = text.length > 64 ? hash(text) : text))
+  }
+  return text
+}
+/** As `same`, for documents that nobody changes any more. */
+export const alike = (a: unknown, b: unknown) => a === b || textOf(a) === textOf(b)
 /** A part that is a map by name, whichever way it is written down. */
 function entries(doc: Any, kind: keyof typeof PART): Record<string, unknown> {
-  const held = doc.extensions[PART[kind]]
+  const held = partOf(doc, PART[kind])
   ensure(!held || held.version === 1, 'NEWER_PART')
   const all = open(held)
   ensure(all, 'BAD_EXTENSION')
   return all
 }
+const partOf = (doc: Any, id: string) => (Object.hasOwn(doc.extensions, id) ? doc.extensions[id] : undefined)
+/** As it stands now, of a document that somebody may have changed since in a way that cannot be read entry by entry: another
+ *  version of a part. That is nothing that a change left behind. */
+function readNow(doc: Any, key: Key): unknown {
+  try {
+    return read(doc, key)
+  } catch (e) {
+    if (['NEWER_PART', 'BAD_EXTENSION'].includes((e as Error).message)) return UNREADABLE
+    throw e
+  }
+}
+const UNREADABLE = Symbol()
 export function read(doc: Any, { change, id }: Key): unknown {
   if (inPart(change)) {
     const all = entries(doc, change)
@@ -135,7 +165,7 @@ export function read(doc: Any, { change, id }: Key): unknown {
     case 'note': return doc.note
     case 'asset-name': return Object.hasOwn(doc.labels, id) ? doc.labels[id] : undefined
     case 'asset': return doc.removed.includes(id) ? undefined : true
-    case 'part': return doc.extensions[id]
+    case 'part': return partOf(doc, id)
     case 'name': return m?.label
     default: return m && { label: m.label, rev: m.rev }
   }
@@ -143,7 +173,7 @@ export function read(doc: Any, { change, id }: Key): unknown {
 /** Everything that is not the same in two documents, but where the camera stood. */
 export function touched(a: Any, b: Any): Key[] {
   const out: Key[] = [], ids = (...sides: object[]) => new Set(sides.flatMap((x) => Object.keys(x)))
-  const add = (change: Kind, id: string) => { if (!same(read(a, { change, id }), read(b, { change, id }))) out.push({ change, id }) }
+  const add = (change: Kind, id: string) => { if (!alike(read(a, { change, id }), read(b, { change, id }))) out.push({ change, id }) }
   add('note', 'note')
   for (const id of ids(a.labels, b.labels)) add('asset-name', id)
   const [gone, goes] = [new Set(a.removed), new Set(b.removed)]
@@ -151,7 +181,7 @@ export function touched(a: Any, b: Any): Key[] {
   const [was, now] = [a, b].map((d) => new Map(d.models.map((m) => [m.id, m.rev])))
   for (const id of new Set([...now.keys(), ...was.keys()])) add(was.has(id) && now.has(id) && was.get(id) === now.get(id) ? 'name' : 'model', id)
   for (const id of ids(a.extensions, b.extensions)) {
-    const kind = KIND.get(id), [was, now] = [a, b].map((d) => (kind && (d.extensions[id]?.version ?? 1) === 1 ? open(d.extensions[id]) : undefined))
+    const kind = KIND.get(id), [was, now] = [a, b].map((d) => (kind && (partOf(d, id)?.version ?? 1) === 1 ? open(partOf(d, id)) : undefined))
     if (kind && was && now) for (const key of ids(was, now)) add(kind, key)
     else add('part', id)
   }
@@ -193,7 +223,7 @@ const whereIn = (t: Tx, p: string, doc: Doc): Where => async (item, clip) => {
   if (!found?.clips?.length || clip === undefined) return found && {}
   return found.clips.find((c) => c.name === clip)
 }
-const brief = (text: string) => (text.length > 200 ? text.slice(0, 199) + '…' : text)
+const brief = (text: string) => (text.length > 200 ? text.slice(0, 199).replace(/[\ud800-\udbff]$/, '') + '…' : text)
 /** What differs of two texts: the words between what they begin and end with alike. */
 function differing(a: string, b: string): [string, string] {
   let start = 0, end = 0
@@ -211,14 +241,15 @@ export function choiceOf(a: string, b: string): [string, string] {
 }
 /** A placed effect, as far as it is one: the server never looks at what a tool's part holds. */
 function placedAs(value: unknown) {
-  const { effect, item, clip, frame } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>, text = (v: unknown) => (typeof v === 'string' ? v : undefined)
+  const { effect, item, clip, frame } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>, text = (v: unknown) => (typeof v === 'string' ? clean(v) : undefined)
   return { effect: text(effect), item: text(item), clip: text(clip), frame: Number.isSafeInteger(frame) ? (frame as number) : undefined }
 }
 /** What it says can always be written down (Told), whatever stands in the document: else a revision could not be undone. */
 function told(p: string, key: Key, was: any, now: any, models: Any['models'] = []): Told {
   const how = was === undefined ? 'added' : now === undefined ? 'removed' : 'changed'
+  const words = (v: unknown) => (typeof v === 'string' ? clean(v) : v)
   const say = (name: string | undefined, from: unknown, to: unknown) =>
-    ({ ...key, ...(name !== undefined && { name }), how, ...(from !== undefined && { from }), ...(to !== undefined && { to }) }) as Told
+    ({ ...key, ...(name !== undefined && { name: words(name) }), how, ...(from !== undefined && { from: words(from) }), ...(to !== undefined && { to: words(to) }) }) as Told
   switch (key.change) {
     case 'note':
       return say(undefined, ...(differing(was, now).map((t) => t || undefined) as [unknown, unknown]))
@@ -237,7 +268,7 @@ function told(p: string, key: Key, was: any, now: any, models: Any['models'] = [
       const { effect, item, clip, frame } = placedAs(now ?? was)
       if (!effect || !item) return say(undefined, undefined, undefined)
       const name = items(p).find((i) => i.id === item)?.name ?? models.find((m) => 'model:' + m.id === item)?.label
-      return { ...say(effects(p).find((e) => e.id === effect)?.name ?? effect, undefined, undefined), where: { effect, item, ...(name && { itemName: name }), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
+      return { ...say(effects(p).find((e) => e.id === effect)?.name ?? effect, undefined, undefined), where: { effect, item, ...(name && { itemName: clean(name) }), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
     }
     case 'effect':
       return say(effects(p).find((e) => e.id === key.id)?.name, undefined, undefined)
@@ -393,9 +424,9 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
     // The last first: a model that was added and then renamed goes in one step either way.
     for (const { change, id } of did.toReversed()) {
       const key = { change, id }
-      const old = read(was, key), now = read(before, key)
+      const old = read(was, key), now = readNow(before, key)
       if (isDeepStrictEqual(now, old)) continue
-      if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now, before.models))
+      if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now === UNREADABLE ? undefined : now, before.models))
       else {
         if (inMap(change)) {
           if (!back.has(change)) back.set(change, [])
@@ -431,7 +462,10 @@ async function recent(s: Tx, p: string, desk: Reads) {
     const changes = written(rest)
     if (!changes || undoes) continue
     const made = await desk.at(Number(rev)), was = await desk.at(Number(rev) - 1)
-    const undo = changes.some((k) => isDeepStrictEqual(read(now, k), read(made, k)) && !isDeepStrictEqual(read(now, k), read(was, k)))
+    const undo = changes.some((k) => {
+      const it = readNow(now, k)
+      return isDeepStrictEqual(it, read(made, k)) && !isDeepStrictEqual(it, read(was, k))
+    })
     out.push({ revision: Number(rev), at: Number(created), by: (by as string) ?? null, changes, undo, undone: sets.some((x) => x.undoes === rev) })
   }
   return out

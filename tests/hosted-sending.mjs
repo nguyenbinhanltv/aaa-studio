@@ -68,8 +68,9 @@ const line = https.createServer({ key: readFileSync(at('tls.key')), cert: readFi
   const up = http.request({ host: '127.0.0.1', port, path: req.url, method: req.method, headers: req.headers }, (back) => (res.writeHead(back.statusCode, back.headers), back.pipe(res)))
   up.on('error', () => res.destroy())
   req.on('data', (b) => {
+    if (call.cut) return // what was on its way when the line broke: it breaks once
     call.bytes += b.length
-    if (cut(call)) return req.socket.destroy(), up.destroy()
+    if (cut(call)) return (call.cut = true), req.socket.destroy(), up.destroy()
     if (!up.write(b)) req.pause(), up.once('drain', () => req.resume())
   }).on('end', () => ((call.whole = true), up.end())).on('error', () => up.destroy())
 })

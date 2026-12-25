@@ -233,7 +233,7 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - **One join.** Its rules stand in `packages/project-api/join.ts`, without words; the Studio's window (`rebase.ts`) and the server (`delivery.ts`) each give it their own. `tests/project-rebase.mjs` passed unchanged.
 - **When something changes online between the yes and the end,** it is joined again. What is new and only there stays. The yes counts for what stood on the page: when the delivery would now write anything that did not, or there is a new question, it goes back to the page, with a day to answer, and the answers given before still count for the values they were given to.
 - **Undo** puts back what the delivery changed and nobody has changed since. It is one entry in the Studio's Agents list, for `undo_changes` too. What was taken back stays so when the same comes again, and the page says it: only a new change on the computer brings it.
-- **No more than 2,000 differences** at once. Two projects of the largest size are compared, joined and taken back in about two seconds each (measured on the Mac), one at a time for the whole server.
+- **No more than 2,000 differences** at once. Two of the largest projects are compared in about one second and joined or taken back in two or three (measured on the Mac). It is done for one account at a time, and an account whose projects take long waits four times as long before the next, so that nobody can keep the server from the others.
 - **A document is data.** The page takes no markup from it, whatever stands in it can be told in words, and so it can always be undone.
 - **Studio Demo** goes into Studio Demo and nowhere else.
 - **Nothing differs:** the delivery ends as done, makes no version, and says so.

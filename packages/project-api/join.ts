@@ -47,7 +47,10 @@ interface Sides<T> {
   theirs: T
 }
 export interface Rules {
-  choices?: Choices
+  /** Which side a question keeps: by its field, or by the question itself. */
+  choices?: Choices | ((q: Question<any>) => Side | undefined)
+  /** Whether two parts, or two entries, are the same: for who compares many large ones and can remember what they are. */
+  same?(a: unknown, b: unknown): boolean
   /** Whether a part is a map whose entries stand alone; else it is one value. */
   entries(part: string): boolean
   /** The view was changed on purpose. Every save captures it, so a captured view alone is no change. */
@@ -85,25 +88,26 @@ export function entriesOf(part: Part | undefined): Record<string, unknown> | und
   return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : undefined
 }
 
-function resolver<V>(choices: Choices | undefined) {
+function resolver<V>({ choices, same: alike = same }: Pick<Rules, 'choices' | 'same'>) {
   const questions: Question<V>[] = []
   /** The value to keep. An open question is written down and gives `mine` for now. */
-  const settle = <T>(field: string, base: T, mine: T, theirs: T, what: object, eq: (a: T, b: T) => boolean = same): T => {
+  const settle = <T>(field: string, base: T, mine: T, theirs: T, what: object, eq: (a: T, b: T) => boolean = alike): T => {
     if (eq(mine, theirs) || eq(theirs, base)) return mine
     if (eq(mine, base)) return theirs
-    const side = choices && Object.hasOwn(choices, field) ? choices[field] : undefined
+    const q = { field, ...what, base, mine, theirs } as Question<V>
+    const side = typeof choices === 'function' ? choices(q) : choices && own(choices, field)
     if (side) return side === 'mine' ? mine : theirs
-    questions.push({ field, ...what, base, mine, theirs } as Question<V>)
+    questions.push(q)
     return mine
   }
-  return { questions, settle }
+  return { questions, settle, alike }
 }
-type Resolver = Pick<ReturnType<typeof resolver<unknown>>, 'settle'>
+type Resolver = Pick<ReturnType<typeof resolver<unknown>>, 'settle' | 'alike'>
 
 const own = <T>(o: Record<string, T>, key: string): T | undefined => (Object.hasOwn(o, key) ? o[key] : undefined)
 function part(r: Resolver, entries: Rules['entries'], id: string, base: Part | undefined, mine: Part | undefined, theirs: Part | undefined): Part | undefined {
-  if (same(mine, theirs) || same(theirs, base)) return mine
-  if (same(mine, base)) return theirs
+  if (r.alike(mine, theirs) || r.alike(theirs, base)) return mine
+  if (r.alike(mine, base)) return theirs
   const field = 'extensions.' + id
   // Entries can be told apart only when every side is at the same version.
   const versions = new Set([base, mine, theirs].flatMap((p) => (p ? [p.version] : [])))
@@ -119,13 +123,13 @@ function part(r: Resolver, entries: Rules['entries'], id: string, base: Part | u
 }
 /** One part alone. */
 export function joinPart(id: string, base: Part | undefined, mine: Part | undefined, theirs: Part | undefined, entries: Rules['entries']) {
-  const r = resolver<never>(undefined)
+  const r = resolver<never>({})
   return { part: part(r, entries, id, base, mine, theirs), questions: r.questions }
 }
 
 /** `mine` on top of `theirs`. With questions left, `state` is not to be saved. */
 export function join<V>(base: Joinable<V>, mine: Joinable<V>, theirs: Joinable<V>, o: Rules): { state: Joinable<V>; questions: Question<V>[] } {
-  const r = resolver<V>(o.choices)
+  const r = resolver<V>(o)
   const note = r.settle('note', base.note, mine.note, theirs.note, { of: 'note' })
 
   const names = new Map<string, string>()
@@ -166,7 +170,7 @@ export function join<V>(base: Joinable<V>, mine: Joinable<V>, theirs: Joinable<V
 
   const extensions: Parts = {}
   for (const id of new Set([...Object.keys(theirs.extensions), ...Object.keys(mine.extensions)])) {
-    const joined = part(r, o.entries, id, base.extensions[id], mine.extensions[id], theirs.extensions[id])
+    const joined = part(r, o.entries, id, own(base.extensions, id), own(mine.extensions, id), own(theirs.extensions, id))
     if (joined) extensions[id] = joined
   }
   return { state: { note, labels, removed, view, models, extensions }, questions: r.questions }

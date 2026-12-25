@@ -53,6 +53,8 @@ export interface Said {
   keep?: Answers
   /** The revision of the project that the page was compared with. */
   at?: number
+  /** Whether anything was known of the last time. */
+  before?: boolean
   /** They had said yes, and there is something new to look at. */
   again?: true
   /** It is done, and nothing in the project had to be another. */
@@ -169,12 +171,13 @@ export class Deliveries {
     await this.#documents(account, store, over.filter((d) => d.joins).map((d) => d.project))
     return over.length
   }
-  /** Beside a project stand the documents that came last, one for each of a few computers, and the one that is on its way.
+  /** Beside a project stand the documents that came last, one for each of a few computers, and the one that is on its way
+   *  with the one it is compared with.
    *  Others came to nothing, or are too old to compare with. `also`: projects that something was on its way to. */
   async #documents(account: string, store: Account['store'], also: string[]) {
     const came = await this.#rows<{ project: string; document: string; live: boolean }>(
       `select project,document,false live from (select project,document,done_at,row_number() over(partition by project order by done_at desc) nth from people.deliveries where account=$1 and state='done' and document is not null) d where nth<=$2
-       union all select project,list->'document'->>'hash',true from people.deliveries where account=$1 and state in ${LIVE} and list is not null order by live`, account, LAST)
+       union all select project,unnest(array[list->'document'->>'hash',list->'into'->>'since']),true from people.deliveries where account=$1 and state in ${LIVE} and list is not null order by live`, account, LAST)
     const name = (d: { project: string; document: string }) => nameOf(d.project, 'delivered', d.document + '.json'), kept = new Map(came.map((d) => [name(d), d.live]))
     let bytes = 0
     for (const project of new Set([...came.map((d) => d.project), ...also]))

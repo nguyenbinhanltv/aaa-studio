@@ -7,7 +7,7 @@
 import { z, ZodError } from 'zod'
 import { canonical, join, MAPS, type Joinable, type Question, type Side } from '../../packages/project-api/join.ts'
 import { keeping, register } from './catalog.ts'
-import { choiceOf, entryKey, read as valueOf, tell, touched, type Key, type Told } from './changes.ts'
+import { alike, choiceOf, clean, entryKey, open, read as valueOf, tell, touched, type Key, type Told } from './changes.ts'
 import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type Files, type Store, type Tx } from './db.ts'
 import { firstSave, hasRevision, holds, joinedSave, printed, printOf, readDocument, type Doc } from './editor.ts'
 import { openJson } from './json.ts'
@@ -39,7 +39,12 @@ export type Contents = z.infer<typeof form>
 export const contents = form
   .refine((c) => new Set(c.models.map((m) => m.id)).size === c.models.length, { path: ['models'], message: 'Two models have the same id' })
   .refine((c) => c.models.every(({ rights: r }) => r.scope !== 'redistributable' || (r.author && r.licence)), { path: ['models'], message: 'A model that may be shared needs its maker and its licence' })
-  .refine((c) => !JSON.stringify(c).includes('\\u0000'), { message: 'A name holds a NUL, which the store does not keep' })
+  .refine((c) => {
+    let kept = true
+    JSON.stringify(c, (_, v) => (typeof v === 'string' && v !== clean(v) && (kept = false), v))
+    return kept
+  }, { message: 'A name holds a NUL or half a character, which the store does not keep' })
+  .refine((c) => !c.models.some((m) => c.into?.without.includes(m.id)), { path: ['into', 'without'], message: 'A model that comes cannot be one that stays there' })
   .refine((c) => filesOf(c).size === new Set([c.document, ...c.models].map((f) => f.hash + f.bytes)).size, { path: ['models'], message: 'One file has two sizes' })
 export function readContents(input: unknown): Contents {
   // A later form is no mistake of the caller's: this Studio is the older one.
@@ -163,10 +168,15 @@ const keyOf = (q: Question<string>): Key => {
     default: return { change: 'model', id: q.id }
   }
 }
+/** What a question is called, for its answer: no two have one name, whatever stands in the ids. */
+const fieldOf = (q: Question<string>) => (q.of === 'entry' ? `entry ${q.id} ${q.entry}` : 'id' in q ? `${q.of} ${q.id}` : q.of)
+/** Of a tool whose part is known here entries can be told apart: at the version this Studio reads, and with names that can be
+ *  written down. */
+const isMap = (id: string, ...sides: Joinable<string>[]) => MAPS.has(id) && sides.every(({ extensions: { [id]: part } }) => !part || (part.version === 1 && !!open(part)))
 /** The first values in which two entries of a tool differ, for a choice between them. */
 function apart(a: unknown, b: unknown): (string | undefined)[] {
   const flat = (v: unknown, at = '', out = new Map<string, string>()) => {
-    if (out.size > 200) return out
+    if (out.size > 2000) return out
     if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) flat(x, at ? at + '.' + k : k, out)
     else if (v !== undefined) out.set(at, typeof v === 'string' ? v : JSON.stringify(v))
     return out
@@ -195,17 +205,16 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
     const it = Object.hasOwn(said, field) ? said[field] : undefined
     return it?.of === of ? (it.keep === 'here' ? 'mine' : 'theirs') : undefined
   }
-  const here = new Set(theirs.removed), out = new Map(last ? [] : mine.removed.filter((id) => !here.has(id)).map((id) => [id, answer('removed.' + id, OUT)]))
+  // A map that is not written there is an empty one: all of it was taken out.
+  for (const id of MAPS) if (!mine.extensions[id] && (base.extensions[id] || theirs.extensions[id]) && isMap(id, base, theirs)) mine.extensions[id] = { version: 1, data: id === 'cue-levels' ? {} : '' }
+  const here = new Set(theirs.removed), out = new Map(last ? [] : mine.removed.filter((id) => !here.has(id)).map((id) => [id, answer('removed ' + id, OUT)]))
   mine.removed = mine.removed.filter((id) => !out.has(id) || out.get(id) === 'mine')
 
-  const seen = (q: Question<string>) => fingerprint([q.mine ?? null, q.theirs ?? null]), rules = { entries: (part: string) => MAPS.has(part), strangers: true }
-  const open = join(base, mine, theirs, rules).questions
-  ensure(open.length <= MOST, 'DELIVERY_LIMIT')
-  const choices = Object.fromEntries(open.flatMap((q) => {
-    const side = answer(q.field, seen(q))
-    return side ? [[q.field, side] as const] : []
-  }))
-  const { state, questions } = join(base, mine, theirs, { ...rules, choices })
+  const seen = (q: Question<string>) => fingerprint([q.mine ?? null, q.theirs ?? null])
+  const { state, questions } = join(base, mine, theirs, {
+    entries: (id) => isMap(id, base, mine, theirs), same: alike, strangers: true,
+    choices: (q) => (Object.hasOwn(said, fieldOf(q)) ? answer(fieldOf(q), seen(q)) : undefined),
+  })
   const keys = touched(theirs, state), taken = [...out].filter(([, side]) => !side).map(([id]) => id)
   ensure(keys.length + questions.length + taken.length <= MOST, 'DELIVERY_LIMIT')
 
@@ -227,9 +236,9 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
         ;[mine1, theirs1] = [about(mine1, a && b ? { ...a, label: b.label } : a, b ?? was.get(key.id)), about(theirs1, b, a && b ? { ...a, label: b.label } : (a ?? was.get(key.id)))]
       }
       if (q.of === 'entry' && key.change !== 'level') [mine1.detail, theirs1.detail] = q.mine === undefined || q.theirs === undefined ? [] : apart(q.mine, q.theirs)
-      return { field: q.field, here: mine1, there: theirs1, of: seen(q) }
+      return { field: fieldOf(q), here: mine1, there: theirs1, of: seen(q) }
     }),
-    ...taken.map((id): Ask => ({ field: 'removed.' + id, here: { change: 'asset', id, how: 'removed' }, there: { change: 'asset', id, how: 'changed' }, of: OUT })),
+    ...taken.map((id): Ask => ({ field: 'removed ' + id, here: { change: 'asset', id, how: 'removed' }, there: { change: 'asset', id, how: 'changed' }, of: OUT })),
   ]
   const compared = (): Compared => {
     const name = (k: Key) => JSON.stringify([k.change, k.id]), asked = new Set([...questions.map(keyOf), ...taken.map((id): Key => ({ change: 'asset', id }))].map(name)), after = known(state.models, (id) => comes.get(id))
@@ -246,28 +255,39 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
   }
   return { state, open: questions.length + taken.length, compared, writes: () => keys.map((k) => canonical([k, valueOf(state, k)])) }
 }
+/** Two documents are joined without a look at anything else: what fails once fails each time. */
+function surely<T>(work: () => T): T {
+  try {
+    return work()
+  } catch (e) {
+    if (e instanceof Fault && e.message.startsWith('DELIVERY_')) throw e
+    console.error('delivery: two documents cannot be joined:', (e as Error).message)
+    throw new Fault('DELIVERY_NEWER')
+  }
+}
 /** What came is joined with the project as it is now; nothing is written. `at`: the revision it was compared with. */
 export async function compare(s: Store, project: string, c: Contents, since: Since | undefined, answers: Answers = {}): Promise<{ at: number; it: Compared }> {
   const it = await came(s.files, project, c, since)
-  const { at, state, compared } = await s.look(async (t) => {
-    const now = await printed(t, project)
-    return { at: now.head, ...joined(project, c, it, now, answers) }
+  const now = await s.look((t) => printed(t, project))
+  return surely(() => {
+    const { state, compared } = joined(project, c, it, now, answers)
+    ensure(holds(state), 'DELIVERY_LIMIT')
+    return { at: now.head, it: compared() }
   })
-  ensure(holds(state), 'DELIVERY_LIMIT')
-  return { at, it: compared() }
 }
 /** A project that came with the Studio is the same everywhere, and nothing else goes into it. */
 export function meant(c: Contents, into: string | undefined) {
   ensure(c.into?.project === into, 'DELIVERY_ELSEWHERE')
   if (c.into) ensure(c.into.from === into || !(packageContents(into!) || packageContents(c.into.from)), 'DELIVERY_ELSEWHERE')
 }
-/** The yes: the answers, and the revision that the page was compared with. */
-export interface Yes { keep: Answers; at: number }
+/** The yes: the answers, the revision that the page was compared with, and whether anything was known of the last time. */
+export interface Yes { keep: Answers; at: number; before: boolean }
 /** Joined with the project that is there, as one revision, or nothing of it. Refused with DELIVERY_ASKS when the person has to
  *  look again: where both changed the same and `keep` does not say what stays, and when a save since the yes makes this
  *  change something that did not stand on the page. */
 export async function putInto(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>, since: Since | undefined, yes: Yes, ends: Ends) {
   const it = await came(s.files, project, c, since), files = new Map(c.models.map((m) => [m.id, m]))
+  ensure(yes.before === !!it.last, 'DELIVERY_ASKS')
   for (const m of c.models) {
     // One that was here already did not come through the door, where each file is looked at.
     if (!(await s.get("select 1 from version_files where project=? and hash=? and name='model.glb' limit 1", project, m.hash))) await checkGlb(m.bytes, (start, length) => s.files.part(objectOf(project, m.hash), start, length))
@@ -276,15 +296,23 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
   return keeping(s, project, async (t, keep) => {
     const was = await ends.before(t)
     if (was !== undefined) return was
-    const now = await printed(t, project), { state, open, writes } = joined(project, c, it, now, yes.keep)
-    ensure(!open, 'DELIVERY_ASKS')
-    ensure(holds(state), 'DELIVERY_LIMIT')
-    const all = writes()
-    if (yes.at !== now.head) {
-      ensure(await hasRevision(t, project, yes.at), 'DELIVERY_ASKS')
-      const stood = new Set(joined(project, c, it, await printed(t, project, yes.at), yes.keep).writes())
-      ensure(all.every((w) => stood.has(w)), 'DELIVERY_ASKS')
-    }
+    const now = await printed(t, project)
+    // The page showed the project as it was then. When that cannot be read any more, they look at it as it is.
+    const then = yes.at === now.head ? undefined : (await hasRevision(t, project, yes.at)) && (await printed(t, project, yes.at).catch((e) => {
+      if (e instanceof Fault) return false as const
+      throw e
+    }))
+    const { state, all } = surely(() => {
+      const { state, open, writes } = joined(project, c, it, now, yes.keep), all = writes()
+      ensure(!open, 'DELIVERY_ASKS')
+      ensure(holds(state), 'DELIVERY_LIMIT')
+      if (then !== undefined) {
+        ensure(then, 'DELIVERY_ASKS')
+        const stood = new Set(joined(project, c, it, then, yes.keep).writes())
+        ensure(all.every((w) => stood.has(w)), 'DELIVERY_ASKS')
+      }
+      return { state, all }
+    })
     const revision = all.length ? await joinedSave(t, keep, project, await register(t, project), now, state, files, (doc) => ({ by, action: 'deliver', delivery, changes: tell(project, touched(plain(now.doc), plain(doc)), now.doc, doc) })) : now.head
     await ends.after(t, revision, revision !== now.head)
     return revision

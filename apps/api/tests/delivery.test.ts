@@ -202,8 +202,8 @@ async function came(s: Store, models: Model[], doc?: (doc: any) => unknown) {
   await place(s, project, first.list)
   const contract = await register(s, project), now = async () => (await editor(s, contract, undefined, project)) as any
   /** `at`: the revision the page was compared with, when that is not the newest. */
-  const add = async (since: Since | undefined, keep: Answers, list: Contents, { at, ends = never }: { at?: number; ends?: Parameters<typeof putInto>[4] } = {}) =>
-    putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, { keep, at: at ?? (await now()).revision }, ends)
+  const add = async (since: Since | undefined, keep: Answers, list: Contents, { at, before, ends = never }: { at?: number; before?: boolean; ends?: Parameters<typeof putInto>[4] } = {}) =>
+    putInto(s, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, since, { keep, at: at ?? (await now()).revision, before: before ?? !!since }, ends)
   return {
     project, since: sinceOf(first.list), now, add,
     async save(change: (state: any) => void) {
@@ -266,7 +266,7 @@ test('again: what both changed waits for an answer, and an answer counts only fo
   await p.save((d) => { d.note = 'online'; d.extensions['cue-levels'].data = { parry: 0.9 }; d.models[0].label = 'Kiếm online'; d.labels = {} })
   const list = await p.again([{ ...sword, label: 'Kiếm ở nhà', bytes: glb({ nodes: [{ name: 'mới' }] }) }], (d) => ({ ...d, note: 'ở nhà', cues: { parry: 0.1 }, labels: { tacet: 'Khác' }, removed: [] }))
   const it = await compare(s, p.project, list, p.since)
-  assert.deepEqual(it.asks.map((a) => a.field).sort(), ['extensions.cue-levels.parry', 'labels.tacet', 'models.' + sword.id, 'note'])
+  assert.deepEqual(it.asks.map((a) => a.field).sort(), ['entry cue-levels parry', 'label tacet', 'model-label ' + sword.id, 'note'])
   const level = it.asks.find((a) => a.here.change === 'level')!
   assert.deepEqual([level.here.from, level.here.to, level.there.to], [0.4, 0.1, 0.9])
   assert.equal(it.asks.find((a) => a.here.change === 'asset-name')!.there.how, 'removed')
@@ -323,7 +323,7 @@ test('again: the first time into a project with things of its own, and together 
   const b = of('B'), list = await p.again([b], (d) => ({ ...d, note: 'Khác', cues: { parry: 0.7, clang: 1 }, labels: {}, removed: [] }), { since: undefined })
   const it = await compare(s, p.project, list, undefined)
   assert.equal(it.before, false)
-  assert.deepEqual(it.asks.map((x) => x.field).sort(), ['extensions.cue-levels.parry', 'note'])
+  assert.deepEqual(it.asks.map((x) => x.field).sort(), ['entry cue-levels parry', 'note'])
   assert.deepEqual(kinds(it.changes).filter((k) => !/^(note|level parry)/.test(k)), ['level clang added', `model ${b.id} added`].sort(), 'what is there and not here is not lost')
   const many = await p.again(Array.from({ length: 100 }, (_, i) => ({ ...b, id: 'local-' + randomUUID(), label: 'M' + i })), undefined, { since: undefined })
   await assert.rejects(compare(s, p.project, many, undefined), code('DELIVERY_LIMIT'))
@@ -370,9 +370,9 @@ test('again: a model with other rights, another name or another file says so, be
   await p.save((x) => { x.models = x.models.filter((m: any) => m.id !== d.id).map((m: any) => (m.id === b.id ? { ...m, rev: 1 } : m)) })
   const again = await p.again([{ ...a, rights: free }, { ...other(b, 'b3'), label: 'B mới' }, other(c, 'c2'), { ...other(d, 'd2'), rights: free }], undefined, { since: next.document })
   const now = await compare(s, p.project, again, next), of_ = (field: string) => now.asks.find((x) => x.field === field)!
-  assert.deepEqual(now.asks.map((x) => x.field).sort(), ['models.' + b.id + '.rev', 'models.' + d.id].sort())
-  assert.deepEqual([of_('models.' + b.id + '.rev').here.how, of_('models.' + b.id + '.rev').there.how, of_('models.' + b.id + '.rev').here.file], ['changed', 'changed', true])
-  assert.deepEqual([of_('models.' + d.id).here.how, of_('models.' + d.id).there.how], ['changed', 'removed'])
+  assert.deepEqual(now.asks.map((x) => x.field).sort(), ['model-version ' + b.id, 'model ' + d.id].sort())
+  assert.deepEqual([of_('model-version ' + b.id).here.how, of_('model-version ' + b.id).there.how, of_('model-version ' + b.id).here.file], ['changed', 'changed', true])
+  assert.deepEqual([of_('model ' + d.id).here.how, of_('model ' + d.id).there.how], ['changed', 'removed'])
   assert.deepEqual(kinds(now.changes), [`name ${b.id} changed`], 'which file stays is asked, that it has another name is not')
 }))
 
@@ -412,7 +412,7 @@ test('again: a model that was kept back is known from the time before, and one t
   assert.deepEqual([kinds(it.changes), it.asks], [[`model ${a.id} changed`], []])
   // Without the memory of it, nobody knows which is newer.
   const asked = await compare(s, p.project, list, sinceOf(less))
-  assert.deepEqual([asked.changes, asked.asks.map((x) => [x.field, x.here.how, x.there.how])], [[], [['models.' + a.id + '.rev', 'changed', 'changed']]])
+  assert.deepEqual([asked.changes, asked.asks.map((x) => [x.field, x.here.how, x.there.how])], [[], [['model-version ' + a.id, 'changed', 'changed']]])
   await assert.rejects(p.add(sinceOf(less), {}, list), code('DELIVERY_ASKS'))
   await p.add(next, {}, list)
   assert.equal((await p.now()).modelHashes[a.id], hash(sharper.bytes))
@@ -442,9 +442,9 @@ test('again: what was taken back online stays so, and the page says what stays',
 test('again: the first time, what the other side took out is a question', () => on(async (s) => {
   const p = await came(s, [], (d) => ({ ...d, removed: ['ogre'] })), list = await p.again([], (d) => ({ ...d, removed: ['ogre', 'wolf', 'bear'] }), { since: undefined })
   const it = await compare(s, p.project, list, undefined)
-  assert.deepEqual(it.asks.map((a) => [a.field, a.here.how]), [['removed.wolf', 'removed'], ['removed.bear', 'removed']])
-  const said = (wolf: 'here' | 'there', bear: 'here' | 'there') => ({ 'removed.wolf': { keep: wolf, of: it.asks[0].of }, 'removed.bear': { keep: bear, of: it.asks[1].of } })
-  await assert.rejects(p.add(undefined, { 'removed.wolf': { keep: 'here', of: it.asks[0].of } }, list), code('DELIVERY_ASKS'))
+  assert.deepEqual(it.asks.map((a) => [a.field, a.here.how]), [['removed wolf', 'removed'], ['removed bear', 'removed']])
+  const said = (wolf: 'here' | 'there', bear: 'here' | 'there') => ({ 'removed wolf': { keep: wolf, of: it.asks[0].of }, 'removed bear': { keep: bear, of: it.asks[1].of } })
+  await assert.rejects(p.add(undefined, { 'removed wolf': { keep: 'here', of: it.asks[0].of } }, list), code('DELIVERY_ASKS'))
   await p.add(undefined, said('here', 'there'), list)
   assert.deepEqual((await p.now()).state.removed.sort(), ['ogre', 'wolf'])
 }))
@@ -453,7 +453,78 @@ test('again: an empty part is none, and a choice between two entries shows where
   const p = await came(s, [], (d) => ({ ...d, extensions: placed({ aa: { effect: 'fire', item: 'tacet', scale: 1 } }) }))
   await p.save((d) => { d.extensions['vfx.placed'].data = JSON.stringify({ aa: { effect: 'fire', item: 'tacet', scale: 1.5 } }); d.extensions['some.tool'] = { version: 1, data: '' } })
   const list = await p.again([], (d) => ({ ...d, extensions: { ...placed({ aa: { effect: 'fire', item: 'tacet', scale: 2 } }), 'other.tool': { version: 1, data: '' } } })), it = await compare(s, p.project, list, p.since)
-  assert.deepEqual([it.changes, it.stays, it.asks.map((a) => [a.field, a.here.detail, a.there.detail])], [[], [], [['extensions.vfx.placed.aa', 'scale 2', 'scale 1.5']]])
+  assert.deepEqual([it.changes, it.stays, it.asks.map((a) => [a.field, a.here.detail, a.there.detail])], [[], [], [['entry vfx.placed aa', 'scale 2', 'scale 1.5']]])
+}))
+
+test('again: no two questions have one name, and no part has a name that means something else', () => on(async (s) => {
+  const ext = (entry: string, part: string) => ({ ...placed({ a: { effect: 'fire', item: 'tacet', by: entry } }), 'vfx.placed.a': { version: 1, data: { v: part } } }), tool = { constructor: { version: 1, data: { x: 1 } } }
+  const p = await came(s, [], (d) => ({ ...d, extensions: { ...ext('base', 'base'), ...tool } }))
+  await p.save((d) => { Object.assign(d.extensions, ext('online', 'online')); delete d.extensions.constructor })
+  const list = await p.again([], (d) => ({ ...d, extensions: { ...ext('home', 'home'), ...tool } })), it = await compare(s, p.project, list, p.since)
+  assert.deepEqual([it.asks.map((a) => a.field), kinds(it.stays)], [['entry vfx.placed a', 'part vfx.placed.a'], ['part constructor removed']])
+  await p.add(p.since, { 'entry vfx.placed a': { keep: 'there', of: it.asks[0].of }, 'part vfx.placed.a': { keep: 'here', of: it.asks[1].of } }, list)
+  const { extensions } = (await p.now()).state
+  assert.deepEqual([JSON.parse(extensions['vfx.placed'].data).a.by, extensions['vfx.placed.a'].data], ['online', { v: 'home' }])
+  // The same name for a part that is new, and back.
+  const q = await came(s, []), added = await q.add(q.since, {}, await q.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...tool } })))
+  assert.deepEqual((await q.undo(added)).left, [])
+  assert.deepEqual(Object.keys((await q.now()).state.extensions).filter((k) => k === 'constructor'), [])
+}))
+
+test('again: a part of another version is one value, and what cannot be joined ends the delivery', () => on(async (s) => {
+  const v2 = (n: number) => ({ 'vfx.placed': { version: 2, data: JSON.stringify({ a: n }) } }), p = await came(s, [], (d) => ({ ...d, extensions: v2(1) }))
+  await p.save((d) => { Object.assign(d.extensions, v2(2)) })
+  assert.deepEqual((await compare(s, p.project, await p.again([], (d) => ({ ...d, extensions: v2(3) })), p.since)).asks.map((a) => a.field), ['part vfx.placed'])
+  const deep = await p.again([], (d) => ({ ...d, extensions: { 'vfx.effects': { version: 1, data: `{"a":${'['.repeat(20_000)}${']'.repeat(20_000)}}` } } })), says = console.error
+  console.error = () => {}
+  try {
+    await assert.rejects(compare(s, p.project, deep, p.since), code('DELIVERY_NEWER'))
+  } finally {
+    console.error = says
+  }
+  // The list of what was done goes on when a part cannot be read entry by entry any more.
+  const q = await came(s, []), one = await q.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...placed({ a: { effect: 'fire', item: 'tacet' } }) } })), first = await q.add(q.since, {}, one), last = sinceOf(one, q.since)
+  await q.add(last, {}, await q.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...v2(1) } }), { since: last.document }))
+  const did = (await agentWork(s, await register(s, q.project), q.project, { action: 'agents' }, undefined, 'user')) as any
+  assert.deepEqual(did.changes.map((c: any) => [c.revision, c.undo]), [[first + 1, true], [first, false]])
+  await assert.rejects(q.undo(first), code('CHANGED_SINCE'))
+}))
+
+test('again: the page has to be looked at once more when what it was made from is gone', () => on(async (s) => {
+  const a = of('A'), p = await came(s, [a], (d) => ({ ...d, cues: { parry: 0.4, dash: 1 } }))
+  await p.save((d) => { d.extensions['cue-levels'].data = { parry: 0.4 } })
+  const list = await p.again([], (d) => ({ ...d, note: 'x', cues: { parry: 0.4, dash: 1 } }), { without: [a.id] }), { at, it } = await compareAt(s, p.project, list, p.since)
+  assert.deepEqual([kinds(it.changes), kinds(it.stays)], [['note note changed'], ['level dash removed']])
+  // A model is deleted for good after the yes: the project cannot be read as it was.
+  await p.save((d) => { d.models = [] })
+  await editor(s, await register(s, p.project), { action: 'purge', id: a.id }, p.project)
+  await assert.rejects(p.add(p.since, {}, list, { at }), code('DELIVERY_ASKS'))
+  // Nothing is known of the last time any more: what was taken out there would come back.
+  await s.files.remove(`projects/${p.project}/delivered/${p.since.document}.json`)
+  await assert.rejects(p.add(p.since, {}, list), code('DELIVERY_ASKS'))
+  assert.equal((await compare(s, p.project, list, p.since)).before, false)
+}))
+
+test('again: a part that is not written on the computer is an empty one', () => on(async (s) => {
+  const fire = { effect: 'fire', item: 'tacet' }, p = await came(s, [], (d) => ({ ...d, extensions: placed({ a: fire }) }))
+  await p.save((d) => { Object.assign(d.extensions, placed({ a: fire, online: fire })) })
+  const list = await p.again([], (d) => ({ ...d, extensions: {} })), it = await compare(s, p.project, list, p.since)
+  assert.deepEqual([it.asks, kinds(it.changes), kinds(it.stays)], [[], ['placed-effect a removed'], ['placed-effect online added']])
+  await p.add(p.since, {}, list)
+  assert.deepEqual(JSON.parse((await p.now()).state.extensions['vfx.placed'].data), { online: fire })
+}))
+
+test('again: what is written down is text that a database gives back', () => on(async (s) => {
+  const p = await came(s, []), list = await p.again([], (d) => ({ ...d, note: 'x'.repeat(198) + '😀 and more, a\0b', labels: { tacet: 'c\0d' }, extensions: { ...placed({ 'e\0f': 1 }), 'vfx.effects': { version: 1, data: { fire: { colors: ['\ud83d'] } } } } }))
+  assert.deepEqual(kinds((await compare(s, p.project, list, p.since)).changes).filter((k) => /placed/.test(k)), ['part vfx.placed added'])
+  const revision = await p.add(p.since, {}, list), did = (await agentWork(s, await register(s, p.project), p.project, { action: 'agents' }, undefined, 'user')) as any, { metadata } = await s.one("select metadata from asset_versions where project=? and rev=? and asset like '%studio%'", p.project, revision)
+  assert.ok(!/\\u0000|\\ud83d/i.test(metadata as string), metadata as string)
+  assert.deepEqual(did.changes[0].changes.map((c: any) => c.change).sort(), ['asset-name', 'effect', 'note', 'part', 'part'])
+  assert.deepEqual((await p.undo(revision)).left, [])
+  const no = (more: object) => assert.throws(() => readContents({ ...list, ...more }), (e: Error) => e.name === 'ZodError')
+  no({ name: 'x\ud83d' })
+  const a = of('A')
+  no({ ...packed([a]).list, into: { ...list.into!, without: [a.id] } })
 }))
 
 test('again: more than anybody reads is refused, and the most that may differ is quick', () => on(async (s) => {
