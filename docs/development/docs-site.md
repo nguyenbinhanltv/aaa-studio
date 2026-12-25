@@ -37,7 +37,11 @@ node tests/docs-site.mjs
 - **Words of the Studio** are written as the screen has them, in bold: **Training room**, **Phòng tập**. The Vietnamese ones are in `apps/studio/lang/vi.json`.
 - **Facts come from the code.** Try a command before you write it down. Numbers that change (clips, files) belong to a script or stay out.
 - **No model files and no private characters.** Pictures show HIYUKI only.
-- Colours are greys. Emphasis is weight and space.
+- Colours are greys. Emphasis is weight and space. The typeface is Geist and Geist Mono (SIL OFL 1.1, `LICENSES/geist.txt`), served from the site.
+
+## How it is served
+
+`tools/host-image.mjs` builds the site into the folder of the front page, so the public program (`apps/host/server.ts landing`) answers `/docs` and `k8s/ingress.yaml` sends it there, without the login. A page has one address, without a slash behind it. Text files are never kept by a cache, because Cloudflare would keep them too long. A deploy of the Studio is a deploy of the docs ([the hosted Studio](../operations/hosted.md)), and `node tools/host-check.mjs https://studio.example` looks at both.
 
 ## What the test looks at
 
