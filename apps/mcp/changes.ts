@@ -17,6 +17,8 @@ const Made = {
   changes: z.array(Change),
 }
 const made = z.strictObject(Made)
+/** The same for the tools after the first: the list of tools tells each form once (build.ts). */
+const Again = { ...Made, changes: Made.changes.meta({ sameAs: 'See set_sound_levels.' }) }, again = z.strictObject(Again)
 type Wanted = z.input<typeof changesInput>['changes']
 async function change(a: { project?: string; try: boolean }, changes: Wanted, by: string): Promise<z.input<typeof made>> {
   const id = await chosen(a.project)
@@ -58,7 +60,7 @@ export const CHANGING: Tool[] = [
     description: 'Gives a saved model another name in the project. The names of the items that come with the Studio, and of the workshop\'s characters, stay.' + ONLY,
     input: z.object({ model, name: CHANGES.name.shape.name, try: test, project }),
     example: { model: 'model:local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11', name: 'Practice sword' },
-    output: made,
+    output: again,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'name', model: idOf(a.model), name: a.name }], by),
   }),
@@ -68,7 +70,7 @@ export const CHANGING: Tool[] = [
     description: 'Adds to the one note of the project, or puts "text" in the place of a passage of it; read_settings shows the note as it is. To say something about an item or a clip, use add_note.' + ONLY,
     input: z.object({ text: CHANGES.note.shape.text, passage: CHANGES.note.shape.passage, try: test, project }),
     example: { text: 'The guard is wider now.' },
-    output: made,
+    output: again,
     changes: 'adds',
     run: (a, by) => change(a, [{ change: 'note', text: a.text, passage: a.passage }], by),
   }),
@@ -79,7 +81,7 @@ export const CHANGING: Tool[] = [
     input: preset(z.enum(['skill', 'shader']), z.union([SkillPreset, ShaderPreset])),
     example: SKILL.example,
     formFor: ({ kind }) => (kind === 'shader' ? SHADER : kind === 'skill' ? SKILL : undefined),
-    output: made,
+    output: again,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: `${a.kind}-preset`, name: a.name, value: a.value } as Wanted[number]], by),
   }),
@@ -102,7 +104,7 @@ export const CHANGING: Tool[] = [
       project,
     }),
     example: { effect: 'fireball', item: 'knight', clip: 'slash_01', frame: 20 },
-    output: z.strictObject({ ...Made, size: z.string().optional().describe('How large the effect is there, beside the item it stands on.'), open: z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).') }),
+    output: z.strictObject({ ...Again, size: z.string().optional().describe('How large the effect is there, beside the item it stands on.'), open: z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).') }),
     changes: 'sets',
     async run({ project: at, try: only, place, ...c }, by) {
       const anchor = place && ({ bone: 'socket', item: 'pos', move: 'clip' } as const)[place]
@@ -133,7 +135,7 @@ export const CHANGING: Tool[] = [
     description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
     input: z.object({ effect: CHANGES.effect.shape.effect, settings: SETTINGS.nullable().describe('What it has in this project; null: the effect as made.'), try: test, project }),
     example: { effect: 'eteru-haste-amber', settings: { colors: ['#66ccff', null, null] } },
-    output: made,
+    output: again,
     changes: 'sets',
     run: (a, by) => change(a, [{ change: 'effect', effect: a.effect, settings: a.settings }], by),
   }),
@@ -143,7 +145,7 @@ export const CHANGING: Tool[] = [
     description: 'Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project\'s inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess.' + ONLY,
     input: z.object({ file: CHANGES.model.shape.file, name: CHANGES.model.shape.name, author: CHANGES.model.shape.author, source: CHANGES.model.shape.source, licence: CHANGES.model.shape.licence, replace: model.optional().describe('A saved model that gets this file as its next version.'), try: test, project }),
     example: { file: 'triangle.glb', name: 'Triangle', author: 'not stated', source: 'not stated', licence: 'not stated' },
-    output: z.strictObject({ ...Made, open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).') }),
+    output: z.strictObject({ ...Again, open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).') }),
     changes: 'adds',
     async run({ file, name, author, source, licence, replace, ...a }, by) {
       const r = await change(a, [{ change: 'model', file, name, author, source, licence, replace: replace && idOf(replace) }], by)
@@ -156,7 +158,7 @@ export const CHANGING: Tool[] = [
     description: 'Undoes what one call of these tools changed, by its revision (project_history has them). Only what is still as that call left it is put back: what the user changed since stays, and is told as "left". A save of the user\'s cannot be undone this way.' + ONLY,
     input: z.object({ revision: z.number().int().positive().describe('The one the change answered with.'), try: test, project }),
     example: { revision: 9 },
-    output: z.strictObject({ ...Made, left: z.array(Change).optional().describe('Not put back, because it was changed again since.') }),
+    output: z.strictObject({ ...Again, left: z.array(Change).optional().describe('Not put back, because it was changed again since.').meta({ sameAs: 'Changes not put back, because they were changed again since.' }) }),
     changes: 'sets',
     async run(a, by) {
       const id = await chosen(a.project)
