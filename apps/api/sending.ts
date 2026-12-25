@@ -631,7 +631,8 @@ export class Sending {
     if (state === 'ended') return this.#end(r, { state, why: ENDED })
     if (state === 'open' || (state === 'listed' && ours && ours !== r.lists[0])) {
       this.#keep(r, { state: 'open', until })
-      return door.list(r.lists[0].list, this.#cut.signal)
+      const { list } = r.lists[0], last = r.into ? await this.#last(r.project, r.site, r.account.id, r.into) : undefined
+      return door.list(list, last?.document === list.into?.since ? last?.delivery : undefined, this.#cut.signal)
     }
     if (!ours) return this.#stop(r, state === 'listed' ? OTHER_LIST : OTHER_YES)
     if (state === 'listed') {

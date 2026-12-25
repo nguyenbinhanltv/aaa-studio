@@ -50,6 +50,8 @@ interface Row {
   until: string
   computer: string | null
   list: Contents | null
+  /** The delivery that the computer names as its last one. */
+  last?: string
   files: Set<string>
   made: number
   /** The project there that it goes into. */
@@ -101,7 +103,7 @@ class Site {
     if (c.what === 'list') {
       const list = readContents(JSON.parse(Buffer.concat(parts).toString()))
       if (d.state === 'agreed' && fingerprint(list) !== fingerprint(d.list)) return no(409, 'DELIVERY_AGREED')
-      if (d.state !== 'agreed') Object.assign(d, { list, state: 'listed' })
+      if (d.state !== 'agreed') Object.assign(d, { list, state: 'listed', last: req.headers['studio-last'] })
     }
     if (file) {
       if (d.state !== 'agreed' && !(d.into && d.state === 'listed' && file === d.list!.document.hash)) return no(409, 'DELIVERY_WAITS')
@@ -684,6 +686,7 @@ test('again: into the project it became, with the document before the yes, and b
     const { row, now } = await send({ into: 'local-there' })
     assert.deepEqual([now.state, now.into, now.link], ['listed', 'local-there', `${site.at}/arriving/${row.id}`])
     assert.deepEqual(row.list!.into, { project: 'local-there', from: p, since: first.row.list!.document.hash, without: [] })
+    assert.deepEqual([first.row.last, row.last], [undefined, first.row.id])
     await until('the document is there before the yes', () => row.files.has(row.list!.document.hash))
     assert.deepEqual([row.files.size, row.state], [1, 'listed'], 'and nothing else is')
     site.asks = true
@@ -706,7 +709,7 @@ test('again: into the project it became, with the document before the yes, and b
     assert.deepEqual([kept.project, 'changed' in kept], ['local-there', false])
     // Into another project there: what went to the first one is no beginning for it.
     const other = await send({ into: 'local-other' })
-    assert.equal(other.row.list!.into!.since, undefined)
+    assert.deepEqual([other.row.list!.into!.since, other.row.last], [undefined, undefined])
     other.row.state = 'ended'
     await is('ended')
   }))

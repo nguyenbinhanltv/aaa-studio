@@ -60,6 +60,8 @@ const HOPELESS: (Code | undefined)[] = ['DELIVERY_NEWER', 'DELIVERY_MISMATCH', '
 /** The word of the computer that sends, from the first address until the person is signed in: ten minutes. */
 const WORD = /^[\w-]{43}$/
 const KEPT = new RegExp(`(?:^|; )__Host-studio\\.computer=(${ID})\\.([\\w-]{43})(?:;|$)`)
+/** The delivery that the computer that sends had before. */
+const LAST = new RegExp(`^${ID}$`)
 /** The Studio on their own computer that gets a project: its port there, and the link it gave them. */
 const HOME = /^([1-9]\d{3,4})\.([\w-]{22})$/
 const LED = new RegExp(`(?:^|; )__Host-studio\\.back=(${ID})\\.([\\w.-]{27,28})(?:;|$)`)
@@ -93,7 +95,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
   const left = async (d: Delivery): Promise<string[]> => d.one ? [] : (await rules()).missing(home(d.account).store, d.project, d.list!)
   /** The document of one that comes again is here, so that it can be compared. */
   const readable = async (d: Delivery) => d.joins && !d.one && d.state === 'listed' && !(await left(d)).includes(d.list!.document.hash)
-  const since = (d: Delivery) => deliveries.since(d.account, d.project, d.list!.into?.since)
+  const since = (d: Delivery) => deliveries.since(d.account, d.project, d.list!.into?.since, d.last)
   let turns: import('../api/db.ts').Turns | undefined
   /** One at a time: of an account, or of all (''), where the largest documents are in memory, three of them at once. */
   async function inTurn<T>(name: string, work: () => Promise<T>) {
@@ -208,7 +210,8 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     const it = readContents(JSON.parse(said))
     meant(it, d.joins ? d.project : undefined)
     if (d.state === 'open' || d.state === 'listed') await roomFor(d, person, it)
-    await deliveries.list(d.id, it)
+    const last = req.headers['studio-last']
+    await deliveries.list(d.id, it, typeof last === 'string' && LAST.test(last) ? last : undefined)
     const was = d.joins && d.list?.document.hash
     if (was && was !== it.document.hash) await deliveries.drop(d.account, d.project, was, home(d.account).store.files)
   }

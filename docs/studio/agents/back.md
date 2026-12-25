@@ -27,9 +27,9 @@ Two tools do it, the same names as for [the way there](online.md), each on the o
 |---|---|
 | `none` | Nothing comes |
 | `asked` | It waits for the user's yes on the site: give them `link` |
-| `coming` | Files come, while your program is open and the computer is awake; else it goes on with the next use of the Studio |
+| `coming` | Files come, while your program is open and the computer is awake; else it goes on with the next use of the Studio. `why` says when it waits, for example for a request of the workshop that runs on one of the characters |
 | `compare` | All files are here and nothing is changed. It waits for the user's yes on this computer's page |
-| `stopped` | `why` says what is in the way. When it is settled, call again without a ticket |
+| `stopped` | `why` says what is in the way. When it is settled, call again without a ticket. After a stop in the middle some characters or notes are the new ones already: calling again brings the rest |
 | `done` | It is here. With `same`: there was nothing new |
 | `ended` | `why` says how. Ask before you begin again |
 

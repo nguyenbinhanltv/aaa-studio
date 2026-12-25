@@ -26,8 +26,8 @@ import { takeModel } from '../uploads.ts'
 import { register } from '../catalog.ts'
 
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
-const [studio, { shelfOf }, characters, early, sample] = await Promise.all(
-  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'tests/lib/avatar-sample.mjs'].map(load),
+const [studio, { shelfOf }, characters, early, sample, { readProject }, { requestStore }] = await Promise.all(
+  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'tests/lib/avatar-sample.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/requests/store.mjs'].map(load),
 )
 const AN = { id: 'an', name: 'An', email: 'a…@example.com' }, BINH = { id: 'binh', name: 'Bình', email: 'b…@example.com' }
 const BROWSER = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', 'sec-fetch-site': 'cross-site' }
@@ -129,7 +129,12 @@ async function computer(site: Site) {
   const at = () => 'http://127.0.0.1:' + (http.address() as AddressInfo).port, port = () => (http.address() as AddressInfo).port
   let fetching = new Fetching(s, { port, clock: CLOCK })
   const sending = new Sending(s, { port })
-  http = await start(s, [draft], 0, sending, fetching)
+  // The one of now, also after a new start.
+  const current = new Proxy({} as Fetching, {
+    get: (_, name) => { const v = (fetching as any)[name]; return typeof v === 'function' ? v.bind(fetching) : v },
+    set: (_, name, v) => Reflect.set(fetching, name, v),
+  })
+  http = await start(s, [draft], 0, sending, current)
   closing.push(() => Promise.all([fetching.close(), sending.close(), new Promise((r) => (http.closeAllConnections(), http.close(r)))]))
   const read = () => fetching.read()
   const api = async (body?: unknown) => {
@@ -162,8 +167,9 @@ async function computer(site: Site) {
       return link
     },
     async again() {
+      const { made } = fetching
       await fetching.close()
-      fetching = new Fetching(s, { port, clock: CLOCK })
+      fetching = Object.assign(new Fetching(s, { port, clock: CLOCK }), { made })
       fetching.resume()
       closing.push(() => fetching.close())
       return fetching
@@ -415,4 +421,153 @@ test('the page says whose project it is; and what is going into the store is not
   await until(() => ['done', 'ended'].includes(pc.read().state), () => JSON.stringify(pc.read()))
   const brought = (await pc.s.all("select 1 from audit_events where event='brought'")).length
   assert.deepEqual([pc.read().state, brought, d.state], brought ? ['done', 1, 'done'] : ['ended', 0, 'ended'])
+})
+
+/** A project with characters that came here before, and is another online since: its note, and the characters' names. */
+async function apart(...names: string[]) {
+  const site = await new Site().open(), { id } = await insertProject(site.s, { name: 'Rừng' }), there = shelfOf(studio.avatarRoot(id, site.s.root))
+  await save(site.s, id, { note: 'Sáng' })
+  const ids: string[] = []
+  for (const name of names) ids.push(await characters.createCharacter(there, { name }))
+  ids.sort() // the order in which they are put in place
+  for (const [i, c] of ids.entries()) {
+    await early.updateCharacter(there.character(c), sample.models)
+    await early.updateCharacter(there.character(c), (p: any) => void (p.name = names[i]))
+  }
+  const pc = await computer(site), first = site.ticket(id)
+  await pc.api({ ticket: first.ticket })
+  await pc.through(first.d)
+  await pc.is('done')
+  const project = pc.read().project!, here = shelfOf(studio.avatarRoot(project, pc.s.root))
+  await editor(pc.s, await register(pc.s, project), { action: 'agents', may: 'edit' }, project)
+  await save(site.s, id, { note: 'Tối' })
+  for (const [i, c] of ids.entries()) await early.updateCharacter(there.character(c), (p: any) => void (p.name = names[i] + ' trên mạng'))
+  const { d, ticket } = site.ticket(id)
+  await pc.api({ ticket })
+  const link = await pc.through(d)
+  await pc.is('compare')
+  return {
+    site, pc, project, here, there, ids, d, link,
+    yes: async (more: Record<string, string> = {}) => pc.visit(link, { form: { do: 'yes', seen: seen((await pc.visit(link)).text), ...more } }),
+    /** Every name on the shelf here, and the project's note. */
+    has: async () => [(await now(pc.s, project)).state.note, ...(await Promise.all((await here.ids()).map((c: string) => nameOf(here, c)))).sort()],
+  }
+}
+/** In place of a function of every character's folder, until the test is over. */
+function instead(shelf: any, name: string, of: (was: (...a: any[]) => Promise<any>) => (this: any, ...a: any[]) => Promise<any>) {
+  const folder = Object.getPrototypeOf(shelf.character('c_00000000')), was = folder[name]
+  folder[name] = of(was)
+  const back = () => void (folder[name] = was)
+  closing.push(back)
+  return back
+}
+
+test('a character that an agent works on here is not written over: it waits until the request is over', async () => {
+  const { pc, here, ids: [lan], yes, has } = await apart('Lan'), requests = requestStore(here)
+  const { id } = await requests.create({ characterId: lan, kind: 'free', input: { text: 'x', request: 'x', instruction: 'x' }, project: (await readProject(here.character(lan))).project, name: 'Lan' })
+  await requests.begin(id)
+  await yes()
+  await until(() => pc.read().why?.startsWith('An agent works on this character'), () => JSON.stringify(pc.read()))
+  assert.deepEqual([pc.read().state, await has()], ['coming', ['Sáng', 'Lan']])
+  await requests.cancel(id)
+  await pc.is('done')
+  assert.deepEqual(await has(), ['Tối', 'Lan trên mạng'])
+})
+
+test('what the workshop saves while it is put in place stays, and they are asked', async () => {
+  const { pc, here, ids: [a, b], link, yes, has } = await apart('Lan', 'Mai')
+  let saved = false
+  const back = instead(here, 'held', (was) => async function (this: any, work) {
+    if (!saved && this.id === a) {
+      saved = true
+      await characters.renameCharacter(here, b, 'Mai vừa lưu')
+    }
+    return was.call(this, work)
+  })
+  await yes()
+  await until(() => saved && pc.read().state !== 'coming', () => JSON.stringify(pc.read()))
+  back()
+  assert.deepEqual([pc.read().state, await has()], ['compare', ['Sáng', 'Lan trên mạng', 'Mai vừa lưu']])
+  assert.match(words((await pc.visit(link)).text), /bị dừng giữa chừng.*Mai/)
+  await yes({ q0: 'here' })
+  await pc.is('done')
+  const day = new Date().toISOString().slice(0, 10)
+  assert.deepEqual(await has(), ['Tối', 'Lan trên mạng', 'Mai trên mạng', `Mai vừa lưu (${day})`])
+})
+
+test('a full disk changes nothing; a try that breaks in the middle is said to be one, and goes on without another question', async () => {
+  const { pc, here, ids: [a, b], link, yes, has } = await apart('Lan', 'Mai')
+  await early.updateCharacter(here.character(a), (p: any) => void (p.name = 'Lan ở nhà'))
+  const full = instead(here, 'take', () => async () => { throw Object.assign(Error('no space'), { code: 'ENOSPC' }) })
+  const sealed = instead(here, 'keepState', (was) => async function (this: any, which, bytes) {
+    if (this.id.startsWith('.new-') && bytes.includes('Mai')) throw Object.assign(Error('no space'), { code: 'ENOSPC' })
+    return was.call(this, which, bytes)
+  })
+  await yes({ q0: 'here' })
+  await pc.is('stopped')
+  assert.deepEqual([await has(), readdirSync(here.dir).filter((f) => f.startsWith('.new-'))], [['Sáng', 'Lan ở nhà', 'Mai'], []])
+  sealed()
+  full()
+  const broken = instead(here, 'keepState', (was) => async function (this: any, which, bytes) {
+    if (this.id === b) throw Error('the disk is gone')
+    return was.call(this, which, bytes)
+  })
+  await pc.api({})
+  await until(() => pc.read().why?.includes('in the middle'), () => JSON.stringify(pc.read()))
+  const day = new Date().toISOString().slice(0, 10), half = ['Sáng', 'Lan trên mạng', `Lan ở nhà (${day})`, 'Mai']
+  assert.deepEqual([pc.read().state, await has()], ['stopped', half])
+  broken()
+  await pc.again() // also after a new start
+  await pc.api({})
+  await pc.is('done')
+  assert.deepEqual(await has(), ['Tối', 'Lan trên mạng', `Lan ở nhà (${day})`, 'Mai trên mạng'])
+  assert.match(words((await pc.visit(link)).text), /Các thay đổi đã vào dự án/)
+})
+
+test('a stop after a try that broke in the middle does not say that nothing was changed', async () => {
+  const { pc, here, ids: [, b], link, yes } = await apart('Lan', 'Mai')
+  const back = instead(here, 'keepState', (was) => async function (this: any, which, bytes) {
+    if (this.id === b) throw Error('the disk is gone')
+    return was.call(this, which, bytes)
+  })
+  await yes()
+  await pc.is('stopped')
+  back()
+  await pc.visit(link, { form: { do: 'stop' } })
+  assert.deepEqual([pc.read().state, pc.read().why], ['ended', 'You stopped it. Some characters or notes of it were put in already, and stay.'])
+})
+
+test('it is in the project: neither a new start before that was written down nor a silent site makes it another', async () => {
+  const { site, pc, d, link, yes, has } = await apart('Lan'), file = join(pc.s.root, 'sessions', 'fetching.json')
+  site.wrong = (what) => (what === 'finish' ? 'cut' : undefined)
+  await yes()
+  await until(() => JSON.parse(readFileSync(file, 'utf8')).state === 'placed', 'not placed')
+  await (await pc.again()).close()
+  const it = JSON.parse(readFileSync(file, 'utf8'))
+  // As it was a moment earlier; and a No comes before the loop has looked.
+  writeFileSync(file, JSON.stringify({ ...it, state: 'coming', yes: { ...it.yes, before: !it.yes.before } }))
+  await pc.again()
+  await pc.visit(link, { form: { do: 'stop' } })
+  await until(() => JSON.parse(readFileSync(file, 'utf8')).state === 'placed', () => JSON.stringify(pc.read()))
+  assert.deepEqual([await has(), d.state], [['Tối', 'Lan trên mạng'], 'agreed'])
+  await (await pc.again()).close()
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), until: new Date(Date.now() - 2 * 3600_000).toISOString() }))
+  await pc.again()
+  await pc.is('done')
+  assert.deepEqual((await pc.s.all("select 1 from audit_events where event='brought' and subject=?", d.id)).length, 1)
+})
+
+test('a model that they refused does not stay on the disk', async () => {
+  const site = await new Site().open(), { id } = await insertProject(site.s, { name: 'Rừng' }), big = glb('Lớn', 3_000_000)
+  await save(site.s, id, { note: 'Sáng' }, ['Lớn', big])
+  const pc = await computer(site), { d, ticket } = site.ticket(id), at = objectOf(pc.draft, hash(big))
+  await save(pc.s, pc.draft, { note: 'Của tôi' }, ['Nhỏ', glb('Nhỏ')])
+  await editor(pc.s, await register(pc.s, pc.draft), { action: 'agents', may: 'edit' }, pc.draft)
+  await pc.api({ ticket, into: pc.draft })
+  const link = await pc.through(d)
+  await pc.is('compare')
+  assert.ok(await pc.s.files.has(at))
+  await pc.visit(link, { form: { do: 'stop' } })
+  await pc.is('ended')
+  assert.deepEqual([await pc.s.files.has(at), await pc.s.files.has(objectOf(pc.draft, hash(glb('Nhỏ'))))], [false, true])
 })

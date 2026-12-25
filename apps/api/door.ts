@@ -58,6 +58,7 @@ interface Sent {
   type: string
   bytes: number
   parts: AsyncIterable<Buffer> | Iterable<Buffer>
+  headers?: Record<string, string>
   sent?(bytes: number): void
 }
 /** Small, so that on a slow line too something moves within the limit. */
@@ -78,9 +79,10 @@ export class Door {
     this.#limits = { quiet: 60_000, answer: 5 * 60_000, ...limits }
   }
   how = (signal?: AbortSignal) => this.#ask('', undefined, signal)
-  list(list: Contents, signal?: AbortSignal) {
+  /** `last`: the delivery after which both sides had the same. A site that is older does not look at it. */
+  list(list: Contents, last?: string, signal?: AbortSignal) {
     const body = Buffer.from(JSON.stringify(list))
-    return this.#ask('', { type: 'application/json', bytes: body.length, parts: [body] }, signal)
+    return this.#ask('', { type: 'application/json', bytes: body.length, parts: [body], ...(last && { headers: { 'Studio-Last': last } }) }, signal)
   }
   file = (hash: string, bytes: number, parts: AsyncIterable<Buffer>, { sent, signal }: { sent(bytes: number): void; signal: AbortSignal }) =>
     this.#ask('/files/' + hash, { type: 'application/octet-stream', bytes, parts, sent }, signal)
@@ -134,7 +136,7 @@ export class Door {
     const to = this.#at + path
     const req = (to.startsWith('https:') ? https : http)(to, {
       method: body ? 'POST' : 'GET', agent: false, signal,
-      headers: { ...this.#headers(), ...(body && { 'Content-Type': body.type, 'Content-Length': body.bytes }) },
+      headers: { ...this.#headers(), ...(body && { 'Content-Type': body.type, 'Content-Length': body.bytes, ...body.headers }) },
     })
     let timer: NodeJS.Timeout | undefined
     const within = (limit: number) => {

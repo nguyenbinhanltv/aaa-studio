@@ -50,6 +50,8 @@ export interface Delivery {
   back: boolean
   /** The SHA-256 of the link at the computer that gets it (meet). */
   link: string | null
+  /** The delivery that the computer names as its last one with this project. */
+  last: string | null
   /** What the program asked for, of one that goes back and waits for the yes. */
   picks: { notes: boolean } | null
   /** The fingerprint of the list, which the person's yes names. */
@@ -90,7 +92,7 @@ const LONGER = "least(now()+interval '1 hour',made_at+interval '1 day')"
 /** One that was stopped still tells its ticket so for an hour; then the night may take it away. */
 const STOPPED = "least(until,now()+interval '1 hour')"
 const ROWS = `select d.id,d.account,d.program,c.client_id client,d.project,d.joins,d.name,case when d.state in ${LIVE} and (d.until<=now() or d.consent is null) then 'ended' else d.state end state,
-    d.back,d.link,d.list->'picks' picks,
+    d.back,d.link,d.last,d.list->'picks' picks,
     case when d.list->'one' is null and d.list->'picks' is null then d.list end list,d.list->'one' one,d.list_hash listed,d.computer,d.answers,d.revision::float8 revision,d.made_at made,d.until
   from people.deliveries d left join people.consents k on k.id=d.consent left join people.clients c on c.client_id=k.client_id`
 
@@ -136,12 +138,12 @@ export class Deliveries {
     return (await this.#rows<Delivery & Pick<Program, 'edits' | 'projects'>>(ROWS.replace('select ', 'select k.edits,k.projects,') + ' where d.id=$1 and d.hash=$2 and k.id is not null and d.until>now()', id, sha(ticket)))[0]
   }
   /** The list of what comes; another one takes its place until the person has said yes. */
-  async list(id: string, list: Contents) {
+  async list(id: string, list: Contents, last?: string) {
     const listed = fingerprint(list)
     // One the person has to look at again keeps the day they were given for that; their answers were to what the other list had.
     const [row] = await this.#rows(
-      `update people.deliveries set list=$2,list_hash=$3,state='listed',until=case when answers is null then ${LONGER} else until end,
-         answers=case when answers is null or list_hash=$3 then answers else '{"again":true}' end where id=$1 and state in ('open','listed') and until>now() returning id`, id, JSON.stringify(list), listed)
+      `update people.deliveries set list=$2,list_hash=$3,last=$4,state='listed',until=case when answers is null then ${LONGER} else until end,
+         answers=case when answers is null or list_hash=$3 then answers else '{"again":true}' end where id=$1 and state in ('open','listed') and until>now() returning id`, id, JSON.stringify(list), listed, last ?? null)
     if (row) return
     const [now] = await this.#rows(ROWS + ' where d.id=$1', id)
     ensure(now && now.state !== 'ended', 'DELIVERY_OVER')
@@ -187,11 +189,16 @@ export class Deliveries {
   }
   /** There is something new to look at: once more they have a day. What they answered still counts, for the values it was given to. */
   ask = (id: string) => this.#rows(`update people.deliveries set state='listed',answers=(coalesce(answers::jsonb,'{}')||'{"again":true}')::json,until=now()+interval '1 day' where id=$1 and state='agreed' and until>now()`, id)
-  /** What came into the project from the computer that names this document as its last one, if that is so. */
-  async since(account: string, project: string, document: string | undefined): Promise<Since | undefined> {
-    const [row] = document ? await this.#rows<{ models: Since['models'] | null; list: Contents | null }>("select models,list from people.deliveries where account=$1 and project=$2 and document=$3 and state='done' order by done_at desc limit 1", account, project, document) : []
+  /** What this project and the one on the computer had in common after the delivery that it names as its `last` one, with this
+   *  document. An older Studio does not name it. Then the newest one with the document counts; but once one of them went to
+   *  some computer, nobody knows which of them this one had: what differs between them is not known, and is asked about. */
+  async since(account: string, project: string, document: string | undefined, last?: string | null): Promise<Since | undefined> {
+    if (!document) return
+    const rows = await this.#rows<{ id: string; back: boolean; models: Since['models'] | null; list: Contents | null }>("select id,back,models,list from people.deliveries where account=$1 and project=$2 and document=$3 and state='done' order by (id::text=$4) desc nulls last,done_at desc limit 20", account, project, document, last ?? '')
     // The first ones wrote down only their list, which is kept for a month.
-    return row?.models ? { document: document!, models: row.models } : row?.list ? sinceOf(row.list) : undefined
+    const [first, ...others] = rows.map((r) => (r.models ? { document, models: r.models } : r.list ? sinceOf(r.list) : undefined))
+    if (!first || rows[0].id === last || !rows.some((r) => r.back)) return first
+    return { document, models: Object.fromEntries(Object.entries(first.models).filter(([id, m]) => others.every((o) => !o || o.models[id]?.print === m.print))) }
   }
   stop = (account: string, id: string) => this.#rows(`update people.deliveries set state='ended',list=null,until=${STOPPED} where account=$1 and id=$2 and state in ${LIVE}`, account, id)
   /** For the file of everything an account has. */

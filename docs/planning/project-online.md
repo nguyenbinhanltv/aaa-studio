@@ -275,9 +275,11 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - **Which project:** the one it was sent from or brought to before, by the project's log, or the one the user names. Else a new one. Studio Demo goes into Studio Demo.
 - **What both know of the last time serves both directions.** Each side keeps the document of the last delivery, whichever way it went, and writes the same entry. So after a way back the next `send_project` compares with what came back.
 - **What was agreed to is what comes.** Models and files of characters stand under their SHA-256 and do not change. The document is made from its revision, and the small rest (`project.json` of characters, pictures, notes) is put aside with the yes until the delivery is over.
-- **Characters here are folders,** which no transaction covers. A new one is filled beside the others and then appears whole; of one that is there `project.json` is written last, and the state before stays, as with every save of the workshop. They are written in the last round of the transaction only (`keeping`, `counts`).
+- **Characters here are folders,** which no transaction covers. All of them are made ready beside the others first, so a full disk changes nothing. Then each is put in its place under its own lock, if it is still the one that the user's yes was about; of one that is there `project.json` is written last, and the state before stays, as with every save of the workshop. What stood there is written down before the first one. After a break the next try leaves those that are done and goes on with the rest, and the user is told that it stopped in the middle. This is the last round of the transaction only (`keeping`, `counts`).
+- **A character with a running request of the workshop is not written over,** because the request would put its own old state back when it is stopped. It waits until the request is over, and goes on by itself.
+- **The computer names the last delivery, not only its document** (header `Studio-Last`). Characters are not in the document, so two deliveries can have the same one: a second computer that brings the project would else change what the first one is compared with, and older work would take the place of newer work without a question. When it names none, because it is an older Studio, only what is the same in all of them counts as known.
 - **The account is not remembered** by a way back. That stays with the first sending, where the person's yes on the site names the computer.
-- **Database:** migration `013`, the direction of a delivery and the link it goes to.
+- **Database:** migration `013`: the direction of a delivery, the link it goes to, and the delivery before it.
 
 ## Left out
 

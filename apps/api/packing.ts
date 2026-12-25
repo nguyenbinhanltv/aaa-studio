@@ -162,6 +162,7 @@ export async function pack(s: Store, project: string, { revision, without = [], 
 /** What a project had in common with one online after the last delivery, whichever way that went (sending.ts and fetching.ts write it into the project's log). */
 export interface Common {
   at: number
+  delivery: string
   event: 'sent' | 'brought'
   site: string
   account: string
@@ -175,8 +176,8 @@ export interface Common {
   beside?: string
 }
 export async function lastOf(s: Store, project: string, site: string, account: string | undefined, there?: string): Promise<Common | undefined> {
-  for (const { created, event, detail } of await s.all("select created,event,detail from audit_events where project=? and event in ('sent','brought') order by seq desc limit 200", project)) {
+  for (const { created, event, subject, detail } of await s.all("select created,event,subject,detail from audit_events where project=? and event in ('sent','brought') order by seq desc limit 200", project)) {
     const it = JSON.parse(detail as string)
-    if (it.site === site && it.account === account && (!there || it.there.project === there)) return { ...it, at: Number(created), event }
+    if (it.site === site && it.account === account && (!there || it.there.project === there)) return { ...it, at: Number(created), event, delivery: subject }
   }
 }

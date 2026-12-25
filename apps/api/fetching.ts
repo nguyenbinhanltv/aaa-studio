@@ -17,7 +17,8 @@ import { dirname, join } from 'node:path'
 import { mayEdit } from './changes.ts'
 import { freeName } from './changing.ts'
 import { port } from './client.ts'
-import { going } from './characters.ts'
+import { forget } from './catalog.ts'
+import { going, type Touched } from './characters.ts'
 import { type Answers, arrivingOf, bytesOf, compare, type Compared, type Contents, type Ends, filesOf, meant, missing, putInPlace, putInto, readContents, type Since, sinceOf, takeListed, takeOwn, type Yes } from './delivery.ts'
 import { ensure, Fault, fingerprint, hash, nameOf, Turns } from './db.ts'
 import { Door, DoorSays } from './door.ts'
@@ -34,7 +35,10 @@ import type { Fetches } from './routes/store.ts'
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 /** In milliseconds. A test makes them short. */
 const CLOCK = { begin: 20 * SECOND, watch: 5 * SECOND, pause: 2 * SECOND, longest: MINUTE, quiet: MINUTE, answer: 5 * MINUTE, least: SECOND }
-const NOT_HERE = 'You said no or stopped it, a new one took its place, or its time was over. Nothing was changed on this computer.'
+const NOT_HERE = 'You said no or stopped it, a new one took its place, or its time was over.'
+/** Characters and notes are files here, so a try that ends in the middle leaves some of them as they came (characters.ts, Touched). */
+const changed = (r: Live) => (r.touched ? 'Some characters or notes of it were put in already, and stay.' : 'Nothing was changed on this computer.')
+const IN_PARTS = 'It stopped in the middle: some characters or notes are the new ones already, the rest is not.'
 /** So many documents of earlier deliveries stay beside a project. */
 const LAST = 4
 /** What the disk keeps free beside what comes (db.ts, ensureRoom). */
@@ -68,6 +72,8 @@ export interface Live {
   again?: true
   /** Nothing in the project had to be another. */
   same?: true
+  /** It began to put characters and notes in their place: what stood there before. */
+  touched?: Touched
   why?: string
 }
 interface Over {
@@ -89,6 +95,7 @@ export interface Shown {
   list?: Contents
   compared?: Compared & { seen: string }
   again?: boolean
+  begun?: boolean
   same?: boolean
   left?: number
   why?: string
@@ -220,11 +227,13 @@ export class Fetching {
         // From here on it does not go into the store; what is in the middle of that comes to its end first, and then it is done.
         this.#stopping = r
         await this.#placing?.catch(() => {})
-        if (this.#now === r && (r.state as Live['state']) !== 'placed') {
+        const here = await this.#here(r)
+        if (this.#now === r && (r.state as Live['state']) !== 'placed' && !here) {
           await new Door(r.site, r.delivery, r.ticket, this.#clock, r.word).stop(AbortSignal.timeout(this.#clock.begin)).catch(() => {}) // else it ends there by itself
-          await this.#end(r, 'ended', 'You stopped it. Nothing was changed on this computer.')
+          await this.#end(r, 'ended', 'You stopped it. ' + changed(r))
         }
         this.#stopping = undefined
+        if (here) this.#wake()
         return back
       }
       if (r.state !== 'compare') return back
@@ -292,7 +301,7 @@ export class Fetching {
     return { document: last.document, models: last.models }
   }
   async #compared(r: Live) {
-    const since = await this.#since(r), { at, it } = await compare(this.#s, r.project, this.#contents(r, since), since, r.yes?.keep)
+    const since = await this.#since(r), { at, it } = await compare(this.#s, r.project, this.#contents(r, since), since, r.yes?.keep, r.touched)
     return { ...it, at, seen: fingerprint(it) }
   }
 
@@ -311,7 +320,7 @@ export class Fetching {
     }
     const { state, why } = this.read(), into = r.joins ? ((await projectInfo(r.project, this.#s).catch(() => undefined))?.name ?? r.project) : undefined
     const left = r.state === 'coming' && r.list ? (await missing(this.#s, r.project, r.list)).length : undefined
-    return { lang: r.lang ?? 'en', state, name: r.name, into, from: { account: `${r.account.name}, ${r.account.email}`, by: r.by, known: r.known }, list: r.list, ...(r.state === 'compare' && { compared: compared ?? (await this.#compared(r)) }), ...(r.again && { again: true }), ...(left !== undefined && { left }), ...(why && { why }) }
+    return { lang: r.lang ?? 'en', state, name: r.name, into, from: { account: `${r.account.name}, ${r.account.email}`, by: r.by, known: r.known }, list: r.list, ...(r.state === 'compare' && { compared: compared ?? (await this.#compared(r)) }), ...(r.touched && { begun: true }), ...(r.again && { again: true }), ...(left !== undefined && { left }), ...(why && { why }) }
   }
 
   /** A day after the yes, whatever the site says: so long the files of one wait here. */
@@ -353,6 +362,8 @@ export class Fetching {
     await remove(nameOf(r.project, 'avatars', 'files')) // copied into the characters' own folders
     const rows = await this.#s.all("select detail from audit_events where project=? and event in ('sent','brought') order by seq desc limit ?", r.project, LAST), kept = new Set(rows.map((x) => JSON.parse(x.detail as string).document + '.json'))
     await remove(nameOf(r.project, 'delivered'), (name) => kept.has(name.slice(name.lastIndexOf('/') + 1)))
+    // Models that the project did not get after all.
+    await forget(this.#s, r.project, [...(r.list?.models ?? []).map((m) => m.hash), ...(r.list?.characters ?? []).flatMap((c) => (c.vrm ? [c.vrm.hash] : []))])
   }
 
   // ---- The loop ----
@@ -385,7 +396,7 @@ export class Fetching {
       if (r.state !== 'coming' && r.state !== 'placed') {
         if (r.state === 'stopped' && Date.now() < Date.parse(r.until)) return MINUTE
         // The user may have said no there.
-        if (Date.now() > Date.parse(r.until) || (await door.how(this.#cut.signal)).state === 'ended') await this.#end(r, 'ended', NOT_HERE)
+        if (Date.now() > Date.parse(r.until) || (await door.how(this.#cut.signal)).state === 'ended') await this.#end(r, 'ended', `${NOT_HERE} ${changed(r)}`)
         this.#tried = 0
         return r.state === 'asked' ? this.#clock.watch : MINUTE
       }
@@ -393,7 +404,7 @@ export class Fetching {
       if (this.#now === r && (r.state as Live['state']) === 'placed') {
         await door.finish(this.#cut.signal).catch((e) => {
           // It is here. The site did not hear of it in time: the next delivery asks where it could have known.
-          if (meaning(e) === 'pause' || meaning(e) === 'wait') throw e
+          if ((meaning(e) === 'pause' || meaning(e) === 'wait') && Date.now() < Date.parse(r.until) + HOUR) throw e
         })
         await this.#end(r, 'done')
       }
@@ -408,13 +419,22 @@ export class Fetching {
         this.#why = 'The Studio online does not answer just now. It is tried again by itself.'
         return means === 'wait' ? Math.max((e as DoorSays).after ?? MINUTE, this.#clock.least) : Math.min(this.#clock.pause * 2 ** this.#tried++, this.#clock.longest)
       }
-      if (means === 'stopped') this.#keep(r, { state: 'stopped', why: wordsOf(e) })
-      else await this.#end(r, 'ended', e instanceof DoorSays && e.message === 'DELIVERY_OVER' ? NOT_HERE : wordsOf(e))
+      if (!(e instanceof DoorSays) && ['BUSY', 'CHARACTER_BUSY'].includes(failureOf(e)?.code ?? '') && Date.now() < Date.parse(r.until) + HOUR) {
+        this.#why = wordsOf(e) // somebody writes there just now: it goes on by itself when they are done
+        return Math.min(this.#clock.pause * 2 ** this.#tried++, this.#clock.longest)
+      }
+      if (r.touched && means === 'stopped') console.error('A project was put in place only in part:', e)
+      if (means === 'stopped') this.#keep(r, { state: 'stopped', why: r.touched ? IN_PARTS : wordsOf(e) })
+      else await this.#end(r, 'ended', `${e instanceof DoorSays && e.message === 'DELIVERY_OVER' ? NOT_HERE : wordsOf(e)} ${changed(r)}`)
       return MINUTE
     }
   }
   /** The list, the files that are not here, and then the project; or the page, when the user is needed once more. */
   async #come(r: Live, door: Door) {
+    if (await this.#here(r)) {
+      if (!r.joins) await this.made(r.project)
+      return this.#keep(r, { state: 'placed', ...(!r.joins && { name: (await projectInfo(r.project, this.#s)).name ?? r.name }) })
+    }
     if (!r.list) {
       const list = readContents(await door.contents(this.#cut.signal))
       if (this.#now !== r) return
@@ -453,6 +473,10 @@ export class Fetching {
       this.#keep(r, { state: 'compare', again: true }) // something was saved here since
     }
   }
+  /** It is in the project. This program may have ended before it wrote that down. */
+  async #here(r: Live) {
+    return !!(await this.#s.get("select 1 from audit_events where project=? and event='brought' and subject=?", r.project, r.delivery))
+  }
   async #put(work: () => Promise<void>) {
     try {
       await (this.#placing = work())
@@ -463,6 +487,9 @@ export class Fetching {
   #ends(r: Live, last?: Since): Ends {
     const { site, account, from, delivery } = r, contents = this.#contents(r, last), { document, models } = sinceOf(contents, last)
     return {
+      touched: r.touched,
+      // Written down before anything is another: else it does not begin.
+      touching: (was) => this.#write(Object.assign(r, { touched: { ...r.touched, ...was } }), true),
       before: async (t) => {
         ensure(this.#now === r && this.#stopping !== r, 'DELIVERY_OVER') // it was stopped just now
         const was = await t.get("select detail from audit_events where project=? and event='brought' and subject=?", r.project, delivery)

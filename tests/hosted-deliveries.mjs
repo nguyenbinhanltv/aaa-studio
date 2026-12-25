@@ -410,12 +410,23 @@ try {
     await sql.query("update people.deliveries set until=now()-interval '2 hours' where id=$1", [none.delivery])
     // One is under way that is compared with an older one than those: that stays as long as it is needed.
     const live = await claude.done({ project: p }), older = 'f'.repeat(64)
-    await good(door(live).list({ ...again, into: { ...again.into, since: older } }))
+    await good(door(live).list({ ...again, into: { ...again.into, since: older } }, { 'Studio-Last': same.delivery }))
+    assert.deepEqual(await rows('select last from people.deliveries where id=$1', live.delivery), [{ last: same.delivery }])
     const gone = [], stray = 'e'.repeat(64), beside = (where) => [list.document.hash, next.document.hash, older, stray].map((h) => ({ name: `${where}/${h}.json`, bytes: 9, at: 0 }))
     await new Deliveries(sql).sweep(id.an, { store: { files: { list: async (where) => (where.endsWith('/delivered') ? beside(where) : []), remove: async (name) => gone.push(name) } } })
     assert.deepEqual(gone.map((n) => n.split('/').slice(-3)).sort(), [...[list.document.hash, next.document.hash, older, stray].map((h) => ['studio-demo', 'delivered', h + '.json']), [p, 'delivered', stray + '.json']].sort())
     assert.deepEqual(await rows('select 1 from people.deliveries where id=$1', none.delivery), [])
     await an.form('/arriving/' + live.delivery, { do: 'stop' })
+    // What both sides had the last time is what the delivery left that the computer names. Two can have the same document and
+    // other characters. Who names none, and may be either computer, is believed only what is the same in all of them.
+    const twin = 'd'.repeat(64), of = (lan) => ({ c_lan: { label: 'Lan', print: lan }, c_mai: { label: 'Mai', print: 'm' } }), known = new Deliveries(sql), project = 'local-' + randomUUID()
+    const row = async (day, back, models) => (await rows("insert into people.deliveries(account,program,project,name,hash,state,revision,joins,back,document,models,until,done_at) values($1,'x',$2,'x',$3,'done',1,true,$4,$5,$6,now()+interval '1 day',$7) returning id", id.an, project, randomUUID(), back, twin, JSON.stringify(models), day))[0].id
+    const first1 = await row('2026-12-01', false, of('old')), sent2 = await row('2026-12-02', false, of('new')), prints = async (last) => Object.fromEntries(Object.entries((await known.since(id.an, project, twin, last)).models).map(([c, m]) => [c, m.print]))
+    assert.deepEqual([await prints(first1), await prints(sent2), await prints()], [{ c_lan: 'old', c_mai: 'm' }, { c_lan: 'new', c_mai: 'm' }, { c_lan: 'new', c_mai: 'm' }])
+    const laptop = await row('2026-12-03', true, of('newest'))
+    assert.deepEqual([await prints(first1), await prints(laptop), await prints(), await prints(randomUUID())], [{ c_lan: 'old', c_mai: 'm' }, { c_lan: 'newest', c_mai: 'm' }, { c_mai: 'm' }, { c_mai: 'm' }])
+    assert.equal(await known.since(id.binh, project, twin, first1), undefined)
+    await sql.query('delete from people.deliveries where project=$1', [project])
     // As the tests below know it.
     await an.send(editor, { action: 'agents', may: 'look' })
   }
