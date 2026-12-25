@@ -58,7 +58,7 @@ const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects')
 const scripts = JSON.parse(read('package.json')).scripts
 const UNTRACKED = { work: 'work/hiyuki-katana', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
-const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out)/
+const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out|projects\/studio-demo\/pipelines\/blender\/out)/
 
 const names = new Set(['apps/studio', 'apps/api', 'apps/mcp', 'apps/worker', 'packages', 'pipelines', 'projects', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
 
@@ -84,10 +84,11 @@ for (const doc of docs) {
       for (const word of part.split(/[\s"'=]+/)) {
         const path = word.replace(/^\$PWD\//, '').replace(/[),;:.]+$/, '').replace(/\/$/, '')
         if (inCharacter(doc, path)) continue
+        if (!fenced && doc.startsWith('apps/docs/') && /^[\w-]+\.(json|glb)$/.test(path)) continue // a page for users names what a command writes and what a reader's own project holds
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path) && partial && !names.has(path)) { skipped++; continue }
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path)) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
         if (!/^(apps|packages|pipelines|projects|src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
-        if (word.includes('<') || OUTPUTS.test(path) || path.startsWith('projects/harbour/')) continue // harbour: the package the docs site makes up as its example
+        if (word.includes('<') || OUTPUTS.test(path) || /^(projects|public\/assets)\/harbour\//.test(path)) continue // harbour: the package the docs site makes up as its example
         if (uninstalled(path)) { skipped++; continue }
         const outside = Object.keys(UNTRACKED).find((d) => path.startsWith(d + '/'))
         if (outside && !existsSync(at(UNTRACKED[outside]))) continue
