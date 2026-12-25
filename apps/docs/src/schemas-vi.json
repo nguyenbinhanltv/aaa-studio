@@ -22,7 +22,7 @@
     "rights": "Với từng tệp trong `public`, theo đường dẫn: tệp từ đâu ra và được dùng để làm gì. Bắt buộc khi `public` có ít nhất một tệp; đường dẫn không có trong `public` sẽ bị từ chối.",
     "rights.*.origin": "Tệp từ đâu ra, viết thành một câu người lạ cũng hiểu: ai làm, bằng gì, khi nào.",
     "rights.*.license": "`project-made`: làm riêng cho dự án này. `third-party`: của người khác, dùng theo điều khoản của họ. `user-private`: của riêng người dùng, không được chuyển cho ai. `unrecorded`: chưa biết; vẫn được qua, và lần kiểm có đếm lại.",
-    "rights.*.record": "Tệp trong kho mã ghi điều khoản, ví dụ `LICENSES/user-models.md`. Bắt buộc với `third-party` và `user-private`.",
+    "rights.*.record": "Tệp trong kho mã ghi điều khoản, ví dụ `LICENSES/<tên>.md`. Bắt buộc với `third-party` và `user-private`.",
     "rights.*.pipeline": "Script trong kho mã đã tạo ra tệp."
   },
   "assets": {
@@ -62,7 +62,7 @@
   },
   "contents": {
     "items": "Những gì đứng trên sân khấu: nhân vật, boss, vũ khí.",
-    "items[].id": "Mục đó trong liên kết, ghi chú và lệnh gọi: `?item=tacet`.",
+    "items[].id": "Mục đó trong liên kết, ghi chú và lệnh gọi: `?item=keeper`.",
     "items[].name": "Tên trên màn hình, bằng tiếng Anh.",
     "items[].nameVi": "Tên bằng tiếng Việt, khi khác.",
     "items[].kind": "`character` (nhân vật), `boss` hoặc `weapon` (vũ khí).",

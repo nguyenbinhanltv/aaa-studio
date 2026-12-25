@@ -1,112 +1,118 @@
 ---
 title: Foley và âm thanh hiệu ứng
-description: Đoạn thu trở thành âm của một chiêu ra sao, từ lúc chọn bản thu tới khi đỉnh âm rơi đúng frame va chạm và âm có dòng riêng trong sổ âm.
+description: Đoạn thu trở thành âm của một chiêu ra sao, từ lúc chọn bản thu tới khi đỉnh âm rơi đúng frame va chạm và âm có chỗ trong thư viện âm thanh của dự án.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
 
-Mỗi âm chiến đấu của dự án mẫu có hai nửa. Phần thân và phần đuôi do mã tổng hợp; phần mở đầu lấy từ một đoạn thu. Trang trộn hai nửa lúc tải và phát ra như một âm. Bài này nói về nửa thu âm, và cách đưa một âm vào dự án.
+Âm chiến đấu nên có hai nửa. Đoạn thu lo phần mở đầu, thứ rất khó tính ra bằng mã; mã lo phần thân và phần đuôi, nhờ vậy mỗi lần vang lên có thể khác đi một chút. Bài này là cách làm cả hai nửa, rồi đưa kết quả vào một [dự án có mã nguồn riêng](/docs/vi/contracts/project).
 
 Nếu chỉ muốn một âm to hơn hay nhỏ đi, hãy dùng **Mức phát** trong [Thư viện SFX](/docs/vi/modules/sfx-library). Bạn không cần đến những việc dưới đây.
 
-| Phần | Tệp |
+| Trong kho mã | Gói dự án của bạn dùng được gì |
 |---|---|
-| Danh sách mọi âm, mỗi âm một dòng | `projects/studio-demo/content/audio/registry.ts` |
-| Công thức tổng hợp | `projects/studio-demo/content/audio/sfxSynth.ts` |
-| Mọi đoạn thu, gộp trong một WAV | `projects/studio-demo/content/audio/foley-bank.wav` |
-| Vị trí từng đoạn trong tệp đó | `projects/studio-demo/content/audio/foley-index.json` |
-| Đoạn nào vào âm nào, vào lúc nào | `projects/studio-demo/runtime/audio/recordings.ts` |
+| `packages/audio/dsp.ts` | Tiếng ồn, bộ lọc, đường bao, bộ cộng hưởng cho kim loại và đá, độ vang, và `render` để dựng âm stereo 48 kHz trong bộ nhớ |
+| `packages/audio/foley.ts` | `contact`: cú trúng vào thân người, đá, băng hoặc thép; `bladeAir`: cú vung; `footstep`: bước chân |
+| `packages/project-api/audio.ts` | `SoundLibrary`, thứ dự án đưa cho Studio |
+
+Còn bản thân các âm, các bản thu và bộ trộn là của dự án.
 
 ## Chọn bản thu
 
-- **Quyền trước đã.** Bộ foley chỉ chứa bản thu CC0. [LICENSES/foley.md](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/foley.md) ghi tác giả, trang gốc và tệp gốc của từng đoạn. Hãy viết dòng đó trước khi dùng tệp.
+- **Quyền trước đã.** Bản thu CC0 là đơn giản nhất: không phải xin ai, không phải ghi tên ai. Trước khi dùng, hãy ghi tác giả, trang gốc và tệp gốc của từng đoạn vào một tệp trong `LICENSES/`.
 - **Mỗi đoạn một tiếng.** Một cú vung, một cú trúng, một bước chân. Không nhạc, không giọng người, không có tiếng thứ hai ở phần đuôi.
 - **Âm khô.** Độ vang được thêm lúc phát. Tiếng phòng đã lẫn trong bản thu sẽ theo vào mọi âm dùng nó.
 - **Nhiều bản.** Âm lặp lại trong trận cần từ hai đến bốn bản, nếu không người chơi sẽ nghe ra sự lặp.
 
-## Thêm đoạn thu vào bộ
-
-Bạn cần Python có NumPy và SciPy, cùng FFmpeg. Bộ foley luôn được dựng lại toàn bộ, nên phải có đủ mọi tệp tải gốc.
+## Cắt đoạn thu
 
 <Steps>
 
-1. Lưu các tệp tải vào `work/hybrid/raw`, đúng tên ghi trong `LICENSES/foley.md`, và đặt tệp mới của bạn bên cạnh.
+1. Giữ nguyên các tệp tải về trong một thư mục ở `work/`. Git bỏ qua thư mục này, và bạn luôn cắt lại được.
 
-2. Trong `projects/studio-demo/pipelines/audio/pack-foley.py`, thêm tệp của bạn vào `sources` kèm 16 chữ số đầu của SHA-256, rồi thêm một dòng `add(…)` gồm tên đoạn, tệp nén chứa nó (`None` nếu là tệp rời), tệp âm và độ dài tính bằng giây. Với tiếng vung, kết thúc dòng bằng `True` để script giữ vị trí đỉnh. Tên gồm chữ thường rồi tới số: `chain0`.
-
-3. Dựng bộ.
+2. Chuyển mỗi đoạn về mono 48 kHz, lọc tiếng ù trầm, bỏ khoảng lặng trước tiếng mở đầu và làm mờ đuôi.
 
    ```bash
-   python projects/studio-demo/pipelines/audio/pack-foley.py
+   ffmpeg -i work/foley/raw/<tệp>.wav -ac 1 -ar 48000 -af "highpass=f=40,silenceremove=start_periods=1:start_threshold=-40dB,atrim=duration=0.6,afade=t=out:st=0.5:d=0.1" work/foley/hit0.wav
    ```
 
-4. Ghi nguồn vào `LICENSES/foley.md`.
+3. Đưa mọi đoạn cùng loại về một mức, tính theo lúc to nhất chứ không theo đỉnh. Khi trộn, mỗi đoạn chỉ còn cần một con số.
+
+4. Với tiếng vung, ghi lại chỗ to nhất nằm ở giây thứ mấy. Phần sau cần đến nó.
 
 </Steps>
 
-Với mỗi đoạn, script chuyển về mono 48 kHz, lọc tiếng ù trầm, tìm điểm bắt đầu, làm mờ hai đầu và đưa mọi đoạn về cùng một mức. Script dừng nếu một nguồn không đúng tệp nó biết.
+Nhiều tệp nhỏ là nhiều lượt tải. Hãy nối các đoạn vào một WAV, kèm một tệp JSON nhỏ ghi mỗi đoạn bắt đầu ở đâu và dài bao nhiêu. Trang chỉ phải tải một lần.
+
+:::caution
+Ai có tệp WAV đó cùng danh sách của nó đều cắt lại được từng âm. Chỉ cho vào đó những bản thu được phép phát riêng.
+:::
 
 ## Đặt đỉnh âm vào frame va chạm
 
-Tiếng vung to nhất ở giữa; tiếng trúng to nhất ngay lúc đầu. Vì vậy với tiếng vung, bộ foley giữ thêm vị trí của đỉnh. Trong `FOLEY` của `recordings.ts`, mỗi dòng đặt một đoạn:
+Tiếng vung to nhất ở giữa; tiếng trúng to nhất ngay lúc đầu. Vì vậy hai loại được đặt theo hai điểm khác nhau:
 
-```ts
-whoosh(add, { v, sec }) {
-  add('wind' + (6+v), 1, .79, sec * .46, 0, v ? -1 : 1)
-  add('cloth' + v, .48, .85)
-  return .25
-},
-```
+| Đoạn | Đặt theo | Vào lúc |
+|---|---|---|
+| Cú trúng, bước chân | Chỗ bắt đầu | Frame va chạm |
+| Cú vung, tiếng vải | Chỗ to nhất | Frame lưỡi kiếm đi nhanh nhất, thường ngay trước va chạm |
 
-Các tham số lần lượt là tên, độ lớn, tốc độ, thời điểm tính bằng giây, bên trái hay phải, và quãng âm chạy ngang. Với tiếng vung, ở đây là `wind`, thời điểm là chỗ **đỉnh** rơi vào; với các đoạn khác, đó là lúc đoạn **bắt đầu**. Con số trả về cho biết giữ lại bao nhiêu phần âm tổng hợp.
+Số giây bằng số frame chia cho tốc độ frame của clip. Ví dụ tiếng vung có đỉnh ở giây 0,18 và va chạm nằm ở frame 45 của clip 60 fps: tiếng vung bắt đầu ở 45 ÷ 60 − 0,18 = 0,57 giây.
 
-Sau đó đặt cả âm lên clip. Số giây bằng số frame chia cho tốc độ frame của clip. Trong clip kiếm của dự án mẫu, tiếng vung bắt đầu trước frame chém `lead` giây và đỉnh của nó nằm ở giây thứ `lead`, nên hai thứ gặp nhau đúng frame đó.
+Hãy trộn các đoạn thu và các lớp do mã tính ra vào một bộ đệm stereo trước khi phát. Như vậy chúng luôn đi cùng nhau, máy bận đến đâu cũng không lệch.
 
-Kiểm lại trong **Hoạt ảnh**: giữ ở frame trúng đòn, nhìn mốc màu cam, rồi phát ở tốc độ **0.25x**.
+Kiểm lại trong **Hoạt ảnh**: giữ ở frame trúng đòn, nhìn mốc trên dòng thời gian, rồi phát ở tốc độ **0.25x**.
 
 ## Ghi âm vào sổ
 
-Một dòng trong `registry.ts` là đủ. Bước dựng, bộ trộn, **Thư viện SFX** và mức âm của dự án đều đọc từ đó.
+Trong gói dự án, giữ một danh sách duy nhất, mỗi âm một dòng, và để mọi thứ cùng đọc từ đó: mã dựng âm, bộ trộn, và phần bạn đưa cho Studio. Một âm nằm ở hai danh sách thì sớm muộn cũng lệch nhau.
 
-| `source` | Là gì | Cần thêm |
-|---|---|---|
-| `slot` | Âm chiến đấu có biến thể và quy tắc | Một công thức trong `sfxSynth.ts`, hoặc `recipe` ghi tên công thức đã có |
-| `extra` | Bước chân, tiếp đất, trượt chân, âm dâng | `recipe`: `step`, `land`, `skid` hoặc `rise` |
-| `recorded` | Tệp đã hoàn chỉnh: câu thoại hoặc nhạc nền của clip | Tệp nằm trong `projects/studio-demo/content/characters/` |
-
-| Trường của `slot` | Ý nghĩa |
+| Mỗi dòng cho biết | Để làm gì |
 |---|---|
-| `key` | Tên, giữ mãi không đổi: các mức âm đã lưu trỏ vào nó |
-| `loud` | Mức của 100 ms to nhất, tính bằng dB. Đây là thứ cân bằng các âm với nhau |
-| `gain` | Nhân thêm vào `loud` lúc phát |
-| `foley` | Tên một mục trong `FOLEY`, hoặc `null` |
-| `reverb` | Từ 0 (khô) đến 3 |
-| `variants` | Dựng bao nhiêu bản |
-| `maxVoices`, `cooldownMs` | Tối đa bao nhiêu tiếng cùng lúc, và khoảng cách ngắn nhất giữa hai lần |
-| `uses` | Ai phát âm này, và tệp nào gọi nó |
+| Khóa của âm, giữ mãi không đổi | Các mức âm đã lưu trỏ vào nó |
+| Mức của 100 ms to nhất, tính bằng dB | Đây là thứ cân bằng các âm với nhau |
+| Âm được làm từ gì: công thức trong mã, cách ghép các đoạn thu, hay một tệp hoàn chỉnh | Mã dựng âm cần biết |
+| Dựng bao nhiêu bản | Âm hay lặp cần hơn một bản |
+| Tối đa bao nhiêu tiếng cùng lúc, và khoảng cách ngắn nhất giữa hai lần | Nhiều cú trúng dồn dập vẫn nghe rõ |
+| Độ vang | Bước chân cần ít hơn cú đánh nặng |
+| Ai phát âm này | **Thư viện SFX** hiện điều đó |
 
-Đấu thủ gọi âm bằng khóa đó trong dữ liệu của mình: trường `sound` ở mỗi dòng chiêu.
+Sau đó đưa danh sách cho Studio: khai `audio` trong [project.json](/docs/vi/contracts/project#năng-lực), rồi trao cho Studio một `SoundLibrary`.
+
+| Thành phần | Cho biết |
+|---|---|
+| `SOURCES`, `catalogue` | Các nhóm, và những âm trong đó |
+| `usesOf`, `samplesOf` | Chiêu nào phát âm này, và đoạn thu nào được trộn vào nó |
+| `render` | Một bản của âm dưới dạng số trong bộ nhớ, để vẽ và để đo |
+| `output` | Bộ trộn của dự án, để nút tắt tiếng và các thanh âm lượng có tác dụng cả trong thư viện |
+| `performs`, `perform` | Không bắt buộc: phát âm như trong trận |
+
+`resources()` của dự án nêu trong `cues` những âm có thể đặt và lưu **Mức phát**.
 
 ## Đo
 
+Trong **Thư viện SFX**, **Mọi số đo** cho độ dài, đỉnh, 100 ms to nhất và LUFS của từng âm. Với tệp ở ngoài Studio, FFmpeg đo được mà không phát ra loa:
+
 ```bash
-node projects/studio-demo/pipelines/audio/render-sfx.mjs work/audio-preview parry
-node tests/sound-registry.mjs
-node tests/audio-foley.mjs
-node tools/studio/project-catalog.mjs --project studio-demo --write
+ffmpeg -hide_banner -nostats -i work/foley/hit0.wav -af ebur128=peak=true -f null -
 ```
 
-Lệnh đầu ghi những âm có chữ `parry` trong tên ra tệp WAV và in độ dài, đỉnh, độ to, không phát ra loa. Bỏ hai chữ cuối thì được mọi âm kèm một trang để nghe. Hai bài kiểm không cần trình duyệt. Lệnh cuối ghi lại dung lượng và SHA-256 mới của bộ foley.
+Sau khi thêm hoặc đổi một tệp âm trong gói, ghi dung lượng và SHA-256 của nó vào danh mục:
 
-Trong **Thư viện SFX**, **Mọi số đo** cho cùng những con số này và thêm LUFS. Con số tìm ra lỗi; quyết định là ở tai bạn.
+```bash
+node tools/studio/project-catalog.mjs --project <id> --write
+```
+
+Con số tìm ra lỗi; quyết định là ở tai bạn.
 
 ## Khi có trục trặc
 
 | Bạn thấy hoặc nghe | Cách xử lý |
 |---|---|
-| `FileNotFoundError`, hoặc `AssertionError` kèm tên tệp | Tệp tải chưa có trong `work/hybrid/raw`, hoặc là phiên bản khác |
-| `FAIL: a sound is silent, clipped or not finite` | Xem cột đỉnh; hạ độ lớn của đoạn quá to |
-| Không nghe thấy đoạn mới | Tải lại trang: mỗi trang chỉ tải bộ foley một lần. Nếu bộ không tải được, trang chỉ phát âm tổng hợp và báo trong Console (F12) |
-| Cú đánh nghe trễ | Đoạn thu có khoảng lặng trước tiếng mở đầu, hoặc thời điểm của nó khác 0 |
-| `Changed source …` khi kiểm | Chạy lại lệnh cuối ở trên |
-| `Install external file before indexing …` | Lệnh đó cần đủ mọi tệp của dự án, mà model riêng tư của HIYUKI không có trong bản clone. Hãy tự ghi `bytes` và `sha256` mới vào hai mục của bộ foley trong `projects/studio-demo/catalog/assets.json`, rồi chạy lại lệnh, bỏ `--write` |
+| Cú đánh nghe trễ | Đoạn thu có khoảng lặng trước tiếng mở đầu, hoặc bạn đang đặt nó theo điểm giữa |
+| Tiếng vung đến sau cú trúng | Bạn đang đặt nó theo chỗ bắt đầu. Hãy đặt theo đỉnh |
+| Lách tách ở đầu hoặc cuối | Đoạn bị cắt giữa một nhịp sóng. Làm mờ vài mili giây |
+| Méo tiếng khi nhiều âm gặp nhau | Các đỉnh cộng dồn. Hạ những âm ít quan trọng hơn |
+| Cứ một âm lặp đi lặp lại | Dựng thêm vài bản, lệch nhau chút ít về cao độ và mức |
+| Không nghe thấy đoạn mới | Tải lại trang: mỗi trang chỉ tải bộ âm một lần. Console (F12) ghi tên tệp nào không tải được |
+| `Changed source …` khi kiểm | Chạy lệnh cuối ở trên |

@@ -9,7 +9,7 @@ Hình bạn cần đã có sẵn thì cứ dùng: [Thư viện VFX](/docs/vi/mod
 
 ## Một mesh mang theo gì
 
-Bảy hình của dự án mẫu do `projects/studio-demo/pipelines/blender/vfx_kit.py` dựng và chỉ dùng dữ liệu chuẩn.
+Phần lớn hình khối chỉ cần dữ liệu chuẩn:
 
 | Trong Blender | Trong GLB | Trong shader | Ý nghĩa |
 |---|---|---|---|
@@ -49,7 +49,7 @@ Blender ghi tên thành chữ hoa, còn three.js đọc thành chữ thường. 
 | Hai tên node chỉ khác nhau ở `.`, `:` hoặc `/` | three.js bỏ các ký tự đó rồi thêm `_1` vào cái sau | Dùng `_` để nối từ |
 | Một mesh có hai vật liệu | Nó được đọc thành một nhóm mesh, bản thân không có geometry | Mỗi mesh hiệu ứng một vật liệu |
 
-Hãy đặt tiền tố cho mesh, chẳng hạn `vfx_`. Loader của dự án mẫu tìm `vfx_slash_arc_wide` và dừng với lỗi "Invalid VFX mesh slash_arc_wide" khi thiếu mesh, UV hoặc màu của nó.
+Hãy đặt tiền tố cho mesh, chẳng hạn `vfx_`. Loader của bạn nên tìm từng mesh theo tên, và dừng lại với tên đó trong thông báo khi thiếu mesh, UV hoặc màu. Một hình lặng lẽ vắng mặt thì khó tìm ra hơn nhiều.
 
 ## Đừng lượng tử hóa mesh hiệu ứng
 
@@ -67,16 +67,16 @@ Muốn tệp nhỏ hơn mà không đổi giá trị nào, dùng [công cụ né
 
 ## Flipbook
 
-Flipbook là một ảnh chứa các frame của hiệu ứng xếp cạnh nhau. Nó cần Python, không cần Blender.
+Flipbook là một ảnh chứa các frame của hiệu ứng xếp cạnh nhau. Các frame có thể đến từ Blender, từ một phần mềm mô phỏng hoặc từ script của bạn. FFmpeg ghép mười sáu frame thành một ảnh, rồi `cwebp` nén ảnh đó mà không mất dữ liệu:
 
 ```bash
-python3 projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py
-node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs vfx/
+ffmpeg -i work/my-effect/frame-%02d.png -vf "scale=256:256,tile=4x4" -frames:v 1 work/my-effect/flipbook.png
+cwebp -lossless -exact work/my-effect/flipbook.png -o work/my-effect/flipbook.webp
 ```
 
-Lệnh đầu ghi PNG vào `assets/raw/vfx/`, lệnh sau ghi WebP không mất dữ liệu vào `public/assets/vfx/`. Thêm `--check` thì lệnh sau chỉ báo tệp nào `ready`, `stale` hoặc thiếu nguồn.
+`-exact` giữ lại màu ở những chỗ ảnh trong suốt. Thiếu nó, các con số ở đó sẽ bị bỏ đi.
 
-| | Trong dự án mẫu |
+| | Một bố cục dùng tốt |
 |---|---|
 | Bố cục | 4 × 4, 16 frame cỡ 256 px, cả ảnh 1024 × 1024 |
 | Thứ tự | Từ góc trên trái tới góc dưới phải |
@@ -85,16 +85,6 @@ Lệnh đầu ghi PNG vào `assets/raw/vfx/`, lệnh sau ghi WebP không mất d
 | Kênh lam | Độ tan: phần nào biến mất trước |
 
 Các kênh này là dữ liệu, không phải màu. Hãy giữ ảnh không mất dữ liệu: WebP nén có mất sẽ trộn các điểm cạnh nhau và để lại vết bẩn ở mép. Tắt mipmap cho texture, nếu không các frame sẽ lem sang nhau.
-
-## Dựng lại các hình của dự án mẫu
-
-```bash
-mkdir -p projects/studio-demo/pipelines/blender/out
-blender -b --python-exit-code 1 --python projects/studio-demo/pipelines/blender/vfx_kit.py
-node tests/combat-assets.mjs
-```
-
-Script lưu tệp `.blend` vào thư mục `out` đó nhưng không tự tạo thư mục. Nó ghi thẳng vào `public/assets/vfx/vfx_meshes.glb`, nên hãy xem `git status` trước khi làm tiếp. Bài kiểm xem từng hình có đủ bốn loại dữ liệu không, và mỗi flipbook có đúng là ảnh không mất dữ liệu, cỡ 1024 px không.
 
 ## Khi có lỗi
 

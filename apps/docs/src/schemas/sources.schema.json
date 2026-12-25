@@ -50,7 +50,7 @@
         "properties": {
           "origin": { "type": "string", "pattern": "\\S", "description": "Where the file came from, in a sentence a stranger understands: who made it, with what, when." },
           "license": { "enum": ["project-made", "third-party", "user-private", "unrecorded"], "description": "`project-made`: made for this project. `third-party`: someone else's, used under their terms. `user-private`: the user's own, not to be passed on. `unrecorded`: not known yet; it passes, and the check counts it." },
-          "record": { "type": "string", "description": "The file of the repository that holds the terms, such as `LICENSES/user-models.md`. Needed for `third-party` and `user-private`." },
+          "record": { "type": "string", "description": "The file of the repository that holds the terms, such as `LICENSES/<name>.md`. Needed for `third-party` and `user-private`." },
           "pipeline": { "type": "string", "description": "The script of the repository that makes the file." }
         }
       }
