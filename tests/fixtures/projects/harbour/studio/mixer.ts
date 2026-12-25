@@ -73,9 +73,9 @@ export function mixer() {
   })
   draw()
 
-  const SOURCES = { made: say('Made in code', 'Dựng bằng mã'), sample: say('Samples', 'Mẫu âm') }
+  const SOURCES = { slot: say('Made in code', 'Dựng bằng mã'), sample: say('Samples', 'Mẫu âm') }
   const catalogue: Sound[] = ROWS.map(([key, row]) => ({
-    id: `${row.sample ? 'sample' : 'made'}:${key}`, key, source: row.sample ? 'sample' : 'made', group: row.group, label: row.label,
+    id: `${row.sample ? 'sample' : 'slot'}:${key}`, key, source: row.sample ? 'sample' : 'slot', group: row.group, label: row.label,
     variants: row.variants ?? 1, params: [], sample: row.sample, gain: row.gain,
   }))
   const uses = [

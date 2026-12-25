@@ -15,7 +15,7 @@ The characters in the workshop, the last changed first.
 - Get `Character[]`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars
 Authorization: Bearer <read.key>
 ```
 
@@ -47,7 +47,7 @@ Starts a new character.
 - Refused with `invalid_name`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -79,7 +79,7 @@ Adds the character in a .charakit file.
 - Refused with `invalid_kit`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/import
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/import
 Authorization: Bearer <owner.key>
 Content-Type: application/octet-stream
 
@@ -111,7 +111,7 @@ One character, with what the model says about its maker and the addresses of its
 - Refused with `broken`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a
 Authorization: Bearer <read.key>
 ```
 
@@ -155,7 +155,7 @@ Gives a character another name.
 - Refused with `invalid_name`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-PATCH http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a
+PATCH http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -188,7 +188,7 @@ Puts a character in the bin; restore brings it back.
 - Refused with `in_use`, `locked`
 
 ```http
-DELETE http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a
+DELETE http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a
 Authorization: Bearer <owner.key>
 ```
 
@@ -208,7 +208,7 @@ Takes a character back out of the bin.
 - Refused with `conflict`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/restore
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/restore
 Authorization: Bearer <owner.key>
 ```
 
@@ -238,7 +238,7 @@ Makes a copy of a character.
 - Refused with `invalid_name`, `missing_file`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/duplicate
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/duplicate
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -272,7 +272,7 @@ Sets the picture of a character in the list.
 - Refused with `invalid_thumbnail`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-PUT http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/thumbnail?kind=custom
+PUT http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/thumbnail?kind=custom
 Authorization: Bearer <owner.key>
 Content-Type: application/octet-stream
 
@@ -288,7 +288,7 @@ Content-Type: application/octet-stream
   "level": 0,
   "finished": false,
   "job": null,
-  "thumb": {"kind":"image","url":"/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/files/thumb/custom.png?v=1"}
+  "thumb": {"kind":"image","url":"/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/thumb/custom.png?v=1"}
 }
 ```
 
@@ -305,7 +305,7 @@ A file of a character's folder; it takes a byte range.
 - Refused with `missing_file`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/files/project.json
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/project.json
 Authorization: Bearer <read.key>
 ```
 
@@ -321,7 +321,7 @@ Exports a finished character as a VRM.
 - Refused with `missing_file`, `no_vrm`, `not_finished`, `broken`, `broken_file`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/export.vrm
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/export.vrm
 Authorization: Bearer <read.key>
 ```
 
@@ -337,7 +337,7 @@ Exports a character with everything it was made from, to import elsewhere.
 - Refused with `missing_file`, `broken`, `broken_file`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/export.charakit
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/export.charakit
 Authorization: Bearer <read.key>
 ```
 
@@ -352,7 +352,7 @@ The finished characters with their versions.
 - Refused with `store_busy`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/versions
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/versions
 Authorization: Bearer <read.key>
 ```
 
@@ -369,7 +369,7 @@ Authorization: Bearer <read.key>
         "hash": "e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468",
         "bytes": 904812,
         "created": 1798000000000,
-        "url": "/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/versions/1.vrm"
+        "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/versions/1.vrm"
       }
     ]
   }
@@ -389,7 +389,7 @@ The VRM of one version; send its ETag in If-None-Match and an unchanged one answ
 - Refused with `store_busy`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/versions/1.vrm
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/versions/1.vrm
 Authorization: Bearer <read.key>
 ```
 
@@ -406,7 +406,7 @@ From now on the project uses this version.
 - Refused with `store_busy`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/versions/1/pick
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/versions/1/pick
 Authorization: Bearer <owner.key>
 ```
 
@@ -422,7 +422,7 @@ Authorization: Bearer <owner.key>
       "hash": "e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468",
       "bytes": 904812,
       "created": 1798000000000,
-      "url": "/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/versions/1.vrm"
+      "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/versions/1.vrm"
     }
   ]
 }
@@ -442,7 +442,7 @@ A lighter model of one version for seeing it from afar, once pipelines/avatar/lo
 - Refused with `store_busy`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/versions/1/lod/1.glb
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/versions/1/lod/1.glb
 Authorization: Bearer <read.key>
 ```
 

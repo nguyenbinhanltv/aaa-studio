@@ -62,12 +62,12 @@
   ],
   "rooms": [],
   "sounds": [
-    {"id":"made:bell","name":"Harbour bell","nameVi":"Chuông cảng","group":"Made in code · Quay","groupVi":"Dựng bằng mã · Bến cảng","level":"bell"},
-    {"id":"made:rope","name":"Rope lands","nameVi":"Dây rơi xuống","group":"Made in code · Quay","groupVi":"Dựng bằng mã · Bến cảng","level":"rope"},
-    {"id":"made:swing","name":"Hook swings","nameVi":"Sào vung","group":"Made in code · Boathook","groupVi":"Dựng bằng mã · Sào móc","level":"swing"},
-    {"id":"made:clang","name":"Hook strikes (clang)","nameVi":"Sào chạm (keng)","group":"Made in code · Boathook","groupVi":"Dựng bằng mã · Sào móc","level":"clang"},
-    {"id":"made:winch","name":"Winch turns","nameVi":"Tời quay","group":"Made in code · Crane","groupVi":"Dựng bằng mã · Cần cẩu","level":"winch"},
-    {"id":"made:crate","name":"Crate lands","nameVi":"Thùng chạm đất","group":"Made in code · Crane","groupVi":"Dựng bằng mã · Cần cẩu","level":"crate"},
+    {"id":"slot:bell","name":"Harbour bell","nameVi":"Chuông cảng","group":"Made in code · Quay","groupVi":"Dựng bằng mã · Bến cảng","level":"bell"},
+    {"id":"slot:rope","name":"Rope lands","nameVi":"Dây rơi xuống","group":"Made in code · Quay","groupVi":"Dựng bằng mã · Bến cảng","level":"rope"},
+    {"id":"slot:swing","name":"Hook swings","nameVi":"Sào vung","group":"Made in code · Boathook","groupVi":"Dựng bằng mã · Sào móc","level":"swing"},
+    {"id":"slot:clang","name":"Hook strikes (clang)","nameVi":"Sào chạm (keng)","group":"Made in code · Boathook","groupVi":"Dựng bằng mã · Sào móc","level":"clang"},
+    {"id":"slot:winch","name":"Winch turns","nameVi":"Tời quay","group":"Made in code · Crane","groupVi":"Dựng bằng mã · Cần cẩu","level":"winch"},
+    {"id":"slot:crate","name":"Crate lands","nameVi":"Thùng chạm đất","group":"Made in code · Crane","groupVi":"Dựng bằng mã · Cần cẩu","level":"crate"},
     {"id":"sample:wave","name":"Small wave","nameVi":"Sóng nhỏ","group":"Samples · Water","groupVi":"Mẫu âm · Nước"}
   ]
 }

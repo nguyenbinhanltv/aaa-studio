@@ -39,13 +39,13 @@ What this project is and what your key may do in it.
   - `editable`: It has a working document.
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/capabilities
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/capabilities
 Authorization: Bearer <read.key>
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "contract": "cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf",
   "version": 1,
   "runners": ["verify"],
@@ -70,20 +70,27 @@ What a project contains, by id: its items with their clips and moves, the arenas
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `BAD_MODEL`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/contents?item=tacet
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/contents?only=items
 Authorization: Bearer <read.key>
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "items": [
     {
-      "id": "tacet",
-      "name": "Tacet Construct",
-      "kind": "boss",
-      "clips": [{"name":"Strike_Parry","fps":30,"frames":38,"seconds":1.25,"hits":[34]}],
-      "moves": [{"id":"parry","name":"Attack to parry","nameVi":"Đòn đỡ được","fps":60,"frames":96}]
+      "id": "keeper",
+      "name": "Harbour keeper",
+      "kind": "character",
+      "clips": [{"name":"HBR_H1","label":"H1 · Heavy downward hook","fps":60,"frames":90,"seconds":1.5,"hits":[36]}],
+      "moves": []
+    },
+    {
+      "id": "crane",
+      "name": "Quay crane",
+      "kind": "character",
+      "clips": [],
+      "moves": [{"id":"drop","name":"Drops the crate","nameVi":"Thả thùng","fps":60,"frames":96}]
     }
   ]
 }
@@ -105,13 +112,13 @@ When the working document was saved and who said they saved it, newest first, 50
   - `revisions[].undoes`: The revision this one undid.
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/history?before=9
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/history?before=9
 Authorization: Bearer <read.key>
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revisions": [{"revision":8,"at":1798000000000,"by":"Studio","action":"save"}],
   "next": null
 }
@@ -127,22 +134,22 @@ How it stands with sending this project to the user's account online; with nothi
 - Refused with `SEND_UNSAVED`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/sending
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/sending
 Authorization: Bearer <read.key>
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "state": "look",
-  "name": "Studio Demo",
+  "name": "Harbour",
   "revision": 8,
   "saved": "2026-12-24T09:00:00.000Z",
   "bytes": 192,
   "models": [],
   "characters": [],
   "notes": {"count":0,"go":false},
-  "online": {"project":"studio-demo","link":"https://studio3d.alandev.io.vn/studio?project=studio-demo"}
+  "online": {"project":"harbour","link":"https://studio3d.alandev.io.vn/studio?project=harbour"}
 }
 ```
 
@@ -160,7 +167,7 @@ Sends this project to the user's account online, with a ticket of receive_projec
 - Refused with `TICKET_REFUSED`, `ALL_PROJECTS`, `PLAN_EDITS`, `PROGRAM_LOOKS`, `DELIVERY_AGREED`, `SEND_ACCOUNT`, `SEND_BUSY`, `SEND_SHIPPED`, `SEND_UNSAVED`, `SITE_OLDER`, `TICKET_USED`, `SEND_TICKET`, `UNKNOWN_MODEL`, `SITE_SILENT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/sending
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/sending
 Authorization: Bearer <read.key>
 Content-Type: application/json
 
@@ -169,16 +176,16 @@ Content-Type: application/json
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "state": "look",
-  "name": "Studio Demo",
+  "name": "Harbour",
   "revision": 8,
   "saved": "2026-12-24T09:00:00.000Z",
   "bytes": 192,
   "models": [],
   "characters": [],
   "notes": {"count":0,"go":false},
-  "online": {"project":"studio-demo","link":"https://studio3d.alandev.io.vn/studio?project=studio-demo"}
+  "online": {"project":"harbour","link":"https://studio3d.alandev.io.vn/studio?project=harbour"}
 }
 ```
 
@@ -191,7 +198,7 @@ How it stands with a project that comes from the user's account online to this c
 - Get `Fetching`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/fetching
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/fetching
 Authorization: Bearer <read.key>
 ```
 
@@ -212,7 +219,7 @@ Brings a project from the user's account online to this computer, with a ticket 
 - Refused with `TICKET_REFUSED`, `AGENTS_LOOK_ONLY`, `DELIVERY_ELSEWHERE`, `DELIVERY_KIND`, `SEND_ACCOUNT`, `SEND_BUSY`, `TICKET_USED`, `SEND_TICKET`, `SITE_SILENT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/fetching
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/fetching
 Authorization: Bearer <read.key>
 Content-Type: application/json
 
@@ -239,7 +246,7 @@ X-Studio: 1
 ```json
 [
   {
-    "id": "studio-demo",
+    "id": "harbour",
     "status": "available",
     "editable": true,
     "capabilities": ["vfx-library","avatar"],
@@ -247,7 +254,7 @@ X-Studio: 1
     "code": "OK",
     "message": "",
     "kind": "package",
-    "name": "Studio Demo"
+    "name": "Harbour"
   }
 ]
 ```
@@ -278,13 +285,13 @@ Whether one project opens here, and why not. The status of the answer is that of
 - Get `ProjectDecision`
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo
+GET http://localhost:5173/__studio/projects/harbour
 X-Studio: 1
 ```
 
 ```json
 {
-  "id": "studio-demo",
+  "id": "harbour",
   "status": "available",
   "editable": true,
   "capabilities": ["vfx-library","avatar"],
@@ -292,7 +299,7 @@ X-Studio: 1
   "code": "OK",
   "message": "",
   "kind": "package",
-  "name": "Studio Demo"
+  "name": "Harbour"
 }
 ```
 

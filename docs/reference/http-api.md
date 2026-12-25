@@ -37,14 +37,14 @@ The first two answer this computer only, by its own address, and never a page of
 
 ## A script that works
 
-It looks into the project that comes with the Studio, then tries a change without making it. Save it in a file that ends in `.mjs`, start the local API and run it with `node`.
+It looks into a project, then tries a change without making it. Put the id of yours in place of `harbour`: it stands in the address of its page, after `?project=`. Save the script in a file that ends in `.mjs`, start the local API and run it with `node`.
 
 ```js
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-const project = 'studio-demo'
+const project = 'harbour'
 const home = process.env.AAA_HOME || join(process.env.LOCALAPPDATA || homedir(), 'AAAStudio', 'local')
 const api = `http://127.0.0.1:${process.env.AAA_PORT || 47831}/studio-api/v1/projects/${project}/`
 const key = (name) => readFileSync(join(home, 'sessions', project, name + '.key'), 'utf8')
@@ -78,7 +78,7 @@ The local API gives all of this in OpenAPI 3.1, by group: `http://127.0.0.1:4783
 
 ## Which call does what
 
-An example is a request as it is sent. `<read.key>` stands for what is in that file, and a body that is only `<` and a name for what is in a file of yours. The project `studio-demo` comes with the Studio, and so do the items and effects in the examples; an id of something you make is in the answer that made it.
+An example is a request as it is sent. `<read.key>` stands for what is in that file, and a body that is only `<` and a name for what is in a file of yours. The effects in the examples come with the Studio. The project `harbour` and what it contains are those of the Studio's own tests (`tests/fixtures/projects/harbour`): put the id of yours there, and the ids that `contents` says. An id of something you make is in the answer that made it.
 
 ### [The server](http-api/server.md)
 

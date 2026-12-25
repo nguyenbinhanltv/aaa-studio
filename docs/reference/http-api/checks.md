@@ -16,7 +16,7 @@ What each model of the project costs (triangles, textures, bones) beside its bud
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/assets
+GET http://localhost:5173/__studio/projects/harbour/assets
 X-Studio: 1
 ```
 
@@ -35,7 +35,7 @@ Tells the Studio that this server keeps its test pictures.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/qa
+GET http://localhost:5173/__studio/projects/harbour/qa
 X-Studio: 1
 ```
 
@@ -58,7 +58,7 @@ Keeps a test picture or a test bundle of the Studio under `work/<project>/qa/`.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 
 ```http
-POST http://localhost:5173/__studio/projects/studio-demo/qa/file?name=2026-12-24%2Fpose-12.png
+POST http://localhost:5173/__studio/projects/harbour/qa/file?name=2026-12-24%2Fpose-12.png
 X-Studio: 1
 Content-Type: application/octet-stream
 
@@ -67,7 +67,7 @@ Content-Type: application/octet-stream
 
 ```json
 {
-  "file": "work/studio-demo/qa/2026-12-24/pose-12.png",
+  "file": "work/harbour/qa/2026-12-24/pose-12.png",
   "bytes": 48213,
   "sha256": "3b0c1d7e5f9a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f3a5b7c9d1e3f4a6b8c"
 }
