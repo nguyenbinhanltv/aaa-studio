@@ -475,7 +475,11 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
       if (saved || state0.outcome !== "hit") setOutcome(saved?.outcome ?? "hit");
     },
     leaving: (id, canvas) => page?.leaving(id, canvas),
-    changed: (id) => page?.roomChanged(id),
+    changed(id) {
+      // The bar is the item's again at once: what the page places next begins at the clip and the frame it shows.
+      if (!id) host.timeline()?.refresh();
+      page?.roomChanged(id);
+    },
   });
   /** Open a room in the Thư viện VFX (Studio v3 W6). */
   // Rooms on their way in: the transport row is theirs from the start, so a room is measured in the cell it keeps.
@@ -635,9 +639,10 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
       else draw(Math.max(0, Math.min(active.frames - 1, t * active.fps)));
       return true;
     },
-    /** The timeline's rate while a room is open; undefined otherwise (the game's own rate applies). */
+    /** The timeline's rate while a room is open, or mounts with a source that starts at once (the reference room, the
+     *  materials); undefined otherwise (the game's own rate applies). */
     rate(r?: number) {
-      if (!shell.room) return undefined;
+      if (!shell.hasClock) return undefined;
       if (r !== undefined) {
         if (active?.transport && roomRate !== r) {
           wall = performance.now();

@@ -254,6 +254,8 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
   let open: (Opened & { room: LabHost; view: RoomView; panel: HTMLElement }) | null = null;
   /** The comparison with the sealed labs (tests only): rooms opened while it is on wear their lab's backdrop. */
   let frozen = false;
+  /** A room has the game's clock, which stands still: from its mount, before it counts as open, until it has gone. */
+  let hasClock = false;
   let busy: Promise<unknown> = Promise.resolve();
   // What the last room's renderer still held after the room and the viewport's passes were disposed (a leak check).
   let left: { room: string; geometries: number; textures: number } | null = null;
@@ -398,6 +400,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     let into: HTMLElement = panel;
     job.rate = host.rate();
     host.rate(0);
+    hasClock = true;
     // At the foot of the panel, and in sight there while the panel is longer than its view.
     const progress = h("output", { data: { hook: "progress" }, class: "vx-progress sticky -bottom-3 z-1 w-full bg-panel py-2" });
     progress.hidden = true;
@@ -603,7 +606,10 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     roomValues.clear();
     if (o.view) step(() => void (left = { room: o.id, ...o.view!.dispose() }));
     o.panel?.remove();
-    if (o.rate !== null) step(() => host.rate(o.rate!));
+    if (o.rate !== null) {
+      hasClock = false;
+      step(() => host.rate(o.rate!));
+    }
     return first;
   }
   /** Close the open room. It always comes off and the game's rate always comes back; a part that failed is toasted. */
@@ -638,6 +644,9 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     close: queued(closeRoom),
     get room() {
       return open?.room ?? null;
+    },
+    get hasClock() {
+      return hasClock;
     },
     /** The canvas showing now, when a room is open. */
     canvas: () => open?.view.canvas ?? null,

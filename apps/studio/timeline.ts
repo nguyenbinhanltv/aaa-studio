@@ -238,14 +238,12 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     sync();
   }
   /** The clip on the bar was an effect's own (Thư viện VFX), and the effect has left the stage: the bar is about the
-   *  item again, on the clip that plays now, as it plays, or on none. */
+   *  item again, on the clip that plays now, held or going as it was left, or on none. */
   function giveBack(name: string) {
     clip = host.clips().find((c) => c.name === name) ?? null;
     ran = ended = once = false;
-    if (!clip) {
-      stopped = false;
-      host.rate(speed);
-    }
+    stopped = !!clip && !host.rate();
+    if (!stopped) host.rate(speed);
     toShow = true;
     updateTools();
     drawList();
@@ -500,9 +498,11 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     /** The clips on the list now, in its order (Studio v2 A3: the inspector's clip refs). */
     list: () => host.clips(),
     /** The list's clips changed under the same item (Studio v2 A3: their frame rates came in): the list again, and the
-     *  clip on the bar taken anew by its name, where it stands, playing or not. */
+     *  clip on the bar taken anew by its name, where it stands, playing or not. An effect's own that has left the stage
+     *  gives the bar back now, not at the next frame. */
     refresh() {
       const c = clip && (host.clips().find((x) => x.name === clip!.name) ?? host.hidden(clip.name));
+      if (clip && !c) return giveBack(host.now().name);
       if (c) clip = c;
       drawList();
       ticks();

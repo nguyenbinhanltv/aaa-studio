@@ -16,8 +16,8 @@
 //   models     a GLB added in Tài nguyên is an item: its figures, its clips (play, speed, scrub, Lặp, Tại chỗ); Thay tệp and a new
 //              name follow, Xóa goes back to the empty stage; closed and opened again, the project is where it was left
 //   library    every reference effect, and no test room; on the empty stage nothing is placed, and the button says why; on a
-//              model an effect is placed at the frame its clip is held at, moved and given a colour, with the play bar beside
-//              it; saved, it is there and draws in another browser, whose page asks for the library's files by itself.
+//              model an effect is placed at the frame its clip is held at, also when it was tried on the stage first, moved
+//              and given a colour, with the play bar beside it; saved, it is there and draws in another browser, whose page asks for the library's files by itself.
 //              Whoever only looks at the project sees it too, opens no library and sends nothing that changes anything
 //   old view   a view the data-only editor saved ({ item, clip, t, mode }) opens as the same item, clip, moment and mode
 //   workshop   a character finished in Xưởng nhân vật here is an item of Nhân vật and Hoạt ảnh, and &model=avatar:<id>
@@ -408,8 +408,26 @@ try {
     await workspace('library')
     await card('Weapon Clash', EFFECT)
     same(await bar(), false, 'library: a play bar under the grid')
-    await page.click(PLACE)
-    await wait(() => window.__studio.vfx.library().placed(), null, 'the effect in the scene')
+    const place = async () => {
+      await page.click(PLACE)
+      await wait(() => window.__studio.vfx.library().placed(), null, 'the effect in the scene')
+    }
+    // Tried first, as the button above invites to: the clip waits under it, and the bar is where it was left.
+    const ways = {}
+    for (const [way, held, grid] of [['held', true, false], ['held, by the grid', true, true], ['playing', false, false]]) {
+      if (!held) await v(() => window.__studio.tl.stop(false))
+      await page.click('#studio [data-hook="card-facts"] [data-cmd="lib.room"]')
+      await wait(() => window.__studio.vfx.active()?.frame > 10, null, 'the effect plays on its own clock')
+      const rate = await v(() => window.__studio.vfx.gameRate())
+      if (grid) await run('lib.grid')
+      await place()
+      ways[way] = await v((rate) => [window.__studio.vfx.placed().map((e) => [e.clip, e.frame]), rate, window.__studio.tl.clip, window.__studio.tl.stopped], rate)
+      await run('lib.unplace')
+      await run('lib.grid')
+    }
+    same(ways, { held: [[['Đi', 12]], 0, 'Đi', true], 'held, by the grid': [[['Đi', 12]], 0, 'Đi', true], playing: [[['Đi', 0]], 0, 'Đi', false] }, 'library: where an effect begins that was tried first, the clock under it, and the bar after')
+    await v(() => window.__studio.tl.seek(0.4))
+    await place()
     same(await bar(), true, 'library: no play bar beside "Starts at frame"')
     // Changed where it can be: its place, and a colour of its own.
     await page.getByLabel('Tỉ lệ: số').fill('2')
