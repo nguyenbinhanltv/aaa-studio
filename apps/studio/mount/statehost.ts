@@ -71,6 +71,7 @@ export function stateHost(o: {
       still: tl.still,
       shot: cam.shot,
       cam: [c.yaw, c.pitch, c.zoom],
+      ...(c.near && { near: c.near }),
       // Studio v3 W7: no palette to pick any more (Bảng màu went); the field stays for links and QA bundles.
       pal: o.palette(),
       bloom: bloomOn(),
@@ -205,7 +206,7 @@ export function stateHost(o: {
       shot: (s) => (cam.setShot(s.shot!), go.sync(), true),
       cam(s) {
         const [yaw, pitch, zoom] = s.cam!;
-        cam.restore({ shot: cam.shot, yaw, pitch, zoom });
+        cam.restore({ shot: cam.shot, yaw, pitch, zoom, near: s.near });
         cam.cut();
         return true;
       },

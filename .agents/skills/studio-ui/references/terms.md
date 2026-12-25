@@ -72,6 +72,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Frame | `Khung` | "tới 1 frame", "frame đầu", "168 frame", "frame {n}", của clip, video và hiệu năng. "Khung" chỉ còn ở việc giữ khung (dòng dưới), khung nhấn và khung chính của hồ sơ chiêu, khung quanh một hình, và tên riêng: `tools/test/words.mjs` có danh sách và báo câu khác. | Frame |
 | Mốc | `Marker` | Trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú trên thanh thời gian. | Mark |
 | Đo tất cả | `Measure all` | Lệnh `perf.measureAll`. | Measure all |
+| Soát lỗi | `Check for faults`, `Quét lỗi` | Nút ở tab Chuyển động (lệnh `motion.faults`, MC1): soát mọi clip tìm bàn tay gập ngược ở cổ tay và tay lún vào người. | Check for faults |
 | Dừng | `Stop` | Nút của việc dài (lệnh `task.cancel`). | Stop |
 | Về khung, Đang giữ khung, Tiếp | `Hold`, `Resume` | "Về khung N" của chiêu do trận đấu chạy: phát lại theo bước 1/60 s rồi giữ ở bước N; chip ở thanh phát "Đang giữ khung N · Tiếp" (U1.7, lệnh `vfx.resume`). Tên riêng của việc giữ này, ngoài ra vẫn viết "frame". | Go to frame, Holding frame, Go on |
 | Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). | Cancel |

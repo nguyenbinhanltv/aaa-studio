@@ -177,7 +177,7 @@ export function mount(session: ProjectSession) {
     if (!replay.filming) raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
     placed?.tick(raw);
-    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving());
+    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving(), sh.ws.peek() === "library" && measured.clips().length > 0);
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.
@@ -287,7 +287,7 @@ export function mount(session: ProjectSession) {
   const fx = sh.section(panes.part("moves"), "moves");
   // Thư viện VFX (apps/studio/mount/library.ts).
   const hints = pointerHints();
-  const library = libraryWorkspace({ sh, session, hints, vfx: () => vfx, setWorkspace });
+  const library = libraryWorkspace({ sh, session, reference: access.reference, hints, vfx: () => vfx, setWorkspace });
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(workshop.section, "charakuru");
   const sfxPart = sfxWorkspace({ sh, sounds, own: session.own }); // Thư viện SFX (apps/studio/mount/library.ts)
@@ -321,10 +321,10 @@ export function mount(session: ProjectSession) {
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), shot: () => cam.shot, hasMoves: access.has("vfx") });
   const { rig } = character;
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
-  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones() });
+  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones(), skins: () => rig.skins() });
   const nowOf = (): Now => measured.now();
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
-  const { motion, shader, measure } = labTools({ panes, host, cast, stage, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
@@ -364,7 +364,7 @@ export function mount(session: ProjectSession) {
 
   // The effect player, the Kỹ năng tab and Hồ sơ (apps/studio/mount/effects.ts), then the grid of Thư viện VFX.
   const player = effectPlayer({
-    session, sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader, onStage, sourcesRev,
+    session, reference: access.reference, sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader, onStage, sourcesRev,
     pane: fx,
     rooms: library.rooms,
     now: nowOf,
@@ -530,7 +530,7 @@ export function mount(session: ProjectSession) {
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,
-    sh, tl, cast, cam, moves, placed, perf,
+    sh, tl, cast, cam, moves, placed, perf, motion,
     state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
     frame: () => qa.frame(true),
     dark: () => surroundedByDark(host.scene),
@@ -540,7 +540,7 @@ export function mount(session: ProjectSession) {
   });
   session.own(commands.add(...agent.commands));
   // The way to one: a text to paste, with the place in it (apps/studio/mount/ask.ts).
-  session.own(commands.add(...askAgent({ project: session.project.id, library: session.declares("vfx-library"), rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
+  session.own(commands.add(...askAgent({ project: session.project.id, library: access.reference, rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
   session.own(() => void closeToAgents());
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();

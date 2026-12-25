@@ -1,10 +1,11 @@
 // What an agent can do in a window of the Studio (docs/planning/agent-access.md, AX6): see where it is, open a place in it,
 // run a command of the table (marks.ts), take a picture of the stage, measure what a frame costs. line.ts calls it for a
 // window the user opened to agents; a hidden browser of the agent's own calls it as __studio.agent(), for a picture when no
-// window is open (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
+// window is open and to look for faults in a character's clips (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
 import type { Clip } from "../../../packages/project-api/scene";
 import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
+import type { Checked } from "../faultcheck";
 import { clipTitle } from "../motion";
 import { agentWork } from "../project/session";
 import type { StudioState } from "../state";
@@ -44,11 +45,15 @@ export interface AgentHost {
   /** Show the stage where the workspace has a page of its own over it. */
   stage(): void;
   cost(): { calls: number; triangles: number; programs: number; geometries: number; textures: number; gpuBytes: number; fps: number; p95: number; max: number };
+  /** The motion check over every clip or those named (apps/studio/faultcheck.ts); null when it was stopped. */
+  faults(clips?: readonly string[]): Promise<Checked | null>;
+  /** The camera close to the left (0) or the right arm as it stands now; false for an item without arms it can read. */
+  arm(side: 0 | 1): boolean;
   /** What the user is at that an agent must not disturb. */
   engaged(): string | undefined;
 }
 export interface Call {
-  does: "state" | "open" | "run" | "picture" | "cost";
+  does: "state" | "open" | "run" | "picture" | "cost" | "faults";
   args: Record<string, unknown>;
 }
 export interface Acted {
@@ -71,7 +76,7 @@ function viewWords(o: AgentHost, s: StudioState) {
     side = turn > 0 ? "left" : "right",
     zoom = s.cam?.[2] ?? 1;
   const from = far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
-  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
+  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", s.near ? "close to one part" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
 }
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };
@@ -184,6 +189,7 @@ async function run(o: AgentHost, a: Call["args"]) {
 const inOther = (label: string) => otherWords(label) || label.split(" · ").map((p) => otherWords(p) || p).join(" · ");
 /** Workspaces where the stage, and with it a clip, shows. */
 const STAGES = ["character", "animation", "vfx", "library"];
+const ARMS = { left_arm: 0, right_arm: 1 } as const;
 const PLACE = ["item", "clip", "frame", "move", "step", "workspace", "camera", "ground"] as const;
 const placeNamed = (a: Call["args"]) => PLACE.some((k) => a[k] !== undefined);
 
@@ -213,9 +219,9 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   stop?.throwIfAborted();
   if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
   if (ground) await go({ arena: GROUND[ground as keyof typeof GROUND] });
-  if (camera) {
+  if (camera && !(camera in ARMS)) {
     const { skipped } = await go({ shot: camera as StudioState["shot"] });
-    if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${choicesOf("camera.shot")?.map((c) => c.args).join(", ")}.`);
+    if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${[...(choicesOf("camera.shot") ?? []).map((c) => c.args), ...Object.keys(ARMS)].join(", ")}.`);
   }
   if (timed) {
     const said = clip ?? now.clip!,
@@ -231,6 +237,8 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
   }
   await o.settled();
+  // From where the arm is seen best, which only the pose says.
+  if (camera && camera in ARMS && !o.arm(ARMS[camera as keyof typeof ARMS])) throw new No(`${o.item().id} has no arm bones the Studio can read, so there is no "${camera}". Take "full" or "portrait".`);
   await frames(2);
 }
 
@@ -296,6 +304,22 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
   };
 }
 
+// ---- What is wrong in a clip ------------------------------------------------------------------------------------------
+async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+  await open(o, { item: a.item, workspace: "animation" }, stop);
+  const off = offBecause(commands.all().find((c) => c.id === "motion.faults")!);
+  if (off) throw new No(`The motion of ${o.item().id} cannot be checked: ${off}.`);
+  const names = a.clips as string[] | undefined,
+    strange = names?.find((n) => !o.clips().some((c) => c.name === n));
+  if (strange) throw new No(`${o.item().id} has no clip "${strange}". describe_item gives their names.`);
+  const got = await o.faults(names);
+  if (!got) throw new No("The check was stopped before its end.");
+  return {
+    checked: got.clips,
+    places: got.places.map(({ what, side, much, also, ...p }) => ({ ...p, side: side ? "right" : "left", what, ...(what === "wrist" ? { degrees: Math.round(much) } : { cm: much }), ...(also.length && { also }) })),
+  };
+}
+
 /** `stop` ends an answer nobody waits for any more. */
 export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Promise<Acted> {
   if (does !== "state") {
@@ -316,6 +340,8 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);
       return { answer: await cost(o, text(args.placed), stop) };
+    case "faults":
+      return { answer: await faults(o, args, stop) };
     default:
       throw new No(`There is nothing an agent does here called "${String(does)}".`);
   }

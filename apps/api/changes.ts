@@ -14,7 +14,7 @@ import type { Doc } from './editor.ts'
 import { finished, heldModel, modelHash } from './models.ts'
 import { PLACING, SETTINGS, adjusting, placing, type Effect, type Placed, type Where } from './placing.ts'
 import { ShaderPreset, SkillPreset } from './presets.ts'
-import { STATE, packageContents } from './registry.ts'
+import { STATE, shippedContents } from './registry.ts'
 import { rights } from './rights.ts'
 import { MODEL_LIMIT } from './uploads.ts'
 
@@ -213,10 +213,10 @@ function putEntries(doc: Doc, change: InMap, values: [string, unknown][]): Doc {
 
 // ---- In words -------------------------------------------------------------------------------------------------------
 type Sound = { id: string; name: string; level?: string }
-const sounds = (p: string): Sound[] => packageContents(p)?.sounds ?? []
-const effects = (p: string): Effect[] => packageContents(p)?.effects ?? []
+const sounds = (p: string): Sound[] => shippedContents(p)?.sounds ?? []
+const effects = (p: string): Effect[] => shippedContents(p)?.effects ?? []
 type Item = { id: string; name: string; clips?: { name: string; frames: number }[] }
-const items = (p: string): Item[] => packageContents(p)?.items ?? []
+const items = (p: string): Item[] => shippedContents(p)?.items ?? []
 /** Whether an item has a clip: one of the project's own by its list, a saved model or a finished character as it is said,
  *  for only the open Studio knows theirs. */
 const whereIn = (t: Tx, p: string, doc: Doc): Where => async (item, clip) => {

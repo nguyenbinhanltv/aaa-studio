@@ -71,11 +71,11 @@ try {
   const a = await connect()
   const { tools } = await a.client.listTools()
   const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
-  const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'window_cost']
+  const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'check_motion', 'window_cost']
   assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'send_project', 'receive_project', 'window_run'])
   assert.deepEqual(tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['send_project'], 'what leaves this computer')
-  assert.deepEqual(tools.slice(-5).map((t) => t.name), WINDOW)
-  assert.ok(tools.length <= 29, `${tools.length} tools`)
+  assert.deepEqual(tools.slice(-6).map((t) => t.name), WINDOW)
+  assert.ok(tools.length <= 30, `${tools.length} tools`)
   for (const t of tools) {
     assert.ok(t.title && t.description.length > 60, t.name + ' is not described')
     assert.ok(t.annotations.readOnlyHint || t.annotations.destructiveHint === false, t.name)
@@ -84,7 +84,7 @@ try {
   }
   // The list is read before the first call. The forms of the answers name every field, down to those of a list's entries.
   const listBytes = Buffer.byteLength(JSON.stringify({ tools }))
-  assert.ok(listBytes <= 50_000, `the list of tools has ${listBytes} bytes`)
+  assert.ok(listBytes <= 51_000, `the list of tools has ${listBytes} bytes`)
   const words = a.client.getInstructions()
   // Codex keeps 512 characters in front and Claude Code cuts at 4,096: the first part stands alone and ends there.
   const [first] = words.split('\n')
@@ -118,7 +118,7 @@ try {
     ['set_sound_levels', { levels: 0.8 }, /"levels" is 0\.8: it has to be a list\. Example: \{"levels":\[/],
     ['set_sound_levels', { levels: { sfx_parry_clang: '80%' } }, /"levels\.0\.level" is the text "80%": it has to be a number or null\./],
     ['adjust_effect', { effect: 'eteru-haste-amber', settings: { colors: ['#0000ff'] } }, /"settings\.colors" has 1: it takes 3\./],
-    ['take_picture', { item: 'hiyuki', view: 'behind' }, /"camera" is the text "behind": it has to be full, portrait or back\./],
+    ['take_picture', { item: 'hiyuki', view: 'behind' }, /"camera" is the text "behind": it has to be full, portrait, back, left_arm or right_arm\./],
     ['take_picture', { item: 'hiyuki', clip: 'idle', time: 1 }, /There is no "time": the name is "frame"/],
     ['place_effect', { effect: 'fireball', character: 'hiyuki', clip: 'idle', frame: 1 }, /There is no "character": the name is "item"/],
     ['save_preset', { kind: 'shader', name: 'Wet', value: { blade: 0.6 } }, /"value\.blade".*Example: \{"kind":"shader"/],
@@ -271,6 +271,7 @@ try {
   // Asked for by name it is not even taken; found on the stage it is dropped.
   const count = heard.length
   for (const item of [secret, 'ta-hoi-yen', 'local:1']) assert.match((await w.call('take_picture', { item })).refused, /keeps this model to themself/)
+  assert.match((await w.call('check_motion', { item: 'ta-hoi-yen' })).refused, /keeps ta-hoi-yen to themself/)
   assert.equal(heard.length, count)
   for (shown of [secret, 'ta-hoi-yen', 'local:1']) {
     const r = await w.call('take_picture')
@@ -421,6 +422,10 @@ try {
   // T6: a project, closed until the user opens it.
   const made = await agent.get('make_project', { name: 'Forest' })
   assert.deepEqual([(await agent.get('studio_start', { project: made.project })).agents, new URL(made.open).searchParams.get('project')], ['look', made.project])
+  // The library of effects is in it already; nothing of the sample project's is.
+  const { contains } = await agent.get('studio_start', { project: made.project })
+  assert.deepEqual([contains.effects, contains.items, contains.sounds], [shipped.effects.length, 0, 0])
+  assert.equal((await agent.get('find', { project: made.project, words: 'cau lua', list: 'effects' })).found[0].id, 'fireball')
   assert.match((await agent.call('edit_project_note', { project: made.project, text: 'Hi' })).refused, /only look/)
   assert.match((await agent.call('make_project', { name: 'forest' })).refused, /of this name/)
   assert.match((await agent.call('take_picture', { project: made.project, hidden: true })).refused, /nothing yet that stands on a stage/)

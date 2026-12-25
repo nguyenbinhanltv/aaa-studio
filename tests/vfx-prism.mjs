@@ -400,7 +400,7 @@ try {
     const asked = []
     page.on('request', (r) => { const u = new URL(r.url()).pathname; if (/^\/(vfx-)?vendor\/00gamedevs-materials\//.test(u)) asked.push(u.split('/').pop()) })
     const before = await enter('materials')
-    check.match(await page.textContent('#studio [data-hook="room-panel"] [data-hook="reference"]'), /^Tham khảo, không phải hiệu ứng của Vesper$/)
+    check.match(await page.textContent('#studio [data-hook="room-panel"] [data-hook="reference"]'), /^Tham khảo, không phải hiệu ứng của dự án này$/)
     check.equal(await page.locator('#studio [data-hook="room-panel"] button[data-cmd="room.sample"]').count(), 66)
     check.equal(await page.locator('#studio [data-hook="room-panel"] :text("Đặt vào cảnh")').count(), 0, 'a material sample offers "Đặt vào cảnh"')
     // The room opens on Pixel Outline, and asks for that file only.
@@ -543,12 +543,15 @@ try {
       { room: null, stage: null, panels: 0, views: 0, canvases: before.canvases, rate: before.rate, commands: [], left: 'koi', toast: true },
       'a room whose mount threw left something behind',
     )
-    // The shell is not wedged: a room opens (the game stops) and closes (the game gets its rate back).
-    await v(() => window.__studio.vfx.open('eclipse'))
-    check.equal(await v(() => window.__studio.vfx.gameRate()), 0, 'the game runs under an open room')
-    check.equal(await v(() => document.querySelectorAll('[data-hook="room-panel"]').length), 1, 'not one room panel after a failed open')
-    await v(() => window.__studio.vfx.close())
-    check.equal(await v(() => window.__studio.vfx.gameRate()), before.rate, 'closing the room does not give the game its rate back')
+    // The shell is not wedged: a room opens (the game stops) and closes (the game gets its rate back). The last two start a
+    // source while they mount.
+    for (const id of ['eclipse', 'materials', 'vendor']) {
+      await v((id) => window.__studio.vfx.open(id), id)
+      check.equal(await v(() => window.__studio.vfx.gameRate()), 0, 'the game runs under an open room: ' + id)
+      check.equal(await v(() => document.querySelectorAll('[data-hook="room-panel"]').length), 1, 'not one room panel after a failed open')
+      await v(() => window.__studio.vfx.close())
+      check.equal(await v(() => window.__studio.vfx.gameRate()), before.rate, 'closing the room does not give the game its rate back: ' + id)
+    }
     report.fail = { toast: after.toast, rate: before.rate }
     say('fail', JSON.stringify(report.fail))
   }

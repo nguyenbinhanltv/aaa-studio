@@ -29,8 +29,9 @@ export interface Doors {
 const FORM = 10000
 /** The most that somebody sends who only looks: the names of the pictures they want to see. */
 const QUESTION = 100000
-/** The files of the Studio's own program: named by their content (vite.studio.config.ts). */
-const PROGRAM = /^\/assets\/[^/]+-[\w-]{8}\.[a-z0-9]+$/
+/** The files of the Studio's own program, named by their content (vite.config.ts), and of its library of effects, which the
+ *  effects placed in a project are drawn with. */
+const PROGRAM = /^\/(?:assets\/[^/]+-[\w-]{8}\.[a-z0-9]+|vfx-vendor\/[a-z0-9]+\/[a-z0-9-]+\.[a-z0-9]+)$/
 const YEAR = 365 * 24 * 3600
 /** So many bytes at one time; a third of them for one account. */
 const ARRIVING = 900e6

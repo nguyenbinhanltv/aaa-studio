@@ -436,7 +436,9 @@
   align-items: center;
   gap: var(--st-space-3);
   min-height: 24px;
-  padding: 0;
+  /* Room for the ring beside the words, which stay under their column's name. */
+  margin: 0 calc(-1 * var(--st-space-2));
+  padding: 0 var(--st-space-2);
   border: 0;
   background: none;
   color: inherit;

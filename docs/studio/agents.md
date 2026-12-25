@@ -12,6 +12,7 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 |---|---|
 | Find characters, clips, frames, effects, sounds; give the user a link | [agents/look-up.md](agents/look-up.md) |
 | Take a picture; ask the page something no tool answers | [agents/pictures.md](agents/pictures.md) |
+| Find what is wrong in a character's motion; check a clip you made or changed | [agents/motion.md](agents/motion.md) |
 | Put an effect on a character, change its look | [agents/effects.md](agents/effects.md) |
 | Sound levels, names, presets, the project's note | [agents/settings.md](agents/settings.md) |
 | The user's notes: read, answer, write | [agents/notes.md](agents/notes.md) |

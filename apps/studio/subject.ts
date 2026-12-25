@@ -62,13 +62,56 @@ export function feetOf(bones: readonly T.Bone[]): Feet | null {
   return l && r ? [l, r] : null;
 }
 
+/** One arm; `finger`: the middle finger's first bone, where there is one. */
+export interface Arm {
+  upper: T.Object3D;
+  lower: T.Object3D;
+  hand: T.Object3D;
+  finger?: T.Object3D;
+}
+/** What the motion check reads (apps/studio/faults.ts): the torso from the hips up to the neck, the left and the right arm,
+ *  and the skins that hang on all of these. */
+export interface Arms {
+  torso: T.Object3D[];
+  sides: [Arm, Arm];
+  skins: T.SkinnedMesh[];
+}
+/** Bones by their names in the VRM standard, as the workshop's kit writes them (HIYUKI's). */
+const KIT = {
+  hips: "hips", spine: "spine", chest: "chest", upperChest: "upperChest", neck: "neck",
+  leftUpperArm: "upper_armL", leftLowerArm: "lower_armL", leftHand: "handL", leftMiddleProximal: "middle_proximalL",
+  rightUpperArm: "upper_armR", rightLowerArm: "lower_armR", rightHand: "handR", rightMiddleProximal: "middle_proximalR",
+} as const;
+export type ArmBone = keyof typeof KIT;
+
+/** Both arms and the torso, by a VRM's own map of its bones or by the kit's names. Null when one is missing. */
+export function armsOf(skins: readonly T.SkinnedMesh[], mapped: (bone: ArmBone) => T.Object3D | null | undefined): Arms | null {
+  const bones = new Map(skins.flatMap((m) => m.skeleton.bones).map((b) => [b.name, b as T.Object3D]));
+  const bone = (name: ArmBone) => mapped(name) ?? bones.get(KIT[name]);
+  const arm = (side: "left" | "right"): Arm | null => {
+    const upper = bone(`${side}UpperArm`),
+      lower = bone(`${side}LowerArm`),
+      hand = bone(`${side}Hand`);
+    return upper && lower && hand ? { upper, lower, hand, finger: bone(`${side}MiddleProximal`) } : null;
+  };
+  const left = arm("left"),
+    right = arm("right"),
+    // Not every skeleton has a chest or an upper chest.
+    torso = (["hips", "spine", "chest", "upperChest", "neck"] as const).flatMap((n) => bone(n) ?? []);
+  if (!left || !right || !bone("hips") || !bone("neck")) return null;
+  const all = [...torso, ...[left, right].flatMap((a) => [a.upper, a.lower, a.hand, ...(a.finger ? [a.finger] : [])])],
+    on = skins.filter((m) => all.every((b) => m.skeleton.bones.includes(b as T.Bone)));
+  return on.length ? { torso, sides: [left, right], skins: on } : null;
+}
+
 const NONE: Now = { name: "" };
 
 /**
  * The router. `kinds` in order (the last one should always be on); `clocks` are read each call, in order.
- * `rate` is the game's own clock, used when no clock takes the rate; `bones` the skeleton the rig found under the subject.
+ * `rate` is the game's own clock, used when no clock takes the rate; `bones` the skeleton the rig found under the subject,
+ * `skins` what hangs on it, `mapped` a VRM's own map of its bones.
  */
-export function subjects(o: { kinds: readonly SubjectKind[]; clocks: readonly (() => SubjectClock | null)[]; rate(r?: number): number; bones(): T.Bone[] }) {
+export function subjects(o: { kinds: readonly SubjectKind[]; clocks: readonly (() => SubjectClock | null)[]; rate(r?: number): number; bones(): T.Bone[]; skins(): T.SkinnedMesh[]; mapped: Parameters<typeof armsOf>[1] }) {
   const { kinds, clocks } = o;
   const current = (): SubjectKind | null => {
     for (const k of kinds) if (k.on()) return k;
@@ -121,6 +164,10 @@ export function subjects(o: { kinds: readonly SubjectKind[]; clocks: readonly ((
     bones: () => o.bones(),
     /** Ankle and toe of each foot of the subject's skeleton, or null. */
     feet: () => feetOf(o.bones()),
+    /** Both arms and the torso, or null. */
+    arms: () => armsOf(o.skins(), o.mapped),
+    /** A clip that is not the item's own has the bar: an attached one, or an effect's. */
+    borrowed: () => clocks.some((c) => !!c()?.now()),
   };
 }
 

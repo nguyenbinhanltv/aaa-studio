@@ -12,7 +12,7 @@
 // workspace's own mode, and an opened link that names no arena gets that mode); besides its own keys an address keeps
 // only the parameters of project/links.ts KEPT and always names its project; `item` is applied before `ws`.
 import { workspaceOf, type WorkspaceId } from "./workspaces";
-import type { Shot } from "./camera";
+import type { Shot, View } from "./camera";
 import { KEPT, projectLink } from "./project/links";
 import { tabId } from "./tabnames";
 import { every, signal } from "./ui/store";
@@ -46,6 +46,8 @@ export interface StudioState {
   still: boolean;
   shot: Shot;
   cam: [yaw: number, pitch: number, zoom: number];
+  /** The point the camera is held close to (apps/studio/camera.ts View); it goes with `cam`. */
+  near?: View["near"];
   /** The palette by name ("Havoc"). */
   pal: string;
   bloom: boolean;
@@ -103,7 +105,7 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
 const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
 /** Keys of a link; of the rest of an address only project/links.ts KEPT stays (?qa, ?rate). */
-const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "pal", "bloom", "q", "dummy", "tab", "dock", "held"];
+const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "pal", "bloom", "q", "dummy", "tab", "dock", "held"];
 
 export function studioState(host: StateHost) {
   // What the page shows when an address names nothing: link() leaves out what equals it, parse() fills it in.
@@ -173,7 +175,8 @@ export function studioState(host: StateHost) {
     put("still", s.still ? 1 : 0, (d?.still ?? false) === s.still);
     put("shot", s.shot, (d?.shot ?? "full") === s.shot);
     const cam = s.cam.map(r3);
-    put("cam", cam.join(","), !!d && d.shot === s.shot && d.cam.every((x, i) => r3(x) === cam[i]));
+    put("cam", cam.join(","), !s.near && !!d && d.shot === s.shot && d.cam.every((x, i) => r3(x) === cam[i]));
+    put("near", s.near?.map(r3).join(","));
     put("pal", s.pal, d?.pal === s.pal);
     put("bloom", s.bloom ? 1 : 0, (d?.bloom ?? true) === s.bloom);
     put("q", s.q, (d?.q ?? "auto") === s.q);
@@ -222,8 +225,12 @@ export function studioState(host: StateHost) {
     s.still = flag(p.get("still"));
     const shot = p.get("shot");
     if (shot === "full" || shot === "portrait" || shot === "back") s.shot = shot;
-    const cam = (p.get("cam") ?? "").split(",").map(Number);
-    if (cam.length === 3 && cam.every(Number.isFinite)) s.cam = cam as [number, number, number];
+    const list = (k: string, n: number) => {
+      const v = (p.get(k) ?? "").split(",").map(Number);
+      return v.length === n && v.every(Number.isFinite) ? v : undefined;
+    };
+    s.cam = list("cam", 3) as StudioState["cam"] | undefined;
+    if (s.cam) s.near = list("near", 4) as StudioState["near"];
     s.pal = text(p.get("pal"));
     s.bloom = flag(p.get("bloom"));
     s.q = text(p.get("q"));

@@ -32,7 +32,7 @@ One pull request each, useful alone, with its own tests.
 
 | Round | Contents | Done when |
 |---|---|---|
-| **MC1 · Two rules and a tool** | A scan of every clip by seeking, in seconds: hand folded at the wrist over 130° for 3 frames or more, hand or forearm inside the torso by more than 1 cm for 2 frames or more. A table with the worst first, copies in chains and cut pieces folded into the clip they come from; a row goes to the frame with the camera close to the arm. The same rows for an agent through MCP, and the animation skill asks for a clean scan before an agent says a clip is done | HIYUKI gives the 42 and the 5; walk, jog, idle and greeting give none; the clip, frame and camera of the user come back after the scan |
+| **MC1 · Two rules and a tool** · done | A scan of every clip by seeking, in seconds: hand folded at the wrist over 130° for 3 frames or more, hand or forearm inside the torso by more than 1 cm for 2 frames or more. A table with the worst first, copies in chains and cut pieces folded into the clip they come from; a row goes to the frame with the camera close to the arm. The same rows for an agent through MCP, and the animation skill asks for a clean scan before an agent says a clip is done. HIYUKI: 47 places in 23 of 124 clips, in about 3 seconds. `check_motion` tells nothing of a model that is private or not listed, and `take_picture` has a camera close to either arm | HIYUKI gives the 42 and the 5; walk, jog, idle and greeting give none; the clip, frame and camera of the user come back after the scan |
 | **MC2 · Since last time** | The last scan is kept per character ("42, now 8, 2 new"); a row can be marked as meant; bone names of VRM, Mixamo and VRoid skeletons | Three files with different names are scanned or say why not |
 
 The check finds and does not repair. A new rule comes only when pictures prove it: five of the eight first rules gave hundreds of false rows (fast twist, elbow past straight among them). Cloth and hair are not looked at, and the table says so.
@@ -49,7 +49,7 @@ The check finds and does not repair. A new rule comes only when pictures prove i
 
 | Round | Contents | Done when |
 |---|---|---|
-| **TL1 · The effect library in every project** | A project made in the Studio has the VFX library: choose, place on a character, change, save | An effect placed in a new project is there after a reload, from the store |
+| **TL1 · The effect library in every project** · done | A project made in the Studio has the VFX library: choose, place on a character, change, save. No switch, and no code from the project: the library is the Studio's own. Its files load when it is opened or an effect is placed there. Somebody who only looks sees the placed effects and cannot open it. An effect begins at the frame the clip was held at, also when it was tried on the stage first | An effect placed in a new project is there after a reload, from the store |
 | **TL2 · Effects as rows** | Each placed effect is a bar under the ruler of any clip: drag, arrow keys, delete, undo, **Put an effect here**. The real frame rate of a saved GLB, with older placements kept where they are | The picture follows the drag; the frame reads back the same after a reload |
 | **TL3 · Sounds on frames** | A sound of the library on a frame of a clip, with its own level; silent on pause, seek and mute, never doubled on a loop, right at half and quarter speed | The start of each sound against the clip's clock, measured |
 | **TL4 · For agents** | Agents place and move both, with undo | One call, one undo |
