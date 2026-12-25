@@ -46,6 +46,7 @@
 //    on the sheet, on its card, in the grid, over its clips and in the message; in the list it is cut with "…" inside its row,
 //    whole while the row has the keyboard, and in the tooltip of the list's head; in the picker it ends in "…", whole in its hint.
 // No page error anywhere.
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -58,7 +59,7 @@ import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
 const outDir = buildDir('node tests/studio-character.mjs <buildDir>', true)
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 // demo-url.mjs isolates AAA_HOME. Exercise an actual private model under a different label
 // when supplied, without ever copying it into the build or writing to the user's database.
 const hoiYen = process.env.AAA_HOI_YEN_VRM

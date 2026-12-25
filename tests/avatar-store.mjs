@@ -13,11 +13,11 @@
 // Node only: no browser, no paid service, nothing outside the temp folder (AAA_HOME and the kit folder are temp).
 //   node tests/avatar-store.mjs
 import './lib/tmp.mjs'
+import { agent, freePort } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
-import { execFile, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -26,13 +26,6 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'avatar-store-'))
 const home = path.join(tmp, 'home')
 const legacy = path.join(tmp, 'Charakuru')
-const freePort = () =>
-  new Promise((done) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-      const p = s.address().port
-      s.close(() => done(p))
-    })
-  })
 const apiPort = await freePort()
 // Before the engine and Vite read them.
 Object.assign(process.env, { AAA_HOME: home, AAA_PROJECTS: 'p-one,p-two', AAA_PORT: String(apiPort), STUDIO_NOTES_DIR: path.join(tmp, 'notes') })
@@ -65,12 +58,6 @@ function cli(...args) {
   return { code: r.status, lines: r.stdout.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)), err: r.stderr }
 }
 // Not spawnSync: the servers answering the agent run in this process.
-const agent = (...args) =>
-  new Promise((done) =>
-    execFile(process.execPath, [path.join(ROOT, 'pipelines/avatar/agent-session.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 30000, env: process.env }, (e, out, err) =>
-      done({ code: e ? (e.code ?? 1) : 0, out, err }),
-    ),
-  )
 async function api(origin, method, route, body, headers = {}) {
   const raw = body instanceof Uint8Array
   const r = await fetch(origin + route, {

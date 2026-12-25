@@ -14,10 +14,10 @@
 //      reloads into the loading screen.
 //   3. an unhandled rejection during start-up: the error screen with its message.
 //   4. ?qa: the frame is gone once the canvas is ready, and no Studio shell is mounted.
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
@@ -27,7 +27,7 @@ const args = process.argv.slice(3)
 const shotsOnly = args.includes('shots')
 const shotDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : path.join(outDir, 'boot-shots')
 fs.mkdirSync(shotDir, { recursive: true })
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14298 } })
 const base = server.resolvedUrls.local[0].replace(/\/$/, '')

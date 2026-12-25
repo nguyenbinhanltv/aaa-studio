@@ -7,11 +7,10 @@
 //             count of effects is the list's. What those tools do is tried in tests/mcp.mjs
 //   refusals  look.mjs says why at once: no server, an unknown project, another computer; a script that never ends is
 //             given up at --limit, with the step it was at
-import './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 
 const START = 'docs/studio/agents.md', FOLDER = 'docs/studio/agents/'
@@ -31,14 +30,14 @@ for (const page of PAGES) {
 }
 const text = PAGES.map(read).join('\n')
 const blocks = [...text.matchAll(/^```(\w+)\n([\s\S]*?)^```$/gm)].map(([, kind, body]) => ({ kind, body }))
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'agent-guide-'))
-process.env.AAA_HOME = join(tmp.path, 'store')
+const tmp = temporary('agent-guide-').path
+process.env.AAA_HOME = join(tmp, 'store')
 delete process.env.STUDIO_NOTES_DIR
-const work = join(tmp.path, 'work')
+const work = join(tmp, 'work')
 mkdirSync(work)
 
 const { createServer } = await import('vite')
-const server = await createServer({ logLevel: 'error', clearScreen: false, cacheDir: join(tmp.path, 'deps'), server: { host: '127.0.0.1', port: 14283, strictPort: true, hmr: false, watch: null } })
+const server = await createServer({ logLevel: 'error', clearScreen: false, cacheDir: join(tmp, 'deps'), server: { host: '127.0.0.1', port: 14283, strictPort: true, hmr: false, watch: null } })
 await server.listen()
 const shipped = JSON.parse(readFileSync('projects/studio-demo/catalog/contents.json', 'utf8'))
 const env = { ...process.env, STUDIO: server.resolvedUrls.local[0].replace(/\/$/, '') }

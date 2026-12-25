@@ -22,7 +22,7 @@ Run it from the worktree root; you do not need to hold a lock. The command type-
 | Command | Runs | Needs |
 |---|---|---|
 | `npm run test:studio` | `tsc --noEmit`, `tools/test/docs.mjs`, `tools/test/layout.mjs`, `tools/test/project-boundary.mjs` and its `--self-test`, `.agents/skills/studio-ui/scripts/check-ui.mjs`, `tools/test/studio-hooks.mjs --self-test`, `tools/test/deadcode.mjs`, `tools/test/words.mjs`, `tests/studio-render-hooks.mjs` and `tests/studio-vfx-hosts.mjs` (Node parts), `tests/studio-mount.mjs` | Nothing but the Studio: it passes with no `projects/` or `public/` |
-| `npm run test:project` | `tools/test/projects.mjs`: for each package the registry finds, its manifest, its catalog (`tools/studio/project-catalog.mjs --project <id>`), its own `projects/<id>/tests/*.mjs`, and the root tests written for it (for studio-demo: `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`) | The installed projects; with none it passes and says so |
+| `npm run test:project` | `tools/test/projects.mjs`: for each package the registry finds, its manifest, its catalog (`tools/studio/project-catalog.mjs --project <id>`), its own `projects/<id>/tests/*.mjs`, and the root tests written for it (for studio-demo: `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`, `tests/audio-clock.mjs`, `tests/audio-foley.mjs`, `tests/hiyuki-contacts.mjs`) | The installed projects; with none it passes and says so |
 | `npm run check:layout` | docs, layout, project-boundary, check-ui, studio-hooks, deadcode, words, the render-hook check (`tests/studio-render-hooks.mjs`, Node part), the VFX host check (`tests/studio-vfx-hosts.mjs`, Node part), the check of the shell's parts (`tests/studio-mount.mjs`), and `tools/test/projects.mjs --no-tests` (per project: manifest, catalog and its own `projects/<id>/tests/boundary*.mjs`, which run in Node with no browser) | — |
 | `npm run test:matrix` | `tests/projects-matrix.mjs`: the checks above, a production build and the editor in three physical copies (no project, the minimal fixture, alpha and beta); see [the project matrix](#the-project-matrix) | A few minutes, one headless Chrome |
 
@@ -91,6 +91,8 @@ LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio-sfx.mjs work/<name>
 
 A test takes the build folder as an argument or through the `DIST` variable (default `dist`; do not use it). The Studio opens in English, but every test page starts in Vietnamese (`tests/lib/vietnamese.mjs`), so older checks keep reading Vietnamese labels; `browser.newPage({ studioLang: 'en' })` opens an English one. The same file starts a new Chrome when one opens no page: on macOS a Chrome sometimes locks itself in its first second when several start together, and used to stand there until the test's time was up. A multi-part test takes the part name after the folder, for example `node tests/studio-ui.mjs work/<name> a11y`. The browser tests see the light theme, since a headless Chrome's computer is light; `dark` after the part's name (`a11y dark`), or `--dark` for the sweep, runs in the dark one.
 
+A test makes its temporary folders with `temporary('<name>-').path` of `tests/lib/tmp.mjs`, which removes them when the test ends, also through `process.exit()` or an error. `tools/test/layout.mjs` fails for a test that would leave one behind. `AAA_KEEP_TMP=1` keeps them for a look and prints where they are.
+
 ## Gate steps
 
 In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the queue, "slot" holds one slot, "exclusive" holds every slot.
@@ -156,6 +158,8 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/vfx-follow.mjs` | Node | The 23 effects that follow a move (V7), on a rig whose blade and feet move by formula, with Eteru's engine as it is: each trail within 2 cm of the real blade and in its seconds, the blow where the blade is, a volley in the hand until the blow and then at the target, prints where and when a foot lands over several rounds, on the spot and on a walk that travels; the clip read once and put back |
 | `tests/combat-assets.mjs` | — | Effect meshes and flipbook atlases are readable, with the right format and size |
 | `tests/huyet-hoa.mjs` | — | The Huyết Hoa VFX module: 10 presets, unknown ids refused, finite draw data, pool not exceeded |
+| `tests/audio-clock.mjs`, `tests/audio-foley.mjs` | — | The clip scheduler against an exact device clock (pause, seek, speed, loop, stall) and the PCM mixer with its loader (the bank there, late, missing, broken). No audio device |
+| `tests/hiyuki-contacts.mjs` | — | HIYUKI's moves in Node, no browser: fingers on the hilt, wrist, planted foot, neck edge, sword tip. Skipped where `HIYUKI.glb` is missing |
 | `tests/avatar-proportion.mjs` | — | No browser: step 4 **Tỉ lệ** of **Xưởng nhân vật** against the Charakuru kit's own code (`CHARAKURU_KIT`, default `D:\METAGRIT\charakuru`; skipped with a note without it). On the sample parts and pictures (`apps/studio/avatar/steps/proportion-sample.ts`) and extra cases, the kit's functions and the Studio's (`proportion-data.ts`, `proportion-mock.ts`) give the same placements, measurements, rulers, front and side cameras, three-view guides, gizmo drags, typed values, resets, three-view settings and stored data within 1e-9 |
 | `tests/avatar-fbx.mjs` | — | No browser, no Blender: the avatar engine reads an FBX in its real size (`packages/avatar/fbx.mjs`). A part written by the assemble step's own export (`tests/fixtures/avatar-fbx/`, unit 100, picture embedded) measures what it is in metres and faces the right way, without its picture in Node; units 1 and 100, 32 and 64-bit records, a file with no unit and one cut short |
 | `tests/avatar-engine.mjs` | — | No browser, no network: the avatar engine's API server (`apps/api/avatar/server.mjs`) on a temporary data folder. Create a character and edit step 1; a request from draft through copied, locked and running to done, cancelled (the base comes back, the agent's state goes to `project.prev.json`), dismissed and failed; `complete` of each of the 9 kinds against the sample project (`tests/lib/avatar-sample.mjs`); remake from a step; atomic save with the SHA-256 stamp and conflict check; `.charakit` export and import round trip |
@@ -232,17 +236,15 @@ Run them by hand when you touch the related part, in the queue as above.
 
 | Test | Use when |
 |---|---|
-| `tests/stress.mjs` | Frame time when wide-area moves overlap |
-| `tests/vistas.mjs`, `tests/studio-casts.mjs` | Stage images and clips of each item, for checking by eye |
-| `tests/studio-skills.mjs` | **Skill của tôi** (My skills); import the media first with `tools/studio/import-skills.mjs` |
+| `tests/studio-casts.mjs` | The three cinematic casts in their rooms: length, sound, camera, nothing left behind; a picture of each in `work/` |
+| `tests/studio-skills.mjs` | **Skill của tôi** (My skills); import the media first with `tools/studio/import-skills.mjs`. Without `assets/studio-skills` it says so and is skipped |
 | `tests/studio-vfx-catalog.mjs`, `tests/vfx-materials.mjs` | The VFX catalog and the 66 material samples, one by one. UX10: HIYUKI's moves one row each with their versions as chips and their parts folded, and from a move to a shader setting in two clicks |
 | `tests/vfx-vendor-all.mjs` | Every reference effect in the reference room, when vendor files change |
 | `tools/studio/vfx-settings.mjs` | Which settings of **Adjust** change nothing in an effect of Eteru's (`fixed` in its manifest), when one is added |
 | `tools/studio/vfx-cost.mjs` | GPU time of Eteru's effects 7 m away at 1920 x 1080, with every slot to itself (`LOCK_EXCLUSIVE=1`), when one is added or its settings change; `--write` keeps it in `vendor/eteru/manifest.json` |
 | `tools/studio/vfx-size.mjs` | How wide and high every effect that can be placed is, in metres, when one is added or its shape changes (about a minute; `--only <id>` for some); `--write` keeps it in `tools/studio/vfx-size.json`, from which `tools/studio/contents.mjs --write` takes it for the agents' tools |
 | `tests/vfx-rooms-frozen.mjs` | One library room against the old lab at tag `vfx-library-frozen` |
-| `tests/audio-clock.mjs`, `tests/audio-foley.mjs` | The clip scheduler and the PCM mixer, no audio device needed |
-| `tests/hiyuki-r1.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-combat.mjs`, `tests/hiyuki-contacts.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-performance.mjs` | HIYUKI's moveset, contacts and acting |
+| `tests/hiyuki-r1.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-combat.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-performance.mjs` | HIYUKI's moveset, voice and acting |
 
 ## Reading frame times
 

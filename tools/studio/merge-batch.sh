@@ -10,8 +10,7 @@
 # branch to fix: fix on it, then run this again with the name alone. The batch branch stays either way.
 # A conflict stops the batch before the gate. Merge codex/studio-batch-<name> into the round's branch in its own
 # worktree, resolve there, then run this again with the branches still to merge.
-# Nothing here pushes. (The fallback for tests/team.mjs without Blender's raw export, tools/studio/team-noraw.mjs,
-# went with Qingxiao on 2026-12-21.)
+# Nothing here pushes.
 # Where other sessions share the main checkout (the Windows machine), run it instead in a worktree of its own
 # on codex/studio-batch-<name> (bash tools/studio/worktree.sh add batch-<name> makes codex/studio-batch-<name>):
 # the main checkout never switches branch, so other sessions' uncommitted files stay as they are.

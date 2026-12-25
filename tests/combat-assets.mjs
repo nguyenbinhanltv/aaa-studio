@@ -8,7 +8,7 @@ function glb(name) {
   assert.equal(data.readUInt32LE(8), data.length);
   return JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
 }
-// The impact kit's meshes and flipbooks (the hero's model and clocks are checked by tests/team.mjs and the Studio tests).
+// The impact kit's meshes and flipbooks.
 const kit = glb("vfx/vfx_meshes.glb");
 for (const n of [
   "slash_arc_crescent",

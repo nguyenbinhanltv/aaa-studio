@@ -1,6 +1,6 @@
 // Node 24, CPU only. Exercise the Studio mixer, not the portable model.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -11,6 +11,10 @@ import {fitCollar, fitGrip} from '../projects/studio-demo/content/characters/hiy
 import {fitRelease} from '../projects/studio-demo/content/characters/hiyuki-combat/release.ts'
 import {rig} from '../projects/studio-demo/content/characters/hiyuki-combat/rig.ts'
 
+if (!existsSync('public/assets/hiyuki/HIYUKI.glb')) {
+  console.log('hiyuki-contacts: skipped, no public/assets/hiyuki/HIYUKI.glb on this machine (docs/production/assets.md)')
+  process.exit(0)
+}
 const loader = new GLTFLoader()
 loader.register(()=>({name:'EXT_texture_webp', loadTexture:async()=>new T.Texture()}))
 const load = async name => (await loader.parseAsync(Uint8Array.from(readFileSync('public/assets/hiyuki/'+name+'.glb')).buffer,'')).scene
