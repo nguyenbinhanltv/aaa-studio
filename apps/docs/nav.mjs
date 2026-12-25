@@ -53,7 +53,7 @@ export const GUIDE = {
     { slug: 'reference/studio/skill-vfx', about: 'Effect sources, layers, uniforms, presets, dossiers and test rooms.', title: 'Workspace Skill VFX', parts: ['Workspace Skill VFX'] },
     { slug: 'reference/studio/vfx-library', about: 'The cards of the reference effects, their filters, and placing one on a character.', title: 'VFX library', parts: ['VFX library'] },
     { slug: 'reference/studio/sfx-library', about: 'The list of sounds, their measurements and their levels.', title: 'SFX library', parts: ['SFX library'] },
-    { slug: 'reference/studio/training-room', about: 'Fighters, opponents, drills, hit-stop, frame runs and the QA bundle.', title: 'Training room', parts: ['Training room'] },
+    { slug: 'reference/studio/training-room', about: 'Fighters, opponents, control, hit-stop, frame runs and the QA bundle.', title: 'Training room', parts: ['Training room'] },
     { slug: 'reference/studio/performance-and-data', about: 'Performance tables, long tasks, where data is saved, and the console commands.', title: 'Performance, tasks and data', parts: ['Performance and data tables', 'Long tasks and jobs', 'Where data is saved', 'Console commands'] },
   ],
 }

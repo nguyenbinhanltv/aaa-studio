@@ -10,7 +10,7 @@ const fields = fieldsOf(Astro.props.of, Astro.props.at, lang)
 const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/`([^`]+)`/g, '<code>$1</code>')
 ---
 
-<table>
+<table class="fields">
   <thead>
     <tr>{headsOf(lang).map((h) => <th scope="col">{h}</th>)}</tr>
   </thead>
@@ -32,6 +32,15 @@ const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').repla
 </table>
 
 <style>
+  .fields :is(th, td):not(:last-child) {
+    min-width: 0;
+  }
+  .fields :is(th, td):last-child {
+    min-width: 16rem;
+  }
+  .fields td:first-child code {
+    white-space: nowrap;
+  }
   .rule {
     display: block;
     color: var(--muted-foreground);

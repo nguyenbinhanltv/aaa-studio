@@ -11,6 +11,7 @@ import { sidebar } from './nav.mjs'
 import { searchIndex } from './search-index.mjs'
 
 process.env.ASTRO_TELEMETRY_DISABLED = '1'
+const bare = (url) => url.replace(/\/$/, '')
 const here = (path) => new URL(path, import.meta.url)
 /** A page that is written in Vietnamese, not the English one shown at its address. */
 const translated = (path) => existsSync(here(`src/content${path.replace(/\/$/, '')}.mdx`)) || path === '/docs/vi'
@@ -60,6 +61,8 @@ export default defineConfig({
         return !path.startsWith('/docs/vi') || translated(path)
       },
       i18n: { defaultLocale: 'en', locales: { en: 'en', vi: 'vi' } },
+      // The first page is /docs, as its canonical link says, not /docs/.
+      serialize: (page) => ({ ...page, url: bare(page.url), links: page.links?.map((l) => ({ ...l, url: bare(l.url) })) }),
     }),
     searchIndex(),
   ],

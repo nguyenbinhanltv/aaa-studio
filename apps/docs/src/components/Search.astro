@@ -7,9 +7,9 @@ const words = vi
 ---
 
 <doc-search data-words={JSON.stringify(words)}>
-  <button type="button" class="open" aria-label={words.open} aria-keyshortcuts="Control+K Meta+K /">
+  <button type="button" class="open" aria-keyshortcuts="Control+K Meta+K /">
     <Icon name="magnifier" />
-    <span aria-hidden="true">{words.open}</span>
+    <span>{words.open}</span>
     <kbd aria-hidden="true"><span class="mod">Ctrl</span> K</kbd>
   </button>
   <dialog aria-label={words.open}>
@@ -104,8 +104,9 @@ const words = vi
       }
       this.querySelector<HTMLButtonElement>('.open')!.onclick = open
       this.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close()
-      dialog.onclick = (e) => e.target === dialog && dialog.close()
-      list.onclick = (e) => (e.target as Element).closest('a') && !e.metaKey && !e.ctrlKey && dialog.close()
+      // Not "onclick": an answer of false there would keep the link of a result from opening.
+      dialog.addEventListener('click', (e) => e.target === dialog && dialog.close())
+      list.addEventListener('click', (e) => (e.target as Element).closest('a') && !e.metaKey && !e.ctrlKey && dialog.close())
       input.oninput = () => (clearTimeout(wait), (wait = setTimeout(search, 120)))
       input.onkeydown = (e) => {
         if (e.isComposing) return
@@ -153,7 +154,13 @@ const words = vi
     color: var(--foreground);
     cursor: pointer;
   }
-  doc-search .open > span,
+  doc-search .open > span {
+    position: absolute;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   doc-search .open > kbd {
     display: none;
   }
@@ -177,10 +184,10 @@ const words = vi
       color: var(--foreground);
     }
     doc-search .open > span {
-      display: block;
-      overflow: hidden;
+      position: static;
+      width: auto;
+      clip-path: none;
       text-overflow: ellipsis;
-      white-space: nowrap;
     }
     doc-search .open > kbd {
       display: block;
