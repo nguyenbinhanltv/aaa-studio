@@ -1,10 +1,11 @@
 // The checks that belong to each installed project, run once for every package the registry finds
-// (apps/api/registry.ts). A checkout with no projects/ passes and says so: the Studio's own checks are elsewhere
-// (npm run test:studio). Headless; needs no build.
+// (apps/api/registry.ts). A checkout with no project fails: there was nothing to check, and a gate must not read that as
+// a pass. The Studio's own checks are elsewhere (npm run test:studio). Headless; needs no build.
 //   node tools/test/projects.mjs                 every installed project: manifest, catalog, its tests
 //   node tools/test/projects.mjs --no-tests      manifest, catalog and the project's own boundary checks
 //                                                (projects/<id>/tests/boundary*.mjs: Node only, no browser; npm run check:layout)
 //   node tools/test/projects.mjs --only <id>     one project
+//   node tools/test/projects.mjs --allow-none    no project is fine: tests/projects-matrix.mjs has a copy without one
 // Per project:
 //   - the registry accepts its project.json (an invalid package stops a build, so it fails here first);
 //   - its catalog matches the files on disk, when project.json names one (tools/studio/project-catalog.mjs --project);
@@ -37,6 +38,7 @@ for (const p of scan.problems) {
 }
 const packages = scan.packages.filter((p) => !only || p.id === only)
 if (only && !packages.length && !scan.problems.some((p) => p.id === only)) failed.push(`projects/${only}: not installed`)
+else if (!packages.length && !args.includes('--allow-none')) failed.push('no project is installed in projects/: nothing was checked')
 const run = (id, cmd) => {
   console.log(`=== ${id}: ${cmd.join(' ')}`)
   const r = spawnSync(process.execPath, cmd, { cwd: root, stdio: 'inherit', env: { ...process.env, AAA_PROJECT: id } })
@@ -55,7 +57,7 @@ for (const p of packages) {
 console.log(
   packages.length
     ? `${packages.length} installed project${packages.length > 1 ? 's' : ''} (${packages.map((p) => p.id).join(', ')}), ${failed.length} failed`
-    : 'No installed project: nothing project-specific to check',
+    : 'No installed project',
 )
 for (const f of failed) console.error('  ' + f)
 process.exitCode = failed.length ? 1 : 0

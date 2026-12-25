@@ -12,15 +12,20 @@
 # The failed steps are listed in work/logs/<name>.failed. --failed runs only those again, --only only the steps whose
 # command contains the text (repeatable); both add to the log instead of starting it over. Pass nobuild with them to
 # test the build already in work/<name>.
-# When every step has passed, the build the gate made is deleted (about 50 MB each, and nothing else removes it); the
-# reports and screenshots beside it stay. --keep leaves it, for a golden baseline or a look in the browser. A run with
-# --only, or with nobuild and no --failed, never deletes the build.
+# Two builds: work/<name> with the projects this checkout has, and work/<name>-harbour with only harbour, the small
+# package of tests/fixtures/projects that the Studio's own tests run on. A test that belongs to harbour goes to a copy
+# of the checkout by itself (tests/lib/harbour.mjs); a tool goes there with $IN_HARBOUR (tools/test/harbour.mjs).
+# When every step has passed, the builds the gate made are deleted (about 50 MB, and nothing else removes them); the
+# reports and screenshots beside them stay. --keep leaves them, for a golden baseline or a look in the browser. A run
+# with --only, or with nobuild and no --failed, never deletes a build.
 set -u
 cd "$(dirname "$0")/../.."
-[ $# -ge 1 ] || { sed -n 2,17p "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n 2,20p "$0"; exit 2; }
 NAME="$1"
 shift
 export DIST="work/$NAME"
+HARBOUR="$DIST-harbour"
+IN_HARBOUR="node tools/test/harbour.mjs"
 MODE=build
 case "${1:-}" in build | nobuild) MODE="$1"; shift ;; esac
 ONLY=()
@@ -111,8 +116,10 @@ ran_now() { local r; for r in ${RAN[@]+"${RAN[@]}"}; do [ "$r" = "$1" ] && retur
 clear_build() {
   [ -z "$KEEP" ] && [ ${#ONLY[@]} = 0 ] || return 0
   [ "$MODE" = build ] || [ -n "$RERUN_FAILED" ] || return 0
-  rm -rf "$DIST/assets" "$DIST/projects" "$DIST/studio" "$DIST/index.html" "$DIST/editor.html"
-  echo "Deleted the build in $DIST, kept its reports (--keep leaves the build)" | tee -a "$LOG"
+  local d
+  for d in "$DIST" "$HARBOUR"; do rm -rf "$d/assets" "$d/projects" "$d/studio" "$d/index.html" "$d/editor.html"; done
+  rmdir "$HARBOUR" 2> /dev/null
+  echo "Deleted the builds in $DIST and $HARBOUR, kept their reports (--keep leaves the builds)" | tee -a "$LOG"
 }
 finish() {
   rm -f "$REC"
@@ -141,8 +148,10 @@ if [ "$MODE" = build ]; then
   ALWAYS=1 run npx tsc --noEmit
   ALWAYS=1 run npx tsc -p apps/host
   ALWAYS=1 run npx vite build --outDir "$DIST" --emptyOutDir || finish # nothing to test without a build
+  ALWAYS=1 run $IN_HARBOUR npx vite build --outDir "$HARBOUR" --emptyOutDir || finish
 fi
-[ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
+for d in "$DIST" "$HARBOUR"; do [ -f "$d/index.html" ] || { echo "no build in $d" | tee -a "$LOG"; exit 2; }; done
+run $IN_HARBOUR npx tsc --noEmit # the package the tests run on, with the Studio around it
 run node tools/test/docs.mjs
 run node tools/test/layout.mjs
 run node tools/test/project-boundary.mjs
@@ -156,6 +165,7 @@ run node tools/test/studio-hooks.mjs --self-test # every hook a test uses is on 
 run node tools/studio/skill-pointers.mjs # every skill has its pointer for Claude Code, with an English description, and the package in plugins/ the same text
 run node tools/test/deadcode.mjs
 run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnamese text in the code
+run $IN_HARBOUR node tools/test/projects.mjs # harbour: its manifest and its catalog; no project at all fails
 run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests, its integration tests (project-server, combat-assets, huyet-hoa for studio-demo)
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
@@ -176,7 +186,7 @@ run node tests/connect.mjs # connecting Claude Code and Codex once, and taking i
 run node tools/studio/mcp-doc.mjs # docs/reference/mcp-tools.md says what its tools are
 q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a build with a wrong package stops
 run node tests/project-session.mjs # a project's lifecycle and the workspaces its capabilities open
-run node tests/e-sources.mjs # 14 seeded breaks of a project's sources manifest are caught
+run node tests/e-sources.mjs # 14 seeded breaks of harbour's sources manifest are caught
 run node tests/attachments.mjs # what a project puts in a character's hands
 run node tests/e-vfx-shared.mjs # packages/vfx on its own, and the skill's old paths
 q node tests/project.mjs "$DIST"

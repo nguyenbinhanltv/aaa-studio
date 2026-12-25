@@ -2,7 +2,7 @@
 
 Set `AAA_HOI_YEN_VRM` to the approved private `Xie-Huiyan-v2.vrm` for the optional Tạ Hồi Yến case in `tests/studio-character.mjs`. It imports the model into an isolated Studio Demo store under another label, checks the stage geometry and 26 morphs, and leaves the live project untouched.
 
-The tests open a build in headless Chrome, muted (`--mute-audio`). They neither need nor write `dist/`: build into `work/<name>` and point the test at it. The tests open the project with `?project=studio-demo` through `tests/lib/demo-url.mjs`; that function also sets a temporary `AAA_HOME`, so the real store is not touched.
+The tests open a build in headless Chrome, muted (`--mute-audio`). They neither need nor write `dist/`: build into `work/<name>` and point the test at it. The tests open the project the checkout has installed as its own through `tests/lib/demo-url.mjs`; that function also sets a temporary `AAA_HOME`, so the real store is not touched.
 
 ## The full gate
 
@@ -10,21 +10,40 @@ The tests open a build in headless Chrome, muted (`--mute-audio`). They neither 
 bash tools/test/suite.sh <name> [build|nobuild] [--failed] [--only <text>]... [--keep]
 ```
 
-Run it from the worktree root; you do not need to hold a lock. The command type-checks, builds into `work/<name>` (skipped with `nobuild`), then runs every step in the table below in order. It takes more than ten minutes. The log is at `work/logs/<name>.log`, the sweep report at `work/logs/<name>-sweep.json`. It exits 1 and lists the failed steps if any step does not pass. Making the gate faster is planned in [testing speed](../planning/testing.md).
+Run it from the worktree root; you do not need to hold a lock. The command type-checks, builds into `work/<name>` with the installed projects and into `work/<name>-harbour` with [the package the tests run on](#the-package-the-tests-run-on) (both skipped with `nobuild`), then runs every step in the table below in order. It takes more than ten minutes. The log is at `work/logs/<name>.log`, the sweep report at `work/logs/<name>-sweep.json`. It exits 1 and lists the failed steps if any step does not pass. Making the gate faster is planned in [testing speed](../planning/testing.md).
 
 - **Step times.** Each step runs through `tools/test/step.mjs`. Its `--- exit` line gives the run time and the time spent waiting for a test slot, and `work/logs/<name>.times.tsv` keeps one row per step (start, kind, run s, wait s, exit, step). At the end the log shows the ten slowest steps. `node tools/test/times.mjs <name>... [--top n] [--by kind]` adds up one or more runs, slowest first.
 - **Time limits.** A step that runs longer than `STEP_TIMEOUT` (900 s) is stopped with every process it started, its browsers included, and fails with exit 124. The frame-time steps (exclusive) have `QX_TIMEOUT` (1200 s). The time waited for a slot does not count. `0` turns a limit off.
 - **Running failed steps again.** The failed steps are listed in `work/logs/<name>.failed`. `bash tools/test/suite.sh <name> nobuild --failed` runs only those on the build already there; `--only <text>` runs only the steps whose command contains the text (repeatable). Both add to the log and keep the earlier failures they did not run in the list. Without `nobuild` they build again first, which is what a code fix needs.
-- **The build goes when the gate passes.** Once every step has passed, the build in `work/<name>` is deleted; the reports and screenshots beside it stay. Use `--keep` when you need the build afterwards, for a golden baseline or a look in the browser. A run with `--only`, or with `nobuild` and no `--failed`, leaves the build alone.
+- **The build goes when the gate passes.** Once every step has passed, both builds are deleted; the reports and screenshots beside them stay. Use `--keep` when you need a build afterwards, for a golden baseline or a look in the browser. A run with `--only`, or with `nobuild` and no `--failed`, leaves the builds alone.
 
 `npm test` runs everything that needs no build and applies to this checkout: `npm run test:studio`, then `npm run test:project`. The API, MCP and worker part runs with `npm run local:check`; see [local operations](../operations/local.md).
 
 | Command | Runs | Needs |
 |---|---|---|
 | `npm run test:studio` | `tsc --noEmit`, `tools/test/docs.mjs`, `tools/test/layout.mjs`, `tools/test/project-boundary.mjs` and its `--self-test`, `.agents/skills/studio-ui/scripts/check-ui.mjs`, `tools/test/studio-hooks.mjs --self-test`, `tools/test/deadcode.mjs`, `tools/test/words.mjs`, `tests/studio-render-hooks.mjs` and `tests/studio-vfx-hosts.mjs` (Node parts), `tests/studio-mount.mjs` | Nothing but the Studio: it passes with no `projects/` or `public/` |
-| `npm run test:project` | `tools/test/projects.mjs`: for each package the registry finds, its manifest, its catalog (`tools/studio/project-catalog.mjs --project <id>`), its own `projects/<id>/tests/*.mjs`, and the root tests written for it (for studio-demo: `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`, `tests/audio-clock.mjs`, `tests/audio-foley.mjs`, `tests/hiyuki-contacts.mjs`) | The installed projects; with none it passes and says so |
+| `npm run test:project` | `tools/test/projects.mjs`: for each package the registry finds, its manifest, its catalog (`tools/studio/project-catalog.mjs --project <id>`), its own `projects/<id>/tests/*.mjs`, and the root tests written for it (for studio-demo: `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`, `tests/audio-clock.mjs`, `tests/audio-foley.mjs`, `tests/hiyuki-contacts.mjs`) | The installed projects; with none it fails, since nothing was checked |
 | `npm run check:layout` | docs, layout, project-boundary, check-ui, studio-hooks, deadcode, words, the render-hook check (`tests/studio-render-hooks.mjs`, Node part), the VFX host check (`tests/studio-vfx-hosts.mjs`, Node part), the check of the shell's parts (`tests/studio-mount.mjs`), and `tools/test/projects.mjs --no-tests` (per project: manifest, catalog and its own `projects/<id>/tests/boundary*.mjs`, which run in Node with no browser) | — |
 | `npm run test:matrix` | `tests/projects-matrix.mjs`: the checks above, a production build and the editor in three physical copies (no project, the minimal fixture, alpha and beta); see [the project matrix](#the-project-matrix) | A few minutes, one headless Chrome |
+
+## The package the tests run on
+
+The Studio's own tests run on **harbour** (`tests/fixtures/projects/harbour`), a small package made in code for them: a humanoid with 39 clips at 60 and 30 frames a second, a crane without a skeleton with two moves in layers, a weapon, a character whose model Git never holds, seven sounds and all five catalogue files. A test about one project's content stays with that project.
+
+```sh
+node tools/test/harbour.mjs <command> [args...]
+node tools/test/harbour.mjs npx vite build --outDir work/harbour --emptyOutDir
+node tests/project-lifecycle.mjs work/harbour
+```
+
+`tools/test/harbour.mjs` runs the command in a copy of the checkout where harbour is the only project in `projects/`. The copy is a clone where the disk can make one, shares `node_modules` and `work/` with the checkout, and goes when the command ends or is stopped; what a killed run left goes with the next one. The checkout's own `projects/` is never written. A test that belongs to harbour imports `tests/lib/harbour.mjs` first and starts itself again in such a copy, so it is started like any other. It gets a build that holds only harbour, as the second command makes it; `AAA_KEEP_TMP=1` leaves the copy for a look.
+
+After a change of harbour itself, bring its files up to date with `--back`, which copies what the command changed in the package back into the fixture:
+
+```sh
+node tools/test/harbour.mjs --back sh -c 'node projects/harbour/pipelines/keeper.mjs --private && node tools/studio/project-catalog.mjs --project harbour --write'
+node tools/test/harbour.mjs --back node tools/studio/contents.mjs work/harbour --write
+```
 
 ## Project boundaries
 
@@ -100,7 +119,9 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | Step | Slot | Proves |
 |---|---|---|
 | `npx tsc --noEmit` | — | The whole repo passes type-check |
-| `npx vite build --outDir work/<name>` | — | The build used by the later steps. Without a build the gate stops |
+| `npx vite build --outDir work/<name>` | — | The build with the installed projects, used by the later steps. Without a build the gate stops |
+| `tools/test/harbour.mjs npx vite build --outDir work/<name>-harbour` | — | The build with only [harbour](#the-package-the-tests-run-on), used by the steps that belong to it |
+| `tools/test/harbour.mjs npx tsc --noEmit` | — | harbour type-checks as an installed package |
 | `tools/test/docs.mjs` | — | Every path, link, URL switch, npm run command and clip and triangle count written in the docs (README, AGENTS, `docs/`, skills, pipelines, projects, integrations, LICENSES) is real |
 | `tools/test/layout.mjs` | — | The tree follows the standard: no stray docs at the root, no old folders, no names with version suffixes, no docs duplicated or missing from the index (a page in a folder may be listed on the page of the same name beside that folder instead), no broken links, no relative imports of files that do not exist. `--data <thư mục>` also checks the production sources; see [data](../operations/data.md) |
 | `.agents/skills/studio-ui/scripts/check-ui.mjs` | — | The Studio's own interface code: no colour outside `apps/studio/styles/tokens.css`, in a stylesheet or in TypeScript (files whose colours are content are listed in it with the reason); no token name that does not exist; no `backdrop-filter`, small or uppercase text, `setInterval`, native `prompt` or `confirm`; no word the glossary rules out |
@@ -130,12 +151,13 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tools/studio/contents.mjs` `<build>` | slot | `projects/studio-demo/catalog/contents.json` is what the build holds: items with their clips, effects, sounds, arenas, rooms; `--write` writes it. Run it after adding a clip, an effect or a sound |
 | `tests/independent.mjs` | slot | Creates two projects in a temporary store; a new one opens in Nhân vật, its cards beside the list at 1024 px, and looking around it is nothing to save; a name in use is refused under the name field. Checks a real GLB, its figures, a camera drag, timeline, workshop, scoped notes, save and reopen in the one shell, in both a standalone and a package-enabled build; **Thư viện VFX** is offered in the second, and in the first it is off and says why |
 | `tests/studio-one-shell.mjs` `<build>` | slot | U4.8, a project made in the Studio in the docked shell, in the build with Studio Demo. Every address opens it (`editor.html`, `/`, `/studio`, `manage`, `model`), an unknown one ends on the error screen in words; one top bar, palette, guide, notes list and undo, nothing of the old page; the rail offers four workspaces; no file or chunk of Studio Demo is asked for, and at first none of the library of effects; the stage's backdrop in both modes; a GLB added, played, scrubbed, renamed, replaced by a VRM and deleted; closed and opened where it was left; an effect placed on a model at the frame its clip is held at, also when it was tried on the stage first, given a size and a colour, saved, and there in another browser, where it draws; the same for somebody who only looks, who gets no library and sends nothing that changes the project; a view saved by the old data-only editor; a character finished in **Xưởng nhân vật** as an item; axe on the empty project in both themes |
+| `tools/test/harbour.mjs node tools/test/projects.mjs` | — | harbour's manifest and catalog, checked as an installed project's are. Without any project the check fails |
 | `tools/test/projects.mjs` | — | Per installed project: the registry accepts its manifest; its catalog matches the files on disk (studio-demo: 59 assets, `tools/studio/project-catalog.mjs --project <id>`, which never rewrites the catalog); `projects/<id>/tests/*.mjs`; its root integration tests. For studio-demo these are `projects/studio-demo/tests/boundary.mjs`, `tests/project-server.mjs` (no browser: local dev routes, the owner-key bridge, stale state, two windows saving the same revision, exactly one 200 and one 412, an unknown Origin refused, the `VITE_EDITOR_ONLY=1` build holds editor JS and copies nothing from `public/`), `tests/combat-assets.mjs` and `tests/huyet-hoa.mjs` (below) |
 | `tests/projects-matrix.mjs` | slot | [The project matrix](#the-project-matrix): no project, the minimal fixture, alpha and beta, each in its own copy |
 | `tests/avatar-workflow.mjs` | — | The **Xưởng nhân vật** (character workshop) workflow in `tests/fixtures/avatar-workflow.json`: 7 steps and **Đã xong** (Finished), 9 request kinds, the request lifecycle, remake and the save rules, each with its kit source. Every source is a release file of [LICENSES/charakuru.md](../../LICENSES/charakuru.md) and every step and kind is in the [plan](../planning/charakuru.md). When the Charakuru kit is on the machine (`CHARAKURU_KIT`, default `D:\METAGRIT\charakuru`), also checks the quoted code, the kit's own tables and limits, and runs its request store, remake and save in a temporary data root; without the kit those checks are skipped |
 | `tests/project-registry.mjs` | slot | The one project registry (`apps/api/registry.ts`): `endpoints` runs alpha, beta, a plain folder, a wrong and a bad id with the API off, default, `AAA_PROJECTS=alpha` and `alpha,plain`; `build` builds packages without `vendor/`, a pageless package, and stops on a missing or wrong VFX vendor manifest |
 | `tests/project-session.mjs` | Node | The project session (`apps/studio/project/lifecycle.ts`): register, activate, mount, suspend and dispose; a project with no stage gets the neutral stage; commands and listeners are released on dispose; which workspaces a project's capabilities open, and why the library of effects is closed |
-| `tests/e-sources.mjs` | Node | `tools/studio/sources-check.mjs` catches 14 seeded breaks of a project's sources manifest: rights, pins and `/assets/` strings in page code |
+| `tests/e-sources.mjs` | Node | `tools/studio/sources-check.mjs` catches 14 seeded breaks of harbour's sources manifest: rights, pins and `/assets/` strings in page code |
 | `tests/attachments.mjs` | Node | Project-declared attachments (`apps/studio/characters/attach.ts`): none, left hand, right hand, two weapons, raw and normalized bones, a rig with no humanoid, several fitted props, and Ta Hoi Yen's rest-to-play cycle holding one sword at a time |
 | `tests/studio-effects-contract.mjs` | Node | The effects capability on the Studio's side: with no layers declared the Kỹ năng tab lists none; a made-up project's layers (object names, uniforms, pool shapes, a shake) hide exactly what they declare and its tuned fields are read and written; Studio Demo's declaration keeps its ids; a reference-library room opens only when listed or where the library is open |
 | `tests/e-vfx-shared.mjs` | Node | `packages/vfx` runs copied away from `.agents/`, imports nothing, the skill's old paths re-export the same functions, and `virtual:vfx-vendor` serves `sceneOk` |
