@@ -1,6 +1,6 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD1 is written and in its pull request; of SD0 the deploy key is open. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD1 is written and in its pull request. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` exist today; paths in *italics* are made by this plan.
 
@@ -53,10 +53,10 @@ Each round is a pull request of its own, green on its own, and the site keeps ru
 ### SD0 · The private home
 
 1. The private repository gets `projects/studio-demo` and `public/assets` with their history, as its own root. Proposed: `aaa-studio-demo-assets`, which exists, is private and holds the two private models in a release.
-2. A read-only deploy key: its private half becomes the secret *DEMO_KEY* of this repository. The user makes it, or says yes to it.
+2. Its `main` gets the source by a pull request, so that a plain clone is the package.
 3. The user's local store holds one saved revision of Studio Demo and one model. Both are compared with the site by SHA-256. The local copy stays where it is.
 
-**Done when** a clone of the private repository into an empty `projects/studio-demo` gives the same build, file for file.
+**Done when** a clone of the private repository into an empty `projects/studio-demo` gives the same build, file for file. Tried on 2026-12-26 with the branch `studio-demo` there: 168 files, all the same.
 
 ### SD1 · The Studio stands alone
 
@@ -77,6 +77,8 @@ A fixture, *tests/fixtures/projects/harbour*, under the name the docs already us
 - an item without a skeleton with two moves in layers, a weapon that belongs to the character, one private item, a few sounds.
 
 Then the steps move over in three tracks that touch different files: **SD2a** server, API, agents and hosted tests with the pages of the API; **SD2b** the interface tests; **SD2c** timeline, effects, sound, workshop and undo.
+
+A test that opens a package's file asks `sourceFile` (`apps/api/registry.ts`) where it is. Eight still open `public/assets/…` at the root: `project`, `project-lifecycle`, `studio-character`, `studio-workshops`, `studio-lab`, `combat-assets`, `hosted` and the palette's part of `studio-ui`. With the demo installed from its own repository they fail.
 
 **Done when** the gate is green in a copy without `projects/studio-demo`, and each step that moved still goes red for the fault it was written for.
 
@@ -101,15 +103,17 @@ Pictures of the docs site stay as they are: they show Studio Demo, and the text 
 
 ### SD4 · The site is built from both
 
-- **Workflow:** `release` checks out this repository and, with *DEMO_KEY*, the private one into `projects/studio-demo`. Before the image it runs the types, the demo's boundary check and its catalogue against the Studio of that day.
-- **No shared build cache for that image.** A pull request from a fork [can read the caches of `main`](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching). The cache goes to the private registry instead.
-- **A new private package on GHCR**, *aaa-studio-online*. The old one cannot be made private: [public is for good](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
-- **The cluster** gets a pull secret. The user makes the token (`read:packages`) and a script puts it there, as `k8s/secrets.sh` does with the others.
-- The commit on `deploy` names both revisions, so a version can be built again and gone back to.
+**The release runs in the private repository**, not here. A workflow of a public repository would make the image public, because [a new package takes the visibility of the repository whose workflow makes it](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions), and [public is for good](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). The log of its runs, which names the demo's files, would be open to anybody as well. This way no secret stands in the public repository at all.
+
+- **Here:** the checks of `.github/workflows/studio.yml` also run on every commit that reaches `main`. The job `release` leaves. `k8s/` names the new image.
+- **There:** *release.yml*, started by hand. It takes this repository's `main`, refuses a commit whose checks are not green, puts the package into `projects/studio-demo`, runs the types, the demo's boundary check and its catalogue, and makes the image *aaa-studio-online*, private from its first version. Its cache is in the same private registry.
+- **The manifest** goes to a branch `deploy` of the private repository. Argo CD follows that one. Its commit names both revisions, so a version can be built again and gone back to.
+- **The cluster** gets two things that only read: a pull secret for the image, and a deploy key for the private repository. A script puts them there, as `k8s/secrets.sh` does with the others.
+- **Cost:** none today. Private images on GHCR [are free at present](https://docs.github.com/en/billing/concepts/product-billing/github-packages), and a release takes some ten of the about 2,000 minutes a month that [a free account has for private repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Without a card on file GitHub stops and does not bill.
 
 The site is deployed once this way **while the demo is still in both places**, and the two builds are compared. That proves the road before the old one is closed.
 
-**Done when** the site runs on the private image, `host-check` says `0 wrong` with the demo's addresses asked, HIYUKI and Tạ Hồi Yến open in the user's account, and saved work is unchanged.
+**Done when** the site runs on the private image, a stranger cannot fetch that image, `host-check` says `0 wrong` with the demo's addresses asked, HIYUKI and Tạ Hồi Yến open in the user's account, and saved work is unchanged.
 
 ### SD5 · The demo goes
 
@@ -135,8 +139,8 @@ One pull request: `projects/studio-demo` and `public` leave, `/projects/` enters
    It takes a second. The script waits in the private repository (*history/*).
    Before this step no test may need an old commit: `tests/lib/frozen.mjs` and the three tests of the vendored effects compare with the tags `vfx-library-frozen` and `game-final`, which are not carried over. They get the hashes they compare with as a file (SD2).
 2. **The user** renames this repository to *aaa-studio-archive* and makes it private. It keeps all commits, pull requests and their talk. It had no fork, no star and no issue on 2026-12-26.
-3. **The user** makes a new, empty, public repository with the old name and pushes `main` and `deploy` to it. That is a first push, not a forced one. Argo CD and all links to files keep working, because the address is the same.
-4. The new repository gets *DEMO_KEY* again, the right to write to the private package, and the rule that `main` changes only by pull request.
+3. **The user** makes a new, empty, public repository with the old name and pushes `main` to it. That is a first push, not a forced one. All links to files keep working, because the address is the same.
+4. The new repository gets the rule that `main` changes only by pull request. It needs no key.
 5. The clone on the user's computer gets the new `main`. Work that has not landed by then is carried over as patches, so no other session works on the repository that day.
 
 **Lost in public:** the pages of the pull requests, the runs of the checks, and links to single commits. History of a file that moved begins at its present place. All of it stays in the archive.
@@ -167,7 +171,7 @@ Twelve tests outside the gate (`tests/hiyuki-*.mjs` and others) and the six that
 | 1 | SD0, SD1 | – | – | 2 h, and the gate |
 | 2 | SD2, first the fixture, then three tracks | SD1 | SD3, SD4 | 3 h in three sessions |
 | 3 | SD3 in two sessions: docs site, repository | SD1 | SD2, SD4 | 1.5 h |
-| 4 | SD4 | SD0, SD1 | SD2, SD3 | 1 h, and the user's two keys |
+| 4 | SD4 | SD0, SD1 | SD2, SD3 | 1 h, and the user's token and key |
 | 5 | SD5 | all | – | 1.5 h, and the gate |
 | 6 | SD6 | SD5 deployed | nothing else | 1 h, most of it the user's steps and the checks |
 
@@ -182,9 +186,10 @@ About a day on the clock. The rounds are a rough guess; the gate is measured, on
 | How closed | Source, image and Git's history | The user |
 | How the history goes | The repository is replaced (SD6); a forced push would leave it readable | Proposed after reading GitHub's pages; the user does steps 2 and 3, so nothing happens without them |
 | The private repository | `aaa-studio-demo-assets`, which exists | Told to the user, no objection |
+| Where the release runs | In the private repository (SD4). First planned here with a key to the private one; GitHub's pages say that image would have been public | Proposed on 2026-12-26 |
 | The front page | Keeps its pictures of HIYUKI in the public source: everybody sees them on the site | Told to the user, no objection |
 
-**Only the user can do:** say yes to the deploy key, make the GHCR token, rename and close the old repository, make the new one and push to it, delete the old images.
+**Only the user can do:** make the GHCR token (classic, `read:packages`), say yes to Argo CD's read-only key on the private repository, rename and close the old repository, make the new one and push to it, delete the old images.
 
 ## Risks
 
