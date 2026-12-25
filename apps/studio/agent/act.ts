@@ -83,6 +83,9 @@ function viewWords(o: AgentHost, s: StudioState) {
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };
 const groundOf = (key: string) => (Object.entries(GROUND).find(([, k]) => k === key) ?? [key])[0];
+/** The store was asked in this call what the user lets agents see: another window may have taken it back. */
+let sure = false;
+const known = async () => void (sure = await references.fresh().then(() => true, () => false));
 function state(o: AgentHost) {
   const s = o.snapshot(),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
@@ -94,7 +97,7 @@ function state(o: AgentHost) {
     item: o.item(),
     ...(s.clip && { clip: { name: s.clip, frame: Math.round((s.t ?? 0) * fps), frames: clip ? framesOf(clip) : undefined, fps, playing: !!s.run } }),
     // Its name too is the user's to show.
-    ...(film && { reference: film.agents ? { open: true, name: film.name } : { open: false } }),
+    ...(film && { reference: film.agents && sure ? { open: true, name: film.name } : { open: false } }),
     ...(s.fx && { move: { id: s.fx, step: s.step } }),
     ...(s.src && { source: s.src }),
     ...(s.room && { room: s.room.id }),
@@ -242,7 +245,6 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
   }
   await o.settled();
-  await references.load();
   // From where the arm is seen best, which only the pose says.
   if (camera && camera in ARMS && !o.arm(ARMS[camera as keyof typeof ARMS])) throw new No(`${o.item().id} has no arm bones the Studio can read, so there is no "${camera}". Take "full" or "portrait".`);
   await frames(2);
@@ -271,7 +273,9 @@ async function seen(o: AgentHost) {
 /** The most moments of a clip in one picture. */
 const MOMENTS = 8;
 /** The video kept with the clip on the stage, once the user lets agents see it. */
-function shared(o: AgentHost): Reference {
+async function shared(o: AgentHost): Promise<Reference> {
+  await known();
+  if (!sure) throw new No("The project's store did not answer, so it is not known whether you may see the reference video. Try again.");
   const clip = o.snapshot().clip,
     ref = clip ? references.of({ item: o.item().id, clip }) : undefined;
   if (!ref) throw new No(`${clip ? `No reference video is kept with the clip "${clip}"` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
@@ -288,7 +292,7 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     list = a.frames === undefined ? [Math.round((s.t ?? 0) * fps)] : (a.frames as unknown[]);
   if (!Array.isArray(list) || !list.length || list.length > MOMENTS || list.some((f) => count(f) === undefined || !Number.isInteger(f))) throw new No(`"frames" is a list of 1 to ${MOMENTS} frames of the clip.`);
   if (Math.max(...(list as number[])) > framesOf(clip)) throw new No(`The clip "${clip.name}" has the frames 0 to ${framesOf(clip)}.`);
-  const ref = a.reference === true ? shared(o) : undefined,
+  const ref = a.reference === true ? await shared(o) : undefined,
     film = ref && (await references.film(ref).catch(() => null));
   if (film === null) throw new No("The reference video of this clip could not be opened; its file may be missing on this computer.");
   const cells: Parameters<typeof sheet>[0][number][] = [],
@@ -303,6 +307,8 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
       cells.push(film ? { picture: pair(stage, of === undefined ? null : film.video, { w: film.video.videoWidth, h: film.video.videoHeight }), words: `${words}   |   ${of === undefined ? "the video has no frame here" : `video frame ${of}`}` } : { picture: stage, words });
       told.push({ frame, ...(film && { video: of ?? null }) });
     }
+    // Taken back while the pictures were made.
+    if (film) await shared(o);
   } finally {
     film?.end();
   }
@@ -377,6 +383,7 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
     const at = o.engaged();
     if (at) throw new No(at);
   }
+  await known();
   switch (does) {
     case "state":
       return { answer: { ...state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };

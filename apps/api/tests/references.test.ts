@@ -30,21 +30,35 @@ test('a video stays with its clip, and leaves a day after it was taken away', lo
     assert.deepEqual(await references(files, P), [])
     const one = await takeVideo(files, P, sent(video('a'))), two = await takeVideo(files, P, sent(mp4))
     assert.deepEqual([one, two], [{ hash: hash(video('a')), type: 'webm', bytes: 404 }, { hash: hash(mp4), type: 'mp4', bytes: 912 }])
-    const it = { item: 'hiyuki', clip: 'Đi', hash: one.hash, type: 'webm' as const, name: 'bản gốc.webm', offset: 0.2, fps: 30, agents: false }
-    assert.deepEqual(await changeReference(files, P, { action: 'keep', reference: it }), it)
+    const it = { item: 'hiyuki', clip: 'Đi', hash: one.hash, type: 'webm' as const, name: 'bản gốc.webm', offset: 0.2, fps: 30 }, shut = { agents: false }
+    assert.deepEqual(await changeReference(files, P, { action: 'keep', reference: it }), { ...it, ...shut })
     await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy' } })
     await changeReference(files, P, { action: 'keep', reference: { ...it, offset: 1, tall: 300 } })
-    assert.deepEqual(await references(files, P), [{ ...it, clip: 'Chạy' }, { ...it, offset: 1, tall: 300 }], 'one entry a clip, the last word')
+    assert.deepEqual(await references(files, P), [{ ...it, ...shut, clip: 'Chạy' }, { ...it, ...shut, offset: 1, tall: 300 }], 'one entry a clip, the last word')
     assert.deepEqual(await names(files), ['json', 'json', 'mp4', 'webm'], 'the file is there once')
 
     const kept = await videoFile(files, P, one.hash + '.webm')
     assert.deepEqual([kept.hash, kept.bytes], [one.hash, 404])
-    for (const [what, why] of [[{ action: 'keep', reference: { ...it, hash: hash('x') } }, /NOT_FOUND/], [{ action: 'keep', reference: { ...it, path: 'C:/x' } }, /path/], [{ action: 'keep', reference: { ...it, type: 'exe' } }, /type/]] as const)
+    for (const [what, why] of [[{ action: 'keep', reference: { ...it, hash: hash('x') } }, /NOT_FOUND/], [{ action: 'keep', reference: { ...it, path: 'C:/x' } }, /path/], [{ action: 'keep', reference: { ...it, type: 'exe' } }, /type/], [{ action: 'keep', reference: { ...it, agents: true } }, /agents/], [{ action: 'agents', item: 'hiyuki', clip: 'không có', agents: true }, /NOT_FOUND/]] as const)
       await assert.rejects(changeReference(files, P, what), why)
     for (const wrong of ['../x.mp4', one.hash + '.mp4', one.hash]) await assert.rejects(videoFile(files, P, wrong))
     await assert.rejects(takeVideo(files, P, sent(Buffer.from('<!doctype html>'))), /BAD_VIDEO/)
     await assert.rejects(takeVideo(files, P, sent(Buffer.from('x'))), /BAD_VIDEO/)
     await assert.rejects(takeVideo(files, P, sent(mp4), String(VIDEO_LIMIT + 1)), /BODY_LIMIT/)
+
+    // What agents may see is said by its own command alone, for this video and until it is taken away.
+    const open = async () => (await references(files, P)).map((x) => x.agents)
+    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', agents: true })
+    await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy', offset: 3 } })
+    assert.deepEqual(await open(), [true, false], 'matching it anew leaves it open')
+    await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy', hash: two.hash, type: 'mp4' } })
+    assert.deepEqual(await open(), [false, false], 'another video is not open')
+    await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy' } })
+    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', agents: true })
+    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', agents: false })
+    await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy', offset: 4 } })
+    assert.deepEqual(await open(), [false, false], 'taken back, no window that matches it gives it again')
+    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', agents: true })
 
     // Taken away it can come back; a day later it is gone, and its file with the last clip that had it.
     const now = Date.now()
@@ -52,7 +66,7 @@ test('a video stays with its clip, and leaves a day after it was taken away', lo
     await changeReference(files, P, { action: 'remove', item: 'hiyuki', clip: 'không có' })
     assert.equal((await references(files, P)).length, 1)
     await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy' } })
-    assert.equal((await references(files, P)).length, 2, 'back')
+    assert.deepEqual(await open(), [false, false], 'back, and open to nobody')
     await changeReference(files, P, { action: 'remove', item: 'hiyuki', clip: 'Chạy' })
     for (const v of [one.hash + '.webm', two.hash + '.mp4']) utimesSync(join(s.root, 'projects', P, 'references', v), new Date(now - 9 * DAY), new Date(now - 9 * DAY))
     assert.equal((await references(files, P, now + DAY / 2)).length, 1)
@@ -69,12 +83,13 @@ test('a video stays with its clip, and leaves a day after it was taken away', lo
 test('a backup holds the videos, and nothing that goes to an account does', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-references-'))
   const s = await open(join(tmp.path, 'home')) as LocalStore
-  const it = { item: 'hiyuki', clip: 'Đi', type: 'webm' as const, name: 'a.webm', offset: 0, fps: 30, agents: true }
+  const it = { item: 'hiyuki', clip: 'Đi', type: 'webm' as const, name: 'a.webm', offset: 0, fps: 30 }
   const whole = video('một đoạn phim')
   try {
     await init(s, P)
     const { hash: of } = await takeVideo(s.files, P, sent(whole))
     await changeReference(s.files, P, { action: 'keep', reference: { ...it, hash: of } })
+    await changeReference(s.files, P, { action: 'agents', item: it.item, clip: it.clip, agents: true })
     await snapshot(s, join(tmp.path, 'backup'))
     const held = await heldInFolder(s)
     assert.ok(![...held.files.values()].some((f) => f.hash === of) && !JSON.stringify([...held.rows]).includes(of), 'moving to an account takes it along')
@@ -85,7 +100,7 @@ test('a backup holds the videos, and nothing that goes to an account does', loca
   const again = await LocalStore.open(join(tmp.path, 'again'))
   try {
     const [there] = await references(again.files, P)
-    assert.deepEqual({ ...there, hash: '' }, { ...it, hash: '' })
+    assert.deepEqual({ ...there, hash: '' }, { ...it, agents: true, hash: '' })
     assert.deepEqual(readFileSync(join(again.root, 'projects', P, 'references', there.hash + '.webm')), whole)
   } finally {
     await again.close()

@@ -20,9 +20,10 @@ export interface Reference extends Place {
   offset: number
   fps: number
   tall?: number
-  /** An agent may be shown its pictures. */
+  /** An agent may be shown its pictures: `allow` alone changes it. */
   agents: boolean
 }
+type Matched = Omit<Reference, 'agents'>
 /** The largest video that is kept (apps/api/references.ts VIDEO_LIMIT). */
 export const LARGEST = 500e6
 
@@ -49,9 +50,30 @@ const waiting = new Map<string, ReturnType<typeof setTimeout>>()
 function send(place: Place) {
   clearTimeout(waiting.get(key(place)))
   waiting.delete(key(place))
-  const reference = all.peek()?.get(key(place))
-  const said = JSON.stringify(reference ? { action: 'keep', reference } : { action: 'remove', item: place.item, clip: place.clip })
-  sent = sent.then(() => ask(at(), said)).catch((e) => void toast(t('The video of this clip was not saved. {why}', { why: projectErrorWords(e) }), { error: true }))
+  const has = all.peek()?.get(key(place))
+  if (!has) return tell({ action: 'remove', item: place.item, clip: place.clip })
+  const { agents, ...reference } = has
+  tell({ action: 'keep', reference })
+}
+function tell(command: object) {
+  sent = sent.then(() => ask(at(), JSON.stringify(command))).catch((e) => void toast(t('The video of this clip was not saved. {why}', { why: projectErrorWords(e) }), { error: true }))
+}
+/** How often something was changed here, for an answer of the store that was on its way meanwhile. */
+let changes = 0
+const change = (place: Place, to: Reference | undefined) => {
+  changes++
+  const next = new Map(all.peek())
+  if (to) next.set(key(place), to)
+  else next.delete(key(place))
+  all.set(next)
+}
+/** What the store has, each one that is the same as before still the same object. */
+function take(list: Reference[]) {
+  const was = all.peek()
+  all.set(new Map(list.map((r) => {
+    const old = was?.get(key(r))
+    return [key(r), old && JSON.stringify(Object.entries(old).sort()) === JSON.stringify(Object.entries(r).sort()) ? old : r]
+  })))
 }
 export const references = {
   /** Whether this Studio can keep any. */
@@ -60,25 +82,44 @@ export const references = {
   load: () =>
     (asked ??= references.can()
       ? ask<Reference[]>(at()).then(
-          (list) => all.set(new Map(list.map((r) => [key(r), r]))),
+          take,
           (e) => {
             console.error('references', e)
             all.set(new Map())
           },
         )
       : Promise.resolve()),
+  /** As the store has it now: another window may have changed it since, or taken back what agents may see. */
+  async fresh() {
+    if (!references.can()) return
+    await references.load()
+    for (;;) {
+      const before = changes
+      await references.settled()
+      const list = await ask<Reference[]>(at())
+      if (before === changes) return take(list)
+    }
+  },
   of: (place: Place) => all()?.get(key(place)),
   /** Which clips have one, as one text: it changes only when a clip gets or loses its own. */
   films: computed(() => [...(all()?.keys() ?? [])].sort().join('\n\n')),
   /** What a clip has from now on, or that it has none. `soon`: more of the same may follow at once (a held key). */
-  set(place: Place, reference: Reference | undefined, soon = false) {
-    const next = new Map(all.peek())
-    if (reference) next.set(key(place), reference)
-    else next.delete(key(place))
-    all.set(next)
+  set(place: Place, to: Matched | undefined, soon = false) {
+    const was = all.peek()?.get(key(place)),
+      now = to && { ...to, agents: !!was && was.hash === to.hash && was.agents }
+    change(place, now)
     clearTimeout(waiting.get(key(place)))
     if (soon) waiting.set(key(place), setTimeout(send, 400, place))
     else send(place)
+    return now
+  },
+  /** Whether an agent may be shown the video of a clip. */
+  allow({ item, clip }: Place, agents: boolean) {
+    const was = all.peek()?.get(key({ item, clip }))
+    if (!was) return
+    if (waiting.has(key(was))) send(was)
+    change(was, { ...was, agents })
+    tell({ action: 'agents', item, clip, agents })
   },
   /** Puts the file with the project's, where one is only once. */
   async upload(file: Blob) {
@@ -129,3 +170,5 @@ export const references = {
   },
 }
 addEventListener('pagehide', () => void references.settled())
+// Back in this window: what another one changed meanwhile.
+addEventListener('focus', () => void (asked && references.fresh().catch(() => {})))

@@ -175,7 +175,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
             enabled: () => !!mine,
             why: () => t("only a video that is kept with a clip"),
             run() {
-              if (mine) give({ item: mine.item, clip: mine.clip }, { ...mine, agents: !mine.agents }, t("Agents may see the reference video"));
+              const now = mine && references.of(mine);
+              if (now) references.allow(now, !now.agents);
             },
           },
         ]
@@ -257,12 +258,13 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     if (!fileName) return;
     saved.files[fileName] = { offset, fps, ...(tall ? { tall } : {}) };
     keep();
-    if (mine) references.set(mine, (mine = { ...mine, offset, fps, tall: tall || undefined }), true);
+    const now = mine && references.of(mine);
+    if (now) mine = references.set(now, { ...now, offset, fps, tall: tall || undefined }, true) ?? null;
   }
   /** A clip has another video, other settings of it, or none: a step of the history. */
-  function give(place: Place, to: Reference | undefined, label: string) {
+  function give(place: Place, to: Omit<Reference, "agents"> | undefined, label: string) {
     const was = references.of(place);
-    const put = (r: Reference | undefined) => references.set(place, r);
+    const put = (r: typeof to) => void references.set(place, r);
     put(to);
     return history.push({ label, by: "workspace", undo: () => put(was), redo: () => put(to) });
   }
@@ -286,7 +288,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     }
     // Another one was opened meanwhile: that one is in hand now.
     if (kept !== it) return;
-    give({ ...place }, { ...place, ...it.file, name: it.label.slice(0, 200), offset, fps, ...(tall ? { tall } : {}), agents: false }, t("Keep the reference video with this clip"));
+    give({ ...place }, { ...place, ...it.file, name: it.label.slice(0, 200), offset, fps, ...(tall ? { tall } : {}) }, t("Keep the reference video with this clip"));
   }
   /** Off the stage, and off the clip that has it. */
   function remove() {
@@ -596,8 +598,6 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     },
     /** For tests: what was said of kept videos has reached the store. */
     saved: () => references.settled(),
-    /** The video that is kept with the clip in hand: what an agent is told of it. */
-    own: () => (mine && loaded ? { name: mine.name, agents: mine.agents, video, frame: frameAt(video.currentTime), fps } : null),
     mode(m: RefMode) {
       saved.mode = m;
       keep();

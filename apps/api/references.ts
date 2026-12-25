@@ -28,14 +28,15 @@ const reference = z
     fps: z.number().min(1).max(240),
     /** The character's height in the video's own pixels, when it was measured. */
     tall: z.number().int().positive().max(20000).optional(),
-    /** Whether an agent may be shown its pictures. */
-    agents: z.boolean(),
   })
   .strict()
-export type Reference = z.infer<typeof reference>
-const kept = reference.extend({ removed: z.number().optional() })
+/** `agents`: an agent may be shown its pictures. Only the command of that name says so, never one that keeps or matches a
+ *  video: a window that was open before the user took it back would else give it again. */
+const kept = reference.extend({ agents: z.boolean(), removed: z.number().optional() })
+export type Reference = Omit<z.infer<typeof kept>, 'removed'>
 export const referenceCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('keep'), reference }).strict(),
+  z.object({ action: z.literal('agents'), ...place, agents: z.boolean() }).strict(),
   z.object({ action: z.literal('remove'), ...place }).strict(),
 ])
 const folder = (project: string) => nameOf(project, 'references')
@@ -59,17 +60,24 @@ export async function references(files: Files, project: string, now = Date.now()
   return out.sort((a, b) => (a.item + '\n' + a.clip < b.item + '\n' + b.clip ? -1 : 1))
 }
 export async function changeReference(files: Files, project: string, input: unknown) {
-  const cmd = referenceCommand.parse(input)
+  const cmd = referenceCommand.parse(input), file = entryOf(project, cmd.action === 'keep' ? cmd.reference : cmd)
+  const was = (await files.has(file)) ? await read(files, file) : undefined
+  const put = async (now: z.infer<typeof kept>) => {
+    await files.put(file, JSON.stringify(now))
+    return now
+  }
   if (cmd.action === 'remove') {
-    const file = entryOf(project, cmd)
-    if (await files.has(file)) await files.put(file, JSON.stringify({ ...(await read(files, file)), removed: Date.now() }))
+    if (was) await put({ ...was, agents: false, removed: Date.now() })
     return { removed: true }
   }
-  const { reference: it } = cmd, file = entryOf(project, it)
+  if (cmd.action === 'agents') {
+    ensure(was && was.removed === undefined, 'NOT_FOUND')
+    return put({ ...was, agents: cmd.agents })
+  }
+  const { reference: it } = cmd
   ensure(await files.has(videoOf(project, it.hash, it.type)), 'NOT_FOUND')
-  ensure((await files.has(file)) || (await files.list(folder(project))).filter((f) => f.name.endsWith('.json')).length < MOST, 'REFERENCES_FULL')
-  await files.put(file, JSON.stringify(it))
-  return it
+  ensure(was || (await files.list(folder(project))).filter((f) => f.name.endsWith('.json')).length < MOST, 'REFERENCES_FULL')
+  return put({ ...it, agents: !!was && was.removed === undefined && was.hash === it.hash && was.agents })
 }
 /** A video on its way in, as the file it is. The command that follows names it. */
 export async function takeVideo(files: Files, project: string, body: AsyncIterable<Buffer>, length?: string) {
