@@ -318,7 +318,10 @@ async function inChrome() {
     await page.goto(frame.href)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await page.evaluate(() => window.__studio.ready)
-    assert.equal(await page.evaluate(() => new URLSearchParams(location.search).get('room')), 'wyrm')
+    // The room itself, not only its name in the address, which an unknown one would leave there too.
+    await page.waitForFunction(() => window.__studio.tl.clip === 'lib:wyrm' && window.__studio.tl.stopped, null, { timeout: 30000 })
+    const held = await page.evaluate(() => Number(document.querySelector('[data-cmd="time.goto"]').textContent.match(/[\d.]+/)[0]))
+    assert(Math.abs(held - Number(frame.searchParams.get('t'))) < 0.02, `the picture asks for ${frame.searchParams.get('t')}, the room holds ${held}`)
     assert.deepEqual(wrong, [], 'opening the Studio')
 
     // An agent's step: the reason in words, from the page's own client.
