@@ -7,6 +7,7 @@ import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
 import type { Checked } from "../faultcheck";
 import { clipTitle } from "../motion";
+import { references, type Reference } from "../project/references";
 import { agentWork } from "../project/session";
 import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
@@ -16,6 +17,7 @@ import { roomChoices } from "../vfx/labhost";
 import { WORKSPACES, workspaceOf } from "../workspaces";
 import { frames } from "./frames";
 import { markOf } from "./marks";
+import { pair, sheet } from "./sheet";
 
 /** Why not, for the agent to read. */
 export class No extends Error {}
@@ -85,11 +87,14 @@ function state(o: AgentHost) {
   const s = o.snapshot(),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
     fps = clip?.fps ?? s.fps ?? 30;
+  const film = s.clip ? references.of({ item: o.item().id, clip: s.clip }) : undefined;
   return {
     project: o.project,
     workspace: s.ws,
     item: o.item(),
     ...(s.clip && { clip: { name: s.clip, frame: Math.round((s.t ?? 0) * fps), frames: clip ? framesOf(clip) : undefined, fps, playing: !!s.run } }),
+    // Its name too is the user's to show.
+    ...(film && { reference: film.agents ? { open: true, name: film.name } : { open: false } }),
     ...(s.fx && { move: { id: s.fx, step: s.step } }),
     ...(s.src && { source: s.src }),
     ...(s.room && { room: s.room.id }),
@@ -237,6 +242,7 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
   }
   await o.settled();
+  await references.load();
   // From where the arm is seen best, which only the pose says.
   if (camera && camera in ARMS && !o.arm(ARMS[camera as keyof typeof ARMS])) throw new No(`${o.item().id} has no arm bones the Studio can read, so there is no "${camera}". Take "full" or "portrait".`);
   await frames(2);
@@ -254,12 +260,56 @@ async function still(o: AgentHost) {
     await frames(3);
   }
 }
-async function picture(o: AgentHost) {
+/** The stage as it stands, without the panels over it. */
+async function seen(o: AgentHost) {
   if (o.snapshot().ws === "charakuru") throw new No("There is no picture of the Character workshop for an agent: what is made there is private. A character that is finished can be opened as an item.");
   o.stage();
   await o.settled();
   await still(o);
-  const all = await o.frame(),
+  return o.frame();
+}
+/** The most moments of a clip in one picture. */
+const MOMENTS = 8;
+/** The video kept with the clip on the stage, once the user lets agents see it. */
+function shared(o: AgentHost): Reference {
+  const clip = o.snapshot().clip,
+    ref = clip ? references.of({ item: o.item().id, clip }) : undefined;
+  if (!ref) throw new No(`${clip ? `No reference video is kept with the clip "${clip}"` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
+  if (!ref.agents) throw new No('The user keeps a reference video with this clip and does not let agents see it. They allow it in the Studio: workspace Animation, panel Reference, "Agents may see it".');
+  return ref;
+}
+/** Some moments of the clip on the stage in one picture, each with the frame of its reference video beside it where it was
+ *  asked for; and which they are. */
+async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+  const s = o.snapshot(),
+    clip = o.clips().find((c) => c.name === s.clip);
+  if (!clip) throw new No('Name the "clip" the picture is of: only a clip has "frames" and a "reference".');
+  const fps = clip.fps ?? 30,
+    list = a.frames === undefined ? [Math.round((s.t ?? 0) * fps)] : (a.frames as unknown[]);
+  if (!Array.isArray(list) || !list.length || list.length > MOMENTS || list.some((f) => count(f) === undefined || !Number.isInteger(f))) throw new No(`"frames" is a list of 1 to ${MOMENTS} frames of the clip.`);
+  if (Math.max(...(list as number[])) > framesOf(clip)) throw new No(`The clip "${clip.name}" has the frames 0 to ${framesOf(clip)}.`);
+  const ref = a.reference === true ? shared(o) : undefined,
+    film = ref && (await references.film(ref).catch(() => null));
+  if (film === null) throw new No("The reference video of this clip could not be opened; its file may be missing on this computer.");
+  const cells: Parameters<typeof sheet>[0][number][] = [],
+    told: { frame: number; video?: number | null }[] = [];
+  try {
+    for (const frame of list as number[]) {
+      stop?.throwIfAborted();
+      await o.restore({ clip: clip.name, t: frame / fps });
+      const stage = await seen(o),
+        of = await film?.at(frame / fps),
+        words = `frame ${frame} · ${(frame / fps).toFixed(2)} s`;
+      cells.push(film ? { picture: pair(stage, of === undefined ? null : film.video, { w: film.video.videoWidth, h: film.video.videoHeight }), words: `${words}   |   ${of === undefined ? "the video has no frame here" : `video frame ${of}`}` } : { picture: stage, words });
+      told.push({ frame, ...(film && { video: of ?? null }) });
+    }
+  } finally {
+    film?.end();
+  }
+  return { picture: jpeg(sheet(cells)), moments: told };
+}
+async function picture(o: AgentHost) {
+  const all = await seen(o),
     scale = Math.min(1, WIDEST / all.width);
   const out = document.createElement("canvas");
   out.width = Math.max(1, Math.round(all.width * scale));
@@ -267,8 +317,9 @@ async function picture(o: AgentHost) {
   const g = out.getContext("2d")!;
   g.imageSmoothingQuality = "high";
   g.drawImage(all, 0, 0, out.width, out.height);
-  return out.toDataURL("image/jpeg", 0.85).split(",")[1];
+  return jpeg(out);
 }
+const jpeg = (c: HTMLCanvasElement) => c.toDataURL("image/jpeg", 0.85).split(",")[1];
 
 // ---- What a frame costs -----------------------------------------------------------------------------------------------
 async function measured(o: AgentHost, stop?: AbortSignal) {
@@ -334,9 +385,15 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
       return { answer: state(o) };
     case "run":
       return { answer: await run(o, args) };
-    case "picture":
-      if (placeNamed(args)) await open(o, args, stop);
-      return { picture: await picture(o), answer: state(o) };
+    case "picture": {
+      const many = args.frames !== undefined || args.reference === true;
+      if (many && args.move !== undefined) throw new No('"frames" and "reference" are of a clip: name a "clip" in place of the "move".');
+      if (args.frames !== undefined && args.frame !== undefined) throw new No('Name one "frame", or several as "frames", not both.');
+      if (placeNamed(args)) await open(o, args.frames === undefined ? args : { ...args, frame: (args.frames as unknown[])?.[0] }, stop);
+      if (!many) return { picture: await picture(o), answer: state(o) };
+      const { picture: all, moments: of } = await moments(o, args, stop);
+      return { picture: all, answer: { ...state(o), moments: of } };
+    }
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);
       return { answer: await cost(o, text(args.placed), stop) };

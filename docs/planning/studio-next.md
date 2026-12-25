@@ -41,8 +41,8 @@ The check finds and does not repair. A new rule comes only when pictures prove i
 
 | Round | Contents | Done when |
 |---|---|---|
-| **CP1 · The reference stays** | **Keep with this clip** stores the reference video in the project on this computer with its offset, frame rate and height line; it is there when the clip is opened again; remove with Undo | It survives a reload, a backup and a restore, and is never in what is sent online |
-| **CP2 · Agents see the pair** | The stage and the video frame that belongs to it in one picture, and a strip of up to 8 moments | An agent gets the pair without ffmpeg |
+| **CP1 · The reference stays** · done | **Keep with this clip** stores the reference video in the project on this computer with its offset, frame rate and height line; it is there when the clip is opened again; remove with Undo | It survives a reload, a backup and a restore, and is never in what is sent online |
+| **CP2 · Agents see the pair** · done | The stage and the video frame that belongs to it in one picture, and a strip of up to 8 moments | An agent gets the pair without ffmpeg |
 | **CP3 · Old and new** | The clip as it was, or an agent's candidate file, beside or over the one in the Studio, on one clock and one camera | The same frame of both at every speed; a file with other bones says so |
 
 ### Timeline

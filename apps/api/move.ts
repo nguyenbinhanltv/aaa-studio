@@ -84,6 +84,8 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
         }
       } else if (rest === 'annotations/notes.md' || /^motions\/[^/]+\.vrma$/.test(workshop) || /^\.new-[0-9a-f]{8}\//.test(workshop)) {
         // Written from the notes; counted with the list of motions; a character that never came to be.
+      } else if (rest.startsWith('references/')) {
+        // The videos kept with clips stay on this computer (references.ts).
       } else throw Error('A file this program does not know: ' + name)
     }
     for (const row of characters.values()) add('characters', row)

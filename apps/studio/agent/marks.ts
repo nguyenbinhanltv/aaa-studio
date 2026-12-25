@@ -63,7 +63,7 @@ const LOOK: Record<string, string> = {
   "anim.markers.bones": ON, "anim.markers.feet": ON, "anim.markers.add": "the name of a bone", "anim.markers.remove": "the name of a bone", "anim.markers.bake": "",
   "anim.attach": "the id of a clip in the list of the Clip tab", "anim.detach": "",
   "perf.measureAll": "", "compare.against": "", "compare.twice": "", "compare.step": "which step, from 0", "compare.diff": "", "compare.zoom": "",
-  "ref.mode": "side, over or off", "ref.diff": "", "ref.follow": "", "ref.match": "", "ref.nudge": "1 or -1", "ref.step": "1 or -1",
+  "ref.mode": "side, over or off", "ref.diff": "", "ref.follow": "", "ref.step": "1 or -1",
   // The Character workshop, looked at only
   "avatar.pick": "the id of a character", "avatar.step": "the id of a step", "avatar.stepPrev": "", "avatar.stepNext": "",
   "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "",
@@ -82,6 +82,7 @@ const LOOK: Record<string, string> = {
 const EDIT: Record<string, string> = {
   "lib.place": '{"again": true} for a second one of the same effect; without it, the chosen effect',
   "lib.start": '{"clip": "<clip>", "frame": 20}; the clip null for every clip',
+  "ref.match": "", "ref.nudge": "1 or -1",
   "lib.unplace": "the id of a placed effect; without it, the chosen one",
   "lib.anchor": '{"kind": "pos | socket | tip | hilt | clip", "bone": "<bone>", "offset": [0, 0, 0], "scale": 1}',
   "lib.tweak": '{"key": "<setting>", "value": 1, "at": 0}', "lib.tweak.reset": "",
@@ -105,6 +106,7 @@ const NEVER: [why: string, commands: string][] = [
       "measure.line measure.setTall pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
   ],
   ["It would take back what the user did. undo_changes takes back what your own tools changed.", "history.undo history.redo"],
+  ["Which videos stay with the project, and whether an agent may see them, is the user's to say.", "ref.keep ref.agents"],
   ["It ends work or clears results of the user's.", "task.cancel motion.clear perf.clear char.drop ref.close room.drop"],
   ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],
   ["Only the user opens this window to an agent, and the agent leaves it alone.", "agent.window agent.stop"],

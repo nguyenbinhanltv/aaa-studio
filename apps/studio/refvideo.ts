@@ -1,10 +1,11 @@
 // The studio's reference video (plan C1): a video from this computer (a capture of the original), beside the
 // stage or laid over it, held on the same frame as the clip on the timeline: same ½ and ¼ speeds, same frame steps.
-// The file is read in this browser only (an object URL): it is never uploaded and never part of a build.
+// The file is read in this browser (an object URL), and is never part of a build. Kept with a clip, it lies with the
+// project on this computer (apps/api/references.ts), comes back with that clip and leaves with it.
 // See docs/studio/guide.md.
 import { t } from "./lang";
 import "./lab.css";
-import { commands } from "./ui/commands";
+import { bind, commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { numberField, pressed } from "./ui/field";
 import { button, offWhy, TOOL } from "./ui/button";
@@ -12,6 +13,9 @@ import { emptyState } from "./ui/bits";
 import { history } from "./ui/history";
 import { icon } from "./ui/icons";
 import { slider } from "./ui/slider";
+import { switchControl } from "./ui/toggle";
+import { LARGEST, references, type Place, type Reference } from "./project/references";
+import { projectErrorWords } from "./project/errors";
 import { projectKey } from "./project/storage";
 import { toast } from "./toast";
 import { workspace, type WorkspaceId } from "./workspaces";
@@ -20,6 +24,8 @@ export type RefMode = "side" | "over" | "off";
 interface RefHost {
   /** The clip on the timeline: seconds in, none for loops and gait. */
   now(): { name: string; t?: number };
+  /** Whose clip that is; null while nothing with a time of its own plays. */
+  place(): Place | null;
   /** The timeline is held (paused or stepping). */
   stopped(): boolean;
   speed(): number;
@@ -35,6 +41,12 @@ interface Saved {
   diff: boolean;
   /** Per file name: where clip frame 0 falls in the video, its frame rate, and the character's height in its pixels (crown to sole). */
   files: Record<string, { offset: number; fps: number; tall?: number }>;
+}
+/** A video of this page: a file, or the address of one that is kept, which is then known by its content. */
+interface Video {
+  src: Blob | string;
+  label: string;
+  file?: Pick<Reference, "hash" | "type">;
 }
 const KEY = projectKey("refVideo");
 /** How far a playing video may drift from the clip before it is put back, in frames. */
@@ -69,7 +81,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   file.hidden = true;
   file.dataset.act = "ref-file";
   // Taken off, the file's own name still brings back how it was matched.
-  const removeB = button({ variant: "ghost", size: "sm", cmd: "ref.close", attrs: { title: t("Take the video off the stage. Its offset and FPS are kept by its file name") } }, t("Remove"));
+  const removeB = button({ variant: "ghost", size: "sm", cmd: "ref.close" }, t("Remove"));
   const openB = button({ variant: "outline", size: "sm", cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere and is not part of a build") } }, t("Change the video…"));
   const name = h("span", { class: "min-w-0 basis-full truncate text-sm font-semibold text-fg" });
   const top = h("div", { class: "flex flex-wrap items-center gap-2 [&>button]:w-auto" }, name, openB, removeB);
@@ -88,6 +100,20 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
   const diffB = button({ variant: "bare", cmd: "ref.diff", attrs: { data: { act: "ref-diff" }, title: t("Where the two pictures agree it is dark, where they differ it lights up (only with Over)") } }, t("Difference"));
   modes.append(diffB);
+
+  // Kept with the clip: a switch, and what that means in one line under it.
+  const line = (word: string, cmd: string, data: { hook: string }) => {
+    const s = switchControl({ label: word, attrs: { data } }),
+      why = h("p", { class: "st-soon mt-0.5 mb-0" });
+    // The command turns it; the switch then shows what is so.
+    bind(s.root, cmd);
+    const root = h("div", { class: "mt-3" }, h("div", { class: "flex items-center justify-between gap-3 text-sm text-fg" }, h("span", { "aria-hidden": "true" }, word), s.root), why);
+    return { root, why, button: s.root, set: s.set };
+  };
+  const keepL = line(t("Keep with this clip"), "ref.keep", { hook: "ref-keep" }),
+    agentL = line(t("Agents may see it"), "ref.agents", { hook: "ref-agents" });
+  agentL.why.textContent = t("Off: an agent is told that there is a video, and gets no picture of it. On: its pictures go to the company that runs the agent’s model.");
+  const keepBox = h("div", { hidden: !references.can(), data: { hook: "ref-kept" } }, keepL.root, agentL.root);
 
   /** Typed keys stay with a field of the drawer, short of the fight's own listener. */
   const quiet = (e: Event) => e.stopPropagation();
@@ -138,7 +164,22 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const some = { enabled: () => loaded, why: () => t("no reference video yet") };
   commands.add(
     { id: "ref.open", title: t("Open a reference video"), group, run: () => file.click() },
-    { id: "ref.close", title: t("Remove the reference video"), group, ...some, run: () => close() },
+    { id: "ref.close", title: t("Remove the reference video"), group, ...some, run: () => remove() },
+    ...(references.can()
+      ? [
+          { id: "ref.keep", title: t("Keep the reference video with this clip"), group, enabled: () => loaded && !keeping && !!spot(), why: () => (!loaded ? some.why() : keeping ? t("it is being kept") : t("no clip is on the time bar")), run: () => (mine ? void give({ item: mine.item, clip: mine.clip }, undefined, t("Keep the reference video with this clip")) : keepIt()) },
+          {
+            id: "ref.agents",
+            title: t("Agents may see the reference video"),
+            group,
+            enabled: () => !!mine,
+            why: () => t("only a video that is kept with a clip"),
+            run() {
+              if (mine) give({ item: mine.item, clip: mine.clip }, { ...mine, agents: !mine.agents }, t("Agents may see the reference video"));
+            },
+          },
+        ]
+      : []),
     {
       id: "ref.mode",
       title: t("Video beside the stage, over the picture or hidden"),
@@ -193,7 +234,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     if (t.data !== s) t.data = s;
   };
   const heading = (text: string) => h("h3", { class: "mt-4 mb-1 text-sm font-semibold text-fg" }, text);
-  const settings = h("div", { hidden: true }, top, heading(t("View", "how")), modes, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rate.root);
+  const settings = h("div", { hidden: true }, top, keepBox, heading(t("View", "how")), modes, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rate.root);
   pane.append(file, empty, settings, readout);
 
   // ---- State ----
@@ -203,11 +244,89 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     failed = false,
     shown = -1;
   /** The video in use, which comes back when the next file cannot be read. */
-  let kept: { src: Blob; label: string } | null = null;
+  let kept: Video | null = null;
+  /** The clip's own, when the video in use is that one; and the one that could not be opened. */
+  let mine: Reference | null = null,
+    tried: Reference | undefined;
+  /** Opened here and kept with no clip: it shows with every clip that has none of its own. */
+  let loose: Video | null = null,
+    keeping = false;
+  const spot = () => host.place();
+  const at = (a: Place, b: Place | null) => a.item === b?.item && a.clip === b.clip;
   function remember() {
     if (!fileName) return;
     saved.files[fileName] = { offset, fps, ...(tall ? { tall } : {}) };
     keep();
+    if (mine) references.set(mine, (mine = { ...mine, offset, fps, tall: tall || undefined }), true);
+  }
+  /** A clip has another video, other settings of it, or none: a step of the history. */
+  function give(place: Place, to: Reference | undefined, label: string) {
+    const was = references.of(place);
+    const put = (r: Reference | undefined) => references.set(place, r);
+    put(to);
+    return history.push({ label, by: "workspace", undo: () => put(was), redo: () => put(to) });
+  }
+  async function keepIt() {
+    const place = spot(),
+      it = kept;
+    if (!place || !it || keeping) return;
+    if (!it.file) {
+      const file = it.src as Blob;
+      if (file.size > LARGEST) return void toast(t("The video is larger than {n} MB, which is the most that is kept.", { n: LARGEST / 1e6 }), { error: true });
+      keeping = true;
+      draw();
+      try {
+        it.file = await references.upload(file);
+      } catch (e) {
+        return void toast(t("The video was not kept. {why}", { why: projectErrorWords(e) }), { error: true });
+      } finally {
+        keeping = false;
+        draw();
+      }
+    }
+    // Another one was opened meanwhile: that one is in hand now.
+    if (kept !== it) return;
+    give({ ...place }, { ...place, ...it.file, name: it.label.slice(0, 200), offset, fps, ...(tall ? { tall } : {}), agents: false }, t("Keep the reference video with this clip"));
+  }
+  /** Off the stage, and off the clip that has it. */
+  function remove() {
+    const was = mine;
+    loose = null;
+    close();
+    if (!was) return;
+    const step = give({ item: was.item, clip: was.clip }, undefined, t("Remove the reference video"));
+    toast(t("{name} is no longer with this clip.", { name: was.name }), { action: { label: t("Undo"), run: () => void history.take(step) } });
+  }
+  /** The clip in hand has a video of its own, or none: its own comes, and the one of the clip before goes. */
+  function turn() {
+    const place = spot(),
+      ref = place ? references.of(place) : undefined;
+    if (ref) {
+      if (ref === mine || ref === tried) return;
+      const { hash, type } = ref;
+      if (kept?.file?.hash !== hash) {
+        // What comes back when this one cannot be read.
+        kept = loose;
+        return void open(references.url(ref), ref.name, ref);
+      }
+      kept.file = { hash, type };
+      // The very video is on the stage: only how it is matched may differ.
+      if (loose === kept) loose = null;
+      mine = ref;
+      ({ offset, fps } = ref);
+      tall = ref.tall ?? 0;
+      shown = -1;
+      return draw();
+    }
+    tried = undefined;
+    if (!mine) return;
+    // No longer kept with this clip, and still in use.
+    if (at(mine, place)) {
+      loose = kept;
+      mine = null;
+      draw();
+    } else if (loose) void open(loose.src, loose.label, undefined, loose.file);
+    else close();
   }
   function setFollow(on: boolean) {
     follow = on;
@@ -216,38 +335,43 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
   file.onchange = () => {
     const f = file.files?.[0];
-    if (f) open(f, f.name);
+    if (f) void open(f, f.name);
     file.value = "";
     // Asked for by its name (Ctrl+K) somewhere else: go where it shows, and where what went wrong is said.
     if (f && !pane.checkVisibility()) void commands.run("ui.show", "tab:reference");
   };
-  function open(src: Blob, label: string) {
+  /** `ref`: it is the clip's own. */
+  function open(src: Blob | string, label: string, ref?: Reference, file: Video["file"] = ref) {
     if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(src);
+    url = typeof src === "string" ? "" : URL.createObjectURL(src);
     fileName = label;
-    const was = saved.files[label];
+    mine = ref ?? null;
+    const was = ref ?? saved.files[label];
     offset = was?.offset ?? 0;
     fps = was?.fps ?? 30;
     tall = was?.tall ?? 0;
     loaded = failed = false;
     // The new file stands at its first frame, whatever the one before showed.
     shown = -1;
-    video.src = url;
+    video.src = url || (src as string);
     draw();
     video.load();
     return new Promise<boolean>((ok) => {
       video.onloadeddata = () => {
         loaded = true;
-        kept = { src, label };
+        kept = { src, label, file: file && { hash: file.hash, type: file.type } };
+        if (!ref) loose = kept;
         seekBar.range(0, video.duration || 0);
         draw();
         ok(true);
       };
       video.onerror = () => {
         loaded = false;
+        mine = null;
+        if (ref) tried = ref;
         if (kept && kept.src !== src) {
           toast(t("Could not open {fileName}. {label} stays.", { fileName: label, label: kept.label }), { error: true });
-          return void open(kept.src, kept.label).then(() => ok(false));
+          return void open(kept.src, kept.label, undefined, kept.file).then(() => ok(false));
         }
         kept = null;
         failed = true;
@@ -261,10 +385,10 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     video.pause();
     video.removeAttribute("src");
     video.load();
-    URL.revokeObjectURL(url);
+    if (url) URL.revokeObjectURL(url);
     url = fileName = "";
     loaded = failed = false;
-    kept = null;
+    kept = mine = null;
     draw();
   }
   /** The frame a time falls in; a seek goes to its middle, so the decoder never shows the one before. */
@@ -303,9 +427,16 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   /** The offset or the frame rate, a step of the history, for this file only. */
   function change(what: "offset" | "fps", now: number, label: string) {
     const was = what === "fps" ? fps : offset,
-      of = fileName;
+      of = fileName,
+      own = mine && { item: mine.item, clip: mine.clip };
     const put = (v: number) => {
-      if (of !== fileName) return void ((saved.files[of] = { ...saved.files[of], [what]: v }), keep());
+      if (of !== fileName || (own && mine && !at(mine, own))) {
+        saved.files[of] = { ...saved.files[of], [what]: v };
+        keep();
+        const there = own && references.of(own);
+        if (there) references.set(there, { ...there, [what]: v });
+        return;
+      }
       if (what === "fps") fps = v;
       else offset = v;
       shown = -1;
@@ -336,6 +467,12 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
   function draw() {
     name.textContent = name.title = fileName;
+    removeB.title = mine ? t("Take the video off the stage and off this clip") : t("Take the video off the stage. Its offset and FPS are kept by its file name");
+    keepL.set(!!mine);
+    keepL.why.textContent = keeping ? t("Keeping it…") : t("It then lies with the project on this computer, comes back with this clip, and never goes online.");
+    offWhy(keepL.button as HTMLButtonElement, !mine && (keeping ? t("it is being kept") : !spot() && t("Choose a clip first")));
+    agentL.root.hidden = !mine;
+    agentL.set(!!mine?.agents);
     said.textContent = failed ? t("Could not open {fileName}. Choose another video.", { fileName }) : fileName ? t("Opening {fileName}…", { fileName }) : t("Open the original video to compare size, coverage and length 1:1 with the clip.");
     // The part that goes hands the keyboard's place to the one that comes.
     const had = (loaded ? empty : settings).contains(document.activeElement);
@@ -394,12 +531,14 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     noClip = false;
   /** Each frame, from the studio's loop: hold the video on the clip's frame, or let it play at the clip's speed. */
   function frame() {
-    if (!loaded) return;
     if (shell.dataset.ws !== ws) {
       ws = shell.dataset.ws ?? "";
       here = !!ws && workspace(ws as WorkspaceId).inspector.includes("reference");
+      if (here) void references.load();
       draw();
     }
+    if (here) turn();
+    if (!loaded) return;
     if (!here) {
       if (!video.paused) video.pause();
       return;
@@ -447,6 +586,18 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       const blob = await (await fetch(src)).blob();
       return open(blob, label);
     },
+    /** The clip's own video has come, if it has one, and stands on the clip's frame. */
+    async settled() {
+      await references.load();
+      for (const end = performance.now() + 15000; performance.now() < end; await new Promise((r) => setTimeout(r, 30))) {
+        frame();
+        if (loaded ? !video.seeking && video.readyState > 1 : !fileName || failed) return;
+      }
+    },
+    /** For tests: what was said of kept videos has reached the store. */
+    saved: () => references.settled(),
+    /** The video that is kept with the clip in hand: what an agent is told of it. */
+    own: () => (mine && loaded ? { name: mine.name, agents: mine.agents, video, frame: frameAt(video.currentTime), fps } : null),
     mode(m: RefMode) {
       saved.mode = m;
       keep();
@@ -477,6 +628,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     state: () => ({
       loaded,
       name: fileName,
+      kept: !!mine,
+      agents: !!mine?.agents,
       mode: saved.mode,
       follow,
       fps,

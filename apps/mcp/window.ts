@@ -61,6 +61,7 @@ async function inWindow(does: string, said: Record<string, unknown>, a: Asked, b
 /** A Studio started before it knew the grounds leaves the word out, and the picture would not be the one asked for. */
 function heeded(args: Record<string, unknown>, r: Said) {
   if (args.ground && (r.answer.window ?? r.answer).ground !== args.ground) throw new Refused(`The Studio that runs is an older one and did not take "ground". Ask the user to start it again (npm run dev), or leave "ground" out.`)
+  if ((args.frames || args.reference) && !r.answer.moments) throw new Refused('The Studio that runs is an older one and does not know "frames" and "reference". Ask the user to start it again (npm run dev), or leave them out.')
   return r
 }
 
@@ -143,6 +144,7 @@ const Where = {
   workspace: z.string(),
   item: z.object({ id: z.string(), name: z.string() }).describe('What stands on the stage.'),
   clip: z.object({ name: z.string(), frame: z.number().int(), frames: z.number().int().optional(), fps: z.number(), playing: z.boolean() }).optional().describe('The clip on the timeline.'),
+  reference: z.object({ open: z.boolean(), name: z.string().optional() }).optional().describe('The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".'),
   move: z.object({ id: z.string(), step: z.number().optional() }).optional().describe('The move that plays or is held.'),
   source: z.string().optional().describe('The effect source on the stage.'),
   room: z.string().optional().describe('The effect room that is open.'),
@@ -160,8 +162,14 @@ const SAME = { sameAs: 'See window_state.' }
 const Shown = { ...Where, clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
 const Frame = z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() })
 const Speed = z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable()
+/** The moments of a clip in one picture, and the frame of the reference video beside each. */
+function momentsTold(all: { frame: number; video?: number | null }[], name?: string) {
+  const list = (of: (string | number)[]) => (of.length > 1 ? `${of.slice(0, -1).join(', ')} and ${of.at(-1)}` : `${of[0]}`)
+  const frames = `frame${all.length > 1 ? 's' : ''} ${list(all.map((m) => m.frame))}`
+  return { frames, beside: all[0].video === undefined ? '' : `, and beside ${all.length > 1 ? 'each' : 'it'} the frame of the reference video${name ? ` "${name}"` : ''} that goes with it (${list(all.map((m) => m.video ?? 'none'))})` }
+}
 /** What a picture shows, for one that cannot be told by looking at it. */
-const shows = ({ item, clip, move, view, ground, surroundings }: Said['answer'], name = item.name) => `${name}${clip ? ` at frame ${clip.frame} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}`
+const shows = ({ item, clip, move, view, ground, surroundings, moments, reference }: Said['answer'], name = item.name) => `${name}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}`
 /** Places told in one answer: more than anybody looks at in one go. */
 const MOST_PLACES = 100
 /** The rows of the motion check with what they come to. */
@@ -269,10 +277,10 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Take a picture of the stage',
     description:
-      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.',
-    input: z.object({ ...place, hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
+      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments of a clip in one picture, and "reference" the user\'s own video of the movement beside each: compare a clip you made or changed with it.',
+    input: z.object({ ...place, frames: z.array(z.number().int().nonnegative()).min(1).max(8).optional().describe('In place of "frame": up to 8 frames of the clip in one picture, each with its number over it.'), reference: z.boolean().optional().describe('true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see.'), hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
-    output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
+    output: z.object({ ...Where, moments: z.array(z.object({ frame: z.number().int(), video: z.number().int().nullable().optional() })).optional().describe('With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.'), shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
     async run({ window, project, hidden: apart, ...args }, by) {
       const id = await chosen(project)
       const open = (apart ? [] : await windows()).filter((w) => w.project === id && (!window || w.window === window))

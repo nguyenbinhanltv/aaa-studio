@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import { studioNotes } from './tools/vite-studio-notes' // studio-3
+import { studioReferences } from './tools/vite-references'
 import { vfxVendor } from './tools/vite-vfx-vendor' // Studio v2 V3: the 98 reference effects, dev and preview only
 import { vfxThumbs } from './tools/vite-vfx-thumbs' // Studio v2 V4: their thumbnail atlas, preview only
 import { studioAvatars } from './tools/vite-avatars' // Xưởng nhân vật: the avatar engine's routes per project
@@ -143,6 +144,7 @@ export default defineConfig({
     studioWords(),
     projectPackages(installed, front),
     projectEditor(registry), // studio-1
+    studioReferences(registry), // the videos kept with clips; not in a hosted Studio
     projectScope(registry),
     studioNotes(), // studio-3
     studioAvatars(registry), // Xưởng nhân vật's routes, dev and preview

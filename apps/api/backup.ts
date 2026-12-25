@@ -11,11 +11,13 @@ const extraFile =
   /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/(annotations\/(notes\.(md|json)|shots\/n\d{8}-\d{6}-[a-z0-9]{3}\.jpg)|backups\/[a-f0-9-]{36}\.json)$/
 // The characters' own folders (apps/api/avatar/store), whatever they hold; not a file that is just being written.
 const avatarFile = /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/avatars\/(?!.*\.(?:tmp|part)$)[^\\\0]+$/
+/** The videos kept with clips (references.ts). */
+const referenceFile = /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/references\/[a-f0-9]{64}\.(json|mp4|webm)$/
 const plain = (file: string) => file.split('/').every((part) => part && part !== '.' && part !== '..')
 async function flatFiles(s: Tx) {
   const result = new Map<string, string>()
   for (const { id } of await s.all('select id from projects'))
-    for (const [part, wanted] of [['annotations', extraFile], ['backups', extraFile], ['avatars', avatarFile]] as const)
+    for (const [part, wanted] of [['annotations', extraFile], ['backups', extraFile], ['avatars', avatarFile], ['references', referenceFile]] as const)
       for (const { name } of await s.files.list(nameOf(id, part))) if (wanted.test(name)) result.set(name, hash(await s.files.get(name)))
   for (const b of await s.all('select * from blobs')) {
     ensure((await s.bytes(b.project, b.hash)).length === b.bytes, 'BAD_BYTES')
@@ -97,6 +99,7 @@ export async function restore(path: string, to: string) {
     ensure(
       file === 'studio.sqlite' ||
         extraFile.test(file) ||
+        referenceFile.test(file) ||
         (avatarFile.test(file) && plain(file)) ||
         /^projects\/[a-z0-9_-]+\/(objects\/[a-f0-9]{64}|releases\/[a-z0-9_-]+\/[0-9]+\/[a-z0-9_-]+\.[a-z0-9]+)$/.test(
           file,
