@@ -43,7 +43,7 @@ import { int } from "../ui/table";
 
 export const REFERENCE = t("Reference, not an effect of this project");
 // The atlas's index, served beside the atlas (dev: vendor/thumbs from the tree; preview: tools/vite-vfx-thumbs.ts). Read
-// when this chunk loads, not imported: a Studio built for projects without "vfx-library" holds nothing of vendor/.
+// when this chunk loads, not imported: until then the page holds nothing of vendor/.
 interface Thumbs {
   columns: number;
   three: string;
