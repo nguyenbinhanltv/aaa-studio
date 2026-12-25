@@ -11,7 +11,7 @@
 //   others   a VRM is read by its own map of bones, on boxes from packages/avatar/sample-vrm.mjs: no fault in its walk, and
 //            one that is put there is found; a model without arms and one without clips say why the button is off
 //   agents   __studio.agent and the tool check_motion, without the MCP library (which is not on every computer): all clips,
-//            named ones, a wrong name, a private model; a picture close to an arm
+//            named ones, a wrong name, a private model, one the project does not list; a picture close to an arm
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
@@ -247,6 +247,9 @@ try {
     assert.deepEqual((await ask({ item: 'hiyuki', clips: ['heavy downward cut'] })).data.places.map((f) => [f.clip, f.worst]), [['HYK_H1', 45]])
     await assert.rejects(ask({ item: 'model:secret' }), /keeps model:secret to themself/)
     await assert.rejects(ask({ item: 'nobody' }), /no item "nobody"/)
+    // On the page, but not in the project's list: it may be a file the user opened.
+    contents.items = listed.items.filter((i) => i.id !== 'hiyuki')
+    await assert.rejects(ask({ item: 'hiyuki', clips: ['HYK_A1'] }), /no item "hiyuki"/)
     // What is said of none, of one, and of more than anybody looks at.
     const row = { clip: 'a', what: 'wrist', side: 'left', from: 0, to: 3, worst: 1, degrees: 140 }
     assert.match(faultsTold({ checked: 1, places: [] }).said, /^No fault of the arms in 1 clip\./)

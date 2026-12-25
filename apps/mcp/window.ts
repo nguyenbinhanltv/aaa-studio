@@ -338,8 +338,9 @@ export const WINDOW: Tool[] = [
     async run({ project, ...args }) {
       const id = await chosen(project)
       const contents = await ask('contents', id)
-      // One that is not here at all the page refuses, with the way to the right id.
-      if (onStage(contents).includes(args.item) && privately(contents)(args.item)) throw new Refused(`Not checked: the user keeps ${args.item} to themself, so nothing of its clips is told. They check it in the Studio: Animation, bottom panel, Motion, "Check for faults".`)
+      // One the project does not know may be a file the user opened, so its clips are not told either.
+      if (!onStage(contents).includes(args.item)) throw new Refused(`There is no item "${args.item}" in ${id} that agents may see. list_contents gives the ids.`)
+      if (privately(contents)(args.item)) throw new Refused(`Not checked: the user keeps ${args.item} to themself, so nothing of its clips is told. They check it in the Studio: Animation, bottom panel, Motion, "Check for faults".`)
       const clips = args.clips && (await Promise.all(args.clips.map((c) => clipIn(id, args.item, c))))
       const { answer } = await hidden('faults', { item: args.item, clips }, id).catch((e) => {
         throw /nothing an agent does here/.test(e.message) ? new Refused(OLDER) : e
