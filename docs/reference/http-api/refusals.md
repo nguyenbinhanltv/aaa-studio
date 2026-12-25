@@ -119,7 +119,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `STALE_PREVIEW` | 409 | The decision is about another preview than the one the package has now. | Read the review again and decide on what it shows. |
 | `store_busy` | 503 | The store is busy. | Send the same call again in a moment. |
 | `STORE_UNAVAILABLE` | 503 | The project store cannot be read just now. | Check the disk and the store's folder (AAA_HOME), then try again. |
-| `TICKET_REFUSED` | 401 | The ticket opens no delivery here: it is not one of this Studio, or its time is over, or the program that asked for it is not connected any more. | Ask the user, then receive_project for a new one. It needs the list, their yes and every file again. |
+| `TICKET_REFUSED` | 401 | The ticket opens no delivery here: it is not one of this Studio, or its time is over, or the program that asked for it is not connected any more. | Ask the user, then the tool that gave the ticket (receive_project, or add_model for a single model) for a new one. It needs their yes and every file again. |
 | `TICKET_USED` | 409 | This ticket was used already, or it is somebody else's. | Open a new delivery with receive_project. |
 | `too_large` | 413 | The file is too large. | Send a smaller file. |
 | `TOO_MANY_PLACED` | 422 | Six effects play on this clip already, or the project holds 200 placed effects. | Take one out first, or place it on another clip. |

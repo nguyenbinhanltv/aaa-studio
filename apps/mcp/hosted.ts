@@ -8,7 +8,7 @@ import { isBytes } from '../api/routes/index.ts'
 import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { ROWS, Refused, type Reach, type RowName } from './reach.ts'
-import { RECEIVE, type Receiving } from './receive.ts'
+import { ADD, RECEIVE, type Receiving } from './receive.ts'
 import { TOOLS, type Tool } from './tools.ts'
 
 /** The first 512 characters stand alone here too (server.ts). */
@@ -41,7 +41,7 @@ export interface Served extends Reach {
   tools: Tool[]
   instructions: string
 }
-/** A file does not come through here: a key sends one to the personal API. The workshop's requests need the user's computer. */
+/** There is no inbox here, so add_model is another one (receive.ts). The workshop's requests need the user's computer. */
 const NOT_HERE = ['add_model', 'workshop_request']
 
 /** Where the user opens what is still closed. */
@@ -86,10 +86,10 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
     shown: async () => 'A hosted Studio shows you no window. When the user says "here", ask which item, clip and frame they mean, or for the link of the place.',
     account: true,
     lookOnly: `These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it ${CLOSED[remote.closed ?? 'project'](origin)}.`,
-    tools: remote.closed ? TOOLS : [...TOOLS, ...CHANGING.filter((t) => !NOT_HERE.includes(t.name) && (remote.all || t.name !== 'make_project')), RECEIVE],
+    tools: remote.closed ? TOOLS : [...TOOLS, ...CHANGING.filter((t) => !NOT_HERE.includes(t.name) && (remote.all || t.name !== 'make_project')), ADD, RECEIVE],
     instructions: remote.closed ? LOOKS : EDITS,
     count: () => said(count),
-    receiving: { open: (to) => said(() => receiving.open(to)), look: (id) => said(() => receiving.look(id)) },
+    receiving: { open: (to) => said(() => receiving.open(to)), look: (id) => said(() => receiving.look(id)), one: (project, model) => said(() => receiving.one(project, model)) },
   }
 }
 

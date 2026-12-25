@@ -24,8 +24,8 @@ async function change(a: { project?: string; try: boolean }, changes: Wanted, by
   return { project: id, saved: r.saved, revision: r.revision, changes: r.changes.map(inWords) }
 }
 /** A saved model, as list_contents names it or without the word before it. */
-const model = z.string().max(80).describe('A saved model: "model:<id>", as list_contents gives it.')
-const idOf = (m: string) => m.replace(/^model:/, '')
+export const model = z.string().max(80).describe('A saved model: "model:<id>", as list_contents gives it.')
+export const idOf = (m: string) => m.replace(/^model:/, '')
 /** What each of them says last. */
 const ONLY = ' Only where the user lets agents edit.'
 const short = (metres: number) => +metres.toFixed(metres < 1 ? 2 : 1)

@@ -1,9 +1,11 @@
-// The tool of a hosted Studio for a project that comes from the user's computer (docs/planning/project-online.md, AX13). It
-// opens a delivery and gives the ticket; the files go past the agent, from that computer to this one
+// The two tools of a hosted Studio for what comes from the user's computer (docs/planning/project-online.md): a whole project
+// from the Studio there (AX13), and the file of one model from anywhere (AX16). Each opens a delivery and gives its ticket; the files go past the agent, from that computer to this one
 // (apps/host/deliveries.ts). The user says yes on this site: no answer of a program counts as theirs.
 import { z } from 'zod'
+import { clean, SENT, type Sent } from '../api/changes.ts'
+import { idOf, model } from './changes.ts'
 import { Refused, reached } from './reach.ts'
-import { tool } from './tools.ts'
+import { chosen, tool } from './tools.ts'
 
 const STATE = ['open', 'listed', 'agreed', 'done', 'ended'] as const
 export interface Stands {
@@ -16,10 +18,14 @@ export interface Stands {
   missing?: number
   project?: string
   open?: string
+  /** It brings this one model (add_model), and no project. */
+  model?: string
 }
 export interface Receiving {
   open(to: { name?: string; project?: string }): Promise<Stands & { ticket: string }>
   look(delivery: string): Promise<Stands>
+  /** For the file of one model. `send`: the command that sends it, with FILE where its path goes. */
+  one(project: string, model: Sent): Promise<Pick<Stands, 'delivery' | 'name' | 'account' | 'until' | 'page'> & { project: string; send: string; open: string }>
 }
 const NEXT: Record<Stands['state'], string> = {
   open: 'Call the tool send_project of "aaa-studio", the Studio on the user\'s computer, with the project to send and this ticket. It answers with the link for the user: there they read what comes, or what changes, and say yes. If there is no such tool, that Studio is older than this one: say so and stop. Give the ticket to nothing else, and write it nowhere.',
@@ -29,6 +35,7 @@ const NEXT: Record<Stands['state'], string> = {
   ended: 'Nothing was made or changed: the user said no or stopped it, a new one took its place, its time was over, or what came cannot be read here. Ask them before you begin again.',
 }
 const LOST = 'It waits for the list of what comes, from the Studio that has its ticket. A ticket is shown once: if it is lost, the program that opened this delivery opens a new one in the same way, which ends this one.'
+const SENDS = 'The user said yes. Run the command "send" that add_model answered with, with the path of the file. It was shown once: if it is lost, call add_model again when the user has stopped this one on "page".'
 export const RECEIVE = tool({
   name: 'receive_project',
   title: 'Bring a project from the user\'s computer',
@@ -51,6 +58,7 @@ export const RECEIVE = tool({
     missing: z.number().int().optional().describe('Files that are still to come.'),
     project: z.string().optional().describe('The id of the project.'),
     open: z.string().optional().describe('The link that opens it.'),
+    model: z.string().optional().describe('It brings only this model, from add_model.'),
     next: z.string(),
   }),
   changes: 'adds',
@@ -59,6 +67,36 @@ export const RECEIVE = tool({
     if (!receiving) throw Error('receive_project was offered where nothing can be received')
     if ([name, project, delivery].filter(Boolean).length !== 1) throw new Refused('receive_project did nothing. Give one of the three: "name" for a new project, "project" for one that is there, or "delivery", to see how one stands.')
     const now = delivery ? await receiving.look(delivery) : await receiving.open({ name, project })
-    return { ...now, next: delivery && now.state === 'open' ? LOST : NEXT[now.state] }
+    return { ...now, next: delivery && now.state === 'open' ? LOST : now.model && now.state === 'agreed' ? SENDS : NEXT[now.state] }
+  },
+})
+const { name, author, source, licence } = SENT.shape
+export const ADD = tool({
+  name: 'add_model',
+  title: 'Add a model from the user\'s computer',
+  description:
+    'Adds one .glb or .vrm file (90 MB at most, with its textures inside) from the computer you work on to the saved models of a project online, or as the next version of one. It answers with a page on which the user says yes, and with the command that sends the file after that: no file goes through these tools. One at a time: another call ends the one that still waits for the user\'s yes, and so does receive_project. You need a shell for it; without one give the user the link "open", where they add the file themselves (panel Assets, Add models). The model is only for this account; the user decides about sharing. Name the three rights as you were told, and never guess a licence.',
+  input: z.object({ name, author, source, licence, replace: model.optional().describe('A saved model that gets this file as its next version.'), project: z.string().max(64).optional().describe('Its id; left out, the one studio_start names.') }),
+  example: { name: 'Triangle', author: 'not stated', source: 'not stated', licence: 'not stated' },
+  output: z.strictObject({
+    delivery: z.string(),
+    project: z.string(),
+    name: z.string().describe('Of the project.'),
+    account: z.string().describe('Whose account it goes to.'),
+    until: z.string().describe('When it ends. From the user\'s yes on it has a day.'),
+    page: z.string().describe('Where the user reads what comes, and says yes or no.'),
+    send: z.string().describe('The command, for after the yes, with the path of the file in place of FILE. It has the ticket of this one model in it: run it as it is, and show it to nobody.'),
+    open: z.string().describe('The link that opens the project.'),
+    next: z.string(),
+  }),
+  changes: 'adds',
+  async run({ project, replace, ...said }) {
+    const { receiving } = reached()
+    if (!receiving) throw Error('add_model was offered where nothing can be received')
+    if (Object.values(said).some((v) => v !== clean(v))) throw new Refused('add_model did nothing. One of the words holds a NUL or half a character, which is not kept: write it without.')
+    return {
+      ...(await receiving.one(await chosen(project), { ...said, replace: replace && idOf(replace) })),
+      next: 'Ask the user to open "page" and say yes there. Nobody can do it for them. When they have, run "send": it adds the model at once, and its answer has the link "open", which shows it. Before their yes it is refused (DELIVERY_WAITS); a line that broke can be tried again with the same command. Only then call add_model for the next file. undo_changes takes the model back when the user asks, with "revision" of that answer.',
+    }
   },
 })

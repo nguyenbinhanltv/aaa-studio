@@ -15,6 +15,7 @@ What to do when [sending a project online](online.md) does not work. [Start](../
 | `SITE_OLDER`, `DELIVERY_NEWER` | The server has to be updated first. Say so and stop |
 | `TICKET_USED` | Ask `receive_project` for a new one |
 | `SEND_ACCOUNT` | The ticket is for another account than the one this computer sends to. Stop and tell the user: it may be somebody else's. Only if they say that they changed accounts: `node tools/studio/connect.mjs --online --remove`, connect again, and a new ticket |
+| `DELIVERY_KIND` | The ticket is one of `add_model`: it brings one model with the command that came with it. For a project ask `receive_project` for a ticket |
 | `DELIVERY_AGREED` | The user had said yes before you kept something back, or asked for the notes too. They stop the delivery on its page, then you begin a new one |
 | `SEND_BUSY` | Another project is on its way: wait for it, or the user stops it on **Programs and keys** |
 

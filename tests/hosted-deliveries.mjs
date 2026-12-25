@@ -89,7 +89,7 @@ try {
   async function agent(person, client = CODE, fields = {}, mode = 'auto') {
     const begun = begin(client, BACK), token = (await begun.token(await allow(person, begun, { which: 'all', may: 'edit', ...fields }))).json.access_token
     const { client: c, call } = await connect(token, mode)
-    return { token, offered: (await c.listTools()).tools.map((t) => t.name), receive: (args) => call('receive_project', args), done: async (args) => { const r = await call('receive_project', args); assert.equal(r.refused, undefined, r.refused); return split(r.data) } }
+    return { token, offered: (await c.listTools()).tools.map((t) => t.name), call, receive: (args) => call('receive_project', args), done: async (args) => { const r = await call('receive_project', args); assert.equal(r.refused, undefined, r.refused); return split(r.data) } }
   }
   /** Calls with a ticket. */
   const door = (d, ticket = d.ticket) => {
@@ -117,10 +117,10 @@ try {
 
   // ---- Who is offered it: a program that may edit, in an account with Premium, with every project.
   const claude = await agent(an), few = await agent(binh, OTHER, { which: 'some', project: (await binh.send('/__studio/projects', { name: 'Của Bình' })).id })
-  assert(claude.offered.includes('receive_project') && claude.offered.includes('make_project'))
+  assert(claude.offered.includes('receive_project') && claude.offered.includes('make_project') && claude.offered.includes('add_model'))
   assert(few.offered.includes('receive_project') && !few.offered.includes('make_project')) // into its own project it may bring
   assert.match((await few.receive({ name: 'Mới' })).refused, /ALL_PROJECTS/)
-  for (const a of [await agent(cuc), await agent(binh, CODE, { may: 'look' })]) assert(!a.offered.includes('receive_project') && !a.offered.includes('undo_changes'))
+  for (const a of [await agent(cuc), await agent(binh, CODE, { may: 'look' })]) assert(!a.offered.includes('receive_project') && !a.offered.includes('add_model') && !a.offered.includes('undo_changes'))
   assert.match((await claude.receive({})).refused, /Give one of the three/)
   assert.match((await claude.receive({ delivery: randomUUID() })).refused, /no project was made[\s\S]*DELIVERY_GONE/)
 
@@ -598,6 +598,64 @@ try {
     await good(door(more).finish())
     await page.goto(`${SITE}/arriving/${more.delivery}`)
     await look('arriving-again-done')
+
+    // ---- One model alone: the page is there from the beginning, and the command that add_model gave sends the file after the yes.
+    const editorOf = async () => (await an.get(again)).json, was = await editorOf(), file = at('một thanh kiếm [v2].glb'), named = { name: 'Kiếm <i> dài', author: 'An', source: 'https://example.com/kiem', licence: 'CC0' }
+    writeFileSync(file, Buffer.from('not a model at all, and long enough'))
+    /** The command as an agent with a shell runs it, but for the address of the site. */
+    const sends = (send) => promisify(execFile)('/bin/sh', ['-c', send.replace('FILE', file).replace(SITE, `http://127.0.0.1:${port}`).replace('curl ', 'curl -H "Host: studio.test" ')]).then((r) => [0, JSON.parse(r.stdout)], (e) => [e.code, JSON.parse(e.stdout).code])
+    const add = (args) => claude2.call('add_model', { project: p, ...named, ...args })
+    assert.match((await add({ replace: 'model:local-nobody' })).refused, /UNKNOWN_MODEL/)
+    // Words that the database would take and never give back: the account's pages stay open.
+    for (const name of ['a\0b', 'a\ud83d']) assert.match((await add({ name })).refused, /half a character/)
+    assert.deepEqual([(await an.visit('/programs')).status, await rows("select id from people.deliveries where account=$1 and state='listed'", id.an)], [200, []])
+    assert.match((await add({ project: forest })).refused, /AGENTS_LOOK_ONLY/)
+    const { data: one } = await add({})
+    assert.deepEqual([one.project, one.account, one.page], [p, 'An', `${SITE}/arriving/${one.delivery}`])
+    assert.deepEqual([await sends(one.send), (await editorOf()).revision], [[22, 'DELIVERY_WAITS'], was.revision])
+    const single = { delivery: one.delivery, ticket: /Bearer (aaat_[\w-]{43})"/.exec(one.send)[1] }
+    words.push(single.ticket)
+    assert.deepEqual([await fault(door(single).list(list)), await fault(door(single).finish()), await fault(door(single).file(sha(document), document))], [[409, 'DELIVERY_KIND'], [409, 'DELIVERY_KIND'], [409, 'DELIVERY_KIND']])
+    const asked = Date.now()
+    await page.goto(one.page)
+    assert(Date.now() - asked < 5000, 'the page waits for a list that never comes')
+    await look('arriving-one')
+    const text = await page.locator('main').innerText()
+    for (const said of ['Kiếm <i> dài', 'An', 'https://example.com/kiem', 'CC0', 'Chỉ dùng ở đây', '90 MB']) assert(text.includes(said), text)
+    await page.click('button[value="yes"]')
+    await page.getByText('Agent sẽ gửi tệp').waitFor()
+    await look('arriving-one-agreed')
+    assert.match((await claude2.done({ delivery: one.delivery })).next, /Run the command "send"/)
+    assert.deepEqual([await sends(one.send), (await editorOf()).revision], [[22, 'INVALID_GLB'], was.revision])
+    const blade = glb('Kiếm dài')
+    writeFileSync(file, blade)
+    const [code, sent] = await sends(one.send), after = await editorOf(), added = after.state.models.at(-1)
+    assert.deepEqual([code, sent.state, sent.revision, after.revision, added.label], [0, 'done', was.revision + 1, was.revision + 1, named.name])
+    assert.equal(sent.open, `${SITE}/studio?project=${p}&item=model%3A${added.id}`)
+    assert.deepEqual([after.modelHashes[added.id], after.modelRights[added.id]], [sha(blade), { scope: 'private', author: 'An', source: named.source, licence: 'CC0', forbids: false }])
+    assert.deepEqual([(await sends(one.send))[1].revision, (await editorOf()).revision], [sent.revision, sent.revision]) // a line that broke at the very end
+    await page.goto(one.page), await look('arriving-one-done')
+    // The next version of it, and back.
+    const { data: dropped } = await add({}), { data: next } = await add({ replace: 'model:' + added.id })
+    words.push(/Bearer (aaat_[\w-]{43})"/.exec(dropped.send)[1])
+    assert.equal((await claude2.done({ delivery: dropped.delivery })).state, 'ended') // one at a time
+    assert.match((await an.visit('/arriving/' + next.delivery)).text, /phiên bản tiếp theo của <bdi>Kiếm &#60;i&#62; dài<\/bdi>/)
+    words.push(/Bearer (aaat_[\w-]{43})"/.exec(next.send)[1])
+    await yes(an, next)
+    assert.equal((await sends(next.send))[1].state, 'done')
+    assert.deepEqual((await editorOf()).state.models.at(-1), { id: added.id, label: named.name, rev: 2 })
+    for (const revision of [sent.revision + 1, sent.revision]) assert.equal((await claude2.call('undo_changes', { project: p, revision })).data.saved, true)
+    assert.equal((await editorOf()).state.models.some((m) => m.id === added.id), false)
+    // The next version of one that is gone meanwhile: it is over, and another can begin.
+    const { data: lost } = await add({ replace: 'model:' + after.state.models[0].id }), now = await editorOf()
+    words.push(/Bearer (aaat_[\w-]{43})"/.exec(lost.send)[1])
+    await yes(an, lost)
+    await an.send(again, { action: 'save', base: now.revision, state: { ...now.state, models: now.state.models.slice(1) } })
+    assert.deepEqual([await sends(lost.send), (await claude2.done({ delivery: lost.delivery })).state], [[22, 'UNKNOWN_MODEL'], 'ended'])
+    // The ticket of a whole project takes no single file.
+    const whole = await claude2.done({ name: 'Cả dự án' })
+    assert.deepEqual(await fault(door(whole).go('/model', { method: 'POST', headers: { 'Content-Length': blade.length }, body: blade })), [409, 'DELIVERY_KIND'])
+    await an.form('/arriving/' + whole.delivery, { do: 'stop' })
   })
 
   // ---- What the account takes along, and what is left of it: nothing.

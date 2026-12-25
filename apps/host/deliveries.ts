@@ -4,12 +4,13 @@
 //   /api/v1/deliveries/<id>/files/<sha256>  POST one file of it, once the person has said yes; the document of a project that
 //                                           comes again before that, because the page says what it changes
 //   /api/v1/deliveries/<id>/finish          POST: put it in place, all of it or nothing
+//   /api/v1/deliveries/<id>/model           POST the file of a single model, once the person has said yes, which ends it
 //   /arriving/<id>                          where the person reads the list, and says yes or no
 //   /arriving/<id>?computer=<word>          the same, for a browser that the Studio on their computer sent: by that word it
 //                                           knows whose account the ticket is for (postgres/011-computer.sql)
 //
-// The first three open for the ticket that receive_project gave (apps/mcp/receive.ts), the page for the person's own cookie,
-// and neither for the other. How a delivery stands is apps/api/deliveries.ts; what is taken is apps/api/delivery.ts.
+// The first four open for the ticket that receive_project or add_model gave (apps/mcp/receive.ts), the page for the person's own
+// cookie, and neither for the other. How a delivery stands is apps/api/deliveries.ts; what is taken is apps/api/delivery.ts.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Account } from '../api/account.ts'
@@ -43,7 +44,7 @@ export interface Kit {
   body(req: IncomingMessage, most: number): Promise<string | undefined>
 }
 const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
-const DOOR = new RegExp(`^/api/v1/deliveries/(${ID})(?:/files/([0-9a-f]{64})|/(finish))?$`)
+const DOOR = new RegExp(`^/api/v1/deliveries/(${ID})(?:/files/([0-9a-f]{64})|/(finish|model))?$`)
 const PAGE = new RegExp(`^/arriving/(${ID})$`)
 /** What a file is refused for although it is the one on the list: it would be refused each time it comes. */
 const HOPELESS: (Code | undefined)[] = ['DELIVERY_NEWER', 'DELIVERY_MISMATCH', 'INVALID_GLB', 'EXTERNAL_URI', 'JSON_LIMIT', 'RIGHTS_FORBIDDEN', 'DELIVERY_LIMIT']
@@ -76,9 +77,9 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     await room(person, bytes, d.joins ? 0 : 1, characters && Math.max(0, await grows(home(d.account).store, d.project, characters, list.into?.without ?? [])))
     if (!today(person, bytes)) throw Error('PLAN_TODAY')
   }
-  const left = async (d: Delivery) => (await rules()).missing(home(d.account).store, d.project, d.list!)
+  const left = async (d: Delivery): Promise<string[]> => d.one ? [] : (await rules()).missing(home(d.account).store, d.project, d.list!)
   /** The document of one that comes again is here, so that it can be compared. */
-  const readable = async (d: Delivery) => d.joins && d.state === 'listed' && !(await left(d)).includes(d.list!.document.hash)
+  const readable = async (d: Delivery) => d.joins && !d.one && d.state === 'listed' && !(await left(d)).includes(d.list!.document.hash)
   const since = (d: Delivery) => deliveries.since(d.account, d.project, d.list!.into?.since)
   let turns: import('../api/db.ts').Turns | undefined
   /** One at a time: of an account, or of all (''), where the largest documents are in memory, three of them at once. */
@@ -109,7 +110,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       const { at, it } = await (await rules()).compare(home(d.account).store, d.project, d.list!, await since(d), d.answers?.keep)
       return { ...it, at, seen: ((await api('db.ts')) as typeof import('../api/db.ts')).fingerprint(it) }
     })
-  const place = (d: Delivery) => `${origin}/studio?project=${d.project}`
+  const place = (d: Delivery) => `${origin}/studio?project=${d.project}${d.answers?.model ? `&item=${encodeURIComponent('model:' + d.answers.model)}` : ''}`
 
   /** What a call with the ticket is told. The Studio that sends has to know whose account this is: by its id, and in words the
    *  person knows. The whole address is told to no program. */
@@ -118,14 +119,14 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       delivery: d.id, state: d.state, name: d.name, until: d.until, page: pageOf(d.id), account: { id, name, email: email.replace(/^(.).*(?=@)/, '$1…') },
       computer: d.computer, listed: d.listed, // both only as fingerprints: whether its word came here, and whether the list is its own
       ...(d.joins && { into: d.project }),
-      ...(d.state === 'agreed' && { missing: await left(d) }),
-      ...(d.state === 'listed' && d.joins && { missing: (await left(d)).filter((h) => h === d.list!.document.hash) }), // the rest after the yes
+      ...(d.state === 'agreed' && !d.one && { missing: await left(d) }),
+      ...(d.state === 'listed' && d.joins && !d.one && { missing: (await left(d)).filter((h) => h === d.list!.document.hash) }), // the rest after the yes
       ...(d.state === 'done' && { project: d.project, revision: d.revision, open: place(d) }),
     }
   }
   async function door(req: IncomingMessage, res: ServerResponse, url: URL) {
     try {
-      const [, id, file, finish] = DOOR.exec(url.pathname) ?? [], ticket = secret(req)
+      const [, id, file, last] = DOOR.exec(url.pathname) ?? [], ticket = secret(req)
       /** The delivery as it is now, while everything that allowed it is still so. */
       const now = async () => {
         const d = id && ticket ? await deliveries.byTicket(id, ticket) : undefined, person = d && (await people.person(d.account))
@@ -137,12 +138,14 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       if (!open) return no(res, 'TICKET_REFUSED', { 'WWW-Authenticate': 'Bearer' })
       const { d, person } = open
       programs.hurry('delivery:' + d.id)
-      if (req.method === 'GET' && !file && !finish) return json(res, 200, await told(d, person))
-      if (req.method !== 'POST') return no(res, 'BAD_METHOD', { Allow: file || finish ? 'POST' : 'GET, POST' })
+      if (req.method === 'GET' && !file && !last) return json(res, 200, await told(d, person))
+      if (req.method !== 'POST') return no(res, 'BAD_METHOD', { Allow: file || last ? 'POST' : 'GET, POST' })
       // How large it is has to be said, and it comes as it is: what grows when it is unpacked could not be counted.
       if (req.headers['transfer-encoding'] || req.headers['content-encoding']) return no(res, 'BODY_LIMIT')
-      if (file) await take(d, person, file, req, res)
-      else if (finish) await end(d.account, now)
+      if (!!d.one !== (last === 'model') && d.state !== 'ended') return no(res, 'DELIVERY_KIND')
+      if (last === 'model') await takeOne(d, person, req, res, now)
+      else if (file) await take(d, person, file, req, res)
+      else if (last) await end(d.account, now)
       else await list(d, person, req)
       const then = await now()
       if (!then) return no(res, 'TICKET_REFUSED', { 'WWW-Authenticate': 'Bearer' })
@@ -178,6 +181,33 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       if (HOPELESS.includes(failureOf(e)?.code)) await deliveries.fail(d.id)
       throw e
     }
+  }
+  /** The one file of a delivery that brings a model. It is refused like any other, and can come again: only the person's yes
+   *  and the time they gave decide how long. */
+  async function takeOne(d: Delivery, person: Person, req: IncomingMessage, res: ServerResponse, now: () => Promise<{ d: Delivery } | undefined>) {
+    if (d.state === 'ended') throw Error('DELIVERY_OVER')
+    if (d.state === 'done') return
+    if (d.state !== 'agreed') throw Error('DELIVERY_WAITS')
+    const { takeModel, MODEL_LIMIT } = (await api('uploads.ts')) as typeof import('../api/uploads.ts'), bytes = Number(req.headers['content-length'] ?? 0)
+    if (bytes > MODEL_LIMIT) throw Error('BODY_LIMIT')
+    await room(person, bytes, 0)
+    if (!today(person, bytes)) throw Error('PLAN_TODAY')
+    const full = arrive(person, req, res)
+    if (full) throw Error(full)
+    const { store } = home(d.account), file = await takeModel(store.files, d.project, req, req.headers['content-length'])
+    const { addSent } = (await api('editor.ts')) as typeof import('../api/editor.ts'), { endOfOne } = await states()
+    await inTurn(d.account, async () => {
+      const it = (await now())?.d
+      if (!it || it.state === 'done') return
+      if (it.state !== 'agreed') throw Error('DELIVERY_OVER')
+      try {
+        await addSent(store, it.project, it.one!, file, it.program, endOfOne(it))
+      } catch (e) {
+        // The model it was the next version of is gone: no other try ends in another way.
+        if (failureOf(e)?.code === 'UNKNOWN_MODEL') await deliveries.fail(it.id)
+        throw e
+      }
+    })
   }
   /** One at a time for an account: each has the whole document in memory while it waits for the store. */
   async function end(account: string, now: () => Promise<{ d: Delivery } | undefined>) {
@@ -220,7 +250,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
   /** The delivery, once its list is here or the time is over. One wait at a time for an account: each asks the database again
    *  and again, over the few connections that every program's call needs. */
   async function awaited(d: Delivery, res: ServerResponse): Promise<Delivery | undefined> {
-    const still = async (now: Delivery | undefined) => !!now && (now.state === 'open' || (now.joins && now.state === 'listed' && !(await readable(now))))
+    const still = async (now: Delivery | undefined) => !!now && (now.state === 'open' || (now.joins && !now.one && now.state === 'listed' && !(await readable(now))))
     if (!(await still(d)) || waiting.has(d.account)) return d
     waiting.add(d.account)
     try {
@@ -255,7 +285,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       const missing = d && (d.state === 'agreed' || (d.joins && d.state === 'listed')) ? await left(d) : []
       const it = d && (await readable(d)) ? await compared(d) : undefined
       // Without the document there is nothing to say yes to yet.
-      page(res, arrivingPage(at, d && { ...d, ...(d.joins && d.state === 'listed' && !it && { state: 'open' as const }), open: place(d), left: missing.length, missing, compared: it, error }), !d ? 404 : error ? 400 : 200)
+      page(res, arrivingPage(at, d && { ...d, ...(d.joins && !d.one && d.state === 'listed' && !it && { state: 'open' as const }), open: place(d), left: missing.length, missing, compared: it, error }), !d ? 404 : error ? 400 : 200)
     }
     if (req.method !== 'POST' || !d) return show()
     const f = await form(req)
@@ -264,11 +294,11 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     else {
       if (f?.get('do') !== 'yes' || d.state === 'agreed') return show(d.state === 'agreed' ? undefined : 'other_list')
       const it = (await readable(d)) ? await compared(d) : undefined
-      if (d.joins && (!it || it.seen !== f.get('seen'))) return show('other_list')
+      if (d.joins && !d.one && (!it || it.seen !== f.get('seen'))) return show('other_list')
       const keep = it && answersIn(f, it.asks)
       if (it && !keep) return show('open_question')
       // With what they chose, a character may stay as a copy.
-      if (d.list!.characters && keep) {
+      if (d.list?.characters && keep) {
         const { grows } = await compared({ ...d, answers: { ...d.answers, keep: { ...d.answers?.keep, ...keep } } } as Delivery)
         try {
           await room(person, 0, 0, grows)
@@ -282,11 +312,11 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     go(res, '/arriving/' + d.id)
   }
 
-  /** For the tool receive_project of a program that may bring a project. */
+  /** For the tools receive_project and add_model of a program that may bring something. */
   const receiving = (person: Person, program: Program): Receiving => {
     const said = async (d: Delivery) => ({
       delivery: d.id, state: d.state, name: d.name, account: person.name, until: d.until.toISOString(), page: pageOf(d.id),
-      ...(d.state === 'agreed' && { missing: (await left(d)).length }),
+      ...(d.one ? { model: d.one.name } : d.state === 'agreed' && { missing: (await left(d)).length }),
       ...(d.state === 'done' && { project: d.project, open: place(d) }),
     })
     return {
@@ -303,6 +333,20 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
         const { ticket, delivery } = await deliveries.open(person.id, { name: signature(program.name, 'A program'), consent: program.consent }, name!, project)
         // With the delivery's id, so that the agent carries one thing. The door takes the part after the dot.
         return { ...(await said(delivery)), ticket: `${delivery.id}.${ticket}` }
+      },
+      async one(project, model) {
+        const { mayBring, ensureOpen } = await states(), { store } = home(person.id)
+        mayBring(program, person.plan, project)
+        const { projectInfo } = (await api('packages.ts')) as typeof import('../api/packages.ts'), info = await projectInfo(project, store)
+        if (info.kind !== 'package' && info.kind !== 'local') throw Error('NOT_FOUND')
+        const { modelsNow, MODELS } = (await api('editor.ts')) as typeof import('../api/editor.ts'), { clean } = (await api('changes.ts')) as typeof import('../api/changes.ts')
+        const there = await store.look(async (t) => (await ensureOpen(t, project), modelsNow(t, project))), was = there.find((m) => m.id === model.replace)
+        if (model.replace && !was) throw Error('UNKNOWN_MODEL')
+        if (!was && there.length >= MODELS) throw Error('MODELS_FULL')
+        const { ticket, delivery } = await deliveries.open(person.id, { name: signature(program.name, 'A program'), consent: program.consent }, info.name ?? project, project, { ...model, ...(was && { was: clean(was.label) }) })
+        const { delivery: id, name, account, until, page } = await said(delivery)
+        // The file goes past the agent. "-T" sends it as it lies on the disk, whatever its size, and "-g" lets its name have brackets.
+        return { delivery: id, project, name, account, until, page, send: `curl -gsS --fail-with-body -X POST -H "Authorization: Bearer ${ticket}" -T "FILE" ${origin}/api/v1/deliveries/${id}/model`, open: `${origin}/studio?project=${project}` }
       },
       async look(id) {
         const d = await deliveries.of(person.id, id)
