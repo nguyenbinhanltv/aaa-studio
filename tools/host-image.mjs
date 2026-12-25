@@ -31,7 +31,7 @@ await Promise.all([vite('studio', {}), vite('landing', { VITE_FRONT_ONLY: '1' })
 // and the programs an operator runs in the image (docs/operations/hosted.md), with everything they import. A package from npm goes in whole; its licence with it.
 await build({ entryPoints: ['apps/host/server.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24', loader: { '.css': 'text' }, outfile: join(out, 'server.mjs'), logLevel: 'warning' })
 const { metafile } = await build({
-  entryPoints: ['account.ts', 'avatar/store/rows.mjs', 'avatar/studio.mjs', 'backup.ts', 'bring-back.ts', 'changing.ts', 'deliveries.ts', 'delivery.ts', 'editor.ts', 'export.ts', 'invite.ts', 'local.ts', 'mirror.ts', 'move.ts', 'postgres.ts', 'projects.ts', 'remote.ts', 'shared.ts', 'signin.ts', 'tidy.ts', 'uploads.ts', 'usage.ts', '../mcp/hosted.ts'].map((f) => join('apps/api', f)),
+  entryPoints: ['account.ts', 'avatar/store/rows.mjs', 'avatar/studio.mjs', 'backup.ts', 'bring-back.ts', 'changing.ts', 'deliveries.ts', 'delivery.ts', 'editor.ts', 'export.ts', 'invite.ts', 'local.ts', 'mirror.ts', 'move.ts', 'packing.ts', 'postgres.ts', 'projects.ts', 'remote.ts', 'shared.ts', 'signin.ts', 'tidy.ts', 'uploads.ts', 'usage.ts', '../mcp/hosted.ts'].map((f) => join('apps/api', f)),
   bundle: true, write: false, metafile: true, platform: 'node', format: 'esm', outdir: join(out, 'unused'), logLevel: 'warning', preserveSymlinks: true,
 })
 const npm = new Set()
@@ -41,6 +41,12 @@ for (const file of Object.keys(metafile.inputs)) {
   else copy(file)
 }
 for (const name of npm) copy(name)
+// One that is asked for and is not here would be noticed only when somebody uses it.
+const asked = readdirSync('apps/host').filter((f) => f.endsWith('.ts')).flatMap((f) => [...readFileSync('apps/host/' + f, 'utf8').matchAll(/\bapi\('([^']+)'\)/g)].map((m) => m[1])), absent = [...new Set(asked)].filter((f) => !existsSync(join(out, 'apps/api', f)))
+if (absent.length) {
+  console.error('host-image: the server asks for these while it runs, and they are not in entryPoints:\n  ' + absent.join('\n  '))
+  process.exit(1)
+}
 for (const f of [...readdirSync('apps/api'), ...readdirSync('apps/api/postgres').map((f) => 'postgres/' + f)]) if (f.endsWith('.sql')) copy('apps/api/' + f)
 writeFileSync(join(out, 'package.json'), JSON.stringify({ name: 'aaa-studio-host', private: true, type: 'module' }) + '\n')
 copy('apps/package.json')

@@ -12,6 +12,9 @@ import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { authorizedProjects, context, editableProject, legacyProject, projectInfo } from './packages.ts'
 import { insertProject, projectKeyFile } from './projects.ts'
+import { Fetching } from './fetching.ts'
+import { fetchingPage, POLICY } from './fetching-page.ts'
+import { answersIn } from './joining.ts'
 import { Sending } from './sending.ts'
 import { inboxOf, mayEdit } from './changes.ts'
 import { CHANGING, once } from './changing.ts'
@@ -54,7 +57,7 @@ interface Call<S extends Tx = LocalStore> {
   open(p: string): Promise<void>
 }
 /** The rows inside a project. The working document's address is editor.ts's, whichever of its commands is meant. */
-type Inside = Exclude<keyof typeof STORE, 'health' | 'index' | 'description' | 'description.group' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}` | `sending.${string}` | `online.${string}`>
+type Inside = Exclude<keyof typeof STORE, 'health' | 'index' | 'description' | 'description.group' | 'projects.create' | `admin.${string}` | `document.${string}` | `agents.${string}` | `models.${string}` | `pictures.${string}` | `sending.${string}` | `fetching.${string}` | `online.${string}`>
 
 /** Of the writes that are done once, those that save in steps of their own, or write files. The others and their entry in
  *  "requests" are one transaction, so they are given no more than that. */
@@ -181,8 +184,15 @@ const NO_LINK = `<!doctype html><meta charset="utf-8"><meta name="viewport" cont
 <p lang="en">This link does not work any more. Ask your agent for a new one and open it in a browser on this computer.</p>
 <p lang="vi">Liên kết này không còn dùng được. Hãy xin agent liên kết mới và mở bằng trình duyệt trên máy này.</p>`
 
-/** `sending`: the projects that go online from here. Who hands one in also closes it. */
-export async function start(s: LocalStore, projects: string[], n = port(), sending = new Sending(s)) {
+/** The form of the page of a project that comes here. */
+async function formOf(req: IncomingMessage) {
+  ensure(/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type'] ?? ''), 'BAD_TYPE')
+  let text = ''
+  for await (const part of req) ensure((text += part).length <= 256 * 1024, 'BODY_LIMIT')
+  return new URLSearchParams(text)
+}
+/** `sending`: the projects that go online from here; `fetching`: those that come. Who hands one in also closes it. */
+export async function start(s: LocalStore, projects: string[], n = port(), sending = new Sending(s), fetching = new Fetching(s)) {
   const sessions = new Map<string, { p: string; role: Role; contract: string }>()
   // This local capability only creates empty projects. Never reuse any project's credentials.
   const createKey = randomBytes(32).toString('hex')
@@ -196,6 +206,7 @@ export async function start(s: LocalStore, projects: string[], n = port(), sendi
     }
   }
   for (const p of projects) await authorize(p)
+  fetching.made = authorize
   await bundle.reconcile(s)
   await queue.expire(s)
   // Each project's character index follows its store, also after changes made while the API was stopped.
@@ -222,9 +233,9 @@ export async function start(s: LocalStore, projects: string[], n = port(), sendi
       // The character workshop's routes also take PUT, PATCH, DELETE and HEAD, and bodies that are not JSON.
       const avatar = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars(?:[/?#]|$)/.test(url)
       ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD')
-      const [open] = find('api', req.method!, url)
+      const [open] = find('api', req.method!, url.startsWith('/online/') ? url.split('?')[0] : url) // the site's answer comes with a word behind it
       if (open?.name === 'health') return void res.end('{"ready":true}')
-      if (open?.name === 'index') return void res.end(JSON.stringify(await index(s, [...new Set([...sessions.values()].map((x) => x.p))], '/studio-api/v1', join(s.root, 'sessions', '<project>', 'read.key'), parts(), sending.now() ?? null)))
+      if (open?.name === 'index') return void res.end(JSON.stringify(await index(s, [...new Set([...sessions.values()].map((x) => x.p))], '/studio-api/v1', join(s.root, 'sessions', '<project>', 'read.key'), parts(), sending.now() ?? null, fetching.now())))
       if (open?.name === 'description') return void res.end(JSON.stringify(openapi()))
       if (open?.name === 'description.group') return void res.end(JSON.stringify(openapi(undefined, (givenTo(ROUTES[open.name], open.params, new URLSearchParams()) as Given<'description.group'>).group)))
       const page = open && PAGE[open.name]
@@ -232,10 +243,24 @@ export async function start(s: LocalStore, projects: string[], n = port(), sendi
         res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')
         return void res.end(readFileSync(new URL(page, import.meta.url)))
       }
-      if (open?.name === 'online.open') {
-        const { link } = givenTo(ROUTES[open.name], open.params, new URLSearchParams()) as Given<'online.open'>, to = sending.visit(link, req.headers)
+      if (open?.name === 'online.open' || open?.name === 'online.answer') {
+        const query = new URL(url, 'http://localhost').searchParams, { link, word, lang } = givenTo(ROUTES[open.name], open.params, query) as Given<'online.open'>
         res.setHeader('Referrer-Policy', 'no-referrer')
+        const to = open.name === 'online.open' ? sending.visit(link, req.headers) : undefined
         if (to) return void res.writeHead(303, { Location: to }).end()
+        const it = open.name === 'online.open' ? await fetching.visit(link, { word, lang }, req.headers) : await fetching.answer(link, await formOf(req), req.headers, answersIn)
+        if (it && 'to' in it) {
+          // Lax: the browser comes here from the site, and goes on to the page at once.
+          if ('cookie' in it) res.setHeader('Set-Cookie', `aaa-studio-online=${it.cookie}; Path=/online/${link}; Max-Age=172800; HttpOnly; SameSite=Lax`)
+          return void res.writeHead(303, { Location: it.to }).end()
+        }
+        if (it) {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.setHeader('Content-Security-Policy', POLICY)
+          res.setHeader('Referrer-Policy', 'same-origin') // with none at all a browser says of the page's own form that it comes from nowhere
+          return void res.end(fetchingPage(it.shown))
+        }
+        if (word !== undefined) return void res.writeHead(303, { Location: url.split('?')[0] }).end() // it stays in no address, good or not
         res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')
         return void res.end(NO_LINK)
       }
@@ -291,6 +316,15 @@ export async function start(s: LocalStore, projects: string[], n = port(), sendi
         const body = await json(req, 64 * 1024), asked = await withBody(row, body, () => STORE['sending.begin'].body.parse(body))
         return void res.end(JSON.stringify(await sending.begin(p, asked)))
       }
+      // There is one for all projects: this one only opened the door. It waits for the site too.
+      if (open?.name === 'fetching.read' || open?.name === 'fetching.begin') {
+        const row = ROUTES[open.name]
+        ensure(opens(row, role), 'FORBIDDEN')
+        givenTo(row, open.params, new URL(url, 'http://localhost').searchParams)
+        if (open.name === 'fetching.read') return void res.end(JSON.stringify(fetching.read()))
+        const body = await json(req, 64 * 1024), asked = await withBody(row, body, () => STORE['fetching.begin'].body.parse(body))
+        return void res.end(JSON.stringify(await fetching.begin({ ...asked, by: author.catch(undefined).parse(req.headers['x-studio-by']) })))
+      }
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
       const call = { s, p, contract, role, body, notes: () => notes(s, p), inbox: s.folder(inboxOf(p)), open: authorize, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string }
       const reply = () => answer(call, req.method!, url.slice(prefix.length))
@@ -319,13 +353,14 @@ export function configuredProjects(s?: Tx) {
   return authorizedProjects(s)
 }
 if (import.meta.main) {
-  const s = await LocalStore.open(), sending = new Sending(s)
-  const http = await start(s, await configuredProjects(s), port(), sending)
+  const s = await LocalStore.open(), sending = new Sending(s), fetching = new Fetching(s)
+  const http = await start(s, await configuredProjects(s), port(), sending, fetching)
   sending.resume()
+  fetching.resume()
   // Started by another program (apps/mcp/api.ts): it ends with that one, after the calls that are under way.
   process.once('disconnect', async () => {
     setTimeout(() => process.exit(0), 5000).unref()
-    await sending.close()
+    await Promise.all([sending.close(), fetching.close()])
     http.close(() => process.exit(0))
     hangUp()
     http.closeIdleConnections()

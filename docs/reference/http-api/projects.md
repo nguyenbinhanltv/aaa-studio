@@ -182,6 +182,47 @@ Content-Type: application/json
 }
 ```
 
+## fetching.read
+
+How it stands with a project that comes from the user's account online to this computer. There is one at a time, whichever project the address names.
+
+- `GET /studio-api/v1/projects/{project}/fetching`, with the key `owner` or `read`
+- An agent: look
+- Get `Fetching`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/fetching
+Authorization: Bearer <read.key>
+```
+
+```json
+{"state":"none"}
+```
+
+## fetching.begin
+
+Brings a project from the user's account online to this computer, with a ticket of send_project there. Without one it goes on with what stopped. It goes into the project here that was sent there or came from there before, else it becomes a new one. Any project that is open here may stand in the address: its key opens this. Nothing comes before the user has said yes on the site, in a browser on this computer; and nothing changes in a project that is here before they have said yes on the page of "link" once more.
+
+- `POST /studio-api/v1/projects/{project}/fetching`, with the key `owner` or `read`
+- An agent: look
+- Send `{ ticket?: string, into?: id }`
+  - `ticket`: From send_project there, as it is.
+  - `into`: The project here that it goes into, in place of the one that is found.
+- Get `Fetching`
+- Refused with `TICKET_REFUSED`, `AGENTS_LOOK_ONLY`, `DELIVERY_ELSEWHERE`, `DELIVERY_KIND`, `SEND_ACCOUNT`, `SEND_BUSY`, `TICKET_USED`, `SEND_TICKET`, `SITE_SILENT`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/fetching
+Authorization: Bearer <read.key>
+Content-Type: application/json
+
+{}
+```
+
+```json
+{"state":"none"}
+```
+
 ## registry
 
 Every project this computer knows, also one that does not open, and why.
@@ -286,6 +327,17 @@ X-Studio: 1
   - `effects[].fixed`: Of those, the ones that change nothing in it: "turbulence", or "colors.0" for the first colour.
   - `models`: Saved models: on the stage, the item "model:`<id>`". One with only a name is private.
   - `characters`: Characters finished in the workshop: on the stage, the item "avatar:`<id>`". One with only a name is private.
+- **Fetching**: How it stands with a project that comes from the user's account online. `{ state: "none" | "asked" | "coming" | "compare" | "stopped" | "done" | "ended", name?: string, account?: { name: string, email: string }, into?: string, project?: string, same?: true, link?: string, until?: string, bytes?: integer, why?: string }`
+  - `state`: "none": nothing comes, and nothing came within a day. "asked": the user opens "link" on this computer, reads on the site what goes, and says yes there. "coming": the files come, or are put in place. "compare": all is here, and "link" shows what changes in the project on this computer; the user says yes there. "stopped": see "why"; the same call goes on. "done": it is in "project". "ended": nothing was changed here.
+  - `account`: Whose account it comes from.
+  - `account.email`: Shortened by the site.
+  - `into`: The project here that it goes into; without it, it becomes a new one.
+  - `project`: In the state "done": where it is.
+  - `same`: All of it was here already.
+  - `link`: For the user to open themselves, in a browser on this computer.
+  - `until`: When the site stops waiting (ISO 8601).
+  - `bytes`: All that comes, once that is known.
+  - `why`: What stands in the way, or what ended it, in words.
 - **ProjectDecision**: What the one registry says of a project (apps/api/registry.ts). `{ id: string, status: string, editable: boolean, capabilities: ("vfx-library" | "vfx-jobs" | "asset-budgets" | "practice" | "avatar" | "audio")[], http: integer, code: string, message: string, kind?: "package" | "local" | "listed", name?: string }`
   - `status`: "available", or why the project does not open.
   - `editable`: It has a working document.

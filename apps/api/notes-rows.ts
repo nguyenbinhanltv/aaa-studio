@@ -1,7 +1,8 @@
 // The notes people write in the Studio, on the server: a row each (postgres/002-workshop.sql), their pictures in the
 // account's files. On a person's computer they are the folder of notes.ts, which says what both answer to.
 import { nameOf, type Files, type Store, type Tx } from './db.ts'
-import { NOTE_ID, type Note, type Notes } from './notes.ts'
+import { NOTE_ID, notesStore, type Note, type Notes } from './notes.ts'
+import { legacyProject } from './packages.ts'
 
 /** `s`: the store, or an open transaction, in which nothing but the rows can be written. */
 export function rowNotes(s: Store, p: string): Notes
@@ -34,4 +35,9 @@ export function rowNotes(s: Store | Tx, p: string): Notes {
       return `shots/${note}.jpg`
     },
   }
+}
+/** The notes of a project where its store keeps them: in rows on a server, in a file on this computer. */
+export const notesOn = (s: Store, project: string): Notes => {
+  const root = s.folder('')
+  return root === undefined ? rowNotes(s, project) : notesStore(project, project === legacyProject(), root)
 }

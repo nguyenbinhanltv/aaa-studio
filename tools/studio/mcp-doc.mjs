@@ -1,16 +1,17 @@
-// docs/reference/mcp-tools.md, written from the lists of the MCP server's tools (apps/mcp/tools.ts, changes.ts, window.ts, send.ts, receive.ts, packages.ts).
+// docs/reference/mcp-tools.md, written from the lists of the MCP server's tools (apps/mcp/tools.ts, changes.ts, window.ts, send.ts, receive.ts, fetch.ts, packages.ts).
 //   node tools/studio/mcp-doc.mjs           compare: exit 1 when the page is not what the list says
 //   node tools/studio/mcp-doc.mjs --write   write the page
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { CHANGING } from '../../apps/mcp/changes.ts'
 import { PACKAGES } from '../../apps/mcp/packages.ts'
-import { ADD, RECEIVE } from '../../apps/mcp/receive.ts'
+import { ADD, GIVE, RECEIVE } from '../../apps/mcp/receive.ts'
+import { FETCH } from '../../apps/mcp/fetch.ts'
 import { SEND } from '../../apps/mcp/send.ts'
 import { TOOLS } from '../../apps/mcp/tools.ts'
 import { WINDOW } from '../../apps/mcp/window.ts'
 
-const ALL = [...TOOLS, ...CHANGING, ...WINDOW, SEND, RECEIVE, ADD]
+const ALL = [...TOOLS, ...CHANGING, ...WINDOW, SEND, RECEIVE, GIVE, FETCH, ADD]
 const FILE = resolve(import.meta.dirname, '../../docs/reference/mcp-tools.md')
 const cell = (s = '') => s.replaceAll('|', '\\|')
 const kind = (s) => (s.enum ? s.enum.map((v) => `"${v}"`).join(', ') : s.anyOf ? [...new Set(s.anyOf.map(kind))].join(' or ') : s.type === 'array' ? 'list' : (s.type ?? 'any'))
@@ -25,7 +26,7 @@ const table = (head, rows) => ['', `| ${head.join(' | ')} |`, `|${head.map(() =>
 const lines = [
   '# MCP tools',
   '',
-  '<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts, window.ts, send.ts and receive.ts. Change those lists, then run it with --write. -->',
+  '<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts, window.ts, send.ts, receive.ts and fetch.ts. Change those lists, then run it with --write. -->',
   '',
   'What an agent can look at, and change in a project the user lets agents edit, through the MCP server `aaa-studio`. How to connect it: [on this computer](../operations/local.md#mcp), or [a hosted Studio](../operations/hosted.md#programs), which offers the tools that change something to a program that may edit there, with an `add_model` of its own, and never `workshop_request`. How to work with the Studio: [Using the Studio as an agent](../studio/agents.md).',
   '',
@@ -37,8 +38,10 @@ for (const t of ALL) {
   if (t === WINDOW[0]) lines.push('', '## Tools for the open window', '', 'They work in a window of the Studio on this computer that the user opened to agents (panel Assets, **Agents: Let an agent use this window**), and end when the user presses Esc. A hosted Studio has none of them. `take_picture` works without such a window too.')
   if (t === SEND) lines.push('', '## A project goes online', '', 'Two tools, one on each side ([how](../studio/agents/online.md)). This one is offered on the user\'s computer alone.')
   if (t === RECEIVE) lines.push('', 'And this one by a hosted Studio alone, to a program that may edit and was given all projects. The files do not come through the conversation, and the user says yes on the site ([Programs](../operations/hosted.md#programs)).')
+  if (t === GIVE) lines.push('', '## A project comes back', '', 'The same two names, each on the other side ([how](../studio/agents/back.md)). This one is offered by a hosted Studio, to every program.')
+  if (t === FETCH) lines.push('', 'And this one on the user\'s computer alone.')
   if (t === ADD) lines.push('', '## One model goes online', '', 'A hosted Studio alone offers this one, to a program that may edit. The tool of the same name above is the one on the user\'s own computer.')
-  lines.push('', `### ${t.name}${t === ADD ? ', online' : ''}`, '', t.description)
+  lines.push('', `### ${t.name}${t === ADD || t === GIVE ? ', online' : t === FETCH ? ', on the computer' : ''}`, '', t.description)
   const input = fields(t.input.toJSONSchema({ io: 'input' }))
   lines.push(...(input.length ? table(['Takes', 'Form', 'Meaning'], input.map(([k, v, must]) => ['`' + k + '`' + (must ? ', needed' : ''), kind(v), v.description])) : ['', 'Takes nothing.']))
   if (Object.keys(t.example).length) lines.push('', 'For example `' + JSON.stringify(t.example) + '`.')

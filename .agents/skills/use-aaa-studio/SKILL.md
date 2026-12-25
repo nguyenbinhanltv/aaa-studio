@@ -16,7 +16,7 @@ There are two, each with its own projects. A project can be in both and differ.
 
 - When only one of them is connected, use it and say which it is. When the user named the other one, say that it is not connected and stop there.
 - Say in your answer which one you changed. Never repeat a change in the other unasked.
-- "Send my project online" needs both: `read_page` with `docs/studio/agents/online.md` first.
+- "Send my project online" needs both: `read_page` with `docs/studio/agents/online.md` first. "Bring the online one back here": `docs/studio/agents/back.md`.
 
 ## Begin
 

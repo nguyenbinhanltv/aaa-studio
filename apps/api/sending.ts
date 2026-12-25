@@ -14,7 +14,7 @@ import type { IncomingHttpHeaders } from 'node:http'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { port } from './client.ts'
-import { bytesOf, filesOf, type Contents, type Kind } from './delivery.ts'
+import { bytesOf, filesOf, sinceOf, type Contents, type Kind } from './delivery.ts'
 import { ensure, Fault, fingerprint, hash, objectOf, Turns } from './db.ts'
 import { Door, DoorSays, LineBroke, type Told } from './door.ts'
 import { headOf } from './editor.ts'
@@ -22,7 +22,7 @@ import { failureOf, refusalOf, type Code } from './faults.ts'
 import { atomic, type LocalStore } from './local.ts'
 import { accountOf, remember, siteOf, type Account } from './online.ts'
 import { projectInfo } from './packages.ts'
-import { besideIn, besideOf, documentOf, pack, stillHere, type Pack } from './packing.ts'
+import { besideIn, besideOf, documentOf, lastOf, pack, stillHere, type Pack } from './packing.ts'
 import { kept } from './uploads.ts'
 import type { Stands } from './routes/store.ts'
 
@@ -108,8 +108,8 @@ class Stop extends Error {}
 class Circle extends Stop {}
 /** The most steps without a pause, beside one for each file: the list, the end, and what is asked anew. */
 const STEPS = 150
-const meaning = (e: unknown) => (e instanceof LineBroke ? 'pause' : e instanceof Circle ? 'again' : e instanceof DoorSays ? (MEANS[e.message] ?? (e.status >= 500 ? 'pause' : 'stopped')) : 'stopped')
-const wordsOf = (e: unknown) => {
+export const meaning = (e: unknown) => (e instanceof LineBroke ? 'pause' : e instanceof Circle ? 'again' : e instanceof DoorSays ? (MEANS[e.message] ?? (e.status >= 500 ? 'pause' : 'stopped')) : 'stopped')
+export const wordsOf = (e: unknown) => {
   if (e instanceof Stop) return e.message
   const known = failureOf(e) // a code of the door is one of ours, or of a newer site
   if (known) return `${known.message} ${known.hint}`.trim()
@@ -275,13 +275,11 @@ export class Sending {
     if (this.#beside && Date.now() > Date.parse(this.#beside.until)) this.#beside = undefined
     return this.#beside
   }
-  /** What went to a project there the last time from here, or, with none named, to any: as #done wrote it down. */
-  async #last(project: string, site: string, account: string | undefined, into?: string): Promise<{ at: number; there: string; document: string; without: string[]; characters?: boolean; notes?: boolean; beside?: string } | undefined> {
-    const rows = await this.#s.all("select created,detail from audit_events where project=? and event='sent' order by seq desc limit 200", project)
-    for (const { created, detail } of rows) {
-      const { site: to, account: whose, there, document, without = [], characters, notes, beside } = JSON.parse(detail as string)
-      if (to === site && whose === account && (!into || there.project === into)) return { at: Number(created), there: there.project, document, without, characters, notes, beside }
-    }
+  /** What this project and one there, or with none named any, had in common the last time: #done writes it down, and so does what
+   *  came from there (fetching.ts). */
+  async #last(project: string, site: string, account: string | undefined, into?: string) {
+    const last = await lastOf(this.#s, project, site, account, into)
+    return last && { ...last, there: last.there.project, without: last.without ?? [] }
   }
   /** Where the project is online already, and whether it is another here since. */
   async #online(project: string, shipped: boolean): Promise<Stands['online']> {
@@ -440,6 +438,7 @@ export class Sending {
     const told = await this.#door(at).how(signal).catch((e) => {
       throw new Fault(e instanceof DoorSays && e.status < 500 ? (failureOf(e)?.code ?? 'TICKET_REFUSED') : 'SITE_SILENT')
     })
+    ensure(!told.back, 'DELIVERY_KIND')
     ensure(told.computer !== undefined, 'SITE_OLDER')
     ensure(told.state === 'open', 'TICKET_USED')
     const { account, until, into } = told, mine = accountOf(this.#s.root)
@@ -632,7 +631,8 @@ export class Sending {
     if (state === 'ended') return this.#end(r, { state, why: ENDED })
     if (state === 'open' || (state === 'listed' && ours && ours !== r.lists[0])) {
       this.#keep(r, { state: 'open', until })
-      return door.list(r.lists[0].list, this.#cut.signal)
+      const { list } = r.lists[0], last = r.into ? await this.#last(r.project, r.site, r.account.id, r.into) : undefined
+      return door.list(list, last?.document === list.into?.since ? last?.delivery : undefined, this.#cut.signal)
     }
     if (!ours) return this.#stop(r, state === 'listed' ? OTHER_LIST : OTHER_YES)
     if (state === 'listed') {
@@ -657,10 +657,11 @@ export class Sending {
   }
   async #done(r: Live, ours: Goes, told: Told) {
     this.#agreed(r, ours, told.until)
-    const { site, account, delivery, project } = r, { list, revision, without, notes } = ours
+    const { site, account, delivery, project } = r, { list, revision, without, notes } = ours, last = await this.#last(project, site, account.id, told.project)
+    const { models } = sinceOf(list, last?.models && { document: last.document, models: last.models })
     await this.#s.tx(async (t) => {
       if (await t.get("select 1 from audit_events where project=? and event='sent' and subject=?", project, delivery)) return
-      await t.audit(project, 'sent', delivery, { site, account: account.id, revision, there: { project: told.project, revision: told.revision }, document: list.document.hash, without, listed: told.listed, characters: !!list.characters, notes: notes.go, beside: besideIn(list) })
+      await t.audit(project, 'sent', delivery, { site, account: account.id, revision, there: { project: told.project, revision: told.revision }, document: list.document.hash, models, without, listed: told.listed, characters: !!list.characters, notes: notes.go, beside: besideIn(list) })
     })
     return this.#end(r, { state: 'done', link: `${site}/studio?project=${told.project}` })
   }
