@@ -37,7 +37,7 @@ node tests/docs-site.mjs
 - **Both languages in one change.** The Vietnamese page says the same as the English one, in its own words and with the same sections. A page without one is shown in English under `/docs/vi`.
 - **Links** are addresses, not files: `/docs/pipeline/overview`, `/docs/vi/pipeline/overview#từ-nguồn-tới-bản-build`. A Vietnamese page links to Vietnamese pages; reference pages exist in English only and say "(tiếng Anh)" where it helps.
 - **Components:** `Steps`, `CardGrid` and `LinkCard` from `@astrojs/starlight/components`, `Fields` and `Shot` from `apps/docs/src/components`, and the boxes `:::note`, `:::tip`, `:::caution`. The Markdown for agents knows these and no others: the build stops at any other.
-- **Words of the Studio** are written as the screen has them, in bold: **Training room**, **Phòng tập**. The Vietnamese ones are in `apps/studio/lang/vi.json`.
+- **Words of the Studio** are written as the screen has them, in bold: **Training room**, **Phòng tập**. The Vietnamese ones are in `apps/studio/lang/vi.json`. In `<Steps>` the bold is kept for these names: `node tools/test/docs.mjs` refuses one that the Studio does not show in the language of the page.
 - **Facts come from the code.** Try a command before you write it down. Numbers that change (clips, files) belong to a script or stay out.
 - **No model files and no private characters.** Pictures show HIYUKI only. When a screen has changed, take its picture again, then the shared ones; the front page gets it too:
 

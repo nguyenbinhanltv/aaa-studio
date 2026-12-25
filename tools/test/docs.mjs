@@ -7,7 +7,9 @@
 //   - every relative link points at a file;
 //   - every ?switch in backticks is read somewhere in Studio;
 //   - every `npm run x` is a script in package.json;
-//   - the clip and triangle counts in the table of docs/production/assets.md match the files.
+//   - the clip and triangle counts in the table of docs/production/assets.md match the files;
+//   - in the numbered steps of the docs site (<Steps>), every name in bold is a text of the Studio in that page's language:
+//     a reader looks for it on the screen, word for word.
 // Paths into folders outside git (work/, assets/, dist/, exports/) are checked only where that folder
 // is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
 // so it counts as there only with the pipeline data in it: work/hiyuki-katana, which docs/production/assets.md keeps.
@@ -62,6 +64,20 @@ const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb
 
 const names = new Set(['apps/studio', 'apps/api', 'apps/mcp', 'apps/worker', 'packages', 'pipelines', 'projects', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
 
+// What the Studio writes on the screen, by language: its dictionary, the list of projects (index.html), and what stands in
+// the code or in a project's file as it is, the same in both. `{name}` in a text of the dictionary is any word.
+const words = { en: new Set(), vi: new Set() }, forms = { en: [], vi: [] }
+const learn = (lang, text) => {
+  words[lang].add(text.trim())
+  if (/\{\w+\}/.test(text) && text.replace(/\{\w+\}/g, '').trim().length > 5) forms[lang].push(new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`))
+}
+for (const part of Object.values(JSON.parse(read('apps/studio/lang/vi.json')))) for (const [en, vi] of Object.entries(part)) { learn('en', en); learn('vi', vi) }
+const front = read('index.html')
+for (const [, lang, text] of front.matchAll(/data-l="(en|vi)"[^>]*>([^<]+)</g)) learn(lang, text)
+const written = source + front + walk('projects').filter((f) => /^projects\/[^/]+\/project\.json$/.test(f)).map(read).join('\n')
+const onScreen = (lang, name) => ['', '…', '.'].some((end) => words[lang].has(name + end)) || forms[lang].some((form) => form.test(name))
+  || ["'", '"', '`'].some((q) => written.includes(q + name + q)) || written.includes(`>${name}<`)
+
 const problems = []
 let checked = 0
 const expect = (ok, doc, line, what) => { checked++; if (!ok) problems.push(`${doc}:${line}  ${what}`) }
@@ -74,10 +90,16 @@ function glb(path) {
 }
 
 for (const doc of docs) {
-  let fenced = false
+  let fenced = false, steps = false
   read(doc).split(/\r?\n/).forEach((text, i) => {
     const line = i + 1
     if (text.startsWith('```') || text.trim().startsWith('```')) { fenced = !fenced; return }
+    if (doc.endsWith('.mdx') && /<\/?Steps>/.test(text)) steps = text.includes('<Steps>')
+    if (steps && !fenced) for (const [, name] of text.matchAll(/\*\*([^*]+)\*\*/g)) {
+      const ok = onScreen(doc.includes('/docs/vi/') ? 'vi' : 'en', name.replace(/[.:]$/, ''))
+      if (!ok && partial) skipped++
+      else expect(ok, doc, line, `the Studio has no text "${name}"`)
+    }
     const code = fenced ? [text] : [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1])
     for (const part of code) {
       for (const run of part.matchAll(/npm run ([\w:-]+)/g)) expect(run[1] in scripts, doc, line, `no npm script "${run[1]}"`)
