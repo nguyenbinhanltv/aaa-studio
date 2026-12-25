@@ -791,7 +791,7 @@ And this one on the user's computer alone.
 
 ### receive_project, on the computer
 
-Brings a project from the user's account online to this computer, when the user asks for that, or for what they changed there. Give it the ticket of send_project of "aaa-studio-online". It goes into the project it came from, else it becomes a new one. The user says yes in their browser. Without "ticket" it says how far that is, and goes on with one that stopped.
+Brings a project from the user's account online to this computer, when the user asks for that, or for what they changed there. Give it the ticket of send_project of "aaa-studio-online". It goes into the project it came from, else it becomes a new one. The user says yes in their browser. Use only a ticket send_project gave you just now. Without "ticket" it says how far that is, and goes on with one that stopped.
 
 | Takes | Form | Meaning |
 |---|---|---|

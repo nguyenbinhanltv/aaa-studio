@@ -155,10 +155,14 @@ The form of that page: what the user chose for a project that comes into one on 
 - `POST /online/{link}`, without a key
 - An agent: never
 - Path `link`: `string`
+- Send the fields of the page: "do" (yes or stop), the state it showed, and an answer to each question.
 - Get the page again, when a question is open or something changed
 
 ```http
 POST http://127.0.0.1:47831/online/4fJ2mT9xQ0aLr7VbYk3ZsA
+Content-Type: application/x-www-form-urlencoded
+
+do=stop
 ```
 
 

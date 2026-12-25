@@ -681,11 +681,14 @@ try {
     // It brings nothing in, and a ticket that brings something gives nothing out.
     for (const r of [door(b).list(list), door(b).go('/model', { method: 'POST', headers: { 'Content-Length': blade.length }, body: blade })]) assert.deepEqual(await fault(r), [409, 'DELIVERY_KIND'])
     assert.deepEqual(await fault(door(b).file(sha(document), document)), [405, 'BAD_METHOD'])
-    const quà = await (await agent(binh)).done({ name: 'Quà' })
-    words.push(quà.ticket)
-    assert.deepEqual([await fault(door(quà).go('/contents')), await fault(door(quà).go('/files/' + sha(blade)))], [[409, 'DELIVERY_KIND'], [405, 'BAD_METHOD']])
-    // Her page. Without the link of a computer it has no yes, and it goes to no other address than one on the computer she sits at.
-    for (const bad of ['80.' + link, `${port2}.${link}x`, `example.com:${port2}.${link}`, `${port2}.${link.slice(1)}/`, `${port2}@example.com.${link}`]) {
+    assert.deepEqual([await fault(door(long).go('/contents')), await fault(door(long).go('/files/' + sha(blade)))], [[409, 'DELIVERY_KIND'], [405, 'BAD_METHOD']])
+    // The first computer that shows the ticket says which link is its own; another one is not let in.
+    const own = (l) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: sha(l) }) }), other = randomBytes(16).toString('base64url')
+    assert.equal((await good(nobody('', own(link)))).state, 'open')
+    assert.equal((await good(nobody('', own(link)))).state, 'open')
+    assert.deepEqual(await fault(nobody('', own(other))), [409, 'TICKET_USED'])
+    // Her page. Without the link of that computer it has no yes, and it goes to no other address than one on the computer she sits at.
+    for (const bad of [`${port2}.${other}`, '80.' + link, `${port2}.${link}x`, `example.com:${port2}.${link}`, `${port2}.${link.slice(1)}/`, `${port2}@example.com.${link}`]) {
       assert.deepEqual([(await an.visit(`${at3}?back=${encodeURIComponent(bad)}`)).headers.location, /value="yes"/.test((await an.visit(at3)).text)], [at3, false], bad)
       const tried = await an.form(at3, { do: 'yes', listed: listedOn(await an.visit(at3)) ?? '', back: bad })
       assert.deepEqual([tried.status, /word=/.test(tried.text)], [400, false], bad)
@@ -715,7 +718,7 @@ try {
     assert.deepEqual([(await good(mine(''))).back, gives.models.length, all.every((f) => /^[0-9a-f]{64}$/.test(f.hash))], [{ project: p, carried: true }, state1.state.models.length, true])
     for (const f of all) assert.equal(sha((await mine('/files/' + f.hash)).bytes), f.hash)
     assert.equal(JSON.parse((await mine('/files/' + gives.document.hash)).bytes).note, 'Vừa đổi')
-    assert.equal((await fault(mine('/files/' + '0'.repeat(64))))[1], 'DELIVERY_FILE')
+    assert.equal((await fault(mine('/files/' + '0'.repeat(64))))[1], 'DELIVERY_UNLISTED')
     // "Go on" once more: another word, and the one before is good for nothing.
     const w2 = await carried(), last = with_(w2)
     await shut(mine)
@@ -725,6 +728,7 @@ try {
     // A no, there or here.
     const never = await her({ project: p }), stopped = await her({ project: p }), its3 = '/arriving/' + stopped.delivery
     words.push(never.ticket, stopped.ticket)
+    await good(door(stopped).go('', own(link)))
     assert.equal((await good(door(never).how())).state, 'ended')
     assert.deepEqual(await fault(door(stopped).go('/stop', end)), [409, 'DELIVERY_WAITS']) // whoever only has the ticket cannot stop it either
     const w3 = /word=([\w-]{43})/.exec((await an.form(its3, { do: 'yes', listed: listedOn(await an.visit(its3)) ?? '', back })).text)[1]

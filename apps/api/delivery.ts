@@ -444,7 +444,7 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
     if (!(await s.get("select 1 from version_files where project=? and hash=? and name='model.glb' limit 1", project, m.hash))) await checkGlb(m.bytes, (start, length) => s.files.part(objectOf(project, m.hash), start, length))
     await checkRights(s, project, m.rights, m.hash)
   }
-  return keeping(s, project, async (t, keep) => {
+  return keeping(s, project, async (t, keep, counts) => {
     const was = await ends.before(t)
     if (was !== undefined) return was
     const now = await printed(t, project)
@@ -467,6 +467,7 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
     const there = c.characters ? await standing(s, t, project) : new Map(), of = characters(c, it.last, there, yes.keep)
     ensure(!of.asks.length && of.takes === yes.takes, 'DELIVERY_ASKS')
     const revision = all.length ? await joinedSave(t, keep, project, await register(t, project), now, state, files, (doc) => ({ by, action: 'deliver', delivery, changes: tell(project, touched(plain(now.doc), plain(doc)), now.doc, doc) })) : now.head
+    if (!counts()) return revision // characters and notes are folders on a computer: they are written once
     const noted = await workshop.into(t, of)
     await ends.after(t, revision, revision !== now.head || noted)
     return revision
@@ -533,13 +534,14 @@ export async function putInPlace(s: Store, { project, name, contents: c, by, del
   // Looked at before the transaction, which would wait for every one of them: a file never changes.
   for (const m of c.models) await checkRights(s, project, m.rights, m.hash)
   const workshop = await workshopOf(s, { project, contents: c, by, delivery })
-  return keeping(s, project, async (t, keep) => {
+  return keeping(s, project, async (t, keep, counts) => {
     const was = await ends.before(t)
     if (was !== undefined) return was
     ensure(!(await t.get('select 1 from projects where id=?', project)), 'PROJECT_CONFLICT')
     await insertProject(t, projectInput.parse({ name }), project)
     const revision = await firstSave(t, keep, project, await register(t, project), doc, files, { by, action: 'deliver', delivery })
     await t.audit(project, 'created', project, { by, delivery })
+    if (!counts()) return revision
     await workshop.into(t, { comes: (c.characters ?? []).map(({ id }) => ({ id, copy: false })), goes: [] })
     await ends.after(t, revision, true)
     return revision

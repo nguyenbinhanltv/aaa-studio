@@ -48,6 +48,8 @@ export interface Delivery {
   one: (Sent & { was?: string }) | null
   /** It goes from here to the person's computer: `project` is the one that goes. */
   back: boolean
+  /** The SHA-256 of the link at the computer that gets it (meet). */
+  link: string | null
   /** What the program asked for, of one that goes back and waits for the yes. */
   picks: { notes: boolean } | null
   /** The fingerprint of the list, which the person's yes names. */
@@ -88,7 +90,7 @@ const LONGER = "least(now()+interval '1 hour',made_at+interval '1 day')"
 /** One that was stopped still tells its ticket so for an hour; then the night may take it away. */
 const STOPPED = "least(until,now()+interval '1 hour')"
 const ROWS = `select d.id,d.account,d.program,c.client_id client,d.project,d.joins,d.name,case when d.state in ${LIVE} and (d.until<=now() or d.consent is null) then 'ended' else d.state end state,
-    d.back,d.list->'picks' picks,
+    d.back,d.link,d.list->'picks' picks,
     case when d.list->'one' is null and d.list->'picks' is null then d.list end list,d.list->'one' one,d.list_hash listed,d.computer,d.answers,d.revision::float8 revision,d.made_at made,d.until
   from people.deliveries d left join people.consents k on k.id=d.consent left join people.clients c on c.client_id=k.client_id`
 
@@ -161,6 +163,14 @@ export class Deliveries {
   async agree(account: string, id: string, listed: string, answers: Said) {
     return (await this.#rows(`update people.deliveries set state='agreed',answers=$4,until=now()+interval '1 day' where account=$1 and id=$2 and state='listed' and list_hash=$3 and until>now() and consent is not null returning id`, account, id, listed, JSON.stringify(answers))).length > 0
   }
+  /** One that goes back goes to the computer that came first with its ticket. Its own link is random, and told to nobody but
+   *  its user: so nobody else can say yes ahead of them, or lead their browser to another program with the word. */
+  async meet(id: string, link: string) {
+    const [row] = await this.#rows(`update people.deliveries set link=$2 where id=$1 and back and (link=$2 or (link is null and state='open')) and state in ${LIVE} and until>now() returning id`, id, link)
+    ensure(row, 'TICKET_USED')
+  }
+  /** Whether the browser comes from that link. */
+  led = (d: Pick<Delivery, 'link'>, link: string | undefined) => !!link && d.link === sha(link)
   /** Yes to one that goes back, with the list they saw. `word`: what their browser takes along to the computer it is on. */
   async hand(account: string, id: string, list: Contents, revision: number, word: string) {
     return (await this.#rows(`update people.deliveries set state='agreed',list=$3,list_hash=$4,answers=$5,computer=$6,until=now()+interval '1 day' where account=$1 and id=$2 and back and state='open' and until>now() and consent is not null returning id`,

@@ -260,6 +260,7 @@ export async function start(s: LocalStore, projects: string[], n = port(), sendi
           res.setHeader('Referrer-Policy', 'same-origin') // with none at all a browser says of the page's own form that it comes from nowhere
           return void res.end(fetchingPage(it.shown))
         }
+        if (word !== undefined) return void res.writeHead(303, { Location: url.split('?')[0] }).end() // it stays in no address, good or not
         res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')
         return void res.end(NO_LINK)
       }
@@ -322,7 +323,7 @@ export async function start(s: LocalStore, projects: string[], n = port(), sendi
         givenTo(row, open.params, new URL(url, 'http://localhost').searchParams)
         if (open.name === 'fetching.read') return void res.end(JSON.stringify(fetching.read()))
         const body = await json(req, 64 * 1024), asked = await withBody(row, body, () => STORE['fetching.begin'].body.parse(body))
-        return void res.end(JSON.stringify(await fetching.begin({ ...asked, by: req.headers['x-studio-by'] as string | undefined })))
+        return void res.end(JSON.stringify(await fetching.begin({ ...asked, by: author.catch(undefined).parse(req.headers['x-studio-by']) })))
       }
       const body = req.method === 'POST' ? await json(req, 32 * 1024 ** 2) : undefined
       const call = { s, p, contract, role, body, notes: () => notes(s, p), inbox: s.folder(inboxOf(p)), open: authorize, key: req.headers['idempotency-key'] as string, base: req.headers['if-match'], by: req.headers['x-studio-by'] as string }

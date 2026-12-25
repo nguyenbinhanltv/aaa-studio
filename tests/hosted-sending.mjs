@@ -362,7 +362,7 @@ try {
       assert.deepEqual([(await give({ delivery: b1.delivery })).state, accountOf(root2)], ['done', undefined], 'the computer took the account over')
 
       // Changed on both sides. This computer asks, on its own page, and only in the browser that brought the word.
-      const post2 = as(got.project, root2, port2), at2 = async () => (await other.get('list_contents', { project: got.project })), online = `/__studio/projects/${there}/editor`
+      const post2 = as(got.project, root2, port2), online = `/__studio/projects/${there}/editor`
       await post2('editor', 'application/json', JSON.stringify({ action: 'agents', may: 'edit' }))
       const key = { authorization: 'Bearer ' + readFileSync(join(root2, 'sessions', got.project, 'owner.key'), 'utf8') }, doc = async () => (await fetch(`http://127.0.0.1:${port2}/studio-api/v1/projects/${got.project}/editor`, { headers: key })).json()
       const here1 = await doc(), site1 = (await an.get(online)).json, axe = glb('Rìu', 40_000)
@@ -387,7 +387,8 @@ try {
       assert.deepEqual([merged.state.note, merged.state.labels, merged.state.models.map((m) => m.label)], ['Ở máy hai', { tacet: 'Gác cổng' }, ['Rìu']])
       assert(went.length === 2 && went.includes(sha(axe)), 'more came than the document and the new model: ' + went)
       const undone = await other.get('undo_changes', { project: got.project, revision: merged.revision })
-      assert.deepEqual([undone.saved, (await doc()).state.labels, (await at2()).models?.length ?? 0], [true, {}, 0])
+      const { state: before } = await doc()
+      assert.deepEqual([undone.saved, before.labels, before.models], [true, {}, []])
 
       // The first computer sent it there, so there it goes into the project it is: nothing is made twice.
       const b3 = await give({ project: there })

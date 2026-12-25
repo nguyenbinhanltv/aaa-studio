@@ -452,8 +452,9 @@ export const STORE = {
     does: 'The form of that page: what the user chose for a project that comes into one on this computer, or that they stop it.',
     more: 'It takes a form of at most 256 KB, from the browser that came with the word of the site and from no other: a cookie of this page tells it. It answers 303 back to the page.',
     params: { link: z.string() },
+    body: { type: 'application/x-www-form-urlencoded', is: 'the fields of the page: "do" (yes or stop), the state it showed, and an answer to each question.' },
     answer: { type: 'text/html', is: 'the page again, when a question is open or something changed' },
-    example: { params: { link: '4fJ2mT9xQ0aLr7VbYk3ZsA' } },
+    example: { params: { link: '4fJ2mT9xQ0aLr7VbYk3ZsA' }, form: 'do=stop' },
   }),
 
   // ---- Projects ----

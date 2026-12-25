@@ -177,7 +177,14 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
   async function give(d: Delivery, person: Person, req: IncomingMessage, res: ServerResponse, file?: string, last?: string) {
     const word = req.headers['studio-word'], carried = deliveries.carried(d, typeof word === 'string' ? word : undefined)
     const tell = async (now: Delivery) => json(res, 200, { ...(await told({ ...now, joins: false, state: now.state === 'agreed' ? 'listed' : now.state }, person)), state: now.state, back: { project: now.project, carried } })
-    if (!file && !last) return req.method === 'GET' ? tell(d) : no(res, 'DELIVERY_KIND')
+    if (!file && !last) {
+      if (req.method === 'GET') return tell(d)
+      // The computer says which link is its own. Anything else that comes this way is meant for another kind.
+      const [, link] = /^\{"link":"([0-9a-f]{64})"\}$/.exec((await body(req, 200)) ?? '') ?? []
+      if (!link) return no(res, 'DELIVERY_KIND')
+      await deliveries.meet(d.id, link)
+      return tell(d)
+    }
     if (last === 'model') return no(res, 'DELIVERY_KIND')
     const ends = last === 'finish' || last === 'stop'
     if (req.method !== (ends ? 'POST' : 'GET')) return no(res, 'BAD_METHOD', { Allow: ends ? 'POST' : 'GET' })
@@ -369,7 +376,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
   /** The person's side of one that goes back. */
   async function leaving(req: IncomingMessage, res: ServerResponse, at: Around & { person: Person }, d: Delivery) {
     const { person } = at, f = req.method === 'POST' ? await form(req) : undefined, [, of, led] = LED.exec(req.headers.cookie ?? '') ?? []
-    const said = f?.get('back') ?? (of === d.id ? led : ''), [, port, link] = HOME.exec(said ?? '') ?? []
+    const said = f?.get('back') ?? (of === d.id ? led : ''), [, at_, link] = HOME.exec(said ?? '') ?? [], port = deliveries.led(d, link) ? at_ : undefined
     const show = async (now: Delivery, { error, word }: { error?: string; word?: string } = {}) => {
       const goes = now.state === 'open' ? await packed(now) : undefined
       page(res, leavingPage(at, { ...now, goes, home: port ? said! : undefined, to: word && `http://127.0.0.1:${port}/online/${link}?word=${word}&lang=${at.lang}`, error }), error ? 400 : 200)

@@ -4,6 +4,7 @@
 import { request as http, type IncomingMessage } from 'node:http'
 import { request as https } from 'node:https'
 import { z } from 'zod'
+import { hash } from './db.ts'
 import type { Contents } from './delivery.ts'
 import { STUDIO } from './version.ts'
 
@@ -84,6 +85,11 @@ export class Door {
   file = (hash: string, bytes: number, parts: AsyncIterable<Buffer>, { sent, signal }: { sent(bytes: number): void; signal: AbortSignal }) =>
     this.#ask('/files/' + hash, { type: 'application/octet-stream', bytes, parts, sent }, signal)
   finish = (signal?: AbortSignal) => this.#ask('/finish', { type: 'application/json', bytes: 0, parts: [] }, signal)
+  /** For one that comes from there: only a browser that this computer's own link sent there may bring its word back. */
+  meet(link: string, signal?: AbortSignal) {
+    const body = Buffer.from(JSON.stringify({ link: hash(link) }))
+    return this.#ask('', { type: 'application/json', bytes: body.length, parts: [body] }, signal)
+  }
   /** The user stopped, here, one that comes from there. */
   stop = (signal?: AbortSignal) => this.#ask('/stop', { type: 'application/json', bytes: 0, parts: [] }, signal)
   /** The list of what comes from there. */

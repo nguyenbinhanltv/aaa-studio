@@ -11,9 +11,9 @@
 // Both answers are the user's own: the first is given on the site, signed in; the second on the page here, by the one browser
 // that came from there. A program that opens the link is sent to the site, where it is nobody.
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync } from 'node:fs'
 import type { IncomingHttpHeaders } from 'node:http'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { mayEdit } from './changes.ts'
 import { freeName } from './changing.ts'
 import { port } from './client.ts'
@@ -37,6 +37,8 @@ const CLOCK = { begin: 20 * SECOND, watch: 5 * SECOND, pause: 2 * SECOND, longes
 const NOT_HERE = 'You said no or stopped it, a new one took its place, or its time was over. Nothing was changed on this computer.'
 /** So many documents of earlier deliveries stay beside a project. */
 const LAST = 4
+/** What the disk keeps free beside what comes (db.ts, ensureRoom). */
+const ROOM = 128 * 1024 ** 2
 
 export interface Live {
   site: string
@@ -50,6 +52,8 @@ export interface Live {
   from: string
   project: string
   joins: boolean
+  /** Something went between this computer and that account before. */
+  known: boolean
   /** The program that asked for it. */
   by: string
   until: string
@@ -80,6 +84,8 @@ export interface Shown {
   state: Fetches['state']
   name: string
   into?: string
+  /** Whose project it is, and the program that asked for it. */
+  from?: { account: string; by: string; known: boolean }
   list?: Contents
   compared?: Compared & { seen: string }
   again?: boolean
@@ -103,6 +109,11 @@ export class Fetching {
   #cut = new AbortController()
   #closed = false
   #tried = 0
+  /** The user stops this one just now; and the moment in which one goes into the store. */
+  #stopping: Live | undefined
+  #placing: Promise<void> | undefined
+  /** The link that the site heard of with a ticket: the same one again after a line that broke. */
+  #met: { ticket: string; link: string } | undefined
   /** Why it waits just now; in memory only. */
   #why: string | undefined
 
@@ -149,24 +160,36 @@ export class Fetching {
         return this.read()
       }
       if (this.#over?.delivery === delivery) return this.read()
-      // The site lets an account have one under way: with another ticket the one before is over, unless it only has to be told.
-      ensure(r?.state !== 'placed', 'SEND_BUSY')
       const site = siteOf(this.#s.root), signal = AbortSignal.any([AbortSignal.timeout(this.#clock.begin), this.#cut.signal])
-      const told = await new Door(site, delivery, ticket, this.#clock).how(signal).catch((e) => {
+      if (r) await this.#free(r, site, signal)
+      const door = new Door(site, delivery, ticket, this.#clock), inWords = (e: unknown) => {
         throw new Fault(e instanceof DoorSays && e.status < 500 ? (failureOf(e)?.code ?? 'TICKET_REFUSED') : 'SITE_SILENT')
-      })
+      }
+      const told = await door.how(signal).catch(inWords)
       ensure(told.back, 'DELIVERY_KIND')
       ensure(told.state === 'open' || told.state === 'agreed', 'TICKET_USED')
       const mine = accountOf(this.#s.root)
       ensure(!mine || mine.id === told.account.id, 'SEND_ACCOUNT')
-      const { project, joins } = await this.#place(site, told.account.id, told.back.project, into)
+      const { project, joins, known } = await this.#place(site, told.account.id, told.back.project, into)
       if (joins) ensure((await mayEdit(this.#s, project)) === 'edit', 'AGENTS_LOOK_ONLY')
+      const { link } = (this.#met = this.#met?.ticket === ticket ? this.#met : { ticket, link: randomBytes(16).toString('base64url') })
+      await door.meet(link, signal).catch(inWords)
       if (r) await this.#clear(r)
-      this.#write({ site, delivery, ticket, link: randomBytes(16).toString('base64url'), account: told.account, name: told.name ?? project, from: told.back.project, project, joins, by, until: told.until, state: 'asked' }, true)
+      this.#write({ site, delivery, ticket, link, account: told.account, name: told.name ?? project, from: told.back.project, project, joins, known: known || !!mine, by, until: this.#until(told.until), state: 'asked' }, true)
       this.#tried = 0
       this.#wake()
       return this.read()
     })
+  }
+  /** The site lets an account have one under way: with another ticket the one before is over. But one that the user has said
+   *  yes to does not give way to a ticket that may be somebody else's. */
+  async #free(r: Live, site: string, signal: AbortSignal) {
+    ensure(r.state !== 'placed', 'SEND_BUSY')
+    if (!r.word || r.site !== site || Date.now() > Date.parse(r.until)) return
+    const told = await new Door(r.site, r.delivery, r.ticket, this.#clock).how(signal).catch((e) => {
+      if (!(e instanceof DoorSays) || e.status >= 500 || ['pause', 'wait'].includes(meaning(e))) throw new Fault('SEND_BUSY') // else nothing comes of it
+    })
+    ensure(told?.state !== 'agreed', 'SEND_BUSY')
   }
   /** The browser opens the link. Where it goes on to, with what it keeps; or the page. Nothing for a program that is no
    *  browser, and for a link that is over: an agent could carry the word of the site, or press yes here. */
@@ -180,7 +203,7 @@ export class Fetching {
       const told = await new Door(r.site, r.delivery, r.ticket, this.#clock, word).how(AbortSignal.any([AbortSignal.timeout(this.#clock.begin), this.#cut.signal])).catch(() => undefined)
       if (!told?.back?.carried || this.#now !== r) return back
       const cookie = randomBytes(32).toString('base64url')
-      this.#keep(r, { word, browser: hash(cookie), lang: lang === 'vi' ? 'vi' : 'en', until: told.until, ...(r.state === 'asked' && { state: 'coming' }) })
+      this.#keep(r, { word, browser: hash(cookie), lang: lang === 'vi' ? 'vi' : 'en', until: this.#until(told.until), ...(r.state === 'asked' && { state: 'coming' }) })
       this.#wake()
       return { ...back, cookie }
     }
@@ -194,9 +217,14 @@ export class Fetching {
       const r = this.#live, back = { to: `/online/${link}` }
       if (!r) return back
       if (form.get('do') === 'stop') {
-        if (r.state === 'placed') return back
-        await new Door(r.site, r.delivery, r.ticket, this.#clock, r.word).stop(AbortSignal.timeout(this.#clock.begin)).catch(() => {}) // else it ends there by itself
-        await this.#end(r, 'ended', 'You stopped it. Nothing was changed on this computer.')
+        // From here on it does not go into the store; what is in the middle of that comes to its end first, and then it is done.
+        this.#stopping = r
+        await this.#placing?.catch(() => {})
+        if (this.#now === r && (r.state as Live['state']) !== 'placed') {
+          await new Door(r.site, r.delivery, r.ticket, this.#clock, r.word).stop(AbortSignal.timeout(this.#clock.begin)).catch(() => {}) // else it ends there by itself
+          await this.#end(r, 'ended', 'You stopped it. Nothing was changed on this computer.')
+        }
+        this.#stopping = undefined
         return back
       }
       if (r.state !== 'compare') return back
@@ -212,6 +240,11 @@ export class Fetching {
   /** While something is under way the API stays open. */
   now = () => !!this.#live && this.#live.state !== 'stopped'
   resume() {
+    // What a program that ended in the middle of a write left has the ticket in it.
+    const dir = dirname(this.#file)
+    try {
+      for (const name of readdirSync(dir)) if (/^fetching\.json\..*\.tmp$/.test(name)) rmSync(join(dir, name), { force: true })
+    } catch {} // there is no such folder yet
     if (this.#live) this.#wake()
   }
   async close() {
@@ -223,25 +256,23 @@ export class Fetching {
 
   // ---- Where it goes, and what is known of the last time ----
 
-  async #place(site: string, account: string, from: string, named?: string): Promise<{ project: string; joins: boolean }> {
+  async #place(site: string, account: string, from: string, named?: string): Promise<{ project: string; joins: boolean; known: boolean }> {
+    const rows = (await this.#s.all("select project,detail from audit_events where event in ('sent','brought') order by seq desc limit 2000"))
+      .map((x) => ({ project: x.project as string, it: JSON.parse(x.detail as string) })).filter(({ it }) => it.site === site && it.account === account), known = rows.length > 0
     const kindOf = async (p: string) => (await projectInfo(p, this.#s).catch(() => undefined))?.kind
     // One that comes with the Studio is the same everywhere, and nothing else goes into it.
     if ((await kindOf(from)) === 'package') {
       ensure(!named || named === from, 'DELIVERY_ELSEWHERE')
-      return { project: from, joins: true }
+      return { project: from, joins: true, known }
     }
     if (named) {
       const kind = await kindOf(named)
       ensure(kind === 'local' || kind === 'package', 'NOT_FOUND')
       ensure(kind === 'local', 'DELIVERY_ELSEWHERE')
-      return { project: named, joins: true }
+      return { project: named, joins: true, known }
     }
-    const rows = await this.#s.all("select project,detail from audit_events where event in ('sent','brought') order by seq desc limit 2000")
-    for (const { project, detail } of rows) {
-      const it = JSON.parse(detail as string)
-      if (it.site === site && it.account === account && it.there.project === from && (await kindOf(project as string)) === 'local') return { project: project as string, joins: true }
-    }
-    return { project: newProjectId(), joins: false }
+    for (const { project, it } of rows) if (it.there.project === from && (await kindOf(project)) === 'local') return { project, joins: true, known }
+    return { project: newProjectId(), joins: false, known }
   }
   /** The list as it is read here: with this project in the place of the one it is there. */
   #contents(r: Live, since?: Since): Contents {
@@ -280,8 +311,11 @@ export class Fetching {
     }
     const { state, why } = this.read(), into = r.joins ? ((await projectInfo(r.project, this.#s).catch(() => undefined))?.name ?? r.project) : undefined
     const left = r.state === 'coming' && r.list ? (await missing(this.#s, r.project, r.list)).length : undefined
-    return { lang: r.lang ?? 'en', state, name: r.name, into, list: r.list, ...(r.state === 'compare' && { compared: compared ?? (await this.#compared(r)) }), ...(r.again && { again: true }), ...(left !== undefined && { left }), ...(why && { why }) }
+    return { lang: r.lang ?? 'en', state, name: r.name, into, from: { account: `${r.account.name}, ${r.account.email}`, by: r.by, known: r.known }, list: r.list, ...(r.state === 'compare' && { compared: compared ?? (await this.#compared(r)) }), ...(r.again && { again: true }), ...(left !== undefined && { left }), ...(why && { why }) }
   }
+
+  /** A day after the yes, whatever the site says: so long the files of one wait here. */
+  #until = (until: string) => new Date(Math.min(Date.parse(until), Date.now() + 2 * DAY)).toISOString()
 
   // ---- The file ----
 
@@ -345,6 +379,7 @@ export class Fetching {
   async #step(): Promise<number> {
     const r = this.#live
     if (!r) return HOUR
+    if (this.#stopping === r) return SECOND
     const door = new Door(r.site, r.delivery, r.ticket, this.#clock, r.word)
     try {
       if (r.state !== 'coming' && r.state !== 'placed') {
@@ -367,6 +402,7 @@ export class Fetching {
       return MINUTE
     } catch (e) {
       if (this.#closed || this.#now !== r) return 0
+      if (this.#stopping === r) return SECOND
       const means = meaning(e)
       if ((means === 'pause' || means === 'wait' || means === 'again') && Date.now() < Date.parse(r.until) + HOUR) {
         this.#why = 'The Studio online does not answer just now. It is tried again by itself.'
@@ -387,7 +423,9 @@ export class Fetching {
     const list = r.list!, all = filesOf(list), left = new Set(await missing(this.#s, r.project, list))
     if (r.joins && list.characters && left.size) await takeOwn(this.#s.files, r.project, list, left, (await going(this.#s, r.project, [])).flatMap((c) => [...c.from]))
     if (this.#now !== r) return
-    for (const [h, { bytes }] of [...all].filter(([h]) => left.has(h)).sort(([, a], [, b]) => Number(b.as.has('document')) - Number(a.as.has('document')) || a.bytes - b.bytes)) {
+    const comes = [...all].filter(([h]) => left.has(h))
+    ensure((await this.#s.files.free()) > ROOM + comes.reduce((sum, [, f]) => sum + f.bytes, 0), 'DISK_FULL')
+    for (const [h, { bytes }] of comes.sort(([, a], [, b]) => Number(b.as.has('document')) - Number(a.as.has('document')) || a.bytes - b.bytes)) {
       await takeListed(this.#s.files, r.project, list, h, door.bring(h, bytes, this.#cut.signal), String(bytes))
       if (this.#now !== r) return
       this.#tried = 0
@@ -397,25 +435,36 @@ export class Fetching {
     const ends = this.#ends(r, since)
     if (!joins) {
       const name = await freeName(this.#s, r.name)
-      await putInPlace(this.#s, { ...it, name }, ends)
-      await this.made(project)
-      return this.#keep(r, { state: 'placed', name })
+      return this.#put(async () => {
+        await putInPlace(this.#s, { ...it, name }, ends)
+        await this.made(project)
+        this.#keep(r, { state: 'placed', name })
+      })
     }
     if (!r.yes || r.again) return this.#keep(r, { state: 'compare' })
     try {
       const { yes } = r
-      await this.#s.inTurn(project, () => putInto(this.#s, it, since, yes, ends))
-      this.#keep(r, { state: 'placed' })
+      await this.#put(async () => {
+        await this.#s.inTurn(project, () => putInto(this.#s, it, since, yes, ends))
+        this.#keep(r, { state: 'placed' })
+      })
     } catch (e) {
       if (failureOf(e)?.code !== 'DELIVERY_ASKS') throw e
       this.#keep(r, { state: 'compare', again: true }) // something was saved here since
+    }
+  }
+  async #put(work: () => Promise<void>) {
+    try {
+      await (this.#placing = work())
+    } finally {
+      this.#placing = undefined
     }
   }
   #ends(r: Live, last?: Since): Ends {
     const { site, account, from, delivery } = r, contents = this.#contents(r, last), { document, models } = sinceOf(contents, last)
     return {
       before: async (t) => {
-        ensure(this.#now === r, 'DELIVERY_OVER') // it was stopped just now
+        ensure(this.#now === r && this.#stopping !== r, 'DELIVERY_OVER') // it was stopped just now
         const was = await t.get("select detail from audit_events where project=? and event='brought' and subject=?", r.project, delivery)
         return was && Number(JSON.parse(was.detail as string).revision)
       },

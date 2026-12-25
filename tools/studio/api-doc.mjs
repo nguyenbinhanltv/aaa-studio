@@ -92,7 +92,7 @@ function request(name) {
   if (r.headers?.['X-Studio-By'] && r.agent === 'edit') head.push('X-Studio-By: my-program')
   if (r.headers?.['X-Filename']) head.push(`X-Filename: ${example.file}`)
   if (r.body) head.push(`Content-Type: ${isBytes(r.body) ? r.body.type : 'application/json'}`)
-  return ['```http', ...head, ...(r.body ? ['', isBytes(r.body) ? `< ${example.file}` : pretty(example.body)] : []), '```']
+  return ['```http', ...head, ...(r.body ? ['', example.form ?? (isBytes(r.body) ? `< ${example.file}` : pretty(example.body))] : []), '```']
 }
 
 // ---- The first page -----------------------------------------------------------------------------------------------------

@@ -463,6 +463,7 @@ try {
     if (!d || req.headers.authorization !== 'Bearer ' + SECRET) return send(401, { code: 'TICKET_REFUSED', message: 'No such ticket.', hint: '' })
     if (file) d.files.set(file, data)
     else if (finish) Object.assign(d, { state: 'done', project: 'local-there', revision: 1 })
+    else if (req.method === 'POST' && d.back) d.link ??= JSON.parse(data).link // which link is the computer's own
     else if (req.method === 'POST') Object.assign(d, { state: 'listed', list: JSON.parse(data), listed: sha(JSON.stringify(JSON.parse(data))) })
     const { files, list, ...said } = d, wanted = list ? [...new Set([list.document, ...list.models].map((f) => f.hash))] : []
     send(200, { ...said, ...((d.state === 'agreed' || (d.into && d.state === 'listed')) && { missing: wanted.filter((h) => !files.has(h) && (d.state === 'agreed' || h === list.document.hash)) }), ...(d.state === 'done' && { open: `${SITE}/studio?project=local-there` }) })

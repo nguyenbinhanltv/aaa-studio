@@ -93,9 +93,10 @@ export interface Route {
   /** An old address that still answers; the name of the row to use now. */
   instead?: string
   /** A call that runs, and what it answers, in the project GAME. The ids of what was made there are those of whoever made
-   *  it; within the table one thing has one id. `file`: the file that is sent, when the body is one. tests/api-calls.mjs runs
+   *  it; within the table one thing has one id. `file`: the file that is sent, when the body is one; `form`: the
+   *  fields of a form, as a browser sends them. tests/api-calls.mjs runs
    *  each as its page prints it. */
-  example: { params?: Record<string, string | number>; query?: Record<string, string | number>; body?: unknown; file?: string; answer?: unknown }
+  example: { params?: Record<string, string | number>; query?: Record<string, string | number>; body?: unknown; file?: string; form?: string; answer?: unknown }
 }
 /** One row, with the types of its own path, query and body. */
 export const route = <const R extends Route>(r: R): R => r

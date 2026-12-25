@@ -1,7 +1,7 @@
 // How a project comes from the user's account online to this computer (fetching.ts, door.ts), with a stand-in for the site that
 // packs with the same functions out of a store of its own. The real one is in tests/hosted-sending.mjs.
 import '../../../tests/lib/tmp.mjs'
-import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -64,7 +64,7 @@ async function save(s: LocalStore, project: string, change: Record<string, unkno
 type Saved = { revision: number; state: { note: string; labels: Record<string, string>; models: { id: string; label: string }[] } }
 const now = async (s: LocalStore, project: string) => (await editor(s, await register(s, project), undefined, project)) as unknown as Saved
 
-interface Row { id: string; project: string; account: typeof AN; secret: string; state: string; word?: string; list?: Contents; revision?: number; notes: boolean; until: string }
+interface Row { id: string; project: string; account: typeof AN; secret: string; state: string; link?: string; word?: string; list?: Contents; revision?: number; notes: boolean; until: string }
 /** The site: its own store, and the door of a delivery that goes back (apps/host/deliveries.ts, give). */
 class Site {
   rows = new Map<string, Row>()
@@ -82,6 +82,13 @@ class Site {
     if (bad) return no(bad, 'BUSY')
     const carried = !!d.word && req.headers['studio-word'] === d.word
     const told = () => say(200, { delivery: d.id, state: d.state, name: 'Rừng', until: d.until, account: d.account, computer: null, listed: null, back: { project: d.project, carried } })
+    if (what === 'how' && req.method === 'POST') {
+      let said = ''
+      for await (const part of req) said += part
+      const { link } = JSON.parse(said)
+      if (d.link ? d.link !== link : d.state !== 'open') return no(409, 'TICKET_USED')
+      return (d.link = link), told()
+    }
     if (what === 'how') return told()
     if (d.state === 'ended') return no(409, 'DELIVERY_OVER')
     if (!carried) return no(409, 'DELIVERY_WAITS')
@@ -268,18 +275,21 @@ test('characters into a project that is here: one from there, one that both chan
   await early.updateCharacter(there.character(mai), (p: any) => void (p.name = 'Mai trên mạng'))
   await early.updateCharacter(here.character(mai), (p: any) => void (p.name = 'Mai ở nhà'))
   await characters.trashCharacter(there, cuc)
+  // The document is another too: its file is written between two rounds of the work, and the characters only once.
+  await save(site.s, id, { note: 'Hai nhân vật' })
 
   const { d, ticket } = site.ticket(id), from = site.asked.length
   await pc.api({ ticket })
   const link = await pc.through(d)
   await pc.is('compare')
-  // Two states: the document is the one of the last time, and every other file stands in the folders of the characters.
-  assert.equal(site.asked.slice(from).filter((w) => w === 'file').length, 2)
+  // The document and two states: every other file stands here already, in the folders of the characters.
+  assert.equal(site.asked.slice(from).filter((w) => w === 'file').length, 3)
   const page = (await pc.visit(link)).text
   assert.match(words(page), /Nhân vật Cúc bỏ đi, và Hoàn tác không lấy lại được.*Nhân vật Lan đã đổi, nay tên là “ ?Lan mới ?”.*Cả hai bên đều đã đổi.*Nhân vật Mai/)
   await pc.visit(link, { form: { do: 'yes', seen: seen(page), q0: 'here' } })
   await pc.is('done')
   const names = await Promise.all((await here.ids()).map((c: string) => nameOf(here, c)))
+  assert.equal((await now(pc.s, project)).state.note, 'Hai nhân vật')
   assert.deepEqual([await nameOf(here, lan), await nameOf(here, mai), names.length, names.filter((n) => /^Mai ở nhà \(\d{4}-\d\d-\d\d\)$/.test(n)).length], ['Lan mới', 'Mai trên mạng', 3, 1])
   assert.equal(printed(await here.character(mai).state()), printed(await there.character(mai).state()))
   assert.equal((await pc.s.files.list(`projects/${project}/avatars/files`)).length, 0)
@@ -347,4 +357,62 @@ test('what is refused: another account, a ticket for sending, somebody else\'s l
   assert.deepEqual([pc.read().state, d.state], ['ended', 'ended'])
   await until(() => !folders().some((f) => !before.includes(f) && readdirSync(join(pc.s.root, 'projects', f), { recursive: true, withFileTypes: true }).some((e) => e.isFile())), 'files stayed')
   assert.equal((await pc.s.all('select id from projects')).length, before.length || 1)
+})
+
+test('a ticket belongs to the first computer that shows it, and one that the user said yes to does not give way', async () => {
+  const site = await new Site().open(), { id } = await insertProject(site.s, { name: 'Rừng' })
+  await save(site.s, id, { note: 'Sáng' }, ['Kiếm', glb('Kiếm', 100_000)])
+  // Somebody else's project, agreed to in advance: with a link of their own, or with none.
+  const pc = await computer(site), planted = site.ticket(id, { account: BINH })
+  planted.d.link = 'f'.repeat(64)
+  await site.yes(planted.d)
+  assert.equal((await pc.api({ ticket: planted.ticket })).json.code, 'TICKET_USED')
+  const early = site.ticket(id, { account: BINH })
+  await site.yes(early.d)
+  assert.deepEqual([(await pc.api({ ticket: early.ticket })).json.code, pc.read().state], ['TICKET_USED', 'none'])
+
+  // The line breaks after the site has heard of the link: the same ticket still works.
+  const { d, ticket } = site.ticket(id)
+  let times = 0
+  site.wrong = (what) => (what === 'how' && d.link && !times++ ? 'cut' : undefined)
+  const first = await pc.api({ ticket })
+  if (first.status !== 200) assert.equal((await pc.api({ ticket })).status, 200, JSON.stringify(first.json))
+  assert.equal(d.link, hash(new URL(pc.read().link!).pathname.split('/')[2]))
+  site.wrong = () => undefined
+
+  // While its files come, another ticket does not take its place, whoever's it is.
+  let hold = true
+  site.wrong = (what) => (what === 'file' && hold ? 503 : undefined)
+  await pc.through(d)
+  assert.deepEqual([(await pc.api({ ticket: site.ticket(id, { account: BINH }).ticket })).json.code, pc.read().state], ['SEND_BUSY', 'coming'])
+  // A program that ended while it wrote leaves no secret behind.
+  writeFileSync(join(pc.s.root, 'sessions/fetching.json.0a.tmp'), JSON.stringify({ ticket }))
+  await pc.again()
+  assert.deepEqual(readdirSync(join(pc.s.root, 'sessions')).filter((f) => f.endsWith('.tmp')), [])
+  hold = false
+  await pc.is('done')
+
+  // The word stays in no address, also at a link that is over or was never one.
+  const gone = `/online/${randomBytes(16).toString('base64url')}`, led = await pc.visit(`${gone}?word=${randomBytes(32).toString('base64url')}&lang=vi`)
+  assert.deepEqual([led.status, led.to, (await pc.visit(gone)).status], [303, gone, 200])
+})
+
+test('the page says whose project it is; and what is going into the store is not said to be stopped', async () => {
+  const site = await new Site().open(), { id } = await insertProject(site.s, { name: 'Rừng' })
+  await save(site.s, id, { note: 'Sáng' })
+  const pc = await computer(site), { d, ticket } = site.ticket(id), save1 = await now(pc.s, pc.draft)
+  // Into a project that the agent named, from an account that nothing came from or went to so far.
+  await editor(pc.s, await register(pc.s, pc.draft), { action: 'save', base: save1.revision, state: { ...save1.state, view: '', note: 'Của tôi' } }, pc.draft)
+  await editor(pc.s, await register(pc.s, pc.draft), { action: 'agents', may: 'edit' }, pc.draft)
+  assert.equal((await pc.api({ ticket, into: pc.draft })).json.into, pc.draft)
+  const link = await pc.through(d)
+  await pc.is('compare')
+  const page = (await pc.visit(link)).text
+  assert.match(words(page), /Đưa thay đổi vào Bản nháp\?.*Từ tài khoản An, a…@example\.com.*Chương trình yêu cầu.*chưa từng trao đổi gì/)
+  // Yes, and a stop in the same moment: whichever came first is what the page says, and what is so.
+  const [yes, stop] = await Promise.all([pc.visit(link, { form: { do: 'yes', seen: seen(page), q0: 'there' } }), pc.visit(link, { form: { do: 'stop' } })])
+  assert.deepEqual([yes.status, stop.status], [303, 303])
+  await until(() => ['done', 'ended'].includes(pc.read().state), () => JSON.stringify(pc.read()))
+  const brought = (await pc.s.all("select 1 from audit_events where event='brought'")).length
+  assert.deepEqual([pc.read().state, brought, d.state], brought ? ['done', 1, 'done'] : ['ended', 0, 'ended'])
 })
