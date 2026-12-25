@@ -7,6 +7,8 @@
 //   first     what would go; the link of this computer in Chrome, which leads to the page of the site; her yes there; every
 //             file is the same, byte for byte; the site keeps the project, this computer whose account it is
 //   again     from then on the link is the site's own, which her phone opens as well
+//   into it   what changed here goes into the project it became, with only the files that are new; what changed there stays,
+//             and she chooses where both did
 //   the line  cut twice in the middle of a model of nearly 90 MB: it comes whole, and the small files before it once
 //   a no      nothing is made
 //   the end   the agent's program ends in the middle: the next one that starts goes on, without a new yes
@@ -66,8 +68,9 @@ const line = https.createServer({ key: readFileSync(at('tls.key')), cert: readFi
   const up = http.request({ host: '127.0.0.1', port, path: req.url, method: req.method, headers: req.headers }, (back) => (res.writeHead(back.statusCode, back.headers), back.pipe(res)))
   up.on('error', () => res.destroy())
   req.on('data', (b) => {
+    if (call.cut) return // what was on its way when the line broke: it breaks once
     call.bytes += b.length
-    if (cut(call)) return req.socket.destroy(), up.destroy()
+    if (cut(call)) return (call.cut = true), req.socket.destroy(), up.destroy()
     if (!up.write(b)) req.pause(), up.once('drain', () => req.resume())
   }).on('end', () => ((call.whole = true), up.end())).on('error', () => up.destroy())
 })
@@ -104,7 +107,10 @@ try {
   }
   const receive = await receiver(an), state = async (d) => (await rows('select state from people.deliveries where id=$1', d.delivery))[0].state
   const listedOn = (r) => /name="listed" value="([^"]+)"/.exec(r.text)?.[1], pageOf = (d) => '/arriving/' + d.delivery
-  const yes = async (d) => assert.equal((await an.form(pageOf(d), { do: 'yes', listed: listedOn(await an.visit(pageOf(d))) ?? '' })).status, 303)
+  const yes = async (d, more = {}) => {
+    const page = await an.visit(pageOf(d)), seen = /name="seen" value="([^"]+)"/.exec(page.text)?.[1]
+    assert.equal((await an.form(pageOf(d), { do: 'yes', listed: listedOn(page) ?? '', ...(seen && { seen }), ...more })).status, 303)
+  }
 
   // ---- The Studio on this computer, as an agent's program starts it.
   const home = at('home'), free = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)) }) })
@@ -184,6 +190,7 @@ try {
   // A program that opens the link gets no word, and the site hears nothing of it.
   assert.deepEqual([(await fetch(first.link, { redirect: 'manual' })).status, (await fetch(first.link, { redirect: 'manual' })).headers.get('location')], [200, null])
   const chrome = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+  let there1
   try {
     const context = await chrome.newContext({ viewport: { width: 1000, height: 1200 }, locale: 'vi-VN', ignoreHTTPSErrors: true }), page = await context.newPage()
     await context.addCookies(cookiesOf(an, SITE))
@@ -196,6 +203,7 @@ try {
     await page.click('button[value="yes"]')
     const done = await comes(harbour.project, 'done')
     await same(done.link, 'Sóng to ở khung 12', harbour.models)
+    there1 = new URL(done.link).searchParams.get('project')
     assert.match(done.account, /^An, a.*@example\.com$/)
   } finally {
     await chrome.close()
@@ -207,6 +215,26 @@ try {
   assert.deepEqual([second.state, second.link], ['listed', SITE + pageOf(d2)])
   await yes(d2)
   await same((await comes(harbour.project, 'done')).link, 'Sóng to ở khung 12', harbour.models)
+
+  // ---- Into the first of the two, which was changed on the site since.
+  {
+    const online = `/__studio/projects/${there1}/editor`, now = async () => (await an.get(online)).json, name = (models, from, to) => models.map((m) => (m.label === from ? { ...m, label: to } : m))
+    const { revision, state: was } = await now()
+    await an.send(online, { action: 'agents', may: 'edit' })
+    await an.send(online, { action: 'save', base: revision, state: { note: was.note, removed: [], labels: { tacet: 'Người gác' }, view: '', models: name(was.models, 'Kiếm', 'Kiếm ngắn'), extensions: {} } })
+    const post = as(harbour.project), bow = glb('Cung', 50_000), { hash } = await post('models', 'model/gltf-binary', bow)
+    await post('editor', 'application/json', JSON.stringify({ action: 'save', base: harbour.saved.revision, state: { note: 'Sóng lặng', removed: [], labels: {}, view: '', models: name(harbour.saved.state.models, 'Kiếm', 'Kiếm dài'), extensions: {} }, upload: { label: 'Cung', hash } }))
+    const d = await receive({ project: there1 }), asks = await send({ project: harbour.project, ticket: d.ticket }), from = files().length
+    assert.deepEqual([d.name, asks.state, asks.into, asks.link], ['Bến cảng', 'listed', there1, SITE + pageOf(d)])
+    const text = await until('the page does not say what changes', async () => { const { text } = await an.visit(pageOf(d)); return /Những gì sẽ đổi ở đây/.test(text) && text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') })
+    assert.match(text, /Model Cung mới, Chỉ dùng ở đây.*Ghi chú của dự án từ “ ?Sóng to ở khung 12 ?” thành “ ?Sóng lặng ?”.*Những gì giữ nguyên như ở đây.*Tên của tài nguyên tacet “ ?Người gác ?”.*Cả hai bên đều đã đổi.*Từ máy của bạn: “ ?Kiếm dài ?”.*Như đang có ở đây: “ ?Kiếm ngắn ?”/)
+    await yes(d, { q0: 'there' })
+    const done = await comes(harbour.project, 'done'), { state } = await now()
+    assert.equal(done.link, `${SITE}/studio?project=${there1}`)
+    assert.deepEqual([state.note, state.labels, state.models.map((m) => m.label)], ['Sóng lặng', { tacet: 'Người gác' }, ['Kiếm ngắn', 'Áo choàng', 'Cung']])
+    assert.equal(sha((await an.get(`/__studio/projects/${there1}/models/${state.models[2].id}?rev=1`)).bytes), sha(bow))
+    assert(files().slice(from).every((c) => c.path.endsWith(sha(bow))), 'a model that is there already went again: ' + JSON.stringify(files().slice(from)))
+  }
 
   // ---- Bình's ticket once more. Now this computer knows whose account it sends to.
   const asked = await nothingOfHers(), again = await mine.call('send_project', { project: harbour.project, ticket: planted.ticket })
@@ -254,14 +282,14 @@ try {
   await mine.close()
   await until('its API did not end with it', () => fetch(`http://127.0.0.1:${free}/health`).then(() => false, () => true))
   const secrets = tickets.map((t) => t.split('.')[1])
-  assert(secrets.length === 6 && secrets.every((t) => /^aaat_[\w-]{43}$/.test(t)))
+  assert(secrets.length === 7 && secrets.every((t) => /^aaat_[\w-]{43}$/.test(t)))
   assert.deepEqual([odd, secrets.filter((t) => (it.said + said).includes(t)), /aaat_/.test(it.said + said)], [[], [], false])
   for (const f of readdirSync(home, { recursive: true, withFileTypes: true })) if (f.isFile()) assert(!readFileSync(join(f.parentPath, f.name)).includes('aaat_'), 'a ticket is still in ' + f.name)
   assert(existsSync(join(home, 'online.json')))
   await sql.end()
   it.child.kill('SIGTERM')
   await it.ended
-  console.log('hosted-sending ok: five projects from this computer, one of 88 MB over a line that broke twice, one on after its program ended, one refused; and nothing for a stranger')
+  console.log('hosted-sending ok: five projects from this computer, one of them sent again, one of 88 MB over a line that broke twice, one on after its program ended, one refused; and nothing for a stranger')
 } finally {
   killAll()
   db.stop()

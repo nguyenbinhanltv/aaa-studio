@@ -1,0 +1,117 @@
+// The part of the page of a delivery (pages.ts, arrivingPage) for a project that comes again: what changes in the one that is
+// there, and, where both sides changed the same thing, which of the two stays. The names in it are what somebody wrote: text
+// here, each on its own (bdi), so that one written from right to left turns nothing around it. The words of both languages
+// stand in one table, W, which the compiler compares:
+// words: list
+import type { Told } from '../api/changes.ts'
+import type { Ask, Change, Compared } from '../api/delivery.ts'
+import type { Rights } from '../api/rights.ts'
+import { h, type Html, type Lang } from './html'
+
+const percent = (level: unknown) => (typeof level === 'number' ? `${Math.round(level * 100)} %` : undefined)
+const b = (text: unknown) => h`<bdi>${String(text ?? '')}</bdi>`
+const W = {
+  en: {
+    changes: 'What changes here', nothing: 'Nothing changes: all of it is here already.', none: 'Nothing changes.', more: (n: number) => `and ${n} more`,
+    first: 'As far as is known here, nothing came into this project from that one before. What is missing here is added. Where the two differ, you choose.',
+    added: 'new', back: 'in the project again', in: 'in the project', out: 'not in the project', removed: 'taken out', changed: 'changed', asMade: 'as made', empty: 'empty', to: (was: Html, now: Html) => h`from ${was} to ${now}`,
+    clash: 'Both sides changed these. Which one stays?', differ: 'The two differ in these. Which one stays?', here: 'From your computer', there: 'As it is here',
+    rest: 'All that you do not choose one by one', restNone: 'Nothing: I choose each one', unnamed: (n: number) => `And ${n} more, for which the last choice below counts.`,
+    stays: 'What stays as it is here', staysText: 'Your computer has something else for these, or nothing. They were changed here, so they stay. To bring one of them all the same, change it once more on your computer.',
+    undo: 'One Undo in the Studio takes all of it back: panel Assets, Agents.', files: 'Files that come', again: 'You had said yes. Since then something was changed here too, so look at it once more. What you chose before still counts.',
+    scopes: { private: 'Only here', 'local-test': 'For testing', redistributable: 'May be shared' } as Record<string, string>, noMaker: 'maker not named',
+    note: 'The note of the project', part: { 'prism.presets': 'Pictures of the Prism room' } as Record<string, string>,
+    thing: {
+      level: (n: Html) => h`Level of the sound ${n}`, name: (n: Html) => h`Name of the model ${n}`, model: (n: Html) => h`Model ${n}`, 'skill-preset': (n: Html) => h`Skill preset ${n}`, 'shader-preset': (n: Html) => h`Shader preset ${n}`,
+      effect: (n: Html) => h`Colours and settings of the effect ${n}`, 'asset-name': (n: Html) => h`Name of the asset ${n}`, asset: (n: Html) => h`Asset ${n}`, part: (n: Html) => h`Data of the tool ${n}`,
+    },
+    placed: (n: Html, item: Html) => h`Effect ${n} on ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'another file', called: (n: Html) => h`now called “${n}”`,
+  },
+  vi: {
+    changes: 'Những gì sẽ đổi ở đây', nothing: 'Không có gì đổi: mọi thứ đã có ở đây.', none: 'Không có gì đổi.', more: (n: number) => `và ${n} mục nữa`,
+    first: 'Theo những gì ở đây biết, trước đây chưa có gì từ dự án kia vào dự án này. Thứ gì ở đây còn thiếu sẽ được thêm. Chỗ nào hai bên khác nhau thì bạn chọn.',
+    added: 'mới', back: 'có lại trong dự án', in: 'có trong dự án', out: 'không có trong dự án', removed: 'bỏ đi', changed: 'đã đổi', asMade: 'như gốc', empty: 'trống', to: (was: Html, now: Html) => h`từ ${was} thành ${now}`,
+    clash: 'Cả hai bên đều đã đổi những thứ này. Giữ bên nào?', differ: 'Hai bên khác nhau ở những thứ này. Giữ bên nào?', here: 'Từ máy của bạn', there: 'Như đang có ở đây',
+    rest: 'Mọi thứ bạn không chọn riêng', restNone: 'Không có: tôi chọn từng mục', unnamed: (n: number) => `Và ${n} mục nữa, theo lựa chọn cuối cùng ở dưới.`,
+    stays: 'Những gì giữ nguyên như ở đây', staysText: 'Trên máy của bạn, những thứ này khác hoặc không có. Chúng đã được đổi ở đây nên giữ nguyên. Nếu vẫn muốn đưa một thứ lên, hãy sửa lại nó trên máy của bạn.',
+    undo: 'Hoàn tác một lần trong Studio là gỡ được tất cả: bảng Tài nguyên, mục Agent.', files: 'Tệp sẽ tới', again: 'Bạn đã đồng ý. Từ lúc đó ở đây cũng có thứ thay đổi, nên bạn xem lại một lần nữa. Những gì bạn đã chọn vẫn tính.',
+    scopes: { private: 'Chỉ dùng ở đây', 'local-test': 'Để thử', redistributable: 'Được chia sẻ' } as Record<string, string>, noMaker: 'chưa ghi tác giả',
+    note: 'Ghi chú của dự án', part: { 'prism.presets': 'Ảnh của phòng Prism' } as Record<string, string>,
+    thing: {
+      level: (n: Html) => h`Mức âm của ${n}`, name: (n: Html) => h`Tên của model ${n}`, model: (n: Html) => h`Model ${n}`, 'skill-preset': (n: Html) => h`Preset kỹ năng ${n}`, 'shader-preset': (n: Html) => h`Preset shader ${n}`,
+      effect: (n: Html) => h`Màu và thông số của hiệu ứng ${n}`, 'asset-name': (n: Html) => h`Tên của tài nguyên ${n}`, asset: (n: Html) => h`Tài nguyên ${n}`, part: (n: Html) => h`Dữ liệu của công cụ ${n}`,
+    },
+    placed: (n: Html, item: Html) => h`Hiệu ứng ${n} trên ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'tệp khác', called: (n: Html) => h`nay tên là “${n}”`,
+  },
+}
+type Words = (typeof W)[Lang]
+/** The most changes, and the most questions, that the page names one by one. What is taken out, and every model, always is. */
+const LINES = 60, ASKS = 200
+
+/** What a model may be used for, and whose it is. */
+const mark = (w: Words, r: Rights) => h`${w.scopes[r.scope]}, ${r.author ? b(r.author) : w.noMaker}${r.licence && h`, ${b(r.licence)}`}`
+export const rightsOf = (lang: Lang, r: Rights) => mark(W[lang], r)
+
+function thing(w: Words, c: Told): Html {
+  const name = b(c.name ?? c.id)
+  switch (c.change) {
+    case 'note': return h`${w.note}`
+    case 'part': return Object.hasOwn(w.part, c.id) ? h`${w.part[c.id]}` : w.thing.part(name)
+    case 'name': return w.thing.name(b(c.from ?? c.name))
+    case 'placed-effect': return c.where ? w.placed(name, b(c.where.itemName ?? c.where.item)) : w.placed(name, h`…`)
+    default: return w.thing[c.change](name)
+  }
+}
+/** Several things said of one, with commas. */
+const list = (all: (Html | false | undefined)[]) => all.filter((x) => !!x).map((x, i) => (i ? h`, ${x}` : x))
+/** What one side has. */
+function value(w: Words, c: Change): Html {
+  switch (c.change) {
+    case 'level': return h`${percent(c.to) ?? w.asMade}`
+    case 'note': return c.to === undefined ? h`${w.empty}` : h`“${b(c.to)}”`
+    case 'name':
+    case 'asset-name': return c.to === undefined ? h`${w.asMade}` : h`“${b(c.to)}”`
+    case 'asset': return h`${c.how === 'removed' ? w.removed : c.how === 'added' ? w.back : w.in}`
+    case 'model': {
+      if (c.how === 'removed') return h`${w.removed}`
+      const said = list([c.how === 'added' ? h`${w.added}` : c.file && h`${w.file}`, !!c.label && w.called(b(c.label)), c.rights && mark(w, c.rights)])
+      return said.length ? h`${said}` : h`${w.in}`
+    }
+    default: return h`${list([c.change === 'placed-effect' && c.how !== 'removed' && c.where?.clip ? w.at(b(c.where.clip), c.where.frame) : h`${w[c.how]}`, !!c.detail && b(c.detail)])}`
+  }
+}
+/** The same of a thing that stays: nothing happens to it. */
+const standing = (w: Words, c: Told) => (['level', 'note', 'name', 'asset-name'].includes(c.change) ? value(w, c) : h`${c.how === 'removed' ? w.out : w.in}`)
+function line(w: Words, c: Change): Html {
+  const from = c.change === 'level' ? h`${percent(c.from) ?? w.asMade}` : c.from !== undefined && ['name', 'asset-name', 'note'].includes(c.change) ? h`“${b(c.from)}”` : undefined
+  const now = c.change === 'note' && from && c.to === undefined ? h`${from}: ${w.removed}` : from ? w.to(from, value(w, c)) : value(w, c)
+  return h`<li><span>${thing(w, c)}</span><small>${now}</small></li>`
+}
+function choice(w: Words, ask: Ask, i: number, required: boolean): Html {
+  const one = (keep: 'here' | 'there', words: string) => h`<label class="tick"><input type="radio" name="q${i}" value="${keep}"${required && h` required`}><span>${words}: ${value(w, ask[keep])}</span></label>`
+  return h`<fieldset><legend>${thing(w, ask.there.from !== undefined || ask.here.from === undefined ? ask.there : ask.here)}</legend>${one('here', w.here)}${one('there', w.there)}</fieldset>`
+}
+const rows = (lines: Html[], more = 0, w: Words) => h`<ul class="rows">${lines}${more > 0 && h`<li><span>${w.more(more)}</span></li>`}</ul>`
+
+/** What will be another here, whatever is chosen below, before the yes; and what differs and stays. */
+export function changesOf(lang: Lang, { changes, asks, stays, more, before }: Compared): Html {
+  const w = W[lang], first = changes.filter((c) => c.how === 'removed').concat(changes.filter((c) => c.how !== 'removed' && c.change === 'model')), rest = changes.filter((c) => !first.includes(c))
+  const some = changes.length > 0
+  return h`${!before && h`<p>${w.first}</p>`}${(some || !asks.length) && h`<h2>${w.changes}</h2>`}${some ? rows([...first, ...rest.slice(0, LINES)].map((c) => line(w, c)), rest.length - LINES, w) : !asks.length && h`<p>${stays.length ? w.none : w.nothing}</p>`}${(some || asks.length > 0) && h`<p class="small">${w.undo}</p>`}
+${stays.length > 0 && h`<details${!some && !asks.length && h` open`}><summary>${w.stays} (${stays.length + more})</summary><p class="small">${w.staysText}</p>${rows(stays.map((c) => h`<li><span>${thing(w, c)}</span><small>${standing(w, c)}</small></li>`), more, w)}</details>`}`
+}
+/** The questions, inside the form of the yes. */
+export function asksOf(lang: Lang, { asks, before }: Compared): Html {
+  const w = W[lang], many = asks.length > 1
+  if (!asks.length) return h``
+  return h`<h2>${before ? w.clash : w.differ}</h2>${asks.slice(0, ASKS).map((a, i) => choice(w, a, i, !many))}${asks.length > ASKS && h`<p>${w.unnamed(asks.length - ASKS)}</p>`}
+${many && h`<fieldset><legend>${w.rest}</legend>${([['here', w.here], ['there', w.there], ['', w.restNone]] as const).map(([value, words]) => h`<label class="tick"><input type="radio" name="rest" value="${value}"${!value && h` checked`}><span>${words}</span></label>`)}</fieldset>`}`
+}
+export const askedAgain = (lang: Lang) => h`<p role="status">${W[lang].again}</p>`
+export const filesTitle = (lang: Lang) => W[lang].files
+/** What the form says, for each question; nothing when one is left open. */
+export function answersIn(form: URLSearchParams, asks: Ask[]) {
+  const side = (v: string | null) => (v === 'here' || v === 'there' ? v : undefined), rest = side(form.get('rest'))
+  const said = asks.map((a, i) => [a.field, { keep: (i < ASKS ? side(form.get('q' + i)) : undefined) ?? rest, of: a.of }] as const)
+  return said.every(([, s]) => s.keep) ? (Object.fromEntries(said) as Record<string, { keep: 'here' | 'there'; of: string }>) : undefined
+}

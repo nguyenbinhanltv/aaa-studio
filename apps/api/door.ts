@@ -21,6 +21,8 @@ const Told = z.object({
   /** The fingerprint of the list that stands there. */
   listed: z.string().nullish(),
   missing: z.array(z.string()).optional(),
+  /** The project there that it goes into. Without it, it becomes a new one. */
+  into: z.string().regex(/^[\w-]{1,80}$/).optional(),
   project: z.string().regex(/^[\w-]{1,80}$/).optional(),
   revision: z.number().optional(),
 })

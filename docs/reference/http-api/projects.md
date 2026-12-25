@@ -141,7 +141,7 @@ Authorization: Bearer <read.key>
   "bytes": 192,
   "models": [],
   "stays": {"characters":0,"notes":0},
-  "why": "This project comes with both Studios. Sending changes into it is not possible yet."
+  "online": {"project":"studio-demo","link":"https://studio3d.alandev.io.vn/studio?project=studio-demo"}
 }
 ```
 
@@ -175,7 +175,7 @@ Content-Type: application/json
   "bytes": 192,
   "models": [],
   "stays": {"characters":0,"notes":0},
-  "why": "This project comes with both Studios. Sending changes into it is not possible yet."
+  "online": {"project":"studio-demo","link":"https://studio3d.alandev.io.vn/studio?project=studio-demo"}
 }
 ```
 
@@ -254,8 +254,8 @@ X-Studio: 1
 
 ## Shapes
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect", id: string, name?: string, where?: { effect: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
-  - `id`: The sound's level, the model, the name of the preset, the id of the placed effect, or the effect; "note" for the project's note.
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect" | "asset-name" | "asset" | "part", id: string, name?: string, where?: { effect: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+  - `id`: The sound's level, the model, the name of the preset, the id of the placed effect, or the effect; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
   - `from`: What it was: a level, a name, a version, or the words of the note.
 - **Clip**: One animation of an item. `{ name: string, label?: string, labelVi?: string, group?: string, groupVi?: string, fps: number, frames: integer, seconds: number, hits?: integer[], phases?: { frame: integer, label: string, labelVi?: string }[] }`
@@ -287,7 +287,7 @@ X-Studio: 1
   - `status`: "available", or why the project does not open.
   - `editable`: It has a working document.
   - `code`: "OK", or the code of the refusal.
-- **Sending**: How it stands with sending a project to the user's account online. `{ project: string, state: "look" | "account" | "listed" | "sending" | "stopped" | "done" | "ended", name: string, revision: integer, saved: string, bytes: integer, models: { id: id, name: string, bytes: integer, onlyHere: boolean, cannot?: string }[], stays: { characters: integer, notes: integer }, account?: { name: string, email: string }, link?: string, until?: string, sent?: integer, of?: integer, why?: string }`
+- **Sending**: How it stands with sending a project to the user's account online. `{ project: string, state: "look" | "account" | "listed" | "sending" | "stopped" | "done" | "ended", name: string, revision: integer, saved: string, bytes: integer, models: { id: id, name: string, bytes: integer, onlyHere: boolean, cannot?: string }[], stays: { characters: integer, notes: integer }, online?: { project: string, link: string, sent?: string, changed?: boolean }, into?: string, account?: { name: string, email: string }, link?: string, until?: string, sent?: integer, of?: integer, why?: string }`
   - `state`: "look": nothing is on its way, this is what would go. "account": the user still has to show, through "link", whose account it goes to. "listed": the site has the list and waits for their yes. "sending": files go, or the list does. "stopped": see "why"; the next call without a ticket goes on. "done": it is there. "ended": nothing was made.
   - `revision`: The saved revision that goes. What was saved later does not.
   - `saved`: When it was saved, as text (ISO 8601); of a project that never was, when it was made.
@@ -295,6 +295,11 @@ X-Studio: 1
   - `models[].onlyHere`: Marked "Only here": it goes to the user's own account and to nobody else.
   - `models[].cannot`: Why it cannot go, in words.
   - `stays`: What of the project stays on this computer.
+  - `online`: In the state "look", and in "done" when something was saved since: where the project is online already. One that comes with the Studio is always there.
+  - `online.project`: Its id there: what receive_project takes as "project".
+  - `online.sent`: When it went there last from this computer (ISO 8601).
+  - `online.changed`: Whether what is saved here is another since.
+  - `into`: The id of the project online that it goes into; without it, it becomes a new one there.
   - `account`: Whose account it goes to; only once this computer knows that it is the user's.
   - `account.email`: Shortened by the site.
   - `link`: For the user to open: the page where they read what comes and say yes, or the project once it is there.

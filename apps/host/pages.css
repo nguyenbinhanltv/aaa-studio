@@ -15,6 +15,8 @@ article h3 { margin-top: 0; }
 p { margin: 0 0 12px; overflow-wrap: anywhere; }
 ul { margin: 0 0 16px; padding-left: 20px; }
 main > h2 { margin-top: 32px; }
+main > details { margin: 24px 0; }
+summary { font-weight: 600; cursor: pointer; }
 section { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
 section > form + form { margin-top: 24px; }
 section > form + p { margin-top: 16px; }
