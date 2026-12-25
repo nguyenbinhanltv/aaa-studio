@@ -18,15 +18,15 @@
 //            named ones, a wrong name, a private model, one the project does not list; a picture close to an arm
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
+import { temporary } from './lib/tmp.mjs'
 
 const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [many|hiyuki|others|agents]', true)
 const part = process.argv[3], does = (name) => !part || part === name
-process.env.STUDIO_NOTES_DIR = mkdtempSync(join(tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-')
 const say = (...a) => console.log('[studio-faults]', ...a)
 
 // clip, side, first and last frame, the worst. HIYUKI's clips as they were on 2026-12-25: a clip that is repaired since
