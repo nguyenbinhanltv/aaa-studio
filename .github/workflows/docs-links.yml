@@ -1,0 +1,28 @@
+# The pages of other sites that the docs link to (tests/docs-site.mjs outside): on Mondays, and by hand under Actions. It blocks
+# nothing: a red run says which page is gone, and where the link stands.
+name: Docs links
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  outside:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/package-lock.json
+            apps/docs/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps/docs ci --ignore-scripts --no-audit --no-fund
+      - run: node tests/docs-site.mjs outside

@@ -24,6 +24,9 @@ node tests/docs-site.mjs
 | Reference | Copied out of `docs/` by `apps/docs/sync.mjs` before every build. Never edit the copies: Git ignores them | English |
 | Every control | `docs/studio/guide.md`, cut at its `## ` headings | English |
 | Field tables | `<Fields of="project" />` reads `apps/docs/src/schemas/project.schema.json`; the Vietnamese words are in `apps/docs/src/schemas-vi.json` | English and Vietnamese |
+| Project API | `apps/docs/project-api.mjs` makes it from the types and comments of `packages/project-api`. `API` in `nav.mjs` says which file goes on which page | English |
+| Pictures of screens | `<Shot of="animation" alt="…" />` takes the front page's, in the page's language and theme: `apps/docs/src/shots.ts` | English and Vietnamese |
+| The picture of a shared link | `node apps/docs/share.mjs` writes `apps/docs/public/share-<en\|vi>.jpg` | English and Vietnamese |
 | `/docs/llms.txt`, `/docs/llms-small.txt`, `/docs/llms-full.txt`, and each page with `.md` behind its address | Made from the same pages, `apps/docs/src/markdown.ts` | as the page |
 
 `apps/docs/nav.mjs` is the side bar and the list of documents that are on the site. A document that is not named there stays off it, and a link to it goes to GitHub. The build stops when a heading of the guide has no page, a page has no description, or a schema and its Vietnamese words do not match.
@@ -36,7 +39,13 @@ node tests/docs-site.mjs
 - **Components:** `Steps`, `CardGrid` and `LinkCard` from `@astrojs/starlight/components`, `Fields` and `Shot` from `apps/docs/src/components`, and the boxes `:::note`, `:::tip`, `:::caution`. The Markdown for agents knows these and no others: the build stops at any other.
 - **Words of the Studio** are written as the screen has them, in bold: **Training room**, **Phòng tập**. The Vietnamese ones are in `apps/studio/lang/vi.json`.
 - **Facts come from the code.** Try a command before you write it down. Numbers that change (clips, files) belong to a script or stay out.
-- **No model files and no private characters.** Pictures show HIYUKI only.
+- **No model files and no private characters.** Pictures show HIYUKI only. When a screen has changed, take its picture again, then the shared ones; the front page gets it too:
+
+  ```bash
+  node projects/studio-demo/pipelines/landing/capture.mjs work/<build> vfx
+  node apps/docs/share.mjs
+  ```
+
 - Colours are greys. Emphasis is weight and space. The typeface is Geist and Geist Mono (SIL OFL 1.1, `LICENSES/geist.txt`), served from the site.
 
 ## How it is served
@@ -46,3 +55,14 @@ node tests/docs-site.mjs
 ## What the test looks at
 
 `node tests/docs-site.mjs` builds the site and serves it with the program of the server (`apps/host/server.ts`). `links` alone takes seconds: every link and anchor in both languages, the pairs of pages, the texts for agents. `page` uses Chrome: widths from 320 to 1920, light and dark, search in both languages, the keyboard, axe.
+
+`node tests/docs-site.mjs outside` asks the pages of other sites that ours link to. The network decides its answer, so no gate runs it: GitHub does on Mondays (`.github/workflows/docs-links.yml`), and a red run names the page that is gone.
+
+`node tests/docs-contracts.mjs` holds the JSON Schemas against the code that reads the same files.
+
+To see what a change does to the look, compare your build with the live site or with an older build. It lists the pages that differ and marks the parts in red, in `work/docs-look`:
+
+```bash
+npm run docs:build
+node tools/test/docs-look.mjs https://studio.example
+```

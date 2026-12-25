@@ -1,10 +1,13 @@
 // The docs at /docs (apps/docs, docs/development/docs-site.md): built, and served by the program that serves them on the
 // server (apps/host/server.ts). Headless and muted.
-//   node tests/docs-site.mjs [links|page] [<folder of a build>]   both parts, or one; without a folder it builds one
+//   node tests/docs-site.mjs [links|page|outside] [<folder of a build>]   links and page, or one part; without a folder it
+//           builds one
 //   links   no browser: every page, link, anchor and file; one address a page; the pairs of languages; the Markdown of
 //           each page, llms.txt, the schemas, robots and the sitemap; what a first visit weighs
 //   page    in Chrome: widths, light and dark and the choice kept, only greys, axe, search in both languages by keyboard,
 //           "Copy page", and the text without scripts
+//   outside asks every page of another site that ours link to. Only by name: the network decides it, so no gate runs it;
+//           GitHub does once a week (.github/workflows/docs-links.yml). A site that refuses programs is listed, not wrong
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
@@ -17,8 +20,9 @@ import { build } from 'esbuild'
 import { NAV } from '../apps/docs/nav.mjs'
 import { ask, clean, ports } from './lib/hosted.mjs'
 
-const parts = process.argv.slice(2), part = parts.find((a) => ['links', 'page'].includes(a)), made = parts.find((a) => a !== part)
-const does = (name) => !part || part === name
+const parts = process.argv.slice(2), part = parts.find((a) => ['links', 'page', 'outside'].includes(a)), made = parts.find((a) => a !== part)
+const does = (name) => (part ? part === name : name !== 'outside')
+const REPO = 'https://github.com/nguyenbinhanltv/aaa-studio'
 const SITE = 'https://studio.example'
 const tmp = temporary('aaa-docs-').path
 const landing = join(tmp, 'landing'), root = join(landing, 'docs')
@@ -40,15 +44,17 @@ const all = readdirSync(root, { recursive: true, encoding: 'utf8' }).map((f) => 
 const addresses = all.filter((f) => f === 'index.html' || f.endsWith('/index.html')).map((f) => ('/docs/' + f).replace(/\/index\.html$/, ''))
 const written = NAV.flatMap((g) => g.items)
 const text = (html) => html.replaceAll('&amp;', '&').replaceAll('&#39;', "'").replaceAll('&quot;', '"')
+const attribute = (tag, name) => { const found = new RegExp(`\\s${name}="([^"]*)"`).exec(tag); return found && text(found[1]) }
 const VIETNAMESE = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i
 
 if (does('links')) {
   const pages = new Map(await Promise.all(addresses.map(async (at) => [at, await ask(port, at)])))
   assert(pages.size > 100, `${pages.size} pages`)
-  const attribute = (tag, name) => { const found = new RegExp(`\\s${name}="([^"]*)"`).exec(tag); return found && text(found[1]) }
   const ids = new Map([...pages].map(([at, p]) => [at, new Set([...p.text.matchAll(/\sid="([^"]+)"/g)].map((m) => text(m[1])))]))
   const elsewhere = new Set(['/', '/vi', '/agents', '/vi/agents', '/studio']) // of the site, made by other builds
   const lost = new Map(), files = new Map()
+  // What is in the repository, or will be with the next commit; and the folders.
+  const kept = new Set((await promisify(execFile)('git', ['-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard'], { maxBuffer: 2 ** 26 })).stdout.split('\n').flatMap((f) => f.split('/').map((_, i, all) => all.slice(0, i + 1).join('/'))))
   const lose = (what, at) => lost.set(what, [...(lost.get(what) ?? []), at])
   const file = async (path) => files.get(path) ?? files.set(path, await ask(port, path)).get(path)
   for (const [at, page] of pages) {
@@ -62,6 +68,8 @@ if (does('links')) {
         // Nothing is loaded from another site; a link to one is a link.
         if (kind !== 'a') lose(`${kind} from another site: ${to}`, at)
         else if (url.protocol !== 'https:' && url.protocol !== 'mailto:' && !['localhost', '127.0.0.1'].includes(url.hostname)) lose('not https: ' + to, at)
+        const [, ours] = to.startsWith(REPO + '/') ? /\/(?:blob|tree|edit)\/main\/([^#?]+)/.exec(to) ?? [] : []
+        if (ours && !kept.has(decodeURIComponent(ours).replace(/\/$/, ''))) lose('no such file in the repository: ' + to, at)
         continue
       }
       if (url.pathname !== path && path !== '/') lose('a slash too many: ' + to, at)
@@ -100,6 +108,10 @@ if (does('links')) {
       assert.match(html, new RegExp(`<html[^>]*\\slang="${lang}"`), at)
       assert.deepEqual([at, tags.filter((t) => /rel="canonical"/.test(t)).map((t) => attribute(t, 'href'))], [at, [SITE + at]])
       assert.deepEqual([at, Object.fromEntries(tags.filter((t) => /hreflang=/.test(t)).map((t) => [attribute(t, 'hreflang'), attribute(t, 'href')]))], [at, { en: SITE + en, vi: SITE + vi, 'x-default': SITE + en }])
+      const about = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1])['@graph']
+      assert.deepEqual([at, about[0].url, about[0].inLanguage, about[1].itemListElement.at(-1).item], [at, SITE + at, lang, SITE + at])
+      const picture = /<meta property="og:image" content="([^"]+)"/.exec(html)[1]
+      assert.deepEqual([picture, (await file(picture.slice(SITE.length))).status], [`${SITE}/docs/share-${lang}.jpg`, 200])
       const [, title] = /<title>([^<]+)/.exec(html)
       assert(!titles.has(lang + title), `${at} has the title of ${titles.get(lang + title)}`)
       titles.set(lang + title, at)
@@ -151,6 +163,38 @@ if (does('links')) {
   console.log(`links ok: ${pages.size} pages, ${written.length} in both languages; ${listed.length} in llms.txt, llms-small.txt ${kb(small.bytes.length)} KB, llms-full.txt ${kb(full.bytes.length)} KB; a page is ${kb(packed.html)} KB, its styles ${kb(packed.css)}, its scripts ${kb(packed.js)}, packed`)
 }
 
+if (does('outside')) {
+  const from = new Map()
+  for (const at of addresses.filter((a) => !a.startsWith('/docs/vi/reference/')))
+    for (const [tag] of (await ask(port, at)).text.matchAll(/<a\b[^>]*>/g)) {
+      const to = attribute(tag, 'href')
+      if (!to?.startsWith('https://') || new URL(to).hostname.endsWith('.example') || new RegExp(`^${REPO}/(blob|tree|edit)/`).test(to)) continue
+      const url = to.replace(/#.*/, '')
+      from.set(url, [...(from.get(url) ?? []), at])
+    }
+  // One site at a time gets one question at a time.
+  const sites = Map.groupBy(from.keys(), (url) => new URL(url).host)
+  const gone = [], unsure = []
+  const answer = async (url) => {
+    for (let n = 1; ; n++) {
+      const said = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20_000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; docs-link-check)', accept: 'text/html,*/*' } })
+        .then(async (r) => (await r.body?.cancel(), r.status), (e) => e.cause?.code ?? e.name)
+      if ((typeof said === 'number' && said < 500 && said !== 429) || n === 3) return said
+      await new Promise((ok) => setTimeout(ok, 3000 * n))
+    }
+  }
+  await Promise.all([...sites.values()].map(async (urls) => {
+    for (const url of urls) {
+      const said = await answer(url)
+      if (said >= 200 && said < 400) continue
+      ;(said === 404 || said === 410 || said === 'ENOTFOUND' ? gone : unsure).push(`${said}  ${url}   on ${[...new Set(from.get(url))].slice(0, 3).join(', ')}`)
+    }
+  }))
+  if (unsure.length) console.log(`no clear answer from ${unsure.length}; look at them by hand:\n  ${unsure.sort().join('\n  ')}`)
+  assert.deepEqual(gone.sort(), [], 'pages of other sites that are gone')
+  console.log(`outside ok: ${from.size} pages of ${sites.size} other sites`)
+}
+
 if (does('page')) {
   const { chromium } = await import('playwright-core')
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
@@ -166,7 +210,7 @@ if (does('page')) {
     return page
   }
   const shut = (page) => page.context().close()
-  const SAMPLE = ['/docs', '/docs/vi/start/quickstart', '/docs/modules/character-workshop', '/docs/vi/start/glossary', '/docs/contracts/release-bundle', '/docs/vi/contracts/project', '/docs/reference/studio/shortcuts', '/docs/reference/http-api', '/docs/404-nothing']
+  const SAMPLE = ['/docs', '/docs/vi/start/quickstart', '/docs/modules/character-workshop', '/docs/vi/start/glossary', '/docs/contracts/release-bundle', '/docs/reference/project-api/practice', '/docs/vi/contracts/project', '/docs/reference/studio/shortcuts', '/docs/reference/http-api', '/docs/404-nothing']
   try {
     // Widths: nothing wider than the window; one column, then two from 800, then three from 1152.
     await Promise.all(SAMPLE.map(async (path) => {
@@ -230,7 +274,7 @@ if (does('page')) {
 
     // Search: by keyboard alone, loaded only when asked for, and it finds what people type, with and without accents.
     const QUERIES = {
-      '/docs': [['quickstart', '/start/quickstart'], ['fireball', ''], ['project.json', '/contracts/project'], ['capabilities', '/contracts/project'], ['undo', '/modules/notes-and-versions'], ['ctrl+k', '/reference/studio'], ['mcp', '/reference/mcp-tools'], ['hit-stop', '/modules/training-room'], ['backup', '/modules/notes-and-versions'], ['sandbox', '/modules/training-room'], ['blender', '/pipeline/blender-setup'], ['elevenlabs', '/pipeline/audio-elevenlabs'], ['foley', '/pipeline/audio-foley'], ['foot sliding', '/modules/animation'], ['meshopt', '/pipeline/optimize'], ['license', '/contracts/sources']],
+      '/docs': [['quickstart', '/start/quickstart'], ['fireball', ''], ['project.json', '/contracts/project'], ['capabilities', '/contracts/project'], ['undo', '/modules/notes-and-versions'], ['ctrl+k', '/reference/studio'], ['mcp', '/reference/mcp-tools'], ['hit-stop', '/modules/training-room'], ['backup', '/modules/notes-and-versions'], ['sandbox', '/modules/training-room'], ['blender', '/pipeline/blender-setup'], ['elevenlabs', '/pipeline/audio-elevenlabs'], ['foley', '/pipeline/audio-foley'], ['foot sliding', '/modules/animation'], ['meshopt', '/pipeline/optimize'], ['license', '/contracts/sources'], ['PracticeFighter', '/reference/project-api/practice'], ['StageSource', '/reference/project-api/effects']],
       '/docs/vi': [['bat dau nhanh', '/vi/start/quickstart'], ['dự án đầu tiên', '/vi/start/first-project'], ['du an dau tien', '/vi/start/first-project'], ['ket noi agent', '/vi/start/connect-agent'], ['quy trinh tai nguyen', '/vi/pipeline/overview'], ['đường dẫn', '/vi/'], ['duong dan', '/vi/'], ['nang luc', '/vi/contracts/project'], ['phong tap', '/vi/modules/training-room'], ['khung trúng đòn', '/vi/'], ['khung trung don', '/vi/'], ['giong noi', '/vi/pipeline/audio-voice'], ['hoan tac', '/vi/modules/notes-and-versions'], ['truot chan', '/vi/modules/animation'], ['giam dung luong', '/vi/pipeline/optimize'], ['đối thủ', '/vi/modules/training-room'], ['Đặt hiệu ứng', '/vi/']],
     }
     for (const [path, queries] of Object.entries(QUERIES)) {

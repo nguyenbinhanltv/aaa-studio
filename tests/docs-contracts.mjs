@@ -127,7 +127,7 @@ await agree('project', manifest('studio-demo'), json(join(demo, 'project.json'))
   ['a blank name', (m) => (m.name = '  ')],
   ['a name of 81 characters', (m) => (m.name = 'x'.repeat(81))],
   ['an unknown field', (m) => (m.capabilites = [])],
-  ['$schema', (m) => (m.$schema = 'project.schema.json')],
+  ['$schema that is no text', (m) => (m.$schema = { path: 'project.schema.json' })],
   ['another module', (m) => (m.integration = 'studio/main.ts')],
   ['an entry elsewhere', (m) => (m.entry = '/studio-demo/index.html')],
   ['index.html as front', (m) => (m.front = 'index.html')],
