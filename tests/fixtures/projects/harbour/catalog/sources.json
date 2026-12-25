@@ -1,0 +1,29 @@
+{
+  "public": [
+    "public/assets/harbour/harbourmaster.glb",
+    "public/assets/harbour/keeper.glb"
+  ],
+  "optional": [
+    "public/assets/harbour/harbourmaster.glb"
+  ],
+  "pages": [
+    "/",
+    "/?item=crane"
+  ],
+  "urls": [
+    "/assets/harbour/harbourmaster.glb",
+    "/assets/harbour/keeper.glb"
+  ],
+  "rights": {
+    "public/assets/harbour/harbourmaster.glb": {
+      "origin": "Made in code by packages/avatar/sample-vrm.mjs; kept out of Git so that the tests have a model that is missing",
+      "license": "project-made",
+      "pipeline": "projects/harbour/pipelines/keeper.mjs"
+    },
+    "public/assets/harbour/keeper.glb": {
+      "origin": "Made in code by packages/avatar/sample-vrm.mjs",
+      "license": "project-made",
+      "pipeline": "projects/harbour/pipelines/keeper.mjs"
+    }
+  }
+}
