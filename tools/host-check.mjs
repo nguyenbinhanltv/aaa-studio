@@ -18,6 +18,11 @@ const check = (ok, what) => {
 }
 const ask = (path, options) => fetch(site + path, { redirect: 'manual', signal: AbortSignal.timeout(20000), ...options })
 
+// While the domain's "JavaScript detections" are on, Cloudflare writes a script of its own into every page, with other words
+// in each answer. Only that script is left out where two answers are compared, and the end says that it is there.
+const CLOUDFLARE = /<script\b[^>]*>(?:(?!<\/script>)[\s\S])*?\/cdn-cgi\/challenge-platform\/scripts\/jsd\/(?:(?!<\/script>)[\s\S])*<\/script>/g
+const ours = (text) => text.replace(CLOUDFLARE, '')
+
 const [page, vi] = await Promise.all([['/', 'en'], ['/vi', 'vi']].map(async ([path, lang]) => {
   const front = await ask(path)
   const text = await front.text()
@@ -26,7 +31,7 @@ const [page, vi] = await Promise.all([['/', 'en'], ['/vi', 'vi']].map(async ([pa
   return text
 }))
 // Words another site adds to a link must not lead to the login.
-for (const path of ['/?fbclid=x', '/?utm_source=x']) check((await (await ask(path)).text()) === page, `${path} is not the front page`)
+for (const path of ['/?fbclid=x', '/?utm_source=x']) check(ours(await (await ask(path)).text()) === ours(page), `${path} is not the front page`)
 const [robots, map] = await Promise.all(['/robots.txt', '/sitemap.xml'].map(async (path) => (await ask(path)).text()))
 check(robots.includes(`Sitemap: ${site}/sitemap.xml`), 'robots.txt does not name the sitemap')
 check(map.includes(`<loc>${site}/</loc>`) && map.includes(`<loc>${site}/vi</loc>`), 'the sitemap does not name both pages')
@@ -128,5 +133,6 @@ for (const [kind, paths] of kinds) {
   const list = [...paths].filter(Boolean)
   console.error('  ' + (list.length > 4 ? `${list.length} addresses (${list.slice(0, 3).join(', ')}, …)` : list.join(', ')) + (list.length ? ': ' : '') + kind)
 }
+if (ours(page) !== page) console.log('  Cloudflare adds its bot script to the pages (Security > Settings > Bot traffic, "JS detections"): no fault of the site')
 console.log(`${site}: front page and ${files.length} files open; ${api.length + pages.length} private addresses asked twice, with and without forged headers; ${wrong.length} wrong`)
 process.exit(wrong.length ? 1 : 0)

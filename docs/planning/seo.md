@@ -70,8 +70,8 @@ S1 to S3 are one build and one deployment each, in this order. S4 can run beside
 
 ## Only the user can do
 
-1. **Cloudflare:** Security → Settings, filter Bot traffic, "AI Crawler and Agent access policies": set **Agent** to "Allow (do not block)", leave **Training** as it is ([where](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)). It counts for the whole domain, so for `alandev.io.vn` and its other sites too.
-2. **Google Search Console and Bing Webmaster Tools:** sign in, confirm the domain, send the sitemap.
+1. **Cloudflare** · done 2026-12-25, `robots.txt` lets the three assistants in: Security → Settings, filter Bot traffic, "AI Crawler and Agent access policies": set **Agent** to "Allow (do not block)", leave **Training** as it is ([where](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)). It counts for the whole domain, so for `alandev.io.vn` and its other sites too.
+2. **Google Search Console and Bing Webmaster Tools:** sign in, confirm the domain, send the sitemaps, `/sitemap.xml` and `/docs/sitemap-index.xml`. The one of the docs went to Google on 2026-12-25.
 3. **A licence for the code,** if others may use it. Without one, S2 answers "may I use it" with no.
 4. **Posting about it** where makers of browser games meet (the three.js forum has several such posts). Drafts can be written here; the user posts them.
 
