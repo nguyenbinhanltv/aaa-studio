@@ -18,7 +18,7 @@ const MAX = 600
 const SHELL = 'apps/studio/studio.ts'
 const DIR = 'apps/studio/mount/'
 /** What a part may take from another by import: a function without state (the part, then the names). */
-const SHARED = { 'apps/studio/mount/router.ts': ['onWorkspace'], 'apps/studio/mount/undo.ts': ['elsewhere', 'undoCommands'] }
+const SHARED = { 'apps/studio/mount/lab.ts': ['heldBar'], 'apps/studio/mount/router.ts': ['onWorkspace'], 'apps/studio/mount/undo.ts': ['elsewhere', 'undoCommands'] }
 /** Loaded when first used (their own chunks, tools/studio/load-budget.mjs). */
 const LAZY = ['apps/studio/arenas/practice.ts', 'apps/studio/sfx/panel.ts', 'apps/studio/vfx/dossier.ts', 'apps/studio/vfx/library.ts', 'apps/studio/project/panel.ts', 'apps/studio/ui/kit.ts']
 
