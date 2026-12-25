@@ -32,7 +32,7 @@ Two tools do it: `send_project` of `aaa-studio` (this computer) and `receive_pro
 | `listed` | It waits for the user's yes. After a yes it can come back to this: something was changed online meanwhile, and the user has to look once more. Give them the link again |
 | `sending` | Files go, while your program is open and the computer is awake; else it goes on with the next use of the Studio |
 | `stopped` | `why` says what is in the way. When it is settled, call again without a ticket |
-| `done` | It is online. With `online`: something was saved here since, and is not there |
+| `done` | It is online. With `online`: what was saved here since is not; go on at 2 |
 | `ended` | `why` says how. Ask before you begin again |
 
 ## Sending again

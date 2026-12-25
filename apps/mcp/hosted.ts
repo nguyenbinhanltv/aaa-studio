@@ -85,7 +85,7 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
     where: `online, at ${origin}, in the user's account; not the one on their computer`,
     shown: async () => 'A hosted Studio shows you no window. When the user says "here", ask which item, clip and frame they mean, or for the link of the place.',
     account: true,
-    lookOnly: `These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it ${CLOSED[remote.closed ?? 'project'](origin)}.`,
+    lookOnly: `These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it ${CLOSED[remote.closed ?? 'project'](origin)}.${remote.closed ? '' : ' A new project can come from their computer without that: receive_project with a name.'}`,
     tools: remote.closed ? [...TOOLS, GIVE] : [...TOOLS, ...CHANGING.filter((t) => !NOT_HERE.includes(t.name) && (remote.all || t.name !== 'make_project')), ADD, RECEIVE, GIVE],
     instructions: remote.closed ? LOOKS : EDITS,
     count: () => said(count),

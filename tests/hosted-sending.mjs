@@ -298,6 +298,7 @@ try {
     await notes.change((all) => void Object.assign(all[0], { status: 'done', updated: '2026-12-24T09:00:00.000Z', reply: 'Đã hạ tay', history: [...all[0].history, { at: '2026-12-24T09:00:00.000Z', status: 'done', text: 'Đã hạ tay', by: 'Claude Code' }] }))
     const looked = await send({ project })
     assert.deepEqual([looked.state, looked.online?.changed], ['done', true], 'a changed character is not seen')
+    assert.match(looked.next, /^This call sent nothing\..* is not online/, 'an agent could say that the change is there')
     const d6 = await receive({ project: there }), from = files().length
     assert.equal((await send({ project, ticket: d6.ticket, notes: true })).state, 'listed')
     const text = await until('the page does not say what changes', async () => { const { text } = await an.visit(pageOf(d6)); return /Những gì sẽ đổi ở đây/.test(text) && text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') })
