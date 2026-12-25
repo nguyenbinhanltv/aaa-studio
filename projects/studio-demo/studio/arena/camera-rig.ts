@@ -4,6 +4,7 @@
 // host reach them through this one object, so none of them holds a copy.
 import * as T from "three";
 import { Spring, Recoil } from "../../../../packages/animation/motion";
+import { drawnSize } from "../../../../packages/core/view-size";
 import { FLOOR, type FightState } from "../../runtime/combat/fightstate";
 
 /** The live third-person view: where the camera is, what it looks at, its lens. */
@@ -95,6 +96,9 @@ export function fightView(rig: ReturnType<typeof cameraRig>, c: {
   const tall = () => camera.aspect < 1;
   // dt is real time (the rig's springs).
   return function view(dt: number) {
+    // The shape of the picture this frame is drawn in: the renderer tells the camera only as it draws, a frame too late for the lens.
+    const { width, height } = drawnSize();
+    camera.aspect = width / height;
     Mv.follow -= dt;
     rig.clock += dt;
     if (S.locked || Mv.follow > 0) {
