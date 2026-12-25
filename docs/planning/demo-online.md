@@ -1,6 +1,6 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD1 is written and in its pull request. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD0 and SD1 are done, SD2 and SD3 are being written, SD4 is written and waits for its keys. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` exist today; paths in *italics* are made by this plan.
 
@@ -97,7 +97,7 @@ The steps change first, to ones that are true with and without the demo. The sen
 
 Pictures of the docs site stay as they are: they show Studio Demo, and the text beside them says so.
 
-`docs.mjs` and `layout.mjs` join the checks of a pull request on GitHub. Today they run only on the user's computer.
+`layout.mjs` joins the checks of a pull request on GitHub with SD4. `docs.mjs` follows in SD5: on GitHub it misses `HIYUKI.glb`, which is outside Git and which the demo's pages name (17 faults in a clean clone).
 
 **Done when** both are green without the demo, and the Quickstart is followed word for word on a fresh clone in both languages.
 
@@ -110,6 +110,8 @@ Pictures of the docs site stay as they are: they show Studio Demo, and the text 
 - **The manifest** goes to a branch `deploy` of the private repository. Argo CD follows that one. Its commit names both revisions, so a version can be built again and gone back to.
 - **The cluster** gets two things that only read: a pull secret for the image, and a deploy key for the private repository. A script puts them there, as `k8s/secrets.sh` does with the others.
 - **Cost:** none today. Private images on GHCR [are free at present](https://docs.github.com/en/billing/concepts/product-billing/github-packages), and a release takes some ten of the about 2,000 minutes a month that [a free account has for private repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Without a card on file GitHub stops and does not bill.
+
+The order that keeps the old way open until the new one is proven: the private repository's `main` gets the source and the workflow; a first run makes only the image (`deploy` off, from the branch of this round); the two keys go to the cluster and a pod fetches the image once; then this repository's part is merged, and the first release brings it to the site.
 
 The site is deployed once this way **while the demo is still in both places**, and the two builds are compared. That proves the road before the old one is closed.
 
