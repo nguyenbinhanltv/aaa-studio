@@ -1,0 +1,91 @@
+---
+title: Voice lines
+description: Make a spoken line with VOICEVOX or AivisSpeech on your own computer, credit the voice, and time it to a move.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+The lines of the sample's character are synthetic Japanese voices. They are made on your computer by one of two programs and kept as small WAV files. The Studio plays the files: it runs no voice engine and calls no service.
+
+| | VOICEVOX | AivisSpeech |
+|---|---|---|
+| Listens at | `127.0.0.1:50021` | `127.0.0.1:10101` |
+| In the repository | `pipelines/voice/voicevox`, the recipe of the sample's lines | `pipelines/voice/aivis`, three tools that take any line |
+| Use it to | See how pitch, pace and pauses are set for a whole set | Audition a line for a clip of your own |
+
+Both speak Japanese. Keep the program open while you work.
+
+## Credit first
+
+Each voice has an author and terms of its own. Read them before you choose, not after the mix is done.
+
+- **VOICEVOX** asks for a credit wherever you use a voice, and each voice library has its own terms on top. Start at the [terms of VOICEVOX](https://voicevox.hiroshiba.jp/term/), then read those of the voice. The sample writes **VOICEVOX:九州そら**: the program, then the voice.
+- **AivisSpeech** voices are models by different people. `list_voices` gives the licence of each one that is installed.
+
+Put the credit where players and viewers see it, also in a video that has the voice in it. Keep a copy of the terms with the date in your sources.
+
+## Make a line with AivisSpeech
+
+You need Python 3.12, uv and the AivisSpeech app. The tools play nothing on the speakers and never write over an older take.
+
+<Steps>
+
+1. Install the bridge, from the root of the repository.
+
+   ```bash
+   uv venv work/voice/.venv --python 3.12
+   uv pip install --python work/voice/.venv/bin/python -r pipelines/voice/aivis/requirements.lock
+   ```
+
+   On Windows the program is `work/voice/.venv/Scripts/python.exe`.
+
+2. Check it with the app open. This lists the voices and writes nothing.
+
+   ```bash
+   work/voice/.venv/bin/python pipelines/voice/aivis/audition.py
+   ```
+
+3. Add `pipelines/voice/aivis/server.py` to your agent as an MCP server over stdio, started with that same Python. The [README](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/pipelines/voice/aivis/README.md) has the entry for Codex.
+
+4. Ask the agent for a take: the character, the clip, a name for the line, the Japanese text, the style, and the first and last frame it may fill.
+
+</Steps>
+
+`render_take` writes a WAV and a JSON with the same name to `work/voice/<character>/<clip>/<line>/`. Keep the two together: the JSON holds the text, the voice and its licence, and the measurements.
+
+| Setting | Range | Normal |
+|---|---|---|
+| `speed` | 0.65 to 1.6 | 1 |
+| `expression` | 0 to 2 | 1 |
+| `pitch` | −0.12 to 0.12 | 0 |
+| Text | Up to 160 characters | |
+
+## Time the line to the move
+
+The room a line has is `(last frame + 1 − first frame) ÷ frame rate`. Frames 128 to 154 at 30 fps are 27 frames, so 0.9 seconds.
+
+- The tools count in frames of 30 fps. For a clip at 60 fps halve the frame numbers.
+- The JSON says `overrun: true` when the line is longer than its room. Shorten the text, or raise `speed` a little.
+- The file begins with a moment of near silence. `first_sample` is where the voice begins. Start the file there, or the line comes late by that much.
+- In slow motion the sample keeps the line at its natural pitch. It then ends before the picture does.
+
+## Format
+
+| | |
+|---|---|
+| File | WAV, mono, 16 bit |
+| Sample rate | As the engine gives it: 24 kHz for VOICEVOX, 44.1 kHz for the archived AivisSpeech take |
+| Place | `projects/studio-demo/content/characters/<folder>/<name>.wav` |
+| Row | `line(…)` in `projects/studio-demo/content/audio/registry.ts`, the kind `recorded` |
+
+The rest is as for any sound: [register it](/docs/pipeline/audio-foley#register-the-sound), then run the two tests there. A WAV under `content/characters` without a row fails the first. The line stands in the **SFX library** with its own **Level**, and follows **Voice** in the **Volume panel**.
+
+## When it goes wrong
+
+| You see or hear | Do |
+|---|---|
+| `AivisSpeech unavailable` | Open the app, wait until its voices are loaded, try again |
+| `Unknown style ID, call list_voices` | Ids belong to the voices installed on this computer. List them again |
+| `Silent or incomplete WAV` | Look at the text: it may hold nothing to say, such as punctuation only |
+| Clicks or distortion | A raw take can clip. Lower it before you mix, and measure the mix |
+| The line starts late | The start skips `first_sample`, see above |

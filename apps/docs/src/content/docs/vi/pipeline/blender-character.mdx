@@ -1,0 +1,113 @@
+---
+title: Nhân vật từ Blender
+description: Dựng một nhân vật bằng script và công thức, làm các mức LOD, hoặc đưa vào nhân vật bạn tự dựng.
+---
+import { Steps } from '@astrojs/starlight/components'
+
+Có hai đường để có một nhân vật đủ xương, lò xo và biểu cảm. Script dựng nhân vật từ tám ảnh và một tệp số liệu, gọi là công thức (recipe). Kết quả là một VRM trong [Xưởng nhân vật](/docs/vi/modules/character-workshop). Hoặc bạn tự dựng model rồi đưa tệp vào xưởng, hay thả thẳng vào **Tài nguyên**.
+
+Hãy cài [Blender và Python](/docs/vi/pipeline/blender-setup) trước. Không bước nào trong trang này gọi dịch vụ trả tiền.
+
+## Chạy thử ví dụ
+
+Kho mã có sẵn một công thức dựng được trọn vẹn. Hãy chạy nó một lần trước khi viết công thức của bạn.
+
+```bash
+mkdir -p work/try-character
+node pipelines/avatar/scripted/run.mjs example work/try-character
+node pipelines/avatar/scripted/run.mjs base work/try-character
+node pipelines/avatar/scripted/run.mjs head work/try-character
+node pipelines/avatar/scripted/run.mjs body work/try-character
+node pipelines/avatar/scripted/run.mjs look work/try-character body
+```
+
+Kết quả là `head.blend` và `body.blend`. `look/body/sheet.png` đặt ảnh, model và chỗ khác nhau cạnh nhau: đỏ là phần chỉ có trong ảnh, xanh lam là phần chỉ có trên model. Ví dụ chỉ có đường viền chứ không có ảnh vẽ, nên quần áo ra màu trơn.
+
+Mỗi bước in ra `ok <bước>`, hoặc `FAILED <bước>` kèm đoạn cuối của log rồi dừng tại đó. Dòng bắt đầu bằng `WARNING` chỉ ra một lỗi trong công thức mà bước sau sẽ vấp phải. Log đầy đủ nằm trong `log/`.
+
+## Dựng nhân vật của bạn
+
+<Steps>
+
+1. Đặt ảnh vào `pictures/` trong một thư mục mới: `head-front.png`, `head-left.png`, `head-right.png`, `head-back.png`, và bốn ảnh tương tự cho `body-`. Trái là bên trái của chính nhân vật. Thân đứng ở T-pose.
+
+2. Viết `recipe.json`. Bắt đầu từ một bản sao của `pipelines/avatar/scripted/example.json`. `measure <thư mục> head` và `measure <thư mục> body` cho bạn số đo của ảnh theo milimét.
+
+3. Chạy `base` một lần, rồi `head` và `look <thư mục> head`. Sửa lỗi lớn nhất, sau đó chạy lại.
+
+4. Khi đầu đã đúng, làm như vậy với `body`.
+
+5. Chạy `export`. Bước này ghi ra hai tệp FBX không xương, một texture cho mỗi nhóm trong bốn nhóm (tóc, đầu, thân trên, thân dưới), các khớp và `parts.json`.
+
+</Steps>
+
+| Phần của công thức | Chứa gì |
+|---|---|
+| `pictures` | Tỉ lệ và một độ cao đã biết, để ảnh khớp với camera của nó |
+| `face`, `hair`, `colour` | Các điểm trên mặt, lọn tóc và bím tóc, màu vẽ. Đơn vị milimét |
+| `body` | Quần áo, giày, da và các phần rời như thắt lưng. Đơn vị mét và độ |
+| `sway` | Phần buông và đung đưa: bao nhiêu chuỗi, bao nhiêu khớp, gắn vào xương nào |
+
+Từng trường của công thức được giải thích ở [phần đầu](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/.agents/skills/agent-built-character/references/recipe.md) và [phần thân](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/.agents/skills/agent-built-character/references/recipe-body.md) (tiếng Anh).
+
+Có thể đi tiếp khi không còn dòng `WARNING` nào, đường viền khớp ít nhất 0,90 nhìn từ trước, hai bên và sau, đầu có tối đa 60.000 tam giác và thân tối đa 35.000.
+
+:::caution
+Đầu và bàn tay lấy từ một thân gốc có [điều khoản riêng](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/charakuru.md). Điều khoản đó áp dụng cho mọi nhân vật dựng theo cách này.
+:::
+
+## Xương, lò xo, biểu cảm
+
+Các bước này làm việc trên một nhân vật trong xưởng. Thư mục của nhân vật là `<kho>/projects/<dự án>/avatars/<nhân vật>/`; kho nằm ở `AAAStudio/local` trong thư mục cá nhân của bạn, trừ khi `AAA_HOME` chỉ chỗ khác. Thường thì agent chạy chúng khi bạn yêu cầu bước đó trong xưởng.
+
+| Bước | Tạo ra gì |
+|---|---|
+| `models <nhân vật> <thư mục>` | Hai mesh trong xưởng |
+| `materials <nhân vật> <thư mục>` | Các phần có tên, các nhóm texture, đầu ghép vào thân |
+| `rig <nhân vật> <thư mục>` | Bộ xương, trọng số skin, các chuỗi đung đưa có lò xo và vật cản, một VRM để xem thử |
+| `stances <nhân vật> <thư mục>` | Bốn tư thế trên một tấm ảnh, `look/stances.png`: tìm chỗ vải rách và chỗ da lòi ra |
+| `face <nhân vật> <thư mục>` | 26 biểu cảm và hướng nhìn, một VRM xem thử mới |
+
+VRM xem thử là tệp bạn thấy ở bước **Chạy thử**. Nó chưa phải một phiên bản: bấm **Hoàn tất** mới thành phiên bản. Các biểu cảm dựa vào đúng những đỉnh của đầu gốc, nên đừng thêm hay bớt đỉnh nào trên `Head`.
+
+## Các mức LOD
+
+Nhân vật đã xong có thêm hai bản nhẹ hơn để dùng khi ở xa.
+
+```bash
+node pipelines/avatar/lod.mjs <thư mục nhân vật>
+```
+
+| Tệp | Tam giác | Giữ lại gì |
+|---|---|---|
+| `lod0.glb` | Tối đa 100.000 | Tất cả, được nén mà không đổi giá trị nào |
+| `lod1.glb` | 25.000–45.000 | Mọi xương, lò xo và biểu cảm; texture tối đa 2048 px |
+| `lod2.glb` | 10.000–20.000 | Mọi xương, một phần ba số chuỗi lò xo, chớp mắt và khẩu hình; texture tối đa 1024 px |
+
+Các tệp nằm trong `work/lod/` của thư mục nhân vật, kèm một `report.json`. Sân khấu đổi sang bản thứ hai từ 6 m và bản thứ ba từ 15 m, còn thẻ **LOD** liệt kê các mức. Với VRM không nằm trong xưởng, dùng `lod.mjs <file.vrm> --out <thư mục>`. Lệnh chỉ đọc VRM 1.0.
+
+## Đưa vào nhân vật của bạn
+
+| Bạn có | Cách làm | Giới hạn |
+|---|---|---|
+| Một GLB hoặc VRM hoàn chỉnh | Thả vào **Tài nguyên** rồi lưu | Một tệp chứa đủ mọi thứ, 90 MB; không Draco, không KTX2 |
+| Hai mesh không xương | Trong xưởng, ở bước **Ảnh**, đặt **Nguồn mesh** là **Tệp FBX của tôi**: một FBX cho đầu kèm tóc, một FBX cho thân kèm quần áo | FBX nhị phân, mỗi tệp 256 MB |
+| Một nhân vật đã rig trong Blender | Xuất GLB với **+Y Up**, hoặc xuất VRM bằng add-on VRM, rồi thả vào **Tài nguyên** | Như dòng đầu |
+
+Trước khi xuất, kiểm lại: đơn vị mét, đế giày ở 0, đã áp dụng transform, mỗi đỉnh tối đa bốn xương, không tên nào kết thúc bằng `.001`. Constraint, driver và shader node không đi theo tệp. Hãy bake chúng.
+
+## Khi có lỗi
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| "No such folder" | Tạo thư mục dựng trước; script không tạo giúp |
+| "Missing: …/base/base-head.blend" | Chạy `base` |
+| Đường viền chỉ thấp ở một góc nhìn | Kiểm tỉ lệ và độ cao đã biết trong `pictures` trước, rồi mới tới hình khối |
+| "This file is packed already: start from the VRM." | Đưa cho `lod.mjs` tệp VRM, không phải GLB do nó làm ra |
+| Một dòng trong bảng LOD có dấu ✗ | Lệnh báo lỗi khi kết thúc. Nếu dòng hỏng là đường viền, tăng `--lod1` hoặc `--lod2` |
+
+## Tiếp theo
+
+- [Làm chuyển động cho nhân vật](/docs/vi/pipeline/blender-animation)
+- [Kiểm nhân vật cho gói dự án](/docs/vi/pipeline/verify)
+- Mọi nút của xưởng: [tra cứu](/docs/reference/studio/character-workshop) (tiếng Anh)

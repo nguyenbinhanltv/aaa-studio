@@ -1,0 +1,91 @@
+---
+title: Lời thoại
+description: Tạo một câu thoại bằng VOICEVOX hoặc AivisSpeech ngay trên máy, ghi công giọng đọc, và canh câu vào đúng động tác.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+Lời thoại của nhân vật mẫu là giọng tiếng Nhật tổng hợp. Chúng được tạo ngay trên máy bằng một trong hai chương trình và lưu thành các tệp WAV nhỏ. Studio chỉ phát những tệp đó: nó không chạy chương trình giọng nói và không gọi dịch vụ nào.
+
+| | VOICEVOX | AivisSpeech |
+|---|---|---|
+| Địa chỉ | `127.0.0.1:50021` | `127.0.0.1:10101` |
+| Trong kho mã | `pipelines/voice/voicevox`, công thức của các câu thoại mẫu | `pipelines/voice/aivis`, ba công cụ nhận câu bất kỳ |
+| Dùng để | Xem cách đặt cao độ, nhịp và quãng nghỉ cho cả bộ | Thử một câu cho clip của bạn |
+
+Cả hai nói tiếng Nhật. Giữ chương trình mở trong lúc làm.
+
+## Ghi công trước đã
+
+Mỗi giọng có tác giả và điều khoản riêng. Hãy đọc trước khi chọn, đừng đợi tới lúc trộn xong.
+
+- **VOICEVOX** yêu cầu ghi công ở mọi nơi bạn dùng giọng, và mỗi thư viện giọng còn có điều khoản riêng. Bắt đầu từ [điều khoản của VOICEVOX](https://voicevox.hiroshiba.jp/term/), rồi đọc điều khoản của giọng. Dự án mẫu ghi **VOICEVOX:九州そら**: tên chương trình, rồi tên giọng.
+- **AivisSpeech** dùng model giọng của nhiều người khác nhau. `list_voices` cho biết giấy phép của từng model đã cài.
+
+Đặt dòng ghi công ở chỗ người chơi và người xem nhìn thấy, kể cả trong video có giọng đó. Lưu một bản điều khoản kèm ngày cùng với tài liệu nguồn.
+
+## Tạo câu bằng AivisSpeech
+
+Bạn cần Python 3.12, uv và ứng dụng AivisSpeech. Các công cụ không phát ra loa và không bao giờ ghi đè bản cũ.
+
+<Steps>
+
+1. Cài cầu nối, từ thư mục gốc của kho mã.
+
+   ```bash
+   uv venv work/voice/.venv --python 3.12
+   uv pip install --python work/voice/.venv/bin/python -r pipelines/voice/aivis/requirements.lock
+   ```
+
+   Trên Windows, chương trình nằm ở `work/voice/.venv/Scripts/python.exe`.
+
+2. Mở ứng dụng rồi kiểm. Lệnh này liệt kê các giọng và không ghi gì.
+
+   ```bash
+   work/voice/.venv/bin/python pipelines/voice/aivis/audition.py
+   ```
+
+3. Thêm `pipelines/voice/aivis/server.py` vào agent của bạn như một máy chủ MCP qua stdio, chạy bằng chính Python đó. [README](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/pipelines/voice/aivis/README.md) có sẵn mục cấu hình cho Codex.
+
+4. Nhờ agent tạo một bản: nhân vật, clip, tên câu, lời tiếng Nhật, phong cách đọc, frame đầu và frame cuối mà câu được phép chiếm.
+
+</Steps>
+
+`render_take` ghi một tệp WAV và một tệp JSON cùng tên vào `work/voice/<nhân vật>/<clip>/<câu>/`. Hãy giữ hai tệp đi cùng nhau: JSON chứa lời, giọng, giấy phép của giọng và các số đo.
+
+| Thiết lập | Khoảng | Bình thường |
+|---|---|---|
+| `speed` | 0.65 đến 1.6 | 1 |
+| `expression` | 0 đến 2 | 1 |
+| `pitch` | −0.12 đến 0.12 | 0 |
+| Lời | Tối đa 160 ký tự | |
+
+## Canh câu vào động tác
+
+Khoảng trống dành cho câu là `(frame cuối + 1 − frame đầu) ÷ tốc độ frame`. Từ frame 128 đến 154 ở 30 fps là 27 frame, tức 0,9 giây.
+
+- Công cụ đếm theo frame ở 30 fps. Với clip 60 fps, chia đôi số frame.
+- JSON ghi `overrun: true` khi câu dài hơn khoảng trống. Hãy rút ngắn lời, hoặc tăng `speed` một chút.
+- Đầu tệp có một đoạn gần như im lặng. `first_sample` là chỗ giọng bắt đầu. Hãy phát tệp từ đó, nếu không câu sẽ trễ đúng bằng đoạn ấy.
+- Khi xem chậm, dự án mẫu giữ nguyên cao độ của câu. Vì vậy câu kết thúc trước hình.
+
+## Định dạng
+
+| | |
+|---|---|
+| Tệp | WAV, mono, 16 bit |
+| Tần số lấy mẫu | Giữ như chương trình xuất ra: 24 kHz với VOICEVOX, 44,1 kHz với bản AivisSpeech được lưu |
+| Nơi đặt | `projects/studio-demo/content/characters/<thư mục>/<tên>.wav` |
+| Dòng trong sổ | `line(…)` trong `projects/studio-demo/content/audio/registry.ts`, loại `recorded` |
+
+Phần còn lại giống mọi âm khác: [ghi âm vào sổ](/docs/vi/pipeline/audio-foley#ghi-âm-vào-sổ), rồi chạy hai bài kiểm ở trang đó. WAV nằm trong `content/characters` mà không có dòng nào sẽ làm bài kiểm đầu báo lỗi. Câu thoại hiện trong **Thư viện SFX** với **Mức phát** riêng, và đi theo thanh **Lời thoại** của **Bảng âm lượng**.
+
+## Khi có trục trặc
+
+| Bạn thấy hoặc nghe | Cách xử lý |
+|---|---|
+| `AivisSpeech unavailable` | Mở ứng dụng, chờ các giọng tải xong rồi thử lại |
+| `Unknown style ID, call list_voices` | Mã phong cách thuộc về các giọng đã cài trên máy này. Liệt kê lại |
+| `Silent or incomplete WAV` | Xem lại lời: có thể không có gì để đọc, ví dụ chỉ có dấu câu |
+| Tiếng lách tách hoặc méo | Bản gốc có thể vượt đỉnh. Hạ mức trước khi trộn, và đo lại bản trộn |
+| Câu vào trễ | Chỗ bắt đầu chưa bỏ qua `first_sample`, xem ở trên |

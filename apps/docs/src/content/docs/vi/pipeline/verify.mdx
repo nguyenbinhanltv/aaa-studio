@@ -1,0 +1,127 @@
+---
+title: Kiểm tài nguyên
+description: Các lệnh kiểm tệp, nguồn, quyền, ngân sách và ảnh mẫu của gói dự án, và mỗi thông báo có nghĩa gì.
+---
+import { Steps } from '@astrojs/starlight/components'
+
+Mỗi tệp của gói dự án đi qua bốn bước kiểm trước khi phát hành. Hai bước đầu chỉ đọc tệp và xong trong vài giây. Hai bước sau cần một bản build và Chrome.
+
+| Bước kiểm | Trả lời câu hỏi | Lệnh |
+|---|---|---|
+| Danh mục | Mọi tệp đã được ghi, còn nguyên và được phép dùng chưa? | `node tools/studio/project-catalog.mjs --project <id>` |
+| Manifest | Model nào cũng nằm trong ngân sách chứ? | `node tools/studio/manifest.mjs --project <id>` |
+| Lượng tải | Trang có chỉ tải những gì nên tải không? | `node tools/studio/load-budget.mjs work/<build> --project <id>` |
+| Ảnh mẫu (golden) | Hiệu ứng nào cũng vẫn như cũ chứ? | `node tools/studio/golden.mjs work/<build> --project <id>` |
+
+Lệnh nào thấy lỗi thì kết thúc với mã thoát khác 0, nên script có thể dừng lại theo đó. Không có `--project` hay biến `AAA_PROJECT` thì các lệnh kiểm dự án mẫu, và có nói rõ như vậy.
+
+## Thêm một tệp
+
+<Steps>
+
+1. Chép tệp đã duyệt vào `public/assets/<thư mục>/`, hoặc vào `projects/<id>/content/` cạnh mã đọc nó.
+
+2. Với tệp trong `public/assets/`, thêm ba thứ vào `catalog/sources.json`: đường dẫn trong `public`, nguồn gốc và giấy phép trong `rights`, địa chỉ trong `urls`. [Mọi trường](/docs/vi/contracts/sources).
+
+3. Tệp từ 5 MB trở lên? Đừng commit. Thêm đường dẫn của nó vào `optional`, và ghi lại cách dựng lại nó.
+
+4. Ghi dung lượng và SHA-256 của mọi tệp vào `catalog/assets.json`.
+
+   ```bash
+   node tools/studio/project-catalog.mjs --project <id> --write
+   ```
+
+5. Đặt ngân sách cho model trong `catalog/budgets.json`. Đo trước, rồi chừa thêm khoảng 10%. [Mọi trường](/docs/vi/contracts/budgets).
+
+6. Chạy hai bước kiểm đầu.
+
+</Steps>
+
+Tệp trong `projects/<id>/content/` được tự tìm thấy: âm thanh, ảnh, model, chuyển động và video. Chúng vẫn cần bước 4.
+
+:::caution
+`--write` chấp nhận bất cứ thứ gì đang có trên đĩa. Chỉ chạy khi bạn thật sự muốn đổi tệp, đừng dùng nó để dập một thông báo lỗi.
+:::
+
+## Danh mục
+
+Khi mọi thứ ổn, lệnh in một dòng:
+
+```text
+studio-demo: 59 assets, 0 external files not installed, 14 public sources with rights and pinned URLs (0 with rights not recorded)
+```
+
+Nó dừng ở lỗi đầu tiên về tệp:
+
+| Thông báo | Nghĩa là | Cách xử lý |
+|---|---|---|
+| "Changed source …" | Tệp không còn là tệp đã ghi trong danh mục | Trả lại tệp cũ, hoặc chạy `--write` nếu bạn cố ý đổi |
+| "Missing …" | Có trong danh mục, không có trên đĩa, cũng không phải `optional` | Khôi phục tệp, hoặc ghi nó là `optional` |
+| "Unassigned …" | Có trên đĩa, không có trong danh mục | Chạy `--write`, hoặc xóa tệp |
+| "Unowned file …" | Có trong danh mục nhưng không còn là nguồn của gói | Thêm lại vào `public`, hoặc chạy `--write` |
+| "Duplicate asset key" | Hai đường dẫn ra cùng một id, như `a-b.glb` và `a_b.glb` | Đổi tên một tệp |
+| "Install external file before indexing …" | `--write` cần đủ mọi tệp, kể cả tệp `optional` | Cài tệp đó trước |
+
+Sau đó nó liệt kê một lượt mọi lỗi về quyền và địa chỉ:
+
+| Thông báo | Cách xử lý |
+|---|---|
+| "rights: … has no entry", "… has no origin" | Ghi tệp từ đâu ra |
+| "… license … is not one of …" | Dùng `project-made`, `third-party`, `user-private` hoặc `unrecorded` |
+| "… needs a record of its terms" | Lưu điều khoản thành một tệp trong kho mã rồi ghi tên tệp vào `record` |
+| "urls: … is served but not pinned" | Thêm địa chỉ vào `urls` |
+| "urls: … the old URL would break" | Một tệp đã đổi tên hoặc bị xóa. Nếu đúng ý bạn thì bỏ địa chỉ của nó khỏi `urls` |
+| "urls: … asks for …, which no pinned URL serves" | Mã gọi một tệp không có. Tìm lỗi gõ sai |
+
+`unrecorded` vẫn qua được và có được đếm. Đó là câu trả lời trung thực khi bạn chưa biết. Hãy làm rõ trước khi đưa gói dự án cho bất kỳ ai.
+
+## Manifest
+
+Mỗi GLB một dòng. Model vượt ngân sách bắt đầu bằng `FAIL`, và cuối dòng cho biết vì sao. Các số được ghi vào `work/<id>/asset-manifest.json`; trong Studio, bạn xem chúng ở **Nhân vật** → **Kỹ thuật** → **Ngân sách model**, còn **Đọc lại** thì đo lại.
+
+| Cuối dòng ghi | Cách xử lý |
+|---|---|
+| `bytes … > …`, `texture … > …` | [Giảm dung lượng](/docs/vi/pipeline/optimize) |
+| `triangles … > …` | Giảm lưới, hoặc chủ động nâng ngân sách |
+| `joints … != …` | Rig đã đổi. Số này phải đúng tuyệt đối, để không ai vô tình đổi rig |
+| `clip … absent`, `clips … < …` | Lần xuất làm mất một clip. So lại tên |
+| `extension … not allowed` | Xuất hoặc nén lại mà không dùng nó |
+| `missing on disk` | Ngân sách ghi `required` nhưng không có tệp |
+
+Tệp không có ngân sách riêng thì theo mức mặc định: 8 MB, texture tối đa 2048 px.
+
+## Một trang tải những gì
+
+```bash
+npx vite build --outDir work/my-build
+node tools/studio/load-budget.mjs work/my-build --project <id>
+```
+
+Lệnh mở từng trang mà gói dự án liệt kê, bằng Chrome với bộ nhớ đệm trống, rồi so số byte và tên tệp với phần `load` của ngân sách. "new file" là thông báo đáng để ý nhất: có thứ gì đó nay được tải ngay từ đầu, trước đây thì không. Nếu đó là điều bạn muốn, ghi số mới bằng `--write`.
+
+## Ảnh mẫu
+
+Ảnh mẫu (golden) cho biết một thay đổi đáng lẽ không ai thấy có lộ ra trên hình hay không. Công cụ phát mọi hiệu ứng của các mục đã liệt kê theo từng bước cố định và giữ lại những ảnh nhỏ.
+
+```bash
+node tools/studio/golden.mjs work/before --project <id>
+node tools/studio/golden.mjs work/before --project <id> --compare work/before
+node tools/studio/golden.mjs work/after --project <id> --compare work/before
+```
+
+Dòng đầu chụp ảnh. Dòng thứ hai so bản build cũ với chính nó để biết ảnh tự dao động bao nhiêu. Dòng thứ ba là câu trả lời. Một ảnh bị coi là lỗi khi hơn 2% điểm ảnh thay đổi; ảnh tự dao động nhiều hơn thế thì có mức cao hơn. Dòng của ảnh lỗi bắt đầu bằng `FAIL`. Hãy xem cả hai ảnh trong `work/<build>/` rồi mới quyết định ảnh nào đúng.
+
+Các mục lấy từ `qa.golden` trong [project.json](/docs/vi/contracts/project). Nếu ở đó trống, hãy nêu tên bằng `--only <mục>`.
+
+## Chạy tất cả một lần
+
+```bash
+node tools/test/projects.mjs --only <id>
+```
+
+Lệnh này kiểm `project.json` và danh mục, rồi chạy các bài kiểm của gói dự án. Thêm `--no-tests` để bỏ qua những bài lâu hơn. Hãy chạy nó trước khi mở pull request.
+
+## Tiếp theo
+
+- [Các tệp danh mục chứa những gì](/docs/vi/contracts/overview)
+- [Ngân sách và bộ nhớ trên màn hình](/docs/reference/studio/performance-and-data) (tiếng Anh)
