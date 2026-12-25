@@ -1,7 +1,7 @@
 // The files for assistants (llmstxt.org): what there is, each page as Markdown behind its link, and all of it in one file.
 // English only: the Vietnamese pages say the same.
 import { getCollection } from 'astro:content'
-import { NAV, REFERENCE, GUIDE, SMALL } from '../nav.mjs'
+import { NAV, REFERENCE, GUIDE, API, SMALL } from '../nav.mjs'
 import { addressOf, markdownOf, type Page } from './markdown'
 
 const all = async () => new Map((await getCollection('docs')).map((e) => [e.id, e]))
@@ -11,7 +11,7 @@ const get = (pages: Map<string, Page>, slug: string) => {
   return page
 }
 const written = NAV.flatMap((g) => g.items)
-const copied = [...GUIDE.pages.map((p) => p.slug), ...REFERENCE.flatMap((g) => g.pages.map(([, slug]) => slug))]
+const copied = [...GUIDE.pages.map((p) => p.slug), ...API.pages.map((p) => p.slug), ...REFERENCE.flatMap((g) => g.pages.map(([, slug]) => slug))]
 const INTRO = `# AAA Studio
 
 > An editor for 3D game characters, their motion, combat effects and sounds. It runs in the browser from a server on your own computer, keeps projects in a store of its own, and lets agents work in it through MCP and an HTTP API.
@@ -30,7 +30,7 @@ export async function list(site = ''): Promise<string> {
 - [How to connect an agent to the hosted Studio](${site}/agents)
 `,
     ...NAV.map((g) => `## ${g.label}\n\n${g.items.map(row).join('\n')}\n`),
-    `## ${GUIDE.label}\n\n${GUIDE.pages.map((p) => row(p.slug)).join('\n')}\n`,
+    ...[GUIDE, API].map((g) => `## ${g.label}\n\n${g.pages.map((p) => row(p.slug)).join('\n')}\n`),
     ...REFERENCE.map((g) => `## ${g.label}\n\n${g.pages.map(([, slug]) => row(slug)).join('\n')}\n`),
   ].join('\n')
 }

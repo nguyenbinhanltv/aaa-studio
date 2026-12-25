@@ -2,6 +2,7 @@
 // few components, and each has its words here. An unknown one stops the build.
 import type { CollectionEntry } from 'astro:content'
 import { fieldsOf, tableOf } from './schemas'
+import { shotOf } from './shots'
 
 export type Page = CollectionEntry<'docs'>
 export const langOf = (id: string) => (id === 'vi' || id.startsWith('vi/') ? 'vi' : 'en')
@@ -22,7 +23,7 @@ export function markdownOf(page: Page, site = ''): string {
       .replace(/^[ \t]*<\/?(Steps|CardGrid)>\n?/gm, '')
       .replace(/^[ \t]*<LinkCard\b[\s\S]*?\/>/gm, (tag) => `- [${attribute(tag, 'title')}](${attribute(tag, 'href')}): ${attribute(tag, 'description')}`)
       .replace(/^[ \t]*<Fields\b[^>]*\/>/gm, (tag) => tableOf(fieldsOf(attribute(tag, 'of')!, attribute(tag, 'at'), lang), lang))
-      .replace(/^[ \t]*<Shot\b[^>]*\/>/gm, (tag) => `![${attribute(tag, 'alt')}](/docs/shots/${attribute(tag, 'name')}-${lang}-light.webp)`)
+      .replace(/^[ \t]*<Shot\b[^>]*\/>/gm, (tag) => `![${attribute(tag, 'alt')}](${shotOf(attribute(tag, 'of')!, lang, 'light')})`)
       .replace(/(\]\()(\/[^)]*\))/g, `$1${site}$2`)
   })
   const body = text.join('').replace(/\n{3,}/g, '\n\n').trim()

@@ -4,8 +4,11 @@ description: Play a move, hold it on one frame, drag the values of its shaders, 
 ---
 
 import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../components/Shot.astro'
 
 **Skill VFX** (Alt+4) is for the effects that a project draws with its own code. You play a move slowly, stop it, turn its shader values by hand and compare pictures before and after. When it looks right, you or an agent write the values into the code.
+
+<Shot of="skill-vfx" alt="The workspace Skill VFX: a move held on one frame, with a setting of its shader on the right." />
 
 The workspace shows only in a project whose package declares moves. To put a finished effect on any character, use the [VFX library](/docs/modules/vfx-library).
 

@@ -1,5 +1,6 @@
 {
   "project": {
+    "$schema": "Chỉ dành cho trình soạn thảo: schema này nằm ở đâu, để nó gợi ý và kiểm tệp. Studio không đọc trường này.",
     "id": "Tên của dự án trong địa chỉ, liên kết và kho dữ liệu. Phải trùng tên thư mục của gói. `local-` và vài tên như `home`, `editor` đã được dùng.",
     "name": "Tên người dùng nhìn thấy.",
     "integration": "Module đưa dự án vào Studio. Tệp này phải có. Thiếu trường này thì gói chỉ là một manifest và không mở được.",

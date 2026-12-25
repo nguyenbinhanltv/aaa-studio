@@ -54,7 +54,16 @@ Mỗi hợp đồng có một schema ở `/docs/schemas/<tên>.schema.json`, ví
 }
 ```
 
-Đừng ghi `$schema` vào `project.json`: ở đó nó là trường lạ, và gói sẽ bị từ chối.
+Riêng `project.json` có thể tự nêu schema của mình, khi đó trình soạn thảo nào cũng tìm thấy mà không cần thiết lập. Đường dẫn tính từ chính tệp đó:
+
+```json
+{
+  "$schema": "../../apps/docs/src/schemas/project.schema.json",
+  "id": "harbour",
+  "name": "Harbour",
+  "integration": "studio/index.ts"
+}
+```
 
 Schema chỉ kiểm riêng một tệp. Tệp được nhắc tới có tồn tại không, một id có bị dùng hai lần không: những việc đó được kiểm khi Studio khởi động và trong bài kiểm.
 

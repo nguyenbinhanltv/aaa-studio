@@ -54,7 +54,16 @@ Each contract has a schema at `/docs/schemas/<name>.schema.json`, for example [p
 }
 ```
 
-Do not write `$schema` into `project.json`: it is an unknown field there, and the package is refused.
+A `project.json` may also name its schema itself, and then every editor finds it without a setting. The path starts at the file:
+
+```json
+{
+  "$schema": "../../apps/docs/src/schemas/project.schema.json",
+  "id": "harbour",
+  "name": "Harbour",
+  "integration": "studio/index.ts"
+}
+```
 
 A schema checks one file by itself. Whether a file it names exists, or an id is used twice in the repository, is checked when the Studio starts and by the tests.
 

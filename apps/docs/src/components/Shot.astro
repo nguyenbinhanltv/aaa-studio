@@ -1,15 +1,18 @@
 ---
-// A picture of the Studio in the page's own language, light and dark: public/shots/<name>-<en|vi>-<light|dark>.webp.
+// A picture of a screen of the Studio, in the page's language, light and dark (src/shots.ts).
+//   <Shot of="animation" alt="…" />
+// The browser loads only the one of its theme: a picture that is not displayed and is lazy is never asked for.
+import { shotOf } from '../shots'
 interface Props {
-  name: string
+  of: string
   alt: string
 }
-const { name, alt } = Astro.props
-const lang = Astro.locals.starlightRoute.lang === 'vi' ? 'vi' : 'en'
+const { of, alt } = Astro.props
+const { lang } = Astro.locals.starlightRoute
 ---
 
 <figure class="shot not-content">
-  {["light", "dark"].map((theme) => <img class={theme + '-only'} src={`/docs/shots/${name}-${lang}-${theme}.webp`} alt={alt} width="1440" height="900" loading="lazy" decoding="async" />)}
+  {(['light', 'dark'] as const).map((theme) => <img class={theme + '-only'} src={shotOf(of, lang, theme)} alt={alt} width="1280" height="800" loading="lazy" decoding="async" />)}
 </figure>
 
 <style>
