@@ -228,6 +228,8 @@ function transition(model: T.Object3D) {
 export function markers(model: T.Object3D, blade: T.Object3D) {
   const dots = new T.Group();
   dots.name = "HYK_joints";
+  // The Studio's own marks, as its skeleton lines are: not in a film, nor in the model's numbers.
+  dots.userData.studio = true;
   const joints = ["footR","footL","handR","handL"].map(n => model.getObjectByName(n)!);
   const edge = [new T.Vector3(), new T.Vector3(0,-.052,-.397), new T.Vector3(-.00025947,-.1604652,-.7942165)];
   const shape = new T.SphereGeometry(.02,10,8);
