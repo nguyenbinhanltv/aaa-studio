@@ -10,14 +10,16 @@ import {decodeMotion} from '../projects/studio-demo/content/characters/hiyuki-co
 import {fitCollar, fitGrip} from '../projects/studio-demo/content/characters/hiyuki-katana/fit.ts'
 import {fitRelease} from '../projects/studio-demo/content/characters/hiyuki-combat/release.ts'
 import {rig} from '../projects/studio-demo/content/characters/hiyuki-combat/rig.ts'
+import {sourceFile} from '../apps/api/registry.ts'
 
-if (!existsSync('public/assets/hiyuki/HIYUKI.glb')) {
+const file = name => sourceFile('studio-demo', 'public/assets/hiyuki/'+name+'.glb')
+if (!existsSync(file('HIYUKI'))) {
   console.log('hiyuki-contacts: skipped, no public/assets/hiyuki/HIYUKI.glb on this machine (docs/production/assets.md)')
   process.exit(0)
 }
 const loader = new GLTFLoader()
 loader.register(()=>({name:'EXT_texture_webp', loadTexture:async()=>new T.Texture()}))
-const load = async name => (await loader.parseAsync(Uint8Array.from(readFileSync('public/assets/hiyuki/'+name+'.glb')).buffer,'')).scene
+const load = async name => (await loader.parseAsync(Uint8Array.from(readFileSync(file(name))).buffer,'')).scene
 const model = await load('HIYUKI'), sword = await load('katana')
 const bone = n => model.getObjectByName(n)
 const v = () => new T.Vector3()

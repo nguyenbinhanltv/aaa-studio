@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { sourceFile } from "../apps/api/registry.ts";
 
-const asset = (name) => readFileSync("public/assets/" + name);
+const asset = (name) => readFileSync(sourceFile("studio-demo", "public/assets/" + name));
 function glb(name) {
   const data = asset(name);
   assert.equal(data.toString("ascii", 0, 4), "glTF");

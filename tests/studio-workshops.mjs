@@ -49,6 +49,7 @@ import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { sourceFile } from '../apps/api/registry.ts'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 import { qaPart } from './lib/studio-workshops-qa.mjs' // Studio v2 A5: part qa, described in that file
 import { skillPart } from './lib/studio-workshops-skill.mjs' // Studio v2 A4: part skill, described in that file
@@ -398,7 +399,7 @@ async function character() {
   await ev(() => window.__studio.rig.reset())
 
   // A model from this machine: dummy.glb through the file field.
-  const dummy = 'public/assets/dummy.glb'
+  const dummy = sourceFile('studio-demo', 'public/assets/dummy.glb')
   const tris = readGlb(dummy).triangles
   await ev(() => window.__studio.ui.show('tab:book'))
   await wait(400)

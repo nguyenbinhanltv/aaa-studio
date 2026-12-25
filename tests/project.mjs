@@ -5,7 +5,9 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { launch, buildDir, still } from "./lib/studio-page.mjs";
+import { sourceFile } from "../apps/api/registry.ts";
 
+const DUMMY = sourceFile("studio-demo", "public/assets/dummy.glb");
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 using tmp = mkdtempDisposableSync(join(tmpdir(), "studio-demo-e2e-"));
 process.env.AAA_HOME = join(tmp.path, "store");
@@ -204,7 +206,7 @@ try {
   assert.equal(await el("upload").textContent(), "Sẽ thêm tha-vao.glb×");
   await p.getByRole("button", { name: "Bỏ tha-vao.glb" }).click();
   assert.equal(await el("upload").textContent(), "");
-  await el("file").setInputFiles("public/assets/dummy.glb");
+  await el("file").setInputFiles(DUMMY);
   await click("done");
   await click("cancel");
   offline = true;
@@ -324,7 +326,7 @@ try {
   await panel();
   assert.equal(await p.getByText("Xem 3D", { exact: true }).count(), 0);
   // Two files at once: each is saved, one after the other.
-  await el("file").setInputFiles(["a.glb", "b.glb"].map((name) => ({ name, mimeType: "model/gltf-binary", buffer: readFileSync("public/assets/dummy.glb") })));
+  await el("file").setInputFiles(["a.glb", "b.glb"].map((name) => ({ name, mimeType: "model/gltf-binary", buffer: readFileSync(DUMMY) })));
   await save();
   assert.equal(await p.locator('[data-asset][data-kind="local"]').count(), 2, "two files, two models");
   assert.equal(await el("note").inputValue(), "Bài kiểm local");
