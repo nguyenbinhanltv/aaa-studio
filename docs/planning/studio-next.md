@@ -13,7 +13,7 @@ An analysis on 2026-12-25, on `main` at PR 154: the user's own messages and note
 | 1 | No part of the Studio records video; a frame sequence ends at 240 pictures, 4 seconds. The user asked for films again and again, and an agent wrote a script each time | `apps/studio/qa.ts` (`MOST`), `projects/studio-demo/pipelines/` |
 | 2 | 42 places in 21 of HIYUKI's 47 own clips where the hand lies folded back along the forearm (over 130° for 3 frames or more), and 5 where an arm is inside the chest. 17 of the 42 and all 5 were looked at and are real. No check stops this | a scan by seeking: 124 clips, 17,332 frames, 2.6 s |
 | 3 | The reference video is an object URL: gone after a reload, and no agent can see the frame that belongs to a clip frame | `apps/studio/refvideo.ts` |
-| 4 | A placed effect is not on the timeline, no sound can be put on a frame, and a project made in the Studio has neither library | `apps/studio/ui/lanes.ts`, `apps/studio/project/installed.ts` |
+| 4 | A placed effect was not on the timeline, no sound could be put on a frame, and a project made in the Studio has neither library | `apps/studio/ui/lanes.ts`, `apps/studio/project/installed.ts` |
 
 ## Rounds
 
@@ -51,7 +51,7 @@ The check finds and does not repair. A new rule comes only when pictures prove i
 |---|---|---|
 | **TL1 · The effect library in every project** · done | A project made in the Studio has the VFX library: choose, place on a character, change, save. No switch, and no code from the project: the library is the Studio's own. Its files load when it is opened or an effect is placed there. Somebody who only looks sees the placed effects and cannot open it. An effect begins at the frame the clip was held at, also when it was tried on the stage first | An effect placed in a new project is there after a reload, from the store |
 | **TL2 · Effects as rows** · done | Each placed effect is a bar under the ruler of any clip: drag, arrow keys, delete, undo, **Put an effect here**. The real frame rate of a saved GLB, with older placements kept where they are | The picture follows the drag; the frame reads back the same after a reload |
-| **TL3 · Sounds on frames** | A sound of the library on a frame of a clip, with its own level; silent on pause, seek and mute, never doubled on a loop, right at half and quarter speed | The start of each sound against the clip's clock, measured |
+| **TL3 · Sounds on frames** · done | A sound of the library on a frame of a clip, with its own level; silent on pause, seek and mute, never doubled on a loop, right at half and quarter speed | The start of each sound against the clip's clock, measured |
 | **TL4 · For agents** | Agents place and move both, with undo | One call, one undo |
 
 Hit, Swing, Cancel and Hit-stop stay read-only: they live in the code of a move, and a second copy beside it would lie.

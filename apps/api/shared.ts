@@ -35,13 +35,17 @@ async function shownFiles(t: Tx, project: string, everyModel: boolean) {
 }
 type Shown = Awaited<ReturnType<typeof shownFiles>>
 type Document = { state: { note: string; view: string; models: { id: string }[]; extensions: Parts }; modelHashes: Record<string, string>; modelRights: Record<string, unknown>; backups: number[]; backupTimes: number[] }
-const PLACED = 'vfx.placed'
-/** The effects placed on what is shown: one on a model that is left out would name it and its clip. */
+const PLACED = ['vfx.placed', 'sfx.placed']
+/** The effects and the sounds placed on what is shown: one on a model that is left out would name it and its clip. */
 function placedOn(parts: Parts, items: Set<string>): Parts {
-  const { [PLACED]: part, ...rest } = parts
-  if (!part) return parts
-  const kept = Object.entries(entriesOf(part) ?? {}).filter(([, p]) => items.has(String((p as { item?: unknown } | null)?.item)))
-  return { ...rest, [PLACED]: { ...part, data: kept.length ? JSON.stringify(Object.fromEntries(kept)) : '' } }
+  const out = { ...parts }
+  for (const id of PLACED) {
+    const part = parts[id]
+    if (!part) continue
+    const kept = Object.entries(entriesOf(part) ?? {}).filter(([, p]) => items.has(String((p as { item?: unknown } | null)?.item)))
+    out[id] = { ...part, data: kept.length ? JSON.stringify(Object.fromEntries(kept)) : '' }
+  }
+  return out
 }
 /** The view as it was saved, unless it stands on a model or a character that is left out: it would name it and its clip. */
 function viewOn(view: string, items: Set<string>) {

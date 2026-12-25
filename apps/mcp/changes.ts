@@ -119,10 +119,10 @@ export const CHANGING: Tool[] = [
       // Where nothing changed it stands as it did.
       const on = r.changes[0]?.where ?? (now.placedEffects[c.placed ?? ''] as { effect: string; item: string; clip?: string; frame?: number } | undefined)
       if (!on) return r
-      const item = items?.find((i) => i.id === on.item), effect = effects?.find((e) => e.id === on.effect)
+      const item = items?.find((i) => i.id === on.item), effect = effects?.find((e) => e.id === on.effect), all = on.effect && now.effects[on.effect]
       // Its own scale, and the one the project gave this effect wherever it is shown (adjust_effect).
       const scaleOf = (x: unknown) => (x as { scale?: number } | undefined)?.scale
-      const scale = (c.scale ?? scaleOf(now.placedEffects[c.placed ?? '']) ?? 1) * (scaleOf(now.effects[on.effect]) ?? 1)
+      const scale = (c.scale ?? scaleOf(now.placedEffects[c.placed ?? '']) ?? 1) * (scaleOf(all) ?? 1)
       const metres = ([wide, high]: number[]) => `${short(wide * scale)} m wide and ${short(high * scale)} m high`
       const size = effect?.size && `${effect.name} is ${metres(effect.size)}${effect.largest ? `, at its largest ${metres(effect.largest)}` : ''}${item?.tall ? `; ${item.name} is ${item.tall} m high` : ''}.`
       const fps = item?.clips.find((k) => k.name === on.clip)?.fps

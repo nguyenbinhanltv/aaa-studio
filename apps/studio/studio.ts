@@ -20,7 +20,7 @@ import { characterBook } from "./characters/registry";
 import { studioLook } from "./characters/vrm";
 import { studioGuide } from "./guide";
 import { roomOf } from "./notes";
-import { showFaults } from "./toast";
+import { showFaults, toast } from "./toast";
 import { projectControls } from "./controls";
 import { studioPerf } from "./perf";
 import { perfHud } from "./perfhud";
@@ -71,6 +71,7 @@ import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
 import { labTools } from "./mount/lab";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
 import { effectRows, placedEffects, type PlacedEffects } from "./mount/placed";
+import { placedSounds, type PlacedSounds } from "./mount/sounds";
 import { pageLoader } from "./mount/loading";
 import { moveList } from "./mount/movelist";
 import { moveRunner } from "./mount/moves";
@@ -167,6 +168,8 @@ export function mount(session: ProjectSession) {
   let skill: Skill | null = null;
   // The effects placed on the project's characters (apps/studio/mount/placed.ts), of a project that uses the library.
   let placed: PlacedEffects | null = null;
+  // The sounds laid on their clips (apps/studio/mount/sounds.ts), in a project with a sound library.
+  let laidSounds: PlacedSounds | null = null;
   let markKey = "";
   let shownSpeed = 1;
   // Fixed steps for the replay check (apps/studio/replay.ts): set up before the shell, used from the first frame.
@@ -184,6 +187,7 @@ export function mount(session: ProjectSession) {
     const avatarRate = host.rate();
     const wall = !replay.fixed && avatarRate > 0 ? raw / avatarRate : raw;
     cast.tick(raw, wall, avatarRate);
+    laidSounds?.tick();
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
     floor(!room.on() && measured.travels() ? measured.root(floorAt) : null);
@@ -290,7 +294,7 @@ export function mount(session: ProjectSession) {
   const library = libraryWorkspace({ sh, session, reference: access.reference, hints, vfx: () => vfx, tl: () => tl, item: () => cast.item.id, setWorkspace });
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(workshop.section, "charakuru");
-  const sfxPart = sfxWorkspace({ sh, sounds, own: session.own }); // Thư viện SFX (apps/studio/mount/library.ts)
+  const sfxPart = sfxWorkspace({ sh, sounds, own: session.own, tl: () => tl, clips: () => measured.clips(), item: () => cast.item.id, setWorkspace }); // Thư viện SFX (apps/studio/mount/library.ts)
   // The move head and the rows of the item's moves (apps/studio/mount/movelist.ts).
   const rows = moveList({ pane: fx, moves, cast, dummy, tl: () => tl, again: () => runs.again(), replay: (id) => runs.replay(id), videos: !!skills });
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the camera's bar on the picture, the second from the top bar.
@@ -323,12 +327,23 @@ export function mount(session: ProjectSession) {
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
   const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones(), skins: () => rig.skins() });
   const nowOf = (): Now => measured.now();
+  if (session.caps.audio)
+    laidSounds = placedSounds({
+      audio: session.caps.audio,
+      item: () => cast.item.id,
+      now: nowOf,
+      rate: () => measured.rate(),
+      fps: () => tl?.fps ?? 30,
+      on: () => sh.ws.peek() !== "arena" && sh.mainNow.peek() === null && !replay.fixed,
+      toast,
+      own: session.own,
+    });
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
   const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
-  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: session.declares("vfx-library") ? effectRows(() => placed) : undefined, library: access.reference }));
+  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: session.declares("vfx-library") ? effectRows(() => placed) : undefined, library: access.reference, sounds: laidSounds?.rows }));
   document.body.append(shell);
   sh.layout();
   themeCommands();
@@ -506,6 +521,8 @@ export function mount(session: ProjectSession) {
       // Studio v2 L7: grab(), the picture in the 16:9 frame at 320x180, for the link and baseline checks.
       replay: { check: runs.check, fixed: () => replay.fixed, grab: () => replay.grab(), shot: runs.shot },
       vfx: Object.assign(vfx.api, placed?.api),
+      // The sounds laid on the clips (apps/studio/mount/sounds.ts).
+      sounds: laidSounds && { settled: laidSounds.settled },
       compare,
       ref,
       measure,
@@ -527,7 +544,7 @@ export function mount(session: ProjectSession) {
   let quiet = 0;
   const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
   // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
-  session.own(commands.add(filmCommand({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.resolve(placed?.api.settled()).catch(() => {}), button: camera.filmButton })));
+  session.own(commands.add(filmCommand({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton })));
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,

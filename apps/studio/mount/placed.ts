@@ -5,7 +5,8 @@ import { onlyLook } from "../project/shared";
 import type { Bar, BarHost } from "../ui/bars";
 import { commands } from "../ui/commands";
 import { history } from "../ui/history";
-import { beginsAt, onPlacements, placements } from "../vfx/placed";
+import { beginsAt } from "../project/laid";
+import { onPlacements, placements } from "../vfx/placed";
 import { placeStep, startStep } from "../vfx/steps";
 import type { SceneEffects, SceneHost } from "../vfx/scene";
 

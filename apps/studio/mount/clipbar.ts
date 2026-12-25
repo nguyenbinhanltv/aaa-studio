@@ -7,6 +7,7 @@ import { t } from "../lang";
 import type { studioMotion } from "../motion";
 import type { ShellHost } from "../project/host";
 import { references } from "../project/references";
+import { onlyLook } from "../project/shared";
 import type { subjects } from "../subject";
 import { timeline } from "../timeline";
 import { commands } from "../ui/commands";
@@ -37,6 +38,8 @@ export function clipBar(o: {
   effects?: BarHost;
   /** That library opens here. */
   library: boolean;
+  /** The sounds placed on it (apps/studio/mount/sounds.ts), in a project with a sound library. */
+  sounds?: BarHost;
 }) {
   const { sh, host, cast, book, playback: measured, motion } = o;
   /** The item's file is read: what it has no clip or bone of now, it never has. */
@@ -84,6 +87,7 @@ export function clipBar(o: {
   effect(() => {
     if (films !== (films = references.films())) tl.refresh();
   });
+  const add = (cmd: string, says: string) => button({ variant: "outline", size: "sm", cmd, attrs: { class: "w-auto" } }, icon("plus"), says);
   const lanes = timelineLanes(sh.tabs.dock.pane("timeline"), {
     clip: () => tl.current ?? null,
     t: () => {
@@ -94,7 +98,10 @@ export function clipBar(o: {
     shown: o.panes.shown("timeline"),
     feet: () => insp.feet() ?? null,
     none: noClip,
-    effects: o.effects && { ...o.effects, add: o.library ? button({ variant: "outline", size: "sm", cmd: "time.effect", attrs: { class: "w-auto" } }, icon("plus"), t("Put an effect here")) : undefined },
+    laid: [
+      ...(o.effects ? [{ ...o.effects, add: o.library ? add("time.effect", t("Put an effect here")) : undefined }] : []),
+      ...(o.sounds ? [{ ...o.sounds, add: onlyLook() ? undefined : add("time.sound", t("Put a sound here")) }] : []),
+    ],
   });
   return { insp, tl, lanes };
 }

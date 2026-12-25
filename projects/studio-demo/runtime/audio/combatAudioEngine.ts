@@ -558,6 +558,14 @@ export class CombatAudioEngine {
     return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', row?.reverb ?? 1, 0, when, undefined, 0, stroke)
   }
 
+  /** A take laid on a frame of a clip: with the bus and the reverb a fight has it on, at the project's level of it. */
+  playOnFrame(buffer: AudioBuffer, gain: number, when: number, sound: string): AudioVoiceHandle {
+    gain *= levelOf(sound)
+    if (!this.live || this.isMuted || !this.ctx || gain === 0) return SILENT_VOICE
+    const row = rowOf(sound)
+    return this.scheduleVoice('buf:placed', buffer, 1, gain, 24, !row ? 'sfx' : row.source !== 'recorded' ? row.bus : row.kind === 'line' ? 'voice' : 'sfx', row?.reverb ?? 1, 0, when)
+  }
+
   /** Dry dialogue follows the voice and master controls, with its own single voice; `sound` is the line's registry key. */
   playDialogue(buffer: AudioBuffer, gain: number, offset: number, sound?: string): AudioVoiceHandle {
     gain *= levelOf(sound)
