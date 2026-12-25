@@ -74,6 +74,20 @@ class RowCharacter{
   await this.shelf.change(async work=>this.#name(work,name,await work.keep(data),data.length));
  }
  async unpack(name,packed){await this.shelf.change(async work=>this.#name(work,name,await work.keep(packed),packed.bytes));}
+ /** Many at once, a few statements for all of them: `files` as {name,hash,bytes}, whose content is kept already. */
+ async unpackAll(files){
+  await this.shelf.change(async({t,keep,gone})=>{
+   const {project}=this.shelf,had=new Map((await this.#all('select f.path,f.hash '+FILES)).map(f=>[f.path,f.hash]));
+   for(const f of files)await keep(f);
+   const other=[...new Map(files.map(f=>[f.name,f])).values()].filter(f=>had.get(f.name)!==f.hash);
+   for(let i=0;i<other.length;i+=100){
+    const some=other.slice(i,i+100),now=Date.now();
+    await t.run(`delete from character_files where project=? and character=? and path in (${some.map(()=>'?')})`,project,this.id,...some.map(f=>f.name));
+    await t.run(`insert into character_files(project,character,path,hash,bytes,written) values ${some.map(()=>'(?,?,?,?,?,?)')}`,...some.flatMap(f=>[project,this.id,f.name,f.hash,f.bytes,now]));
+    for(const f of some)if(had.has(f.name))gone.add(had.get(f.name));
+   }
+  });
+ }
  async take(name,source){
   const file=await onDisk(source);
   await this.shelf.change(async work=>this.#name(work,name,await work.keep(file),file.bytes));
@@ -131,7 +145,11 @@ export class RowShelf{
  /** The work as a part of the transaction `t`, whose end is somebody else's. The files it names are here already; those it lets
   *  go are taken away by the sweep. */
  within(t,work){
-  const keep=async f=>{ensure(await t.files.has(this.fileOf(f.hash)),'DELIVERY_FILES');return f.hash;};
+  let here;
+  const keep=async f=>{
+   here??=new Set((await t.files.list(nameOf(this.project,'avatars','files'))).map(f=>f.name.split('/').at(-1)));
+   ensure(here.has(f.hash),'DELIVERY_FILES');return f.hash;
+  };
   return this.#inside.run({t,keep,gone:new Set()},work);
  }
  /** The character with this id, to be written into: the one that is there, or was in the bin, or a new one without a state. */
@@ -168,6 +186,14 @@ export class RowShelf{
    await t.run("insert into characters(project,id,state,updated) values(?,?,'',?)",this.project,id,Date.now());
    await fill(this.character(id));
    return id;
+  });
+ }
+ /** Another one with all that this one has. `edit` gives its project.json. */
+ copy(id,edit){
+  return this.add(async c=>{
+   const t=this.rows,row=await t.one('select state,updated from characters where project=? and id=?',this.project,id);
+   await t.run('update characters set state=?,updated=? where project=? and id=?',edit(row.state),Date.now(),this.project,c.id);
+   await t.run('insert into character_files(project,character,path,hash,bytes,written) select project,?,path,hash,bytes,written from character_files where project=? and character=?',c.id,this.project,id);
   });
  }
  async trash(id){

@@ -66,9 +66,9 @@ test('three models and the document arrive, and are what was sent', () => on(asy
   const twin = of('Kiếm'), it = packed([twin, of('Áo choàng', { rights: shared }), { ...of('Kiếm đôi'), bytes: twin.bytes }]), project = newProjectId()
   assert.equal(it.files.size, 3) // two models are one file
   assert.equal(bytesOf(it.list), [...it.files.values()].reduce((n, b) => n + b.length, 0))
-  assert.deepEqual(new Set(await missing(s.files, project, it.list)), new Set(it.files.keys()))
+  assert.deepEqual(new Set(await missing(s, project, it.list)), new Set(it.files.keys()))
   await sendAll(s, project, it)
-  assert.deepEqual(await missing(s.files, project, it.list), [])
+  assert.deepEqual(await missing(s, project, it.list), [])
   assert.equal(await s.get('select 1 from projects where id=?', project), undefined, 'nothing is there before all of it is')
   const revision = await place(s, project, it.list)
 
@@ -425,7 +425,7 @@ test('again: a file that is here already is looked at too', () => on(async (s) =
   await s.files.put(objectOf(p.project, hash(page.bytes)), page.bytes)
   const { list, document } = packed([page], undefined, { project: p.project, from: THERE, since: p.since.document, without: [] })
   await takeListed(s.files, p.project, list, list.document.hash, parts(document), String(document.length))
-  assert.deepEqual(await missing(s.files, p.project, list), [], 'the door does not ask for it')
+  assert.deepEqual(await missing(s, p.project, list), [], 'the door does not ask for it')
   await assert.rejects(p.add(p.since, {}, list), code('INVALID_GLB'))
   assert.equal(await p.revisions(), 1)
 }))

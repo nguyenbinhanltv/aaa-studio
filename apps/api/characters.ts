@@ -6,20 +6,32 @@
 // scripts made beside them (work/), the state before, the requests and the older finished versions stay where they are. It
 // keeps its id, because the project's document and its notes call it by that.
 import { canonical } from '../../packages/project-api/join.ts'
+import { randomUUID } from 'node:crypto'
 import { avatarIndex, numberAvatarVersion } from './avatars.ts'
+import { clean } from './changes.ts'
 import { ensure, Fault, hash, nameOf, objectOf, type FileReads, type Store, type Tx } from './db.ts'
 import { openJson } from './json.ts'
 import { MODEL_LIMIT } from './uploads.ts'
 
 // The workshop is JavaScript, so loaded by URL.
 const load = (file: string) => import(new URL(`./avatar/${file}`, import.meta.url).href)
-const [{ RowShelf }, folders, projects, { fileDescriptors }, shelf, { PROJECT_FILE, PREVIOUS_FILE }, { requestStore }, { syncIndex }] = await Promise.all(
+const { safePath } = (await import(new URL('../../packages/avatar/archive.mjs', import.meta.url).href)) as { safePath(name: string): string }
+const [{ RowShelf }, folders, projects, { fileDescriptors }, { NAME_LIMIT, sniffThumbnail }, { PROJECT_FILE, PREVIOUS_FILE }, { requestStore }, { syncIndex }] = await Promise.all(
   ['store/rows.mjs', 'store/folders.mjs', 'store/project-folder.mjs', 'store/prune.mjs', 'store/characters.mjs', 'store/paths.mjs', 'requests/store.mjs', 'studio.mjs'].map(load),
 )
 /** A project.json as the workshop's own functions open it; only its files are looked at here. */
 type Project = Record<string, unknown> & { name: string }
 type Descriptor = { path: string; sha256: string; model: boolean }
 const filesIn = (p: Project) => fileDescriptors(p) as Descriptor[]
+/** Every file it names stands in one of its own folders, and there are no more than a .charakit takes. */
+function namesWell(files: Descriptor[]) {
+  try {
+    return files.length <= FILES && files.every(({ path }) => /^(assets|images|documents)\//.test(safePath(path)))
+  } catch {
+    return false
+  }
+}
+const finished = (p: Project) => !!(p.app as { finished?: boolean } | undefined)?.finished || !!p.vrmExport
 const THUMB = /^thumb\/((?:custom|snapshot)\.(?:png|jpg|webp|gif|mp4|webm))$/
 
 export const CHARACTER = /^c_[0-9a-z]{8}$/
@@ -62,15 +74,18 @@ const customOf = async (c: any): Promise<string | undefined> => {
   const [file] = (await c.list('thumb')).filter((f: { name: string }) => THUMB.exec(f.name)?.[1].startsWith('custom.'))
   return file && c.hashOf(file.name)
 }
+const save = (p: Project) => projects.prepareForSave(p, { keepRevision: true }) as Project, text = (p: Project) => JSON.stringify(p, null, 2)
 /** The same project.json gives the same bytes on every side, and stays the revision it is. What nothing names is left out,
- *  until nothing more is: one thing that goes may have been the last to name another. */
+ *  until nothing more is: one thing that goes may have been the last to name another. That ends after two or three times; one
+ *  that was made to go on for long is no character of the workshop. */
 function written(p: Project): Buffer {
-  for (let was = ''; ; ) {
-    p = projects.prepareForSave(p, { keepRevision: true })
-    const now = JSON.stringify(p, null, 2)
-    if (now === was) return Buffer.from(now)
+  let was = text((p = save(p)))
+  for (let i = 0; i < 8; i++) {
+    const now = text((p = save(p)))
+    if (now === was) break
     was = now
   }
+  return Buffer.from(was)
 }
 const used = async (t: Tx, project: string) =>
   new Map((await avatarIndex(t, project)).map((c) => [c.id, c.versions.find((v) => v.version === c.current)]))
@@ -106,7 +121,7 @@ async function one(c: any, id: string, version: Sized | undefined, busy: boolean
     const there: Map<string, { size: number }> = await c.stats(listed.map((d) => d.path))
     ensure(listed.every((d) => there.get(d.path)?.size) && thumbs.every((f) => f.size), 'CHARACTER_BROKEN')
     out.label = [...p.name.trim()].slice(0, 200).join('') || id
-    out.finished = !!(p.app as { finished?: boolean } | undefined)?.finished || !!p.vrmExport
+    out.finished = finished(p)
     const files = new Map(listed.map((d) => [d.sha256, there.get(d.path)!.size])), held = [] as Travelling['thumbs']
     for (const f of thumbs) await c.file(f.name) // refuses one that is a link to somewhere else
     for (const f of thumbs) held.push({ name: THUMB.exec(f.name)![1], hash: await c.hashOf(f.name), bytes: f.size })
@@ -117,7 +132,8 @@ async function one(c: any, id: string, version: Sized | undefined, busy: boolean
     out.from = new Map<string, Buffer | string>([...listed.map((d) => [d.sha256, name(id, d.path, d.sha256)] as const), ...held.map((f) => [f.hash, name(id, 'thumb/' + f.name, f.hash)] as const), ...(version ? [[version.hash, objectOf(project, version.hash)] as const] : []), [hash(state), state]])
     out.bytes = [...new Map(filesOf(out.goes).map((f) => [f.hash, f.bytes])).values()].reduce((sum, n) => sum + n, 0)
     ensure(!busy, 'CHARACTER_BUSY')
-    ensure(state.length <= STATE_LIMIT && files.size <= FILES && filesOf(out.goes).every((f) => f.bytes <= MODEL_LIMIT), 'BODY_LIMIT')
+    ensure(namesWell(listed) || listed.length > FILES, 'CHARACTER_BROKEN')
+    ensure(state.length <= STATE_LIMIT && listed.length <= FILES && filesOf(out.goes).every((f) => f.bytes <= MODEL_LIMIT), 'BODY_LIMIT')
     return out
   } catch (e) {
     const known = e instanceof Fault ? (e.message as Going['cannot']) : 'CHARACTER_BROKEN'
@@ -128,8 +144,9 @@ async function one(c: any, id: string, version: Sized | undefined, busy: boolean
 
 // ---- Where it arrives ----
 
-/** Its project.json as it came: one that this Studio reads, naming the files of the list and no others. */
-export function readState(json: Buffer, c: Travelling): Project {
+/** Its project.json as it came: one that this Studio reads, naming the files of the list and no others. The files are the
+ *  answer: the rest of it can take much more memory than its bytes. */
+export function readState(json: Buffer, c: Travelling): Descriptor[] {
   let p: Project
   try {
     openJson(json)
@@ -137,15 +154,17 @@ export function readState(json: Buffer, c: Travelling): Project {
   } catch {
     throw new Fault('DELIVERY_NEWER')
   }
-  const named = new Set(filesIn(p).map((d) => d.sha256))
-  ensure(written(p).equals(json) && named.size === c.files.length && c.files.every((f) => named.has(f.hash)) && (p.name.trim() ? [...p.name.trim()].slice(0, 200).join('') : c.id) === c.label, 'DELIVERY_MISMATCH')
+  const files = filesIn(p), named = new Set(files.map((d) => d.sha256)), { savedAt } = p as { savedAt?: unknown }
+  ensure(namesWell(files) && finished(p) === c.finished && (savedAt === undefined || (typeof savedAt === 'string' && savedAt === clean(savedAt))), 'DELIVERY_MISMATCH')
+  // Written once more it is the same: nothing in it is left out, so nothing goes that the list does not say.
+  ensure(Buffer.from(text(save(p))).equals(json) && named.size === c.files.length && c.files.every((f) => named.has(f.hash)) && (p.name.trim() ? [...p.name.trim()].slice(0, 200).join('') : c.id) === c.label, 'DELIVERY_MISMATCH')
   ensure(printOf(JSON.parse(json.toString()), c.thumbs.find((f) => f.name.startsWith('custom.'))?.hash, c.vrm?.hash) === c.print, 'DELIVERY_MISMATCH')
-  return p
+  return files
 }
 /** What an FBX is known by, and the pictures by their first bytes: each file came before it was known what it is for. */
-export async function checkParts(files: FileReads, project: string, c: Travelling, p: Project) {
+export async function checkParts(files: FileReads, project: string, c: Travelling, named: Descriptor[]) {
   const head = (h: string) => files.part(partOf(project, h), 0, 4096)
-  for (const h of new Set(filesIn(p).filter((d) => d.model).map((d) => d.sha256))) {
+  for (const h of new Set(named.filter((d) => d.model).map((d) => d.sha256))) {
     const bytes = await head(h)
     try {
       projects.checkModel(bytes, h)
@@ -153,13 +172,14 @@ export async function checkParts(files: FileReads, project: string, c: Travellin
       throw new Fault('DELIVERY_MISMATCH')
     }
   }
-  for (const f of c.thumbs) ensure(shelf.sniffThumbnail(await head(f.hash))?.ext === f.name.split('.')[1], 'DELIVERY_MISMATCH')
+  for (const f of c.thumbs) ensure(sniffThumbnail(await head(f.hash))?.ext === f.name.split('.')[1], 'DELIVERY_MISMATCH')
 }
 
-/** How many of them the server's shelf does not have yet. */
-export async function added(s: Store, project: string, all: Travelling[]) {
-  const there = new Set(all.length ? await new RowShelf(s, project).ids() : [])
-  return all.filter((c) => !there.has(c.id)).length
+/** By how many characters the project here grows at the least: those that are not on the list, and are not said to stay, may
+ *  all have been deleted there. */
+export async function grows(s: Store, project: string, all: Travelling[], stay: string[]): Promise<number> {
+  const there = (await new RowShelf(s, project).ids()) as string[], comes = new Set(all.map((c) => c.id))
+  return all.filter((c) => !there.includes(c.id)).length - there.filter((id) => !comes.has(id) && !stay.includes(id)).length
 }
 /** What stands on the server's shelf: each character by its name and its print. */
 export async function standing(s: Store, t: Tx, project: string): Promise<Map<string, { label: string; print: string }>> {
@@ -180,34 +200,46 @@ export async function standing(s: Store, t: Tx, project: string): Promise<Map<st
 }
 export interface Taken {
   character: Travelling
-  state: Project
+  /** Its project.json, which readState has read. One at a time: a small one can be large in memory. */
+  state(): Promise<Buffer>
   /** Changed on both sides, and the person chose the one that comes: the one that was here stays as a copy, with this day
    *  after its name. */
   copy?: string
 }
 /** In the transaction `t`: `comes` are put on the server's shelf, `goes` into its bin. Their files are here already. */
 export async function put(s: Store, t: Tx, project: string, comes: Taken[], goes: string[]) {
-  const on = new RowShelf(s, project)
+  const on = new RowShelf(s, project), versions = await used(t, project), copies = new Map<string, string>()
   await on.within(t, async () => {
     for (const { character: it, state, copy } of comes) {
-      if (copy) await shelf.duplicateCharacter(on, it.id, { suffix: ` (${copy})` }).catch((e: Error & { code?: string }) => {
-        if (e.code !== 'broken' && e.code !== 'missing_file') throw e // nothing can be made of one that cannot be read
-      })
-      const c = await on.take(it.id), sizes = new Map([...it.files, ...it.thumbs].map((f) => [f.hash, f.bytes])), was = await c.state()
-      const file = (h: string) => ({ hash: h, bytes: sizes.get(h)! })
-      for (const d of filesIn(state)) await c.unpack(d.path, file(d.sha256))
-      for (const f of it.thumbs) await c.unpack('thumb/' + f.name, file(f.hash))
+      if (copy) copies.set(it.id, await on.copy(it.id, (json: string) => copied(json, ` (${copy})`)))
+      const json = await state(), c = await on.take(it.id), sizes = new Map([...it.files, ...it.thumbs].map((f) => [f.hash, f.bytes])), was = await c.state()
+      const file = (name: string, h: string) => ({ name, hash: h, bytes: sizes.get(h)! })
+      await c.unpackAll([...filesIn(projects.parseProject(json)).map((d) => file(d.path, d.sha256)), ...it.thumbs.map((f) => file('thumb/' + f.name, f.hash))])
       for (const f of (await c.list('thumb')) as { name: string }[]) if (!it.thumbs.some((mine) => 'thumb/' + mine.name === f.name)) await c.remove(f.name)
       if (was) await c.keepState(PREVIOUS_FILE, was)
-      await c.keepState(PROJECT_FILE, written(state))
+      await c.keepState(PROJECT_FILE, json)
       await projects.sweep(c)
     }
     for (const id of goes) await on.trash(id)
     await syncIndex(undefined, project, on)
   })
-  for (const { character: { id, vrm } } of comes)
+  // The finished version goes on with the copy. The other one has it no more when it is not finished where it comes from.
+  for (const { character: { id, vrm } } of comes) {
+    const copy = copies.get(id), had = versions.get(id)
+    if (copy && had) await numberAvatarVersion(t, project, copy, had)
+    if (copy && had && !vrm) for (const table of ['avatar_current', 'avatar_versions']) await t.run(`delete from ${table} where project=? and avatar=?`, project, id)
     if (vrm) {
       ensure(await t.files.has(objectOf(project, vrm.hash)), 'DELIVERY_FILES')
       await numberAvatarVersion(t, project, id, vrm)
     }
+  }
+}
+/** The project.json of a copy, as the workshop names one. One that cannot be read is kept as it is. */
+function copied(json: string, suffix: string): string {
+  try {
+    const p = projects.parseProject(Buffer.from(json)) as Project
+    return text({ ...p, id: randomUUID(), name: p.name.slice(0, NAME_LIMIT - suffix.length) + suffix })
+  } catch {
+    return json
+  }
 }

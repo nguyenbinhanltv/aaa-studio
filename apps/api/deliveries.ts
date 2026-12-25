@@ -20,6 +20,7 @@ import { mayEdit } from './changes.ts'
 import { ensure, Fault, fingerprint, nameOf, type Files, type Tx } from './db.ts'
 import { inTurn, planFor, type Person } from './people.ts'
 import type { Program } from './programs.ts'
+import { rowNotes } from './notes-rows.ts'
 import { newProjectId } from './projects.ts'
 import { STATE } from './registry.ts'
 
@@ -191,7 +192,12 @@ export class Deliveries {
     // What was read at the end of one, or would have been: nothing needs it when none is on its way there.
     const live = new Set(came.filter((d) => d.live).map((d) => d.project))
     for (const project of new Set([...came.map((d) => d.project), ...also]))
-      if (!live.has(project)) for (const f of await store.files.list(arrivingOf(project))) if (f.at < Date.now() - HOUR) await store.files.remove(f.name)
+      if (!live.has(project)) {
+        const old = (await store.files.list(arrivingOf(project))).concat(await store.files.list(nameOf(project, 'annotations', 'shots'))).filter((f) => f.at < Date.now() - HOUR)
+        // The picture of a note comes before the note does.
+        const shots = new Set(old.length ? (await rowNotes(store, project).load()).map((n) => nameOf(project, 'annotations', 'shots', n.id + '.jpg')) : [])
+        for (const f of old) if (!shots.has(f.name)) await store.files.remove(f.name)
+      }
   }
   /** Another list took the place of the one with this document: nothing needs it, unless it came before. */
   async drop(account: string, project: string, document: string, files: Files) {

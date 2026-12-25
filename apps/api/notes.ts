@@ -181,7 +181,7 @@ export function answerNote(n: Note, by: string, status: Status = n.status, text?
  *  those of the copy that was changed last, and so is all the rest. */
 export function joinNotes(a: Note, b: Note): Note {
   const [old, last] = a.updated > b.updated ? [b, a] : [a, b], entries = new Map<string, NonNullable<Note['history']>[number]>()
-  for (const n of [old, last]) for (const e of n.history ?? [{ at: n.created, status: 'new' }]) entries.set(JSON.stringify([e.at, e.status, e.text ?? null, e.by ?? null]), e)
+  for (const n of [old, last]) for (const e of n.history?.length ? n.history : [{ at: n.created, status: 'new' }]) entries.set(JSON.stringify([e.at, e.status, e.text ?? null, e.by ?? null]), e)
   const history = [...entries.values()].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)), answer = history.findLast((e) => e.by && e.text)
   const out: Note = { ...old, ...last, history, status: (history.at(-1)!.status in STATUS ? history.at(-1)!.status : last.status) as Status }
   if (answer) out.reply = answer.text

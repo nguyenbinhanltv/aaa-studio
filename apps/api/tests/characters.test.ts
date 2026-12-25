@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { addAvatarVersion, avatarIndex } from '../avatars.ts'
 import { register } from '../catalog.ts'
-import { readState } from '../characters.ts'
+import { grows, readState } from '../characters.ts'
 import { hash, type Store } from '../db.ts'
 import { arrivingOf, bytesOf, compare, filesOf, missing, putInPlace, putInto, readContents, sinceOf, takeListed, type Answers, type Contents, type Since } from '../delivery.ts'
 import { editor } from '../editor.ts'
@@ -139,8 +139,46 @@ test('an old one names what nothing uses any more: that stays here, and it is re
     const it = await pack(here.s, here.p), [c] = it.list.characters!, state = await bytesFrom(here.s, it.from.get(c.state.hash)!)
     assert.deepEqual([it.cannot, it.characters[0].cannot], [undefined, undefined])
     assert.deepEqual([state.includes(path), state.includes('images/old.png'), state.includes('images/new.png')], [false, false, true])
-    assert.equal(readState(state, c).name, 'Lan')
+    assert.ok(readState(state, c).some((f) => f.path === 'images/new.png'))
   }))
+
+test('a project.json that no workshop writes is refused where it arrives', () =>
+  within(async (here) => {
+    const id = await here.make('Lan')
+    await here.save({ note: 'x' })
+    const it = await pack(here.s, here.p), [c] = it.list.characters!, json = await bytesFrom(here.s, it.from.get(c.state.hash)!)
+    const other = (edit: (p: any) => void, more: Partial<typeof c> = {}) => {
+      const p = JSON.parse(json.toString())
+      edit(p)
+      const files = [...new Map((p.assets ?? []).flatMap((a: any) => [a, ...(a.resources ?? [])]).concat(p.imageLibrary?.versions ?? [], (p.documents ?? []).flatMap((d: any) => [d, ...(d.resources ?? [])])).map((f: any) => [f.sha256, { hash: f.sha256, bytes: 1 }])).values()] as typeof c.files
+      return () => readState(Buffer.from(JSON.stringify(p, null, 2)), { ...c, files, ...more })
+    }
+    const mismatch = /DELIVERY_MISMATCH/, h = hash('one content'), doc = (path: string, resources: object[] = []) => ({ path, sha256: h, resources })
+    assert.equal(new Set(readState(json, c).map((f) => f.sha256)).size, c.files.length)
+    // Names that lead out of the folder, or into one of the shelf's own.
+    for (const path of ['../../../../.bashrc', '/etc/passwd', 'documents/../../x', 'thumb/custom.png', 'work/x.txt'])
+      assert.throws(other((p) => (p.documents ??= []).push(doc('documents/notes.md', [{ path, sha256: h }]))), mismatch, path)
+    // A thousand names for one content are a thousand rows, and no .charakit takes them.
+    assert.throws(other((p) => (p.documents ??= []).push(...Array.from({ length: 600 }, (_, i) => doc(`documents/n${i}.md`)))), mismatch)
+    assert.throws(other(() => {}, { finished: !c.finished }), mismatch)
+    for (const at of ['2026-01-01 (\0)', 7]) assert.throws(other((p) => void (p.savedAt = at)), /DELIVERY_(MISMATCH|NEWER)/)
+    // All of them together are as large as one document.
+    const many = (bytes: number) => ({ ...it.list, characters: Array.from({ length: 20 }, (_, i) => ({ ...c, id: `c_0000000${'abcdefghijklmnopqrst'[i]}`, state: { hash: c.state.hash, bytes } })) })
+    assert.throws(() => readContents(many(2e6)), /too large together/)
+    assert.equal(readContents(many(1e6)).characters!.length, 20)
+    assert.ok(id)
+  }))
+
+test('what nothing uses is found in one go, however the files name each other', async () => {
+  const { pruneProject } = await load('apps/api/avatar/store/prune.mjs')
+  // Each picture was made from the next: the last is found from the first.
+  const n = 20_000, versions = Array.from({ length: n }, (_, i) => ({ id: `v${i}`, path: `images/${i}.png`, slot: 'head/front/neutral', references: i ? [`images/${i - 1}.png`] : [] }))
+  const documents = Array.from({ length: n }, (_, i) => ({ path: `documents/d/${i}`, resources: i ? [{ path: `documents/d/${i - 1}` }] : [] }))
+  const p = { assets: [], imageLibrary: { slots: { 'head/front/neutral': { adopted: `v${n - 1}`, note: '' } }, versions: [...versions, { id: 'none', path: 'images/none.png', slot: 'head/front/neutral', references: [] }], modelSources: {} }, documents, named: `documents/d/${n - 1}` }
+  const began = performance.now(), { images, documents: dropped } = pruneProject(p)
+  assert.deepEqual([images, dropped, p.imageLibrary.versions.length, p.documents.length], [['images/none.png'], [], n, n])
+  assert.ok(performance.now() - began < 3000, 'it looks at all of them again for each')
+})
 
 test('one an agent works on, and one with a file missing, stay and say why', () =>
   within(async (here) => {
@@ -161,11 +199,11 @@ test('across two stores', { skip: servers ? false : 'node tests/server-store.mjs
   /** What a Studio on a computer sends, taken by the server. */
   async function arrive(here: On, there: Store, project: string, list: Contents, from: Map<string, Buffer | string>, document: Buffer) {
     const listed = readContents(JSON.parse(JSON.stringify(list)))
-    for (const h of await missing(there.files, project, listed)) {
+    for (const h of await missing(there, project, listed)) {
       const b = h === listed.document.hash ? document : await bytesFrom(here.s, from.get(h) ?? `projects/${here.p}/objects/${h}`)
       await takeListed(there.files, project, listed, h, (async function* () { yield b })(), String(b.length))
     }
-    assert.deepEqual(await missing(there.files, project, listed), [])
+    assert.deepEqual(await missing(there, project, listed), [])
     return listed
   }
   const local = (dir: string): Promise<Store> => LocalStore.open(dir)
@@ -284,5 +322,69 @@ test('across two stores', { skip: servers ? false : 'node tests/server-store.mjs
       assert.deepEqual([now.get(N2)!.text, made], ['Chậm lại hẳn', true])
       await join()
       assert.equal(made, false, 'the same notes once more change nothing')
+    }, local))
+
+  await t.test('finished only online, and the one from the computer is taken: the finished version goes on with the copy', () =>
+    within(async (here, other) => {
+      const id = await here.make('Lan'), there = await other('there'), project = newProjectId()
+      await here.save({ note: 'x' })
+      const first = await pack(here.s, here.p), list = await arrive(here, there, project, first.list, first.from, first.document)
+      await putInPlace(there, { project, name: 'Bến cảng', contents: list, by: 'Claude Code', delivery: 'd-1' }, never)
+      const { version, hash: made } = await addAvatarVersion(there, project, id, vrm.sampleVRM({ name: 'online' })) as any
+      await here.change(id, (c) => void (c.name = 'Lan ở nhà'))
+      const it = await pack(here.s, here.p, { into: { project, since: list.document.hash, characters: true } }), next = await arrive(here, there, project, it.list, it.from, it.document), since = sinceOf(list)
+      const { asks: [ask], grows: before } = (await compare(there, project, next, since)).it, keep: Answers = { [ask.field]: { keep: 'here', of: ask.of } }
+      const { takes, grows } = (await compare(there, project, next, since, keep)).it
+      assert.deepEqual([version, ask.field, before, grows], [1, 'character ' + id, 0, 1])
+      assert.equal((await compare(there, project, next, since, { [ask.field]: { keep: 'there', of: ask.of } })).it.grows, 0)
+      await putInto(there, { project, contents: next, by: 'Claude Code', delivery: 'd-2' }, since, { keep, at: ((await editor(there, await register(there, project), undefined, project)) as any).revision, before: true, takes }, never)
+      const now = await avatarIndex(there, project), copy = now.find((c) => c.id !== id)!
+      assert.deepEqual(now.map((c) => [c.name, c.versions.map((v) => v.hash)]).sort(), [['Lan ở nhà', []], [`Lan (${new Date().toISOString().slice(0, 10)})`, [made]]].sort())
+      // The copy has every file of the one that was here, and is a character of its own.
+      const [a, b] = [await told(new RowShelf(there, project), id), await told(new RowShelf(there, project), copy.id)]
+      assert.deepEqual(b.files, a.files)
+      // The next time nothing is changed, asked or copied again.
+      const last = (await compare(there, project, next, sinceOf(next, since))).it
+      assert.deepEqual([last.changes, last.asks, last.stays.map((c) => c.id), last.grows], [[], [], [copy.id], 0])
+    }, local))
+
+  await t.test('pictures of notes: of a delivery that came to nothing none stays in a note, and one that is here is not asked for', () =>
+    within(async (here, other) => {
+      const there = await other('there'), project = newProjectId(), online = rowNotes(there, project)
+      await here.save({ note: 'x' })
+      const bare = await pack(here.s, here.p), first = await arrive(here, there, project, bare.list, bare.from, bare.document)
+      await putInPlace(there, { project, name: 'Bến cảng', contents: first, by: 'Claude Code', delivery: 'd-1' }, never)
+      const revision = ((await editor(there, await register(there, project), undefined, project)) as any).revision
+      await here.notes.change((all) => void all.push(note(N1, 'Tay cao quá', { history: [] })))
+      const bring = async (picture: string, before: () => Promise<undefined> = async () => undefined) => {
+        await here.notes.keepPicture(N1, JPEG(picture))
+        const it = await pack(here.s, here.p, { notes: true, into: { project, since: first.document.hash } }), list = await arrive(here, there, project, it.list, it.from, it.document)
+        await putInto(there, { project, contents: list, by: 'Claude Code', delivery: 'd-2' }, sinceOf(first), { keep: {}, at: revision, before: true, takes: '' }, { ...never, before })
+        return list
+      }
+      await assert.rejects(bring('one', () => Promise.reject(Error('over'))), /over/)
+      const list = await bring('two')
+      assert.deepEqual(await online.picture(N1), JPEG('two'))
+      // The night takes what was arriving. The next time only the words are asked for, and the picture here stays.
+      for (const f of await there.files.list(arrivingOf(project))) await there.files.remove(f.name)
+      assert.deepEqual(await missing(there, project, list), [list.notes!.hash])
+      await bring('three')
+      assert.deepEqual([await online.picture(N1), (await online.load())[0].history!.length], [JPEG('two'), 1])
+    }, local))
+
+  await t.test('a list that says nothing of characters changes nothing of what is known of them', () =>
+    within(async (here, other) => {
+      const id = await here.make('Lan'), there = await other('there'), project = newProjectId()
+      await here.save({ note: 'x' })
+      const it = await pack(here.s, here.p), list = await arrive(here, there, project, it.list, it.from, it.document)
+      await putInPlace(there, { project, name: 'Bến cảng', contents: list, by: 'Claude Code', delivery: 'd-1' }, never)
+      const { characters: _, ...rest } = list, older = readContents({ ...rest, format: 1 }), since = sinceOf(older, sinceOf(list))
+      assert.deepEqual(since.models[id], sinceOf(list).models[id])
+      await here.change(id, (c) => void (c.name = 'Lan Anh'))
+      const next = await pack(here.s, here.p, { into: { project, since: list.document.hash, characters: true } })
+      assert.deepEqual((await compare(there, project, next.list, since)).it.changes.map((c) => [c.id, c.how]), [[id, 'changed']])
+      // How many more there will be at the least: Lan may have been deleted there, or was said to stay.
+      const other1 = { ...next.list.characters![0], id: 'c_00000000' }
+      assert.deepEqual([await grows(there, project, [other1], []), await grows(there, project, [other1], [id]), await grows(there, project, next.list.characters!, [])], [0, 1, 0])
     }, local))
 })

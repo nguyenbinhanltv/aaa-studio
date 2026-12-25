@@ -107,13 +107,14 @@ export function changesOf(lang: Lang, { changes, asks, stays, more, before }: Co
   return h`${!before && h`<p>${w.first}</p>`}${(some || (!asks.length && !comes)) && h`<h2>${w.changes}</h2>`}${some ? rows([...first, ...rest.slice(0, LINES)].map((c) => line(w, c)), rest.length - LINES, w) : !asks.length && !comes && h`<p>${stays.length ? w.none : w.nothing}</p>`}${(some || asks.length > 0) && h`<p class="small">${w.undo}</p>`}
 ${stays.length > 0 && h`<details${!some && !asks.length && h` open`}><summary>${w.stays} (${stays.length + more})</summary><p class="small">${w.staysText}</p>${rows(stays.map((c) => h`<li><span>${thing(w, c)}</span><small>${standing(w, c)}</small></li>`), more, w)}</details>`}`
 }
-type Row = { name: Html; said?: string; files: { hash: string; bytes: number }[] }
+/** `joined`: it is joined with what is here, also when none of its files is still to come. */
+type Row = { name: Html; said?: string; files: { hash: string; bytes: number }[]; joined?: boolean }
 /** What comes of the workshop, and the notes: each with its files. */
 export function workshopRows(lang: Lang, { characters = [], notes }: Contents): Row[] {
   const w = W[lang]
   return [
     ...characters.map((c): Row => ({ name: w.thing.character(b(c.label)), said: c.finished ? w.finished : w.unfinished, files: [c.state, ...c.files, ...c.thumbs, ...(c.vrm ? [c.vrm] : [])] })),
-    ...(notes ? [{ name: h`${w.notes}`, said: [w.noteCount(notes.count), ...(notes.pictures.length ? [w.pictures(notes.pictures.length)] : [])].join(', '), files: [notes, ...notes.pictures] }] : []),
+    ...(notes ? [{ name: h`${w.notes}`, said: [w.noteCount(notes.count), ...(notes.pictures.length ? [w.pictures(notes.pictures.length)] : [])].join(', '), files: [notes, ...notes.pictures], joined: true }] : []),
   ]
 }
 export const notesJoined = (lang: Lang) => h`<p class="small">${W[lang].notesJoin}</p>`

@@ -23,6 +23,10 @@ import { checkGlb, kept, MODEL_LIMIT, takeFile } from './uploads.ts'
 export const NOTES_LIMIT = 8e6, PICTURE_LIMIT = 12e6
 /** The most of each in one delivery, and the largest list. */
 export const COUNTS = { models: 100, characters: 100, notes: 5000 }, LIST_LIMIT = 2_000_000
+/** The project.json of all characters together, counted for each that has it; and all pictures of notes. */
+export const STATES_LIMIT = 32e6, PICTURES_LIMIT = 200e6
+export const withinLimits = (c: Pick<Contents, 'characters' | 'notes'>) =>
+  (c.characters ?? []).reduce((sum, x) => sum + x.state.bytes, 0) <= STATES_LIMIT && (c.notes?.pictures ?? []).reduce((sum, p) => sum + p.bytes, 0) <= PICTURES_LIMIT
 
 /** The largest document: what a save may bring. */
 export const DOCUMENT_LIMIT = 32e6
@@ -68,6 +72,7 @@ export const contents = form
   .refine((c) => (c.format === 2) === !!(c.characters || c.notes), { path: ['format'], message: 'Characters and notes are of the second form' })
   .refine((c) => new Set(c.characters?.map((x) => x.id)).size === (c.characters?.length ?? 0) && new Set(c.notes?.pictures.map((x) => x.note)).size === (c.notes?.pictures.length ?? 0), { path: ['characters'], message: 'Two characters, or two pictures, are the same one\'s' })
   .refine((c) => (c.characters ?? []).every((x) => new Set(x.thumbs.map((f) => f.name.split('.')[0])).size === x.thumbs.length && new Set(x.files.map((f) => f.hash)).size === x.files.length), { path: ['characters'], message: 'A character has one file twice' })
+  .refine(withinLimits, { path: ['characters'], message: 'The characters or the pictures of notes are too large together' })
   .refine((c) => filesOf(c).size === new Set(all(c).map((f) => f.hash + f.bytes)).size, { path: ['models'], message: 'One file has two sizes' })
 export function readContents(input: unknown): Contents {
   // A later form is no mistake of the caller's: this Studio is the older one.
@@ -97,11 +102,18 @@ const arriving = (project: string, h: string) => `${arrivingOf(project)}/${diges
 const PLACE: Record<Kind, (project: string, h: string) => string> = { document: documentOf, model: objectOf, part: partOf, state: arriving, notes: arriving, picture: arriving }
 const FOLDERS: Record<Kind, string[]> = { document: ['delivered'], model: ['objects'], part: ['avatars', 'files'], state: ['arriving'], notes: ['arriving'], picture: ['arriving'] }
 const placesOf = (project: string, h: string, f: { as: Set<Kind> }) => [...new Set([...f.as].map((kind) => PLACE[kind](project, h)))]
-/** The files of the list that are not here. It looks at this project alone: whether the account has such a file elsewhere, or
- *  somebody else has, is not said. */
-export async function missing(files: Files, project: string, c: Contents) {
-  const listed = filesOf(c), folders = new Set([...listed.values()].flatMap((f) => [...f.as]).map((kind) => nameOf(project, ...FOLDERS[kind])))
-  const here = new Map((await Promise.all([...folders].map((f) => files.list(f)))).flat().map((f) => [f.name, f.bytes]))
+/** Notes here that have a picture. Theirs stays, whatever comes. */
+const pictured = async (s: Store, project: string) => new Set((await rowNotes(s, project).load()).flatMap((n) => (n.shot ? [n.id] : [])))
+/** The files of the list that are not here and are needed. It looks at this project alone: whether the account has such a file
+ *  elsewhere, or somebody else has, is not said. */
+export async function missing(s: Store, project: string, c: Contents) {
+  const listed = filesOf(c), had = c.notes?.pictures.length ? await pictured(s, project) : undefined
+  if (had) {
+    const needed = new Set(c.notes!.pictures.filter((p) => !had.has(p.note)).map((p) => p.hash))
+    for (const [h, f] of listed) if (f.as.has('picture') && !needed.has(h) && f.as.delete('picture') && !f.as.size) listed.delete(h)
+  }
+  const folders = new Set([...listed.values()].flatMap((f) => [...f.as]).map((kind) => nameOf(project, ...FOLDERS[kind])))
+  const here = new Map((await Promise.all([...folders].map((f) => s.files.list(f)))).flat().map((f) => [f.name, f.bytes]))
   return [...listed].filter(([h, f]) => placesOf(project, h, f).some((name) => here.get(name) !== f.bytes)).map(([h]) => h)
 }
 
@@ -118,21 +130,25 @@ function read(json: Buffer, c: Contents): Doc {
   ensure(doc.models.length === said.size && doc.models.every((m) => said.get(m.id) === m.label.trim()) && new Set(doc.models.map((m) => m.id)).size === said.size, 'DELIVERY_MISMATCH')
   return doc
 }
+/** Opens a large JSON: nobody is served meanwhile, so the server gives turns for it (deliveries.ts there). */
+export type Turn = <T>(work: () => Promise<T>) => Promise<T>
+const atOnce: Turn = (work) => work()
 /** One file of the list, as it comes. Another one than was said is not kept. */
-export async function takeListed(files: Files, project: string, c: Contents, h: string, parts: AsyncIterable<Buffer>, length?: string) {
+export async function takeListed(files: Files, project: string, c: Contents, h: string, parts: AsyncIterable<Buffer>, length?: string, turn = atOnce) {
   const f = filesOf(c).get(h)
   ensure(f, 'DELIVERY_UNLISTED')
   const shared = c.models.some((m) => m.hash === h && m.rights.scope === 'redistributable'), [place, ...more] = placesOf(project, h, f)
   await takeFile(files, parts, {
     most: Math.max(DOCUMENT_LIMIT, MODEL_LIMIT), length, expected: { hash: h, bytes: f.bytes }, to: () => place,
     async check(size, part) {
-      if (f.as.has('document')) read(await part(0, size), c)
+      const opened = (work: (json: Buffer) => void) => turn(async () => work(await part(0, size)))
+      if (f.as.has('document')) await opened((json) => void read(json, c))
       if (f.as.has('model')) {
         const glb = await checkGlb(size, part)
         ensure(!shared || !termsOf(glb).forbids, 'RIGHTS_FORBIDDEN')
       }
-      if (f.as.has('state')) for (const one of c.characters!) if (one.state.hash === h) readState(await part(0, size), one)
-      if (f.as.has('notes')) notesIn(await part(0, size), c)
+      if (f.as.has('state')) for (const one of c.characters!) if (one.state.hash === h) await opened((json) => void readState(json, one))
+      if (f.as.has('notes')) await opened((json) => void notesIn(json, c))
       if (f.as.has('picture')) ensure((await part(0, 3)).equals(JPEG), 'DELIVERY_MISMATCH')
     },
   })
@@ -171,7 +187,9 @@ export interface Since {
 }
 /** `before`: what was known until this one came. */
 export function sinceOf(c: Contents, before?: Since): Since {
-  const kept = (c.into?.without ?? []).flatMap((id) => (before && Object.hasOwn(before.models, id) ? [[id, before.models[id]] as const] : []))
+  // An older Studio, and one that keeps all of them back, says nothing of characters: they stand as they were.
+  const silent = c.characters ? [] : Object.keys(before?.models ?? {}).filter((id) => CHARACTER.test(id))
+  const kept = [...(c.into?.without ?? []), ...silent].flatMap((id) => (before && Object.hasOwn(before.models, id) ? [[id, before.models[id]] as const] : []))
   return { document: c.document.hash, models: Object.fromEntries([...kept, ...c.models.map((m) => [m.id, { label: m.label, print: printOf(m.hash, m.rights) }] as const), ...(c.characters ?? []).map((x) => [x.id, { label: x.label, print: x.print }] as const)]) }
 }
 /** A change, and of a model or an entry of a tool what makes it another one: a number of a version says nothing to a person. */
@@ -206,6 +224,8 @@ export interface Compared {
   before: boolean
   /** The characters that come as other ones than the last time, and which stood here then: whatever is answered. */
   takes: string
+  /** By how many characters the project grows, with the answers there are. */
+  grows: number
 }
 /** So many things may differ. Nobody reads more on one page, and each is written down with the revision. */
 const MOST = 2000, NAMED = 60
@@ -307,7 +327,7 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
     }),
     ...taken.map((id): Ask => ({ field: 'removed ' + id, here: { change: 'asset', id, how: 'removed' }, there: { change: 'asset', id, how: 'changed' }, of: OUT })),
   ]
-  const compared = (): Omit<Compared, 'takes'> => {
+  const compared = (): Omit<Compared, 'takes' | 'grows'> => {
     const name = (k: Key) => JSON.stringify([k.change, k.id]), asked = new Set([...questions.map(keyOf), ...taken.map((id): Key => ({ change: 'asset', id }))].map(name)), after = known(state.models, (id) => comes.get(id))
     const changes = keys.flatMap((k): Change[] => {
       if (k.change !== 'model') return asked.has(name(k)) ? [] : tell(project, [k], theirs, state)
@@ -328,6 +348,7 @@ function characters(c: Contents, last: Came['last'], now: Map<string, { label: s
   type One = { label: string; print: string }
   const mine = new Map<string, One>((c.characters ?? []).map((x) => [x.id, x])), was = new Map<string, One>(c.characters ? Object.entries(last?.models ?? {}).filter(([id]) => CHARACTER.test(id)) : [])
   const changes: Change[] = [], asks: Ask[] = [], stays: Change[] = [], comes: { id: string; copy: boolean }[] = [], goes: string[] = [], seen: (string | null)[][] = []
+  let grows = 0
   const how = (a: One | undefined, b: One | undefined): Change['how'] => (!a ? 'removed' : b ? 'changed' : 'added')
   for (const id of c.characters ? new Set([...mine.keys(), ...was.keys(), ...now.keys()]) : []) {
     const a = mine.get(id), b = was.get(id), there = now.get(id), name = (there ?? a ?? b)!.label
@@ -345,9 +366,10 @@ function characters(c: Contents, last: Came['last'], now: Map<string, { label: s
       changes.push(told(a, there))
       if (a) comes.push({ id, copy: clash && !!there })
       else goes.push(id)
+      grows += a ? (clash || !there ? 1 : 0) : -1
     }
   }
-  return { changes, asks, stays, comes, goes, takes: seen.length ? fingerprint(seen) : '' }
+  return { changes, asks, stays, comes, goes, grows, takes: seen.length ? fingerprint(seen) : '' }
 }
 /** Two documents are joined without a look at anything else: what fails once fails each time. */
 function surely<T>(work: () => T): T {
@@ -366,7 +388,7 @@ export async function compare(s: Store, project: string, c: Contents, since: Sin
   return surely(() => {
     const { state, compared } = joined(project, c, it, now, answers), of = characters(c, it.last, workshop, answers), out = compared()
     ensure(holds(state), 'DELIVERY_LIMIT')
-    return { at: now.head, it: { ...out, changes: [...of.changes, ...out.changes], asks: [...of.asks, ...out.asks], stays: [...of.stays, ...out.stays], takes: of.takes } }
+    return { at: now.head, it: { ...out, changes: [...of.changes, ...out.changes], asks: [...of.asks, ...out.asks], stays: [...of.stays, ...out.stays], takes: of.takes, grows: of.grows } }
   })
 }
 /** A project that came with the Studio is the same everywhere, and nothing else goes into it. */
@@ -379,11 +401,12 @@ export function meant(c: Contents, into: string | undefined) {
 export interface Yes { keep: Answers; at: number; before: boolean; takes: string }
 /** Joined with the project that is there, as one revision, or nothing of it. Refused with DELIVERY_ASKS when the person has to
  *  look again: where both changed the same and `keep` does not say what stays, and when a save since the yes makes this
- *  change something that did not stand on the page. */
-export async function putInto(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>, since: Since | undefined, yes: Yes, ends: Ends) {
+ *  change something that did not stand on the page. `workshop`: what workshopOf made ready, which takes long for many files and
+ *  needs no turn. */
+export async function putInto(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>, since: Since | undefined, yes: Yes, ends: Ends, ready?: Workshop) {
   const it = await came(s.files, project, c, since), files = new Map(c.models.map((m) => [m.id, m]))
   ensure(yes.before === !!it.last, 'DELIVERY_ASKS')
-  const workshop = await workshopOf(s, { project, contents: c, by, delivery })
+  const workshop = ready ?? (await workshopOf(s, { project, contents: c, by, delivery }))
   for (const m of c.models) {
     // One that was here already did not come through the door, where each file is looked at.
     if (!(await s.get("select 1 from version_files where project=? and hash=? and name='model.glb' limit 1", project, m.hash))) await checkGlb(m.bytes, (start, length) => s.files.part(objectOf(project, m.hash), start, length))
@@ -419,26 +442,25 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
 }
 /** The characters and the notes that came, read and looked at before the transaction, which would wait for every one of them.
  *  `into` writes them in it, and says whether anything is another afterwards. */
-async function workshopOf(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>) {
+export async function workshopOf(s: Store, { project, contents: c, by, delivery }: Omit<Arrived, 'name'>, turn = atOnce) {
   const get = async (h: string) => {
     const json = await s.files.get(arriving(project, h))
     ensure(hash(json) === h, 'CHECKSUM_FAILED')
     return json
   }
-  const states = new Map<string, Taken['state']>()
   for (const one of c.characters ?? []) {
-    const state = readState(await get(one.state.hash), one)
-    await checkParts(s.files, project, one, state)
+    const files = await turn(async () => readState(await get(one.state.hash), one))
+    await checkParts(s.files, project, one, files)
     if (one.vrm) await checkGlb(one.vrm.bytes, (start, length) => s.files.part(objectOf(project, one.vrm!.hash), start, length))
-    states.set(one.id, state)
   }
   const notes = c.notes ? notesIn(await get(c.notes.hash), c) : [], shots = new Map(c.notes?.pictures.map((p) => [p.note, p.hash])), on = rowNotes(s, project)
-  // A picture of a note that is there already stays; one that comes too early is seen by nobody, and is the same one later.
-  for (const [note, h] of shots) if (!(await on.picture(note))) await on.keepPicture(note, await get(h))
+  // The picture that a note here has stays. One that lies there without a note is of a delivery that came to nothing.
+  const had = shots.size ? await pictured(s, project) : new Set()
+  for (const [note, h] of shots) if (!had.has(note)) await on.keepPicture(note, await get(h))
   return {
     async into(t: Tx, of: Pick<ReturnType<typeof characters>, 'comes' | 'goes'>) {
       const day = new Date().toISOString().slice(0, 10), named = new Map(c.characters?.map((x) => [x.id, x]))
-      const comes = of.comes.map(({ id, copy }): Taken => ({ character: named.get(id)!, state: states.get(id)!, ...(copy && { copy: day }) }))
+      const comes = of.comes.map(({ id, copy }): Taken => ({ character: named.get(id)!, state: () => get(named.get(id)!.state.hash), ...(copy && { copy: day }) }))
       if (comes.length || of.goes.length) await put(s, t, project, comes, of.goes)
       const other = notes.length > 0 && (await rowNotes(t, project).change((all) => {
         const was = JSON.stringify(all), at = new Map(all.map((n, i) => [n.id, i]))
@@ -454,6 +476,8 @@ async function workshopOf(s: Store, { project, contents: c, by, delivery }: Omit
     },
   }
 }
+
+export type Workshop = Awaited<ReturnType<typeof workshopOf>>
 
 // ---- A new one ----
 

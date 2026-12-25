@@ -245,14 +245,17 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 
 - **Characters go unless they are kept back** (`without`), notes only when the user asks for them (`"notes": true`). The list has a second form for these; without them it stays the first, which an older server reads.
 - **Each file goes once and by itself,** so a change of a name sends one small file. Until it is over, this computer holds what is on the list under `sessions/sending/`: a character can be changed or deleted meanwhile, and what the user said yes to still arrives. The content of each is read before the user is asked, so a damaged file is said then, with the name of the character.
-- **Where both sides changed a character,** the page asks. If the one from the computer is taken, the one online stays beside it as a copy with the day after its name. One deleted here goes into the bin there, unless it was changed there.
+- **Where both sides changed a character,** the page asks. If the one from the computer is taken, the one online stays beside it as a copy with the day after its name, and its finished version goes on with the copy. One deleted here goes into the bin there, unless it was changed there.
 - **What was said to stay holds for later calls** with the same ticket, also after the program that sends has started again. An agent that repeats its words in each call changes nothing on the page that the user reads.
-- **Notes are joined without a question:** a note has an id and a history, so each entry of both sides stays, in order of time, with the words that were changed last. A picture that is there stays. No note is deleted by a delivery.
+- **Notes are joined without a question:** a note has an id and a history, so each entry of both sides stays, in order of time, with the words that were changed last. The picture of a note that is there stays, and is not asked for again. No note is deleted by a delivery.
 - **Undo takes back neither,** since both live outside the project's document. The page says so beside each character that is taken out, and in the sentence about Undo.
 - **The yes counts for the characters as they stood on the page.** When one that would be written over was changed online since, the page asks again.
 - **A character an agent works on cannot go,** nor one with a file missing or damaged. The tool names it and why; the rest goes without it when the user wants that.
 - The same finished character exports the same `.charakit` on both sides, byte for byte (`tests/hosted-sending.mjs`).
 - **Not measured:** this Mac's store has no characters of its own, so no real one's size is known. A file may have 90 MB, and one character as many files as a `.charakit`.
+- **How many characters the plan allows** is asked with the yes, because a choice can leave a copy and a deletion makes room. The page says it before anything is sent.
+- **Limits of one delivery:** 100 characters, together 32 MB of `project.json`; 511 names of files in a character, as in a `.charakit`; 5,000 notes with 200 MB of pictures. A small `project.json` can be large in memory, so the server opens one at a time, and an account whose files take long to open waits before the next. Measured on a test server with the memory of the real one: four of 7 MB in 10 s, and two characters with 1,000 files and 500 pictures in 2.4 s.
+- **Pictures of notes do not count as storage** of the account, here as in the Studio online before. The daily limit counts them.
 - **Single models** (`add_model` online) come in a pull request of their own.
 
 ## Left out

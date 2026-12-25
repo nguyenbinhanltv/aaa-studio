@@ -3,7 +3,7 @@
 // and the checks where it arrives, are delivery.ts's; they run here first, so that a refusal comes before the person is asked.
 import { inspect } from './catalog.ts'
 import { CHARACTER, going, standsHere } from './characters.ts'
-import { bytesOf, COUNTS, DOCUMENT_LIMIT, LIST_LIMIT, NOTES_LIMIT, PICTURE_LIMIT, readContents, readNotes, type Contents } from './delivery.ts'
+import { bytesOf, COUNTS, DOCUMENT_LIMIT, LIST_LIMIT, NOTES_LIMIT, PICTURE_LIMIT, readContents, readNotes, withinLimits, type Contents } from './delivery.ts'
 import { ensure, fingerprint, hash, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import { headOf, readDocument, savedAt, toStored, type Doc } from './editor.ts'
 import { failureOf, type Code } from './faults.ts'
@@ -151,7 +151,7 @@ export async function pack(s: Store, project: string, { revision, without = [], 
       if (all) Object.assign(list, { format: 2, notes: all.list })
       for (const [h, f] of all?.from ?? []) from.set(h, f)
     }
-    ensure(goes.length <= COUNTS.models && (list.characters?.length ?? 0) <= COUNTS.characters && Buffer.byteLength(JSON.stringify(list)) <= LIST_LIMIT, 'SEND_MANY')
+    ensure(goes.length <= COUNTS.models && (list.characters?.length ?? 0) <= COUNTS.characters && withinLimits(list) && Buffer.byteLength(JSON.stringify(list)) <= LIST_LIMIT, 'SEND_MANY')
     ensure(document.length <= DOCUMENT_LIMIT, 'BODY_LIMIT')
     readDocument(openJson(document))
     const read = readContents(list) // as it is read where it arrives, so that its fingerprint is the same

@@ -410,7 +410,7 @@ try {
     const live = await claude.done({ project: p }), older = 'f'.repeat(64)
     await good(door(live).list({ ...again, into: { ...again.into, since: older } }))
     const gone = [], stray = 'e'.repeat(64), beside = (where) => [list.document.hash, next.document.hash, older, stray].map((h) => ({ name: `${where}/${h}.json`, bytes: 9, at: 0 }))
-    await new Deliveries(sql).sweep(id.an, { store: { files: { list: async (where) => beside(where), remove: async (name) => gone.push(name) } } })
+    await new Deliveries(sql).sweep(id.an, { store: { files: { list: async (where) => (where.endsWith('/delivered') ? beside(where) : []), remove: async (name) => gone.push(name) } } })
     assert.deepEqual(gone.map((n) => n.split('/').slice(-3)).sort(), [...[list.document.hash, next.document.hash, older, stray].map((h) => ['studio-demo', 'delivered', h + '.json']), [p, 'delivered', stray + '.json']].sort())
     assert.deepEqual(await rows('select 1 from people.deliveries where id=$1', none.delivery), [])
     await an.form('/arriving/' + live.delivery, { do: 'stop' })
