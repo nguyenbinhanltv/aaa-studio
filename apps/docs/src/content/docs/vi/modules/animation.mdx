@@ -35,6 +35,8 @@ Số frame tính theo tốc độ riêng của clip: frame 30 của clip 60 fps 
 
 Mốc do dự án khai báo, không nằm trong tệp model. Model bạn tự thêm sẽ báo "Clip này không có mốc nào."; ghi chú của bạn vẫn có làn riêng.
 
+Dưới các làn, mỗi hiệu ứng và mỗi âm đã đặt lên clip này có một hàng riêng, với một thanh bắt đầu từ frame của nó. Kéo thanh, hoặc dời từng frame bằng phím mũi tên. **Đặt hiệu ứng ở đây** và **Đặt âm thanh ở đây** giữ frame đó lại và mở thư viện để bạn chọn.
+
 ## Kiểm tra chân
 
 Một bàn chân được tính là chạm đất khi nó cao hơn điểm thấp nhất của nó chưa tới 2,5 cm và lên xuống chậm hơn 0,3 m/s. Studio đo xem trong lúc đó chân trượt bao xa.
@@ -59,7 +61,7 @@ Muốn kiểm nhanh cả một nhân vật, bấm **Quét tất cả**, xếp th
 - bàn tay gập ngược ở cổ tay, lệch hơn 130° so với cẳng tay trong ít nhất 3 frame;
 - bàn tay hoặc cẳng tay lún vào thân hơn 1 cm trong ít nhất 2 frame.
 
-Chỗ tệ nhất đứng đầu. Bấm một dòng để giữ clip đó ở frame tệ nhất. Agent cũng chạy được phép kiểm này: [tìm lỗi chuyển động](/docs/reference/agents/motion) (tiếng Anh).
+Chỗ tệ nhất đứng đầu. Bấm một dòng để giữ clip đó ở frame tệ nhất. Lần soát sau cho biết chỗ nào mới, tệ hơn hoặc đỡ hơn. Chỗ nào đúng ý bạn thì đánh dấu **Cố ý**: các lần sau bỏ qua nó cho tới khi nó tệ hơn hẳn. Agent cũng chạy được phép kiểm này: [tìm lỗi chuyển động](/docs/reference/agents/motion) (tiếng Anh).
 
 ## So với video
 
@@ -85,17 +87,31 @@ Video đã giữ nằm trong kho trên máy bạn và có trong bản sao lưu. 
 
 Cần con số thì mở **Số đo**. **Thước H** lấy chiều cao nhân vật làm 1 H, **Đo đoạn** đo một đoạn bạn kéo trên sân khấu hoặc trên video, còn **Đo chiêu** so độ phủ, độ sáng và độ dài với video. **LỆCH** ở cột **1:1** là giá trị vượt sai số cho phép, ví dụ độ phủ lệch quá 15 %.
 
+## So clip với chính nó lúc trước
+
+<Steps>
+
+1. Trước khi sửa clip, mở **Các bản** rồi bấm **Giữ bản này**. Ghi chú viết trên một clip tự giữ một bản.
+
+2. Sửa xong, mở lại clip đó cùng thẻ này. **Chồng lên** vẽ chuyển động cũ bằng một màu, chỉ ở chỗ khác nhau. **Cạnh nhau** đặt bản cũ bên cạnh nhân vật.
+
+3. Đọc bảng: phần nào khác, khác bao nhiêu, ở frame nào. Bấm một dòng để tới frame mà phần đó khác nhiều nhất.
+
+</Steps>
+
+**So với một tệp…** làm việc tương tự với một tệp `.glb` trên máy, ví dụ tệp do agent làm, và không đổi gì trong dự án. Hai bên phải có cùng bộ xương.
+
 ## Quay clip thành video
 
 <Steps>
 
 1. Đặt góc máy đúng như muốn thấy trong video, rồi bấm **Quay video** trên thanh góc máy.
 
-2. Chọn **Đoạn quay**, **Góc máy**, **Nền**, **Cỡ** và **Chất lượng**. Cửa sổ cho biết video dài bao lâu và nặng khoảng bao nhiêu.
+2. Chọn **Đoạn quay**, **Góc máy**, **Nền**, **Cỡ** và **Chất lượng**. **Có tiếng của clip** thu cả âm thanh. Cửa sổ cho biết video dài bao lâu và nặng khoảng bao nhiêu.
 
-3. Bấm **Quay**. Sân khấu đi qua clip từng frame, nên máy chậm cũng không mất frame nào. Giữ trang này ở phía trước.
+3. Bấm **Quay**. Sân khấu đi qua clip từng frame, nên máy chậm cũng không mất frame nào. Khi quay có tiếng, clip chạy trước một lượt đúng tốc độ; trong lúc đó bạn không nghe thấy gì. Giữ trang này ở phía trước.
 
-4. Xem lại rồi bấm **Lưu**. Bạn được một tệp MP4 không tiếng, 60 frame mỗi giây.
+4. Xem lại rồi bấm **Lưu**. Bạn được một tệp MP4, 60 frame mỗi giây. Clip không phát ra tiếng nào thì tệp không có phần âm thanh.
 
 </Steps>
 
@@ -109,7 +125,7 @@ Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung
 
 | Lưu trong dự án | Lưu trong trình duyệt này | Mất khi đóng trang |
 |---|---|---|
-| Ghi chú, và video đã giữ cùng clip | Độ lệch và FPS của video chưa giữ, theo tên tệp | Video chưa giữ, bản quay chưa lưu, clip đã gắn, dấu xương, các bảng đo |
+| Ghi chú, video đã giữ cùng clip, hiệu ứng và âm đặt trên clip, những chỗ đánh dấu **Cố ý** | Độ lệch và FPS của video chưa giữ, theo tên tệp; 10 bản mới nhất của mỗi clip; lần soát lỗi gần nhất | Video chưa giữ, bản quay chưa lưu, clip đã gắn, dấu xương, các bảng đo |
 
 ## Khi có gì không ổn
 
@@ -127,4 +143,5 @@ Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung
 - [Từng nút của không gian này](/docs/reference/studio/animation) và [của dòng thời gian](/docs/reference/studio/stage-and-timeline) (tiếng Anh)
 - [Xuất clip từ Blender](/docs/vi/pipeline/blender-animation)
 - [Đặt hiệu ứng lên clip](/docs/vi/modules/vfx-library)
+- [Đặt âm lên clip](/docs/vi/modules/sfx-library#đặt-âm-lên-clip)
 - [Chỉnh hiệu ứng của một chiêu](/docs/vi/modules/skill-vfx)

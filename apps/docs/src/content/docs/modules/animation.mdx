@@ -35,6 +35,8 @@ Frame numbers follow the clip's own rate: frame 30 of a 60 fps clip is at half a
 
 The marks come from the project, not from the file. A model you added yourself says "This clip has no marks."; your notes still get a lane.
 
+Under the lanes, each effect and each sound placed on this clip has a row of its own, with a bar from the frame it begins at. Drag the bar, or move it by one frame with the arrow keys. **Put an effect here** and **Put a sound here** hold the frame and open the library to choose from.
+
 ## Check the feet
 
 A foot counts as planted while it is less than 2.5 cm above its lowest point and moves up or down slower than 0.3 m/s. The Studio measures how far it slides during that time.
@@ -59,7 +61,7 @@ For a quick check of a whole character, run **Scan every clip**, sort by a slide
 - a hand folded back at the wrist, more than 130° from the forearm for 3 frames or longer;
 - a hand or forearm more than 1 cm inside the body for 2 frames or longer.
 
-The worst places stand first. Press a row to hold its clip on its worst frame. An agent can run the same check: [find faults in motion](/docs/reference/agents/motion).
+The worst places stand first. Press a row to hold its clip on its worst frame. The next check says what is new, worse or better since then. When a place is as you want it, tick **Meant**: later checks leave it out until it gets clearly worse. An agent can run the same check: [find faults in motion](/docs/reference/agents/motion).
 
 ## Compare with a video
 
@@ -85,17 +87,31 @@ A kept video lies in your store on this computer and is part of a backup. It nev
 
 For numbers, open **Measures**. **H ruler** shows the character's height as 1 H, **Measure a line** measures a drag on the stage or on the video, and **Measure the move** compares coverage, brightness and duration with the video. **OFF** in the column **1:1** is a value outside its tolerance, for example coverage more than 15 % away.
 
+## Compare a clip with how it was
+
+<Steps>
+
+1. Before the clip is changed, open **Versions** and press **Keep this version**. A note written on a clip keeps one by itself.
+
+2. After the change, open the same clip with this tab. **Over it** shows the old motion in one colour, only where it differs. **Side by side** puts it beside the character.
+
+3. Read the table: which parts differ, by how much, on which frames. Press a row to go to the frame where that part differs most.
+
+</Steps>
+
+**Compare with a file…** does the same with a `.glb` from this computer, for example one an agent made, and changes nothing in the project. The bones must be the same.
+
 ## Record a clip as a video
 
 <Steps>
 
 1. Set the camera as the video should show it, and press **Record video** in the camera's bar.
 
-2. Choose **Range**, **Camera**, **Background**, **Size** and **Quality**. The window says how long the video is and about how large.
+2. Choose **Range**, **Camera**, **Background**, **Size** and **Quality**. **With the clip's sound** takes the sound along. The window says how long the video is and about how large.
 
-3. Press **Record**. The stage goes through the clip frame by frame, so a slow computer loses none. Keep the page in front.
+3. Press **Record**. The stage goes through the clip frame by frame, so a slow computer loses none. With sound, the clip first plays once at its own speed; you hear nothing meanwhile. Keep the page in front.
 
-4. Look at the result and press **Save**. You get a silent MP4 at 60 frames a second.
+4. Look at the result and press **Save**. You get an MP4 at 60 frames a second. Where nothing sounds, it has no sound track.
 
 </Steps>
 
@@ -109,7 +125,7 @@ The video shows the stage with its effects, without buttons, notes or skeleton.
 
 | Kept in the project | Kept in this browser | Gone when the page closes |
 |---|---|---|
-| Notes, and a video you keep with a clip | The offset and FPS of a video you did not keep, by file name | A video you did not keep, a recording you did not save, an attached clip, traces, measured tables |
+| Notes, a video you keep with a clip, the effects and sounds on clips, the places marked **Meant** | The offset and FPS of a video you did not keep, by file name; the newest 10 versions of each clip; the last check for faults | A video you did not keep, a recording you did not save, an attached clip, traces, measured tables |
 
 ## When something is wrong
 
@@ -127,4 +143,5 @@ The video shows the stage with its effects, without buttons, notes or skeleton.
 - [Every control of this workspace](/docs/reference/studio/animation) and [of the timeline](/docs/reference/studio/stage-and-timeline)
 - [Export clips from Blender](/docs/pipeline/blender-animation)
 - [Put an effect on a clip](/docs/modules/vfx-library)
+- [Put a sound on a clip](/docs/modules/sfx-library#put-a-sound-on-a-clip)
 - [Tune the effects of a move](/docs/modules/skill-vfx)
