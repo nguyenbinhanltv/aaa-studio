@@ -238,9 +238,10 @@ async function studio() {
   const wanted = optionalFiles(installed.map((p) => p.id))
   const store = process.env.AAA_DATABASE_URL ? await servers(wanted, given) : folder(wanted)
   const files = new Map([...built, ...store.files])
-  // With accounts the page knows it: it links to the person's own, and leaves out what they have no file for (project-api, lacks()).
-  if (store.doors)
-    for (const [at, f] of built) if (at.endsWith('.html')) files.set(at, made(readFileSync(f.path, 'utf8').replace('<html ', '<html data-account="/account" '), f.type))
+  // The page knows that it is on a server, which keeps no reference videos (apps/studio/project/references.ts). With accounts it
+  // knows that too: it links to the person's own, and leaves out what they have no file for (project-api, lacks()).
+  const marks = 'data-hosted ' + (store.doors ? 'data-account="/account" ' : '')
+  for (const [at, f] of built) if (at.endsWith('.html')) files.set(at, made(readFileSync(f.path, 'utf8').replace('<html ', '<html ' + marks), f.type))
   if (registry.uses('vfx-library')) {
     const { dir, assets } = vendorCatalog()
     for (const { id } of assets) files.set(`/vfx-vendor/00gamedevs/${id}.js`, served(join(dir, id + '.js')))
