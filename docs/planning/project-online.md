@@ -21,7 +21,7 @@ Read in the code on `main` at `a94eae8f`, and measured on this computer.
 
 - **Two stores that know nothing of each other.** SQLite and a folder here, PostgreSQL and a bucket there. The rules above them are one code, so a document of one is valid in the other.
 - **No tool carries a project.** An agent with both connections can read a sound level here and set it there, one thing at a time.
-- **No file goes through MCP to the server.** `add_model` and `workshop_request` are not offered there (`NOT_HERE` in `apps/mcp/hosted.ts`), and one message may have 1 MB. The personal API takes a file (`models.send`), for a key the person made.
+- **No file goes through MCP to the server.** The `add_model` with an inbox and `workshop_request` are not offered there (`NOT_HERE` in `apps/mcp/hosted.ts`), and one message may have 1 MB. The personal API takes a file (`models.send`), for a key the person made.
 - **The program that moved the store on the day of the switch** (`apps/api/move.ts`) writes a whole store into an empty account as the tables' owner. It is for an administrator and cannot be opened to people. What a project consists of is written down in it.
 - **An account's export** (`apps/api/export.ts`) has everything in one file, and nothing reads it back.
 - **A three-way join of two documents exists,** field by field, for two windows of one project: `rebase()` in `apps/studio/project/rebase.ts` (its rules are in `packages/project-api/join.ts` since AX15).
@@ -132,7 +132,7 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 | **AX13 · The question, and the place** (built) | First, half a day of proof: a small tool that asks, in Claude Code (terminal, desktop app, Remote Control) and Codex, in automatic mode too. Then the server's side: table, door, `receive_project` for a **new** project with document and models, the page with the question, limits, the night's work | A script with a ticket brings a project of 3 models; the same answers from both stores, as `move.ts` compares them. Broken off after each step, sent twice, too large, a wrong file, another account's ticket, an ended one: nothing half done and a refusal in words |
 | **AX14 · Send it** (built) | How this computer knows its user's account (rule 3), first. Then `send_project`: look, send the list, wait for the yes, send, go on after a break; the one account; `save_preset`; the skill, the agents' pages and [the page for people](../studio/ask-an-agent.md). Then a deploy, which the user decides | A project made here is online after one sentence and one yes, in both programs. A ticket planted in a note sends nothing. The lines between the two are cut in the middle of a 90 MB file, and it still arrives whole |
 | **AX15 · Send it again** (built) | The memory of the last delivery, the three-way join on the server, the questions on the page, Studio Demo into Studio Demo | Changes on both sides since the last time: none is lost, the test asks exactly about what both changed; one Undo takes the delivery back |
-| **AX16 · Characters, notes, one model** | Characters file by file, notes with pictures (built); `add_model` online (next) | A finished character opens online and exports the same `.charakit`; a second time sends only what is new |
+| **AX16 · Characters, notes, one model** | Characters file by file, notes with pictures, `add_model` online (built) | A finished character opens online and exports the same `.charakit`; a second time sends only what is new |
 | **AX17 · Back, and the trial** | The same way from the server to this computer, also for a character that needs Blender: get it, work here, send it back. Then all sentences | The sentences below, in both programs, in two languages, on macOS and Windows |
 
 AX13 and AX14 come one after the other and give the first use. AX15 and AX16 come after that. AX17 is last. Each round has the full gate; AX13 to AX16 also run `tests/hosted-programs.mjs` with a server in Docker, as the hosted rounds did.
@@ -256,7 +256,9 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - **How many characters the plan allows** is asked with the yes, because a choice can leave a copy and a deletion makes room. The page says it before anything is sent.
 - **Limits of one delivery:** 100 characters, together 32 MB of `project.json`; 511 names of files in a character, as in a `.charakit`; 5,000 notes with 200 MB of pictures. A small `project.json` can be large in memory, so the server opens one at a time, and an account whose files take long to open waits before the next. Measured on a test server with the memory of the real one: four of 7 MB in 10 s, and two characters with 1,000 files and 500 pictures in 2.4 s.
 - **Pictures of notes do not count as storage** of the account, here as in the Studio online before. The daily limit counts them.
-- **Single models** (`add_model` online) come in a pull request of their own.
+- **One model** (`add_model` online) is a delivery without a list of files: the page is there at once and shows the name, the maker, the licence and where the model comes from, as the agent said them. The file's size and SHA-256 are not on it. An agent would have to work them out first, and nobody can check them by looking.
+- **The upload ends it:** the file is checked, kept, and added as an agent's change in the transaction that closes the delivery. So the same command, run again after a line broke, adds nothing twice. A file that is no model is refused and the right one can follow, for the yes was to the model by its name.
+- The ticket stands in the command, so it opens this one door only: neither a list nor a file of a project is taken for it, and a project's ticket brings no single model.
 
 ## Left out
 

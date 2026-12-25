@@ -4,6 +4,7 @@
 // stand in one table, W, which the compiler compares:
 // words: list
 import type { Ask, Change, Compared, Contents } from '../api/delivery.ts'
+import type { Delivery } from '../api/deliveries.ts'
 import type { Rights } from '../api/rights.ts'
 import { h, type Html, type Lang } from './html'
 
@@ -27,6 +28,11 @@ const W = {
       effect: (n: Html) => h`Colours and settings of the effect ${n}`, 'asset-name': (n: Html) => h`Name of the asset ${n}`, asset: (n: Html) => h`Asset ${n}`, part: (n: Html) => h`Data of the tool ${n}`,
     },
     placed: (n: Html, item: Html) => h`Effect ${n} on ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'another file', called: (n: Html) => h`now called “${n}”`,
+    one: {
+      title: (model: string, project: string) => `Add ${model} to ${project}?`, text: (program: string) => `${program} wants to add one model to this project, from a file on the computer it works on.`,
+      next: (n: Html) => h`the next version of ${n}`, size: 'Its size is known when it comes: 90 MB at most.', from: 'from', coming: (model: string) => `${model} is on its way`,
+      comingText: 'You said yes. Your agent sends the file now. If nothing comes, ask it why.', done: (model: string, project: string) => `${model} is in ${project}`, doneText: 'One Undo in the Studio takes it back: panel Assets, Agents.',
+    },
   },
   vi: {
     changes: 'Những gì sẽ đổi ở đây', nothing: 'Không có gì đổi: mọi thứ đã có ở đây.', none: 'Không có gì đổi.', more: (n: number) => `và ${n} mục nữa`,
@@ -45,6 +51,11 @@ const W = {
       effect: (n: Html) => h`Màu và thông số của hiệu ứng ${n}`, 'asset-name': (n: Html) => h`Tên của tài nguyên ${n}`, asset: (n: Html) => h`Tài nguyên ${n}`, part: (n: Html) => h`Dữ liệu của công cụ ${n}`,
     },
     placed: (n: Html, item: Html) => h`Hiệu ứng ${n} trên ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'tệp khác', called: (n: Html) => h`nay tên là “${n}”`,
+    one: {
+      title: (model: string, project: string) => `Thêm ${model} vào ${project}?`, text: (program: string) => `${program} muốn thêm một model vào dự án này, từ một tệp trên máy mà chương trình đang làm việc.`,
+      next: (n: Html) => h`phiên bản tiếp theo của ${n}`, size: 'Dung lượng chỉ biết khi tệp tới: nhiều nhất 90 MB.', from: 'từ', coming: (model: string) => `${model} đang được gửi lên`,
+      comingText: 'Bạn đã đồng ý. Agent sẽ gửi tệp ngay bây giờ. Nếu không thấy gì tới, hãy hỏi agent vì sao.', done: (model: string, project: string) => `${model} đã ở trong ${project}`, doneText: 'Hoàn tác một lần trong Studio là gỡ được: bảng Tài nguyên, mục Agent.',
+    },
   },
 }
 type Words = (typeof W)[Lang]
@@ -124,6 +135,14 @@ export function asksOf(lang: Lang, { asks, before }: Compared): Html {
   if (!asks.length) return h``
   return h`<h2>${before ? w.clash : w.differ}</h2>${asks.slice(0, ASKS).map((a, i) => choice(w, a, i, !many))}${asks.length > ASKS && h`<p>${w.unnamed(asks.length - ASKS)}</p>`}
 ${many && h`<fieldset><legend>${w.rest}</legend>${([['here', w.here], ['there', w.there], ['', w.restNone]] as const).map(([value, words]) => h`<label class="tick"><input type="radio" name="rest" value="${value}"${!value && h` checked`}><span>${words}</span></label>`)}</fieldset>`}`
+}
+/** The words for a delivery that brings one model, and what is said of the model. */
+export function oneModel(lang: Lang, { name, was, ...r }: NonNullable<Delivery['one']>) {
+  const w = W[lang]
+  return {
+    ...w.one,
+    row: h`<ul class="rows"><li><span>${b(name)}<small>${mark(w, { ...r, scope: 'private' })}, ${w.one.from} ${b(r.source)}${was !== undefined && h`, ${w.one.next(b(was))}`}</small></span></li></ul><p class="small">${w.one.size}</p>`,
+  }
 }
 export const askedAgain = (lang: Lang) => h`<p role="status">${W[lang].again}</p>`
 export const filesTitle = (lang: Lang) => W[lang].files

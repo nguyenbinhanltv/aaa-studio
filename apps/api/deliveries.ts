@@ -7,6 +7,9 @@
 //   done      the project is made, or joined with what came
 //   ended     they said no or stopped it, a new one took its place, its time ran out, or what came can never be put in place
 //
+// One can also bring a single model into a project that is there (add_model of a hosted Studio). It has its list from the
+// beginning, for that is what the program said of the model, and its file ends it.
+//
 // One that goes into a project that is there falls back from agreed to listed when, at the end, both sides have changed the
 // same thing and the person was not asked about it.
 //
@@ -16,7 +19,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type pg from 'pg'
 import type { Account } from './account.ts'
 import { arrivingOf, sinceOf, type Answers, type Contents, type Ends, type Since } from './delivery.ts'
-import { mayEdit } from './changes.ts'
+import { mayEdit, type Sent } from './changes.ts'
 import { ensure, Fault, fingerprint, nameOf, type Files, type Tx } from './db.ts'
 import { inTurn, planFor, type Person } from './people.ts'
 import type { Program } from './programs.ts'
@@ -38,6 +41,8 @@ export interface Delivery {
   name: string
   state: State
   list: Contents | null
+  /** It brings this model, and no list of a project; `was`: the name of the one whose next version it is. */
+  one: (Sent & { was?: string }) | null
   /** The fingerprint of the list, which the person's yes names. */
   listed: string | null
   /** The SHA-256 of the word with which a browser came from the computer that sends, signed in to this account (seen). */
@@ -62,6 +67,8 @@ export interface Said {
   again?: true
   /** It is done, and nothing in the project had to be another. */
   same?: true
+  /** The model it brought. */
+  model?: string
 }
 const TICKET = 'aaat_'
 const sha = (secret: string) => createHash('sha256').update(secret).digest('hex')
@@ -73,7 +80,7 @@ const LONGER = "least(now()+interval '1 hour',made_at+interval '1 day')"
 /** One that was stopped still tells its ticket so for an hour; then the night may take it away. */
 const STOPPED = "least(until,now()+interval '1 hour')"
 const ROWS = `select d.id,d.account,d.program,c.client_id client,d.project,d.joins,d.name,case when d.state in ${LIVE} and (d.until<=now() or d.consent is null) then 'ended' else d.state end state,
-    d.list,d.list_hash listed,d.computer,d.answers,d.revision::float8 revision,d.made_at made,d.until
+    case when d.list->'one' is null then d.list end list,d.list->'one' one,d.list_hash listed,d.computer,d.answers,d.revision::float8 revision,d.made_at made,d.until
   from people.deliveries d left join people.consents k on k.id=d.consent left join people.clients c on c.client_id=k.client_id`
 
 /** Why a program may not bring a project: it only looks, the account has no Premium, or it was given some projects, and
@@ -96,13 +103,13 @@ export class Deliveries {
   }
   /** A new one, for a new project or `into` one that is there, and its ticket, told once. The program's own one before it ends, unless the person has said yes to it: that
    *  one, and another program's, are not disturbed. */
-  async open(account: string, { name: program, consent }: Pick<Program, 'name' | 'consent'>, name: string, into?: string) {
+  async open(account: string, { name: program, consent }: Pick<Program, 'name' | 'consent'>, name: string, into?: string, one?: Delivery['one']) {
     ensure(consent, 'FORBIDDEN')
     const ticket = TICKET + randomBytes(32).toString('base64url')
     const id = await inTurn(this.#pool, account, async (c) => {
       await c.query(`update people.deliveries set state='ended',list=null,until=${STOPPED} where account=$1 and state in ${LIVE} and (until<=now() or consent is null or (consent=$2 and state<>'agreed'))`, [account, consent])
       ensure(!(await c.query(`select 1 from people.deliveries where account=$1 and state in ${LIVE}`, [account])).rowCount, 'DELIVERY_OPEN')
-      const { rows } = await c.query("insert into people.deliveries(account,consent,program,project,joins,name,hash,until) values($1,$2,$3,$4,$5,$6,$7,now()+interval '1 hour') returning id", [account, consent, program, into ?? newProjectId(), !!into, name, sha(ticket)])
+      const { rows } = await c.query("insert into people.deliveries(account,consent,program,project,joins,name,hash,state,list,list_hash,until) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+interval '1 hour') returning id", [account, consent, program, into ?? newProjectId(), !!into, name, sha(ticket), one ? 'listed' : 'open', one && JSON.stringify({ one }), one && fingerprint(one)])
       return rows[0].id as string
     })
     return { ticket, delivery: (await this.of(account, id))! }
@@ -208,20 +215,29 @@ export class Deliveries {
   tidy = () => this.#rows("update people.deliveries set list=null where state='done' and done_at<now()-interval '30 days' and list is not null")
 }
 
-/** The end of a delivery, in the transaction that writes the project (delivery.ts, putInPlace and putInto): everything that
- *  allowed it is asked once more, and nothing can change before the project is there. `name`: the one the project gets;
- *  `last`: what was known from the time before. */
-export const endOf = ({ id, account, name, project, joins, list, answers }: Pick<Delivery, 'id' | 'account' | 'name' | 'project' | 'joins' | 'list' | 'answers'>, last?: Since): Ends => ({
-  async before(t: Tx) {
-    const d = await t.get(
-      `select d.state,d.revision,k.edits,k.projects from people.deliveries d join people.accounts a on a.id=d.account join people.consents k on k.id=d.consent
-       where d.id=? and d.account=? and d.until>now() and a.blocked_at is null and a.leaving_at is null for update of d`, id, account)
-    ensure(d && d.state !== 'ended', 'DELIVERY_OVER')
-    if (d.state === 'done') return Number(d.revision)
-    ensure(d.state === 'agreed', 'DELIVERY_WAITS')
-    mayBring(d as Pick<Program, 'edits' | 'projects'>, (await planFor(t, account)) ?? 'free', joins ? project : undefined)
-    if (joins) await ensureOpen(t, project)
+/** At the end of a delivery everything that allowed it is asked once more, in the transaction that writes the project, and
+ *  nothing can change before the project is there. The revision, when it is done already. */
+const asked = async (t: Tx, { id, account, project, joins }: Pick<Delivery, 'id' | 'account' | 'project' | 'joins'>) => {
+  const d = await t.get(
+    `select d.state,d.revision,k.edits,k.projects from people.deliveries d join people.accounts a on a.id=d.account join people.consents k on k.id=d.consent
+     where d.id=? and d.account=? and d.until>now() and a.blocked_at is null and a.leaving_at is null for update of d`, id, account)
+  ensure(d && d.state !== 'ended', 'DELIVERY_OVER')
+  if (d.state === 'done') return Number(d.revision)
+  ensure(d.state === 'agreed', 'DELIVERY_WAITS')
+  mayBring(d as Pick<Program, 'edits' | 'projects'>, (await planFor(t, account)) ?? 'free', joins ? project : undefined)
+  if (joins) await ensureOpen(t, project)
+}
+/** The same for one model (editor.ts, addSent). */
+export const endOfOne = (d: Pick<Delivery, 'id' | 'account' | 'project' | 'joins'>) => ({
+  before: (t: Tx) => asked(t, d),
+  async after(t: Tx, revision: number, model: string) {
+    ensure((await t.run("update people.deliveries set state='done',revision=?,answers=?::json,done_at=now(),until=now()+interval '1 day' where id=? and state='agreed'", revision, JSON.stringify({ model }), d.id)) === 1, 'DELIVERY_OVER')
   },
+})
+/** The end of one with a list (delivery.ts, putInPlace and putInto). `name`: the one the project gets; `last`: what was known
+ *  from the time before. */
+export const endOf = ({ id, account, name, project, joins, list, answers }: Pick<Delivery, 'id' | 'account' | 'name' | 'project' | 'joins' | 'list' | 'answers'>, last?: Since): Ends => ({
+  before: (t: Tx) => asked(t, { id, account, project, joins }),
   async after(t: Tx, revision: number, made: boolean) {
     const { document, models } = sinceOf(list!, last)
     ensure((await t.run("update people.deliveries set state='done',revision=?,name=?,document=?,models=?::json,answers=?::json,done_at=now(),until=now()+interval '1 day' where id=? and state='agreed'", revision, name, document, JSON.stringify(models), JSON.stringify({ agents: answers?.agents, ...(!made && { same: true }) }), id)) === 1, 'DELIVERY_OVER')

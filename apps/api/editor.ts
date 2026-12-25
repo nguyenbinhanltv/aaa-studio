@@ -6,7 +6,7 @@ import type { Joinable } from '../../packages/project-api/join.ts'
 import { digest, ensure, ensureRoom, Fault, fingerprint, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import { home, peek, withStore } from './local.ts'
 import { addRevision, inspect, keeping, register, sealed, type Keep } from './catalog.ts'
-import { agentCommand, agents, change, inboxFiles, type Work } from './changes.ts'
+import { agentCommand, agents, change, inboxFiles, type Sent, type Work } from './changes.ts'
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
 import { checkGlb } from './uploads.ts'
@@ -28,6 +28,8 @@ const model = z.object({ id, label: short, rev: positive }).strict()
 // version and size, never its data, and keeps every part it is sent or already holds, so a new tool needs no change here.
 const PART_LIMIT = 500000 // a string's length, other data's JSON length
 const PARTS = 64
+/** The most saved models of a project. */
+export const MODELS = 100
 const partId = /^[a-z][a-z0-9-]{0,31}(\.[a-z][a-z0-9-]{0,31}){0,3}$/
 type Part = { version: number; data: unknown }
 type Parts = Record<string, Part>
@@ -66,7 +68,7 @@ const shared = {
   removed: z.array(id).max(1024),
   labels: z.record(id, short),
   view: z.string().max(16000),
-  models: z.array(model).max(100),
+  models: z.array(model).max(MODELS),
 }
 /** workspace.json as stored: format 1's fields in their order, then the other parts (absent when there are none). */
 const stored = z
@@ -263,6 +265,8 @@ export async function joinedSave(t: Tx, keep: Keep, project: string, contract: s
 export function holds(doc: Joinable<unknown>) {
   return stored.safeParse(toStored({ ...doc, extensions: {}, models: doc.models.map((m) => ({ ...m, rev: 1 })) })).success && Object.keys(doc.extensions).length <= PARTS && Object.values(doc.extensions).every((p) => measure(p.data) <= PART_LIMIT)
 }
+/** The saved models of its newest document. */
+export const modelsNow = async (t: Tx, project: string) => (await savedAt(t, project, await headOf(t, project))).models
 /** Its newest revision; 0 before the first save. */
 export const headOf = async (s: Tx, project: string) => Number((await s.get('select head from assets where project=? and asset=?', project, STATE))?.head ?? 0)
 /** Who saves, as the header X-Studio-By says it: a name a person reads in the project's history, no proof of anything. */
@@ -302,6 +306,30 @@ async function answer(s: Tx, project: string, revision: number) {
   }
 }
 const latest = async (s: Tx, project: string, asset: string) => Number((await s.one('select head from assets where project=? and asset=?', project, asset)).head)
+/** One saved model more, or the next version of one, from a file that was checked when it came (uploads.ts, takeModel). An
+ *  agent's change like the others: `undo_changes` takes it back. `ends`: what else belongs to the same moment. */
+export async function addSent(s: Store, project: string, { name, author, source, licence, replace }: Sent, file: { hash: string; bytes: number }, by: string, ends: { before(t: Tx): Promise<number | undefined>; after(t: Tx, revision: number, model: string): Promise<void> }) {
+  const asset = replace ?? 'local-' + randomUUID()
+  await ensureRoom(s)
+  return keeping(s, project, async (t, keep) => {
+    const was = await ends.before(t)
+    if (was !== undefined) return was
+    ensure(replace || (await modelsNow(t, project)).length < MODELS, 'DELIVERY_LIMIT')
+    const { put, putDocument } = writes(t, keep, project, await register(t, project))
+    const it = { change: 'model' as const, file: file.hash + '.glb', name, author, source, licence, replace }
+    const { revision } = await change(t, project, { action: 'change', changes: [it] }, by, new Map(), {
+      at: (at) => savedAt(t, project, at),
+      head: () => headOf(t, project),
+      who: 'agent',
+      write: async (doc, metadata) => putDocument(await headOf(t, project), doc, metadata),
+      async model(_nth, _bytes, label, r) {
+        return { id: asset, label, rev: await put(asset, replace ? await latest(t, project, asset) : 0, 'model.glb', file, { scope: 'private', author: r.author, source: r.source, licence: r.licence }) }
+      },
+    })
+    await ends.after(t, revision, asset)
+    return revision
+  })
+}
 /** What agents change here, and the user's word on it (changes.ts). `by` has been read by `author`. */
 export async function agentWork(s: Store, contract: string, project: string, cmd: Work, by: string | undefined, who: 'user' | 'agent') {
   const reads = (t: Tx) => ({ at: (revision: number) => savedAt(t, project, revision), head: () => headOf(t, project) })

@@ -57,6 +57,9 @@ export const CHANGES = {
     settings: SETTINGS.nullable().describe('What it has in this project, wherever it is shown: what you leave out stays, null is as made. null for all of it: the effect as made.'),
   }),
 } as const
+/** What is said of a model whose file comes to a hosted Studio by itself (deliveries.ts). */
+export const SENT = CHANGES.model.omit({ change: true, file: true })
+export type Sent = z.infer<typeof SENT>
 const one = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model, CHANGES['placed-effect'], CHANGES.effect])
 type Change = z.infer<typeof one>
 

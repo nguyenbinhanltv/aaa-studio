@@ -152,6 +152,7 @@ const FAULTS = {
   DELIVERY_OVER: [409, 'This delivery is over: the user said no or stopped it, a new one took its place, or what came could not be read there.', 'Nothing was made. Ask the user before you begin a new one.'],
   DELIVERY_GONE: [404, 'There is no such delivery in this account.', 'One that came to nothing is forgotten after a night, and no project was made. Ask the user before you begin a new one.'],
   DELIVERY_WAITS: [409, 'The user has not said yes to this delivery.', 'Give them the link "page" from the answer of the delivery, and go on when its state is "agreed".'],
+  DELIVERY_KIND: [409, 'This ticket is for something else.', 'One from add_model brings the file of one model, with the command that came with it. One from receive_project brings a whole project, with send_project.'],
   DELIVERY_AGREED: [409, 'The user said yes to another list than this one.', 'Send what they agreed to. For another list ask them to stop this delivery on its page, then begin a new one.'],
   DELIVERY_UNLISTED: [404, 'This file is not on the list of the delivery.', 'Send the files that "missing" names.'],
   DELIVERY_FILE: [422, 'The file is not the one on the list: its size or its SHA-256 is another.', 'Send the file as it was when the list was made. If it has changed since, ask the user to stop this delivery on its page, then begin a new one.'],

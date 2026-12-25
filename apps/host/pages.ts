@@ -6,7 +6,7 @@ import tokens from '../studio/styles/tokens.css'
 import own from './pages.css'
 import type { Compared } from '../api/delivery.ts'
 import { h, type Html, type Lang } from './html'
-import { askedAgain, asksOf, changesOf, filesTitle, notesJoined, rightsOf, workshopRows } from './joining'
+import { askedAgain, asksOf, changesOf, filesTitle, notesJoined, oneModel, rightsOf, workshopRows } from './joining'
 import type { Person } from '../api/people.ts'
 import { CODES, days, GRACE, isLarge, LINKS, LIVES, NEARLY, PLACES, PLANS, planOf, PRICE, REFERRAL, TRIAL, type Plan } from '../api/plans.ts'
 import type { Order } from '../api/orders.ts'
@@ -388,6 +388,13 @@ export function arrivingPage(a: Around & { person: Person }, v?: ArrivingView) {
 <ul class="rows">${!joins && h`<li><span>${w.theDocument}</span><small>${big(list.document.bytes)}</small></li>`}${models.map((m) => h`<li><span><bdi>${m.label}</bdi><small>${rightsOf(a.lang, m.rights)}</small></span><small>${big(m.bytes)}</small></li>`)}${made.map((r) => h`<li><span>${r.name}<small>${r.said}</small></span>${r.files.length > 0 && h`<small>${big(together(r.files))}</small>`}</li>`)}</ul>${!joins && !models.length && !made.length && h`<p>${w.noModels}</p>`}${joins && !!list.notes && notesJoined(a.lang)}
 <dl>${!joins && list.name !== name && h`<div><dt>${w.calledThere}</dt><dd><bdi>${list.name}</bdi></dd></div>`}<div><dt>${w.together}</dt><dd>${big(together([...(joins ? [] : [list.document]), ...models, ...made.flatMap((r) => r.files)]))}</dd></div><div><dt>${w.madeWith}</dt><dd>${list.studio}</dd></div></dl>${models.some((m) => m.rights.scope === 'private') && h`<p class="small">${w.stays}</p>`}`
   const who = h`<dl><div><dt>${w.whoSends}</dt><dd>${program}</dd></div>${v.client && URL.canParse(v.client) && h`<div><dt>${w.comesFrom}</dt><dd><strong>${new URL(v.client).host}</strong></dd></div>`}<div><dt>${w.intoAccount}</dt><dd><bdi>${person.name}</bdi>, ${person.email}</dd></div>${joins && list && h`<div><dt>${w.calledThere}</dt><dd><bdi>${list.name}</bdi></dd></div>`}</dl>`
+  if (v.one) {
+    const o = oneModel(a.lang, v.one), stop = (words: string) => act('stop', words)
+    if (state === 'listed') return page(a, o.title(v.one.name, name), h`${alarm(w, v.error)}<p>${o.text(program)}</p>${who}<h2>${w.contains}</h2>${o.row}<p class="small">${w.stays}</p>
+${form(h`<input type="hidden" name="listed" value="${v.listed}"><p class="wrong">${w.againSure}</p><div class="acts">${act('yes', w.bringYes, h` class="go"`)}${stop(w.bringNo)}</div>`)}`)
+    if (state === 'agreed') return page(a, o.coming(v.one.name), h`${alarm(w, v.error)}<p role="status">${o.comingText}</p>${who}<div class="acts"><a class="button" href="/arriving/${v.id}">${w.lookAgain}</a>${form(stop(w.bringStop))}</div>${o.row}`)
+    if (state === 'done') return page(a, o.done(v.one.name, name), h`<p role="status">${o.doneText}</p><p><a class="button go" href="${v.open}">${w.openProject}</a></p>${o.row}`)
+  }
   switch (state) {
     case 'open':
       return page(a, (joins ? w.againTitle : w.bringTitle)(name), h`${alarm(w, v.error)}<p>${(joins ? w.againText : w.bringText)(program)}</p>${who}<p role="status">${w.bringEmpty(program)}</p>${!v.computer && h`<p>${w.bringFirst}</p>`}<div class="acts"><a class="button go" href="/arriving/${v.id}">${w.lookAgain}</a>${form(act('stop', w.bringStop))}</div>`)
