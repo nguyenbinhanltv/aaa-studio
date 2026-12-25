@@ -271,7 +271,8 @@ try {
     // Another clip: its own versions, of which there are none; and back.
     await run('clip.play', 'cheer')
     await until(p, () => !window.__studio.versions.shown.rows.length)
-    assert.ok(await p.locator(`${TAB} [data-cmd="version.view"]`).first().isHidden())
+    // The tab is drawn once the store has said that there are none.
+    await p.locator(`${TAB} [data-cmd="version.view"]`).first().waitFor({ state: 'hidden' })
     await run('clip.play', CLIP)
     await until(p, () => window.__studio.versions.shown.rows.length === 2)
     say('a clip in a file, one for other bones, another clip')
