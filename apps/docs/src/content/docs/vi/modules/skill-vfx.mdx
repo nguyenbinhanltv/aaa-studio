@@ -1,0 +1,113 @@
+---
+title: Kỹ năng VFX
+description: Phát một chiêu, giữ nó ở một frame, kéo các giá trị shader, và chứng minh đã đổi gì trước khi đưa vào code.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+**Kỹ năng VFX** (Alt+4) dành cho những hiệu ứng mà dự án vẽ bằng code của chính nó. Bạn phát chậm một chiêu, dừng lại, chỉnh tay các giá trị shader rồi so hình trước và sau. Khi đã ưng ý, bạn hoặc agent ghi các giá trị đó vào code.
+
+Không gian này chỉ hiện khi gói dự án có khai báo chiêu. Muốn đặt một hiệu ứng có sẵn lên nhân vật bất kỳ, dùng [Thư viện VFX](/docs/vi/modules/vfx-library).
+
+## Cách làm nhanh
+
+<Steps>
+
+1. Chọn nhân vật và bấm một chiêu trong nhóm **Chiêu**. Nút **½** và **¼** bên cạnh phát chậm.
+
+2. Trong thẻ **Shader**, bấm **Dừng hình** (Space) lúc hiệu ứng đang hiện.
+
+3. Chọn một vật liệu trong nhóm **Đang hiện** rồi kéo các thông số. Tiến độ, màu, cường độ, cỡ và tốc độ đứng đầu, nếu vật liệu có.
+
+4. Bấm **Lưu preset** để giữ các giá trị dưới một tên, và **Trả hết** để trả chúng lại cho game.
+
+5. Ghi các giá trị đã chọn vào code của hiệu ứng.
+
+</Steps>
+
+:::caution
+Giá trị đang giữ hay preset không bao giờ đổi code. Game và bản build vẫn như cũ cho tới khi bạn làm bước 5.
+:::
+
+## Hiệu ứng đến từ đâu
+
+Bạn làm được gì với một hiệu ứng tùy vào cách nó được vẽ. Có ba loại; từ trong ngoặc là tên dùng trong code.
+
+| Loại | Trên thanh thời gian | Ví dụ |
+|---|---|---|
+| Hình chỉ phụ thuộc vào frame (`pure`) | Kéo tới frame nào cũng được, tới hoặc lui | Đoạn có hiệu ứng, nguồn thử |
+| Mô phỏng từng bước (`resim`) | Lui lại thì nó chạy lại từ đầu | Một số hiệu ứng của Thư viện VFX |
+| Trận đấu phát ra (`live`) | Không kéo được: dùng **Về khung** | Một đòn của đối thủ |
+
+**Về khung** phát lại chiêu theo từng bước cố định 1/60 giây và giữ ở số bạn đã gõ. **▶ Tiếp** cho nó chạy tiếp.
+
+Hiệu ứng chỉ phụ thuộc vào frame là loại dễ làm việc nhất: bạn xem, so và đo đúng frame mình muốn.
+
+## Lớp, tốc độ và preset
+
+Thẻ **Kỹ năng** tác động lên cả chiêu.
+
+| Mục | Để làm gì | Lưu ý |
+|---|---|---|
+| **Lớp** | Tắt một phần để nhìn các phần còn lại | Chỉ ẩn phần vẽ. Dùng cho chiêu của trận đấu |
+| **Hệ số rung** | Giảm rung máy quay, xuống tới không rung | Dùng cho chiêu của trận đấu |
+| **Đường tốc độ** | Thử nhịp khác: **Đều**, **Chậm giữa**, **Nhanh dần**, **Chậm dần** | 2 tới 8 điểm, mỗi điểm từ 0,05 tới 4 lần tốc độ |
+| **Preset** | Giữ tất cả cùng với các giá trị shader đang giữ | **Lưu tệp** và **Mở tệp** để mang sang máy khác |
+
+Preset nằm ngay trong trình duyệt này. **Lưu dự án** ở **Tài nguyên** giữ chúng cùng dự án.
+
+## So trước và sau
+
+<Steps>
+
+1. Trong **So sánh**, chọn chiêu ở **Nguồn hiệu ứng** rồi bấm **Lưu ảnh mốc**. Làm việc này trước khi sửa.
+
+2. Sửa code.
+
+3. Bấm **So với ảnh mốc**. Kéo vạch chia giữa hình cũ và hình mới.
+
+</Steps>
+
+**Chỗ khác nhau** tô đỏ những nơi đã đổi, còn **Bảng số** đánh dấu mỗi bước lệch hơn 2 %. **Phát hai lần** cho biết chiêu có ra hình giống nhau mỗi lần không; nếu không, chỗ lệch có thể chỉ là ngẫu nhiên.
+
+Mọi hình đều có cỡ 1280 x 720, dù cửa sổ của bạn to hay nhỏ. Ảnh mốc nằm trong trình duyệt này.
+
+## Hồ sơ
+
+Hồ sơ là thư mục làm việc của một hiệu ứng lớn, `work/vfx-ref/<character>/<effect>/`: brief, các lớp kèm frame của chúng, ngân sách và hình chụp. Nút **Tạo hồ sơ từ hiệu ứng này**, trong thẻ **Hồ sơ**, tạo một hồ sơ từ hiệu ứng đang ở trên thanh.
+
+| Phần | Chứa |
+|---|---|
+| **Brief** | Người chơi phải thấy gì, ở đâu, và khi nào thì hết |
+| **Các bước** | 22 bước của [quy trình làm hiệu ứng](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/.agents/skills/aaa-combat-vfx/references/workflow.md) (tiếng Anh), và bước nào đã duyệt |
+| **Chạy** | Các script đo, mỗi lúc một script |
+| **Spec** | Các lớp, frame và ngân sách lệnh vẽ, ô nào cũng được kiểm |
+| **Ảnh tĩnh** | Hình của các frame chính |
+
+Bạn duyệt một bước trong cuộc trò chuyện với agent; thẻ này chỉ hiện kết quả. Hồ sơ cần `npm run dev` hoặc bản xem thử trên máy của bạn. Thư mục này không nằm trong Git, nên hãy tự giữ một bản của những gì quan trọng.
+
+## Phòng thử
+
+Phòng thử phát riêng một hiệu ứng, với các lớp và các kết cục của nó: trúng, trượt, bị hủy. Các phòng là những thẻ trong [Thư viện VFX](/docs/vi/modules/vfx-library#phòng-thử), ở nhóm **Phòng thử**.
+
+## Thêm chiêu vào dự án của bạn
+
+Chiêu, lớp và phòng được khai báo bằng code, trong phần hiệu ứng của integration của dự án. Các kiểu nằm ở `packages/project-api/effects.ts`. Studio Demo là ví dụ: `projects/studio-demo/studio/effects/moves.ts` cho danh sách chiêu, và `catalog.ts` cạnh đó cho lớp và phòng.
+
+Trong một bản clone mới, danh sách có hai đòn của đối thủ, Tacet Construct. Các clip của HIYUKI cần model của cô ấy, và model đó không có trong repository.
+
+## Khi có gì không ổn
+
+| Bạn thấy | Lý do | Cách xử lý |
+|---|---|---|
+| Không có **Kỹ năng VFX** trong danh sách | Dự án không khai báo chiêu nào | Dùng **Thư viện VFX**, hoặc khai báo chiêu |
+| **Shader** không có vật liệu nào | Lúc bạn dừng, không có gì đang được vẽ | Dừng lúc hiệu ứng đang hiện, hoặc bấm **Quét lại** trong **Nâng cao** |
+| Preset báo không thấy vật liệu trong cảnh | Vật liệu đó hiện không có ở đấy | Phát chiêu, dừng hình, rồi áp lại preset |
+| Không kéo được chiêu trên thanh | Trận đấu phát chiêu đó | **Về khung** |
+| Các nút quay phim trong **Chạy** bị tắt | Chưa có nhân vật nào được cài để quay | Dùng **So sánh** thay thế |
+
+## Tiếp theo
+
+- [Từng nút của không gian này](/docs/reference/studio/skill-vfx) (tiếng Anh)
+- [Làm mesh và texture cho hiệu ứng](/docs/vi/pipeline/blender-vfx)
+- [Quy tắc cho hiệu ứng trong trận đấu](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/docs/production/vfx.md) (tiếng Anh)

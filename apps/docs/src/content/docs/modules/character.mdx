@@ -1,0 +1,90 @@
+---
+title: Character
+description: Look over one model before you animate it, from skeleton and weights to textures, levels of detail, versions and budget.
+---
+
+**Character** (Alt+1) answers one question: is this model fit to use? It shows one item on a neutral stage and reads its numbers from the object that is being drawn. Nothing here changes the file.
+
+## What to look at
+
+| You want to know | Open | Look for |
+|---|---|---|
+| Is it too heavy? | **Character book** | **Triangles**, **Bones**, **Textures**, **Materials** |
+| Does the skeleton sit in the body? | **Skeleton**, bottom left on the stage | Bones inside the limbs, none left behind |
+| Which bone moves this part? | **Rig**, **Leading bone** | One colour for each bone |
+| How far does one bone reach? | **Rig**, **Weights** | The skin that bone pulls, for the bone you choose |
+| Does the face work? | **Rig**, the blendshape sliders | **See the face close** brings the camera there |
+| Where do weapons attach? | **Rig**, **Attachment points** | Axes at the hands and grips |
+| What fills the texture memory? | **Materials** | The table of textures; click **GPU** to sort it |
+| What does it cost to draw? | **Performance**, **Cost of** the item | Draw calls, triangles, shaders, texture memory |
+
+A held blendshape is a trial. It goes back when you press its reset arrow, choose another item, or press Ctrl+Z.
+
+**Technical**, folded at the foot of **Character book**, has the rest: root bone, vertices, largest texture, files and **Model budgets**.
+
+## Bring a model from your computer
+
+| | **Open a model from this machine…** | **Assets** |
+|---|---|---|
+| For | A quick look | A model the project keeps |
+| Takes | A self-contained `.glb`, `.gltf` or `.vrm` | GLB or VRM, up to 90 MB |
+| Stays | Until the page reloads | In the project, after **Save the project** |
+| Stands in the list under | **Models from this machine** | **The project's models** |
+
+For the quick look you can also drop the file on the picture. It is read in the browser: nothing is uploaded or copied.
+
+- A model under 0.3 m or over 6 m tall is scaled to 1.8 m, and its row says by how much. Correct the scale in the source file.
+- A file over 8 MB, or with a texture over 2048 px, is marked as over the default budget. It opens all the same.
+- The clips inside a GLB are listed in [Animation](/docs/modules/animation). A VRM opened this way stands still.
+
+## Versions of a workshop character
+
+A character finished in the [Character workshop](/docs/modules/character-workshop) appears here and in **Animation** by itself. Under **Version** it has one button for each finished VRM, newest first. The pressed one is in use.
+
+Click an older one to go back to it. The project uses it from then on, in both workspaces, and no version is lost. The next finished change gets the next number and is in use again.
+
+## Levels of detail
+
+**LOD**, in the bottom panel, lists each level with its distance and triangles. A model without levels has one row, **Original**.
+
+A workshop character gets levels from one command. It calls no service:
+
+```bash
+node pipelines/avatar/lod.mjs <character folder>
+```
+
+| Level | Drawn from | Triangles | Keeps |
+|---|---|---|---|
+| LOD0 | 0 m | Up to 100,000 | Everything: the finished VRM, packed without loss |
+| LOD1 | 6 m | 25,000 to 45,000 | Skeleton, springs, every expression |
+| LOD2 | 15 m | 10,000 to 20,000 | Skeleton, a third of the spring chains, blink and mouth shapes |
+
+The command prints a check table and exits with 1 when a row fails. It needs Blender to shrink the textures; `--no-images` leaves them as they are and needs no Blender.
+
+## Budgets
+
+**Model budgets** compares the files of a package with the limits in `projects/<id>/catalog/budgets.json`: bytes, triangles, bones and texture size. A red cell is over. **Read again** measures the files again after you change one.
+
+It needs `npm run dev` and a package with the capability [`asset-budgets`](/docs/contracts/project#capabilities). Elsewhere the table shows only what is read from the scene.
+
+The same check on the command line prints one line for each file and exits with 1 when a budget is broken:
+
+```bash
+npm run studio:assets -- --project <id>
+```
+
+## When something is wrong
+
+| You see | Reason | Do |
+|---|---|---|
+| "packed with Draco or KTX2" | The Studio does not read these | Export without them. Meshopt is fine |
+| "needs other files beside it" | A `.gltf` with separate textures or buffers | Export one `.glb` |
+| The switches of **Rig** are off | The item has no skeleton, as a weapon | Nothing to fix |
+| The numbers do not come | The file is not on this computer, or still loading | Add it in **Assets** |
+| The model is gone after a reload | It was opened for a quick look | Add it in **Assets** and save |
+
+## Next
+
+- [Every control of this workspace](/docs/reference/studio/characters)
+- [Build a character from one picture](/docs/modules/character-workshop)
+- [What budgets.json holds](/docs/contracts/budgets)

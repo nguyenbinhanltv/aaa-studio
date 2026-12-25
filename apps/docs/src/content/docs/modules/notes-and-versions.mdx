@@ -1,0 +1,118 @@
+---
+title: Notes and versions
+description: Write a note on a frame, hand it to an agent, and take back or restore what was changed.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+A note says what is wrong at one frame, and takes you or an agent back to that frame. Undo, saved versions and backups are the ways back when a change was not the right one. Notes work in every workspace.
+
+## Write a note on a frame
+
+<Steps>
+
+1. Stop where you see the problem and press N, or choose **Notes** in the top bar. The picture freezes.
+
+2. Drag over the picture to ring the place. **Clear the ring** takes the ring away.
+
+3. Write what is wrong, then press Ctrl+Enter or choose **Save**.
+
+</Steps>
+
+A note keeps the picture, the item, the clip and frame, the camera and the state of the Studio. It saves itself at once; **Save the project** is not needed. The timeline gets a red mark at that frame.
+
+The list is in the tab **Notes**. Click a note to go back to its exact place; the clip is held there until you press Space. **Copy the link** gives the address of that place.
+
+## States of a note
+
+| State | Meaning | Who sets it |
+|---|---|---|
+| **New** | Nobody has started | You, by writing it |
+| **In work** | Someone is on it | The agent |
+| **Fixed, waiting for you** | Look at it again | The agent |
+| **Reopened** | The fix was not enough | You, with **Not yet** |
+| **Done** | Closed | You, with **OK** |
+
+The list opens on **Not done**. The other filters are **Item on view**, **All** and one for each state. While the tab is open it is read again every 4 seconds, so an agent's answer appears by itself.
+
+## Ask an agent from a note
+
+Choose **Ask an agent** on the note, or press J for the place you are looking at. Write what should be done and choose **Copy the request**. The text holds your words, the place and the id of the note. Paste it into Claude Code or Codex: the Studio itself sends nothing.
+
+An agent changes a project only while **May edit** is on, in **Assets** under **Agents**. How to connect one is on the page [Connect an agent](/docs/start/connect-agent).
+
+Notes can also be read and answered from a terminal in the repository:
+
+```sh
+node tools/studio-note.mjs list new
+node tools/studio-note.mjs set <id> fixed "The trail now starts at frame 12"
+```
+
+## Undo and redo
+
+Ctrl+Z takes back a step, Ctrl+Shift+Z or Ctrl+Y brings it back. The Studio remembers 100 steps, in the open window only: a reload clears them. One drag of a slider is one step.
+
+Steps belong to the item and the workspace where you made them. If nothing is left to undo here, a message says where there still is something.
+
+| Undo takes back | Undo does not take back |
+|---|---|
+| Shader values and expressions, **Release all** | Notes |
+| Presets and values of a move's effect layers | Edits in **Assets**: use **Discard changes** there |
+| Stage, Bloom, speed, **Loop**, **In place** | A save, a reset or a restore |
+| Sound levels, placed effects and their **Adjust** values | Changes an agent made |
+
+An agent's changes are listed in **Assets** under **Agents**, the last ten calls, each with its own **Undo**. It leaves alone what was changed again since.
+
+## Save
+
+**Save the project**, in **Assets**, keeps the models, names, project notes, sound levels, presets, placed effects and the view you are on. **Close the project** names what is not saved and lets you choose: **Save the project**, **Discard changes** or **Keep it open**.
+
+If you close the browser tab instead, the next visit offers the view you left with **Go back there**, and unsaved presets are still in this browser. The browser asks first when a note is half written, or when an edit in **Assets** or a sound level is not saved.
+
+## Two windows on one project
+
+A save in one window reaches the others at once, and their unsaved work stays. If both changed different things, the Studio joins them. If both changed the same thing, **Two windows changed the same part** shows both: choose **This window** or **The other window** for each, then **Save**. **Cancel** saves nothing and keeps your edits.
+
+## Go back to an earlier version
+
+| To go back with | Where |
+|---|---|
+| The file of a model | **Assets**, choose the model, **Versions**, then **Use this version** and save. **Replace the file** never deletes the old one |
+| A character from the workshop | **Character**, on its sheet under **Version**. Each **Finish** in the workshop makes a version |
+| A model you removed | **Assets**, tab **Removed**, **Put back** |
+| The whole project | **Assets**, **Backups and restore**, **Restore** |
+
+**Delete for good** in **Removed** cannot be undone.
+
+## Backups
+
+The Studio makes a backup of a project at one moment only: when you choose **Reset the project**. The reset empties names, project notes, levels, presets, models and placed effects. Notes on frames stay. The newest 20 backups are listed with their dates.
+
+:::caution
+**Restore** does not back up the present state first. What you have not saved is lost, and so is the state you replace, unless it is in a backup already.
+:::
+
+To keep a copy of everything, back up the whole store. Stop the Studio and disconnect agents first, then run this in the folder `apps`:
+
+```sh
+node api/backup.ts check
+node api/backup.ts <new-folder>
+```
+
+The copy holds the projects, models, characters, notes and pictures. [Backup and restore](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/docs/operations/local.md#backup-and-restore) explains how to put it back.
+
+## When something is wrong
+
+| You see | Do |
+|---|---|
+| A note does not save | Read the reason and press **Save** again. The text is still there |
+| Notes are not in the list on another computer | Without the project's server, notes stay in the browser. **Export notes** writes them to a file |
+| A note stands under **Item no longer in the Studio** | Its item was removed. **Close the note** |
+| The backup stops with `WRITER_BUSY` | Another program has the store open: the Studio, the local API or an agent |
+
+## Next
+
+- [Connect an agent](/docs/start/connect-agent)
+- [How agents work with notes](/docs/reference/agents/notes)
+- [Every rule of undo and notes](/docs/reference/studio/undo-and-notes)
+- [Projects, saving and backups in full](/docs/reference/studio/projects)

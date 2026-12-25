@@ -1,0 +1,118 @@
+---
+title: Ghi chú và phiên bản
+description: Ghi chú lên một frame, giao cho agent, rồi hoàn tác hoặc khôi phục những gì đã đổi.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+Một ghi chú nói rõ có gì sai ở một frame, và đưa bạn hoặc agent về đúng frame đó. Hoàn tác, các bản đã lưu và bản sao lưu là đường lùi khi một thay đổi không ổn. Ghi chú dùng được ở mọi không gian làm việc.
+
+## Ghi chú lên một frame
+
+<Steps>
+
+1. Dừng ở chỗ bạn thấy vấn đề rồi bấm N, hoặc bấm **Ghi chú** trên thanh trên cùng. Hình đứng lại.
+
+2. Kéo chuột trên hình để khoanh chỗ cần nói. **Xóa khoanh** bỏ vòng khoanh.
+
+3. Viết điều chưa ổn, rồi bấm Ctrl+Enter hoặc **Lưu**.
+
+</Steps>
+
+Ghi chú giữ lại hình, mục đang xem, clip và frame, camera và trạng thái của Studio. Nó tự lưu ngay, không cần **Lưu dự án**. Dòng thời gian có thêm một vạch đỏ ở frame đó.
+
+Danh sách nằm ở thẻ **Ghi chú**. Bấm một ghi chú để về đúng chỗ của nó; clip được giữ ở đó tới khi bạn bấm phím cách. **Sao chép liên kết** cho bạn địa chỉ của chỗ ấy.
+
+## Các trạng thái
+
+| Trạng thái | Nghĩa là | Ai đặt |
+|---|---|---|
+| **Mới** | Chưa ai bắt tay vào | Bạn, khi viết ghi chú |
+| **Đang sửa** | Đã có người làm | Agent |
+| **Đã sửa, chờ bạn xem** | Mời bạn xem lại | Agent |
+| **Mở lại** | Sửa vậy chưa đủ | Bạn, bằng nút **Chưa được** |
+| **Xong** | Đã đóng | Bạn, bằng nút **OK** |
+
+Danh sách mở ra ở bộ lọc **Chưa xong**. Các bộ lọc khác là **Mục đang xem**, **Tất cả** và từng trạng thái. Khi thẻ đang mở, danh sách được đọc lại mỗi 4 giây, nên agent trả lời là bạn thấy ngay.
+
+## Nhờ agent từ một ghi chú
+
+Bấm **Hỏi agent** ở ghi chú, hoặc bấm J để hỏi về chỗ đang xem. Viết việc cần làm rồi bấm **Chép lời nhờ**. Đoạn chữ được chép gồm lời của bạn, vị trí và mã của ghi chú. Dán nó vào Claude Code hoặc Codex: Studio không tự gửi gì đi.
+
+Agent chỉ sửa được dự án khi **Được sửa** đang bật, trong **Tài nguyên**, phần **Agent**. Cách kết nối có ở trang [Kết nối agent](/docs/vi/start/connect-agent).
+
+Bạn cũng đọc và trả lời ghi chú được từ terminal, trong thư mục của kho mã:
+
+```sh
+node tools/studio-note.mjs list new
+node tools/studio-note.mjs set <id> fixed "Vệt kiếm giờ bắt đầu ở frame 12"
+```
+
+## Hoàn tác và làm lại
+
+Ctrl+Z lùi một bước, Ctrl+Shift+Z hoặc Ctrl+Y làm lại bước đó. Studio nhớ 100 bước, chỉ trong cửa sổ đang mở: tải lại trang là mất. Một lần kéo thanh trượt tính là một bước.
+
+Mỗi bước thuộc về mục và không gian làm việc nơi bạn thực hiện nó. Khi ở đây không còn gì để hoàn tác, một dòng báo cho biết chỗ nào vẫn còn.
+
+| Hoàn tác được | Không hoàn tác được |
+|---|---|
+| Giá trị shader và biểu cảm, **Trả hết** | Ghi chú |
+| Preset và thông số các lớp hiệu ứng của một chiêu | Những sửa đổi trong **Tài nguyên**: dùng **Bỏ thay đổi** ở đó |
+| Sân khấu, Bloom, tốc độ, **Lặp**, **Tại chỗ** | Một lần lưu, đặt lại hoặc khôi phục |
+| Mức phát của âm, hiệu ứng đã đặt và các giá trị **Tinh chỉnh** | Thay đổi do agent làm |
+
+Thay đổi của agent được liệt kê trong **Tài nguyên**, phần **Agent**: mười lần gọi gần nhất, mỗi lần có nút **Hoàn tác** riêng. Nút này không đụng tới những gì đã được sửa thêm sau đó.
+
+## Lưu
+
+**Lưu dự án**, trong **Tài nguyên**, giữ lại model, tên, ghi chú dự án, mức phát của âm, preset, hiệu ứng đã đặt và khung cảnh đang xem. **Đóng dự án** nêu tên những gì chưa lưu và để bạn chọn: **Lưu dự án**, **Bỏ thay đổi** hoặc **Hủy đóng**.
+
+Nếu bạn đóng luôn thẻ trình duyệt, lần sau Studio mời bạn quay lại khung cảnh cũ bằng nút **Về chỗ đó**, còn preset chưa lưu vẫn nằm trong trình duyệt này. Trình duyệt sẽ hỏi trước khi có ghi chú đang viết dở, hoặc khi còn sửa đổi trong **Tài nguyên** hay mức phát của âm chưa lưu.
+
+## Hai cửa sổ cùng mở một dự án
+
+Lưu ở cửa sổ này thì cửa sổ kia nhận được ngay, việc chưa lưu của nó vẫn còn nguyên. Nếu mỗi bên sửa một thứ khác nhau, Studio tự ghép lại. Nếu cả hai sửa cùng một thứ, bảng **Hai cửa sổ cùng sửa một phần** hiện cả hai bản: chọn **Cửa sổ này** hoặc **Cửa sổ kia** cho từng chỗ, rồi bấm **Lưu**. **Hủy** thì không lưu gì và giữ nguyên sửa đổi của bạn.
+
+## Quay về bản cũ
+
+| Muốn quay về | Làm ở đâu |
+|---|---|
+| Tệp cũ của một model | **Tài nguyên**, chọn model, **Các bản**, bấm **Dùng bản này** rồi lưu. **Thay tệp** không bao giờ xóa tệp cũ |
+| Bản cũ của nhân vật làm trong Xưởng | **Nhân vật**, phần **Phiên bản** trên trang của nhân vật. Mỗi lần **Hoàn tất** trong Xưởng tạo một bản |
+| Model đã gỡ | **Tài nguyên**, thẻ **Đã gỡ**, **Đưa lại** |
+| Cả dự án | **Tài nguyên**, **Sao lưu và khôi phục**, **Khôi phục** |
+
+**Xóa hẳn** trong thẻ **Đã gỡ** thì không lấy lại được.
+
+## Sao lưu
+
+Studio chỉ sao lưu dự án vào một lúc: khi bạn bấm **Đặt lại dự án**. Việc đặt lại xóa trống tên, ghi chú dự án, mức phát, preset, model và hiệu ứng đã đặt. Ghi chú trên frame thì còn nguyên. Danh sách hiện 20 bản sao lưu mới nhất kèm ngày giờ.
+
+:::caution
+**Khôi phục** không sao lưu trạng thái hiện tại trước. Những gì chưa lưu sẽ mất, và trạng thái bị thay cũng mất nếu chưa có trong một bản sao lưu nào.
+:::
+
+Muốn giữ một bản của tất cả, hãy sao lưu cả kho. Tắt Studio và ngắt các agent trước, rồi chạy trong thư mục `apps`:
+
+```sh
+node api/backup.ts check
+node api/backup.ts <thư-mục-mới>
+```
+
+Bản sao có đủ dự án, model, nhân vật, ghi chú và hình. Cách khôi phục từ bản đó có ở [Backup and restore](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/docs/operations/local.md#backup-and-restore) (tiếng Anh).
+
+## Khi có gì đó không ổn
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| Ghi chú không lưu được | Đọc lý do rồi bấm **Lưu** lần nữa. Chữ bạn viết vẫn còn |
+| Sang máy khác không thấy ghi chú | Khi không có máy chủ của dự án, ghi chú nằm trong trình duyệt. **Xuất ghi chú** ghi chúng ra tệp |
+| Ghi chú nằm dưới **Mục đã bỏ khỏi Studio** | Mục của nó đã bị gỡ. Bấm **Đóng ghi chú** |
+| Sao lưu dừng lại với `WRITER_BUSY` | Một chương trình khác đang mở kho: Studio, API trên máy hoặc một agent |
+
+## Tiếp theo
+
+- [Kết nối agent](/docs/vi/start/connect-agent)
+- [Agent làm việc với ghi chú ra sao](/docs/reference/agents/notes) (tiếng Anh)
+- [Mọi quy tắc của hoàn tác và ghi chú](/docs/reference/studio/undo-and-notes) (tiếng Anh)
+- [Dự án, lưu và sao lưu, bản đầy đủ](/docs/reference/studio/projects) (tiếng Anh)

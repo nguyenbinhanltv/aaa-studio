@@ -1,0 +1,98 @@
+---
+title: SFX library
+description: Hear and measure every sound of a project, compare it with how a fight plays it, and set its level.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+The **SFX library** (Alt+5) lists every sound a project has. It answers three questions: what does this sound like, how loud is it next to the others, and which move plays it. The one thing you change here is the level. The sounds themselves are made by code or by scripts, outside the Studio.
+
+## Hear a sound
+
+<Steps>
+
+1. Type in the box **Find a sound**: a name, a slot or a move, with or without accents. **Group by** sorts the list by **Source** or by **Who uses it**.
+
+2. Choose a sound. Its waveform, spectrum and numbers appear in the middle, the moves that play it in the tab **Selected sound**.
+
+3. Choose **Listen**, or press Space. Space again stops it.
+
+4. If the sound has more than one take, choose another under **Variant**.
+
+</Steps>
+
+In the list ↑ and ↓ move, Enter chooses, Space chooses and plays. With **Play when chosen** on, every sound you pick is heard at once.
+
+## Listen, and listen as in the fight
+
+| Button | What you hear |
+|---|---|
+| **Listen** | The sound as it was made. The project's level is not in it |
+| **Listen as in the fight** | The sound through the fight's mixer: with reverb, a small random change of pitch and loudness, and the project's level |
+
+The second button works for sounds that the fight plays by name. For the cues of a clip and for foley samples it is off.
+
+## Read the measurements
+
+The measurements are made in memory, not through the speakers, so they also come while the Studio is muted.
+
+| Number | Use it to |
+|---|---|
+| **Length** | See whether the sound ends before the next one of a combo begins |
+| **Peak** | See how much room is left. Close to 0 dBFS, sounds that play together can distort |
+| **Loudness** | Compare long sounds, in LUFS |
+| **Spectral centroid** | Compare how bright two sounds are, in Hz |
+
+**All measurements** unfolds the rest. For hits and swings compare **Loudest 100 ms**: a sound shorter than 400 ms gives LUFS only one block to measure. **Left/right correlation** is 1 for a mono sound; below 0, the sound gets thin when both channels are added into one.
+
+The numbers help you compare. Whether a sound fits is still decided by ear.
+
+## Set the level
+
+**Level** goes from 0 to 200 %. 100 % is the sound as it was made, 0 % is silent. The level belongs to the project and counts wherever the project plays the sound: in the **Training room**, in clips and in **Listen as in the fight**.
+
+- You hear a change at once, in the next **Listen as in the fight**.
+- **Save the project** beside the level saves all the levels you changed. The line next to it says what is not saved yet.
+- Ctrl+Z takes a change back, also when another sound is on screen. After a save, save again to keep the older value.
+
+For your ears only, there are the sliders **Master**, **Effects**, **Voice** and **Music** beside the speaker button. They are remembered in this browser and change nothing in the project.
+
+## Where the sounds come from
+
+The sample project has five sources, and the list shows them as groups:
+
+| Source | What it is |
+|---|---|
+| **Synthesised slots** | The sounds a fight calls by name, computed by code. Many have foley mixed in |
+| **Synthesised extras** | More computed sounds, for special moments |
+| **Foley store** | Short recordings of swings, metal, ice, steps and cloth. They are mixed into other sounds, so they have no level of their own |
+| **Cue** | Sounds tied to a frame of a clip |
+| **Recordings** | Finished files: voice lines and the music of clips |
+
+All foley recordings are CC0. Their authors and pages are listed in [LICENSES/foley.md](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/foley.md). When you choose a foley sample, **Selected sound** lists the sounds that use it; when you choose another sound, it lists the samples mixed in and the parameters its code sets, for reading only.
+
+## Sounds in your own project
+
+The workspace shows when a package names `audio` in its [project.json](/docs/contracts/project#capabilities) and hands the Studio a sound library: a list of sounds, which moves use them, and a way to render and play each one. The interface is `SoundLibrary` in [packages/project-api/audio.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/audio.ts).
+
+## Limits
+
+- The library writes no sound file. To make or replace a sound, use the [audio pipeline](/docs/pipeline/audio-foley).
+- The timeline has no lane for sounds. The frame of a cue is written in **Selected sound**.
+
+## When something is wrong
+
+| You see | Do |
+|---|---|
+| **Listen** plays nothing | The Studio is muted, and a line says so. Press M or the speaker button |
+| **Listen as in the fight** is off | The fight does not play this sound directly. Use **Listen** |
+| There is no **Level** | The project has no level for this sound, as for foley samples |
+| "Could not measure" | The sound's file did not load. **Try again** |
+| The list is gone | In a narrow window it is folded away: **Open the list** |
+
+## Next
+
+- [Record and mix foley](/docs/pipeline/audio-foley)
+- [Make voice lines](/docs/pipeline/audio-voice)
+- [Hear the sounds in a fight](/docs/modules/training-room)
+- [Every control of the SFX library](/docs/reference/studio/sfx-library)

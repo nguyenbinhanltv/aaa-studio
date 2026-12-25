@@ -1,0 +1,106 @@
+---
+title: Character workshop
+description: From one picture to a finished VRM in seven steps, what your agent does and what you approve, what costs money and where the result goes.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+The **Character workshop** (Alt+2) builds a rigged VRM with 26 expressions from one drawing. The work is split: your own Claude Code or Codex session draws, builds and rigs with Blender; you look at each result and decide whether it goes on. The Studio writes the requests, shows the progress and keeps the files.
+
+## What you need
+
+- The Studio on your own computer, with `npm run dev`. A hosted Studio takes no mesh files, and has neither the agent nor Blender.
+- Claude Code or Codex, opened in the folder of the repository.
+- Blender 5.2 or newer with the VRM Add-on for Blender. Set `BLENDER` to its program file when it is not found.
+- The Tripo Studio MCP, only when the meshes or the bones come from Tripo.
+- A drawing: PNG, JPEG or WebP up to 20 MB, the whole figure, one character, little hidden, a simple background.
+
+## The seven steps
+
+| Step | You | The agent |
+|---|---|---|
+| 1 · **Source** | Add the picture, write **Features to keep** | Draws 8 images (head and body from four sides) and 3 three-view images |
+| 2 · **Images** | Mark what is wrong, choose where the meshes come from | Draws the marked images again, then builds the head and the body |
+| 3 · **Meshes** | Turn both round, ask for one part again if needed | Splits the parts, unwraps, paints the textures, joins |
+| 4 · **Proportions** | Size and place head and body against the three-view image | Adds bones, weights and springs |
+| 5 · **Rig** | Try the joints, shake the hair and cloth | Makes the expressions and the gaze |
+| 6 · **Expressions** | Look at each one, set how far the eyes turn | Corrects those you name |
+| 7 · **Test run** | Play the walk, fill in **VRM details**, press **Finish** | Nothing |
+
+After that the character stands in **Finished**. There you export it, or ask for a change in your own words.
+
+## Ask the agent
+
+<Steps>
+
+1. In **Step**, press the button of the request, for example **Ask the agent: Draw 8 images and 3 three-view images**.
+
+2. Read the request, edit it if you like, and press **Copy the request**.
+
+3. Paste it into Claude Code or Codex. The character locks, and **Progress** shows each stage.
+
+4. When it is done the character moves to the next step. Look at the result there.
+
+</Steps>
+
+One character works with an agent at a time. **Stop the agent's job** puts the character back as it was before the agent began. After 30 minutes without a sign the request is marked **Overdue, no report from the agent**: **Withdraw** puts the character back, **Close the job** keeps what was saved.
+
+## Where the meshes come from
+
+You choose in step 2. The choice is fixed when you leave that step; going back to it opens the choice again.
+
+| | **Tripo** | **The agent builds** | **My FBX files** |
+|---|---|---|---|
+| How | A mesh service makes head and body | Scripts in Blender, from the 8 images and a recipe | You bring two files |
+| Good for | A quick start | Parts that come separate, no mesh credit | A model you already have |
+| Watch | Hair, clothes and skin can come out fused | It is slower | One binary FBX for the head with the hair, one for the body with the clothes, no bones |
+
+## What it costs
+
+The Studio calls no paid service. Only your agent does, for a request you gave it. **Copy a request only when you agree to pay for the runs it names:** the agent then goes through its stages without asking at each one. It must ask before it buys credits or changes a plan.
+
+| Request | Tripo | The agent builds | My FBX files |
+|---|---|---|---|
+| Draw or redraw images | Image tool | Image tool | Image tool |
+| Head and body meshes | Tripo credit | Free | No request |
+| Parts, UVs, textures | Tripo credit, image tool | Image tool | Image tool, where a file has no textures |
+| Bones, weights, springs | Tripo credit | Free | Tripo credit |
+
+The image tool is the agent's own. Codex has one built in; Claude Code uses the image page of Tripo Studio in your browser by default, which takes credits too. Expressions are made in Blender; the agent may draw a guide picture for them first.
+
+:::caution
+Every image tool and mesh service gets your pictures. Do not use a character you may not share.
+:::
+
+## Where the result goes
+
+- **Finish** keeps the VRM as a new version in the project. The character then opens in [Character](/docs/modules/character) and [Animation](/docs/modules/animation).
+- **Export VRM** (Shift+E) downloads the file. It works in **Finished**, once **VRM details** names an **Author**. Name, author, contact and licence are written into the file.
+- **Export .charakit** (Shift+K) works at any step. It holds the whole character, to go on elsewhere with **Import .charakit**.
+- The working files are in `<AAA_HOME>/projects/<project>/avatars/c_…`, one folder for each character. `AAA_HOME` is `~/AAAStudio/local` on macOS and Linux, `%LOCALAPPDATA%\AAAStudio\local` on Windows.
+
+For lighter copies of a finished character, see [Levels of detail](/docs/modules/character#levels-of-detail).
+
+## Limits
+
+- The kit has one base body, an adult woman. **The agent builds** shapes every character from it, so a man, a child or a creature needs another source.
+- Heavy folds, fur and ornate clothing are the hardest shapes for **The agent builds**.
+- The base body, the expression poses and the sample walk are under the AGPL, version 3. Read [their terms](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/charakuru.md) before you release a character.
+
+## When something is wrong
+
+| You see | Do |
+|---|---|
+| A step came out badly | Open it in the strip and press **Go back to this step**. The later work is undone; choose **Go back on a copy** to keep it |
+| "This FBX has bones" | Export the meshes without the skeleton |
+| A mesh from your FBX does not face you | **Turn 90°** in step 3 |
+| "The agent is working on another character" | Wait for that request, or stop it |
+| **Export VRM** is off | Press **Finish** first, then fill in **Author** |
+| The agent reports "The app is not running" | Start `npm run dev`, then let it run the same command again |
+| Blender cannot open the files on Windows | The path is over 260 characters: use a shorter `AAA_HOME` |
+
+## Next
+
+- [Every control of the workshop](/docs/reference/studio/character-workshop)
+- [Connect an agent](/docs/start/connect-agent)
+- [Set up Blender](/docs/pipeline/blender-setup)

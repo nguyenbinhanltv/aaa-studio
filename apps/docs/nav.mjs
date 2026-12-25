@@ -4,11 +4,14 @@
 //               on the site; a link to it goes to GitHub.
 //   GUIDE       docs/studio/guide.md has one page for each part of the Studio. Every "## " of it is named here once.
 export const NAV = [
-  { label: 'Start', vi: 'Bắt đầu', items: ['index', 'start/quickstart', 'start/first-project', 'start/connect-agent'] },
-  { label: 'Modules', vi: 'Các phần của Studio', items: ['modules/overview'] },
-  { label: 'Asset pipeline', vi: 'Quy trình tài nguyên', items: ['pipeline/overview'] },
-  { label: 'JSON contracts', vi: 'Hợp đồng JSON', items: ['contracts/overview', 'contracts/project'] },
+  { label: 'Start', vi: 'Bắt đầu', items: ['index', 'start/quickstart', 'start/first-project', 'start/interface', 'start/connect-agent', 'start/troubleshooting', 'start/glossary'] },
+  { label: 'Modules', vi: 'Các phần của Studio', items: ['modules/overview', 'modules/character', 'modules/character-workshop', 'modules/animation', 'modules/skill-vfx', 'modules/vfx-library', 'modules/sfx-library', 'modules/training-room', 'modules/notes-and-versions'] },
+  { label: 'Asset pipeline', vi: 'Quy trình tài nguyên', items: ['pipeline/overview', 'pipeline/blender-setup', 'pipeline/blender-character', 'pipeline/blender-animation', 'pipeline/blender-vfx', 'pipeline/optimize', 'pipeline/audio-foley', 'pipeline/audio-voice', 'pipeline/audio-elevenlabs', 'pipeline/verify'] },
+  { label: 'JSON contracts', vi: 'Hợp đồng JSON', items: ['contracts/overview', 'contracts/project', 'contracts/sources', 'contracts/assets', 'contracts/budgets', 'contracts/contents', 'contracts/workspace', 'contracts/release-bundle', 'contracts/asset-manifest', 'contracts/qa-bundle'] },
 ]
+
+// DRAFT: a page that is not written yet stays out of the side bar. Goes before the merge.
+if (process.env.DOCS_DRAFT) { const { existsSync } = await import('node:fs'); for (const g of NAV) g.items = g.items.filter((i) => existsSync(new URL(`./src/content/docs/${i}.mdx`, import.meta.url))) }
 
 const group = ['projects', 'packages', 'document', 'catalogue', 'models', 'characters', 'effects', 'notes', 'changes', 'making', 'requests', 'windows', 'workshop', 'jobs', 'checks', 'server', 'refusals']
 // A page that begins with "Start with …" says less about itself than these.
