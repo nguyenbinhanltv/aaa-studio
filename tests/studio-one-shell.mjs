@@ -7,14 +7,18 @@
 //   one        one #studio, one top bar, one rail, one search; Ctrl+K opens one palette, ? one guide (without the fight's
 //              keys), N writes a note that lands in the one Ghi chú list and in this project's notes alone, Ctrl+Z and
 //              Ctrl+Shift+Z walk the one history; nothing of the old page (its bar, its lists, its footer) is there
-//   offers     the rail shows Nhân vật, Xưởng nhân vật and Hoạt ảnh; the others are off with a reason, a link to one opens
-//              the default, and no panel names one; no Bảng âm lượng and no sound key in a project without sound
-//   demo       the page asks for no file or chunk of Studio Demo
+//   offers     the rail shows Nhân vật, Xưởng nhân vật, Hoạt ảnh and Thư viện VFX; the others are off with a reason, a link
+//              to one opens the default, and no panel names one; no Bảng âm lượng and no sound key in a project without sound
+//   demo       the page asks for no file or chunk of Studio Demo, and at first for none of the library of effects
 //   stage      an empty project says where a model comes from; Sáng and Tối draw the shared stage's own backdrop (a stage
 //              without the project's arenas stayed near black), and the page's ground keeps the theme's; Góc máy puts the
 //              camera back
 //   models     a GLB added in Tài nguyên is an item: its figures, its clips (play, speed, scrub, Lặp, Tại chỗ); Thay tệp and a new
 //              name follow, Xóa goes back to the empty stage; closed and opened again, the project is where it was left
+//   library    every reference effect, and no test room; on the empty stage nothing is placed, and the button says why; on a
+//              model an effect is placed at the frame its clip is held at, moved and given a colour, with the play bar beside
+//              it; saved, it is there and draws in another browser, whose page asks for the library's files by itself.
+//              Whoever only looks at the project sees it too, opens no library and sends nothing that changes anything
 //   old view   a view the data-only editor saved ({ item, clip, t, mode }) opens as the same item, clip, moment and mode
 //   workshop   a character finished in Xưởng nhân vật here is an item of Nhân vật and Hoạt ảnh, and &model=avatar:<id>
 //              (an address of the data-only editor) opens it
@@ -28,7 +32,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { apart, corners, decoder } from './lib/stage-corners.mjs'
-import { buildDir, launch, still } from './lib/studio-page.mjs'
+import { ASKS, buildDir, launch, still } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-one-shell.mjs <buildDir>', true)
 const home = process.env.AAA_HOME
@@ -57,6 +61,9 @@ async function store(id, change, upload) {
   change?.(state)
   return ask(`__studio/projects/${id}/editor`, { action: 'save', base: doc.revision, state, upload })
 }
+/** The files of the library of effects: its page and what places one (the chunks), and the effects themselves. */
+const LIBRARY = [...ASKS.library, ...ASKS.vendor, /\/assets\/(shots|vfx-(three|pass))-[^/]+\.js$/]
+const ofLibrary = (paths) => paths.filter((p) => LIBRARY.some((re) => re.test(p)))
 const file = (label, bytes) => ({ label, base64: Buffer.from(bytes).toString('base64') })
 
 const browser = await launch()
@@ -130,6 +137,9 @@ try {
   // ---- one of each, and what an empty project offers ----
   asked.clear()
   await open(plain(first))
+  const atFirst = [...asked].map((u) => new URL(u).pathname)
+  report.first = atFirst.length
+  same(ofLibrary(atFirst), [], 'demo: the first page of a project without placed effects asks for the library')
   same(
     await v(() => Object.fromEntries(['#studio', '#studio [data-ui="top"]', '#studio [data-ui="rail"]', '#studio [data-hook="search"]', '[data-cmd="history.undo"]', '[data-cmd="history.redo"]', '[data-ui="top"] [data-cmd="notes.open"]', '[data-cmd="guide.toggle"]', '[data-pane="notes"]', '[data-ui="toasts"]', 'main.editor, #entries, #project-title, body > main > footer'].map((s) => [s, document.querySelectorAll(s).length]))),
     { '#studio': 1, '#studio [data-ui="top"]': 1, '#studio [data-ui="rail"]': 1, '#studio [data-hook="search"]': 1, '[data-cmd="history.undo"]': 1, '[data-cmd="history.redo"]': 1, '[data-ui="top"] [data-cmd="notes.open"]': 1, '[data-cmd="guide.toggle"]': 1, '[data-pane="notes"]': 1, '[data-ui="toasts"]': 1, 'main.editor, #entries, #project-title, body > main > footer': 0 },
@@ -172,11 +182,10 @@ try {
 
   // ---- offers ----
   const offered = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ui.slice(3)))
-  same(offered, ['character', 'charakuru', 'animation'], 'offers: the rail')
-  same(await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-hook="rail-label"]')].some((e) => e.textContent === 'Thư viện')), false, 'offers: no heading over nothing')
+  same(offered, ['character', 'charakuru', 'animation', 'library'], 'offers: the rail')
   // No panel sends the user to a workspace the project does not have, or says one thing twice.
   const closed = await v(() => [...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"][hidden]')].map((e) => e.getAttribute('aria-label') || e.textContent.trim()))
-  ok(closed.length === 4, 'offers: the workspaces it does not have: ' + closed)
+  ok(closed.length === 3, 'offers: the workspaces it does not have: ' + closed)
   const sent = [],
     twice = []
   for (const ws of offered) {
@@ -370,6 +379,99 @@ try {
   await wait(() => window.__studio.state().item === 'stage', null, 'back to the stage')
   same([await items(), await page.isVisible('[data-ui="stage-empty"]')], [['stage'], true], 'models: Xóa leaves the empty stage')
   say('models')
+
+  // ---- library ----
+  {
+    const own = await make('Sân hiệu ứng')
+    await open(plain(own))
+    await workspace('library')
+    await wait(() => window.__studio.vfx.library()?.count() > 200, null, 'the grid of effects')
+    const all = await v(async () => (await window.__studio.vfx.catalog()).length)
+    same(await v(() => [window.__studio.vfx.library().count(), document.querySelectorAll('#studio [data-group="rooms"], #studio [data-room]').length, document.querySelector('#studio [data-hook="library-search"]').placeholder]), [all, 0, 'Tìm tên hoặc nhóm…'], 'library: every effect, no test room, and no word of one')
+    const PLACE = '#studio [data-hook="card-facts"] [data-act="place"]'
+    const card = async (words, id) => {
+      await page.fill('#studio [data-hook="library-search"]', words)
+      await page.click(`#studio [data-fx="${id}"]`)
+      await wait((id) => window.__studio.vfx.library().picked() === id, id, id + ' chosen')
+    }
+    await card('Blazing Fireball', 'fireball')
+    same(await v((s) => ((b) => [b.disabled, b.title])(document.querySelector(s)), PLACE), [true, 'đưa một model hoặc nhân vật lên sân trước'], 'library: nothing is placed on an empty stage')
+
+    // On a model, at the frame its clip is held at.
+    await store(own, null, file('hop.glb', clipGlb()))
+    const item = 'model:' + (await documentOf(own)).state.models[0].id
+    const clip = `editor.html?project=${own}&ws=animation&item=${item}&clip=${encodeURIComponent('Đi')}`
+    await open(clip)
+    await v(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(0.4)))
+    const bar = () => v(() => document.querySelector('#studio [data-ui="transport"]').checkVisibility())
+    const EFFECT = 'eteru-weapon-clash'
+    await workspace('library')
+    await card('Weapon Clash', EFFECT)
+    same(await bar(), false, 'library: a play bar under the grid')
+    await page.click(PLACE)
+    await wait(() => window.__studio.vfx.library().placed(), null, 'the effect in the scene')
+    same(await bar(), true, 'library: no play bar beside "Starts at frame"')
+    // Changed where it can be: its place, and a colour of its own.
+    await page.getByLabel('Tỉ lệ: số').fill('2')
+    await page.keyboard.press('Enter')
+    await page.locator('#studio [data-hook="tweaks"] input[type="color"]').first().fill('#22cc44')
+    const placed = () => v(async () => (await window.__studio.vfx.settled()).map(({ effect, item, clip, frame, scale, built, failed }) => ({ effect, item, clip, frame, scale, built, failed })))
+    const want = [{ effect: EFFECT, item, clip: 'Đi', frame: 12, scale: 2, built: true, failed: undefined }]
+    same(await placed(), want, 'library: the effect as it was placed')
+    /** The most meshes it draws in the frames after it begins. */
+    const drawn = (p) => p.evaluate(async () => {
+      let most = 0
+      for (let i = 0; i < 12; i++) {
+        window.__studio.tl.seek(0.4 + i / 30)
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        most = Math.max(most, ...window.__studio.vfx.placed().map((e) => e.draws))
+      }
+      return most
+    })
+    ok((await drawn(page)) > 0, 'library: the effect draws nothing')
+    await panel()
+    await save()
+    await el('done').click()
+    const parts = (await documentOf(own)).state.extensions
+    const kept = [parts['vfx.placed'], parts['vfx.effects']].map((p) => JSON.parse(p.data))
+    same([Object.values(kept[0]).map((p) => [p.effect, p.item, p.clip, p.frame, p.scale]), kept[1][EFFECT].colors[0]], [[[EFFECT, item, 'Đi', 12, 2]], '#22cc44'], 'library: what is saved')
+
+    // Another browser, with nothing of this one: from the store, and the files of the library by themselves.
+    const elsewhere = async (more) => {
+      const other = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', serviceWorkers: 'block' })
+      const p = await other.newPage(), seen = [], sent = []
+      p.on('pageerror', (e) => errors.push(e.message))
+      p.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()))
+      p.on('request', (r) => (seen.push(new URL(r.url()).pathname), r.method() !== 'GET' && sent.push([r.method(), new URL(r.url()).pathname, r.postDataJSON()?.action])))
+      await more?.(p)
+      await p.goto(base + clip)
+      await p.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+      await p.evaluate(() => window.__studio.ready)
+      const there = await p.evaluate(async () => (await window.__studio.vfx.settled()).map(({ effect, item, clip, frame, scale, built, failed }) => ({ effect, item, clip, frame, scale, built, failed })))
+      return { p, seen, sent, there, draws: await drawn(p), close: () => other.close() }
+    }
+    const again = await elsewhere()
+    same([again.there, again.draws > 0], [want, true], 'library: the effect in another browser, from the store')
+    ok(ofLibrary(again.seen).some((p) => p.startsWith('/vfx-vendor/')), 'library: its files were not asked for: ' + again.seen)
+    ok(!again.seen.some((p) => /\/assets\/library-/.test(p)), 'library: the page of the library came with a placed effect')
+    same(await again.p.evaluate((id) => Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('effect_tweaks_v1'))) ?? '{}'))[0]?.colors?.[0], EFFECT), '#22cc44', 'library: its colour in another browser')
+    await again.close()
+
+    // Somebody with a link, as the hosted Studio lists the project to them (tests/hosted-sharing.mjs has the server's side).
+    const guest = await elsewhere((p) => p.route('**/__studio/projects', async (route) => {
+      const rows = await (await route.fetch()).json()
+      return route.fulfill({ json: rows.filter((r) => r.id === own).map((r) => ({ ...r, of: 'An', may: 'look' })) })
+    }))
+    same([guest.there, guest.draws > 0], [want, true], 'library: the effect for who only looks')
+    same(await guest.p.evaluate(() => {
+      const s = window.__studio, off = s.commands.list().filter((c) => ['ws.library', 'vfx.vendor'].includes(c.id)).map((c) => c.enabled)
+      s.ui.show('ws:library')
+      return [[...document.querySelectorAll('#studio [data-ui="rail"] [data-ui^="ws:"]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.ui.slice(3)), off, document.querySelector('#studio').dataset.ws, document.querySelector('[data-ui="toasts"]').textContent.includes('An chia sẻ dự án này chỉ để xem')]
+    }), [['character', 'animation'], [false, false], 'animation', true], 'library: it opens for nobody who only looks, and says why')
+    same(guest.sent.filter(([, , action]) => !['characters', 'pictures'].includes(action)), [], 'library: who looks sends something that changes the project')
+    await guest.close()
+  }
+  say('library')
 
   // ---- old view ----
   const third = await make('Sân ba')

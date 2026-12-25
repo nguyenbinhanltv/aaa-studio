@@ -418,7 +418,7 @@ try {
     const asked = []
     page.on('request', (r) => { const u = new URL(r.url()).pathname; if (/^\/(vfx-)?vendor\/00gamedevs-materials\//.test(u)) asked.push(u.split('/').pop()) })
     const before = await enter('materials')
-    check.match(await page.textContent('#studio [data-hook="room-panel"] [data-hook="reference"]'), /^Tham khảo, không phải hiệu ứng của Vesper$/)
+    check.match(await page.textContent('#studio [data-hook="room-panel"] [data-hook="reference"]'), /^Tham khảo, không phải hiệu ứng của dự án này$/)
     check.equal(await page.locator('#studio [data-hook="room-panel"] button[data-cmd="room.sample"]').count(), 66)
     check.equal(await page.locator('#studio [data-hook="room-panel"] :text("Đặt vào cảnh")').count(), 0, 'a material sample offers "Đặt vào cảnh"')
     // The room opens on Pixel Outline, and asks for that file only.

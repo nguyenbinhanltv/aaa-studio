@@ -13,7 +13,8 @@
 // Preview: a middleware serves the same bytes at /vfx-vendor/<package>/<id>.js, unchanged.
 // Build: no vendor file is copied; the hosted Studio (apps/host/server.ts) serves the effects beside its build. Two mask chunks re-export the
 // app's own three and Pass, and an import map at the top of <head> points the files' bare imports at them, so an
-// effect and the Studio share one three (two copies on one renderer would clash on ids).
+// effect and the Studio share one three (two copies on one renderer would clash on ids). Every page that opens a project
+// has it: a package's, and editor.html for the projects made in the Studio, which all have the library.
 // virtual:vfx-vendor also says which effects may be put in the Studio scene ("Đặt vào cảnh"): `sceneOk`, read from
 // tools/studio/vfx-scene-ok.json (written by tests/vfx-vendor-all.mjs), so the Studio's source imports nothing of tools/.
 // A missing file, or no project with the library, gives an empty list.
@@ -212,7 +213,7 @@ export function vfxVendor(enabled = true): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
-        if (!ctx.bundle || ! /\/projects\/[a-z0-9_-]+\/index\.html$/.test(ctx.filename.replaceAll("\\", "/"))) return
+        if (!ctx.bundle || !/\/(?:projects\/[a-z0-9_-]+\/index|editor)\.html$/.test(ctx.filename.replaceAll('\\', '/'))) return
         const imports: Record<string, string> = {}
         for (const [spec, m] of Object.entries(MASKS)) {
           const chunk = Object.values(ctx.bundle).find((c) => c.type === 'chunk' && c.facadeModuleId === '\0' + m.id)

@@ -35,7 +35,7 @@ export function paletteRows(o: {
   const { session, sh, host, cast, moves } = o;
   const { audio: sounds } = session.caps;
   // A workspace the project does not have stands once, locked with its reason (its own command); nothing else leads there.
-  const { has } = workspaceAccess(session);
+  const { has, reference } = workspaceAccess(session);
   const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, local, showcase: AVATAR } = cast;
   // Ctrl+K (apps/studio/ui/palette.ts): every command; those that take an argument list their choices here.
   const all = palette();
@@ -64,7 +64,7 @@ export function paletteRows(o: {
     rooms: o.rooms.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
     // A project without the audio capability or the VFX library lists none of them.
     sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
-    effects: async () => (session.declares("vfx-library") ? (await import("../vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
+    effects: async () => (reference ? (await import("../vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
     async item(id) {
       if (cast.item.id !== id) await o.pick(cast.find(id));
     },

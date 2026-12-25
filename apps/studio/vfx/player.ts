@@ -80,7 +80,7 @@ const ORIGIN: Record<EffectSource["origin"], string> = {
   game: t("From the game"),
   spec: t("Frame contract"),
   library: t("VFX library"),
-  vendor: t("Reference, not an effect of Vesper"),
+  vendor: t("Reference, not an effect of this project"),
 };
 const OUTCOMES: Record<Outcome, string> = { hit: t("Hit", "outcome"), miss: t("Miss", "outcome"), cancel: t("Cancel"), block: t("Block") };
 /** Sources shown as a clip of their own on the timeline. */

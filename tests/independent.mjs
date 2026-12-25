@@ -4,7 +4,8 @@
 //   node tests/independent.mjs <build>   an existing build: with packages (it has projects/) or of a checkout that has
 //                                        none (tests/projects-matrix.mjs, config A), which gets the no-project checks too
 // Launcher, an empty project, GLB import, Sổ nhân vật's figures, the camera, playback and the timeline, save, the
-// workshop, notes kept per project, and reopening where the user left off. (tests/studio-one-shell.mjs has the rest of
+// workshop, notes kept per project, and reopening where the user left off. The library of effects is off there and says why;
+// a build with it has it in the same project. (tests/studio-one-shell.mjs has the rest of
 // such a project, in the build with Studio Demo beside it.)
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
@@ -133,6 +134,10 @@ try {
   // The tab draws its numbers in the turn after it opens; a fast machine reads it before that.
   await p.waitForSelector('#studio [data-pane="materials"] [data-hook="item-hint"]')
   assert.equal(await p.evaluate(() => document.querySelector('#studio [data-pane="materials"]').innerText.trim().split(/\s*\n\s*/).join(' | ')), 'Vật liệu của model | Chưa có model trên sân.')
+  // The library of effects is the Studio's own: every project has it where the build has it, and else the workspace says why not.
+  await p.evaluate(() => window.__studio.ui.show('ws:library'))
+  const library = await p.evaluate(() => ({ rail: document.querySelector('#studio [data-ui="ws:library"]').checkVisibility(), at: document.querySelector('#studio').dataset.ws, says: document.querySelector('[data-ui="toasts"]').textContent }))
+  assert.deepEqual(library, standalone ? { rail: false, at: 'character', says: 'Bản Studio này không có thư viện hiệu ứng' } : { rail: true, at: 'library', says: '' })
   // At 1024 px the list opens over the picture: the cards that say how to begin stand beside it.
   await p.setViewportSize({ width: 1024, height: 768 })
   for (const [id, card] of [['charakuru', 'avatar-start'], ['animation', 'stage-empty'], ['character', 'stage-empty']]) {
