@@ -13,6 +13,9 @@ export interface Placement {
   clip?: string;
   /** The frame of the clip it begins at, at the clip's own rate; 0 without a clip. */
   frame: number;
+  /** On a clip of a saved model: the frame is counted at the rate of its file. One that was placed before the Studio read
+   *  that rate has no such mark, and is counted at 30 (startOf). */
+  rated?: true;
   /** Left out: the best place the item has for it (place.ts bestAnchor). */
   anchor?: AnchorKind;
   /** The bone, for "socket" and for what is thrown. */
@@ -53,12 +56,18 @@ function clean(v: unknown): Placement | null {
     item,
     ...(clip && { clip }),
     frame: clip && within(p.frame, 0, 1e6) ? Math.round(p.frame) : 0,
+    ...(clip && p.rated === true && { rated: true as const }),
     ...(KINDS.includes(String(p.anchor)) && { anchor: p.anchor as AnchorKind }),
     ...(bone && { bone }),
     offset: [...offset] as Placement["offset"],
     scale,
   };
 }
+
+/** The frame it begins at, for a clip with `fps` frames a second. */
+export const startOf = (p: Placement, fps: number) => (p.rated || !p.item.startsWith("model:") ? p.frame : Math.round((p.frame * fps) / 30));
+/** What is written down for one that begins at `frame` of a clip, counted at the clip's own rate. */
+export const beginsAt = (item: string, frame: number): Pick<Placement, "frame" | "rated"> => ({ frame, rated: frame && item.startsWith("model:") ? true : undefined });
 
 /** What is kept, as text: read again only when it differs. Entries this build cannot read stay as they came. */
 let read = { text: "", raw: {} as Record<string, unknown>, all: new Map<string, Placement>() };

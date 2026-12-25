@@ -153,6 +153,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `clip-group` | A group's heading in the clip list. |
 | `timeline`, `scrub`, `rate` | The transport: the bar, its range input, the group of Tốc độ, Lặp and Tại chỗ. |
 | `lane`, `lane-label`, `lane-key`, `lane-track`, `lane-mark`, `playhead`, `lane-ruler`, `ruler`, `ruler-tick`, `lanes-none`, `lanes-empty`, `lanes-hint` | **Dòng thời gian** and the plan of Hồ sơ (`apps/studio/ui/lanes.ts`): a lane (`data-kind`), its name, colour key, track and a mark on it; the ruler's own row, the ruler, a tick; the line of a clip without marks; what shows with no clip on the bar; the keys and what they do. |
+| `bars`, `bar-lane`, `bar` | What is laid on the clip, in **Dòng thời gian** (`apps/studio/ui/bars.ts`): `bars` holds the rows (`data-kind="effect"`), `bar-lane` is one row, `bar` its bar, a slider whose `aria-valuenow` is the frame it begins at (`data-bar`: the id of the placed effect) |
 | `faults`, `faults-sum` | **Soát lỗi** in **Chuyển động** (`apps/studio/faultcheck.ts`): the whole, hidden until this item was checked; the count of places and clips. Its rows are those of `[data-table="faults"]`, the one gone to with `aria-current`. |
 | `measure-status` | **Số đo**: how to begin, why there is nothing to measure, or what was measured. |
 | `table-empty`, `flag`, `badge` | A table's row when it has none, the reason on a flagged row, a kit badge. |
@@ -172,7 +173,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |
 | `perf-now`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the strip of numbers over the stage and its row. |
 | `measure-overlay` | The canvas Đo trên màn draws on. |
-| `film-estimate`, `film-facts` | **Record video**: how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
+| `film-clips`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
 | `qa` | Kiểm thử's part. |
 | `compare`, `compare-view`, `compare-steps` | So sánh: the whole, the picture shown, the steps. |

@@ -13,9 +13,12 @@
 // focus on it the arrows step one frame (Shift ten, Home and End the ends). It is the timeline's one Tab stop; the
 // marks on the lanes take no Tab (the table below has a button per mark). A clip with no combat mark (an idle, a walk)
 // shows no empty combat lanes: only the lanes that have marks, and one line when none has.
+// The effects placed on the clip stand first, a row each with a bar that can be moved (./bars.ts); beside them the empty
+// combat lanes stay away too, so that both fit.
 import { t, tn } from "../lang";
 import "../styles/dock.css";
 import { h } from "./dom";
+import { barRows, type BarHost } from "./bars";
 import { button } from "./button";
 import { emptyState, kbd } from "./bits";
 import { keyText } from "./keymap";
@@ -96,6 +99,8 @@ export function timelineLanes(
     feet?(): MeasuredLocks | null;
     /** Why the item has no clip to choose; "" when it has one, or may still get one. */
     none?(): string;
+    /** The effects placed on it, and the button that puts one more there where the effect library opens. */
+    effects?: BarHost & { add?: HTMLButtonElement };
   },
 ) {
   let clip: Clip | null = null,
@@ -106,7 +111,9 @@ export function timelineLanes(
     cursor = -1;
   const fps = () => fpsOf(clip);
 
-  const head = h("p", { class: "ui-lanes-head" });
+  const { effects } = host;
+  const words = h("p", { class: "m-0 min-w-0 flex-1" }),
+    head = h("div", { class: "ui-lanes-head" }, words, effects?.add);
   const ruler = h("div", { data: { hook: "ruler" }, class: "ui-ruler", "aria-hidden": "true" });
   const tracks = new Map<MarkKind, HTMLElement>();
   const rows = LANES.map(([kind, label]) => {
@@ -135,10 +142,13 @@ export function timelineLanes(
       pending = f;
     },
   });
+  const lastFrame = () => Math.max(1, Math.round((clip?.dur ?? 0) * fps()));
+  const bars = effects && barRows(effects, { fps, frames: lastFrame, seek: (f) => host.seek(f / fps()), leave: () => (effects.add ?? scrub.root).focus() });
   const grid = h(
     "div",
     { class: "ui-lanes" },
     h("div", { data: { hook: "lane-ruler" }, class: "ui-lane ui-lane-ruler" }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label" }, t("Seconds · frame")), ruler),
+    bars?.root,
     rows,
     scrub.root,
     h("div", { class: "ui-lanes-over" }, playhead),
@@ -166,7 +176,8 @@ export function timelineLanes(
     empty = emptyState({ hook: "lanes-empty", icon: icon("film"), say });
   // A clip with no marks says how to scrub above, and has none to go to.
   const forMarks = h("span", null, kbd(keyText("Ctrl+←")), " ", kbd(keyText("Ctrl+→")), t(" previous and next mark (on the picture) · click a mark to go to it · click or drag to scrub, "));
-  const hint = h("p", { data: { hook: "lanes-hint" }, class: "ui-lanes-hint" }, forMarks, h("span", { class: "whitespace-nowrap" }, kbd("←"), " ", kbd("→"), t(" one frame (on the ruler)")));
+  const forBars = h("span", null, t("Drag an effect to move its start (← → one frame), Enter opens its settings, Delete takes it out · "));
+  const hint = h("p", { data: { hook: "lanes-hint" }, class: "ui-lanes-hint" }, forBars, forMarks, h("span", { class: "whitespace-nowrap" }, kbd("←"), " ", kbd("→"), t(" one frame (on the ruler)")));
   pane.append(head, empty, grid, none, hint, table.root);
 
   const frameOf = (t: number) => Math.round(t * fps());
@@ -182,18 +193,22 @@ export function timelineLanes(
     list = c ? marksOf(c, notes, feet) : [];
     cursor = -1;
     shownFrame = -2;
-    none.hidden = !c || list.length > 0;
+    bars?.draw();
+    laid = effects?.list();
+    const some = !!bars?.count;
+    none.hidden = !c || list.length > 0 || some;
+    forBars.hidden = !some || !!effects?.locked();
+    head.hidden = !c;
     forMarks.hidden = !list.length;
     table.root.hidden = !c || !list.length;
     if (!c) {
-      head.textContent = "";
       table.set([]);
       return;
     }
     const f = fps(),
-      frames = Math.max(1, Math.round(c.dur * f));
+      frames = lastFrame();
     scrub.range(0, frames, 1);
-    head.textContent = [c.label ?? c.name.replace(/_/g, " "), measure(c.dur, 2, "s"), t("{frames} frames at {f} fps", { frames: int(frames), f }), tn("{n} mark", "{n} marks", list.length)].join(" · ");
+    words.textContent = [c.label ?? c.name.replace(/_/g, " "), measure(c.dur, 2, "s"), t("{frames} frames at {f} fps", { frames: int(frames), f }), tn("{n} mark", "{n} marks", list.length)].join(" · ");
     const step = STEPS.find((n) => frames / n <= 8) ?? STEPS[STEPS.length - 1];
     for (let n = 0; n <= frames; n += step) {
       const at = n / f;
@@ -202,7 +217,7 @@ export function timelineLanes(
     // A fight move shows the six named lanes, empty or not; Nhịp, the two foot-lock lanes, and every lane of a clip
     // with no combat mark, only when they have marks (U3.3: an idle shows no empty combat lanes).
     const combat = list.some((m) => COMBAT.includes(m.kind));
-    LANES.forEach(([kind], k) => (rows[k].hidden = !(combat && CORE.includes(kind)) && !list.some((m) => m.kind === kind)));
+    LANES.forEach(([kind], k) => (rows[k].hidden = !(combat && !some && CORE.includes(kind)) && !list.some((m) => m.kind === kind)));
     for (const m of list) {
       const b = button(
         {
@@ -223,6 +238,8 @@ export function timelineLanes(
     table.set(list);
   }
 
+  /** The effects as they were drawn last. */
+  let laid: ReturnType<BarHost["list"]> | undefined;
   // The playhead: one CSS variable and the scrub's value (a property), written only while the tab is on screen and only
   // when the frame changes; the value waits while a drag's seek is pending.
   let shownFrame = -2;
@@ -232,6 +249,12 @@ export function timelineLanes(
       clip = host.clip();
       feet = now;
       draw();
+    } else if (effects && effects.list() !== laid) {
+      // Only the bars moved: the marks, and the one the keys stand on, stay as they are.
+      const some = !!bars!.count;
+      bars!.draw();
+      laid = effects.list();
+      if (some !== !!bars!.count) draw();
     }
     if (!host.shown.peek()) return;
     if (!clip) {

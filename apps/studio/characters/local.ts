@@ -15,7 +15,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { CharacterEntry } from "./registry";
 import { texturesOf } from "./model";
 import { isVrm, loadVrm, studioLook } from "./vrm";
-import { clipMixer, type ClipMixer } from "./mixer";
+import { clipMixer, madeAt, type ClipMixer } from "./mixer";
 import { STAND_FLOOR } from "../stagekit/palette";
 import type { Clip } from "../timeline";
 
@@ -44,6 +44,8 @@ interface Loaded extends LocalModel {
   root: T.Object3D;
   size: { tall: number; wide: number };
   clips: ClipMixer;
+  /** They, as the timeline lists them. */
+  list: Clip[];
   /** Opened under a project item (a saved model), not as a model of this page. */
   saved: boolean;
 }
@@ -160,7 +162,8 @@ export function localStand(scene: T.Scene, key: T.Light) {
     const entry: CharacterEntry = { id, name: file.name, kind: "local", item: id, files: [file.name], origin: item ? "repo" : "local", rigRoot: (root.getObjectByProperty("isBone", true) as T.Bone | undefined)?.name };
     const clips = clipMixer(root, animations);
     clips.inPlace(still);
-    const model: Loaded = { entry, stats, over, scale, root, clips, saved: !!item, size: { tall: box.max.y - box.min.y, wide: Math.max(0.6, box.max.x - box.min.x, box.max.z - box.min.z) } };
+    const list = clips.clips.map((c): Clip => ({ name: c.name, dur: c.duration, fps: madeAt(c), group: entry.name }));
+    const model: Loaded = { entry, stats, over, scale, root, clips, list, saved: !!item, size: { tall: box.max.y - box.min.y, wide: Math.max(0.6, box.max.x - box.min.x, box.max.z - box.min.z) } };
     models.set(id, model);
     // Compiled hidden, with the stand's floor, before the first frame that shows it.
     const wasHolder = holder.visible;
@@ -233,7 +236,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
     entry: (id: string) => models.get(id)?.entry,
     has: (id: string) => models.has(id),
     // U2.6: the clips of the model shown, on its mixer.
-    clips: (): Clip[] => now()?.clips.clips.map((c) => ({ name: c.name, dur: c.duration, group: now()!.entry.name })) ?? [],
+    clips: (): Clip[] => now()?.list ?? [],
     play(name: string) {
       now()?.clips.play(name);
     },

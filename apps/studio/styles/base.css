@@ -101,6 +101,7 @@ aside button:focus-visible {
     --st-tick-cancel: CanvasText;
     --st-tick-note: CanvasText;
     --st-tick-phase: CanvasText;
+    --st-tick-effect: CanvasText;
     --st-foot-l: CanvasText;
     --st-foot-r: CanvasText;
   }

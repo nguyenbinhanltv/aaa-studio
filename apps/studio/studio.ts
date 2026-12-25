@@ -70,7 +70,7 @@ import { filmCommand } from "./mount/film";
 import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
 import { labTools } from "./mount/lab";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
-import { placedEffects, type PlacedEffects } from "./mount/placed";
+import { effectRows, placedEffects, type PlacedEffects } from "./mount/placed";
 import { pageLoader } from "./mount/loading";
 import { moveList } from "./mount/movelist";
 import { moveRunner } from "./mount/moves";
@@ -287,7 +287,7 @@ export function mount(session: ProjectSession) {
   const fx = sh.section(panes.part("moves"), "moves");
   // Thư viện VFX (apps/studio/mount/library.ts).
   const hints = pointerHints();
-  const library = libraryWorkspace({ sh, session, reference: access.reference, hints, vfx: () => vfx, setWorkspace });
+  const library = libraryWorkspace({ sh, session, reference: access.reference, hints, vfx: () => vfx, tl: () => tl, item: () => cast.item.id, setWorkspace });
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(workshop.section, "charakuru");
   const sfxPart = sfxWorkspace({ sh, sounds, own: session.own }); // Thư viện SFX (apps/studio/mount/library.ts)
@@ -328,7 +328,7 @@ export function mount(session: ProjectSession) {
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
-  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar }));
+  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: session.declares("vfx-library") ? effectRows(() => placed) : undefined, library: access.reference }));
   document.body.append(shell);
   sh.layout();
   themeCommands();

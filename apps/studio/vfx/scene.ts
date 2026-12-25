@@ -9,8 +9,10 @@ import type { EffectCost } from "../perf";
 import type { VendorEntry } from "./adapters/vendor";
 import { follower, followOf } from "./follow";
 import { bestAnchor, placeEffect, type Anchor, type PlaceHost, type Placed } from "./place";
-import { onPlacements, placements, type Placement } from "./placed";
+import { onPlacements, placements, startOf, type Placement } from "./placed";
+import type { Bar } from "../ui/bars";
 import { shotOf } from "./shots";
+import { goesOn } from "./tags";
 import { tweakOf, type Tweak } from "./tweaks";
 import { onKept } from "../project/storage";
 import { loadEffect } from "./vendors";
@@ -57,7 +59,9 @@ export function sceneEffects(o: SceneHost) {
     wanted: string[] = [],
     building = "";
   const plays = (p: Placement) => p.item === item && (!p.clip || p.clip === clip);
+  let rows: Bar[] | null = null;
   const tell = () => {
+    rows = null;
     for (const fn of [...watching]) fn();
   };
   const settings = (e: VendorEntry): [Tweak, string] => {
@@ -80,7 +84,7 @@ export function sceneEffects(o: SceneHost) {
     l.p = placeEffect(entry, make, stage, anchor, {
       follow: follower(entry, stage, anchor),
       changed: tell,
-      starts: () => (on && plays(l.at) ? l.at.frame / o.fps() : null),
+      starts: () => (on && plays(l.at) ? startOf(l.at, o.fps()) / o.fps() : null),
     });
     live.set(id, l);
     await l.p.warm();
@@ -137,6 +141,8 @@ export function sceneEffects(o: SceneHost) {
       l.tweak = text;
       l.p.retune(tweak ?? now);
     }
+    // Its speed says how long it lasts.
+    rows = null;
   }
   const undo = [onPlacements(follow), onKept((name) => name === "effectTweaks" && new Set([...live.values()].map((l) => l.at.effect)).forEach((e) => retune(e)))];
 
@@ -176,6 +182,25 @@ export function sceneEffects(o: SceneHost) {
     /** The item and the clip as the effects know them now. */
     now: () => ({ item, clip }),
     get: (id: string) => live.get(id),
+    /** Those on the clip that plays, as rows of the timeline: a new list when one of them is another. */
+    rows(): readonly Bar[] {
+      return (rows ??= [...placements()].flatMap(([id, p]) => {
+        const e = entries.get(p.effect);
+        if (!e || !plays(p) || !clip) return [];
+        const l = live.get(id),
+          fps = o.fps(),
+          moves = (l?.anchor.kind ?? p.anchor) === "clip";
+        return [
+          {
+            id,
+            label: labelOf(p.effect),
+            frame: p.clip ? startOf(p, fps) : 0,
+            frames: moves || goesOn(e) ? Infinity : Math.max(1, Math.round((l?.p?.duration ?? e.seconds) * fps)),
+            fixed: moves ? t("it follows the move") : p.clip ? "" : t("it plays on every clip"),
+          },
+        ];
+      }));
+    },
     failed: (id: string) => failed.get(id),
     /** Take one off the stage, still built and still in the project, to measure the stage without it; what this gives back
      *  puts it there again. */

@@ -222,11 +222,12 @@ Content-Type: application/json
   - `left`: Of an undoing: what was not put back, because it was changed again since.
 - **EffectSettings**: The colours and numbers an effect has in this project, where they differ from how it was made. `{ colors?: string[], scale?: number, density?: number, turbulence?: number, rate?: number, seed?: integer }`
   - `colors`: Its three colours.
-- **PlacedEffect**: An effect of the library on an item of the project. `{ effect: string, item: string, clip?: string, frame: integer, anchor?: "clip" | "pos" | "tip" | "hilt" | "socket", bone?: string, offset: number[], scale: number }`
+- **PlacedEffect**: An effect of the library on an item of the project. `{ effect: string, item: string, clip?: string, frame: integer, rated?: true, anchor?: "clip" | "pos" | "tip" | "hilt" | "socket", bone?: string, offset: number[], scale: number }`
   - `effect`: An id of "effects".
   - `item`: The item it stands on: an id of "items", "model:`<id>`" or "avatar:`<id>`".
   - `clip`: The one clip it plays on; without it, every clip of the item.
   - `frame`: The frame of the clip it begins at, at the clip's own rate.
+  - `rated`: On a clip of a saved model: the frame is counted at the rate of its file. Without it, at 30 frames a second, as the Studio once did.
   - `anchor`: Where: "clip" goes with the move, "pos" is where the item stands, "socket" is a bone; "tip" and "hilt" are the blade of the fight. Without it, the best place the item has.
   - `bone`: The bone of "socket", or the one something is thrown from.
   - `offset`: Metres from there: x, y (up), z.

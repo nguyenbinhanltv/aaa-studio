@@ -15,6 +15,7 @@ export const Placed = z
     item: z.string().describe('The item it stands on: an id of "items", "model:<id>" or "avatar:<id>".'),
     clip: z.string().optional().describe('The one clip it plays on; without it, every clip of the item.'),
     frame: z.number().int().nonnegative().describe('The frame of the clip it begins at, at the clip\'s own rate.'),
+    rated: z.literal(true).optional().describe('On a clip of a saved model: the frame is counted at the rate of its file. Without it, at 30 frames a second, as the Studio once did.'),
     anchor: z.enum(['clip', 'pos', 'tip', 'hilt', 'socket']).optional().describe('Where: "clip" goes with the move, "pos" is where the item stands, "socket" is a bone; "tip" and "hilt" are the blade of the fight. Without it, the best place the item has.'),
     bone: z.string().optional().describe('The bone of "socket", or the one something is thrown from.'),
     offset: z.array(z.number()).length(3).describe('Metres from there: x, y (up), z.'),
@@ -97,7 +98,9 @@ export async function placing(was: Placed | undefined, c: z.infer<z.ZodObject<ty
   ensure(beside < PER_CLIP && others.length < PER_PROJECT, 'TOO_MANY_PLACED')
   // A bone belongs to the place it was chosen with, and to the item it is of.
   const bone = c.bone !== undefined ? (c.bone ?? undefined) : c.anchor !== undefined || item !== was?.item ? undefined : was?.bone
-  return { effect: effect.id, item: item!, ...(clip && { clip }), frame, ...(anchor && { anchor }), ...(bone && { bone }), offset: c.offset ?? was?.offset ?? [0, 0, 0], scale: c.scale ?? was?.scale ?? 1 }
+  // A frame that is given is counted at the clip's own rate; one that stays is counted as it was.
+  const rated = !!frame && item!.startsWith('model:') && (c.frame !== undefined || was?.rated)
+  return { effect: effect.id, item: item!, ...(clip && { clip }), frame, ...(rated && { rated: true as const }), ...(anchor && { anchor }), ...(bone && { bone }), offset: c.offset ?? was?.offset ?? [0, 0, 0], scale: c.scale ?? was?.scale ?? 1 }
 }
 
 export function adjusting(was: EffectSettings | undefined, given: z.infer<typeof SETTINGS> | null, effect: Effect | undefined): EffectSettings | undefined {

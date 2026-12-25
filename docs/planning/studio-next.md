@@ -24,7 +24,7 @@ One pull request each, useful alone, with its own tests.
 | Round | Contents | Done when |
 |---|---|---|
 | **VD1 · A clip as MP4** · done | **Record video** in the camera's bar and in Ctrl+K: the clip or a range of its frames, 1920×1080, 1280×720 or 1080×1920, 60 frames a second, with the size in MB before and after. The stage steps frame by frame, so none is lost; progress, Stop, the film to look at, Save. The stage moves in fixed steps and does not seek, so hair and effects move as they do on the stage; the size is measured from three short pieces of the clip; a film **For a phone** stays under 28 MB | Every frame of the range is in the file, H.264 in MP4, `yuv420p`, limited range, plays from its start without the whole file; a browser without an encoder says so |
-| **VD2 · Turn and ground** | One turn round the model in a chosen time while the clip plays; the ground as it is, black or one colour; several clips in one film | The turn closes on its first picture; nothing of the stage shows on a plain ground |
+| **VD2 · Turn and ground** · done | One turn round the model in 4, 6, 8 or 12 s while the clip plays; the ground as it is, black, or green to cut the figure out; several clips in one film, a group with one box. A move's own floor says that it is one (`userData.floor`), so it goes with the stage | The turn closes on its first picture; nothing of the stage shows on a plain ground |
 | **VD3 · Sound** | The clip's sound in the film while the speakers stay silent and the stored mute does not change | Each sound starts within a frame of its place on the clip |
 | **VD4 · For agents** | `take_video` through the hidden browser of `take_picture`: the path of the film and a sheet of its frames | An agent makes a film of a move without a script of its own |
 
@@ -50,7 +50,7 @@ The check finds and does not repair. A new rule comes only when pictures prove i
 | Round | Contents | Done when |
 |---|---|---|
 | **TL1 · The effect library in every project** · done | A project made in the Studio has the VFX library: choose, place on a character, change, save. No switch, and no code from the project: the library is the Studio's own. Its files load when it is opened or an effect is placed there. Somebody who only looks sees the placed effects and cannot open it. An effect begins at the frame the clip was held at, also when it was tried on the stage first | An effect placed in a new project is there after a reload, from the store |
-| **TL2 · Effects as rows** | Each placed effect is a bar under the ruler of any clip: drag, arrow keys, delete, undo, **Put an effect here**. The real frame rate of a saved GLB, with older placements kept where they are | The picture follows the drag; the frame reads back the same after a reload |
+| **TL2 · Effects as rows** · done | Each placed effect is a bar under the ruler of any clip: drag, arrow keys, delete, undo, **Put an effect here**. The real frame rate of a saved GLB, with older placements kept where they are | The picture follows the drag; the frame reads back the same after a reload |
 | **TL3 · Sounds on frames** | A sound of the library on a frame of a clip, with its own level; silent on pause, seek and mute, never doubled on a loop, right at half and quarter speed | The start of each sound against the clip's clock, measured |
 | **TL4 · For agents** | Agents place and move both, with undo | One call, one undo |
 

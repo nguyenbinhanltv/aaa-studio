@@ -4,6 +4,7 @@ import { darkSurroundings } from "../../../../../packages/project-api/environmen
 // A removable pool of light on the stand. No changes to Studio's lighting rig or background.
 export function stage() {
   const root = new T.Group();
+  root.userData.floor = true;
   const floor = new T.Mesh(new T.PlaneGeometry(110, 110), new T.ShaderMaterial({
     vertexShader: `
       varying vec2 p;

@@ -46,6 +46,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   const floor = new T.Mesh(new T.CircleGeometry(2.4, 64), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
+  floor.userData.floor = true;
   holder.add(floor);
   const body = new T.Group();
   holder.add(body);

@@ -58,6 +58,7 @@ export function stage(scene,trace){
   gl_FragColor=vec4(c*.78,1.);}`
  }))
  plane.rotation.x=-Math.PI/2
+ plane.userData.floor=true
  scene.add(plane)
  const shadow=new T.Mesh(new T.PlaneGeometry(24,24),new T.ShadowMaterial({opacity:.53}))
  shadow.rotation.x=-Math.PI/2
