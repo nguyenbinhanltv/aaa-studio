@@ -287,7 +287,7 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
       if (!to) console.error('studio-host: a sign-in ended with', answer.status, await answer.text())
       return go(res, to ?? '/sign-in?error=other', 302)
     }
-    if (path.startsWith('/arriving/') && read && url.searchParams.has('computer')) return programs.came(res, url) // before anybody is asked to sign in
+    if (path.startsWith('/arriving/') && read && (url.searchParams.has('computer') || url.searchParams.has('back'))) return programs.came(res, url) // before anybody is asked to sign in
     const who = await session(req, res)
     if (path === '/privacy') return read ? page(res, privacyPage(around(req, res, url, who?.person), contact, !!orders)) : refuse(res, 'BAD_METHOD')
     if (path === '/sign-out') {

@@ -1,4 +1,4 @@
-// The projects on their way to an account of a hosted Studio (postgres/010-deliveries.sql, 012-again.sql, docs/planning/project-online.md):
+// The projects on their way to an account of a hosted Studio (postgres/010-deliveries.sql, 012-again.sql, 013-back.sql, docs/planning/project-online.md):
 // who opened a delivery, how it stands, and what the person said. What comes, and how it is put in place, is delivery.ts.
 //
 //   open      a program the person connected asked for it, and has the ticket
@@ -9,6 +9,9 @@
 //
 // One can also bring a single model into a project that is there (add_model of a hosted Studio). It has its list from the
 // beginning, for that is what the program said of the model, and its file ends it.
+//
+// One that goes back, to the Studio on the person's computer, is open until they say yes, and has its list from then on. That
+// computer puts it in place and says so, which is the end of it here.
 //
 // One that goes into a project that is there falls back from agreed to listed when, at the end, both sides have changed the
 // same thing and the person was not asked about it.
@@ -43,9 +46,18 @@ export interface Delivery {
   list: Contents | null
   /** It brings this model, and no list of a project; `was`: the name of the one whose next version it is. */
   one: (Sent & { was?: string }) | null
+  /** It goes from here to the person's computer: `project` is the one that goes. */
+  back: boolean
+  /** The SHA-256 of the link at the computer that gets it (meet). */
+  link: string | null
+  /** The delivery that the computer names as its last one with this project. */
+  last: string | null
+  /** What the program asked for, of one that goes back and waits for the yes. */
+  picks: { notes: boolean } | null
   /** The fingerprint of the list, which the person's yes names. */
   listed: string | null
-  /** The SHA-256 of the word with which a browser came from the computer that sends, signed in to this account (seen). */
+  /** The SHA-256 of the word with which a browser came from the computer that sends, signed in to this account (seen); of one
+   *  that goes back, of the word that it took along to the computer that gets it (hand). */
   computer: string | null
   answers: Said | null
   revision: number | null
@@ -57,7 +69,7 @@ export interface Said {
   /** Agents may change the new project. */
   agents?: boolean
   keep?: Answers
-  /** The revision of the project that the page was compared with. */
+  /** The revision of the project that the page was compared with, or that goes back. */
   at?: number
   /** Whether anything was known of the last time. */
   before?: boolean
@@ -80,7 +92,8 @@ const LONGER = "least(now()+interval '1 hour',made_at+interval '1 day')"
 /** One that was stopped still tells its ticket so for an hour; then the night may take it away. */
 const STOPPED = "least(until,now()+interval '1 hour')"
 const ROWS = `select d.id,d.account,d.program,c.client_id client,d.project,d.joins,d.name,case when d.state in ${LIVE} and (d.until<=now() or d.consent is null) then 'ended' else d.state end state,
-    case when d.list->'one' is null then d.list end list,d.list->'one' one,d.list_hash listed,d.computer,d.answers,d.revision::float8 revision,d.made_at made,d.until
+    d.back,d.link,d.last,d.list->'picks' picks,
+    case when d.list->'one' is null and d.list->'picks' is null then d.list end list,d.list->'one' one,d.list_hash listed,d.computer,d.answers,d.revision::float8 revision,d.made_at made,d.until
   from people.deliveries d left join people.consents k on k.id=d.consent left join people.clients c on c.client_id=k.client_id`
 
 /** Why a program may not bring a project: it only looks, the account has no Premium, or it was given some projects, and
@@ -90,6 +103,9 @@ export function mayBring(program: Pick<Program, 'edits' | 'projects'>, plan: Per
   if (plan === 'free') throw new Fault('PLAN_EDITS')
   if (program.projects && !(into && program.projects.includes(into))) throw new Fault(into ? 'NOT_FOUND' : 'ALL_PROJECTS')
 }
+/** Why a program may not send a project to the person's computer: only when it was not given that one. It is a copy of their
+ *  own work, as the file of everything their account has. */
+export const mayGive = (program: Pick<Program, 'projects'>, project: string) => ensure(!program.projects || program.projects.includes(project), 'NOT_FOUND')
 /** Into a project that is there an agent brings nothing while the person lets agents only look at it. */
 export const ensureOpen = async (t: Tx, project: string) => ensure((await mayEdit(t, project)) === 'edit', 'AGENTS_LOOK_ONLY')
 
@@ -101,9 +117,9 @@ export class Deliveries {
   async #rows<T = Delivery>(sql: string, ...args: unknown[]) {
     return (await this.#pool.query(sql, args)).rows as T[]
   }
-  /** A new one, for a new project or `into` one that is there, and its ticket, told once. The program's own one before it ends, unless the person has said yes to it: that
+  /** A new one, for a new project or `into` one that is there, or with `picks` one that goes back, and its ticket, told once. The program's own one before it ends, unless the person has said yes to it: that
    *  one, and another program's, are not disturbed. */
-  async open(account: string, { name: program, consent }: Pick<Program, 'name' | 'consent'>, name: string, into?: string, one?: Delivery['one']) {
+  async open(account: string, { name: program, consent }: Pick<Program, 'name' | 'consent'>, name: string, into?: string, { one, picks }: Partial<Pick<Delivery, 'one' | 'picks'>> = {}) {
     ensure(consent, 'FORBIDDEN')
     // The column takes what no question to it can read again: then nobody could look at the delivery, or stop it.
     ensure(Object.values(one ?? {}).every((v) => v === undefined || v === clean(v)), 'BAD_INPUT')
@@ -111,7 +127,7 @@ export class Deliveries {
     const id = await inTurn(this.#pool, account, async (c) => {
       await c.query(`update people.deliveries set state='ended',list=null,until=${STOPPED} where account=$1 and state in ${LIVE} and (until<=now() or consent is null or (consent=$2 and state<>'agreed'))`, [account, consent])
       ensure(!(await c.query(`select 1 from people.deliveries where account=$1 and state in ${LIVE}`, [account])).rowCount, 'DELIVERY_OPEN')
-      const { rows } = await c.query("insert into people.deliveries(account,consent,program,project,joins,name,hash,state,list,list_hash,until) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+interval '1 hour') returning id", [account, consent, program, into ?? newProjectId(), !!into, name, sha(ticket), one ? 'listed' : 'open', one && JSON.stringify({ one }), one && fingerprint(one)])
+      const { rows } = await c.query("insert into people.deliveries(account,consent,program,project,joins,name,hash,state,list,list_hash,back,until) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now()+interval '1 hour') returning id", [account, consent, program, into ?? newProjectId(), !!into, name, sha(ticket), one ? 'listed' : 'open', one || picks ? JSON.stringify({ one: one ?? undefined, picks }) : null, one && fingerprint(one), !!picks])
       return rows[0].id as string
     })
     return { ticket, delivery: (await this.of(account, id))! }
@@ -122,12 +138,12 @@ export class Deliveries {
     return (await this.#rows<Delivery & Pick<Program, 'edits' | 'projects'>>(ROWS.replace('select ', 'select k.edits,k.projects,') + ' where d.id=$1 and d.hash=$2 and k.id is not null and d.until>now()', id, sha(ticket)))[0]
   }
   /** The list of what comes; another one takes its place until the person has said yes. */
-  async list(id: string, list: Contents) {
+  async list(id: string, list: Contents, last?: string) {
     const listed = fingerprint(list)
     // One the person has to look at again keeps the day they were given for that; their answers were to what the other list had.
     const [row] = await this.#rows(
-      `update people.deliveries set list=$2,list_hash=$3,state='listed',until=case when answers is null then ${LONGER} else until end,
-         answers=case when answers is null or list_hash=$3 then answers else '{"again":true}' end where id=$1 and state in ('open','listed') and until>now() returning id`, id, JSON.stringify(list), listed)
+      `update people.deliveries set list=$2,list_hash=$3,last=$4,state='listed',until=case when answers is null then ${LONGER} else until end,
+         answers=case when answers is null or list_hash=$3 then answers else '{"again":true}' end where id=$1 and state in ('open','listed') and until>now() returning id`, id, JSON.stringify(list), listed, last ?? null)
     if (row) return
     const [now] = await this.#rows(ROWS + ' where d.id=$1', id)
     ensure(now && now.state !== 'ended', 'DELIVERY_OVER')
@@ -143,19 +159,46 @@ export class Deliveries {
   now = async (account: string) => (await this.#rows(ROWS + ` where d.account=$1 and d.state in ${LIVE} and d.until>now() and d.consent is not null`, account))[0] as Delivery | undefined
   /** They opened its page with a word from the computer that sends. Written only on their own, while it is under way: so that
    *  computer finds its word at the door when its user is signed in to the account the ticket is for, and never otherwise. */
-  seen = (account: string, id: string, word: string) => this.#rows(`update people.deliveries set computer=$3 where account=$1 and id=$2 and state in ${LIVE} and until>now() and consent is not null`, account, id, sha(word))
+  seen = (account: string, id: string, word: string) => this.#rows(`update people.deliveries set computer=$3 where account=$1 and id=$2 and not back and state in ${LIVE} and until>now() and consent is not null`, account, id, sha(word))
   /** Yes to the list they saw, by its fingerprint; false when there is another by now, or it is over. The computer that sends
    *  has a day from then on, and may sleep in between. */
   async agree(account: string, id: string, listed: string, answers: Said) {
     return (await this.#rows(`update people.deliveries set state='agreed',answers=$4,until=now()+interval '1 day' where account=$1 and id=$2 and state='listed' and list_hash=$3 and until>now() and consent is not null returning id`, account, id, listed, JSON.stringify(answers))).length > 0
   }
+  /** One that goes back goes to the computer that came first with its ticket. Its own link is random, and told to nobody but
+   *  its user: so nobody else can say yes ahead of them, or lead their browser to another program with the word. */
+  async meet(id: string, link: string) {
+    const [row] = await this.#rows(`update people.deliveries set link=$2 where id=$1 and back and (link=$2 or (link is null and state='open')) and state in ${LIVE} and until>now() returning id`, id, link)
+    ensure(row, 'TICKET_USED')
+  }
+  /** Whether the browser comes from that link. */
+  led = (d: Pick<Delivery, 'link'>, link: string | undefined) => !!link && d.link === sha(link)
+  /** Yes to one that goes back, with the list they saw. `word`: what their browser takes along to the computer it is on. */
+  async hand(account: string, id: string, list: Contents, revision: number, word: string) {
+    return (await this.#rows(`update people.deliveries set state='agreed',list=$3,list_hash=$4,answers=$5,computer=$6,until=now()+interval '1 day' where account=$1 and id=$2 and back and state='open' and until>now() and consent is not null returning id`,
+      account, id, JSON.stringify(list), fingerprint(list), JSON.stringify({ at: revision } satisfies Said), sha(word))).length > 0
+  }
+  /** They go on, from the same computer or another one: the word before opens nothing any more. */
+  carry = (account: string, id: string, word: string) => this.#rows(`update people.deliveries set computer=$3 where account=$1 and id=$2 and back and state='agreed' and until>now() and consent is not null`, account, id, sha(word))
+  /** Whether this is the word that the browser took along. */
+  carried = (d: Pick<Delivery, 'computer'>, word: string | undefined) => !!word && d.computer === sha(word)
+  /** It is on the person's computer. What went is what the next one, in either direction, is compared with. */
+  async gone({ id, list, answers }: Pick<Delivery, 'id' | 'list' | 'answers'>) {
+    const { document, models } = sinceOf(list!)
+    await this.#rows("update people.deliveries set state='done',revision=$2,document=$3,models=$4,done_at=now(),until=now()+interval '1 day' where id=$1 and back and state='agreed' and until>now()", id, answers!.at, document, JSON.stringify(models))
+  }
   /** There is something new to look at: once more they have a day. What they answered still counts, for the values it was given to. */
   ask = (id: string) => this.#rows(`update people.deliveries set state='listed',answers=(coalesce(answers::jsonb,'{}')||'{"again":true}')::json,until=now()+interval '1 day' where id=$1 and state='agreed' and until>now()`, id)
-  /** What came into the project from the computer that names this document as its last one, if that is so. */
-  async since(account: string, project: string, document: string | undefined): Promise<Since | undefined> {
-    const [row] = document ? await this.#rows<{ models: Since['models'] | null; list: Contents | null }>("select models,list from people.deliveries where account=$1 and project=$2 and document=$3 and state='done' order by done_at desc limit 1", account, project, document) : []
+  /** What this project and the one on the computer had in common after the delivery that it names as its `last` one, with this
+   *  document. An older Studio does not name it. Then the newest one with the document counts; but once one of them went to
+   *  some computer, nobody knows which of them this one had: what differs between them is not known, and is asked about. */
+  async since(account: string, project: string, document: string | undefined, last?: string | null): Promise<Since | undefined> {
+    if (!document) return
+    const rows = await this.#rows<{ id: string; back: boolean; models: Since['models'] | null; list: Contents | null }>("select id,back,models,list from people.deliveries where account=$1 and project=$2 and document=$3 and state='done' order by (id::text=$4) desc nulls last,done_at desc limit 20", account, project, document, last ?? '')
     // The first ones wrote down only their list, which is kept for a month.
-    return row?.models ? { document: document!, models: row.models } : row?.list ? sinceOf(row.list) : undefined
+    const [first, ...others] = rows.map((r) => (r.models ? { document, models: r.models } : r.list ? sinceOf(r.list) : undefined))
+    if (!first || rows[0].id === last || !rows.some((r) => r.back)) return first
+    return { document, models: Object.fromEntries(Object.entries(first.models).filter(([id, m]) => others.every((o) => !o || o.models[id]?.print === m.print))) }
   }
   stop = (account: string, id: string) => this.#rows(`update people.deliveries set state='ended',list=null,until=${STOPPED} where account=$1 and id=$2 and state in ${LIVE}`, account, id)
   /** For the file of everything an account has. */

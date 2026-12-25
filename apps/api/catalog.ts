@@ -125,11 +125,12 @@ const NOT_YET = Symbol('its files are not written yet')
  *  work runs, and when it asked for files the store does not have, it is undone, they are written, and it runs again. So it
  *  checks everything in the transaction that counts, and it asks for the same files each time. Rows that the account's plan
  *  does not allow are refused before a file is written. `read`: a file that was read just now and has the content its name
- *  says; `at`: where files of a content stand; `wrote`: is told of each file written. */
+ *  says; `at`: where files of a content stand; `wrote`: is told of each file written. The work may ask with `counts` whether
+ *  this can be the time that counts, before it writes what no undoing takes back. */
 export async function keeping<T>(
   s: Store,
   p: string,
-  work: (t: Tx, keep: Keep) => Promise<T>,
+  work: (t: Tx, keep: Keep, counts: () => boolean) => Promise<T>,
   read?: string,
   at = (h: string) => objectOf(p, h),
   wrote?: (h: string) => void,
@@ -148,7 +149,7 @@ export async function keeping<T>(
             sound.add(h)
           }
           return h
-        })
+        }, () => !wanted.size)
         if (wanted.size) {
           await t.allowed()
           throw NOT_YET

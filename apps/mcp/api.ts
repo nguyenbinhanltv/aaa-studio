@@ -67,7 +67,7 @@ async function rest() {
   const asked = idle
   const said = await fetch(origin() + STORE.index.api, { signal: AbortSignal.timeout(3000) }).then((r) => r.json()).catch(() => undefined)
   if (idle !== asked) return // a call came meanwhile
-  if (said?.sending) idle = setTimeout(rest, IDLE).unref()
+  if (said?.sending || said?.fetching) idle = setTimeout(rest, IDLE).unref()
   else stop()
 }
 async function call(path: string, init: RequestInit) {

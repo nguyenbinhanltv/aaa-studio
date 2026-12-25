@@ -1,9 +1,10 @@
 // The line to the door of one delivery at the Studio online (apps/host/deliveries.ts), for the computer that sends
-// (sending.ts). Each call has its own connection, and an end: nothing here waits longer than its limits. The ticket is in one
+// (sending.ts) or fetches (fetching.ts). Each call has its own connection, and an end: nothing here waits longer than its limits. The ticket is in one
 // header of these calls. It is in no error, so that no log can have it.
 import { request as http, type IncomingMessage } from 'node:http'
 import { request as https } from 'node:https'
 import { z } from 'zod'
+import { hash } from './db.ts'
 import type { Contents } from './delivery.ts'
 import { STUDIO } from './version.ts'
 
@@ -24,6 +25,9 @@ const Told = z.object({
   /** The project there that it goes into. Without it, it becomes a new one. */
   into: z.string().regex(/^[\w-]{1,80}$/).optional(),
   project: z.string().regex(/^[\w-]{1,80}$/).optional(),
+  name: oneLine.optional(),
+  /** It goes from there to this computer: which project, and whether the word of this call is the one the browser took along. */
+  back: z.object({ project: z.string().regex(/^[\w-]{1,80}$/), carried: z.boolean() }).optional(),
   revision: z.number().optional(),
 })
 export type Told = z.output<typeof Told>
@@ -54,6 +58,7 @@ interface Sent {
   type: string
   bytes: number
   parts: AsyncIterable<Buffer> | Iterable<Buffer>
+  headers?: Record<string, string>
   sent?(bytes: number): void
 }
 /** Small, so that on a slow line too something moves within the limit. */
@@ -65,26 +70,73 @@ export class Door {
   #at: string
   #ticket: string
   #limits: Limits
-  constructor(site: string, delivery: string, ticket: string, limits: Partial<Limits> = {}) {
+  #word?: string
+  /** `word`: what the user's browser brought from the site, for a project that comes from there (fetching.ts). */
+  constructor(site: string, delivery: string, ticket: string, limits: Partial<Limits> = {}, word?: string) {
     this.#at = `${site}/api/v1/deliveries/${delivery}`
     this.#ticket = ticket
+    this.#word = word
     this.#limits = { quiet: 60_000, answer: 5 * 60_000, ...limits }
   }
   how = (signal?: AbortSignal) => this.#ask('', undefined, signal)
-  list(list: Contents, signal?: AbortSignal) {
+  /** `last`: the delivery after which both sides had the same. A site that is older does not look at it. */
+  list(list: Contents, last?: string, signal?: AbortSignal) {
     const body = Buffer.from(JSON.stringify(list))
-    return this.#ask('', { type: 'application/json', bytes: body.length, parts: [body] }, signal)
+    return this.#ask('', { type: 'application/json', bytes: body.length, parts: [body], ...(last && { headers: { 'Studio-Last': last } }) }, signal)
   }
   file = (hash: string, bytes: number, parts: AsyncIterable<Buffer>, { sent, signal }: { sent(bytes: number): void; signal: AbortSignal }) =>
     this.#ask('/files/' + hash, { type: 'application/octet-stream', bytes, parts, sent }, signal)
   finish = (signal?: AbortSignal) => this.#ask('/finish', { type: 'application/json', bytes: 0, parts: [] }, signal)
+  /** For one that comes from there: only a browser that this computer's own link sent there may bring its word back. */
+  meet(link: string, signal?: AbortSignal) {
+    const body = Buffer.from(JSON.stringify({ link: hash(link) }))
+    return this.#ask('', { type: 'application/json', bytes: body.length, parts: [body] }, signal)
+  }
+  /** The user stopped, here, one that comes from there. */
+  stop = (signal?: AbortSignal) => this.#ask('/stop', { type: 'application/json', bytes: 0, parts: [] }, signal)
+  /** The list of what comes from there. */
+  async contents(signal?: AbortSignal): Promise<unknown> {
+    const parts: Buffer[] = []
+    for await (const part of this.#get('/contents', ANSWER, signal)) parts.push(part)
+    try {
+      return JSON.parse(Buffer.concat(parts).toString())
+    } catch {
+      throw new LineBroke('The answer is not the door\'s.')
+    }
+  }
+  /** One file of it. What comes is checked by who keeps it. */
+  bring = (hash: string, bytes: number, signal?: AbortSignal) => this.#get('/files/' + hash, bytes, signal)
+  async *#get(path: string, most: number, signal?: AbortSignal): AsyncGenerator<Buffer> {
+    const to = this.#at + path, req = (to.startsWith('https:') ? https : http)(to, { agent: false, signal, headers: this.#headers() })
+    let timer: NodeJS.Timeout | undefined
+    const quiet = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => req.destroy(Object.assign(Error(), { code: 'nothing moved' })), this.#limits.quiet).unref()
+    }
+    try {
+      quiet()
+      const res = await line(new Promise<IncomingMessage>((ok, fail) => req.on('error', fail).on('close', () => fail(Error('closed'))).on('response', ok).end()))
+      if (res.statusCode !== 200) said(res, await line(read(res))) // it throws what the door says
+      const parts = res[Symbol.asyncIterator]()
+      for (let size = 0; ; quiet()) {
+        const { done, value } = await line(parts.next())
+        if (done) return
+        if ((size += value.length) > most) throw new LineBroke('More came than was said.')
+        yield value
+      }
+    } finally {
+      clearTimeout(timer)
+      req.destroy()
+    }
+  }
+  #headers = () => ({ Authorization: 'Bearer ' + this.#ticket, Accept: 'application/json', 'User-Agent': 'AAA-Studio/' + STUDIO, ...(this.#word && { 'Studio-Word': this.#word }) })
 
   /** What `parts` throws comes out as it is; what the line does, as LineBroke. */
   async #ask(path: string, body?: Sent, signal?: AbortSignal): Promise<Told> {
     const to = this.#at + path
     const req = (to.startsWith('https:') ? https : http)(to, {
       method: body ? 'POST' : 'GET', agent: false, signal,
-      headers: { Authorization: 'Bearer ' + this.#ticket, Accept: 'application/json', 'User-Agent': 'AAA-Studio/' + STUDIO, ...(body && { 'Content-Type': body.type, 'Content-Length': body.bytes }) },
+      headers: { ...this.#headers(), ...(body && { 'Content-Type': body.type, 'Content-Length': body.bytes, ...body.headers }) },
     })
     let timer: NodeJS.Timeout | undefined
     const within = (limit: number) => {

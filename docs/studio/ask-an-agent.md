@@ -57,6 +57,7 @@ One sentence is enough, in any language the agent speaks. Name the project when 
 | Sound | Use AAA Studio: turn the parry clang down to 80%. |
 | A project online | Use AAA Studio: send my project Harbour online. |
 | The same one again | Use AAA Studio: I changed two sounds in Harbour. Send it again. |
+| The online one here | Use AAA Studio: bring my online project Harbour back to this computer. |
 | Your notes | Use AAA Studio: which of my notes has nobody answered? Do not answer them yet. |
 | To take it back | Undo what you just changed. |
 
@@ -77,7 +78,9 @@ An agent looks from the start and changes nothing until you say so. Both switche
 
 **Sending it again** changes only what differs from the last time. The project online has to let agents edit: tick it on the page of the first sending, or switch it on there under **Assets**, **Agents**. The page lists what will change, and where you changed the same thing on both sides, you choose which one stays. One **Undo** online takes it back, except characters and notes.
 
-**What goes:** everything you saved in the project, its models and the characters of the workshop. Notes on frames go only when you ask for that: "send my notes too".
+**Bringing one back** works with any plan, and the program online needs no more than to see the project. Open the agent's link on the computer the project should come to, in the browser where you use the site, and say yes. It becomes a new project there, or goes into the one it came from: then a second page, of that computer, lists what will change, and you choose where you changed the same thing on both sides. That project has to let agents edit. The project online stays as it is.
+
+**What goes,** either way: everything you saved in the project, its models and the characters of the workshop. Notes on frames go only when you ask for that: "send my notes too".
 
 Sharing, publishing, approving, deleting for good and paid services stay yours. An agent says what it would do, and you do it.
 
