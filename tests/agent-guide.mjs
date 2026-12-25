@@ -50,13 +50,13 @@ const ok = async (file, args) => {
   return r.out
 }
 try {
-  // The pictures go to the temporary folder instead of work/.
+  // The pictures go to the temporary folder instead of work/, by a path that a shell on Windows takes too.
   const bash = blocks.filter((b) => b.kind === 'bash').flatMap((b) => b.body.trim().split(/\n(?=node )/))
   assert.ok(bash.length >= 8, 'the pages lost their commands')
   // Vite prepares its packages on the first visit and reloads the page then: once, before the commands that count.
   await run(process.execPath, ['tools/studio/look.mjs', '?project=studio-demo&ws=library', '--run', 'return 1'])
   const outs = []
-  for (const line of bash) outs.push(await ok('bash', ['-c', line.replaceAll(' work/', ` ${work}/`)]))
+  for (const line of bash) outs.push(await ok('bash', ['-c', line.replaceAll(' work/', ` ${work.replaceAll('\\', '/')}/`)]))
   const [clips, effects, sounds] = outs.filter((_, i) => bash[i].includes('contents.json')).map((o) => o.trim().split('\n').map((l) => l.split(' | ')))
   assert.ok(clips.length > 100 && clips.every((c) => c.length === 5 && +c[3] > 0 && +c[4] > 0) && clips.some((c) => c[0] === 'tacet'), 'clips: ' + clips[0])
   assert.ok(effects.length === shipped.effects.length && effects.every((e) => e.length === 5 && !e.includes('undefined')), 'effects: ' + effects[0])
