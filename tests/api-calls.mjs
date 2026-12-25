@@ -732,6 +732,11 @@ if (WRITE) {
 const STATUS = { NOT_FOUND: 404, BODY_LIMIT: 413, EXTENSION_LIMIT: 413, BAD_INPUT: 422, BAD_EXTENSION: 422, BAD_PICTURE: 422, EXTERNAL_URI: 422, INVALID_GLB: 422, NO_BACKUP: 422, RIGHTS_INCOMPLETE: 422, UNKNOWN_MODEL: 422 }
 /** Messages that were a code or a developer's word are a sentence now. */
 const NO_SENTENCE = ['NOT_FOUND', 'Method not allowed', 'local only']
+/** What an answer says that it did not before. */
+const MORE = {
+  // The Studio lends its library of effects to every project made in it.
+  'studio GET /__studio/projects/<local>': { capabilities: ['vfx-library'] },
+}
 /** An error without what it may say on top of before: a hint, the name of what is wrong, and what to send instead. */
 function less(now, was) {
   if (!now || !was || typeof now !== 'object' || typeof was !== 'object') return now
@@ -755,8 +760,9 @@ for (const c of calls.filter((c) => !c.fresh)) {
   const status = c.server === 'studio' && old.status === 409 ? (STATUS[old.answer.code] ?? 409) : old.status
   if (c.status !== status) wrong.push(`${c.name}: ${c.status}, was ${old.status}`)
   if (c.type !== old.type) wrong.push(`${c.name}: ${c.type}, was ${old.type}`)
-  const answer = c.status >= 400 ? less(c.answer, old.answer) : c.answer
-  if (!isDeepStrictEqual(sorted(answer), sorted(old.answer))) wrong.push(`${c.name}: ${differs(answer, old.answer)}`)
+  const answer = c.status >= 400 ? less(c.answer, old.answer) : c.answer,
+    was = MORE[c.name] ? { ...old.answer, ...MORE[c.name] } : old.answer
+  if (!isDeepStrictEqual(sorted(answer), sorted(was))) wrong.push(`${c.name}: ${differs(answer, was)}`)
 }
 for (const name of before.keys()) wrong.push(`${name}: not called any more`)
 fail('answers are not as before')

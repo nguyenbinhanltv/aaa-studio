@@ -17,8 +17,9 @@
 //              name follow, Xóa goes back to the empty stage; closed and opened again, the project is where it was left
 //   library    every reference effect, and no test room; on the empty stage nothing is placed, and the button says why; on a
 //              model an effect is placed at the frame its clip is held at, also when it was tried on the stage first, moved
-//              and given a colour, with the play bar beside it; saved, it is there and draws in another browser, whose page asks for the library's files by itself.
-//              Whoever only looks at the project sees it too, opens no library and sends nothing that changes anything
+//              and given a colour, with the play bar beside it; saved, it is there and draws in another browser, whose page asks for
+//              the library's files by itself. Whoever only looks at the project sees it too, opens no library and sends
+//              nothing that changes anything
 //   old view   a view the data-only editor saved ({ item, clip, t, mode }) opens as the same item, clip, moment and mode
 //   workshop   a character finished in Xưởng nhân vật here is an item of Nhân vật and Hoạt ảnh, and &model=avatar:<id>
 //              (an address of the data-only editor) opens it
