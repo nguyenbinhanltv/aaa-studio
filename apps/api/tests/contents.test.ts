@@ -9,6 +9,7 @@ import { localOnly, open } from './kept.ts'
 import { contents, history } from '../contents.ts'
 import { demoId, editor } from '../editor.ts'
 import { createProject } from '../projects.ts'
+import { packageContents } from '../registry.ts'
 import { init } from '../server.ts'
 
 const glb = (name: string) => {
@@ -68,7 +69,7 @@ test('history: every save with the name it gave, newest first, 50 at a time; a n
   }
 })
 
-test('a project made in the Studio has empty lists until something is saved in it', localOnly, async () => {
+test('a project made in the Studio has the library of effects, and nothing else until something is saved in it', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-new-'))
   const was = process.env.AAA_HOME
   process.env.AAA_HOME = join(tmp.path, 'home')
@@ -77,7 +78,9 @@ test('a project made in the Studio has empty lists until something is saved in i
     const s = await LocalStore.open()
     try {
       await init(s, id)
-      assert.deepEqual(await contents(s, id), { project: id, items: [], arenas: [], rooms: [], sounds: [], effects: [], models: [], characters: [] })
+      const { effects, ...rest } = await contents(s, id) as any
+      assert.deepEqual(rest, { project: id, items: [], arenas: [], rooms: [], sounds: [], models: [], characters: [] })
+      assert.deepEqual(effects, packageContents(demoId).effects)
       assert.deepEqual(await history(s, id), { project: id, revisions: [], next: null })
     } finally {
       await s.close()

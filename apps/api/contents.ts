@@ -6,7 +6,7 @@ import { headOf, savedAt } from './editor.ts'
 import { facts, finished, modelHash } from './models.ts'
 import { placeOf, type Listed } from './notes.ts'
 import { projectInfo } from './packages.ts'
-import { STATE, packageContents } from './registry.ts'
+import { STATE, shippedContents } from './registry.ts'
 import { characterRights, gltfHead, rightsOf, type Rights } from './rights.ts'
 
 /** The commit this server was started from; null for a copy without its Git history. */
@@ -49,7 +49,7 @@ export async function contents(s: Tx, p: string, only?: keyof Lists, item?: stri
   const { models } = await savedAt(s, p, await headOf(s, p))
   const all: Lists = {
     items: [], arenas: [], rooms: [], sounds: [], effects: [],
-    ...packageContents(p),
+    ...shippedContents(p),
     models: await Promise.all(models.map(async (m) => told(s, p, m.id, m.label, m.rev, await modelHash(s, p, m), await rightsOf(s, p, await inspect(s, p, m.id, m.rev))))),
     characters: await Promise.all((await finished(s, p)).map(async (c) => told(s, p, c.id, c.name, c.used.version, c.used.hash, await characterRights(s, p, c.id, c.used.hash)))),
   }

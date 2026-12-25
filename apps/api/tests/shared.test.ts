@@ -1,0 +1,58 @@
+// What somebody with a link reads of a project (shared.ts), on whichever store. The whole of it, with people, links and every
+// address, is tests/hosted-sharing.mjs.
+import '../../../tests/lib/tmp.mjs'
+import { mkdtempDisposableSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { homeOn, type Account } from '../account.ts'
+import type { Home } from '../home.ts'
+import { rowNotes } from '../notes-rows.ts'
+import { insertProject } from '../projects.ts'
+import { sharedHome } from '../shared.ts'
+import { open } from './kept.ts'
+
+/** A triangle, another file for every name: what a link shows goes by the bytes. */
+const glb = (name: string) => {
+  const triangle = readFileSync(new URL('../../../tests/fixtures/projects/minimal/content/triangle.glb', import.meta.url)), said = Buffer.from(name.padEnd(8))
+  const out = Buffer.concat([triangle, Buffer.alloc(8), said])
+  out.writeUInt32LE(said.length, triangle.length)
+  out.write('NOTE', triangle.length + 4)
+  out.writeUInt32LE(out.length, 8)
+  return out.toString('base64')
+}
+
+test('a link shows the effects placed on what it shows, and names nothing it leaves out', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-shared-'))
+  const s = await open(join(tmp.path, 'home'))
+  try {
+    const { id: p } = await insertProject(s, { name: 'Forest' })
+    const own = { ...homeOn(s, (project) => rowNotes(s, project), () => undefined), store: s } as unknown as Account
+    const doc = (home: Home = own) => home.editor(undefined, p, undefined) as Promise<any>
+    const save = async (state: object, more: object = {}) => {
+      const now = await doc()
+      return own.editor({ action: 'save', base: now.revision, state: { ...now.state, ...state }, ...more }, p, undefined) as Promise<any>
+    }
+    for (const label of ['Shown', 'Kept']) await save({}, { upload: { label, base64: glb(label) } })
+    const { state, modelHashes } = await doc()
+    const [shown, kept] = state.models.map((m: { id: string }) => m.id)
+    await save({}, { rights: [{ id: shown, hash: modelHashes[shown], scope: 'local-test', author: 'A', source: 'here', licence: 'CC0' }] })
+    const on = (id: string, clip: string) => ({ effect: 'fireball', item: 'model:' + id, clip, frame: 3, offset: [0, 0, 0], scale: 1 })
+    const all = { a: on(shown, 'Open'), b: on(kept, 'Hidden') }, placed = (d: any) => d.state.extensions['vfx.placed'].data
+    await save({ extensions: { ...state.extensions, 'vfx.placed': { version: 1, data: JSON.stringify(all) } } })
+    const look = sharedHome(own, { project: p, everyModel: false })
+    const seen = await doc(look)
+    assert.deepEqual(seen.state.models.map((m: { label: string }) => m.label), ['Shown'])
+    assert.deepEqual(JSON.parse(placed(seen)), { a: all.a })
+    assert.ok(![kept, 'Hidden', 'Kept'].some((secret) => JSON.stringify(seen).includes(secret)))
+    // With every model it is there too; nobody who looks saves one.
+    assert.deepEqual(JSON.parse(placed(await doc(sharedHome(own, { project: p, everyModel: true })))), all)
+    await assert.rejects(async () => look.editor({ action: 'save', base: seen.revision, state: seen.state }, p, undefined), /LOOK_ONLY/)
+    // A part that is no map says nothing.
+    await save({ extensions: { ...state.extensions, 'vfx.placed': { version: 1, data: '["Hidden"]' } } })
+    assert.equal(placed(await doc(look)), '')
+  } finally {
+    await s.close()
+  }
+})
