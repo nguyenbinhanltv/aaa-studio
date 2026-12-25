@@ -1,6 +1,6 @@
 # Trang /docs: kế hoạch triển khai
 
-**Trạng thái: P0, P1 và P2 đã làm xong và chạy trên site thật (2026-12-25), theo lời người dùng: "Làm toàn bộ".** Còn ba việc chỉ người dùng làm được, ở [mục 10](#10-còn-lại-cho-người-dùng). Cách viết và chạy site: [trang phát triển](development/docs-site.md). Trang này viết bằng tiếng Việt và nằm ở `docs/` theo yêu cầu của người dùng, khác với [quy tắc chung](decisions/organization.md) (tiếng Anh, trong `docs/planning/`).
+**Trạng thái: P0, P1 và P2 đã làm xong và chạy trên site thật (2026-12-25), theo lời người dùng: "Làm toàn bộ".** Việc chỉ người dùng làm được nằm ở [mục 10](#10-còn-lại-cho-người-dùng). Cách viết và chạy site: [trang phát triển](development/docs-site.md). Trang này viết bằng tiếng Việt và nằm ở `docs/` theo yêu cầu của người dùng, khác với [quy tắc chung](decisions/organization.md) (tiếng Anh, trong `docs/planning/`).
 
 Quy ước: đường dẫn trong `khung mã` đã có trong repo lúc viết kế hoạch; đường dẫn *in nghiêng* là thứ kế hoạch tạo ra.
 
@@ -202,7 +202,7 @@ Các tệp có sẵn phải sửa ở P0: `apps/host/server.ts`, `apps/host/file
 | */llms.txt* | Ở gốc site, dẫn tới bản trong `/docs` và trang `/agents` | P1 |
 | *&lt;trang&gt;.md* và nút **Chép trang** | Markdown sạch của từng trang; *llms.txt* liệt kê từng trang | P1 |
 
-**Điều kiện ngoài code:** theo [khảo sát SEO](planning/seo.md) ngày 2026-12-23, Cloudflare thêm luật yêu cầu ChatGPT-User, Claude-User và Perplexity-User tránh cả site. Chừng nào chưa đổi, agent tôn trọng `robots.txt` sẽ không đọc `llms.txt`. Chỉ người dùng đổi được.
+**Điều kiện ngoài code:** theo [khảo sát SEO](planning/seo.md) ngày 2026-12-23, Cloudflare thêm luật yêu cầu ChatGPT-User, Claude-User và Perplexity-User tránh cả site. Người dùng đã đổi ngày 2026-12-25: `robots.txt` không còn chặn ba trợ lý này, agent tôn trọng nó đọc được `llms.txt`.
 
 ## 5. Sitemap
 
@@ -420,8 +420,8 @@ Chạy hết trong *tests/docs-site.mjs*, trừ dòng ghi "tay". Mức P là lú
 
 ## 10. Còn lại cho người dùng
 
-1. **Cloudflare:** đặt "Agent" thành Allow cho tên miền, để trợ lý AI đọc được `llms.txt`.
-2. **Google Search Console:** gửi `https://studio3d.alandev.io.vn/docs/sitemap-index.xml`, rồi xem số trang `/docs` được lập chỉ mục, theo vòng S5 của [kế hoạch SEO](planning/seo.md).
+1. **Cloudflare** · xong 2026-12-25: "Agent" là Allow, trợ lý AI đọc được `llms.txt`.
+2. **Google Search Console** · đã gửi `https://studio3d.alandev.io.vn/docs/sitemap-index.xml` ngày 2026-12-25. Còn lại: yêu cầu lập chỉ mục cho `/`, `/vi`, `/docs`, `/docs/vi`, rồi xem số trang `/docs` được lập chỉ mục, theo vòng S5 của [kế hoạch SEO](planning/seo.md).
 3. **Điện thoại thật:** mở `/docs/vi` một lần, thử menu và ô tìm.
 
 Đã theo: trang ElevenLabs chỉ mô tả quy trình thủ công, và hình trong docs giữ luật của trang chủ (chỉ HIYUKI).
