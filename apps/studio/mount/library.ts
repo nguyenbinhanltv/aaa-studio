@@ -26,7 +26,9 @@ export function pointerHints() {
 
 export function libraryWorkspace(o: {
   sh: Pick<Shell, "ws" | "section" | "over" | "main" | "mainNow" | "tabs" | "stage">;
-  session: Pick<ProjectSession, "caps" | "declares">;
+  session: Pick<ProjectSession, "caps">;
+  /** The reference effects open here (apps/studio/project/capabilities.ts). */
+  reference: boolean;
   hints: HTMLElement;
   vfx(): Player | null;
   setWorkspace(id: WorkspaceId): void;
@@ -63,7 +65,7 @@ export function libraryWorkspace(o: {
       inspector: sh.tabs.inspector.pane("effect"),
       shown: computed(() => sh.ws() === "library"),
       casts,
-      reference: session.declares("vfx-library"),
+      reference: o.reference,
       placed: async () => placed && (await placed.load()),
       stage: () => sh.stage(true),
     });
@@ -100,7 +102,7 @@ export function libraryWorkspace(o: {
       },
     },
     { id: "vfx.cast.close", title: t("Close the VFX room"), group: "VFX", run: () => o.vfx()?.api.close() },
-    { id: "vfx.vendor", title: t("The reference effects in the room's frame"), group: "VFX", enabled: () => session.declares("vfx-library"), why: () => t("the project does not use the reference VFX library"), run: () => o.vfx()?.api.open("vendor") },
+    { id: "vfx.vendor", title: t("The reference effects in the room's frame"), group: "VFX", enabled: () => o.reference, why: () => t("the project does not use the reference VFX library"), run: () => o.vfx()?.api.open("vendor") },
   ];
   return { rooms: ROOMS, start, commands: list };
 }

@@ -4,7 +4,7 @@
 // camera fitted to its animated bounds, Oil Paint as a pass of its own composer). Both only offer update(dt) from
 // their own clock and a reset, so the source steps 1/60 s at a time from the reset: going back resets and steps
 // forward again (resim), and a frame is a function of its number. Reference only: "Tham khảo, không phải hiệu ứng
-// của Vesper", never attached to a character's kit, no "Đặt vào cảnh" (tools/studio/vfx-scene-ok.json lists none).
+// của dự án này", never attached to a character's kit, no "Đặt vào cảnh" (tools/studio/vfx-scene-ok.json lists none).
 import { t } from "../../lang";
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -14,7 +14,7 @@ import type { Pass } from "three/addons/postprocessing/Pass.js";
 import type { EffectSource } from "../source";
 import type { RoomStage } from "../labhost";
 
-export const REFERENCE = t("Reference, not an effect of Vesper");
+export const REFERENCE = t("Reference, not an effect of this project");
 export type View = "after" | "before" | "split";
 export interface MaterialEntry {
   id: string;

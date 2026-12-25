@@ -14,7 +14,7 @@ file, and `manifest.json` lists each file's name, category, length, page and sha
   `manifest.json`. `tests/lib/frozen.mjs` names them.
 - **How it is used:** the Studio's reference shelf loads one file at a time with `import()` and draws it in its own room
   (`apps/studio/vfx/library.ts`, `apps/studio/vfx/adapters/vendor.ts`). Each one is labelled "Tham khảo, không phải hiệu ứng
-  của Vesper" (reference, not a Vesper effect). None is attached to a character's kit.
+  của dự án này" (reference, not an effect of this project). None is attached to a character's kit.
 - **Never in a build** (the user's answer to question 5 of `STUDIO_PLAN_V2.md`): `tools/vite-vfx-vendor.ts`
   checks every sha256 and MIT notice when the server or build starts, serves the files in dev and preview, and copies
   none into the build. The user said on 2026-12-23 that the site's effects may be distributed; the hosted Studio
@@ -50,7 +50,7 @@ shader pages to definitions that ship with three.
   two JSON files (tag `vfx-library-frozen`) in Studio v2 loop V9, 2026-12-20. Every file shows as `R100`.
 - **How it is used:** the Studio's room **Mẫu vật liệu** (material samples) (`apps/studio/vfx/rooms/materials.ts`,
   `apps/studio/vfx/adapters/material.ts`) loads one sample at a time with `import()`, labelled "Tham khảo, không phải hiệu
-  ứng của Vesper". None is attached to a character's kit.
+  ứng của dự án này". None is attached to a character's kit.
 - **Served in dev and preview only**, by the same plugin and on the same terms as `00gamedevs/`: it checks every sha256,
   `sharedSHA256`, each `sourceSHA256` and the MIT notices when the server or build starts, and copies nothing into the build.
 - **Do not edit these files**, for the same reasons. **Check:** `node tests/vfx-vendor.mjs [buildDir]` (hashes, nothing in

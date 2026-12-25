@@ -1,6 +1,7 @@
 // A project of somebody else, as the one it is shared with finds it (sharing.ts): the home of its owner (home.ts) with that
 // one project in it. Who has a link looks; a member edits. What the owner alone may do is refused here, whatever the page
 // shows. The addresses are the same as in one's own account, so nothing else has to know.
+import { entriesOf, type Parts } from '../../packages/project-api/join.ts'
 import type { Account } from './account.ts'
 import { inspect } from './catalog.ts'
 import { ensure, Fault, type Tx } from './db.ts'
@@ -23,21 +24,33 @@ export interface Guest {
 const MEMBERS = new Set(['save', 'picture', 'pictures', 'model', 'versions', 'deleted', 'characters', 'undo', 'agents'])
 const allowed = (cmd: { action?: string; may?: unknown; rights?: unknown[] }) => MEMBERS.has(cmd.action ?? '') && cmd.may === undefined && !cmd.rights?.length
 
-/** The files a link shows: of the document's models and of the finished characters, each at the version in use. */
+/** What a link shows: the files of the document's models and of the finished characters, each at the version in use, and the
+ *  characters by their item on the stage. */
 async function shownFiles(t: Tx, project: string, everyModel: boolean) {
-  const files = new Set<string>(), documents = await documentsOf(t, project)
+  const files = new Set<string>(), characters = new Set<string>(), documents = await documentsOf(t, project)
   for (const m of documents.head ? await documents.models(documents.head) : [])
     if (everyModel || (await rightsOf(t, project, await inspect(t, project, m.id, m.rev))).scope !== 'private') files.add(await modelHash(t, project, m))
-  for (const c of await finished(t, project)) if (everyModel || (await characterRights(t, project, c.id, c.used.hash)).scope !== 'private') files.add(c.used.hash)
-  return files
+  for (const c of await finished(t, project)) if (everyModel || (await characterRights(t, project, c.id, c.used.hash)).scope !== 'private') files.add(c.used.hash), characters.add('avatar:' + c.id)
+  return { files, characters }
 }
-type Document = { state: { note: string; view: string; models: { id: string }[] }; modelHashes: Record<string, string>; modelRights: Record<string, unknown>; backups: number[]; backupTimes: number[] }
-/** The document without what a link does not show: the project's note, the models left out, and the copies before a reset. */
-function shown(doc: Document, files: Set<string>): Document {
+type Shown = Awaited<ReturnType<typeof shownFiles>>
+type Document = { state: { note: string; view: string; models: { id: string }[]; extensions: Parts }; modelHashes: Record<string, string>; modelRights: Record<string, unknown>; backups: number[]; backupTimes: number[] }
+const PLACED = 'vfx.placed'
+/** The effects placed on what is shown: one on a model that is left out would name it and its clip. */
+function placedOn(parts: Parts, items: Set<string>): Parts {
+  const { [PLACED]: part, ...rest } = parts
+  if (!part) return parts
+  const kept = Object.entries(entriesOf(part) ?? {}).filter(([, p]) => items.has(String((p as { item?: unknown } | null)?.item)))
+  return { ...rest, [PLACED]: { ...part, data: kept.length ? JSON.stringify(Object.fromEntries(kept)) : '' } }
+}
+/** The document without what a link does not show: the project's note, the models left out and what is placed on them, and the
+ *  copies before a reset. */
+function shown(doc: Document, { files, characters }: Shown): Document {
   const models = doc.state.models.filter((m) => files.has(doc.modelHashes[m.id])), here = new Set(models.map((m) => m.id))
   const only = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([id]) => here.has(id)))
   const gone = doc.state.models.some((m) => !here.has(m.id) && doc.state.view.includes(m.id))
-  return { ...doc, state: { ...doc.state, note: '', view: gone ? '' : doc.state.view, models }, modelHashes: only(doc.modelHashes), modelRights: only(doc.modelRights), backups: [], backupTimes: [] }
+  const extensions = placedOn(doc.state.extensions, new Set([...characters, ...models.map((m) => 'model:' + m.id)]))
+  return { ...doc, state: { ...doc.state, note: '', view: gone ? '' : doc.state.view, models, extensions }, modelHashes: only(doc.modelHashes), modelRights: only(doc.modelRights), backups: [], backupTimes: [] }
 }
 /** What is written on a note from now on carries the name of who wrote it, and what was written stays as it was. */
 const signedBy = (notes: Notes, by: string): Notes => ({
@@ -64,17 +77,17 @@ export function listOf(rows: Row[]): Home {
 }
 export function sharedHome(of: Account, { project, by, everyModel }: Guest): Home {
   const here = (id: string) => ensure(id === project, 'NOT_FOUND')
-  const files = () => of.store.look((t) => shownFiles(t, project, everyModel))
+  const seen = () => of.store.look((t) => shownFiles(t, project, everyModel))
   const no = (): never => {
     throw new Fault('LOOK_ONLY')
   }
   /** What the page of somebody who looks asks for besides the document. */
   async function looked(cmd: { action?: unknown; hashes?: unknown }) {
-    const seen = await files()
-    if (cmd.action === 'pictures' && Array.isArray(cmd.hashes)) return of.editor({ ...cmd, hashes: cmd.hashes.filter((h) => seen.has(h)) }, project, undefined)
+    const { files } = await seen()
+    if (cmd.action === 'pictures' && Array.isArray(cmd.hashes)) return of.editor({ ...cmd, hashes: cmd.hashes.filter((h) => files.has(h)) }, project, undefined)
     if (cmd.action !== 'characters') return no()
     const { characters } = (await of.editor(cmd, project, undefined)) as { characters: { hash: string }[] }
-    return { characters: characters.filter((c) => seen.has(c.hash)).map((c) => ({ ...c, versions: 1 })) }
+    return { characters: characters.filter((c) => files.has(c.hash)).map((c) => ({ ...c, versions: 1 })) }
   }
   return {
     projects: async () => (await of.projects()).filter((p) => p.id === project),
@@ -88,13 +101,13 @@ export function sharedHome(of: Account, { project, by, everyModel }: Guest): Hom
         return of.editor(input, id, encodeURIComponent(by))
       }
       if (input !== undefined) return looked(Object(input))
-      const seen = await files() // first: a model that comes in between is left out
-      return shown((await of.editor(undefined, id, undefined)) as Document, seen)
+      const there = await seen() // first: a model that comes in between is left out
+      return shown((await of.editor(undefined, id, undefined)) as Document, there)
     },
     async model(id, model, rev) {
       here(id)
       const file = await of.model(id, model, rev)
-      ensure(by !== undefined || (await files()).has(file.hash), 'NOT_FOUND')
+      ensure(by !== undefined || (await seen()).files.has(file.hash), 'NOT_FOUND')
       return file
     },
     files: () => (by === undefined ? no() : of.files()),
@@ -111,7 +124,7 @@ export function sharedHome(of: Account, { project, by, everyModel }: Guest): Hom
     },
     async workshop(req, res, at) {
       here(at.project)
-      return of.workshop(req, res, by === undefined ? { ...at, only: await files() } : at)
+      return of.workshop(req, res, by === undefined ? { ...at, only: (await seen()).files } : at)
     },
   }
 }

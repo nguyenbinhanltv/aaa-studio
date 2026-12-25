@@ -265,7 +265,7 @@ export async function palette({ open, outDir }) {
   report.nothing = await bare.evaluate(() => {
     const says = (q) => (window.__studio.palette.find(q), [document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])').length > 0, document.querySelector('[data-dialog="palette"] [data-hook="command-empty"]').checkVisibility()])
     window.__studio.palette.open()
-    const out = { locked: says('thu vien'), none: says('qqqq'), all: says('') }
+    const out = { locked: says('phong tap'), none: says('qqqq'), all: says('') }
     window.__studio.palette.close()
     return out
   })
@@ -273,11 +273,12 @@ export async function palette({ open, outDir }) {
   await bare.close()
   report.project = { demo, empty }
   const ALL = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena'],
-    GONE = ['tab:shader', 'tab:skill', 'tab:effect', 'tab:sound', 'tab:checks', 'dock:compare', 'dock:dossier']
+    HAS = ['character', 'charakuru', 'animation', 'library'],
+    GONE = ['tab:shader', 'tab:skill', 'tab:sound', 'tab:checks', 'dock:compare', 'dock:dossier']
   assert.deepEqual([demo.ws, demo.locked, GONE.filter((id) => !demo.show.includes(id)), demo.twice], [ALL, [], [], 0], 'Studio Demo misses a row, or has one twice: ' + JSON.stringify(demo))
-  assert.deepEqual([empty.ws, empty.show.filter((id) => GONE.includes(id))], [ALL.slice(0, 3), []], 'a row leads to a workspace the project does not have: ' + JSON.stringify(empty))
+  assert.deepEqual([empty.ws, empty.show.filter((id) => GONE.includes(id))], [HAS, []], 'a row leads to a workspace the project does not have: ' + JSON.stringify(empty))
   assert.deepEqual(empty.show, demo.show.filter((id) => !GONE.includes(id) && id !== 'panel:audio'), 'a tab the project has is not listed')
-  assert.deepEqual(empty.locked.map(([id, says]) => [id, /Khóa: Dự án chưa có/.test(says)]), ALL.slice(3).map((id) => ['ws.' + id, true]), 'the four it does not have, locked with the reason: ' + JSON.stringify(empty.locked))
+  assert.deepEqual(empty.locked.map(([id, says]) => [id, /Khóa: Dự án chưa có/.test(says)]), ALL.filter((id) => !HAS.includes(id)).map((id) => ['ws.' + id, true]), 'the three it does not have, locked with the reason: ' + JSON.stringify(empty.locked))
 
   await page.close()
   assert.deepEqual(seen, [], 'page errors')
