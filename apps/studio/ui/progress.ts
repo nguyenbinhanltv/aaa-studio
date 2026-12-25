@@ -1,6 +1,7 @@
 // Studio v2 L3a: the visible side of tasks.ts. Each running task gets a bar (role=progressbar, aria-valuenow 1..N),
 // "n / N" and a "Dừng" button; controls that must wait are disabled with the reason, read out by their name.
 //   taskPanel()               the list of running task bars (keyed: a bar is made once, then only its numbers change)
+//   taskBar(task)             the bar of one task, for a window of its own
 //   lockWhileBusy(btn, why?)  btn is aria-disabled with `why` (else the job running, named) as its title and description
 //                             while an exclusive task runs (U1.4: a background task, the agent's request, locks nothing)
 //   taskBadge(hide)           U1.4: the running task in the top bar, "Đo tất cả 3 / 12" (opens the bottom panel) and
@@ -23,7 +24,7 @@ function stopButton(task: Task, o: ButtonOptions) {
   return b;
 }
 
-function bar(task: Task) {
+export function taskBar(task: Task) {
   const p = progress(task.label, task.total);
   const count = h("span", { class: "ui-task-count" });
   const root = h(
@@ -43,7 +44,7 @@ export function taskPanel() {
   effect(() => {
     const now = tasks();
     for (const el of [...root.children]) if (!now.some((t) => t.id === (el as HTMLElement).dataset.task)) stops.get(el)?.();
-    keyed(root, now, (t) => t.id, bar);
+    keyed(root, now, (t) => t.id, taskBar);
     root.hidden = now.length === 0;
   });
   return root;

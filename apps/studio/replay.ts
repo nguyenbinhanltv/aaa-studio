@@ -12,7 +12,9 @@
 // moved.
 // `REV` is that frame's version, kept with every baseline (apps/studio/compare.ts): a baseline of another version is
 // shown as old and not compared. `scout()` steps a move to its end without pictures, so its own frames can be chosen.
-import { fixFrame } from "../../packages/core/view-size";
+// `film()` is the clock of a recording (apps/studio/video/record.ts): the picture at a size of its own, and the game moves
+// only by the steps asked for.
+import { fixFrame, type Size } from "../../packages/core/view-size";
 
 const STEP = 1 / 60;
 // The camera's time a frame while a run is held: its exponential ease is then at rest within a frame or two.
@@ -88,6 +90,9 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   let seed = SEED;
   // The picture is drawn at FRAME (Studio v2 L9).
   let framed = false;
+  // A film is being taken: the step asked for (null: none, the stage waits) and what tells that it is drawn; `eye`, the
+  // camera's time of this frame.
+  let filming: { asked: { seconds: number; drawn(): void } | null; eye: number } | null = null;
   const small = document.createElement("canvas");
   small.width = W;
   small.height = H;
@@ -95,6 +100,13 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
 
   /** Called once a frame before the game moves, with the real time; returns the time to move by. */
   function step(raw: number) {
+    if (filming) {
+      const { asked } = filming;
+      filming.asked = null;
+      filming.eye = asked ? STEP : 0;
+      asked?.drawn();
+      return asked?.seconds ?? 0;
+    }
     stepping = left !== null && left > 0;
     if (framed !== (left !== null)) fixFrame((framed = left !== null) ? FRAME : null);
     if (left === null) return raw;
@@ -187,6 +199,20 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
       }
       return taken;
     });
+  /** Take a film: while `shoot` runs, the picture is drawn at `size` and nothing moves but by its `step(seconds)`, the
+   *  camera and the springs included. It resolves once the frame that took the step is drawn, before the browser shows it,
+   *  so the canvas can be read then. */
+  const film = <R>(size: Size, shoot: (step: (seconds: number) => Promise<void>) => Promise<R>) =>
+    seededRun(seed, async () => {
+      const mine = (filming = { asked: null, eye: 0 } as NonNullable<typeof filming>);
+      fixFrame(size);
+      try {
+        return await shoot((seconds) => new Promise((drawn) => (mine.asked = { seconds, drawn })));
+      } finally {
+        filming = null;
+        fixFrame(null);
+      }
+    });
   function compare(a: Frame, b: Frame): Difference {
     let sum = 0,
       changed = 0;
@@ -204,6 +230,11 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     captureMany,
     holdAt,
     scout,
+    film,
+    /** A film is being taken. */
+    get filming() {
+      return !!filming;
+    },
     /** Held after fixed steps: the steps taken since the move started; null otherwise. */
     get heldAt() {
       return left === 0 ? taken : null;
@@ -225,16 +256,16 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     set seed(n: number) {
       seed = n >>> 0;
     },
-    /** Fixed steps are on. */
+    /** Fixed steps are on, a film's too. */
     get fixed() {
-      return left !== null;
+      return left !== null || !!filming;
     },
     /** The studio camera's time this frame: the fixed step while a run plays, so it eases the same way every run
      *  (the game gives it the wall clock when its own time stops, as in hit-stop); a whole second a frame while the run
-     *  is held, so it comes to rest on the held pose before the picture, however long those frames took; real time
-     *  otherwise. */
+     *  is held, so it comes to rest on the held pose before the picture, however long those frames took; a film's step, and
+     *  nothing while the film waits; real time otherwise. */
     camera(dt: number) {
-      return stepping ? STEP : left !== null ? HOLD : dt;
+      return filming ? filming.eye : stepping ? STEP : left !== null ? HOLD : dt;
     },
   };
 }

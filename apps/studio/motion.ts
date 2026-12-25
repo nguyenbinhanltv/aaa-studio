@@ -4,6 +4,7 @@
 // See docs/studio/guide.md.
 import { t } from "./lang";
 import * as T from "three";
+import { markStudio } from "./characters/model";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
@@ -315,7 +316,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     o.renderOrder = 999;
     o.visible = false;
   }
-  scene.add(line, prints);
+  scene.add(markStudio(line), markStudio(prints));
   let trailOn = false;
   function trail() {
     const s = lastSamples.slice(0, MAX);

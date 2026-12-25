@@ -138,7 +138,8 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
     },
   };
   function quality(fps: number) {
-    if(preset)return;
+    // The fixed frame has a size of its own: how fast it is drawn says nothing about the canvas's.
+    if(preset||fixedFrame())return;
     const next =
       fps < 49
         ? Math.max(0.64, scale - 0.12)

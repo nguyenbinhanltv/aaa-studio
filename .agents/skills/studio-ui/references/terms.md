@@ -29,6 +29,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). | Go back to this step |
 | Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. | Proportions |
 | Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau model ở khung Chính diện và Bên phải của bước Tỉ lệ. | Three-view image |
+| Quay video | `Ghi hình`, `Quay phim` | Clip trên thanh phát thành tệp MP4 (lệnh `video.open`, nút trên thanh camera). "Chụp ảnh" là một PNG, "Chuỗi frame" là nhiều PNG. | Record video |
 | Ảnh mốc | `Baseline`, `Lưu mốc`, `So với mốc` | Tab So sánh (UX10): ảnh của một chiêu lưu trước khi sửa, để so với bây giờ. "Mốc" một mình là dấu trên dòng thời gian. | Baseline |
 | Ảnh nguồn | `Ảnh gốc`, `Source` | Bước 1 · Nguồn của Xưởng nhân vật (vòng A4): ảnh agent dựa vào để vẽ 8 ảnh. | Source picture |
 | Dấu, Chỗ cần sửa | `Annotation` | Bước 2 · Ảnh: bút, khoanh, mũi tên, ghi chú, làm lại cả ảnh; mỗi dấu có một ghi chú có số. | Mark, What to change |

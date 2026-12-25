@@ -22,6 +22,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { fpsOf, type Clip, type timeline } from "./timeline";
 import { clipTitle, footLocks, type FootLock, type Sample, type studioMotion } from "./motion";
+import { markStudio } from "./characters/model";
 import type { CharacterEntry } from "./characters/registry";
 import type { MeasuredLocks } from "./ui/lanes";
 import { commands } from "./ui/commands";
@@ -378,7 +379,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(MAX * 3), 3));
   geometry.setAttribute("color", new T.BufferAttribute(new Float32Array(MAX * 3), 3));
   geometry.setDrawRange(0, 0);
-  const lines = new T.LineSegments(geometry, material);
+  const lines = markStudio(new T.LineSegments(geometry, material));
   lines.name = "studio_markers";
   lines.frustumCulled = false;
   lines.renderOrder = 999;
@@ -827,10 +828,11 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       return speed;
     },
     clip: (name: string) => (attached && name === attached.clip.name ? attached.clip : undefined),
-    /** Each frame, from the Studio's `each`: the attached clip's time, and the markers' line when a frame came in. */
-    tick() {
+    /** Each frame, from the Studio's `each`: the attached clip's time (`step` in fixed steps, else the wall's), and the
+     *  markers' line when a frame came in. */
+    tick(step?: number) {
       const now = performance.now(),
-        real = wall ? Math.min(1 / 24, (now - wall) / 1000) : 0;
+        real = step ?? (wall ? Math.min(1 / 24, (now - wall) / 1000) : 0);
       wall = now;
       const tl = host.tl();
       drawClip(tl.current);

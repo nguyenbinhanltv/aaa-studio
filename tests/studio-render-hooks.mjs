@@ -155,7 +155,9 @@ const draw = (scene) => {
     }
   }
   draw(scene)
-  const declared = [...ids('before').map((id) => 'before:' + id), ...ids('after').map((id) => 'after:' + id)].filter((s) => s !== 'after:perf.room')
+  // Not in those chains: a room's own scene, and what came after U4.1 (a film's, apps/studio/video/record.ts).
+  const LATER = ['after:perf.room', 'before:film.hide', 'after:film.show']
+  const declared = [...ids('before').map((id) => 'before:' + id), ...ids('after').map((id) => 'after:' + id)].filter((s) => !LATER.includes(s))
   assert.deepEqual(ran, declared, 'the declared order is the old chains’ order')
   console.log('order: declared order = the old chains’ order (' + ran.length + ' hooks); registered shuffled, run declared')
 }

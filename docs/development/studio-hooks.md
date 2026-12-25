@@ -123,6 +123,7 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | `request`, `request-discard` | **Nhờ agent** in Xưởng nhân vật, and the question before an edited request is thrown away. |
 | `project`, `project-conflicts` | **Tài nguyên**, and the question which window's change to keep. |
 | `baseline-overwrite`, `compare-zoom` | So sánh: the question before a saved baseline is replaced; one step's picture, large. |
+| `film` | **Record video** (`apps/studio/video/film.ts`): what to take, the film being taken, the film. |
 | `skill` | The project's skill videos (`apps/studio/skill-viewer.ts`, dev pages only). |
 
 ## Marks on the transport's bar: `data-tick`
@@ -170,6 +171,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |
 | `perf-now`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the strip of numbers over the stage and its row. |
 | `measure-overlay` | The canvas Đo trên màn draws on. |
+| `film-estimate`, `film-facts` | **Record video**: how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
 | `qa` | Kiểm thử's part. |
 | `compare`, `compare-view`, `compare-steps` | So sánh: the whole, the picture shown, the steps. |

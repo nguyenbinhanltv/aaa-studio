@@ -114,6 +114,7 @@ const NEVER: [why: string, commands: string][] = [
   ["Use the tool save_preset, kind skill.", "skill.savePreset skill.removePreset"],
   ["Use the tool save_preset, kind shader.", "shader.savePreset shader.removePreset"],
   ["Use the tool take_picture.", "qa.shot qa.sequence room.capture"],
+  ["No agent takes a film yet. Use the tool take_picture for a frame.", "video.open video.record video.save"],
   ["Which version of a character the project uses is the user's to choose.", "char.version"],
   ["It overwrites the pictures the user compares with.", "compare.save compare.addFrame"],
   ["It takes the user's clipboard. The answers of these tools have the link and the values.", "link.copy notes.link lib.copy lib.tweak.copy"],

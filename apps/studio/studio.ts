@@ -66,6 +66,7 @@ import { pageCommands, shellCommands } from "./mount/commands";
 import { moveCosts } from "./mount/costs";
 import { effectPlayer } from "./mount/effects";
 import { emptyStage } from "./mount/emptystage";
+import { filmCommand } from "./mount/film";
 import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
 import { labTools } from "./mount/lab";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
@@ -172,8 +173,8 @@ export function mount(session: ProjectSession) {
   const replay = studioReplay(() => vfx?.canvas() ?? host.canvas);
   function each(raw: number) {
     raw = replay.step(raw);
-    // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts).
-    raw = skill?.each(raw, replay.fixed) ?? raw;
+    // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts). A film has the clip at its own speed.
+    if (!replay.filming) raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
     placed?.tick(raw);
     sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving());
@@ -186,7 +187,7 @@ export function mount(session: ProjectSession) {
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
     floor(!room.on() && measured.travels() ? measured.root(floorAt) : null);
-    insp?.tick();
+    insp?.tick(replay.fixed ? raw : undefined);
     // An item put away in the Phòng tập keeps its clip, its move and its place until it is back.
     if (!room.on() || control.captured) tl?.frame();
     lanes?.frame();
@@ -203,7 +204,8 @@ export function mount(session: ProjectSession) {
       marks();
       tree.counts((id) => (notes?.notes ?? []).filter((n) => !roomOf(n) && n.item === id && n.status !== "done").length);
     }
-    moves.frame(Math.min(raw, 1 / 24));
+    // What a move still has to do waits while its clip is filmed.
+    if (!replay.filming) moves.frame(Math.min(raw, 1 / 24));
     return raw;
   }
   const frame: PracticeCtx["frame"] = (dt, eye, look, v) => cam.frame(replay.camera(dt), eye, look, v);
@@ -520,6 +522,11 @@ export function mount(session: ProjectSession) {
   // ---- Studio v2 A5: the Perf HUD and the testing tools (apps/studio/perfhud.ts, apps/studio/qa.ts) --------------------
   const hud = perfHud(perf, sh.status);
   const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
+  // Silent for as long as anybody asks for it.
+  let quiet = 0;
+  const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
+  // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
+  session.own(commands.add(filmCommand({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, settled: () => Promise.resolve(placed?.api.settled()).catch(() => {}), button: camera.filmButton })));
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,
@@ -527,7 +534,7 @@ export function mount(session: ProjectSession) {
     state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
     frame: () => qa.frame(true),
     dark: () => surroundedByDark(host.scene),
-    hush: (on) => session.caps.audio?.hush?.(on),
+    hush,
     writing: () => notes.writing,
     playing: () => control.captured,
   });
