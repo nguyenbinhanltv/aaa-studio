@@ -3,22 +3,24 @@
 // the same: what the kit's workflow says (tests/fixtures/avatar-workflow.json), and a .charakit goes from one kind to the
 // other and back with every byte. The agent's own work is tests/lib/avatar-sample.mjs; Tripo and Blender are not needed.
 import '../../../tests/lib/tmp.mjs'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
+import { createServer, request } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { mkdtempDisposableSync, readFileSync } from 'node:fs'
+import { mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { hash, type Store } from '../db.ts'
 import { LocalStore } from '../local.ts'
 import { avatarIndex } from '../avatars.ts'
-import { open, servers } from './kept.ts'
+import { growth, open, servers } from './kept.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
-const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm] = await Promise.all(
-  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'pipelines/avatar/register-images.mjs', 'tests/lib/avatar-sample.mjs', 'packages/avatar/sample-vrm.mjs'].map(load),
+const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }, { moveStep }] = await Promise.all(
+  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'pipelines/avatar/register-images.mjs', 'tests/lib/avatar-sample.mjs', 'packages/avatar/sample-vrm.mjs', 'tests/lib/kit-zip.mjs', 'apps/api/avatar/requests/store.mjs'].map(load),
 )
 const spec = JSON.parse(readFileSync(join(root, 'tests/fixtures/avatar-workflow.json'), 'utf8'))
 const P = 'p-one'
@@ -149,7 +151,9 @@ test('a character from its picture to a finished VRM, by every kind of request, 
   // The .charakit: into a folder of another computer, from there into a third character here.
   const kit = (await w.call('GET', `/${id}/export.charakit`)).bytes
   const elsewhere = shelves.shelfOf(join(w.tmp, 'elsewhere'))
-  const there = await characters.importCharacter(elsewhere, kit)
+  const file = join(w.tmp, 'finished.charakit')
+  writeFileSync(file, kit)
+  const there = await characters.importCharacter(elsewhere, file)
   const again = await w.get('POST', '/import', new Uint8Array(await projects.kitBytes(elsewhere.character(there))))
   assert.notEqual(again.id, id)
   const back = await w.project(again.id)
@@ -176,6 +180,106 @@ test('a character from its picture to a finished VRM, by every kind of request, 
   assert.deepEqual(await w.at(id).state('project.prev.json'), before, 'one step back is the state before')
   await w.no('bad_request', 'POST', `/${id}/remake`, { from: 'rig' })
   await w.sound()
+})
+
+// A temporary folder of its own: other tests that run now have theirs.
+const own = mkdtempDisposableSync(join(tmpdir(), 'aaa-workshop-test-'))
+process.env.TMPDIR = process.env.TEMP = own.path
+after(() => own[Symbol.dispose]())
+const left = () => readdirSync(own.path).filter((f) => /^aaa-(kit|workshop)-/.test(f)).sort()
+
+test('a .charakit is unpacked a piece at a time, and one that is not what it says leaves nothing', async () => {
+  await using w = await workshop()
+  const before = left(), MB = 1e6
+  const send = (kit: Buffer) => w.call('POST', '/import', new Uint8Array(kit))
+  // Two hundred thousand bytes that are two hundred million: taken, on a memory that does not see them.
+  const large = [1, 2, 3, 4].map((n) => ({ data: Buffer.alloc(50 * MB, n) })), kit = kitOf(large)
+  assert.ok(kit.length < MB, String(kit.length))
+  let made: Awaited<ReturnType<typeof send>> | undefined
+  const more = await growth(async () => (made = await send(kit)))
+  assert.equal(made?.status, 201, String(made?.bytes))
+  assert.ok(more < 25, `${more.toFixed(0)} MB more for files of 200`)
+  assert.deepEqual([...(await w.at(made.json.id).stats(large.map((_, i) => `documents/${i}.bin`))).values()].map((f) => f.size), large.map((f) => f.data.length))
+  await w.get('DELETE', '/' + made.json.id)
+
+  // What is refused, by the code and before the memory grows.
+  const small = { data: Buffer.from('a sound one') }, zeros = Buffer.alloc(100 * MB), deep = Buffer.from('[1,'.repeat(3 * MB))
+  const refused: Record<string, [string, Buffer]> = {
+    'says that it is small': ['invalid_kit', kitOf([small, { data: zeros, size: 10 }])],
+    'says that it is larger': ['invalid_kit', kitOf([small, { data: Buffer.alloc(10), size: 1000 }])],
+    'all of it is over the limit': ['invalid_kit', kitOf([small, { data: Buffer.alloc(10), size: 1024 ** 3 }])],
+    'another content than project.json says': ['invalid_kit', kitOf([small, { data: Buffer.from('b'), sha256: hash('a') }])],
+    'a content of two sizes': ['invalid_kit', kitOf([small, { ...small, size: 1 }])],
+    'a listed file is not there': ['invalid_kit', kitOf([small], { change: (p: { documents: unknown[] }) => p.documents.push({ path: 'documents/none.bin', sha256: hash('none') }) })],
+    'a project.json that is too large': ['invalid_kit', zipOf([{ name: 'project.json', data: deep, deflate: true }])],
+    'no model': ['invalid_kit', kitOf([{ data: Buffer.from('no FBX') }], { change: (p: any) => p.assets.push({ role: 'head_neutral', path: 'assets/a/x.fbx', sha256: p.documents[0].sha256, resources: [], normalization: { offset: [0, 0, 0], scale: 1 } }), more: [{ name: 'assets/a/x.fbx', data: Buffer.from('no FBX') }] })],
+    ...(servers && { 'one file is over the limit': ['too_large', kitOf([small, { data: zeros }])] }),
+  }
+  const kept = async () => (w.s instanceof LocalStore ? [] : (await w.s.files.list(`projects/${P}/avatars/files`)).map((f) => f.name)).sort()
+  const files = await kept()
+  for (const [what, [code, bytes]] of Object.entries(refused)) {
+    let r: Awaited<ReturnType<typeof send>> | undefined
+    const more = await growth(async () => (r = await send(bytes)))
+    assert.equal(r?.json?.error?.code, code, what + ': ' + r?.bytes)
+    assert.ok(more < 25, `${what}: ${more.toFixed(0)} MB more`)
+    assert.deepEqual([await w.shelf.ids(), await kept()], [[], files], what)
+  }
+  // A file that the character does not name is not unpacked. One content under two names is one file.
+  const { id } = await w.get('POST', '/import', new Uint8Array(kitOf([small, small], { more: [{ name: 'other.bin', data: zeros, deflate: true, size: 10 }] })))
+  for (const i of [0, 1]) assert.deepEqual(await w.at(id).read(`documents/${i}.bin`), small.data)
+  // Whoever sent it is gone before it is read.
+  await assert.rejects(async () => {
+    const file = join(w.tmp, 'gone.charakit')
+    writeFileSync(file, kit)
+    await characters.importCharacter(w.shelf, file, { signal: AbortSignal.abort() })
+  }, (e: { code: string }) => e.code === 'cancelled')
+  assert.equal((await w.shelf.ids()).length, 1)
+  assert.deepEqual(left(), before, 'nothing stays in the temporary folder')
+})
+
+test('a large picture and a large motion go by way of the disk; a server opens no FBX', async () => {
+  await using w = await workshop()
+  const id = await w.make('A'), before = left(), rest = Buffer.alloc(1e6, 7), SIZE = 60
+  // A client that holds nothing: the first million bytes, then the same ones again and again.
+  const pour = (method: string, path: string, first: Buffer) =>
+    new Promise<number>((ok, no) => {
+      const out = request(w.base + path, { method, headers: { 'Content-Length': SIZE * rest.length } }, (res) => res.resume().once('end', () => ok(res.statusCode!)))
+      void pipeline(Readable.from([first, ...Array(SIZE - 1).fill(rest)]), out).catch(no)
+    })
+  const video = Buffer.from(rest), motion = Buffer.from(rest)
+  video.write('ftyp', 4, 'latin1')
+  const json = JSON.stringify({ asset: { version: '2.0' }, extensions: { VRMC_vrm_animation: {} } }).padEnd(100)
+  const head = (length: number) => [0x46546c67, 2, SIZE * rest.length, length, 0x4e4f534a].forEach((v, i) => motion.writeUInt32LE(v, i * 4))
+  head(json.length)
+  motion.write(json, 20)
+  for (const [method, path, first] of [['PUT', `/${id}/thumbnail`, video], ['POST', '/motions?name=x', motion]] as const) {
+    let status = 0
+    const more = await growth(async () => (status = await pour(method, path, first)))
+    assert.ok(status < 300, `${path}: ${status}`)
+    assert.ok(more < SIZE / 3, `${path}: ${more.toFixed(0)} MB more for ${SIZE}`)
+  }
+  const whole = (first: Buffer) => hash(Buffer.concat([first, ...Array(SIZE - 1).fill(rest)]))
+  assert.equal((await w.get('GET', '/' + id)).thumb.kind, 'video')
+  assert.equal(hash(await w.at(id).read('thumb/custom.mp4')), whole(video))
+  const [{ url }] = await w.get('GET', '/motions')
+  assert.equal(hash((await w.call('GET', url.slice(studio.baseOf(P).length))).bytes), whole(motion))
+  head(SIZE * rest.length - 20) // nothing but a description
+  assert.equal(await pour('POST', '/motions', motion), 400)
+  await w.no('bad_request', 'POST', '/motions', new Uint8Array(3))
+  assert.deepEqual(left(), before)
+
+  await w.get('PATCH', `/${id}/early`, { features: 'x' })
+  for (const [method, path, body] of [['PUT', `/${id}/early/model/head`, new Uint8Array(10)], ['PATCH', `/${id}/early`, { turn: 'head' }]] as const) await w.no(servers ? 'hosted' : 'bad_stage', method, path, body)
+
+  // A mesh that cannot be given again there stays: another source would take it away. Without one the source is free.
+  const source = async (meshSource: string) => (await w.get('PATCH', `/${id}/early`, { meshSource })).candidates
+  await moveStep(w.at(id), 'images')
+  await source('file')
+  await early.updateCharacter(w.at(id), sample.models)
+  if (servers) await w.no('hosted', 'PATCH', `/${id}/early`, { meshSource: 'agent' })
+  const { meshSource, candidates } = await w.get('GET', `/${id}/early`)
+  assert.deepEqual([meshSource, !!candidates.head, !!candidates.body], ['file', true, true])
+  if (!servers) assert.equal(await source('agent'), null)
 })
 
 test('a request goes from stage to stage as the kit has it, and no other way', async () => {

@@ -10,7 +10,8 @@
 //               dir: the folder, for a person to open; the server has none
 //   character   state(which)  keepState(which,bytes): project.json, the one before it, and the one before a request
 //               held(work): one writer at a time
-//               stats(names)  read(name)  file(name)  list(dir)  write  take  copy  remove: its files, by their relative names
+//               stats(names)  read(name)  file(name)  list(dir)  write  take  unpack  copy  remove: its files, by their relative names
+//               (take: a file of this computer, by its path; unpack: one out of a .charakit, kit.mjs)
 //               files(): the same as the package's functions use them, kept until the project is saved
 //               folder: where a script opens it; the server has none
 //
@@ -21,7 +22,7 @@ import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {safePath} from '../../../../packages/avatar/archive.mjs';
 import {dataRoot,charactersDir,trashDir,isProjectStore,newId,validId,StoreError,PROJECT_FILE,MANAGED} from './paths.mjs';
-import {exists,atomicWrite,atomicCopy,rename,retry,TEMP_PATTERN} from './atomic.mjs';
+import {exists,atomicWrite,atomicCopy,atomicMake,rename,retry,TEMP_PATTERN} from './atomic.mjs';
 
 export const LOCK_FILE='project.json.lock';
 const STALE_LOCK=10*60*1000,LOCK_WAIT=5000;
@@ -118,6 +119,7 @@ class FolderCharacter{
  }
  async write(name,bytes){await atomicWrite(fileIn(this.folder,name),bytes);}
  async take(name,source){const dest=fileIn(this.folder,name);if(path.resolve(source)!==dest)await atomicCopy(source,dest);}
+ async unpack(name,packed){await atomicMake(fileIn(this.folder,name),temp=>packed.to(temp,{flush:true}));}
  async copy(name,from){await this.take(name,fileIn(from.folder,name));}
  async remove(name){await retry(()=>fs.rm(fileIn(this.folder,name),{force:true}));}
  /** After files went: the folders left empty, and what a stopped save left behind. */
@@ -177,8 +179,9 @@ class FolderShelf{
  async keepPaper(name,text){await atomicWrite(path.join(this.root,name),Buffer.from(text));}
  async motions(){try{const list=JSON.parse(await this.paper('motions/motions.json'));return Array.isArray(list)?list:[];}catch{return [];}}
  async motion(id){return fs.readFile(path.join(this.root,'motions',id+'.vrma')).catch(e=>{if(missing(e))return null;throw e;});}
- async addMotion(entry,bytes){
-  await atomicWrite(path.join(this.root,'motions',entry.id+'.vrma'),bytes);
+ /** `file`: its bytes, or its path on this computer. */
+ async addMotion(entry,file){
+  await (typeof file==='string'?atomicCopy(file,path.join(this.root,'motions',entry.id+'.vrma')):atomicWrite(path.join(this.root,'motions',entry.id+'.vrma'),file));
   await this.keepPaper('motions/motions.json',JSON.stringify([...await this.motions(),entry],null,2));
  }
 }

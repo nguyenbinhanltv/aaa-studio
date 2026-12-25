@@ -212,8 +212,8 @@ Content-Type: application/json
 
 ## Shapes
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect", id: string, name?: string, where?: { effect: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
-  - `id`: The sound's level, the model, the name of the preset, the id of the placed effect, or the effect; "note" for the project's note.
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect" | "asset-name" | "asset" | "part", id: string, name?: string, where?: { effect: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+  - `id`: The sound's level, the model, the name of the preset, the id of the placed effect, or the effect; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.
   - `from`: What it was: a level, a name, a version, or the words of the note.
 - **Changed**: What single changes did to the working document. `{ project: string, revision: integer, saved: boolean, changes: Change[], left?: Change[] }`

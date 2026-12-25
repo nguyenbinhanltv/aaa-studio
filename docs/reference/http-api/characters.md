@@ -74,7 +74,7 @@ Adds the character in a .charakit file.
 - `POST /studio-api/v1/projects/{project}/avatars/import`, with the key `owner`
 - On the Studio's own server: the same address
 - An agent: never
-- Send the .charakit file
+- Send the .charakit file, at most 1 GB, also unpacked
 - Get (201) `Character`
 - Refused with `invalid_kit`
 

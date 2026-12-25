@@ -8,6 +8,7 @@
 // all undo needs. Undoing puts back only what is still as the change left it: what somebody changed since stays.
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
+import { canonical, entriesOf, type Joinable } from '../../packages/project-api/join.ts'
 import { ensure, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import type { Doc } from './editor.ts'
 import { finished, heldModel, modelHash } from './models.ts'
@@ -70,11 +71,14 @@ export const agentCommand = z.discriminatedUnion('action', [
 ])
 export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infer<typeof changesInput>)
 
+/** What no tool changes, but a project that comes again does (delivery.ts): the name of an asset, whether an asset is in the
+ *  project ("removed": it was taken out), and the part of a tool as one value. */
+const MORE = ['asset-name', 'asset', 'part'] as const
 /** One change as it is told and written down: what, of which thing, and from what to what where that is one value. */
 export const Told = z
   .strictObject({
-    change: z.enum(Object.keys(CHANGES) as (keyof typeof CHANGES)[]),
-    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect, or the effect; "note" for the project\'s note.'),
+    change: z.enum([...(Object.keys(CHANGES) as (keyof typeof CHANGES)[]), ...MORE]),
+    id: z.string().describe('The sound\'s level, the model, the name of the preset, the id of the placed effect, or the effect; the asset; the part of a tool; "note" for the project\'s note.'),
     name: z.string().optional(),
     where: z.strictObject({ effect: z.string(), item: z.string(), itemName: z.string().optional(), clip: z.string().optional(), frame: z.number().int().optional() }).optional().describe('Of a placed effect: its id in the library, the item it is on, its clip, and the frame it begins at.'),
     how: z.enum(['added', 'changed', 'removed']),
@@ -91,46 +95,117 @@ export const mayEdit = async (s: Tx, p: string): Promise<May> =>
   (await s.get("select detail->>'may' may from audit_events where project=? and event='agents' order by seq desc limit 1", p))?.may === 'edit' ? 'edit' : 'look'
 
 // ---- One value of the document --------------------------------------------------------------------------------------
-type Kind = Change['change']
-type Key = { change: Kind; id: string }
+type Kind = Told['change']
+export type Key = { change: Kind; id: string }
+/** A document, whatever tells the versions of its models apart. */
+type Any = Joinable<any>
 const PART = { level: 'cue-levels', 'skill-preset': 'vfx.presets', 'shader-preset': 'shader.presets', 'placed-effect': 'vfx.placed', effect: 'vfx.effects' } as const
+const KIND = new Map(Object.entries(PART).map(([kind, part]) => [part as string, kind as keyof typeof PART]))
 const inPart = (kind: Kind): kind is keyof typeof PART => kind in PART
+/** What stands in a map of the document by its name. */
+type InMap = keyof typeof PART | 'asset-name' | 'part'
+const inMap = (kind: Kind): kind is InMap => inPart(kind) || kind === 'asset-name' || kind === 'part'
 
-/** A part that is a map by name, whichever way it is written down. */
-function entries(doc: Doc, kind: keyof typeof PART): Record<string, unknown> {
-  const held = doc.extensions[PART[kind]]
+/** An entry of a part, by what it is. */
+export const entryKey = (part: string, id: string): Key => ({ change: KIND.get(part)!, id })
+/** Text that PostgreSQL gives back out of a JSON column: it has no NUL, and no half of a character. */
+export const clean = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
+/** Each part is opened once: it may hold thousands of entries, and is asked for each of them. A part is never changed, put()
+ *  makes another. One with a name that cannot be written down is no map: it counts as a whole. */
+const opened = new WeakMap<object, { all: Record<string, unknown> | undefined }>()
+export function open(held: Any['extensions'][string] | undefined) {
   if (!held) return {}
-  ensure(held.version === 1, 'NEWER_PART')
-  try {
-    const data = typeof held.data === 'string' ? JSON.parse(held.data || '{}') : held.data
-    if (data && typeof data === 'object' && !Array.isArray(data)) return data
-  } catch {
-    // Told below.
+  let now = opened.get(held)
+  if (!now) {
+    const all = entriesOf(held)
+    opened.set(held, (now = { all: all && Object.keys(all).every((k) => k === clean(k)) ? all : undefined }))
   }
-  ensure(false, 'BAD_EXTENSION')
+  return now.all
 }
-function read(doc: Doc, { change, id }: Key): unknown {
-  if (change === 'note') return doc.note
+/** What a part or an entry holds, as text; once for each, since a large one is compared again and again. */
+const texts = new WeakMap<object, string>()
+function textOf(v: unknown) {
+  if (!v || typeof v !== 'object') return canonical(v)
+  let text = texts.get(v)
+  if (text === undefined) {
+    text = canonical(v)
+    texts.set(v, (text = text.length > 64 ? hash(text) : text))
+  }
+  return text
+}
+/** As `same`, for documents that nobody changes any more. */
+export const alike = (a: unknown, b: unknown) => a === b || textOf(a) === textOf(b)
+/** A part that is a map by name, whichever way it is written down. */
+function entries(doc: Any, kind: keyof typeof PART): Record<string, unknown> {
+  const held = partOf(doc, PART[kind])
+  ensure(!held || held.version === 1, 'NEWER_PART')
+  const all = open(held)
+  ensure(all, 'BAD_EXTENSION')
+  return all
+}
+const partOf = (doc: Any, id: string) => (Object.hasOwn(doc.extensions, id) ? doc.extensions[id] : undefined)
+/** As it stands now, of a document that somebody may have changed since in a way that cannot be read entry by entry: another
+ *  version of a part. That is nothing that a change left behind. */
+function readNow(doc: Any, key: Key): unknown {
+  try {
+    return read(doc, key)
+  } catch (e) {
+    if (['NEWER_PART', 'BAD_EXTENSION'].includes((e as Error).message)) return UNREADABLE
+    throw e
+  }
+}
+const UNREADABLE = Symbol()
+export function read(doc: Any, { change, id }: Key): unknown {
   if (inPart(change)) {
     const all = entries(doc, change)
     return Object.hasOwn(all, id) ? all[id] : undefined
   }
   const m = doc.models.find((x) => x.id === id)
-  return change === 'name' ? m?.label : m && { label: m.label, rev: m.rev }
+  switch (change) {
+    case 'note': return doc.note
+    case 'asset-name': return Object.hasOwn(doc.labels, id) ? doc.labels[id] : undefined
+    case 'asset': return doc.removed.includes(id) ? undefined : true
+    case 'part': return partOf(doc, id)
+    case 'name': return m?.label
+    default: return m && { label: m.label, rev: m.rev }
+  }
+}
+/** Everything that is not the same in two documents, but where the camera stood. */
+export function touched(a: Any, b: Any): Key[] {
+  const out: Key[] = [], ids = (...sides: object[]) => new Set(sides.flatMap((x) => Object.keys(x)))
+  const add = (change: Kind, id: string) => { if (!alike(read(a, { change, id }), read(b, { change, id }))) out.push({ change, id }) }
+  add('note', 'note')
+  for (const id of ids(a.labels, b.labels)) add('asset-name', id)
+  const [gone, goes] = [new Set(a.removed), new Set(b.removed)]
+  for (const id of new Set([...gone, ...goes])) if (gone.has(id) !== goes.has(id)) out.push({ change: 'asset', id })
+  const [was, now] = [a, b].map((d) => new Map(d.models.map((m) => [m.id, m.rev])))
+  for (const id of new Set([...now.keys(), ...was.keys()])) add(was.has(id) && now.has(id) && was.get(id) === now.get(id) ? 'name' : 'model', id)
+  for (const id of ids(a.extensions, b.extensions)) {
+    const kind = KIND.get(id), [was, now] = [a, b].map((d) => (kind && (partOf(d, id)?.version ?? 1) === 1 ? open(partOf(d, id)) : undefined))
+    if (kind && was && now) for (const key of ids(was, now)) add(kind, key)
+    else add('part', id)
+  }
+  return out
 }
 function put(doc: Doc, { change, id }: Key, value: any): Doc {
   if (change === 'note') return { ...doc, note: value }
-  if (inPart(change)) {
-    const all = new Map(Object.entries(entries(doc, change)))
-    if (value === undefined) all.delete(id)
-    else all.set(id, value)
-    const data = Object.fromEntries(all)
-    return { ...doc, extensions: { ...doc.extensions, [PART[change]]: { version: 1, data: change === 'level' ? data : all.size ? JSON.stringify(data) : '' } } }
-  }
+  if (change === 'asset') return { ...doc, removed: value ? doc.removed.filter((x) => x !== id) : [...doc.removed, id] }
+  if (inMap(change)) return putEntries(doc, change, [[id, value]])
   if (change === 'name') return { ...doc, models: doc.models.map((m) => (m.id === id ? { ...m, label: value } : m)) }
   const at = doc.models.findIndex((m) => m.id === id)
   if (value === undefined) return { ...doc, models: doc.models.filter((m) => m.id !== id) }
   return { ...doc, models: at < 0 ? [...doc.models, { id, ...value }] : doc.models.map((m) => (m.id === id ? { id, ...value } : m)) }
+}
+/** Several entries of one map at once: each time the whole of it is written anew. */
+function putEntries(doc: Doc, change: InMap, values: [string, unknown][]): Doc {
+  const field = change === 'part' ? 'extensions' : 'labels', all = new Map<string, unknown>(Object.entries(inPart(change) ? entries(doc, change) : doc[field]))
+  for (const [id, value] of values) {
+    if (value === undefined) all.delete(id)
+    else all.set(id, value)
+  }
+  const data = Object.fromEntries(all)
+  if (!inPart(change)) return { ...doc, [field]: data }
+  return { ...doc, extensions: { ...doc.extensions, [PART[change]]: { version: 1, data: change === 'level' ? data : all.size ? JSON.stringify(data) : '' } } }
 }
 
 // ---- In words -------------------------------------------------------------------------------------------------------
@@ -148,7 +223,7 @@ const whereIn = (t: Tx, p: string, doc: Doc): Where => async (item, clip) => {
   if (!found?.clips?.length || clip === undefined) return found && {}
   return found.clips.find((c) => c.name === clip)
 }
-const brief = (text: string) => (text.length > 200 ? text.slice(0, 199) + '…' : text)
+const brief = (text: string) => (text.length > 200 ? text.slice(0, 199).replace(/[\ud800-\udbff]$/, '') + '…' : text)
 /** What differs of two texts: the words between what they begin and end with alike. */
 function differing(a: string, b: string): [string, string] {
   let start = 0, end = 0
@@ -159,23 +234,41 @@ function differing(a: string, b: string): [string, string] {
   while (end && /\S/.test(a.at(-end)!)) end--
   return [a.slice(start, a.length - end), b.slice(start, b.length - end)].map((t) => brief(t.trim())) as [string, string]
 }
-function told(p: string, key: Key, was: any, now: any, models: Doc['models'] = []): Told {
+/** Two notes side by side: whole when both are short, else what differs, with a mark where more of it stands. */
+export function choiceOf(a: string, b: string): [string, string] {
+  if (a.length <= 200 && b.length <= 200) return [a, b]
+  return differing(a, b).map((t, i) => (t === [a, b][i].trim() ? t : t ? `… ${t} …` : '…')) as [string, string]
+}
+/** A placed effect, as far as it is one: the server never looks at what a tool's part holds. */
+function placedAs(value: unknown) {
+  const { effect, item, clip, frame } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>, text = (v: unknown) => (typeof v === 'string' ? clean(v) : undefined)
+  return { effect: text(effect), item: text(item), clip: text(clip), frame: Number.isSafeInteger(frame) ? (frame as number) : undefined }
+}
+/** What it says can always be written down (Told), whatever stands in the document: else a revision could not be undone. */
+function told(p: string, key: Key, was: any, now: any, models: Any['models'] = []): Told {
   const how = was === undefined ? 'added' : now === undefined ? 'removed' : 'changed'
+  const words = (v: unknown) => (typeof v === 'string' ? clean(v) : v)
   const say = (name: string | undefined, from: unknown, to: unknown) =>
-    ({ ...key, ...(name !== undefined && { name }), how, ...(from !== undefined && { from }), ...(to !== undefined && { to }) }) as Told
+    ({ ...key, ...(name !== undefined && { name: words(name) }), how, ...(from !== undefined && { from: words(from) }), ...(to !== undefined && { to: words(to) }) }) as Told
   switch (key.change) {
     case 'note':
       return say(undefined, ...(differing(was, now).map((t) => t || undefined) as [unknown, unknown]))
+    case 'asset-name':
+      return say(undefined, was, now)
+    case 'asset':
+    case 'part':
+      return say(undefined, undefined, undefined)
     case 'level':
-      return say(sounds(p).find((x) => x.level === key.id)?.name, was, now)
+      return say(sounds(p).find((x) => x.level === key.id)?.name, ...([was, now].map((v) => (Number.isFinite(v) ? v : undefined)) as [unknown, unknown]))
     case 'name':
       return say(now ?? was, was, now)
     case 'model':
       return say((now ?? was).label, was?.rev, now?.rev)
     case 'placed-effect': {
-      const { effect, item, clip, frame }: Placed = now ?? was
+      const { effect, item, clip, frame } = placedAs(now ?? was)
+      if (!effect || !item) return say(undefined, undefined, undefined)
       const name = items(p).find((i) => i.id === item)?.name ?? models.find((m) => 'model:' + m.id === item)?.label
-      return { ...say(effects(p).find((e) => e.id === effect)?.name ?? effect, undefined, undefined), where: { effect, item, ...(name && { itemName: name }), ...(clip && { clip, frame }) } }
+      return { ...say(effects(p).find((e) => e.id === effect)?.name ?? effect, undefined, undefined), where: { effect, item, ...(name && { itemName: clean(name) }), ...(clip && { clip, ...(frame !== undefined && { frame }) }) } }
     }
     case 'effect':
       return say(effects(p).find((e) => e.id === key.id)?.name, undefined, undefined)
@@ -183,6 +276,9 @@ function told(p: string, key: Key, was: any, now: any, models: Doc['models'] = [
       return say(key.id, undefined, undefined)
   }
 }
+
+/** Each of these things in words: from what it was to what it is. */
+export const tell = (p: string, keys: Key[], a: Any, b: Any) => keys.map((key) => told(p, key, read(a, key), read(b, key), b.models))
 
 // ---- The inbox ------------------------------------------------------------------------------------------------------
 /** Where files for a project are put, for add_model to take one by its name: no tool takes a path. */
@@ -324,17 +420,22 @@ export async function change(t: Tx, p: string, cmd: Exclude<Work, { action: 'age
     ensure(did && (desk.who === 'user' || !metadata.undoes), 'NOT_A_CHANGE')
     const was = await desk.at(cmd.revision - 1), made = await desk.at(cmd.revision)
     left = []
+    const back = new Map<InMap, [string, unknown][]>()
     // The last first: a model that was added and then renamed goes in one step either way.
     for (const { change, id } of did.toReversed()) {
       const key = { change, id }
-      const old = read(was, key), now = read(before, key)
+      const old = read(was, key), now = readNow(before, key)
       if (isDeepStrictEqual(now, old)) continue
-      if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now, before.models))
+      if (!isDeepStrictEqual(now, read(made, key))) left.push(told(p, key, read(made, key), now === UNREADABLE ? undefined : now, before.models))
       else {
-        doc = put(doc, key, old)
+        if (inMap(change)) {
+          if (!back.has(change)) back.set(change, [])
+          back.get(change)!.push([id, old])
+        } else doc = put(doc, key, old)
         keys.set(keyOf(key), key)
       }
     }
+    for (const [kind, values] of back) doc = putEntries(doc, kind, values)
     ensure(keys.size, left.length ? 'CHANGED_SINCE' : 'ALREADY_UNDONE')
     for (const m of doc.models) ensure(await heldModel(t, p, m), 'UNKNOWN_MODEL')
   }
@@ -361,7 +462,10 @@ async function recent(s: Tx, p: string, desk: Reads) {
     const changes = written(rest)
     if (!changes || undoes) continue
     const made = await desk.at(Number(rev)), was = await desk.at(Number(rev) - 1)
-    const undo = changes.some((k) => isDeepStrictEqual(read(now, k), read(made, k)) && !isDeepStrictEqual(read(now, k), read(was, k)))
+    const undo = changes.some((k) => {
+      const it = readNow(now, k)
+      return isDeepStrictEqual(it, read(made, k)) && !isDeepStrictEqual(it, read(was, k))
+    })
     out.push({ revision: Number(rev), at: Number(created), by: (by as string) ?? null, changes, undo, undone: sets.some((x) => x.undoes === rev) })
   }
   return out

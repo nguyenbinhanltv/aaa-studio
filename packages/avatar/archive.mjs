@@ -14,24 +14,37 @@ export function zipStore(entries){
  const size=central.reduce((n,a)=>n+a.length,0),end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,central.length,true);v.setUint16(10,central.length,true);v.setUint32(12,size,true);v.setUint32(16,offset,true);
  return new Blob([...parts,...central,end],{type:'application/zip'});
 }
-export async function unzip(input,{maxBytes=1024**3,maxEntries=512}={}){
- const a=bytes(input),v=new DataView(a.buffer,a.byteOffset,a.byteLength);let end=-1;
- for(let i=a.length-22;i>=Math.max(0,a.length-65557);i--)if(v.getUint32(i,true)===0x06054b50&&i+22+v.getUint16(i+20,true)===a.length){end=i;break;}
+const DIRECTORY=1024**2;   // 512 names need a tenth of it
+/** What is in a ZIP, by name, without its content: where it begins (at), its size packed and unpacked, its CRC. `read(start,length)`
+ *  gives a part of the file, which is `length` bytes long. Nothing here says that the content is what the directory promises. */
+export async function zipEntries(length,read,{maxBytes=1024**3,maxEntries=512}={}){
+ const part=async(start,n)=>{const a=await read(start,n);return new DataView(a.buffer,a.byteOffset,a.byteLength);};
+ const from=Math.max(0,length-65557),t=await part(from,length-from);let end=-1;
+ for(let i=t.byteLength-22;i>=0;i--)if(t.getUint32(i,true)===0x06054b50&&i+22+t.getUint16(i+20,true)===t.byteLength){end=i;break;}
  if(end<0)throw Error('ZIP形式を読み取れません。');
- const count=v.getUint16(end+10,true);let p=v.getUint32(end+16,true),total=0;const out=Object.create(null);
- if(v.getUint16(end+4,true)||v.getUint16(end+6,true)||count>maxEntries||p+v.getUint32(end+12,true)>end)throw Error('分割ZIP / ZIP64または大きすぎるZIPは使えません。');
+ const count=t.getUint16(end+10,true),room=t.getUint32(end+12,true),first=t.getUint32(end+16,true);
+ if(t.getUint16(end+4,true)||t.getUint16(end+6,true)||count>maxEntries||room>DIRECTORY||first+room>from+end)throw Error('分割ZIP / ZIP64または大きすぎるZIPは使えません。');
+ const v=await part(first,room),out=new Map();let p=0,total=0;
  for(let i=0;i<count;i++){
-  if(p+46>end||v.getUint32(p,true)!==0x02014b50)throw Error('ZIPの目録が不正です。');
+  if(p+46>room||v.getUint32(p,true)!==0x02014b50)throw Error('ZIPの目録が不正です。');
   const flags=v.getUint16(p+8,true),method=v.getUint16(p+10,true),crc=v.getUint32(p+16,true),packed=v.getUint32(p+20,true),size=v.getUint32(p+24,true),nl=v.getUint16(p+28,true),el=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),start=v.getUint32(p+42,true);
-  if(p+46+nl+el+cl>end)throw Error('ZIPの目録が途切れています。');const name=dec.decode(a.subarray(p+46,p+46+nl));p+=46+nl+el+cl;
-  if(name.endsWith('/'))continue;safePath(name);if(Object.hasOwn(out,name))throw Error('同名ファイルが重複しています。');
-  total+=size;if(total>maxBytes||flags&1||![0,8].includes(method)||start+30>a.length)throw Error('暗号化・非対応圧縮、または展開サイズの上限を超えています。');
-  if(v.getUint32(start,true)!==0x04034b50)throw Error('ZIPデータが不正です。');
-  const pos=start+30+v.getUint16(start+26,true)+v.getUint16(start+28,true);if(pos+packed>end)throw Error('ZIPが途切れています。');
-  let data=a.slice(pos,pos+packed);
-  if(method===8){
+  if(p+46+nl+el+cl>room)throw Error('ZIPの目録が途切れています。');const name=dec.decode(new Uint8Array(v.buffer,v.byteOffset+p+46,nl));p+=46+nl+el+cl;
+  if(name.endsWith('/'))continue;safePath(name);if(out.has(name))throw Error('同名ファイルが重複しています。');
+  total+=size;if(total>maxBytes||flags&1||![0,8].includes(method)||start+30>length)throw Error('暗号化・非対応圧縮、または展開サイズの上限を超えています。');
+  const l=await part(start,30);if(l.getUint32(0,true)!==0x04034b50)throw Error('ZIPデータが不正です。');
+  const at=start+30+l.getUint16(26,true)+l.getUint16(28,true);if(at+packed>from+end)throw Error('ZIPが途切れています。');
+  out.set(name,{at,packed,size,crc,deflated:method===8});
+ }
+ return out;
+}
+/** Every file of a ZIP, all of them in memory. For one of unknown origin on a server: apps/api/avatar/store/kit.mjs. */
+export async function unzip(input,limits){
+ const a=bytes(input),out=Object.create(null);
+ for(const [name,{at,packed,size,crc,deflated}] of await zipEntries(a.length,(start,n)=>a.subarray(start,start+n),limits)){
+  let data=a.slice(at,at+packed);
+  if(deflated){
    const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();const chunks=[];let length=0;
-   try{while(true){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>size||length>maxBytes)throw Error('展開サイズが不正です。');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
+   try{while(true){const {value,done}=await reader.read();if(done)break;length+=value.length;if(length>size)throw Error('展開サイズが不正です。');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
    data=new Uint8Array(length);let off=0;for(const c of chunks){data.set(c,off);off+=c.length;}
   }
   if(data.length!==size||crc32(data)!==crc)throw Error('ファイルの破損を検出しました。');out[name]=data;

@@ -679,7 +679,12 @@
     "effect {name} placed on {item}: {clip}, from frame {n}": "đặt hiệu ứng {name} lên {item}: {clip}, từ frame {n}",
     "effect {name} placed on {item}, on every clip": "đặt hiệu ứng {name} lên {item}, ở mọi clip",
     "effect {name} looks as made again": "hiệu ứng {name} trở lại như bản gốc",
-    "colours and settings of the effect {name}": "màu và thông số của hiệu ứng {name}"
+    "colours and settings of the effect {name}": "màu và thông số của hiệu ứng {name}",
+    "asset {name} is now called “{to}”": "tài nguyên {name} đổi tên thành “{to}”",
+    "asset {name} has its own name again": "tài nguyên {name} lấy lại tên gốc",
+    "asset {name} removed": "gỡ tài nguyên {name}",
+    "asset {name} put back": "đưa lại tài nguyên {name}",
+    "data of the tool {name}": "dữ liệu của công cụ {name}"
   },
   "tools": {
     " · set 1 H of the video to convert to H": " · đặt 1 H của video để đổi ra H",

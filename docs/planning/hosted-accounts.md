@@ -270,7 +270,7 @@ Cloudflare's free plan stops a request at 100 MB, so a single file stays under 9
 
 The character engine is written once above a *shelf*, one project's characters, and there are two kinds of shelf: folders, as the kit has them, and rows with files in the bucket. The engine's rules, the `.charakit` format and the kit's test data are the same on both, and an exported character still opens in the kit ([what H4 built](#what-h4-built)).
 
-What an agent does with Blender still runs on the person's own computer, in a folder. The server never runs a script of a user.
+What an agent does with Blender still runs on the person's own computer, in a folder. The server never runs a script of a user. It opens no FBX either, because a small one can take a thousand times its size in memory: giving a mesh file, turning it, and choosing another source for a character that has meshes are refused there with the code `hosted`, and the page says to use the Studio on one's own computer.
 
 ## Accounts and sign-in
 
@@ -399,7 +399,7 @@ The store a second time, for the server. The hosted server can run on it since H
 | | Where |
 |---|---|
 | **Rows in PostgreSQL.** A `ServerStore` is one account's. Every transaction sets the account, and the database keeps the rows of others out of it | `apps/api/postgres.ts`, the tables in `apps/api/postgres/001-tables.sql` |
-| **Files in a bucket.** S3 with signed requests. The server checks each file against its SHA-256, and one kept by its content is written once (`If-None-Match`) | `apps/api/bucket.ts` |
+| **Files in a bucket.** S3 with signed requests. The server checks each file against its SHA-256, and one kept by its content is written once (`If-None-Match`). A file on the disk is sent from there with `http.request`: Node's `fetch` keeps all it has sent in memory until the answer | `apps/api/bucket.ts` |
 | **One SQL.** The rules above are the same lines for both databases; what only SQLite understood was written in another way | `apps/api/*.ts` |
 | **"Something was saved".** The database tells it when a save's transaction ends, to every server that listens; after a lost line the server reads what it missed | `apps/api/saves.ts` |
 | **Models as files.** `POST .../models` takes the raw file by way of the temporary folder, and the save names it by its SHA-256. The base64 form stays for programs | `apps/api/uploads.ts` |
@@ -423,12 +423,13 @@ The workshop and the notes on the server's store. The hosted server can run on i
 | **One engine above a shelf.** Creating, saving, requests, remaking, copies, the bin, thumbnails and motions ask a shelf or a character on it. A script still names a character by its folder | `apps/api/avatar/store/folders.mjs` says what both kinds answer to and is the kind for folders |
 | **Characters as rows.** What belongs together is one transaction: a save, a step of a request, the list and the project's index of it. A character without a folder says so to an agent (`folder: null`) and gives its pictures as addresses | `apps/api/avatar/store/rows.mjs`, `apps/api/postgres/002-workshop.sql` |
 | **Files once for a project.** By their SHA-256, so a copy of a character adds rows and no bytes. A file goes when no row of the project names it any more; one that a stopped save left goes after a week | the same |
+| **A `.charakit` is never whole in memory,** because a small ZIP can hold a thousand times its size. Its files are unpacked one after the other through `/tmp`, one at a time in the whole server and none over 90 MB. What the plan does not allow is refused before a file is stored | `apps/api/avatar/store/kit.mjs`, `keeping()` in `apps/api/catalog.ts` |
 | **Notes as rows.** Read, change and write is one transaction | `apps/api/notes-rows.ts`, next to the folder in `apps/api/notes.ts` |
 
 `apps/api/tests/workshop.test.ts` asks the workshop's routes on both stores, as the screen and an agent do. What it showed:
 
 - The kit's workflow data (`tests/fixtures/avatar-workflow.json`): each of the 9 kinds of request from its step to the next, each change of a request's stage and each refusal with its code, and what remaking from each step undoes.
-- A finished character leaves the server as a `.charakit`, becomes a folder on another computer and comes back: the same files with the same bytes. A damaged one leaves nothing behind.
+- A finished character leaves the server as a `.charakit`, becomes a folder on another computer and comes back: the same files with the same bytes. A damaged one leaves nothing behind, and neither does one that says it is smaller than it is.
 - Two servers on one account: twelve small saves at once are all kept, of four requests one runs, a request that is stopped on one server and completed on the other ends once, and a file let go by one character while another takes it is still there.
 
 **Left for later:** an agent on the person's own computer needs the character's folder there, and no route gives it yet; no round has it. Until then a hosted Studio refuses the steps that make a character, as it does today.

@@ -9,6 +9,11 @@ import {createHash,randomBytes} from 'node:crypto';
 
 export const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function hashFile(file){const h=createHash('sha256');for await(const chunk of fss.createReadStream(file))h.update(chunk);return h.digest('hex');}
+/** The first bytes of a file, or fewer when it has fewer. */
+export async function firstOf(file,length){
+ const h=await fs.open(file);
+ try{const {buffer,bytesRead}=await h.read(Buffer.alloc(length),0,length,0);return buffer.subarray(0,bytesRead);}finally{await h.close();}
+}
 export const exists=file=>fs.access(file).then(()=>true,()=>false);
 const tempName=target=>target+'.'+randomBytes(4).toString('hex')+'.tmp';
 export const TEMP_PATTERN=/\.[0-9a-f]{8}\.tmp$/;
@@ -31,9 +36,11 @@ export async function atomicWrite(filename,bytes){
   await rename(temp,target);
  }finally{await fs.rm(temp,{force:true}).catch(()=>{});}
 }
-export async function atomicCopy(source,filename){
+/** The same for a file that `write` makes at the path it is given. */
+export async function atomicMake(filename,write){
  const target=path.resolve(filename),temp=tempName(target);
  await fs.mkdir(path.dirname(target),{recursive:true});
- try{await fs.copyFile(source,temp);await rename(temp,target);}
+ try{await write(temp);await rename(temp,target);}
  finally{await fs.rm(temp,{force:true}).catch(()=>{});}
 }
+export const atomicCopy=(source,filename)=>atomicMake(filename,temp=>fs.copyFile(source,temp));

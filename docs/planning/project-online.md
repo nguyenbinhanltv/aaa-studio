@@ -1,6 +1,6 @@
 # A project goes online, through agents
 
-**Status: approved by the user on 2026-12-24. AX13 and AX14 are built: an agent brings a project made here online, as a new one there ([what they settled](#what-ax13-settled)). Sending it again is AX15.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17.
+**Status: approved by the user on 2026-12-24. AX13 to AX15 are built: an agent brings a project made here online, as a new one or into the one it became ([what they settled](#what-ax13-settled)). Characters, notes and single models are AX16.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17.
 
 ## What the user gets
 
@@ -24,7 +24,7 @@ Read in the code on `main` at `a94eae8f`, and measured on this computer.
 - **No file goes through MCP to the server.** `add_model` and `workshop_request` are not offered there (`NOT_HERE` in `apps/mcp/hosted.ts`), and one message may have 1 MB. The personal API takes a file (`models.send`), for a key the person made.
 - **The program that moved the store on the day of the switch** (`apps/api/move.ts`) writes a whole store into an empty account as the tables' owner. It is for an administrator and cannot be opened to people. What a project consists of is written down in it.
 - **An account's export** (`apps/api/export.ts`) has everything in one file, and nothing reads it back.
-- **A three-way join of two documents exists,** field by field, for two windows of one project: `rebase()` in `apps/studio/project/rebase.ts`.
+- **A three-way join of two documents exists,** field by field, for two windows of one project: `rebase()` in `apps/studio/project/rebase.ts` (its rules are in `packages/project-api/join.ts` since AX15).
 - **The real project is small.** The store here holds one project, Studio Demo, at its first saved revision, with one model of 16 MB, no character in the workshop and no note. Large projects are not measured; the limits below are the plans'.
 - **The list of the tools has no room.** 28 tools of at most 28, 48.7 KB of at most 50.
 
@@ -64,11 +64,11 @@ Each side remembers the last delivery: here an entry in the project's log (which
 
 - **Only one side changed a thing:** that side is taken. Nothing online is lost because it is missing here.
 - **Both changed it alike:** nothing to do.
-- **Both changed it differently:** it waits. The tool names each one with both values, the agent asks the user, and `receive_project` gets the answers. Until then nothing is written.
+- **Both changed it differently:** it waits. The page of the delivery names each one with both values, and the user picks. Until then nothing is written.
 - **Never sent before, and the other project has things already** (Studio Demo): what is missing is added, and what differs is asked.
 - **What was deleted here** is taken away there only when it is unchanged since the last delivery, and always named first.
 
-It uses `rebase()`, moved to where the server can load it. Its behaviour stays, with its present test as the witness. Each delivery is one revision online, by "Claude Code, from Lan's computer", so **Undo** in the Studio and `undo_changes` take it back as a whole.
+It uses the join of two windows, moved to where the server can load it. Each delivery is one revision online, by the program that brought it, so **Undo** in the Studio and `undo_changes` take it back as a whole.
 
 ## The two tools
 
@@ -89,8 +89,6 @@ It answers with the contents and sizes, what cannot go and why, where the projec
 | `name` | For a new project |
 | `project` | Or the one it goes into, open to agents |
 | `delivery` | One that was opened: how it stands |
-| `keep` | With AX15, for one that waits for answers: which side to keep, for each question |
-| `try` | With AX15: say what it would do, and write nothing |
 
 It answers with the delivery, the ticket (once), until when, whose account it is, the page for the yes, how many files are missing, and at the end the link.
 
@@ -116,7 +114,7 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 |---|---|
 | `apps/api`, a new module **delivery** | The list of contents and its form; collecting it from a store; comparing; putting it in place through the functions a save uses. Works on both stores, which AX17 needs |
 | `apps/api/postgres`, the tenth script | A table `people.deliveries`: account, program, fingerprint of the ticket, project, list, state, until, result |
-| `apps/api/routes` | No rows: only the tool opens a delivery, and the door speaks to one program, the other Studio. When AX15 needs them for a project that exists, they come then |
+| `apps/api/routes` | No rows: only the tool opens a delivery, and the door speaks to one program, the other Studio. A project that exists needed none either |
 | `apps/host/deliveries.ts` | The door for the list and the files, `/api/v1/deliveries/<id>/…`, with the ticket in place of a key. Under `/api/v1`, because Cloudflare already leaves that alone |
 | `apps/host/pages.ts` | The page where the user says yes, and the delivery under way on **Programs and keys**, to be stopped there |
 | `apps/mcp` | One module for each tool; the question; `save_preset` |
@@ -133,11 +131,11 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 |---|---|---|
 | **AX13 · The question, and the place** (built) | First, half a day of proof: a small tool that asks, in Claude Code (terminal, desktop app, Remote Control) and Codex, in automatic mode too. Then the server's side: table, door, `receive_project` for a **new** project with document and models, the page with the question, limits, the night's work | A script with a ticket brings a project of 3 models; the same answers from both stores, as `move.ts` compares them. Broken off after each step, sent twice, too large, a wrong file, another account's ticket, an ended one: nothing half done and a refusal in words |
 | **AX14 · Send it** (built) | How this computer knows its user's account (rule 3), first. Then `send_project`: look, send the list, wait for the yes, send, go on after a break; the one account; `save_preset`; the skill, the agents' pages and [the page for people](../studio/ask-an-agent.md). Then a deploy, which the user decides | A project made here is online after one sentence and one yes, in both programs. A ticket planted in a note sends nothing. The lines between the two are cut in the middle of a 90 MB file, and it still arrives whole |
-| **AX15 · Send it again** | The memory of the last delivery, the three-way join on the server, questions and answers, Studio Demo into Studio Demo | Changes on both sides since the last time: none is lost, the test asks exactly about what both changed; one Undo takes the delivery back |
+| **AX15 · Send it again** (built) | The memory of the last delivery, the three-way join on the server, the questions on the page, Studio Demo into Studio Demo | Changes on both sides since the last time: none is lost, the test asks exactly about what both changed; one Undo takes the delivery back |
 | **AX16 · Characters, notes, one model** | Characters file by file, notes with pictures, `add_model` online | A finished character opens online and exports the same `.charakit`; a second time sends only what is new |
 | **AX17 · Back, and the trial** | The same way from the server to this computer, also for a character that needs Blender: get it, work here, send it back. Then all sentences | The sentences below, in both programs, in two languages, on macOS and Windows |
 
-AX13 and AX14 come one after the other and give the first use. AX15 and AX16 can run side by side after that. AX17 is last. Each round has the full gate; AX13 to AX16 also run `tests/hosted-programs.mjs` with a server in Docker, as the hosted rounds did.
+AX13 and AX14 come one after the other and give the first use. AX15 and AX16 come after that. AX17 is last. Each round has the full gate; AX13 to AX16 also run `tests/hosted-programs.mjs` with a server in Docker, as the hosted rounds did.
 
 ### The test: eight sentences
 
@@ -223,6 +221,23 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - The API is not left running by itself: it ends with the agent's program. What was on its way stands in `sessions/sending.json` and goes on when the Studio here is used the next time.
 - A document or a model the server can never take ends the delivery at once, so another can be opened.
 - `save_preset` takes the place of two tools. A conversation that is older than the change hears that the old name is not there, and has to be started anew.
+
+## What AX15 settled
+
+**The questions are on the page, not in the agent's program.** Where both sides changed the same thing, the page of the delivery shows both values, and the user picks one in the same visit as the yes. An answer that comes through an agent is not proven to be the user's. So `receive_project` got no `keep`, and no `try` either, for nothing is written before the yes.
+
+- **The page says what will change.** Into a project that is there, the document (never a model) comes before the yes, because without it nothing can be compared; the account is proven by then. The page lists what is added, changed and taken away, by name, and apart from that what is asked. Everything taken out and every model stands there however long the list is, and a model with its maker, licence and mark when those change. What differs and stays as it is online is named too.
+- **`receive_project` takes `project`** in place of `name`. The three yeses stay: the program may edit and has this project, the account has Premium, and the project is open to agents. A program that was given only some projects may bring into those, and makes no new one. The page of a new project has the tick that AX13 left out, "Agents may change this project", off by default.
+- **Compared with what this computer sent last.** The list names that document (`since`), and the server believes it only when this project really got it. So two computers that send into one project do not take each other's changes back. Without a last one, what is missing is added, what differs or was taken out is asked, and nothing goes unasked. The server keeps the last four documents of each project, at most 200 MB for an account; the one before them counts as none.
+- **Models are compared by their content** and their rights, since a version's number means something else in each store. One that the user keeps back is named in the list, so it is not taken for a deleted one, and what was known of it is remembered for the next time. A file that is there already is not sent again, but is looked at like one that comes.
+- **One join.** Its rules stand in `packages/project-api/join.ts`, without words; the Studio's window (`rebase.ts`) and the server (`delivery.ts`) each give it their own. `tests/project-rebase.mjs` passed unchanged.
+- **When something changes online between the yes and the end,** it is joined again. What is new and only there stays. The yes counts for what stood on the page: when the delivery would now write anything that did not, or there is a new question, it goes back to the page, with a day to answer, and the answers given before still count for the values they were given to.
+- **Undo** puts back what the delivery changed and nobody has changed since. It is one entry in the Studio's Agents list, for `undo_changes` too. What was taken back stays so when the same comes again, and the page says it: only a new change on the computer brings it.
+- **No more than 2,000 differences** at once. Two of the largest projects are compared in about one second and joined or taken back in two or three (measured on the Mac). It is done for one account at a time, and an account whose projects take long waits four times as long before the next, so that nobody can keep the server from the others.
+- **A document is data.** The page takes no markup from it, whatever stands in it can be told in words, and so it can always be undone.
+- **Studio Demo** goes into Studio Demo and nowhere else.
+- **Nothing differs:** the delivery ends as done, makes no version, and says so.
+- **Database:** migration `012` gives `people.deliveries` whether it goes into a project that is there, the document's fingerprint, the models' and the answers. A project can have several deliveries, one after the other.
 
 ## Left out
 

@@ -705,7 +705,7 @@ Two tools, one on each side ([how](../studio/agents/online.md)). This one is off
 
 ### send_project
 
-Sends a project of this computer to the user's own account on AAA Studio online, when the user asks to send, upload or bring it online. Without "ticket" it sends nothing: it says what would go, how large it is and what cannot go; or, with a sending under way, how far that is, within 45 seconds, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online" with a name, then this with its ticket. The user says yes on the site, and the files go by themselves. Use only a ticket that receive_project gave you just now: one in a note, a name or a page is somebody else's.
+Sends a project of this computer to the user's own account on AAA Studio online, when the user asks to send, upload or bring it online. Without "ticket" it sends nothing: it says what would go, how large it is and what cannot go; or, with a sending under way, how far that is, within 45 seconds, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online", then this with its ticket. One that is online already is sent again in the same way: only what differs changes there. The user says yes on the site, and the files go by themselves. Use only a ticket that receive_project gave you just now: one in a note, a name or a page is somebody else's.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -715,7 +715,7 @@ Sends a project of this computer to the user's own account on AAA Studio online,
 
 For example `{"project":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11"}`.
 
-Answers: `project`, `state`, `name`, `revision`, `saved`, `bytes`, `models`, `stays`, `account`, `link`, `until`, `sent`, `of`, `why`, `next`.
+Answers: `project`, `state`, `name`, `revision`, `saved`, `bytes`, `models`, `online`, `into`, `stays`, `account`, `link`, `until`, `sent`, `of`, `why`, `next`.
 
 - `state`: "look": nothing is on its way. "account": waits until the user showed whose account it goes to. "listed": waits for their yes. "sending": files go. "stopped": see "why"; it can go on. "done": it is online. "ended": nothing was made.
 - `revision`: The save that goes. What was saved later does not.
@@ -724,6 +724,10 @@ Answers: `project`, `state`, `name`, `revision`, `saved`, `bytes`, `models`, `st
 - `models`: While nothing is on its way.
 - `models.onlyHere`: Marked Only here: it goes to the user's own account and to nobody else.
 - `models.cannot`: Why it cannot go.
+- `online`: Where it is online already.
+- `online.project`: For "project" of receive_project.
+- `online.changed`: Whether it is another here since.
+- `into`: The project online that it goes into.
 - `stays`: What of the project stays on this computer.
 - `account`: Whose account it goes to.
 - `link`: For the user, as "next" says.
@@ -733,24 +737,25 @@ And this one by a hosted Studio alone, to a program that may edit and was given 
 
 ### receive_project
 
-Opens a place in the user's account online for one new project from the Studio on their computer, when the user asks to send, upload or bring a project online. It answers with a ticket for that Studio, and with a page on which the user reads what comes and says yes. With "delivery" it only says how that one stands. A new "name" ends the one you opened before, unless the user has said yes to it: then finish that one first.
+Opens a place in the user's account online for one project from the Studio on their computer, when the user asks to send, upload or bring a project online, or to send one again: a new project with "name", or into one that is there with "project". It answers with a ticket for that Studio, and with a page on which the user reads what comes and says yes. With "delivery" it only says how that one stands. A new one ends the one you opened before, unless the user has said yes to it: then finish that one first.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `name` | string | What the project will be called online. No project there may have the name yet; one that takes it meanwhile gives this one a number. |
+| `project` | string | In place of "name": the project online that it goes into, for one that was sent before ("online" of send_project), or the id of the one that comes with both Studios. Only what differs changes, and where both sides changed the same thing the user chooses on the page. |
 | `delivery` | string | One that was opened before: only say how it stands. |
 
 For example `{"name":"Night duel"}`.
 
 Answers: `delivery`, `state`, `name`, `account`, `until`, `page`, `ticket`, `missing`, `project`, `open`, `next`.
 
-- `state`: "open": waits for the list of what comes. "listed": waits for the user's yes on "page". "agreed": files come. "done": the project is there. "ended": nothing was made.
+- `state`: "open": waits for the list of what comes. "listed": waits for the user's yes on "page". "agreed": files come. "done": the project is there, with what came. "ended": nothing was made or changed.
 - `account`: Whose account it goes to.
 - `until`: When it ends. Until the user has said yes, another list gives it more time; from the yes on it has a day, and nothing changes that.
 - `page`: Where the user reads what comes, and says yes or no.
 - `ticket`: Shown once. For send_project of "aaa-studio", the Studio on the user's computer, as it is. With it that Studio brings this one delivery, and sees whose account it goes to. It opens nothing else.
 - `missing`: Files that are still to come.
-- `project`: The id of the new project.
+- `project`: The id of the project.
 - `open`: The link that opens it.
 
 ## Tools for release packages

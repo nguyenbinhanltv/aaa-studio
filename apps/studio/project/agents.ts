@@ -32,6 +32,13 @@ function one(c: AgentChange, sounds: Record<string, string | undefined>, effect:
       const own = effect(c.id, name)
       return c.how === 'removed' ? t('effect {name} looks as made again', { name: own }) : t('colours and settings of the effect {name}', { name: own })
     }
+    // Only a project that came again from the user's computer changes these (docs/planning/project-online.md).
+    case 'asset-name':
+      return to ? t('asset {name} is now called “{to}”', { name, to }) : t('asset {name} has its own name again', { name })
+    case 'asset':
+      return c.how === 'removed' ? t('asset {name} removed', { name }) : t('asset {name} put back', { name })
+    case 'part':
+      return t('data of the tool {name}', { name })
   }
 }
 /** Each change in words: the first few, and how many more. */

@@ -465,7 +465,7 @@ try {
     else if (finish) Object.assign(d, { state: 'done', project: 'local-there', revision: 1 })
     else if (req.method === 'POST') Object.assign(d, { state: 'listed', list: JSON.parse(data), listed: sha(JSON.stringify(JSON.parse(data))) })
     const { files, list, ...said } = d, wanted = list ? [...new Set([list.document, ...list.models].map((f) => f.hash))] : []
-    send(200, { ...said, ...(d.state === 'agreed' && { missing: wanted.filter((h) => !files.has(h)) }), ...(d.state === 'done' && { open: `${SITE}/studio?project=local-there` }) })
+    send(200, { ...said, ...((d.state === 'agreed' || (d.into && d.state === 'listed')) && { missing: wanted.filter((h) => !files.has(h) && (d.state === 'agreed' || h === list.document.hash)) }), ...(d.state === 'done' && { open: `${SITE}/studio?project=local-there` }) })
   }).listen(0, '127.0.0.1')
   await new Promise((ok) => site.once('listening', ok))
   const SITE = `http://127.0.0.1:${site.address().port}`
@@ -484,10 +484,13 @@ try {
   const looked = await a.get('send_project')
   assert.deepEqual([looked.project, looked.state, looked.name, looked.revision, looked.models.map((m) => [m.name, m.onlyHere]), looked.link], [made.project, 'look', 'Forest', 1, [['Crate', true]], undefined])
   assert.ok(looked.bytes > Buffer.from(glb, 'base64').length && /receive_project/.test(looked.next))
-  assert.match((await a.get('send_project', { project: P })).why, /comes with both Studios/)
-  assert.match((await a.call('send_project', { project: P, ticket: deliver(AN)[1] })).refused, /SEND_SHIPPED/)
+  // What comes with the Studio is online already, and what was changed in it goes into the same one there.
+  const there = await a.get('send_project', { project: P })
+  assert.deepEqual([there.state, there.online], ['look', { project: P, link: `${SITE}/studio?project=${P}` }])
+  assert.match(there.next, new RegExp(`receive_project of "aaa-studio-online" with "project": "${P}"`))
   assert.match((await a.call('send_project', { project: made.project, ticket: 'aaat_x' })).refused, /SEND_TICKET/)
   assert.deepEqual(calls, [], 'looking asked the site')
+  assert.match((await a.call('send_project', { project: P, ticket: deliver(AN)[1] })).refused, /SEND_SHIPPED/)
 
   // A ticket somebody else planted: their site is asked whose it is, and no more.
   const [binhs, planted] = deliver(BINH)
@@ -522,6 +525,15 @@ try {
   assert.match((await a.call('send_project', { project: made.project, ticket: planted })).refused, /SEND_ACCOUNT/)
   assert.equal(binhs.list, undefined)
   mine2.state = 'ended'
+  assert.equal((await a.get('send_project', { project: made.project })).state, 'ended')
+  // Again, into the project it became: only the document goes before the yes, and the list says what went the last time.
+  const [mine3, third] = deliver(AN)
+  mine3.into = 'local-there'
+  const more = await a.get('send_project', { project: made.project, ticket: third })
+  assert.deepEqual([more.state, more.into, mine3.list.into], ['listed', 'local-there', { project: 'local-there', from: made.project, since: mine1.list.document.hash, without: [] }])
+  await until('the document did not go', () => mine3.files.size)
+  assert.deepEqual([...mine3.files.keys()], [mine3.list.document.hash])
+  mine3.state = 'ended'
   assert.equal((await a.get('send_project', { project: made.project })).state, 'ended')
   for (const f of readdirSync(env.AAA_HOME, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())) assert.ok(!readFileSync(join(f.parentPath, f.name)).includes(SECRET), `the ticket is still in ${f.name}`)
   site.closeAllConnections()

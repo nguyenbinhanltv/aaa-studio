@@ -52,7 +52,7 @@ export async function geometry(target,action){
   // Smart UV limits, non-4K textures and tolerated UV restoration are warnings, not failures.
   const warnings=[...report.warnings||[],...(report.restoration||[]).flatMap(r=>(r.warnings||[]).map(w=>r.id+': '+w))];
   for(const w of warnings)console.error('WARNING '+w);
-  const {project,files}=await readKit(await fs.readFile(path.join(temp,'result.charakit')));
+  const {project,files}=await readKit(path.join(temp,'result.charakit'));
   // The assembly Blend is kept as scratch for the rig step (1.1.x kept it beside the kit).
   if(action==='assemble'){const dir=path.join(folder,'work');await fs.mkdir(dir,{recursive:true});await fs.copyFile(path.join(temp,'assembly.blend'),path.join(dir,'assembly.blend'));}
   await saveProject(folder,project,files,{expected:stamp});

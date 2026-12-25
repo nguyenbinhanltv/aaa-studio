@@ -1,4 +1,5 @@
 import { editableProject } from './packages.ts'
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { digest, ensure, Fault, id, hash, fingerprint, nameOf, objectOf, type Store, type Tx } from './db.ts'
 
@@ -98,43 +99,70 @@ export async function inspect(s: Tx, p: string, a: string, n: number) {
   }
 }
 
+/** A file that is not in memory: its SHA-256 and size, as they were given. */
+export interface Unread {
+  hash: string
+  bytes: number
+  /** Refuses one that is not what it is said to be. */
+  check(): Promise<void>
+  /** The same, with the file on this computer's disk while `work` needs it. */
+  onDisk<T>(work: (path: string) => Promise<T>): Promise<T>
+}
 /** Keep a file by its content; the answer is its name, the SHA-256. */
-export type Keep = (data: Buffer) => Promise<string>
+export type Keep = (data: Buffer | Unread) => Promise<string>
+const PART = 4 * 1024 ** 2
+/** The SHA-256 of a file in the store, read a part at a time. */
+async function hashOf(files: Tx['files'], name: string) {
+  const sum = createHash('sha256')
+  for (let at = 0, part; (part = await files.part(name, at, PART)).length; at += part.length) {
+    sum.update(part)
+    if (part.length < PART) break
+  }
+  return sum.digest('hex')
+}
 const NOT_YET = Symbol('its files are not written yet')
 /** Rows that name new files. No file is written while a transaction is open, and no row names a file that is not there: the
  *  work runs, and when it asked for files the store does not have, it is undone, they are written, and it runs again. So it
- *  checks everything in the transaction that counts, and it asks for the same files each time. `read`: a file that was read
- *  just now and has the content its name says; `at`: where files of a content stand. */
+ *  checks everything in the transaction that counts, and it asks for the same files each time. Rows that the account's plan
+ *  does not allow are refused before a file is written. `read`: a file that was read just now and has the content its name
+ *  says; `at`: where files of a content stand; `wrote`: is told of each file written. */
 export async function keeping<T>(
   s: Store,
   p: string,
   work: (t: Tx, keep: Keep) => Promise<T>,
   read?: string,
   at = (h: string) => objectOf(p, h),
+  wrote?: (h: string) => void,
 ): Promise<T> {
   const sound = new Set(read && [read])
   for (let tries = 0; tries < 5; tries++) {
-    const wanted = new Map<string, Buffer>()
+    const wanted = new Map<string, Buffer | Unread>()
     try {
       return await s.tx(async (t) => {
         const result = await work(t, async (data) => {
-          const h = hash(data)
+          const h = Buffer.isBuffer(data) ? hash(data) : data.hash
           if (!(await t.files.has(at(h)))) wanted.set(h, data)
           else if (!sound.has(h)) {
-            ensure(hash(await t.files.get(at(h))) === h, 'CHECKSUM_FAILED')
+            if (!Buffer.isBuffer(data)) await data.check()
+            ensure((await hashOf(t.files, at(h))) === h, 'CHECKSUM_FAILED')
             sound.add(h)
           }
           return h
         })
-        if (wanted.size) throw NOT_YET
+        if (wanted.size) {
+          await t.allowed()
+          throw NOT_YET
+        }
         return result
       })
     } catch (e) {
       if (e !== NOT_YET) throw e
     }
     for (const [h, data] of wanted) {
-      await s.files.add(at(h), data)
+      if (Buffer.isBuffer(data)) await s.files.add(at(h), data)
+      else await data.onDisk((path) => s.files.take(at(h), path, h))
       sound.add(h)
+      wrote?.(h)
     }
   }
   throw new Fault('BUSY')

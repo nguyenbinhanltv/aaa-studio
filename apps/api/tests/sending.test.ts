@@ -1,7 +1,7 @@
 // How a project of this computer goes to the user's account online (sending.ts, door.ts), with a stand-in for the site: it
 // keeps states as the real one does, and can refuse, be slow and break off. The real one is in tests/hosted-sending.mjs.
 import '../../../tests/lib/tmp.mjs'
-import { existsSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingMessage } from 'node:http'
 import { createServer as createTcp, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -46,6 +46,8 @@ interface Row {
   list: Contents | null
   files: Set<string>
   made: number
+  /** The project there that it goes into. */
+  into?: string
 }
 type Call = { what: 'how' | 'list' | 'file' | 'finish'; id: string; hash?: string; bytes: number }
 /** A refusal in place of an answer, a connection that breaks, or an answer of something that is not the door. */
@@ -60,6 +62,8 @@ class Site {
   during: (bytes: number, c: Call, req: IncomingMessage) => boolean | Promise<boolean> = () => false
   /** An older site does not know who came from which computer. */
   older = false
+  /** At the next end it has something new to ask. */
+  asks = false
   /** By how much its clock is ahead of this computer's. */
   ahead = 0
   http = createServer(async (req, res) => {
@@ -93,7 +97,7 @@ class Site {
       if (d.state !== 'agreed') Object.assign(d, { list, state: 'listed' })
     }
     if (file) {
-      if (d.state !== 'agreed') return no(409, 'DELIVERY_WAITS')
+      if (d.state !== 'agreed' && !(d.into && d.state === 'listed' && file === d.list!.document.hash)) return no(409, 'DELIVERY_WAITS')
       const on = filesOf(d.list!).get(file)
       if (!on) return no(404, 'DELIVERY_UNLISTED')
       if (on.bytes !== c.bytes) return no(422, 'DELIVERY_FILE')
@@ -102,7 +106,9 @@ class Site {
     if (finish && d.state !== 'done') {
       if (d.state !== 'agreed') return no(409, 'DELIVERY_WAITS')
       if (this.missing(d).length) return no(409, 'DELIVERY_FILES')
-      Object.assign(d, { state: 'done', made: d.made + 1 })
+      if (this.asks) Object.assign(d, { state: 'listed' }) // both sides changed something since the yes
+      else Object.assign(d, { state: 'done', made: d.made + 1 })
+      this.asks = false
     }
     if (bad === 'lost') return void req.socket.destroy() // done, and nobody hears of it
     say(200, this.told(d))
@@ -111,8 +117,10 @@ class Site {
   told = (d: Row) => ({
     delivery: d.id, state: d.state, name: 'Forest', until: d.until, page: this.at + '/arriving/' + d.id, account: d.account,
     ...(!this.older && { computer: d.computer, listed: d.list && fingerprint(d.list) }),
+    ...(d.into && { into: d.into }),
     ...(d.state === 'agreed' && { missing: this.missing(d) }),
-    ...(d.state === 'done' && { project: 'local-there', revision: 1, open: this.at + '/studio?project=local-there' }),
+    ...(d.state === 'listed' && d.into && { missing: this.missing(d).filter((h) => h === d.list!.document.hash) }),
+    ...(d.state === 'done' && { project: d.into ?? 'local-there', revision: 1, open: this.at + '/studio?project=local-there' }),
     later: 'something a newer site tells',
   })
   get at() {
@@ -217,8 +225,7 @@ test('looking sends nothing and asks nobody', () =>
     await refused(it().begin(empty, { ticket }), 'SEND_UNSAVED')
     await refused(it().read(empty), 'SEND_UNSAVED')
     await register(s, 'studio-demo')
-    await refused(it().begin('studio-demo', { ticket }), 'SEND_SHIPPED')
-    assert.match((await it().read('studio-demo')).why!, /comes with both Studios/)
+    await refused(it().read('studio-demo'), 'SEND_UNSAVED')
     await save('Again')
     assert.deepEqual([site.calls, it().now()], [[], undefined])
   }))
@@ -251,7 +258,7 @@ test('from the ticket to the project: a visit proves the account, then the list,
     assert.deepEqual([row.made, ...filesOf(row.list!).keys()].slice(1).map((h) => site.count('file', h as string)), [1, 1, 1])
     assert.deepEqual(site.calls.filter((c) => c.what === 'file').map((c) => c.hash), [row.list!.document.hash, hash(glb('crate')), hash(glb('tree', 3000))], 'the document first, then the smallest')
     const [entry, ...more] = await s.all("select * from audit_events where project=? and event='sent'", p)
-    assert.deepEqual([more, entry.subject, JSON.parse(entry.detail)], [[], row.id, { site: site.at, account: 'an', revision: 2, there: { project: 'local-there', revision: 1 }, document: row.list!.document.hash, listed: fingerprint(row.list) }])
+    assert.deepEqual([more, entry.subject, JSON.parse(entry.detail)], [[], row.id, { site: site.at, account: 'an', revision: 2, there: { project: 'local-there', revision: 1 }, document: row.list!.document.hash, without: [], listed: fingerprint(row.list) }])
     assert.ok(STORE['sending.begin'].answer.safeParse(done).success)
     // The same ticket again: what became of it. In another project it is used up.
     assert.deepEqual(await it().begin(p, { ticket }), done)
@@ -626,6 +633,82 @@ test('a file that is damaged here does not go', () =>
     assert.ok(!row.files.has(h))
   }))
 
+test('again: into the project it became, with the document before the yes, and back to the page when there is a new question', () =>
+  on(async ({ s, p, site, it, is, save }) => {
+    remember(s.root, AN)
+    const send = async (more: Partial<Row> = {}, project = p, without?: string[]) => {
+      const { row, ticket } = site.deliver(AN, more)
+      return { row, now: await it().begin(project, { ticket, without }) }
+    }
+    assert.equal((await it().read(p)).online, undefined)
+    const first = await send()
+    assert.deepEqual([first.row.list!.into, first.now.into], [undefined, undefined])
+    first.row.state = 'agreed'
+    assert.equal((await is('done')).online, undefined)
+    // The same day: it is online, and what was saved since is not.
+    await save('Tall trees, and a brook')
+    const since = await it().read(p)
+    assert.deepEqual([since.state, since.revision, since.online!.project, since.online!.changed], ['done', 2, 'local-there', true])
+    await save('Tall trees')
+    // A day later it is forgotten how that went; the project's log still says where it is.
+    rmSync(join(s.root, 'sessions', 'sending.json'))
+    const seen = await new Sending(s, { clock: CLOCK }).read(p)
+    assert.deepEqual([seen.state, seen.online!.project, seen.online!.link, seen.online!.changed], ['look', 'local-there', site.at + '/studio?project=local-there', false])
+    assert.ok(STORE['sending.read'].answer.safeParse(seen).success)
+    await save('Taller trees')
+    assert.equal((await new Sending(s, { clock: CLOCK }).read(p)).online!.changed, true)
+
+    const { row, now } = await send({ into: 'local-there' })
+    assert.deepEqual([now.state, now.into, now.link], ['listed', 'local-there', `${site.at}/arriving/${row.id}`])
+    assert.deepEqual(row.list!.into, { project: 'local-there', from: p, since: first.row.list!.document.hash, without: [] })
+    await until('the document is there before the yes', () => row.files.has(row.list!.document.hash))
+    assert.deepEqual([row.files.size, row.state], [1, 'listed'], 'and nothing else is')
+    site.asks = true
+    row.state = 'agreed'
+    await until('it went back to the page', () => site.count('finish') === 2 && row.state === 'listed')
+    const again = await is('listed')
+    assert.deepEqual([again.link, again.sent, row.made], [`${site.at}/arriving/${row.id}`, undefined, 0])
+    row.state = 'agreed'
+    assert.equal((await is('done')).link, site.at + '/studio?project=local-there')
+    assert.deepEqual([row.made, row.files.size], [1, 3])
+
+    // A model that stays here is named, so that nobody takes it for a deleted one.
+    const [crate] = now.models, less = await send({ into: 'local-there' }, p, [crate.id])
+    assert.deepEqual([less.row.list!.into!.without, less.row.list!.into!.since, less.row.list!.models.length], [[crate.id], row.list!.document.hash, 1])
+    less.row.state = 'agreed'
+    await is('done')
+    // How the crate stands there nobody knows here: it is not said that nothing changed.
+    rmSync(join(s.root, 'sessions', 'sending.json'))
+    const kept = (await new Sending(s, { clock: CLOCK }).read(p)).online!
+    assert.deepEqual([kept.project, 'changed' in kept], ['local-there', false])
+    // Into another project there: what went to the first one is no beginning for it.
+    const other = await send({ into: 'local-other' })
+    assert.equal(other.row.list!.into!.since, undefined)
+    other.row.state = 'ended'
+    await is('ended')
+  }))
+
+test('again: the project that comes with the Studio goes into itself, and nothing else does', () =>
+  on(async ({ s, p, site, it }) => {
+    remember(s.root, AN)
+    const contract = await register(s, 'studio-demo'), { state } = (await editor(s, contract, undefined, 'studio-demo')) as any
+    await editor(s, contract, { action: 'save', base: 0, state: { ...state, note: 'Louder' } }, 'studio-demo')
+    assert.deepEqual((await it().read('studio-demo')).online, { project: 'studio-demo', link: site.at + '/studio?project=studio-demo' })
+    await refused(it().begin('studio-demo', { ticket: site.deliver().ticket }), 'SEND_SHIPPED')
+    await refused(it().begin('studio-demo', { ticket: site.deliver(AN, { into: 'local-there' }).ticket }), 'DELIVERY_ELSEWHERE')
+    await refused(it().begin(p, { ticket: site.deliver(AN, { into: 'studio-demo' }).ticket }), 'DELIVERY_ELSEWHERE')
+    assert.equal(site.count('list'), 0)
+    const { row, ticket } = site.deliver(AN, { into: 'studio-demo' })
+    assert.equal((await it().begin('studio-demo', { ticket })).state, 'listed')
+    assert.deepEqual(row.list!.into, { project: 'studio-demo', from: 'studio-demo', without: [] })
+    await until('the document is there', () => row.files.size)
+    row.state = 'agreed'
+    let now: any
+    await until('done', async () => (now = await it().read('studio-demo')).state === 'done')
+    assert.equal(now.link, site.at + '/studio?project=studio-demo')
+    assert.equal((await it().read(p)).state, 'look') // of the other project nothing is told
+  }))
+
 test('no line, an older site, and what cannot go: said before anything is begun', () =>
   on(async (at) => {
     const { ticket } = at.site.deliver()
@@ -640,7 +723,7 @@ test('no line, an older site, and what cannot go: said before anything is begun'
     const asked = at.site.calls.length, tree = (await at.it().read(at.p)).models[1]
     writeFileSync(join(at.root, objectOf(at.p, hash(glb('tree', 3000)))), 'short')
     const now = await at.it().begin(at.p, { ticket })
-    assert.deepEqual([now.state, now.models.map((m) => !!m.cannot), at.site.calls.length], ['look', [false, true], asked])
+    assert.deepEqual([now.state, now.models.map((m) => !!m.cannot), at.site.calls.length], ['look', [false, true], asked + 1])
     assert.match(now.why!, /^Tree cannot go/)
     assert.equal((await at.it().begin(at.p, { ticket, without: [tree.id] })).state, 'account')
     assert.deepEqual(tickets(at.root), [])

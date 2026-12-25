@@ -83,9 +83,9 @@ export class ServerStore extends Store {
     const back = (end: Promise<unknown>) => void end.then(() => c.release(), (e: Error) => c.release(e))
     try {
       await c.query(begin)
-      const leaves = writes ? await this.guard?.(t) : undefined
+      if (writes) t.leaves = await this.guard?.(t)
       const result = await this.within(() => work(t))
-      await leaves?.(t)
+      await t.allowed()
       t.end()
       const end = c.query('commit')
       // After a statement that failed PostgreSQL undoes everything and calls that an answer too.

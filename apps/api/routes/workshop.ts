@@ -20,7 +20,8 @@ const VERSION = { character, version: whole.describe('Its number, from 1.') }
 /** Read with either key of a person; a change needs the owner's. */
 const READ = { hosted: true, who: ['owner', 'read'] } as const
 const WRITE = { hosted: true, method: 'POST', who: ['owner'] } as const
-/** The steps that make a character run on the user's own computer, so a hosted Studio refuses them (code "hosted"). */
+/** The steps that make a character run on the user's own computer, so a hosted Studio refuses what needs an agent or opens a
+ *  model there (code "hosted"). */
 const OWN = { method: 'POST', who: ['owner'] } as const
 const ASKED = { method: 'POST', who: ['owner', 'agent'], agent: 'asked' } as const
 const LIST = { group: 'Characters' } as const
@@ -179,7 +180,7 @@ export const WORKSHOP = {
   'characters.import': route({
     ...LIST, ...WRITE, ...at('/import'), agent: 'never',
     does: 'Adds the character in a .charakit file.',
-    body: { type: 'application/octet-stream', is: 'the .charakit file' },
+    body: { type: 'application/octet-stream', is: 'the .charakit file, at most 1 GB, also unpacked' },
     status: 201,
     answer: Item,
     errors: ['invalid_kit'],

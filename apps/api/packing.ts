@@ -75,8 +75,9 @@ async function modelOf(t: Tx, project: string, { id, label, rev }: Doc['models']
     return { model: { ...model, cannot: codeOf(e) } }
   }
 }
-/** `revision`: the newest when left out. `without`: the ids of models that stay; one the project does not have is refused. */
-export async function pack(s: Store, project: string, { revision, without = [] }: { revision?: number; without?: string[] } = {}): Promise<Pack> {
+/** `revision`: the newest when left out. `without`: the ids of models that stay; one the project does not have is refused.
+ *  `into`: the project there that it is joined with, and the document that went there the last time. */
+export async function pack(s: Store, project: string, { revision, without = [], into }: { revision?: number; without?: string[]; into?: { project: string; since?: string } } = {}): Promise<Pack> {
   const { name, at, doc, saved, characters, all } = await s.look(async (t) => {
     const at = revision ?? (await headOf(t, project)), doc = await savedAt(t, project, at)
     ensure(without.every((id) => doc.models.some((m) => m.id === id)), 'UNKNOWN_MODEL')
@@ -91,7 +92,7 @@ export async function pack(s: Store, project: string, { revision, without = [] }
   const root = s.folder(''), notes = root === undefined ? rowNotes(s, project) : notesStore(project, project === legacyProject(), root)
   const goes = all.flatMap((m) => m.goes ?? []), ids = new Set(goes.map((m) => m.id))
   const document = travels(doc, new Set(doc.models.map((m) => m.id).filter((id) => !ids.has(id))))
-  const list: Contents = { format: 1, studio: STUDIO, name, document: { hash: hash(document), bytes: document.length }, models: goes }
+  const list: Contents = { format: 1, studio: STUDIO, name, document: { hash: hash(document), bytes: document.length }, models: goes, ...(into && { into: { ...into, from: project, without } }) }
   const out = { name, revision: at, saved, document, models: all.map((m) => m.model), stays: { characters, notes: (await notes.load()).length } }
   try {
     ensure(document.length <= DOCUMENT_LIMIT, 'BODY_LIMIT')

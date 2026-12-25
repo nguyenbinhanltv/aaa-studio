@@ -12,7 +12,7 @@
 //   POST  /api/characters/:id/early/model            both are there: on to the mesh check, without the agent
 // While a request runs on the character the writes are refused (409 locked, ④'s request store).
 import {dataRoot} from './store/paths.mjs';
-import {characterIn} from './store/folders.mjs';
+import {characterIn,shelfOf} from './store/folders.mjs';
 import {readProject,StoreError} from './store/project-folder.mjs';
 import {sha256} from '../../../packages/avatar/project.mjs';
 import {imageInfo} from '../../../packages/avatar/image-info.mjs';
@@ -59,6 +59,9 @@ function givenName(req){
  let given=String(req.headers['x-filename']||'');try{given=decodeURIComponent(given);}catch{}
  return given.replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g,'_').trim().slice(0,80);
 }
+// A model is opened on the user's own computer only: a small FBX can take a thousand times its size in memory, and the steps
+// after it need the agent there anyway. A server's shelf has no folder.
+const ownComputer=root=>{if(!shelfOf(root).dir)throw new ApiError('hosted','この工程は自分のコンピューターの Studio で行ってください。');};
 // Measure the user's FBX; the reason it is refused is one of two codes the screen has words for.
 async function measured(bytes,part,orientation){
  try{return (await inspectModel(bytes,{role:part,orientation})).normalization;}
@@ -91,11 +94,14 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
      }
      if('features' in body&&typeof body.features!=='string')throw Error('残したい特徴は文字で送ってください。');
     }catch(e){throw new ApiError('bad_request',e.message);}
+    if('turn' in body)ownComputer(root);
     const {project}=await updateCharacter(c,async(p,files)=>{
      p.app??={};
      // Another source starts over: meshes of the old one do not stay behind in the images step.
      if('meshSource' in body&&body.meshSource!==meshSourceOf(p)){
       if(progressOf(p).step!=='images')throw new StoreError('bad_stage','モデルの作り方は画像の工程で選びます。');
+      // The Studio's Ctrl+Z gives the user's files again, which a server does not take: they would be lost.
+      if(p.production)ownComputer(root);
       MODELS.undo(p);p.app.meshSource=body.meshSource;
      }
      if('turn' in body){
@@ -141,6 +147,7 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
    if(what==='model'){
     if(method!=='PUT')throw new ApiError('method_not_allowed');
     if(!['head','body'].includes(key))throw new ApiError('bad_request');
+    ownComputer(root);
     const bytes=new Uint8Array(await readBody(req,MODEL_LIMIT));await guard();
     own((await readProject(c)).project,['images','candidates']);
     const normalization=await measured(bytes,key,TURNED),name=givenName(req)||key+'.fbx';
