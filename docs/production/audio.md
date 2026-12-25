@@ -2,7 +2,7 @@
 
 Combat sound is pre-recorded Foley mixed with layers synthesized in code. There is no background music; some clips and the cast rooms have a soundtrack of their own. HIYUKI's dialogue in the Studio uses **VOICEVOX:九州そら** (ノーマル, speaker 16): Iai loads one short mono WAV and plays the line at frame 128, and the five Studio sword clips have offline mixes with the same voice. The recipe and credit are in [VOICEVOX](../../pipelines/voice/voicevox/README.md). Work waiting for a decision is in [the audio plan](../planning/audio.md).
 
-Agents check by measurement; the user decides by ear. The Studio must be silent during checks: see [AGENTS.md](../../AGENTS.md).
+What `packages/audio` offers every project, and the general rules, are in [sound](assets.md#sound). Agents check by measurement; the user decides by ear.
 
 ## Source code
 
@@ -79,4 +79,15 @@ The six full mixes peak at ≤ −9.5 dBTP. The Iai SFX measures −19.1 LUFS an
 
 ## AivisSpeech voice trial
 
-[The MCP bridge](../../pipelines/voice/aivis/README.md) lets Codex call the AivisSpeech Engine on the machine (port 10101) through three tools: `engine_status`, `list_voices`, `render_take`. Takes are saved in `work/voice/`, not played on the speakers, and never overwrite older takes. The HIYUKI trial 「凍れ。」 in the Kohaku voice is kept as a reference. The Studio uses VOICEVOX:九州そら.
+The takes come from [the MCP bridge](../../pipelines/voice/aivis/README.md). The trial 「凍れ。」 in the Kohaku voice is kept as a reference.
+
+The old Iai audition uses Kohaku ノーマル (style 1878365376) for 「凍れ。」. The [archived WAV](../../pipelines/voice/aivis/kohaku-freeze.wav) is take `1878365376-bca64f4b4d81` (Kohaku 1.1.0), with 7,563 samples at 44.1 kHz trimmed so the first voiced sample falls on frame 128. The Studio now uses [VOICEVOX:九州そら](../../pipelines/voice/voicevox/README.md).
+
+The source take is in `work/voice/hiyuki/ue_katana_iai/freeze/`. To rebuild the 48 kHz mix you need FFmpeg on PATH. Both commands take the same optional output folder (default `work/vfx-ref/hiyuki/ue-katana-iai/audio`):
+
+```powershell
+node projects/studio-demo/pipelines/audio/hiyuki-katana.mjs
+node projects/studio-demo/pipelines/voice/aivis/mix-hiyuki.mjs
+```
+
+The second command reads the saved take and the built SFX, and writes the sample offset and levels to `<output>/kohaku.json`. Mixing needs no Engine or audio device.

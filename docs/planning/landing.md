@@ -48,7 +48,7 @@ The work is guided by the Hallmark design skill, installed on the user's Mac onl
 | Lôi Trảm | `Hiyuki_Lightning`, 2.6 to 4.1 s | Yes |
 | Long Ấn, Nguyệt Môn, Tứ Linh | Effect rooms `wyrm`, `moon`, `bloom` | Yes |
 
-The exact times, crops and frame rates are `apps/landing/works.json`, the one list behind the wall, the four groups of HIYUKI and the screens. `node projects/studio-demo/pipelines/landing/capture.mjs <build> [id …]` makes every still, loop and screen again from a build that has HIYUKI's model (needs ffmpeg). After changing the list, change the same link in `apps/landing/page.html`; `tests/landing.mjs` fails while they differ.
+The exact times, crops and frame rates are `apps/landing/works.json`, the one list behind the wall, the four groups of HIYUKI and the screens. The landing pipeline of Studio Demo (its *capture.mjs*, called with a build and the names) makes every still, loop and screen again from a build that has HIYUKI's model (needs ffmpeg). After changing the list, change the same link in `apps/landing/page.html`; `tests/landing.mjs` fails while they differ.
 
 Ảnh Liệt is not used: its opponent is the construct. Pictures of HIYUKI are action or portrait shots, never suggestive ones.
 
@@ -84,7 +84,7 @@ The exact times, crops and frame rates are `apps/landing/works.json`, the one li
 
 Checked on 2026-12-22 against a build of `main` at `15c3c9e0`: clip links open and hold the frame (`?ws=animation&item=hiyuki&clip=Hiyuki_Moon&t=1.4`). Room links hold it too when they name the clip as the Studio's own links do (`?ws=library&item=hiyuki&room=wyrm&clip=lib:wyrm&src=lib:wyrm&t=2.2`); an earlier version of this page said they play on, from an address without `clip`.
 
-On a machine without `HIYUKI.glb` the clip links would open Hoạt ảnh with an empty stage, so a click on one of HIYUKI's pictures first says that her model is missing and which pictures open without it (`page.ts`, asked for at the first click). The page itself does not depend on the model.
+On a machine without HIYUKI's model the clip links would open Hoạt ảnh with an empty stage, so a click on one of HIYUKI's pictures first says that her model is missing and which pictures open without it (`page.ts`, asked for at the first click). The page itself does not depend on the model.
 
 ## Steps
 

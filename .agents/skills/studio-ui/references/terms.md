@@ -11,7 +11,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 
 | Dùng | Không dùng | Ghi chú | English |
 |---|---|---|---|
-| Đấu thủ tạm | `Stand-in`, `Placeholder` | The fight's stand-in fighter since 2026-12-21 (`projects/studio-demo/content/practice/stand-in.ts`), "Chưa có chiêu" under it. Qingxiao and Suhsin, with their entries here, were removed that day. | Stand-in fighter |
+| Đấu thủ tạm | `Stand-in`, `Placeholder` | The stand-in fighter of a package's fight, since 2026-12-21, "Chưa có chiêu" under it. Qingxiao and Suhsin, with their entries here, were removed that day. | Stand-in fighter |
 | Hình nộm | `Mục tiêu`, `Dummy` | Tacet Construct đứng yên trước mặt, không đánh trả (lệnh `fx.dummy`, chip của Phòng tập). | Dummy |
 | Tacet Construct | `Construct` | Tên riêng, giữ tiếng Anh. | Tacet Construct |
 | Phòng tập | `Practice`, `Luyện tập` | Workspace `arena`; "điều khiển trực tiếp" là lúc Phòng tập giữ phím và chuột. | Training room |
@@ -97,7 +97,7 @@ Một thứ có một tên trong cả Studio, kể cả ở giữa câu.
 
 ## Chữ của game cũ
 
-Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (thư mục `projects/studio-demo/studio/arena/`); trong
+Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (trong gói Studio Demo); trong
 Studio, `apps/studio/words.ts` dịch các nút được dời vào. Không viết lại chúng ở chỗ khác.
 
 | Chữ | Thay bằng |

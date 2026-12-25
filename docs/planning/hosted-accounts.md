@@ -478,7 +478,7 @@ People sign in to the hosted server themselves, each to an account with a plan. 
 | **The night's work:** what was deleted long enough ago, older history, versions of files above their limit, and what is left of an account that was deleted | `apps/api/tidy.ts` |
 | **Everything in one file** to take away: each project in a folder with its document, history, models, characters and notes as ordinary files, and every row of the database beside them | `apps/api/export.ts` |
 | **One account back** as it was at an earlier moment, from a restored copy of the database | `apps/api/bring-back.ts` |
-| **What an account does not have.** A project asks `lacks()` and leaves an item out instead of opening an empty stage | `packages/project-api`, `projects/studio-demo/studio/scene.ts` |
+| **What an account does not have.** A project asks `lacks()` and leaves an item out instead of opening an empty stage | `packages/project-api`, *projects/studio-demo/studio/scene.ts* |
 
 `tests/hosted-accounts.mjs` runs it from the folder of the image, with stand-ins for Google and GitHub, and `apps/api/tests/plans.test.ts` the limits and the night. What they showed:
 
@@ -685,7 +685,7 @@ New network paths, each with its own policy:
 
 ### Rights of the three files
 
-`dummy.glb` (Tacet Construct), `katana.glb` and `saya.glb` were `unrecorded` in `projects/studio-demo/catalog/sources.json`, and H0 found no proof of who made them. **The user made all three, with Tripo and Meshy, and keeps them** (user, 2026-12-24). The [record](../../LICENSES/user-models.md) says so, and the catalogue points to it.
+*dummy.glb* (Tacet Construct), *katana.glb* and *saya.glb* were `unrecorded` in Studio Demo's catalogue, and H0 found no proof of who made them. **The user made all three, with Tripo and Meshy, and keeps them** (user, 2026-12-24). The record among that project's licences says so, and the catalogue points to it.
 
 Both accounts were on a paid plan at the time (user, 2026-12-24), so nothing about these files holds up inviting friends.
 

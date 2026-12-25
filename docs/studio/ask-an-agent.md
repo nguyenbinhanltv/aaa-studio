@@ -46,14 +46,14 @@ Start a new conversation afterwards: a running one does not see a new connection
 
 ## What to say
 
-One sentence is enough, in any language the agent speaks. Name the project when you have several, and the character, move or frame when you know it.
+One sentence is enough, in any language the agent speaks. Name the project when you have several, and the character, move or frame when you know it. The names in the table are made up: put yours in their place.
 
 | You want | Say |
 |---|---|
-| To know something | Use AAA Studio: how long is HIYUKI's move H1, and at which frame does it hit? |
-| To see something | Use AAA Studio: show me HIYUKI at frame 40 of H1 from behind, on a dark ground. |
-| What it costs | Use AAA Studio: what does the fireball on HIYUKI cost in a frame? |
-| An effect | Use AAA Studio: put a fireball on HIYUKI from frame 20 of H1 and save it. |
+| To know something | Use AAA Studio: how long is Keeper's Slash, and at which frame does it hit? |
+| To see something | Use AAA Studio: show me Keeper at frame 40 of Slash from behind, on a dark ground. |
+| What it costs | Use AAA Studio: what does the fireball on Keeper cost in a frame? |
+| An effect | Use AAA Studio: put a fireball on Keeper from frame 20 of Slash and save it. |
 | Sound | Use AAA Studio: turn the parry clang down to 80%. |
 | A project online | Use AAA Studio: send my project Harbour online. |
 | The same one again | Use AAA Studio: I changed two sounds in Harbour. Send it again. |

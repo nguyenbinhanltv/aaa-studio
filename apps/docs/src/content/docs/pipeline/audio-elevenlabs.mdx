@@ -5,7 +5,7 @@ sidebar:
   label: ElevenLabs (optional)
 ---
 
-This page is optional, and everything on it is done by hand. The Studio does not call ElevenLabs, has no key for it and no button for it. No sound made with it ships in this repository: the recorded cuts here are [CC0](/docs/pipeline/audio-foley#choose-a-recording), the voices come from [programs on your own computer](/docs/pipeline/audio-voice).
+This page is optional, and everything on it is done by hand. The Studio does not call ElevenLabs, has no key for it and no button for it. No sound made with it ships in this repository. The other ways are [recordings under CC0](/docs/pipeline/audio-foley#choose-a-recording) and [voices made on your own computer](/docs/pipeline/audio-voice).
 
 Read it if you have an account there and want to know whether one of its sounds is better than the one you have.
 
@@ -27,7 +27,7 @@ If one answer is unclear, keep the sound on your computer and release the one yo
 
 ## Keep the trials apart
 
-Put downloads and everything made from them in a folder of their own under `work/`, for example `work/sfx-trial/private/`. Git ignores `work/`, and no build reads it. Do not put a trial in `public/`, in a project's `content/` or in `foley-bank.wav`: the bank is CC0 only, and with its index anyone can cut a single sound out of it again.
+Put downloads and everything made from them in a folder of their own under `work/`, for example `work/sfx-trial/private/`. Git ignores `work/`, and no build reads it. Do not put a trial in a project's `public/` or `content/`, or into a [bank of cuts](/docs/pipeline/audio-foley#cut-it): with its list anyone can cut a single sound out of it again.
 
 Write one line for each file while you still know it:
 
@@ -64,7 +64,7 @@ From here it is a recording like any other. Trim the silence before the attack, 
 
 1. Ask the questions about rights again, now for the way it will really ship.
 2. Mix it into the finished sound of the move. Do not ship the raw file beside it.
-3. Write its terms in a file of their own under `LICENSES/`, never in the CC0 list.
+3. Write its terms in a file of their own under `LICENSES/`, never in a list of CC0 recordings.
 4. Record the source:
 
    | The file lies in | Where its source stands |
@@ -72,12 +72,11 @@ From here it is a recording like any other. Trim the silence before the attack, 
    | `public/assets/` | An entry in `rights` of the project's `catalog/sources.json`: `origin`, `license` as `third-party`, and `record` with the path of the file from step 3 |
    | The project's `content/` | The file from step 3. `sources.json` takes only files under `public/`; the catalog still keeps size and SHA-256 |
 
-5. [Register it](/docs/pipeline/audio-foley#register-the-sound) as a finished file, `source: 'recorded'`, and run the tests there.
+5. [Register it](/docs/pipeline/audio-foley#register-the-sound) as a finished file, and [measure it](/docs/pipeline/audio-foley#measure-it).
 
 If this repository or your copy of it is public, committing the file already hands it out. Settle question two before the commit, not before the release.
 
 ## Limits
 
 - There is no script here that generates, downloads or pays for a sound, and none of the scripts asks for a key. Never write a key into a file of the project.
-- The scripts under `projects/studio-demo/pipelines/audio/pilot` belong to one trial of the sample project. They need private files that are not in the repository, so they do not run in a clone.
-- Without ElevenLabs nothing is missing: every sound of the sample plays from the CC0 bank, the synthesized recipes and the local voices.
+- Without ElevenLabs nothing is missing: CC0 recordings, computed sounds and local voices are enough for a whole fight.

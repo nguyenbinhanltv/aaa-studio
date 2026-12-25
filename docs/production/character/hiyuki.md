@@ -21,10 +21,26 @@ On the transport row, the **Toàn thân** (full body) view follows the move's ow
 
 | File | Contents |
 |---|---|
-| `public/assets/hiyuki/HIYUKI.glb` | 5 original clips (`idle`, `walk`, `cheer`, `wave_goodbye_01`, `ue_katana_iai`), 138 joints, 26 face morphs `EA_*` (blink on both sides and on each side, eyes, brows, mouth corners, vowels `EA_aa/ih/ou/ee/oh`), two attachment bones `katana_grip.R` and `katana_hip.L`. Not in git: rebuild it as described in [assets.md](../assets.md#hiyuki) |
+| `public/assets/hiyuki/HIYUKI.glb` | 5 original clips (`idle`, `walk`, `cheer`, `wave_goodbye_01`, `ue_katana_iai`), 138 joints, 26 face morphs `EA_*` (blink on both sides and on each side, eyes, brows, mouth corners, vowels `EA_aa/ih/ou/ee/oh`), two attachment bones `katana_grip.R` and `katana_hip.L`. Not in git: rebuild it by the [steps below](#rebuilding-the-model) |
 | `public/assets/hiyuki/katana.glb`, `saya.glb` | Sword and scabbard in the grip coordinate frame. The scabbard is always on the left hip. When a clip needs the sword in hand, the sword moves to `katana_grip.R` |
 
 `projects/studio-demo/studio/avatar.ts` loads the model, attaches the sword, builds the clip list and loads the sets below. At load time, `projects/studio-demo/content/characters/hiyuki-katana/fit.ts` adjusts finger angles on the sword-holding channels and interpolates the neck-area weights on the in-memory GLB. When you export the model again, check the mesh names, vertex counts and scale in this file.
+
+### Rebuilding the model
+
+`HIYUKI.glb` is over 5 MB, so it is [not in Git](../assets.md#models-not-in-git): `.gitignore` names it and `projects/studio-demo/catalog/sources.json` lists it in `optional`. Copies of the 2026-12-18 versions are in `assets/raw/shipped/`, and earlier versions are in Git up to commit `b61aad9`. It is built outside this repository, in `D:\METAGRIT\charakuru-avatar`.
+
+The avatar's source is the Charakuru character `c_6omuh0o7` (the original blend file is in the kit's data folder). The pipeline scripts are in `D:\METAGRIT\charakuru-avatar\tools\`; the editable result is `work-local/motion/motion-final.blend`, and the output goes to `export/`. Each step runs as `blender -b <in> --python <script> -- <args>`:
+
+1. **retarget-clip.py**: the four Tripo preset clips (`walk`, `idle`, `wave_goodbye_01`, `cheer`, retargeted by Tripo onto her auto-rig and sampled by **sample-clip.py**) are moved to the VRM rig, with the rest pose matched bone by bone (output `motion.blend`).
+2. **motion-finish.py**: raises or lowers the hips per frame so the lower shoe sole touches the floor, then simulates the rig's own VRM 1.0 springs (13 chains, 10 colliders) at 48 Hz and keys them, so the cloak, hair and ribbons hang and sway without a VRM runtime (output `motion-final.blend`). **motion-check.py** measures shoe-sole contact and joint bend.
+3. **export-hiyuki.py**: `export/HIYUKI.glb` (MToon replaced by a regular material with the same textures, WebP textures, 26 face morphs) and one VRMA per clip in `export/vrma/`. Copy the GLB into `public/assets/hiyuki/`.
+
+The Studio draws her with a two-tone toon material taken from the original color texture, close to the MToon look in the kit.
+
+The katana and scabbard come from the Shadow Katana the user made with Meshy ([record](../../../LICENSES/user-models.md)), split, scaled down and fitted to her hand in `work/hiyuki-katana/` (`NOTES.md` records every step). `work/hiyuki-katana/tools/fit-shadow.py` adds the attachment bones `katana_grip.R` (right hand) and `katana_hip.L` (left hip) to `motion-final.blend` and saves `hiyuki-shadow.blend`; `work/hiyuki-katana/tools/export-katana.py` exports `katana.glb`, `saya.glb` and HIYUKI.glb (the version with the two attachment bones) from that file. The two props are under 5 MB, so they are committed.
+
+The Iai clip `ue_katana_iai` is in HIYUKI.glb. Her other clips are compressed data in `projects/studio-demo/content/characters/hiyuki-*/`, built by the pipelines listed on this page.
 
 ## Acting and dialogue
 
