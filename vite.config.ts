@@ -153,8 +153,7 @@ export default defineConfig({
     projectScope(registry),
     studioNotes(), // studio-3
     studioAvatars(registry), // Xưởng nhân vật's routes, dev and preview
-    vfxVendor(!frontOnly && registry.uses('vfx-library')), // empty catalogues unless a package declares the library
-    registry.uses('vfx-library') && vfxThumbs(),
+    !frontOnly && [vfxVendor(), vfxThumbs()], // the library of effects
     registry.uses('vfx-jobs') && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
     registry.uses('asset-budgets') && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
     studioWindow(), // AX6: /__studio/windows, an agent's calls to a window the user opened to it

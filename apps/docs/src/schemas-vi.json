@@ -107,21 +107,7 @@
     "sounds[].nameVi": "Như trên bằng tiếng Việt, khi khác.",
     "sounds[].group": "Tiêu đề nhóm chứa âm.",
     "sounds[].groupVi": "Như trên bằng tiếng Việt, khi khác.",
-    "sounds[].level": "Tên mà dự án dùng để lưu mức phát của âm, trong phần `cue-levels` của tài liệu làm việc. Không có trường này thì không chỉnh được mức phát.",
-    "effects": "Các hiệu ứng trong thư viện VFX.",
-    "effects[].id": "Hiệu ứng đó trong lệnh gọi và trong các vị trí đã lưu.",
-    "effects[].name": "Tên trên màn hình.",
-    "effects[].nameVi": "Như trên bằng tiếng Việt, khi khác.",
-    "effects[].group": "Tiêu đề nhóm chứa hiệu ứng.",
-    "effects[].groupVi": "Như trên bằng tiếng Việt, khi khác.",
-    "effects[].from": "Bộ sưu tập gốc của hiệu ứng: `00gamedevs` hoặc `eteru`.",
-    "effects[].seconds": "Hiệu ứng dài bao lâu.",
-    "effects[].placeable": "Đặt được vào cảnh, lên một nhân vật. Hiệu ứng khác thì không có trường này.",
-    "effects[].size": "Chiều rộng và chiều cao trong phần lớn thời gian, tính bằng mét ở tỉ lệ 1.",
-    "effects[].largest": "Như trên vào lúc lớn nhất, khi lớn hơn hẳn.",
-    "effects[].follows": "Đi theo được một chiêu: theo đường vung, bước chân hoặc cú ném. Hiệu ứng khác thì không có trường này.",
-    "effects[].colors": "Các màu gốc. Hiệu ứng có trường này thì đổi màu được trong một dự án.",
-    "effects[].fixed": "Những thiết lập không làm hiệu ứng này thay đổi gì: `turbulence`, hoặc `colors.0` là màu đầu tiên."
+    "sounds[].level": "Tên mà dự án dùng để lưu mức phát của âm, trong phần `cue-levels` của tài liệu làm việc. Không có trường này thì không chỉnh được mức phát."
   },
   "workspace": {
     "note": "Ghi chú của dự án.",

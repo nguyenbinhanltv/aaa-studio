@@ -3,7 +3,7 @@
 // the store's packages, so they do not read this table; tests/api-calls.mjs asks both and compares.
 import { z } from 'zod'
 import { digest } from '../db.ts'
-import { CAPABILITIES } from '../registry.ts'
+import { CAPABILITIES, LIBRARY } from '../registry.ts'
 import { GAME, LOCAL, route } from './route.ts'
 
 const T = '/__studio/projects/{project}/'
@@ -20,7 +20,7 @@ const Decision = z
     id: z.string(),
     status: z.string().describe('"available", or why the project does not open.'),
     editable: z.boolean().describe('It has a working document.'),
-    capabilities: z.array(z.enum(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])),
+    capabilities: z.array(z.enum([LIBRARY, ...(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])])),
     http: z.number().int(),
     code: z.string().describe('"OK", or the code of the refusal.'),
     message: z.string(),

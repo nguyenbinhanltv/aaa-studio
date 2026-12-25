@@ -25,7 +25,7 @@
     "capabilities": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "enum": ["vfx-library", "vfx-jobs", "asset-budgets", "practice", "avatar", "audio"] },
+      "items": { "enum": ["vfx-jobs", "asset-budgets", "practice", "avatar", "audio"] },
       "default": [],
       "description": "The optional services of the Studio that the project uses. One that is not named here does not start. `asset-budgets` also needs `catalog/sources.json` and `catalog/budgets.json`."
     },

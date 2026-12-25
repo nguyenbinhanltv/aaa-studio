@@ -13,8 +13,8 @@ const NEEDS: Record<WorkspaceId, (s: ProjectSession) => boolean> = {
   charakuru: (s) => s.declares("avatar"),
   // Kỹ năng VFX lists the project's moves.
   vfx: (s) => Object.values(s.caps.effects?.moves ?? {}).some((list) => list.length > 0),
-  // Thư viện VFX: the project's rooms or casts, or the reference library it declares. Whoever only looks changes nothing.
-  library: (s) => !!s.caps.effects?.rooms?.length || !!s.caps.effects?.casts?.length || (s.declares("vfx-library") && !onlyLook()),
+  // Thư viện VFX is the Studio's own, in every project. Whoever only looks changes nothing, so it does not open for them.
+  library: () => !onlyLook(),
   sfx: (s) => !!s.caps.audio,
   arena: (s) => !!s.caps.practice,
 };
@@ -23,19 +23,15 @@ const WHY: Record<WorkspaceId, string> = {
   animation: "",
   charakuru: t("The project declares no \"avatar\""),
   vfx: t("The project has no moves yet"),
-  library: t("The project has no effect library"),
+  library: "",
   sfx: t("The project has no sounds yet"),
   arena: t("The project has no Training room"),
 };
 
 export function workspaceAccess(session: ProjectSession) {
   const open = new Set((Object.keys(NEEDS) as WorkspaceId[]).filter((id) => NEEDS[id](session)));
-  // A project made in the Studio has the library whenever the build does (installed.ts).
-  const made = session.project.entry === "/editor.html";
   return {
     has: (id: WorkspaceId) => open.has(id),
-    /** The reference effects can be tried and placed here. */
-    reference: open.has("library") && session.declares("vfx-library"),
     /** Why a workspace is not offered, in a few words (undefined when it is). */
     why(id: WorkspaceId) {
       if (open.has(id)) return undefined;
@@ -43,7 +39,7 @@ export function workspaceAccess(session: ProjectSession) {
         const only = onlyLook();
         if (only) return only;
       }
-      return id === "library" && made ? t("This Studio was built without the effect library") : WHY[id];
+      return WHY[id];
     },
   };
 }

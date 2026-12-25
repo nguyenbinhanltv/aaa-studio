@@ -9,6 +9,6 @@
   "legacy": true,
   "integration": "studio/index.ts",
   "lightItem": "hiyuki",
-  "capabilities": ["vfx-library", "vfx-jobs", "asset-budgets", "practice", "avatar", "audio"],
+  "capabilities": ["vfx-jobs", "asset-budgets", "practice", "avatar", "audio"],
   "qa": { "golden": ["tacet"] }
 }

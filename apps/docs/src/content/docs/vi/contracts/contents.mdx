@@ -1,17 +1,17 @@
 ---
 title: catalog/contents.json
-description: Danh sách mục, clip, chiêu, sân, âm thanh và hiệu ứng của gói theo id, để chương trình tra được mà không cần trình duyệt.
+description: Danh sách mục, clip, chiêu, sân và âm thanh của gói theo id, để chương trình tra được mà không cần trình duyệt.
 ---
 
 import Fields from '../../../../components/Fields.astro'
 
-Nhân vật, clip và hiệu ứng là mã và tệp model. Chỉ Studio đang mở mới biết hết chúng. `projects/<id>/catalog/contents.json` là những gì Studio đó liệt kê, được ghi ra một lần, nên agent hay script hỏi được "nhân vật này có những clip nào?" mà không phải mở trang.
+Nhân vật, clip và chiêu là mã và tệp model. Chỉ Studio đang mở mới biết hết chúng. `projects/<id>/catalog/contents.json` là những gì Studio đó liệt kê, được ghi ra một lần, nên agent hay script hỏi được "nhân vật này có những clip nào?" mà không phải mở trang.
 
 - **Ai ghi:** `tools/studio/contents.mjs --write`, từ một trang đang mở. Không bao giờ sửa bằng tay
 - **Ai đọc:** API, `GET /studio-api/v1/projects/<id>/contents`; các công cụ `find`, `list_contents` và `describe_item` của agent; và `tools/studio-note.mjs`
 - **Schema:** [contents.schema.json](/docs/schemas/contents.schema.json)
 
-Gói không có tệp này vẫn chạy. Khi đó API trả về các danh sách rỗng, và agent chỉ tìm thấy các model đã lưu và nhân vật của xưởng.
+Gói không có tệp này vẫn chạy. Khi đó agent chỉ tìm thấy các model đã lưu, nhân vật của xưởng và hiệu ứng trong [Thư viện VFX](/docs/vi/modules/vfx-library). 220 hiệu ứng ấy là của Studio: API thêm chúng vào mọi dự án, và không gói nào phải liệt kê.
 
 ## Một bản nhỏ
 
@@ -59,12 +59,6 @@ Trong `rooms`:
 Trong `sounds`:
 
 <Fields of="contents" at="sounds[]" />
-
-## Hiệu ứng
-
-Trong `effects`:
-
-<Fields of="contents" at="effects[]" />
 
 ## Kiểm và ghi
 

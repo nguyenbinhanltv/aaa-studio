@@ -67,9 +67,10 @@ test('manifest rules: required fields, unknown fields and capabilities, data-onl
   assert.deepEqual(problem({ id: 'a', name: 'A' }).status, 'unsupported')
   assert.equal(problem({ id: 'a', name: 'A', capabilities: ['oops'] }).status, 'invalid')
   const legacy = { ...base, legacy: true }
-  const r = parseManifest('a', { ...legacy, capabilities: ['vfx-library'], qa: { golden: ['tacet'] } }, has)
+  const r = parseManifest('a', { ...legacy, capabilities: ['vfx-jobs'], qa: { golden: ['tacet'] } }, has)
   assert.ok('package' in r)
-  assert.deepEqual(r.package.capabilities, ['vfx-library'])
+  assert.deepEqual(r.package.capabilities, ['vfx-jobs'])
+  assert.match(problem({ ...base, capabilities: ['vfx-library'] }).reason, /capabilities/, 'the library is the Studio\'s own')
   assert.deepEqual(r.package.qa.golden, ['tacet'])
 })
 
@@ -101,10 +102,8 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   }
   assert.deepEqual(status('alpha'), ['available', 200, 'OK', 'package', true])
   assert.deepEqual(status(LOCAL), ['available', 200, 'OK', 'local', true])
-  // The library of effects comes to a project made in the Studio with the installed package that uses it.
-  assert.deepEqual(resolveProject(LOCAL, open).capabilities, [])
-  const alpha = { ...scan.packages[0], capabilities: ['vfx-library' as const] }
-  assert.deepEqual(resolveProject(LOCAL, { ...open, scan: { ...scan, packages: [alpha] } }).capabilities, ['vfx-library'])
+  // The library of effects is the Studio's own: every project that opens has it, first in the list.
+  assert.deepEqual([LOCAL, 'alpha', 'beta'].map((id) => resolveProject(id, open).capabilities), [['vfx-library'], ['vfx-library'], ['vfx-library', 'practice']])
   assert.deepEqual(status('local-00000000-0000-4000-8000-000000000009'), ['missing', 404, 'PROJECT_NOT_FOUND', null, false])
   assert.deepEqual(status('plain'), ['unsupported', 404, 'PROJECT_UNSUPPORTED', null, false])
   assert.deepEqual(status('nope'), ['missing', 404, 'PROJECT_NOT_FOUND', null, false])

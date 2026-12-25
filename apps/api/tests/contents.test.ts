@@ -9,7 +9,7 @@ import { localOnly, open } from './kept.ts'
 import { contents, history } from '../contents.ts'
 import { demoId, editor } from '../editor.ts'
 import { createProject } from '../projects.ts'
-import { packageContents } from '../registry.ts'
+import { shippedContents } from '../registry.ts'
 import { init } from '../server.ts'
 
 const glb = (name: string) => {
@@ -80,7 +80,7 @@ test('a project made in the Studio has the library of effects, and nothing else 
       await init(s, id)
       const { effects, ...rest } = await contents(s, id) as any
       assert.deepEqual(rest, { project: id, items: [], arenas: [], rooms: [], sounds: [], models: [], characters: [] })
-      assert.deepEqual(effects, packageContents(demoId).effects)
+      assert.deepEqual(effects, shippedContents(demoId).effects)
       assert.deepEqual(await history(s, id), { project: id, revisions: [], next: null })
     } finally {
       await s.close()

@@ -290,10 +290,9 @@ for (const [what, edit] of [
 // ---- catalog/contents.json ----
 const listed = (data) => Contents.parse({ project: 'studio-demo', ...data })
 const item = { id: 'gull', name: 'Gull', kind: 'character', tall: 0.4, clips: [{ name: 'fly', fps: 30, frames: 45, seconds: 1.5, hits: [12], phases: [{ frame: 0, label: 'Up' }] }], moves: [{ id: 'dive', name: 'Dive', fps: 60, frames: 90 }] }
-const effect = { id: 'spark', name: 'Spark', from: 'eteru', seconds: 1, placeable: true, size: [1, 2], colors: ['#fff', '#fff', '#fff'], fixed: ['colors.0'] }
 listed(json(join(demo, 'catalog/contents.json')))
 listed(example('contents'))
-await agree('contents', listed, { items: [item], arenas: [{ id: 'pier', name: 'Pier' }], rooms: [{ id: 'room:rain', name: 'Rain' }], sounds: [{ id: 'cue:cry', name: 'Cry', level: 'cry' }], effects: [effect] }, [
+await agree('contents', listed, { items: [item], arenas: [{ id: 'pier', name: 'Pier' }], rooms: [{ id: 'room:rain', name: 'Rain' }], sounds: [{ id: 'cue:cry', name: 'Cry', level: 'cry' }] }, [
   ['nothing at all', {}],
   ['a private item', (c) => (c.items = [{ id: 'x', name: 'X', kind: 'character', private: true, clips: [], moves: [] }])],
 ], [
@@ -311,10 +310,6 @@ await agree('contents', listed, { items: [item], arenas: [{ id: 'pier', name: 'P
   ['an arena without a name', (c) => delete c.arenas[0].name],
   ['an unknown field of a room', (c) => (c.rooms[0].tall = 1)],
   ['a level that is a number', (c) => (c.sounds[0].level = 1)],
-  ['an effect without its collection', (c) => delete c.effects[0].from],
-  ['placeable: false', (c) => (c.effects[0].placeable = false)],
-  ['a size of three numbers', (c) => (c.effects[0].size = [1, 2, 3])],
-  ['two colours', (c) => c.effects[0].colors.pop()],
 ])
 
 // ---- The working document, and a release, in a store of their own ----

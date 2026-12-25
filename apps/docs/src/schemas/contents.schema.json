@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Contents (catalog/contents.json)",
-  "description": "What a package shows in the Studio, by id: items with their clips and moves, arenas, test rooms, sounds and effects. Written by tools/studio/contents.mjs.",
+  "description": "What a package shows in the Studio, by id: items with their clips and moves, arenas, test rooms and sounds. Written by tools/studio/contents.mjs.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -118,30 +118,6 @@
           "group": { "type": "string", "description": "The heading it stands under." },
           "groupVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
           "level": { "type": "string", "description": "The name under which a project saves how loud it is, in the part `cue-levels` of the working document. Left out: its level cannot be set." }
-        }
-      }
-    },
-    "effects": {
-      "type": "array",
-      "description": "The effects of the VFX library.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["id", "name", "from", "seconds"],
-        "properties": {
-          "id": { "type": "string", "description": "The effect in calls and in saved placements." },
-          "name": { "type": "string", "description": "Its name on the screen." },
-          "nameVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
-          "group": { "type": "string", "description": "The heading it stands under." },
-          "groupVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
-          "from": { "type": "string", "description": "The collection it comes from: `00gamedevs` or `eteru`." },
-          "seconds": { "type": "number", "description": "How long it plays." },
-          "placeable": { "const": true, "description": "It can stand in the scene, on a character. Otherwise left out." },
-          "size": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "Its width and height for most of its time, in metres at scale 1." },
-          "largest": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "The same at its largest, where that is much more." },
-          "follows": { "const": true, "description": "It can go with a move: along its swings, steps or throws. Otherwise left out." },
-          "colors": { "type": "array", "items": { "type": "string" }, "minItems": 3, "maxItems": 3, "description": "Its colours as made. An effect that has them can be given others in a project." },
-          "fixed": { "type": "array", "items": { "type": "string" }, "description": "Of its settings, those that change nothing in it: `turbulence`, or `colors.0` for the first colour." }
         }
       }
     }

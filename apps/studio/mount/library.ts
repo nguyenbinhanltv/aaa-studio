@@ -101,7 +101,7 @@ export function libraryWorkspace(o: {
   const noRoom = () => (!o.reference ? t("the project does not use the reference VFX library") : o.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : !o.tl()?.clip ? t("choose a clip first") : undefined);
   /** The grid of cards and rooms, once the player is there. */
   function start(vfx: Player, placed: PlacedEffects | null) {
-    // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
+    // The reference cards are the library's: not for whoever only looks.
     return vfx.library({
       main: (page = sh.main("library", t("VFX library"))),
       browser: libGroups,

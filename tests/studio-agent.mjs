@@ -301,7 +301,7 @@ try {
     // What changes the user's work waits for "Được sửa".
     await run(p, 'ws.show', 'library')
     await p.waitForFunction(() => window.__studio.commands.has('lib.pick'))
-    const effect = JSON.parse(readFileSync(join(repo, 'projects/studio-demo/catalog/contents.json'), 'utf8')).effects[0].id
+    const effect = JSON.parse(readFileSync(join(repo, 'apps/api/library.json'), 'utf8')).effects[0].id
     await get('run', { command: 'lib.pick', args: effect })
     await refused('run', { command: 'lib.place' }, /they let agents only look at this project/)
     assert.equal((await post(`projects/${P}/editor`, { action: 'agents', may: 'edit' })).may, 'edit')
@@ -541,7 +541,7 @@ try {
     assert.equal((await post(`projects/${P}/editor`, { action: 'agents', may: 'edit' })).may, 'edit')
     const p = await page()
     const clip = await p.evaluate(() => window.__studio.timeline.list().find((c) => c.dur > 3 && c.name !== window.__studio.snapshot().clip).name)
-    const effect = JSON.parse(readFileSync(join(repo, 'projects/studio-demo/catalog/contents.json'), 'utf8')).effects[0].id
+    const effect = JSON.parse(readFileSync(join(repo, 'apps/api/library.json'), 'utf8')).effects[0].id
     const place = { item: 'hiyuki', clip, frame: 20 }
     const { data: made } = await good('place_effect', { ...place, effect })
     assert.equal(made.saved, true)

@@ -56,6 +56,7 @@ if (absent.length) {
 for (const f of [...readdirSync('apps/api'), ...readdirSync('apps/api/postgres').map((f) => 'postgres/' + f)]) if (f.endsWith('.sql')) copy('apps/api/' + f)
 writeFileSync(join(out, 'package.json'), JSON.stringify({ name: 'aaa-studio-host', private: true, type: 'module' }) + '\n')
 copy('apps/package.json')
+copy('apps/api/library.json') // the effects of the library, which registry.ts reads
 
 // The installed projects as the registry reads them: the manifest, the files it asks for, the catalogue. No content.
 const optional = new Set()

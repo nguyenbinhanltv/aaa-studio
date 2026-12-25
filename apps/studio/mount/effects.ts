@@ -101,9 +101,7 @@ export function effectPlayer(o: {
   };
   // The practice arena is the game's own: what a character does there it does with the game's effects. Whoever only looks at
   // the project sees them too, where the library itself does not open.
-  const placed = session.declares("vfx-library")
-    ? o.placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, cost: (r) => perf.cost(r), toast, own: session.own })
-    : null;
+  const placed = o.placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, cost: (r) => perf.cost(r), toast, own: session.own });
 
   // U2.2: the scrubbable source that started last (the player's began).
   let begun = "";

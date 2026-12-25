@@ -63,7 +63,7 @@ const alive = () => fetch(`http://127.0.0.1:${PORT}/health`, { signal: AbortSign
 const until = async (what, is) => {
   for (const end = Date.now() + 8000; !(await is()); await new Promise((ok) => setTimeout(ok, 100))) assert.ok(Date.now() < end, what)
 }
-const shipped = JSON.parse(readFileSync(join(repo, 'projects/studio-demo/catalog/contents.json'), 'utf8'))
+const shipped = Object.assign({}, ...['projects/studio-demo/catalog/contents.json', 'apps/api/library.json'].map((f) => JSON.parse(readFileSync(join(repo, f), 'utf8'))))
 const P = 'studio-demo'
 
 try {
