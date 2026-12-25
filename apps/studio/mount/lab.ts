@@ -48,10 +48,14 @@ export function labTools(o: {
     subject: () => measured.current(),
     hold() {
       const tl = o.tl()!,
-        was = tl.stopped ? undefined : tl.clip;
+        ran = !tl.stopped,
+        here = () => `${tl.clip} ${tl.at().t?.toFixed(3)}`;
       tl.stop(true);
-      // Another clip chosen meanwhile stands or plays as it was asked to.
-      return () => was !== undefined && tl.clip === was && tl.stop(false);
+      // One that ran out stands on its last frame meanwhile, and runs out again.
+      if (tl.current && measured.now().name !== tl.clip) tl.seek(tl.current.dur);
+      const was = here();
+      // Another clip chosen meanwhile, or another frame of this one, stays as it was asked for.
+      return () => ran && here() === was && tl.stop(false);
     },
     go(clip, t) {
       const tl = o.tl()!;

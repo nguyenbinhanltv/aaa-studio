@@ -28,7 +28,7 @@ export interface FaultHost {
   arms(): Arms | null;
   /** Who plays the item's clips, behind the bar. */
   subject(): SubjectKind | null;
-  /** The bar stands still until what this gives back is called; then it goes on if it ran. */
+  /** The bar stands still until what this gives back is called; then it goes on if it ran and nobody moved it. */
   hold(): () => void;
   /** Hold a clip at `t` seconds. */
   go(clip: string, t: number): boolean;
@@ -69,15 +69,11 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
 
   /** Where the character stands now; what this gives back puts it there again. */
   function standing(subject: SubjectKind) {
-    const now = subject.now(),
-      bar = host.clip(),
-      // A clip that ran out is no longer named: it stands at its end.
-      name = now.name || bar?.name,
-      at = now.name ? now.t : bar?.dur;
+    const { name, t } = subject.now();
     return () => {
       if (!name) return subject.settle();
       subject.play(name);
-      if (at !== undefined) subject.seek(at);
+      if (t !== undefined) subject.seek(t);
     };
   }
   /** The faults of every clip, or of those named; null when it was stopped or another item came on stage. */

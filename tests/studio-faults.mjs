@@ -185,16 +185,21 @@ try {
     assert.ok(after.t >= held.t && after.t < held.t + 2, `from where it was: ${held.t}, ${after.t}`)
     assert.equal(await p.evaluate(() => window.__studio.motion.faults.found === window.was), true, 'Stop leaves the list as it was')
     assert.equal(await p.locator(ROWS).count(), rows)
-    assert.equal(await p.locator(PRESS).getAttribute('aria-disabled'), null)
+    await p.waitForFunction((at) => !document.querySelector(at).hasAttribute('aria-disabled'), PRESS)
     // What the user chooses while a check runs is what stands there after it.
     const during = async (id, args) => {
       await p.evaluate(() => void window.__studio.commands.run('motion.faults'))
       await p.waitForFunction(() => window.__studio.tasks.list()[0]?.done > 0)
       await p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
       await p.waitForFunction(() => !window.__studio.tasks.list().length, null, { timeout: 60000 })
-      return p.evaluate(() => { const s = window.__studio.snapshot(); return [s.item, s.clip, !!s.run, window.__studio.motion.faults.found.places.length] })
+      return p.evaluate(() => { const s = window.__studio.snapshot(); return [s.item, s.clip, s.run ? 'runs' : Math.round(s.t * s.fps), window.__studio.motion.faults.found.places.length] })
     }
-    assert.deepEqual(await during('motion.fault', 0), ['hiyuki', 'HYK_S1', false, rows], 'a place gone to during a check')
+    assert.deepEqual(await during('motion.fault', 0), ['hiyuki', 'HYK_S1', 29, rows], 'a place gone to during a check')
+    // The same with the clip that was playing: it does not go on.
+    await p.evaluate(() => window.__studio.commands.run('clip.play', 'HYK_S1'))
+    assert.deepEqual(await during('motion.fault', 0), ['hiyuki', 'HYK_S1', 29, rows], 'a place of the clip that played')
+    await p.evaluate(() => window.__studio.commands.run('clip.play', 'idle'))
+    assert.deepEqual(await during('time.goto', 60), ['hiyuki', 'idle', 60, rows], 'a frame gone to during a check')
     assert.deepEqual((await during('item.choose', 'tacet')).filter((_, i) => i !== 1 && i !== 2), ['tacet', rows], 'another item ends the check')
     await p.evaluate(() => window.__studio.choose('hiyuki'))
     await p.evaluate(() => (window.__studio.timeline.setLoop(false), window.__studio.commands.run('clip.play', 'HYK_A2')))
