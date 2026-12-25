@@ -378,13 +378,15 @@ export function doors({ sign, home, origin, contact, refuse, say }: Doors) {
         await sign.sharing.tidy()
         await sign.deliveries.tidy()
         const sum: Record<string, number> = { 'months for friends': await premium.friends(), ...(orders && { 'payments that nobody told of': await orders.night() }) }
-        for (const person of await people.everybody()) {
+        for (const person of await people.everybody()) try {
           if (person.leaving) await erase(person.id)
           else {
             // First these: what they leave behind counts among the deleted files, which the next line holds to their part of the storage.
             sum['deliveries that came to nothing'] = (sum['deliveries that came to nothing'] ?? 0) + (await sign.deliveries.sweep(person.id, home(person.id)))
             for (const [what, n] of Object.entries(await tidy(home(person.id), planOf(person.plan), Date.now(), await premium.was(person.id)))) sum[what] = (sum[what] ?? 0) + n
           }
+        } catch (e) {
+          console.error('studio-host: the night of one account failed, and is tried again the next one: ' + (e as Error).message) // the others have theirs
         }
         return Object.entries(sum).map(([what, n]) => `${n} ${what}`).join(', ')
       })
