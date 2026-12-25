@@ -428,6 +428,8 @@ try {
     same(ways, { held: [[['Đi', 12]], 0, 'Đi', true], 'held, by the grid': [[['Đi', 12]], 0, 'Đi', true], playing: [[['Đi', 0]], 0, 'Đi', false] }, 'library: where an effect begins that was tried first, the clock under it, and the bar after')
     await v(() => window.__studio.tl.seek(0.4))
     await place()
+    await page.locator('[data-hook="toast"]').waitFor()
+    ok(await v(() => document.querySelector('[data-hook="toast"]').getBoundingClientRect().top >= document.querySelector('#studio [data-ui="viewport"] [data-cmd="lib.grid"]').getBoundingClientRect().bottom), 'library: the message lies over "Về lưới"')
     same(await bar(), true, 'library: no play bar beside "Starts at frame"')
     // Changed where it can be: its place, and a colour of its own.
     await page.getByLabel('Tỉ lệ: số').fill('2')
