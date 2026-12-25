@@ -3,6 +3,7 @@
 import type { AgentHost, Call } from "../agent/act";
 import { closeToAgents, openToAgents } from "../agent/state";
 import { t } from "../lang";
+import type { studioMotion } from "../motion";
 import type { studioPerf } from "../perf";
 import { toast } from "../toast";
 import type { Cast } from "./cast";
@@ -23,6 +24,7 @@ export function agentWindow(o: {
   moves: Pick<Moves, "of">;
   placed: Pick<PlacedEffects, "api"> | null;
   perf: Pick<ReturnType<typeof studioPerf>, "live" | "memory">;
+  motion: Pick<ReturnType<typeof studioMotion>, "faults">;
   state: Pick<AgentHost, "snapshot" | "restore" | "link">;
   /** A copy of the next frame drawn. */
   frame: AgentHost["frame"];
@@ -49,6 +51,8 @@ export function agentWindow(o: {
     view: () => o.cam.seen,
     stage: () => o.sh.stage(true),
     cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),
+    faults: o.motion.faults.check,
+    arm: o.motion.faults.look,
     engaged: () =>
       o.writing()
         ? "The user is writing a note in this window. Leave it alone and ask them when they are done."

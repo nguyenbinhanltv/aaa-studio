@@ -1,0 +1,29 @@
+# Agents: find faults in motion
+
+Whether an arm goes wrong anywhere in a character's clips. Use it when the user asks what is wrong with a character's motion, and **each time you made or changed a clip, before you say that it is done**. [Start](../agents.md)
+
+## With the tools
+
+1. `check_motion` with the item, and `clips` for only some of them. It poses every clip frame by frame in a hidden browser, takes some seconds, and changes nothing.
+2. Look at each place: `take_picture` with its clip, `worst` as the frame, and `"left_arm"` or `"right_arm"` as `camera`, as `side` says.
+3. Repair what is wrong **where the clip is made**, never in the Studio, and check again. Tell the user the count before and after, and give them the picture.
+
+| `what` | What it means | Listed from |
+|---|---|---|
+| `wrist` | The hand lies back along its forearm; `degrees` between the two, 180 is flat on it | over 130° for 3 frames |
+| `inside` | The hand or the forearm is in the body; `cm` under the skin | over 1 cm for 2 frames |
+
+- `also` names clips with the same frames: a chain of moves, or a piece cut from this clip. Repair the one in `clip`, and the others are right once they are built from it.
+- **A place is something to look at, not a verdict.** When the user says that one is meant, leave it, and say so the next time.
+- **An empty list says nothing about** cloth, hair, the blade, the feet, or a fault of another kind. Look at the clip all the same.
+- **It reads the clips of the Studio that runs** (`STUDIO`), and those of this checkout when none does. When you changed a clip in another worktree, let the Studio of that one run and name its address, or you check the old clip.
+- It needs a character whose arm bones the Studio knows: one from the Character workshop, HIYUKI, or a VRM. For another it says so.
+- Of a private model nothing is told. The user checks it themself: **Animation**, bottom panel, **Motion**, **Check for faults**.
+
+## Without the tools
+
+```bash
+node tools/studio/look.mjs '?project=studio-demo&item=hiyuki' --run 'return (await studio.agent({ does: "faults", args: { item: "hiyuki", clips: ["HYK_A1"] } })).answer'
+```
+
+Leave out `clips` for all of them.

@@ -22,7 +22,7 @@ ${FIND}
 
 ${CHANGE}
 
-take_picture shows how something looks: look before you say so. When the user opened a window of the Studio to you, window_open shows them a place and window_run runs a command there; only they open one, and when they stop you, stop.
+take_picture shows how something looks: look before you say so. check_motion finds arms gone wrong in a character's clips: call it when you made or changed one. When the user opened a window of the Studio to you, window_open shows them a place and window_run runs a command there; only they open one, and when they stop you, stop.
 
 send_project sends a whole project to the user's account online, only when they ask for it, and only they say yes to it, on the site.
 

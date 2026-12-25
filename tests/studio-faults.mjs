@@ -1,5 +1,5 @@
-// The motion check (docs/planning/studio-next.md, MC1): "Check for faults" in the Motion tab.
-//   node tests/studio-faults.mjs <buildDir> [hiyuki|others]
+// The motion check (docs/planning/studio-next.md, MC1): "Check for faults" in the Motion tab, and check_motion for agents.
+//   node tests/studio-faults.mjs <buildDir> [hiyuki|others|agents]
 // Port 14374, a temporary AAA_HOME, headless Chrome with --mute-audio. The picture shows nothing of a check, so what the
 // page does is read from __studio.
 //   hiyuki   the button gives the 47 places of HIYUKI's clips: the 42 folded wrists in 21 clips, frame for frame as an
@@ -10,15 +10,17 @@
 //            camera at that arm, also from the keyboard and in a link; a camera angle ends that. "Ask an agent" has the rows
 //   others   a VRM is read by its own map of bones, on boxes from packages/avatar/sample-vrm.mjs: no fault in its walk, and
 //            one that is put there is found; a model without arms and one without clips say why the button is off
+//   agents   __studio.agent and the tool check_motion, without the MCP library (which is not on every computer): all clips,
+//            named ones, a wrong name, a private model; a picture close to an arm
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [hiyuki|others]', true)
+const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [hiyuki|others|agents]', true)
 const part = process.argv[3], does = (name) => !part || part === name
 process.env.STUDIO_NOTES_DIR = mkdtempSync(join(tmpdir(), 'studio-notes-'))
 const say = (...a) => console.log('[studio-faults]', ...a)
@@ -214,6 +216,44 @@ try {
     }
     say('a VRM by its own names; no arms and no clips say why')
     await p.close()
+  }
+
+  if (does('agents')) {
+    const p = await open('item=hiyuki')
+    const agent = (does, args) => p.evaluate((call) => window.__studio.agent(call).then((r) => r, (e) => ({ refused: e.message })), { does, args })
+    const { answer } = await agent('faults', { item: 'hiyuki', clips: ['HYK_A1', 'HYK_CHAIN_1', 'walk'] })
+    assert.equal(answer.checked, 3)
+    const { also, ...first } = answer.places[0]
+    assert.deepEqual([first, also], [{ clip: 'HYK_A1', what: 'wrist', side: 'left', from: 16, to: 33, worst: 20, degrees: 177 }, ['HYK_CHAIN_1']])
+    assert.ok(answer.places.some((f) => f.what === 'inside' && f.cm > 1 && f.degrees === undefined))
+    assert.match((await agent('faults', { item: 'hiyuki', clips: ['nope'] })).refused, /no clip "nope"/)
+    const near = await agent('picture', { item: 'hiyuki', clip: 'HYK_A1', frame: 20, camera: 'left_arm' })
+    assert.match(near.answer.view, /close to one part/)
+    assert.deepEqual([near.answer.clip.frame, near.picture.length > 5000], [20, true])
+    assert.match((await agent('picture', { item: 'tacet', camera: 'left_arm' })).refused, /no arm bones/)
+    await p.close()
+
+    // The tool as the MCP server runs it, with the list of the project as the API gives it.
+    const { WINDOW, faultsTold } = await import('../apps/mcp/window.ts'), { within } = await import('../apps/mcp/reach.ts')
+    const tool = WINDOW.find((t) => t.name === 'check_motion'), listed = JSON.parse(readFileSync('projects/studio-demo/catalog/contents.json', 'utf8'))
+    assert.equal(tool.changes, undefined, 'it only looks')
+    const contents = { ...listed, models: [{ id: 'secret', name: 'Mine' }], characters: [] }
+    const ask = (args) => within({ ask: async () => contents, here: async () => ({ projects: [] }), studio: base, where: '', shown: async () => '', lookOnly: '', project: 'studio-demo' }, () => tool.run(tool.input.parse(args), 'test'))
+    const { data } = await ask({ item: 'hiyuki' })
+    tool.output.parse(data)
+    assert.deepEqual([data.checked, data.places.length, data.places[0].clip, data.more], [124, 47, 'HYK_S1', undefined])
+    assert.match(data.said, /^47 places in 23 of 124 clips\. .*take_picture.*Only the arms were checked: not the cloth, the hair, the blade or the feet\.$/)
+    // A clip as people call it.
+    assert.deepEqual((await ask({ item: 'hiyuki', clips: ['heavy downward cut'] })).data.places.map((f) => [f.clip, f.worst]), [['HYK_H1', 45]])
+    await assert.rejects(ask({ item: 'model:secret' }), /keeps model:secret to themself/)
+    await assert.rejects(ask({ item: 'nobody' }), /no item "nobody"/)
+    // What is said of none, of one, and of more than anybody looks at.
+    const row = { clip: 'a', what: 'wrist', side: 'left', from: 0, to: 3, worst: 1, degrees: 140 }
+    assert.match(faultsTold({ checked: 1, places: [] }).said, /^No fault of the arms in 1 clip\./)
+    assert.match(faultsTold({ checked: 2, places: [row] }).said, /^1 place in 1 of 2 clips\./)
+    const many = faultsTold({ checked: 2, places: Array(130).fill(row) })
+    assert.deepEqual([many.places.length, many.more], [100, 30])
+    say('agents get the same places, and a picture of an arm')
   }
   assert.deepEqual(errors, [], 'page errors')
   say('ok')
