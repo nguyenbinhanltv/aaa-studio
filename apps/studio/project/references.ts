@@ -5,7 +5,6 @@ import { computed, signal } from '../ui/store'
 import { toast } from '../toast'
 import { videoAt } from '../videoat'
 import { projectErrorWords } from './errors'
-import { inAccount } from './session'
 import { activeProject } from './storage'
 
 export interface Place {
@@ -88,8 +87,8 @@ function take(list: Reference[]) {
   })))
 }
 export const references = {
-  /** Whether this Studio can keep any. */
-  can: () => !inAccount(),
+  /** Whether this Studio can keep any: a server has no place for them (apps/host/server.ts marks its pages). */
+  can: () => document.documentElement.dataset.hosted === undefined,
   /** Asks the store, the first time. */
   load: () =>
     (asked ??= references.can()

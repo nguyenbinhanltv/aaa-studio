@@ -4,6 +4,7 @@
 //   - clip "Đi": Root walks 2 m along +Z in 2 s (root motion: "Tại chỗ" holds it on the spot), Body bobbing 5 cm.
 // `fps`: Body bobs in "Đi" by a key on each frame of that rate, as an exporter writes them, and not by five keys.
 // `boxes`: that many of them in the one mesh, one on another, 12 triangles each: files a test can tell apart on stage.
+// `turns`: another name for the clip "Xoay".
 // Pure JS. clipGlb() -> Uint8Array (a .glb of about 1.5 KB). tracksGlb(name, tracks): a clip alone, for the bones it names.
 
 const f32 = (a) => new Uint8Array(new Float32Array(a).buffer)
@@ -29,7 +30,7 @@ function boxMesh(w, h, d) {
   return { p, n, idx }
 }
 
-export function clipGlb({ boxes = 1, fps = 0 } = {}) {
+export function clipGlb({ boxes = 1, fps = 0, turns = 'Xoay' } = {}) {
   const { p, n, idx } = boxMesh(0.6, 1.6, 0.4)
   const one = { p: [...p], n: [...n], idx: [...idx] }
   for (let i = 1; i < boxes; i++) {
@@ -79,7 +80,7 @@ export function clipGlb({ boxes = 1, fps = 0 } = {}) {
     bufferViews: views,
     buffers: [{ byteLength: bin.byteLength }],
     animations: [
-      { name: 'Xoay', samplers: [{ input: 3, output: 4, interpolation: 'LINEAR' }], channels: [{ sampler: 0, target: { node: 1, path: 'rotation' } }] },
+      { name: turns, samplers: [{ input: 3, output: 4, interpolation: 'LINEAR' }], channels: [{ sampler: 0, target: { node: 1, path: 'rotation' } }] },
       {
         name: 'Đi',
         samplers: [

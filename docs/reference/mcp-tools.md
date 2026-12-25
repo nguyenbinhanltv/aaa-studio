@@ -352,7 +352,7 @@ Answers: `project`, `saved`, `revision`, `changes`, `size`, `open`.
 - `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
 - `size`: How large the effect is there, beside the item it stands on.
-- `open`: The link that shows it at its frame, once the Studio runs (npm run dev).
+- `open`: The link to its frame, once the Studio runs (npm run dev).
 
 ### place_sound
 
@@ -366,7 +366,7 @@ Puts a sound of the library on a frame of a clip and saves it with the project: 
 | `frame` | integer | The frame of the clip it begins at; left out, the first. |
 | `level` | number | How loud, here only: 1 is as the library plays it, 2 twice as loud. |
 | `variant` | integer | Which take of a sound that has several, from 0. |
-| `placed` | string | The id of a sound already placed, to change it, as in place_effect. |
+| `placed` | string | The id of a sound already placed, to change it. |
 | `remove` | boolean | Takes the sound "placed" out; nothing else is given then. |
 | `try` | boolean | true: only say what it would do. |
 | `project` | string | Left out: the one studio_start names. |
@@ -380,7 +380,7 @@ Answers: `project`, `saved`, `revision`, `changes`, `open`.
 - `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect or place_sound takes as "placed", or an effect; "note" for the project's note.
 - `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
-- `open`: The link that shows it at its frame, once the Studio runs (npm run dev).
+- `open`: The link to its frame, once the Studio runs (npm run dev).
 
 ### adjust_effect
 

@@ -33,6 +33,7 @@ import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { markOf } from '../apps/studio/agent/marks.ts'
+import { clipGlb } from './lib/clip-glb.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|tools|own]', true)
@@ -496,6 +497,13 @@ try {
         [{ item: 'w:xuyen-vu' }, /w:xuyen-vu has no clips/],
         [{ item: 'tacet' }, /Name the "clip"/],
       ]) assert.match(String(await film(args)), words)
+      // A clip is called whatever its file says, and a shell takes the command as it stands: no quote of the name ends it early.
+      const odd = "wave'; echo ‘out’ $(id) #"
+      await p.setInputFiles('#studio input[type=file][data-local]', { name: 'odd.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb({ turns: odd })) })
+      await p.waitForFunction(() => window.__studio.state().item !== 'hiyuki' && window.__studio.subject().clips === 2)
+      const given = await film({ clip: odd, turn: 20, size: '1920x1080', within: 1 }), [, inside] = / --run '(.*)'$/s.exec(given) ?? assert.fail(JSON.stringify(given))
+      assert.doesNotMatch(inside, /['\u2018-\u201b$`]/)
+      assert.equal(new Function('studio', inside)({ agent: ({ args }) => args.clip }), odd)
       // The stage is free again after a refusal, and the command that was given makes the film; here of a shorter piece.
       assert.equal((await film({ item: 'tacet', clip: 'Strike_Parry', from: 0, to: 4 })).from, 0)
       await p.close()
