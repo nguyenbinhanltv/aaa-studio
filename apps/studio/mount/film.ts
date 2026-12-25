@@ -1,0 +1,48 @@
+// "Record video" (docs/planning/studio-next.md, VD1): the clip on the bar as an MP4. Here only where it is offered and why it
+// is not; its window and the recorder come with the first film (apps/studio/video/film.ts).
+import { mode as control } from "../arenas/mode";
+import { t } from "../lang";
+import { canFilm } from "../video/codec";
+import type { FilmHost } from "../video/record";
+import { offWhy } from "../ui/button";
+import type { Command } from "../ui/commands";
+import { lockWhileBusy } from "../ui/progress";
+import { computed, every, signal } from "../ui/store";
+import { job } from "../ui/tasks";
+import type { Cast } from "./cast";
+import type { Player, Replay, Shell, Timeline } from "./parts";
+
+export function filmCommand(o: Omit<FilmHost, "tl" | "replay"> & {
+  replay: Pick<Replay, "film" | "heldAt">;
+  sh: Pick<Shell, "ws">;
+  cast: Pick<Cast, "item">;
+  tl: Timeline;
+  vfx: Pick<Player, "onRow">;
+  /** On the camera's bar (mount/topbar.ts). */
+  button: HTMLButtonElement;
+}): Command {
+  // Until the browser has answered it counts as able: the answer is there before anybody can press.
+  const able = signal(true);
+  void canFilm().then(able.set);
+  /** Why no film can be taken of what the stage shows now. */
+  const why = () => {
+    if (!able()) return t("This browser cannot make an H.264 film. Chrome and Edge can.");
+    if (o.sh.ws.peek() === "arena" || control.captured) return t("A fight cannot be recorded yet, only a clip: choose one in Animation.");
+    if (o.vfx.onRow()) return t("An effect's room cannot be recorded yet, only a clip: choose one in Animation.");
+    if (!document.getElementById("st-picture")?.checkVisibility()) return t("Only what the stage shows can be recorded: choose a clip in Animation.");
+    if (!o.tl.current) return t("Choose a clip in the Animation panel");
+    if (o.replay.heldAt !== null) return t("A frame of the move is held: press Go on first.");
+    return undefined;
+  };
+  every(computed(() => true), () => offWhy(o.button, why()), 300);
+  lockWhileBusy(o.button);
+  return job({
+    id: "video.open",
+    title: t("Record video"),
+    group: t("Testing"),
+    also: t("film, movie, MP4"),
+    enabled: () => !why(),
+    why,
+    run: async () => (await import("../video/film")).openFilm({ ...o, item: () => o.cast.item.name }),
+  });
+}

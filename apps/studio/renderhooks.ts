@@ -34,8 +34,10 @@ export const ORDER = {
     ["afterPose", "shader.hold"], // held uniforms over the game's writes (shaderlab.ts)
     ["overlay", "layers.hide"], // Kỹ năng VFX's layers that are off, hidden for this draw alone (vfx/layers.ts)
     ["overlay", "vfx.place"], // placed library effects follow their anchors (vfx/place.ts)
+    ["overlay", "film.hide"], // the Studio's own lines are not in a film (video/record.ts)
   ],
   after: [
+    ["close", "film.show"], // what film.hide hid is shown again
     ["close", "layers.show"], // what layers.hide hid is shown again
     ["close", "scene.prior"],
     ["close", "arenas.count"], // draws() ends its count

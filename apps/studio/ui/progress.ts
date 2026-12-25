@@ -1,8 +1,10 @@
 // Studio v2 L3a: the visible side of tasks.ts. Each running task gets a bar (role=progressbar, aria-valuenow 1..N),
 // "n / N" and a "Dừng" button; controls that must wait are disabled with the reason, read out by their name.
 //   taskPanel()               the list of running task bars (keyed: a bar is made once, then only its numbers change)
+//   taskBar(task)             the bar of one task, for a window of its own
 //   lockWhileBusy(btn, why?)  btn is aria-disabled with `why` (else the job running, named) as its title and description
-//                             while an exclusive task runs (U1.4: a background task, the agent's request, locks nothing)
+//                             while an exclusive task runs (U1.4: a background task, the agent's request, locks nothing);
+//                             a third argument gives the task that does not lock it. Returns what ends the watch
 //   taskBadge(hide)           U1.4: the running task in the top bar, "Đo tất cả 3 / 12" (opens the bottom panel) and
 //                             Dừng, shown while `hide` is false: the shell's bottom panel, where the bars are, is closed
 // Writes go through store effects, so a task stepping many times in a frame redraws once.
@@ -23,7 +25,7 @@ function stopButton(task: Task, o: ButtonOptions) {
   return b;
 }
 
-function bar(task: Task) {
+export function taskBar(task: Task) {
   const p = progress(task.label, task.total);
   const count = h("span", { class: "ui-task-count" });
   const root = h(
@@ -43,19 +45,20 @@ export function taskPanel() {
   effect(() => {
     const now = tasks();
     for (const el of [...root.children]) if (!now.some((t) => t.id === (el as HTMLElement).dataset.task)) stops.get(el)?.();
-    keyed(root, now, (t) => t.id, bar);
+    keyed(root, now, (t) => t.id, taskBar);
     root.hidden = now.length === 0;
   });
   return root;
 }
 
-export function lockWhileBusy(btn: HTMLButtonElement, why?: string) {
+export function lockWhileBusy(btn: HTMLButtonElement, why?: string, spare?: () => Task | null) {
   // aria-disabled, not disabled: the button keeps its Tab stop, so the reason is read out when it is reached.
   const note = h("span", { class: "ui-sr-only", id: uid("busy") }),
     own = btn.title;
   btn.addEventListener("click", (e) => btn.getAttribute("aria-disabled") === "true" && e.stopImmediatePropagation(), true);
-  effect(() => {
-    const job = busy(),
+  return effect(() => {
+    const now = busy(),
+      job = now === spare?.() ? null : now,
       say = job ? (why ?? busyWhy(job)!) : (offReason(btn) ?? own);
     if (job && note.textContent !== say) note.textContent = say;
     if (job && !note.isConnected) btn.after(note);

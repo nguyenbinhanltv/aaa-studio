@@ -128,6 +128,7 @@ export function moveRunner(o: {
     /** `f` is the move that plays again and again; run() starts it. */
     loop(f: Fx) {
       looped = f;
+      o.draw();
     },
     /** A clip picked on the bar ends the move playing again and again. */
     unloop() {
