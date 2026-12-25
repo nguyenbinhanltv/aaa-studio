@@ -7,7 +7,7 @@ import { Steps } from '@astrojs/starlight/components'
 
 **Phòng tập** (Alt+7) là sandbox của Studio: bạn cầm điều khiển và chơi. Clip, hiệu ứng, âm thanh và camera được kiểm riêng từng thứ ở các không gian khác; vào đây mới biết chúng có ăn khớp với nhau không.
 
-Phòng tập chỉ hiện với gói dự án có mang theo nó, như dự án mẫu Studio Demo. Dự án tạo trong Studio thì không có.
+Nó cần một dự án có mã nguồn riêng: một [gói dự án](/docs/vi/contracts/project) mang theo phòng tập. Dự án tạo trong Studio thì không có. Studio Demo, dự án có trên Studio của site này, là một gói như vậy; đấu sĩ, đối thủ và phông nền nêu tên trong trang này đều lấy từ đó.
 
 ## Cầm điều khiển và trả lại
 
@@ -25,7 +25,7 @@ Phòng tập chỉ hiện với gói dự án có mang theo nó, như dự án m
 
 </Steps>
 
-Thêm `&practice` vào địa chỉ, ví dụ `/?project=studio-demo&practice`, để vào thẳng trận đấu.
+Thêm `&practice` vào địa chỉ, ví dụ `/?project=harbour&practice`, để vào thẳng trận đấu.
 
 ## Phím trong trận
 
@@ -40,17 +40,17 @@ Thêm `&practice` vào địa chỉ, ví dụ `/?project=studio-demo&practice`, 
 | M | Tắt hoặc bật tiếng |
 | Esc | Thoát điều khiển |
 
-Mỗi đấu sĩ có thêm phím riêng để đánh, né và dùng kỹ năng. Trong dự án mẫu, **Đấu thủ tạm** chỉ biết chạy (Shift) và gọi Tiếng Vọng (Q): nó chưa có đòn đánh, và sẽ báo như vậy khi bạn bấm phím đánh. Trong trận, các phím khác của Studio đều tắt, kể cả N để ghi chú và P để chụp.
+Mỗi đấu sĩ có thêm phím riêng để đánh, né và dùng kỹ năng; chúng ghi dưới các thẻ ở **Đấu sĩ vào trận**. Dự án có thể mang theo một **Đấu thủ tạm**, chỉ đi lại khi chưa có ai đánh được. Trong trận, các phím khác của Studio đều tắt, kể cả N để ghi chú và P để chụp.
 
 ## Nên thử gì
 
 | Muốn kiểm | Đặt |
 |---|---|
 | Chiêu nhìn có rõ không | Đối thủ **Hình nộm**: không đánh trả, không gục |
-| Thời điểm đỡ hoặc né | Đối thủ **Tacet đánh trả**: báo trước màu vàng thì đỡ, màu đỏ thì né. Việc này cần một đấu sĩ có chiêu |
+| Thời điểm đỡ hoặc né | Một đối thủ biết đánh trả. Trong Studio Demo, báo trước màu vàng thì đỡ, màu đỏ thì né. Việc này cần một đấu sĩ có chiêu |
 | Chiêu khi không có khoảng dừng lúc trúng đòn | Tắt **Hit-stop** |
 | Rung có che mất cú đánh không | **Rung camera** ở 0, rồi ở 1 |
-| Dáng nhân vật trên nền khác | **Phông thử**: **Sân chung**, **Sân thủy mặc** hoặc **Đấu trường cũ**, hoặc phím 1, 2, 3 khi chưa vào trận |
+| Dáng nhân vật trên nền khác | **Phông thử**: **Sân chung** hoặc phông mà dự án mang theo. Phím 1, 2, 3 cũng chọn được, khi chưa vào trận |
 | Hình không có thanh máu | Tắt **HUD trận đấu** |
 
 **Hit-stop** và **Rung camera** (0 đến 1) nằm ở thẻ **Kiểm thử**. Ctrl+Z trả lại giá trị trước; tải lại trang thì hit-stop bật và rung về 1. Đối thủ và **HUD trận đấu** được nhớ theo dự án trong trình duyệt này.
@@ -83,9 +83,9 @@ Khai `practice` trong [project.json](/docs/vi/contracts/project#năng-lực), v�
 
 Một đấu sĩ gồm một tệp dữ liệu và một module. Tệp dữ liệu, `FighterData`, giữ lượng máu, các `actions` kèm phím gọi chúng, và các `moves` kèm sát thương, số giây hit-stop và âm thanh của từng chiêu. Module biến những thứ đó thành chuyển động.
 
-Các phông khác đến từ `environment` của dự án, còn những nút như **Đặt lại trận đấu** đến từ `controls`.
+Các phông khác đến từ `environment` của dự án, còn những nút như đặt lại trận đấu đến từ `controls`.
 
-Xem toàn bộ giao diện trong [packages/project-api/practice.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/practice.ts), và đấu sĩ nhỏ nhất trong [stand-in.data.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/projects/studio-demo/content/practice/stand-in.data.ts) và [stand-in.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/projects/studio-demo/content/practice/stand-in.ts) của dự án mẫu.
+Xem toàn bộ giao diện trong [packages/project-api/practice.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/practice.ts). Đấu sĩ nhỏ nhất là đấu sĩ chưa có chiêu: một tệp dữ liệu có `actions` và `moves` rỗng, cùng một module cho model đi lại.
 
 ## Khi có gì đó không ổn
 

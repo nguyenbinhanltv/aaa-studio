@@ -10,7 +10,7 @@ import Shot from '../../../../components/Shot.astro'
 
 <Shot of="skill-vfx" alt="Không gian Kỹ năng VFX: một chiêu dừng ở một frame, một thông số shader của nó ở bên phải." />
 
-Không gian này chỉ hiện khi gói dự án có khai báo chiêu. Muốn đặt một hiệu ứng có sẵn lên nhân vật bất kỳ, dùng [Thư viện VFX](/docs/vi/modules/vfx-library).
+Nó cần một dự án có mã nguồn riêng: một [gói dự án](/docs/vi/contracts/project) có khai báo chiêu. Studio Demo, dự án có trên Studio của site này và ở trong hình, là một gói như vậy. Dự án tạo trong Studio không có chiêu; ở đó, bạn đặt hiệu ứng có sẵn lên nhân vật bằng [Thư viện VFX](/docs/vi/modules/vfx-library).
 
 ## Cách làm nhanh
 
@@ -95,9 +95,16 @@ Phòng thử phát riêng một hiệu ứng, với các lớp và các kết c�
 
 ## Thêm chiêu vào dự án của bạn
 
-Chiêu, lớp và phòng được khai báo bằng code, trong phần hiệu ứng của integration của dự án. Các kiểu nằm ở `packages/project-api/effects.ts`. Studio Demo là ví dụ: `projects/studio-demo/studio/effects/moves.ts` cho danh sách chiêu, và `catalog.ts` cạnh đó cho lớp và phòng.
+Chiêu, lớp và phòng được khai báo bằng code, trong phần hiệu ứng của integration của dự án. Các kiểu nằm ở [packages/project-api/effects.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/effects.ts):
 
-Trong một bản clone mới, danh sách có hai đòn của đối thủ, Tacet Construct. Các clip của HIYUKI cần model của cô ấy, và model đó không có trong repository.
+| Kiểu | Khai báo |
+|---|---|
+| `Fx` | Một dòng trong nhóm **Chiêu**: tên, người chơi làm gì để ra chiêu, dài bao lâu, có cần mục tiêu không |
+| `MoveLayer` | Một công tắc trong **Lớp**: những vật thể nó ẩn đi, theo tên |
+| `ShaderTune` | Shader mà thẻ **Kỹ năng** chỉnh được, và các ô của nó |
+| `RoomInfo`, `CastRoom` | Một phòng thử: tấm thẻ của nó, và mã mở phòng |
+
+`EffectsCapability`, trong cùng tệp, là chỗ đưa tất cả cho Studio.
 
 ## Khi có gì không ổn
 
