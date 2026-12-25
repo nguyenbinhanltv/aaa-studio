@@ -41,6 +41,8 @@ The deep dive of every Studio feature (2026-12-22, [findings](research/studio-fe
 
 The VFX library gets two effects 00GameDevs published since and up to 120 from a second source, Eteru: [plan](planning/vfx-library.md). Rounds V1 to V7 were approved on 2026-12-23 and are built: 100 effects of the first source, 120 of Eteru's with their measured GPU time, filters, and Eteru's colours and numbers can be changed, and 23 effects can follow a character's move on the stage (its blade, its hand, its feet).
 
+Next, approved on 2026-12-25: [film, motion check, compare and timeline](planning/studio-next.md), 13 rounds.
+
 Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P11 comes last. P10, packages for the game Tu Tiên, was dropped by the user on 2026-12-23.
 
 ## Shared constraints
