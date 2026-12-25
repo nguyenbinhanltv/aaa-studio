@@ -3,6 +3,7 @@ import { projectScope } from './tools/project-scope'
 import { opensStudio, pageFor } from './tools/project-route'
 import { agentPages, frontPage, robots, sitemap, siteOf } from './tools/front-page'
 import { projectEditor } from './tools/vite-project'
+import { sourceFile } from './apps/api/registry.ts'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
@@ -52,6 +53,15 @@ function studioRoute(): Plugin {
     req.url = page ?? pageFor(url, { installed, list: '/index.html' }) ?? url
     next()
   }
+  // In development a package's own public files answer at the addresses that a build gives them.
+  const ownFiles = (req: { url?: string }, _res: ServerResponse, next: () => void) => {
+    const path = (req.url ?? '').split('?')[0]
+    if (/^\/assets\/[\w./-]+$/.test(path) && !path.includes('..')) {
+      const own = installed.map((p) => `projects/${p.id}/public${path}`).find((f) => existsSync(f))
+      if (own) req.url = '/' + own
+    }
+    next()
+  }
   return {
     name: 'studio-route',
     configResolved(c) {
@@ -59,6 +69,7 @@ function studioRoute(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use(rewrite(frontOnly ? { '/': '/' + FRONT, '/vi': '/' + FRONT } : undefined))
+      server.middlewares.use(ownFiles)
     },
     // In development the front page answers at `/` and `/vi`, out of its own folder: its relative addresses are written in
     // full. A build writes its own, and is cut into its two languages at the end, when the files of both are in it.
@@ -177,8 +188,9 @@ export default defineConfig({
               !sources.public.includes(entry.source)
             )
               throw Error('Invalid project source ' + entry.source)
-            if (!existsSync(entry.source) && sources.optional?.includes(entry.source)) continue
-            const data = readFileSync(entry.source)
+            const file = sourceFile(id, entry.source, resolve('projects'))
+            if (!existsSync(file) && sources.optional?.includes(entry.source)) continue
+            const data = readFileSync(file)
             if (createHash('sha256').update(data).digest('hex') !== entry.sha256)
               throw Error('Asset changed: ' + entry.id)
             const target = resolve(dir!, entry.source.slice('public/'.length))
@@ -187,7 +199,7 @@ export default defineConfig({
               throw Error('Conflicting asset ' + target)
             copied.set(key, entry.sha256)
             mkdirSync(dirname(target), { recursive: true })
-            copyFileSync(entry.source, target)
+            copyFileSync(file, target)
           }
         }
       },

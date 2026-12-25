@@ -16,7 +16,7 @@
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$", "description": "Made from the path: small letters and digits, everything else as `-`. No two entries have the same." },
           "category": { "enum": ["models", "animations", "environments", "vfx", "audio"], "description": "Decided by the path: a folder `vfx` or `env` first, then the kind of file." },
-          "source": { "type": "string", "pattern": "^(public/assets/|projects/[a-z0-9][a-z0-9_-]{0,63}/content/).", "description": "The file, from the root of the repository." },
+          "source": { "type": "string", "pattern": "^(public/assets/|projects/[a-z0-9][a-z0-9_-]{0,63}/content/).", "description": "The file: from the root of the repository, or from `public/` on for one that the package serves." },
           "bytes": { "type": "integer", "minimum": 0, "description": "Its size." },
           "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "The SHA-256 of its content. A build stops when the file has another." }
         }

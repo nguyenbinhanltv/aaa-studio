@@ -20,4 +20,4 @@
 **/.env*
 **/*.vrm
 **/*.blend
-public/assets/hiyuki/HIYUKI.glb
+**/public/assets/hiyuki/HIYUKI.glb

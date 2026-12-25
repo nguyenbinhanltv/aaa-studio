@@ -11,7 +11,7 @@
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/path" },
-      "description": "Every file under `public/assets/` that the package ships, from the root of the repository. A build copies these and no others. An empty list is fine."
+      "description": "Every file that the package ships, from `public/` on. It stands in the package's own folder, `projects/<id>/public/assets/`. A build copies these and no others. An empty list is fine."
     },
     "optional": {
       "type": "array",

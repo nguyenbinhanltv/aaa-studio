@@ -21,7 +21,7 @@ A project owns its sources manifest, `projects/<id>/catalog/sources.json`, and i
 
 | Key of sources.json | What it says |
 |---|---|
-| `public` | The files under `public/assets/` the project ships. The build copies only these, and only when the catalog's size and SHA-256 match |
+| `public` | The files the project ships, as `public/assets/…`: in its own folder, `projects/<id>/public/assets/`. Studio Demo's still stand in the repository's `public/assets/` ([plan](../planning/demo-online.md)). The build copies only these, and only when the catalog's size and SHA-256 match |
 | `optional` | Those of them that are outside Git (5 MB or more) and may be missing on a fresh clone |
 | `urls` | The URLs the build serves for them, pinned: `/assets/...` for `public/assets/...`. Old links keep working because a file cannot be renamed or removed without editing its pin |
 | `local` | URL folders the dev server answers from the repository's own `assets/` (local media outside Git and every build), e.g. `/assets/studio-skills/` |

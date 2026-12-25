@@ -16,6 +16,7 @@
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
 import { temporary } from '../../tests/lib/tmp.mjs'
 import {selectedPackage} from './selected-package.mjs'
+import { repoPackages, sourceFile } from '../../apps/api/registry.ts'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -52,9 +53,9 @@ const TYPES = [
   ['font', /\.(woff2?|ttf|otf)$/], ['html', /(^\/$|^\/studio\/?$|\.html$)/], ['api', /^\/__/],
 ]
 const typeOf = (path) => TYPES.find(([, re]) => re.test(path))?.[0] ?? 'other'
-/** A build file without its hash; files copied from public/ keep their name. */
+/** A build file without its hash; the files a package serves keep their name. */
 function name(path) {
-  if (existsSync(join(root, 'public', path))) return path
+  if (repoPackages().packages.some((p) => existsSync(sourceFile(p.id, 'public' + path)))) return path
   return path.replace(/^(\/assets\/.+)-[\w-]{8}(\.[a-z0-9]+)$/i, '$1-[hash]$2')
 }
 

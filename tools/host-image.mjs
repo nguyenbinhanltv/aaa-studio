@@ -60,7 +60,7 @@ copy('apps/api/library.json') // the effects of the library, which registry.ts r
 
 // The installed projects as the registry reads them: the manifest, the files it asks for, the catalogue. No content.
 const optional = new Set()
-for (const id of readdirSync('projects')) {
+for (const id of existsSync('projects') ? readdirSync('projects') : []) {
   const at = 'projects/' + id + '/'
   if (!existsSync(at + 'project.json')) continue
   const manifest = json(at + 'project.json')

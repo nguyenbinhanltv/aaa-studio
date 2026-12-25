@@ -11,7 +11,7 @@
 import fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import '../../tests/lib/tmp.mjs'
-import { repoPackages } from '../../apps/api/registry.ts'
+import { repoPackages, sourceFile } from '../../apps/api/registry.ts'
 
 const dir = process.argv[2], WRITE = process.argv.includes('--write')
 if (!dir || !fs.existsSync(dir + '/index.html')) {
@@ -121,7 +121,7 @@ async function check(file, project, read) {
     return found
   }
   const [en, vi] = [await list('en'), await list('vi')]
-  const missing = (en.items ?? []).flatMap((i) => i.files ?? []).filter((f) => !fs.existsSync(f))
+  const missing = (en.items ?? []).flatMap((i) => i.files ?? []).filter((f) => !fs.existsSync(sourceFile(project, f)))
   if (missing.length) throw Error(`${missing.join(', ')} not here, so its clips cannot be listed: build it first (docs/production/assets.md)`)
   const want = print(withSize(both(en, vi)))
   const count = Object.entries(JSON.parse(want)).map(([k, v]) => `${v.length} ${k}`).join(', ')

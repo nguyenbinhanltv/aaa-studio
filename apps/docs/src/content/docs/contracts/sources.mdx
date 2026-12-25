@@ -5,7 +5,7 @@ description: The files a package ships, where each came from, what it may be use
 
 import Fields from '../../../components/Fields.astro'
 
-`projects/<id>/catalog/sources.json` names every file under `public/assets/` that belongs to a package. A build copies the files named here and no others. Each one needs an origin and a licence, so nobody has to guess later what may be passed on.
+`projects/<id>/catalog/sources.json` names every file that a package serves. The files stand in the package's own folder, `projects/<id>/public/assets/`, and are named here from `public/` on. A build copies the files named here and no others. Each one needs an origin and a licence, so nobody has to guess later what may be passed on.
 
 - **Written by** you
 - **Read by** `tools/studio/project-catalog.mjs`, which checks it, the build, the budgets, the load measurement and a hosted Studio

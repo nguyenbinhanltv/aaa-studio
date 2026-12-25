@@ -67,9 +67,11 @@ check(!site.startsWith('https:') || (plain.status >= 300 && plain.status < 400),
 // the private ones among them.
 const api = ['/__studio/registry', '/__studio/projects']
 const pages = ['/studio', '/studio/', '/editor.html', '/index.html', '/vfx-vendor/thumbs/00gamedevs.webp', '/nothing.jpg']
-for (const e of readdirSync(new URL('projects/', root), { withFileTypes: true })) {
+let packages = 0
+for (const e of existsSync(new URL('projects/', root)) ? readdirSync(new URL('projects/', root), { withFileTypes: true }) : []) {
   const at = `projects/${e.name}/`
   if (!e.isDirectory() || !existsSync(new URL(at + 'project.json', root))) continue
+  packages++
   api.push(`/__studio/projects/${e.name}/editor`, `/__studio/projects/${e.name}/notes`, `/studio-api/v1/projects/${e.name}/avatars`)
   pages.push('/studio?project=' + e.name, '/' + at + 'index.html')
   if (!existsSync(new URL(at + 'catalog/sources.json', root))) continue
@@ -134,5 +136,5 @@ for (const [kind, paths] of kinds) {
   console.error('  ' + (list.length > 4 ? `${list.length} addresses (${list.slice(0, 3).join(', ')}, …)` : list.join(', ')) + (list.length ? ': ' : '') + kind)
 }
 if (ours(page) !== page) console.log('  Cloudflare adds its bot script to the pages (Security > Settings > Bot traffic, "JS detections"): no fault of the site')
-console.log(`${site}: front page and ${files.length} files open; ${api.length + pages.length} private addresses asked twice, with and without forged headers; ${wrong.length} wrong`)
+console.log(`${site}: front page and ${files.length} files open; ${api.length + pages.length} private addresses asked twice, with and without forged headers${packages ? '' : '; NOT asked: the pages and models of the packages that are online, as none is installed here (projects/)'}; ${wrong.length} wrong`)
 process.exit(wrong.length ? 1 : 0)

@@ -1,6 +1,6 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD0 and SD1 are under way. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD1 is written and in its pull request; of SD0 the deploy key is open. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` exist today; paths in *italics* are made by this plan.
 
@@ -60,13 +60,13 @@ Each round is a pull request of its own, green on its own, and the site keeps ru
 
 ### SD1 · The Studio stands alone
 
-- **Library:** the Studio's own, always on. Its list of 220 effects moves out of the demo's `contents.json` to a file beside `vendor/`. The capability `vfx-library` goes; `project.schema.json` and the contract page follow.
-- **Front page:** moves to *apps/landing*, with its pictures, fonts and test. The key `front` leaves the registry and the schema. A front-only build without the page stops with an error. On a person's own computer `/` becomes the project list; the front page is for the site.
-- **A package brings its own public files:** *projects/&lt;id&gt;/public*, at the same addresses as today (`/assets/…`), in development and in the build. The path of `HIYUKI.glb` in `.gitignore`, `.dockerignore` and `tools/studio/worktree.sh` moves with it.
+- **Library:** the Studio's own, always on. Its list of 220 effects moves out of the demo's `contents.json` to `apps/api/library.json`. The capability `vfx-library` goes; `project.schema.json` and the contract page follow.
+- **Front page:** moves to `apps/landing`, with its pictures and fonts. The key `front` leaves the registry and the schema. Only the front-only build has the page, and stops with an error without it. On a person's own computer `/` becomes the project list; the front page is for the site.
+- **A package brings its own public files:** *projects/&lt;id&gt;/public*, at the same addresses as today (`/assets/…`) and under the same names in the catalogue, in development and in the build. The files in `public/` stay where they are until SD5: every change there is the user's to approve. In the private repository they already stand in the package's own folder.
 - **No package is a normal state:** `tools/host-image.mjs`, `tests/e-sources.mjs`, `tools/studio/contents.mjs` and the tools that fall back to the "legacy" package say what is missing instead of stopping or passing on nothing. `tools/host-check.mjs` says when it could not ask for the demo's private addresses, and does not call that `0 wrong`.
 - `/projects/` goes into `.gitignore` in SD5: from then on the folder is what is installed on this computer.
 
-**Done when** the full gate is green with the demo, and a copy without it has the library, builds the right front page and builds the image.
+**Done when** the full gate is green with the demo, and a copy without it has the library, builds the right front page and builds the image. The second half was tried on 2026-12-26: a copy without `projects/` and `public/` builds the image with the real front page (137 MB, not 170), and the Studio in it makes, saves and restores a project with the 220 effects at hand.
 
 ### SD2 · A small package for the tests
 
@@ -127,12 +127,13 @@ One pull request: `projects/studio-demo` and `public` leave, `/projects/` enters
 
    | | Before | After |
    |---|---|---|
-   | Commits on `main` | 2,735 | 2,184 (the others touched only the demo or files that are gone) |
+   | Commits on `main` | 2,735 | 2,172 (the others touched only the demo or files that are gone) |
    | Files of today that stay | – | the same, byte for byte |
    | Versions of the demo's files in the history | 896 | 0 |
    | Download of a clone | about 200 MB | about 61 MB |
 
-   It takes a second. The script waits in the private repository.
+   It takes a second. The script waits in the private repository (*history/*).
+   Before this step no test may need an old commit: `tests/lib/frozen.mjs` and the three tests of the vendored effects compare with the tags `vfx-library-frozen` and `game-final`, which are not carried over. They get the hashes they compare with as a file (SD2).
 2. **The user** renames this repository to *aaa-studio-archive* and makes it private. It keeps all commits, pull requests and their talk. It had no fork, no star and no issue on 2026-12-26.
 3. **The user** makes a new, empty, public repository with the old name and pushes `main` and `deploy` to it. That is a first push, not a forced one. Argo CD and all links to files keep working, because the address is the same.
 4. The new repository gets *DEMO_KEY* again, the right to write to the private package, and the rule that `main` changes only by pull request.
