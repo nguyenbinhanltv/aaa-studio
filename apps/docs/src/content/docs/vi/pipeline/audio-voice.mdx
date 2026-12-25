@@ -5,13 +5,13 @@ description: Tạo một câu thoại bằng VOICEVOX hoặc AivisSpeech ngay tr
 
 import { Steps } from '@astrojs/starlight/components'
 
-Lời thoại của nhân vật mẫu là giọng tiếng Nhật tổng hợp. Chúng được tạo ngay trên máy bằng một trong hai chương trình và lưu thành các tệp WAV nhỏ. Studio chỉ phát những tệp đó: nó không chạy chương trình giọng nói và không gọi dịch vụ nào.
+Nhân vật có thể nói bằng giọng tiếng Nhật tổng hợp. Một trong hai chương trình dưới đây tạo câu thoại ngay trên máy bạn, và bạn giữ nó thành một tệp WAV nhỏ trong [dự án có mã nguồn riêng](/docs/vi/contracts/project). Studio chỉ phát tệp đó: nó không chạy chương trình giọng nói và không gọi dịch vụ nào.
 
 | | VOICEVOX | AivisSpeech |
 |---|---|---|
 | Địa chỉ | `127.0.0.1:50021` | `127.0.0.1:10101` |
-| Trong kho mã | `pipelines/voice/voicevox`, công thức của các câu thoại mẫu | `pipelines/voice/aivis`, ba công cụ nhận câu bất kỳ |
-| Dùng để | Xem cách đặt cao độ, nhịp và quãng nghỉ cho cả bộ | Thử một câu cho clip của bạn |
+| Trong kho mã | Chưa có gì chạy được cho câu của bạn: hãy dùng cửa sổ của chính chương trình | `pipelines/voice/aivis`, ba công cụ nhận câu bất kỳ |
+| Dùng để | Tự tay chỉnh cao độ, nhịp và quãng nghỉ, rồi lưu câu thành WAV | Để agent tạo nhiều bản cho một clip và đo chúng |
 
 Cả hai nói tiếng Nhật. Giữ chương trình mở trong lúc làm.
 
@@ -19,7 +19,7 @@ Cả hai nói tiếng Nhật. Giữ chương trình mở trong lúc làm.
 
 Mỗi giọng có tác giả và điều khoản riêng. Hãy đọc trước khi chọn, đừng đợi tới lúc trộn xong.
 
-- **VOICEVOX** yêu cầu ghi công ở mọi nơi bạn dùng giọng, và mỗi thư viện giọng còn có điều khoản riêng. Bắt đầu từ [điều khoản của VOICEVOX](https://voicevox.hiroshiba.jp/term/), rồi đọc điều khoản của giọng. Dự án mẫu ghi **VOICEVOX:九州そら**: tên chương trình, rồi tên giọng.
+- **VOICEVOX** yêu cầu ghi công ở mọi nơi bạn dùng giọng, và mỗi thư viện giọng còn có điều khoản riêng. Bắt đầu từ [điều khoản của VOICEVOX](https://voicevox.hiroshiba.jp/term/), rồi đọc điều khoản của giọng. Dòng ghi công có dạng **VOICEVOX:九州そら**: tên chương trình, rồi tên giọng.
 - **AivisSpeech** dùng model giọng của nhiều người khác nhau. `list_voices` cho biết giấy phép của từng model đã cài.
 
 Đặt dòng ghi công ở chỗ người chơi và người xem nhìn thấy, kể cả trong video có giọng đó. Lưu một bản điều khoản kèm ngày cùng với tài liệu nguồn.
@@ -67,18 +67,18 @@ Khoảng trống dành cho câu là `(frame cuối + 1 − frame đầu) ÷ tố
 - Công cụ đếm theo frame ở 30 fps. Với clip 60 fps, chia đôi số frame.
 - JSON ghi `overrun: true` khi câu dài hơn khoảng trống. Hãy rút ngắn lời, hoặc tăng `speed` một chút.
 - Đầu tệp có một đoạn gần như im lặng. `first_sample` là chỗ giọng bắt đầu. Hãy phát tệp từ đó, nếu không câu sẽ trễ đúng bằng đoạn ấy.
-- Khi xem chậm, dự án mẫu giữ nguyên cao độ của câu. Vì vậy câu kết thúc trước hình.
+- Hãy quyết định giọng nói sẽ ra sao khi xem chậm. Nếu giữ nguyên cao độ, câu kết thúc trước hình.
 
 ## Định dạng
 
 | | |
 |---|---|
 | Tệp | WAV, mono, 16 bit |
-| Tần số lấy mẫu | Giữ như chương trình xuất ra: 24 kHz với VOICEVOX, 44,1 kHz với bản AivisSpeech được lưu |
-| Nơi đặt | `projects/studio-demo/content/characters/<thư mục>/<tên>.wav` |
-| Dòng trong sổ | `line(…)` trong `projects/studio-demo/content/audio/registry.ts`, loại `recorded` |
+| Tần số lấy mẫu | Giữ như chương trình xuất ra: 24 kHz với VOICEVOX, 44,1 kHz với AivisSpeech |
+| Nơi đặt | `projects/<id>/content/`, cạnh nhân vật nói câu đó |
+| Dòng trong sổ | Một dòng trong danh sách âm của gói, loại tệp hoàn chỉnh |
 
-Phần còn lại giống mọi âm khác: [ghi âm vào sổ](/docs/vi/pipeline/audio-foley#ghi-âm-vào-sổ), rồi chạy hai bài kiểm ở trang đó. WAV nằm trong `content/characters` mà không có dòng nào sẽ làm bài kiểm đầu báo lỗi. Câu thoại hiện trong **Thư viện SFX** với **Mức phát** riêng, và đi theo thanh **Lời thoại** của **Bảng âm lượng**.
+Phần còn lại giống mọi âm khác: [ghi âm vào sổ](/docs/vi/pipeline/audio-foley#ghi-âm-vào-sổ), rồi [đo](/docs/vi/pipeline/audio-foley#đo). Trong bộ trộn của bạn, hãy cho giọng nói đi một kênh riêng, để người chơi hạ giọng xuống mà vẫn nghe rõ các cú đánh.
 
 ## Khi có trục trặc
 

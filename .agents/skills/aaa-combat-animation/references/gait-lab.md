@@ -42,15 +42,15 @@ Use [segmentCentre](../scripts/gait-mass.mjs) on same-basis landmarks. Compare t
 
 **23–24 · Recheck after transfer.** Verify the compact BVH heel, ball and tip with FK, including the seam. The lab heel offset in foot-local cm is `[0,-0.102*leg_cm,-heel_cm]`. Never reuse it on another shoe. Reproject motion through destination rest axes, re-solve support on the target mesh, then check [secondary motion](secondary-motion.md) and [surface crossings](cloth-collision.md). Reload serialized data, sample keys and subframes, inspect clean views and preserve approved clips.
 
-For HIYUKI, run `node projects/studio-demo/pipelines/hiyuki-iai/gait-mass-study.mjs` from the project root with the approved local model. It prints a JSON report for walk, jog and the authored mix at 60/120/240 Hz. The 14-point approximation uses a single torso and one point per foot, a fixed crown vertex, distal middle finger joints and toe-end vertices. It excludes equipment, cloth and hair mass. Only the proxy and hips contain continuous travel. Measure flight with the signed sole minima and [gait hysteresis](../scripts/gait.mjs). The ballistic residual is the vertical departure from a parabola through the first and last airborne samples. The endpoints change with the sampling rate and threshold. It is a review cue, never an automatic correction.
+A centre-of-mass study belongs to the project that owns the character. Studio Demo's *gait-mass-study.mjs*, run with HIYUKI's private model, prints a JSON report for walk, jog and the authored mix at 60/120/240 Hz. The 14-point approximation uses a single torso and one point per foot, a fixed crown vertex, distal middle finger joints and toe-end vertices. It excludes equipment, cloth and hair mass. Only the proxy and hips contain continuous travel. Measure flight with the signed sole minima and [gait hysteresis](../scripts/gait.mjs). The ballistic residual is the vertical departure from a parabola through the first and last airborne samples. The endpoints change with the sampling rate and threshold. It is a review cue, never an automatic correction.
 
 ## Regression examples
 
 From the project root with the default ten-clip output in $run, use PowerShell 7.4+ for byte-preserving redirection.
 
 ```powershell
-node projects/studio-demo/pipelines/hiyuki-iai/gait-mass-study.mjs > "$run/hiyuki.json"
-node "$s/test-gait-lab.mjs" $run "$run/hiyuki.json"
+node projects/<id>/pipelines/<gait-mass-study>.mjs > "$run/mass.json"
+node "$s/test-gait-lab.mjs" $run "$run/mass.json"
 ```
 
 - **Check the contact clock.** The first left touchdown is F0 in the lab. In F01 run, 14 samples have zero vertical load but only 12 are airborne. At F3 the reference centre still falls at 0.636 m/s while the total upward reaction reaches 1.475 body weights. HIYUKI jog begins in support. At 60 Hz her F3 proxy rises at 0.323 m/s. The first observed left touchdown is F36, so the comparable sample is F39, descending at 0.382 m/s. At 240 Hz this becomes sample 142 → 154, descending at 0.419 m/s. Report the rate and event used.

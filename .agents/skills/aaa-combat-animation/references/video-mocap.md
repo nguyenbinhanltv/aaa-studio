@@ -34,7 +34,7 @@ python "$s/video_mocap.py" clean clean.json work/mocap/lunge-v01/clean
 ```json
 {"source":"D:/footage/lunge.mp4","model":"D:/METAGRIT/.venvs/pose_landmarker_heavy.task","max_seconds":20}
 {"landmarks":"work/mocap/lunge-v01/est/landmarks.json","hfov_deg":68,"cutoff_hz":6,"root":"camera"}
-{"import":"public/assets/hiyuki/HIYUKI.glb","map":"vrm","motion":"work/mocap/lunge-v01/clean/motion.json","action":"Mocap_Lunge_v01"}
+{"import":"projects/<id>/public/assets/<character>.glb","map":"vrm","motion":"work/mocap/lunge-v01/clean/motion.json","action":"Mocap_Lunge_v01"}
 ```
 
 The three spec files above are estimate.json, clean.json and retarget.json, in that order. Use `"map":"mixamo"` for a Mixamo-named rig (Xiao's, removed 2026-12-21, was one). For another rig pass an explicit role dict with the keys pelvis, spine (list, root to chest), neck, head and per side `clavicle`, `upperarm`, `forearm`, `hand`, `index`, `little`, `thigh`, `shin`, `foot`, `toe` with `.L`/`.R`. `prefix` handles names like `mixamorig:`. With several armatures the preset's pelvis bone picks the body rig, or name it with `rig`.

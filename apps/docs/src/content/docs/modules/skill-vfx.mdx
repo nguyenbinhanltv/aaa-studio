@@ -10,7 +10,7 @@ import Shot from '../../../components/Shot.astro'
 
 <Shot of="skill-vfx" alt="The workspace Skill VFX: a move held on one frame, with a setting of its shader on the right." />
 
-The workspace shows only in a project whose package declares moves. To put a finished effect on any character, use the [VFX library](/docs/modules/vfx-library).
+It needs a project with code of its own: a [package](/docs/contracts/project) that declares moves. Studio Demo, the project in the Studio of this site and in the picture, is one. A project made in the Studio has no moves; there, put a finished effect on a character with the [VFX library](/docs/modules/vfx-library).
 
 ## The short way
 
@@ -95,9 +95,16 @@ A test room plays one effect alone, with its layers and its endings: hit, miss, 
 
 ## Add a move to your project
 
-Moves, layers and rooms are declared in code, in the effects part of the project's integration. The types are in `packages/project-api/effects.ts`. Studio Demo is the example: `projects/studio-demo/studio/effects/moves.ts` for the list and `catalog.ts` beside it for layers and rooms.
+Moves, layers and rooms are declared in code, in the effects part of the project's integration. The types are in [packages/project-api/effects.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/effects.ts):
 
-In a fresh clone the list has two strikes of the opponent, Tacet Construct. The clips of HIYUKI need her model, which is not in the repository.
+| Type | Declares |
+|---|---|
+| `Fx` | One row under **Moves**: its name, what the player does to get it, how long it takes, and whether it needs a target |
+| `MoveLayer` | One switch under **Layers**: the objects it hides, by name |
+| `ShaderTune` | The shader that the tab **Skill** can tune, and its fields |
+| `RoomInfo`, `CastRoom` | A test room: its card, and the code that opens it |
+
+`EffectsCapability`, in the same file, is what hands them to the Studio.
 
 ## When something is wrong
 

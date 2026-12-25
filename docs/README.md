@@ -25,17 +25,31 @@ Find pages by task. The [status](overview/current-state.md) records what is true
 
 ## Content production
 
-- [Animation](production/animation.md)
-- [Assets](production/assets.md)
-- [Audio](production/audio.md)
-- [HIYUKI: acting, voice and the sword sets](production/character/hiyuki.md)
-- [Characters](production/characters.md)
+- [Models, motion and sound: files and tools](production/assets.md)
 - [Effects](production/vfx.md)
-- [Sword, petal and moon effects: the room Huyết Hoa](production/huyet-hoa.md)
 
 ## Guides that live with the code
 
-Use these READMEs directly when you run a script or build a package. Edit them at the source of each pipeline.
+Use these READMEs directly when you run a script. Edit them at the source of each pipeline. A package keeps its own beside its code.
+
+- [AivisSpeech: voice takes](../pipelines/voice/aivis/README.md)
+
+<!-- studio-demo -->
+## Studio Demo
+
+The documents of this one project. They [leave the public source together with it](planning/demo-online.md); no page above or below depends on them. While it is here, everything about it is listed in this block and nowhere else: `docs.mjs` and `layout.mjs` skip the block in a checkout without `projects/studio-demo`.
+
+- [Characters, models and fight effects](production/characters.md)
+- [HIYUKI: acting, voice and the sword sets](production/character/hiyuki.md)
+- [Animation](production/animation.md)
+- [Audio](production/audio.md)
+- [Sword, petal and moon effects: the room Huyết Hoa](production/huyet-hoa.md)
+- [Landing page: concept and plan](planning/landing.md)
+- [Audio: open work](planning/audio.md)
+- [HIYUKI animation research and diagnostic tests](planning/animation-research.md)
+- [Upgrading the animation skill from Gait Motion](planning/gait-motion.md)
+- [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
+- [HIYUKI swordplay reference videos](research/hiyuki-references.md)
 
 | Group | Guide |
 |---|---|
@@ -43,7 +57,8 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 | Swordplay | [Combat](../projects/studio-demo/pipelines/hiyuki-combat/README.md) · [Iai](../projects/studio-demo/pipelines/hiyuki-iai/README.md) · [Twin swords](../projects/studio-demo/pipelines/hiyuki-twin/README.md) |
 | Moves | [Shadow Rend (Ảnh Liệt)](../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) · [Fire Wheel (Hỏa Luân)](../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) · [Falling Thunder (Lôi Giáng)](../projects/studio-demo/pipelines/hiyuki-loi-giang/README.md) · [Lightning Slash (Lôi Trảm)](../projects/studio-demo/pipelines/hiyuki-lightning/README.md) · [Water Slash (Thủy Trảm)](../projects/studio-demo/pipelines/hiyuki-water/README.md) |
 | Effects | [Eclipse](../projects/studio-demo/pipelines/eclipse-three/README.md) · [Twin Casts](../projects/studio-demo/pipelines/twin-casts/README.md) |
-| Audio | [Listening room](../projects/studio-demo/pipelines/audio/pilot/README.md) · [AivisSpeech](../pipelines/voice/aivis/README.md) · [VOICEVOX](../pipelines/voice/voicevox/README.md) · [Foley licenses](../LICENSES/foley.md) |
+| Audio | [Listening room](../projects/studio-demo/pipelines/audio/pilot/README.md) · [VOICEVOX](../pipelines/voice/voicevox/README.md) · [Foley licenses](../LICENSES/foley.md) · [Models made by the user](../LICENSES/user-models.md) |
+<!-- /studio-demo -->
 
 ## Development
 
@@ -67,18 +82,13 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 
 ## Topic plans
 
-- [Studio Demo · boundaries and open work](planning/studio-demo.md)
+- [Studio and package: who owns what, and what is open](planning/studio-demo.md)
 - [Studio Demo leaves the source and stays online: plan](planning/demo-online.md)
-- [Audio · open work](planning/audio.md)
-- [HIYUKI animation research and diagnostic tests](planning/animation-research.md)
-- [Upgrading the animation skill from Gait Motion](planning/gait-motion.md)
-- [Researching posts on X to upgrade the animation skill](planning/animation-research.md)
 - [Character workshop: turning Charakuru into a Studio feature](planning/charakuru.md)
 - [Character sources: Tripo, Meshy and the agent-built route](planning/character-sources.md)
 - [Testing speed: why the gate is slow and the plan](planning/testing.md)
 - [Studio deep dive and upgrade plan](planning/studio-upgrade.md)
 - [Studio interface redesign: light and dark](planning/studio-redesign.md)
-- [Landing page: concept and plan](planning/landing.md)
 - [Interface languages: English and Vietnamese](planning/languages.md)
 - [Four features next: film, motion check, compare, timeline](planning/studio-next.md)
 - [Motion library: poses, base motions, movesets](planning/motion-library.md)
@@ -87,7 +97,6 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Agent access: documents, API and MCP](planning/agent-access.md)
 - [A project goes online, through agents](planning/project-online.md)
 - [VFX library: new sources](planning/vfx-library.md)
-- [Studio Demo's files in `work/`: the cleanup and what is left](planning/work-cleanup.md)
 - [Deploying to the k3s cluster: plan](planning/deploy.md)
 - [Being found: search engines and AI answers](planning/seo.md)
 - [The public docs site at `/docs`: plan, in Vietnamese](DOCS_PLAN.md)
@@ -97,7 +106,6 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 ## Research
 
 - [Spine 4.1 · reference notes](research/spine.md)
-- [HIYUKI swordplay reference videos](research/hiyuki-references.md)
 - [Startup and workspace review](research/studio-audit.md)
 - [Feasibility of moving to WebGPU](research/webgpu.md)
 - [Studio feature deep dive: findings per feature](research/studio-features.md)

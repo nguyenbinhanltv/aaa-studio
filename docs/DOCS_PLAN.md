@@ -41,7 +41,7 @@ Quy ước: đường dẫn trong `khung mã` đã có trong repo lúc viết k�
 | `tools/test/layout.mjs` đòi mọi `.md` trong `apps/` phải có trong mục lục, và cấm tên có `new`, `old`, `copy`, `backup`, `v1` | Nội dung site dùng `.mdx`; slug tránh các từ đó |
 | Quy tắc: mỗi chủ đề một trang gốc | Site không được là bản sao thứ hai của [hướng dẫn Studio](studio/guide.md) |
 | [Kế hoạch SEO](planning/seo.md) ghi "Not planned: llms.txt" | Yêu cầu mới thay dòng đó; sửa trong PR của P0 |
-| ElevenLabs mới chỉ được **nghe thử**; điều khoản cấm phát hành mẫu rời ([kế hoạch âm thanh](planning/audio.md)) | Không có pipeline ElevenLabs để mô tả; trang này chỉ nói quy trình thủ công và quyền sử dụng |
+| ElevenLabs mới chỉ được **nghe thử**; điều khoản cấm phát hành mẫu rời (theo kế hoạch âm thanh của Studio Demo) | Không có pipeline ElevenLabs để mô tả; trang này chỉ nói quy trình thủ công và quyền sử dụng |
 
 ## 3. Kiến trúc
 
@@ -277,10 +277,10 @@ Repo **không có một manifest duy nhất** mà có chín hợp đồng, do c�
 | Hợp đồng | Ai ghi | Nơi kiểm | Có schema máy đọc? |
 |---|---|---|---|
 | `project.json` của gói | Người làm gói | `apps/api/registry.ts` (`parseManifest`) | Không, kiểm bằng code |
-| `sources.json`: tệp phát hành, URL ghim, quyền | Người làm gói | `tools/studio/project-catalog.mjs` | Không |
-| `assets.json`: id, loại, cỡ, SHA-256 | Script | `vite.config.ts`, `tools/studio/project-catalog.mjs` | Không |
+| `catalog/sources.json`: tệp phát hành, URL ghim, quyền | Người làm gói | `tools/studio/project-catalog.mjs` | Không |
+| `catalog/assets.json`: id, loại, cỡ, SHA-256 | Script | `vite.config.ts`, `tools/studio/project-catalog.mjs` | Không |
 | `budgets.json`: tam giác, xương, texture, byte | Người làm gói | `tools/studio/manifest.mjs` | Không |
-| `contents.json`: item, clip, đòn, hiệu ứng, âm | `tools/studio/contents.mjs` | `apps/api/registry.ts` | Một phần |
+| `catalog/contents.json`: item, clip, đòn, hiệu ứng, âm | `tools/studio/contents.mjs` | `apps/api/registry.ts` | Một phần |
 | workspace.json: tài liệu làm việc, định dạng 1 và phần mở rộng | Studio | `apps/api/editor.ts` | Có (zod) |
 | Gói phát hành `tt-bundle/1` | `apps/api/release.ts` | `apps/api/routes/store.ts` | Có (zod) |
 | Báo cáo `studio-manifest/1` và gói `vesper-studio-qa` | Công cụ | `tools/studio/manifest.mjs`, `apps/studio/qa.ts` | Không |
@@ -311,7 +311,7 @@ Trang *contracts/overview* phải cảnh báo một chỗ dễ nhầm: thư mụ
 | `legacy` | Không | Đúng/sai; toàn repo tối đa một gói |
 | `qa.golden` | Không | Danh sách id item |
 
-Trường lạ bị **từ chối**, và `asset-budgets` đòi có `sources.json` cùng `budgets.json`. Riêng `$schema` được nhận, để trình soạn thảo gợi ý và báo lỗi.
+Trường lạ bị **từ chối**, và `asset-budgets` đòi có `catalog/sources.json` cùng `catalog/budgets.json`. Riêng `$schema` được nhận, để trình soạn thảo gợi ý và báo lỗi.
 
 ### 6.3 Giữ đặc tả khớp với code
 
