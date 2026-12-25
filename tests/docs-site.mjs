@@ -224,11 +224,27 @@ if (does('page')) {
         assert.equal(seen.wide, width, `${path} is ${seen.wide} px wide in a window of ${width}`)
         if (!path.includes('404')) assert.deepEqual([path, width, seen.left, seen.right, seen.menu], [path, width, width >= 800, width >= 1152, width < 800])
       }
+      // With letters twice as large in the browser's own settings, still nothing is wider than the window.
+      await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } })
+      for (const width of [768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 })
+        const seen = await page.evaluate(() => [getComputedStyle(document.documentElement).fontSize, document.documentElement.scrollWidth])
+        assert.deepEqual([path, ...seen], [path, '32px', width])
+      }
       await shut(page)
     }))
-    // The menu of a phone.
+    // The menu of a phone: what a finger must hit is 40 px, and the keyboard gets out again.
     const phone = await open('/docs/vi/start/quickstart', { viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true })
+    await phone.locator('.sl-menu-button').focus()
+    await phone.keyboard.press('Enter')
+    await phone.locator('#starlight__sidebar a').first().waitFor({ state: 'visible' })
+    await phone.keyboard.press('Escape')
+    await phone.locator('#starlight__sidebar a').first().waitFor({ state: 'hidden' })
+    assert(await phone.evaluate(() => document.activeElement.closest('starlight-menu-button, .sl-menu-button')), 'the menu closes and the keyboard is lost')
     await phone.tap('.sl-menu-button')
+    const touched = await phone.evaluate(() => [...document.querySelectorAll('header a, header button, .page-title button, .page-title a, mobile-starlight-toc summary, #starlight__sidebar a, #starlight__sidebar summary, #starlight__sidebar select, #starlight__sidebar button')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [Math.round(e.getBoundingClientRect().height), e.innerText?.trim().slice(0, 30) || e.className]))
+    assert(touched.length > 20, `only ${touched.length} things to touch`)
+    assert.deepEqual(touched.filter(([h]) => h < 40), [], 'too small for a finger')
     await phone.locator('#starlight__sidebar a[href="/docs/vi/start/first-project"]').tap()
     await phone.waitForURL(at + '/docs/vi/start/first-project')
     await shut(phone)
@@ -250,6 +266,18 @@ if (does('page')) {
       assert.deepEqual(await now(), [colorScheme, null])
       await shut(page)
     }
+
+    // A picture of the Studio is in the page's language and theme, and only that one is loaded.
+    for (const [path, lang] of [['/docs/modules/animation', 'en'], ['/docs/vi/modules/animation', 'vi']])
+      for (const colorScheme of ['light', 'dark']) {
+        const page = await open(path, { colorScheme })
+        await page.waitForFunction(() => [...document.querySelectorAll('.shot img')].some((i) => i.naturalWidth))
+        const loaded = await page.evaluate(() => [...document.querySelectorAll('.shot img')].filter((i) => i.naturalWidth).map((i) => [i.checkVisibility(), Math.abs(i.naturalWidth / i.naturalHeight - i.width / i.height) < 0.02, new URL(i.src).pathname]))
+        assert.equal(loaded.length, 1)
+        assert.deepEqual(loaded[0].slice(0, 2), [true, true])
+        assert(loaded[0][2].includes(`-${lang}-${colorScheme}-`), loaded[0][2])
+        await shut(page)
+      }
 
     // Only greys, and no serious fault of axe, in both themes.
     const faults = []
