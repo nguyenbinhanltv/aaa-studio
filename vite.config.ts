@@ -5,6 +5,7 @@ import { agentPages, frontPage, robots, sitemap, siteOf } from './tools/front-pa
 import { projectEditor } from './tools/vite-project'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import type { ServerResponse } from 'node:http'
 import { basename, dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
@@ -38,10 +39,14 @@ const frontOnly = process.env.VITE_FRONT_ONLY === '1' && !!front
 const site = frontOnly ? siteOf(process.env.AAA_SITE) : undefined
 const isFront = (file: string) => !!front && file.replaceAll('\\', '/').endsWith(front)
 
+const DOCS_SITE = 'https://studio3d.alandev.io.vn'
+
 function studioRoute(): Plugin {
   let outDir = ''
   // In a build the root's index.html is the front page, so the project list is read from /studio.
-  const rewrite = (pages: Omit<Pages, 'installed'>) => (req: { url?: string }, _res: unknown, next: () => void) => {
+  // The docs are a site of their own (apps/docs): a server here has none, so their address leads to the published ones.
+  const rewrite = (pages: Omit<Pages, 'installed'>) => (req: { url?: string }, res: ServerResponse, next: () => void) => {
+    if (/^\/docs(?:[/?]|$)/.test(req.url ?? '')) return void res.writeHead(302, { location: DOCS_SITE + req.url }).end()
     req.url = pageFor(req.url ?? '/', { installed, ...pages }) ?? req.url
     next()
   }
