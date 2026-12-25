@@ -17,7 +17,10 @@
 //          window stops nothing
 //   long   the 18 s of a move, upright, for a phone: every frame, drawn upright from the first one on, at most one picture
 //          and a few in the encoder at a time, and the page gives the film back when the window closes
-//   node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|long]
+//   round  once round the character on black: as long as was asked, its end goes on into its first picture, seen from behind
+//          half way, and nothing of the stage or of a move's own floor and sky behind it; several clips on green, a group by
+//          one box: each clip whole, one after another, the bar back on the clip it was on; without a clip Record is off
+//   node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long]
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -27,7 +30,7 @@ import { join } from 'node:path'
 import { temporary } from './lib/tmp.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|long]', true)
+const outDir = buildDir('node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const say = (...a) => console.log('[studio-video]', ...a)
@@ -95,13 +98,19 @@ async function same(page, before, when) {
   assert.deepEqual(await state(page), before, when)
 }
 /** Open the window, choose, and press Record. */
-async function start(page, { range, size, quality }) {
+async function start(page, { range, clips, camera, ground, size, quality }) {
   await page.locator('#studio [data-ui="camera"] [data-cmd="video.open"]').click()
   await box(page).waitFor()
   if (range) {
     await box(page).getByLabel('Range').selectOption('part')
     for (const [i, name] of ['From frame', 'To frame'].entries()) { await box(page).getByLabel(name).fill(String(range[i])); await box(page).getByLabel(name).press('Enter') }
   }
+  if (clips) {
+    await box(page).getByLabel('Range').selectOption('several')
+    for (const name of clips) await box(page).locator('[data-hook="film-clips"] label').filter({ hasText: name }).first().click()
+  }
+  if (camera !== undefined) await box(page).getByLabel('Camera', { exact: true }).selectOption(camera)
+  if (ground) await box(page).getByLabel('Background', { exact: true }).selectOption(ground)
   if (size) await box(page).getByLabel('Size').selectOption(size)
   if (quality) await box(page).getByLabel('Quality').selectOption(quality)
   // The stage tells the size from a few pieces of the clip, and goes back each time.
@@ -190,12 +199,12 @@ const compare = (page, file, v, pairs) => page.evaluate(async ({ file, frames, a
   await d.flush()
   const far = (a, b) => { let sum = 0; for (let i = 0; i < a.length; i += 4) sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return +(sum / (a.length * 0.75)).toFixed(3) }
   const other = (a, b) => { let sum = 0; for (let i = 0; i < a.length; i += 4) sum += Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 60; return sum }
-  const found = [], apart = []
+  const found = [], apart = [], corners = [...out].map(([k, a]) => [k, ...[0, width - 1, (height - 1) * width, height * width - 1].flatMap((i) => [...a.slice(i * 4, i * 4 + 3)])])
   for (const { at, png, to } of pairs) {
     const b = png ? pixels(await createImageBitmap(new Blob([bytes(png)]))) : out.get(to)
     found.push(far(out.get(at), b)), apart.push(other(out.get(at), b))
   }
-  return { decoded: n, found, apart }
+  return { decoded: n, found, apart, corners }
 }, { file: file.toString('base64'), frames: v.frames, avcC: v.avcC.toString('base64'), width: v.width, height: v.height, pairs })
 
 /** The first, the middle and the last frame of a film from step `from` of a clip are the pictures that fixed steps from the
@@ -418,6 +427,44 @@ try {
     assert.equal(errors.filter((e) => !/could not be made/.test(e)).length, 0, errors.join('\n'))
     await close()
     say('stop: Stop, Esc and a failure leave the stage as it was')
+  }
+
+  if (wants('round')) {
+    const { page, errors, close } = await open('ws=animation&item=hiyuki')
+    // A move with a floor and a sky of its own; a turn takes it again and again.
+    await pick(page, 'HYK_A1', 0.2)
+    const before = await state(page), n = 4 * 60
+    const { bytes, said } = await film(page, { range: [0, 1], camera: '4', ground: 'black', size: '1280x720', quality: 'phone' })
+    assert.equal(said.seconds, 4)
+    const v = sound(bytes, n, [1280, 720])
+    const { found: [step, seam, half], corners } = await compare(page, bytes, v, [{ at: 0, to: 1 }, { at: n - 1, to: 0 }, { at: 0, to: n / 2 }])
+    say(`round: a step ${step}, from the last frame to the first ${seam}, half way ${half}`)
+    assert(seam < step * 2 + 0.3 && half > step * 3, `the turn is not closed, or none: ${[step, seam, half]}`)
+    assert(corners.every((c) => c.slice(1).every((x) => x < 6)), 'something behind her on black: ' + JSON.stringify(corners))
+    await same(page, before, 'after a turn')
+    await page.keyboard.press('Escape')
+    // Two groups by one box each, on green, from a clip of none of them.
+    const list = await page.evaluate(() => window.__studio.tl.list().map(({ name, dur, fps = 30, group }) => ({ name, dur, fps, group })))
+    const group = list.find((c) => c.name === 'HYK_A1').group, own = list.filter((c) => c.group === group), greet = list.find((c) => c.name === 'greet')
+    await pick(page, 'greet', 1)
+    const held = await state(page), length = (c) => Math.round((Math.round(c.dur * c.fps) * 60) / c.fps) + 1
+    const clips = await film(page, { clips: [group], camera: '', ground: 'green', size: '1280x720', quality: 'phone' })
+    const w = sound(clips.bytes, [greet, ...own].reduce((sum, c) => sum + length(c), 0), [1280, 720])
+    const { corners: green } = await compare(page, clips.bytes, w, [{ at: 10, to: length(greet) + 20 }])
+    assert(green.every((c) => [1, 4, 7, 10].every((i) => c[i + 1] > c[i] * 2 + 20 && c[i + 1] > c[i + 2] * 1.5)), 'not green behind her: ' + JSON.stringify(green))
+    await same(page, held, 'after a film of several clips')
+    const down = page.waitForEvent('download')
+    await button(page, 'Save').click()
+    assert.equal((await down).suggestedFilename(), 'hiyuki-clips.mp4')
+    await page.keyboard.press('Escape')
+    // Nothing chosen: no film, and the window says what is missing.
+    await page.locator('#studio [data-ui="camera"] [data-cmd="video.open"]').click()
+    await box(page).getByLabel('Range').selectOption('several')
+    await box(page).locator('[data-hook="film-clips"] [aria-checked="true"]').click()
+    await box(page).locator('[data-hook="film-estimate"]').filter({ hasText: 'Choose at least one clip' }).waitFor()
+    assert(await button(page, 'Record').isDisabled(), 'Record without a clip')
+    assert.deepEqual(errors, [])
+    await close()
   }
 
   if (wants('long')) {

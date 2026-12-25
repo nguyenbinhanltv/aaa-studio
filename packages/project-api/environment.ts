@@ -35,6 +35,13 @@ export function darkSurroundings<O extends T.Object3D>(sky: O): O {
   covers.add(sky)
   return sky
 }
+/** What stands round the character and under it in this scene: the arenas, those skies, and each floor that says so
+ *  (userData.floor), of a stand or of a move. A film on a plain ground leaves them out. */
+export function groundsIn(scene: T.Object3D): T.Object3D[] {
+  const all: T.Object3D[] = [...covers]
+  scene.traverse((o) => void ((o.userData.floor || o.name.startsWith('arena:')) && all.push(o)))
+  return all
+}
 /** Whether one of them shows in this scene now. */
 export function surroundedByDark(scene: T.Object3D): boolean {
   for (const c of covers) {

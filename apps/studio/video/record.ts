@@ -1,9 +1,11 @@
-// A clip as an MP4 (docs/planning/studio-next.md, VD1). The stage plays it in fixed steps of a sixtieth of a second, one
+// Clips as an MP4 (docs/planning/studio-next.md, VD1 and VD2). The stage plays them in fixed steps of a sixtieth of a second, one
 // drawn frame each (replay.ts film()), and every frame goes to the encoder before the next step: none is lost however slow
 // the computer is, and what moves by the frame (hair, cloth, sparks) moves as it does when the clip plays. The film shows
-// the stage alone, at the clip's real speed, in the view the user has now. Whatever ends it, the stage is as it was.
-import type * as T from "three";
+// the stage alone, at the clips' real speed, in the view the user has now or once round from there, on the ground of the stage
+// or on none. Whatever ends it, the stage is as it was.
+import * as T from "three";
 import type { ShellHost } from "../project/host";
+import { groundsIn } from "../../../packages/project-api/environment";
 import { isStudio } from "../characters/model";
 import { SaidError, t } from "../lang";
 import type { Moves } from "../mount/moves";
@@ -22,6 +24,9 @@ export const SIZES = {
 } as const;
 export type SizeId = keyof typeof SIZES;
 export type Quality = "full" | "phone";
+/** What stands behind the character: the stage as it is, or one colour, green for who cuts the figure out. */
+export type Ground = "stage" | "black" | "green";
+const PLAIN: Record<Exclude<Ground, "stage">, [r: number, g: number, b: number]> = { black: [0, 0, 0], green: [0, 0.69, 0.25] };
 
 /** Bits a second the encoder may spend; where little changes it leaves a part. Upright less than its size says: the stage is
  *  wide, so most of the picture is floor. Below half of it a glow on dark ground comes in blocks. */
@@ -29,18 +34,26 @@ const RATES: Record<SizeId, number> = { "1920x1080": 16e6, "1280x720": 8e6, "108
 /** A film for a phone has that half, and stays under this (bytes) however long it is. */
 const PHONE = 28e6;
 
-export interface Film {
-  /** The first and the last frame of the clip, in its own rate. */
+/** A clip from its frame `from` to `to`, both in it, in its own rate. */
+export interface Take {
+  clip: Clip;
   from: number;
   to: number;
+}
+export interface Film {
+  /** One after another; in a turn, again and again until it is round. */
+  takes: Take[];
   size: SizeId;
   quality: Quality;
+  ground: Ground;
+  /** The camera goes once round the character in so many seconds: the film's length. */
+  turn?: number;
 }
 export interface FilmHost {
   host: Pick<ShellHost, "scene" | "canvas">;
   replay: Pick<Replay, "film">;
   cam: Pick<Camera, "state" | "restore" | "cut">;
-  tl: Pick<Timeline, "current" | "at">;
+  tl: Pick<Timeline, "current" | "at" | "pick" | "stop" | "stopped">;
   /** What plays under the bar (mount/playback.ts): the film moves it and the bar's own settings stay as they are. */
   playback: Pick<ReturnType<typeof subjects>, "play" | "seek" | "rate">;
   /** The effects placed on the character stand there. */
@@ -53,36 +66,52 @@ export interface FilmHost {
 
 /** The last frame a clip has. */
 export const lastFrame = (c: Clip) => Math.round(c.dur * fpsOf(c));
-/** The film's frames, from the clip's frame `from` to `to`, both in it. */
-export const framesOf = (c: Clip, from: number, to: number) => Math.round(((to - from) * RATE) / fpsOf(c)) + 1;
+const lengthOf = ({ clip, from, to }: Take) => Math.round(((to - from) * RATE) / fpsOf(clip)) + 1;
+/** The film's frames. */
+export const framesOf = ({ takes, turn }: Pick<Film, "takes" | "turn">) => (turn ? turn * RATE : takes.reduce((n, take) => n + lengthOf(take), 0));
 /** The bits a second of this film. */
-const bitrate = (c: Clip, { from, to, size, quality }: Film) => (quality === "full" ? RATES[size] : Math.min(RATES[size] / 2, (PHONE * 8 * RATE) / framesOf(c, from, to)));
+const bitrate = (film: Film) => (film.quality === "full" ? RATES[film.size] : Math.min(RATES[film.size] / 2, (PHONE * 8 * RATE) / framesOf(film)));
+/** What the film shows in its frame `k`: the clip, the second in it, and whether the clip begins there. */
+function shownIn({ takes }: Film) {
+  const lengths = takes.map(lengthOf),
+    all = lengths.reduce((a, b) => a + b);
+  return (k: number) => {
+    let own = k % all,
+      i = 0;
+    while (own >= lengths[i]) own -= lengths[i++];
+    const { clip, from } = takes[i];
+    // Never the very end, where a clip starts again.
+    return { clip, t: Math.min(from / fpsOf(clip) + own / RATE, clip.dur - 1e-3), begins: own === 0 };
+  };
+}
 
-/** The clip runs up to half a second before its first frame in the film, so that hair and cloth hang as they do there. */
+/** The first clip runs up to half a second before its first frame in the film, so that hair and cloth hang as they do there. */
 const RUN_UP = RATE / 2;
 /** Frames the encoder may have waiting: more would only hold memory. */
 const WAITING = 6;
 
 /** Take frames of the film, from its frame `first` to `last` in each piece, one after another, at `rate` bits a second; null
  *  when it was stopped. The stage is as it was once this is done, whatever ended it. */
-async function shoot(o: FilmHost, clip: Clip, film: Film, rate: number, pieces: [first: number, last: number][], { signal, step: taken }: Task, runUp: number): Promise<Coded | null> {
+async function shoot(o: FilmHost, film: Film, rate: number, pieces: [first: number, last: number][], { signal, step: taken }: Task, runUp: number): Promise<Coded | null> {
   const { host, replay, cam, tl, playback, moves } = o,
-    size = SIZES[film.size];
+    size = SIZES[film.size],
+    shown = shownIn(film),
+    frames = framesOf(film);
   await o.settled();
   if (signal.aborted) return null;
   const coded: Coded = { frames: [], description: new Uint8Array(), colour: {} };
   let fault: unknown,
     wake = () => {},
     given = 0,
-    shown = -1;
+    newest = -1;
   const encoder = new VideoEncoder({
     output(chunk, about) {
       const bytes = new Uint8Array(chunk.byteLength);
       chunk.copyTo(bytes);
       coded.frames.push({ bytes, key: chunk.type === "key" });
       // Frames shown in another order than they are read in would each need their time in the file, which has none.
-      if (chunk.timestamp <= shown) fault = new Error("the encoder reorders frames");
-      shown = chunk.timestamp;
+      if (chunk.timestamp <= newest) fault = new Error("the encoder reorders frames");
+      newest = chunk.timestamp;
       const config = about?.decoderConfig;
       if (config?.description) coded.description = new Uint8Array(config.description as ArrayBuffer);
       if (config?.colorSpace) coded.colour = config.colorSpace;
@@ -101,25 +130,43 @@ async function shoot(o: FilmHost, clip: Clip, film: Film, rate: number, pieces: 
     if (fault) throw fault;
     taken();
   }
-  const before = { t: tl.at().t ?? 0, rate: playback.rate(), view: cam.state(), looped: moves.looped };
-  const show = hideLines(host.scene);
+  const before = { clip: tl.current!.name, stopped: tl.stopped, t: tl.at().t ?? 0, rate: playback.rate(), view: cam.state(), looped: moves.looped };
+  let on = before.clip;
+  /** A clip begins at this second of it, or begins again. */
+  async function begin(clip: Clip, second: number) {
+    if (on !== clip.name) {
+      if (!tl.pick(clip.name)) throw new SaidError(t("{name} is not on the list any more, so the film was not made.", { name: clip.name }));
+      on = clip.name;
+      await o.settled();
+      cam.cut();
+    }
+    playback.play(clip.name);
+    playback.rate(1);
+    playback.seek(second);
+  }
+  const undress = dress(host.scene, film.ground);
   o.hush(true);
   try {
     encoder.configure(encoding(size.width, size.height, Math.round(rate)));
     await replay.film(size, async (step) => {
-      const start = film.from / fpsOf(clip),
-        // Never the very end, where a clip starts again.
-        at = (k: number) => Math.min(start + k / RATE, clip.dur - 1e-3);
       for (const [first, last] of pieces) {
-        const from = first - Math.min(runUp, Math.floor((start + first / RATE) * RATE + 1e-6));
-        playback.play(clip.name);
-        playback.rate(1);
-        playback.seek(at(from));
+        const start = shown(first),
+          from = first - Math.min(runUp, Math.floor(start.t * RATE + 1e-6));
+        let was = start.t - (first - from) / RATE;
+        await begin(start.clip, was);
         // The framing of the film's shape, at once.
         cam.cut();
         for (let k = from; k <= last && !signal.aborted; k++) {
-          await step(k === from ? 0 : at(k) - at(k - 1));
-          if (tl.current?.name !== clip.name) throw new SaidError(t("Another clip came on the stage, so the film was not made."));
+          const now = k < first ? { clip: start.clip, t: start.t - (first - k) / RATE, begins: false } : shown(k),
+            again = k > first && now.begins;
+          if (again) await begin(now.clip, now.t);
+          if (film.turn) {
+            cam.restore({ ...before.view, yaw: before.view.yaw + (2 * Math.PI * k) / frames });
+            cam.cut();
+          }
+          await step(again ? 0 : now.t - was);
+          was = now.t;
+          if (tl.current?.name !== now.clip.name) throw new SaidError(t("Another clip came on the stage, so the film was not made."));
           // A frame a second that can be read alone: a player goes to it at once.
           if (k >= first) await encode(k === first || k % RATE === 0);
         }
@@ -131,8 +178,13 @@ async function shoot(o: FilmHost, clip: Clip, film: Film, rate: number, pieces: 
     return signal.aborted ? null : coded;
   } finally {
     if (encoder.state !== "closed") encoder.close();
-    show();
-    if (tl.current?.name === clip.name) {
+    undress();
+    // Not when somebody else changed the clip meanwhile: the stage is theirs.
+    if (tl.current?.name === on) {
+      if (on !== before.clip) {
+        tl.pick(before.clip);
+        if (before.stopped) tl.stop(true);
+      }
       playback.seek(before.t);
       playback.rate(before.rate);
       if (before.looped) moves.loop(before.looped);
@@ -144,9 +196,9 @@ async function shoot(o: FilmHost, clip: Clip, film: Film, rate: number, pieces: 
 }
 
 /** The film, or null when the task was stopped. */
-export async function record(o: FilmHost, clip: Clip, film: Film, task: Task): Promise<Blob | null> {
+export async function record(o: FilmHost, film: Film, task: Task): Promise<Blob | null> {
   const { width, height } = SIZES[film.size],
-    coded = await shoot(o, clip, film, bitrate(clip, film), [[0, framesOf(clip, film.from, film.to) - 1]], task, RUN_UP);
+    coded = await shoot(o, film, bitrate(film), [[0, framesOf(film) - 1]], task, RUN_UP);
   return coded && new Blob(mp4(coded, width, height), { type: "video/mp4" });
 }
 
@@ -159,12 +211,12 @@ const ROOM = 1.25;
 /** How large the film will be (bytes), told from short pieces spread over it, a second of the stage in all: somebody who
  *  stands and listens takes half of what a move does whose effects fill the picture, and a plain model a tenth; and a clip
  *  that holds still for a while takes next to nothing there. Null when it was stopped. */
-export async function measure(o: FilmHost, clip: Clip, film: Film, task: Task): Promise<number | null> {
-  const n = framesOf(clip, film.from, film.to),
-    rate = bitrate(clip, film),
+export async function measure(o: FilmHost, film: Film, task: Task): Promise<number | null> {
+  const n = framesOf(film),
+    rate = bitrate(film),
     short = n <= TOLD_FROM,
     firsts = short ? [0] : Array.from({ length: PIECES }, (_, i) => Math.round(((n - PIECE) * (i + 0.5)) / PIECES));
-  const coded = await shoot(o, clip, film, short ? rate : rate * ROOM, firsts.map((k) => [k, short ? n - 1 : k + PIECE - 1]), task, 0);
+  const coded = await shoot(o, film, short ? rate : rate * ROOM, firsts.map((k) => [k, short ? n - 1 : k + PIECE - 1]), task, 0);
   if (!coded) return null;
   const sizes = coded.frames.map((f) => f.bytes.length),
     sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
@@ -178,19 +230,26 @@ export async function measure(o: FilmHost, clip: Clip, film: Film, task: Task): 
 }
 
 /** Leave the Studio's own lines out of every frame drawn from now on (skeleton, sockets, gaze, bone paths, foot marks, joint
- *  points), until what this gives back is called. A look of the model itself, Wireframe or Weights, is the view the user has. */
-function hideLines(scene: T.Scene) {
-  const lines: T.Object3D[] = [];
-  scene.traverse((o) => void (isStudio(o) && !(o as T.Mesh).isMesh && lines.push(o)));
-  let hidden: T.Object3D[] = [];
+ *  points), and on a plain ground the stage and what a move puts round the character, until what this gives back is called. A
+ *  look of the model itself, Wireframe or Weights, is the view the user has. */
+function dress(scene: T.Scene, ground: Ground) {
+  const colour = ground === "stage" ? null : new T.Color().setRGB(...PLAIN[ground], T.SRGBColorSpace);
+  let hidden: T.Object3D[] = [],
+    behind = scene.background;
   const hooks = renderHooks(scene);
   const off = [
     hooks.before("film.hide", () => {
-      hidden = lines.filter((o) => o.visible);
+      // Looked for in each frame: another clip brings its own.
+      const out = colour ? groundsIn(scene) : [];
+      scene.traverse((o) => void (isStudio(o) && !(o as T.Mesh).isMesh && out.push(o)));
+      hidden = out.filter((o) => o.visible);
       for (const o of hidden) o.visible = false;
+      behind = scene.background;
+      if (colour) scene.background = colour;
     }),
     hooks.after("film.show", () => {
       for (const o of hidden) o.visible = true;
+      scene.background = behind;
     }),
   ];
   return () => off.forEach((f) => f());
