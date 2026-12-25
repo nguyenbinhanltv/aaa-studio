@@ -198,14 +198,14 @@ run node tests/studio-history.mjs # U4.4: undo and redo by scope
 run node tests/vfx-follow.mjs # V7: effects that follow a move, on a rig whose blade and feet move by formula (Node)
 q node tests/studio-vfx-hosts.mjs "$DIST" # U4.3: the VFX player's two hosts, in the code and on the page
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
-q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
+q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project, old data adopted once by the package that claims it
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/studio-agent.mjs "$DIST" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
 q node tests/studio-ask.mjs "$DIST" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$DIST" # MC1, MC2: the motion check: HIYUKI's places as a second calculation had them, the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, the agents' tool
 q node tests/clip-versions.mjs "$DIST" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$DIST" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
-q node tests/project-lifecycle.mjs "$DIST" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
+q node tests/project-lifecycle.mjs "$HARBOUR" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
 run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library
 run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 100 reference effects, byte for byte, none in the build
 run node tests/avatar-fbx.mjs # an FBX keeps its size: the unit the assemble step writes, no pictures in Node, 64-bit records
@@ -217,9 +217,10 @@ run node tests/avatar-store.mjs # Xưởng nhân vật A2: per-project store, le
 run node tests/avatar-versions.mjs # Xưởng nhân vật A8: finished VRM versions on the local API and in SQLite, going back to an earlier one
 run node tests/avatar-requests.mjs # Xưởng nhân vật A7: every state of an agent request on the real routes, a simulated agent (agent-session.mjs), time limit, errors
 run node tests/avatar-sources.mjs # the three mesh sources: Tripo, the agent's scripts, the user's own FBX files
-run node tools/studio/manifest-test.mjs
-run node tools/studio/manifest.mjs --quiet
-q node tools/studio/contents.mjs "$DIST" # projects/*/catalog/contents.json, the list the API gives of a project, is what the Studio shows
+run $IN_HARBOUR node tools/studio/manifest-test.mjs # the tool that measures models, on files of its own and on harbour's
+run node tools/studio/manifest.mjs --quiet # the installed project's models inside their budgets
+q $IN_HARBOUR node tools/studio/contents.mjs "$HARBOUR" # projects/*/catalog/contents.json, the list the API gives of a project, is what the Studio shows
+q node tools/studio/contents.mjs "$DIST" # the same for the installed project's
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs
 q node tests/landing.mjs "$DIST" # The front page at `/`: works.json, first screen, widths, bytes, one loop at a time, themes and axe, flashes, links that hold their frame
