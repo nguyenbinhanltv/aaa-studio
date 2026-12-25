@@ -25,14 +25,19 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             apps/package-lock.json
+            apps/docs/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps/docs ci --ignore-scripts --no-audit --no-fund
       - run: npx tsc --noEmit
       - run: npx tsc -p apps/host
       - run: npm --prefix apps run check
       - run: node tools/test/project-boundary.mjs
       - run: node tools/test/deadcode.mjs
       - run: node tools/test/words.mjs
+      - run: npm --prefix apps/docs run check
+      - run: node tests/docs-site.mjs links
+      - run: node tests/docs-contracts.mjs
       - run: node tests/hosted.mjs serve
       - run: kubectl kustomize k8s > /dev/null
       # With accounts and the nightly copy turned on, as on the day of the switch (docs/operations/hosted.md).
@@ -64,8 +69,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             apps/package-lock.json
+            apps/docs/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps/docs ci --ignore-scripts --no-audit --no-fund
       - run: node tests/server-store.mjs
       - run: node tests/hosted-store.mjs
       - run: node tests/hosted-accounts.mjs

@@ -1,0 +1,76 @@
+---
+title: The working document
+description: What a save in the Studio keeps, how each tool adds its own part to it, and how to read or change it from a program.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+**Save the project** writes one document: the note, the names, the presets, the sound levels, the models in use and the view. In the store it is the file `workspace.json` of the asset `studio-editor`. Every save is a new version, and the older ones stay.
+
+- **Written by** the store, `apps/api/editor.ts`, when the Studio or a program saves. Never edit it by hand
+- **Read by** the Studio when it opens the project, and by the API
+- **Schema** [workspace.schema.json](/docs/schemas/workspace.schema.json)
+
+A program reads and saves it through [the API](/docs/reference/http-api/document). To change one thing, such as a sound level or a placed effect, use [a change](/docs/reference/http-api/changes) instead: you then do not send the whole document.
+
+## The smallest one
+
+A document that holds nothing yet:
+
+```json
+{
+  "note": "",
+  "removed": [],
+  "labels": {},
+  "cues": {},
+  "presets": "",
+  "shaders": "",
+  "prism": "",
+  "view": "",
+  "models": []
+}
+```
+
+## Fields
+
+<Fields of="workspace" />
+
+## Parts
+
+What a tool saves is a part: `{ "version": …, "data": … }` under an id of its own. The store checks the id, the version and the size, and never reads the data. It keeps a part whose tool is not there, so nothing is lost when a project moves between two copies of the Studio.
+
+| Part | Holds | In the file |
+|---|---|---|
+| `cue-levels` | The level of each sound | `cues` |
+| `vfx.presets` | The presets of **Skill VFX** | `presets` |
+| `shader.presets` | The presets of the tab **Shader** | `shaders` |
+| `prism.presets` | The pictures of the Prism room | `prism` |
+| `vfx.effects` | What was changed in effects of the **VFX library** | `extensions` |
+| `vfx.placed` | The effects placed on items | `extensions` |
+
+The first four are older than parts and keep their fields. The API sends them both ways: as a field and under `extensions`. When you save, change one of the two.
+
+## What the schema cannot check
+
+- A save names the version it started from. If someone saved in between, it is refused.
+- Each entry of `models` is a model the store holds, in that version.
+- A part may have 500,000 characters. For data that is not text, the length of its JSON counts; the schema checks text only.
+- Only the tool knows whether its `data` is right. When a tool finds its own data wrong, the Studio keeps what was saved before and names the part in a message.
+
+## Errors
+
+| Code | Status | Meaning | Do |
+|---|---|---|---|
+| `BAD_INPUT` | 422 | A field breaks a rule. `fieldErrors` names it | Compare with the table |
+| `STALE_BASE` | 412 | Someone saved after you read | Read again, make your change on top, save again |
+| `UNKNOWN_MODEL` | 422 | `models` names a model or version the store does not have | Use the ids and versions of the document you read |
+| `BAD_EXTENSION` | 422 | A part has a wrong id, version or shape | Small words joined by dots; `version` from 1; `data` |
+| `EXTENSION_LIMIT` | 413 | More than 64 parts, or one is too large | Save less in it |
+| `EXTENSION_CONFLICT` | 422 | A part came as a field and under `extensions`, with two different changes | Send it under `extensions` only |
+| `DISK_FULL` | 507 | Less than 128 MB is free | Free some space. Nothing was written |
+
+A refused save changes nothing.
+
+## Its version
+
+This is format 1. It gets no new fields. A new tool registers a part in `apps/studio/project/extensions.ts`, with an id that is never renamed and a `version` from 1. When the form of its data changes, the tool raises its own number and brings older data up to date in `upgrade()`. The Studio does not overwrite a part that a newer version of a tool has saved.

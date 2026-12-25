@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Budgets (catalog/budgets.json)",
+  "description": "How heavy the models of a package, and the pages that load them, may be.",
+  "type": "object",
+  "required": ["assets"],
+  "properties": {
+    "default": { "$ref": "#/$defs/budget", "description": "The budget of every model that `assets` does not name. Left out or `null`, such a model has none." },
+    "assets": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/budget" },
+      "description": "A budget for one model, by its path from the root of the repository. It has the fields of `default` and takes its place whole: nothing is added from `default`. `{}` is fine."
+    },
+    "load": {
+      "type": "object",
+      "required": ["pages"],
+      "description": "What each page of `pages` in `sources.json` may load until it is ready. `tools/studio/load-budget.mjs --write` writes this block; do not type the numbers.",
+      "properties": {
+        "_about": { "type": "string", "description": "A note, kept when the block is written again." },
+        "rev": { "type": "integer", "minimum": 0, "description": "How often the block was written." },
+        "measured": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The day of the last measurement." },
+        "headroom": { "type": "number", "minimum": 0, "default": 0.1, "description": "How much more than measured a page may load: 0.1 is a tenth. You may change it; it counts from the next `--write`." },
+        "pages": {
+          "type": "object",
+          "description": "One entry for each page, by its address: `/`.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["maxBytes", "files"],
+            "properties": {
+              "bytes": { "type": "integer", "minimum": 0, "description": "What was measured, all that crossed the line." },
+              "maxBytes": { "type": "integer", "minimum": 0, "description": "The limit: `bytes` and the headroom." },
+              "byType": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "The bytes by kind of file, to read." },
+              "forbid": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Files the page must never load. You write this list; `--write` keeps it." },
+              "files": { "type": "array", "items": { "type": "string" }, "description": "Every file the page loads. One that is not in the list fails the check." }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "budget": {
+      "type": ["object", "null"],
+      "properties": {
+        "kind": { "type": "string", "default": "model", "description": "What the model is, in one word, for the reader of the report: `character`, `boss`, `vfx`." },
+        "required": { "type": "boolean", "default": false, "description": "`true`: the check fails when the file is not on the disk. Otherwise a missing file is only reported." },
+        "maxBytes": { "type": "integer", "minimum": 0, "description": "The largest size of the file." },
+        "maxTriangles": { "type": "integer", "minimum": 0, "description": "The most triangles." },
+        "maxJoints": { "type": "integer", "minimum": 0, "description": "The most joints in its largest skeleton." },
+        "maxTexture": { "type": "integer", "minimum": 0, "description": "The longest side of a texture, in pixels." },
+        "joints": { "type": "integer", "minimum": 0, "description": "Exactly this many joints, for a rig that code depends on." },
+        "minClips": { "type": "integer", "minimum": 0, "description": "The fewest clips." },
+        "clips": { "type": "array", "items": { "type": "string" }, "description": "Names of clips that must be there." },
+        "extensions": { "type": "array", "items": { "type": "string" }, "description": "The glTF extensions the model may use. Left out, any; `[]`, none." }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{/* The Studio's own setting (apps/studio/ui/theme.ts), so that one choice holds for both. First in the page: no flash. */}
+<script is:inline>
+  ;(function (d, s) {
+    try {
+      s = localStorage.getItem('aaa_studio_theme_v1')
+    } catch (e) {}
+    if (s !== 'light' && s !== 'dark') s = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+    d.dataset.theme = s
+    d.style.colorScheme = s
+  })(document.documentElement)
+</script>

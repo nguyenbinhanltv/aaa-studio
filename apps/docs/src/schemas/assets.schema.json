@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Asset catalog (catalog/assets.json)",
+  "description": "Every file a package ships, with its size and SHA-256. Written by tools/studio/project-catalog.mjs.",
+  "type": "object",
+  "required": ["project", "scope", "assets"],
+  "properties": {
+    "project": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "description": "The id of the package the file belongs to: the name of its folder." },
+    "scope": { "const": "private", "description": "What the list may be used for: this repository and its builds. There is no other value." },
+    "assets": {
+      "type": "array",
+      "description": "One entry for each file in `public` of `sources.json`, and one for each model, sound, picture, video and motion file under the package's `content/`.",
+      "items": {
+        "type": "object",
+        "required": ["id", "category", "source", "bytes", "sha256"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$", "description": "Made from the path: small letters and digits, everything else as `-`. No two entries have the same." },
+          "category": { "enum": ["models", "animations", "environments", "vfx", "audio"], "description": "Decided by the path: a folder `vfx` or `env` first, then the kind of file." },
+          "source": { "type": "string", "pattern": "^(public/assets/|projects/[a-z0-9][a-z0-9_-]{0,63}/content/).", "description": "The file, from the root of the repository." },
+          "bytes": { "type": "integer", "minimum": 0, "description": "Its size." },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "The SHA-256 of its content. A build stops when the file has another." }
+        }
+      }
+    }
+  }
+}

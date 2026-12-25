@@ -1,0 +1,98 @@
+---
+title: catalog/contents.json
+description: The list of the items, clips, moves, arenas, sounds and effects of a package by id, so that a program can look them up without a browser.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+Characters, clips and effects are code and model files. Only an open Studio knows all of them. `projects/<id>/catalog/contents.json` is what that Studio lists, written down once, so an agent or a script can ask "which clips does this character have?" without opening a page.
+
+- **Written by** `tools/studio/contents.mjs --write`, from an open page. Never edit it by hand
+- **Read by** the API, `GET /studio-api/v1/projects/<id>/contents`, the agents' tools `find`, `list_contents` and `describe_item`, and `tools/studio-note.mjs`
+- **Schema** [contents.schema.json](/docs/schemas/contents.schema.json)
+
+A package without this file works. The API then answers with empty lists, and an agent finds only the saved models and the characters of the workshop.
+
+## A small one
+
+Every list may be left out or empty. One item with one clip:
+
+```json
+{
+  "items": [
+    {
+      "id": "keeper",
+      "name": "Harbour keeper",
+      "nameVi": "Người gác cảng",
+      "kind": "character",
+      "tall": 1.7,
+      "clips": [
+        { "name": "walk", "group": "Moving", "groupVi": "Di chuyển", "fps": 30, "frames": 36, "seconds": 1.2, "hits": [] }
+      ],
+      "moves": []
+    }
+  ],
+  "arenas": [{ "id": "neutral-grid", "name": "Shared stage", "nameVi": "Sân chung" }]
+}
+```
+
+## Items
+
+Characters, bosses and weapons, under `items`:
+
+<Fields of="contents" at="items[]" />
+
+## Arenas
+
+Under `arenas`:
+
+<Fields of="contents" at="arenas[]" />
+
+## Test rooms
+
+Under `rooms`:
+
+<Fields of="contents" at="rooms[]" />
+
+## Sounds
+
+Under `sounds`:
+
+<Fields of="contents" at="sounds[]" />
+
+## Effects
+
+Under `effects`:
+
+<Fields of="contents" at="effects[]" />
+
+## Checking and writing
+
+The tool opens a finished build in a hidden, silent Chrome, once in English and once in Vietnamese:
+
+```bash
+npx vite build --outDir work/build
+node tools/studio/contents.mjs work/build
+node tools/studio/contents.mjs work/build --write
+```
+
+It goes through every installed package. The first run compares and names what differs, the second writes. Write after you add, rename or remove a clip, an effect, a sound or an item.
+
+## What the schema cannot check
+
+- The file says what the Studio shows. Only the comparison on a build proves it.
+- Ids are the same as in the code: a link, a note and a saved placement use them.
+- Frames count at the clip's own `fps`. `frames` and `seconds` say the same length twice.
+
+## Errors
+
+| Message | Cause | Do |
+|---|---|---|
+| `contents: … is not what the Studio shows; run with --write` | Something changed since the file was written. Lines with `-` and `+` follow, at most ten of each | Look at the lines. If the change is meant, `--write` |
+| `… not here, so its clips cannot be listed: build it first` | A model that Git does not hold is missing on this computer | Build or copy the model first |
+| `the page never showed …` | The Studio in that build did not get as far as the list | Open the build in a browser and read its errors |
+| `usage: node tools/studio/contents.mjs <buildDir> [--write]` | The folder has no `index.html` | Give the folder of a finished build |
+
+## Its version
+
+The file has no version number. A new field is added in the tool, in the form of the API's answer (`Contents` in `apps/api/routes/store.ts`), in the schema and on this page. Change all four together, or the description of the API is no longer true. [How a contract is changed](/docs/contracts/overview#changing-a-contract).

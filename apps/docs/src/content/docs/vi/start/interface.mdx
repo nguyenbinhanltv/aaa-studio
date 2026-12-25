@@ -1,0 +1,111 @@
+---
+title: Làm quen màn hình trong năm phút
+description: Các vùng của cửa sổ, cách chọn một mục, bảng lệnh, những phím nên học trước, và liên kết mở thẳng tới một frame.
+sidebar:
+  label: Màn hình
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../../components/Shot.astro'
+
+Cửa sổ gồm các vùng cố định quanh một khung hình. Không vùng nào che vùng nào, và trang không cuộn.
+
+<Shot of="timeline" alt="Màn hình ở không gian Hoạt ảnh: thanh bên và Danh mục bên trái, khung hình với thanh phát, Thuộc tính bên phải, Công cụ đo mở ở Dòng thời gian." />
+
+| Vùng | Ở đâu | Dùng để |
+|---|---|---|
+| Thanh trên | Trên cùng | Tìm, **Hoàn tác**, **Làm lại**, âm thanh, **Bảng âm lượng**, **Bố cục bảng**, **Ghi chú** |
+| Thanh bên | Mép trái | **Dự án**, bảy [không gian làm việc](/docs/vi/modules/overview), và ở chân là **Hướng dẫn**, ngôn ngữ, giao diện |
+| **Danh mục** | Cạnh thanh bên | Những thứ để chọn: mục, clip, chiêu, âm |
+| Khung hình | Ở giữa | Sân khấu, có thanh góc máy ở góc dưới bên phải |
+| Thanh phát | Dưới khung hình | Phát, bước từng frame, tua, tốc độ, **Lặp**, **Tại chỗ** |
+| **Thuộc tính** | Mép phải | Các thẻ về thứ bạn đang chọn, và **Ghi chú** |
+| **Công cụ đo** | Phía dưới | Các thẻ đo: **Dòng thời gian**, **Hiệu năng** và những thẻ khác |
+| Thanh trạng thái | Mép dưới | Nút mở **Công cụ đo**, gợi ý chuột và phím, FPS |
+
+Kéo mép giữa hai vùng để đổi cỡ. **Bố cục bảng** hiện và ẩn từng vùng. Trình duyệt nhớ cả hai.
+
+## Thử ngay
+
+<Steps>
+
+1. Khi Studio đang chạy, mở địa chỉ sau. Tacet Construct, đối thủ của dự án mẫu, ra đòn, và chiêu dừng ở nửa giây đầu.
+
+   ```text
+   http://localhost:5173/?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30
+   ```
+
+2. Kéo trên khung hình để xoay, cuộn chuột để lại gần. **Góc máy** đưa bạn về **Toàn thân**.
+
+3. Bấm R. Chiêu phát lại từ đầu.
+
+4. Bấm Ctrl+K, gõ `cầu lửa`, rồi bấm Enter ở **Cầu lửa**. Studio tự sang **Thư viện VFX** và phát hiệu ứng. Phím cách để dừng; sau đó mỗi lần bấm → là một frame.
+
+5. Bấm Alt+4 để về **Kỹ năng VFX**, rồi bấm N. Viết điều bạn thấy và bấm Ctrl+Enter. Ghi chú giữ frame, góc máy và một bức hình.
+
+</Steps>
+
+## Chọn một mục
+
+Trong **Nhân vật**, các mục nằm trong lưới có hình. Trong **Hoạt ảnh** và **Kỹ năng VFX**, chúng gọn lại thành một hàng ở đầu **Danh mục**, bên dưới là clip hoặc chiêu của mục đang chọn. Đổi không gian làm việc thì mục vẫn được giữ.
+
+Ô tìm phía trên danh sách không cần gõ dấu. Enter chọn kết quả đầu tiên, Esc xóa ô.
+
+## Bảng lệnh
+
+Ctrl+K tìm mọi thứ theo tên: chiêu, clip, âm, hiệu ứng, mục và mọi lệnh của Studio. Đang gõ trong một ô khác vẫn dùng được.
+
+- Từ ba chữ trở lên, chỉ cần gõ chữ cái đầu của từng chữ: `dtc` ra **Đo tất cả**.
+- Mỗi dòng ghi phím tắt của nó, nên đây cũng là cách học phím.
+- Dòng mờ là lệnh đang khóa, có kèm lý do.
+- Khi chưa gõ gì, những lệnh vừa dùng đứng đầu.
+
+## Những phím nên học trước
+
+| Phím | Làm gì |
+|---|---|
+| Alt+1 đến Alt+7 | Sang một không gian làm việc |
+| Phím cách | Phát hoặc dừng |
+| ← → | Lùi hoặc tới một frame. `[` và `]` là mười frame |
+| Ctrl+← Ctrl+→ | Mốc trước hoặc mốc sau: trúng đòn, vung, ghi chú |
+| R | Phát lại clip hoặc chiêu từ đầu |
+| N | Viết ghi chú ở frame này |
+| J | Viết lời nhờ [agent](/docs/vi/start/connect-agent) về chỗ đang xem |
+| M | Tắt hoặc bật tiếng |
+| Ctrl+Z | Hoàn tác, trong phạm vi chỗ bạn đang đứng |
+| Ctrl+\ | Ẩn hoặc hiện mọi bảng |
+| Esc | Đóng thứ vừa mở sau cùng |
+| ? | Hướng dẫn, có mọi phím của không gian đang mở |
+
+Các phím bước frame cần có clip hoặc hiệu ứng trên thanh phát. Chiêu trong trận thì không có: nó luôn phát từ đầu, và **Về khung** trong **Danh mục** dừng nó ở một bước.
+
+Trên máy Mac, Ctrl là ⌘ và Alt là ⌥. Các phím của thanh phát hoạt động khi bạn đang ở khung hình hoặc thanh phát, không phải trong danh sách hay ô chữ. Nếu phím một chữ cái làm bạn vướng, bật **Tắt phím tắt một ký tự** trong bảng hướng dẫn.
+
+## Liên kết mở thẳng tới một frame
+
+Địa chỉ luôn đi theo bạn: mục, clip, frame, góc máy và thẻ đang mở. **Sao chép liên kết** ở đầu **Danh mục** chép địa chỉ đó, để gửi cho đồng nghiệp có cùng dự án hoặc dán vào ghi chú.
+
+| Phần | Nghĩa |
+|---|---|
+| `project=studio-demo` | Dự án |
+| `ws=vfx` | Không gian làm việc: `character`, `charakuru` (xưởng), `animation`, `vfx`, `sfx`, `library`, `arena` (phòng tập) |
+| `item=tacet` | Mục |
+| `clip=Walk&t=0.4` | Một clip, dừng ở giây đó |
+| `fx=parry&step=30` | Một chiêu, dừng ở bước 1/60 giây đó. Không có `step` thì chiêu phát |
+| `shot=portrait` | Góc máy: `full`, `portrait`, `back` |
+
+Liên kết chỉ mang vị trí, không mang nội dung. Người không có model sẽ thấy tệp nào đang thiếu. Phần nào không khôi phục được, Studio vẫn mở phần còn lại và nói rõ đã bỏ gì.
+
+## Ngôn ngữ và giao diện
+
+Cả hai nút nằm ở chân thanh bên. Nút ngôn ngữ đổi giữa **English** và **Tiếng Việt** rồi tải lại trang ở đúng chỗ cũ; những tên bạn tự đặt giữ nguyên. Nút giao diện lần lượt qua **Theo máy**, **Sáng** và **Tối**. Nó chỉ đổi màu các bảng: nền sân khấu nằm trong **Cảnh**, trên thanh góc máy.
+
+## Cửa sổ nhỏ
+
+Dưới 1280 px, **Danh mục** được gập lại: bấm một không gian ở thanh bên, hoặc dùng **Bố cục bảng**, để mở nó đè lên khung hình. Khi hết chỗ, **Công cụ đo** nhường trước; khung hình vẫn giữ chỗ của nó. Điện thoại quá nhỏ cho Studio.
+
+## Tiếp theo
+
+- [Từng vùng và kích thước](/docs/reference/studio/screen), [mọi phím](/docs/reference/studio/shortcuts), [mọi phần của liên kết](/docs/reference/studio/commands-and-links) (tiếng Anh)
+- [Mỗi phần của Studio làm gì](/docs/vi/modules/overview)
+- [Khi có gì không chạy](/docs/vi/start/troubleshooting)

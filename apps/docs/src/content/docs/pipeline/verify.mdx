@@ -1,0 +1,127 @@
+---
+title: Checks for assets
+description: The commands that check a package's files, sources, rights, budgets and pictures, and what each message means.
+---
+import { Steps } from '@astrojs/starlight/components'
+
+Every file of a package passes four checks before it ships. The first two read files and take seconds. The other two need a build and Chrome.
+
+| Check | Answers | Command |
+|---|---|---|
+| Catalog | Is every file listed, unchanged and allowed to be used? | `node tools/studio/project-catalog.mjs --project <id>` |
+| Manifest | Is every model inside its budget? | `node tools/studio/manifest.mjs --project <id>` |
+| Load | Does a page fetch only what it should? | `node tools/studio/load-budget.mjs work/<build> --project <id>` |
+| Golden pictures | Does every effect still look the same? | `node tools/studio/golden.mjs work/<build> --project <id>` |
+
+A command that finds a fault ends with an exit code other than 0, so a script can stop on it. Without `--project` or the variable `AAA_PROJECT` they check the sample project, and say so.
+
+## Add a file
+
+<Steps>
+
+1. Copy the approved file to `public/assets/<folder>/`, or to `projects/<id>/content/` beside the code that reads it.
+
+2. For a file under `public/assets/`, add three things to `catalog/sources.json`: its path in `public`, its origin and licence in `rights`, its address in `urls`. [All fields](/docs/contracts/sources).
+
+3. Is it 5 MB or more? Do not commit it. Add its path to `optional`, and write down how to rebuild it.
+
+4. Write the size and SHA-256 of every file into `catalog/assets.json`.
+
+   ```bash
+   node tools/studio/project-catalog.mjs --project <id> --write
+   ```
+
+5. Give the model a budget in `catalog/budgets.json`. Measure first, then add about 10% of room. [All fields](/docs/contracts/budgets).
+
+6. Run the first two checks.
+
+</Steps>
+
+Files under `projects/<id>/content/` are found by themselves: sounds, pictures, models, motion and video. They still need step 4.
+
+:::caution
+`--write` accepts whatever is on disk. Run it when you meant to change a file, never to silence an error.
+:::
+
+## The catalog
+
+When all is well it prints one line:
+
+```text
+studio-demo: 59 assets, 0 external files not installed, 14 public sources with rights and pinned URLs (0 with rights not recorded)
+```
+
+It stops at the first fault with a file:
+
+| Message | Means | Do |
+|---|---|---|
+| "Changed source …" | The file is not the one in the catalog | Put the old one back, or run `--write` if the change was meant |
+| "Missing …" | Listed, not on disk, not `optional` | Restore the file, or list it as `optional` |
+| "Unassigned …" | On disk, not in the catalog | Run `--write`, or delete the file |
+| "Unowned file …" | In the catalog, no longer a source of the package | Add it to `public` again, or run `--write` |
+| "Duplicate asset key" | Two paths give the same id: `a-b.glb` and `a_b.glb` do | Rename one |
+| "Install external file before indexing …" | `--write` needs every file, `optional` ones too | Install the file first |
+
+Then it lists every fault with rights and addresses at once:
+
+| Message | Do |
+|---|---|
+| "rights: … has no entry", "… has no origin" | Write where the file came from |
+| "… license … is not one of …" | Use `project-made`, `third-party`, `user-private` or `unrecorded` |
+| "… needs a record of its terms" | Save the terms as a file in the repository and name it in `record` |
+| "urls: … is served but not pinned" | Add the address to `urls` |
+| "urls: … the old URL would break" | A file was renamed or removed. Take its address out of `urls` on purpose |
+| "urls: … asks for …, which no pinned URL serves" | Code names a file that is not there. Look for a typing error |
+
+`unrecorded` passes and is counted. It is the honest answer until you know. Clear it up before you give the package to anyone.
+
+## The manifest
+
+One line for each GLB. A model over its budget starts with `FAIL`, and the end of the line says why. The numbers go to `work/<id>/asset-manifest.json`; in the Studio you see them under **Character** → **Technical** → **Model budgets**, and **Read again** makes them new.
+
+| At the end of the line | Do |
+|---|---|
+| `bytes … > …`, `texture … > …` | [Make it smaller](/docs/pipeline/optimize) |
+| `triangles … > …` | Reduce the mesh, or raise the budget on purpose |
+| `joints … != …` | The rig changed. The number is exact, so that nobody changes a rig by accident |
+| `clip … absent`, `clips … < …` | The export lost a clip. Compare the names |
+| `extension … not allowed` | Export or pack again without it |
+| `missing on disk` | The budget says `required`, and the file is not there |
+
+A file without a budget of its own is held to `default` in [budgets.json](/docs/contracts/budgets); in the sample project that is 8 MB and textures up to 2048 px. Without a `default` it has no limit.
+
+## What a page loads
+
+```bash
+npx vite build --outDir work/my-build
+node tools/studio/load-budget.mjs work/my-build --project <id>
+```
+
+It opens each page the package lists, in Chrome with an empty cache, and compares the bytes and the names of the files with the `load` part of the budgets. "new file" is the most useful message: something is fetched at the start that used to wait. If that is what you want, write the new numbers with `--write`.
+
+## Golden pictures
+
+Golden pictures show whether a change that should not be visible is visible. The tool plays every effect of the listed items in fixed steps and keeps small pictures of it.
+
+```bash
+node tools/studio/golden.mjs work/before --project <id>
+node tools/studio/golden.mjs work/before --project <id> --compare work/before
+node tools/studio/golden.mjs work/after --project <id> --compare work/before
+```
+
+The first line takes the pictures. The second compares the old build with itself and learns how much they flicker on their own. The third is the answer. A picture fails when more than 2% of its pixels changed; one that flickers more by itself gets a higher limit. Its line starts with `FAIL`. Look at both pictures in `work/<build>/` before you decide which one is right.
+
+The items come from `qa.golden` in [project.json](/docs/contracts/project). With none there, name them with `--only <item>`.
+
+## Everything at once
+
+```bash
+node tools/test/projects.mjs --only <id>
+```
+
+This checks `project.json` and the catalog, then runs the tests of the package. With `--no-tests` it leaves the longer ones out. Run it before you open a pull request.
+
+## Next
+
+- [What goes into the catalog files](/docs/contracts/overview)
+- [Budgets and memory on screen](/docs/reference/studio/performance-and-data)

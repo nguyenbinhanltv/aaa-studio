@@ -1,0 +1,113 @@
+---
+title: Characters from Blender
+description: Build a character with scripts and a recipe, make its levels of detail, or bring in one you modelled yourself.
+---
+import { Steps } from '@astrojs/starlight/components'
+
+There are two ways to a character with bones, springs and a face. Scripts build one from eight pictures and a file of numbers, the recipe. They end as a VRM in the [Character workshop](/docs/modules/character-workshop). Or you model it yourself and bring the file, to the workshop or straight to **Assets**.
+
+Set up [Blender and Python](/docs/pipeline/blender-setup) first. Nothing on this page calls a paid service.
+
+## Try the example
+
+The repository has a whole recipe that builds. Run it once before you write your own.
+
+```bash
+mkdir -p work/try-character
+node pipelines/avatar/scripted/run.mjs example work/try-character
+node pipelines/avatar/scripted/run.mjs base work/try-character
+node pipelines/avatar/scripted/run.mjs head work/try-character
+node pipelines/avatar/scripted/run.mjs body work/try-character
+node pipelines/avatar/scripted/run.mjs look work/try-character body
+```
+
+`head.blend` and `body.blend` are the result. `look/body/sheet.png` shows the picture, the model and the difference side by side: red is only in the picture, blue only in the model. The example has outlines in place of drawings, so its clothes come out in flat colours.
+
+Each step prints `ok <step>` or `FAILED <step>` with the end of its log, and stops there. A line that starts with `WARNING` names a fault of the recipe that a later step would trip over. The whole logs are in `log/`.
+
+## Build your own
+
+<Steps>
+
+1. Put the pictures into `pictures/` of a new folder: `head-front.png`, `head-left.png`, `head-right.png`, `head-back.png`, and the same four for `body-`. Left is the character's own left. The body stands in a T-pose.
+
+2. Write `recipe.json`. Start from a copy of `pipelines/avatar/scripted/example.json`. `measure <folder> head` and `measure <folder> body` give you the pictures in millimetres.
+
+3. Run `base` once, then `head` and `look <folder> head`. Correct the largest fault, and run them again.
+
+4. Do the same with `body`, when the head is right.
+
+5. Run `export`. It writes two FBX files without bones, one texture for each of the four groups (hair, head, upper body, lower body), the joints and `parts.json`.
+
+</Steps>
+
+| Part of the recipe | What it holds |
+|---|---|
+| `pictures` | Scale and one known height, so that a picture and its camera match |
+| `face`, `hair`, `colour` | The points of the face, the locks and braids, the paint. Millimetres |
+| `body` | Garments, shoes, skin and loose parts such as belts. Metres and degrees |
+| `sway` | What hangs and swings: how many chains, how many joints, from which bone |
+
+The [head](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/.agents/skills/agent-built-character/references/recipe.md) and [body](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/.agents/skills/agent-built-character/references/recipe-body.md) recipes are written out field by field.
+
+A build is good enough to go on when there is no `WARNING`, the outline is at least 0.90 from the front, both sides and the back, and it has at most 60,000 triangles for the head and 35,000 for the body.
+
+:::caution
+The head and the hands come from a base body with [its own terms](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/charakuru.md). They hold for every character built this way.
+:::
+
+## Bones, springs, expressions
+
+These steps work on a character of the workshop. Its folder is `<store>/projects/<project>/avatars/<character>/`, where the store is `AAAStudio/local` in your home folder unless `AAA_HOME` names another. Usually the agent runs them when you ask for the step in the workshop.
+
+| Step | What it makes |
+|---|---|
+| `models <character> <folder>` | The two meshes in the workshop |
+| `materials <character> <folder>` | Named parts, texture groups, the head on the body |
+| `rig <character> <folder>` | Skeleton, skin weights, swaying chains with their springs and colliders, a review VRM |
+| `stances <character> <folder>` | Four poses on one sheet, `look/stances.png`: look for torn cloth and skin that shows through |
+| `face <character> <folder>` | 26 expressions and the gaze, a new review VRM |
+
+The review VRM is the file you look at in **Test run**. It is not a version yet: **Finish** makes it one. The expressions depend on the vertices of the base head, so do not add or remove any on `Head`.
+
+## Levels of detail
+
+A finished character gets two lighter copies for the distance.
+
+```bash
+node pipelines/avatar/lod.mjs <character folder>
+```
+
+| File | Triangles | What it keeps |
+|---|---|---|
+| `lod0.glb` | Up to 100,000 | Everything, packed without changing a value |
+| `lod1.glb` | 25,000–45,000 | Every bone, spring and expression; textures up to 2048 px |
+| `lod2.glb` | 10,000–20,000 | Every bone, a third of the spring chains, blink and mouth; textures up to 1024 px |
+
+They go to `work/lod/` in the character's folder with a `report.json`. The stage shows the second from 6 m away and the third from 15 m, and the **LOD** tab lists them. For a VRM that is not in the workshop, use `lod.mjs <file.vrm> --out <folder>`. It reads VRM 1.0 only.
+
+## Bring in your own
+
+| You have | Do | Limits |
+|---|---|---|
+| A finished GLB or VRM | Drop it on **Assets**, then save | One file with everything inside, 90 MB; no Draco, no KTX2 |
+| Two meshes without bones | In the workshop, at **Images**, set **Where the meshes come from** to **My FBX files**: one FBX for the head with the hair, one for the body with the clothes | Binary FBX, 256 MB each |
+| A rigged character in Blender | Export a GLB with **+Y Up**, or a VRM with the VRM add-on, and drop it on **Assets** | As in the first row |
+
+Before you export: metres, soles at 0, transforms applied, at most four bones on a vertex, no name that ends in `.001`. Constraints, drivers and shader nodes do not travel with the file. Bake them.
+
+## When it goes wrong
+
+| You see | Do |
+|---|---|
+| "No such folder" | Make the build folder first; the script does not |
+| "Missing: …/base/base-head.blend" | Run `base` |
+| The outline is low in one view only | Check the scale and the known height in `pictures`, then the shape |
+| "This file is packed already: start from the VRM." | Give `lod.mjs` the VRM, not a GLB it made |
+| A row of the level table shows ✗ | The command ends with an error. Raise `--lod1` or `--lod2` when the outline is what failed |
+
+## Next
+
+- [Give it motion](/docs/pipeline/blender-animation)
+- [Check it for a package](/docs/pipeline/verify)
+- Every control of the workshop: [reference](/docs/reference/studio/character-workshop)

@@ -5,7 +5,7 @@
 // build, and the script stops if a VRM or one of those files is left anywhere.
 import { build } from 'esbuild'
 import { execFile } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -22,10 +22,16 @@ const copy = (from, to = from) => {
 }
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
 
-// The two builds.
+// The three builds: the Studio, the front page, and the docs beside it (apps/docs, a package with packages of its own).
+if (!existsSync('apps/docs/node_modules')) {
+  console.error('host-image: the docs have no packages yet: npm --prefix apps/docs ci --ignore-scripts')
+  process.exit(1)
+}
+const run = promisify(execFile)
 const vite = (name, env) =>
-  promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', join(out, 'dist', name), '--logLevel', 'error'], { env: { ...process.env, VITE_EDITOR_ONLY: '', VITE_FRONT_ONLY: '', ...env } })
-await Promise.all([vite('studio', {}), vite('landing', { VITE_FRONT_ONLY: '1' })])
+  run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', join(out, 'dist', name), '--logLevel', 'error'], { env: { ...process.env, VITE_EDITOR_ONLY: '', VITE_FRONT_ONLY: '', ...env } })
+await Promise.all([vite('studio', {}), vite('landing', { VITE_FRONT_ONLY: '1' }), run(process.execPath, ['--run', 'build'], { cwd: 'apps/docs', env: { ...process.env, DOCS_OUT: join(out, 'docs') }, maxBuffer: 2 ** 26 })])
+renameSync(join(out, 'docs'), join(out, 'dist/landing/docs')) // Vite empties the front page's folder when it begins
 
 // The server, the modules it imports by path while it runs (tools/vite-home.ts, apps/api/account.ts, apps/host/programs.ts),
 // and the programs an operator runs in the image (docs/operations/hosted.md), with everything they import. A package from npm goes in whole; its licence with it.

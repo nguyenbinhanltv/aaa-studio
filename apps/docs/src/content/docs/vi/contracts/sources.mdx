@@ -1,0 +1,89 @@
+---
+title: catalog/sources.json
+description: Những tệp mà gói phát hành, mỗi tệp từ đâu ra, được dùng để làm gì, và những địa chỉ phải giữ nguyên.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+`projects/<id>/catalog/sources.json` nêu tên mọi tệp trong `public/assets/` thuộc về một gói. Bản build chép đúng những tệp nêu ở đây, không thêm tệp nào. Mỗi tệp cần có nguồn gốc và giấy phép, để sau này không ai phải đoán thứ gì được chuyển cho người khác.
+
+- **Ai ghi:** bạn
+- **Ai đọc:** `tools/studio/project-catalog.mjs`, công cụ kiểm tệp này; bản build, ngân sách, phép đo lượng tải và Studio chạy trên máy chủ
+- **Schema:** [sources.schema.json](/docs/schemas/sources.schema.json)
+
+Gói không có tệp nào trong `public/assets/` chỉ cần tệp này khi dùng `assets.json` hoặc ngân sách. Khi đó `{ "public": [] }` là đủ. Nguồn và điều khoản của một tệp trong `projects/<id>/content/` thì bạn ghi vào một tệp riêng trong `LICENSES/`.
+
+## Bản nhỏ nhất có một tệp
+
+```json
+{
+  "public": ["public/assets/harbour/crane.glb"],
+  "urls": ["/assets/harbour/crane.glb"],
+  "rights": {
+    "public/assets/harbour/crane.glb": {
+      "origin": "Modelled in Blender for Harbour",
+      "license": "project-made"
+    }
+  }
+}
+```
+
+Sửa xong, ghi dung lượng và SHA-256 mới vào [assets.json](/docs/vi/contracts/assets), rồi kiểm:
+
+```bash
+node tools/studio/project-catalog.mjs --project harbour --write
+node tools/studio/project-catalog.mjs --project harbour
+```
+
+## Các trường
+
+<Fields of="sources" />
+
+## Chọn giấy phép nào
+
+| Tệp này | `license` | Cần thêm |
+|---|---|---|
+| Làm riêng cho dự án, bằng tay hoặc bằng script | `project-made` | `pipeline`, khi do script tạo ra |
+| Của người khác, dùng theo điều khoản của họ | `third-party` | `record`: tệp ghi các điều khoản đó, trong `LICENSES/` |
+| Của riêng người dùng, không được chuyển cho ai | `user-private` | `record` |
+| Chưa biết | `unrecorded` | Không gì cả. Vẫn được qua, và lần kiểm nào cũng đếm lại cho tới khi có người tìm ra |
+
+## Điều schema không kiểm được
+
+- Mỗi tệp trong `public` có mục của nó trong `rights` và địa chỉ trong `urls`; hai chỗ đó không nêu tệp nào ngoài `public`.
+- Mỗi đường dẫn trong `optional` cũng có trong `public`.
+- `record` và `pipeline` là tệp có thật trong kho mã.
+- Mọi chuỗi bắt đầu bằng `/assets/` trong mã của gói (`studio/`, `runtime/`, `content/`) đều có trong `urls`, hoặc nằm trong một thư mục của `local`.
+- Không thư mục nào của `local` chứa một địa chỉ trong `urls`.
+
+:::caution
+Trường lạ chỉ bị từ chối ở trong `rights`. Ở chỗ khác của tệp này, trường lạ bị bỏ qua: `"optinal"` không có tác dụng gì, và không có gì báo cho bạn. Hãy [nối schema vào trình soạn thảo](/docs/vi/contracts/overview#json-schema) và so tên với bảng trên.
+:::
+
+## Lỗi
+
+Lần kiểm dừng ở lỗi đầu tiên trong số này:
+
+| Thông báo | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `Invalid source declaration` | Một đường dẫn trong `public` nằm ngoài `public/assets/`, có dấu cách hoặc `..`, hoặc bị lặp; hoặc `optional` nêu tệp không có trong `public` | Sửa đường dẫn |
+| `Unassigned …` | Tệp chưa có trong `assets.json` | Chạy lại lệnh với `--write` |
+
+Các lỗi sau được liệt kê cùng lúc, bên dưới dòng `Sources manifest of <id>:`
+
+| Thông báo | Cách xử lý |
+|---|---|
+| `rights: … has no entry`, `has no origin` | Ghi tệp từ đâu ra |
+| `rights: … license "…" is not one of …` | Dùng một trong bốn giá trị |
+| `rights: … needs a record of its terms` | Thêm `record` |
+| `rights: … record … is not a file in the repository` | Sửa đường dẫn, hoặc thêm tệp đó |
+| `rights: … is not a declared public source` | Bỏ mục này, hoặc thêm tệp vào `public` |
+| `urls: … is served but not pinned in "urls"` | Thêm địa chỉ |
+| `urls: … is pinned but … is no longer declared: the old URL would break` | Đưa tệp trở lại. Chỉ bỏ địa chỉ khi không còn gì hỏi tới nó |
+| `urls: … asks for …, which no pinned URL serves` | Mã gọi một tệp không được phát hành: sửa địa chỉ trong mã, hoặc phát hành tệp đó |
+
+Bản build có phép kiểm riêng. `Invalid project source …` nghĩa là `assets.json` nêu một tệp trong `public/` mà tệp này không có.
+
+## Phiên bản
+
+Tệp không có số phiên bản, vì nó và đoạn mã đọc nó nằm trong cùng một commit. Muốn thêm một trường, hãy sửa cùng lúc `tools/studio/sources-check.mjs` hoặc công cụ đọc trường đó, schema và trang này. [Cách đổi một hợp đồng](/docs/vi/contracts/overview#đổi-một-hợp-đồng).

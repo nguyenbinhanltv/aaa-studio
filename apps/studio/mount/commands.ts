@@ -2,6 +2,7 @@
 // in the order Ctrl+K lists them.
 import { closeToAgents } from "../agent/state";
 import { t } from "../lang";
+import { langNow } from "../lang/setting";
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
@@ -41,6 +42,8 @@ export function pageCommands(o: {
     { id: "audio.mute", title: t("Mute or unmute"), group: t("Sound"), keys: ["M"], scope: ["global", "captured"], dialog: true, enabled: () => !!document.getElementById("mute"), why: () => t("the project has no sound"), run: () => document.getElementById("mute")?.click() },
     ...undoCommands,
     { id: "guide.toggle", title: t("Open or close the guide"), group: t("Help"), keys: ["?", "H"], dialog: true, enabled: () => !o.notes().writing, run: () => guide.toggle() },
+    // The docs site (apps/docs) stands beside a hosted Studio; the Vite servers send its address there (vite.config.ts).
+    { id: "docs.open", title: t("Open the documentation"), group: t("Help"), dialog: true, run: () => void open(langNow() === "vi" ? "/docs/vi" : "/docs", "_blank", "noopener") },
     {
       id: "ui.escape",
       title: t("Close the open guide, note or floating layer"),

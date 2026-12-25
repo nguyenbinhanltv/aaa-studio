@@ -1,0 +1,98 @@
+---
+title: catalog/contents.json
+description: Danh sách mục, clip, chiêu, sân, âm thanh và hiệu ứng của gói theo id, để chương trình tra được mà không cần trình duyệt.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+Nhân vật, clip và hiệu ứng là mã và tệp model. Chỉ Studio đang mở mới biết hết chúng. `projects/<id>/catalog/contents.json` là những gì Studio đó liệt kê, được ghi ra một lần, nên agent hay script hỏi được "nhân vật này có những clip nào?" mà không phải mở trang.
+
+- **Ai ghi:** `tools/studio/contents.mjs --write`, từ một trang đang mở. Không bao giờ sửa bằng tay
+- **Ai đọc:** API, `GET /studio-api/v1/projects/<id>/contents`; các công cụ `find`, `list_contents` và `describe_item` của agent; và `tools/studio-note.mjs`
+- **Schema:** [contents.schema.json](/docs/schemas/contents.schema.json)
+
+Gói không có tệp này vẫn chạy. Khi đó API trả về các danh sách rỗng, và agent chỉ tìm thấy các model đã lưu và nhân vật của xưởng.
+
+## Một bản nhỏ
+
+Danh sách nào cũng có thể bỏ trống hoặc để rỗng. Một mục với một clip:
+
+```json
+{
+  "items": [
+    {
+      "id": "keeper",
+      "name": "Harbour keeper",
+      "nameVi": "Người gác cảng",
+      "kind": "character",
+      "tall": 1.7,
+      "clips": [
+        { "name": "walk", "group": "Moving", "groupVi": "Di chuyển", "fps": 30, "frames": 36, "seconds": 1.2, "hits": [] }
+      ],
+      "moves": []
+    }
+  ],
+  "arenas": [{ "id": "neutral-grid", "name": "Shared stage", "nameVi": "Sân chung" }]
+}
+```
+
+## Mục
+
+Nhân vật, boss và vũ khí, trong `items`:
+
+<Fields of="contents" at="items[]" />
+
+## Sân
+
+Trong `arenas`:
+
+<Fields of="contents" at="arenas[]" />
+
+## Phòng thử
+
+Trong `rooms`:
+
+<Fields of="contents" at="rooms[]" />
+
+## Âm thanh
+
+Trong `sounds`:
+
+<Fields of="contents" at="sounds[]" />
+
+## Hiệu ứng
+
+Trong `effects`:
+
+<Fields of="contents" at="effects[]" />
+
+## Kiểm và ghi
+
+Công cụ mở một bản build xong trong một Chrome ẩn và tắt tiếng, một lần bằng tiếng Anh, một lần bằng tiếng Việt:
+
+```bash
+npx vite build --outDir work/build
+node tools/studio/contents.mjs work/build
+node tools/studio/contents.mjs work/build --write
+```
+
+Nó đi qua mọi gói đã cài. Lần chạy đầu so sánh và nêu chỗ khác, lần sau ghi tệp. Hãy ghi lại sau khi bạn thêm, đổi tên hoặc bỏ một clip, một hiệu ứng, một âm hay một mục.
+
+## Điều schema không kiểm được
+
+- Tệp nói đúng những gì Studio hiện. Chỉ phép so trên một bản build mới chứng minh được.
+- Id giống với id trong mã: liên kết, ghi chú và vị trí đã lưu đều dùng chúng.
+- Frame đếm theo `fps` riêng của clip. `frames` và `seconds` nói cùng một độ dài bằng hai cách.
+
+## Lỗi
+
+| Thông báo | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `contents: … is not what the Studio shows; run with --write` | Có gì đó đã đổi từ lần ghi trước. Tiếp theo là các dòng có `-` và `+`, mỗi loại nhiều nhất mười dòng | Xem các dòng đó. Nếu thay đổi là cố ý, chạy `--write` |
+| `… not here, so its clips cannot be listed: build it first` | Máy này thiếu một model mà Git không giữ | Dựng hoặc chép model về trước |
+| `the page never showed …` | Studio trong bản build đó không đi tới được danh sách | Mở bản build trong trình duyệt và đọc lỗi |
+| `usage: node tools/studio/contents.mjs <buildDir> [--write]` | Thư mục không có `index.html` | Đưa thư mục của một bản build xong |
+
+## Phiên bản
+
+Tệp không có số phiên bản. Trường mới được thêm trong công cụ, trong dạng câu trả lời của API (`Contents` trong `apps/api/routes/store.ts`), trong schema và ở trang này. Hãy sửa cả bốn cùng lúc, nếu không phần mô tả của API sẽ sai. [Cách đổi một hợp đồng](/docs/vi/contracts/overview#đổi-một-hợp-đồng).

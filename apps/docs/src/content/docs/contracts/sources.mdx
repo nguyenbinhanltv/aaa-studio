@@ -1,0 +1,89 @@
+---
+title: catalog/sources.json
+description: The files a package ships, where each came from, what it may be used for, and the addresses that must keep working.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+`projects/<id>/catalog/sources.json` names every file under `public/assets/` that belongs to a package. A build copies the files named here and no others. Each one needs an origin and a licence, so nobody has to guess later what may be passed on.
+
+- **Written by** you
+- **Read by** `tools/studio/project-catalog.mjs`, which checks it, the build, the budgets, the load measurement and a hosted Studio
+- **Schema** [sources.schema.json](/docs/schemas/sources.schema.json)
+
+A package without files under `public/assets/` needs this file only for `assets.json` or budgets. `{ "public": [] }` is then enough. Where a file under `projects/<id>/content/` comes from, and its terms, you write in a file of its own in `LICENSES/`.
+
+## The smallest one with a file
+
+```json
+{
+  "public": ["public/assets/harbour/crane.glb"],
+  "urls": ["/assets/harbour/crane.glb"],
+  "rights": {
+    "public/assets/harbour/crane.glb": {
+      "origin": "Modelled in Blender for Harbour",
+      "license": "project-made"
+    }
+  }
+}
+```
+
+After a change, write the new sizes and hashes into [assets.json](/docs/contracts/assets), then check:
+
+```bash
+node tools/studio/project-catalog.mjs --project harbour --write
+node tools/studio/project-catalog.mjs --project harbour
+```
+
+## Fields
+
+<Fields of="sources" />
+
+## Which licence
+
+| The file is | `license` | Also needed |
+|---|---|---|
+| Made for this project, by hand or by a script | `project-made` | `pipeline`, when a script makes it |
+| Someone else's, used under their terms | `third-party` | `record`: a file with those terms, in `LICENSES/` |
+| The user's own and not to be passed on | `user-private` | `record` |
+| Not known | `unrecorded` | Nothing. The check passes and counts it until someone finds out |
+
+## What the schema cannot check
+
+- Each file in `public` has its entry in `rights` and its address in `urls`, and neither names a file that is not in `public`.
+- Each path in `optional` is also in `public`.
+- `record` and `pipeline` are files of this repository.
+- Every text that begins with `/assets/` in the package's code (`studio/`, `runtime/`, `content/`) is in `urls`, or in a folder of `local`.
+- No folder of `local` holds an address of `urls`.
+
+:::caution
+An unknown field is refused inside `rights` only. Elsewhere in this file it is ignored: `"optinal"` does nothing, and nothing says so. Connect the [schema to your editor](/docs/contracts/overview#json-schema) and compare the names with the table.
+:::
+
+## Errors
+
+The check stops at the first of these:
+
+| Message | Cause | Do |
+|---|---|---|
+| `Invalid source declaration` | A path in `public` is outside `public/assets/`, has a space or `..`, or is there twice; or `optional` names a file that is not in `public` | Correct the path |
+| `Unassigned …` | The file is not in `assets.json` yet | Run the check with `--write` |
+
+It lists all of these together, after `Sources manifest of <id>:`
+
+| Message | Do |
+|---|---|
+| `rights: … has no entry`, `has no origin` | Say where the file came from |
+| `rights: … license "…" is not one of …` | Use one of the four |
+| `rights: … needs a record of its terms` | Add `record` |
+| `rights: … record … is not a file in the repository` | Correct the path, or add the file |
+| `rights: … is not a declared public source` | Remove the entry, or add the file to `public` |
+| `urls: … is served but not pinned in "urls"` | Add the address |
+| `urls: … is pinned but … is no longer declared: the old URL would break` | Bring the file back. Remove the address only when nothing asks for it any more |
+| `urls: … asks for …, which no pinned URL serves` | The code names a file that is not shipped: correct the address in the code, or ship the file |
+
+A build has a check of its own. `Invalid project source …` means that `assets.json` names a file under `public/` that is not in this file.
+
+## Its version
+
+The file has no version number, because it and the code that reads it are in the same commit. To add a field, change `tools/studio/sources-check.mjs` or the tool that reads it, the schema and this page together. [How a contract is changed](/docs/contracts/overview#changing-a-contract).

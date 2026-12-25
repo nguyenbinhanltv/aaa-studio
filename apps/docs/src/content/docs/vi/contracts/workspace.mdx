@@ -1,0 +1,76 @@
+---
+title: Tài liệu làm việc
+description: Một lần lưu trong Studio giữ những gì, mỗi công cụ thêm phần của mình ra sao, và cách đọc hoặc sửa tài liệu từ một chương trình.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+**Lưu dự án** ghi một tài liệu: ghi chú, các tên, preset, mức phát của âm, những model đang dùng và góc nhìn. Trong kho dự án, đó là tệp `workspace.json` của tài nguyên `studio-editor`. Mỗi lần lưu là một phiên bản mới, và các phiên bản cũ vẫn còn.
+
+- **Ai ghi:** kho dự án, `apps/api/editor.ts`, khi Studio hoặc một chương trình lưu. Không bao giờ sửa bằng tay
+- **Ai đọc:** Studio khi mở dự án, và API
+- **Schema:** [workspace.schema.json](/docs/schemas/workspace.schema.json)
+
+Chương trình đọc và lưu tài liệu qua [API](/docs/reference/http-api/document) (tiếng Anh). Nếu chỉ đổi một thứ, như một mức phát hay một hiệu ứng đã đặt, hãy dùng [một thay đổi](/docs/reference/http-api/changes) (tiếng Anh): bạn không phải gửi cả tài liệu.
+
+## Bản nhỏ nhất
+
+Một tài liệu chưa có gì:
+
+```json
+{
+  "note": "",
+  "removed": [],
+  "labels": {},
+  "cues": {},
+  "presets": "",
+  "shaders": "",
+  "prism": "",
+  "view": "",
+  "models": []
+}
+```
+
+## Các trường
+
+<Fields of="workspace" />
+
+## Các phần
+
+Những gì một công cụ lưu gọi là một phần: `{ "version": …, "data": … }` dưới id của riêng nó. Kho kiểm id, số phiên bản và độ lớn, không bao giờ đọc nội dung. Phần của công cụ không có mặt vẫn được giữ, nên không mất gì khi dự án đi qua lại giữa hai bản Studio.
+
+| Phần | Giữ | Trong tệp |
+|---|---|---|
+| `cue-levels` | Mức phát của từng âm | `cues` |
+| `vfx.presets` | Preset của **Kỹ năng VFX** | `presets` |
+| `shader.presets` | Preset của thẻ **Shader** | `shaders` |
+| `prism.presets` | Ảnh chụp phòng Prism | `prism` |
+| `vfx.effects` | Những gì đã đổi ở hiệu ứng của **Thư viện VFX** | `extensions` |
+| `vfx.placed` | Các hiệu ứng đã đặt lên các mục | `extensions` |
+
+Bốn phần đầu có trước khi có khái niệm phần, nên vẫn giữ trường riêng. API gửi chúng theo cả hai cách: thành trường riêng và trong `extensions`. Khi lưu, chỉ sửa một trong hai.
+
+## Điều schema không kiểm được
+
+- Mỗi lần lưu nêu phiên bản mà nó bắt đầu từ đó. Nếu có người đã lưu xen vào, lần lưu bị từ chối.
+- Mỗi mục trong `models` là một model mà kho có, đúng phiên bản đó.
+- Một phần được dài 500,000 ký tự. Với dữ liệu không phải chữ thì tính theo độ dài của JSON; schema chỉ kiểm được chữ.
+- Chỉ công cụ mới biết `data` của nó có đúng không. Khi một công cụ thấy dữ liệu của mình sai, Studio giữ những gì đã lưu trước đó và nêu tên phần đó trong một thông báo.
+
+## Lỗi
+
+| Mã | Trạng thái | Ý nghĩa | Cách xử lý |
+|---|---|---|---|
+| `BAD_INPUT` | 422 | Một trường sai quy định. `fieldErrors` nêu tên trường | So với bảng trên |
+| `STALE_BASE` | 412 | Có người đã lưu sau khi bạn đọc | Đọc lại, làm thay đổi của bạn trên bản mới, lưu lại |
+| `UNKNOWN_MODEL` | 422 | `models` nêu một model hoặc phiên bản mà kho không có | Dùng id và phiên bản trong tài liệu vừa đọc |
+| `BAD_EXTENSION` | 422 | Một phần sai id, sai phiên bản hoặc sai dạng | Các từ viết thường nối bằng dấu chấm; `version` từ 1; có `data` |
+| `EXTENSION_LIMIT` | 413 | Hơn 64 phần, hoặc một phần quá lớn | Lưu ít hơn vào đó |
+| `EXTENSION_CONFLICT` | 422 | Một phần được gửi cả ở trường riêng lẫn trong `extensions`, với hai thay đổi khác nhau | Chỉ gửi trong `extensions` |
+| `DISK_FULL` | 507 | Đĩa còn trống dưới 128 MB | Dọn bớt chỗ. Chưa có gì được ghi |
+
+Lần lưu bị từ chối thì không thay đổi gì.
+
+## Phiên bản
+
+Đây là dạng 1, và nó không nhận thêm trường mới. Công cụ mới đăng ký một phần trong `apps/studio/project/extensions.ts`, với một id không bao giờ đổi tên và `version` từ 1. Khi dạng dữ liệu của nó đổi, công cụ tăng số của mình và đưa dữ liệu cũ lên dạng mới trong `upgrade()`. Studio không ghi đè lên một phần do phiên bản mới hơn của công cụ đã lưu.

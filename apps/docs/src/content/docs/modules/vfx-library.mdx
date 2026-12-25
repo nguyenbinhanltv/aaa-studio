@@ -1,0 +1,125 @@
+---
+title: VFX library
+description: Try 220 reference effects, change how they look, and put one on a character at the frame that needs it.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../components/Shot.astro'
+
+The **VFX library** (Alt+6) holds 220 finished effects by two authors, the same in every project, and the test rooms that a package brings. Use it to find a look, to see an effect at the right size beside a character, and to know what it costs before you build your own.
+
+<Shot of="vfx-library" alt="The VFX library with a test room open: the groups on the left, a dragon effect, and its layers and settings on the right." />
+
+The effects are reference material. No move of a project uses them, and a build of the Studio does not contain them.
+
+## Find an effect
+
+The left panel lists the groups: by use, such as **Melee**, **Hits and parries** and **Ground marks**, and by shape, such as **Projectile** and **Beam**. The box above the grid searches names and meanings in English and Vietnamese, with or without accents: `fire slash` finds the flaming swords.
+
+The chips above the grid narrow the list. One of each kind can be on; **Clear the filters** takes them off.
+
+| Kind | Choices |
+|---|---|
+| Element | **Fire**, **Ice**, **Water** and ten more |
+| How it plays | **Plays once**, or **Continuous**: a field, a beam or rain that goes on until it is stopped |
+| Source | **00GameDevs** or **Eteru** |
+
+Ctrl+K finds effects by name from any workspace.
+
+## Try it
+
+Click a card to choose it. Its details open in the tab **Effect**. Click it again, or choose **Try it on the stage**, and it plays alone. **Previous effect** and **Next effect** go through the effects the grid lists, with its filters. **Back to the grid** or Esc returns.
+
+## Change how it looks
+
+Effects from Eteru have the section **Adjust** while they are on the stage. A setting that does nothing in an effect is not shown.
+
+| Setting | Range |
+|---|---|
+| **Dark colour**, **Main colour**, **Bright colour** | Any colour |
+| **Size** | 25 to 250 % |
+| **Density** | 20 to 200 % |
+| **Turbulence** | 0 to 200 % |
+| **Speed** | 25 to 300 % |
+| **Variation** | 1 to 9999: another roll of the same effect |
+
+A change counts for that effect everywhere in the project, also where it is already on a character. Ctrl+Z takes back one step, **Back to the original** all of them. Effects from 00GameDevs have no such settings; on a character you can change their scale.
+
+## Put one on a character
+
+<Steps>
+
+1. In **Animation** (Alt+3) choose the character and the clip. Stop on the frame where the effect should begin.
+
+2. Go to the **VFX library** (Alt+6) and choose the card.
+
+3. In the tab **Effect**, under **Place it by the character**, keep the suggested **Anchor** or choose another.
+
+4. Choose **Place it in the scene**. The stage takes the place of the grid and the effect is on the character.
+
+5. Correct it with **Starts at frame**, **Offset (m)** and **Scale** (0.1 to 3). **Plays on** ties it to one clip or to **Every clip**.
+
+6. Choose **Save the project** in **Assets**.
+
+</Steps>
+
+| Anchor | The effect |
+|---|---|
+| **Follow the move** | Runs along the blade, leaves the hand at each blow, or comes where a foot lands. Only effects that can do this offer it |
+| **Character position** | Stands where the character stands |
+| **Blade tip**, **Hilt** | Moves with the sword of a fighter |
+| **Attachment points** | Moves with a hand, a grip or another point; choose it under **Bone** |
+
+In **Animation**, each effect placed on the clip has a row in **Timeline**: drag its bar to change the frame it begins at. **Put an effect here** opens the library for the frame you hold.
+
+At most six effects play on one clip. Placed effects show in every workspace except the **Training room**, where the fight draws its own.
+
+## What is kept, and where
+
+| What | Kept in |
+|---|---|
+| Effects on a character, and what you changed under **Adjust** | This browser at once, the project after **Save the project** |
+| Effects on a model that is not saved in the project | The open page only |
+| The group, the chosen card and the last anchor | This browser |
+
+## What it costs
+
+- **Its own cost** says how many draw calls, triangles and shader programs the effect needs. It is measured when you try it.
+- **In the scene** says the same for the effect on the character.
+- **GPU, seen close** is given for Eteru effects: the middle and the highest time in milliseconds, measured once at 1920 x 1080 from 7 m away. Use it to compare effects with each other, not to predict the time on a player's computer.
+- **GPU, in the scene** stands beside effects that take more than 2 ms. On a character they play a lighter version.
+
+For the whole frame, open the tab **Performance** at the bottom and compare it with and without the effect.
+
+## Test rooms
+
+The group **Test rooms** holds rooms that a project brings for its own effects: a place to play one, switch its layers off and see it hit, miss or be cancelled. Choose a card, then **Open the room**. Going to another workspace closes the room. A drawing made in one lasts until the page reloads; **Export PNG** keeps it longer.
+
+## Where the effects come from
+
+| Source | Effects | Licence | In the repository |
+|---|---|---|---|
+| [00GameDevs](https://00gamedevs.com/) | 100 | MIT, the notice is at the top of every file | `vendor/00gamedevs/` |
+| [Eteru-ThreeJS-VFX](https://github.com/sunnev/Eteru-ThreeJS-VFX) by SunneV | 120 | Apache 2.0, with `LICENSE`, `NOTICE` and `THIRD_PARTY.md` | `vendor/eteru/` |
+
+Each effect names its licence and original page under **Details**. When you take code into your own game, take the notice with it. Do not edit the files in `vendor/`: the server and the build check them and stop at a changed byte.
+
+## When something is wrong
+
+| You see | Do |
+|---|---|
+| Nothing, after placing it | Go on some frames. Many effects show nothing in their first half second, or fly in from outside the picture |
+| The effect hides the character | Lower **Scale** |
+| **Place it in the scene** is off | Put a model or a character on the stage first |
+| No **Place it in the scene** | The effect is too heavy for a scene, or failed its test there. The line in its place says which |
+| Other colours than when you tried it alone | Expected: the scene adds its tone mapping and bloom |
+| **Blade tip** and **Hilt** are off | They need a fighter with its sword on the stage |
+| "Could not open …" | **Try again**. The files come from the Studio's own server; a static copy of the build does not have them |
+| “This Studio was built without the effect library” | Declare `vfx-library` in the [project.json](/docs/contracts/project#capabilities) of an installed package. Every project then has it |
+
+## Next
+
+- [Tune the effects of a move](/docs/modules/skill-vfx)
+- [Make your own effect meshes and textures](/docs/pipeline/blender-vfx)
+- [Every control of the VFX library](/docs/reference/studio/vfx-library)
+- [Let an agent place an effect](/docs/reference/agents/effects)

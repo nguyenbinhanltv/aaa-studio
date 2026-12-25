@@ -1,0 +1,102 @@
+---
+title: project.json
+description: The manifest of a project package, every field with its rule, what each capability starts, and what each error means.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+`projects/<id>/project.json` makes a folder a package. The Studio, the local API, the agents' tools and the build all read it through one function, so they agree on what is installed.
+
+- **Written by** you
+- **Read by** the registry, `apps/api/registry.ts`, when a server or a build starts
+- **Schema** [project.schema.json](/docs/schemas/project.schema.json)
+
+## The smallest one
+
+```json
+{
+  "id": "harbour",
+  "name": "Harbour",
+  "integration": "studio/index.ts"
+}
+```
+
+With it goes `projects/harbour/studio/index.ts`, which hands the project's content to the Studio:
+
+```ts
+import { emptyResources, type Integration } from '../../../packages/project-api'
+
+export const integration: Integration = {
+  async resources() {
+    return {
+      ...emptyResources(),
+      assets: [{ id: 'crane', category: 'models', source: 'projects/harbour/content/crane.glb' }],
+    }
+  },
+  async start(services) {
+    services.boot.done()
+  },
+}
+```
+
+Restart `npm run dev`. Harbour stands in the project list, and the crane in its **Assets**. To put a model on the stage in **Character**, the package registers it as an item: see [Characters](/docs/reference/project-api/characters) in the project API.
+
+## Fields
+
+<Fields of="project" />
+
+## Capabilities
+
+| Name | Starts |
+|---|---|
+| `vfx-library` | The 220 reference effects and their thumbnails in the **VFX library**, here and in every project made in the Studio |
+| `vfx-jobs` | The effect scripts as jobs, and the **Dossier** tab |
+| `asset-budgets` | The model budgets. Needs `catalog/sources.json` and `catalog/budgets.json` |
+| `practice` | The tools that drive a practice room: capture, probe, trace |
+| `avatar` | The **Character workshop**, and its finished characters as items |
+| `audio` | The project's own sound banks and mixer |
+
+Name only what you use. A capability that is declared and not used costs loading time.
+
+## A full one
+
+The sample project uses every field:
+
+```json
+{
+  "$schema": "../../apps/docs/src/schemas/project.schema.json",
+  "id": "studio-demo",
+  "name": "Studio Demo",
+  "storage": "local",
+  "catalog": "catalog/assets.json",
+  "entry": "/projects/studio-demo/index.html",
+  "front": "landing/page.html",
+  "legacy": true,
+  "integration": "studio/index.ts",
+  "lightItem": "hiyuki",
+  "capabilities": ["vfx-library", "vfx-jobs", "asset-budgets", "practice", "avatar", "audio"],
+  "qa": { "golden": ["tacet"] }
+}
+```
+
+## Errors
+
+A broken manifest stops a build and `npm run dev` at their start, with the package and the reason. The local API starts all the same and refuses only that project:
+
+| Code | Status | Meaning | Do |
+|---|---|---|---|
+| `PROJECT_INVALID` | 422 | A field breaks a rule. The message names it | Correct the field |
+| `PROJECT_UNSUPPORTED` | 404 | There is no `integration` | Add it and the file it names |
+| `PROJECT_NOT_FOUND` | 404 | No package and no project of the store has this id | Check the folder's name |
+| `PROJECT_NOT_AUTHORIZED` | 403 | `AAA_PROJECTS` is set and does not name it | Add the id there, or unset the variable |
+| `BAD_PROJECT_ID` | 400 | Not an id at all | Small letters, digits, `-` and `_`, up to 64 |
+
+Frequent messages of `PROJECT_INVALID`:
+
+| Message | Cause |
+|---|---|
+| `"id" must be "harbour", the folder's name` | The folder was renamed and the file was not |
+| `unknown field "…"` | A typing mistake, or a field of another file |
+| `studio/index.ts is missing` | `integration` is there, the module is not |
+| `"entry" must be …, or left out for the Studio's page` | `entry` names another address |
+| `more than one package says "legacy": true` | Two packages claim the old links; both are refused |

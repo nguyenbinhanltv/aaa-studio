@@ -1,0 +1,111 @@
+---
+title: Mesh hiệu ứng từ Blender
+description: Mesh, dữ liệu trên đỉnh và flipbook cho hiệu ứng, tên bị trùng ra sao, và vì sao không được lượng tử hóa mesh hiệu ứng.
+---
+
+Mesh hiệu ứng là hình khối để shader vẽ lên: một vệt chém, một vòm, một vòng sóng. Hình ảnh do shader tạo ra, nên mesh phải mang tới những con số chính xác: điểm nằm ở đâu, hiệu ứng chảy hướng nào, mờ dần ở chỗ nào. Trang này nói cách đưa những con số đó từ Blender tới shader mà không sai lệch.
+
+Hình bạn cần đã có sẵn thì cứ dùng: [Thư viện VFX](/docs/vi/modules/vfx-library) có nhiều hiệu ứng đặt vào được ngay, không cần Blender.
+
+## Một mesh mang theo gì
+
+Bảy hình của dự án mẫu do `projects/studio-demo/pipelines/blender/vfx_kit.py` dựng và chỉ dùng dữ liệu chuẩn.
+
+| Trong Blender | Trong GLB | Trong shader | Ý nghĩa |
+|---|---|---|---|
+| Vị trí | `POSITION` | `position` | Mét |
+| Pháp tuyến | `NORMAL` | `normal` | Khúc xạ và viền sáng |
+| UV map thứ nhất | `TEXCOORD_0` | `uv` | U chạy dọc theo dòng chảy, V chạy ngang |
+| Thuộc tính màu, kênh đỏ | `COLOR_0` | `color.r` | 1 ở thân hiệu ứng, 0 ở mép |
+
+Làm mềm mép bằng màu đỉnh không tốn texture và không lộ đường nối. Hãy xuất với `export_vertex_color='ACTIVE'`. Mặc định Blender dựa vào vật liệu, và vật liệu không đọc màu này thì màu không vào `COLOR_0`.
+
+## Thêm thuộc tính của riêng bạn
+
+Khi UV và màu không đủ, dùng thuộc tính tự đặt. Nó có tới nơi hay không là do ba quy tắc:
+
+- Tên bắt đầu bằng `_`. Tên khác sẽ bị bỏ.
+- Bật **Attributes** khi xuất glTF (`export_attributes=True`). Mặc định mục này tắt.
+- Thuộc tính nằm trên điểm, mặt hoặc góc mặt. Thuộc tính trên cạnh không được xuất.
+
+```python
+edge = mesh.attributes.new(name="_EDGE", type="FLOAT", domain="POINT")
+for i, value in enumerate(values):
+    edge.data[i].value = value
+
+bpy.ops.export_scene.gltf(
+    filepath="work/my-effect/mesh.glb", export_format="GLB",
+    export_yup=True, export_animations=False, export_attributes=True)
+```
+
+Blender ghi tên thành chữ hoa, còn three.js đọc thành chữ thường. `_Edge` trong Blender là `_EDGE` trong tệp và `_edge` trong shader.
+
+## Tên bị trùng
+
+| Ở đâu | Chuyện gì xảy ra | Cách tránh |
+|---|---|---|
+| Hai object hoặc hai mesh trong Blender | Cái sau thành `name.001`; mã tìm `name` sẽ gặp nhầm hoặc không thấy | Xóa cái cũ trước khi xuất, cả dữ liệu mồ côi |
+| Hai thuộc tính chỉ khác nhau chữ hoa chữ thường | Một cái bị bỏ, log xuất có cảnh báo | Đặt tên bằng chữ hoa ngay từ đầu |
+| Hai tên node chỉ khác nhau ở `.`, `:` hoặc `/` | three.js bỏ các ký tự đó rồi thêm `_1` vào cái sau | Dùng `_` để nối từ |
+| Một mesh có hai vật liệu | Nó được đọc thành một nhóm mesh, bản thân không có geometry | Mỗi mesh hiệu ứng một vật liệu |
+
+Hãy đặt tiền tố cho mesh, chẳng hạn `vfx_`. Loader của dự án mẫu tìm `vfx_slash_arc_wide` và dừng với lỗi "Invalid VFX mesh slash_arc_wide" khi thiếu mesh, UV hoặc màu của nó.
+
+## Đừng lượng tử hóa mesh hiệu ứng
+
+:::caution
+Đừng chạy `gltfpack` hay `gltf-transform meshopt` trên mesh hiệu ứng. Cả hai đều không báo lỗi; chỉ có hiệu ứng là sai trên màn hình.
+:::
+
+Lượng tử hóa (quantize) lưu vị trí thành số nguyên và chuyển kích thước thật sang node phía trên mesh. Ba thứ sẽ hỏng:
+
+- **Kích thước và vị trí.** Mã hiệu ứng thường chỉ lấy geometry và bỏ node lại. Hình khi đó sai cỡ và nằm sai chỗ.
+- **Ngưỡng.** Shader so sánh theo mét, hoặc đọc mặt nạ gần 0, sẽ thấy từng bậc thay vì giá trị mượt.
+- **Việc đọc tệp.** Các công cụ đó đồng thời nén bằng meshopt. Loader không có decoder thì không mở được tệp.
+
+Muốn tệp nhỏ hơn mà không đổi giá trị nào, dùng [công cụ nén không mất dữ liệu](/docs/vi/pipeline/optimize). Cũng vì lý do trên, hãy áp dụng mọi transform trong Blender: tỉ lệ đặt trên object sẽ mất theo node.
+
+## Flipbook
+
+Flipbook là một ảnh chứa các frame của hiệu ứng xếp cạnh nhau. Nó cần Python, không cần Blender.
+
+```bash
+python3 projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py
+node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs vfx/
+```
+
+Lệnh đầu ghi PNG vào `assets/raw/vfx/`, lệnh sau ghi WebP không mất dữ liệu vào `public/assets/vfx/`. Thêm `--check` thì lệnh sau chỉ báo tệp nào `ready`, `stale` hoặc thiếu nguồn.
+
+| | Trong dự án mẫu |
+|---|---|
+| Bố cục | 4 × 4, 16 frame cỡ 256 px, cả ảnh 1024 × 1024 |
+| Thứ tự | Từ góc trên trái tới góc dưới phải |
+| Kênh đỏ | Năng lượng: sáng bao nhiêu, lấy màu nào trong bảng màu |
+| Kênh lục | Độ đục |
+| Kênh lam | Độ tan: phần nào biến mất trước |
+
+Các kênh này là dữ liệu, không phải màu. Hãy giữ ảnh không mất dữ liệu: WebP nén có mất sẽ trộn các điểm cạnh nhau và để lại vết bẩn ở mép. Tắt mipmap cho texture, nếu không các frame sẽ lem sang nhau.
+
+## Dựng lại các hình của dự án mẫu
+
+```bash
+mkdir -p projects/studio-demo/pipelines/blender/out
+blender -b --python-exit-code 1 --python projects/studio-demo/pipelines/blender/vfx_kit.py
+node tests/combat-assets.mjs
+```
+
+Script lưu tệp `.blend` vào thư mục `out` đó nhưng không tự tạo thư mục. Nó ghi thẳng vào `public/assets/vfx/vfx_meshes.glb`, nên hãy xem `git status` trước khi làm tiếp. Bài kiểm xem từng hình có đủ bốn loại dữ liệu không, và mỗi flipbook có đúng là ảnh không mất dữ liệu, cỡ 1024 px không.
+
+## Khi có lỗi
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| Không vẽ gì, cũng không báo lỗi | Trong shader, thuộc tính mang tên khác. So lại chữ hoa và chữ thường |
+| Mép cứng ở chỗ đáng lẽ mờ dần | Màu đỉnh không được xuất. Xuất lại với `ACTIVE` |
+| Hiệu ứng quá nhỏ, quá to hoặc lệch khỏi tay | Mesh đã bị lượng tử hóa, hoặc object còn mang tỉ lệ |
+| Mỗi frame lộ một vạch của frame bên cạnh | Mipmap đang bật, hoặc ảnh bị thu nhỏ về cỡ không chia đều cho số frame |
+
+## Tiếp theo
+
+- [Đặt hiệu ứng vào chiêu](/docs/vi/modules/skill-vfx)
+- [Kiểm hiệu ứng cho gói dự án](/docs/vi/pipeline/verify)

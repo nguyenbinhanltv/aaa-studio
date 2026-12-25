@@ -1,0 +1,130 @@
+---
+title: Animation
+description: Play a clip frame by frame, see whether the feet slide, and compare the motion with a video of the original.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../components/Shot.astro'
+
+**Animation** (Alt+3) is for judging a clip: is the timing right, do the feet hold the ground, does it match the reference? It measures and compares. It does not edit: you change the motion in Blender and bring the file in again.
+
+<Shot of="animation" alt="The workspace Animation: the list of clips, HIYUKI in the middle of a move, and the Clip inspector." />
+
+## Play a clip
+
+Choose the character in **Character**, then a clip in the list below. The search box needs no accents. Click the picture once, so that the keys go to it.
+
+| Key | Does |
+|---|---|
+| Space | Play or pause |
+| ← → | One frame |
+| `[` `]` | Ten frames |
+| Home, End | First or last frame |
+| Page Up, Page Down | Previous or next clip |
+| Ctrl+← Ctrl+→ | Previous or next mark |
+| R | Play again from the start |
+| N | Write a note on this frame |
+
+Beside the play button are the speed (1x, 0.5x, 0.25x), **Loop** and **In place**. **In place** holds the character on the spot, to look at the feet. Switch it off to see how far the clip travels.
+
+Frame numbers follow the clip's own rate: frame 30 of a 60 fps clip is at half a second. Click the frame readout to type a number.
+
+## Read the timeline
+
+**Timeline** has one lane for each kind of mark: **Hit**, **Swing**, **Hit-stop**, **Cancel**, **Camera cut**, **Beat**, **Note**. Click a mark to go to it. The table under the lanes lists them all with frame and second.
+
+The marks come from the project, not from the file. A model you added yourself says "This clip has no marks."; your notes still get a lane.
+
+## Check the feet
+
+A foot counts as planted while it is less than 2.5 cm above its lowest point and moves up or down slower than 0.3 m/s. The Studio measures how far it slides during that time.
+
+| Tool | Where | Gives |
+|---|---|---|
+| **Foot lock** | **Clip inspector** | A ring at each contact: green under 1 cm, yellow under 3 cm, red from 3 cm |
+| **Take every frame** | **Clip inspector** | The table of all contacts of this clip |
+| **Measure this clip** | **Motion** | **Left slide**, **Right slide**, **Planted**, **Travel**, and a graph of both feet |
+| **Scan every clip** | **Motion** | The same for the whole list; a clip that slides over 15 cm gets a warning |
+
+For a quick check of a whole character, run **Scan every clip**, sort by a slide column, and open the worst clip with **Foot lock** on.
+
+**Travel** is the speed that both planted feet share. Near 0 means the clip moves as far as its steps do. A high value means the clip walks on the spot: the game has to move the character at that speed.
+
+**Bone traces**, also in **Clip inspector**, draws the path of up to six bones, one mark a frame. Uneven gaps show where a swing stutters.
+
+## Look for faults of the arms
+
+**Check for faults**, in **Motion**, goes through every clip of the character without playing it. It looks for two things:
+
+- a hand folded back at the wrist, more than 130° from the forearm for 3 frames or longer;
+- a hand or forearm more than 1 cm inside the body for 2 frames or longer.
+
+The worst places stand first. Press a row to hold its clip on its worst frame. An agent can run the same check: [find faults in motion](/docs/reference/agents/motion).
+
+## Compare with a video
+
+<Steps>
+
+1. In **Reference**, press **Open a video…**. The file opens in this browser, without sound.
+
+2. Find the frame of the video where the move starts.
+
+3. Stop the clip on its matching frame and press **Match this frame**. **−1f** and **+1f** correct it.
+
+4. Set **Video FPS** if the video is not at the rate shown.
+
+5. Play or step the clip. With **Follow the clip** on, the video goes along.
+
+6. To have the video again next time, press **Keep with this clip**. It takes an MP4 or WebM of up to 500 MB.
+
+</Steps>
+
+A kept video lies in your store on this computer and is part of a backup. It never goes online. An agent sees it only after you switch on **Agents may see it**; the pictures then go to the company that runs its model.
+
+**Beside** puts the video in a corner, **Over** lays it on the picture. With **Over**, **Difference** makes what matches dark and what differs bright.
+
+For numbers, open **Measures**. **H ruler** shows the character's height as 1 H, **Measure a line** measures a drag on the stage or on the video, and **Measure the move** compares coverage, brightness and duration with the video. **OFF** in the column **1:1** is a value outside its tolerance, for example coverage more than 15 % away.
+
+## Record a clip as a video
+
+<Steps>
+
+1. Set the camera as the video should show it, and press **Record video** in the camera's bar.
+
+2. Choose **Range**, **Camera**, **Background**, **Size** and **Quality**. The window says how long the video is and about how large.
+
+3. Press **Record**. The stage goes through the clip frame by frame, so a slow computer loses none. Keep the page in front.
+
+4. Look at the result and press **Save**. You get a silent MP4 at 60 frames a second.
+
+</Steps>
+
+The video shows the stage with its effects, without buttons, notes or skeleton.
+
+## Try a clip from another file
+
+**Attach another clip**, in **Clip inspector**, plays the clip of another item, or of a `.glb` or `.gltf` file, on the character on stage. At least 90 % of the bone names and the root bone must match. The Studio does not retarget between different skeletons.
+
+## What is saved
+
+| Kept in the project | Kept in this browser | Gone when the page closes |
+|---|---|---|
+| Notes, and a video you keep with a clip | The offset and FPS of a video you did not keep, by file name | A video you did not keep, a recording you did not save, an attached clip, traces, measured tables |
+
+## When something is wrong
+
+| You see | Reason | Do |
+|---|---|---|
+| The keys do nothing | The focus is in a field or a list | Click the picture |
+| No clips for a VRM from your computer | A VRM file holds no motion | Save it in **Assets**: it gets a sample walk |
+| **Measure this clip** is off | The item has no feet or no clip | Choose a character with clips |
+| The clip is not attached | Too few bone names match | Export it on the same skeleton |
+| **Record video** is off | No clip on the bar, a fight or an effect's room is open, or the browser cannot make H.264 | Point at the button: it says which. Chrome and Edge can record |
+| The video drifts | Wrong **Video FPS** | Correct it, then **Match this frame** again |
+
+## Next
+
+- [Every control of this workspace](/docs/reference/studio/animation) and [of the timeline](/docs/reference/studio/stage-and-timeline)
+- [Export clips from Blender](/docs/pipeline/blender-animation)
+- [Put an effect on a clip](/docs/modules/vfx-library)
+- [Tune the effects of a move](/docs/modules/skill-vfx)

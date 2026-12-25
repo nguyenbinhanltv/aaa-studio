@@ -1,0 +1,104 @@
+---
+title: Training room
+description: The sandbox of the Studio, where you walk and fight with a character, change the opponent and capture frames.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+The **Training room** (Alt+7) is the Studio's sandbox: you take the controls and play. Clips, effects, sounds and camera are checked one by one in the other workspaces; here you find out whether they work together.
+
+It shows only for a package that brings a practice room, as the sample Studio Demo does. A project made in the Studio has none.
+
+## Take control, and give it back
+
+<Steps>
+
+1. Press Alt+7. The fight loads the first time you open it.
+
+2. Under **Fighter** choose who fights. The keys of the chosen one stand below the cards.
+
+3. Under **Opponent** choose who stands in front.
+
+4. Choose **Enter the fight**. Keyboard, mouse and camera now belong to the fight, and the panels fold away.
+
+5. Press Esc, or choose **Leave control**. The item, the clip and its frame, the camera and the panels come back as they were.
+
+</Steps>
+
+Add `&practice` to the address, as in `/?project=studio-demo&practice`, to start in the fight.
+
+## Keys in the fight
+
+| Key | What it does |
+|---|---|
+| W A S D | Walk |
+| Drag with the mouse | Turn the camera |
+| Alt | Free look on or off: the mouse turns the camera without a button |
+| Tab, or the middle mouse button | Lock on or off |
+| T | Change the opponent |
+| X | Reset the fight |
+| M | Mute or unmute |
+| Esc | Leave control |
+
+Every fighter adds its own keys for attacks, dodges and skills. In the sample, the **Stand-in fighter** only runs (Shift) and calls the Echo (Q): it has no attacks, and says so when you press one. While you fight, the other keys of the Studio are off, N for a note and P for a picture among them.
+
+## What to try
+
+| To check | Set |
+|---|---|
+| Whether a move reads well | Opponent **Dummy**: it never hits back and never falls |
+| The timing of a parry or a dodge | Opponent **Tacet hits back**: a yellow warning means parry, a red one dodge. This needs a fighter with moves |
+| A move without the pause on a hit | **Hit-stop** off |
+| Whether the shake hides the hit | **Camera shake** at 0, then at 1 |
+| The outline of the character on another ground | **Test backdrop**: **Shared stage**, **Ink wash stage** or **Old arena**, or the keys 1, 2, 3 before you enter the fight |
+| The picture without health bars | **Fight HUD** off |
+
+**Hit-stop** and **Camera shake** (0 to 1) are in the tab **Testing**. Ctrl+Z takes a change back, and after a reload they are on and 1 again. The opponent and the **Fight HUD** are remembered for the project in this browser.
+
+## Capture frames
+
+The tab **Testing** has the tools while you do not hold control. P, and the commands in Ctrl+K, also work in the other workspaces.
+
+| Control | What you get |
+|---|---|
+| **Capture** (P) | One PNG of the picture, named after the item, the clip and the frame |
+| **Frame sequence** | The move seen last, or the clip from its start, in steps of 1/60 s with one PNG each. 60 frames unless you type another number, at most 240 |
+| **Export a QA bundle** | A JSON file with the state of the Studio, hit-stop and shake, the performance numbers, the names and SHA-256 of your captures, and your presets |
+| **Import a bundle** | The Studio goes back to the state in the file |
+
+Under `npm run dev` the files go to `work/<project>/qa/<date>/`. Where no local server answers, the browser downloads them. A bundle names the pictures but does not contain them: send them along. Its fields are on the page [QA bundle](/docs/contracts/qa-bundle).
+
+## What a project must bring
+
+Declare `practice` in [project.json](/docs/contracts/project#capabilities), and hand the Studio a `PracticeCapability` with the stage your package mounts. Without the declaration the Studio leaves the room out and says so in the browser's console.
+
+| Member | What it gives |
+|---|---|
+| `fighters`, `standIn` | Who can fight, and who stands there while nobody else can |
+| `opponents`, `opponent` | The choices under **Opponent**, and the first one faced |
+| `fight` | The part of the code that loads when the fight is first needed |
+| `host` | Where the fighter and the target stand, the fighter's clips, hit-stop and shake |
+| `enter`, `leave`, `capture` | Taking the controls and giving them back |
+| `keys`, `hud`, `boss`, `probe` | Optional: extra keys for the guide, health bars, a boss with clips, the move of the hit-stop check |
+
+A fighter is a data file and a module. The data file, `FighterData`, holds its health, its `actions` with the keys that ask for them, and its `moves` with the damage, the seconds of hit-stop and the sound of each. The module turns that into motion.
+
+Other backdrops come from the project's `environment`, and buttons such as **Reset the fight** from its `controls`.
+
+Read [packages/project-api/practice.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/packages/project-api/practice.ts) for the whole interface, and the sample's [stand-in.data.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/projects/studio-demo/content/practice/stand-in.data.ts) and [stand-in.ts](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/projects/studio-demo/content/practice/stand-in.ts) for the smallest fighter.
+
+## When something is wrong
+
+| You see | Do |
+|---|---|
+| "The project has no Training room" | The project brings none, or does not declare `practice` |
+| A fighter's card is off | Its model is not in the project. **Open Assets** and add the file that the card names |
+| The stand-in stands there instead of your character | Only a fighter of the project can fight. A model added in **Assets** can be seen in **Character** and **Animation** |
+| The keys do nothing | Choose **Enter the fight** first |
+| The captures are not in the folder | Look in the browser's downloads |
+
+## Next
+
+- [Tune the effects of a move](/docs/modules/skill-vfx)
+- [Set the level of a sound](/docs/modules/sfx-library)
+- [Every control of the Training room](/docs/reference/studio/training-room)
