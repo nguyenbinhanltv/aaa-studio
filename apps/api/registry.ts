@@ -7,7 +7,8 @@
 // Words used throughout:
 //   installed      a trusted source package: projects/<id>/project.json with integration "studio/index.ts". Only
 //                  checked-in code under the repository; AAA_HOME supplies data, never modules.
-//   local          a data-only project made in this editor (local-<uuid>, a row of editor_projects in AAA_HOME).
+//   local          a data-only project made in this editor (local-<uuid>, a row of editor_projects in AAA_HOME). It has the
+//                  library of effects when an installed package brings it.
 //   listed         an id the machine's owner names in AAA_PROJECTS that is neither of the above: data only (catalog,
 //                  connector profile, characters), never a Studio workspace.
 //   available      one of the three above, or an id the policy refuses (see authorized).
@@ -219,6 +220,9 @@ const REFUSED: Record<Exclude<Status, 'available'>, Code> = {
   'not-authorized': 'PROJECT_NOT_AUTHORIZED',
 }
 
+/** The installed package that brings the library of effects, if one does: with it every project made in the Studio has the library. */
+const libraryOf = (scan: Scan) => scan.packages.find((p) => p.capabilities.includes('vfx-library'))
+
 /** Decide one id. Every endpoint that takes a project asks this, so they agree. */
 export function resolveProject(id: unknown, ctx: Context): Resolution {
   const answer = (status: Status, extra: Partial<Resolution> = {}): Resolution => {
@@ -237,7 +241,7 @@ export function resolveProject(id: unknown, ctx: Context): Resolution {
   if (problem?.status === 'invalid') return answer('invalid', { message: refusalOf('PROJECT_INVALID').message + ' ' + problem.reason })
   if (LOCAL.test(id)) {
     const row = (ctx.locals?.() ?? []).find((r) => r.id === id)
-    return row ? answer('available', { kind: 'local', name: row.name, editable: true }) : answer('missing')
+    return row ? answer('available', { kind: 'local', name: row.name, editable: true, capabilities: libraryOf(ctx.scan) ? ['vfx-library'] : [] }) : answer('missing')
   }
   if (id.startsWith('local-')) return answer('missing')
   if (ctx.listed !== false && allow?.includes(id)) return answer('available', { kind: 'listed', name: id })
@@ -296,6 +300,12 @@ export function packageContents(id: string) {
   const { root, packages } = repoPackages()
   const file = join(root, id, 'catalog', 'contents.json')
   return packages.some((p) => p.id === id) && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+}
+/** What stands in a project before anything is saved there: what its package contains; of one made in the Studio the library
+ *  of effects, which is the same in all of them. */
+export function shippedContents(id: string) {
+  const library = LOCAL.test(id) && libraryOf(repoPackages())
+  return library ? { effects: packageContents(library.id)?.effects ?? [] } : packageContents(id)
 }
 export function useProjectsRootForTests(root: string) {
   repoRoot = root

@@ -25,7 +25,7 @@
 //            jog, Ember Arrow its throws; the second round of each links 0 programs, the lights stay as many, and nothing is
 //            left in the scene. What the trails and prints touch is checked in Node (tests/vfx-follow.mjs)
 //   place    with no anchor chosen an effect goes to the grip of HIYUKI's katana, on a clip that starts again; the fight's
-//            blade is not offered, 300 m from her
+//            blade is not offered, 300 m from her; the play bar is there with her, and not under the grid
 //   scene    fireball at the tip anchor while HIYUKI's ue_katana_iai plays: within 5 cm of host.tip() at three sampled
 //            frames; its second play links 0 programs; the scene's lights stay as many. host.tip() is the fight's
 //            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
@@ -744,7 +744,11 @@ try {
   await wait(200)
   const copied = await v(async () => [await navigator.clipboard.readText(), [...document.querySelectorAll('[data-hook="toast"]')].map((x) => x.textContent).at(-1)])
   assert.deepEqual([JSON.parse(copied[0] || 'null'), copied[1]], [{ effect: id, name: 'Blazing Fireball', clip: CLIP, frame: 0, anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 }, 'Đã chép thông số.'], 'Chép thông số')
+  // The bar of her clip is under the picture, for the frame the effect starts at; the grid of cards has none.
+  const bar = () => v(() => document.querySelector('#studio [data-ui="transport"]').checkVisibility())
+  const bars = [await bar(), await v(() => window.__studio.commands.run('lib.grid')).then(bar)]
   await v(() => window.__studio.vfx.library().place({ kind: 'pos' }))
+  assert.deepEqual([...bars, await bar()], [true, false, true], 'the play bar with a character on the stage, over the grid and back')
   const ground = await v(() => window.__studio.vfx.library().placed().at)
   await v(() => window.__studio.vfx.library().unplace())
   const reach = Math.hypot(...first.at.map((x, i) => x - ground[i]))

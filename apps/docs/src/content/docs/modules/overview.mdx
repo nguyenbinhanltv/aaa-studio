@@ -10,11 +10,11 @@ The Studio is one window with seven workspaces. They share the stage, the timeli
 | Workspace | Key | For | Shows when the project |
 |---|---|---|---|
 | **Character** | Alt+1 | Look over a model: skeleton, materials, levels of detail, versions | always |
-| **Character workshop** | Alt+2 | Build a VRM from one picture, step by step, with an agent | has the capability `avatar` |
+| **Character workshop** | Alt+2 | Build a VRM from one picture, step by step, with an agent | is made in the Studio, or has the capability `avatar` |
 | **Animation** | Alt+3 | Play a clip, step through frames, check feet and speed, compare with a video | always |
 | **Skill VFX** | Alt+4 | Stop a move and tune its effects on that frame | brings moves |
 | **SFX library** | Alt+5 | Hear and measure every sound, set its level | brings a sound library |
-| **VFX library** | Alt+6 | Try 220 reference effects and put one on a character | has test rooms or the capability `vfx-library` |
+| **VFX library** | Alt+6 | Try 220 reference effects and put one on a character | is made in the Studio, or has test rooms or the capability `vfx-library` |
 | **Training room** | Alt+7 | The sandbox: walk, fight, change the opponent, capture frames | brings a practice room |
 
 A workspace that is not offered keeps its key. Pressing it says what is missing.
@@ -35,7 +35,7 @@ Leave a note on any frame (N) for what is still wrong. A note keeps the frame, t
 | | Made in the Studio | Package |
 |---|---|---|
 | What it is | Data in your store | A folder `projects/<id>/` with code and content |
-| Workspaces | Character, Character workshop, Animation | Those its code and [capabilities](/docs/contracts/project#capabilities) bring |
+| Workspaces | Character, Character workshop, Animation, VFX library | Those its code and [capabilities](/docs/contracts/project#capabilities) bring |
 | Made with | **New project** in the project list | [project.json](/docs/contracts/project) and `studio/index.ts` |
 
 The sample, Studio Demo, is a package that uses everything.

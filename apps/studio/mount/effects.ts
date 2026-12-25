@@ -28,6 +28,8 @@ import type { effectRuns } from "./runs";
 
 export function effectPlayer(o: {
   session: Pick<ProjectSession, "caps" | "declares" | "own">;
+  /** The reference effects open here (apps/studio/project/capabilities.ts). */
+  reference: boolean;
   sh: Pick<Shell, "ws" | "tabs" | "transport" | "viewport" | "playing">;
   host: Pick<ShellHost, "scene" | "canvas" | "tuning" | "tip" | "hilt" | "clips" | "playClip" | "seek" | "rate" | "pos" | "target">;
   cast: Pick<Cast, "item" | "isBoss" | "apart" | "avatarOn" | "avatar" | "showcase" | "own" | "localOn">;
@@ -97,7 +99,8 @@ export function effectPlayer(o: {
     seek: o.playback.seek,
     target: aimed,
   };
-  // The practice arena is the game's own: what a character does there it does with the game's effects.
+  // The practice arena is the game's own: what a character does there it does with the game's effects. Whoever only looks at
+  // the project sees them too, where the library itself does not open.
   const placed = session.declares("vfx-library")
     ? o.placedEffects({ stage: place, item: () => cast.item.id, on: () => sh.ws.peek() !== "arena", fps: () => o.tl()?.fps ?? 30, cost: (r) => perf.cost(r), toast, own: session.own })
     : null;
@@ -145,7 +148,7 @@ export function effectPlayer(o: {
       viewport: sh.viewport,
       rooms: o.rooms,
       castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
-      library: session.declares("vfx-library"),
+      library: o.reference,
       rate: host.rate,
       toast,
       watch: (s) => perf.watch(s),

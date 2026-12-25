@@ -48,7 +48,9 @@ const attribute = (tag, name) => { const found = new RegExp(`\\s${name}="([^"]*)
 const VIETNAMESE = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i
 
 if (does('links')) {
-  const pages = new Map(await Promise.all(addresses.map(async (at) => [at, await ask(port, at)])))
+  // Some at a time: a system refuses more than about a hundred new connections at once.
+  const pages = new Map()
+  for (let i = 0; i < addresses.length; i += 32) for (const [at, page] of await Promise.all(addresses.slice(i, i + 32).map(async (at) => [at, await ask(port, at)]))) pages.set(at, page)
   assert(pages.size > 100, `${pages.size} pages`)
   const ids = new Map([...pages].map(([at, p]) => [at, new Set([...p.text.matchAll(/\sid="([^"]+)"/g)].map((m) => text(m[1])))]))
   const elsewhere = new Set(['/', '/vi', '/agents', '/vi/agents', '/studio']) // of the site, made by other builds

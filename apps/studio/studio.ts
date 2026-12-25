@@ -176,7 +176,7 @@ export function mount(session: ProjectSession) {
     raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
     placed?.tick(raw);
-    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving());
+    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving(), sh.ws.peek() === "library" && measured.clips().length > 0);
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.
@@ -285,7 +285,7 @@ export function mount(session: ProjectSession) {
   const fx = sh.section(panes.part("moves"), "moves");
   // Thư viện VFX (apps/studio/mount/library.ts).
   const hints = pointerHints();
-  const library = libraryWorkspace({ sh, session, hints, vfx: () => vfx, setWorkspace });
+  const library = libraryWorkspace({ sh, session, reference: access.reference, hints, vfx: () => vfx, setWorkspace });
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(workshop.section, "charakuru");
   const sfxPart = sfxWorkspace({ sh, sounds, own: session.own }); // Thư viện SFX (apps/studio/mount/library.ts)
@@ -362,7 +362,7 @@ export function mount(session: ProjectSession) {
 
   // The effect player, the Kỹ năng tab and Hồ sơ (apps/studio/mount/effects.ts), then the grid of Thư viện VFX.
   const player = effectPlayer({
-    session, sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader, onStage, sourcesRev,
+    session, reference: access.reference, sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader, onStage, sourcesRev,
     pane: fx,
     rooms: library.rooms,
     now: nowOf,
@@ -533,7 +533,7 @@ export function mount(session: ProjectSession) {
   });
   session.own(commands.add(...agent.commands));
   // The way to one: a text to paste, with the place in it (apps/studio/mount/ask.ts).
-  session.own(commands.add(...askAgent({ project: session.project.id, library: session.declares("vfx-library"), rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
+  session.own(commands.add(...askAgent({ project: session.project.id, library: access.reference, rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
   session.own(() => void closeToAgents());
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();

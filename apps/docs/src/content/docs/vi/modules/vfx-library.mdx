@@ -6,7 +6,7 @@ description: Thử 220 hiệu ứng tham khảo, chỉnh hình dạng và màu, 
 import { Steps } from '@astrojs/starlight/components'
 import Shot from '../../../../components/Shot.astro'
 
-**Thư viện VFX** (Alt+6) có 220 hiệu ứng làm sẵn của hai tác giả và các phòng thử của chính dự án. Dùng nó để tìm một kiểu hình, xem hiệu ứng to nhỏ ra sao bên cạnh nhân vật, và biết nó tốn bao nhiêu trước khi tự làm.
+**Thư viện VFX** (Alt+6) có 220 hiệu ứng làm sẵn của hai tác giả, dự án nào cũng có như nhau, và các phòng thử do gói dự án mang theo. Dùng nó để tìm một kiểu hình, xem hiệu ứng to nhỏ ra sao bên cạnh nhân vật, và biết nó tốn bao nhiêu trước khi tự làm.
 
 <Shot of="vfx-library" alt="Thư viện VFX đang mở một phòng thử: các nhóm bên trái, hiệu ứng rồng, các lớp và thông số của nó bên phải." />
 
@@ -108,11 +108,12 @@ Mỗi hiệu ứng ghi giấy phép và trang gốc trong phần **Chi tiết**.
 |---|---|
 | Đặt xong mà không thấy gì | Tới thêm vài frame. Nhiều hiệu ứng để trống nửa giây đầu, hoặc bay vào từ ngoài khung hình |
 | Hiệu ứng che mất nhân vật | Giảm **Tỉ lệ** |
+| Nút **Đặt vào cảnh** bị tắt | Đưa một model hoặc nhân vật lên sân khấu trước |
 | Không có nút **Đặt vào cảnh** | Hiệu ứng quá nặng cho một cảnh, hoặc chưa qua phép thử trong cảnh. Dòng chữ ở chỗ đó nói rõ lý do |
 | Màu khác lúc thử riêng | Đúng như vậy: cảnh có thêm tone mapping và bloom |
 | **Mũi kiếm** và **Chuôi** bị tắt | Cần một đấu thủ cầm kiếm đang trên sân khấu |
 | "Không mở được …" | Bấm **Thử lại**. Tệp do máy chủ của Studio cung cấp; bản build chép ra dạng tĩnh không có chúng |
-| Studio báo dự án chưa có thư viện hiệu ứng | Khai báo `vfx-library` trong [project.json](/docs/vi/contracts/project#năng-lực) |
+| “Bản Studio này không có thư viện hiệu ứng” | Khai báo `vfx-library` trong [project.json](/docs/vi/contracts/project#năng-lực) của một gói đã cài. Khi đó dự án nào cũng có thư viện |
 
 ## Tiếp theo
 

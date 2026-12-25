@@ -18,7 +18,8 @@ export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "cha
 export type StageMode = "light" | "dark";
 
 /** UX5: the transport row: always there, only while an effect or a room is on it, or never (nothing plays there).
- *  UX13: in Phòng tập a fighter of the project's on stage counts (its clips play); the stand-in has nothing to play. */
+ *  UX13: in Phòng tập a fighter of the project's on stage counts (its clips play); the stand-in has nothing to play. In
+ *  Thư viện VFX a character counts while the stage shows in place of the grid: an effect is placed at a frame of its clip. */
 export type TransportMode = "always" | "effect" | "never";
 
 /** UX11: a page of the workspace's own over the picture's cell, shown while no effect plays there. */

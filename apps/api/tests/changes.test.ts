@@ -236,6 +236,32 @@ test('a placed effect is changed bit by bit, and only so many play at once', asy
   await save((state) => (state.note = 'x'))
 })
 
+test('in a project made in the Studio an agent has the library of effects, and places one on a model', async (t) => {
+  const { agent, let_, as, root } = await api(t)
+  await let_('edit')
+  const { id: p } = await agent('projects', { name: 'Forest' })
+  const there = as('agent', p), change = async (...changes: unknown[]) => (await there('changes', { changes })).changes
+  await as('owner', p)('editor', { action: 'agents', may: 'edit' })
+  assert.ok((await there('capabilities')).features.includes('vfx-library'))
+  // The library is one and the same; of the sample project's own things there is nothing.
+  const [mine, demo] = [await there('contents'), await agent('contents')]
+  assert.deepEqual([mine.effects.length > 200, mine.effects, mine.items, mine.sounds, mine.rooms, mine.arenas], [true, demo.effects, [], [], [], []])
+  writeFileSync(join(root, 'projects', p, 'inbox', 'box.glb'), glb)
+  const [{ id: model }] = await change({ change: 'model', file: 'box.glb', name: 'Box', author: 'a', source: 'b', licence: 'c' })
+  const on = { effect: 'fireball', item: 'model:' + model, clip: 'Rise', frame: 12 }
+  const [{ id, ...told }] = await change({ change: 'placed-effect', ...on })
+  assert.deepEqual(told, { change: 'placed-effect', name: 'Blazing Fireball', where: { ...on, itemName: 'Box' }, how: 'added' })
+  assert.deepEqual((await there('settings')).placedEffects, { [id]: { ...on, offset: [0, 0, 0], scale: 1 } })
+  await change({ change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 2 } })
+  for (const [ask, why] of [
+    [{ change: 'placed-effect', ...on, item: 'hiyuki' }, 'UNKNOWN_ITEM'],
+    [{ change: 'placed-effect', ...on, item: 'stage', clip: undefined, frame: undefined }, 'UNKNOWN_ITEM'],
+    [{ change: 'placed-effect', ...on, effect: 'none' }, 'UNKNOWN_EFFECT'],
+    [{ change: 'level', sound: 'sfx_dodge_whoosh', level: 0.5 }, 'UNKNOWN_SOUND'],
+  ] as const)
+    await assert.rejects(change(ask), code(why), JSON.stringify(ask))
+})
+
 test('the user and an agent change one project at once, and nothing is lost', async (t) => {
   const { change, let_, save, owner, read } = await api(t)
   await let_('edit')

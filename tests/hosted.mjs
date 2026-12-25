@@ -207,6 +207,7 @@ async function serve() {
   assert(named.length > 40)
   assert.equal((await ask(open, '/robots.txt')).headers['cache-control'], 'no-store') // Cloudflare keeps a text file otherwise
   for (const p of named) {
+    if (/^\/docs(\/|$)/.test(p)) { assert.equal((await ask(open, p)).status, 200, p); continue }
     assert(p.startsWith('/landing/'), p + ' would go to the Studio behind the login')
     const file = await ask(open, p)
     assert.deepEqual([file.status, file.headers['cache-control']], [200, 'public, max-age=31536000, immutable'], p)
@@ -222,6 +223,7 @@ async function serve() {
     assert.equal(/[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđơư]/.test(it.text.replaceAll('Tiếng Việt', '')), lang === 'vi', p + ' speaks two languages')
     for (const [, file] of it.text.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) assert.deepEqual([(await ask(open, file)).status, (await ask(open, file)).headers['cache-control']], [200, 'public, max-age=31536000, immutable'], file)
     assert(it.text.includes(`href="${other}"`))
+    assert.equal((await ask(open, /href="(\/docs\/[^"]+)"/.exec(it.text)[1])).status, 200, p + ' leads to a page of the docs that is not there')
   }
   const link = await ask(open, '/?project=studio-demo&ws=animation&t=0.2')
   assert.deepEqual([link.status, link.headers.location], [302, '/studio?project=studio-demo&ws=animation&t=0.2'])

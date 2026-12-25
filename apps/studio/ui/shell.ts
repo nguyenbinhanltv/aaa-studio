@@ -312,7 +312,8 @@ export function studioShell(o: {
     // Every panel hidden (Ctrl+\), and the Phòng tập holding the controls: neither changes what the user opened.
     bare = false,
     captured = false,
-    playing = false;
+    playing = false,
+    clip = false;
   const fallback = ({ width: W, height: H } = windowSize()) => ({
     browser: W >= 1800 ? 280 : 232,
     inspector: W >= 3440 ? 400 : W >= 1800 ? 360 : W < 1280 ? 280 : 304,
@@ -328,10 +329,11 @@ export function studioShell(o: {
     if (p !== "dock") return saved.open?.[p] ?? true;
     return hasTool() ? (saved.open?.dock ?? windowSize().height >= 1000) : !!saved.docks?.[ws];
   };
-  /** The transport row: the workspace's contract, and whether an effect or a room is on it now (UX5). */
+  /** The transport row: the workspace's contract, and whether an effect or a room is on it now (UX5), or the clip of who
+   *  stands on the stage while that shows in place of the page. */
   const barHeight = () => {
     const mode = workspace(ws).transport;
-    return captured || mode === "always" || (mode === "effect" && playing) ? TRANSPORT : 0;
+    return captured || mode === "always" || (mode === "effect" && (playing || (staged && clip))) ? TRANSPORT : 0;
   };
   const dockMax = () => Math.max(LIMIT.dock[0], Math.round(windowSize().height * LIMIT.dock[1]));
   /** An open panel's track: its size and the gap beside it. */
@@ -650,14 +652,15 @@ export function studioShell(o: {
     /** Show the stage where the workspace has a page of its own, or that page again. */
     stage(on: boolean) {
       staged = on;
-      showMain();
+      layout();
     },
     /** An effect or a room is on the timeline, or no longer: Thư viện VFX has the transport row, and the picture, only then.
-     *  `arriving`: it has the row, and is not in the picture yet. */
-    playing(on: boolean, arriving = false) {
-      if (playing === on && coming === arriving) return;
+     *  `arriving`: it has the row, and is not in the picture yet. `clips`: who stands on the stage has clips to play there. */
+    playing(on: boolean, arriving = false, clips = false) {
+      if (playing === on && coming === arriving && clip === clips) return;
       playing = on;
       coming = arriving;
+      clip = clips;
       layout();
     },
     focusRegion,

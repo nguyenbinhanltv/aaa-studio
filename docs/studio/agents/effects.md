@@ -11,6 +11,7 @@ An effect of the library on an item, from a frame of a clip on, and its colours,
 - To move one or take it out, give `place_effect` its id as `placed`; `read_settings` lists what is placed.
 - `adjust_effect` gives an effect other colours, another size or speed, wherever the project shows it.
 - At most six effects play on one clip.
+- Every project has the library, also one made in the Studio. There the item is a saved model (`model:<id>`) or a finished character (`avatar:<id>`), and `describe_item` does not know its clips: take the clip's name and frame from the user or from `window_state`, and write the name exactly.
 - An effect is as large as it was made. Give another `scale` only when the user asked for a size; tell them how large it is.
 
 ## What to look for in the picture

@@ -101,6 +101,10 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   }
   assert.deepEqual(status('alpha'), ['available', 200, 'OK', 'package', true])
   assert.deepEqual(status(LOCAL), ['available', 200, 'OK', 'local', true])
+  // The library of effects comes to a project made in the Studio with the installed package that uses it.
+  assert.deepEqual(resolveProject(LOCAL, open).capabilities, [])
+  const alpha = { ...scan.packages[0], capabilities: ['vfx-library' as const] }
+  assert.deepEqual(resolveProject(LOCAL, { ...open, scan: { ...scan, packages: [alpha] } }).capabilities, ['vfx-library'])
   assert.deepEqual(status('local-00000000-0000-4000-8000-000000000009'), ['missing', 404, 'PROJECT_NOT_FOUND', null, false])
   assert.deepEqual(status('plain'), ['unsupported', 404, 'PROJECT_UNSUPPORTED', null, false])
   assert.deepEqual(status('nope'), ['missing', 404, 'PROJECT_NOT_FOUND', null, false])
