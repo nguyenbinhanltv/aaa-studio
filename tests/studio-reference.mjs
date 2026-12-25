@@ -260,6 +260,9 @@ try {
     await settled()
     same([(await agent('state')).answer.reference, (await kept()).map((r) => r.agents)], [{ open: false }, [true]], 'agent: the store still has the old yes')
     assert.match((await agent('picture', { item, clip: 'Xoay', frame: 3, reference: true })).refused ?? '', /did not answer/, 'agent: no picture meanwhile')
+    // A yes that does not arrive either takes nothing from the no before it.
+    await allow.click()
+    await settled()
     await page.unroute('**/__studio/projects/*/references', cut)
     same([(await agent('state')).answer.reference, (await kept()).map((r) => r.agents)], [{ open: false }, [false]], 'agent: said again, and it arrived')
     told = await agent('picture', { item, clip: 'Đi', frames: [0, 30] })

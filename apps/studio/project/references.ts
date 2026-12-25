@@ -55,14 +55,18 @@ function send(place: Place) {
   clearTimeout(waiting.get(key(place)))
   waiting.delete(key(place))
   const has = all.peek()?.get(key(place))
-  if (!has) return tell({ action: 'remove', item: place.item, clip: place.clip }, key(place))
+  if (!has) {
+    const gone = { action: 'remove', item: place.item, clip: place.clip }
+    owed.set(key(place), gone)
+    return tell(gone, key(place))
+  }
   const { agents, ...reference } = has
   tell({ action: 'keep', reference })
 }
-/** `shuts`: the clip whose video agents see no more with it. */
-function tell(command: object, shuts?: string) {
-  if (shuts !== undefined) owed.set(shuts, command)
-  const arrived = () => void (shuts !== undefined && owed.get(shuts) === command && owed.delete(shuts))
+/** `settles`: the clip for which nothing said so far is owed any more once this has arrived. */
+function tell(command: object, settles?: string) {
+  const until = settles !== undefined && owed.get(settles)
+  const arrived = () => void (until && owed.get(settles!) === until && owed.delete(settles!))
   sent = sent.then(() => ask(at(), JSON.stringify(command)).then(arrived)).catch((e) => void toast(t('The video of this clip was not saved. {why}', { why: projectErrorWords(e) }), { error: true }))
 }
 /** How often something was changed here, for an answer of the store that was on its way meanwhile. */
@@ -119,8 +123,8 @@ export const references = {
     const was = all.peek()?.get(key(place)),
       now = to && { ...to, agents: !!was && was.hash === to.hash && was.agents }
     change(place, now)
-    // Back before its removal arrived: the store may still have the old yes.
-    if (now && !now.agents && owed.has(key(place))) owed.set(key(place), shut(now))
+    // The store may still have the yes to the one before, or to this one before it was removed.
+    if (now && !now.agents && (was?.agents || owed.has(key(place)))) owed.set(key(place), shut(now))
     clearTimeout(waiting.get(key(place)))
     if (soon) waiting.set(key(place), setTimeout(send, 400, place))
     else send(place)
@@ -132,8 +136,10 @@ export const references = {
     if (was?.hash !== ref.hash) return
     if (waiting.has(key(was))) send(was)
     change(was, { ...was, agents })
-    if (agents) owed.delete(key(was))
-    tell({ ...shut(was), agents }, agents ? undefined : key(was))
+    // A no that has not arrived yet is owed until the yes has: the store takes that for this very video alone.
+    const command = { ...shut(was), agents }
+    if (!agents) owed.set(key(was), command)
+    tell(command, key(was))
   },
   /** Puts the file with the project's, where one is only once. */
   async upload(file: Blob) {
