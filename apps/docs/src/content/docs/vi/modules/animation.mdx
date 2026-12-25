@@ -52,11 +52,20 @@ Muốn kiểm nhanh cả một nhân vật, bấm **Quét tất cả**, xếp th
 
 **Dấu xương**, cũng ở **Soi clip**, vẽ đường đi của tối đa sáu xương, mỗi frame một dấu. Khoảng cách không đều cho thấy chỗ cú vung bị khựng.
 
+## Tìm lỗi ở tay
+
+**Soát lỗi**, trong **Chuyển động**, đi qua mọi clip của nhân vật mà không phát chúng. Nó tìm hai thứ:
+
+- bàn tay gập ngược ở cổ tay, lệch hơn 130° so với cẳng tay trong ít nhất 3 frame;
+- bàn tay hoặc cẳng tay lún vào thân hơn 1 cm trong ít nhất 2 frame.
+
+Chỗ tệ nhất đứng đầu. Bấm một dòng để giữ clip đó ở frame tệ nhất. Agent cũng chạy được phép kiểm này: [tìm lỗi chuyển động](/docs/reference/agents/motion) (tiếng Anh).
+
 ## So với video
 
 <Steps>
 
-1. Trong **Tham khảo**, bấm **Nạp video…**. Tệp chỉ nằm trong trình duyệt này và không có tiếng.
+1. Trong **Tham khảo**, bấm **Nạp video…**. Tệp mở trong trình duyệt này và không có tiếng.
 
 2. Tìm frame của video nơi chiêu bắt đầu.
 
@@ -66,11 +75,31 @@ Muốn kiểm nhanh cả một nhân vật, bấm **Quét tất cả**, xếp th
 
 5. Phát hoặc bước từng frame. Khi **Theo clip** bật, video chạy theo.
 
+6. Muốn lần sau vẫn có video này, bấm **Giữ cùng clip này**. Nhận MP4 hoặc WebM tối đa 500 MB.
+
 </Steps>
+
+Video đã giữ nằm trong kho trên máy bạn và có trong bản sao lưu. Nó không bao giờ lên mạng. Agent chỉ thấy nó khi bạn bật **Cho agent xem**; khi đó hình được gửi tới công ty vận hành mô hình của agent.
 
 **Cạnh** đặt video vào một góc, **Chồng** phủ video lên hình. Khi **Chồng**, **Hiệu số** làm chỗ khớp tối đi và chỗ lệch sáng lên.
 
 Cần con số thì mở **Số đo**. **Thước H** lấy chiều cao nhân vật làm 1 H, **Đo đoạn** đo một đoạn bạn kéo trên sân khấu hoặc trên video, còn **Đo chiêu** so độ phủ, độ sáng và độ dài với video. **LỆCH** ở cột **1:1** là giá trị vượt sai số cho phép, ví dụ độ phủ lệch quá 15 %.
+
+## Quay clip thành video
+
+<Steps>
+
+1. Đặt góc máy đúng như muốn thấy trong video, rồi bấm **Quay video** trên thanh góc máy.
+
+2. Chọn **Đoạn quay**, **Góc máy**, **Nền**, **Cỡ** và **Chất lượng**. Cửa sổ cho biết video dài bao lâu và nặng khoảng bao nhiêu.
+
+3. Bấm **Quay**. Sân khấu đi qua clip từng frame, nên máy chậm cũng không mất frame nào. Giữ trang này ở phía trước.
+
+4. Xem lại rồi bấm **Lưu**. Bạn được một tệp MP4 không tiếng, 60 frame mỗi giây.
+
+</Steps>
+
+Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung xương.
 
 ## Thử clip của tệp khác
 
@@ -80,7 +109,7 @@ Cần con số thì mở **Số đo**. **Thước H** lấy chiều cao nhân v�
 
 | Lưu trong dự án | Lưu trong trình duyệt này | Mất khi đóng trang |
 |---|---|---|
-| Ghi chú | Độ lệch và FPS của video, theo tên tệp | Video, clip đã gắn, dấu xương, các bảng đo |
+| Ghi chú, và video đã giữ cùng clip | Độ lệch và FPS của video chưa giữ, theo tên tệp | Video chưa giữ, bản quay chưa lưu, clip đã gắn, dấu xương, các bảng đo |
 
 ## Khi có gì không ổn
 
@@ -90,6 +119,7 @@ Cần con số thì mở **Số đo**. **Thước H** lấy chiều cao nhân v�
 | VRM mở từ máy không có clip | Tệp VRM không chứa chuyển động | Lưu nó ở **Tài nguyên**: nó có dáng đi mẫu |
 | **Đo clip này** bị tắt | Mục không có bàn chân hoặc không có clip | Chọn một nhân vật có clip |
 | Clip không gắn được | Quá ít tên xương trùng nhau | Xuất lại trên cùng bộ xương |
+| **Quay video** bị tắt | Chưa có clip trên thanh, đang mở trận đấu hoặc phòng thử, hoặc trình duyệt không tạo được H.264 | Trỏ vào nút để biết lý do nào. Chrome và Edge quay được |
 | Video lệch dần | **FPS của video** sai | Sửa lại, rồi **Khớp frame này** lần nữa |
 
 ## Tiếp theo

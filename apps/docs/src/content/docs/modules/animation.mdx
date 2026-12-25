@@ -52,11 +52,20 @@ For a quick check of a whole character, run **Scan every clip**, sort by a slide
 
 **Bone traces**, also in **Clip inspector**, draws the path of up to six bones, one mark a frame. Uneven gaps show where a swing stutters.
 
+## Look for faults of the arms
+
+**Check for faults**, in **Motion**, goes through every clip of the character without playing it. It looks for two things:
+
+- a hand folded back at the wrist, more than 130° from the forearm for 3 frames or longer;
+- a hand or forearm more than 1 cm inside the body for 2 frames or longer.
+
+The worst places stand first. Press a row to hold its clip on its worst frame. An agent can run the same check: [find faults in motion](/docs/reference/agents/motion).
+
 ## Compare with a video
 
 <Steps>
 
-1. In **Reference**, press **Open a video…**. The file stays in this browser, without sound.
+1. In **Reference**, press **Open a video…**. The file opens in this browser, without sound.
 
 2. Find the frame of the video where the move starts.
 
@@ -66,11 +75,31 @@ For a quick check of a whole character, run **Scan every clip**, sort by a slide
 
 5. Play or step the clip. With **Follow the clip** on, the video goes along.
 
+6. To have the video again next time, press **Keep with this clip**. It takes an MP4 or WebM of up to 500 MB.
+
 </Steps>
+
+A kept video lies in your store on this computer and is part of a backup. It never goes online. An agent sees it only after you switch on **Agents may see it**; the pictures then go to the company that runs its model.
 
 **Beside** puts the video in a corner, **Over** lays it on the picture. With **Over**, **Difference** makes what matches dark and what differs bright.
 
 For numbers, open **Measures**. **H ruler** shows the character's height as 1 H, **Measure a line** measures a drag on the stage or on the video, and **Measure the move** compares coverage, brightness and duration with the video. **OFF** in the column **1:1** is a value outside its tolerance, for example coverage more than 15 % away.
+
+## Record a clip as a video
+
+<Steps>
+
+1. Set the camera as the video should show it, and press **Record video** in the camera's bar.
+
+2. Choose **Range**, **Camera**, **Background**, **Size** and **Quality**. The window says how long the video is and about how large.
+
+3. Press **Record**. The stage goes through the clip frame by frame, so a slow computer loses none. Keep the page in front.
+
+4. Look at the result and press **Save**. You get a silent MP4 at 60 frames a second.
+
+</Steps>
+
+The video shows the stage with its effects, without buttons, notes or skeleton.
 
 ## Try a clip from another file
 
@@ -80,7 +109,7 @@ For numbers, open **Measures**. **H ruler** shows the character's height as 1 H,
 
 | Kept in the project | Kept in this browser | Gone when the page closes |
 |---|---|---|
-| Notes | The video's offset and FPS, by file name | The video, an attached clip, traces, measured tables |
+| Notes, and a video you keep with a clip | The offset and FPS of a video you did not keep, by file name | A video you did not keep, a recording you did not save, an attached clip, traces, measured tables |
 
 ## When something is wrong
 
@@ -90,6 +119,7 @@ For numbers, open **Measures**. **H ruler** shows the character's height as 1 H,
 | No clips for a VRM from your computer | A VRM file holds no motion | Save it in **Assets**: it gets a sample walk |
 | **Measure this clip** is off | The item has no feet or no clip | Choose a character with clips |
 | The clip is not attached | Too few bone names match | Export it on the same skeleton |
+| **Record video** is off | No clip on the bar, a fight or an effect's room is open, or the browser cannot make H.264 | Point at the button: it says which. Chrome and Edge can record |
 | The video drifts | Wrong **Video FPS** | Correct it, then **Match this frame** again |
 
 ## Next
