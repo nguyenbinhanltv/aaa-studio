@@ -2,7 +2,7 @@
 
 "Bring the online one back to this computer", "Get what I changed there": a project of the user's account on the server comes to the Studio on this computer. [Start](../agents.md)
 
-Two tools do it, the same names as for [the way there](online.md), each on the other side: `send_project` of `aaa-studio-online` (the server) and `receive_project` of `aaa-studio` (this computer). You need both connections. The files never pass through the conversation. Any plan can do it, and a program that only looks as well.
+Two tools do it, the same names as for [the way there](online.md), each on the other side: `send_project` of `aaa-studio-online` (the server) and `receive_project` of `aaa-studio` (this computer). You need both connections. The files never pass through the conversation. The Studio has no button for it. Any plan can do it, and a program that only looks as well.
 
 ## How
 

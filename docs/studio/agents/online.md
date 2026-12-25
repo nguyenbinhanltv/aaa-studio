@@ -2,7 +2,7 @@
 
 "Send my project Harbour online", "Send it again": a whole project goes from the Studio on the user's computer to their account on the server. [Start](../agents.md)
 
-Two tools do it: `send_project` of `aaa-studio` (this computer) and `receive_project` of `aaa-studio-online` (the server). You need both connections. The files never pass through the conversation. When something says no: [online-refusals.md](online-refusals.md).
+Two tools do it: `send_project` of `aaa-studio` (this computer) and `receive_project` of `aaa-studio-online` (the server). You need both connections. The files never pass through the conversation. The Studio has no button for it. When something says no: [online-refusals.md](online-refusals.md).
 
 ## How
 
