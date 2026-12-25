@@ -246,6 +246,7 @@ test('looking sends nothing and asks nobody', () =>
     const { id: empty } = await insertProject(s, { name: 'Empty' }), { ticket } = site.deliver()
     await refused(it().begin(empty, { ticket }), 'SEND_UNSAVED')
     await refused(it().read(empty), 'SEND_UNSAVED')
+    await refused(it().begin(empty, { notes: true }), 'SEND_UNSAVED')
     await register(s, 'studio-demo')
     await refused(it().read('studio-demo'), 'SEND_UNSAVED')
     await save('Again')

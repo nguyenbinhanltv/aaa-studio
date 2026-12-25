@@ -108,7 +108,8 @@ function notesPrint(all: Note[]) {
   }
 }
 /** Of these ids of models and characters those that the project still has. */
-export async function stillHere(s: Store, project: string, ids: string[]) {
+export async function stillHere(s: Store, project: string, ids: string[]): Promise<string[]> {
+  if (!ids.length) return []
   const { models } = await s.look(async (t) => savedAt(t, project, await headOf(t, project))), out: string[] = []
   for (const id of ids) if (CHARACTER.test(id) ? await standsHere(s, project, id) : models.some((m) => m.id === id)) out.push(id)
   return out
