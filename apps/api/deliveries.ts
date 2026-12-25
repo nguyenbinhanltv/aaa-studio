@@ -19,7 +19,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type pg from 'pg'
 import type { Account } from './account.ts'
 import { arrivingOf, sinceOf, type Answers, type Contents, type Ends, type Since } from './delivery.ts'
-import { mayEdit, type Sent } from './changes.ts'
+import { clean, mayEdit, type Sent } from './changes.ts'
 import { ensure, Fault, fingerprint, nameOf, type Files, type Tx } from './db.ts'
 import { inTurn, planFor, type Person } from './people.ts'
 import type { Program } from './programs.ts'
@@ -105,6 +105,8 @@ export class Deliveries {
    *  one, and another program's, are not disturbed. */
   async open(account: string, { name: program, consent }: Pick<Program, 'name' | 'consent'>, name: string, into?: string, one?: Delivery['one']) {
     ensure(consent, 'FORBIDDEN')
+    // The column takes what no question to it can read again: then nobody could look at the delivery, or stop it.
+    ensure(Object.values(one ?? {}).every((v) => v === undefined || v === clean(v)), 'BAD_INPUT')
     const ticket = TICKET + randomBytes(32).toString('base64url')
     const id = await inTurn(this.#pool, account, async (c) => {
       await c.query(`update people.deliveries set state='ended',list=null,until=${STOPPED} where account=$1 and state in ${LIVE} and (until<=now() or consent is null or (consent=$2 and state<>'agreed'))`, [account, consent])

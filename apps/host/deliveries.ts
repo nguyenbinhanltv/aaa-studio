@@ -110,7 +110,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       const { at, it } = await (await rules()).compare(home(d.account).store, d.project, d.list!, await since(d), d.answers?.keep)
       return { ...it, at, seen: ((await api('db.ts')) as typeof import('../api/db.ts')).fingerprint(it) }
     })
-  const place = (d: Delivery) => `${origin}/studio?project=${d.project}${d.answers?.model ? `&item=${d.answers.model}` : ''}`
+  const place = (d: Delivery) => `${origin}/studio?project=${d.project}${d.answers?.model ? `&item=${encodeURIComponent('model:' + d.answers.model)}` : ''}`
 
   /** What a call with the ticket is told. The Studio that sends has to know whose account this is: by its id, and in words the
    *  person knows. The whole address is told to no program. */
@@ -203,8 +203,8 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       try {
         await addSent(store, it.project, it.one!, file, it.program, endOfOne(it))
       } catch (e) {
-        // The model it was the next version of is gone, or the project is full: no other try ends in another way.
-        if (['UNKNOWN_MODEL', 'DELIVERY_LIMIT'].includes(failureOf(e)?.code ?? '')) await deliveries.fail(it.id)
+        // The model it was the next version of is gone: no other try ends in another way.
+        if (failureOf(e)?.code === 'UNKNOWN_MODEL') await deliveries.fail(it.id)
         throw e
       }
     })
@@ -339,14 +339,14 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
         mayBring(program, person.plan, project)
         const { projectInfo } = (await api('packages.ts')) as typeof import('../api/packages.ts'), info = await projectInfo(project, store)
         if (info.kind !== 'package' && info.kind !== 'local') throw Error('NOT_FOUND')
-        const { modelsNow, MODELS } = (await api('editor.ts')) as typeof import('../api/editor.ts')
+        const { modelsNow, MODELS } = (await api('editor.ts')) as typeof import('../api/editor.ts'), { clean } = (await api('changes.ts')) as typeof import('../api/changes.ts')
         const there = await store.look(async (t) => (await ensureOpen(t, project), modelsNow(t, project))), was = there.find((m) => m.id === model.replace)
         if (model.replace && !was) throw Error('UNKNOWN_MODEL')
-        if (!was && there.length >= MODELS) throw Error('DELIVERY_LIMIT')
-        const { ticket, delivery } = await deliveries.open(person.id, { name: signature(program.name, 'A program'), consent: program.consent }, info.name ?? project, project, { ...model, ...(was && { was: was.label }) })
+        if (!was && there.length >= MODELS) throw Error('MODELS_FULL')
+        const { ticket, delivery } = await deliveries.open(person.id, { name: signature(program.name, 'A program'), consent: program.consent }, info.name ?? project, project, { ...model, ...(was && { was: clean(was.label) }) })
         const { delivery: id, name, account, until, page } = await said(delivery)
-        // By its address the file goes past the agent. "-T" sends it as it lies on the disk, whatever its size.
-        return { delivery: id, project, name, account, until, page, send: `curl -sS --fail-with-body -X POST -H "Authorization: Bearer ${ticket}" -T "FILE" ${origin}/api/v1/deliveries/${id}/model`, open: `${origin}/studio?project=${project}` }
+        // The file goes past the agent. "-T" sends it as it lies on the disk, whatever its size, and "-g" lets its name have brackets.
+        return { delivery: id, project, name, account, until, page, send: `curl -gsS --fail-with-body -X POST -H "Authorization: Bearer ${ticket}" -T "FILE" ${origin}/api/v1/deliveries/${id}/model`, open: `${origin}/studio?project=${project}` }
       },
       async look(id) {
         const d = await deliveries.of(person.id, id)

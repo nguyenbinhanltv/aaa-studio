@@ -767,7 +767,7 @@ A hosted Studio alone offers this one, to a program that may edit. The tool of t
 
 ### add_model, online
 
-Adds one .glb or .vrm file (90 MB at most, with its textures inside) from the computer you work on to the saved models of a project online, or as the next version of one. It answers with a page on which the user says yes, and with the command that sends the file after that: no file goes through these tools. You need a shell for it; without one give the user the link "open", where they add the file themselves (panel Assets, Add models). The model is only for this account; the user decides about sharing. Name the three rights as you were told, and never guess a licence.
+Adds one .glb or .vrm file (90 MB at most, with its textures inside) from the computer you work on to the saved models of a project online, or as the next version of one. It answers with a page on which the user says yes, and with the command that sends the file after that: no file goes through these tools. One at a time: another call ends the one that still waits for the user's yes, and so does receive_project. You need a shell for it; without one give the user the link "open", where they add the file themselves (panel Assets, Add models). The model is only for this account; the user decides about sharing. Name the three rights as you were told, and never guess a licence.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -775,7 +775,7 @@ Adds one .glb or .vrm file (90 MB at most, with its textures inside) from the co
 | `author`, needed | string | Who made it, as you were told; "not stated" when you do not know. |
 | `source`, needed | string | Where it comes from; "not stated" when you do not know. |
 | `licence`, needed | string | Its licence, as you were told or the file says; "not stated" when you do not know. |
-| `replace` | string | A saved model whose file it takes the place of, as a new version. |
+| `replace` | string | A saved model that gets this file as its next version. |
 | `project` | string | Its id; left out, the one studio_start names. |
 
 For example `{"name":"Triangle","author":"not stated","source":"not stated","licence":"not stated"}`.

@@ -314,7 +314,7 @@ export async function addSent(s: Store, project: string, { name, author, source,
   return keeping(s, project, async (t, keep) => {
     const was = await ends.before(t)
     if (was !== undefined) return was
-    ensure(replace || (await modelsNow(t, project)).length < MODELS, 'DELIVERY_LIMIT')
+    ensure(replace || (await modelsNow(t, project)).length < MODELS, 'MODELS_FULL')
     const { put, putDocument } = writes(t, keep, project, await register(t, project))
     const it = { change: 'model' as const, file: file.hash + '.glb', name, author, source, licence, replace }
     const { revision } = await change(t, project, { action: 'change', changes: [it] }, by, new Map(), {

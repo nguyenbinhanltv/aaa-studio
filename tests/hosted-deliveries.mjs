@@ -600,12 +600,15 @@ try {
     await look('arriving-again-done')
 
     // ---- One model alone: the page is there from the beginning, and the command that add_model gave sends the file after the yes.
-    const editorOf = async () => (await an.get(again)).json, was = await editorOf(), file = at('một thanh kiếm.glb'), named = { name: 'Kiếm <i> dài', author: 'An', source: 'https://example.com/kiem', licence: 'CC0' }
+    const editorOf = async () => (await an.get(again)).json, was = await editorOf(), file = at('một thanh kiếm [v2].glb'), named = { name: 'Kiếm <i> dài', author: 'An', source: 'https://example.com/kiem', licence: 'CC0' }
     writeFileSync(file, Buffer.from('not a model at all, and long enough'))
     /** The command as an agent with a shell runs it, but for the address of the site. */
     const sends = (send) => promisify(execFile)('/bin/sh', ['-c', send.replace('FILE', file).replace(SITE, `http://127.0.0.1:${port}`).replace('curl ', 'curl -H "Host: studio.test" ')]).then((r) => [0, JSON.parse(r.stdout)], (e) => [e.code, JSON.parse(e.stdout).code])
     const add = (args) => claude2.call('add_model', { project: p, ...named, ...args })
-    assert.match((await add({ replace: 'local-nobody' })).refused, /UNKNOWN_MODEL/)
+    assert.match((await add({ replace: 'model:local-nobody' })).refused, /UNKNOWN_MODEL/)
+    // Words that the database would take and never give back: the account's pages stay open.
+    for (const name of ['a\0b', 'a\ud83d']) assert.match((await add({ name })).refused, /half a character/)
+    assert.deepEqual([(await an.visit('/programs')).status, await rows("select id from people.deliveries where account=$1 and state='listed'", id.an)], [200, []])
     assert.match((await add({ project: forest })).refused, /AGENTS_LOOK_ONLY/)
     const { data: one } = await add({})
     assert.deepEqual([one.project, one.account, one.page], [p, 'An', `${SITE}/arriving/${one.delivery}`])
@@ -628,12 +631,14 @@ try {
     writeFileSync(file, blade)
     const [code, sent] = await sends(one.send), after = await editorOf(), added = after.state.models.at(-1)
     assert.deepEqual([code, sent.state, sent.revision, after.revision, added.label], [0, 'done', was.revision + 1, was.revision + 1, named.name])
-    assert.equal(sent.open, `${SITE}/studio?project=${p}&item=${added.id}`)
+    assert.equal(sent.open, `${SITE}/studio?project=${p}&item=model%3A${added.id}`)
     assert.deepEqual([after.modelHashes[added.id], after.modelRights[added.id]], [sha(blade), { scope: 'private', author: 'An', source: named.source, licence: 'CC0', forbids: false }])
     assert.deepEqual([(await sends(one.send))[1].revision, (await editorOf()).revision], [sent.revision, sent.revision]) // a line that broke at the very end
     await page.goto(one.page), await look('arriving-one-done')
     // The next version of it, and back.
-    const { data: next } = await add({ replace: added.id })
+    const { data: dropped } = await add({}), { data: next } = await add({ replace: 'model:' + added.id })
+    words.push(/Bearer (aaat_[\w-]{43})"/.exec(dropped.send)[1])
+    assert.equal((await claude2.done({ delivery: dropped.delivery })).state, 'ended') // one at a time
     assert.match((await an.visit('/arriving/' + next.delivery)).text, /phiên bản tiếp theo của <bdi>Kiếm &#60;i&#62; dài<\/bdi>/)
     words.push(/Bearer (aaat_[\w-]{43})"/.exec(next.send)[1])
     await yes(an, next)
@@ -642,7 +647,7 @@ try {
     for (const revision of [sent.revision + 1, sent.revision]) assert.equal((await claude2.call('undo_changes', { project: p, revision })).data.saved, true)
     assert.equal((await editorOf()).state.models.some((m) => m.id === added.id), false)
     // The next version of one that is gone meanwhile: it is over, and another can begin.
-    const { data: lost } = await add({ replace: after.state.models[0].id }), now = await editorOf()
+    const { data: lost } = await add({ replace: 'model:' + after.state.models[0].id }), now = await editorOf()
     words.push(/Bearer (aaat_[\w-]{43})"/.exec(lost.send)[1])
     await yes(an, lost)
     await an.send(again, { action: 'save', base: now.revision, state: { ...now.state, models: now.state.models.slice(1) } })

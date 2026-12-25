@@ -2,7 +2,8 @@
 // from the Studio there (AX13), and the file of one model from anywhere (AX16). Each opens a delivery and gives its ticket; the files go past the agent, from that computer to this one
 // (apps/host/deliveries.ts). The user says yes on this site: no answer of a program counts as theirs.
 import { z } from 'zod'
-import { SENT, type Sent } from '../api/changes.ts'
+import { clean, SENT, type Sent } from '../api/changes.ts'
+import { idOf, model } from './changes.ts'
 import { Refused, reached } from './reach.ts'
 import { chosen, tool } from './tools.ts'
 
@@ -74,8 +75,8 @@ export const ADD = tool({
   name: 'add_model',
   title: 'Add a model from the user\'s computer',
   description:
-    'Adds one .glb or .vrm file (90 MB at most, with its textures inside) from the computer you work on to the saved models of a project online, or as the next version of one. It answers with a page on which the user says yes, and with the command that sends the file after that: no file goes through these tools. You need a shell for it; without one give the user the link "open", where they add the file themselves (panel Assets, Add models). The model is only for this account; the user decides about sharing. Name the three rights as you were told, and never guess a licence.',
-  input: z.object({ name, author, source, licence, replace: SENT.shape.replace, project: z.string().max(64).optional().describe('Its id; left out, the one studio_start names.') }),
+    'Adds one .glb or .vrm file (90 MB at most, with its textures inside) from the computer you work on to the saved models of a project online, or as the next version of one. It answers with a page on which the user says yes, and with the command that sends the file after that: no file goes through these tools. One at a time: another call ends the one that still waits for the user\'s yes, and so does receive_project. You need a shell for it; without one give the user the link "open", where they add the file themselves (panel Assets, Add models). The model is only for this account; the user decides about sharing. Name the three rights as you were told, and never guess a licence.',
+  input: z.object({ name, author, source, licence, replace: model.optional().describe('A saved model that gets this file as its next version.'), project: z.string().max(64).optional().describe('Its id; left out, the one studio_start names.') }),
   example: { name: 'Triangle', author: 'not stated', source: 'not stated', licence: 'not stated' },
   output: z.strictObject({
     delivery: z.string(),
@@ -89,12 +90,13 @@ export const ADD = tool({
     next: z.string(),
   }),
   changes: 'adds',
-  async run({ project, ...model }) {
+  async run({ project, replace, ...said }) {
     const { receiving } = reached()
     if (!receiving) throw Error('add_model was offered where nothing can be received')
+    if (Object.values(said).some((v) => v !== clean(v))) throw new Refused('add_model did nothing. One of the words holds a NUL or half a character, which is not kept: write it without.')
     return {
-      ...(await receiving.one(await chosen(project), model)),
-      next: 'Ask the user to open "page" and say yes there. Nobody can do it for them. When they have, run "send": it adds the model at once, and its answer has the link "open", which shows it. Before their yes it is refused (DELIVERY_WAITS); a line that broke can be tried again with the same command. Then undo_changes takes the model back when the user asks, with "revision" of that answer.',
+      ...(await receiving.one(await chosen(project), { ...said, replace: replace && idOf(replace) })),
+      next: 'Ask the user to open "page" and say yes there. Nobody can do it for them. When they have, run "send": it adds the model at once, and its answer has the link "open", which shows it. Before their yes it is refused (DELIVERY_WAITS); a line that broke can be tried again with the same command. Only then call add_model for the next file. undo_changes takes the model back when the user asks, with "revision" of that answer.',
     }
   },
 })
