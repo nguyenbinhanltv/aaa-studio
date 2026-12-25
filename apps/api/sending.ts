@@ -190,8 +190,9 @@ export class Sending {
   }
   /** It is online; and what was saved since is not. */
   async #newer(now: Stands): Promise<Stands> {
-    const online = now.state === 'done' && now.revision < (await headOf(this.#s, now.project)) ? await this.#online(now.project, false) : undefined
-    return online ? { ...now, online } : now
+    const online = now.state === 'done' ? await this.#online(now.project, false) : undefined
+    // A character or a note changes without a save of the project.
+    return online && (online.changed || now.revision < (await headOf(this.#s, now.project))) ? { ...now, online } : now
   }
   /** Goes on until the user is needed. */
   async begin(project: string, { ticket, without: named, notes }: { ticket?: string; without?: string[]; notes?: boolean }): Promise<Stands> {

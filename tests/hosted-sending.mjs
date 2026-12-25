@@ -9,6 +9,8 @@
 //   again     from then on the link is the site's own, which her phone opens as well
 //   into it   what changed here goes into the project it became, with only the files that are new; what changed there stays,
 //             and she chooses where both did
+//   workshop  her finished character opens there and exports the same .charakit; her notes go when she asks for that, with
+//             picture and answer; the second time only what is new of them goes, and what an agent answered there stays
 //   the line  cut twice in the middle of a model of nearly 90 MB: it comes whole, and the small files before it once
 //   a no      nothing is made
 //   the end   the agent's program ends in the middle: the next one that starts goes on, without a new yes
@@ -31,6 +33,13 @@ import { clean, image, killAll, ports } from './lib/hosted.mjs'
 import { agents, browsers, cookiesOf, settings } from './lib/hosted-people.mjs'
 import { studioServers } from './lib/servers.mjs'
 import { accountOf, setSite } from '../apps/api/online.ts'
+import { avatarRoot } from '../apps/api/avatar/studio.mjs'
+import { createCharacter, setThumbnail } from '../apps/api/avatar/store/characters.mjs'
+import { shelfOf } from '../apps/api/avatar/store/folders.mjs'
+import { notesStore } from '../apps/api/notes.ts'
+import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
+import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
+import { expressions, materials, models, png, rig } from './lib/avatar-sample.mjs'
 
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-sending-'))
 const repo = resolve(import.meta.dirname, '..'), at = (...p) => join(tmp.path, ...p)
@@ -236,6 +245,52 @@ try {
     assert(files().slice(from).every((c) => c.path.endsWith(sha(bow))), 'a model that is there already went again: ' + JSON.stringify(files().slice(from)))
   }
 
+  // ---- A finished character of the workshop, one that is not finished yet, and notes: made here as the workshop and the window do.
+  {
+    const { project } = await made('Xưởng', 'Hai nhân vật', []), shelf = shelfOf(avatarRoot(project, home)), notes = notesStore(project, false, home), post = as(project)
+    const lan = await createCharacter(shelf, { name: 'Lan' }), mai = await createCharacter(shelf, { name: 'Mai' })
+    await updateCharacter(shelf.character(lan), (p, f) => (models(p, f), materials(p, f), rig(p, f, sampleVRM({ name: 'Lan', expressions: false })), expressions(p, f, sampleVRM({ name: 'Lan' }))))
+    await updateCharacter(shelf.character(mai), models)
+    await setThumbnail(shelf, lan, png(8, 8))
+    assert.equal((await post(`avatars/${lan}/finish`, 'application/json', '{}')).finished, true)
+    const N = 'n20261224-080000-aaa', day = '2026-12-24T08:00:00.000Z', photo = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(5000)])
+    await notes.change((all) => void all.push({ id: N, created: day, updated: day, status: 'new', text: 'Tay cao quá', item: 'tacet', itemName: 'Tacet', clip: 'idle', clipName: 'idle', frame: 12, history: [{ at: day, status: 'new' }] }))
+    await notes.keepPicture(N, photo)
+
+    const look = await send({ project })
+    assert.deepEqual([look.characters.map((c) => [c.name, c.unfinished]).sort(), look.notes], [[['Lan', undefined], ['Mai', true]], '1 note: they stay on this computer; "notes": true sends them.'])
+    const d = await receive({ name: 'Xưởng' })
+    assert.equal((await send({ project, ticket: d.ticket, notes: true })).state, 'listed')
+    const page = (await an.visit(pageOf(d))).text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    for (const words of ['Nhân vật Lan đã làm xong', 'Nhân vật Mai chưa làm xong', 'Ghi chú trên khung hình 1 ghi chú, 1 ảnh']) assert(page.includes(words), page)
+    await yes(d)
+    const there = new URL((await comes(project, 'done')).link).searchParams.get('project'), site = `/studio-api/v1/projects/${there}/avatars`
+    const named = async () => (await an.get(site)).json.map((c) => [c.id, c.name]).sort()
+    assert.deepEqual(await named(), [[lan, 'Lan'], [mai, 'Mai']].sort())
+    const own = { headers: { authorization: 'Bearer ' + readFileSync(join(home, 'sessions', project, 'owner.key'), 'utf8') } }, here = async (path) => Buffer.from(await (await fetch(`http://127.0.0.1:${free}/studio-api/v1/projects/${project}/avatars${path}`, own)).arrayBuffer())
+    for (const path of [`/${lan}/export.charakit`, `/${lan}/versions/1.vrm`, `/${mai}/export.charakit`]) assert.equal(sha((await an.get(site + path)).bytes), sha(await here(path)), path)
+    const notesUrl = `/__studio/projects/${there}/notes`, online = async () => (await an.get(notesUrl)).json
+    assert.match(JSON.stringify(await online()), /Tay cao quá/)
+
+    // Changed on both sides. Only what is new goes, and the character is asked for as a whole.
+    await an.send(`/__studio/projects/${there}/editor`, { action: 'agents', may: 'edit' })
+    await updateCharacter(shelf.character(mai), (p) => void (p.name = 'Mai ở nhà'))
+    await notes.change((all) => void Object.assign(all[0], { status: 'done', updated: '2026-12-24T09:00:00.000Z', reply: 'Đã hạ tay', history: [...all[0].history, { at: '2026-12-24T09:00:00.000Z', status: 'done', text: 'Đã hạ tay', by: 'Claude Code' }] }))
+    const looked = await send({ project })
+    assert.deepEqual([looked.state, looked.online?.changed], ['done', true], 'a changed character is not seen')
+    const d6 = await receive({ project: there }), from = files().length
+    assert.equal((await send({ project, ticket: d6.ticket, notes: true })).state, 'listed')
+    const text = await until('the page does not say what changes', async () => { const { text } = await an.visit(pageOf(d6)); return /Những gì sẽ đổi ở đây/.test(text) && text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') })
+    assert.match(text, /Nhân vật Mai đã đổi, nay tên là “ ?Mai ở nhà ?”.*Không ghi chú nào bị xóa/)
+    assert.doesNotMatch(text, /Nhân vật Lan/)
+    await yes(d6)
+    await comes(project, 'done')
+    assert.deepEqual(await named(), [[lan, 'Lan'], [mai, 'Mai ở nhà']].sort())
+    assert.match(JSON.stringify(await online()), /Đã hạ tay/)
+    assert.equal(files().slice(from).length, 2, 'more went than the state of one character and the notes')
+    assert.deepEqual(readdirSync(join(home, 'sessions/sending')), [])
+  }
+
   // ---- Bình's ticket once more. Now this computer knows whose account it sends to.
   const asked = await nothingOfHers(), again = await mine.call('send_project', { project: harbour.project, ticket: planted.ticket })
   assert.match(again.refused, /SEND_ACCOUNT/)
@@ -282,14 +337,14 @@ try {
   await mine.close()
   await until('its API did not end with it', () => fetch(`http://127.0.0.1:${free}/health`).then(() => false, () => true))
   const secrets = tickets.map((t) => t.split('.')[1])
-  assert(secrets.length === 7 && secrets.every((t) => /^aaat_[\w-]{43}$/.test(t)))
+  assert(secrets.length === 9 && secrets.every((t) => /^aaat_[\w-]{43}$/.test(t)))
   assert.deepEqual([odd, secrets.filter((t) => (it.said + said).includes(t)), /aaat_/.test(it.said + said)], [[], [], false])
   for (const f of readdirSync(home, { recursive: true, withFileTypes: true })) if (f.isFile()) assert(!readFileSync(join(f.parentPath, f.name)).includes('aaat_'), 'a ticket is still in ' + f.name)
   assert(existsSync(join(home, 'online.json')))
   await sql.end()
   it.child.kill('SIGTERM')
   await it.ended
-  console.log('hosted-sending ok: five projects from this computer, one of them sent again, one of 88 MB over a line that broke twice, one on after its program ended, one refused; and nothing for a stranger')
+  console.log('hosted-sending ok: six projects from this computer, two of them sent again, one with characters and notes, one of 88 MB over a line that broke twice, one on after its program ended, one refused; and nothing for a stranger')
 } finally {
   killAll()
   db.stop()

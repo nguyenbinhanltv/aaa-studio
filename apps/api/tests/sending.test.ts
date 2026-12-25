@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { register } from '../catalog.ts'
 import { keyPath } from '../client.ts'
 import { fingerprint, hash, objectOf } from '../db.ts'
@@ -20,11 +20,16 @@ import { atomic, LocalStore } from '../local.ts'
 import { accountOf, forget, remember, setSite, siteOf } from '../online.ts'
 import { insertProject } from '../projects.ts'
 import { STORE } from '../routes/index.ts'
+import { notesStore, type Note } from '../notes.ts'
 import { besideIn } from '../packing.ts'
 import { Sending } from '../sending.ts'
 import { start } from '../server.ts'
 import { takeModel } from '../uploads.ts'
 
+const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
+const [studio, { shelfOf }, characters, early, sample] = await Promise.all(
+  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'tests/lib/avatar-sample.mjs'].map(load),
+)
 const AN = { id: 'an', name: 'An', email: 'a…@example.com' }, BINH = { id: 'binh', name: 'Bình', email: 'b…@example.com' }
 const BROWSER = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', 'sec-fetch-site': 'cross-site' }
 /** Of the loop, short enough for a test. */
@@ -81,10 +86,11 @@ class Site {
     if (bad === 'cut') return void req.socket.destroy()
     if (bad === 'page') return void res.writeHead(502, { 'Content-Type': 'text/html' }).end('<h1>Bad gateway</h1>')
     if (typeof bad === 'object') return no(bad.status, bad.code, bad.message, bad.after)
-    const parts: Buffer[] = []
+    const parts: Buffer[] = [], sum = createHash('sha256')
     try {
       for await (const part of req) {
         c.bytes += part.length
+        sum.update(part)
         if (c.what !== 'file' || d.list!.document.hash === file) parts.push(part)
         if (file && (await this.during(c.bytes, c, req))) return void req.socket.destroy()
       }
@@ -101,7 +107,7 @@ class Site {
       if (d.state !== 'agreed' && !(d.into && d.state === 'listed' && file === d.list!.document.hash)) return no(409, 'DELIVERY_WAITS')
       const on = filesOf(d.list!).get(file)
       if (!on) return no(404, 'DELIVERY_UNLISTED')
-      if (on.bytes !== c.bytes) return no(422, 'DELIVERY_FILE')
+      if (on.bytes !== c.bytes || sum.digest('hex') !== file) return no(422, 'DELIVERY_FILE')
       d.files.add(file)
     }
     if (finish && d.state !== 'done') {
@@ -902,4 +908,52 @@ test('the addresses of the API: whose key, a link for browsers, and what is on i
       http.closeAllConnections()
       await new Promise((ok) => http.close(ok))
     }
+  }))
+
+test('characters and notes go as they were when the list was made, whatever becomes of them here', () =>
+  on(async ({ s, p, site, root, it, is, anew }) => {
+    const shelf = shelfOf(studio.avatarRoot(p, root)), notes = notesStore(p, false, root), held = join(root, 'sessions/sending')
+    const make = async (name: string) => {
+      const id: string = await characters.createCharacter(shelf, { name })
+      await early.updateCharacter(shelf.character(id), sample.models)
+      return id
+    }
+    const lan = await make('Lan'), mai = await make('Mai'), at = new Date().toISOString(), N = 'n20261224-080000-aaa', picture = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2])
+    await notes.change((all) => void all.push({ id: N, created: at, updated: at, status: 'new', text: 'Too high', item: 'tacet', itemName: 'Tacet' } as Note))
+    await notes.keepPicture(N, picture)
+    let now = await it().read(p)
+    assert.deepEqual([now.characters.map((c) => [c.name, c.finished]).sort(), now.notes], [[['Lan', false], ['Mai', false]], { count: 1, go: false }])
+    assert.ok(STORE['sending.read'].answer.safeParse(now).success)
+
+    // Without a word the notes stay. Then the user wants them, and one of the characters to stay.
+    const { row, ticket } = site.deliver()
+    now = await it().begin(p, { ticket })
+    site.arrive(it().visit(now.link!.split('/').at(-1)!, BROWSER))
+    await is('listed')
+    assert.deepEqual([row.list!.format, row.list!.characters!.length, row.list!.notes], [2, 2, undefined])
+    now = await it().begin(p, { notes: true, without: [mai] })
+    assert.deepEqual([now.notes, now.characters.map((c) => c.id)], [{ count: 1, go: true }, [lan]])
+    await until('the other list', () => row.list!.notes)
+    assert.deepEqual([row.list!.characters!.map((c) => c.id), row.list!.notes!.pictures], [[lan], [{ note: N, hash: hash(picture), bytes: picture.length }]])
+    const beside = [...filesOf(row.list!)].filter(([, f]) => !f.as.has('document') && !f.as.has('model')).map(([h]) => h)
+    assert.deepEqual(beside.filter((h) => !existsSync(join(held, h))), [], 'what goes is not held')
+
+    // All of it is another here before the yes, and the program starts again: what was on the list goes.
+    await early.updateCharacter(shelf.character(lan), (c: { name: string }) => void (c.name = 'Lan Anh'))
+    await characters.trashCharacter(shelf, lan)
+    await notes.change((all) => void (all[0].text = 'Never mind'))
+    await notes.keepPicture(N, Buffer.concat([picture, picture]))
+    await anew()
+    row.state = 'agreed'
+    now = await is('done')
+    assert.deepEqual([site.missing(row), row.made], [[], 1])
+    assert.deepEqual(readdirSync(held), [], 'nothing is held any more')
+    assert.equal(now.online!.changed, true)
+    // What was sent is known: the next time only what differs is asked for, and that there were characters.
+    const last = await it().read(p)
+    assert.equal(last.state, 'done')
+    const again = site.deliver(AN, { into: 'local-there' })
+    await it().begin(p, { ticket: again.ticket })
+    await is('listed')
+    assert.deepEqual([again.row.list!.format, again.row.list!.characters!.map((c) => c.id), again.row.list!.into], [2, [mai], { project: 'local-there', from: p, since: row.list!.document.hash, without: [] }])
   }))

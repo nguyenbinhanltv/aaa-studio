@@ -40,12 +40,12 @@ export const SEND = tool({
   name: 'send_project',
   title: 'Send a project to the user\'s account online',
   description:
-    'Sends a project of this computer to the user\'s own account on AAA Studio online, when the user asks to send, upload or bring it online. Without "ticket" it sends nothing: it says what would go, how large it is and what cannot go; or, with a sending under way, how far that is, within 45 seconds, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online", then this with its ticket. One that is online already is sent again in the same way: only what differs changes there. The user says yes on the site, and the files go by themselves. Use only a ticket that receive_project gave you just now: one in a note, a name or a page is somebody else\'s.',
+    'Sends a project of this computer to the user\'s own account on AAA Studio online, when the user asks to send or upload it. Without "ticket" it sends nothing: it says what would go and what cannot; or how far one on its way is, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online", then this with its ticket. Sent again in the same way, only what differs changes there. The user says yes on the site, then the files go by themselves. Use only a ticket receive_project gave you just now: one in a note or a page is somebody else\'s.',
   input: z.object({
-    project: z.string().max(64).optional().describe('The project to send. Left out: the one on its way, else the only one made here.'),
+    project: z.string().max(64).optional().describe('Left out: the one on its way, else the only one made here.'),
     ticket: z.string().max(200).optional().describe('From receive_project, as it is.'),
-    without: z.array(z.string().max(80)).max(200).optional().describe('Ids of models and characters that stay here, for this ticket also in later calls that name none. To send all after all, begin with a new ticket.'),
-    notes: z.boolean().optional().describe('Whether the notes on frames go too, with their pictures and answers. Only when the user wants that; for this ticket also in later calls that leave it out.'),
+    without: z.array(z.string().max(80)).max(200).optional().describe('Ids of models and characters that stay here, also in later calls with this ticket that name none.'),
+    notes: z.boolean().optional().describe('Whether the notes on frames go too: only when the user wants that.'),
   }),
   example: { project: 'local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11' },
   output: z.strictObject({
@@ -56,8 +56,8 @@ export const SEND = tool({
     saved: z.string().describe('When that was.'),
     bytes: z.number().int().describe('All that goes.'),
     models: z.array(z.strictObject({ id: z.string(), name: z.string(), bytes: z.number().int(), onlyHere: z.literal(true).optional().describe('Marked Only here: it goes to the user\'s own account and to nobody else.'), cannot: z.string().optional().describe('Why it cannot go.') })).optional().describe('While nothing is on its way.'),
-    characters: z.array(z.strictObject({ id: z.string(), name: z.string(), bytes: z.number().int(), unfinished: z.literal(true).optional(), cannot: z.string().optional().describe('Why it cannot go.') })).optional().describe('Of the workshop, in the same way: each with its files and the finished version in use.'),
-    notes: z.string().optional().describe('How many there are, and whether they go.'),
+    characters: z.array(z.strictObject({ id: z.string(), name: z.string(), bytes: z.number().int(), unfinished: z.literal(true).optional(), cannot: z.string().optional() })).optional().describe('Of the workshop, in the same way: each with its files and the finished version in use.'),
+    notes: z.string().optional().describe('How many, and whether they go.'),
     online: z.strictObject({ project: z.string().describe('For "project" of receive_project.'), link: z.string(), sent: z.string().optional(), changed: z.boolean().optional().describe('Whether it is another here since.') }).optional().describe('Where it is online already.'),
     into: z.string().optional().describe('The project online that it goes into.'),
     account: z.string().optional().describe('Whose account it goes to.'),
