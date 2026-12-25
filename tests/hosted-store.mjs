@@ -1,7 +1,8 @@
 // The hosted Studio on PostgreSQL and a bucket (docs/planning/hosted-accounts.md, H5), from the folder of its image: a store of
 // folders is filled as the page fills it, its nightly copy is moved to an account, and every address answers there as it
 // did before. Then two servers work on that one account. Needs Docker; no browser.
-//   node tests/hosted-store.mjs
+//   node tests/hosted-store.mjs      on harbour (tests/lib/harbour.mjs)
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
@@ -22,7 +23,7 @@ const glb = (name, size = 0) => {
   ;[0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
   return Buffer.concat([head, json])
 }
-const DEMO = 'studio-demo', editorOf = (p) => `/__studio/projects/${p}/editor`, avatars = `/studio-api/v1/projects/${DEMO}/avatars`
+const DEMO = 'harbour', editorOf = (p) => `/__studio/projects/${p}/editor`, avatars = `/studio-api/v1/projects/${DEMO}/avatars`
 const NOTE = 'n20261224-093000-abc'
 const end = async (it) => {
   it.child.kill('SIGTERM')

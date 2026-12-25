@@ -1,5 +1,5 @@
 // A project shared from a hosted Studio (docs/planning/hosted-accounts.md, H9), from the folder of its image. Needs Docker.
-//   node tests/hosted-sharing.mjs [folder for pictures of the pages]
+//   node tests/hosted-sharing.mjs [folder for pictures of the pages]      on harbour (tests/lib/harbour.mjs)
 //   links     told once, kept as a fingerprint, as many as the plan allows; whoever has one finds that project alone, without
 //             its notes, earlier versions, what was deleted and the models marked "Only here", and changes nothing by any
 //             address; the end of a link counts at once, and one that is read too much rests
@@ -7,6 +7,7 @@
 //             name; what is the owner's alone is refused; it counts for the owner's account. Without the owner's Premium they look
 //   others    a stranger, a key and another project get the answer of what was never there
 //   pages     in Chrome (muted): the Studio of one who looks and of one who edits; the pages at three widths, in two languages
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -22,7 +23,7 @@ import { browsers, cookiesOf, inChrome, settings } from './lib/hosted-people.mjs
 import { studioServers } from './lib/servers.mjs'
 import { NAMES, ROUTES } from '../apps/api/routes/index.ts'
 
-const SITE = 'https://studio.test', DEMO = 'studio-demo'
+const SITE = 'https://studio.test', DEMO = 'harbour'
 const tmp = temporary('aaa-hosted-sharing-')
 const at = (...p) => join(tmp.path, ...p)
 const PEOPLE = { chu: { id: 'g-1', email: 'owner@example.com', name: 'Chủ nhà' }, an: { id: 'g-2', email: 'an@example.com', name: 'An <b>' }, binh: { id: 'g-3', email: 'binh@example.com', name: 'Bình' }, cuc: { id: 'g-4', email: 'cuc@example.com', name: 'Cúc' } }

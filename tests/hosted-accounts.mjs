@@ -2,7 +2,8 @@
 // Google and GitHub by invitation, what an account may hold, the pages, and two accounts that try every address of the one
 // table of routes on each other's work and get nothing. Then the same in Chrome (muted): from the invitation into the Studio,
 // and the pages at three widths in both languages. Google and GitHub are stand-ins (lib/sign-in.mjs). Needs Docker.
-//   node tests/hosted-accounts.mjs [folder for pictures of the pages]
+//   node tests/hosted-accounts.mjs [folder for pictures of the pages]      on harbour (tests/lib/harbour.mjs)
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
@@ -19,7 +20,7 @@ import { browsers, cookiesOf, formOf, inChrome, settings } from './lib/hosted-pe
 import { studioServers } from './lib/servers.mjs'
 import { NAMES, ROUTES } from '../apps/api/routes/index.ts'
 
-const SITE = 'https://studio.test', DEMO = 'studio-demo'
+const SITE = 'https://studio.test', DEMO = 'harbour'
 const PEOPLE = {
   chu: { id: 'g-1', email: 'owner@example.com', name: 'Chủ nhà' }, an: { id: '1001', email: 'an@example.com', name: 'An <b>' }, binh: { id: 'g-2', email: 'binh@example.com', name: 'Bình' },
   mai: { id: 'g-6', email: 'mai@example.com', name: 'Mai' }, la: { id: 'g-3', email: 'stranger@example.com', name: 'Lạ' }, anGoogle: { id: 'g-4', email: 'an@example.com', name: 'An' }, anOther: { id: 'g-5', email: 'an.other@example.com', name: 'An' },
@@ -425,7 +426,7 @@ async function inPages(port, invite, chu, hers) {
     await page.getByRole('button', { name: 'Google' }).click()
     await page.waitForURL(/\/studio$/)
 
-    // The Studio is hers: her own projects, and Studio Demo without the two characters whose files she has not.
+    // The Studio is hers: her own projects, and the shipped one without the character whose file she has not.
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.getByRole('link', { name: 'Tài khoản' }).waitFor()
     for (const name of ['Một', 'Hai', 'Ba']) {
@@ -444,8 +445,8 @@ async function inPages(port, invite, chu, hers) {
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await page.evaluate(() => window.__studio.ready)
     const items = await page.evaluate(() => [...document.querySelectorAll('[data-hook="tree-item"]')].map((e) => e.textContent))
-    assert(items.length && items.some((t) => /Tacet/.test(t)), items.join())
-    assert(!items.some((t) => /HIYUKI/.test(t) || /^Tạ Hồi Yến/.test(t)), items.join())
+    assert(items.length && items.some((t) => /Cần cẩu bến/.test(t)), items.join())
+    assert(!items.some((t) => /Trưởng cảng/.test(t)), items.join())
     assert.deepEqual(wrong.splice(0).filter((w) => w !== '404 ' + hers), [], 'opening the Studio')
 
     for (const path of ['/account', '/privacy']) {
