@@ -7,13 +7,13 @@
 import { z, ZodError } from 'zod'
 import { canonical, join, MAPS, type Joinable, type Question, type Side } from '../../packages/project-api/join.ts'
 import { keeping, register } from './catalog.ts'
-import { CHARACTER, checkParts, FILES, filesOf as filesOfOne, partOf, put, readState, standing, STATE_LIMIT, type Taken } from './characters.ts'
+import { asBefore, CHARACTER, checkParts, FILES, filesOf as filesOfOne, partOf, type Placing, put, readState, standing, STATE_LIMIT, type Taken, type Touched } from './characters.ts'
 import { alike, choiceOf, clean, entryKey, open, read as valueOf, tell, touched, type Key, type Told } from './changes.ts'
-import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type Files, type Store, type Tx } from './db.ts'
+import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type FileReads, type Files, type Store, type Tx } from './db.ts'
 import { firstSave, hasRevision, holds, joinedSave, printed, printOf, readDocument, type Doc } from './editor.ts'
 import { openJson } from './json.ts'
 import { joinNotes, NOTE_ID, STATUS, type Note, type Status } from './notes.ts'
-import { rowNotes } from './notes-rows.ts'
+import { notesOn, rowNotes } from './notes-rows.ts'
 import { insertProject, projectInput } from './projects.ts'
 import { packageContents } from './registry.ts'
 import { checkRights, rights, termsOf, type Rights } from './rights.ts'
@@ -103,7 +103,7 @@ const PLACE: Record<Kind, (project: string, h: string) => string> = { document: 
 const FOLDERS: Record<Kind, string[]> = { document: ['delivered'], model: ['objects'], part: ['avatars', 'files'], state: ['arriving'], notes: ['arriving'], picture: ['arriving'] }
 const placesOf = (project: string, h: string, f: { as: Set<Kind> }) => [...new Set([...f.as].map((kind) => PLACE[kind](project, h)))]
 /** Notes here that have a picture. Theirs stays, whatever comes. */
-const pictured = async (s: Store, project: string) => new Set((await rowNotes(s, project).load()).flatMap((n) => (n.shot ? [n.id] : [])))
+const pictured = async (s: Store, project: string) => new Set((await notesOn(s, project).load()).flatMap((n) => (n.shot ? [n.id] : [])))
 /** The files of the list that are not here and are needed. It looks at this project alone: whether the account has such a file
  *  elsewhere, or somebody else has, is not said. */
 export async function missing(s: Store, project: string, c: Contents) {
@@ -115,6 +115,25 @@ export async function missing(s: Store, project: string, c: Contents) {
   const folders = new Set([...listed.values()].flatMap((f) => [...f.as]).map((kind) => nameOf(project, ...FOLDERS[kind])))
   const here = new Map((await Promise.all([...folders].map((f) => s.files.list(f)))).flat().map((f) => [f.name, f.bytes]))
   return [...listed].filter(([h, f]) => placesOf(project, h, f).some((name) => here.get(name) !== f.bytes)).map(([h]) => h)
+}
+
+/** What a list of here is made of, put where `placed` finds it, until the delivery is over: a character, a note's picture and
+ *  the document are other ones after the next save. */
+export async function putAside(files: Files, project: string, { list, document, from }: { list: Contents; document: Buffer; from: Map<string, Buffer | string> }) {
+  for (const [h, f] of filesOf(list))
+    for (const place of placesOf(project, h, f)) {
+      if (await files.has(place)) continue
+      const it = f.as.has('document') ? document : from.get(h)
+      ensure(it !== undefined, 'MISSING_ARTIFACT')
+      const parts = (async function* () { yield* Buffer.isBuffer(it) ? [it] : kept(files, it, { hash: h, bytes: f.bytes }) })()
+      await takeFile(files, parts, { most: Math.max(DOCUMENT_LIMIT, MODEL_LIMIT), expected: { hash: h, bytes: f.bytes }, to: () => place, check: async () => {} })
+    }
+}
+/** One file of a list that was put aside. */
+export function placed(files: FileReads, project: string, c: Contents, h: string) {
+  const f = filesOf(c).get(h)
+  ensure(f, 'DELIVERY_UNLISTED')
+  return { bytes: f.bytes, parts: kept(files, placesOf(project, h, f)[0], { hash: h, bytes: f.bytes }) }
 }
 
 /** Whether the document is one this Studio can read, with the models of the list under the same names. */
@@ -154,6 +173,19 @@ export async function takeListed(files: Files, project: string, c: Contents, h: 
   })
   // The same bytes stand for two things: they are kept for each.
   for (const name of more) await takeFile(files, kept(files, place, { hash: h, bytes: f.bytes }), { most: MODEL_LIMIT, expected: { hash: h, bytes: f.bytes }, to: () => name, check: async () => {} })
+}
+/** Of what is `left` to come, the files that stand here already in the characters' own folders (characters.ts, going): they are
+ *  not sent again. One that cannot be taken from there just now comes like the others. */
+export async function takeOwn(files: Files, project: string, c: Contents, left: Set<string>, own: Iterable<[string, Buffer | string]>) {
+  const listed = filesOf(c)
+  for (const [h, it] of own) {
+    if (!left.has(h)) continue
+    const { bytes } = listed.get(h)!
+    try {
+      await takeListed(files, project, c, h, (async function* () { yield* Buffer.isBuffer(it) ? [it] : kept(files, it, { hash: h, bytes }) })(), String(bytes))
+      left.delete(h)
+    } catch {}
+  }
 }
 const JPEG = Buffer.from([0xff, 0xd8, 0xff])
 const at = z.string().min(10).max(40), status = z.enum(Object.keys(STATUS) as [Status, ...Status[]])
@@ -382,9 +414,9 @@ function surely<T>(work: () => T): T {
   }
 }
 /** What came is joined with the project as it is now; nothing is written. `at`: the revision it was compared with. */
-export async function compare(s: Store, project: string, c: Contents, since: Since | undefined, answers: Answers = {}): Promise<{ at: number; it: Compared }> {
+export async function compare(s: Store, project: string, c: Contents, since: Since | undefined, answers: Answers = {}, touched?: Touched): Promise<{ at: number; it: Compared }> {
   const it = await came(s.files, project, c, since)
-  const [now, workshop] = await s.look(async (t) => [await printed(t, project), c.characters ? await standing(s, t, project) : new Map()] as const)
+  const [now, workshop] = await s.look(async (t) => [await printed(t, project), c.characters ? await asBefore(s, project, await standing(s, t, project), c.characters, touched) : new Map()] as const)
   return surely(() => {
     const { state, compared } = joined(project, c, it, now, answers), of = characters(c, it.last, workshop, answers), out = compared()
     ensure(holds(state), 'DELIVERY_LIMIT')
@@ -412,7 +444,7 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
     if (!(await s.get("select 1 from version_files where project=? and hash=? and name='model.glb' limit 1", project, m.hash))) await checkGlb(m.bytes, (start, length) => s.files.part(objectOf(project, m.hash), start, length))
     await checkRights(s, project, m.rights, m.hash)
   }
-  return keeping(s, project, async (t, keep) => {
+  return keeping(s, project, async (t, keep, counts) => {
     const was = await ends.before(t)
     if (was !== undefined) return was
     const now = await printed(t, project)
@@ -432,10 +464,11 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
       }
       return { state, all }
     })
-    const there = c.characters ? await standing(s, t, project) : new Map(), of = characters(c, it.last, there, yes.keep)
+    const there = c.characters ? await asBefore(s, project, await standing(s, t, project), c.characters, ends.touched) : new Map(), of = characters(c, it.last, there, yes.keep)
     ensure(!of.asks.length && of.takes === yes.takes, 'DELIVERY_ASKS')
     const revision = all.length ? await joinedSave(t, keep, project, await register(t, project), now, state, files, (doc) => ({ by, action: 'deliver', delivery, changes: tell(project, touched(plain(now.doc), plain(doc)), now.doc, doc) })) : now.head
-    const noted = await workshop.into(t, of)
+    if (!counts()) return revision // characters and notes are folders on a computer: they are written once
+    const noted = await workshop.into(t, of, { seen: there, ...ends })
     await ends.after(t, revision, revision !== now.head || noted)
     return revision
   })
@@ -453,23 +486,25 @@ export async function workshopOf(s: Store, { project, contents: c, by, delivery 
     await checkParts(s.files, project, one, files)
     if (one.vrm) await checkGlb(one.vrm.bytes, (start, length) => s.files.part(objectOf(project, one.vrm!.hash), start, length))
   }
-  const notes = c.notes ? notesIn(await get(c.notes.hash), c) : [], shots = new Map(c.notes?.pictures.map((p) => [p.note, p.hash])), on = rowNotes(s, project)
+  const notes = c.notes ? notesIn(await get(c.notes.hash), c) : [], shots = new Map(c.notes?.pictures.map((p) => [p.note, p.hash])), on = notesOn(s, project)
   // The picture that a note here has stays. One that lies there without a note is of a delivery that came to nothing.
   const had = shots.size ? await pictured(s, project) : new Set()
   for (const [note, h] of shots) if (!had.has(note)) await on.keepPicture(note, await get(h))
   return {
-    async into(t: Tx, of: Pick<ReturnType<typeof characters>, 'comes' | 'goes'>) {
+    async into(t: Tx, of: Pick<ReturnType<typeof characters>, 'comes' | 'goes'>, { seen, touched, touching }: Omit<Placing, 'delivery'>) {
       const day = new Date().toISOString().slice(0, 10), named = new Map(c.characters?.map((x) => [x.id, x]))
       const comes = of.comes.map(({ id, copy }): Taken => ({ character: named.get(id)!, state: () => get(named.get(id)!.state.hash), ...(copy && { copy: day }) }))
-      if (comes.length || of.goes.length) await put(s, t, project, comes, of.goes)
-      const other = notes.length > 0 && (await rowNotes(t, project).change((all) => {
+      if (comes.length || of.goes.length) await put(s, t, project, comes, of.goes, { seen, delivery, touched, touching })
+      const other = notes.length > 0 && (await (s.folder('') === undefined ? rowNotes(t, project) : on).change((all) => {
         const was = JSON.stringify(all), at = new Map(all.map((n, i) => [n.id, i]))
         for (const n of notes) {
           const i = at.get(n.id), shot = shots.has(n.id) && { shot: `shots/${n.id}.jpg` }
           if (i === undefined) all.push({ ...n, ...shot })
           else all[i] = { ...joinNotes(all[i], n), ...(all[i].shot ? { shot: all[i].shot } : shot) }
         }
-        return JSON.stringify(all) !== was
+        const other = JSON.stringify(all) !== was
+        if (other && s.folder('') !== undefined) touching?.({}) // the notes are a file there
+        return other
       }))
       if (other || comes.length + of.goes.length) await t.audit(project, 'delivered', delivery, { by, characters: of.comes.map((x) => x.id), removed: of.goes, notes: other ? notes.length : 0 })
       return other || comes.length + of.goes.length > 0
@@ -486,6 +521,10 @@ export interface Ends {
   before(t: Tx): Promise<number | undefined>
   /** `made`: it made this revision; else there was nothing to change. */
   after(t: Tx, revision: number, made: boolean): Promise<void>
+  /** On a computer characters and notes are files, which no transaction takes back: what they were before an earlier try, and who
+   *  is told before the first of them is another (characters.ts, Touched). */
+  touched?: Touched
+  touching?(was: Touched): void
 }
 export interface Arrived {
   project: string
@@ -501,14 +540,16 @@ export async function putInPlace(s: Store, { project, name, contents: c, by, del
   // Looked at before the transaction, which would wait for every one of them: a file never changes.
   for (const m of c.models) await checkRights(s, project, m.rights, m.hash)
   const workshop = await workshopOf(s, { project, contents: c, by, delivery })
-  return keeping(s, project, async (t, keep) => {
+  return keeping(s, project, async (t, keep, counts) => {
     const was = await ends.before(t)
     if (was !== undefined) return was
     ensure(!(await t.get('select 1 from projects where id=?', project)), 'PROJECT_CONFLICT')
     await insertProject(t, projectInput.parse({ name }), project)
     const revision = await firstSave(t, keep, project, await register(t, project), doc, files, { by, action: 'deliver', delivery })
     await t.audit(project, 'created', project, { by, delivery })
-    await workshop.into(t, { comes: (c.characters ?? []).map(({ id }) => ({ id, copy: false })), goes: [] })
+    if (!counts()) return revision
+    // An earlier try may have left characters of it on the shelf of this computer.
+    await workshop.into(t, { comes: (c.characters ?? []).map(({ id }) => ({ id, copy: false })), goes: [] }, { seen: await standing(s, t, project), ...ends })
     await ends.after(t, revision, true)
     return revision
   })

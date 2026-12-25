@@ -12,15 +12,14 @@
 //   5. A further change after the pick makes version 3, in use; deleting the character keeps its versions, `trashed`.
 //   node tests/avatar-versions.mjs
 import './lib/tmp.mjs'
+import { agent } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 
-const ROOT = path.resolve(import.meta.dirname, '..')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'avatar-versions-'))
 const home = path.join(tmp, 'home')
 const port = await new Promise((done) => {
@@ -53,12 +52,6 @@ const base = `/studio-api/v1/projects/${P}/avatars`
 const local = `http://127.0.0.1:${port}`
 const root = path.join(home, 'projects', P, 'avatars')
 const key = (role) => fs.readFileSync(path.join(home, 'sessions', P, role + '.key'), 'utf8')
-const agent = (...args) =>
-  new Promise((done) =>
-    execFile(process.execPath, [path.join(ROOT, 'pipelines/avatar/agent-session.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 30000, env: process.env }, (e, out, err) =>
-      done({ code: e ? (e.code ?? 1) : 0, out, err }),
-    ),
-  )
 async function api(method, route, body, { role = 'owner', headers = {} } = {}) {
   const r = await fetch(local + route, {
     method,

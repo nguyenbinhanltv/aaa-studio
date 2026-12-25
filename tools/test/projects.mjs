@@ -19,7 +19,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 // Root tests that need one project's content. They run only where that project is installed. Move a test into
 // projects/<id>/tests/ and drop it here when its project takes it over.
 const INTEGRATION = {
-  'studio-demo': ['tests/project-server.mjs', 'tests/combat-assets.mjs', 'tests/huyet-hoa.mjs'],
+  'studio-demo': [
+    'tests/project-server.mjs', 'tests/combat-assets.mjs', 'tests/huyet-hoa.mjs',
+    'tests/audio-clock.mjs', 'tests/audio-foley.mjs', 'tests/hiyuki-contacts.mjs',
+  ],
 }
 const args = process.argv.slice(2)
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null

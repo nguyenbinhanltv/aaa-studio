@@ -5,8 +5,9 @@
 import tokens from '../studio/styles/tokens.css'
 import own from './pages.css'
 import type { Compared } from '../api/delivery.ts'
-import { h, type Html, type Lang } from './html'
-import { askedAgain, asksOf, changesOf, filesTitle, notesJoined, oneModel, rightsOf, workshopRows } from './joining'
+import { h, type Html, type Lang } from '../api/html'
+import { askedAgain, asksOf, changesOf, filesTitle, notesJoined, oneModel, rightsOf, workshopRows } from '../api/joining'
+import type { Pack } from '../api/packing.ts'
 import type { Person } from '../api/people.ts'
 import { CODES, days, GRACE, isLarge, LINKS, LIVES, NEARLY, PLACES, PLANS, planOf, PRICE, REFERRAL, TRIAL, type Plan } from '../api/plans.ts'
 import type { Order } from '../api/orders.ts'
@@ -33,6 +34,7 @@ const W = {
       'account_already_linked_to_different_user': 'This one belongs to another account here.', confirm: 'The address you typed is not the one of this account. Nothing was deleted.', choose: 'Tick a project, or choose all of them.', keys: 'You have as many keys as your plan allows. Remove one first.', links: 'You have as many links as your plan allows. Remove one first.', members: 'As many people as your plan allows edit this project or are invited to. Remove one first.', other: 'The sign-in did not work. Try again.',
       had: 'You had this before. It works once for each account.', full: 'There is no room for one more Premium account right now. Nothing was used up; try again later.', bad_code: 'There is no such code, or it is used up, or its time is over. Look at it again.', no_end: 'This account has Premium without an end already.', no_room: 'There is no room for one more account: open invitations count too.',
       again: 'payOS did not answer, or this was tried too often. Nothing was paid. Try again in a few minutes.',
+      no_computer: 'It is not known here which computer it should go to. Open the link from your agent again, on that computer.',
       open_question: 'One of the questions is still open. Choose which side stays, then say yes.', many_characters: 'With this the workshop of your account would have more characters than your plan allows. Delete one first, or keep the ones from here.', other_list: 'The list has changed since you opened this page, or the delivery is over. Nothing was agreed to. Read it again.',
     } as Record<string, string>,
     programs: 'Programs and keys', programsText: 'Programs can work with your projects without a browser: an agent such as Claude or Codex, or a script of your own. You say which projects, and whether each may only look or edit too. It ends when you remove it here.',
@@ -59,7 +61,14 @@ const W = {
     bringOver: 'This has ended', bringOverText: 'No project was made. What had come of it already is deleted within two days, as other files are. To try again, ask your agent.', noBring: 'Nothing is on its way to this account',
     noBringText: (name: string, mail: string) => `You are signed in as ${name}, ${mail}. This account has no such delivery, or it ended long ago. If you have another account here, sign in with it and open the link again. If not, tell your agent to stop: somebody else may want your project.`,
     intoAccount: 'Goes into the account', remembers: 'After your yes, the Studio that sends this remembers that this account is yours. Every project still needs its own yes.',
-    onItsWay: 'On its way here', seeIt: 'Look at it',
+    toHome: {
+      title: (n: string) => `Copy ${n} to this computer?`, text: (p: string) => `${p} asks to bring this project to the Studio on your computer. Here nothing changes.`,
+      where: 'It goes to the Studio on the computer you are using now, and nowhere else.', first: 'Open the link that your agent gave you, on the computer the project should come to. It begins with http://127.0.0.1.',
+      goes: 'What goes', from: 'From the account', stays: 'What cannot go stays here:', lost: 'The notes cannot go. They stay here.', private: 'Models marked “Only here” go too, because it is your own computer. They keep that mark.', yes: 'Yes, copy it',
+      coming: (n: string) => `${n} is on its way`, comingText: 'You said yes. Your browser goes on to the Studio on your computer, which fetches the files. If no page opens there, ask your agent whether the Studio is running, then press Go on.', on: 'Go on',
+      done: (n: string) => `${n} is on your computer`, doneText: 'All of it arrived there.', over: 'Nothing more goes to your computer. Here nothing was changed. To try again, ask your agent.',
+    },
+    onItsWay: 'On its way', seeIt: 'Look at it',
     notConnected: 'Not connected', notConnectedText: 'This did not work, or it took too long. Start again in the program that sent you here.', technical: (code: string) => `The reason it gave: ${code}`,
     sharing: 'Sharing', sharingText: 'Let others into one of your projects. With a link they look at it, and with an invitation they edit it with you. It ends when you remove it here.', project: 'Project', noProject: 'You have no project yet. Make one in the Studio first.',
     links: 'Links to look', linksText: 'Whoever has the link sees the project in the Studio, without an account. They cannot change it. They do not see your notes, earlier versions or what you deleted. To show a model the Studio sends its file to their browser, so they can keep a copy of it.',
@@ -119,6 +128,7 @@ const W = {
       'account_already_linked_to_different_user': 'Tài khoản này đang thuộc về một người khác ở đây.', confirm: 'Địa chỉ bạn gõ không phải địa chỉ của tài khoản này. Chưa có gì bị xóa.', choose: 'Bạn hãy đánh dấu một dự án, hoặc chọn tất cả.', keys: 'Bạn đã có đủ số khóa mà gói cho phép. Hãy gỡ bớt một khóa trước.', links: 'Bạn đã có đủ số liên kết mà gói của bạn cho phép. Hãy gỡ bớt một liên kết trước.', members: 'Dự án này đã đủ số người cùng sửa hoặc được mời mà gói của bạn cho phép. Hãy gỡ bớt một người trước.', other: 'Đăng nhập không thành công. Bạn thử lại nhé.',
       had: 'Bạn đã dùng cái này rồi. Mỗi tài khoản chỉ dùng được một lần.', full: 'Hiện chưa còn chỗ cho thêm một tài khoản Premium. Bạn chưa mất gì, hãy thử lại sau.', bad_code: 'Không có mã này, hoặc mã đã dùng hết hay đã hết hạn. Bạn xem lại mã nhé.', no_end: 'Tài khoản này đã có Premium không thời hạn.', no_room: 'Hết chỗ cho thêm một tài khoản. Lời mời chưa dùng cũng được tính.',
       again: 'payOS chưa trả lời, hoặc bạn đã thử quá nhiều lần. Bạn chưa mất tiền. Hãy thử lại sau vài phút.',
+      no_computer: 'Ở đây chưa biết cần đưa về máy nào. Hãy mở lại liên kết từ agent, trên đúng máy đó.',
       open_question: 'Còn một câu hỏi chưa trả lời. Hãy chọn giữ bên nào, rồi đồng ý.', many_characters: 'Nếu làm vậy, xưởng của tài khoản này sẽ có nhiều nhân vật hơn gói cho phép. Hãy xóa bớt một nhân vật, hoặc chọn giữ bản ở đây.', other_list: 'Danh sách đã đổi từ lúc bạn mở trang này, hoặc lần gửi đã kết thúc. Bạn chưa đồng ý với gì cả. Hãy đọc lại.',
     } as Record<string, string>,
     programs: 'Chương trình và khóa', programsText: 'Chương trình có thể làm việc với dự án của bạn mà không cần trình duyệt: một agent như Claude hay Codex, hoặc script của riêng bạn. Bạn chọn dự án nào, và mỗi chương trình chỉ xem hay được sửa nữa. Bạn gỡ ở đây thì chương trình đó hết quyền ngay.',
@@ -145,7 +155,14 @@ const W = {
     bringOver: 'Lần gửi này đã kết thúc', bringOverText: 'Không có dự án nào được tạo. Những gì đã tới sẽ bị xóa trong vòng hai ngày, như các tệp khác bị xóa. Muốn thử lại, bạn nói với agent của mình.', noBring: 'Không có gì đang được gửi tới tài khoản này',
     noBringText: (name: string, mail: string) => `Bạn đang đăng nhập là ${name}, ${mail}. Tài khoản này không có lần gửi đó, hoặc nó đã kết thúc từ lâu. Nếu bạn có tài khoản khác ở đây, hãy đăng nhập bằng tài khoản đó rồi mở lại liên kết. Nếu không, hãy bảo agent dừng lại: có thể người khác muốn lấy dự án của bạn.`,
     intoAccount: 'Vào tài khoản', remembers: 'Sau khi bạn đồng ý, Studio gửi dự án này sẽ nhớ đây là tài khoản của bạn. Mỗi dự án vẫn cần bạn đồng ý riêng.',
-    onItsWay: 'Đang được đưa lên', seeIt: 'Xem',
+    toHome: {
+      title: (n: string) => `Chép ${n} về máy này?`, text: (p: string) => `${p} muốn đưa dự án này về Studio trên máy của bạn. Ở đây không có gì thay đổi.`,
+      where: 'Dự án chỉ về Studio trên chính máy bạn đang dùng, không đi nơi nào khác.', first: 'Hãy mở liên kết mà agent đưa cho bạn, trên đúng máy cần đưa dự án về. Liên kết đó bắt đầu bằng http://127.0.0.1.',
+      goes: 'Những gì sẽ về máy', from: 'Từ tài khoản', stays: 'Những thứ không gửi được nên ở lại đây:', lost: 'Ghi chú không gửi được nên ở lại đây.', private: 'Model ghi “Chỉ dùng ở đây” cũng về theo, vì đây là máy của bạn. Model vẫn giữ dấu đó.', yes: 'Đồng ý, chép về',
+      coming: (n: string) => `${n} đang về máy`, comingText: 'Bạn đã đồng ý. Trình duyệt sẽ chuyển sang Studio trên máy của bạn để tải tệp. Nếu không thấy trang nào mở ra, hãy hỏi agent xem Studio có đang chạy không, rồi bấm Tiếp tục.', on: 'Tiếp tục',
+      done: (n: string) => `${n} đã ở trên máy của bạn`, doneText: 'Mọi thứ đã về đủ.', over: 'Không có gì về máy của bạn nữa. Ở đây không có gì thay đổi. Muốn thử lại, bạn nói với agent của mình.',
+    },
+    onItsWay: 'Đang được chuyển', seeIt: 'Xem',
     notConnected: 'Chưa kết nối được', notConnectedText: 'Việc này không thành công hoặc đã quá lâu. Bạn hãy bắt đầu lại trong chương trình đã đưa bạn tới đây.', technical: (code: string) => `Lý do được báo: ${code}`,
     sharing: 'Chia sẻ', sharingText: 'Cho người khác vào một dự án của bạn. Có liên kết thì họ xem được, có lời mời thì họ cùng sửa với bạn. Bạn gỡ ở đây thì họ hết quyền ngay.', project: 'Dự án', noProject: 'Bạn chưa có dự án nào. Hãy tạo một dự án trong Studio trước.',
     links: 'Liên kết để xem', linksText: 'Ai có liên kết đều xem được dự án trong Studio, không cần tài khoản. Họ không sửa được gì. Họ không thấy ghi chú, các phiên bản cũ hay những gì bạn đã xóa. Để hiện một model, Studio gửi file của nó tới trình duyệt của họ, nên họ có thể giữ lại một bản.',
@@ -408,6 +425,38 @@ ${form(h`<input type="hidden" name="listed" value="${v.listed}">${compared ? h`<
       return page(a, (joins ? w.againDone : w.cameTitle)(name), h`<p role="status">${joins ? w.againDoneText : v.answers?.agents ? w.cameOpen : w.cameText}</p><p><a class="button go" href="${v.open}">${w.openProject}</a></p>${comes}`)
     case 'ended':
       return page(a, w.bringOver, h`${alarm(w, v.error)}<p role="status">${joins ? w.notJoined : w.bringOverText}</p>`)
+  }
+}
+
+export interface LeavingView extends Delivery {
+  /** What would go now, while the person has not said yes. */
+  goes?: Pack & { stay: string[]; lost: boolean; listed: string }
+  /** The Studio on the computer that this browser is on, when it came from there; and its address, after the yes. */
+  home?: string
+  to?: string
+  error?: string
+}
+/** Where the person says yes to a project that goes to the Studio on their computer. */
+export function leavingPage(a: Around & { person: Person }, { id, name, program, state, list, goes, home, to, error }: LeavingView) {
+  const w = W[a.lang], b = w.toHome, { person } = a, it = goes?.list ?? list, big = (bytes: number) => (bytes < 1e5 ? `< ${size(1e5, a.lang)}` : size(bytes, a.lang))
+  const form = (inner: Html) => h`<form method="post" action="/arriving/${id}">${home && h`<input type="hidden" name="back" value="${home}">`}${inner}</form>`, act = (what: string, words: string, more?: Html) => h`<button${more} name="do" value="${what}">${words}</button>`
+  const made = it ? workshopRows(a.lang, it) : [], together = (files: { hash: string; bytes: number }[]) => [...new Map(files.map((f) => [f.hash, f.bytes])).values()].reduce((x, y) => x + y, 0)
+  const all = it && h`<h2>${b.goes}</h2>
+<ul class="rows"><li><span>${w.theDocument}</span><small>${big(it.document.bytes)}</small></li>${it.models.map((m) => h`<li><span><bdi>${m.label}</bdi><small>${rightsOf(a.lang, m.rights)}</small></span><small>${big(m.bytes)}</small></li>`)}${made.map((r) => h`<li><span>${r.name}<small>${r.said}</small></span><small>${big(together(r.files))}</small></li>`)}</ul>
+<dl><div><dt>${w.together}</dt><dd>${big(together([it.document, ...it.models, ...made.flatMap((r) => r.files)]))}</dd></div></dl>${it.models.some((m) => m.rights.scope === 'private') && h`<p class="small">${b.private}</p>`}`
+  const left = goes && [goes.stay.length > 0 && h`<p>${b.stays} ${goes.stay.map((n, i) => [i > 0 && ', ', h`<bdi>${n}</bdi>`])}</p>`, goes.lost && h`<p>${b.lost}</p>`]
+  const who = h`<dl><div><dt>${w.whoSends}</dt><dd>${program}</dd></div><div><dt>${b.from}</dt><dd><bdi>${person.name}</bdi>, ${person.email}</dd></div></dl>`
+  switch (state) {
+    case 'open':
+      return page(a, b.title(name), h`${alarm(w, error)}<p>${b.text(program)}</p><p>${home ? b.where : b.first}</p>${who}${left}${all}
+${form(h`<input type="hidden" name="listed" value="${goes?.listed ?? ''}"><p class="wrong">${w.againSure}</p><div class="acts">${home && !goes?.cannot && act('yes', b.yes, h` class="go"`)}${act('stop', w.bringNo)}</div>`)}`)
+    case 'listed': // it has no list to wait with
+    case 'agreed':
+      return page(a, b.coming(name), h`${alarm(w, error)}<p role="status">${b.comingText}</p>${!home && h`<p>${b.first}</p>`}${who}<div class="acts">${to && h`<a class="button go" href="${to}">${b.on}</a>`}${form(h`${!to && home && act('yes', b.on, h` class="go"`)}${act('stop', w.bringStop)}`)}</div>${all}`, to)
+    case 'done':
+      return page(a, b.done(name), h`<p role="status">${b.doneText}</p>${all}`)
+    case 'ended':
+      return page(a, w.bringOver, h`${alarm(w, error)}<p role="status">${b.over}</p>`)
   }
 }
 

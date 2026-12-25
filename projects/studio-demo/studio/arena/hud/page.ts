@@ -83,7 +83,7 @@ export function hudOnPage(on: boolean) {
 
 /** The Studio's start-up warm-up (projects/studio-demo/studio/scene.ts): the HUD in the page with nothing of it shown but the damage labels
  *  (`#hud.warming`, hud.css), or out of the page again. A first raster of a kind of layer makes Skia compile a pipeline
- *  (up to 225 ms in tests/team.mjs when the labels first showed in a fight); the pipelines stay compiled after the
+ *  (up to 225 ms when the labels first showed in a fight); the pipelines stay compiled after the
  *  layers go, so once under the loading screen is enough. */
 export function hudWarming(on: boolean) {
   hudPage().classList.toggle("warming", on);

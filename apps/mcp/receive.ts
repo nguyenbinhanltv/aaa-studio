@@ -1,5 +1,5 @@
-// The two tools of a hosted Studio for what comes from the user's computer (docs/planning/project-online.md): a whole project
-// from the Studio there (AX13), and the file of one model from anywhere (AX16). Each opens a delivery and gives its ticket; the files go past the agent, from that computer to this one
+// The tools of a hosted Studio for what comes from the user's computer (docs/planning/project-online.md): a whole project
+// from the Studio there (AX13), and the file of one model from anywhere (AX16); and for a project that goes back there (AX17). Each opens a delivery and gives its ticket; the files go past the agent, from that computer to this one
 // (apps/host/deliveries.ts). The user says yes on this site: no answer of a program counts as theirs.
 import { z } from 'zod'
 import { clean, SENT, type Sent } from '../api/changes.ts'
@@ -20,10 +20,14 @@ export interface Stands {
   open?: string
   /** It brings this one model (add_model), and no project. */
   model?: string
+  /** It goes from here to the user's computer (send_project). */
+  back?: true
 }
 export interface Receiving {
   open(to: { name?: string; project?: string }): Promise<Stands & { ticket: string }>
   look(delivery: string): Promise<Stands>
+  /** For one that goes back. `stays`: the names of what cannot go. */
+  back(project: string, notes: boolean): Promise<Stands & { ticket: string; bytes: number; stays?: string[] }>
   /** For the file of one model. `send`: the command that sends it, with FILE where its path goes. */
   one(project: string, model: Sent): Promise<Pick<Stands, 'delivery' | 'name' | 'account' | 'until' | 'page'> & { project: string; send: string; open: string }>
 }
@@ -36,6 +40,49 @@ const NEXT: Record<Stands['state'], string> = {
 }
 const LOST = 'It waits for the list of what comes, from the Studio that has its ticket. A ticket is shown once: if it is lost, the program that opened this delivery opens a new one in the same way, which ends this one.'
 const SENDS = 'The user said yes. Run the command "send" that add_model answered with, with the path of the file. It was shown once: if it is lost, call add_model again when the user has stopped this one on "page".'
+const BACK: Record<Stands['state'], string> = {
+  open: 'Call the tool receive_project of "aaa-studio", the Studio on the user\'s computer, with this ticket. It answers with the link for the user: there they read what goes, and say yes. If that tool takes no ticket or is missing, that Studio is older than this one: say so and stop.',
+  listed: 'Call receive_project of "aaa-studio" on the user\'s computer: it says what the user has to do.',
+  agreed: 'The user said yes. The Studio on their computer fetches the files; receive_project of "aaa-studio" there says how far it is, and whether the user is needed once more.',
+  done: 'It is on the user\'s computer. What is saved here from now on is not there.',
+  ended: 'Nothing more goes: the user said no or stopped it, a new one took its place, or its time was over. Nothing was changed here. Ask them before you begin again.',
+}
+export const GIVE = tool({
+  name: 'send_project',
+  title: 'Bring a project back to the user\'s computer',
+  description:
+    'Opens the way for one project from the user\'s account online to the Studio on their computer, when the user asks to bring, copy or download it there: as a new project, or into the one there that it came from. It answers with a ticket for receive_project of "aaa-studio", the Studio on their computer. Nothing goes before the user says yes on a page of this site, and here nothing changes. Works with any plan. With "delivery" it says how one stands.',
+  input: z.object({
+    project: z.string().max(64).optional().describe('Its id; left out, the one studio_start names.'),
+    notes: z.boolean().optional().describe('Whether the notes on frames go too: only when the user wants that.'),
+    delivery: z.uuid().optional().describe('One that was opened before: only say how it stands.'),
+  }),
+  example: { project: 'local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11' },
+  output: z.strictObject({
+    delivery: z.string(),
+    project: z.string(),
+    state: z.enum(STATE).describe('"open": waits for the Studio on the computer and the user\'s yes. "agreed": that Studio fetches the files. "done": it is there. "ended": nothing more goes.'),
+    name: z.string(),
+    account: z.string().describe('Whose account it comes from.'),
+    until: z.string().describe('When it ends. From the user\'s yes on it has a day.'),
+    page: z.string().describe('Where the user can stop it. The yes needs the link that receive_project of "aaa-studio" gives.'),
+    ticket: z.string().optional().describe('Shown once. For receive_project of "aaa-studio", as it is. Without the user\'s yes in a browser on that computer it brings nothing.'),
+    bytes: z.number().int().optional().describe('All that would go now.'),
+    stays: z.array(z.string()).optional().describe('What cannot go, and stays online: tell the user.'),
+    next: z.string(),
+  }),
+  changes: 'adds',
+  leaves: true,
+  async run({ project, notes, delivery }) {
+    const { receiving } = reached()
+    if (!receiving) throw Error('send_project was offered where nothing can be sent')
+    if (delivery && (project || notes !== undefined)) throw new Refused('send_project did nothing. Give "delivery" alone, to see how one stands, or leave it out.')
+    const now = delivery ? await receiving.look(delivery) : await receiving.back(await chosen(project), !!notes)
+    if (!now.back) throw new Refused('That delivery brings something online. Ask receive_project about it.')
+    const { back, model, missing, open, ...said } = now
+    return { ...said, project: now.project!, next: BACK[now.state] }
+  },
+})
 export const RECEIVE = tool({
   name: 'receive_project',
   title: 'Bring a project from the user\'s computer',
@@ -66,7 +113,8 @@ export const RECEIVE = tool({
     const { receiving } = reached()
     if (!receiving) throw Error('receive_project was offered where nothing can be received')
     if ([name, project, delivery].filter(Boolean).length !== 1) throw new Refused('receive_project did nothing. Give one of the three: "name" for a new project, "project" for one that is there, or "delivery", to see how one stands.')
-    const now = delivery ? await receiving.look(delivery) : await receiving.open({ name, project })
+    const { back, ...now } = delivery ? await receiving.look(delivery) : await receiving.open({ name, project })
+    if (back) throw new Refused('That delivery goes to the user\'s computer. Ask send_project about it.')
     return { ...now, next: delivery && now.state === 'open' ? LOST : now.model && now.state === 'agreed' ? SENDS : NEXT[now.state] }
   },
 })

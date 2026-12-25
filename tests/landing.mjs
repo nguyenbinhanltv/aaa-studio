@@ -8,11 +8,10 @@
 //   loops   no loop flashes more than three times in a second, its restart counted
 //   links   a picture opens the Studio on the frame just seen, held: a clip, a room (skipped without HIYUKI.glb), and
 //           what a visitor without the model sees
-import './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
@@ -58,8 +57,8 @@ if (does('list')) {
 }
 if (part === 'list') process.exit(0)
 
-process.env.AAA_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-home-'))
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-notes-'))
+process.env.AAA_HOME = temporary('landing-home-').path
+process.env.STUDIO_NOTES_DIR = temporary('landing-notes-').path
 const { createServer, preview } = await import('vite')
 
 if (does('dev')) {
