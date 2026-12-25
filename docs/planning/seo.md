@@ -83,6 +83,6 @@ Google does not use it, and it is no work for search. The [docs site](../develop
 
 - Paid links, invented reviews, pages written in bulk for search words, or comparisons with other tools that nobody has tested.
 - Opening any part of the Studio to crawlers.
-- New characters or effects on the page: the [landing page's rules](landing.md) on what may be shown still hold.
+- New characters or effects on the page: the landing page's rules on what may be shown still hold: of the characters only HIYUKI, as pictures and short loops ([decisions](../overview/current-state.md)).
 
 No ranking or date is promised: the engines decide both.

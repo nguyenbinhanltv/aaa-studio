@@ -13,7 +13,7 @@
         "additionalProperties": false,
         "required": ["id", "name", "kind", "clips", "moves"],
         "properties": {
-          "id": { "type": "string", "description": "The item in links, notes and calls: `?item=tacet`." },
+          "id": { "type": "string", "description": "The item in links, notes and calls: `?item=keeper`." },
           "name": { "type": "string", "description": "Its name on the screen, in English." },
           "nameVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
           "kind": { "type": "string", "description": "`character`, `boss` or `weapon`." },

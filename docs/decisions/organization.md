@@ -7,7 +7,7 @@
 - The root holds only two documents: README and AGENTS. There is no `src/` any more.
 - Applications live in `apps`: the interface in `apps/studio`, the API in `apps/api`, the stdio adapter in `apps/mcp`, the worker in `apps/worker`. The backend shares one store and one writing process.
 - Shared modules live in `packages` (core, renderer, animation, audio, vfx, runtime) and are imported by internal paths.
-- Sample content belongs to [Studio Demo](../../projects/studio-demo/README.md) in `projects`. Only files with a known source are registered in the catalog. Never create a project by scanning folders. Outside game data goes through a profile in `projects` and that game's importer.
+- The content of a project belongs to its package in `projects`, and a package may live in a repository of its own, as Studio Demo will ([plan](../planning/demo-online.md)). Only files with a known source are registered in the catalog. Never create a project by scanning folders. Outside game data goes through a profile in `projects` and that game's importer.
 - Shared production tools live in `pipelines`. Package-specific production tools live under the owning project in `pipelines` and share the modules they need with the project. The test gate, audits and development plugins live in `tools`; tests live in `tests`.
 - Third-party code and assets stay unchanged in `vendor` and `LICENSES`. Shipped files live in `public`. What other people install into their agents' programs lives in `plugins`; its two catalogues are `.claude-plugin` and `.agents/plugins`, where the programs look.
 - Builds, logs and local databases stay out of Git: build into `work/<name>`, the Studio store is in AAA_HOME. Models of 5 MB or more are not committed; they are rebuilt from their pipeline.

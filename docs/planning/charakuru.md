@@ -17,7 +17,7 @@
   - *tools/vite-vrm.ts* loads the kit's server modules from drive D at run time and takes the whole `/api` path of Vite;
   - keeps its data in `%APPDATA%\Charakuru`, with no link to SQLite, the catalog or the Studio project;
   - uses a second `WebGLRenderer`, its own `setInterval` and its own key listener, and does not follow the `studio-ui` skill (`check-ui.mjs` skips the `vrm/` folder);
-  - has no way to bring a character into the Studio: HIYUKI was exported with an outside Blender pipeline and copied by hand into `public/assets`.
+  - has no way to bring a character into the Studio: HIYUKI was exported with an outside Blender pipeline and copied by hand into *public/assets*.
 - **The interface comparison** of 2026-12-21 (`work/vrm-c9/parity.md`, outside Git): 63 rows the same, 110 different, 7 missing. By the user's decision only the three bugs that block use are fixed. Matching the kit's interface is not pursued further, because this plan rebuilds the interface.
 
 ## 2. The workflow to keep exactly

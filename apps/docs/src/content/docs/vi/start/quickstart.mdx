@@ -1,6 +1,6 @@
 ---
 title: Bắt đầu nhanh
-description: Cài Studio từ một bản clone mới, mở dự án mẫu và phát hiệu ứng đầu tiên.
+description: Cài Studio từ một bản clone mới, tạo dự án của riêng bạn và phát hiệu ứng đầu tiên.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
@@ -9,7 +9,7 @@ Bạn cần Git, một máy tính có card đồ họa chạy được WebGL 2, 
 
 <Steps>
 
-1. Lấy mã nguồn, tải về khoảng 200 MB, rồi cài hai bộ gói của nó.
+1. Lấy mã nguồn rồi cài hai bộ gói của nó.
 
    ```bash
    git clone https://github.com/nguyenbinhanltv/aaa-studio.git
@@ -28,23 +28,24 @@ Bạn cần Git, một máy tính có card đồ họa chạy được WebGL 2, 
 
    Vite in ra một địa chỉ, thường là `http://localhost:5173`. Giữ cửa sổ dòng lệnh này mở trong lúc làm việc; Ctrl+C để dừng Studio.
 
-3. Mở `http://localhost:5173/studio`. Đây là danh sách dự án. Studio mở bằng tiếng Anh: bấm **Tiếng Việt** ở góc trên bên phải để đổi. Ở thẻ **Studio Demo**, bấm **Mở dự án**.
+3. Mở địa chỉ đó. Đây là danh sách dự án. Studio mở bằng tiếng Anh: bấm **Tiếng Việt** ở góc trên bên phải để đổi. Ở thẻ **Dự án mới**, gõ tên rồi bấm **Tạo dự án trống**. Dự án mở ra với sân khấu trống.
 
 4. Bấm Alt+6 để sang **Thư viện VFX**, chọn một thẻ, ví dụ **Cầu lửa**, rồi bấm **Thử trên sân**.
 
 </Steps>
 
+## Dự án mới dùng được gì
+
+| Không gian | Trong dự án của bạn |
+|---|---|
+| **Thư viện VFX** | Dùng được ngay: 220 hiệu ứng để thử |
+| **Nhân vật**, **Hoạt ảnh** | Dùng được khi bạn [thêm model](/docs/vi/start/first-project). VRM đi bộ được ngay sau khi lưu; GLB dùng các clip có sẵn trong tệp |
+| **Xưởng nhân vật** | Dựng nhân vật từ một bức hình, cùng agent của bạn và Blender |
+| **Kỹ năng VFX**, **Thư viện SFX**, **Phòng tập** | Chỉ có trong [dự án có mã nguồn](/docs/vi/contracts/project) mang theo chiêu, âm thanh hoặc trận đấu |
+
 ## Bản clone mới có gì
 
-HIYUKI, nhân vật chính của dự án mẫu, là model riêng tư nên không có trong kho mã. Studio sẽ báo thiếu tệp của cô ấy; như vậy là bình thường.
-
-| Dùng được ngay | Cần có model |
-|---|---|
-| **Thư viện VFX**: 220 hiệu ứng tham khảo và các phòng thử | Clip của HIYUKI trong **Hoạt ảnh** và **Kỹ năng VFX** |
-| **Thư viện SFX**: mọi âm thanh của dự án mẫu | Hồ sơ của cô ấy trong **Nhân vật** |
-| **Phòng tập**: đi lại bằng **Đấu thủ tạm** | Trận đấu với nhân vật hoàn chỉnh |
-
-Muốn xem chuyển động, hãy [thêm model của bạn](/docs/vi/start/first-project). VRM đi bộ được ngay sau khi lưu; GLB dùng các clip có sẵn trong tệp.
+Bản tải về nặng khoảng 200 MB. Danh sách dự án có sẵn **Studio Demo**, dự án mẫu có mã nguồn: một trận đấu, các chiêu và âm thanh. HIYUKI, nhân vật chính của nó, là model riêng tư nên không có trong kho mã, và Studio sẽ báo thiếu tệp của cô ấy. Như vậy là bình thường.
 
 ## Dữ liệu của bạn nằm ở đâu
 
@@ -64,4 +65,10 @@ Muốn dùng thư mục khác, đặt biến `AAA_HOME` trước khi khởi đ�
 | Thông báo về phiên bản Node, hoặc lỗi cú pháp trong tệp `.ts` | `node -v` phải ra 24.14 hoặc bản 24 mới hơn |
 | Cổng 5173 đang bận | Vite tự lấy cổng trống kế tiếp: mở địa chỉ nó in ra |
 | “Kho dự án có trả lời nhưng không mở được dữ liệu” | Chạy lại lệnh cài thứ hai: `npm --prefix apps ci --ignore-scripts` |
-| Studio Demo thiếu một model | Với HIYUKI thì đúng là vậy, xem ở trên |
+
+[Những trường hợp khác](/docs/vi/start/troubleshooting).
+
+## Tiếp theo
+
+- [Dự án đầu tiên](/docs/vi/start/first-project): thêm model, phát clip, lưu lại
+- [Làm quen màn hình trong năm phút](/docs/vi/start/interface)

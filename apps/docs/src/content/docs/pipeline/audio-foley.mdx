@@ -1,112 +1,118 @@
 ---
 title: Foley and sound effects
-description: How recorded cuts become the sounds of a move, from choosing a recording to its peak on the frame of contact and its row in the sound registry.
+description: How recorded cuts become the sounds of a move, from choosing a recording to its peak on the frame of contact and its place in the project's sound library.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
 
-A combat sound of the sample project has two halves. Code synthesizes the body and the tail; a recorded cut gives the attack. The page mixes them when it loads, and plays the result as one sound. This page is about the recorded half and about putting a sound into the project.
+A combat sound works well in two halves. A recorded cut gives the attack, which is hard to compute; code gives the body and the tail, which can then differ each time. This page is a method for both, and for putting the result into a [project with code of its own](/docs/contracts/project).
 
 If you only want a sound louder or softer, use **Level** in the [SFX library](/docs/modules/sfx-library). You need none of this.
 
-| Part | File |
+| In the repository | What it gives your package |
 |---|---|
-| The list of every sound, one row each | `projects/studio-demo/content/audio/registry.ts` |
-| Synthesized recipes | `projects/studio-demo/content/audio/sfxSynth.ts` |
-| All recorded cuts in one WAV | `projects/studio-demo/content/audio/foley-bank.wav` |
-| Where each cut begins in it | `projects/studio-demo/content/audio/foley-index.json` |
-| Which cuts go into which sound, and when | `projects/studio-demo/runtime/audio/recordings.ts` |
+| `packages/audio/dsp.ts` | Noise, filters, envelopes, resonators for metal and stone, a reverb, and `render`, which writes stereo at 48 kHz into memory |
+| `packages/audio/foley.ts` | `contact`, a hit on a body, stone, ice or steel; `bladeAir`, a swing; `footstep` |
+| `packages/project-api/audio.ts` | `SoundLibrary`, what a project hands to the Studio |
+
+The sounds themselves, the recordings and the mixer belong to the project.
 
 ## Choose a recording
 
-- **Rights first.** The bank holds CC0 recordings only. [LICENSES/foley.md](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/foley.md) names the author, the page and the original file of every cut. Write that line before you use the file.
+- **Rights first.** Recordings under CC0 are the simplest: nobody has to be asked or named. Write the author, the page and the original file of every cut into a file under `LICENSES/` before you use it.
 - **One event a cut.** One swing, one hit, one step. No music, no voice, no second hit in the tail.
 - **Dry.** Reverb is added when the sound plays. A room that is in the recording stays in every sound that uses it.
 - **Several takes.** A sound that repeats in a fight needs two to four, or the repeat is heard.
 
-## Add cuts to the bank
-
-You need Python with NumPy and SciPy, and FFmpeg. The bank is always built whole, so all the original downloads have to be there.
+## Cut it
 
 <Steps>
 
-1. Save the downloads in `work/hybrid/raw`, under the exact names in `LICENSES/foley.md`, and your new file beside them.
+1. Keep the downloads as they came, in a folder under `work/`. Git ignores it, and you can always cut again.
 
-2. In `projects/studio-demo/pipelines/audio/pack-foley.py`, add your file to `sources` with the first 16 digits of its SHA-256, and one `add(…)` line with the cut's name, its archive (`None` for a loose file), its file and its length in seconds. End the line with `True` for a swing, so that its peak is kept. A name is small letters, then a number: `chain0`.
-
-3. Build the bank.
+2. Make each cut mono at 48 kHz, take out the rumble, drop the silence before the attack, and fade the end.
 
    ```bash
-   python projects/studio-demo/pipelines/audio/pack-foley.py
+   ffmpeg -i work/foley/raw/<file>.wav -ac 1 -ar 48000 -af "highpass=f=40,silenceremove=start_periods=1:start_threshold=-40dB,atrim=duration=0.6,afade=t=out:st=0.5:d=0.1" work/foley/hit0.wav
    ```
 
-4. Add the source to `LICENSES/foley.md`.
+3. Bring all cuts of one kind to the same level, by their loudest moment and not by their peak. The mix then needs one number for each cut.
+
+4. For a swing, note where the cut is loudest. You need that time in the next part.
 
 </Steps>
 
-For each cut the script makes mono at 48 kHz, takes out the rumble, finds the start, fades both ends and brings every cut to the same level. It stops if a source is not the file it knows.
+Many small files are many requests. Put the cuts one after the other into one WAV, with a small JSON beside it that says where each begins and how long it is. The page then loads once.
+
+:::caution
+Whoever has that WAV and its list can cut out every sound again. Put only recordings into it that may be passed on by themselves.
+:::
 
 ## Put the peak on the frame of contact
 
-A swing is loudest in its middle; a hit is loudest at its start. So for a swing the bank also keeps where the peak is. In `FOLEY` in `recordings.ts`, each line places one cut:
+A swing is loudest in its middle; a hit is loudest at its start. So the two are placed by different points:
 
-```ts
-whoosh(add, { v, sec }) {
-  add('wind' + (6+v), 1, .79, sec * .46, 0, v ? -1 : 1)
-  add('cloth' + v, .48, .85)
-  return .25
-},
-```
+| Cut | Place by | At |
+|---|---|---|
+| A hit, a step | Where it begins | The frame of contact |
+| A swing, cloth | Where it is loudest | The frame where the blade is fastest, mostly just before the contact |
 
-The arguments are the name, the gain, the rate, the time in seconds, the side, and how far it travels across. For a swing, here `wind`, the time is where its **peak** lands; for all others it is where the cut **begins**. The number returned is how much of the synthesized sound stays.
+Seconds are frames divided by the clip's frame rate. A swing whose peak stands 0.18 seconds in, for a contact on frame 45 of a clip at 60 fps, begins at 45 ÷ 60 − 0.18 = 0.57 seconds.
 
-Then place the whole sound on the clip. Seconds are frames divided by the clip's frame rate. In the sample's sword clip, a swing begins `lead` seconds before the frame of the cut and its peak stands `lead` seconds in, so both meet on that frame.
+Mix the cuts and the computed layers into one stereo buffer before you play them. They then stay together, whatever the computer is doing.
 
-Check it in **Animation**: hold the frame of the hit, look at the orange mark, then play at **0.25x**.
+Check it in **Animation**: hold the frame of the hit, look at the mark on the timeline, then play at **0.25x**.
 
 ## Register the sound
 
-One row in `registry.ts` is enough. The build, the mixer, the **SFX library** and the project's levels all read it.
+Keep one list in your package, with one row for each sound, and let everything read it: the code that renders, the mixer, and what you hand to the Studio. A sound that stands in two lists will differ in one of them.
 
-| `source` | What it is | You also need |
-|---|---|---|
-| `slot` | A combat sound with variants and rules | A recipe in `sfxSynth.ts`, or `recipe` with the name of one that exists |
-| `extra` | A step, a landing, a skid, a riser | `recipe`: `step`, `land`, `skid` or `rise` |
-| `recorded` | A finished file: a spoken line or a clip's soundtrack | The file under `projects/studio-demo/content/characters/` |
-
-| Field of a `slot` | Meaning |
+| A row says | Why |
 |---|---|
-| `key` | Its name, kept for good: saved levels point at it |
-| `loud` | Level of the loudest 100 ms, in dB. This sets the balance between sounds |
-| `gain` | On top of `loud`, when it plays |
-| `foley` | The name of a map in `FOLEY`, or `null` |
-| `reverb` | 0 (dry) to 3 |
-| `variants` | How many takes are built |
-| `maxVoices`, `cooldownMs` | How many may sound at once, and the shortest time between two |
-| `uses` | Who plays it, and the file that does |
+| Its key, kept for good | Saved levels point at it |
+| The level of its loudest 100 ms, in dB | This sets the balance between sounds |
+| How it is made: a recipe in code, a map of cuts, or a finished file | The renderer needs it |
+| How many takes are rendered | A sound that repeats needs more than one |
+| How many may sound at once, and the shortest time between two | A crowd of hits stays clear |
+| How much reverb | A step needs less than a heavy hit |
+| Who plays it | The **SFX library** shows it |
 
-A fighter names the sound by its key in its own data: `sound` in a row of its moves.
+Then hand the list to the Studio: declare `audio` in [project.json](/docs/contracts/project#capabilities), and give the Studio a `SoundLibrary`.
+
+| Member | What it gives |
+|---|---|
+| `SOURCES`, `catalogue` | The groups, and the sounds in them |
+| `usesOf`, `samplesOf` | Which moves play a sound, and which cuts are mixed into it |
+| `render` | One take as numbers in memory, to draw and to measure |
+| `output` | The project's mixer, so that mute and the volume sliders hold for the library too |
+| `performs`, `perform` | Optional: play it as a fight does |
+
+The project's `resources()` names in `cues` the sounds whose **Level** can be set and saved.
 
 ## Measure it
 
+In the **SFX library**, **All measurements** gives length, peak, the loudest 100 ms and LUFS of every sound. For a file outside the Studio, FFmpeg measures and plays nothing:
+
 ```bash
-node projects/studio-demo/pipelines/audio/render-sfx.mjs work/audio-preview parry
-node tests/sound-registry.mjs
-node tests/audio-foley.mjs
-node tools/studio/project-catalog.mjs --project studio-demo --write
+ffmpeg -hide_banner -nostats -i work/foley/hit0.wav -af ebur128=peak=true -f null -
 ```
 
-The first writes the sounds whose name contains `parry` as WAV files and prints length, peak and loudness, without playing them. Leave both words out for all of them and a page to listen to. The two tests need no browser. The last records the new size and SHA-256 of the bank.
+After you add or change a sound file in the package, write its size and SHA-256 into the catalog:
 
-In the **SFX library**, **All measurements** has the same numbers and LUFS. Numbers find a mistake; your ear decides.
+```bash
+node tools/studio/project-catalog.mjs --project <id> --write
+```
+
+Numbers find a mistake; your ear decides.
 
 ## When it goes wrong
 
 | You see or hear | Do |
 |---|---|
-| `FileNotFoundError`, or `AssertionError` with a file name | The download is not in `work/hybrid/raw`, or is another version |
-| `FAIL: a sound is silent, clipped or not finite` | Look at the peak column; lower the gain of the cut that is too loud |
-| The new cut is not heard | Reload: a page loads the bank once. If the bank does not load, the page plays the synthesized sound alone and says so in the Console (F12) |
-| The hit feels late | The cut has silence before the attack, or its time is not 0 |
-| `Changed source …` in a check | Run the last command above again |
-| `Install external file before indexing …` | That command wants every file of the project, and HIYUKI's private model is not in your clone. Write the new `bytes` and `sha256` into the bank's two entries in `projects/studio-demo/catalog/assets.json` by hand, then run it without `--write` |
+| The hit feels late | The cut has silence before the attack, or it is placed by its middle |
+| The swing comes after the hit | It is placed by its start. Place its peak |
+| Clicks at the start or the end | The cut begins or ends inside a wave. Fade a few milliseconds |
+| Distortion when several sounds meet | Their peaks add up. Lower the ones that carry less |
+| The same sound again and again | Render more takes, with small changes of pitch and level |
+| The new cut is not heard | Reload: a page loads a bank once. The Console (F12) names a file that did not come |
+| `Changed source …` in a check | Run the last command above |

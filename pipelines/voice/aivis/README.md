@@ -36,16 +36,3 @@ Check with `codex mcp get aivis_local`, then open a new Codex session to see the
 | `render_take` | Takes the character id, clip, line, Japanese text, style ID and frame range (30 fps, both ends included). Writes WAV and JSON to `work/voice/<nhân vật>/<clip>/<câu>/` and returns the duration, the voiced frames (threshold −40 dB below peak, an estimate) and the peak level. A new take never replaces an old one |
 
 When aligning the first voiced sample, keep the pre-roll.
-
-## HIYUKI audition
-
-The old Iai audition uses Kohaku ノーマル (style 1878365376) for 「凍れ。」. The [archived WAV](kohaku-freeze.wav) is take `1878365376-bca64f4b4d81` (Kohaku 1.1.0), with 7,563 samples at 44.1 kHz trimmed so the first voiced sample falls on frame 128. The Studio now uses [VOICEVOX:九州そら](../voicevox/README.md).
-
-The source take is in `work/voice/hiyuki/ue_katana_iai/freeze/`. To rebuild the 48 kHz mix you need FFmpeg on PATH. Both commands take the same optional output folder (default `work/vfx-ref/hiyuki/ue-katana-iai/audio`):
-
-```powershell
-node projects/studio-demo/pipelines/audio/hiyuki-katana.mjs
-node projects/studio-demo/pipelines/voice/aivis/mix-hiyuki.mjs
-```
-
-The second command reads the saved take and the built SFX, and writes the sample offset and levels to `<thư mục đầu ra>/kohaku.json`. Mixing needs no Engine or audio device.

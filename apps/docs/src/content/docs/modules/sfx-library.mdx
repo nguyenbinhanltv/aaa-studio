@@ -10,6 +10,8 @@ The **SFX library** (Alt+5) lists every sound a project has. It answers three qu
 
 <Shot of="sfx-library" alt="The SFX library: the waveform, spectrum, level and measurements of one sound." />
 
+It needs a project with code of its own: a [package](/docs/contracts/project) that brings a sound library. Studio Demo, the project in the Studio of this site and in the picture, is one. A project made in the Studio has none.
+
 ## Hear a sound
 
 <Steps>
@@ -78,7 +80,7 @@ An agent can do the same, and one Undo takes it back: [put a sound on a frame](/
 
 ## Where the sounds come from
 
-The sample project has five sources, and the list shows them as groups:
+The project names its sources, and the list shows them as groups. Studio Demo has five:
 
 | Source | What it is |
 |---|---|
@@ -88,7 +90,7 @@ The sample project has five sources, and the list shows them as groups:
 | **Cue** | Sounds tied to a frame of a clip |
 | **Recordings** | Finished files: voice lines and the music of clips |
 
-All foley recordings are CC0. Their authors and pages are listed in [LICENSES/foley.md](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/LICENSES/foley.md). When you choose a foley sample, **Selected sound** lists the sounds that use it; when you choose another sound, it lists the samples mixed in and the parameters its code sets, for reading only.
+When you choose a sample that others mix in, such as foley, **Selected sound** lists the sounds that use it. When you choose another sound, it lists the samples mixed in and the parameters its code sets, for reading only.
 
 ## Sounds in your own project
 

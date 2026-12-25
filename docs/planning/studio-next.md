@@ -10,7 +10,7 @@ An analysis on 2026-12-25, on `main` at PR 154: the user's own messages and note
 
 | | Found | Where |
 |---|---|---|
-| 1 | No part of the Studio records video; a frame sequence ends at 240 pictures, 4 seconds. The user asked for films again and again, and an agent wrote a script each time | `apps/studio/qa.ts` (`MOST`), `projects/studio-demo/pipelines/` |
+| 1 | No part of the Studio records video; a frame sequence ends at 240 pictures, 4 seconds. The user asked for films again and again, and an agent wrote a script each time | `apps/studio/qa.ts` (`MOST`), *projects/studio-demo/pipelines/* |
 | 2 | 42 places in 21 of HIYUKI's 47 own clips where the hand lies folded back along the forearm (over 130° for 3 frames or more), and 5 where an arm is inside the chest. 17 of the 42 and all 5 were looked at and are real. No check stops this | a scan by seeking: 124 clips, 17,332 frames, 2.6 s |
 | 3 | The reference video is an object URL: gone after a reload, and no agent can see the frame that belongs to a clip frame | `apps/studio/refvideo.ts` |
 | 4 | A placed effect was not on the timeline, no sound could be put on a frame, and a project made in the Studio has neither library | `apps/studio/ui/lanes.ts`, `apps/studio/project/installed.ts` |

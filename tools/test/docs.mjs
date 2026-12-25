@@ -7,15 +7,17 @@
 //   - every relative link points at a file;
 //   - every ?switch in backticks is read somewhere in Studio;
 //   - every `npm run x` is a script in package.json;
-//   - the clip and triangle counts in the table of docs/production/assets.md match the files;
+//   - the clip and triangle counts in a table of models match the files, in whichever document it stands;
 //   - in the numbered steps of the docs site (<Steps>), every name in bold is a text of the Studio in that page's language:
 //     a reader looks for it on the screen, word for word.
 // Paths into folders outside git (work/, assets/, dist/, exports/) are checked only where that folder
 // is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
-// so it counts as there only with the pipeline data in it: work/hiyuki-katana, which docs/production/assets.md keeps.
+// so it counts as there only with the pipeline data in it: work/hiyuki-katana.
 // A physical copy of the Studio without projects/ or public/ (tests/projects-matrix.mjs) skips the facts
 // only an absent package can prove: its paths and links, file names and ?switches nothing left in the tree reads.
-// Outside a git checkout the tracked .md files are the ones on disk. In the git checkout nothing is skipped.
+// Outside a git checkout the tracked .md files are the ones on disk. In the git checkout nothing is skipped, but for one
+// block of docs/README.md: the list of a package's own documents, between <!-- <id> --> and <!-- /<id> -->, where
+// projects/<id> is not there. Those pages leave with the package; any other page that names one of them is still wrong.
 //   node tools/test/docs.mjs
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -81,6 +83,9 @@ const written = source + front + walk('projects').filter((f) => /^projects\/[^/]
 const onScreen = (lang, name) => ['', '…', '.'].some((end) => words[lang].has(name + end)) || forms[lang].some((form) => form.test(name))
   || ["'", '"', '`'].some((q) => written.includes(q + name + q)) || written.includes(`>${name}<`)
 
+// The lines of docs/README.md that list the documents of a package this checkout does not have.
+const elsewhere = (doc, text) => doc !== 'docs/README.md' ? text : text.replace(/^<!-- ([a-z][a-z0-9-]*) -->\r?\n[\s\S]*?^<!-- \/\1 -->\r?$/gm, (block, id) => existsSync(at('projects/' + id)) ? block : block.replace(/[^\n]/g, ''))
+
 const problems = []
 let checked = 0
 const expect = (ok, doc, line, what) => { checked++; if (!ok) problems.push(`${doc}:${line}  ${what}`) }
@@ -94,7 +99,7 @@ function glb(path) {
 
 for (const doc of docs) {
   let fenced = false, steps = false
-  read(doc).split(/\r?\n/).forEach((text, i) => {
+  elsewhere(doc, read(doc)).split(/\r?\n/).forEach((text, i) => {
     const line = i + 1
     if (text.startsWith('```') || text.trim().startsWith('```')) { fenced = !fenced; return }
     if (doc.endsWith('.mdx') && /<\/?Steps>/.test(text)) steps = text.includes('<Steps>')
@@ -113,6 +118,7 @@ for (const doc of docs) {
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path) && partial && !names.has(path)) { skipped++; continue }
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path)) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
         if (!/^(apps|packages|pipelines|projects|src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
+        if (path === 'public/assets') continue // how a catalogue names a package's own public folder; what stands under it is checked
         if (word.includes('<') || OUTPUTS.test(path) || /^(projects|public\/assets)\/harbour\//.test(path)) continue // harbour: the package the docs site makes up as its example
         if (uninstalled(path)) { skipped++; continue }
         const outside = Object.keys(UNTRACKED).find((d) => path.startsWith(d + '/'))
@@ -132,7 +138,7 @@ for (const doc of docs) {
       if (uninstalled(resolve(dirname(at(doc)), link[1]).slice(root.length + 1).replaceAll('\\', '/'))) { skipped++; continue }
       expect(existsSync(resolve(dirname(at(doc)), link[1])), doc, line, `broken link ${link[1]}`)
     }
-    const row = doc === 'docs/production/assets.md' && text.match(/^\| `(public\/assets\/[^`]+\.glb)` \| (\d+) \| ([\d,]+) \|/)
+    const row = text.match(/^\| `(public\/assets\/[^`]+\.glb)` \| (\d+) \| ([\d,]+) \|/)
     if (row && existsSync(at(row[1]))) {
       const real = glb(row[1])
       expect(real.clips === +row[2], doc, line, `${row[1]} has ${real.clips} clips, not ${row[2]}`)

@@ -13,7 +13,7 @@ Every file of a package passes four checks before it ships. The first two read f
 | Load | Does a page fetch only what it should? | `node tools/studio/load-budget.mjs work/<build> --project <id>` |
 | Golden pictures | Does every effect still look the same? | `node tools/studio/golden.mjs work/<build> --project <id>` |
 
-A command that finds a fault ends with an exit code other than 0, so a script can stop on it. Without `--project` or the variable `AAA_PROJECT` they check the sample project, and say so.
+A command that finds a fault ends with an exit code other than 0, so a script can stop on it. Name the project each time, with `--project` or with the variable `AAA_PROJECT`.
 
 ## Add a file
 
@@ -48,7 +48,7 @@ Files under `projects/<id>/content/` are found by themselves: sounds, pictures, 
 When all is well it prints one line:
 
 ```text
-studio-demo: 59 assets, 0 external files not installed, 14 public sources with rights and pinned URLs (0 with rights not recorded)
+harbour: 6 assets, 0 external files not installed, 1 public sources with rights and pinned URLs (0 with rights not recorded)
 ```
 
 It stops at the first fault with a file:
@@ -88,7 +88,7 @@ One line for each GLB. A model over its budget starts with `FAIL`, and the end o
 | `extension … not allowed` | Export or pack again without it |
 | `missing on disk` | The budget says `required`, and the file is not there |
 
-A file without a budget of its own is held to `default` in [budgets.json](/docs/contracts/budgets); in the sample project that is 8 MB and textures up to 2048 px. Without a `default` it has no limit.
+A file without a budget of its own is held to `default` in [budgets.json](/docs/contracts/budgets), for example 8 MB and textures up to 2048 px. Without a `default` it has no limit.
 
 ## What a page loads
 

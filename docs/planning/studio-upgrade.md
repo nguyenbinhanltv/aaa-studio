@@ -14,7 +14,7 @@ The study covers every feature a person or an agent reaches in the Studio on `ma
 | B. Characters | **Nhân vật**: item tree, Sổ nhân vật, Rig, Vật liệu, LOD, Hiệu năng; local models and **Tài nguyên**; **Xưởng nhân vật**: the seven steps, VRM versions, Đã xong, agent requests | `apps/studio/{tree,inspect,rig,perf,perfhud,weapons,vrm-stand}.ts`, `apps/studio/characters/`, `apps/studio/avatar/`, `packages/avatar/` |
 | C. Animation | **Hoạt ảnh**: clip list, transport row, timeline, camera and Xoay, Tham khảo (reference video), Soi clip, Chuyển động, Số đo, replay | `apps/studio/{timeline,camera,refvideo,motion,measure,replay,compare,stage}.ts`, `apps/studio/stagekit/`, `packages/animation/` |
 | D. Effects | **Kỹ năng VFX**: move list, Shader, Kỹ năng, So sánh, Hồ sơ (dossier) and VFX jobs; **Thư viện VFX**: test rooms, test sources, the 98 reference effects | `apps/studio/vfx/`, `apps/studio/{shaderlab,skill-viewer}.ts`, `packages/vfx/` |
-| E. Sound and practice | **Thư viện SFX**: sound list, Âm đang chọn, Đo âm; the volume panel and mute; **Phòng tập**: fighter, opponent, Tacet Construct, stand-in, HUD, test backdrop, `?qa` | `apps/studio/sfx/`, `packages/audio/`, `apps/studio/arenas/`, `projects/studio-demo/content/` |
+| E. Sound and practice | **Thư viện SFX**: sound list, Âm đang chọn, Đo âm; the volume panel and mute; **Phòng tập**: fighter, opponent, Tacet Construct, stand-in, HUD, test backdrop, `?qa` | `apps/studio/sfx/`, `packages/audio/`, `apps/studio/arenas/`, *projects/studio-demo/content/* |
 
 ### What each feature gets
 
@@ -69,7 +69,7 @@ Small fixes for wrong output. Each is effort S.
 | U0.5 | Workshop safety: **Xuất VRM** needs an author, **Hoàn tất** asks first, **Chép lời nhờ** copies only after the server accepts | Each case has a test | B Shell L1, Requests L1 |
 | U0.6 | The Hit-stop lane label shows | The lane's name is readable at 1920 (`dock.css`) | C Lanes UI 1, shots V2 |
 | U0.7 | `scene.backdrop` goes through `allowedKey` | Đấu trường cũ cannot be set outside Phòng tập | C Stage L2 |
-| U0.8 | Fix the two docs check errors already on `main` | `node tools/test/docs.mjs` reports 0 wrong (`docs/production/huyet-hoa.md`, the glossary's old fight path) | E-X6 |
+| U0.8 | Fix the two docs check errors already on `main` | `node tools/test/docs.mjs` reports 0 wrong (*docs/production/huyet-hoa.md*, the glossary's old fight path) | E-X6 |
 
 ### U1 · Feedback and safety
 

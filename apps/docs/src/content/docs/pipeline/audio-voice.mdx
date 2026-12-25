@@ -5,13 +5,13 @@ description: Make a spoken line with VOICEVOX or AivisSpeech on your own compute
 
 import { Steps } from '@astrojs/starlight/components'
 
-The lines of the sample's character are synthetic Japanese voices. They are made on your computer by one of two programs and kept as small WAV files. The Studio plays the files: it runs no voice engine and calls no service.
+A character can speak with a synthetic Japanese voice. One of two programs makes the line on your computer, and you keep it as a small WAV file in a [project with code of its own](/docs/contracts/project). The Studio plays the file: it runs no voice engine and calls no service.
 
 | | VOICEVOX | AivisSpeech |
 |---|---|---|
 | Listens at | `127.0.0.1:50021` | `127.0.0.1:10101` |
-| In the repository | `pipelines/voice/voicevox`, the recipe of the sample's lines | `pipelines/voice/aivis`, three tools that take any line |
-| Use it to | See how pitch, pace and pauses are set for a whole set | Audition a line for a clip of your own |
+| In the repository | Nothing you can run for a line of your own: use the program's own window | `pipelines/voice/aivis`, three tools that take any line |
+| Use it to | Set pitch, pace and pauses by hand, and save the line as WAV | Let an agent make takes for a clip and measure them |
 
 Both speak Japanese. Keep the program open while you work.
 
@@ -19,7 +19,7 @@ Both speak Japanese. Keep the program open while you work.
 
 Each voice has an author and terms of its own. Read them before you choose, not after the mix is done.
 
-- **VOICEVOX** asks for a credit wherever you use a voice, and each voice library has its own terms on top. Start at the [terms of VOICEVOX](https://voicevox.hiroshiba.jp/term/), then read those of the voice. The sample writes **VOICEVOX:九州そら**: the program, then the voice.
+- **VOICEVOX** asks for a credit wherever you use a voice, and each voice library has its own terms on top. Start at the [terms of VOICEVOX](https://voicevox.hiroshiba.jp/term/), then read those of the voice. A credit reads like **VOICEVOX:九州そら**: the program, then the voice.
 - **AivisSpeech** voices are models by different people. `list_voices` gives the licence of each one that is installed.
 
 Put the credit where players and viewers see it, also in a video that has the voice in it. Keep a copy of the terms with the date in your sources.
@@ -67,18 +67,18 @@ The room a line has is `(last frame + 1 − first frame) ÷ frame rate`. Frames 
 - The tools count in frames of 30 fps. For a clip at 60 fps halve the frame numbers.
 - The JSON says `overrun: true` when the line is longer than its room. Shorten the text, or raise `speed` a little.
 - The file begins with a moment of near silence. `first_sample` is where the voice begins. Start the file there, or the line comes late by that much.
-- In slow motion the sample keeps the line at its natural pitch. It then ends before the picture does.
+- Decide what slow motion does to a voice. Kept at its natural pitch, the line ends before the picture does.
 
 ## Format
 
 | | |
 |---|---|
 | File | WAV, mono, 16 bit |
-| Sample rate | As the engine gives it: 24 kHz for VOICEVOX, 44.1 kHz for the archived AivisSpeech take |
-| Place | `projects/studio-demo/content/characters/<folder>/<name>.wav` |
-| Row | `line(…)` in `projects/studio-demo/content/audio/registry.ts`, the kind `recorded` |
+| Sample rate | As the engine gives it: 24 kHz for VOICEVOX, 44.1 kHz for AivisSpeech |
+| Place | `projects/<id>/content/`, beside the character that speaks |
+| Row | One row in the package's list of sounds, as a finished file |
 
-The rest is as for any sound: [register it](/docs/pipeline/audio-foley#register-the-sound), then run the two tests there. A WAV under `content/characters` without a row fails the first. The line stands in the **SFX library** with its own **Level**, and follows **Voice** in the **Volume panel**.
+The rest is as for any sound: [register it](/docs/pipeline/audio-foley#register-the-sound), then [measure it](/docs/pipeline/audio-foley#measure-it). Send voices through a channel of their own in your mixer, so that a player can turn them down and keep the hits.
 
 ## When it goes wrong
 

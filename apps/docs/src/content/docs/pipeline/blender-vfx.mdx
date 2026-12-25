@@ -9,7 +9,7 @@ If a shape you need exists already, use it: the [VFX library](/docs/modules/vfx-
 
 ## What a mesh brings
 
-The seven shapes of the sample project are built by `projects/studio-demo/pipelines/blender/vfx_kit.py` and use only standard data.
+Most shapes need only standard data:
 
 | In Blender | In the GLB | In the shader | Meaning |
 |---|---|---|---|
@@ -49,7 +49,7 @@ Blender writes the name in capitals, and three.js reads it in small letters. `_E
 | Two node names that differ only in `.`, `:` or `/` | three.js removes those characters and adds `_1` to the second | Use `_` between words |
 | A mesh with two materials | It loads as a group of meshes, and has no geometry of its own | One material for each effect mesh |
 
-Give your meshes a prefix, such as `vfx_`. The loader of the sample project looks for `vfx_slash_arc_wide` and stops with "Invalid VFX mesh slash_arc_wide" when the mesh, its UV or its colour is missing.
+Give your meshes a prefix, such as `vfx_`. Let your loader look for each mesh by its name, and stop with that name in the message when the mesh, its UV or its colour is missing. A shape that is silently absent is much harder to find.
 
 ## Do not quantize effect meshes
 
@@ -67,16 +67,16 @@ To make the file smaller without changing a value, use the [lossless packer](/do
 
 ## Flipbooks
 
-A flipbook is one picture with the frames of an effect side by side. It needs Python, not Blender.
+A flipbook is one picture with the frames of an effect side by side. The frames can come from Blender, from a simulation or from a script of your own. FFmpeg puts sixteen of them into one picture, and `cwebp` packs it without loss:
 
 ```bash
-python3 projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py
-node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs vfx/
+ffmpeg -i work/my-effect/frame-%02d.png -vf "scale=256:256,tile=4x4" -frames:v 1 work/my-effect/flipbook.png
+cwebp -lossless -exact work/my-effect/flipbook.png -o work/my-effect/flipbook.webp
 ```
 
-The first writes PNG files to `assets/raw/vfx/`, the second lossless WebP files to `public/assets/vfx/`. With `--check` the second only says which are `ready`, `stale` or without a source.
+`-exact` keeps the colour where the picture is transparent. Without it those numbers are thrown away.
 
-| | In the sample project |
+| | A layout that works |
 |---|---|
 | Layout | 4 × 4, 16 frames of 256 px, 1024 × 1024 in all |
 | Order | From top left to bottom right |
@@ -85,16 +85,6 @@ The first writes PNG files to `assets/raw/vfx/`, the second lossless WebP files 
 | Blue | Erosion: which parts vanish first |
 
 The channels are data, not colours. Keep them lossless: lossy WebP mixes neighbours and leaves dirt at the edges. Turn mipmaps off for the texture, or the frames bleed into each other.
-
-## Rebuild the shapes of the sample
-
-```bash
-mkdir -p projects/studio-demo/pipelines/blender/out
-blender -b --python-exit-code 1 --python projects/studio-demo/pipelines/blender/vfx_kit.py
-node tests/combat-assets.mjs
-```
-
-The script saves its `.blend` in that `out` folder and does not make the folder itself. It writes straight to `public/assets/vfx/vfx_meshes.glb`, so look at `git status` before you go on. The test checks that every shape is there with its four kinds of data, and that each flipbook is lossless and 1024 px.
 
 ## When it goes wrong
 

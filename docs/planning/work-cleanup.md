@@ -14,10 +14,7 @@
 
 The raw frames of vfx-ref/hiyuki/student10 went too: run `projects/studio-demo/pipelines/hiyuki-student10/measure.py` before `publish.py`.
 
-## So it does not fill up again
-
-- **The gate removes its build.** `tools/test/suite.sh` deletes the build once every step has passed and keeps the reports. `--keep` leaves it. See [testing](../development/testing.md).
-- **Old builds by name.** `node tools/work-prune.mjs --builds <folder>...` lists whole builds, and `--apply` deletes them. It refuses anything outside `work/`, anything that is not a build and anything that contains a link. It skips folders changed in the last 24 hours unless `--force` is given.
+How it stays small is in [keeping `work/` small](../production/assets.md#keeping-work-small).
 
 ## Still open
 
@@ -36,7 +33,7 @@ The raw frames of vfx-ref/hiyuki/student10 went too: run `projects/studio-demo/p
 | `work/vfx-ref`, `work/twin-casts`, `work/vfx-loop`, echo13/Kit, vfx-frozen | Effect dossiers and pipelines; `tests/vfx-rooms-frozen.mjs` uses vfx-frozen |
 | `work/audio-plan`, `work/audio-preview`, `work/hybrid`, `work/sfx-pilot`, `work/voice` | The demo's sound and voice. The user has not yet chosen on two sfx-pilot pages |
 | `work/ta-hoi-yen`, xuyen-vu | Tạ Hồi Yến and her sword |
-| `work/weapons`, `work/kit`, sanctuary.glb, vistas | Inputs listed in [assets](../production/assets.md), or read by scripts |
+| `work/weapons`, `work/kit`, sanctuary.glb, vistas | Inputs listed in [characters](../production/characters.md), or read by scripts |
 | hiyuki-research, hiyuki-contact-*, hiyuki-gait-*, hiyuki-inertia-*, hiyuki-secondary-* | Evidence for the [animation research](animation-research.md) |
 | hiyuki-reel, hiyuki-deepdive-v1, umbra, emberfall, prism-study, anna-vfx-plan, Vesper-VFX-Studio.html | Finished films and studies; nobody has said they can go |
 | `work/studio-demo`, `work/studio`, `work/logs`, cleanup, mocap, nabe-gravity, shader-study, x-research, `work/x1-webgpu`, vrm-c9 | In use, or not the demo's |

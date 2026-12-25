@@ -240,7 +240,7 @@ export const TOOLS: Tool[] = [
       studio: z.string().describe('Which Studio this is: the one on this computer, or the one online.'),
       here: z.string().describe('What the windows show that the user opened to you, or that there is none.'),
       project: z.string().describe('The project the other tools mean when none is named.'),
-      projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.string().describe('package: comes with the Studio; local: made in the Studio.') })),
+      projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.string().describe('package: installed with this Studio, with code of its own; local: made in the Studio.') })),
       contains: z.record(z.string(), z.number().int()).describe('How many entries each list of list_contents has.'),
       notes: z.record(z.string(), z.number().int()).describe('The user\'s notes by state.'),
       saved: z.strictObject({ revision: z.number().int(), at: z.string(), by: z.string().nullable() }).nullable().describe('The last save; null for a project never saved.'),

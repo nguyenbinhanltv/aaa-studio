@@ -25,7 +25,7 @@ node tests/docs-site.mjs
 | Every control | `docs/studio/guide.md`, cut at its `## ` headings | English |
 | Field tables | `<Fields of="project" />` reads `apps/docs/src/schemas/project.schema.json`; the Vietnamese words are in `apps/docs/src/schemas-vi.json` | English and Vietnamese |
 | Project API | `apps/docs/project-api.mjs` makes it from the types and comments of `packages/project-api`. `API` in `apps/docs/nav.mjs` says which file goes on which page | English |
-| Pictures of screens | `<Shot of="animation" alt="…" />` takes the front page's, in the page's language and theme: `apps/docs/src/shots.ts` | English and Vietnamese |
+| Pictures of screens | `<Shot of="animation" alt="…" />` takes the front page's from `apps/landing/media`, in the page's language and theme: `apps/docs/src/shots.ts`. They show Studio Demo, and the text beside one that shows its content says so | English and Vietnamese |
 | The picture of a shared link | `node apps/docs/share.mjs` writes `apps/docs/public/share-<en\|vi>.jpg` | English and Vietnamese |
 | `/docs/llms.txt`, `/docs/llms-small.txt`, `/docs/llms-full.txt`, and each page with `.md` behind its address | Made from the same pages, `apps/docs/src/markdown.ts` | as the page |
 
@@ -39,12 +39,13 @@ node tests/docs-site.mjs
 - **Components:** `Steps`, `CardGrid` and `LinkCard` from `@astrojs/starlight/components`, `Fields` and `Shot` from `apps/docs/src/components`, and the boxes `:::note`, `:::tip`, `:::caution`. The Markdown for agents knows these and no others: the build stops at any other.
 - **Words of the Studio** are written as the screen has them, in bold: **Training room**, **Phòng tập**. The Vietnamese ones are in `apps/studio/lang/vi.json`. In `<Steps>` the bold is kept for these names: `node tools/test/docs.mjs` refuses one that the Studio does not show in the language of the page.
 - **Facts come from the code.** Try a command before you write it down. Numbers that change (clips, files) belong to a script or stay out.
-- **No model files and no private characters.** Pictures show HIYUKI only. When a screen has changed, take its picture again, then the shared ones; the front page gets it too:
+- **No model files and no private characters.** Pictures show HIYUKI only. When a screen has changed, its picture is taken again by the script of Studio Demo, which is where the pictures come from: it needs that project and its private model, and writes to `apps/landing/media`, so the front page gets the picture too. Then make the shared ones:
 
   ```bash
-  node projects/studio-demo/pipelines/landing/capture.mjs work/<build> vfx
   node apps/docs/share.mjs
   ```
+
+- **No page needs Studio Demo.** The steps work in a project the reader makes, and a package made up for an example is called `harbour`, with the character `keeper` and its clip `walk`. Where a workspace needs a package with code, the page says so and names Studio Demo on the site as one.
 
 - Colours are greys. Emphasis is weight and space. The typeface is Geist and Geist Mono (SIL OFL 1.1, `LICENSES/geist.txt`), served from the site.
 

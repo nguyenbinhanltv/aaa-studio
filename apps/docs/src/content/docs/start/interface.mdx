@@ -12,6 +12,8 @@ The window has fixed regions around one picture. No region covers another, and t
 
 <Shot of="timeline" alt="The screen in the workspace Animation: rail and Browser on the left, the picture with its transport row, the Inspector on the right, and the Tools open on Timeline." />
 
+The picture shows Studio Demo, the project in the Studio of this site, with its character HIYUKI. A project of your own shows your models, and four of the seven workspaces.
+
 | Region | Where | What it is for |
 |---|---|---|
 | Top bar | Top | Search, **Undo**, **Redo**, sound, **Volume panel**, **Panel layout**, **Notes** |
@@ -27,21 +29,19 @@ Drag the edge between two regions to resize them. **Panel layout** shows and hid
 
 ## Try it
 
+You need a project with a model that has a clip: [your first project](/docs/start/first-project) makes one. A VRM brings none, but it gets a sample walk when you save.
+
 <Steps>
 
-1. With the Studio running, open this address. The sample's opponent, Tacet Construct, strikes, and the move is held half a second in.
-
-   ```text
-   http://localhost:5173/?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30
-   ```
+1. Press Alt+3 for **Animation**. In **Browser** choose your model under **Character**, then a clip below it. The clip plays. Space stops it; each press of → is then one frame.
 
 2. Drag on the picture to turn the view, scroll to come closer. **Camera angle** goes back to **Whole body**.
 
-3. Press R. The move plays again from its start.
+3. Press R. The clip plays again from its start.
 
-4. Press Ctrl+K, type `fireball`, and press Enter on **Blazing Fireball**. The Studio goes to **VFX library** by itself and plays the effect. Space stops it; each press of → is then one frame.
+4. Press Ctrl+K, type `fireball`, and press Enter on **Blazing Fireball**. The Studio goes to **VFX library** by itself and plays the effect.
 
-5. Press Alt+4 to go back to **Skill VFX**, then N. Write what you see and press Ctrl+Enter. The note keeps the frame, the camera and a picture.
+5. Press Alt+3 to go back to **Animation**, stop the clip where you like, then press N. Write what you see and press Ctrl+Enter. The note keeps the frame, the camera and a picture.
 
 </Steps>
 
@@ -83,15 +83,19 @@ On a Mac, Ctrl is ⌘ and Alt is ⌥. The keys of the transport row work while t
 
 ## Links that open one frame
 
-The address follows you: item, clip, frame, camera and open tab. **Copy the link** at the head of **Browser** copies it, for a colleague with the same project or for a note.
+The address follows you: item, clip, frame, camera and open tab. **Copy the link** at the head of **Browser** copies it, for a colleague with the same project or for a note. Behind the address of the Studio it reads like this:
+
+```text
+/?project=harbour&ws=animation&item=keeper&clip=walk&t=0.4
+```
 
 | Part | Means |
 |---|---|
-| `project=studio-demo` | The project |
-| `ws=vfx` | The workspace: `character`, `charakuru` (the workshop), `animation`, `vfx`, `sfx`, `library`, `arena` (the training room) |
-| `item=tacet` | The item |
-| `clip=Walk&t=0.4` | A clip, held at a second |
-| `fx=parry&step=30` | A move, held at a step of 1/60 second. Without `step` it plays |
+| `project=harbour` | The project: the folder of a package, or `local-…` for one made in the Studio |
+| `ws=animation` | The workspace: `character`, `charakuru` (the workshop), `animation`, `vfx`, `sfx`, `library`, `arena` (the training room) |
+| `item=keeper` | The item. A model you added is `model:…` |
+| `clip=walk&t=0.4` | A clip, held at a second |
+| `fx=slash&step=30` | A move of a package, held at a step of 1/60 second. Without `step` it plays |
 | `shot=portrait` | The camera angle: `full`, `portrait`, `back` |
 
 A link carries the place, not the content. Somebody without the model sees which file is missing. If a part cannot be restored, the Studio opens the rest and names what it left out.
