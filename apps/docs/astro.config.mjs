@@ -7,6 +7,7 @@ import sitemap from '@astrojs/sitemap'
 import starlight from '@astrojs/starlight'
 import { defineConfig } from 'astro/config'
 import { codeDark, codeLight } from './src/styles/code.mjs'
+import { MEDIA } from './front.mjs'
 import { sidebar } from './nav.mjs'
 import { searchIndex } from './search-index.mjs'
 
@@ -29,7 +30,7 @@ export default defineConfig({
   build: { format: 'directory', assets: '_a' },
   // name-XXXXXXXX.ext, as the Studio's own build writes them: apps/host/files.ts lets a browser keep those for good.
   // The styles and fonts come out of the build of the pages, the scripts out of the one for the browser.
-  vite: { build: { rollupOptions: { output: hashed } }, environments: { client: { build: { rollupOptions: { output: { ...hashed, entryFileNames: '_a/js-[hash:8].js', chunkFileNames: '_a/js-[hash:8].js' } } } } } },
+  vite: { resolve: { alias: { '@front': MEDIA } }, server: { fs: { allow: ['../..'] } }, build: { rollupOptions: { output: hashed } }, environments: { client: { build: { rollupOptions: { output: { ...hashed, entryFileNames: '_a/js-[hash:8].js', chunkFileNames: '_a/js-[hash:8].js' } } } } } },
   integrations: [
     starlight({
       title: 'AAA Studio Docs',
