@@ -37,8 +37,9 @@ const CONTENT = {
   synced: 'vesper_studio_synced_v1',
   left: 'vesper_studio_left_v1',
 } as const
-/** IndexedDB content: golden baselines per item and move (apps/studio/compare.ts, tools/studio/golden.mjs). */
-const DATABASES = { baselines: 'studio-baselines' } as const
+/** IndexedDB content: golden baselines per item and move (apps/studio/compare.ts, tools/studio/golden.mjs), and the kept
+ *  versions of clips (apps/studio/versions/store.ts). */
+const DATABASES = { baselines: 'studio-baselines', versions: 'studio-versions' } as const
 
 // The active project cannot change within a page (the launcher names one once, manageOnPage). Only the original package can adopt unscoped data.
 const installed: import('../../../packages/project-api').Project[] = import.meta.env.STUDIO_PACKAGES

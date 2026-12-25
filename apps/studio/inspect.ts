@@ -829,6 +829,13 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       return speed;
     },
     clip: (name: string) => (attached && name === attached.clip.name ? attached.clip : undefined),
+    /** The clips of a file from this machine, and one of them for the bones on stage without playing it: the tracks these
+     *  bones have, or why it was refused. */
+    open: (file: File) => loadClips(file),
+    fit(ref: ClipRef): { report: AttachReport; clip?: T.AnimationClip } {
+      const { report, tracks } = check(ref, host.item());
+      return { report, clip: tracks && new T.AnimationClip(ref.name, ref.dur, tracks) };
+    },
     /** Each frame, from the Studio's `each`: the attached clip's time (`step` in fixed steps, else the wall's), and the
      *  markers' line when a frame came in. */
     tick(step?: number) {

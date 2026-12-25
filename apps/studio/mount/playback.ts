@@ -107,5 +107,10 @@ export function playback(o: {
     const o = own();
     return o && "vrm" in o ? o.vrm?.humanoid.getRawBoneNode(bone) : null;
   };
-  return subjects({ kinds: [modelKind, propKind, standKind, bossKind, fighterKind], clocks: o.clocks, rate: host.rate, bones: o.bones, skins: o.skins, mapped });
+  /** The bones a VRM's hair and cloth swing on, by name. */
+  const loose = () => {
+    const o = own();
+    return o && "vrm" in o ? [...new Set([...(o.vrm?.springBoneManager?.joints ?? [])].map((j) => j.bone.name))] : [];
+  };
+  return Object.assign(subjects({ kinds: [modelKind, propKind, standKind, bossKind, fighterKind], clocks: o.clocks, rate: host.rate, bones: o.bones, skins: o.skins, mapped }), { loose });
 }

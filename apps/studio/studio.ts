@@ -91,6 +91,7 @@ import { stateHost } from "./mount/statehost";
 import { targets } from "./mount/targets";
 import { cameraBar, topBar } from "./mount/topbar";
 import { undoScope } from "./mount/undo";
+import { clipVersions } from "./mount/versions";
 import { workshopWorkspace } from "./mount/workshop";
 
 export type StudioHost = ShellHost;
@@ -247,6 +248,7 @@ export function mount(session: ProjectSession) {
       { id: "timeline" },
       { id: "performance" },
       { id: "motion" },
+      { id: "versions" }, // CP3: a clip as it was and as it is (apps/studio/versions/panel.ts)
       { id: "compare" },
       { id: "measure" },
       { id: "dossier" },
@@ -344,6 +346,8 @@ export function mount(session: ProjectSession) {
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
   ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: session.declares("vfx-library") ? effectRows(() => placed) : undefined, library: access.reference, sounds: laidSounds?.rows }));
+  // CP3: a clip as it was and as it is (apps/studio/mount/versions.ts).
+  const kept = clipVersions({ panes, host, cast, cam, playback: measured, skins: () => rig.skins(), bar: { insp, tl }, noted: () => notes.refresh() });
   document.body.append(shell);
   sh.layout();
   themeCommands();
@@ -424,9 +428,11 @@ export function mount(session: ProjectSession) {
     palette: () => effects?.palette?.(),
     choose: (it) => choose(it),
     restore: (state) => stateApi.restore(state),
+    versions: kept,
     pane: notePane,
     button: noteButton,
   });
+  void kept.ready.then(() => notes.refresh());
 
   // Which workspace shows, and the way back out of the fight (apps/studio/mount/router.ts).
   const router = workspaceRouter({ sh, access, stage, modes, room, vfx: () => vfx, clean, ownStand: () => cast.playable.has(cast.item.id) });
@@ -515,6 +521,7 @@ export function mount(session: ProjectSession) {
       // .saved, the saved models' items (list, probe).
       characters: Object.assign(character.chars, { project: cast.made, saved: cast.saved, show: showSaved }),
       motion,
+      versions: kept,
       // Studio v2 A3: clips at their own rate, bone and foot-lock markers, quick attach (apps/studio/inspect.ts).
       inspect: insp.api,
       shader,

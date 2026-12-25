@@ -73,8 +73,12 @@ export interface NotesHost {
   where(): Where;
   /** Stop (or restart) time while a note is written. */
   freeze(on: boolean): void;
-  /** Go back to where a note was written. */
-  restore(n: Note): void;
+  /** Go back to where a note was written; a promise while that takes time. */
+  restore(n: Note): unknown;
+  /** A new note was saved. */
+  saved(n: Note): void;
+  /** The clip as it was when the note was written is kept (apps/studio/versions/). */
+  before(n: Note): boolean;
   /** The item is still on the Studio's list. A note about one that is not can only be closed. */
   known(item: string): boolean;
   /** Copy the address of the note's place to the clipboard (Studio v2 L7). */
@@ -514,6 +518,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         await put(n, out.toDataURL("image/jpeg", 0.85));
         card.close();
         toast(t("Note saved{x}", { x: online ? "" : t(" (in the browser)") }));
+        host.saved(n);
       } catch (e) {
         lock(false);
         why.textContent = failure(e);
@@ -599,6 +604,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     if (n.status === "fixed") {
       act.append(button({ variant: "bare", cmd: "notes.accept", args: n.id }, "OK"), button({ variant: "bare", cmd: "notes.reopen", args: n.id }, t("Not yet", "button")));
     }
+    if (rank(n) === 0 && n.reply && host.before(n))
+      act.append(button({ variant: "bare", cmd: "version.note", args: n.id, attrs: { title: t("See the clip as it was when the note was written, over the clip as it is now") } }, t("Before and now")));
     if (rank(n) === 0) act.append(button({ variant: "bare", cmd: "notes.link", args: n.id, attrs: { title: t("Copy the address that opens the Studio at this note") } }, t("Copy the link")));
     if (rank(n) === 0) act.append(button({ variant: "bare", cmd: "agent.ask", args: { note: n.id }, attrs: { title: t("Ask an agent about this note, or to do what it asks") } }, t("Ask an agent")));
     // Nothing to go back to and nothing left to fix: the note can only be closed.
@@ -610,7 +617,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   let drawn = "";
   function draw() {
     const here = about(host.where());
-    const key = [rev, filter, here, online, notes.map(rank).join("")].join("|");
+    const key = [rev, filter, here, online, notes.map((n) => rank(n) + (host.before(n) ? "b" : "")).join("")].join("|");
     if (key === drawn) return;
     drawn = key;
     for (const b of which.children as HTMLCollectionOf<HTMLElement>) {
@@ -645,7 +652,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         gone = true;
         items.push({ key: "gone", make: () => h("h4", { data: { hook: "note-group" }, class: "st-notegroup" }, t("Item no longer in the Studio")) });
       }
-      items.push({ key: [n.id, n.updated, n.status, rank(n), pictures.has(n.id)].join("|"), make: () => card(n) });
+      items.push({ key: [n.id, n.updated, n.status, rank(n), pictures.has(n.id), host.before(n)].join("|"), make: () => card(n) });
     }
     keyed(list, items, (r) => r.key, (r) => r.make());
     if (had && !list.contains(document.activeElement)) {
@@ -720,7 +727,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         const n = byId(id);
         if (!n) return;
         if (!host.known(n.item)) return void toast(t("This note's item is no longer in the Studio; the note can only be closed."));
-        host.restore(n);
+        return host.restore(n);
       },
     },
     { id: "notes.accept", title: t("Fixed note: OK"), group, run: (id) => byId(id) && setStatus(byId(id)!, "done") },
