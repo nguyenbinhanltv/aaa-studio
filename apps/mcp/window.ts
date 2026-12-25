@@ -173,11 +173,12 @@ const shows = ({ item, clip, move, view, ground, surroundings, moments, referenc
 /** Places told in one answer: more than anybody looks at in one go. */
 const MOST_PLACES = 100
 /** The rows of the motion check with what they come to. */
-export function faultsTold({ checked, places }: Said['answer']) {
+export function faultsTold({ checked, places, meant }: Said['answer']) {
   const n = places.length, clips = new Set(places.map((p: { clip: string }) => p.clip)).size
-  const ARMS_ONLY = 'Only the arms were checked: not the cloth, the hair, the blade or the feet.'
+  const ARMS_ONLY = `${meant ? `${meant} more ${meant === 1 ? 'place is' : 'places are'} as the user meant ${meant === 1 ? 'it' : 'them'}: leave ${meant === 1 ? 'it' : 'them'} so. ` : ''}Only the arms were checked: not the cloth, the hair, the blade or the feet.`
   return {
     checked,
+    meant,
     places: places.slice(0, MOST_PLACES),
     more: n > MOST_PLACES ? n - MOST_PLACES : undefined,
     said: n
@@ -341,6 +342,7 @@ export const WINDOW: Tool[] = [
         )
         .describe('The worst first.'),
       more: z.number().int().optional().describe('So many more places, less bad: name the clips to see them.'),
+      meant: z.number().int().optional().describe('So many places are not in the list: the user marked them as meant.'),
       said: z.string().describe('The result in words, and what to do next.'),
     }),
     async run({ project, ...args }) {

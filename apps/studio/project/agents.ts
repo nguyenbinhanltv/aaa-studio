@@ -42,6 +42,10 @@ function one(c: AgentChange, sounds: Record<string, string | undefined>, effect:
       return to ? t('asset {name} is now called “{to}”', { name, to }) : t('asset {name} has its own name again', { name })
     case 'asset':
       return c.how === 'removed' ? t('asset {name} removed', { name }) : t('asset {name} put back', { name })
+    case 'meant': {
+      const { item = '', itemName = item, clip = '' } = c.where ?? {}, words = { item: itemName, clip }
+      return c.how === 'removed' ? t('a place of the motion check on {item} is no longer marked as meant: {clip}', words) : t('a place of the motion check on {item} marked as meant: {clip}', words)
+    }
     case 'part':
       return t('data of the tool {name}', { name })
   }

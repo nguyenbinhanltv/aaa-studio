@@ -96,7 +96,8 @@ export function clipGlb({ boxes = 1, fps = 0 } = {}) {
   return glb(json, bin)
 }
 
-function glb(json, bin) {
+/** The two chunks as one file. */
+export function glb(json, bin) {
   const text = new TextEncoder().encode(JSON.stringify(json))
   const jsonLength = Math.ceil(text.length / 4) * 4
   const total = 12 + 8 + jsonLength + 8 + bin.byteLength

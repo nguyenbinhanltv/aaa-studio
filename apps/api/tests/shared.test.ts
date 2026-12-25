@@ -42,15 +42,17 @@ test('a link shows the effects and the sounds placed on what it shows, and names
     const all = { a: on(shown, 'Open'), b: on(kept, 'Hidden') }, placed = (d: any) => d.state.extensions['vfx.placed'].data
     const sound = (id: string, clip: string) => ({ sound: 'slot:clang', item: 'model:' + id, clip, frame: 3, level: 1 })
     const heard = { c: sound(shown, 'Open'), d: sound(kept, 'Hidden') }, sounds = (d: any) => d.state.extensions['sfx.placed'].data
-    await save({ extensions: { ...state.extensions, 'vfx.placed': { version: 1, data: JSON.stringify(all) }, 'sfx.placed': { version: 1, data: JSON.stringify(heard) } } })
+    const mark = (id: string, clip: string) => ({ item: 'model:' + id, clip, what: 'wrist', side: 0, frame: 3, from: 2, to: 5, much: 150 })
+    const marked = { e: mark(shown, 'Open'), f: mark(kept, 'Hidden') }, marks = (d: any) => d.state.extensions['motion.meant'].data
+    await save({ extensions: { ...state.extensions, 'vfx.placed': { version: 1, data: JSON.stringify(all) }, 'sfx.placed': { version: 1, data: JSON.stringify(heard) }, 'motion.meant': { version: 1, data: JSON.stringify(marked) } } })
     const look = sharedHome(own, { project: p, everyModel: false })
     const seen = await doc(look)
     assert.deepEqual(seen.state.models.map((m: { label: string }) => m.label), ['Shown'])
-    assert.deepEqual([JSON.parse(placed(seen)), JSON.parse(sounds(seen))], [{ a: all.a }, { c: heard.c }])
+    assert.deepEqual([placed, sounds, marks].map((of) => JSON.parse(of(seen))), [{ a: all.a }, { c: heard.c }, { e: marked.e }])
     assert.ok(![kept, 'Hidden', 'Kept'].some((secret) => JSON.stringify(seen).includes(secret)))
     // With every model it is there too; nobody who looks saves one.
     const every = await doc(sharedHome(own, { project: p, everyModel: true }))
-    assert.deepEqual([JSON.parse(placed(every)), JSON.parse(sounds(every))], [all, heard])
+    assert.deepEqual([placed, sounds, marks].map((of) => JSON.parse(of(every))), [all, heard, marked])
     await assert.rejects(async () => look.editor({ action: 'save', base: seen.revision, state: seen.state }, p, undefined), /LOOK_ONLY/)
     // The view is as saved where it stands on what is shown, and empty on a model or a character that is left out.
     const view = (item: string) => JSON.stringify({ v: 2, ws: 'animation', item, clip: 'Hidden' })

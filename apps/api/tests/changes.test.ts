@@ -251,7 +251,7 @@ test('in a project made in the Studio an agent has the library of effects, and p
   const on = { effect: 'fireball', item: 'model:' + model, clip: 'Rise', frame: 12 }
   const [{ id, ...told }] = await change({ change: 'placed-effect', ...on })
   assert.deepEqual(told, { change: 'placed-effect', name: 'Blazing Fireball', where: { ...on, itemName: 'Box' }, how: 'added' })
-  assert.deepEqual((await there('settings')).placedEffects, { [id]: { ...on, offset: [0, 0, 0], scale: 1 } })
+  assert.deepEqual((await there('settings')).placedEffects, { [id]: { ...on, rated: true, offset: [0, 0, 0], scale: 1 } }, 'a frame at the rate of its file')
   await change({ change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 2 } })
   for (const [ask, why] of [
     [{ change: 'placed-effect', ...on, item: 'hiyuki' }, 'UNKNOWN_ITEM'],

@@ -5,7 +5,7 @@
 import type { Clip } from "../../../packages/project-api/scene";
 import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
-import type { Checked } from "../faultcheck";
+import { isMeant, type Checked } from "../faultkept";
 import { clipTitle } from "../motion";
 import { references, type Place, type Reference } from "../project/references";
 import { agentWork } from "../project/session";
@@ -370,9 +370,13 @@ async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   if (strange) throw new No(`${o.item().id} has no clip "${strange}". describe_item gives their names.`);
   const got = await o.faults(names);
   if (!got) throw new No("The check was stopped before its end.");
+  // What the user said is meant is nothing to repair.
+  const places = got.places.filter((f) => !isMeant(got.item, f)),
+    meant = got.places.length - places.length;
   return {
     checked: got.clips,
-    places: got.places.map(({ what, side, much, also, ...p }) => ({ ...p, side: side ? "right" : "left", what, ...(what === "wrist" ? { degrees: Math.round(much) } : { cm: much }), ...(also.length && { also }) })),
+    ...(meant && { meant }),
+    places: places.map(({ what, side, much, also, since: _, ...p }) => ({ ...p, side: side ? "right" : "left", what, ...(what === "wrist" ? { degrees: Math.round(much) } : { cm: much }), ...(also.length && { also }) })),
   };
 }
 
