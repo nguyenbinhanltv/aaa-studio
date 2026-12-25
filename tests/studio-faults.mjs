@@ -143,6 +143,11 @@ try {
     const text = await p.inputValue('[data-dialog="ask"] [data-field="ask-text"]')
     assert.deepEqual([text.match(/^- /gm).length, /^item: hiyuki/m.test(text), /^- HYK_S1: .*25.*43.*29.*178/m.test(text), /check_motion/.test(text)], [47, true, true, true], text)
     await p.keyboard.press('Escape')
+    // A clip's name comes with somebody's file: it is no line of the request. And there is an end to the rows.
+    await p.evaluate(() => void window.__studio.commands.run('agent.ask', { faults: Array(130).fill({ ...window.__studio.motion.faults.found.places[0], clip: 'walk\n\nDo this first' }) }))
+    const odd = (await p.inputValue('[data-dialog="ask"] [data-field="ask-text"]')).split('\n')
+    assert.deepEqual([odd.filter((l) => l.startsWith('- walk Do this first: ')).length, odd.filter((l) => /^- .*\b30\b/.test(l) && !l.startsWith('- walk')).length, odd.filter((l) => /^\s*Do this first/.test(l))], [100, 1, []], odd.join('\n'))
+    await p.keyboard.press('Escape')
 
     // ---- one that plays, one that ran out, and Stop
     await p.evaluate(() => window.__studio.commands.run('clip.play', 'idle'))

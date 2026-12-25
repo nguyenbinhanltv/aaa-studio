@@ -862,6 +862,7 @@
     "- {clip}: left hand folded back at the wrist, frames {from} to {to}, worst at frame {worst} ({much} degrees)": "- {clip}: bàn tay trái gập ngược ở cổ tay, frame {from} tới {to}, nặng nhất ở frame {worst} ({much} độ)",
     "- {clip}: right arm inside the body, frames {from} to {to}, worst at frame {worst} ({much} cm deep)": "- {clip}: tay phải lún vào người, frame {from} tới {to}, nặng nhất ở frame {worst} (sâu {much} cm)",
     "- {clip}: left arm inside the body, frames {from} to {to}, worst at frame {worst} ({much} cm deep)": "- {clip}: tay trái lún vào người, frame {from} tới {to}, nặng nhất ở frame {worst} (sâu {much} cm)",
+    "- and {n} more, less bad": "- và {n} chỗ nữa, nhẹ hơn",
     "Look at each of these places and tell me which are really wrong. Change nothing yet.": "Xem từng chỗ này rồi cho tôi biết chỗ nào sai thật. Chưa sửa gì.",
     "Repair these places in the clips they come from, then check the motion again.": "Sửa những chỗ này trong clip gốc, rồi soát lại chuyển động.",
     "See as a grid of pictures": "Xem dạng lưới ảnh",

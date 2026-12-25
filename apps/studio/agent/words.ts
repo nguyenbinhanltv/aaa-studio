@@ -37,6 +37,9 @@ const flat = (text: string, most = 120) => {
   return line.length > most ? line.slice(0, most - 1).trimEnd() + "…" : line;
 };
 
+/** Places in one text, as many as check_motion tells in one answer. */
+const MOST_PLACES = 100;
+
 export function askText(words: string, p: AskPlace): string {
   const lines: string[] = [];
   const line = (name: string, value: string | number, ...about: (string | undefined)[]) => {
@@ -53,7 +56,7 @@ export function askText(words: string, p: AskPlace): string {
   // Numbers as the tools take them, 0.5 in Vietnamese too.
   if (p.placed) {
     const { id, clip, frame, scale } = p.placed;
-    line("placed", id, clip ? t("begins at frame {n} of {clip}", { n: frame, clip }) : undefined, t("scale {n}", { n: scale }));
+    line("placed", id, clip ? t("begins at frame {n} of {clip}", { n: frame, clip: flat(clip) }) : undefined, t("scale {n}", { n: scale }));
   }
   if (p.room) line("room", "room:" + p.room.id, named(p.room.name, p.room.id));
   if (p.item) line("item", p.item.id, named(p.item.name, p.item.id));
@@ -61,7 +64,7 @@ export function askText(words: string, p: AskPlace): string {
     const { name, label, frames, fps, hits } = p.clip;
     line(
       "clip",
-      name,
+      flat(name),
       named(label, name),
       frames && fps ? t("{n} frames at {fps} fps", { n: frames, fps }) : undefined,
       hits?.length ? tn("hits at frame {frames}", "hits at frames {frames}", hits.length, { frames: hits.join(", ") }) : undefined,
@@ -74,8 +77,8 @@ export function askText(words: string, p: AskPlace): string {
     // A hosted Studio has no such tool.
     lines.push(p.online ? t("What the motion check found there, the worst first:") : t("What the motion check found there, the worst first (check_motion finds it again):"));
     // One line a place, its clip and frame as the tools take them.
-    for (const { clip, what, side, from, to, worst, much } of p.faults) {
-      const at = { clip, from, to, worst, much: what === "wrist" ? Math.round(much) : much };
+    for (const { clip, what, side, from, to, worst, much } of p.faults.slice(0, MOST_PLACES)) {
+      const at = { clip: flat(clip), from, to, worst, much: what === "wrist" ? Math.round(much) : much };
       lines.push(
         what === "wrist"
           ? side
@@ -86,6 +89,7 @@ export function askText(words: string, p: AskPlace): string {
             : t("- {clip}: left arm inside the body, frames {from} to {to}, worst at frame {worst} ({much} cm deep)", at),
       );
     }
+    if (p.faults.length > MOST_PLACES) lines.push(t("- and {n} more, less bad", { n: p.faults.length - MOST_PLACES }));
   }
   line("link", p.link);
   const said = words.trim();
