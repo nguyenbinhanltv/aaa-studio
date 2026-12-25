@@ -13,7 +13,7 @@ import type { Cast } from "./cast";
 import type { Player, Replay, Shell, Timeline } from "./parts";
 
 export function filmCommand(o: Omit<FilmHost, "tl" | "replay"> & {
-  replay: Pick<Replay, "film" | "heldAt">;
+  replay: Pick<Replay, "film" | "heard" | "heldAt">;
   sh: Pick<Shell, "ws">;
   cast: Pick<Cast, "item">;
   tl: Timeline;

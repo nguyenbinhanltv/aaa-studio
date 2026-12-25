@@ -53,6 +53,15 @@ export interface SoundLibrary {
   }
 }
 
+/** What the project sounds like, for a film (AudioCapability.listen). */
+export interface Listening {
+  /** Its mix at its own levels, whatever the volume of the speakers. */
+  mix: AudioNode
+  /** All that the clip on the stage sounds with is there. */
+  ready(): Promise<void>
+  end(): void
+}
+
 /** Capability: audio, declared as "audio" in project.json (docs/architecture/overview.md#project-api). */
 export interface AudioCapability {
   /** The library, loaded the first time the Thư viện SFX opens. */
@@ -60,4 +69,7 @@ export interface AudioCapability {
   /** Nothing of the project sounds while it is on, whatever the user's own setting, which stays as it is and is not
    *  stored anew: the Studio is silent while an agent uses it. */
   hush?(on: boolean): void
+  /** From here to `end` its sounds play also where they are muted or hushed, and none of them comes from the speakers; the
+   *  user's own setting stays as it is and is not stored anew. */
+  listen?(): Promise<Listening>
 }

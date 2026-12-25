@@ -42,6 +42,7 @@ export const ORDER = {
     ["close", "scene.prior"],
     ["close", "arenas.count"], // draws() ends its count
     ["overlay", "proportion.views"], // the Tỉ lệ step's front and side views drawn over the frame
+    ["measure", "film.hear"], // the second of the clip in this frame, for a film's sound (video/sound.ts)
     ["measure", "perf.sample"], // Hiệu năng's frame sample (perf.ts)
     ["measure", "perf.room"], // the same for a room's own scene (perf.ts watch)
     ["measure", "measure.read"], // Số đo reads the finished canvas in a microtask (measure.ts)

@@ -7,7 +7,7 @@
 // each installed project's studio/index.ts (the official loader registers it), and the avatar engine's Node users
 // (apps/api/avatar, pipelines/avatar). A file counts as reached when the bundle from an entry includes it (static and
 // dynamic imports), when a reachable Vite module imports a local asset glob, when code loads it with
-// `new URL("./file", import.meta.url)`, or when it is a .d.ts or .d.mts declaration. packages/avatar's assets/ and
+// `new URL("./file", import.meta.url)` or imports it as `./file?worker&url`, or when it is a .d.ts or .d.mts declaration. packages/avatar's assets/ and
 // PROVENANCE.json, and apps/studio/lang/vi.json (vite.config.ts), are read by path at run time (Blender, Python, the Vite routes, tools/studio/charakuru-check.mjs).
 //
 // The public API. Shared packages serve projects too: a package file or export that only projects use is not dead,
@@ -135,6 +135,8 @@ async function analyse(projects) {
       }
     }
     for (const m of source.matchAll(/new URL\(\s*["'](\.[^"']+)["']\s*,\s*import\.meta\.url\s*\)/g)) reached.add(resolve(dirname(p), m[1]))
+    // A worklet, by the address Vite gives its bundle.
+    if (reached.has(p)) for (const m of source.matchAll(/from ["'](\.[^"'?]+)\?worker&url["']/g)) reached.add(resolve(dirname(p), m[1] + '.ts'))
   }
 
   // ---- exports

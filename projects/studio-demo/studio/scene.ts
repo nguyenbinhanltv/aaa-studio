@@ -107,6 +107,7 @@ export async function start(services: StudioServices) {
       },
       audio: {
         hush: (on) => combatAudio.hush(on),
+        listen: () => combatAudio.listen(),
         async sounds() {
           return (await import("./audio/sounds")).soundLibrary()
         },

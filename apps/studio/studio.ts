@@ -527,7 +527,7 @@ export function mount(session: ProjectSession) {
   let quiet = 0;
   const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
   // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
-  session.own(commands.add(filmCommand({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, settled: () => Promise.resolve(placed?.api.settled()).catch(() => {}), button: camera.filmButton })));
+  session.own(commands.add(filmCommand({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.resolve(placed?.api.settled()).catch(() => {}), button: camera.filmButton })));
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,
