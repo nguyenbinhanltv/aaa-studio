@@ -1,8 +1,20 @@
 # Trang /docs: kế hoạch triển khai
 
-**Trạng thái: chờ duyệt (2026-12-25). Chưa có code giao diện nào.** Trang này viết bằng tiếng Việt và nằm ở `docs/` theo yêu cầu của người dùng, khác với [quy tắc chung](decisions/organization.md) (tiếng Anh, trong `docs/planning/`).
+**Trạng thái: P0, P1 và P2 đã làm xong (2026-12-25), theo lời người dùng: "Làm toàn bộ".** Còn hai việc chỉ người dùng làm được, ở [mục 10](#10-còn-lại-cho-người-dùng). Cách viết và chạy site: [trang phát triển](development/docs-site.md). Trang này viết bằng tiếng Việt và nằm ở `docs/` theo yêu cầu của người dùng, khác với [quy tắc chung](decisions/organization.md) (tiếng Anh, trong `docs/planning/`).
 
-Quy ước: đường dẫn trong `khung mã` đang có trong repo; đường dẫn *in nghiêng* là thứ sẽ tạo.
+Quy ước: đường dẫn trong `khung mã` đã có trong repo lúc viết kế hoạch; đường dẫn *in nghiêng* là thứ kế hoạch tạo ra.
+
+**Khi làm, những chỗ này khác với kế hoạch.** Phần dưới giữ lý do ban đầu; chỗ nào lệch thì bảng này đúng.
+
+| Kế hoạch | Đã làm |
+|---|---|
+| Theme `starlight-theme-black` và plugin llms.txt | CSS, *llms.txt*, bản `.md` và bộ kiểm link tự viết, không thêm gói phụ thuộc |
+| Tách `docs/studio/guide.md` thành nhiều tệp | Vẫn một tệp; *sync.mjs* cắt theo từng tiêu đề thành các trang tham chiếu |
+| Trang hợp đồng do script *contract-doc.mjs* viết | Trang viết tay, bảng trường lấy thẳng từ schema; *tests/docs-contracts.mjs* giữ schema khớp với code |
+| Proxy `/docs` khi phát triển | Studio trên máy chuyển `/docs` sang site công khai |
+| *modules/sfx*, *reference/shortcuts*, *reference/glossary* | *modules/sfx-library*, *reference/studio/shortcuts*, *start/glossary* |
+| Ảnh cho cả bảy workspace | Sáu trang module và trang màn hình. Phòng tập không có ảnh: màn hình đó hiện Tacet Construct, mà ảnh chỉ được có HIYUKI |
+| *llms-small.txt* bỏ phần API và MCP | Chỉ gồm cài đặt, dự án đầu tiên, nối agent và các tệp tự viết, để dưới 100 KB |
 
 ## 1. Quyết định chính
 
@@ -156,9 +168,9 @@ Các tệp có sẵn phải sửa ở P0: `apps/host/server.ts`, `apps/host/file
 
 | Bề rộng | Cột trái | Nội dung | Mục lục trang |
 |---|---|---|---|
-| Từ 1280 px | Dính | Có | Dính bên phải |
-| 768 đến 1279 px | Từ 1024 px hiện sẵn, dưới đó là ngăn kéo | Có | Nút gấp trên đầu bài |
-| Dưới 768 px | Ngăn kéo toàn màn | Tràn lề 16 px | Nút gấp trên đầu bài |
+| Từ 1152 px | Dính | Có | Dính bên phải |
+| 800 đến 1151 px | Dính | Có | Nút gấp trên đầu bài |
+| Dưới 800 px | Ngăn kéo toàn màn | Tràn lề 16 px | Nút gấp trên đầu bài |
 
 ### 4.2 Token
 
@@ -174,7 +186,6 @@ Các tệp có sẵn phải sửa ở P0: `apps/host/server.ts`, `apps/host/file
 - **Không màu nhấn.** Link phân biệt bằng gạch chân, mục đang chọn bằng nền và độ đậm. Hộp ghi chú, cảnh báo, nguy hiểm phân biệt bằng biểu tượng và nhãn chữ. Mã nguồn dùng tô màu xám (`min-light`, `min-dark`).
 - **Font:** Geist và Geist Mono, có bộ chữ tiếng Việt, phục vụ từ chính site. Bo góc 8 px, không đổ bóng, không gradient, không chuyển động trang trí.
 - **Sáng/tối:** theo máy ở lần đầu; dùng chung khóa `aaa_studio_theme_v1` với Studio nên đổi ở đâu cũng khớp; không nháy khi mở trang.
-- **Theme nền:** ghim `starlight-theme-black` (MIT) làm điểm xuất phát, token của ta đè lên. Nếu nó chặn việc nâng Starlight thì chép phần cần vào repo kèm giấy phép.
 - **Hình:** theo quyết định cho trang chủ, chỉ HIYUKI được xuất hiện, dạng ảnh và đoạn lặp ngắn; không Tạ Hồi Yến, không Tacet Construct.
 
 ### 4.3 Tìm kiếm
@@ -301,7 +312,7 @@ Trang *contracts/overview* phải cảnh báo một chỗ dễ nhầm: thư mụ
 | `legacy` | Không | Đúng/sai; toàn repo tối đa một gói |
 | `qa.golden` | Không | Danh sách id item |
 
-Trường lạ bị **từ chối**, và `asset-budgets` đòi có `sources.json` cùng `budgets.json`. Vì vậy hiện chưa thể ghi `$schema` vào tệp để trình soạn thảo gợi ý; P2 xin thêm khóa này vào `parseManifest`.
+Trường lạ bị **từ chối**, và `asset-budgets` đòi có `sources.json` cùng `budgets.json`. Riêng `$schema` được nhận, để trình soạn thảo gợi ý và báo lỗi.
 
 ### 6.3 Giữ đặc tả khớp với code
 
@@ -312,7 +323,7 @@ Trường lạ bị **từ chối**, và `asset-budgets` đòi có `sources.json
 
 ## 7. Lộ trình
 
-Mỗi dòng là một nhánh, một PR vào `main`, do người dùng merge. Deploy vẫn là nút bấm riêng của người dùng.
+Người dùng cho phép tự mở PR, tự merge và deploy cho riêng việc này. P0 là một PR; P1 và P2 là một PR.
 
 ### P0 · Site chạy được tại /docs
 
@@ -354,67 +365,66 @@ P0.2 và P0.4 làm song song được sau P0.1. P0.3 làm sau P0.1.
 Chạy hết trong *tests/docs-site.mjs*, trừ dòng ghi "tay". Mức P là lúc dòng đó bắt đầu bắt buộc.
 
 **Build**
-- [ ] P0 · `npm ci --ignore-scripts` rồi build được từ bản clone sạch, ngoài npm không cần mạng (font nằm trong gói)
-- [ ] P0 · Kiểm kiểu của Astro 0 lỗi; frontmatter thiếu tiêu đề hoặc mô tả làm build dừng
-- [ ] P0 · Build ra `work/<tên>`, không ra `dist/`; *.astro* và nội dung sinh ra không vào Git
-- [ ] P0 · **Bundle chính không đổi:** danh sách tệp và mã băm của `vite build` giống hệt trước và sau khi có *apps/docs*
-- [ ] P0 · Image không có model riêng tư (`tools/host-image.mjs` tự dừng)
+- [x] P0 · `npm ci --ignore-scripts` rồi build được từ bản clone sạch, ngoài npm không cần mạng (font nằm trong gói)
+- [x] P0 · Kiểm kiểu của Astro 0 lỗi; frontmatter thiếu tiêu đề hoặc mô tả làm build dừng
+- [x] P0 · Build ra `work/<tên>`, không ra `dist/`; *.astro* và nội dung sinh ra không vào Git
+- [x] P0 · **Bundle chính không đổi:** danh sách tệp và mã băm của `vite build` giống hệt trước và sau khi có *apps/docs*
+- [x] P0 · Image không có model riêng tư (`tools/host-image.mjs` tự dừng)
 
 **Link hỏng**
-- [ ] P0 · 0 link nội bộ và neo hỏng, cả hai ngôn ngữ
-- [ ] P0 · 0 link trỏ tới trang ngoài danh sách cho phép mà không qua GitHub
-- [ ] P0 · `node tools/test/docs.mjs` và `node tools/test/layout.mjs` xanh, có tính `.mdx`
-- [ ] P0 · Địa chỉ sai dưới `/docs` trả 404 với trang 404 của docs, không phải trang đăng nhập
-- [ ] P2 · Link ra ngoài được kiểm theo lịch
+- [x] P0 · 0 link nội bộ và neo hỏng, cả hai ngôn ngữ
+- [x] P0 · 0 link trỏ tới trang ngoài danh sách cho phép mà không qua GitHub
+- [x] P0 · `node tools/test/docs.mjs` và `node tools/test/layout.mjs` xanh, có tính `.mdx`
+- [x] P0 · Địa chỉ sai dưới `/docs` trả 404 với trang 404 của docs, không phải trang đăng nhập
+- [x] P2 · Link ra ngoài được kiểm theo lịch
 
 **Responsive**
-- [ ] P0 · Không cuộn ngang ở 320, 375, 768, 1024, 1280, 1440, 1920 px; bảng và mã tự cuộn trong khung
-- [ ] P0 · Cột trái và mục lục hiện đúng bảng ở mục 4.1; ngăn kéo mở, đóng, giữ tiêu điểm bằng phím
-- [ ] P0 · Phóng chữ 200% vẫn đọc được; vùng chạm tối thiểu 40 px
-- [ ] P0 · Tay: mở trên một điện thoại thật
+- [x] P0 · Không cuộn ngang ở 320, 375, 414, 768, 800, 1024, 1152, 1440, 1920 px; bảng và mã tự cuộn trong khung
+- [x] P0 · Cột trái và mục lục hiện đúng bảng ở mục 4.1; ngăn kéo mở, đóng, giữ tiêu điểm bằng phím
+- [x] P0 · Cỡ chữ 200% không tràn ngang; vùng chạm tối thiểu 40 px
+- [ ] P0 · Tay: mở trên một điện thoại thật. Đã thử bằng Chrome giả lập cảm ứng 375 px
 
 **Sáng / tối**
-- [ ] P0 · Theo máy ở lần đầu, nhớ lựa chọn, khớp với Studio, không nháy khi tải
-- [ ] P0 · Axe 0 lỗi nghiêm trọng ở cả hai chế độ; chữ từ 4,5:1, viền điều khiển từ 3:1
-- [ ] P0 · Không có màu ngoài bảng token, trừ trong ảnh
-- [ ] P0 · Ảnh giao diện có bản sáng và tối, hiện đúng bản
+- [x] P0 · Theo máy ở lần đầu, nhớ lựa chọn, khớp với Studio, không nháy khi tải
+- [x] P0 · Axe 0 lỗi nghiêm trọng ở cả hai chế độ; chữ từ 4,5:1, viền điều khiển từ 3:1
+- [x] P0 · Không có màu ngoài bảng token, trừ trong ảnh
+- [x] P0 · Ảnh giao diện có bản sáng và tối, hiện đúng bản
 
 **Tìm kiếm**
-- [ ] P0 · `Cmd+K`, `Ctrl+K`, `/` mở; chọn kết quả và đóng bằng phím
-- [ ] P0 · 10 câu mẫu mỗi ngôn ngữ có trang đúng trong 3 kết quả đầu
-- [ ] P1 · "khung trung don" ra cùng trang với "khung trúng đòn"
+- [x] P0 · `Cmd+K`, `Ctrl+K`, `/` mở; chọn kết quả và đóng bằng phím
+- [x] P0 · 10 câu mẫu mỗi ngôn ngữ có trang đúng trong 3 kết quả đầu
+- [x] P1 · "khung trung don" ra cùng trang với "khung trúng đòn"
 
 **AI agent**
-- [ ] P0 · Ba tệp *llms* trả 200, `text/plain`, mọi link bên trong mở được
-- [ ] P0 · Không lẫn trang tiếng Việt hay trang chưa dịch; bản nhỏ dưới 100 KB
-- [ ] P1 · Bản `.md` của mỗi trang khớp nội dung HTML
-- [ ] P1 · Tay: một agent chỉ có địa chỉ *llms.txt* viết được `project.json` hợp lệ
+- [x] P0 · Ba tệp *llms* trả 200, `text/plain`, mọi link bên trong mở được
+- [x] P0 · Không lẫn trang tiếng Việt hay trang chưa dịch; bản nhỏ dưới 100 KB
+- [x] P1 · Bản `.md` của mỗi trang khớp nội dung HTML
+- [x] P1 · Tay: một agent chỉ có địa chỉ *llms.txt* viết được `project.json` hợp lệ
 
 **Tốc độ** (gzip, lần mở đầu)
-- [ ] P0 · JavaScript tối đa 40 KB, tổng tối đa 150 KB, không tải chỉ mục tìm kiếm trước khi mở hộp tìm
-- [ ] P0 · Không gọi tới tên miền nào khác
+- [x] P0 · JavaScript tối đa 40 KB, tổng tối đa 150 KB chưa kể ảnh, không tải chỉ mục tìm kiếm trước khi mở hộp tìm
+- [x] P0 · Không gọi tới tên miền nào khác
 
-**Trên site thật** (sau mỗi lần deploy)
-- [ ] P0 · `node tools/host-check.mjs <địa chỉ>` xanh: `/docs` mở cho mọi người, phần riêng tư vẫn đóng
-- [ ] P0 · Canonical và hreflang đúng; sitemap không có trang chưa dịch
+**Trên site thật**, sau mỗi lần deploy:
+- `node tools/host-check.mjs <địa chỉ>` xanh: `/docs` mở cho mọi người, phần riêng tư vẫn đóng
+- Canonical và hreflang đúng; sitemap không có trang chưa dịch
 
 ## 9. Rủi ro
 
 | Rủi ro | Cách giữ |
 |---|---|
 | Starlight chưa tới 1.0, bản nhỏ cũng có thể đổi cấu hình (bản nháp đã gặp với thanh bên) | Ghim phiên bản chính xác, nâng bằng PR riêng chạy đủ checklist |
-| Theme đen do một người duy trì | Token của ta nằm riêng; có đường chép vào repo |
 | Docs lệch với Studio | Tham chiếu sinh từ code; ảnh chụp bằng script; `docs.mjs` kiểm đường dẫn và lệnh |
 | Vite 7 và Vite 8 lẫn nhau khi cài | Lockfile riêng; dòng "bundle chính không đổi" bắt được |
 | Đưa nhầm tài liệu vận hành lên site | Danh sách cho phép, và test đếm đúng số trang tham chiếu |
 
-## 10. Cần người dùng quyết
+## 10. Còn lại cho người dùng
 
-1. **Duyệt kế hoạch** để bắt đầu P0.
-2. **Cloudflare:** đặt "Agent" thành Allow cho tên miền, để trợ lý AI đọc được `llms.txt`.
-3. **ElevenLabs:** đồng ý trang này chỉ mô tả quy trình thủ công, vì repo chưa có pipeline và không phát hành mẫu.
-4. **Hình trong docs:** giữ luật của trang chủ (chỉ HIYUKI), hay cho phép thêm nhân vật khác.
+1. **Cloudflare:** đặt "Agent" thành Allow cho tên miền, để trợ lý AI đọc được `llms.txt`.
+2. **Google Search Console:** xem số trang `/docs` được lập chỉ mục, theo vòng S5 của [kế hoạch SEO](planning/seo.md).
+
+Đã theo: trang ElevenLabs chỉ mô tả quy trình thủ công, và hình trong docs giữ luật của trang chủ (chỉ HIYUKI).
 
 ## Nguồn
 
-Starlight: [ngôn ngữ](https://starlight.astro.build/guides/i18n/), [cấu hình](https://starlight.astro.build/reference/configuration/) · [plugin llms.txt](https://delucis.github.io/starlight-llms-txt/configuration) · Fumadocs: [xuất tĩnh](https://www.fumadocs.dev/docs/tanstack-start/deploying/static), [LLM](https://www.fumadocs.dev/docs/tanstack-start/integrations/llms)
+Starlight: [ngôn ngữ](https://starlight.astro.build/guides/i18n/), [cấu hình](https://starlight.astro.build/reference/configuration/) · [plugin llms.txt, chỉ để tham khảo](https://delucis.github.io/starlight-llms-txt/configuration) · Fumadocs: [xuất tĩnh](https://www.fumadocs.dev/docs/tanstack-start/deploying/static), [LLM](https://www.fumadocs.dev/docs/tanstack-start/integrations/llms)

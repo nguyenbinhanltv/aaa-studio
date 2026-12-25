@@ -24,7 +24,7 @@ node tests/docs-site.mjs
 | Reference | Copied out of `docs/` by `apps/docs/sync.mjs` before every build. Never edit the copies: Git ignores them | English |
 | Every control | `docs/studio/guide.md`, cut at its `## ` headings | English |
 | Field tables | `<Fields of="project" />` reads `apps/docs/src/schemas/project.schema.json`; the Vietnamese words are in `apps/docs/src/schemas-vi.json` | English and Vietnamese |
-| Project API | `apps/docs/project-api.mjs` makes it from the types and comments of `packages/project-api`. `API` in `nav.mjs` says which file goes on which page | English |
+| Project API | `apps/docs/project-api.mjs` makes it from the types and comments of `packages/project-api`. `API` in `apps/docs/nav.mjs` says which file goes on which page | English |
 | Pictures of screens | `<Shot of="animation" alt="…" />` takes the front page's, in the page's language and theme: `apps/docs/src/shots.ts` | English and Vietnamese |
 | The picture of a shared link | `node apps/docs/share.mjs` writes `apps/docs/public/share-<en\|vi>.jpg` | English and Vietnamese |
 | `/docs/llms.txt`, `/docs/llms-small.txt`, `/docs/llms-full.txt`, and each page with `.md` behind its address | Made from the same pages, `apps/docs/src/markdown.ts` | as the page |
