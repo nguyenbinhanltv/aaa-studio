@@ -1,66 +1,20 @@
-# Assets
+# Models, motion and sound: files and tools
 
-Models live in `public/assets/`. Files of 5 MB or more are not committed (see below). `projects/studio-demo/catalog/assets.json` records the ID, type, location, size and SHA-256 of every file the build copies.
+How the files of a project are kept, packed, measured and made, for any package. What a single package ships, and how its own files are built again, stands in the documents of that package.
 
-## Private Studio Demo character
+A package keeps its public files in `projects/<id>/public/assets/` and what its code reads in `projects/<id>/content/`. `catalog/assets.json` of the package records the ID, type, location, size and SHA-256 of every file the build copies, and `catalog/sources.json` says where each came from and under what terms. The fields are in the [docs site](https://studio3d.alandev.io.vn/docs/contracts/sources).
 
-Tạ Hồi Yến is a private, local VRM. Her [project entry](../../projects/studio-demo/content/characters/ta-hoi-yen.ts) pins the SHA-256 of the approved Charakuru export. The binary is not tracked or copied into the build. In Studio Demo, import the original `Xie-Huiyan-v2.vrm` through the project panel and save. A previous GLB import with identical bytes also works. The project editor accepts self-contained GLB and VRM up to 22 MiB. A reset removes the local reference until the project is restored or the file imported again.
+## Models not in Git
 
-### Xuyên Vũ
+Models of 5 MB or more are not committed (user, 2026-12-18). For each one:
 
-The [katana and scabbard](../../projects/studio-demo/content/weapons/xuyen-vu.ts) are generated in the project. The weapon stand (`w:xuyen-vu`) works without the VRM. With the model installed, open `?project=studio-demo&ws=character&item=ta-hoi-yen&equip=xuyen-vu` to inspect the [right-hand fit](../../projects/studio-demo/content/characters/ta-hoi-yen-fit.ts). The [animated export](animation.md) includes the sword.
+- `.gitignore` names the file, so nobody adds it by accident. Do not force-add it.
+- The package lists it in `optional` of its `catalog/sources.json`, so a checkout without it still passes.
+- The documents of the package say how to build it again.
 
-Use Node 24 and run `node projects/studio-demo/pipelines/ta-hoi-yen/export-xuyen-vu.mjs <output-directory>` to produce separate self-contained GLBs. The exporter reopens both files and checks dimensions, sockets and sampled clearance in the sheathed position. Both origins coincide at the guard when sheathed. In metres, +Y runs from `Socket_Weapon_Base` to the blade end at Y = 1. The 32 cm hilt extends along −Y. Align `Socket_Hand_R` with the palm and use `Socket_Hand_L` as a support target. The static fit does not model the draw, collision during motion or combat range.
+A clone and a new worktree do not have these files. Build them again from their pipeline, or copy them from a checkout that has them: `bash tools/studio/worktree.sh link` does that for a worktree. The Studio says "The file … is missing" when it needs one, and goes on without it. Today there is one, HIYUKI's model in Studio Demo; the steps are on her page among that project's documents.
 
-## What is in the release
-
-`tools/test/docs.mjs` checks the clip and triangle counts in this table.
-
-| File | Clips | Triangles | What it is |
-|---|---:|---:|---|
-| `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when selected (`projects/studio-demo/studio/avatar.ts`) |
-| `public/assets/hiyuki/katana.glb` | 0 | 22,883 | HIYUKI's katana, in the grip coordinate frame (origin where the right hand holds it, blade along -Z, sharp edge along +Y) |
-| `public/assets/hiyuki/saya.glb` | 0 | 16,939 | Scabbard, same coordinate frame: both hang on the attachment bone `katana_hip.L` |
-| `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
-| `public/assets/env/sanctuary.glb` | 0 | 55,372 | 18 reusable pieces of the arena |
-| `public/assets/vfx/vfx_meshes.glb` | 0 | 21,808 | Effect meshes |
-
-Alongside them are the flipbooks in `public/assets/vfx/` (lossless WebP; the original PNGs are in `assets/raw/vfx/`, outside git and the build). There is no music. The fight's sound effects are synthesized in code (see [audio.md](audio.md)); the only audio file for this part is the CC0 foley bank `projects/studio-demo/content/audio/foley-bank.wav` ([license](../../LICENSES/foley.md)). HIYUKI's lines and pre-mixed tracks are WAV, MP3 and OGG in `projects/studio-demo/content/characters/hiyuki-*/` (see [the HIYUKI page](character/hiyuki.md)).
-
-Qingxiao's two GLBs, Tuyết Ly's VRM and clips, and Suhsin's two GLBs left the project on 2026-12-21; copies are in `D:\claude-archive\xiao-removed` and the committed files are at git tag `before-xiao-removal`. The fight's stand-in fighter is built in code (`projects/studio-demo/content/practice/stand-in.ts`) and has no model file.
-
-## Models not in git
-
-Models of 5 MB or more are not committed (`.gitignore` lists them). A fresh clone lacks them: rebuild each file from its pipeline. Copies of the 2026-12-18 versions are in `assets/raw/shipped/`.
-
-| File | Rebuild with |
-|---|---|
-| `public/assets/hiyuki/HIYUKI.glb` | Outside this repo, in `D:\METAGRIT\charakuru-avatar` (see below) |
-
-Earlier versions are still in git up to commit `b61aad9`. A new worktree does not have these files: copy them from the main folder before building or testing.
-
-### HIYUKI
-
-The avatar's source is the Charakuru character `c_6omuh0o7` (the original blend file is in the kit's data folder). The pipeline scripts are in `D:\METAGRIT\charakuru-avatar\tools\`; the editable result is `work-local/motion/motion-final.blend`, and the output goes to `export/`. Each step runs as `blender -b <in> --python <script> -- <args>`:
-
-1. **retarget-clip.py**: the four Tripo preset clips (`walk`, `idle`, `wave_goodbye_01`, `cheer`, retargeted by Tripo onto her auto-rig and sampled by **sample-clip.py**) are moved to the VRM rig, with the rest pose matched bone by bone (output `motion.blend`).
-2. **motion-finish.py**: raises or lowers the hips per frame so the lower shoe sole touches the floor, then simulates the rig's own VRM 1.0 springs (13 chains, 10 colliders) at 48 Hz and keys them, so the cloak, hair and ribbons hang and sway without a VRM runtime (output `motion-final.blend`). **motion-check.py** measures shoe-sole contact and joint bend.
-3. **export-hiyuki.py**: `export/HIYUKI.glb` (MToon replaced by a regular material with the same textures, WebP textures, 26 face morphs) and one VRMA per clip in `export/vrma/`. Copy the GLB into `public/assets/hiyuki/`.
-
-The Studio draws her with a two-tone toon material taken from the original color texture, close to the MToon look in the kit.
-
-The katana and scabbard come from the Shadow Katana the user made with Meshy ([record](../../LICENSES/user-models.md)), split, scaled down and fitted to her hand in `work/hiyuki-katana/` (`NOTES.md` records every step). `work/hiyuki-katana/tools/fit-shadow.py` adds the attachment bones `katana_grip.R` (right hand) and `katana_hip.L` (left hip) to `motion-final.blend` and saves `hiyuki-shadow.blend`; `work/hiyuki-katana/tools/export-katana.py` exports `katana.glb`, `saya.glb` and HIYUKI.glb (the version with the two attachment bones) from that file. The two props are under 5 MB, so they are committed.
-
-The Iai clip `ue_katana_iai` is in HIYUKI.glb. Her other clips are compressed data in `projects/studio-demo/content/characters/hiyuki-*/`, built by the pipelines listed on [the HIYUKI page](character/hiyuki.md).
-
-
-
-
-## Compression
-
-`node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs` converts Studio Demo's color textures to WebP; `--check` lists the status. The command only touches files that have no WebP yet, so run it again after a pipeline exports a file again.
-
-**Do not quantize positions, and do not run gltfpack or `gltf-transform meshopt`** on the effect meshes. Their shaders read `position` in meters and what is stored on the vertices. Those tools break them without reporting an error. The arena is compressed with meshopt, and its loader needs that.
+A model that only one person may use is not a file of the package at all: import it in the panel **Assets**, and it stays in the local store. The project editor accepts self-contained GLB and VRM up to 22 MiB.
 
 ## A character built by scripts
 
@@ -82,33 +36,69 @@ The JSON report beside them holds the table: triangles, bones, draw calls, large
 
 The **LOD** tab in **Nhân vật** lists the levels of a finished character, and the stage switches between them by distance.
 
-## Packing a model without loss
+## Packing a model
 
-To shrink such a model without changing any value: `node tools/glb-meshopt-lossless.mjs <in.glb> <out.glb>`. The command compresses geometry, morph targets and animation with no quantization, no filtering and no reordering, and checks that every buffer view decompresses to the original bytes.
+| The file | Pack it with |
+|---|---|
+| Effect meshes, faces with expressions, VRM | `node tools/glb-meshopt-lossless.mjs <in.glb> <out.glb>` |
+| A GLB with clips | `npx -y @gltf-transform/cli meshopt <in.glb> <out.glb> --level medium` |
+| An arena or props without a shader of their own | `npx -y @gltf-transform/cli meshopt <in.glb> <out.glb>` |
 
-`gltf-transform webp` on a meshopt file writes the geometry back uncompressed. Use `tools/glb-splice-images.py` to put the new images into the original file.
+- **Without loss.** `glb-meshopt-lossless.mjs` compresses geometry, morph targets and animation with no quantization, no filtering and no reordering, and checks that every buffer view decompresses to the original bytes.
+- **Do not quantize effect meshes, and do not run gltfpack or `gltf-transform meshopt` on them.** Their shaders read `position` in metres and what is stored on the vertices. Those tools break them without reporting an error.
+- **Clips need `--level medium`.** The filter of the default level breaks rotation channels. See [Measuring motion](#measuring-motion).
+- **A packed file needs a decoder.** The loader calls `setMeshoptDecoder`, or it cannot open the file.
+- **Textures.** Colour textures become WebP; normal maps and data textures stay lossless. `gltf-transform webp` on a meshopt file writes the geometry back uncompressed: use `tools/glb-splice-images.py` to put the new images into the packed file.
+- **A rig that is never drawn** needs no pictures: `node tools/glb-tiny-images.mjs <in.glb> <out.glb>` replaces each with one pixel (`--magenta` makes them dark pink, to check on screen).
 
-## Scripts that overwrite `public/`
+Export to a folder under `work/`, look at the result, and only then copy it to the files that ship. A script that writes straight to a public folder overwrites them the moment it runs: check `git status` after it.
 
-These scripts write to `public/assets/` as soon as they run, and some are older than the shipped files. Check `git status` after running them and restore with git.
+## Measuring motion
 
-| Script | Writes | Still used? |
-|---|---|---|
-| `projects/studio-demo/pipelines/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
-| `projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py`, then `node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then WebP into `public/assets/vfx/` | yes |
-| `projects/studio-demo/pipelines/blender/sanctuary.py` | `crowns.json` and the PNG images; the model is written to `work/sanctuary.glb` | yes |
-| `pipelines/blender/weapons_tripo.py` | the weapons folder in public/assets, now gone | **no**: no weapon files ship anymore |
+```sh
+blender -b --python tools/audit/rigaudit.py -- <file.glb> <out.json>
+python3 tools/audit/auditdiff.py before.json after.json plantedPct,slideSpeed,popDeg,lockedFrames
+blender -b --python tools/audit/popcheck.py -- <file.glb> Clip,Clip
+bash tools/audit/board.sh <file.glb> <out.jpg> "ClipA,ClipB" 8
+node tools/glb-quats.mjs <file.glb>
+```
 
+- `rigaudit` reports for each clip: how long the lower foot stays still, how fast a foot on the floor slides, the largest rotation of one joint in one frame, locked knees and elbows, and the seam of the loop. `auditdiff` compares two of its reports.
+- `popcheck` says where one joint turns more than 40 degrees in one frame. It looks for bones named as Mixamo and Tripo name them (`RightHand`, `Hips`, `Spine2`).
+- `board.sh` draws a strip of frames for each clip. It is written for Blender on Windows; elsewhere call `tools/audit/glbsheet.py` and `tools/audit/boardrows.py` as it does.
+- `glb-quats` counts the rotation keys on the wrong hemisphere.
+- To step through a character's clips in the Studio: workspace **Hoạt ảnh** (animation) → the character, the **Soi clip** (inspect clip) tab in the **Thuộc tính** (properties) panel.
 
-Arena: `blender -b --python-exit-code 1 -P projects/studio-demo/pipelines/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
+Rules learned so far:
 
-## Pipeline inputs kept in `work/`
+- Keep rotation channels on the same quaternion hemisphere. Compare the count of `glb-quats` before and after a conversion: it must not grow.
+- A foot lock is an offset that ramps up and then ramps down. Dropping the lock in one frame looks like a jerk.
+- Scale clip starts, stops and turns by time, not by distance, or the feet slide.
+- When you only change the pose, keep the length, hit timing, cancel windows and power of the move unchanged. A clip that was made longer and can be cancelled later hits harder, so that damage per second stays the same.
+- Keep the before and after measurements in the header of the script that made the change.
 
-To slim down the folder of a finished milestone (drop EXR, caches, raw `.rgb` video and frame sequences, keep `.blend`, GLB, ZIP, movies and review sheets): `node tools/work-prune.mjs <thư mục>` (`<thư mục>` = the folder) lists what will be deleted, and `--apply` deletes it permanently.
+## Sound
 
-`work/` is a workspace outside git, but the following items are inputs. Do not delete them when cleaning up:
+`packages/audio` holds what every project can use. The sounds, the recordings and the mixer belong to a project, which hands them to the Studio as a `SoundLibrary` (`packages/project-api/audio.ts`). A project without one has no workspace SFX library. The method, from a recording to its row in the project's list, is on the docs site under [Foley and sound effects](https://studio3d.alandev.io.vn/docs/pipeline/audio-foley).
 
-- `work/weapons/`: the weapon sources
-- The Xiao, Tuyết Ly and Suhsin folders (xiao-kit, xiao-rig, xiao-anim, xueli, boss_fox and the rest) left `work/` on 2026-12-21 for `D:\claude-archive\xiao-removed`.
-- `work/kit/backup-cleanup-2/`: textures before the switch to WebP
-- Rin's folders were deleted on 2026-12-22 at the user's word. See the [cleanup record](../planning/work-cleanup.md).
+| File | What it gives |
+|---|---|
+| `packages/audio/dsp.ts` | Generators and filters, envelopes, banks of decaying resonators for metal and stone (`modal`), `render` for one take in stereo at 48 kHz, `loudest` for the loudest 100 ms, `reverbIR` for one shared convolver |
+| `packages/audio/foley.ts` | `contact`, a hit on a body, stone, ice or steel with its contact pulse and damping; `bladeAir`, a swing; `footstep`: step, slide or landing |
+| `apps/studio/sfx/` | The Studio's panel: it lists, plays, stops and measures, and knows no project's sounds by name |
+
+- **Layers.** Attack, body, tail, sub. The two channels differ, but the mono fold-down stays clean.
+- **Level.** Balance sounds by their loudest 100 ms, not by their peak. A project's own level of a sound (the `cue-levels` part of its working document) multiplies in on every way it is played.
+- **Timing.** Mix recordings and computed layers into one buffer before playback: a swing by its loudest point, a hit by its start.
+- **Reverb.** One convolver for every effect. A sound sets how much it sends.
+- **Checks.** Agents check by measurement; the user decides by ear. The Studio is silent during checks: see [AGENTS.md](../../AGENTS.md).
+
+Voices are made on this computer and kept as WAV files. The [AivisSpeech bridge](../../pipelines/voice/aivis/README.md) lets an agent call the engine on the machine (port 10101) through three tools: `engine_status`, `list_voices`, `render_take`. Takes go to `work/voice/`, are not played on the speakers, and never overwrite older takes.
+
+## Keeping `work/` small
+
+`work/` is a workspace outside Git, and every worktree links to the same folder. Some of it cannot be made again: a pipeline that keeps its inputs there says so in its documents. Ask the user before you delete anything that a script did not list.
+
+- **A finished milestone.** `node tools/work-prune.mjs <folder>` lists what would go: EXR, caches, raw `.rgb` video and frame sequences. `.blend`, GLB, ZIP, films and review sheets stay. `--apply` deletes it permanently.
+- **Old builds by name.** `node tools/work-prune.mjs --builds <folder>...` lists whole builds, and `--apply` deletes them. It refuses anything outside `work/`, anything that is not a build and anything that contains a link, and it skips folders changed in the last 24 hours unless `--force` is given.
+- **The gate removes its build.** `tools/test/suite.sh` deletes the build once every step has passed and keeps the reports. `--keep` leaves it.

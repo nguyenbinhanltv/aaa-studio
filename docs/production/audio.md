@@ -2,7 +2,7 @@
 
 Combat sound is pre-recorded Foley mixed with layers synthesized in code. There is no background music; some clips and the cast rooms have a soundtrack of their own. HIYUKI's dialogue in the Studio uses **VOICEVOX:九州そら** (ノーマル, speaker 16): Iai loads one short mono WAV and plays the line at frame 128, and the five Studio sword clips have offline mixes with the same voice. The recipe and credit are in [VOICEVOX](../../pipelines/voice/voicevox/README.md). Work waiting for a decision is in [the audio plan](../planning/audio.md).
 
-Agents check by measurement; the user decides by ear. The Studio must be silent during checks: see [AGENTS.md](../../AGENTS.md).
+What `packages/audio` offers every project, and the general rules, are in [sound](assets.md#sound). Agents check by measurement; the user decides by ear.
 
 ## Source code
 
@@ -79,4 +79,4 @@ The six full mixes peak at ≤ −9.5 dBTP. The Iai SFX measures −19.1 LUFS an
 
 ## AivisSpeech voice trial
 
-[The MCP bridge](../../pipelines/voice/aivis/README.md) lets Codex call the AivisSpeech Engine on the machine (port 10101) through three tools: `engine_status`, `list_voices`, `render_take`. Takes are saved in `work/voice/`, not played on the speakers, and never overwrite older takes. The HIYUKI trial 「凍れ。」 in the Kohaku voice is kept as a reference. The Studio uses VOICEVOX:九州そら.
+The takes come from [the MCP bridge](../../pipelines/voice/aivis/README.md). The HIYUKI trial 「凍れ。」 in the Kohaku voice is kept as a reference. The Studio uses VOICEVOX:九州そら.

@@ -3,16 +3,16 @@
 | Kind | Primary source | Rule |
 |---|---|---|
 | Code, configuration, docs and contracts | Git | Edit in place. Use Git to look up old versions |
-| Distributed files | `public/assets` | Change only on a release decision; keep the GLB limits and licenses. Models of 5 MB or more are not in Git (`.gitignore`); rebuild them from their pipeline as the [asset catalog](../production/assets.md) says. Each file belongs to the project whose sources manifest declares it ([public sources](#public-sources)) |
+| Distributed files | `projects/<id>/public/assets/` of a package; Studio Demo's still stand in the repository's `public/` | Change only on a release decision; keep the GLB limits and licenses. Models of 5 MB or more are not in Git (`.gitignore`); rebuild them from their pipeline ([assets](../production/assets.md#models-not-in-git)). Each file belongs to the project whose sources manifest declares it ([public sources](#public-sources)) |
 | Production sources | `D:\METAGRIT\AAAStudio-Data\production`, outside the repo | Preserve raw sources, motion and recovery points. Do not collect files by extension |
 | Project list | `projects/<id>/project.json` (installed), `editor_projects` in AAA_HOME (local), `AAA_PROJECTS` (the owner's allow list) | One registry decides for every server and tool ([projects](../architecture/local.md#projects)). A folder copied into `projects/` or AAA_HOME grants nothing by itself; AAA_HOME never supplies code |
 | Studio store | AAA_HOME | DB, objects and releases per project. See [backup and restore](local.md) |
 | Working document | The workspace file of the `studio-editor` asset in AAA_HOME, one private revision per save | Format 1 fields (`note`, `removed`, `labels`, `cues`, `presets`, `shaders`, `prism`, `view`, `models`, in that order), then `extensions` only when a tool's part needs it: `{ "<id>": { "version": n, "data": … } }`. A document with no other part is byte for byte format 1, so older builds open it; one with `extensions` opens only in builds that know parts. Parts of tools that are not installed are kept untouched. Never edit the file by hand: each save is a new revision and resets keep copies in `backups/` ([document extensions](../architecture/local.md#document-extensions)) |
-| Frame notes | `AAA_HOME/projects/<id>/annotations` | Per project (`studio-demo` for the demo). Data in notes.json, images in shots; notes.md is regenerated from the data. The local backup includes both notes and images. `node tools/studio-note.mjs` reads the project in `AAA_PROJECT` (the legacy package when unset, said on stderr) |
+| Frame notes | `AAA_HOME/projects/<id>/annotations` | Per project. Data in notes.json, images in shots; notes.md is regenerated from the data. The local backup includes both notes and images. `node tools/studio-note.mjs` reads the project in `AAA_PROJECT` (the legacy package when unset, said on stderr) |
 | Tool output per project | `work/<id>/` | Written by the Studio's servers and tools only under the project's id: `work/<id>/qa/` (Studio QA files), `work/<id>/vfx-ref/` (VFX dossiers of a non-legacy project; the legacy one keeps `work/vfx-ref/`), `work/<id>/asset-manifest.json` (`tools/studio/manifest.mjs`), `work/<id>/capture/` (`tools/capture.mjs`). Golden frames: `work/<build>/golden/` for the legacy package, `work/<build>/<id>/golden/` for another |
-| Project browser data | The page's localStorage and IndexedDB | Notes, trees, presets and reference images are keyed per project (`<id>:<tên>`, `studio-demo:<tên>` for the demo) through `apps/studio/project/storage.ts`; golden baselines are the IndexedDB database `<id>:studio-baselines`, which `tools/studio/golden.mjs` reads for the project it was given; the kept versions of clips are `<id>:studio-versions` (motion only, the newest 10 of a clip). App-wide options (layout, keys, audio mix and mute, display) keep shared keys |
+| Project browser data | The page's localStorage and IndexedDB | Notes, trees, presets and reference images are keyed per project (`<id>:<name>`) through `apps/studio/project/storage.ts`; golden baselines are the IndexedDB database `<id>:studio-baselines`, which `tools/studio/golden.mjs` reads for the project it was given; the kept versions of clips are `<id>:studio-versions` (motion only, the newest 10 of a clip). App-wide options (layout, keys, audio mix and mute, display) keep shared keys |
 | Old notes | `notes/studio` | Owner not assigned: see [old notes](#old-notes). Kept as they are in the main checkout. Do not move, import or delete them |
-| Running work | `work` | Test cells, trial builds, logs, measurements, pipeline data. Worktrees link `work` to the main checkout. Delete only classified output: `node tools/work-prune.mjs <folder>` lists first; add `--apply` to actually delete. `--builds` takes whole old builds. See the [cleanup record](../planning/work-cleanup.md) |
+| Running work | `work` | Test cells, trial builds, logs, measurements, pipeline data. Worktrees link `work` to the main checkout. Delete only classified output: `node tools/work-prune.mjs <folder>` lists first; add `--apply` to actually delete. `--builds` takes whole old builds. See [keeping `work/` small](../production/assets.md#keeping-work-small) |
 | Third-party tools | `vendor` and `LICENSES` | Keep bytes, names and licenses unchanged. Do not merge them into released assets |
 
 ## Public sources
@@ -29,8 +29,6 @@ A project owns its sources manifest, `projects/<id>/catalog/sources.json`, and i
 | `pages` | The pages the load budget measures (`tools/studio/load-budget.mjs`) |
 
 `node tools/studio/project-catalog.mjs --project <id>` checks all of it and never writes: each file's size and hash against the catalog, every public file with rights and a pin, every pin still backed by a declared file, and every `/assets/...` string in the project's `studio/`, `runtime/` and `content/` code served by a pin or a local folder. `npm run check:layout` runs it for each installed project (`tools/test/projects.mjs`); `node tests/e-sources.mjs` proves each kind of break is caught. Writing under `public/` still needs the user's approval each time: the check only reads.
-
-Studio Demo declares 14 public files. Eleven are made by its own pipelines (the arena, the effect meshes, the flipbooks), HIYUKI.glb is the user's private avatar (`LICENSES/charakuru.md`), and the other three, `dummy.glb`, the katana and the saya, are models the user made with Tripo and Meshy (`LICENSES/user-models.md`).
 
 ## Old notes
 
@@ -52,7 +50,7 @@ To return to normal folders: stop every task that uses the data, and verify the 
 
 ## Before cleaning up a group of files
 
-1. Look up the [asset catalog](../production/assets.md). Find the paths that Blender, dynamic imports, published builds, scripts and unmerged branches are using.
+1. Look up the project's catalog, `projects/<id>/catalog/assets.json`. Find the paths that Blender, dynamic imports, published builds, scripts and unmerged branches are using.
 2. Keep files that are still referenced, sources with their own license, pinned versions, QA evidence and data not yet in Git. Files with the same hash can belong to two different pipelines.
 3. Check absolute paths, locks, hardlinks, junctions and hashes right before acting. Clean up only the exact list you verified. Do not clean `dist` or `public` by name.
 4. Run the docs check, deadcode, manifest, a separate build and the affected loading tests. Report disk savings only after measuring them on the real drive.
