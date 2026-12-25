@@ -1,6 +1,6 @@
 # Four features next: film, motion check, compare, timeline
 
-**Status: approved by the user on 2026-12-25 ("Duyệt làm 1,2,3,5 trước").** A fifth, motion for any character, waits: the user wants to look at a trial first ([below](#waiting-motion-for-any-character)).
+**Status: approved by the user on 2026-12-25 ("Duyệt làm 1,2,3,5 trước").** A fifth, motion for any character, has a plan of its own since the same day: the [motion library](motion-library.md).
 
 The Studio is strong at looking and measuring. It is weak at the two ends of the work: a fault does not show itself before the user sees it, and a finished thing cannot leave. The four features close those two gaps and suit the way the user works: agents make, the user looks at the result once.
 
@@ -68,9 +68,9 @@ Hit, Swing, Cancel and Hit-stop stay read-only: they live in the code of a move,
 - Whether an agent repairs the 42 folded wrists once MC1 is in.
 - Whether other projects may use the sounds made for Studio Demo (TL3 works in Studio Demo without this answer).
 
-## Waiting: motion for any character
+## Motion for any character
 
-Clips of HIYUKI, or a motion file, on another character. The trial held arms, head and hips on two other bodies and put the feet on the floor, but hands that touch something were 5 to 19 cm off. The user looks at a film of the trial first.
+Clips of HIYUKI, or a motion file, on another character: the user asked on 2026-12-25 to have it as a feature with poses, base motions and movesets. It is planned in [the motion library](motion-library.md), with what the first trial and the later ones measured.
 
 ## Left out
 

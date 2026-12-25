@@ -43,6 +43,8 @@ The VFX library gets two effects 00GameDevs published since and up to 120 from a
 
 Next, approved on 2026-12-25: [film, motion check, compare and timeline](planning/studio-next.md), 13 rounds.
 
+Approved on the same day for its stages 1 and 2: the [motion library](planning/motion-library.md), poses, base motions and movesets that any character can take. Its rounds ML1a to ML12 are being built.
+
 Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P11 comes last. P10, packages for the game Tu Tiên, was dropped by the user on 2026-12-23.
 
 ## Shared constraints
