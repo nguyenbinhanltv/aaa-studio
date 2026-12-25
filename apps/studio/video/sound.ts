@@ -124,6 +124,53 @@ export async function hear({ scene, tl, begin }: Stage, listening: Listening, ta
 }
 const slow = () => new SaidError(t("The clip did not keep its speed on this computer, so its sound would not fit the picture. Close other programs and try again, or record without sound."));
 
+/** The samples this browser's encoder puts before what it is given: 2112 where the system's own encodes (macOS), and the
+ *  number changes with the browser's version. No part of WebCodecs says it, so a short noise goes through once. */
+let lead: Promise<number> | undefined;
+const leadOf = () =>
+  (lead ??= (async () => {
+    const at = 2048,
+      long = 8192,
+      noise = Float32Array.from({ length: 512 }, (_, i) => Math.sin(i * i * 0.004) / 2),
+      side = new Float32Array(long);
+    side.set(noise, at);
+    const coded: EncodedAudioChunk[] = [],
+      heard: number[] = [];
+    let config: AudioDecoderConfig | undefined, fault: unknown;
+    const error = (e: unknown) => (fault = e),
+      encoder = new AudioEncoder({ output: (chunk, about) => (coded.push(chunk), (config ??= about?.decoderConfig)), error }),
+      decoder = new AudioDecoder({
+        output(data) {
+          const part = new Float32Array(data.numberOfFrames);
+          data.copyTo(part, { planeIndex: 0, format: "f32-planar" });
+          data.close();
+          for (const v of part) heard.push(v);
+        },
+        error,
+      });
+    encoder.configure(SOUND);
+    const given = new AudioData({ format: "f32-planar", sampleRate: SOUND_RATE, numberOfFrames: long, numberOfChannels: 2, timestamp: 0, data: Float32Array.from([...side, ...side]) });
+    encoder.encode(given);
+    given.close();
+    await encoder.flush();
+    encoder.close();
+    decoder.configure(config!);
+    for (const chunk of coded) decoder.decode(chunk);
+    await decoder.flush();
+    decoder.close();
+    if (fault) throw fault;
+    let best = 0,
+      most = 0;
+    for (let from = at; from + noise.length <= heard.length; from++) {
+      const like = noise.reduce((sum, v, i) => sum + v * heard[from + i], 0);
+      if (like > most) (most = like), (best = from - at);
+    }
+    return best;
+  })().catch((e) => {
+    lead = undefined;
+    throw e;
+  }));
+
 /** The takes one after another, in a turn again and again, as long as the film; undefined where nothing sounds. */
 export async function encodeSound(film: Reel, takes: AudioBuffer[]): Promise<Heard | undefined> {
   const n = framesOf(film),
@@ -142,7 +189,7 @@ export async function encodeSound(film: Reel, takes: AudioBuffer[]): Promise<Hea
   const whole = await c.startRendering(),
     sides = [whole.getChannelData(0), whole.getChannelData(1)];
   if (!sides.some((side) => side.some((v) => Math.abs(v) > SILENCE))) return undefined;
-  const heard: Heard = { frames: [], description: new Uint8Array(), samples: whole.length };
+  const heard: Heard = { frames: [], description: new Uint8Array(), samples: whole.length, lead: await leadOf() };
   let fault: unknown;
   const encoder = new AudioEncoder({
     output(chunk, about) {

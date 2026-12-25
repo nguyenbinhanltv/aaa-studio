@@ -145,7 +145,7 @@ async function film(page, o) {
 /** The boxes of the file: the frames with where they lie and how long they show, and what the picture is. */
 function read(file) {
   const all = {}, order = [], tracks = []
-  const INSIDE = ['moov', 'trak', 'mdia', 'minf', 'stbl', 'dinf']
+  const INSIDE = ['moov', 'trak', 'edts', 'mdia', 'minf', 'stbl', 'dinf']
   const walk = (from, to, top) => {
     for (let at = from; at < to; ) {
       const size = file.readUInt32BE(at), type = file.toString('latin1', at + 4, at + 8)
@@ -192,7 +192,15 @@ function whole(file, n, [w, h], heard = false) {
   const inOrder = [...v.frames, ...(v.heard?.frames ?? [])].sort((a, b) => a.at - b.at)
   assert.equal(inOrder.at(-1).at + inOrder.at(-1).size, file.length, 'the last frame does not end the file')
   assert(inOrder.every((f, i) => !i || f.at === inOrder[i - 1].at + inOrder[i - 1].size), 'a gap between two frames')
-  if (v.heard) assert.deepEqual([v.heard.scale, v.heard.long, v.heard.lasts], [48000, n * 800, n * 800], 'the sound is not as long as the film')
+  let lead = 0
+  if (v.heard) {
+    // The encoder begins with some silence of its own. The file names it, and a player leaves it out.
+    const [[long, before, speed], ...more] = v.heard.of.elst ? Array.from({ length: v.heard.of.elst.readUInt32BE(4) }, (_, i) => [0, 4, 8].map((k) => v.heard.of.elst.readUInt32BE(8 + i * 12 + k))) : [[n * 256, 0, 0x10000]]
+    lead = before
+    assert.deepEqual([long, speed, more], [n * 256, 0x10000, []], 'the sound is not as long as the film')
+    assert.deepEqual([v.heard.scale, v.heard.long, v.heard.lasts], [48000, n * 800 + lead, n * 800 + lead], 'the sound and what the encoder put before it')
+    assert(lead < 4800, 'a tenth of a second and more before the sound: ' + lead)
+  }
   // One frame a second can be read alone; the encoder adds one where the picture becomes another altogether.
   assert(v.frames.every((f, i) => f.key || i % 60), 'not one frame a second that can be read alone')
   const probe = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-show_entries', 'stream=codec_name,pix_fmt,color_range,color_space,color_primaries,avg_frame_rate,nb_read_frames,width,height,has_b_frames', '-of', 'json', '-'], { input: file })
@@ -200,7 +208,7 @@ function whole(file, n, [w, h], heard = false) {
   else {
     assert.equal(probe.stderr.toString(), '', 'ffprobe complains')
     const [picture, ...more] = JSON.parse(probe.stdout).streams
-    assert.deepEqual(more.map((x) => [x.codec_name, x.nb_read_frames]), heard ? [['aac', String(v.heard.frames.length)]] : [])
+    assert.deepEqual(more.map((x) => [x.codec_name, x.nb_read_frames]), heard ? [['aac', String(v.heard.frames.length - Math.floor(lead / 1024))]] : []) // it leaves out the frames that lie before the sound
     assert.deepEqual([picture], [{ codec_name: 'h264', width: w, height: h, has_b_frames: 0, pix_fmt: 'yuv420p', color_range: 'tv', color_space: 'bt709', color_primaries: 'bt709', avg_frame_rate: '60/1', nb_read_frames: String(n) }])
   }
   return v
