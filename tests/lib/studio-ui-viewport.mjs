@@ -5,8 +5,8 @@
 //             box; again with the dock toggled and with the inspector folded; from 2400 px the inspector is two columns
 //             (2 x 360, 2 x 400 from 3440 px) and the open tab's parts sit side by side, one column under 2400 px;
 //   drag      the inspector's splitter dragged at 1366x768: at most one resize of the canvas a frame (its drawing buffer's
-//             width written) with Độ nét held, none while the pointer rests, no shader compiled (shaderSource hooked as
-//             tools/studio/warm-audit.mjs does), the renderer's textures back to their count after;
+//             width written) with Độ nét held, none while the pointer rests, no shader compiled (shaderSource hooked),
+//             the renderer's textures back to their count after;
 //   baseline  the construct's parry saved at 1366x768 compares at 1920x1080 and with the browser and the dock toggled, every
 //             step compared (the 16:9 frame of apps/studio/replay.ts, now in the cell); changed is recorded, not held to
 //             0.02: the strike, the only move left since 2026-12-21, does not replay to the pixel;

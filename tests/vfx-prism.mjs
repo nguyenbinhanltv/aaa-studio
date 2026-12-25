@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
+import { inRoom } from './lib/vfx-room.mjs'
 
 const USAGE = 'node tests/vfx-prism.mjs <buildDir> [part...]   (parts: prism materials tour fail layout)'
 const outDir = buildDir(USAGE, true)
@@ -64,6 +65,7 @@ async function open(url, viewport = { width: 1366, height: 768 }) {
 try {
   const page = await open('studio?item=hiyuki')
   const v = (fn, arg) => page.evaluate(fn, arg)
+  const { leave, stroke } = inRoom(page)
   const cmd = (id, arg) => v(([id, arg]) => window.__studio.commands.run(id, arg), [id, arg])
   const canvasCount = () => v(() => document.querySelectorAll('canvas').length)
   // A moment of the library's tests as a frame of the 60 a second clock, whole: the timeline holds whole frames, and a
@@ -150,16 +152,6 @@ try {
     assert.deepEqual(loose, [], id + ': a control of the room is not a command')
     return before
   }
-  /** Leave the room: one canvas fewer, the main renderer as before, nothing left on the room's renderer. */
-  async function leave(id, before) {
-    await v(() => window.__studio.vfx.close())
-    await page.waitForTimeout(200)
-    assert.equal(await canvasCount(), before.canvases, id + ': closing the room left a canvas')
-    assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, id + ': the main renderer linked programs for the room')
-    const left = await v(() => window.__studio.vfx.left())
-    assert.deepEqual(left, { room: id, geometries: 0, textures: 0 }, id + ': the room left geometries or textures on its renderer')
-    return left
-  }
   /** Play every frame of the active source, layers cycling; returns the programs the room's renderer linked meanwhile. */
   const sweep = (step = 2) => v((step) => {
     const x = window.__studio.vfx, a = x.active(), ids = x.layers().map((l) => l.id), p0 = x.roomPrograms()
@@ -178,16 +170,6 @@ try {
     const file = path.join(tmp, d.suggestedFilename())
     await d.saveAs(file)
     return file
-  }
-  /** A stroke on the paint pad with the mouse, between two points given as fractions of the pad's canvas. */
-  async function stroke(x0, y0, x1, y1) {
-    const pad = page.locator('#studio canvas[data-hook="paint-pad"]')
-    await pad.scrollIntoViewIfNeeded()
-    const b = await pad.boundingBox()
-    await page.mouse.move(b.x + b.width * x0, b.y + b.height * y0)
-    await page.mouse.down()
-    await page.mouse.move(b.x + b.width * x1, b.y + b.height * y1, { steps: 5 })
-    await page.mouse.up()
   }
   const pad = () => v(() => window.__studio.vfx.pad())
   const stats = () => page.textContent('#studio [data-hook="room-panel"] output[data-hook="room-stats"]')

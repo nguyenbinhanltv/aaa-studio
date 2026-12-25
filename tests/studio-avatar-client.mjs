@@ -17,9 +17,9 @@
 // Writes <buildDir>/studio-avatar-client.json.
 //   node tests/studio-avatar-client.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
+import { freePort } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import net from 'node:net'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
@@ -29,13 +29,6 @@ const report = {}
 /** What must never reach a toast: a code (upper or snake case), an HTTP status, fetch's or a parser's English. */
 const RAW = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\b[a-z]+_[a-z_]+\b|HTTP|\b[45]\d\d\b|Failed to fetch|Unexpected token|not found|Internal Server Error|Name is too long|Something/i
 
-const freePort = () =>
-  new Promise((done) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-      const p = s.address().port
-      s.close(() => done(p))
-    })
-  })
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: await freePort(), strictPort: true }, logLevel: 'error' })
 const base = server.resolvedUrls.local[0]

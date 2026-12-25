@@ -277,7 +277,7 @@ try {
    *  a key or button, runs a frame and says what came of it. */
   async function arena(from, f, heroOf, at) {
     const { fightInput } = await from('projects/studio-demo/studio/arena/fight/input.ts')
-    const { In, isHeld } = await from('projects/studio-demo/studio/arena/fight/flags.ts')
+    const { isHeld } = await from('projects/studio-demo/studio/arena/fight/flags.ts')
     const { skills } = await from('projects/studio-demo/content/practice/skills.ts')
     const { combatAudio } = await from('projects/studio-demo/runtime/audio/combatAudioEngine.ts')
     combatAudio.unlock = () => {}

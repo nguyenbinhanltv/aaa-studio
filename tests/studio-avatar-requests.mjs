@@ -26,11 +26,11 @@
 // Writes <buildDir>/studio-avatar-requests.json.
 //   node tests/studio-avatar-requests.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
+import { freePort } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import net from 'node:net'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
@@ -50,13 +50,6 @@ const { REQUEST_LIMIT_MS } = await import('../apps/api/avatar/requests/store.mjs
 const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
 const sample = await import('./lib/avatar-sample.mjs')
 
-const freePort = () =>
-  new Promise((done) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-      const p = s.address().port
-      s.close(() => done(p))
-    })
-  })
 const node = (script, ...args) =>
   new Promise((done) =>
     execFile(process.execPath, [path.join(ROOT, script), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 60000, env: process.env }, (e, out, err) => done({ code: e ? (e.code ?? 1) : 0, out, err })),

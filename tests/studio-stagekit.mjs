@@ -30,10 +30,10 @@
 //    the main scene's in the same cell and mode, in Tối and Sáng (Nhật thực on "Quỹ đạo lam", its duel being vfxlib's
 //    own scene; Mẫu vật liệu on an object sample, after its first shader sample, whose plain background must be the
 //    look's colour; Tứ Linh by kind and mode only: its library set and grade cover the corners).
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 import { apart, corners, decoder, median } from './lib/stage-corners.mjs'
@@ -43,7 +43,7 @@ if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build i
 const RECORD = !!process.env.RECORD
 const shots = path.join(outDir, 'stagekit')
 fs.mkdirSync(shots, { recursive: true })
-process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14281, strictPort: true } })
 const base = server.resolvedUrls.local[0]
