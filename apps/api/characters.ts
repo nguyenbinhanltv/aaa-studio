@@ -1,12 +1,15 @@
 // The characters of the workshop (avatar/) on their way from one Studio to another of the same person
 // (docs/planning/project-online.md): what goes of one, what tells it from the one that is there, and how it is put on the
-// server's shelf, in the transaction that ends the delivery (delivery.ts).
+// shelf there, in the transaction that ends the delivery (delivery.ts). A server keeps its characters in rows, this computer in
+// folders, which no transaction covers: a character's project.json is written last there.
 //
 // One goes as a whole: its project.json, the files that names, its own picture, and the finished VRM that is in use. What
 // scripts made beside them (work/), the state before, the requests and the older finished versions stay where they are. It
 // keeps its id, because the project's document and its notes call it by that.
 import { canonical } from '../../packages/project-api/join.ts'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { cp, mkdir, rename, rm } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { avatarIndex, numberAvatarVersion } from './avatars.ts'
 import { clean } from './changes.ts'
 import { ensure, Fault, hash, nameOf, objectOf, type FileReads, type Store, type Tx } from './db.ts'
@@ -19,6 +22,8 @@ const { safePath } = (await import(new URL('../../packages/avatar/archive.mjs', 
 const [{ RowShelf }, folders, projects, { fileDescriptors }, { NAME_LIMIT, sniffThumbnail }, { PROJECT_FILE, PREVIOUS_FILE }, { requestStore }, { syncIndex }] = await Promise.all(
   ['store/rows.mjs', 'store/folders.mjs', 'store/project-folder.mjs', 'store/prune.mjs', 'store/characters.mjs', 'store/paths.mjs', 'requests/store.mjs', 'studio.mjs'].map(load),
 )
+/** What is read there is read in the transaction, where it is kept in rows. */
+const within = <T>(on: any, t: Tx, work: () => Promise<T>): Promise<T> => (on instanceof RowShelf ? on.within(t, work) : work())
 /** A project.json as the workshop's own functions open it; only its files are looked at here. */
 type Project = Record<string, unknown> & { name: string }
 type Descriptor = { path: string; sha256: string; model: boolean }
@@ -178,13 +183,13 @@ export async function checkParts(files: FileReads, project: string, c: Travellin
 /** By how many characters the project here grows at the least: those that are not on the list, and are not said to stay, may
  *  all have been deleted there. */
 export async function grows(s: Store, project: string, all: Travelling[], stay: string[]): Promise<number> {
-  const there = (await new RowShelf(s, project).ids()) as string[], comes = new Set(all.map((c) => c.id))
+  const there = (await shelfOf(s, project).ids()) as string[], comes = new Set(all.map((c) => c.id))
   return all.filter((c) => !there.includes(c.id)).length - there.filter((id) => !comes.has(id) && !stay.includes(id)).length
 }
-/** What stands on the server's shelf: each character by its name and its print. */
+/** What stands on the shelf: each character by its name and its print. */
 export async function standing(s: Store, t: Tx, project: string): Promise<Map<string, { label: string; print: string }>> {
-  const on = new RowShelf(s, project), versions = await used(t, project)
-  return on.within(t, async () => {
+  const on = shelfOf(s, project), versions = await used(t, project)
+  return within(on, t, async () => {
     const out = new Map<string, { label: string; print: string }>()
     for (const id of (await on.ids()) as string[]) {
       const c = on.character(id), state: Buffer | null = await c.state(), custom = await customOf(c), vrm = versions.get(id)?.hash
@@ -206,10 +211,46 @@ export interface Taken {
    *  after its name. */
   copy?: string
 }
-/** In the transaction `t`: `comes` are put on the server's shelf, `goes` into its bin. Their files are here already. */
+/** On this computer: the character with this id, filled, and on the shelf as a whole when it is new. */
+async function filled(on: any, id: string, fill: (c: any) => Promise<void>) {
+  const there = on.character(id)
+  if (await there.state()) return there.held(() => fill(there))
+  const dir = join(on.dir, '.new-' + randomBytes(4).toString('hex'))
+  await mkdir(dir, { recursive: true })
+  try {
+    await fill(on.character(basename(dir)))
+    await rename(dir, there.folder)
+  } catch (e) {
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
+    throw e
+  }
+}
+async function putInFolders(s: Store, t: Tx, project: string, comes: Taken[], goes: string[], copies: Map<string, string>) {
+  const on = shelfOf(s, project), at = (h: string) => s.folder(partOf(project, h))!
+  for (const { character: it, state, copy } of comes) {
+    const json = await state(), had = on.character(it.id)
+    if (copy && (await had.state()))
+      copies.set(it.id, await on.add(async (c: any) => {
+        await cp(had.folder, c.folder, { recursive: true, filter: (from) => !/\.(?:lock|tmp)$/.test(from) })
+        await c.keepState(PROJECT_FILE, Buffer.from(copied((await had.state()).toString(), ` (${copy})`)))
+      }))
+    await filled(on, it.id, async (c) => {
+      const was = await c.state()
+      for (const [name, h] of [...filesIn(projects.parseProject(json)).map((d) => [d.path, d.sha256]), ...it.thumbs.map((f) => ['thumb/' + f.name, f.hash])]) if ((await c.hashOf(name)) !== h) await c.take(name, at(h))
+      for (const f of (await c.list('thumb')) as { name: string }[]) if (!it.thumbs.some((mine) => 'thumb/' + mine.name === f.name)) await c.remove(f.name)
+      if (was) await c.keepState(PREVIOUS_FILE, was)
+      await c.keepState(PROJECT_FILE, json)
+      await projects.sweep(c)
+    })
+  }
+  for (const id of goes) await on.trash(id)
+  await syncIndex((write: (t: Tx) => Promise<unknown>) => write(t), project, on)
+}
+/** In the transaction `t`: `comes` are put on the shelf, `goes` into its bin. Their files are here already. */
 export async function put(s: Store, t: Tx, project: string, comes: Taken[], goes: string[]) {
-  const on = new RowShelf(s, project), versions = await used(t, project), copies = new Map<string, string>()
-  await on.within(t, async () => {
+  const on = shelfOf(s, project), versions = await used(t, project), copies = new Map<string, string>()
+  if (!(on instanceof RowShelf)) await putInFolders(s, t, project, comes, goes, copies)
+  else await on.within(t, async () => {
     for (const { character: it, state, copy } of comes) {
       if (copy) copies.set(it.id, await on.copy(it.id, (json: string) => copied(json, ` (${copy})`)))
       const json = await state(), c = await on.take(it.id), sizes = new Map([...it.files, ...it.thumbs].map((f) => [f.hash, f.bytes])), was = await c.state()

@@ -9,11 +9,11 @@ import { canonical, join, MAPS, type Joinable, type Question, type Side } from '
 import { keeping, register } from './catalog.ts'
 import { CHARACTER, checkParts, FILES, filesOf as filesOfOne, partOf, put, readState, standing, STATE_LIMIT, type Taken } from './characters.ts'
 import { alike, choiceOf, clean, entryKey, open, read as valueOf, tell, touched, type Key, type Told } from './changes.ts'
-import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type Files, type Store, type Tx } from './db.ts'
+import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type FileReads, type Files, type Store, type Tx } from './db.ts'
 import { firstSave, hasRevision, holds, joinedSave, printed, printOf, readDocument, type Doc } from './editor.ts'
 import { openJson } from './json.ts'
 import { joinNotes, NOTE_ID, STATUS, type Note, type Status } from './notes.ts'
-import { rowNotes } from './notes-rows.ts'
+import { notesOn, rowNotes } from './notes-rows.ts'
 import { insertProject, projectInput } from './projects.ts'
 import { packageContents } from './registry.ts'
 import { checkRights, rights, termsOf, type Rights } from './rights.ts'
@@ -103,7 +103,7 @@ const PLACE: Record<Kind, (project: string, h: string) => string> = { document: 
 const FOLDERS: Record<Kind, string[]> = { document: ['delivered'], model: ['objects'], part: ['avatars', 'files'], state: ['arriving'], notes: ['arriving'], picture: ['arriving'] }
 const placesOf = (project: string, h: string, f: { as: Set<Kind> }) => [...new Set([...f.as].map((kind) => PLACE[kind](project, h)))]
 /** Notes here that have a picture. Theirs stays, whatever comes. */
-const pictured = async (s: Store, project: string) => new Set((await rowNotes(s, project).load()).flatMap((n) => (n.shot ? [n.id] : [])))
+const pictured = async (s: Store, project: string) => new Set((await notesOn(s, project).load()).flatMap((n) => (n.shot ? [n.id] : [])))
 /** The files of the list that are not here and are needed. It looks at this project alone: whether the account has such a file
  *  elsewhere, or somebody else has, is not said. */
 export async function missing(s: Store, project: string, c: Contents) {
@@ -115,6 +115,25 @@ export async function missing(s: Store, project: string, c: Contents) {
   const folders = new Set([...listed.values()].flatMap((f) => [...f.as]).map((kind) => nameOf(project, ...FOLDERS[kind])))
   const here = new Map((await Promise.all([...folders].map((f) => s.files.list(f)))).flat().map((f) => [f.name, f.bytes]))
   return [...listed].filter(([h, f]) => placesOf(project, h, f).some((name) => here.get(name) !== f.bytes)).map(([h]) => h)
+}
+
+/** What a list of here is made of, put where `placed` finds it, until the delivery is over: a character, a note's picture and
+ *  the document are other ones after the next save. */
+export async function putAside(files: Files, project: string, { list, document, from }: { list: Contents; document: Buffer; from: Map<string, Buffer | string> }) {
+  for (const [h, f] of filesOf(list))
+    for (const place of placesOf(project, h, f)) {
+      if (await files.has(place)) continue
+      const it = f.as.has('document') ? document : from.get(h)
+      ensure(it !== undefined, 'MISSING_ARTIFACT')
+      const parts = (async function* () { yield* Buffer.isBuffer(it) ? [it] : kept(files, it, { hash: h, bytes: f.bytes }) })()
+      await takeFile(files, parts, { most: Math.max(DOCUMENT_LIMIT, MODEL_LIMIT), expected: { hash: h, bytes: f.bytes }, to: () => place, check: async () => {} })
+    }
+}
+/** One file of a list that was put aside. */
+export function placed(files: FileReads, project: string, c: Contents, h: string) {
+  const f = filesOf(c).get(h)
+  ensure(f, 'DELIVERY_UNLISTED')
+  return { bytes: f.bytes, parts: kept(files, placesOf(project, h, f)[0], { hash: h, bytes: f.bytes }) }
 }
 
 /** Whether the document is one this Studio can read, with the models of the list under the same names. */
@@ -453,7 +472,7 @@ export async function workshopOf(s: Store, { project, contents: c, by, delivery 
     await checkParts(s.files, project, one, files)
     if (one.vrm) await checkGlb(one.vrm.bytes, (start, length) => s.files.part(objectOf(project, one.vrm!.hash), start, length))
   }
-  const notes = c.notes ? notesIn(await get(c.notes.hash), c) : [], shots = new Map(c.notes?.pictures.map((p) => [p.note, p.hash])), on = rowNotes(s, project)
+  const notes = c.notes ? notesIn(await get(c.notes.hash), c) : [], shots = new Map(c.notes?.pictures.map((p) => [p.note, p.hash])), on = notesOn(s, project)
   // The picture that a note here has stays. One that lies there without a note is of a delivery that came to nothing.
   const had = shots.size ? await pictured(s, project) : new Set()
   for (const [note, h] of shots) if (!had.has(note)) await on.keepPicture(note, await get(h))
@@ -462,7 +481,7 @@ export async function workshopOf(s: Store, { project, contents: c, by, delivery 
       const day = new Date().toISOString().slice(0, 10), named = new Map(c.characters?.map((x) => [x.id, x]))
       const comes = of.comes.map(({ id, copy }): Taken => ({ character: named.get(id)!, state: () => get(named.get(id)!.state.hash), ...(copy && { copy: day }) }))
       if (comes.length || of.goes.length) await put(s, t, project, comes, of.goes)
-      const other = notes.length > 0 && (await rowNotes(t, project).change((all) => {
+      const other = notes.length > 0 && (await (s.folder('') === undefined ? rowNotes(t, project) : on).change((all) => {
         const was = JSON.stringify(all), at = new Map(all.map((n, i) => [n.id, i]))
         for (const n of notes) {
           const i = at.get(n.id), shot = shots.has(n.id) && { shot: `shots/${n.id}.jpg` }

@@ -22,7 +22,7 @@ function version() {
 }
 /** The first thing to ask: names and addresses only, for here it takes no key. `base`: where the API begins; `keys`: where
  *  its keys are; `groups`: the parts of the description; `sending`: the project on its way from here to a hosted Studio. */
-export const index = async (s: Tx, open: string[], base: string, keys: string, groups: Record<string, string>, sending: string | null = null) => ({
+export const index = async (s: Tx, open: string[], base: string, keys: string, groups: Record<string, string>, sending: string | null = null, fetching = false) => ({
   name: 'AAA Studio',
   version: version(),
   description: base + '/openapi.json',
@@ -37,6 +37,7 @@ export const index = async (s: Tx, open: string[], base: string, keys: string, g
     }),
   ),
   sending,
+  ...(fetching && { fetching }),
 })
 
 export const LISTS = ['items', 'arenas', 'rooms', 'sounds', 'effects', 'models', 'characters'] as const

@@ -237,6 +237,21 @@ const Sending = z
   })
   .meta({ id: 'Sending', description: 'How it stands with sending a project to the user\'s account online.' })
 export type Stands = z.output<typeof Sending>
+const Fetching = z
+  .strictObject({
+    state: z.enum(['none', 'asked', 'coming', 'compare', 'stopped', 'done', 'ended']).describe('"none": nothing comes, and nothing came within a day. "asked": the user opens "link" on this computer, reads on the site what goes, and says yes there. "coming": the files come, or are put in place. "compare": all is here, and "link" shows what changes in the project on this computer; the user says yes there. "stopped": see "why"; the same call goes on. "done": it is in "project". "ended": nothing was changed here.'),
+    name: z.string().optional(),
+    account: z.strictObject({ name: z.string(), email: z.string().describe('Shortened by the site.') }).optional().describe('Whose account it comes from.'),
+    into: z.string().optional().describe('The project here that it goes into; without it, it becomes a new one.'),
+    project: z.string().optional().describe('In the state "done": where it is.'),
+    same: z.literal(true).optional().describe('All of it was here already.'),
+    link: z.string().optional().describe('For the user to open themselves, in a browser on this computer.'),
+    until: z.string().optional().describe('When the site stops waiting (ISO 8601).'),
+    bytes: count.optional().describe('All that comes, once that is known.'),
+    why: z.string().optional().describe('What stands in the way, or what ended it, in words.'),
+  })
+  .meta({ id: 'Fetching', description: 'How it stands with a project that comes from the user\'s account online.' })
+export type Fetches = z.output<typeof Fetching>
 
 // ---- Examples -------------------------------------------------------------------------------------------------------
 // What each of these is, so that one never stands for two things.
@@ -364,6 +379,7 @@ export const STORE = {
       keys: z.string().describe('The file that holds the read key of a project; on a hosted Studio, the page where a person makes one.'),
       projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.enum(['package', 'local', 'listed']), editable: z.boolean(), contents: z.string(), history: z.string() })),
       sending: z.string().nullable().describe('The project that is on its way to the Studio online, or waits there for the user\'s yes; always null on a hosted Studio.'),
+      fetching: z.boolean().optional().describe('Whether one comes from there to this computer.'),
     }),
     example: {
       answer: {
@@ -423,7 +439,20 @@ export const STORE = {
     does: 'Leads the user\'s browser to the page of the Studio online where they read what comes, so that this computer learns whose account it goes to.',
     more: 'The user opens the "link" of a sending in the state "account" themselves. A good one answers 303 and leads on; one that no longer works, or a program that is no browser, gets this page.',
     params: { link: z.string() },
-    answer: { type: 'text/html', is: 'a page that says that the link does not work any more' },
+    query: { word: z.string().max(100).optional().describe('What the site gives the browser with the yes to a project that comes here (fetching). It leaves the address at once.'), lang: z.string().max(10).optional() },
+    answer: { type: 'text/html', is: 'how it stands with a project that comes here, for the browser that brought the word; else a page that says that the link does not work any more' },
+    example: { params: { link: '4fJ2mT9xQ0aLr7VbYk3ZsA' } },
+  }),
+  'online.answer': route({
+    group: 'The server',
+    method: 'POST',
+    api: '/online/{link}',
+    who: ['anyone'],
+    agent: 'never',
+    does: 'The form of that page: what the user chose for a project that comes into one on this computer, or that they stop it.',
+    more: 'It takes a form of at most 256 KB, from the browser that came with the word of the site and from no other: a cookie of this page tells it. It answers 303 back to the page.',
+    params: { link: z.string() },
+    answer: { type: 'text/html', is: 'the page again, when a question is open or something changed' },
     example: { params: { link: '4fJ2mT9xQ0aLr7VbYk3ZsA' } },
   }),
 
@@ -537,6 +566,32 @@ export const STORE = {
     answer: Sending,
     errors: ['NOT_EDITABLE', 'SEND_SHIPPED', 'SEND_UNSAVED', 'SEND_BUSY', 'SEND_TICKET', 'TICKET_USED', 'TICKET_REFUSED', 'SEND_ACCOUNT', 'SITE_OLDER', 'SITE_SILENT', 'UNKNOWN_MODEL', 'PROGRAM_LOOKS', 'PLAN_EDITS', 'ALL_PROJECTS', 'DELIVERY_AGREED', 'DISK_FULL'],
     example: { body: {}, answer: looked },
+  }),
+  'fetching.read': route({
+    group: 'Projects',
+    method: 'GET',
+    api: P + 'fetching',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'How it stands with a project that comes from the user\'s account online to this computer. There is one at a time, whichever project the address names.',
+    answer: Fetching,
+    example: { answer: { state: 'none' } },
+  }),
+  'fetching.begin': route({
+    group: 'Projects',
+    method: 'POST',
+    api: P + 'fetching',
+    who: ['owner', 'read'],
+    agent: 'look',
+    does: 'Brings a project from the user\'s account online to this computer, with a ticket of send_project there. Without one it goes on with what stopped.',
+    more: 'It goes into the project here that was sent there or came from there before, else it becomes a new one. Any project that is open here may stand in the address: its key opens this. Nothing comes before the user has said yes on the site, in a browser on this computer; and nothing changes in a project that is here before they have said yes on the page of "link" once more.',
+    body: z.strictObject({
+      ticket: z.string().max(200).optional().describe('From send_project there, as it is.'),
+      into: id.optional().describe('The project here that it goes into, in place of the one that is found.'),
+    }),
+    answer: Fetching,
+    errors: ['SEND_TICKET', 'TICKET_USED', 'TICKET_REFUSED', 'DELIVERY_KIND', 'DELIVERY_ELSEWHERE', 'SEND_ACCOUNT', 'SEND_BUSY', 'SITE_SILENT', 'AGENTS_LOOK_ONLY', 'NOT_FOUND', 'DISK_FULL'],
+    example: { body: {}, answer: { state: 'none' } },
   }),
 
   // ---- The working document ----

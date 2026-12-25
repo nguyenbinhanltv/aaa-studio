@@ -8,7 +8,7 @@ import { isBytes } from '../api/routes/index.ts'
 import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { ROWS, Refused, type Reach, type RowName } from './reach.ts'
-import { ADD, RECEIVE, type Receiving } from './receive.ts'
+import { ADD, GIVE, RECEIVE, type Receiving } from './receive.ts'
 import { TOOLS, type Tool } from './tools.ts'
 
 /** The first 512 characters stand alone here too (server.ts). */
@@ -86,10 +86,10 @@ export function hosted(remote: Remote, origin: string, count: () => Promise<void
     shown: async () => 'A hosted Studio shows you no window. When the user says "here", ask which item, clip and frame they mean, or for the link of the place.',
     account: true,
     lookOnly: `These tools only look at this project for now: when something should be changed, tell the user what, and that they allow it ${CLOSED[remote.closed ?? 'project'](origin)}.`,
-    tools: remote.closed ? TOOLS : [...TOOLS, ...CHANGING.filter((t) => !NOT_HERE.includes(t.name) && (remote.all || t.name !== 'make_project')), ADD, RECEIVE],
+    tools: remote.closed ? [...TOOLS, GIVE] : [...TOOLS, ...CHANGING.filter((t) => !NOT_HERE.includes(t.name) && (remote.all || t.name !== 'make_project')), ADD, RECEIVE, GIVE],
     instructions: remote.closed ? LOOKS : EDITS,
     count: () => said(count),
-    receiving: { open: (to) => said(() => receiving.open(to)), look: (id) => said(() => receiving.look(id)), one: (project, model) => said(() => receiving.one(project, model)) },
+    receiving: { open: (to) => said(() => receiving.open(to)), look: (id) => said(() => receiving.look(id)), back: (project, notes) => said(() => receiving.back(project, notes)), one: (project, model) => said(() => receiving.one(project, model)) },
   }
 }
 

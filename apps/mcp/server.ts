@@ -9,6 +9,7 @@ import { stopStudio } from './studio.ts'
 import { CHANGE, DATA, FIND, HOW, build } from './build.ts'
 import { CHANGING } from './changes.ts'
 import { PACKAGES } from './packages.ts'
+import { FETCH } from './fetch.ts'
 import { SEND } from './send.ts'
 import { TOOLS } from './tools.ts'
 import { WINDOW } from './window.ts'
@@ -38,7 +39,7 @@ const { values: opt } = parseArgs({ options: { project: { type: 'string', defaul
 // programs we configure read the skills from the repository, so without it the tools are served all the same.
 const skills = await loadSkills(fileURLToPath(new URL('../../.agents/skills', import.meta.url))).catch((e) => void console.error('aaa-studio: no skills:', e))
 
-const tools = [...TOOLS, ...CHANGING, SEND, ...WINDOW, ...(opt.packages ? PACKAGES : [])]
+const tools = [...TOOLS, ...CHANGING, SEND, FETCH, ...WINDOW, ...(opt.packages ? PACKAGES : [])]
 serveStdio(() => {
   const server = build(local(opt.project), tools, { instructions: INSTRUCTIONS, ...(skills && { extensions: [skills] }) })
   server.server.onclose = () => (stop(), stopStudio())

@@ -3,15 +3,15 @@
 // and the checks where it arrives, are delivery.ts's; they run here first, so that a refusal comes before the person is asked.
 import { inspect } from './catalog.ts'
 import { CHARACTER, going, standsHere } from './characters.ts'
-import { bytesOf, COUNTS, DOCUMENT_LIMIT, LIST_LIMIT, NOTES_LIMIT, PICTURE_LIMIT, readContents, readNotes, withinLimits, type Contents } from './delivery.ts'
+import { bytesOf, COUNTS, DOCUMENT_LIMIT, LIST_LIMIT, NOTES_LIMIT, PICTURE_LIMIT, readContents, readNotes, withinLimits, type Contents, type Since } from './delivery.ts'
 import { ensure, fingerprint, hash, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import { headOf, readDocument, savedAt, toStored, type Doc } from './editor.ts'
 import { failureOf, type Code } from './faults.ts'
 import { openJson } from './json.ts'
 import { modelHash } from './models.ts'
-import { rowNotes } from './notes-rows.ts'
-import { notesStore, type Note, type Notes } from './notes.ts'
-import { legacyProject, projectInfo } from './packages.ts'
+import { notesOn } from './notes-rows.ts'
+import { type Note, type Notes } from './notes.ts'
+import { projectInfo } from './packages.ts'
 import { STATE } from './registry.ts'
 import { checkRights, rightsOf } from './rights.ts'
 import { checkGlb, MODEL_LIMIT } from './uploads.ts'
@@ -114,10 +114,6 @@ export async function stillHere(s: Store, project: string, ids: string[]): Promi
   for (const id of ids) if (CHARACTER.test(id) ? await standsHere(s, project, id) : models.some((m) => m.id === id)) out.push(id)
   return out
 }
-const notesOn = (s: Store, project: string): Notes => {
-  const root = s.folder('')
-  return root === undefined ? rowNotes(s, project) : notesStore(project, project === legacyProject(), root)
-}
 /** `revision`: the newest when left out. `without`: the ids of models and characters that stay; one the project does not have
  *  is refused. `notes`: they go along. `into`: the project there that it is joined with, the document that went there the last
  *  time, and whether characters did. */
@@ -158,5 +154,29 @@ export async function pack(s: Store, project: string, { revision, without = [], 
     return { ...out, list: read, bytes: bytesOf(read) }
   } catch (e) {
     return { ...out, list, bytes: bytesOf(list), cannot: codeOf(e) }
+  }
+}
+
+// ---- The last time ----
+
+/** What a project had in common with one online after the last delivery, whichever way that went (sending.ts and fetching.ts write it into the project's log). */
+export interface Common {
+  at: number
+  event: 'sent' | 'brought'
+  site: string
+  account: string
+  revision: number
+  there: { project: string }
+  document: string
+  models?: Since['models']
+  without?: string[]
+  characters?: boolean
+  notes?: boolean
+  beside?: string
+}
+export async function lastOf(s: Store, project: string, site: string, account: string | undefined, there?: string): Promise<Common | undefined> {
+  for (const { created, event, detail } of await s.all("select created,event,detail from audit_events where project=? and event in ('sent','brought') order by seq desc limit 200", project)) {
+    const it = JSON.parse(detail as string)
+    if (it.site === site && it.account === account && (!there || it.there.project === there)) return { ...it, at: Number(created), event }
   }
 }
