@@ -65,10 +65,13 @@ const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb
 const names = new Set(['apps/studio', 'apps/api', 'apps/mcp', 'apps/worker', 'packages', 'pipelines', 'projects', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
 
 // What the Studio writes on the screen, by language: its dictionary, the list of projects (index.html), and what stands in
-// the code or in a project's file as it is, the same in both. `{name}` in a text of the dictionary is any word.
+// the code or in a project's file as it is, the same in both. `{name}` in a text of the dictionary is any word,
+// and a page may stop before it: "Put on frame" for "Put on frame {n} of {clip}".
 const words = { en: new Set(), vi: new Set() }, forms = { en: [], vi: [] }
 const learn = (lang, text) => {
   words[lang].add(text.trim())
+  const stem = text.split('{')[0].trim()
+  if (stem.length > 5) words[lang].add(stem)
   if (/\{\w+\}/.test(text) && text.replace(/\{\w+\}/g, '').trim().length > 5) forms[lang].push(new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+')}$`))
 }
 for (const part of Object.values(JSON.parse(read('apps/studio/lang/vi.json')))) for (const [en, vi] of Object.entries(part)) { learn('en', en); learn('vi', vi) }
