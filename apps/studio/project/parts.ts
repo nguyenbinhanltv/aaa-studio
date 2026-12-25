@@ -36,8 +36,8 @@ registerExtension(cueLevels)
 // session mirrors those keys whether or not the tool's code is loaded on the page: a preset made on an earlier page is
 // saved, and a reset clears it. On a Studio page an opened document replaces them, and a save reads them; the launcher
 // reads them only for a project's first save. New tools keep their part through capture() and add no row here; the VFX
-// library's changed effects and what is placed on the characters, effects and sounds, are the rows added since, because their
-// code loads only when it is needed. A tool on the page hears of the new content through onKept (storage.ts).
+// library's changed effects and what is laid on the characters' clips (effects, sounds, the marks of the motion check) are the
+// rows added since: a page that never loads their code still saves them. A tool on the page hears of the new content through onKept (storage.ts).
 const MIRRORED = [
   ['vfx.presets', t('Skill VFX presets'), 'skillPresets'],
   ['shader.presets', 'Preset Shader', 'shaderPresets'],
@@ -45,6 +45,7 @@ const MIRRORED = [
   ['vfx.effects', t('Changed effects of the VFX library'), 'effectTweaks'],
   ['vfx.placed', t('Effects placed on the characters'), 'effectPlacements'],
   ['sfx.placed', t('Sounds placed on the clips'), 'soundPlacements'],
+  ['motion.meant', t('Places of the motion check marked as meant'), 'motionMeant'],
 ] as const
 for (const [id, label, name] of MIRRORED) {
   // Read when used: the launcher names its project after this module loads (storage.ts manageOnPage).

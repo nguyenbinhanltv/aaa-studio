@@ -76,18 +76,36 @@ export interface Arms {
   sides: [Arm, Arm];
   skins: T.SkinnedMesh[];
 }
-/** Bones by their names in the VRM standard, as the workshop's kit writes them (HIYUKI's). */
-const KIT = {
-  hips: "hips", spine: "spine", chest: "chest", upperChest: "upperChest", neck: "neck",
-  leftUpperArm: "upper_armL", leftLowerArm: "lower_armL", leftHand: "handL", leftMiddleProximal: "middle_proximalL",
-  rightUpperArm: "upper_armR", rightLowerArm: "lower_armR", rightHand: "handR", rightMiddleProximal: "middle_proximalR",
+/** What files call these bones, in small letters: the workshop's kit (HIYUKI's), the VRM standard, Mixamo, VRoid. */
+const NAMES = {
+  hips: ["hips", "hips", "hips", "j_bip_c_hips"],
+  spine: ["spine", "spine", "spine", "j_bip_c_spine"],
+  chest: ["chest", "chest", "spine1", "j_bip_c_chest"],
+  upperChest: ["upperchest", "upperchest", "spine2", "j_bip_c_upperchest"],
+  neck: ["neck", "neck", "neck", "j_bip_c_neck"],
+  leftUpperArm: ["upper_arml", "leftupperarm", "leftarm", "j_bip_l_upperarm"],
+  leftLowerArm: ["lower_arml", "leftlowerarm", "leftforearm", "j_bip_l_lowerarm"],
+  leftHand: ["handl", "lefthand", "lefthand", "j_bip_l_hand"],
+  leftMiddleProximal: ["middle_proximall", "leftmiddleproximal", "lefthandmiddle1", "j_bip_l_middle1"],
+  rightUpperArm: ["upper_armr", "rightupperarm", "rightarm", "j_bip_r_upperarm"],
+  rightLowerArm: ["lower_armr", "rightlowerarm", "rightforearm", "j_bip_r_lowerarm"],
+  rightHand: ["handr", "righthand", "righthand", "j_bip_r_hand"],
+  rightMiddleProximal: ["middle_proximalr", "rightmiddleproximal", "righthandmiddle1", "j_bip_r_middle1"],
 } as const;
-export type ArmBone = keyof typeof KIT;
+export type ArmBone = keyof typeof NAMES;
 
-/** Both arms and the torso, by a VRM's own map of its bones or by the kit's names. Null when one is missing. */
+/** Both arms and the torso, by a VRM's own map of its bones, else by the names of one of the ways above. Null when a bone is
+ *  missing in each of them. */
 export function armsOf(skins: readonly T.SkinnedMesh[], mapped: (bone: ArmBone) => T.Object3D | null | undefined): Arms | null {
-  const bones = new Map(skins.flatMap((m) => m.skeleton.bones).map((b) => [b.name, b as T.Object3D]));
-  const bone = (name: ArmBone) => mapped(name) ?? bones.get(KIT[name]);
+  // Mixamo writes "mixamorig:Hips", or "mixamorig1:Hips" in a file with two; three.js drops the colon.
+  const bones = new Map(skins.flatMap((m) => m.skeleton.bones).map((b) => [b.name.replace(/^mixamorig\d*:?/, "").toLowerCase(), b as T.Object3D]));
+  for (const way of NAMES.hips.keys()) {
+    const arms = armsBy(skins, (name) => mapped(name) ?? bones.get(NAMES[name][way]));
+    if (arms) return arms;
+  }
+  return null;
+}
+function armsBy(skins: readonly T.SkinnedMesh[], bone: (name: ArmBone) => T.Object3D | undefined): Arms | null {
   const arm = (side: "left" | "right"): Arm | null => {
     const upper = bone(`${side}UpperArm`),
       lower = bone(`${side}LowerArm`),

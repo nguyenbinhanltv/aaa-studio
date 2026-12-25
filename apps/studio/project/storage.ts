@@ -27,6 +27,8 @@ const CONTENT = {
   effectTweaks: 'vesper_studio_effect_tweaks_v1',
   effectPlacements: 'vesper_studio_effect_placements_v1',
   soundPlacements: 'vesper_studio_sound_placements_v1',
+  motionMeant: 'vesper_studio_motion_meant_v1',
+  motionChecks: 'vesper_studio_motion_checks_v1',
   stage: 'vesper_studio_stage_v1',
   stageTheme: 'vesper_studio_stage_theme_v1',
   dossier: 'vesper_studio_dossier',

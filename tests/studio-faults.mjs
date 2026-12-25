@@ -1,5 +1,5 @@
 // The motion check (docs/planning/studio-next.md, MC1): "Check for faults" in the Motion tab, and check_motion for agents.
-//   node tests/studio-faults.mjs <buildDir> [many|hiyuki|others|agents]
+//   node tests/studio-faults.mjs <buildDir> [many|hiyuki|since|others|agents]
 // Port 14374, a temporary AAA_HOME, headless Chrome with --mute-audio. The picture shows nothing of a check, so what the
 // page does is read from __studio.
 //   many     no browser: a character whose wrists are folded in every clip does not hold the page while its copies are told
@@ -12,19 +12,25 @@
 //            camera angle ends that. "Ask an agent" has the rows, each on one line. The list and the foot measures share
 //            the tab: the one asked for last is in view, Clear takes both and Undo brings them back. Started in another
 //            workspace, a message says what was found and opens the tab
+//   since    MC2. The list of the last check is there after a reload; the next check says what is gone, new, worse and better,
+//            and that a place which now stands in a chain only is not new. A place marked as meant is left out of the count, the
+//            list, the question to an agent and an agent's answer, until it gets worse; one step of Undo; saved with the project
 //   others   a VRM is read by its own map of bones, on boxes from packages/avatar/sample-vrm.mjs: no fault in its walk, and
-//            one that is put there is found; a model without arms and one without clips say why the button is off
+//            one that is put there is found; files with the bone names of Mixamo, VRoid and the VRM standard are read; one with
+//            other names, a model without arms and one without clips say why the button is off
 //   agents   __studio.agent and the tool check_motion, without the MCP library (which is not on every computer): all clips,
 //            named ones, a wrong name, a private model, one the project does not list; a picture close to an arm
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { clipGlb } from './lib/clip-glb.mjs'
+import { riggedGlb } from './lib/rigged-glb.mjs'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 
-const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [many|hiyuki|others|agents]', true)
+const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [many|hiyuki|since|others|agents]', true)
 const part = process.argv[3], does = (name) => !part || part === name
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const say = (...a) => console.log('[studio-faults]', ...a)
@@ -72,6 +78,16 @@ const upload = async (label, bytes) => {
   return (await localEditor({ action: 'save', base: revision, state, upload: { label, base64: Buffer.from(bytes).toString('base64') } })).state.models.at(-1).id
 }
 const vrm = await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), box = await upload('Box.glb', clipGlb())
+const MIXAMO = { hips: 'Hips', spine: 'Spine', chest: 'Spine1', neck: 'Neck', head: 'Head', UpperArm: 'Arm', LowerArm: 'ForeArm', Hand: 'Hand' }
+const sided = (name) => { const [, side, part] = /^(left|right)(.+)$/.exec(name) ?? []; return { side, part: part ?? name } }
+const NAMED = {
+  Mixamo: (name) => { const { side, part } = sided(name); return 'mixamorig:' + (side ? side[0].toUpperCase() + side.slice(1) : '') + (MIXAMO[part] ?? part) },
+  VRoid: (name) => { const { side, part } = sided(name); return `J_Bip_${side ? side[0].toUpperCase() : 'C'}_${part[0].toUpperCase()}${part.slice(1)}` },
+  VRM: (name) => name,
+  Other: (name) => 'bone_' + [...name].reverse().join(''),
+}
+const rigged = {}
+if (does('others')) for (const [way, named] of Object.entries(NAMED)) rigged[way] = await upload(way + '.glb', riggedGlb(named))
 
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14374, strictPort: true }, logLevel: 'error' })
@@ -133,7 +149,7 @@ try {
     say(`47 places in 23 of ${found.clips} clips; ${frames} frames drawn meanwhile, the stage as it was`)
 
     // ---- a row, by the keyboard and by the mouse
-    await p.locator(`${ROWS}:nth-child(1) button`).focus()
+    await p.locator(`${ROWS}:nth-child(1) [data-cmd="motion.fault"]`).focus()
     await p.keyboard.press('Enter')
     const at = () => p.evaluate(() => {
       const S = window.__studio, { eye, target } = S.view(), arm = S.rig.bones().filter((b) => /^(lower_arm|hand)/.test(b.name)).map((b) => [b.name, b.getWorldPosition(b.position.clone()).toArray()])
@@ -148,7 +164,7 @@ try {
     assert.deepEqual([v.run, v.row], [false, 1], 'held, and its row marked')
     assert.ok(v.to.lower_armL < 0.2 && v.to.handL < 0.2, `the camera looks at the left arm: ${JSON.stringify(v.to)}`)
     const right = found.places.findIndex((f) => f.side === 1)
-    await p.click(`${ROWS}:nth-child(${right + 1}) button`)
+    await p.click(`${ROWS}:nth-child(${right + 1}) [data-cmd="motion.fault"]`)
     await arrived(found.places[right].clip, found.places[right].worst)
     v = await at()
     assert.ok(v.to.lower_armR < 0.2 && v.to.handR < 0.2, `the camera looks at the right arm: ${JSON.stringify(v.to)}`)
@@ -195,7 +211,7 @@ try {
       await p.waitForFunction(() => window.__studio.tasks.list()[0]?.done > 0)
       await p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
       await p.waitForFunction(() => !window.__studio.tasks.list().length, null, { timeout: 60000 })
-      return p.evaluate(() => { const s = window.__studio.snapshot(); return [s.item, s.clip, s.run ? 'runs' : Math.round(s.t * s.fps), window.__studio.motion.faults.found.places.length] })
+      return p.evaluate(() => { const s = window.__studio.snapshot(); return [s.item, s.clip, s.run ? 'runs' : Math.round(s.t * s.fps), window.__studio.motion.faults.found?.places.length ?? null] })
     }
     assert.deepEqual(await during('motion.fault', 0), ['hiyuki', 'HYK_S1', 29, rows], 'a place gone to during a check')
     // The same with the clip that was playing: it does not go on.
@@ -203,7 +219,7 @@ try {
     assert.deepEqual(await during('motion.fault', 0), ['hiyuki', 'HYK_S1', 29, rows], 'a place of the clip that played')
     await p.evaluate(() => window.__studio.commands.run('clip.play', 'idle'))
     assert.deepEqual(await during('time.goto', 60), ['hiyuki', 'idle', 60, rows], 'a frame gone to during a check')
-    assert.deepEqual((await during('item.choose', 'tacet')).filter((_, i) => i !== 1 && i !== 2), ['tacet', rows], 'another item ends the check')
+    assert.deepEqual((await during('item.choose', 'tacet')).filter((_, i) => i !== 1 && i !== 2), ['tacet', null], 'another item ends the check, and has no list')
     await p.evaluate(() => window.__studio.choose('hiyuki'))
     await p.evaluate(() => (window.__studio.timeline.setLoop(false), window.__studio.commands.run('clip.play', 'HYK_A2')))
     await p.waitForFunction(() => window.__studio.now().name === '', null, { timeout: 10000 })
@@ -255,12 +271,102 @@ try {
     await p.close()
   }
 
+  if (does('since')) {
+    const query = 'ws=animation&item=hiyuki&dock=motion&clip=cheer&t=2', KEY = 'studio-demo:vesper_studio_motion_checks_v1'
+    let p = await open(query)
+    await p.waitForFunction(() => window.__studio.timeline.list().length > 100, null, { timeout: 30000 })
+    const words = (hook) => p.locator(`#studio [data-hook="${hook}"]`).textContent()
+    const found = () => p.evaluate(() => window.__studio.motion.faults.found), run = (id, args) => p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
+    const again = async () => {
+      const at = (await found())?.at
+      await p.click(PRESS)
+      await p.waitForFunction((at) => !window.__studio.tasks.list().length && window.__studio.motion.faults.found && window.__studio.motion.faults.found.at !== at, at, { timeout: 60000 })
+      return found()
+    }
+    let got = await again()
+    assert.deepEqual([got.places.length, got.before, await words('faults-since')], [47, undefined, ''], 'the first check has none before it')
+    got = await again()
+    assert.deepEqual([got.before.places, got.before.gone, got.places.filter((f) => f.since).length], [47, 0, 0])
+    assert.match(await words('faults-since'), /^Vẫn những chỗ như lần trước/)
+
+    // The check before, as it was with other clips: two places were not there, one more was, two were otherwise bad; and one
+    // stood in the clip a chain is made of, which is repaired since.
+    const [first, second, , fourth, fifth, sixth] = got.places
+    const chain = { ...sixth, clip: 'repaired', also: [sixth.clip] }
+    await p.evaluate(([key, gone, chain]) => {
+      const all = JSON.parse(localStorage.getItem(key)), it = all.hiyuki
+      it.places = it.places.slice(2).map((f, i) => (i === 1 ? { ...f, much: f.much - 8 } : i === 2 ? { ...f, much: f.much + 8 } : i === 3 ? chain : f))
+      it.places.push({ ...gone, clip: 'idle' })
+      it.at -= 86400e3
+      localStorage.setItem(key, JSON.stringify(all))
+    }, [KEY, first, chain])
+    await p.reload()
+    await p.waitForFunction(() => window.__studio?.ready && window.__studio.timeline.list().length > 100, null, { timeout: 60000 })
+    await p.locator(ROWS).first().waitFor()
+    assert.equal(await p.locator(ROWS).count(), 46, 'the list of the last check is there again')
+    got = await again()
+    const since = (f) => got.places.find((x) => x.clip === f.clip && x.from === f.from && x.side === f.side && x.what === f.what).since
+    assert.deepEqual([since(first), since(second), since(fourth), since(fifth), since(sixth)], ['new', 'new', 'worse', 'better', undefined], JSON.stringify([fourth, fifth]))
+    assert.deepEqual([got.before.places, got.before.gone], [46, 1])
+    assert.match(await words('faults-since'), /46 chỗ; 1 chỗ đã hết; 2 chỗ mới\.$/)
+    assert.equal(await p.locator(`${ROWS}:nth-child(1) [data-hook="badge"]`).textContent(), 'Mới')
+    say('the last list after a reload; what is gone, new, worse and better')
+
+    // ---- meant, by the keyboard
+    const mark = (n) => p.locator(`${ROWS}:nth-child(${n}) [data-cmd="motion.meant"]`)
+    await mark(1).focus()
+    await p.keyboard.press('Space')
+    await p.waitForFunction((at) => document.querySelectorAll(at).length === 46, ROWS)
+    await p.waitForFunction((at) => document.activeElement.closest(at)?.rowIndex === 1, ROWS)
+    assert.match(await words('faults-sum'), /^46 /)
+    await run('history.undo')
+    await p.waitForFunction((at) => document.querySelectorAll(at).length === 47, ROWS)
+    await mark(1).click()
+    assert.equal(await p.evaluate(() => window.__studio.snapshot().clip), 'cheer', 'the press of the mark is not the press of its row')
+    const shown = p.locator('#studio [data-cmd="motion.showMeant"]')
+    assert.match(await shown.textContent(), /^1 chỗ cố ý$/)
+    await shown.click()
+    assert.deepEqual([await p.locator(ROWS).count(), await mark(1).getAttribute('aria-checked'), await mark(2).getAttribute('aria-checked')], [47, 'true', 'false'])
+    await p.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
+    assert.deepEqual(await p.evaluate(() => window.axe.run('#studio [data-hook="faults"]', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }).then((r) => r.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 160)}`))), [])
+    await shown.click()
+    await p.click('#studio [data-hook="faults"] [data-cmd="agent.ask"]')
+    assert.equal((await p.inputValue('[data-dialog="ask"] [data-field="ask-text"]')).match(/^- /gm).length, 46, 'an agent is not asked about it')
+    await p.keyboard.press('Escape')
+    got = await again()
+    assert.deepEqual([await p.locator(ROWS).count(), got.before.places, got.before.gone], [46, 46, 0], 'left out by the next check')
+    assert.match(await words('faults-since'), /^Vẫn những chỗ/)
+    // Saved with the project: there for another browser, and for the hidden one an agent looks through.
+    await p.click('#studio [data-ui="rail"] [data-cmd="project.edit"]')
+    await p.click('[data-dialog="project"] [data-save]')
+    await p.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-status]')?.textContent === 'Đã lưu')
+    await p.close()
+    p = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage()
+    await p.goto(demoURL(base + '?' + query))
+    await p.waitForFunction(() => window.__studio?.ready && window.__studio.timeline.list().length > 100, null, { timeout: 60000 })
+    const { answer } = await p.evaluate(([clip]) => window.__studio.agent({ does: 'faults', args: { item: 'hiyuki', clips: [clip] } }), [first.clip])
+    assert.equal(answer.meant, 1)
+    assert.ok(!answer.places.some((f) => f.what === first.what && f.from === first.from))
+    // Worse than what was meant, it is told again.
+    await p.evaluate((key) => {
+      const all = JSON.parse(localStorage.getItem(key))
+      for (const m of Object.values(all)) m.much -= 30
+      localStorage.setItem(key, JSON.stringify(all))
+    }, 'studio-demo:vesper_studio_motion_meant_v1')
+    assert.equal((await p.evaluate(([clip]) => window.__studio.agent({ does: 'faults', args: { item: 'hiyuki', clips: [clip] } }), [first.clip])).answer.meant, undefined)
+    await p.context().close()
+    // The parts after this one read the project as it was.
+    const { state, revision } = await localEditor(), { 'motion.meant': _, ...extensions } = state.extensions
+    await localEditor({ action: 'save', base: revision, state: { ...state, extensions } })
+    say('a place that is meant: left out, one Undo, kept with the project, told again when it is worse')
+  }
+
   if (does('others')) {
     const p = await open(`ws=animation&item=model:${vrm}&dock=motion`)
     await p.waitForFunction(() => window.__studio.timeline.list().some((c) => c.name === 'walk'), null, { timeout: 30000 })
     await p.click(PRESS)
     await checked(p)
-    assert.deepEqual(await p.evaluate(() => window.__studio.motion.faults.found), { item: 'model:' + vrm, clips: 1, places: [] }, 'a walk has no fault')
+    assert.deepEqual(await p.evaluate(() => { const { at, ...found } = window.__studio.motion.faults.found; return found }), { item: 'model:' + vrm, clips: 1, places: [] }, 'a walk has no fault')
     assert.equal(await p.locator(ROWS).count(), 1, 'the line of an empty table')
     // The same walk with the left hand turned back by 160 degrees, on top of the little the walk bends it.
     const bent = await p.evaluate(async () => {
@@ -276,8 +382,19 @@ try {
     })
     assert.deepEqual(bent.map((f) => [f.clip, f.what, f.side]), [['walk', 'wrist', 0]], 'the folded hand of a VRM is found')
     assert.ok(bent[0].much > 145, `${bent[0].much} degrees`)
+    // ---- the names other programs give the bones
+    for (const way of ['Mixamo', 'VRoid', 'VRM']) {
+      const item = 'model:' + rigged[way]
+      await p.evaluate((id) => window.__studio.choose(id), item)
+      await p.waitForFunction((id) => window.__studio.state().item === id && window.__studio.timeline.list().some((c) => c.name === 'wave'), item, { timeout: 30000 })
+      await show(p, 'dock:motion')
+      await p.click(PRESS)
+      await checked(p)
+      const { places, clips } = await p.evaluate(() => window.__studio.motion.faults.found)
+      assert.deepEqual([clips, places.map((f) => [f.clip, f.what, f.side, Math.round(f.much)])], [1, [['wave', 'wrist', 0, 170]]], way)
+    }
     // ---- none to read
-    for (const [item, words] of [['model:' + box, 'không có xương tay'], ['w:xuyen-vu', 'không có clip'], ['tacet', 'không có xương tay']]) {
+    for (const [item, words] of [['model:' + rigged.Other, 'VRM, VRoid hoặc Mixamo'], ['model:' + box, 'không có xương tay'], ['w:xuyen-vu', 'không có clip'], ['tacet', 'không có xương tay']]) {
       await p.evaluate((id) => window.__studio.choose(id), item)
       await p.waitForFunction((id) => window.__studio.state().item === id, item)
       await show(p, 'dock:motion')
@@ -285,7 +402,7 @@ try {
       await says.catch(async (e) => assert.fail(`${item}: "${await p.locator(PRESS).getAttribute('title')}" ${e.message}`))
       assert.equal(await p.locator('#studio [data-hook="faults"]').isVisible(), false, `${item} shows another item's faults`)
     }
-    say('a VRM by its own names; no arms and no clips say why')
+    say('a VRM by its own names; Mixamo, VRoid and VRM names in a GLB; other names, no arms and no clips say why')
     await p.close()
   }
 
@@ -327,6 +444,7 @@ try {
     assert.match(faultsTold({ checked: 2, places: [row] }).said, /^1 place in 1 of 2 clips\./)
     const many = faultsTold({ checked: 2, places: Array(130).fill(row) })
     assert.deepEqual([many.places.length, many.more], [100, 30])
+    assert.match(faultsTold({ checked: 2, places: [row], meant: 2 }).said, /2 more places are as the user meant them: leave them so\. Only the arms/)
     say('agents get the same places, and a picture of an arm')
   }
   assert.deepEqual(errors, [], 'page errors')

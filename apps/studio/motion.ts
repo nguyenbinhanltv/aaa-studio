@@ -353,11 +353,12 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   // Studio v2 L6: at once, with "Hoàn tác" in the message for 8 s (apps/studio/ui/history.ts). Both lists of the tab go.
   const clearButton = add("motion.clear", "trash", "ghost", t("Clear"), t("Clear the Motion results"), () => {
     if (!results.length && !lastSamples.length && !faults.found) return;
-    const was = [results.slice(), lastSamples, faults.found] as const;
+    const was = [results.slice(), lastSamples, faults.found] as const,
+      item = host.item();
     const put = (r: readonly Motion[], s: Sample[], f: typeof faults.found) => {
       results.splice(0, results.length, ...r);
       lastSamples = s;
-      faults.put(f);
+      faults.put(item, f);
       trail();
       draw();
     };

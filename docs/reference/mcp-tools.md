@@ -676,7 +676,7 @@ Looks through a character's clips, frame by frame, for hands folded back at the 
 
 For example `{"item":"knight","clips":["slash_01"]}`.
 
-Answers: `checked`, `places`, `more`, `said`.
+Answers: `checked`, `places`, `more`, `meant`, `said`.
 
 - `checked`: How many clips were looked through.
 - `places`: The worst first.
@@ -687,6 +687,7 @@ Answers: `checked`, `places`, `more`, `said`.
 - `places.cm`: How deep under the skin.
 - `places.also`: Clips with the same frames, a chain or a piece cut from this one: repairing this clip where it is made repairs them.
 - `more`: So many more places, less bad: name the clips to see them.
+- `meant`: So many places are not in the list: the user marked them as meant.
 - `said`: The result in words, and what to do next.
 
 ### window_cost

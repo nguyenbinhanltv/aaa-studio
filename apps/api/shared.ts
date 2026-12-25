@@ -35,8 +35,8 @@ async function shownFiles(t: Tx, project: string, everyModel: boolean) {
 }
 type Shown = Awaited<ReturnType<typeof shownFiles>>
 type Document = { state: { note: string; view: string; models: { id: string }[]; extensions: Parts }; modelHashes: Record<string, string>; modelRights: Record<string, unknown>; backups: number[]; backupTimes: number[] }
-const PLACED = ['vfx.placed', 'sfx.placed']
-/** The effects and the sounds placed on what is shown: one on a model that is left out would name it and its clip. */
+const PLACED = ['vfx.placed', 'sfx.placed', 'motion.meant']
+/** The effects, the sounds and the marks on what is shown: one on a model that is left out would name it and its clip. */
 function placedOn(parts: Parts, items: Set<string>): Parts {
   const out = { ...parts }
   for (const id of PLACED) {
