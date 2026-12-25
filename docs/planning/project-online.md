@@ -260,6 +260,22 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - **The upload ends it:** the file is checked, kept, and added as an agent's change in the transaction that closes the delivery. So the same command, run again after a line broke, adds nothing twice. A file that is no model is refused and the right one can follow, for the yes was to the model by its name.
 - The ticket stands in the command, so it opens this one door only: neither a list nor a file of a project is taken for it, and a project's ticket brings no single model.
 
+## How AX17 is built
+
+Not built yet. "Bring the online one back to this computer."
+
+**The side that has the project sends, the side that gets it receives,** so the two tools have the same names on the other side: `send_project` of `aaa-studio-online` opens the way and gives the ticket, `receive_project` of `aaa-studio` takes it. In both directions the site comes first, because only the computer can call the site. The computer then has 29 tools.
+
+- **Who may ask:** a program that sees the project, with any plan. It is the person's own work, and the export of an account is open to all as well.
+- **A ticket alone brings nothing.** The files go to the one computer whose word the person's browser carried (as in AX14), and that computer shows the word with every call. So a ticket that leaks is of no use, and the link is always one of the computer, not only the first time.
+- **The first yes is on the site,** to what leaves it: the project, its size, the models marked **Only here** by name, and that they go to the computer on which the person opened the link. A ticket of somebody else's account ends there: its page does not exist for the person who is signed in.
+- **As a new project** it is made after that yes, without another question.
+- **Into a project that is here** the computer compares, as the site does, and shows the same page with the changes and the questions at its own address. The site leads the browser back with a word that only this browser has, and the computer asks the site for its SHA-256. So here too no program can give the answer. The project has to be open to agents, and one Undo takes it back, except characters and notes.
+- **Which project:** the one it was sent from or brought to before, by the project's log. Else a new one. Studio Demo goes into Studio Demo.
+- **What both know of the last time serves both directions.** Each side keeps the document of the last delivery, whichever way it went, under `delivered/`, and writes the same entry. So after a way back the next `send_project` compares with what came back.
+- **What was agreed to is what comes.** Models and files of characters stand under their SHA-256 and do not change. The document is made from its revision, and the small rest (`project.json` of characters, pictures, notes) is put aside with the yes until the delivery is over.
+- **Database:** migration `013`, the direction of a delivery.
+
 ## Left out
 
 - **Keeping both in step by itself.** It would send without a yes, and a mistake here would be a mistake there a moment later.
