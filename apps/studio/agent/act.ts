@@ -1,7 +1,8 @@
 // What an agent can do in a window of the Studio (docs/planning/agent-access.md, AX6): see where it is, open a place in it,
 // run a command of the table (marks.ts), take a picture of the stage, measure what a frame costs. line.ts calls it for a
 // window the user opened to agents; a hidden browser of the agent's own calls it as __studio.agent(), for a picture when no
-// window is open and to look for faults in a character's clips (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
+// window is open, to look for faults in a character's clips and to make a film of one (tools/studio/look.mjs). Every answer
+// and every refusal is read by a model, so they are in English.
 import type { Clip } from "../../../packages/project-api/scene";
 import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
@@ -12,7 +13,12 @@ import { agentWork } from "../project/session";
 import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
 import { choicesOf } from "../ui/palette";
-import { tasks } from "../ui/tasks";
+import { every, signal } from "../ui/store";
+import { startTask, tasks, type Task } from "../ui/tasks";
+import { RATE, canFilm } from "../video/codec";
+import type { Film, record } from "../video/record";
+import { framesOf as filmFrames, lastFrame, shownIn } from "../video/takes";
+import { videoAt } from "../videoat";
 import { roomChoices } from "../vfx/labhost";
 import { WORKSPACES, workspaceOf } from "../workspaces";
 import { frames } from "./frames";
@@ -44,6 +50,9 @@ export interface AgentHost {
   dark(): boolean;
   /** A copy of the next frame drawn: the stage, without the panels and buttons over it. */
   frame(): Promise<HTMLCanvasElement>;
+  /** A film of the clip on the stage (apps/studio/video/record.ts): why none can be taken now, whether it can have sound, and
+   *  the film, null when it was stopped. */
+  film: { why(): string | undefined; heard(): Promise<boolean>; take(film: Film, task: Task): ReturnType<typeof record> };
   /** Show the stage where the workspace has a page of its own over it. */
   stage(): void;
   cost(): { calls: number; triangles: number; programs: number; geometries: number; textures: number; gpuBytes: number; fps: number; p95: number; max: number };
@@ -55,13 +64,15 @@ export interface AgentHost {
   engaged(): string | undefined;
 }
 export interface Call {
-  does: "state" | "open" | "run" | "picture" | "cost" | "faults";
+  does: "state" | "open" | "run" | "picture" | "cost" | "faults" | "film";
   args: Record<string, unknown>;
 }
 export interface Acted {
   answer: unknown;
   /** A JPEG, base64. */
   picture?: string;
+  /** An MP4: its address in this page, for as long as the page stands (tools/studio/look.mjs saves it). */
+  film?: string;
 }
 
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -380,6 +391,109 @@ async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   };
 }
 
+// ---- A film -------------------------------------------------------------------------------------------------------------
+const PLAIN = ["black", "green"];
+/** So long the stage goes through the film before its pace is believed (ms). */
+const PACE = 1500;
+/** What each of some moments of a film shows, in one picture taken from the file itself. */
+async function sheetOf(src: string, film: Film) {
+  const n = filmFrames(film),
+    shown = shownIn(film),
+    many = Math.min(MOMENTS, n),
+    at = await videoAt(src),
+    cells: Parameters<typeof sheet>[0][number][] = [],
+    told: { second: number; frame: number }[] = [];
+  try {
+    for (let i = 0; i < many; i++) {
+      const k = Math.round((i * (n - 1)) / Math.max(1, many - 1)),
+        { clip, t } = shown(k),
+        frame = Math.round(t * (clip.fps ?? 30));
+      await at.to((k + 0.5) / RATE);
+      const picture = Object.assign(document.createElement("canvas"), { width: at.video.videoWidth, height: at.video.videoHeight });
+      picture.getContext("2d")!.drawImage(at.video, 0, 0);
+      cells.push({ picture, words: `${(k / RATE).toFixed(2)} s · frame ${frame}` });
+      told.push({ second: +(k / RATE).toFixed(3), frame });
+    }
+  } finally {
+    at.end();
+  }
+  return { picture: jpeg(sheet(cells)), moments: told };
+}
+async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<Acted> {
+  const { SIZES, stepsOf } = await import("../video/record");
+  const size = (text(a.size) ?? "1280x720") as Film["size"],
+    quality = (text(a.quality) ?? "full") as Film["quality"],
+    behind = text(a.ground) ?? "",
+    plain = PLAIN.includes(behind),
+    turn = a.turn as number | undefined;
+  if (!Object.hasOwn(SIZES, size)) throw new No(`"size" is one of ${Object.keys(SIZES).join(", ")}.`);
+  if (quality !== "full" && quality !== "phone") throw new No('"quality" is "full" or "phone".');
+  if (turn !== undefined && !(Number.isInteger(turn) && turn >= 3 && turn <= 20)) throw new No('"turn" is the seconds of one round, 3 to 20.');
+  if (a.move !== undefined) throw new No("A film is of a clip, not of a move. describe_item names the clips.");
+  const { item, clip: said, camera } = a;
+  await open(o, { item, clip: said, camera, workspace: "animation", ...(a.ground !== undefined && !plain && { ground: a.ground }), ...(said !== undefined && { frame: a.from }) }, stop);
+  if (!o.clips().length) throw new No(`${o.item().id} has no clips, and a film is of a clip.`);
+  if (!o.snapshot().clip) throw new No('Name the "clip" the film is of.');
+  if (!(await canFilm())) throw new No("The browser here cannot make an H.264 film. Chrome and Edge can.");
+  const no = o.film.why();
+  if (no) throw new No(`No film of ${o.item().id} can be taken now. The Studio says: "${no}"`);
+  const clip = o.clips().find((c) => c.name === o.snapshot().clip)!,
+    last = lastFrame(clip),
+    from = count(a.from) ?? 0,
+    to = count(a.to) ?? last;
+  if (!(Number.isInteger(from) && Number.isInteger(to) && from < to && to <= last)) throw new No(`"from" and "to" are frames of ${clip.name}, 0 to ${last}, "to" after "from".`);
+  if (a.sound === true && !(await o.film.heard())) throw new No("This project has no sounds, or this browser cannot make the sound of a film: leave \"sound\" out.");
+  await still(o);
+
+  const wanted: Film = { takes: [{ clip, from, to }], turn, size, quality, ground: plain ? (behind as Film["ground"]) : "stage", sound: a.sound === true },
+    n = filmFrames(wanted),
+    steps = stepsOf(wanted),
+    task = startTask(t("Record video"), steps);
+  stop?.addEventListener("abort", task.cancel);
+  // Whoever waits for the answer waits so many seconds from when this page was opened. A film that would take longer is told
+  // of as soon as its pace shows, with the way to have it all the same.
+  const within = count(a.within) ?? Infinity,
+    waits = signal(within < Infinity);
+  let long = 0,
+    paced = 0,
+    begun = 0;
+  every(waits, () => {
+    const done = task.done.peek() - (steps - n);
+    if (done <= 0) return;
+    const now = performance.now();
+    if (!paced) return void ([paced, begun] = [now, done]);
+    if (now - paced < PACE) return;
+    const whole = now + ((n - done) * (now - paced)) / Math.max(1, done - begun);
+    if (whole > within * 1000) (long = whole / 1000), waits.set(false), task.cancel();
+  }, 250);
+  let made: Awaited<ReturnType<AgentHost["film"]["take"]>>;
+  try {
+    // Its sound takes as long as it plays: no need to begin.
+    const heard = performance.now() / 1000 + (steps - n) / RATE;
+    if (heard > within) long = heard + n / RATE;
+    made = long ? null : await o.film.take(wanted, task);
+  } finally {
+    waits.set(false);
+    task.end();
+  }
+  if (!made) {
+    if (!long) throw new No("The film was stopped before its end.");
+    const { within: _, ...rest } = a,
+      at = `?${new URLSearchParams({ project: o.project, item: o.item().id })}`;
+    throw new No(
+      `This film of ${n} frames takes about ${Math.ceil(long / 10) * 10} s here, and the program you run in does not wait that long for a tool. Ask for fewer frames with "from" and "to", a smaller "size", or no "sound". Or take all of it in a shell, in the background, from the repository: node tools/studio/look.mjs '${at}' --limit 900 --out film.mp4 --run 'return studio.agent(${JSON.stringify({ does: "film", args: { ...rest, item: o.item().id, clip: clip.name } })})'`,
+    );
+  }
+  const src = URL.createObjectURL(made.file),
+    { picture, moments } = await sheetOf(src, wanted),
+    { width, height } = SIZES[size];
+  return {
+    film: src,
+    picture,
+    answer: { ...(await state(o)), film: { from, to, seconds: +(n / RATE).toFixed(2), frames: n, width, height, megabytes: +(made.file.size / 1e6).toFixed(1), ...(turn && { turn }), ground: plain ? behind : undefined, ...(wanted.sound && { sounds: made.sounds }) }, moments },
+  };
+}
+
 /** `stop` ends an answer nobody waits for any more. */
 export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Promise<Acted> {
   if (does !== "state") {
@@ -408,6 +522,8 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
       return { answer: await cost(o, text(args.placed), stop) };
     case "faults":
       return { answer: await faults(o, args, stop) };
+    case "film":
+      return film(o, args, stop);
     default:
       throw new No(`There is nothing an agent does here called "${String(does)}".`);
   }

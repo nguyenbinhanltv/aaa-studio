@@ -10,13 +10,15 @@ import { ask } from './reach.ts'
 import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
 const test = z.boolean().default(false).describe('true: only say what it would do.')
+/** What each of them answers. The form of a change is told once, with the first tool that has it (build.ts). */
 const Made = {
   project: z.string(),
   saved: z.boolean().describe('false for a try, and when everything was so already.'),
   revision: z.number().int().describe('Of the project now. undo_changes takes it when "saved" is true.'),
-  changes: z.array(Change),
+  changes: z.array(Change).meta({ sameAs: 'See set_sound_levels.' }),
 }
 const made = z.strictObject(Made)
+const noted = z.strictObject({ project: z.string(), note: Told.meta({ sameAs: 'As list_notes has them.' }) })
 type Wanted = z.input<typeof changesInput>['changes']
 async function change(a: { project?: string; try: boolean }, changes: Wanted, by: string): Promise<z.input<typeof made>> {
   const id = await chosen(a.project)
@@ -48,7 +50,7 @@ export const CHANGING: Tool[] = [
     example: { levels: [{ sound: 'sfx_parry_clang', level: 0.8 }] },
     // As several programs send them: { "<sound>": level }.
     means: (a) => (typeof a.levels === 'object' && a.levels !== null && !Array.isArray(a.levels) ? { ...a, levels: Object.entries(a.levels).map(([sound, level]) => ({ sound, level })) } : a),
-    output: made,
+    output: z.strictObject({ ...Made, changes: z.array(Change) }),
     changes: 'sets',
     run: (a, by) => change(a, a.levels.map((l) => ({ change: 'level', ...l })), by),
   }),
@@ -156,7 +158,7 @@ export const CHANGING: Tool[] = [
     description: 'Undoes what one call of these tools changed, by its revision (project_history has them). Only what is still as that call left it is put back: what the user changed since stays, and is told as "left". A save of the user\'s cannot be undone this way.' + ONLY,
     input: z.object({ revision: z.number().int().positive().describe('The one the change answered with.'), try: test, project }),
     example: { revision: 9 },
-    output: z.strictObject({ ...Made, left: z.array(Change).optional().describe('Not put back, because it was changed again since.') }),
+    output: z.strictObject({ ...Made, left: z.array(Change).meta({ sameAs: 'As "changes"; not put back.' }).optional().describe('Not put back, because it was changed again since.') }),
     changes: 'sets',
     async run(a, by) {
       const id = await chosen(a.project)
@@ -176,7 +178,7 @@ export const CHANGING: Tool[] = [
       project,
     }),
     example: { item: 'knight', clip: 'slash_01', frame: 20, text: 'The fireball begins here.' },
-    output: z.strictObject({ project: z.string(), note: Told }),
+    output: noted,
     changes: 'adds',
     async run({ project: at, ...body }, by) {
       const id = await chosen(at)
@@ -190,7 +192,7 @@ export const CHANGING: Tool[] = [
     description: `Answers one of the user's notes: a text, a state, or both. "working" says that you are at it, "fixed" (${STATUS.fixed.toLowerCase()}) that it is done and the user should look. Only the user closes a note.` + ONLY,
     input: z.object({ note: z.string().max(40).describe('An id of list_notes.'), text: z.string().trim().min(1).max(16000).optional().describe('What was changed, or what you need to know.'), status: z.enum(['working', 'fixed']).optional().describe('Left out: the state stays.'), project }),
     example: { note: 'n20261224-093000-k3f', text: 'The guard is wider now.', status: 'fixed' },
-    output: z.strictObject({ project: z.string(), note: Told }),
+    output: noted,
     changes: 'adds',
     async run({ project: at, note, ...body }, by) {
       const id = await chosen(at)

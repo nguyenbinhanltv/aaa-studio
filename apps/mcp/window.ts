@@ -1,9 +1,9 @@
 // The tools that work in a window of the Studio the user opened to agents (docs/planning/agent-access.md, AX6). They ask the
 // Studio's own server on this computer (tools/vite-studio-window.ts), which knows only the windows whose switch is on. A
 // picture and a frame's cost they can have without such a window: a hidden, silent browser of their own gives them then
-// (tools/studio/look.mjs), and the motion check always works there. A hosted Studio has none of this.
+// (tools/studio/look.mjs); the motion check and a film always work there. A hosted Studio has none of this.
 import { spawn } from 'node:child_process'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -77,16 +77,18 @@ async function anyStudio(id: string) {
   const known = await fetch(`${user}__studio/projects/${encodeURIComponent(id)}`, { headers: { 'X-Studio': '1' }, signal: AbortSignal.timeout(5000) }).then((r) => r.json(), () => undefined)
   return known?.status ? { studio: user, own: false } : { studio: (await own()) + '/', own: true }
 }
-/** The same call in a browser nobody sees, with the project as it was saved last. */
-async function hidden(does: string, args: Record<string, unknown>, id: string): Promise<Said & { own: boolean }> {
+/** So long the hidden browser needs at most before it opens its page, and to save a film and to end after it (seconds). */
+const AROUND = 9
+/** The same call in a browser nobody sees, with the project as it was saved last. `film`: the file its film goes to. */
+async function hidden(does: string, args: Record<string, unknown>, id: string, film?: string): Promise<Said & { own: boolean }> {
   const begun = performance.now()
   const { studio, own } = await anyStudio(id)
   // The whole of it within the minute Codex waits.
-  const limit = String(Math.max(15, Math.floor(52 - (performance.now() - begun) / 1000)))
+  const limit = Math.max(15, Math.floor(52 - (performance.now() - begun) / 1000))
   const at = '?' + new URLSearchParams({ project: id, ...(typeof args.item === 'string' && { item: args.item }) })
-  const run = `return !studio.agent ? { refused: ${JSON.stringify(OLDER)} } : studio.agent(${JSON.stringify({ does, args })}).catch((e) => ({ refused: e.message }))`
+  const run = `return !studio.agent ? { refused: ${JSON.stringify(OLDER)} } : studio.agent(${JSON.stringify({ does, args: film ? { ...args, within: limit - AROUND } : args })}).catch((e) => ({ refused: e.message }))`
   return new Promise((done, fail) => {
-    const look = spawn(process.execPath, [LOOK, at, '--at', studio, '--size', '1600x1000', '--limit', limit, '--run', run], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const look = spawn(process.execPath, [LOOK, at, '--at', studio, '--size', '1600x1000', '--limit', String(limit), '--run', run, ...(film ? ['--out', film] : [])], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     const out: Buffer[] = []
     let err = ''
     look.stdout.on('data', (d) => out.push(d))
@@ -103,13 +105,15 @@ async function hidden(does: string, args: Record<string, unknown>, id: string): 
   })
 }
 
-/** The picture as a file the user can open: most programs show an agent's picture to the agent alone. The folder is this
- *  user's own, one for each run of this program, and the system clears it away in time. */
+/** A file for the user to open: most programs show an agent's picture to the agent alone. The folder is this user's own, one
+ *  for each run of this program, and the system clears it away in time. */
 let folder: Promise<string> | undefined
-async function kept(picture: Buffer, r: Record<string, any>) {
+async function fileFor(name: unknown[], type: 'jpg' | 'mp4') {
   const at = await (folder ??= mkdtemp(join(tmpdir(), 'aaa-studio-pictures-')))
-  const name = [r.item.id, ...(r.clip ? [r.clip.name, r.clip.frame] : r.move ? [r.move.id, r.move.step ?? 0] : []), r.camera, new Date().toISOString().slice(11, 23)]
-  const file = join(at, name.filter((x) => x !== undefined).join('-').replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 150) + '.jpg')
+  return join(at, [...name, new Date().toISOString().slice(11, 23)].filter((x) => x !== undefined).join('-').replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 150) + '.' + type)
+}
+async function kept(picture: Buffer, r: Record<string, any>) {
+  const file = await fileFor([r.item.id, ...(r.clip ? [r.clip.name, r.clip.frame] : r.move ? [r.move.id, r.move.step ?? 0] : []), r.camera], 'jpg')
   return writeFile(file, picture).then(() => file, () => undefined)
 }
 
@@ -134,7 +138,7 @@ const place = {
   frame: z.number().int().nonnegative().optional().describe('Of the clip, at its own rate. Left out: 0.'),
   move: z.string().max(120).optional().describe('The id of a move, in place of a clip.'),
   step: z.number().int().nonnegative().optional().describe('Into the move, in steps of 1/60 s.'),
-  camera: z.enum(['full', 'portrait', 'back', 'left_arm', 'right_arm']).optional().describe('"full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it.'),
+  camera: z.enum(['full', 'portrait', 'back', 'left_arm', 'right_arm']).optional().describe('"full": all of it from the front; "portrait": the head; "back": from behind; an arm: close to it. Left out: as the window has it.'),
   ground: z.enum(['light', 'dark']).optional().describe('The stage and its light.'),
 }
 const workspace = z.enum(['character', 'animation', 'vfx', 'sfx', 'library', 'arena', 'charakuru']).optional().describe('The workspace to show; left out, one that fits the place.')
@@ -159,7 +163,7 @@ const Where = {
 }
 const Now = z.object(Where).meta({ sameAs: 'As window_state answers.' })
 const SAME = { sameAs: 'See window_state.' }
-const Shown = { ...Where, clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
+const Shown = { ...Where, item: Where.item.meta(SAME), reference: Where.reference.meta(SAME), clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
 const Frame = z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() })
 const Speed = z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable()
 /** The moments of a clip in one picture, and the frame of the reference video beside each. */
@@ -278,7 +282,7 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Take a picture of the stage',
     description:
-      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments of a clip in one picture, and "reference" the user\'s own video of the movement beside each: compare a clip you made or changed with it.',
+      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare a clip you made or changed with the user\'s own video of it: "reference".',
     input: z.object({ ...place, frames: z.array(z.number().int().nonnegative()).min(1).max(8).optional().describe('In place of "frame": up to 8 frames of the clip in one picture, each with its number over it.'), reference: z.boolean().optional().describe('true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see.'), hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
     output: z.object({ ...Where, moments: z.array(z.object({ frame: z.number().int(), video: z.number().int().nullable().optional() })).optional().describe('With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.'), shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
@@ -310,6 +314,67 @@ export const WINDOW: Tool[] = [
       return {
         data: { ...at(r), shown: secret ? `Not here: ${KEPT}` : `Below: ${shows(r.answer)}. Taken in ${own ? 'a hidden browser, with the project as it was last saved' : 'the user\'s window'}.${ours ? ' The user\'s Studio does not run: for the link they start it first (npm run dev).' : ''}`, file: picture && (await kept(picture, r.answer)) },
         picture,
+      }
+    },
+  }),
+  tool({
+    name: 'take_video',
+    pictures: true,
+    title: 'Make a film of a clip',
+    description:
+      'An MP4 of a clip of an item at its real speed, with its effects: a file on this computer, so give the user its path, or the file where your program can. You see 8 moments of it in one picture: look at them before you say what the film shows. It is made in a hidden browser with the project as it was last saved. 10 seconds take about 20; a film too long for the minute a program waits is refused with the command that makes it. For one frame, take_picture.',
+    input: z.object({
+      item: z.string().max(120).describe('Its id, as list_contents gives it.'),
+      clip: z.string().max(120).describe(CLIP),
+      from: z.number().int().nonnegative().optional().describe('The first frame, at the clip\'s own rate. Left out: 0.'),
+      to: z.number().int().positive().optional().describe('Left out: the clip\'s last.'),
+      camera: place.camera.describe('As take_picture takes it. Left out: all of it from the front.'),
+      turn: z.number().int().min(3).max(20).optional().describe('Once round the character in so many seconds: the film is that long, the clip repeats.'),
+      ground: z.enum(['light', 'dark', 'black', 'green']).optional().describe('The stage, or one plain colour to cut the character out.'),
+      size: z.enum(['1280x720', '1920x1080', '1080x1920']).optional().describe('Left out: 1280x720. 1080x1920 is upright.'),
+      quality: z.enum(['full', 'phone']).optional().describe('"phone": 28 MB at most.'),
+      sound: z.boolean().optional().describe('true: with the clip\'s sound, which takes as long as the clip first. Left out: silent.'),
+      project,
+    }),
+    example: { item: 'knight', clip: 'slash_01', size: '1920x1080' },
+    output: z.object({
+      project: z.string(),
+      item: Where.item,
+      clip: z.string(),
+      file: z.string().describe('The MP4 on this computer. The system clears the folder in time: copy it to where the user wants to keep it.'),
+      film: z.object({
+        from: z.number().int(),
+        to: z.number().int(),
+        seconds: z.number(),
+        frames: z.number().int().describe('Of the film, 60 a second.'),
+        width: z.number().int(),
+        height: z.number().int(),
+        megabytes: z.number(),
+        turn: z.number().int().optional(),
+        ground: z.string().optional(),
+        sounds: z.boolean().optional().describe('With "sound": whether anything sounds in it.'),
+      }),
+      moments: z.array(z.object({ second: z.number(), frame: z.number().int() })).describe('What the picture shows, row by row: the second of the film and the frame of the clip.'),
+      shown: z.string().describe('What the film shows, in words.'),
+      open: Where.open,
+    }),
+    async run({ project, ...args }) {
+      const id = await chosen(project)
+      const contents = await ask('contents', id)
+      if (!onStage(contents).includes(args.item)) throw new Refused(`There is no item "${args.item}" in ${id} that agents may see. list_contents gives the ids.`)
+      if (privately(contents)(args.item)) throw new Refused(`No film: the user keeps ${args.item} to themself, so no picture of it leaves this computer. They make one in the Studio: Animation, "Record video" on the camera's bar.`)
+      const clip = await clipIn(id, args.item, args.clip)
+      const file = await fileFor([args.item, clip, args.size], 'mp4')
+      const { answer } = await hidden('film', { ...args, clip }, id, file).catch((e) => {
+        throw /nothing an agent does here/.test(e.message) ? new Refused(OLDER) : e
+      })
+      const { film, moments, item, open } = answer
+      return {
+        data: {
+          project: id, item, clip, file, film, moments, open,
+          shown: `${item.name}, ${clip}, frames ${film.from} to ${film.to}, ${film.turn ? `once round in ${film.turn} s` : answer.view}: ${film.seconds} s, ${film.width}x${film.height}, ${film.megabytes} MB${film.sounds === undefined ? ', silent' : film.sounds ? ', with sound' : '; nothing sounds in this clip'}. Below: ${moments.length} moments of it.`,
+        } as any,
+        picture: await readFile(file.replace(/mp4$/, 'jpg')).catch(() => undefined),
       }
     },
   }),
@@ -361,7 +426,7 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_cost',
     title: 'What a frame costs',
-    description: 'Measures the stage: draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also the frames a second while it is seen; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.',
+    description: 'Draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also its frames a second; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the frame with that effect and without it, and says what the effect adds; the effect stays in the project.',
     input: z.object({ ...place, placed: z.string().max(80).optional().describe('The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows.'), window, project: which }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, placed: 'a1b2c3d4' },
     output: z.object({
@@ -369,7 +434,7 @@ export const WINDOW: Tool[] = [
       frame: Frame.describe('One frame; programs, geometries and textures are all the renderer holds, with "without" too.'),
       gpuMegabytes: z.number().describe('An estimate: compare before and after, not between computers.'),
       speed: Speed,
-      without: z.object({ frame: Frame.meta({ sameAs: 'As "frame".' }), speed: Speed }).optional().describe('The same frame without the effect "placed".'),
+      without: z.object({ frame: Frame, speed: Speed }).meta({ sameAs: '"frame" and "speed" once more.' }).optional().describe('The same frame without the effect "placed".'),
       adds: z.object({ calls: z.number(), triangles: z.number() }).optional().describe('What the effect adds to the frame.'),
       why: z.string().optional().describe('Why there is no speed.'),
       now: Now.describe('Where the window is.'),

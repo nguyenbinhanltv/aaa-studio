@@ -1,5 +1,5 @@
 // An agent in a window of the Studio (docs/planning/agent-access.md, AX6): the switch, the calls, the end of them.
-//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|tools|own]
+//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|tools|own]
 // Port 14292 (or STUDIO_AGENT_PORT, to run parts beside each other), a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
 //   marks    each command the Studio has, in every workspace and effect room, says in apps/studio/agent/marks.ts whether an
 //            agent may look with it, change with it or not use it, and no mark is left of a command that went
@@ -14,13 +14,16 @@
 //            the long job it began ends, the window is closed to agents; Esc between two calls on the bare stage does the same
 //   covered  a window the browser draws no frames for opens a place and gives its picture all the same, and says why it has
 //            no speed; without a call it rests
+//   film     a clip as an MP4 in a browser of the agent's own: as many frames as asked for, 60 a second, its moments as one
+//            picture; once round on plain green; with sound; too long for who waits is refused soon, with the command that
+//            makes it, which works; what is no film of a clip is refused, a model the user keeps to themself too
 //   tools    the task T2 of the plan through the MCP server: an effect placed at frame 20 of a clip, saved, seen in the
 //            user's window, and in a hidden browser when none is open
 //   own      no Studio runs (AX12): the picture comes from one the tools start themselves, its link names the user's, and
 //            nothing goes on once the program has ended; without a browser there is the link in place of the picture
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
@@ -28,10 +31,11 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import { markOf } from '../apps/studio/agent/marks.ts'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|tools|own]', true)
+const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|tools|own]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
@@ -418,6 +422,96 @@ try {
     assert.ok((await drawn()) > 5)
     await p.close()
     say('a covered window works for the agent, and rests without it')
+  }
+
+  if (wants('film')) {
+    const { WINDOW } = await import('../apps/mcp/window.ts'), { within } = await import('../apps/mcp/reach.ts')
+    const tool = WINDOW.find((t) => t.name === 'take_video'), listed = JSON.parse(readFileSync(join(repo, 'projects/studio-demo/catalog/contents.json'), 'utf8'))
+    assert.equal(tool.changes, undefined, 'it only looks')
+    const contents = { ...listed, models: [{ id: 'secret', name: 'Mine' }], characters: [] }
+    const take = async (args) => {
+      const r = await within({ ask: async () => contents, here: async () => ({ projects: [] }), studio: base, where: '', shown: async () => '', lookOnly: '', project: P }, () => tool.run(tool.input.parse(args), 'test'))
+      tool.output.parse(r.data)
+      return r
+    }
+    /** Of an MP4: the frames of its picture, its size, and whether it has sound. */
+    const read = (file) => {
+      const b = readFileSync(file), box = (name) => b.indexOf(name, 0, 'latin1'), avc1 = box('avc1\0'), first = box('stsz')
+      assert.equal(b.toString('latin1', 4, 8), 'ftyp', 'no MP4: ' + file)
+      return { frames: b.readUInt32BE(first + 12), size: [b.readUInt16BE(avc1 + 28), b.readUInt16BE(avc1 + 30)], sound: box('mp4a') > 0, bytes: b.length }
+    }
+    const clip = (name) => listed.items.find((i) => i.id === 'hiyuki').clips.find((c) => c.name === name)
+    const files = []
+    try {
+      // A part of a clip as people call it, with what there is to say about it.
+      const { data, picture } = await take({ item: 'hiyuki', clip: 'heavy downward cut', from: 30, to: 59 })
+      files.push(data.file)
+      const per = 60 / clip('HYK_H1').fps, frames = 30 * per
+      assert.deepEqual([data.clip, data.film.from, data.film.to, data.film.frames, data.film.seconds, data.film.width, data.film.height], ['HYK_H1', 30, 59, frames, frames / 60, 1280, 720])
+      assert.deepEqual(read(data.file), { frames, size: [1280, 720], sound: false, bytes: read(data.file).bytes })
+      assert.ok(Math.abs(read(data.file).bytes / 1e6 - data.film.megabytes) <= 0.051, `${data.film.megabytes} MB said`)
+      assert.match(data.shown, /^HIYUKI, HYK_H1, frames 30 to 59, from the front.*: 0\.5 s, 1280x720, [\d.]+ MB, silent\. Below: 8 moments of it\.$/)
+      assert.deepEqual([data.moments.length, data.moments[0], data.moments.at(-1).frame], [8, { second: 0, frame: 30 }, 59])
+      assert.ok(picture.length > 20000 && picture.equals(readFileSync(data.file.replace(/mp4$/, 'jpg'))), 'the picture of its moments')
+      assert.ok(data.open.startsWith(base + '?') && data.open.includes('item=hiyuki'), data.open)
+
+      // Once round on green, upright: the corners of a moment are that green, the middle is not.
+      const round = await take({ item: 'hiyuki', clip: 'HYK_A1', turn: 3, ground: 'green', size: '1080x1920', quality: 'phone' })
+      files.push(round.data.file)
+      assert.deepEqual([read(round.data.file).frames, read(round.data.file).size, round.data.film.turn, round.data.film.ground], [180, [1080, 1920], 3, 'green'])
+      const p = await page()
+      const colours = await p.evaluate(async (b64) => {
+        const image = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + b64)).blob())
+        const g = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        g.drawImage(image, 0, 0)
+        const { data } = g.getImageData(0, 0, image.width, image.height)
+        let green = 0, other = 0
+        for (let i = 0; i < data.length; i += 4) data[i + 1] > 150 && data[i] < 90 && data[i + 2] < 110 ? green++ : other++
+        return green / (green + other)
+      }, round.picture.toString('base64'))
+      assert.ok(colours > 0.4 && colours < 0.98, `${colours} of the moments is green`)
+
+      // With the clip's sound, and a clip that has none.
+      const heard = await take({ item: 'hiyuki', clip: 'HYK_CHAIN_1', from: 0, to: 40, sound: true })
+      files.push(heard.data.file)
+      assert.deepEqual([read(heard.data.file).sound, heard.data.film.sounds], [true, true])
+      assert.match(heard.data.shown, /MB, with sound\./)
+      const mute = await take({ item: 'hiyuki', clip: 'evade_side', from: 0, to: 10, sound: true })
+      files.push(mute.data.file)
+      assert.deepEqual([read(mute.data.file).sound, mute.data.film.sounds], [false, false])
+      assert.match(mute.data.shown, /; nothing sounds in this clip\./)
+
+      // What the page itself refuses, and what its time is up to.
+      const film = (args) => p.evaluate((args) => window.__studio.agent({ does: 'film', args }).then((r) => r.answer.film, (e) => e.message), args)
+      const long = await film({ item: 'hiyuki', clip: 'cheer', size: '1920x1080', within: 1 })
+      const [, at, script] = /takes about \d+ s here.*node tools\/studio\/look\.mjs '([^']+)' --limit 900 --out film\.mp4 --run '([^']+)'/s.exec(long) ?? assert.fail(long)
+      assert.ok(!script.includes('within'), script)
+      for (const [args, words] of [
+        [{ item: 'hiyuki', clip: 'HYK_A1', from: 20, to: 5 }, /"from" and "to" are frames of HYK_A1, 0 to \d+/],
+        [{ item: 'hiyuki', clip: 'HYK_A1', to: 9000 }, /"from" and "to" are frames/],
+        [{ item: 'hiyuki', clip: 'HYK_A1', turn: 2 }, /"turn" is the seconds of one round, 3 to 20/],
+        [{ item: 'hiyuki', clip: 'HYK_A1', size: '640x480' }, /"size" is one of 1920x1080, 1280x720/],
+        [{ item: 'hiyuki', clip: 'nope' }, /no clip "nope"/],
+        [{ item: 'hiyuki', move: 'HYK_S1' }, /of a clip, not of a move/],
+        [{ item: 'w:xuyen-vu' }, /w:xuyen-vu has no clips/],
+        [{ item: 'tacet' }, /Name the "clip"/],
+      ]) assert.match(String(await film(args)), words)
+      // The stage is free again after a refusal, and the command that was given makes the film; here of a shorter piece.
+      assert.equal((await film({ item: 'tacet', clip: 'Strike_Parry', from: 0, to: 4 })).from, 0)
+      await p.close()
+      const out = join(tmp.path, 'film.mp4')
+      const shell = await promisify(execFile)(process.execPath, ['tools/studio/look.mjs', at, '--at', base, '--limit', '100', '--out', out, '--run', script.replace('"clip":"cheer"', '"clip":"cheer","from":0,"to":20')], { cwd: repo })
+      const said = JSON.parse(shell.stdout)
+      assert.deepEqual([said.film, said.picture, said.answer.film.width, read(out).frames], [undefined, undefined, 1920, said.answer.film.frames])
+
+      // Not in the user's own window, and nothing of a model they keep to themself or that the project does not list.
+      await refused('film', { item: 'hiyuki', clip: 'HYK_A1' }, /"does" is one of/, 400)
+      await assert.rejects(take({ item: 'model:secret', clip: 'wave' }), /No film: the user keeps model:secret to themself/)
+      await assert.rejects(take({ item: 'nobody', clip: 'wave' }), /no item "nobody"/)
+    } finally {
+      if (files.length) rmSync(dirname(files[0]), { recursive: true })
+    }
+    say('film: a part of a clip, once round on green, with its sound; too long is told in time, with the command')
   }
 
   if (wants('tools')) {

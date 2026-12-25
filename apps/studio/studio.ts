@@ -66,7 +66,7 @@ import { pageCommands, shellCommands } from "./mount/commands";
 import { moveCosts } from "./mount/costs";
 import { effectPlayer } from "./mount/effects";
 import { emptyStage } from "./mount/emptystage";
-import { filmCommand } from "./mount/film";
+import { filming } from "./mount/film";
 import { sceneHandle, testHandle, uiHandle } from "./mount/handle";
 import { labTools } from "./mount/lab";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
@@ -551,13 +551,15 @@ export function mount(session: ProjectSession) {
   let quiet = 0;
   const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
   // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
-  session.own(commands.add(filmCommand({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton })));
+  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton });
+  session.own(commands.add(filmClip));
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,
     sh, tl, cast, cam, moves, placed, perf, motion,
     state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
     frame: () => qa.frame(true),
+    film,
     dark: () => surroundedByDark(host.scene),
     hush,
     writing: () => notes.writing,
