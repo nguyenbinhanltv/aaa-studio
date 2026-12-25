@@ -39,7 +39,7 @@ test('a video stays with its clip, and leaves a day after it was taken away', lo
 
     const kept = await videoFile(files, P, one.hash + '.webm')
     assert.deepEqual([kept.hash, kept.bytes], [one.hash, 404])
-    for (const [what, why] of [[{ action: 'keep', reference: { ...it, hash: hash('x') } }, /NOT_FOUND/], [{ action: 'keep', reference: { ...it, path: 'C:/x' } }, /path/], [{ action: 'keep', reference: { ...it, type: 'exe' } }, /type/], [{ action: 'keep', reference: { ...it, agents: true } }, /agents/], [{ action: 'agents', item: 'hiyuki', clip: 'không có', agents: true }, /NOT_FOUND/]] as const)
+    for (const [what, why] of [[{ action: 'keep', reference: { ...it, hash: hash('x') } }, /NOT_FOUND/], [{ action: 'keep', reference: { ...it, path: 'C:/x' } }, /path/], [{ action: 'keep', reference: { ...it, type: 'exe' } }, /type/], [{ action: 'keep', reference: { ...it, agents: true } }, /agents/], [{ action: 'agents', item: 'hiyuki', clip: 'không có', hash: it.hash, agents: true }, /NOT_FOUND/]] as const)
       await assert.rejects(changeReference(files, P, what), why)
     for (const wrong of ['../x.mp4', one.hash + '.mp4', one.hash]) await assert.rejects(videoFile(files, P, wrong))
     await assert.rejects(takeVideo(files, P, sent(Buffer.from('<!doctype html>'))), /BAD_VIDEO/)
@@ -48,17 +48,18 @@ test('a video stays with its clip, and leaves a day after it was taken away', lo
 
     // What agents may see is said by its own command alone, for this video and until it is taken away.
     const open = async () => (await references(files, P)).map((x) => x.agents)
-    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', agents: true })
+    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', hash: it.hash, agents: true })
     await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy', offset: 3 } })
     assert.deepEqual(await open(), [true, false], 'matching it anew leaves it open')
     await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy', hash: two.hash, type: 'mp4' } })
     assert.deepEqual(await open(), [false, false], 'another video is not open')
+    await assert.rejects(changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', hash: it.hash, agents: true }), /NOT_FOUND/, 'a yes to the video before is none to this one')
     await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy' } })
-    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', agents: true })
-    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', agents: false })
+    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', hash: it.hash, agents: true })
+    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', hash: it.hash, agents: false })
     await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy', offset: 4 } })
     assert.deepEqual(await open(), [false, false], 'taken back, no window that matches it gives it again')
-    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', agents: true })
+    await changeReference(files, P, { action: 'agents', item: 'hiyuki', clip: 'Chạy', hash: it.hash, agents: true })
 
     // Taken away it can come back; a day later it is gone, and its file with the last clip that had it.
     const now = Date.now()
@@ -89,7 +90,7 @@ test('a backup holds the videos, and nothing that goes to an account does', loca
     await init(s, P)
     const { hash: of } = await takeVideo(s.files, P, sent(whole))
     await changeReference(s.files, P, { action: 'keep', reference: { ...it, hash: of } })
-    await changeReference(s.files, P, { action: 'agents', item: it.item, clip: it.clip, agents: true })
+    await changeReference(s.files, P, { action: 'agents', item: it.item, clip: it.clip, hash: of, agents: true })
     await snapshot(s, join(tmp.path, 'backup'))
     const held = await heldInFolder(s)
     assert.ok(![...held.files.values()].some((f) => f.hash === of) && !JSON.stringify([...held.rows]).includes(of), 'moving to an account takes it along')

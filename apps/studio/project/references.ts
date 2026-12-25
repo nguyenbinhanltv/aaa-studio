@@ -47,16 +47,23 @@ let asked: Promise<void> | undefined
 /** What is on its way to the store, one after another: the last word is the last one said. */
 let sent: Promise<unknown> = Promise.resolve()
 const waiting = new Map<string, ReturnType<typeof setTimeout>>()
+/** What takes a video from the agents' sight and has not reached the store yet: as long as one is here, no video is shown to
+ *  an agent (`fresh`). */
+const owed = new Map<string, object>()
+const shut = ({ item, clip, hash }: Reference) => ({ action: 'agents', item, clip, hash, agents: false })
 function send(place: Place) {
   clearTimeout(waiting.get(key(place)))
   waiting.delete(key(place))
   const has = all.peek()?.get(key(place))
-  if (!has) return tell({ action: 'remove', item: place.item, clip: place.clip })
+  if (!has) return tell({ action: 'remove', item: place.item, clip: place.clip }, key(place))
   const { agents, ...reference } = has
   tell({ action: 'keep', reference })
 }
-function tell(command: object) {
-  sent = sent.then(() => ask(at(), JSON.stringify(command))).catch((e) => void toast(t('The video of this clip was not saved. {why}', { why: projectErrorWords(e) }), { error: true }))
+/** `shuts`: the clip whose video agents see no more with it. */
+function tell(command: object, shuts?: string) {
+  if (shuts !== undefined) owed.set(shuts, command)
+  const arrived = () => void (shuts !== undefined && owed.get(shuts) === command && owed.delete(shuts))
+  sent = sent.then(() => ask(at(), JSON.stringify(command)).then(arrived)).catch((e) => void toast(t('The video of this clip was not saved. {why}', { why: projectErrorWords(e) }), { error: true }))
 }
 /** How often something was changed here, for an answer of the store that was on its way meanwhile. */
 let changes = 0
@@ -96,6 +103,10 @@ export const references = {
     for (;;) {
       const before = changes
       await references.settled()
+      for (const [k, command] of owed) {
+        await ask(at(), JSON.stringify(command))
+        if (owed.get(k) === command) owed.delete(k)
+      }
       const list = await ask<Reference[]>(at())
       if (before === changes) return take(list)
     }
@@ -108,18 +119,21 @@ export const references = {
     const was = all.peek()?.get(key(place)),
       now = to && { ...to, agents: !!was && was.hash === to.hash && was.agents }
     change(place, now)
+    // Back before its removal arrived: the store may still have the old yes.
+    if (now && !now.agents && owed.has(key(place))) owed.set(key(place), shut(now))
     clearTimeout(waiting.get(key(place)))
     if (soon) waiting.set(key(place), setTimeout(send, 400, place))
     else send(place)
     return now
   },
-  /** Whether an agent may be shown the video of a clip. */
-  allow({ item, clip }: Place, agents: boolean) {
-    const was = all.peek()?.get(key({ item, clip }))
-    if (!was) return
+  /** Whether an agent may be shown this video, which the user sees on the clip. */
+  allow(ref: Reference, agents: boolean) {
+    const was = all.peek()?.get(key(ref))
+    if (was?.hash !== ref.hash) return
     if (waiting.has(key(was))) send(was)
     change(was, { ...was, agents })
-    tell({ action: 'agents', item, clip, agents })
+    if (agents) owed.delete(key(was))
+    tell({ ...shut(was), agents }, agents ? undefined : key(was))
   },
   /** Puts the file with the project's, where one is only once. */
   async upload(file: Blob) {

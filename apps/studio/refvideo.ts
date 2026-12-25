@@ -176,7 +176,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
             why: () => t("only a video that is kept with a clip"),
             run() {
               const now = mine && references.of(mine);
-              if (now) references.allow(now, !now.agents);
+              if (mine && now) references.allow(mine, !now.agents);
             },
           },
         ]

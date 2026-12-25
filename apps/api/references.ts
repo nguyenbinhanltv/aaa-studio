@@ -36,7 +36,8 @@ const kept = reference.extend({ agents: z.boolean(), removed: z.number().optiona
 export type Reference = Omit<z.infer<typeof kept>, 'removed'>
 export const referenceCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('keep'), reference }).strict(),
-  z.object({ action: z.literal('agents'), ...place, agents: z.boolean() }).strict(),
+  // `hash`: the video the user said yes to, which may not be the clip's any more.
+  z.object({ action: z.literal('agents'), ...place, hash: digest, agents: z.boolean() }).strict(),
   z.object({ action: z.literal('remove'), ...place }).strict(),
 ])
 const folder = (project: string) => nameOf(project, 'references')
@@ -71,8 +72,8 @@ export async function changeReference(files: Files, project: string, input: unkn
     return { removed: true }
   }
   if (cmd.action === 'agents') {
-    ensure(was && was.removed === undefined, 'NOT_FOUND')
-    return put({ ...was, agents: cmd.agents })
+    if (cmd.agents) ensure(was && was.removed === undefined && was.hash === cmd.hash, 'NOT_FOUND')
+    return was ? put({ ...was, agents: cmd.agents }) : { removed: true }
   }
   const { reference: it } = cmd
   ensure(await files.has(videoOf(project, it.hash, it.type)), 'NOT_FOUND')

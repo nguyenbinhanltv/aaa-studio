@@ -7,7 +7,7 @@ import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
 import type { Checked } from "../faultcheck";
 import { clipTitle } from "../motion";
-import { references, type Reference } from "../project/references";
+import { references, type Place, type Reference } from "../project/references";
 import { agentWork } from "../project/session";
 import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
@@ -83,10 +83,11 @@ function viewWords(o: AgentHost, s: StudioState) {
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };
 const groundOf = (key: string) => (Object.entries(GROUND).find(([, k]) => k === key) ?? [key])[0];
-/** The store was asked in this call what the user lets agents see: another window may have taken it back. */
-let sure = false;
-const known = async () => void (sure = await references.fresh().then(() => true, () => false));
-function state(o: AgentHost) {
+/** Asks the store what the user lets agents see, each time before it is told or shown: another window may have taken it back.
+ *  False where it gives no answer. */
+const known = () => references.fresh().then(() => true, () => false);
+async function state(o: AgentHost) {
+  const sure = await known();
   const s = o.snapshot(),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
     fps = clip?.fps ?? s.fps ?? 30;
@@ -188,7 +189,7 @@ async function run(o: AgentHost, a: Call["args"]) {
     ...(got === LONG ? { still: "It is still running; the window's state says under \"running\" how far it is." } : { gave: told(got) }),
     ...(got === false && { note: `It did nothing: look at "args". It takes: ${mark.takes ?? "nothing"}.` }),
     ...(mark.use === "edit" && { saved: "Not saved: the user sees the change, can undo it with Ctrl+Z, and saves it themselves." }),
-    window: state(o),
+    window: await state(o),
   };
 }
 
@@ -272,13 +273,11 @@ async function seen(o: AgentHost) {
 }
 /** The most moments of a clip in one picture. */
 const MOMENTS = 8;
-/** The video kept with the clip on the stage, once the user lets agents see it. */
-async function shared(o: AgentHost): Promise<Reference> {
-  await known();
-  if (!sure) throw new No("The project's store did not answer, so it is not known whether you may see the reference video. Try again.");
-  const clip = o.snapshot().clip,
-    ref = clip ? references.of({ item: o.item().id, clip }) : undefined;
-  if (!ref) throw new No(`${clip ? `No reference video is kept with the clip "${clip}"` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
+/** The video kept with this clip, once the user lets agents see it. */
+async function shared(place: Place | undefined): Promise<Reference> {
+  if (!(await known())) throw new No("The project's store did not answer, so it is not known whether you may see the reference video. Try again.");
+  const ref = place && references.of(place);
+  if (!ref) throw new No(`${place ? `No reference video is kept with the clip "${place.clip}"` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
   if (!ref.agents) throw new No('The user keeps a reference video with this clip and does not let agents see it. They allow it in the Studio: workspace Animation, panel Reference, "Agents may see it".');
   return ref;
 }
@@ -292,7 +291,7 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     list = a.frames === undefined ? [Math.round((s.t ?? 0) * fps)] : (a.frames as unknown[]);
   if (!Array.isArray(list) || !list.length || list.length > MOMENTS || list.some((f) => count(f) === undefined || !Number.isInteger(f))) throw new No(`"frames" is a list of 1 to ${MOMENTS} frames of the clip.`);
   if (Math.max(...(list as number[])) > framesOf(clip)) throw new No(`The clip "${clip.name}" has the frames 0 to ${framesOf(clip)}.`);
-  const ref = a.reference === true ? await shared(o) : undefined,
+  const ref = a.reference === true ? await shared(s.clip ? { item: o.item().id, clip: s.clip } : undefined) : undefined,
     film = ref && (await references.film(ref).catch(() => null));
   if (film === null) throw new No("The reference video of this clip could not be opened; its file may be missing on this computer.");
   const cells: Parameters<typeof sheet>[0][number][] = [],
@@ -308,7 +307,7 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
       told.push({ frame, ...(film && { video: of ?? null }) });
     }
     // Taken back while the pictures were made.
-    if (film) await shared(o);
+    if (ref && (await shared(ref)).hash !== ref.hash) throw new No("The user put another reference video in place of this one meanwhile. Take the picture again.");
   } finally {
     film?.end();
   }
@@ -357,7 +356,7 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
     gpuMegabytes: Math.round(gpuBytes / 1e6),
     ...(without && { without, adds: { calls: now.frame.calls - without.frame.calls, triangles: now.frame.triangles - without.frame.triangles } }),
     ...(document.hidden && { why: "The window is covered or in the background, where the browser draws no frames, so there is no speed to measure. Ask the user to bring it to the front." }),
-    window: state(o),
+    window: await state(o),
   };
 }
 
@@ -383,13 +382,12 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
     const at = o.engaged();
     if (at) throw new No(at);
   }
-  await known();
   switch (does) {
     case "state":
-      return { answer: { ...state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };
+      return { answer: { ...await state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };
     case "open":
       await open(o, args, stop);
-      return { answer: state(o) };
+      return { answer: await state(o) };
     case "run":
       return { answer: await run(o, args) };
     case "picture": {
@@ -397,9 +395,9 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
       if (many && args.move !== undefined) throw new No('"frames" and "reference" are of a clip: name a "clip" in place of the "move".');
       if (args.frames !== undefined && args.frame !== undefined) throw new No('Name one "frame", or several as "frames", not both.');
       if (placeNamed(args)) await open(o, args.frames === undefined ? args : { ...args, frame: (args.frames as unknown[])?.[0] }, stop);
-      if (!many) return { picture: await picture(o), answer: state(o) };
+      if (!many) return { picture: await picture(o), answer: await state(o) };
       const { picture: all, moments: of } = await moments(o, args, stop);
-      return { picture: all, answer: { ...state(o), moments: of } };
+      return { picture: all, answer: { ...await state(o), moments: of } };
     }
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);
