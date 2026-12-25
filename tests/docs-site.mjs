@@ -104,7 +104,7 @@ if (does('links')) {
       assert(!titles.has(lang + title), `${at} has the title of ${titles.get(lang + title)}`)
       titles.set(lang + title, at)
       const body = (await ask(port, `/docs/${slug === 'index' ? (lang === 'vi' ? 'vi/index' : 'index') : at.slice(6)}.md`)).text
-      assert.equal(VIETNAMESE.test(body.replace(/\bTiếng Việt\b|“[^”]*”/g, '')), lang === 'vi', at + ' is written in another language')
+      assert.equal(VIETNAMESE.test(body.replace(/\bTiếng Việt\b|“[^”]*”|"\w+Vi": "[^"]*"/g, '')), lang === 'vi', at + ' is written in another language')
     }
   }
   // A reference page is English under both addresses, and only the English one counts.
@@ -133,7 +133,7 @@ if (does('links')) {
   }
   const english = addresses.filter((a) => !/^\/docs\/vi(\/|$)/.test(a))
   assert.equal(listed.filter((l) => l.endsWith('.md')).length, english.length, 'llms.txt does not list every page')
-  assert(small.bytes.length < 400_000 && small.bytes.length < full.bytes.length, `llms-small.txt: ${small.bytes.length} bytes`)
+  assert(small.bytes.length < 100_000 && small.bytes.length < full.bytes.length, `llms-small.txt: ${small.bytes.length} bytes`)
 
   // The schemas say where they are, and are JSON.
   for (const f of all.filter((f) => /^schemas\/.*\.json$/.test(f))) assert.equal((await ask(port, '/docs/' + f)).json.$id, `${SITE}/docs/${f}`)
@@ -166,7 +166,7 @@ if (does('page')) {
     return page
   }
   const shut = (page) => page.context().close()
-  const SAMPLE = ['/docs', '/docs/vi/start/quickstart', '/docs/vi/contracts/project', '/docs/reference/studio/shortcuts', '/docs/reference/http-api', '/docs/404-nothing']
+  const SAMPLE = ['/docs', '/docs/vi/start/quickstart', '/docs/modules/character-workshop', '/docs/vi/start/glossary', '/docs/contracts/release-bundle', '/docs/vi/contracts/project', '/docs/reference/studio/shortcuts', '/docs/reference/http-api', '/docs/404-nothing']
   try {
     // Widths: nothing wider than the window; one column, then two from 800, then three from 1152.
     await Promise.all(SAMPLE.map(async (path) => {
@@ -230,8 +230,8 @@ if (does('page')) {
 
     // Search: by keyboard alone, loaded only when asked for, and it finds what people type, with and without accents.
     const QUERIES = {
-      '/docs': [['quickstart', '/start/quickstart'], ['fireball', ''], ['project.json', '/contracts/project'], ['capabilities', '/contracts/'], ['undo', '/reference/'], ['ctrl+k', '/reference/studio'], ['mcp', '/reference/mcp-tools'], ['hit-stop', '/reference/studio'], ['backup', '/'], ['sandbox', '/modules/']],
-      '/docs/vi': [['bat dau nhanh', '/vi/start/quickstart'], ['dự án đầu tiên', '/vi/start/first-project'], ['du an dau tien', '/vi/start/first-project'], ['ket noi agent', '/vi/start/connect-agent'], ['quy trinh tai nguyen', '/vi/pipeline/overview'], ['đường dẫn', '/vi/'], ['duong dan', '/vi/'], ['nang luc', '/vi/contracts/project'], ['phong tap', '/vi/modules/'], ['Đặt hiệu ứng', '/vi/']],
+      '/docs': [['quickstart', '/start/quickstart'], ['fireball', ''], ['project.json', '/contracts/project'], ['capabilities', '/contracts/project'], ['undo', '/modules/notes-and-versions'], ['ctrl+k', '/reference/studio'], ['mcp', '/reference/mcp-tools'], ['hit-stop', '/modules/training-room'], ['backup', '/modules/notes-and-versions'], ['sandbox', '/modules/training-room'], ['blender', '/pipeline/blender-setup'], ['elevenlabs', '/pipeline/audio-elevenlabs'], ['foley', '/pipeline/audio-foley'], ['foot sliding', '/modules/animation'], ['meshopt', '/pipeline/optimize'], ['license', '/contracts/sources']],
+      '/docs/vi': [['bat dau nhanh', '/vi/start/quickstart'], ['dự án đầu tiên', '/vi/start/first-project'], ['du an dau tien', '/vi/start/first-project'], ['ket noi agent', '/vi/start/connect-agent'], ['quy trinh tai nguyen', '/vi/pipeline/overview'], ['đường dẫn', '/vi/'], ['duong dan', '/vi/'], ['nang luc', '/vi/contracts/project'], ['phong tap', '/vi/modules/training-room'], ['khung trúng đòn', '/vi/'], ['khung trung don', '/vi/'], ['giong noi', '/vi/pipeline/audio-voice'], ['hoan tac', '/vi/modules/notes-and-versions'], ['truot chan', '/vi/modules/animation'], ['giam dung luong', '/vi/pipeline/optimize'], ['đối thủ', '/vi/modules/training-room'], ['Đặt hiệu ứng', '/vi/']],
     }
     for (const [path, queries] of Object.entries(QUERIES)) {
       const page = await open(path)

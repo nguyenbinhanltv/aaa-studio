@@ -1,0 +1,97 @@
+---
+title: catalog/budgets.json
+description: How heavy each model of a package may be, what a page may load until it is ready, and how the numbers are set.
+---
+
+import Fields from '../../../components/Fields.astro'
+
+`projects/<id>/catalog/budgets.json` says how heavy a model may be: its size, triangles, joints and textures. A check then finds a model that grew by accident, before a player with a slow computer does. The same file holds what each page may load.
+
+- **Written by** you. Only the block `load` is written by a tool
+- **Read by** `tools/studio/manifest.mjs`, for the models, and `tools/studio/load-budget.mjs`, for `load`
+- **Schema** [budgets.schema.json](/docs/schemas/budgets.schema.json)
+
+A package that names the capability `asset-budgets` must have this file and [sources.json](/docs/contracts/sources). Its budgets then stand in **Model budgets** in the workspace **Character**.
+
+## The smallest one
+
+```json
+{
+  "assets": {
+    "public/assets/harbour/crane.glb": {
+      "maxBytes": 3000000,
+      "maxTriangles": 40000
+    }
+  }
+}
+```
+
+Measure the package against it:
+
+```bash
+node tools/studio/manifest.mjs --project harbour
+```
+
+```text
+ok   public/assets/harbour/crane.glb                              0.0 MB  1 tris, 0 joints, 0 clips, 0 morphs
+1 assets, 0 over budget. Manifest: work/harbour/asset-manifest.json
+```
+
+It writes [the asset manifest](/docs/contracts/asset-manifest), and ends with exit code 1 when a budget is broken.
+
+## Fields
+
+<Fields of="budgets" />
+
+## Setting a number
+
+Take the measured number of the finished model and add about 10%. With much more room than that, the check finds nothing. Three fields are exact on purpose:
+
+| Field | Why |
+|---|---|
+| `joints` | Code finds bones by name. A rig that changed must be noticed |
+| `clips` | A clip that code plays must be there under that name |
+| `extensions` | A model may look wrong, or not open, when the page cannot read an extension |
+
+A model with an entry of its own gets nothing from `default`. Repeat there what should still hold, for example `maxTexture`.
+
+## What the schema cannot check
+
+- A path in `assets` is a model of the package. One that is not on the disk is listed as missing; the check fails only with `"required": true`.
+- `load.pages` has the pages that `sources.json` names in `pages`.
+- `load` is the last field of the file. `--write` replaces everything from there to the end.
+
+:::caution
+The tools believe this file. An unknown field is ignored, so `"maxTriangle"` limits nothing. A limit that is text, such as `"3 MB"`, limits nothing either. Connect the [schema to your editor](/docs/contracts/overview#json-schema): it marks text in place of a number. Compare the names with the table.
+:::
+
+## Errors
+
+A broken budget is a sentence in the report, after `FAIL`:
+
+| Message | Meaning | Do |
+|---|---|---|
+| `bytes 12000000 > 11010048` | Too heavy. The same for `triangles` and `joints` | [Make the model lighter](/docs/pipeline/optimize), or raise the limit on purpose |
+| `texture skin 4096x4096 > 2048` | A texture is too large | Shrink the texture |
+| `joints 140 != 138` | The rig is another | Check the code that uses it, then change the number |
+| `clips 3 < 5`, `clip walk absent` | A clip was lost in the export | Export again with all clips |
+| `clip … has no length` | A clip lasts 0 seconds | Remove it from the export |
+| `extension … not allowed` | The export used something new | Export without it, or add it to `extensions` |
+| `missing on disk` | A model with `required` is not here | Build it or bring it back |
+
+`"asset-budgets" needs catalog/sources.json and catalog/budgets.json` is an error of [project.json](/docs/contracts/project): one of the two files is missing.
+
+## What a page may load
+
+`load` comes from a measurement on a finished build, in a hidden Chrome:
+
+```bash
+node tools/studio/load-budget.mjs work/<build> --project harbour
+node tools/studio/load-budget.mjs work/<build> --project harbour --write
+```
+
+The first compares. The second takes today's numbers as the new limits and raises `rev` by one. Run it only after a change that is meant to load more or less. By hand, change only `headroom`, `_about` and the lists `forbid`.
+
+## Its version
+
+The file has no version number: it and its readers are in the same commit. `rev` counts measurements, not the form. [How a contract is changed](/docs/contracts/overview#changing-a-contract).

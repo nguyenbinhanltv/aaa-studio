@@ -10,8 +10,8 @@ export const NAV = [
   { label: 'JSON contracts', vi: 'Hợp đồng JSON', items: ['contracts/overview', 'contracts/project', 'contracts/sources', 'contracts/assets', 'contracts/budgets', 'contracts/contents', 'contracts/workspace', 'contracts/release-bundle', 'contracts/asset-manifest', 'contracts/qa-bundle'] },
 ]
 
-// DRAFT: a page that is not written yet stays out of the side bar. Goes before the merge.
-if (process.env.DOCS_DRAFT) { const { existsSync } = await import('node:fs'); for (const g of NAV) g.items = g.items.filter((i) => existsSync(new URL(`./src/content/docs/${i}.mdx`, import.meta.url))) }
+// What llms-small.txt holds: enough to set the Studio up, connect an agent and write a project's files, in under 100 KB.
+export const SMALL = ['index', 'start/quickstart', 'start/first-project', 'start/connect-agent', 'start/troubleshooting', 'modules/overview', 'pipeline/overview', 'pipeline/verify', 'contracts/overview', 'contracts/project', 'contracts/sources', 'contracts/assets', 'contracts/budgets', 'contracts/contents']
 
 const group = ['projects', 'packages', 'document', 'catalogue', 'models', 'characters', 'effects', 'notes', 'changes', 'making', 'requests', 'windows', 'workshop', 'jobs', 'checks', 'server', 'refusals']
 // A page that begins with "Start with …" says less about itself than these.

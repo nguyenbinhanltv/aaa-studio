@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QA bundle (vesper-studio-qa, version 1)",
+  "description": "One moment of the Studio, to go back to: its state, the frame's numbers, the pictures taken, the effect preset.",
+  "type": "object",
+  "required": ["schema", "version", "state", "shots"],
+  "properties": {
+    "schema": { "const": "vesper-studio-qa", "description": "What the file is." },
+    "version": { "const": 1, "description": "The version of the form. The Studio reads this one only." },
+    "when": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$", "description": "When it was exported, in UTC. Not read again." },
+    "build": { "type": "string", "description": "The script the page was started from; it differs from build to build. Not read again." },
+    "state": {
+      "type": "object",
+      "description": "Where the Studio was. An import applies what is there, part by part, and leaves alone what is left out.",
+      "properties": {
+        "v": { "const": 2, "description": "The version of the state." },
+        "item": { "type": "string", "description": "The item on the stage." },
+        "ws": { "type": "string", "description": "The workspace: `character`, `charakuru` (the Character workshop), `animation`, `vfx`, `sfx`, `library` or `arena`." },
+        "arena": { "type": "string", "description": "The backdrop and its ground: `neutral-grid:dark`." },
+        "clip": { "type": "string", "description": "The clip that is open." },
+        "t": { "type": "number", "description": "Where in the clip, in seconds." },
+        "fps": { "type": "number", "description": "The clip's frames a second, to read `t` as a frame. Not applied." },
+        "run": { "type": "boolean", "description": "The clip goes on playing from `t`." },
+        "fx": { "type": "string", "description": "The move that is open." },
+        "step": { "type": "integer", "description": "Where in the move, in steps of 1/60 s." },
+        "seed": { "type": "integer", "minimum": 0, "description": "The seed of the fixed steps, when it is not the usual one." },
+        "src": { "type": "string", "description": "An effect that belongs to no move or clip: `lib:eclipse`." },
+        "outcome": { "type": "string", "description": "How the effect ends, when that is not a hit." },
+        "cancelAt": { "type": "number", "description": "The frame at which it is broken off." },
+        "layers": { "type": "array", "items": { "type": "string" }, "description": "The layers that are switched off." },
+        "room": {
+          "type": "object",
+          "required": ["id"],
+          "description": "The test room that is open.",
+          "properties": {
+            "id": { "type": "string", "description": "The room." },
+            "state": { "description": "What the room keeps of itself." }
+          }
+        },
+        "speed": { "enum": [1, 0.5, 0.25], "description": "The speed of playing." },
+        "loop": { "type": "boolean", "description": "**Loop** is on." },
+        "still": { "type": "boolean", "description": "**In place** is on." },
+        "shot": { "enum": ["full", "portrait", "back"], "description": "The framing of the camera." },
+        "cam": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "The camera: turn, tilt, zoom." },
+        "pal": { "type": "string", "description": "The palette of the project. Not applied: a project has one." },
+        "bloom": { "type": "boolean", "description": "Bloom is on." },
+        "q": { "type": "string", "description": "The sharpness of the picture: `auto`, `full` or `75`." },
+        "dummy": { "type": "boolean", "description": "The target dummy stands there." },
+        "tab": { "type": "string", "description": "The open tab of the inspector." },
+        "dock": { "type": "string", "description": "The open tab of the bottom panel." },
+        "held": { "type": "object", "additionalProperties": { "type": ["number", "array", "string"], "items": { "type": "number" } }, "description": "Values held in the Shader tab, by `<material>|<uniform>`." }
+      }
+    },
+    "tuning": {
+      "type": "object",
+      "description": "Hit-stop and camera shake.",
+      "properties": {
+        "stop": { "type": "boolean", "default": true, "description": "**Hit-stop** is on." },
+        "shake": { "type": "number", "default": 1, "description": "**Camera shake**, from 0 to 1. An import brings any other number into that range." }
+      }
+    },
+    "perf": {
+      "type": "object",
+      "description": "The numbers of the last frame. Not read again.",
+      "properties": {
+        "fps": { "type": "number", "description": "Frames a second." },
+        "calls": { "type": "number", "description": "Draw calls." },
+        "tris": { "type": "number", "description": "Triangles." },
+        "programs": { "type": "number", "description": "Shader programs." },
+        "gpuBytes": { "type": "number", "description": "Memory of the graphics card, estimated." }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "maxItems": 2000,
+      "description": "The pictures taken since the page opened. The files lie beside the bundle, not in it.",
+      "items": {
+        "type": "object",
+        "required": ["file", "frame", "fps", "w", "h", "sha256"],
+        "properties": {
+          "file": { "type": "string", "description": "Where the picture went: a path on this computer, or the name of a download." },
+          "frame": { "type": "integer", "description": "The frame of the clip, or the step of a sequence." },
+          "fps": { "type": "number", "description": "The frames a second that `frame` counts in." },
+          "w": { "type": "integer", "description": "Width in pixels." },
+          "h": { "type": "integer", "description": "Height in pixels." },
+          "sha256": { "type": "string", "pattern": "^([a-f0-9]{64})?$", "description": "The SHA-256 of the PNG. Empty when the page is not served over https or from this computer." }
+        }
+      }
+    },
+    "presets": { "type": "array", "items": { "type": "object" }, "description": "The preset of the Skill tab. An import puts the first one on. Left out when there is none." }
+  }
+}

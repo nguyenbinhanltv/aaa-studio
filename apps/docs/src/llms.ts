@@ -1,7 +1,7 @@
 // The files for assistants (llmstxt.org): what there is, each page as Markdown behind its link, and all of it in one file.
 // English only: the Vietnamese pages say the same.
 import { getCollection } from 'astro:content'
-import { NAV, REFERENCE, GUIDE } from '../nav.mjs'
+import { NAV, REFERENCE, GUIDE, SMALL } from '../nav.mjs'
 import { addressOf, markdownOf, type Page } from './markdown'
 
 const all = async () => new Map((await getCollection('docs')).map((e) => [e.id, e]))
@@ -25,8 +25,8 @@ export async function list(site = ''): Promise<string> {
     INTRO,
     `Work with the Studio through its MCP server \`aaa-studio\` when you have it: begin with the tool \`studio_start\`. To write a program, read the HTTP API. To make a project's files by hand, read the JSON contracts; each has a JSON Schema.
 
-- [All written pages in one file](${site}/docs/llms-small.txt): guides, pipeline and contracts
-- [Everything in one file](${site}/docs/llms-full.txt): the same and the whole reference
+- [The pages to begin with in one file](${site}/docs/llms-small.txt): setup, the first project, connecting an agent, and the files you write
+- [Everything in one file](${site}/docs/llms-full.txt): every page below
 - [How to connect an agent to the hosted Studio](${site}/agents)
 `,
     ...NAV.map((g) => `## ${g.label}\n\n${g.items.map(row).join('\n')}\n`),
@@ -34,8 +34,8 @@ export async function list(site = ''): Promise<string> {
     ...REFERENCE.map((g) => `## ${g.label}\n\n${g.pages.map(([, slug]) => row(slug)).join('\n')}\n`),
   ].join('\n')
 }
-/** Pages one after the other: the written ones, or with the reference. */
-export async function whole(site = '', reference = false): Promise<string> {
+/** Pages one after the other: every one, or those of SMALL. */
+export async function whole(site = '', every = false): Promise<string> {
   const pages = await all()
-  return [INTRO, ...[...written, ...(reference ? copied : [])].map((slug) => `<!-- ${site}${addressOf(slug)} -->\n\n${markdownOf(get(pages, slug), site)}`)].join('\n')
+  return [INTRO, ...(every ? [...written, ...copied] : SMALL).map((slug) => `<!-- ${site}${addressOf(slug)} -->\n\n${markdownOf(get(pages, slug), site)}`)].join('\n')
 }

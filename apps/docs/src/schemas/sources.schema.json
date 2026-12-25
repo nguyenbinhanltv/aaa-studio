@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sources manifest (catalog/sources.json)",
+  "description": "The files a package ships under public/assets/, where each came from, and the addresses they are served at.",
+  "type": "object",
+  "required": ["public"],
+  "if": { "properties": { "public": { "minItems": 1 } } },
+  "then": { "required": ["urls", "rights"] },
+  "properties": {
+    "public": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/path" },
+      "description": "Every file under `public/assets/` that the package ships, from the root of the repository. A build copies these and no others. An empty list is fine."
+    },
+    "optional": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [],
+      "description": "Those of the files that Git does not hold, because they are 5 MB or more, and that may be missing in a fresh clone. Each is also in `public`."
+    },
+    "urls": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^/assets/(?!.*\\.\\.)[A-Za-z0-9_./-]+$" },
+      "default": [],
+      "description": "The address of every file in `public`, written down a second time without `public`: `/assets/dummy.glb`. Needed as soon as `public` has an entry. It keeps a file from being renamed or removed by accident."
+    },
+    "local": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^/assets/[A-Za-z0-9_.-]+/$" },
+      "default": [],
+      "description": "Folders of addresses that only the development server answers, from the folder `assets/` of the repository: `/assets/<name>/`. No build holds them. None may hold an address of `urls`."
+    },
+    "pages": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^/" },
+      "description": "The addresses whose loading `tools/studio/load-budget.mjs` measures. Only that tool needs them."
+    },
+    "rights": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/path" },
+      "description": "For each file in `public`, by its path: where it came from and what it may be used for. Needed as soon as `public` has an entry; a path that is not in `public` is refused.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["origin", "license"],
+        "if": { "required": ["license"], "properties": { "license": { "enum": ["third-party", "user-private"] } } },
+        "then": { "required": ["record"], "properties": { "record": { "minLength": 1 } } },
+        "properties": {
+          "origin": { "type": "string", "pattern": "\\S", "description": "Where the file came from, in a sentence a stranger understands: who made it, with what, when." },
+          "license": { "enum": ["project-made", "third-party", "user-private", "unrecorded"], "description": "`project-made`: made for this project. `third-party`: someone else's, used under their terms. `user-private`: the user's own, not to be passed on. `unrecorded`: not known yet; it passes, and the check counts it." },
+          "record": { "type": "string", "description": "The file of the repository that holds the terms, such as `LICENSES/user-models.md`. Needed for `third-party` and `user-private`." },
+          "pipeline": { "type": "string", "description": "The script of the repository that makes the file." }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "path": { "type": "string", "pattern": "^public/assets/(?!.*\\.\\.)[A-Za-z0-9_./-]+$" }
+  }
+}

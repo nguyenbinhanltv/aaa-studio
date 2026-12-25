@@ -4,8 +4,8 @@
 //   node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs --remove   put the originals back from the backup
 // Re-run it after a Blender pipeline re-exports one of these files: it only touches files that
 // still have no WebP. Originals are kept once, in work/kit/backup-cleanup-2/ (first run wins).
-// Geometry is never touched: shaders read raw metre positions and custom attributes
-// (weaponkit.ts), and meshopt's position quantization or gltfpack would silently break them.
+// Geometry is never touched: shaders read raw metre positions and custom attributes,
+// and meshopt's position quantization or gltfpack would silently break them.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'

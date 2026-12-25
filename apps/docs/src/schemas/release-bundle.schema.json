@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Release bundle (manifest.json, tt-bundle/1)",
+  "description": "Exactly what was approved and released: one version of an asset, everything it depends on, and every file with its SHA-256.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["projectId", "root", "gameProfileHash", "moveContractHash", "rigHash", "dependencies", "files", "schema", "bundleId", "version", "studioCommit", "sourceFingerprint", "exporterVersion", "sdkRange", "approvals"],
+  "properties": {
+    "schema": { "const": "tt-bundle/1", "description": "The form of this file." },
+    "projectId": { "$ref": "#/$defs/id", "description": "The project it was released from." },
+    "bundleId": { "$ref": "#/$defs/id", "description": "The name of the release: the id of its main asset." },
+    "version": { "type": "integer", "minimum": 1, "description": "The number of the release, from 1. A number that was taken back is not used again." },
+    "root": { "$ref": "#/$defs/ref", "description": "The main asset, at the version that was approved." },
+    "dependencies": {
+      "type": "array",
+      "description": "The main asset and everything it needs, each at one version.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["asset", "rev", "hash", "dependencies"],
+        "properties": {
+          "asset": { "$ref": "#/$defs/id", "description": "The id of the asset." },
+          "rev": { "type": "integer", "minimum": 1, "description": "Its version." },
+          "hash": { "$ref": "#/$defs/sha256", "description": "The fingerprint of that version: its files, its rights and what it needs." },
+          "dependencies": { "type": "array", "items": { "$ref": "#/$defs/ref" }, "description": "What it needs itself. Each entry has the fields of `root`." }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "Every file of the release. They lie beside this one, and the folder holds no others.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "role", "path", "bytes", "sha256", "scope", "required", "dependencies"],
+        "properties": {
+          "id": { "type": "string", "description": "The asset, `/`, and the name of the file." },
+          "role": { "type": "string", "description": "The name of the file up to its first dot." },
+          "path": { "type": "string", "pattern": "^[a-z0-9_-]+\\.[a-z0-9]+$", "description": "The name of the file in the folder of the release." },
+          "bytes": { "type": "integer", "minimum": 0, "description": "Its size." },
+          "sha256": { "$ref": "#/$defs/sha256", "description": "The SHA-256 of its content." },
+          "scope": { "enum": ["private", "local-test", "redistributable"], "description": "What it may be used for. In a release it is always `redistributable`: nothing else leaves the store." },
+          "required": { "type": "boolean", "description": "`true`: the release does not work without it. So far it always is." },
+          "dependencies": { "type": "array", "items": { "$ref": "#/$defs/ref" }, "description": "What its asset needs. Each entry has the fields of `root`." }
+        }
+      }
+    },
+    "approvals": { "type": "array", "items": { "type": "integer" }, "description": "The numbers of the two approvals in the store's record: of the content, then of the release." },
+    "gameProfileHash": { "$ref": "#/$defs/sha256", "description": "The fingerprint of the profile the project is registered with." },
+    "moveContractHash": { "$ref": "#/$defs/sha256", "description": "The fingerprint of the contract the versions were saved under. All of them have the same." },
+    "rigHash": { "type": "null", "description": "Always `null`. It stays because the fingerprint is taken over it." },
+    "sourceFingerprint": { "$ref": "#/$defs/sha256", "description": "The SHA-256 of what was approved: `projectId`, `root`, the three hashes, `dependencies` and `files`." },
+    "studioCommit": { "type": "string", "description": "The commit of this repository that released it." },
+    "exporterVersion": { "type": "string", "description": "The version of the code that writes this file. `1.0.0` so far." },
+    "sdkRange": { "type": "string", "description": "A fixed value, `1.x`." }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "not": { "pattern": "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$" } },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset", "rev"],
+      "properties": {
+        "asset": { "$ref": "#/$defs/id", "description": "The id of the asset." },
+        "rev": { "type": "integer", "minimum": 1, "description": "Its version." }
+      }
+    }
+  }
+}

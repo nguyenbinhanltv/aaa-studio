@@ -1,0 +1,90 @@
+---
+title: catalog/assets.json
+description: Danh sách mọi tài nguyên của gói kèm dung lượng và SHA-256, do script ghi, được so lại ở mỗi lần kiểm và mỗi bản build.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+`projects/<id>/catalog/assets.json` ghi lại từng tài nguyên của gói vào lần cuối có người duyệt: tệp nào, nặng bao nhiêu, SHA-256 của nội dung là gì. Khi một tệp đổi mà không ai cố ý, lần kiểm và bản build sẽ dừng lại.
+
+- **Ai ghi:** `tools/studio/project-catalog.mjs --write`. Không bao giờ sửa bằng tay
+- **Ai đọc:** chính công cụ đó, để so với đĩa; bản build; và Studio chạy trên máy chủ, với những tệp mà Git không giữ
+- **Schema:** [assets.schema.json](/docs/schemas/assets.schema.json)
+
+## Bản nhỏ nhất
+
+Một tệp, `public/assets/harbour/crane.glb`:
+
+```json
+{
+  "project": "harbour",
+  "scope": "private",
+  "assets": [
+    {
+      "id": "harbour-crane-glb",
+      "category": "models",
+      "source": "public/assets/harbour/crane.glb",
+      "bytes": 456,
+      "sha256": "5e89f647d635f792ea38c494c78481ca0d1c183151b8bcc2ac3ae663385dd559"
+    }
+  ]
+}
+```
+
+## Các trường
+
+<Fields of="assets" />
+
+## Những gì có trong danh sách
+
+- Mọi tệp trong `public` của [sources.json](/docs/vi/contracts/sources).
+- Mọi tệp trong `content/` của gói có đuôi `.wav`, `.mp3`, `.ogg`, `.gz`, `.glb`, `.vrm`, `.vrma`, `.webp`, `.png`, `.jpg`, `.bin` hoặc `.mp4`, và mọi tệp `foley-index.json`. Bạn không phải khai chúng ở đâu cả; công cụ tự tìm.
+
+Mã và các tệp khác không có trong này. Danh sách tài nguyên trong `studio/index.ts` là một danh sách khác, dành cho Studio đang mở.
+
+## Kiểm và ghi
+
+```bash
+node tools/studio/project-catalog.mjs --project harbour
+node tools/studio/project-catalog.mjs --project harbour --write
+```
+
+Lệnh đầu chỉ đọc. Khi mọi thứ ổn, nó in một dòng:
+
+```text
+harbour: 1 assets, 0 external files not installed, 1 public sources with rights and pinned URLs (0 with rights not recorded)
+```
+
+Lệnh sau ghi lại cả danh sách từ những gì có trên đĩa, rồi kiểm. Chạy nó sau khi bạn cố ý thêm, thay hoặc bỏ một tệp, và xem phần khác biệt trong Git trước khi commit: mỗi `sha256` đổi phải là một tệp mà bạn muốn đổi.
+
+:::caution
+`--write` chấp nhận bất cứ thứ gì đang có trên đĩa. Đừng dùng nó để dập thông báo `Changed source …` của một tệp mà bạn không đụng tới.
+:::
+
+## Điều schema không kiểm được
+
+- `project` là tên thư mục của gói.
+- Không có hai mục trùng `id`.
+- Mọi tệp của hai nhóm trên đều có trong danh sách, và mọi tệp trong danh sách đều có trên đĩa với đúng dung lượng và SHA-256 đó. Chỉ tệp mà `optional` trong `sources.json` nêu tên mới được phép thiếu.
+- `id` và `category` đúng như công cụ suy ra từ đường dẫn.
+
+Trường lạ ở trên cùng hoặc trong một mục sẽ bị bỏ qua, và lần `--write` kế tiếp sẽ xóa nó.
+
+## Lỗi
+
+| Thông báo | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `Changed source …` | Tệp không còn là tệp đã ghi | Trả lại tệp cũ, hoặc `--write` nếu bạn cố ý đổi |
+| `Missing …` | Có trong danh sách mà không có trên đĩa | Đưa tệp trở lại. Nếu bỏ hẳn, xóa nó khỏi `sources.json` rồi `--write` |
+| `Unassigned …` | Có trên đĩa mà không có trong danh sách | `--write` |
+| `Unowned file …` | Danh sách nêu một tệp mà `sources.json` không có | Thêm vào đó, hoặc `--write` |
+| `Install external file before indexing …` | `--write` không ghi được một tệp `optional` đang vắng mặt | Dựng hoặc chép tệp đó về trước |
+| `Duplicate asset key` | Hai đường dẫn cho ra cùng một `id`, ví dụ `a-b.glb` và `a_b.glb` | Đổi tên một tệp |
+| `Invalid asset ID …` | `id` dài quá 64 ký tự, hoặc bị lặp | Dùng đường dẫn ngắn hơn, rồi `--write` |
+| `Wrong owner` | `project` hoặc `scope` không đúng | Tệp được chép từ gói khác sang: `--write` |
+
+Bản build có cùng các quy tắc với lời khác: `Invalid project catalog …` là `Wrong owner`, `Asset changed: …` là `Changed source …`. `Conflicting asset …` nghĩa là hai gói phát hành hai tệp khác nhau ở cùng một địa chỉ.
+
+## Phiên bản
+
+Tệp không có số phiên bản. Công cụ luôn ghi lại cả tệp, nên một trường mới sẽ có mặt ở mọi gói sau lần `--write` kế tiếp. [Cách đổi một hợp đồng](/docs/vi/contracts/overview#đổi-một-hợp-đồng).

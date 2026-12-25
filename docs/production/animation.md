@@ -10,7 +10,7 @@ This document covers Tạ Hồi Yến and the fight's stand-in. HIYUKI's clips a
 
 Rules learned so far:
 
-- Keep rotation channels on the same quaternion hemisphere. `tools/glb-quats.mjs` counts keys on the wrong hemisphere, and `tests/combat-assets.mjs` fails if there are any. Compress with `--level medium`: the filter at the default level breaks this.
+- Keep rotation channels on the same quaternion hemisphere. `tools/glb-quats.mjs` counts the keys on the wrong hemisphere; compare the number before and after a conversion, it must not grow. Compress with `--level medium`: the filter at the default level breaks this.
 - A foot lock is an offset that ramps up and then ramps down. Dropping the lock in one frame looks like a jerk.
 - Scale clip starts, stops and turns by time, not by distance, or the feet slide.
 

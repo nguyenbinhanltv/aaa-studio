@@ -37,6 +37,7 @@ jobs:
       - run: node tools/test/words.mjs
       - run: npm --prefix apps/docs run check
       - run: node tests/docs-site.mjs links
+      - run: node tests/docs-contracts.mjs
       - run: node tests/hosted.mjs serve
       - run: kubectl kustomize k8s > /dev/null
       # With accounts and the nightly copy turned on, as on the day of the switch (docs/operations/hosted.md).
