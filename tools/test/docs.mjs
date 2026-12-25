@@ -24,7 +24,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const at = (p) => join(root, p)
 const read = (p) => readFileSync(at(p), 'utf8')
 
-const walk = (dir) => !existsSync(at(dir)) ? [] : readdirSync(at(dir), { withFileTypes: true }).filter(e => e.name !== 'node_modules' && !e.isSymbolicLink()).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
+const walk = (dir) => !existsSync(at(dir)) ? [] : readdirSync(at(dir), { withFileTypes: true }).filter(e => !['node_modules', '.astro'].includes(e.name) && !e.isSymbolicLink()).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
 // Tracked files only: untracked skills someone keeps beside the repo are theirs, not the project's.
 const own = ['.agents/skills', 'pipelines', 'projects', 'LICENSES']
 let top = ''
@@ -41,7 +41,10 @@ const uninstalled = (p) => {
   return !isRepo && head !== null && !existsSync(at(head))
 }
 let skipped = 0
-const docs = ['README.md','AGENTS.md',...walk('docs').filter(f => f.endsWith('.md')), ...tracked]
+// The written pages of the docs site; what it copies out of docs/ is .md and read there. Its links are addresses, which
+// tests/docs-site.mjs follows.
+const site = walk('apps/docs/src/content').filter((f) => f.endsWith('.mdx'))
+const docs = ['README.md','AGENTS.md',...walk('docs').filter(f => f.endsWith('.md')), ...tracked, ...site]
 // A copy is partial when a project the docs describe is not in it: then names that only that package
 // defines (a file name, a ?switch) cannot be proven here.
 const partial = !isRepo && docs.some((d) => [...read(d).matchAll(/\bprojects\/[a-z0-9][\w-]*(?=\/)/g)].some((m) => uninstalled(m[0])))
@@ -84,7 +87,7 @@ for (const doc of docs) {
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path) && partial && !names.has(path)) { skipped++; continue }
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path)) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
         if (!/^(apps|packages|pipelines|projects|src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
-        if (word.includes('<') || OUTPUTS.test(path)) continue
+        if (word.includes('<') || OUTPUTS.test(path) || path.startsWith('projects/harbour/')) continue // harbour: the package the docs site makes up as its example
         if (uninstalled(path)) { skipped++; continue }
         const outside = Object.keys(UNTRACKED).find((d) => path.startsWith(d + '/'))
         if (outside && !existsSync(at(UNTRACKED[outside]))) continue
@@ -99,7 +102,7 @@ for (const doc of docs) {
       }
     }
     for (const link of fenced ? [] : text.matchAll(/\]\(([^)#\s]+)(#[^)]*)?\)/g)) {
-      if (/^[a-z]+:/.test(link[1])) continue
+      if (/^[a-z]+:/.test(link[1]) || (doc.endsWith('.mdx') && link[1].startsWith('/'))) continue
       if (uninstalled(resolve(dirname(at(doc)), link[1]).slice(root.length + 1).replaceAll('\\', '/'))) { skipped++; continue }
       expect(existsSync(resolve(dirname(at(doc)), link[1])), doc, line, `broken link ${link[1]}`)
     }

@@ -47,7 +47,8 @@ const links = (text, from) =>
   )
 
 function write(slug, title, about, text, from) {
-  const body = text.replace(/<!--[\s\S]*?-->\n*/g, '').trim() + '\n'
+  // An address with its port left open would become a link to nowhere.
+  const body = text.replace(/<!--[\s\S]*?-->\n*/g, '').replace(/(https?:\/\/[\d.]+:)`(<\w+>)`/g, '`$1$2`').trim() + '\n'
   const at = resolve(out, slug + '.md')
   mkdirSync(dirname(at), { recursive: true })
   const said = { title, description: about, editUrl: REPO.replace('/blob/', '/edit/') + from }

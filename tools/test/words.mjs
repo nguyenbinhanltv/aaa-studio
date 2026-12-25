@@ -31,10 +31,11 @@ const args = process.argv.slice(2)
 const problems = []
 const fail = (text) => problems.push(text)
 
-// What a person sees: the Studio, its pages, the installed projects' interface and content. Pipelines print to a terminal.
+// What a person sees: the Studio, its pages, the installed projects' interface and content. Pipelines print to a terminal; the
+// docs site has no t(): it says its few words in both languages where it uses them (tests/docs-site.mjs).
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'apps', 'packages', 'projects', 'index.html', 'editor.html'], { encoding: 'utf8', maxBuffer: 1e8 })
   .split('\n')
-  .filter((f) => /\.(ts|html)$/.test(f) && !/\/(tests?|pipelines|node_modules)\/|\.d\.ts$/.test(f))
+  .filter((f) => /\.(ts|html)$/.test(f) && !/^apps\/docs\/|\/(tests?|pipelines|node_modules)\/|\.d\.ts$/.test(f))
 const folder = (f) => {
   const p = f.split('/')
   if (p.length === 1) return '.'

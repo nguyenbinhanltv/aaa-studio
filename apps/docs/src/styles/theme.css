@@ -159,14 +159,17 @@ body {
   background: var(--muted);
   color: var(--foreground);
 }
+starlight-lang-select label {
+  --sl-select-width: 8.5em !important;
+}
 starlight-lang-select select {
   min-height: 2.5rem;
   border-radius: var(--radius);
 }
 .sidebar > button,
 :root[data-theme] .sidebar > button {
-  display: grid;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -177,6 +180,12 @@ starlight-lang-select select {
 }
 .sidebar > button svg {
   margin: 0;
+}
+
+.sl-skip-link {
+  border-radius: var(--radius);
+  background: var(--foreground);
+  color: var(--background);
 }
 
 /* Left column */

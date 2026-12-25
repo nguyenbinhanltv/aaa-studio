@@ -36,6 +36,17 @@ for (const path of ['/agents', '/vi/agents']) {
   check(about.status === 200 && text.includes(`<link rel="canonical" href="${site}${path}">`) && text.includes(`${site}/mcp`), `${path} answers ${about.status}, not the public page for agents`)
   check(robots.includes(`Allow: ${path}$`) && map.includes(`<loc>${site}${path}</loc>`), `robots.txt or the sitemap does not name ${path}`)
 }
+// The docs: both languages, what agents read, one that is not there. robots.txt and the sitemap of their own name them.
+for (const [path, lang] of [['/docs', 'en'], ['/docs/vi', 'vi'], ['/docs/start/quickstart', 'en'], ['/docs/vi/contracts/project', 'vi'], ['/docs/reference/http-api', 'en']]) {
+  const doc = await ask(path), text = await doc.text()
+  check(doc.status === 200 && new RegExp(`<html[^>]*lang="${lang}"`).test(text) && text.includes(`<link rel="canonical" href="${site}${path}"`), `${path} answers ${doc.status}, not the public page in ${lang}`)
+}
+const [llms, llmsToo] = await Promise.all(['/docs/llms.txt', '/llms.txt'].map(async (path) => (await ask(path)).text()))
+check(llms.startsWith('# AAA Studio') && llms === llmsToo && llms.includes(`${site}/docs/start/quickstart.md`), 'llms.txt is not the list of the docs')
+check((await ask('/docs/start/quickstart.md')).headers.get('content-type')?.startsWith('text/markdown'), '/docs/start/quickstart.md is not Markdown')
+check((await ask('/docs/nothing')).status === 404, '/docs/nothing is not "not found"')
+check((await ask('/docs/pagefind/pagefind.js')).status === 200, 'the search of the docs is not there')
+check(robots.includes('Allow: /docs/') && robots.includes(`Sitemap: ${site}/docs/sitemap-index.xml`) && (await (await ask('/docs/sitemap-0.xml')).text()).includes(`<loc>${site}/docs/start/quickstart</loc>`), 'robots.txt or the sitemap does not name the docs')
 const files = [...new Set([...(page + vi).matchAll(/(?:src|href|poster)="(\/landing\/[^"?]+)"/g)].map((m) => m[1]))]
 check(files.length > 40, `the front page names ${files.length} files of its own`)
 await Promise.all(files.map(async (f) => {

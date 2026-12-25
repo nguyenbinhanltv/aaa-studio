@@ -4,9 +4,10 @@ FROM --platform=$BUILDPLATFORM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b
 WORKDIR /src
 COPY package.json package-lock.json ./
 COPY apps/package.json apps/package-lock.json apps/
-RUN npm ci --ignore-scripts --no-audit --no-fund && npm --prefix apps ci --ignore-scripts --no-audit --no-fund
+COPY apps/docs/package.json apps/docs/package-lock.json apps/docs/
+RUN npm ci --ignore-scripts --no-audit --no-fund && npm --prefix apps ci --ignore-scripts --no-audit --no-fund && npm --prefix apps/docs ci --ignore-scripts --no-audit --no-fund
 COPY . .
-# The public address, e.g. https://studio.example: the front page names it to search engines. Without one it names none.
+# The public address, e.g. https://studio.example: the front page and the docs name it to search engines. Without one it names none.
 ARG AAA_SITE
 RUN node tools/host-image.mjs /out
 
