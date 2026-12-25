@@ -1,0 +1,96 @@
+---
+title: Nhân vật
+description: Xem kỹ một model trước khi làm chuyển động, từ bộ xương, trọng số tới texture, mức LOD, phiên bản và ngân sách.
+---
+
+import Shot from '../../../../components/Shot.astro'
+
+**Nhân vật** (Alt+1) trả lời một câu hỏi: model này dùng được chưa? Nó đặt một mục lên sân khấu trung tính và đọc số liệu từ chính vật thể đang được vẽ. Không thao tác nào ở đây làm thay đổi tệp.
+
+<Shot of="character" alt="Không gian Nhân vật với HIYUKI: số liệu ở Sổ nhân vật bên phải." />
+
+HIYUKI là nhân vật trong các hình này. Model của cô ấy không có trong kho mã; dự án mẫu vẫn chạy khi thiếu.
+
+## Xem gì, ở đâu
+
+| Bạn muốn biết | Mở | Để ý |
+|---|---|---|
+| Model có nặng quá không? | **Sổ nhân vật** | **Tam giác**, **Xương**, **Texture**, **Vật liệu** |
+| Bộ xương có nằm đúng trong thân không? | **Khung xương**, góc dưới bên trái sân khấu | Xương nằm trong tay chân, không cái nào bị bỏ lại |
+| Xương nào kéo phần này? | **Rig**, **Xương chi phối** | Mỗi xương một màu |
+| Một xương ảnh hưởng tới đâu? | **Rig**, **Trọng số** | Vùng da mà xương bạn chọn kéo theo |
+| Mặt có cử động đúng không? | **Rig**, các thanh trượt blendshape | **Nhìn gần mặt** đưa máy quay lại gần |
+| Vũ khí gắn vào đâu? | **Rig**, **Điểm gắn** | Các trục ở bàn tay và chỗ cầm |
+| Thứ gì chiếm bộ nhớ texture? | **Vật liệu** | Bảng texture; bấm **GPU** để xếp |
+| Vẽ nó tốn bao nhiêu? | **Hiệu năng**, **Chi phí của** mục đang xem | Lệnh vẽ, tam giác, shader, bộ nhớ texture |
+
+Kéo một blendshape chỉ là thử. Nó trở về như cũ khi bạn bấm mũi tên trả lại, chọn mục khác, hoặc bấm Ctrl+Z.
+
+**Kỹ thuật**, gập ở cuối **Sổ nhân vật**, có phần còn lại: xương gốc, số đỉnh, texture lớn nhất, các tệp và **Ngân sách model**.
+
+## Đưa model từ máy của bạn vào
+
+| | **Mở model từ máy…** | **Tài nguyên** |
+|---|---|---|
+| Dùng khi | Muốn xem nhanh | Muốn dự án giữ model |
+| Nhận | `.glb`, `.gltf` hoặc `.vrm` gói trong một tệp | GLB hoặc VRM, tối đa 90 MB |
+| Còn đến khi | Tải lại trang | Ở lại dự án, sau khi **Lưu dự án** |
+| Nằm trong nhóm | **Model từ máy** | **Model của dự án** |
+
+Muốn xem nhanh, bạn cũng có thể thả tệp vào hình. Trình duyệt đọc tệp tại chỗ, không tải lên và không chép đi đâu.
+
+- Model thấp hơn 0,3 m hoặc cao hơn 6 m được đổi về 1,8 m, và dòng của nó ghi rõ tỉ lệ đã đổi. Hãy sửa tỉ lệ trong tệp gốc.
+- Tệp trên 8 MB, hoặc có texture trên 2048 px, bị đánh dấu là vượt ngân sách mặc định. Nó vẫn mở được.
+- Clip có sẵn trong GLB hiện ở [Hoạt ảnh](/docs/vi/modules/animation). VRM mở theo cách này thì đứng yên.
+
+## Phiên bản của nhân vật làm trong xưởng
+
+Nhân vật hoàn tất trong [Xưởng nhân vật](/docs/vi/modules/character-workshop) tự có mặt ở đây và ở **Hoạt ảnh**. Mục **Phiên bản** có một nút cho mỗi VRM đã hoàn tất, bản mới nhất ở trên. Nút đang nhấn là bản đang dùng.
+
+Bấm một bản cũ để quay về bản đó. Từ lúc ấy dự án dùng nó trong cả hai không gian, và không bản nào bị mất. Lần sửa hoàn tất kế tiếp nhận số tiếp theo và lại là bản đang dùng.
+
+## Mức LOD
+
+Thẻ **LOD** ở bảng dưới liệt kê từng mức kèm khoảng cách và số tam giác. Model không có LOD thì chỉ có một dòng, **Gốc**.
+
+Nhân vật làm trong xưởng có các mức LOD nhờ một lệnh. Lệnh này không gọi dịch vụ nào:
+
+```bash
+node pipelines/avatar/lod.mjs <thư mục nhân vật>
+```
+
+| Mức | Vẽ từ | Tam giác | Giữ lại |
+|---|---|---|---|
+| LOD0 | 0 m | Tối đa 100.000 | Tất cả: VRM đã hoàn tất, nén không mất gì |
+| LOD1 | 6 m | 25.000 tới 45.000 | Bộ xương, lò xo, mọi biểu cảm |
+| LOD2 | 15 m | 10.000 tới 20.000 | Bộ xương, một phần ba số chuỗi lò xo, chớp mắt và khẩu hình |
+
+Lệnh in ra một bảng kiểm và thoát với mã 1 khi có dòng không đạt. Nó cần Blender để thu nhỏ texture; `--no-images` giữ nguyên texture và không cần Blender.
+
+## Ngân sách
+
+**Ngân sách model** so các tệp của gói dự án với giới hạn trong `projects/<id>/catalog/budgets.json`: dung lượng, tam giác, xương và cỡ texture. Ô đỏ là vượt. Sau khi đổi một tệp, bấm **Đọc lại** để đo lại.
+
+Bảng này cần `npm run dev` và một gói dự án có năng lực [`asset-budgets`](/docs/vi/contracts/project#năng-lực). Ở nơi khác, bảng chỉ ghi những gì đọc được từ cảnh.
+
+Lệnh sau làm cùng phép kiểm đó, in mỗi tệp một dòng và thoát với mã 1 khi có ngân sách bị vượt:
+
+```bash
+npm run studio:assets -- --project <id>
+```
+
+## Khi có gì không ổn
+
+| Bạn thấy | Lý do | Cách xử lý |
+|---|---|---|
+| Báo tệp nén bằng Draco hoặc KTX2 | Studio không đọc hai kiểu này | Xuất lại mà không dùng chúng. Meshopt thì được |
+| Báo tệp cần các tệp khác đi kèm | `.gltf` để texture hoặc buffer ở tệp riêng | Xuất thành một tệp `.glb` |
+| Các nút của **Rig** bị tắt | Mục này không có bộ xương, ví dụ vũ khí | Không cần sửa gì |
+| Số liệu không hiện | Tệp không có trên máy này, hoặc đang tải | Thêm tệp ở **Tài nguyên** |
+| Tải lại trang thì model biến mất | Nó chỉ được mở để xem nhanh | Thêm ở **Tài nguyên** rồi lưu |
+
+## Tiếp theo
+
+- [Từng nút của không gian này](/docs/reference/studio/characters) (tiếng Anh)
+- [Dựng nhân vật từ một bức hình](/docs/vi/modules/character-workshop)
+- [budgets.json có gì](/docs/vi/contracts/budgets)

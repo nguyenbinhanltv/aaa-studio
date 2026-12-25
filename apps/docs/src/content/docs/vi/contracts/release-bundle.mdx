@@ -1,0 +1,105 @@
+---
+title: Gói phát hành
+description: Manifest của một bản phát hành, nêu từng tệp với SHA-256 và các lần duyệt phía sau, và cách một game đọc nó cho an toàn.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+Một bản phát hành là một thư mục không bao giờ đổi: các tệp người dùng đã duyệt, và một `manifest.json` nêu từng tệp với SHA-256 của nó. Game chỉ đọc thư mục đó, không đọc gì khác của kho. Dạng của manifest là `tt-bundle/1`.
+
+- **Ai ghi:** kho dự án, `apps/api/release.ts`, khi một gói đã duyệt được phát hành. Không bao giờ sửa bằng tay: đổi một ký tự là nó bị từ chối
+- **Ai đọc:** game hoặc chương trình khác, và chính kho trước khi trả nó về
+- **Schema:** [release-bundle.schema.json](/docs/schemas/release-bundle.schema.json)
+
+## Nằm ở đâu
+
+Trong thư mục của kho:
+
+```text
+projects/harbour/published.json                   có những bản phát hành nào, mỗi bản kèm SHA-256 của manifest
+projects/harbour/releases/crane/1/manifest.json   bản phát hành đầu tiên của "crane"
+projects/harbour/releases/crane/1/crane.glb       các tệp của nó, cạnh manifest
+```
+
+## Bản nhỏ nhất
+
+Bản phát hành một tài nguyên có một tệp:
+
+```json
+{
+  "projectId": "harbour",
+  "root": { "asset": "crane", "rev": 1 },
+  "gameProfileHash": "4cab8d191e1d25d669b01d81c0689d93b3c32a39961196d006f0aa9350a0f623",
+  "moveContractHash": "78ee7d02418b078416fad04db6ae7972bf028a8fa8f7dc75c01e4f9e46d11aa1",
+  "rigHash": null,
+  "dependencies": [
+    {
+      "asset": "crane",
+      "rev": 1,
+      "hash": "2825ec3913052a39424dfd0da6f953223eaa882a167d1618d7ac00f8dea03316",
+      "dependencies": []
+    }
+  ],
+  "files": [
+    {
+      "id": "crane/crane.glb",
+      "role": "crane",
+      "path": "crane.glb",
+      "bytes": 456,
+      "sha256": "5e89f647d635f792ea38c494c78481ca0d1c183151b8bcc2ac3ae663385dd559",
+      "scope": "redistributable",
+      "required": true,
+      "dependencies": []
+    }
+  ],
+  "schema": "tt-bundle/1",
+  "bundleId": "crane",
+  "version": 1,
+  "studioCommit": "75103c1d80dd24267eb37eb6174c47f7e3c4042a",
+  "sourceFingerprint": "7d3da0a6943be20cbbb427c908f94f5c2896f0f58fd7a316e693ef0c98768a74",
+  "exporterVersion": "1.0.0",
+  "sdkRange": "1.x",
+  "approvals": [1, 2]
+}
+```
+
+## Các trường
+
+<Fields of="release-bundle" />
+
+## Đọc một bản phát hành
+
+1. Đọc `published.json`. Bản nào không có trong đó là đã bị thu hồi, hoặc chưa xong.
+2. Đọc `manifest.json` trong thư mục `releases/<tên>/<số>/`. SHA-256 của nó phải đúng bằng `hash` trong `published.json`.
+3. Kiểm từng tệp bạn nạp: `bytes` và `sha256`.
+
+Hãy ghi số và hash của bản phát hành vào game của bạn. Cùng một số thì không bao giờ có tệp khác, còn bản mới nhận số kế tiếp. Qua API, [releases.read](/docs/reference/http-api/packages) (tiếng Anh) làm thay bạn các bước 1 đến 3.
+
+## Trước khi có bản phát hành
+
+Người dùng duyệt hai lần, duyệt nội dung rồi duyệt phát hành. Cả hai lần đều là cho đúng những tệp này. Nếu trong lúc đó một tài nguyên có phiên bản mới, phải duyệt lại cả hai. Chỉ tệp có quyền **Được chia sẻ** mới vào được bản phát hành.
+
+## Điều schema không kiểm được
+
+- Các tệp nằm cạnh manifest, đúng dung lượng và SHA-256 đã ghi, và thư mục không có gì khác.
+- `sourceFingerprint` đúng với nội dung mà nó đại diện.
+- `approvals` là những lần duyệt có thật trong sổ của kho.
+
+## Lỗi
+
+| Mã | Trạng thái | Ý nghĩa | Cách xử lý |
+|---|---|---|---|
+| `RIGHTS_DENIED` | 403 | Có tệp không được chia sẻ | Người dùng quyết định quyền sử dụng của nó trong **Tài nguyên** |
+| `CONTENT_REQUIRED` | 409 | Duyệt phát hành khi chưa duyệt nội dung | Duyệt nội dung trước |
+| `APPROVAL_REQUIRED` | 409 | Thiếu một trong hai lần duyệt | Nhờ người dùng duyệt |
+| `STALE_CANDIDATE` | 409 | Một tài nguyên đã có phiên bản mới hơn phiên bản trong gói | Chuẩn bị lại với phiên bản mới nhất, rồi duyệt gói đó |
+| `STALE_PREVIEW` | 409 | Quyết định dành cho một bản xem trước khác với bản gói đang có | Đọc lại phần duyệt và quyết định theo những gì nó hiện |
+| `VERSION_CONFLICT` | 409 | Số đã có người dùng, hoặc không phải số kế tiếp | Dùng số ngay sau số cuối |
+| `MIXED_CONTRACT` | 422 | Các tài nguyên được lưu theo những hợp đồng khác nhau | Lưu lại chúng bằng máy chủ đang chạy |
+| `MANIFEST_MISMATCH` | 409 | Manifest có SHA-256 khác với số đã ghi | Đừng dùng bản phát hành này. Khôi phục kho từ bản sao lưu |
+| `CHECKSUM_FAILED` | 409 | Có tệp không còn là tệp đã phát hành | Như trên |
+| `EXTRA_FILE` | 422 | Thư mục có một tệp mà manifest không nêu | Như trên |
+
+## Phiên bản
+
+`schema` là `tt-bundle/1`. Bản đã phát hành không bao giờ được ghi lại, nên chương trình phải tiếp tục đọc được dạng này chừng nào còn dùng các bản đó. Thay đổi nào khiến chương trình cũ không hiểu thì phải mang tên mới, `tt-bundle/2`. Gặp tên lạ, chương trình đọc phải từ chối.

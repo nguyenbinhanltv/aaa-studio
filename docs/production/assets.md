@@ -60,7 +60,7 @@ The Iai clip `ue_katana_iai` is in HIYUKI.glb. Her other clips are compressed da
 
 `node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs` converts Studio Demo's color textures to WebP; `--check` lists the status. The command only touches files that have no WebP yet, so run it again after a pipeline exports a file again.
 
-**Do not quantize positions, and do not run gltfpack or `gltf-transform meshopt`** on the effect meshes. Their shaders read `position` in meters and the custom attributes `_CORE`, `_FINISH`, `_INKW`, `_INKC`. Those tools break them without reporting an error. The arena is compressed with meshopt, and its loader needs that.
+**Do not quantize positions, and do not run gltfpack or `gltf-transform meshopt`** on the effect meshes. Their shaders read `position` in meters and what is stored on the vertices. Those tools break them without reporting an error. The arena is compressed with meshopt, and its loader needs that.
 
 ## A character built by scripts
 

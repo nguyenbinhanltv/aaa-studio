@@ -1,0 +1,85 @@
+---
+title: Hợp đồng JSON
+description: Một dự án gồm những tệp JSON nào, ai ghi, ai kiểm từng tệp, và JSON Schema của nó ở đâu.
+sidebar:
+  label: Tổng quan
+---
+
+Không có một manifest duy nhất. Mỗi tệp trả lời một câu hỏi và chỉ có một nơi ghi.
+
+| Tệp | Trả lời câu hỏi | Ai ghi |
+|---|---|---|
+| [project.json](/docs/vi/contracts/project) | Gói này là gì và dùng những gì? | Bạn |
+| [catalog/sources.json](/docs/vi/contracts/sources) | Gói phát hành tệp nào, từ đâu, theo điều khoản nào? | Bạn |
+| [catalog/assets.json](/docs/vi/contracts/assets) | Có những tài nguyên nào, nặng bao nhiêu, SHA-256 là gì? | Script |
+| [catalog/budgets.json](/docs/vi/contracts/budgets) | Một model được nặng tới đâu? | Bạn |
+| [catalog/contents.json](/docs/vi/contracts/contents) | Có những mục, clip, chiêu, hiệu ứng, âm thanh nào? | Script |
+| [Tài liệu làm việc](/docs/vi/contracts/workspace) | Người dùng đã sửa và lưu gì? | Studio |
+| [Gói phát hành](/docs/vi/contracts/release-bundle) | Chính xác thứ gì đã được duyệt và phát hành? | Kho dữ liệu |
+| [Manifest tài nguyên](/docs/vi/contracts/asset-manifest) | Mỗi model nặng bao nhiêu, có nằm trong ngân sách không? | Script |
+| [Gói QA](/docs/vi/contracts/qa-bundle) | Studio đang ở đâu khi có người thấy lỗi? | Studio |
+
+:::caution[Có hai tệp cùng tên project.json]
+Mỗi nhân vật của **Xưởng nhân vật** cũng có một `project.json`, nằm trong thư mục của nhân vật ở kho dữ liệu. Tệp đó là dữ liệu của riêng xưởng, có các trường khác, và không bao giờ sửa bằng tay.
+:::
+
+## Bạn cần những tệp nào
+
+- **Dự án tạo trong Studio:** không cần tệp nào. Studio tự ghi tài liệu làm việc.
+- **Gói có một model:** `project.json` và `studio/index.ts`.
+- **Gói có tệp phát hành:** thêm `sources.json` và `assets.json`.
+- **Gói có ngân sách:** thêm `sources.json`, `budgets.json` và năng lực `asset-budgets`.
+- **Gói để agent tra cứu:** thêm `contents.json`.
+
+## Quy tắc chung
+
+- JSON mã hóa UTF-8, không có chú thích.
+- Bạn chỉ viết `project.json`, `sources.json` và `budgets.json`. Các tệp khác do công cụ ghi: hãy chạy lại công cụ, không bao giờ sửa bằng tay.
+- Trường lạ bị từ chối trong `project.json` và trong từng mục của `rights`. Ở phần còn lại của `sources.json` và trong `budgets.json`, nó bị bỏ qua: gõ sai ở đó thì thiết lập lặng lẽ không có tác dụng.
+- Đường dẫn dùng `/` và tính từ gốc kho mã, trừ khi trường đó ghi khác. Không bao giờ có `..`.
+- SHA-256 viết bằng 64 chữ số thập lục phân, chữ thường.
+- Id gồm chữ thường, chữ số, `-` và `_`, tối đa 64 ký tự. Đã đặt thì giữ: liên kết, ghi chú và bản lưu đều trỏ tới id.
+
+## JSON Schema
+
+Mỗi hợp đồng có một schema ở `/docs/schemas/<tên>.schema.json`, ví dụ [project.schema.json](/docs/schemas/project.schema.json). Trong VS Code, nối nó trong thiết lập của workspace:
+
+```json
+{
+  "json.schemas": [
+    { "fileMatch": ["projects/*/project.json"], "url": "https://studio3d.alandev.io.vn/docs/schemas/project.schema.json" },
+    { "fileMatch": ["projects/*/catalog/sources.json"], "url": "https://studio3d.alandev.io.vn/docs/schemas/sources.schema.json" },
+    { "fileMatch": ["projects/*/catalog/budgets.json"], "url": "https://studio3d.alandev.io.vn/docs/schemas/budgets.schema.json" }
+  ]
+}
+```
+
+Riêng `project.json` có thể tự nêu schema của mình, khi đó trình soạn thảo nào cũng tìm thấy mà không cần thiết lập. Đường dẫn tính từ chính tệp đó:
+
+```json
+{
+  "$schema": "../../apps/docs/src/schemas/project.schema.json",
+  "id": "harbour",
+  "name": "Harbour",
+  "integration": "studio/index.ts"
+}
+```
+
+Schema chỉ kiểm riêng một tệp. Tệp được nhắc tới có tồn tại không, một id có bị dùng hai lần không: những việc đó được kiểm khi Studio khởi động và trong bài kiểm.
+
+## Đổi một hợp đồng
+
+Đoạn mã đọc tệp quyết định thế nào là đúng. Schema và trang tài liệu mô tả lại điều đó. Hãy sửa tất cả trong một commit:
+
+1. Đoạn mã ghi tệp và đoạn mã đọc tệp.
+2. Schema trong `apps/docs/src/schemas/`, mỗi trường có một `description` bằng tiếng Anh.
+3. Cùng nội dung đó bằng tiếng Việt trong `apps/docs/src/schemas-vi.json`. Thiếu một trường thì bản build của tài liệu dừng lại.
+4. Trang tài liệu, ở cả hai ngôn ngữ.
+5. `tests/docs-contracts.mjs`: một ví dụ được chấp nhận, và một ví dụ hỏng cho mỗi quy tắc mới. Rồi chạy nó:
+
+```bash
+npm --prefix apps/docs ci --ignore-scripts
+node tests/docs-contracts.mjs
+```
+
+Những tệp mang tên như `tt-bundle/1`, hoặc có `version`, còn tồn tại ở ngoài kho mã. Hãy tăng số khi một chương trình cũ sẽ hiểu sai dạng mới. Thêm một trường không bắt buộc thì không cần đổi số.

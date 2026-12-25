@@ -17,7 +17,8 @@ function walk(dir) {
   if (!existsSync(join(root, dir))) return []
   return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => {
     const name = dir + '/' + e.name
-    if (e.isSymbolicLink() || ['node_modules', 'out', '__pycache__'].includes(e.name)) return []
+    // The docs site's cache, and the pages it copies out of docs/ (apps/docs/sync.mjs), which are checked there.
+    if (e.isSymbolicLink() || ['node_modules', 'out', '__pycache__', '.astro'].includes(e.name) || name === 'apps/docs/src/content/docs/reference') return []
     return e.isDirectory() ? walk(name) : [name]
   })
 }

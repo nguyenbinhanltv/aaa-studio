@@ -1,0 +1,58 @@
+---
+title: Connect an agent
+description: Give Claude Code, Codex or another MCP client the tools of the Studio, and decide what it may change.
+---
+
+An agent sees the Studio through an MCP server named `aaa-studio`. It looks from the start and changes nothing until you allow it, project by project.
+
+## On your computer
+
+In the folder of the repository, once:
+
+```bash
+node tools/studio/connect.mjs
+```
+
+This connects Claude Code and Codex, whichever you have, for every folder. It shows each command before it runs it. `--try` writes nothing, `--remove` takes it back.
+
+For another MCP client, give it this command with the full path of your clone:
+
+```json
+{
+  "mcpServers": {
+    "aaa-studio": { "command": "node", "args": ["<repository>/apps/mcp/index.mjs"] }
+  }
+}
+```
+
+Start a new conversation, then say what you want in your own words:
+
+> Use AAA Studio: which effects of the library are made of ice? Change nothing.
+
+> Use AAA Studio: show me my model from behind at frame 40 of its walk.
+
+> Use AAA Studio: put a fireball on my model from frame 20 and save it.
+
+## What you switch on yourself
+
+Both switches are in the panel **Assets**, under **Agents**.
+
+| Switch | What it allows | How long |
+|---|---|---|
+| **May edit** | Names, sound levels, presets, notes, effects on an item, new models from the project's inbox | Until you switch it off |
+| **Let an agent use this window** | Move, run commands and take pictures in this one window | Until you press Esc or close it |
+
+Each change of an agent is listed there with **Undo**. Sharing, publishing, approving, deleting for good and paid services stay yours in any case.
+
+## On a hosted Studio
+
+A hosted Studio has the same tools at `/mcp`, with a sign-in in the browser. Its page [For agents](/agents) has the commands. A change there needs a plan that allows it.
+
+## For the agent itself
+
+| The agent wants to | It reads |
+|---|---|
+| Work with the Studio | [Using the Studio as an agent](/docs/reference/agents) |
+| Know the tools | [MCP tools](/docs/reference/mcp-tools) |
+| Write a program | [HTTP API](/docs/reference/http-api) |
+| Load these pages | [llms.txt](/docs/llms.txt), or any page's address with `.md` behind it |

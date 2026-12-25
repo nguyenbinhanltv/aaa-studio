@@ -1,0 +1,106 @@
+---
+title: Troubleshooting
+description: What you see, why it happens and what to do, for the start, the project store, the stage, models and agents, and where logs and data are.
+---
+
+Look at the message first: the Studio says what failed and where. **Copy the details**, on an error message and on the start screen, takes the error, the address and the browser along, ready for a note, a colleague or an agent. The start screen adds the graphics card.
+
+## It does not start
+
+| You see | Why | Do |
+|---|---|---|
+| `Unknown file extension ".ts"`, a syntax error in a `.ts` file, or `needs Node.js 24.14 or newer, below 25` | Another version of Node runs | `node -v` must say 24.14 or a later 24. Install it, open a new terminal, run both installs again |
+| `Cannot find package …` | One of the two sets of packages is missing | `npm ci`, then `npm --prefix apps ci --ignore-scripts`, both in the folder of the repository |
+| The address `http://localhost:5173` shows something else, or nothing | The port is taken, and Vite took the next free one | Open the address that Vite printed. Settings of the browser belong to one port, so sound and layout start fresh there |
+| **That project is not here. Choose one from the list.** | The link names a project of another store or computer | Choose from the list, or start with the `AAA_HOME` that holds it |
+
+In PowerShell write `npm.cmd` in place of `npm`.
+
+## The project store
+
+The store is a folder outside the code. The Studio opens it to read or save and closes it again. The list of projects tells you when it cannot.
+
+| You see | Why | Do |
+|---|---|---|
+| **The project store answers but cannot open its data. …** | Most often the second install is missing, or Node is too old for it | `npm --prefix apps ci --ignore-scripts`, check `node -v`, start again. Else look at the disk |
+| **The project store does not answer yet.** | `npm run dev` has stopped, or the folder of the store is refused | Look at the terminal. If it runs, the Console (F12) names the code; see below |
+| **Another program is using the project store. …** (`WRITER_BUSY`) | The store has one writer at a time, and a backup, an import or another program has it | Wait and try again. If it stays, stop the other program |
+| **The running service has not opened this project. …** | The local API runs with a list of projects that lacks this one | Restart it (`npm run local`); if you set `AAA_PROJECTS`, name the project there |
+| **The disk is full.** | Less than 128 MB is left | Free some space, then save again |
+
+Codes about the folder itself:
+
+| Code | Why | Do |
+|---|---|---|
+| `UNSAFE_PATH` | A folder on the way to the store is a symbolic link | Set `AAA_HOME` to a real folder. On a Mac `/tmp` is a link: write `/private/tmp` |
+| `USE_LOCAL_DIRECTORY_OUTSIDE_REPO` | The store lies in the repository or on a network drive | Choose a folder on this computer, outside the repository |
+| `NEWER_SCHEMA` | A newer Studio has opened this store | Update the code |
+| `CHECKSUM_FAILED`, `MISSING_ARTIFACT` | A file in the store is damaged or gone | Restore a backup |
+
+:::caution
+Do not delete or edit files in the store to get rid of a message, `writer.lock` included. The lock ends by itself with the program that holds it.
+:::
+
+A backup that says `WRITER_BUSY` often meets an agent: its server keeps the store for up to five minutes after the last call. Close the agent's program first.
+
+## The stage is blank or slow
+
+| You see | Why | Do |
+|---|---|---|
+| **The Studio did not open**, at the step **Start the graphics** | The browser gives no WebGL 2 | Open **Details** and read the line `GPU`. **no WebGL2** there: switch on hardware acceleration in the browser's settings, restart it, update the graphics driver |
+| It runs, but at a few frames a second | The browser draws without the graphics card. The line `GPU` or the browser's own GPU page names a software renderer, such as SwiftShader or llvmpipe | The same. On a laptop with two graphics cards give the browser the fast one |
+| Slow with a real graphics card | The picture is large, or the item is heavy | In **Scene**, set **Sharpness: 75%** and turn Bloom off. **Performance** shows draw calls and triangles. Close other tabs with a Studio in them |
+| It fails at another step | One item or file breaks | Press **Reload**, then the link **Open with a light item** |
+| The stage is empty and a card names a file | The model is not on this computer | For HIYUKI this is expected: her model is private. [Add one of your own](/docs/start/first-project) |
+
+## A model is refused
+
+| You see | Do |
+|---|---|
+| **… it is not a GLB or VRM file the Studio can read.** | Export glTF 2.0 as one binary `.glb`, or a `.vrm` |
+| **… it keeps some of its data in other files. …** | Export with textures and buffers inside the file, not `.gltf` with a folder |
+| **… it is too complex for the Studio to open. …** | Export fewer nodes or clips |
+| **Not accepted: …** | Only GLB and VRM, at most 90 MB each |
+| It is accepted, but huge, tiny or lying down | Work in metres, apply scale and rotation, and export with +Y up |
+| It is gone after a reload | It was never saved. Choose **Save the project** in **Assets** |
+
+A file that is left out does not stop the others: they are saved. More on models in [Optimize a model](/docs/pipeline/optimize).
+
+## An agent cannot connect, or may not edit
+
+| The agent | Do |
+|---|---|
+| Knows no `studio_start` | It is not connected. Run `node tools/studio/connect.mjs`, then start a **new** conversation |
+| Was connected before you moved the repository | Run the command in the new place, with `--replace` |
+| Says that the packages of `apps/` are not installed | `npm --prefix apps ci --ignore-scripts`, then start its program again |
+| Says that it may only look | In **Assets**, **Agents**, switch on **May edit**. It counts at once, for this project |
+| Finds no open window | Switch on **Let an agent use this window** in the same place. Three windows at most |
+| Says that a port belongs to another program | Set `AAA_PORT` to a free port, for the Studio and for the agent's server |
+| Gives links that open nothing | Start `npm run dev`. On another port than 5173 set `STUDIO` to that address for the agent's server |
+| Does not see your project | It has another `AAA_HOME`, or the project is in the Studio online |
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Errors of the page | The Console of the browser (F12) |
+| Errors of the server | The terminal with `npm run dev` |
+| Projects, models, notes | The store: `%LOCALAPPDATA%\AAAStudio\local` on Windows, `~/AAAStudio/local` on macOS and Linux, or `AAA_HOME` |
+| Layout, theme, language, sound volume | This browser, for this address |
+| Trials and results of tests | `work/` in the repository; Git ignores it |
+
+Never pass on the folder `sessions` of the store: it holds keys.
+
+To have the store checked, stop the Studio, then:
+
+```bash
+cd apps
+node api/backup.ts check
+node api/backup.ts <new folder>
+```
+
+The first says how much is in the store and whether anything is missing, or stops with the code. The second makes a copy in a folder that does not exist yet.
+
+## Still stuck
+
+Search the code in [the list of every refusal](/docs/reference/http-api/refusals). Then ask an agent: **Copy the details**, paste, and say what you did last.

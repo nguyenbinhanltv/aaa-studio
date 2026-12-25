@@ -1,0 +1,37 @@
+---
+title: AAA Studio
+description: Công cụ dựng nhân vật game 3D, chuyển động, hiệu ứng chiến đấu và âm thanh, chạy trong trình duyệt và trên máy của bạn.
+sidebar:
+  label: Giới thiệu
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+AAA Studio mở một nhân vật, dừng chiêu ở đúng frame bạn cần, đặt hiệu ứng hoặc âm thanh lên frame đó rồi thử ngay trong một trận đấu. Studio viết bằng Three.js, chạy từ một máy chủ trên máy bạn, và giữ dự án trong một kho riêng nằm ngoài mã nguồn.
+
+<CardGrid>
+  <LinkCard title="Bắt đầu nhanh" href="/docs/vi/start/quickstart" description="Vài lệnh, từ lúc clone đến khi Studio mở ra." />
+  <LinkCard title="Dự án đầu tiên" href="/docs/vi/start/first-project" description="Thêm GLB hoặc VRM của bạn, phát clip, rồi lưu." />
+  <LinkCard title="Kết nối agent" href="/docs/vi/start/connect-agent" description="Để Claude Code hoặc Codex tra cứu, chụp hình và sửa giúp bạn." />
+  <LinkCard title="Hợp đồng JSON" href="/docs/vi/contracts/overview" description="Các tệp làm nên một dự án, từng trường một, mỗi tệp có JSON Schema." />
+</CardGrid>
+
+## Bạn cần gì
+
+| Bạn muốn | Xem |
+|---|---|
+| Biết phần nào của Studio làm việc gì | [Các phần của Studio](/docs/vi/modules/overview) |
+| Đưa model, chuyển động, hiệu ứng, âm thanh vào dự án | [Quy trình tài nguyên](/docs/vi/pipeline/overview) |
+| Viết gói dự án của riêng mình | [project.json](/docs/vi/contracts/project) |
+| Gọi Studio từ một chương trình | [HTTP API](/docs/reference/http-api) (tiếng Anh) |
+| Tra một nút hay một phím | [Màn hình](/docs/reference/studio/screen), [Phím tắt](/docs/reference/studio/shortcuts) (tiếng Anh) |
+
+## Studio không phải là gì
+
+- Không phải phần mềm dựng hình. Model và chuyển động được làm trong Blender hoặc công cụ khác, rồi đưa vào dưới dạng GLB hoặc VRM.
+- Không phải game engine. Dự án đưa nội dung lên sân khấu của Studio, và có thể kèm một trận đấu riêng để thử chiêu.
+- Bản Studio trên site này là bản riêng tư. Muốn dùng, bạn chạy bản của mình; mã nguồn là phần mềm tự do theo AGPL-3.0. Nhân vật, hình và âm thanh của dự án mẫu có [điều khoản riêng](https://github.com/nguyenbinhanltv/aaa-studio#licence).
+
+## Cho agent
+
+Thêm `.md` vào địa chỉ của trang nào cũng được bản Markdown thuần của trang đó. [llms.txt](/docs/llms.txt) liệt kê tất cả.

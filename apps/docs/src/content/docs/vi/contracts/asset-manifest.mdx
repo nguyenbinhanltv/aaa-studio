@@ -1,0 +1,100 @@
+---
+title: Manifest tài nguyên
+description: Lần kiểm ngân sách đã đo được gì trong từng model của gói, từ số tam giác tới texture, và ngân sách nào bị vượt.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+Lần kiểm ngân sách mở từng tệp `.glb` của gói và ghi lại trong đó có gì: dung lượng, tam giác, xương, clip, texture. Kết quả là `work/<id>/asset-manifest.json`, theo dạng `studio-manifest/1`.
+
+- **Ai ghi:** `tools/studio/manifest.mjs`. Không bao giờ sửa bằng tay: lần chạy sau sẽ đo lại
+- **Ai đọc:** **Ngân sách model** trong không gian **Nhân vật**, trên máy chủ phát triển
+- **Schema:** [asset-manifest.schema.json](/docs/schemas/asset-manifest.schema.json)
+
+Tệp này là một báo cáo. Git không giữ nó, và không bản build nào cần nó.
+
+## Tạo một bản
+
+```bash
+node tools/studio/manifest.mjs --project harbour
+```
+
+| Tùy chọn | Tác dụng |
+|---|---|
+| `--out <tệp>` | Ghi báo cáo ra chỗ khác |
+| `--budgets <tệp>` | So với một tệp ngân sách khác |
+| `--quiet` | Chỉ in dòng cuối |
+
+Lệnh kết thúc với mã thoát 1 khi có ngân sách bị vượt. Dù thế nào, tệp vẫn được ghi. Trong Studio, **Đọc lại** làm đúng việc này.
+
+## Một bản nhỏ
+
+Một model đã được đo, một model không có trên máy này dù ngân sách ghi là phải có:
+
+```json
+{
+  "schema": "studio-manifest/1",
+  "written": "2026-12-25T06:24:12.527Z",
+  "budgets": "projects/harbour/catalog/budgets.json",
+  "assets": [
+    {
+      "path": "public/assets/harbour/crane.glb",
+      "kind": "model",
+      "bytes": 456,
+      "sha256": "5e89f647d635f792ea38c494c78481ca0d1c183151b8bcc2ac3ae663385dd559",
+      "generator": "Khronos glTF Blender I/O",
+      "extensions": [],
+      "nodes": 1,
+      "meshes": 1,
+      "primitives": 1,
+      "materials": 0,
+      "triangles": 1,
+      "skins": [],
+      "joints": 0,
+      "morphs": [],
+      "clips": [],
+      "images": [],
+      "broken": []
+    },
+    {
+      "path": "public/assets/harbour/ship.glb",
+      "kind": "model",
+      "missing": true,
+      "broken": ["missing on disk"]
+    }
+  ]
+}
+```
+
+## Các trường
+
+<Fields of="asset-manifest" />
+
+## Ba loại mục
+
+| Mục có | Ý nghĩa |
+|---|---|
+| `sha256` và mọi số đo | Model đã được đọc |
+| `missing` | Tệp không có trên máy này. `broken` rỗng, trừ khi ngân sách có `"required": true` |
+| `error` và `bytes` | Có tệp nhưng không đọc được như một model. Trường hợp này luôn tính là vượt ngân sách |
+
+## Điều schema không kiểm được
+
+- Các con số là của những tệp đang có. Khi nghi ngờ, hãy so `sha256` hoặc đo lại.
+- Tam giác chỉ đếm một lần cho mỗi mesh. Mesh mà cảnh hiện mười lần thì nặng hơn con số này.
+- Chỉ tệp `.glb` được đo: không có `.vrm`, âm thanh hay ảnh nằm ngoài model.
+
+## Lỗi
+
+Các câu trong `broken` được giải thích ở trang [ngân sách](/docs/vi/contracts/budgets#lỗi). Có thêm hai trường hợp trong `error`:
+
+| Thông báo | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `not a binary glTF` | Tệp mang đuôi `.glb` nhưng là thứ khác | Xuất lại theo dạng glTF Binary |
+| Bất kỳ thông báo nào khác | Tệp hỏng hoặc bị cắt cụt | Chép hoặc xuất lại |
+
+Khi Studio báo chưa có tệp này, hãy chạy lệnh ở trên rồi bấm **Đọc lại**.
+
+## Phiên bản
+
+`schema` là `studio-manifest/1`. Không gì phải đọc một báo cáo cũ, nên thêm trường không cần đổi số: sửa cùng lúc công cụ, schema và trang này. Hãy tăng số khi một trường mang ý nghĩa khác, và xem lại nơi đọc nó, `apps/studio/characters/panel.ts`. [Cách đổi một hợp đồng](/docs/vi/contracts/overview#đổi-một-hợp-đồng).

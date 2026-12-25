@@ -1,0 +1,62 @@
+---
+title: Gói QA
+description: Một tệp JSON đưa người khác về đúng trạng thái bạn đã thử, kèm số đo hiệu năng và danh sách ảnh.
+---
+
+import Fields from '../../../../components/Fields.astro'
+
+Bạn thấy một lỗi và muốn người khác thấy đúng lỗi đó. Gói QA giữ Studio đang ở đâu, frame cuối tốn bao nhiêu, và bạn đã chụp những ảnh nào. Ai nhập gói sẽ đứng ở đúng frame đó, với đúng góc camera đó.
+
+- **Ai ghi:** Studio, `apps/studio/qa.ts`: **Xuất gói QA** trong thẻ **Kiểm thử** của **Phòng tập**
+- **Ai đọc:** Studio, bằng **Nhập gói** ở cùng chỗ
+- **Schema:** [qa-bundle.schema.json](/docs/schemas/qa-bundle.schema.json)
+
+Trên máy chủ phát triển và khi chạy preview, gói được ghi vào `work/<id>/qa/<ngày>/`, cạnh các ảnh. Ngoài ra thì trình duyệt tải nó về. Ảnh không nằm trong gói: hãy gửi kèm.
+
+## Bản nhỏ nhất
+
+Để nhập được cần bốn trường:
+
+```json
+{
+  "schema": "vesper-studio-qa",
+  "version": 1,
+  "state": { "ws": "animation", "item": "tacet", "clip": "Strike_Parry", "t": 1.13 },
+  "shots": []
+}
+```
+
+## Các trường
+
+<Fields of="qa-bundle" />
+
+## Nhập gói thì điều gì xảy ra
+
+1. Studio kiểm `schema`, `version`, `state` và `shots`. Có một thứ sai thì không gì thay đổi.
+2. Studio áp dụng `state`, từng phần một. Phần nào dự án này không có, ví dụ một clip lạ, được nêu trong thông báo **Không khôi phục được …**; các phần khác vẫn được áp dụng.
+3. Studio đặt hit-stop và rung camera theo `tuning`.
+4. Studio áp dụng mục đầu tiên của `presets`.
+
+Nhập gói không lưu gì vào dự án.
+
+## Điều schema không kiểm được
+
+- Mục, clip, chiêu và phòng thử có trong dự án đang mở. Hãy mở đúng dự án trước: gói không nêu tên dự án.
+- Các ảnh trong `shots` vẫn nằm ở chỗ đã ghi.
+- `perf` được đo trên một máy khác. Chỉ so nó với số đo của chính máy đó.
+
+Trường lạ bị bỏ qua.
+
+## Lỗi
+
+| Thông báo | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| **Tệp không phải JSON của một gói QA.** | Tệp không phải JSON, hoặc bên trong không phải một đối tượng | Chọn tệp `.json`, không chọn ảnh |
+| **Sai schema: "…", cần "vesper-studio-qa".** | Đây là một loại tệp khác | Chọn tệp có tên bắt đầu bằng `qa-` |
+| **Gói phiên bản …: Studio này chỉ đọc phiên bản 1.** | Gói đến từ một Studio mới hơn | Mở nó ở đó, hoặc cập nhật bản này |
+| **Gói thiếu trạng thái (state).** | Thiếu `state` | Xuất lại |
+| **Gói thiếu danh sách ảnh (shots).** | Thiếu `shots`. Danh sách rỗng vẫn được | Xuất lại |
+
+## Phiên bản
+
+`version` là 1, và Studio chỉ đọc số đó. Thêm một trường không bắt buộc thì không cần đổi số. Thay đổi nào khiến Studio cũ đọc sai thì cần: tăng `version` trong `apps/studio/qa.ts`, quyết định ngay tại đó phải làm gì với tệp phiên bản 1, rồi sửa schema và trang này cùng lúc. [Cách đổi một hợp đồng](/docs/vi/contracts/overview#đổi-một-hợp-đồng).

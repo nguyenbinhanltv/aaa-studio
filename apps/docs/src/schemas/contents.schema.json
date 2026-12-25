@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Contents (catalog/contents.json)",
+  "description": "What a package shows in the Studio, by id: items with their clips and moves, arenas, test rooms, sounds and effects. Written by tools/studio/contents.mjs.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "description": "What stands on the stage: characters, bosses, weapons.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "kind", "clips", "moves"],
+        "properties": {
+          "id": { "type": "string", "description": "The item in links, notes and calls: `?item=tacet`." },
+          "name": { "type": "string", "description": "Its name on the screen, in English." },
+          "nameVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+          "kind": { "type": "string", "description": "`character`, `boss` or `weapon`." },
+          "about": { "type": "string", "description": "The line under the name in the list." },
+          "aboutVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+          "private": { "const": true, "description": "Its model is not in the repository, so nothing more is told of it. Otherwise left out." },
+          "tall": { "type": "number", "description": "How high it is, in metres." },
+          "clips": {
+            "type": "array",
+            "description": "Its animations, in the order of the clip list.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "fps", "frames", "seconds"],
+              "properties": {
+                "name": { "type": "string", "description": "What a link and a call name it by: `&clip=walk`." },
+                "label": { "type": "string", "description": "Its name on the screen, when it has one of its own." },
+                "labelVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+                "group": { "type": "string", "description": "The heading it stands under." },
+                "groupVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+                "fps": { "type": "number", "description": "Frames a second. `frames`, `hits` and `phases` count in it." },
+                "frames": { "type": "integer", "minimum": 0, "description": "Its length in frames." },
+                "seconds": { "type": "number", "description": "Its length in seconds." },
+                "hits": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "The frames its blows land on. Empty: known to have none." },
+                "phases": {
+                  "type": "array",
+                  "description": "The named parts of the move.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["frame", "label"],
+                    "properties": {
+                      "frame": { "type": "integer", "minimum": 0, "description": "The frame it begins at." },
+                      "label": { "type": "string", "description": "Its name." },
+                      "labelVi": { "type": "string", "description": "The same in Vietnamese, where it differs." }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "moves": {
+            "type": "array",
+            "description": "Attacks that bring effects of their own.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "fps", "frames"],
+              "properties": {
+                "id": { "type": "string", "description": "The move in a link: `&fx=parry`." },
+                "name": { "type": "string", "description": "Its name on the screen." },
+                "nameVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+                "fps": { "type": "number", "description": "Frames a second." },
+                "frames": { "type": "integer", "minimum": 0, "description": "Its length in frames." }
+              }
+            }
+          }
+        }
+      }
+    },
+    "arenas": {
+      "type": "array",
+      "description": "The backdrops of the stage and of the training room.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string", "description": "The arena in a link: `&arena=ink-wash-stage`." },
+          "name": { "type": "string", "description": "Its name on the screen." },
+          "nameVi": { "type": "string", "description": "The same in Vietnamese, where it differs." }
+        }
+      }
+    },
+    "rooms": {
+      "type": "array",
+      "description": "The test rooms of effects.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string", "description": "`room:` and the room's own id." },
+          "name": { "type": "string", "description": "Its name on the screen." },
+          "nameVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+          "about": { "type": "string", "description": "What can be seen in it, in a few words." },
+          "aboutVi": { "type": "string", "description": "The same in Vietnamese, where it differs." }
+        }
+      }
+    },
+    "sounds": {
+      "type": "array",
+      "description": "The sounds of the SFX library.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string", "description": "The kind of source, `:`, and the sound's name in the code." },
+          "name": { "type": "string", "description": "Its name on the screen." },
+          "nameVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+          "group": { "type": "string", "description": "The heading it stands under." },
+          "groupVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+          "level": { "type": "string", "description": "The name under which a project saves how loud it is, in the part `cue-levels` of the working document. Left out: its level cannot be set." }
+        }
+      }
+    },
+    "effects": {
+      "type": "array",
+      "description": "The effects of the VFX library.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "from", "seconds"],
+        "properties": {
+          "id": { "type": "string", "description": "The effect in calls and in saved placements." },
+          "name": { "type": "string", "description": "Its name on the screen." },
+          "nameVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+          "group": { "type": "string", "description": "The heading it stands under." },
+          "groupVi": { "type": "string", "description": "The same in Vietnamese, where it differs." },
+          "from": { "type": "string", "description": "The collection it comes from: `00gamedevs` or `eteru`." },
+          "seconds": { "type": "number", "description": "How long it plays." },
+          "placeable": { "const": true, "description": "It can stand in the scene, on a character. Otherwise left out." },
+          "size": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "Its width and height for most of its time, in metres at scale 1." },
+          "largest": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "The same at its largest, where that is much more." },
+          "follows": { "const": true, "description": "It can go with a move: along its swings, steps or throws. Otherwise left out." },
+          "colors": { "type": "array", "items": { "type": "string" }, "minItems": 3, "maxItems": 3, "description": "Its colours as made. An effect that has them can be given others in a project." },
+          "fixed": { "type": "array", "items": { "type": "string" }, "description": "Of its settings, those that change nothing in it: `turbulence`, or `colors.0` for the first colour." }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,120 @@
+---
+title: Chuyển động từ Blender
+description: Làm hoặc retarget một clip, giữ chân bám đất, xuất GLB hoặc VRMA, đăng ký vào gói dự án và kiểm lại.
+---
+import { Steps } from '@astrojs/starlight/components'
+
+Một clip là một action của armature, được xuất ra kèm tên của nó. Trang này đưa clip từ Blender tới danh sách clip trong **Hoạt ảnh**. Đơn vị và quy tắc đặt tên nằm ở trang [Cài đặt Blender](/docs/vi/pipeline/blender-setup).
+
+## GLB hay VRMA
+
+| | GLB | VRMA |
+|---|---|---|
+| Chứa | Model cùng mọi clip của nó | Một chuyển động cho VRM bất kỳ, không kèm model |
+| Khớp với | Đúng bộ xương đã làm ra nó, từng xương một | Mọi nhân vật VRM, vóc dáng nào cũng được |
+| Dùng cho | Một nhân vật có rig riêng, quái vật, đạo cụ | Nhân vật từ xưởng, chiêu mà nhiều nhân vật dùng chung |
+| Xuất bằng | Chức năng xuất glTF của Blender | Add-on VRM, mục "VRM Animation (.vrma)" |
+
+Chỉ để xem thử thì không cần gói dự án hay mã. Thả GLB vào **Tài nguyên**: Studio tự liệt kê các clip. Với VRMA, mở một nhân vật trong **Xưởng nhân vật**, sang bước **Chạy thử** rồi bấm **Thêm chuyển động**.
+
+## Làm clip
+
+<Steps>
+
+1. Đặt số frame mỗi giây của cảnh trước tiên. Các chiêu đánh trong dự án mẫu dùng 60. GLB lưu theo giây, nên đổi số này về sau sẽ kéo dãn clip.
+
+2. Tạo dáng và đặt key trên rig điều khiển. Rig điều khiển ở lại trong Blender.
+
+3. Bake constraint, IK và lò xo thành key trên các xương kéo da. Phần nào chưa bake thì không ra khỏi Blender.
+
+4. Đặt tên action đúng như tên mã sẽ gọi, ví dụ `slash_01`.
+
+5. Xuất vào `work/<tên>/`, xem trong Studio, ưng rồi mới chép vào chỗ chính thức.
+
+</Steps>
+
+Studio đọc clip ở 30 frame mỗi giây, trừ khi gói dự án ghi khác. Con số này chỉ đổi số frame trên màn hình, không đổi tốc độ phát.
+
+## Retarget một chuyển động
+
+Hai bộ xương có tư thế nghỉ khác nhau, nên chép thẳng góc xoay sẽ làm tay bẻ sai hướng. Hãy khớp tư thế nghỉ từng xương một, rồi chuyển phần chênh lệch so với tư thế nghỉ.
+
+`mocap_blender.py` làm việc đó cho chuyển động quay được hoặc lấy mẫu từ clip khác. Đầu vào là một tệp JSON nhỏ; đầu ra là một action mới trong `candidate.blend` và một báo cáo. Thư mục đầu ra phải chưa tồn tại.
+
+```bash
+blender -b --factory-startup --python-exit-code 1 \
+  --python .agents/skills/aaa-combat-animation/scripts/mocap_blender.py \
+  -- retarget <retarget.json> work/<tên>
+```
+
+Script biết sẵn tên xương của model VRoid (`"map": "vrm"`) và của Mixamo (`"map": "mixamo"`). Rig khác thì bạn tự liệt kê xương. [Hướng dẫn lấy chuyển động từ video](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/.agents/skills/aaa-combat-animation/references/video-mocap.md) (tiếng Anh) có đủ các trường, và cách lấy chuyển động từ đoạn quay một người.
+
+## Giữ chân bám đất
+
+- **Độ cao trước.** Ở từng frame, nâng hoặc hạ hông cho tới khi đế giày thấp hơn chạm sàn. Clip vừa retarget gần như lúc nào cũng cần bước này.
+- **Rồi mới khóa.** Khi bàn chân đang đứng, giữ nó tại chỗ bằng IK. Cho khóa vào và ra dần qua vài frame; bỏ khóa trong một frame sẽ giật thấy rõ.
+- **Co dãn theo thời gian.** Khi kéo dài đoạn khởi đầu, đoạn dừng hay đoạn xoay người, hãy kéo thời gian chứ đừng kéo quãng đường, nếu không chân sẽ trượt.
+- **Quãng đường.** Với vòng lặp đứng tại chỗ, ghi rõ nó được làm cho tốc độ nào, nếu không tốc độ mặt đất và bước chân sẽ lệch nhau.
+
+Xem kết quả trong **Hoạt ảnh**. Ở **Soi clip**, bật **Khóa chân** rồi bấm **Lấy mọi frame**. Mỗi lần chân chạm đất hiện một vòng tròn.
+
+| Vòng tròn | Bàn chân trượt |
+|---|---|
+| Xanh lục | Dưới 1 cm |
+| Vàng | 1 đến 3 cm |
+| Đỏ | Từ 3 cm |
+
+Bàn chân được coi là đang đứng khi cách điểm thấp nhất của nó không quá 2,5 cm và lên xuống chậm hơn 0,3 m/s. **Chuyển động** → **Quét tất cả** đo như vậy cho mọi clip của nhân vật.
+
+## Đăng ký vào gói dự án
+
+Nhân vật VRM của gói dự án liệt kê clip thành từng dòng, trong phần `vrms` của `characters`. Mỗi dòng trỏ tới một hay nhiều tệp VRMA.
+
+```ts
+import type { VrmCharacter } from '../../../packages/project-api/characters'
+
+export const mira: VrmCharacter = {
+  id: 'mira',
+  name: 'Mira',
+  source: () => '/assets/mira/mira.vrm',
+  motion: (file) => `/assets/mira/${file}`,
+  size: { tall: 1.65, wide: 1.2 },
+  first: 'idle',
+  rows: [
+    { name: 'idle', label: 'Đứng chờ', loop: true, files: ['idle.vrma'] },
+    { name: 'run', label: 'Chạy', loop: true, files: ['run.vrma'], speed: 4.2 },
+    { name: 'slash_01', label: 'Chém', loop: false, files: ['slash_01.vrma'], fps: 60,
+      marks: { hits: [0.28], swings: [[0.2, 0.33]], cancel: 0.5 } },
+  ],
+}
+```
+
+Mọi mốc thời gian tính bằng giây. `speed` là số mét mỗi giây của vòng lặp đứng tại chỗ. `marks` thành các làn trên dòng thời gian. Gói dự án trao phần này bằng `services.mount(…)` lúc khởi động; [API của dự án](https://github.com/nguyenbinhanltv/aaa-studio/blob/main/docs/architecture/overview.md#project-api) (tiếng Anh) liệt kê những phần khác có thể trao.
+
+Với clip nằm trong GLB, hãy ghi tên vào [ngân sách](/docs/vi/contracts/budgets) (`clips`, `minClips`). Lần xuất nào làm mất clip thì bước kiểm sẽ báo lỗi.
+
+## Kiểm clip
+
+| Kiểm gì | Lệnh | Xem gì |
+|---|---|---|
+| Key xoay cùng chiều nhau | `node tools/glb-quats.mjs <file.glb>` | Tổng nên là 0, và không bao giờ được lớn hơn trước khi nén. Mỗi lần đếm là một key bị lật so với key trước nó; mã nào tự trộn key sẽ xoay khớp theo đường vòng dài |
+| Chân, khớp, vòng lặp | `blender -b --python tools/audit/rigaudit.py -- <file.glb> <out.json>` | `slideSpeed`, `popDeg` (góc xoay lớn nhất của một khớp trong một frame), `lockedFrames` (gối và khuỷu duỗi thẳng), `seamDeg` (độ giật ở chỗ nối vòng lặp) |
+| Trước và sau | `python3 tools/audit/auditdiff.py <before.json> <after.json> slideSpeed,popDeg` | Số nào xấu đi |
+| Clip còn đủ | `node tools/studio/manifest.mjs --project <id>` | "clip … absent", "clip … has no length" |
+
+Muốn GLB có chuyển động nhẹ hơn, hãy đọc trang [Giảm dung lượng](/docs/vi/pipeline/optimize) trước: mức nén thường dùng làm hỏng key xoay.
+
+## Khi có lỗi
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| Danh sách thiếu clip | So tên từng chữ một. Blender thêm `.001` vào tên đã có người dùng |
+| Clip chạy quá nhanh hoặc quá chậm | Lúc xuất, cảnh đang đặt số frame mỗi giây khác |
+| Studio không chịu gắn clip vào nhân vật | Dưới 90% số xương trùng tên, hoặc thiếu xương gốc. Hãy retarget, hoặc dùng VRMA |
+| "không có chuyển động VRM" | Tệp là GLB thường đổi đuôi. Hãy xuất bằng add-on VRM |
+| Bàn tay hay tà váy đứng yên ở tư thế nghỉ | Chuyển động của nó đến từ constraint hoặc mô phỏng chưa bake |
+
+## Tiếp theo
+
+- [Mọi nút trong Hoạt ảnh](/docs/reference/studio/animation) (tiếng Anh)
+- [Mesh hiệu ứng](/docs/vi/pipeline/blender-vfx)

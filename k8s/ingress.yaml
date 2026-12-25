@@ -1,5 +1,5 @@
 # One address, two programs: the front page's paths are for everyone, all the rest goes to the login.
-# tests/hosted.mjs reads these paths; the front page's build puts all its files under /landing/.
+# tests/hosted.mjs reads these paths; the front page's build puts all its files under /landing/, the docs under /docs.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -24,5 +24,7 @@ spec:
           - { path: /vi/agents, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
           - { path: /robots.txt, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
           - { path: /sitemap.xml, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
+          - { path: /llms.txt, pathType: Exact, backend: { service: { name: landing, port: { name: http } } } }
+          - { path: /docs, pathType: Prefix, backend: { service: { name: landing, port: { name: http } } } }
           - { path: /landing, pathType: Prefix, backend: { service: { name: landing, port: { name: http } } } }
           - { path: /, pathType: Prefix, backend: { service: { name: studio, port: { name: http } } } }

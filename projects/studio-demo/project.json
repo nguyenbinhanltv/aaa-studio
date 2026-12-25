@@ -1,4 +1,5 @@
 {
+  "$schema": "../../apps/docs/src/schemas/project.schema.json",
   "id": "studio-demo",
   "name": "Studio Demo",
   "storage": "local",

@@ -1,0 +1,23 @@
+---
+const { siteTitleHref } = Astro.locals.starlightRoute
+---
+
+<a href={siteTitleHref} class="brand" translate="no">AAA Studio <span>Docs</span></a>
+
+<style>
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.5rem;
+    color: var(--foreground);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  span {
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+</style>

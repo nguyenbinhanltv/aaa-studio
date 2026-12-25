@@ -1,0 +1,316 @@
+---
+import { Icon } from '@astrojs/starlight/components'
+const vi = Astro.locals.starlightRoute.lang === 'vi'
+const words = vi
+  ? { open: 'Tìm trong tài liệu', ask: 'Gõ để tìm, không cần dấu', none: 'Không tìm thấy “{q}”.', some: '{n} trang', wait: 'Đang tìm…', failed: 'Không tải được phần tìm kiếm. Hãy tải lại trang.', dev: 'Tìm kiếm chỉ có trong bản build: npm run docs:build.' }
+  : { open: 'Search the docs', ask: 'Type to search', none: 'Nothing found for “{q}”.', some: '{n} pages', wait: 'Searching…', failed: 'The search could not be loaded. Reload the page.', dev: 'Search works in a build only: npm run docs:build.' }
+---
+
+<doc-search data-words={JSON.stringify(words)}>
+  <button type="button" class="open" aria-keyshortcuts="Control+K Meta+K /">
+    <Icon name="magnifier" />
+    <span>{words.open}</span>
+    <kbd aria-hidden="true"><span class="mod">Ctrl</span> K</kbd>
+  </button>
+  <dialog aria-label={words.open}>
+    <div class="field">
+      <Icon name="magnifier" />
+      <input type="search" role="combobox" aria-label={words.open} aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" placeholder={words.ask} autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+      <button type="button" class="close" aria-label={vi ? 'Đóng' : 'Close'}><kbd>Esc</kbd></button>
+    </div>
+    <div id="search-results" role="listbox" aria-label={vi ? 'Kết quả' : 'Results'}></div>
+    <p role="status"></p>
+  </dialog>
+</doc-search>
+
+<script is:inline>
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) for (const e of document.querySelectorAll('doc-search .mod')) e.textContent = '⌘'
+</script>
+
+<script>
+  // The index is loaded when the box opens for the first time (search-index.mjs says why ḍ stands for đ in it).
+  interface Part { title: string; url: string; excerpt: string; anchor?: object }
+  interface Found { url: string; excerpt: string; meta: { title: string }; sub_results: Part[] }
+  interface Pagefind { options(o: object): Promise<void>; init(): Promise<void>; search(q: string): Promise<{ results: { data(): Promise<Found> }[] }> }
+  const SHOWN = 8
+  const back = (s: string) => s.replaceAll('ḍ', 'đ').replaceAll('Ḍ', 'Đ')
+  let index: Promise<Pagefind> | undefined
+  const load = () =>
+    (index ??= (async () => {
+      const at = import.meta.env.BASE_URL.replace(/\/$/, '') + '/pagefind/'
+      const pagefind: Pagefind = await import(/* @vite-ignore */ at + 'pagefind.js')
+      await pagefind.options({ basePath: at, baseUrl: '/', excerptLength: 18 })
+      await pagefind.init()
+      return pagefind
+    })())
+
+  class DocSearch extends HTMLElement {
+    connectedCallback() {
+      const words = JSON.parse(this.dataset.words!) as Record<string, string>
+      const dialog = this.querySelector('dialog')!, input = this.querySelector('input')!, list = this.querySelector<HTMLElement>('[role=listbox]')!, status = this.querySelector<HTMLElement>('[role=status]')!
+      let turn = 0, wait: ReturnType<typeof setTimeout>, at = -1
+      const rows = () => [...list.querySelectorAll<HTMLAnchorElement>('[role=option]')]
+      const pick = (n: number) => {
+        const all = rows()
+        at = all.length ? (n + all.length) % all.length : -1
+        all.forEach((row, i) => (row.ariaSelected = String(i === at)))
+        if (at < 0) return void input.removeAttribute('aria-activedescendant')
+        input.setAttribute('aria-activedescendant', all[at].id)
+        all[at].scrollIntoView({ block: 'nearest' })
+      }
+      const show = (found: Found[], total: number, q: string) => {
+        list.replaceChildren()
+        const add = (kind: string, url: string, title: string, excerpt: string) => {
+          const row = document.createElement('a'), name = document.createElement('b'), text = document.createElement('span')
+          row.role = 'option'
+          row.id = 'search-' + list.childElementCount
+          row.className = kind
+          row.href = url
+          row.tabIndex = -1
+          name.textContent = back(title)
+          text.innerHTML = back(excerpt) // Pagefind escapes the text and adds only <mark>
+          row.append(name, text)
+          row.onpointermove = () => row.ariaSelected !== 'true' && pick(rows().indexOf(row))
+          list.append(row)
+        }
+        for (const page of found) {
+          const parts = page.sub_results.filter((p) => p.anchor && p.title !== page.meta.title).slice(0, 2)
+          add('page', page.url, page.meta.title, parts.length ? '' : page.excerpt)
+          for (const p of parts) add('part', p.url, p.title, p.excerpt)
+        }
+        input.ariaExpanded = String(!!found.length)
+        status.textContent = found.length ? words.some.replace('{n}', String(total)) : q ? words.none.replace('{q}', q) : ''
+        pick(0)
+      }
+      const search = async () => {
+        const mine = ++turn, q = input.value.trim()
+        if (!q) return show([], 0, '')
+        if (import.meta.env.DEV) return void (status.textContent = words.dev)
+        try {
+          if (!list.childElementCount) status.textContent = words.wait
+          const { results } = await (await load()).search(q.replaceAll('đ', 'ḍ').replaceAll('Đ', 'Ḍ'))
+          const found = await Promise.all(results.slice(0, SHOWN).map((r) => r.data()))
+          if (mine === turn) show(found, results.length, q)
+        } catch {
+          index = undefined
+          if (mine === turn) status.textContent = words.failed
+        }
+      }
+      const open = () => {
+        if (dialog.open) return
+        dialog.showModal()
+        input.select()
+        if (!import.meta.env.DEV) load().catch(() => (index = undefined))
+      }
+      this.querySelector<HTMLButtonElement>('.open')!.onclick = open
+      this.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close()
+      // Not "onclick": an answer of false there would keep the link of a result from opening.
+      dialog.addEventListener('click', (e) => e.target === dialog && dialog.close())
+      list.addEventListener('click', (e) => (e.target as Element).closest('a') && !e.metaKey && !e.ctrlKey && dialog.close())
+      input.oninput = () => (clearTimeout(wait), (wait = setTimeout(search, 120)))
+      input.onkeydown = (e) => {
+        if (e.isComposing) return
+        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+        if (step) e.preventDefault(), pick(at + step)
+        else if (e.key === 'Enter') e.preventDefault(), rows()[at]?.click()
+      }
+      addEventListener('keydown', (e) => {
+        const typing = (e.target as Element).closest?.('input, textarea, select, [contenteditable]')
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') e.preventDefault(), dialog.open ? dialog.close() : open()
+        else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !dialog.open) e.preventDefault(), open()
+      })
+    }
+  }
+  customElements.define('doc-search', DocSearch)
+</script>
+
+<style is:global>
+  doc-search {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+  }
+  doc-search kbd {
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    background: var(--background);
+    color: var(--muted-foreground);
+    font-family: var(--sl-font);
+    font-size: 0.6875rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+  doc-search .open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--foreground);
+    cursor: pointer;
+  }
+  doc-search .open > span {
+    position: absolute;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  doc-search .open > kbd {
+    display: none;
+  }
+  @media (min-width: 50rem) {
+    doc-search {
+      justify-content: center;
+    }
+    doc-search .open {
+      justify-content: flex-start;
+      width: 100%;
+      max-width: 20rem;
+      height: 2.25rem;
+      padding-inline: 0.75rem 0.5rem;
+      border-color: var(--control);
+      background: var(--background);
+      color: var(--muted-foreground);
+      font-size: 0.875rem;
+    }
+    doc-search .open:hover {
+      background: var(--muted);
+      color: var(--foreground);
+    }
+    doc-search .open > span {
+      position: static;
+      width: auto;
+      clip-path: none;
+      text-overflow: ellipsis;
+    }
+    doc-search .open > kbd {
+      display: block;
+      margin-inline-start: auto;
+    }
+  }
+  doc-search dialog {
+    width: min(40rem, 100vw - 1.5rem);
+    max-width: none;
+    max-height: min(32rem, 100dvh - 1.5rem);
+    margin: 0.75rem auto auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 0.25rem);
+    background: var(--background);
+    color: var(--foreground);
+  }
+  doc-search dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  doc-search dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+  @media (min-width: 50rem) {
+    doc-search dialog {
+      margin-top: 12vh;
+    }
+  }
+  html:has(doc-search dialog[open]) {
+    overflow: hidden;
+  }
+  doc-search .field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-inline: 1rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  doc-search .field > svg {
+    flex: none;
+    color: var(--muted-foreground);
+  }
+  doc-search input {
+    flex: 1;
+    min-width: 0;
+    height: 3rem;
+    border: 0;
+    outline: 0;
+    appearance: none;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+  }
+  doc-search input:focus-visible {
+    outline: 0;
+  }
+  doc-search input::-webkit-search-cancel-button {
+    display: none;
+  }
+  doc-search input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+  doc-search .close {
+    min-width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  doc-search [role='listbox'] {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  doc-search [role='listbox']:not(:empty) {
+    padding: 0.5rem;
+  }
+  doc-search [role='option'] {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    border-radius: calc(var(--radius) - 0.125rem);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-decoration: none;
+  }
+  doc-search [role='option'][aria-selected='true'] {
+    background: var(--muted);
+  }
+  doc-search [role='option'] b {
+    display: block;
+    font-weight: 500;
+  }
+  doc-search [role='option'] span {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  doc-search [role='option'] span:empty {
+    display: none;
+  }
+  doc-search .part {
+    margin-inline-start: 1rem;
+    padding-inline-start: 0.875rem;
+  }
+  doc-search mark {
+    background: none;
+    color: var(--foreground);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  doc-search [role='status'] {
+    margin: 0;
+    padding: 0.625rem 1rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+  }
+  doc-search [role='status']:empty {
+    display: none;
+  }
+</style>

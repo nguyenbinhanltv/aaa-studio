@@ -1,0 +1,106 @@
+---
+title: Khắc phục sự cố
+description: Bạn thấy gì, vì sao, và phải làm gì, với việc khởi động, kho dự án, sân khấu, model và agent, cùng nơi chứa nhật ký và dữ liệu.
+---
+
+Hãy đọc thông báo trước: Studio nói cái gì hỏng và hỏng ở đâu. **Chép chi tiết**, có trên thông báo lỗi và trên màn khởi động, lấy lỗi, địa chỉ và trình duyệt để bạn dán vào ghi chú, gửi đồng nghiệp hoặc đưa cho agent. Ở màn khởi động có thêm tên card đồ họa.
+
+## Không khởi động được
+
+| Bạn thấy | Vì sao | Cách xử lý |
+|---|---|---|
+| `Unknown file extension ".ts"`, lỗi cú pháp trong tệp `.ts`, hoặc `needs Node.js 24.14 or newer, below 25` | Máy đang chạy phiên bản Node khác | `node -v` phải ra 24.14 hoặc bản 24 mới hơn. Cài đúng bản, mở cửa sổ dòng lệnh mới, chạy lại cả hai lệnh cài |
+| `Cannot find package …` | Thiếu một trong hai bộ thư viện | `npm ci`, rồi `npm --prefix apps ci --ignore-scripts`, đều chạy ở thư mục gốc của kho mã |
+| Địa chỉ `http://localhost:5173` ra thứ khác, hoặc không ra gì | Cổng đang bận và Vite đã lấy cổng trống kế tiếp | Mở địa chỉ Vite in ra. Cài đặt của trình duyệt gắn với từng cổng, nên âm thanh và bố cục ở đó trở về ban đầu |
+| **Không tìm thấy dự án đó. Chọn một dự án có sẵn.** | Liên kết trỏ tới dự án của kho khác hoặc máy khác | Chọn trong danh sách, hoặc khởi động với `AAA_HOME` chứa dự án đó |
+
+Trong PowerShell, viết `npm.cmd` thay cho `npm`.
+
+## Kho dự án
+
+Kho là một thư mục nằm ngoài mã nguồn. Studio mở kho để đọc hoặc lưu rồi đóng lại. Khi không mở được, danh sách dự án sẽ báo.
+
+| Bạn thấy | Vì sao | Cách xử lý |
+|---|---|---|
+| **Kho dự án có trả lời nhưng không mở được dữ liệu. …** | Thường là thiếu lệnh cài thứ hai, hoặc Node quá cũ | `npm --prefix apps ci --ignore-scripts`, kiểm `node -v`, rồi khởi động lại. Nếu vẫn vậy, kiểm ổ đĩa |
+| **Chưa kết nối được kho dự án.** | `npm run dev` đã dừng, hoặc thư mục kho bị từ chối | Xem cửa sổ dòng lệnh. Nếu nó vẫn chạy, Console (F12) ghi mã lỗi; xem bên dưới |
+| **Kho dự án đang bận với một chương trình khác. …** (`WRITER_BUSY`) | Mỗi lúc chỉ một chương trình được ghi, và một lần sao lưu, một lần nhập hoặc chương trình khác đang giữ kho | Đợi rồi thử lại. Nếu vẫn bận, dừng chương trình kia |
+| **Dịch vụ đang chạy chưa mở dự án này. …** | API trên máy đang chạy với một danh sách dự án thiếu dự án này | Khởi động lại nó (`npm run local`); nếu bạn có đặt `AAA_PROJECTS`, thêm dự án vào đó |
+| **Ổ đĩa không đủ chỗ.** | Còn chưa tới 128 MB trống | Dọn bớt rồi lưu lại |
+
+Các mã nói về chính thư mục kho:
+
+| Mã | Vì sao | Cách xử lý |
+|---|---|---|
+| `UNSAFE_PATH` | Có thư mục trên đường dẫn tới kho là liên kết tượng trưng (symlink) | Đặt `AAA_HOME` vào một thư mục thật. Trên Mac, `/tmp` là liên kết: hãy viết `/private/tmp` |
+| `USE_LOCAL_DIRECTORY_OUTSIDE_REPO` | Kho nằm trong kho mã hoặc trên ổ mạng | Chọn thư mục trên máy này, ngoài kho mã |
+| `NEWER_SCHEMA` | Một bản Studio mới hơn đã mở kho này | Cập nhật mã nguồn |
+| `CHECKSUM_FAILED`, `MISSING_ARTIFACT` | Một tệp trong kho bị hỏng hoặc mất | Khôi phục từ bản sao lưu |
+
+:::caution
+Đừng xóa hay sửa tệp trong kho để làm mất thông báo, kể cả `writer.lock`. Khóa tự hết khi chương trình đang giữ nó dừng.
+:::
+
+Sao lưu mà gặp `WRITER_BUSY` thì thường là do agent: máy chủ của nó giữ kho tới năm phút sau lần gọi cuối. Hãy đóng chương trình của agent trước.
+
+## Sân khấu trống hoặc chậm
+
+| Bạn thấy | Vì sao | Cách xử lý |
+|---|---|---|
+| **Không mở được Studio**, ở bước **Khởi tạo đồ họa** | Trình duyệt không có WebGL 2 | Mở **Chi tiết** và đọc dòng `GPU`. Nếu ghi **không có WebGL2**: bật tăng tốc phần cứng trong cài đặt trình duyệt, khởi động lại trình duyệt, cập nhật driver đồ họa |
+| Chạy được, nhưng chỉ vài frame mỗi giây | Trình duyệt vẽ mà không dùng card đồ họa. Dòng `GPU` hoặc trang GPU của trình duyệt ghi tên một bộ vẽ phần mềm, như SwiftShader hoặc llvmpipe | Làm như trên. Laptop có hai card thì cho trình duyệt dùng card mạnh |
+| Có card thật mà vẫn chậm | Khung hình lớn, hoặc mục đang xem nặng | Trong **Cảnh**, chọn **Độ nét: 75%** và tắt Bloom. **Hiệu năng** cho thấy số lệnh vẽ và tam giác. Đóng các thẻ khác đang mở Studio |
+| Hỏng ở bước khác | Một mục hoặc một tệp gây lỗi | Bấm **Tải lại**, rồi thử liên kết **Mở với mục nhẹ** |
+| Sân khấu trống và có thẻ ghi tên tệp | Model không có trên máy này | Với HIYUKI thì đúng là vậy: model của cô ấy là riêng tư. Hãy [thêm model của bạn](/docs/vi/start/first-project) |
+
+## Model bị từ chối
+
+| Bạn thấy | Cách xử lý |
+|---|---|
+| **… đây không phải tệp GLB hoặc VRM mà Studio đọc được.** | Xuất glTF 2.0 thành một tệp nhị phân `.glb`, hoặc `.vrm` |
+| **… một phần dữ liệu của tệp nằm ở tệp khác. …** | Xuất với texture và buffer nằm trong tệp, không dùng `.gltf` kèm thư mục |
+| **… tệp quá phức tạp nên Studio không mở được. …** | Xuất ít node hoặc clip hơn |
+| **Không nhận …** | Chỉ nhận GLB và VRM, tối đa 90 MB mỗi tệp |
+| Được nhận, nhưng khổng lồ, tí hon hoặc nằm ngang | Làm việc bằng mét, áp dụng tỉ lệ và phép xoay, xuất với +Y hướng lên |
+| Tải lại trang thì mất | Model chưa được lưu. Bấm **Lưu dự án** trong **Tài nguyên** |
+
+Tệp bị bỏ ra không cản các tệp khác: chúng vẫn được lưu. Xem thêm [Tối ưu model](/docs/vi/pipeline/optimize).
+
+## Agent không kết nối được, hoặc không được sửa
+
+| Agent | Cách xử lý |
+|---|---|
+| Không biết `studio_start` | Nó chưa được kết nối. Chạy `node tools/studio/connect.mjs`, rồi mở một cuộc trò chuyện **mới** |
+| Từng kết nối, trước khi bạn chuyển chỗ kho mã | Chạy lệnh đó ở chỗ mới, thêm `--replace` |
+| Báo thư viện của `apps/` chưa được cài | `npm --prefix apps ci --ignore-scripts`, rồi khởi động lại chương trình của agent |
+| Nói nó chỉ được xem | Trong **Tài nguyên**, phần **Agent**, bật **Được sửa**. Có hiệu lực ngay, cho dự án này |
+| Không thấy cửa sổ nào đang mở | Bật **Cho agent dùng cửa sổ này** ở cùng chỗ đó. Tối đa ba cửa sổ |
+| Báo một cổng thuộc về chương trình khác | Đặt `AAA_PORT` thành một cổng trống, cho cả Studio lẫn máy chủ của agent |
+| Đưa liên kết không mở được | Chạy `npm run dev`. Nếu cổng khác 5173, đặt `STUDIO` thành địa chỉ đó cho máy chủ của agent |
+| Không thấy dự án của bạn | Nó dùng `AAA_HOME` khác, hoặc dự án nằm trên bản Studio trực tuyến |
+
+## Mọi thứ nằm ở đâu
+
+| Thứ | Nơi |
+|---|---|
+| Lỗi của trang | Console của trình duyệt (F12) |
+| Lỗi của máy chủ | Cửa sổ dòng lệnh đang chạy `npm run dev` |
+| Dự án, model, ghi chú | Kho: `%LOCALAPPDATA%\AAAStudio\local` trên Windows, `~/AAAStudio/local` trên macOS và Linux, hoặc `AAA_HOME` |
+| Bố cục, giao diện, ngôn ngữ, âm lượng | Trình duyệt này, theo địa chỉ này |
+| Bản thử và kết quả kiểm | `work/` trong kho mã; Git bỏ qua thư mục này |
+
+Đừng bao giờ đưa cho ai thư mục `sessions` của kho: trong đó có khóa.
+
+Muốn kiểm kho, dừng Studio rồi chạy:
+
+```bash
+cd apps
+node api/backup.ts check
+node api/backup.ts <thư mục mới>
+```
+
+Lệnh đầu cho biết trong kho có bao nhiêu thứ và có thiếu gì không, hoặc dừng lại kèm mã lỗi. Lệnh sau tạo một bản sao trong thư mục chưa tồn tại.
+
+## Vẫn chưa được
+
+Tìm mã lỗi trong [danh sách mọi lời từ chối](/docs/reference/http-api/refusals) (tiếng Anh). Sau đó hỏi agent: bấm **Chép chi tiết**, dán vào, và nói bạn vừa làm gì.

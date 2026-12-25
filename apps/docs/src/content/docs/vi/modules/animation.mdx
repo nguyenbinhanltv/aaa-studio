@@ -1,0 +1,130 @@
+---
+title: Hoạt ảnh
+description: Phát clip theo từng frame, xem chân có trượt không, và so chuyển động với video gốc.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+import Shot from '../../../../components/Shot.astro'
+
+**Hoạt ảnh** (Alt+3) dùng để đánh giá một clip: nhịp đã đúng chưa, chân có bám đất không, có khớp với bản tham khảo không? Không gian này đo và so sánh chứ không chỉnh sửa: muốn đổi chuyển động, bạn sửa trong Blender rồi đưa tệp vào lại.
+
+<Shot of="animation" alt="Không gian Hoạt ảnh: danh sách clip, HIYUKI giữa một chiêu, và thẻ Soi clip." />
+
+## Phát một clip
+
+Chọn nhân vật ở **Nhân vật**, rồi chọn clip trong danh sách bên dưới. Ô tìm không cần gõ dấu. Bấm vào hình một lần để các phím có tác dụng với nó.
+
+| Phím | Tác dụng |
+|---|---|
+| Space | Phát hoặc tạm dừng |
+| ← → | Một frame |
+| `[` `]` | Mười frame |
+| Home, End | Frame đầu hoặc cuối |
+| Page Up, Page Down | Clip trước hoặc sau |
+| Ctrl+← Ctrl+→ | Mốc trước hoặc sau |
+| R | Phát lại từ đầu |
+| N | Viết ghi chú ở frame này |
+
+Cạnh nút phát có tốc độ (1x, 0.5x, 0.25x), **Lặp** và **Tại chỗ**. **Tại chỗ** giữ nhân vật đứng một chỗ để bạn nhìn chân. Tắt đi thì thấy clip đi được bao xa.
+
+Số frame tính theo tốc độ riêng của clip: frame 30 của clip 60 fps nằm ở nửa giây. Bấm vào ô số frame để gõ số.
+
+## Đọc dòng thời gian
+
+**Dòng thời gian** có một làn cho mỗi loại mốc: **Trúng đòn**, **Vung**, **Hit-stop**, **Hủy đòn**, **Cắt máy**, **Nhịp**, **Ghi chú**. Bấm một mốc để tới đó. Bảng dưới các làn liệt kê mọi mốc kèm frame và giây.
+
+Mốc do dự án khai báo, không nằm trong tệp model. Model bạn tự thêm sẽ báo "Clip này không có mốc nào."; ghi chú của bạn vẫn có làn riêng.
+
+## Kiểm tra chân
+
+Một bàn chân được tính là chạm đất khi nó cao hơn điểm thấp nhất của nó chưa tới 2,5 cm và lên xuống chậm hơn 0,3 m/s. Studio đo xem trong lúc đó chân trượt bao xa.
+
+| Công cụ | Ở đâu | Cho biết |
+|---|---|---|
+| **Khóa chân** | **Soi clip** | Một vòng ở mỗi lần chạm đất: xanh lá dưới 1 cm, vàng dưới 3 cm, đỏ từ 3 cm |
+| **Lấy mọi frame** | **Soi clip** | Bảng mọi lần chạm đất của clip này |
+| **Đo clip này** | **Chuyển động** | **Trượt trái**, **Trượt phải**, **Chạm đất**, **Mang**, và đồ thị hai bàn chân |
+| **Quét tất cả** | **Chuyển động** | Các số đó cho cả danh sách; clip trượt quá 15 cm bị cảnh báo |
+
+Muốn kiểm nhanh cả một nhân vật, bấm **Quét tất cả**, xếp theo một cột trượt, rồi mở clip tệ nhất và bật **Khóa chân**.
+
+**Mang** là vận tốc chung của hai chân lúc chạm đất. Gần 0 nghĩa là clip đi được đúng bằng bước chân của nó. Số lớn nghĩa là clip bước tại chỗ: game phải tự di chuyển nhân vật với vận tốc đó.
+
+**Dấu xương**, cũng ở **Soi clip**, vẽ đường đi của tối đa sáu xương, mỗi frame một dấu. Khoảng cách không đều cho thấy chỗ cú vung bị khựng.
+
+## Tìm lỗi ở tay
+
+**Soát lỗi**, trong **Chuyển động**, đi qua mọi clip của nhân vật mà không phát chúng. Nó tìm hai thứ:
+
+- bàn tay gập ngược ở cổ tay, lệch hơn 130° so với cẳng tay trong ít nhất 3 frame;
+- bàn tay hoặc cẳng tay lún vào thân hơn 1 cm trong ít nhất 2 frame.
+
+Chỗ tệ nhất đứng đầu. Bấm một dòng để giữ clip đó ở frame tệ nhất. Agent cũng chạy được phép kiểm này: [tìm lỗi chuyển động](/docs/reference/agents/motion) (tiếng Anh).
+
+## So với video
+
+<Steps>
+
+1. Trong **Tham khảo**, bấm **Nạp video…**. Tệp mở trong trình duyệt này và không có tiếng.
+
+2. Tìm frame của video nơi chiêu bắt đầu.
+
+3. Dừng clip ở frame tương ứng rồi bấm **Khớp frame này**. **−1f** và **+1f** để chỉnh thêm.
+
+4. Sửa **FPS của video** nếu số đang hiện không đúng với video.
+
+5. Phát hoặc bước từng frame. Khi **Theo clip** bật, video chạy theo.
+
+6. Muốn lần sau vẫn có video này, bấm **Giữ cùng clip này**. Nhận MP4 hoặc WebM tối đa 500 MB.
+
+</Steps>
+
+Video đã giữ nằm trong kho trên máy bạn và có trong bản sao lưu. Nó không bao giờ lên mạng. Agent chỉ thấy nó khi bạn bật **Cho agent xem**; khi đó hình được gửi tới công ty vận hành mô hình của agent.
+
+**Cạnh** đặt video vào một góc, **Chồng** phủ video lên hình. Khi **Chồng**, **Hiệu số** làm chỗ khớp tối đi và chỗ lệch sáng lên.
+
+Cần con số thì mở **Số đo**. **Thước H** lấy chiều cao nhân vật làm 1 H, **Đo đoạn** đo một đoạn bạn kéo trên sân khấu hoặc trên video, còn **Đo chiêu** so độ phủ, độ sáng và độ dài với video. **LỆCH** ở cột **1:1** là giá trị vượt sai số cho phép, ví dụ độ phủ lệch quá 15 %.
+
+## Quay clip thành video
+
+<Steps>
+
+1. Đặt góc máy đúng như muốn thấy trong video, rồi bấm **Quay video** trên thanh góc máy.
+
+2. Chọn **Đoạn quay**, **Góc máy**, **Nền**, **Cỡ** và **Chất lượng**. Cửa sổ cho biết video dài bao lâu và nặng khoảng bao nhiêu.
+
+3. Bấm **Quay**. Sân khấu đi qua clip từng frame, nên máy chậm cũng không mất frame nào. Giữ trang này ở phía trước.
+
+4. Xem lại rồi bấm **Lưu**. Bạn được một tệp MP4 không tiếng, 60 frame mỗi giây.
+
+</Steps>
+
+Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung xương.
+
+## Thử clip của tệp khác
+
+**Gắn clip khác**, trong **Soi clip**, phát clip của một mục khác, hoặc của một tệp `.glb` hay `.gltf`, trên nhân vật đang đứng trên sân. Phải trùng ít nhất 90 % tên xương và trùng xương gốc. Studio không retarget giữa hai bộ xương khác nhau.
+
+## Những gì được lưu
+
+| Lưu trong dự án | Lưu trong trình duyệt này | Mất khi đóng trang |
+|---|---|---|
+| Ghi chú, và video đã giữ cùng clip | Độ lệch và FPS của video chưa giữ, theo tên tệp | Video chưa giữ, bản quay chưa lưu, clip đã gắn, dấu xương, các bảng đo |
+
+## Khi có gì không ổn
+
+| Bạn thấy | Lý do | Cách xử lý |
+|---|---|---|
+| Phím không có tác dụng | Con trỏ đang ở một ô nhập hoặc danh sách | Bấm vào hình |
+| VRM mở từ máy không có clip | Tệp VRM không chứa chuyển động | Lưu nó ở **Tài nguyên**: nó có dáng đi mẫu |
+| **Đo clip này** bị tắt | Mục không có bàn chân hoặc không có clip | Chọn một nhân vật có clip |
+| Clip không gắn được | Quá ít tên xương trùng nhau | Xuất lại trên cùng bộ xương |
+| **Quay video** bị tắt | Chưa có clip trên thanh, đang mở trận đấu hoặc phòng thử, hoặc trình duyệt không tạo được H.264 | Trỏ vào nút để biết lý do nào. Chrome và Edge quay được |
+| Video lệch dần | **FPS của video** sai | Sửa lại, rồi **Khớp frame này** lần nữa |
+
+## Tiếp theo
+
+- [Từng nút của không gian này](/docs/reference/studio/animation) và [của dòng thời gian](/docs/reference/studio/stage-and-timeline) (tiếng Anh)
+- [Xuất clip từ Blender](/docs/vi/pipeline/blender-animation)
+- [Đặt hiệu ứng lên clip](/docs/vi/modules/vfx-library)
+- [Chỉnh hiệu ứng của một chiêu](/docs/vi/modules/skill-vfx)

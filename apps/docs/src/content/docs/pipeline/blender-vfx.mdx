@@ -1,0 +1,111 @@
+---
+title: Effect meshes from Blender
+description: Meshes, vertex data and flipbooks for effects, how names collide, and why effect geometry must not be quantized.
+---
+
+An effect mesh is a shape that a shader draws on: a slash arc, a dome, a ring. The picture comes from the shader, so the mesh has to bring exact numbers: where a point is, which way the effect flows, where it fades. This page is about getting those numbers from Blender to the shader unchanged.
+
+If a shape you need exists already, use it: the [VFX library](/docs/modules/vfx-library) has effects you can place without Blender.
+
+## What a mesh brings
+
+The seven shapes of the sample project are built by `projects/studio-demo/pipelines/blender/vfx_kit.py` and use only standard data.
+
+| In Blender | In the GLB | In the shader | Meaning |
+|---|---|---|---|
+| Position | `POSITION` | `position` | Metres |
+| Normal | `NORMAL` | `normal` | Refraction and rim |
+| First UV map | `TEXCOORD_0` | `uv` | U runs along the flow, V across it |
+| Colour attribute, red | `COLOR_0` | `color.r` | 1 in the body of the effect, 0 at its edge |
+
+A soft edge in vertex colour costs no texture and has no seam. Export it with `export_vertex_color='ACTIVE'`. By default Blender asks the material, and a material that does not read the colour keeps it out of `COLOR_0`.
+
+## Add an attribute of your own
+
+When UV and colour are not enough, use a custom attribute. Three rules decide whether it arrives:
+
+- Its name starts with `_`. Others are dropped.
+- **Attributes** is on in the glTF export (`export_attributes=True`). It is off by default.
+- It sits on points, faces or corners. Attributes on edges are not exported.
+
+```python
+edge = mesh.attributes.new(name="_EDGE", type="FLOAT", domain="POINT")
+for i, value in enumerate(values):
+    edge.data[i].value = value
+
+bpy.ops.export_scene.gltf(
+    filepath="work/my-effect/mesh.glb", export_format="GLB",
+    export_yup=True, export_animations=False, export_attributes=True)
+```
+
+Blender writes the name in capitals, and three.js reads it in small letters. `_Edge` in Blender is `_EDGE` in the file and `_edge` in the shader.
+
+## Names that collide
+
+| Where | What happens | Avoid it |
+|---|---|---|
+| Two objects or meshes in Blender | The second becomes `name.001`, and code that looks for `name` finds the wrong one or none | Delete the old one, orphan data too, before you export |
+| Two attributes that differ only in capitals | One is dropped, with a warning in the export log | Use names in capitals from the start |
+| Two node names that differ only in `.`, `:` or `/` | three.js removes those characters and adds `_1` to the second | Use `_` between words |
+| A mesh with two materials | It loads as a group of meshes, and has no geometry of its own | One material for each effect mesh |
+
+Give your meshes a prefix, such as `vfx_`. The loader of the sample project looks for `vfx_slash_arc_wide` and stops with "Invalid VFX mesh slash_arc_wide" when the mesh, its UV or its colour is missing.
+
+## Do not quantize effect meshes
+
+:::caution
+Do not run `gltfpack` or `gltf-transform meshopt` on an effect mesh. Neither reports an error; the effect is wrong on screen.
+:::
+
+Quantizing stores a position as a whole number and moves the real size into the node above the mesh. Three things break:
+
+- **Scale and place.** Effect code often takes the geometry and leaves the node behind. The shape then has the wrong size and sits in the wrong place.
+- **Thresholds.** A shader that compares metres, or a mask near 0, sees steps in place of a smooth value.
+- **Loading.** Those tools pack with meshopt as well. A loader without a decoder cannot open the file.
+
+To make the file smaller without changing a value, use the [lossless packer](/docs/pipeline/optimize). For the same reason, apply every transform in Blender: scale on the object is lost with the node.
+
+## Flipbooks
+
+A flipbook is one picture with the frames of an effect side by side. It needs Python, not Blender.
+
+```bash
+python3 projects/studio-demo/pipelines/flipbooks/bake_flipbooks.py
+node projects/studio-demo/pipelines/flipbooks/optimize-assets.mjs vfx/
+```
+
+The first writes PNG files to `assets/raw/vfx/`, the second lossless WebP files to `public/assets/vfx/`. With `--check` the second only says which are `ready`, `stale` or without a source.
+
+| | In the sample project |
+|---|---|
+| Layout | 4 × 4, 16 frames of 256 px, 1024 × 1024 in all |
+| Order | From top left to bottom right |
+| Red | Energy: how bright, and which colour of the palette |
+| Green | Opacity |
+| Blue | Erosion: which parts vanish first |
+
+The channels are data, not colours. Keep them lossless: lossy WebP mixes neighbours and leaves dirt at the edges. Turn mipmaps off for the texture, or the frames bleed into each other.
+
+## Rebuild the shapes of the sample
+
+```bash
+mkdir -p projects/studio-demo/pipelines/blender/out
+blender -b --python-exit-code 1 --python projects/studio-demo/pipelines/blender/vfx_kit.py
+node tests/combat-assets.mjs
+```
+
+The script saves its `.blend` in that `out` folder and does not make the folder itself. It writes straight to `public/assets/vfx/vfx_meshes.glb`, so look at `git status` before you go on. The test checks that every shape is there with its four kinds of data, and that each flipbook is lossless and 1024 px.
+
+## When it goes wrong
+
+| You see | Do |
+|---|---|
+| Nothing is drawn, no error | The attribute has another name in the shader. Compare small and capital letters |
+| Hard edges where it should fade | The vertex colour did not arrive. Export with `ACTIVE` |
+| The effect is tiny, huge or away from the hand | The mesh was quantized, or the object had a scale |
+| Each frame shows a line of the next one | Mipmaps are on, or the picture was made smaller by a size that does not divide into frames |
+
+## Next
+
+- [Put the effect on a move](/docs/modules/skill-vfx)
+- [Check it for a package](/docs/pipeline/verify)
