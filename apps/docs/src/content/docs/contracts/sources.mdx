@@ -11,7 +11,7 @@ import Fields from '../../../components/Fields.astro'
 - **Read by** `tools/studio/project-catalog.mjs`, which checks it, the build, the budgets, the load measurement and a hosted Studio
 - **Schema** [sources.schema.json](/docs/schemas/sources.schema.json)
 
-A package without files under `public/assets/` needs this file only for `assets.json` or budgets. `{ "public": [] }` is then enough.
+A package without files under `public/assets/` needs this file only for `assets.json` or budgets. `{ "public": [] }` is then enough. Where a file under `projects/<id>/content/` comes from, and its terms, you write in a file of its own in `LICENSES/`.
 
 ## The smallest one with a file
 

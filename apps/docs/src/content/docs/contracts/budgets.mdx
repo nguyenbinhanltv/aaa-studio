@@ -45,7 +45,7 @@ It writes [the asset manifest](/docs/contracts/asset-manifest), and ends with ex
 
 ## Setting a number
 
-Take the measured number of the finished model and add about 10%. With much more room than that, the check finds nothing. Three fields are exact on purpose:
+Take the measured number of the finished model and add about 10%. With much more room than that, the check finds nothing. Sizes are in bytes, and the report counts 1,048,576 of them as one MB: 4 MB is `4194304`. Three fields are exact on purpose:
 
 | Field | Why |
 |---|---|
@@ -57,7 +57,7 @@ A model with an entry of its own gets nothing from `default`. Repeat there what 
 
 ## What the schema cannot check
 
-- A path in `assets` is a model of the package. One that is not on the disk is listed as missing; the check fails only with `"required": true`.
+- A path in `assets` is a model of the package: one under `public/assets/` that `sources.json` names, or one under `projects/<id>/content/`. One that is not on the disk is listed as missing; the check fails only with `"required": true`.
 - `load.pages` has the pages that `sources.json` names in `pages`.
 - `load` is the last field of the file. `--write` replaces everything from there to the end.
 

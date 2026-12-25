@@ -88,7 +88,7 @@ One line for each GLB. A model over its budget starts with `FAIL`, and the end o
 | `extension … not allowed` | Export or pack again without it |
 | `missing on disk` | The budget says `required`, and the file is not there |
 
-A file without a budget of its own is held to the default: 8 MB, textures up to 2048 px.
+A file without a budget of its own is held to `default` in [budgets.json](/docs/contracts/budgets); in the sample project that is 8 MB and textures up to 2048 px. Without a `default` it has no limit.
 
 ## What a page loads
 

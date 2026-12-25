@@ -45,7 +45,7 @@ Lệnh ghi ra [manifest tài nguyên](/docs/vi/contracts/asset-manifest), và k�
 
 ## Đặt một con số
 
-Lấy số đo của model đã hoàn chỉnh rồi cộng thêm khoảng 10%. Chừa rộng hơn nhiều thì lần kiểm không còn phát hiện được gì. Có ba trường cố ý đòi đúng tuyệt đối:
+Lấy số đo của model đã hoàn chỉnh rồi cộng thêm khoảng 10%. Chừa rộng hơn nhiều thì lần kiểm không còn phát hiện được gì. Dung lượng tính bằng byte, và báo cáo tính 1.048.576 byte là một MB: 4 MB là `4194304`. Có ba trường cố ý đòi đúng tuyệt đối:
 
 | Trường | Vì sao |
 |---|---|
@@ -57,7 +57,7 @@ Model có mục riêng thì không lấy gì từ `default`. Điều gì vẫn c
 
 ## Điều schema không kiểm được
 
-- Đường dẫn trong `assets` là một model của gói. Model không có trên đĩa được liệt kê là thiếu; lần kiểm chỉ thất bại khi có `"required": true`.
+- Đường dẫn trong `assets` là một model của gói: nằm trong `public/assets/` và có tên trong `sources.json`, hoặc nằm trong `projects/<id>/content/`. Model không có trên đĩa được liệt kê là thiếu; lần kiểm chỉ thất bại khi có `"required": true`.
 - `load.pages` có đúng các trang mà `sources.json` nêu trong `pages`.
 - `load` là trường cuối cùng của tệp. `--write` thay mọi thứ từ đó tới hết tệp.
 

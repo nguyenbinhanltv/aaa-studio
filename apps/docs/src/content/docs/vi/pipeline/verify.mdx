@@ -88,7 +88,7 @@ Mỗi GLB một dòng. Model vượt ngân sách bắt đầu bằng `FAIL`, và
 | `extension … not allowed` | Xuất hoặc nén lại mà không dùng nó |
 | `missing on disk` | Ngân sách ghi `required` nhưng không có tệp |
 
-Tệp không có ngân sách riêng thì theo mức mặc định: 8 MB, texture tối đa 2048 px.
+Tệp không có ngân sách riêng thì theo mục `default` trong [budgets.json](/docs/vi/contracts/budgets); ở dự án mẫu, mục đó là 8 MB và texture tối đa 2048 px. Không có `default` thì tệp không bị giới hạn.
 
 ## Một trang tải những gì
 
