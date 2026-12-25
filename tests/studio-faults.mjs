@@ -1,7 +1,8 @@
 // The motion check (docs/planning/studio-next.md, MC1): "Check for faults" in the Motion tab, and check_motion for agents.
-//   node tests/studio-faults.mjs <buildDir> [hiyuki|others|agents]
+//   node tests/studio-faults.mjs <buildDir> [many|hiyuki|others|agents]
 // Port 14374, a temporary AAA_HOME, headless Chrome with --mute-audio. The picture shows nothing of a check, so what the
 // page does is read from __studio.
+//   many     no browser: a character whose wrists are folded in every clip does not hold the page while its copies are told
 //   hiyuki   the button gives the 47 places of HIYUKI's clips: the 42 folded wrists in 21 clips, frame for frame as an
 //            independent calculation had them, and the 5 arms inside the body; no idle, walk, jog or greeting, and no chain
 //            or cut piece, which stand in "also in" of the clip they come from. Meanwhile the stage keeps the user's clip on
@@ -20,7 +21,7 @@ import { join } from 'node:path'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [hiyuki|others|agents]', true)
+const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [many|hiyuki|others|agents]', true)
 const part = process.argv[3], does = (name) => !part || part === name
 process.env.STUDIO_NOTES_DIR = mkdtempSync(join(tmpdir(), 'studio-notes-'))
 const say = (...a) => console.log('[studio-faults]', ...a)
@@ -40,6 +41,26 @@ const WRISTS = `
 // the bone here and from the middle of the file there.
 const INSIDE = { HYK_A1: [8, 3], HYK_S1: [16, 3.8], HYK_OUT: [14, 3.7], HYK_IN: [58, 3.7], ue_katana_iai: [57, 3.6] }
 const CALM = ['idle', 'walk', 'jog', 'walk_jog', 'greet', 'idle_saya', 'guard_idle', 'ready']
+
+if (does('many')) {
+  const { faultList, WIDE } = await import('../apps/studio/faults.ts'), list = faultList()
+  // Both wrists between 131 and 179 degrees in all of 124 clips, 5 s each, no two alike.
+  let seed = 7, longest = 0
+  const by = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5) * 3
+  for (let c = 0; c < 124; c++) {
+    const data = new Float32Array(300 * WIDE), now = [155, 155, 0, 0, 40, 40]
+    for (let f = 0; f < 300; f++) data.set(now.map((x, i) => (now[i] = i === 2 || i === 3 ? 0 : Math.min(179, Math.max(i < 2 ? 131 : 0, x + by())))), f * WIDE)
+    const at = performance.now()
+    list.add({ clip: 'c' + c, fps: 60, data })
+    longest = Math.max(longest, performance.now() - at)
+  }
+  const at = performance.now(), places = list.places()
+  longest = Math.max(longest, performance.now() - at)
+  assert.ok(places.length >= 248 - 40, `${places.length} places`)
+  // Each frame against each of the others took over 6 s here, in one piece.
+  assert.ok(longest < 1000, `the page would stand still for ${Math.round(longest)} ms`)
+  say(`folded in every clip: the longest step ${Math.round(longest)} ms`)
+}
 
 const { localEditor } = await import('../apps/api/editor.ts')
 const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')

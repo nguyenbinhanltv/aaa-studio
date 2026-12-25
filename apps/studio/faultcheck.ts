@@ -4,7 +4,7 @@
 // Nothing plays and nothing of it is seen: the frames are read in stretches of SLICE ms, and after each the character
 // stands again where the user has it, so the picture never shows another clip and no effect of one is ever drawn.
 import type * as T from "three";
-import { armReader, armView, placesOf, WIDE, type Fault, type Read, type What } from "./faults";
+import { armReader, armView, faultList, WIDE, type Fault, type What } from "./faults";
 import { t, tn } from "./lang";
 import type { Arms, SubjectKind } from "./subject";
 import { fpsOf, type Clip } from "./timeline";
@@ -86,7 +86,7 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
       list = host.clips().filter((c) => (names ? names.includes(c.name) : !c.open)),
       subject = host.subject()!,
       read = armReader(host.arms()!),
-      reads: Read[] = [],
+      faults = faultList(),
       goOn = host.hold(),
       task = startTask(t("Check for faults"), list.length);
     let back: (() => void) | undefined,
@@ -112,7 +112,7 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
           subject.seek(Math.min(f / fps, c.dur - 1e-3));
           read(data, f * WIDE);
         }
-        reads.push({ clip: c.name, fps, data });
+        faults.add({ clip: c.name, fps, data });
         task.step();
       }
     } finally {
@@ -120,7 +120,7 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
       goOn();
       task.end();
     }
-    return { item, clips: reads.length, places: placesOf(reads) };
+    return { item, clips: faults.clips, places: faults.places() };
   }
 
   // ---- The table ------------------------------------------------------------------------------------------------------
