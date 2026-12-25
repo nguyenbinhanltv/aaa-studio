@@ -1,15 +1,17 @@
-// What a project shipped with the Studio contains, by id: its items with their clips and moves, the effects, the
-// sounds, the arenas. Characters, clips and effects are code and model files, so only an open page knows them all: this
-// opens one, hidden and silent, on an empty store, and keeps what it lists in projects/<id>/catalog/contents.json, which
-// the local API serves (GET /studio-api/v1/projects/<id>/contents, apps/api/contents.ts).
+// What stands in a project before anything is saved there, by id. Two kinds of files, both served by the local API (GET
+// /studio-api/v1/projects/<id>/contents, apps/api/contents.ts):
+//   apps/api/library.json                  the effects of the Studio's library, the same in every project
+//   projects/<id>/catalog/contents.json    of an installed package: its items with their clips and moves, sounds, arenas, rooms
+// Characters, clips and effects are code and model files, so only an open page knows them all: this opens one, hidden and
+// silent, on an empty store, and keeps what it lists.
 //   node tools/studio/contents.mjs <buildDir>           compare: exit 1 and name what differs
-//   node tools/studio/contents.mjs <buildDir> --write   write the file
+//   node tools/studio/contents.mjs <buildDir> --write   write the files
 // A label is the English one, with the Vietnamese beside it where it differs: the user may call a thing by either.
 // A character whose model is not in the repository has no clips here, and is `private`.
 import fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import '../../tests/lib/tmp.mjs'
-import { repoPackages } from '../../apps/api/registry.ts'
+import { repoPackages, sourceFile } from '../../apps/api/registry.ts'
 
 const dir = process.argv[2], WRITE = process.argv.includes('--write')
 if (!dir || !fs.existsSync(dir + '/index.html')) {
@@ -17,8 +19,22 @@ if (!dir || !fs.existsSync(dir + '/index.html')) {
   process.exit(2)
 }
 
-/** In the page: everything the Studio lists for this project, in the page's language. */
-async function read() {
+/** In the page: the effects of the library, in the page's language. */
+async function readLibrary() {
+  const studio = window.__studio
+  const effects = await studio.vfx.catalog()
+  await studio.ui.show('ws:library')
+  const end = Date.now() + 20000
+  while (!studio.vfx.library()) {
+    if (Date.now() > end) throw Error('the page never showed the effects')
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  const placeable = new Set(studio.vfx.library().sceneOk())
+  return { effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id), follows: e.follows, colors: e.colors, fixed: e.fixed })) }
+}
+
+/** In the page: everything the Studio lists for this package, in the page's language. */
+async function readPackage() {
   const studio = window.__studio
   const until = async (what, find) => {
     for (const end = Date.now() + 20000; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) {
@@ -52,11 +68,7 @@ async function read() {
     })
   }
   const arenas = [...document.querySelectorAll('[data-arena]')].map((e) => ({ id: e.dataset.arena, name: e.firstChild.textContent.trim() }))
-  const effects = await studio.vfx.catalog()
   const rooms = (await studio.vfx.rooms()).map(({ id, title, topics }) => ({ id: 'room:' + id, name: title, about: topics }))
-  await studio.ui.show('ws:library')
-  const library = await until('the effects', () => studio.vfx.library())
-  const placeable = new Set(library.sceneOk())
   await studio.ui.show('ws:sfx')
   await until('the sounds', () => document.querySelector('[data-sfx]'))
   const heard = [...document.querySelectorAll('[data-group] [data-sfx]')].map((e) => ({ id: e.dataset.sfx, name: text(e.querySelector('span')), group: text(e.closest('[data-group]').querySelector('[data-hook="sfx-group"] span')).replaceAll('\u00a0', ' ') }))
@@ -65,15 +77,12 @@ async function read() {
   // A sound's name in the code comes after its source; the levels a project saves go by that name.
   const settable = new Set([...levels.options].map((o) => o.value))
   const sounds = heard.map((s) => ({ ...s, level: ((key) => (settable.has(key) ? key : undefined))(s.id.slice(s.id.indexOf(':') + 1)) }))
-  return {
-    items, arenas, rooms, sounds,
-    effects: effects.map((e) => ({ id: e.id, name: e.label, group: e.group, from: e.from, seconds: e.seconds, placeable: placeable.has(e.id), follows: e.follows, colors: e.colors, fixed: e.fixed })),
-  }
+  return { items, arenas, rooms, sounds }
 }
 
 /** How large an effect is (vfx-size.mjs), beside what the page says of it. */
 const { sizes } = JSON.parse(fs.readFileSync('tools/studio/vfx-size.json', 'utf8'))
-const withSize = ({ effects, ...lists }) => ({ ...lists, effects: effects.map((e) => ({ ...e, ...sizes[e.id] })) })
+const withSize = ({ effects, ...lists }) => ({ ...lists, ...(effects && { effects: effects.map((e) => ({ ...e, ...sizes[e.id] })) }) })
 
 /** The English page's list, with `vi` after a label the Vietnamese page words otherwise. */
 function both(en, vi) {
@@ -91,7 +100,7 @@ function both(en, vi) {
 const print = ({ items, ...lists }) => {
   const rows = (list, at) => (list.length ? `[\n${list.map((v) => at + '  ' + JSON.stringify(v)).join(',\n')}\n${at}]` : '[]')
   const item = ({ clips, moves, ...head }) => `    { ${JSON.stringify(head).slice(1, -1)},\n      "clips": ${rows(clips, '      ')},\n      "moves": ${rows(moves, '      ')} }`
-  return `{\n  "items": [\n${items.map(item).join(',\n')}\n  ],\n${Object.entries(lists).map(([k, v]) => `  ${JSON.stringify(k)}: ${rows(v, '  ')}`).join(',\n')}\n}\n`
+  return `{\n${[...(items ? [`  "items": [\n${items.map(item).join(',\n')}\n  ]`] : []), ...Object.entries(lists).map(([k, v]) => `  ${JSON.stringify(k)}: ${rows(v, '  ')}`)].join(',\n')}\n}\n`
 }
 
 process.env.AAA_HOME = fs.mkdtempSync(tmpdir() + '/studio-contents-')
@@ -100,11 +109,11 @@ const { preview } = await import('vite')
 const server = await preview({ build: { outDir: dir }, preview: { host: '127.0.0.1', port: 14267 } })
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', args: ['--mute-audio'] })
 let code = 0
-async function check(project) {
-  const file = `projects/${project}/catalog/contents.json`
+const base = server.resolvedUrls.local[0]
+async function check(file, project, read) {
   const list = async (studioLang) => {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, studioLang })
-    await page.goto(`${server.resolvedUrls.local[0]}?project=${project}`)
+    await page.goto(`${base}?project=${project}`)
     await page.waitForFunction(() => window.__studio && document.querySelector('canvas[data-ready]'), null, { timeout: 90000 })
     await page.evaluate(() => window.__studio.ready)
     const found = await page.evaluate(read)
@@ -112,7 +121,7 @@ async function check(project) {
     return found
   }
   const [en, vi] = [await list('en'), await list('vi')]
-  const missing = en.items.flatMap((i) => i.files ?? []).filter((f) => !fs.existsSync(f))
+  const missing = (en.items ?? []).flatMap((i) => i.files ?? []).filter((f) => !fs.existsSync(sourceFile(project, f)))
   if (missing.length) throw Error(`${missing.join(', ')} not here, so its clips cannot be listed: build it first (docs/production/assets.md)`)
   const want = print(withSize(both(en, vi)))
   const count = Object.entries(JSON.parse(want)).map(([k, v]) => `${v.length} ${k}`).join(', ')
@@ -129,7 +138,10 @@ async function check(project) {
   }
 }
 try {
-  for (const { id } of repoPackages().packages) await check(id)
+  // The library as a project made in the Studio has it, which brings nothing of its own.
+  const made = await fetch(base + '__studio/projects', { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: '{"name":"Library"}' })
+  await check('apps/api/library.json', (await made.json()).id, readLibrary)
+  for (const { id } of repoPackages().packages) await check(`projects/${id}/catalog/contents.json`, id, readPackage)
 } finally {
   await browser.close()
   await server.close()

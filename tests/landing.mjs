@@ -1,7 +1,8 @@
-// The front page of `/` (docs/planning/landing.md), projects/studio-demo/landing/. Headless and muted.
+// The site's front page (docs/planning/landing.md), apps/landing/. Headless and muted. It builds the page itself and puts it
+// before the Studio of <build>, as the site has them: `/` and `/vi` are the page, everything else is the Studio.
 //   node tests/landing.mjs <build> [list|dev|page|loops|links]   every part, or one
 //   list    page.html says the same as works.json in both languages, and every picture and loop is there
-//   dev     on the development server too (`npm run dev`, no build read) `/` has its styles, pictures and script
+//   dev     on its development server too (VITE_FRONT_ONLY=1, no build read) `/` has its styles, pictures and script
 //   page    an address for each language and nothing of the other there, first screen, widths, bytes, one loop at a time,
 //           the button that stops them, reduced motion, both languages and both themes with axe, English without
 //           scripts; without HIYUKI's model her pictures say so before they open an empty stage, and an effect's opens
@@ -13,12 +14,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/landing.mjs <build> [list|dev|page|loops|links]', true)
 const part = process.argv[3]
 const does = (name) => !part || part === name
-const folder = 'projects/studio-demo/landing/'
+const folder = 'apps/landing/'
 const html = fs.readFileSync(folder + 'page.html', 'utf8')
 const works = JSON.parse(fs.readFileSync(folder + 'works.json', 'utf8'))
 const media = (f) => folder + 'media/' + f
@@ -59,10 +61,19 @@ if (part === 'list') process.exit(0)
 
 process.env.AAA_HOME = temporary('landing-home-').path
 process.env.STUDIO_NOTES_DIR = temporary('landing-notes-').path
-const { createServer, preview } = await import('vite')
+const { build, createServer, preview } = await import('vite')
+// The configuration reads it when a server or a build begins; the Studio's own server must not see it.
+const alone = async (begin) => {
+  process.env.VITE_FRONT_ONLY = '1'
+  try {
+    return await begin()
+  } finally {
+    delete process.env.VITE_FRONT_ONLY
+  }
+}
 
 if (does('dev')) {
-  const dev = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 14331 } })
+  const dev = await alone(() => createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 14331 } }))
   await dev.listen()
   const browser = await launch()
   try {
@@ -92,7 +103,26 @@ if (does('dev')) {
 }
 if (part === 'dev') process.exit(0)
 
-const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: Number(process.env.LANDING_PORT) || 14330 } })
+const front = temporary('landing-build-').path
+await alone(() => build({ logLevel: 'error', build: { outDir: front, emptyOutDir: true } }))
+const { opensStudio } = await import('../tools/project-route.ts')
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', jpg: 'image/jpeg', mp4: 'video/mp4', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2' }
+/** What the site's ingress does (k8s/ingress.yaml, apps/host/server.ts): the page's own addresses come from its build. */
+const site = {
+  name: 'front-page', enforce: 'pre',
+  configurePreviewServer: (server) => void server.middlewares.use((req, res, next) => {
+    const { pathname, search } = new URL(req.originalUrl, 'http://x')
+    const file = ['/', '/index.html'].includes(pathname) && !opensStudio(search) ? 'index.html' : pathname === '/vi' ? 'vi.html' : /^\/landing\/[\w.-]+$/.test(pathname) ? pathname.slice(1) : undefined
+    if (!file || !fs.existsSync(path.join(front, file))) return next()
+    const data = fs.readFileSync(path.join(front, file)), [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '') ?? []
+    const last = to ? Math.min(+to, data.length - 1) : data.length - 1
+    res.setHeader('Content-Type', TYPES[path.extname(file).slice(1)]).setHeader('Accept-Ranges', 'bytes')
+    if (/html|js|css$/.test(file)) return void res.setHeader('Content-Encoding', 'gzip').end(gzipSync(data)) // as the site sends them
+    if (from === undefined) return void res.end(data)
+    res.writeHead(206, { 'Content-Range': `bytes ${from}-${last}/${data.length}` }).end(data.subarray(+from, last + 1))
+  }),
+}
+const server = await preview({ plugins: [site], build: { outDir }, preview: { host: '127.0.0.1', port: Number(process.env.LANDING_PORT) || 14330 } })
 const base = server.resolvedUrls.local[0]
 const browser = await launch()
 const errors = []
@@ -122,13 +152,28 @@ try {
     const inner = (l) => [...html.matchAll(new RegExp(`<(\\w+)[^>]* data-l="${l}"[^>]*>([^<]{12,})</\\1>`, 'g'))].map((m) => m[2])
     for (const [l, other, p, to] of [['en', 'vi', '', '/vi'], ['vi', 'en', 'vi', '/']]) {
       const text = texts[p]
-      assert(text.includes(`<html lang="${l}">`), l)
+      assert(text.includes(`<html data-site lang="${l}">`), l)
       assert(inner(l).length > 20 && inner(l).every((w) => text.includes(w)), l + ' misses its own words')
       assert.deepEqual(inner(other).filter((w) => text.includes(w)), [], `${l} holds words in ${other}`)
       assert.doesNotMatch(text, /data-l=|data-vi=|rel="canonical"/, l)
       assert.equal(text.match(/<title>/g).length + text.match(/name="description"/g).length, 2)
       assert.equal(text.match(new RegExp(`<a [^>]*data-page-lang[^>]*href="${to}" hreflang="${other}"`, 'g')).length, 1, l)
     }
+
+    // Its theme is there before the first thing is painted: the computer's, or the one chosen before.
+    for (const colorScheme of ['light', 'dark'])
+      for (const kept of [null, colorScheme === 'light' ? 'dark' : 'light']) {
+        const context = await browser.newContext({ colorScheme })
+        await context.addInitScript((kept) => {
+          if (kept) localStorage.setItem('aaa_studio_theme_v1', kept)
+          new MutationObserver((_, o) => document.body && (o.disconnect(), (window.__atBody = document.documentElement.dataset.theme ?? null))).observe(document, { childList: true, subtree: true })
+        }, kept)
+        const page = await context.newPage()
+        await page.goto(base, { waitUntil: 'domcontentloaded' })
+        const want = kept ?? colorScheme
+        assert.deepEqual(await page.evaluate(() => [window.__atBody, getComputedStyle(document.documentElement).colorScheme]), [want, want], `computer ${colorScheme}, chose ${kept}`)
+        await context.close()
+      }
 
     // The first screen, and what it costs before anyone scrolls.
     const sent = { bytes: 0, urls: [] }

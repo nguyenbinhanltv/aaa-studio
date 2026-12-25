@@ -47,8 +47,8 @@ a { color: inherit; }
 
 .bar { display: flex; align-items: center; gap: 12px; height: 72px; max-width: 1240px; margin: auto; padding: 0 var(--edge); }
 .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font: 700 24px/1 var(--head); }
-.narrow, .site { display: none; }
-[data-site] .site { display: block; max-width: 44ch; color: var(--muted-foreground); font-size: 14px; line-height: 1.5; }
+.narrow { display: none; }
+.site { display: block; max-width: 44ch; color: var(--muted-foreground); font-size: 14px; line-height: 1.5; }
 
 /* The wall: twelve columns, the name in the middle of it. */
 .wall { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: clamp(84px, 6.9vw, 116px); gap: 12px; max-width: 1760px; margin: auto; padding: 0 12px 12px; }

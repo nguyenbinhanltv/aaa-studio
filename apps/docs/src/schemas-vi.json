@@ -5,7 +5,6 @@
     "name": "Tên người dùng nhìn thấy.",
     "integration": "Module đưa dự án vào Studio. Tệp này phải có. Thiếu trường này thì gói chỉ là một manifest và không mở được.",
     "entry": "Chỉ khi gói có trang riêng: `/projects/<id>/index.html`. Bỏ trống thì Studio cấp trang ở đúng địa chỉ đó.",
-    "front": "Một trang HTML của gói để site hiện ở `/`, trước khi vào Studio. Nhiều nhất một gói được có trang này.",
     "capabilities": "Các dịch vụ tùy chọn của Studio mà dự án dùng. Dịch vụ không khai ở đây sẽ không chạy. `asset-budgets` còn cần `catalog/sources.json` và `catalog/budgets.json`.",
     "catalog": "Danh sách tài nguyên của gói, một tệp JSON nằm trong gói, thường là `catalog/assets.json`.",
     "storage": "Nơi giữ dữ liệu làm việc của dự án: kho trên máy này.",
@@ -15,7 +14,7 @@
     "qa.golden": "Id của các mục có hình được so với hình đã duyệt."
   },
   "sources": {
-    "public": "Mọi tệp trong `public/assets/` mà gói phát hành, tính từ gốc kho mã. Bản build chỉ chép những tệp này. Danh sách rỗng cũng được.",
+    "public": "Mọi tệp mà gói phát hành, tính từ `public/`. Tệp nằm trong thư mục của chính gói, `projects/<id>/public/assets/`. Bản build chỉ chép những tệp này. Danh sách rỗng cũng được.",
     "optional": "Những tệp trong số đó mà Git không giữ vì nặng từ 5 MB trở lên, nên bản clone mới có thể thiếu. Tệp nào cũng phải có trong `public`.",
     "urls": "Địa chỉ của mọi tệp trong `public`, ghi thêm một lần nữa và bỏ chữ `public`: `/assets/dummy.glb`. Bắt buộc khi `public` có ít nhất một tệp. Nhờ vậy không ai lỡ tay đổi tên hay bỏ mất một tệp.",
     "local": "Các thư mục địa chỉ mà chỉ máy chủ phát triển trả lời, lấy từ thư mục `assets/` của kho mã: `/assets/<tên>/`. Không bản build nào chứa chúng. Không thư mục nào được chứa một địa chỉ trong `urls`.",
@@ -32,7 +31,7 @@
     "assets": "Mỗi tệp trong `public` của `sources.json` một mục, và mỗi model, âm thanh, ảnh, video, tệp chuyển động trong `content/` của gói một mục.",
     "assets[].id": "Tạo từ đường dẫn: chữ thường và chữ số, còn lại thành `-`. Không có hai mục trùng id.",
     "assets[].category": "Suy ra từ đường dẫn: xét thư mục `vfx` hoặc `env` trước, rồi tới loại tệp.",
-    "assets[].source": "Tệp, tính từ gốc kho mã.",
+    "assets[].source": "Tệp: tính từ gốc kho mã, hoặc tính từ `public/` với tệp mà gói phục vụ.",
     "assets[].bytes": "Dung lượng.",
     "assets[].sha256": "SHA-256 của nội dung. Tệp có SHA-256 khác thì bản build dừng lại."
   },
@@ -107,21 +106,7 @@
     "sounds[].nameVi": "Như trên bằng tiếng Việt, khi khác.",
     "sounds[].group": "Tiêu đề nhóm chứa âm.",
     "sounds[].groupVi": "Như trên bằng tiếng Việt, khi khác.",
-    "sounds[].level": "Tên mà dự án dùng để lưu mức phát của âm, trong phần `cue-levels` của tài liệu làm việc. Không có trường này thì không chỉnh được mức phát.",
-    "effects": "Các hiệu ứng trong thư viện VFX.",
-    "effects[].id": "Hiệu ứng đó trong lệnh gọi và trong các vị trí đã lưu.",
-    "effects[].name": "Tên trên màn hình.",
-    "effects[].nameVi": "Như trên bằng tiếng Việt, khi khác.",
-    "effects[].group": "Tiêu đề nhóm chứa hiệu ứng.",
-    "effects[].groupVi": "Như trên bằng tiếng Việt, khi khác.",
-    "effects[].from": "Bộ sưu tập gốc của hiệu ứng: `00gamedevs` hoặc `eteru`.",
-    "effects[].seconds": "Hiệu ứng dài bao lâu.",
-    "effects[].placeable": "Đặt được vào cảnh, lên một nhân vật. Hiệu ứng khác thì không có trường này.",
-    "effects[].size": "Chiều rộng và chiều cao trong phần lớn thời gian, tính bằng mét ở tỉ lệ 1.",
-    "effects[].largest": "Như trên vào lúc lớn nhất, khi lớn hơn hẳn.",
-    "effects[].follows": "Đi theo được một chiêu: theo đường vung, bước chân hoặc cú ném. Hiệu ứng khác thì không có trường này.",
-    "effects[].colors": "Các màu gốc. Hiệu ứng có trường này thì đổi màu được trong một dự án.",
-    "effects[].fixed": "Những thiết lập không làm hiệu ứng này thay đổi gì: `turbulence`, hoặc `colors.0` là màu đầu tiên."
+    "sounds[].level": "Tên mà dự án dùng để lưu mức phát của âm, trong phần `cue-levels` của tài liệu làm việc. Không có trường này thì không chỉnh được mức phát."
   },
   "workspace": {
     "note": "Ghi chú của dự án.",

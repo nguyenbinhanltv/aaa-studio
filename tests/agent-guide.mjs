@@ -39,7 +39,7 @@ mkdirSync(work)
 const { createServer } = await import('vite')
 const server = await createServer({ logLevel: 'error', clearScreen: false, cacheDir: join(tmp, 'deps'), server: { host: '127.0.0.1', port: 14283, strictPort: true, hmr: false, watch: null } })
 await server.listen()
-const shipped = JSON.parse(readFileSync('projects/studio-demo/catalog/contents.json', 'utf8'))
+const shipped = { ...JSON.parse(readFileSync('projects/studio-demo/catalog/contents.json', 'utf8')), ...JSON.parse(readFileSync('apps/api/library.json', 'utf8')) }
 const env = { ...process.env, STUDIO: server.resolvedUrls.local[0].replace(/\/$/, '') }
 const say = (...a) => console.log('[agent-guide]', ...a)
 const run = (file, args) => new Promise((done) => execFile(file, args, { env, timeout: 110000, maxBuffer: 1 << 24 }, (e, out, err) => done({ code: e ? (e.code ?? 1) : 0, out, err })))
@@ -56,7 +56,7 @@ try {
   await run(process.execPath, ['tools/studio/look.mjs', '?project=studio-demo&ws=library', '--run', 'return 1'])
   const outs = []
   for (const line of bash) outs.push(await ok('bash', ['-c', line.replaceAll(' work/', ` ${work.replaceAll('\\', '/')}/`)]))
-  const [clips, effects, sounds] = outs.filter((_, i) => bash[i].includes('contents.json')).map((o) => o.trim().split('\n').map((l) => l.split(' | ')))
+  const [clips, effects, sounds] = outs.filter((_, i) => /contents\.json|library\.json/.test(bash[i])).map((o) => o.trim().split('\n').map((l) => l.split(' | ')))
   assert.ok(clips.length > 100 && clips.every((c) => c.length === 5 && +c[3] > 0 && +c[4] > 0) && clips.some((c) => c[0] === 'tacet'), 'clips: ' + clips[0])
   assert.ok(effects.length === shipped.effects.length && effects.every((e) => e.length === 5 && !e.includes('undefined')), 'effects: ' + effects[0])
   const cues = sounds.map((x) => x[2]).filter((k) => k !== '-')

@@ -59,31 +59,15 @@ test('manifest rules: required fields, unknown fields and capabilities, data-onl
   assert.ok('package' in pageless && pageless.package.entry === '/projects/a/index.html' && !pageless.package.ownPage, 'no page of its own')
   assert.match(problem(base, (rel) => rel !== 'index.html').reason, /index.html is missing/)
   assert.match(problem(base, (rel) => rel !== 'studio/index.ts').reason, /studio\/index.ts is missing/)
-  const fronted = parseManifest('a', { ...base, front: 'landing/page.html' }, has)
-  assert.ok('package' in fronted && fronted.package.front === '/projects/a/landing/page.html', 'a page of its own for `/`')
-  for (const front of ['index.html', '../b/page.html', 'landing/page.ts', '/landing/page.html', 1]) assert.match(problem({ ...base, front }).reason, /front/)
-  assert.match(problem({ ...base, front: 'landing/page.html' }, (rel) => rel !== 'landing/page.html').reason, /front/)
   assert.match(problem({ ...base, capabilities: ['asset-budgets'] }, (rel) => !rel.startsWith('catalog/')).reason, /asset-budgets/)
   assert.deepEqual(problem({ id: 'a', name: 'A' }).status, 'unsupported')
   assert.equal(problem({ id: 'a', name: 'A', capabilities: ['oops'] }).status, 'invalid')
   const legacy = { ...base, legacy: true }
-  const r = parseManifest('a', { ...legacy, capabilities: ['vfx-library'], qa: { golden: ['tacet'] } }, has)
+  const r = parseManifest('a', { ...legacy, capabilities: ['vfx-jobs'], qa: { golden: ['tacet'] } }, has)
   assert.ok('package' in r)
-  assert.deepEqual(r.package.capabilities, ['vfx-library'])
+  assert.deepEqual(r.package.capabilities, ['vfx-jobs'])
+  assert.match(problem({ ...base, capabilities: ['vfx-library'] }).reason, /capabilities/, 'the library is the Studio\'s own')
   assert.deepEqual(r.package.qa.golden, ['tacet'])
-})
-
-test('only one package may bring the front page', () => {
-  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-registry-'))
-  fixture(tmp.path)
-  for (const id of ['alpha', 'beta']) {
-    const file = join(tmp.path, id, 'project.json')
-    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), front: 'front.html' }))
-    writeFileSync(join(tmp.path, id, 'front.html'), '')
-    if (id === 'alpha') assert.equal(scanPackages(tmp.path).packages.find((p) => p.id === id)?.front, '/projects/alpha/front.html')
-  }
-  const scan = scanPackages(tmp.path)
-  assert.deepEqual([scan.packages, scan.problems.filter((p) => /front/.test(p.reason)).map((p) => p.id).sort()], [[], ['alpha', 'beta']])
 })
 
 test('statuses: installed, local, listed, unsupported, invalid, missing, bad id, not authorized', () => {
@@ -101,10 +85,8 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   }
   assert.deepEqual(status('alpha'), ['available', 200, 'OK', 'package', true])
   assert.deepEqual(status(LOCAL), ['available', 200, 'OK', 'local', true])
-  // The library of effects comes to a project made in the Studio with the installed package that uses it.
-  assert.deepEqual(resolveProject(LOCAL, open).capabilities, [])
-  const alpha = { ...scan.packages[0], capabilities: ['vfx-library' as const] }
-  assert.deepEqual(resolveProject(LOCAL, { ...open, scan: { ...scan, packages: [alpha] } }).capabilities, ['vfx-library'])
+  // The library of effects is the Studio's own: every project that opens has it, first in the list.
+  assert.deepEqual([LOCAL, 'alpha', 'beta'].map((id) => resolveProject(id, open).capabilities), [['vfx-library'], ['vfx-library'], ['vfx-library', 'practice']])
   assert.deepEqual(status('local-00000000-0000-4000-8000-000000000009'), ['missing', 404, 'PROJECT_NOT_FOUND', null, false])
   assert.deepEqual(status('plain'), ['unsupported', 404, 'PROJECT_UNSUPPORTED', null, false])
   assert.deepEqual(status('nope'), ['missing', 404, 'PROJECT_NOT_FOUND', null, false])

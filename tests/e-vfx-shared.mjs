@@ -2,7 +2,7 @@
 // on its own: copied to a folder with no .agents/ beside it, it imports nothing but its own files, the spec check passes
 // the sample spec and catches a break, and the frame check passes the sample effect and catches a stateful one. The
 // skill's old paths are the same functions (re-exports). And the VFX library's list of effects cleared for the Studio
-// scene comes from the build plugin (virtual:vfx-vendor sceneOk), empty when no project declares "vfx-library". No browser.
+// scene comes from the build plugin (virtual:vfx-vendor sceneOk), No browser.
 //   node tests/e-vfx-shared.mjs
 import assert from 'node:assert/strict'
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -58,11 +58,9 @@ assert.equal((await skill('assets/effect.sample.mjs')).create, (await pkg('frame
 // The effects cleared for the Studio scene through the build plugin, not by importing a file of tools/.
 const { vfxVendor } = await import(pathToFileURL(join(root, 'tools/vite-vfx-vendor.ts')).href)
 const moduleOf = async (plugin) => import('data:text/javascript,' + encodeURIComponent(plugin.load('\0virtual:vfx-vendor')))
-const on = vfxVendor(true)
+const on = vfxVendor()
 on.configResolved({ command: 'build', root })
 const full = await moduleOf(on)
 const sceneOk = JSON.parse(readFileSync(join(root, 'tools/studio/vfx-scene-ok.json'), 'utf8'))
 assert.deepEqual(full.sceneOk.ok, sceneOk.ok)
-const empty = await moduleOf(vfxVendor(false))
-assert.deepEqual([empty.catalog, empty.sceneOk.ok], [[], []])
 console.log(`e-vfx-shared: packages/vfx runs without .agents/, the skill re-exports it, ${full.sceneOk.ok.length} scene effects from the plugin`)

@@ -22,8 +22,7 @@
 //                       plugin may run skill scripts only when a declared capability switches it on
 //   shared-literal      a string (not a comment) in Studio, backend, build, packages or shared tools names an installed
 //                       project: its id or name, its public asset files, its characters, weapons or effects
-//   optional-extension  the build or the Studio depends on vendor/<x> unless a project declares the capability that
-//                       needs it (apps/api/registry.ts CAPABILITIES)
+//   to-vendor           the Studio or a package imports vendor/<x>: those files are served beside the build, never in it
 //   studio-dom          a project uses a class or id that the Studio's CSS or shell HTML owns and the project does not
 //   game-dom            the Studio looks up a DOM id or class that only a project creates
 //   optional-api        packages/project-api requires a combat member, or a fixture project in tests/fixtures/projects
@@ -49,7 +48,7 @@ const CODE = /\.(?:[cm]?[jt]sx?)$/
 const FAILING = new Set(['runtime', 'type-only'])
 export const RULES = [
   'studio-to-project', 'package-to-project', 'package-to-app', 'project-to-studio', 'project-to-app',
-  'content-to-studio', 'runtime-to-studio', 'cross-project', 'to-skills', 'shared-literal', 'optional-extension',
+  'content-to-studio', 'runtime-to-studio', 'cross-project', 'to-skills', 'shared-literal', 'to-vendor',
   'studio-dom', 'game-dom', 'optional-api', 'manifest',
 ]
 // Members of the shared contract that only a fighting game can supply. A project without combat must be able to leave
@@ -93,6 +92,7 @@ export function zoneOf(f) {
   if (f.startsWith('apps/studio/') || f === 'index.html' || f === 'editor.html') return { zone: 'studio' }
   if ((m = /^apps\/(api|mcp|worker)\//.exec(f)))
     return { zone: /(^|\/)tests?\/|\.test\.[cm]?[jt]s$/.test(f) ? 'fixture' : 'backend', app: m[1] }
+  if (f.startsWith('apps/landing/')) return { zone: 'site' } // the front page of the site, which shows Studio Demo
   if ((m = /^apps\/([^/]+)\//.exec(f))) return { zone: 'backend', app: m[1] }
   if ((m = /^packages\/([^/]+)\//.exec(f))) return { zone: 'package', name: m[1] }
   if (f.startsWith('projects/')) {
@@ -276,7 +276,7 @@ export async function check(root = REPO, { repo = REPO } = {}) {
           else if (ts.isIfStatement(p) && p.thenStatement === c) condition = p.expression.getText(sf)
           if (ts.isArrayLiteralExpression(p) || ts.isVariableDeclaration(p)) break
         }
-        // Switched on by a condition around the call, or told by an argument (vfxVendor(registry.uses('vfx-library'))).
+        // Switched on by a condition around the call, or told by an argument.
         const args = n.arguments.map((a) => a.getText(sf)).join(', ')
         const names = (s) => /capabilit/i.test(s) || capabilities.some((c) => s.includes(`'${c}'`) || s.includes(`"${c}"`))
         if (!condition && names(args)) condition = n.expression.text + '(' + args + ')'
@@ -332,9 +332,9 @@ export async function check(root = REPO, { repo = REPO } = {}) {
       else if (z.zone === 'build' && !plugin?.gated)
         add('to-skills', f, line, detail + (plugin ? `; ${plugin.name}() is switched on by ${plugin.condition || 'nothing (always)'}, not by a declared capability` : '; no capability switches this module on'), klass)
     }
-    // Into an optional extension: vendor/<x>
+    // Into vendor/<x>
     const ext = [...extensions].find((e) => target === e || target.startsWith(e + '/'))
-    if (ext && ['studio', 'package'].includes(z.zone)) add('optional-extension', f, line, detail + ': the Studio must build without ' + ext, klass)
+    if (ext && ['studio', 'package'].includes(z.zone)) add('to-vendor', f, line, detail + ': served beside the build, never imported', klass)
   }
 
   for (const f of files) {
@@ -449,15 +449,6 @@ export async function check(root = REPO, { repo = REPO } = {}) {
     }
   }
 
-  // ---- build plugins for optional extensions
-  for (const [mod, p] of plugins) {
-    const text = read(mod)
-    const uses = [...extensions].filter((e) => text.includes("'" + e) || text.includes('"' + e) || text.includes('`' + e))
-    for (const e of uses)
-      if (!p.gated)
-        add('optional-extension', 'vite.config.ts', p.line, `${p.name}() (${mod}) needs ${e} and is switched on by ${p.condition || 'nothing (always)'}, not by a declared capability`, 'runtime')
-  }
-
   // ---- the shared contract: members only combat can supply
   for (const f of files.filter((f) => f.startsWith('packages/project-api/') && /\.ts$/.test(f))) {
     const sf = ts.createSourceFile(f, read(f), ts.ScriptTarget.Latest, true)
@@ -502,8 +493,6 @@ export async function check(root = REPO, { repo = REPO } = {}) {
           if (key && capabilities.includes(key) && !declared.has(key))
             add('manifest', p.base + '/studio/index.ts', isf.getLineAndCharacterOfPosition(prop.getStart(isf)).line + 1, `the integration registers "${key}" but project.json "capabilities" does not declare it`, 'runtime')
         }
-      if ((ts.isStringLiteralLike(n)) && /^virtual:vfx-(vendor|materials)$/.test(n.text) && !declared.has('vfx-library'))
-        add('manifest', p.base + '/studio/index.ts', isf.getLineAndCharacterOfPosition(n.getStart(isf)).line + 1, `uses ${n.text} but project.json "capabilities" does not declare "vfx-library"`, 'runtime')
       ts.forEachChild(n, visit)
     }
     visit(isf)

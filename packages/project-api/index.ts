@@ -3,7 +3,7 @@
 // characters, practice, effects, audio and environment are optional capabilities in their own modules.
 
 /** What project.json may declare (apps/api/registry.ts CAPABILITIES). */
-export type Capability = 'vfx-library' | 'vfx-jobs' | 'asset-budgets' | 'practice' | 'avatar' | 'audio'
+export type Capability = 'vfx-jobs' | 'asset-budgets' | 'practice' | 'avatar' | 'audio'
 
 /** Metadata is safe to read before creating any renderer, audio context or worker (the registry's Package). */
 export interface Project {

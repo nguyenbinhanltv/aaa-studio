@@ -49,14 +49,13 @@ Restart `npm run dev`. Harbour stands in the project list, and the crane in its 
 
 | Name | Starts |
 |---|---|
-| `vfx-library` | The 220 reference effects and their thumbnails in the **VFX library**, here and in every project made in the Studio |
 | `vfx-jobs` | The effect scripts as jobs, and the **Dossier** tab |
 | `asset-budgets` | The model budgets. Needs `catalog/sources.json` and `catalog/budgets.json` |
 | `practice` | The tools that drive a practice room: capture, probe, trace |
 | `avatar` | The **Character workshop**, and its finished characters as items |
 | `audio` | The project's own sound banks and mixer |
 
-Name only what you use. A capability that is declared and not used costs loading time.
+Name only what you use. A capability that is declared and not used costs loading time. The **VFX library** is not one of them: every project has it.
 
 ## A full one
 
@@ -70,11 +69,10 @@ The sample project uses every field:
   "storage": "local",
   "catalog": "catalog/assets.json",
   "entry": "/projects/studio-demo/index.html",
-  "front": "landing/page.html",
   "legacy": true,
   "integration": "studio/index.ts",
   "lightItem": "hiyuki",
-  "capabilities": ["vfx-library", "vfx-jobs", "asset-budgets", "practice", "avatar", "audio"],
+  "capabilities": ["vfx-jobs", "asset-budgets", "practice", "avatar", "audio"],
   "qa": { "golden": ["tacet"] }
 }
 ```

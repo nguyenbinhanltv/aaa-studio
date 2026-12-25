@@ -1,5 +1,5 @@
 // The front page's pictures (docs/planning/landing.md): opens the Studio headless and muted, holds each work of
-// landing/works.json on its frame and writes landing/media/. Needs HIYUKI.glb, Chrome and ffmpeg.
+// apps/landing/works.json on its frame and writes apps/landing/media/. Needs HIYUKI.glb, Chrome and ffmpeg.
 //   node projects/studio-demo/pipelines/landing/capture.mjs <build> [id ...]   every picture, or only those named
 // A work is a still (<id>.jpg, the frame `at`) and, with `seconds`, a silent loop (<id>.mp4) that starts at `from`.
 // `crop` is [x, y, width, height] as parts of the stage (of the window for a screen). A screen is the Studio itself, in both
@@ -16,7 +16,7 @@ if (!build || !existsSync(join(build, 'editor.html'))) {
   console.error('usage: node projects/studio-demo/pipelines/landing/capture.mjs <build> [id ...]   (a vite build)')
   process.exit(2)
 }
-const page0 = resolve(import.meta.dirname, '../../landing')
+const page0 = resolve(import.meta.dirname, '../../../../apps/landing')
 const media = join(page0, 'media')
 const list = JSON.parse(readFileSync(join(page0, 'works.json'), 'utf8'))
 const wanted = (w) => !only.length || only.includes(w.id)

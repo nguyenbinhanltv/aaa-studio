@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { assetUrls, checkSources } from '../tools/studio/sources-check.mjs'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const packs = readdirSync(join(root, 'projects')).filter((id) => existsSync(join(root, 'projects', id, 'catalog/sources.json')))
+const packs = (existsSync(join(root, 'projects')) ? readdirSync(join(root, 'projects')) : []).filter((id) => existsSync(join(root, 'projects', id, 'catalog/sources.json')))
 let cases = 0
 for (const id of packs) {
   const base = 'projects/' + id

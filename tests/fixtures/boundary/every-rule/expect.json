@@ -38,12 +38,8 @@
       "match": "#alphaScore"
     },
     {
-      "rule": "optional-extension",
+      "rule": "to-vendor",
       "match": "vendor/pack/list.json"
-    },
-    {
-      "rule": "optional-extension",
-      "match": "pack() (tools/vite-pack.ts) needs vendor/pack"
     }
   ],
   "only": true

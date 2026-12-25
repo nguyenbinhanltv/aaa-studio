@@ -15,11 +15,11 @@ Several sounds can fit what the user said (three have to do with a parry): choos
 
 ## Without the tools
 
-The same lists are in a file, except for the models the user added. The clips as item, name, label, frame rate and seconds, then the effects, then the sounds:
+The same lists are in two files, except for the models the user added. The clips as item, name, label, frame rate and seconds, then the effects, then the sounds:
 
 ```bash
 node -e 'for (const i of JSON.parse(fs.readFileSync("projects/studio-demo/catalog/contents.json")).items) for (const c of i.clips) console.log([i.id, c.name, c.label, c.fps, c.seconds].join(" | "))'
-node -e 'for (const e of JSON.parse(fs.readFileSync("projects/studio-demo/catalog/contents.json")).effects) console.log([e.id, e.name, e.group, e.seconds, e.placeable ? "can be placed" : "-"].join(" | "))'
+node -e 'for (const e of JSON.parse(fs.readFileSync("apps/api/library.json")).effects) console.log([e.id, e.name, e.group, e.seconds, e.placeable ? "can be placed" : "-"].join(" | "))'
 node -e 'for (const s of JSON.parse(fs.readFileSync("projects/studio-demo/catalog/contents.json")).sounds) console.log([s.id, s.name, s.level ?? "-"].join(" | "))'
 ```
 

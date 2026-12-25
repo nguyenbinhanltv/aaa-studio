@@ -293,7 +293,7 @@ export function mount(session: ProjectSession) {
   const fx = sh.section(panes.part("moves"), "moves");
   // Thư viện VFX (apps/studio/mount/library.ts).
   const hints = pointerHints();
-  const library = libraryWorkspace({ sh, session, reference: access.reference, hints, vfx: () => vfx, tl: () => tl, item: () => cast.item.id, setWorkspace });
+  const library = libraryWorkspace({ sh, session, reference: access.has("library"), hints, vfx: () => vfx, tl: () => tl, item: () => cast.item.id, setWorkspace });
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(workshop.section, "charakuru");
   const sfxPart = sfxWorkspace({ sh, sounds, own: session.own, tl: () => tl, clips: () => measured.clips(), item: () => cast.item.id, setWorkspace }); // Thư viện SFX (apps/studio/mount/library.ts)
@@ -345,7 +345,7 @@ export function mount(session: ProjectSession) {
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
-  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: session.declares("vfx-library") ? effectRows(() => placed) : undefined, library: access.reference, sounds: laidSounds?.rows }));
+  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows }));
   // CP3: a clip as it was and as it is (apps/studio/mount/versions.ts).
   const kept = clipVersions({ panes, host, cast, cam, playback: measured, skins: () => rig.skins(), bar: { insp, tl }, noted: () => notes.refresh() });
   document.body.append(shell);
@@ -384,7 +384,7 @@ export function mount(session: ProjectSession) {
 
   // The effect player, the Kỹ năng tab and Hồ sơ (apps/studio/mount/effects.ts), then the grid of Thư viện VFX.
   const player = effectPlayer({
-    session, reference: access.reference, sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader, onStage, sourcesRev,
+    session, reference: access.has("library"), sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader, onStage, sourcesRev,
     pane: fx,
     rooms: library.rooms,
     now: nowOf,
@@ -567,7 +567,7 @@ export function mount(session: ProjectSession) {
   });
   session.own(commands.add(...agent.commands));
   // The way to one: a text to paste, with the place in it (apps/studio/mount/ask.ts).
-  session.own(commands.add(...askAgent({ project: session.project.id, library: access.reference, rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
+  session.own(commands.add(...askAgent({ project: session.project.id, library: access.has("library"), rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
   session.own(() => void closeToAgents());
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();

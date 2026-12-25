@@ -1,4 +1,4 @@
-// The front page in two languages (docs/planning/landing.md, docs/planning/seo.md). A package writes one HTML file with
+// The front page in two languages (docs/planning/landing.md, docs/planning/seo.md). apps/landing/page.html holds
 // both: `data-l="en"` and `data-l="vi"` side by side, an attribute in English with its Vietnamese in `data-vi`. A visitor,
 // a search engine and an assistant get one language an address: English at `/`, Vietnamese at `/vi`.
 // The page for agents is made the same way out of apps/host/agents.html, for a site that knows its own address: every

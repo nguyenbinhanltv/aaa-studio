@@ -180,7 +180,7 @@ export interface RoomHost {
   /** The project's rooms and the ones it supplies itself (its effects capability). */
   rooms: readonly RoomInfo[];
   castRoom?(id: string): Promise<CastRoom | undefined>;
-  /** The project declares the reference library ("vfx-library"): every room of it opens, listed or not (rooms.ts). */
+  /** The library is open here: every room of it opens, listed or not (rooms.ts). */
   library?: boolean;
   /** The game's playback rate (without an argument, just read it): 0 while a room is open, back after. */
   rate(r?: number): number;

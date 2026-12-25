@@ -19,9 +19,9 @@ A command that finds a fault ends with an exit code other than 0, so a script ca
 
 <Steps>
 
-1. Copy the approved file to `public/assets/<folder>/`, or to `projects/<id>/content/` beside the code that reads it.
+1. Copy the approved file to `projects/<id>/public/assets/<folder>/`, or to `projects/<id>/content/` beside the code that reads it.
 
-2. For a file under `public/assets/`, add three things to `catalog/sources.json`: its path in `public`, its origin and licence in `rights`, its address in `urls`. [All fields](/docs/contracts/sources).
+2. For a file under that `public/assets/`, add three things to `catalog/sources.json`: its path in `public`, its origin and licence in `rights`, its address in `urls`. [All fields](/docs/contracts/sources).
 
 3. Is it 5 MB or more? Do not commit it. Add its path to `optional`, and write down how to rebuild it.
 

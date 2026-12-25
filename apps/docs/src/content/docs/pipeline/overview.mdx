@@ -20,7 +20,7 @@ The rest of this page is about packages.
 
 1. **Source.** The `.blend`, the recording, the drawing. It stays out of Git, in `assets/` or outside the repository.
 2. **Work.** A script writes its trials to `work/<name>/`, which Git ignores. Nothing else writes to `public/`.
-3. **Release file.** The approved result goes to `public/assets/`, or beside the code that reads it in `projects/<id>/content/`.
+3. **Release file.** The approved result goes to the package's `public/assets/`, or beside the code that reads it in `projects/<id>/content/`.
 4. **Catalog.** One entry in [sources.json](/docs/contracts/overview) says where the file came from and under what terms, one in `assets.json` its size and SHA-256.
 5. **Check.** Budgets and tests run. A file without a recorded source fails.
 

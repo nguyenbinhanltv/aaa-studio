@@ -68,6 +68,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 ## Topic plans
 
 - [Studio Demo · boundaries and open work](planning/studio-demo.md)
+- [Studio Demo leaves the source and stays online: plan](planning/demo-online.md)
 - [Audio · open work](planning/audio.md)
 - [HIYUKI animation research and diagnostic tests](planning/animation-research.md)
 - [Upgrading the animation skill from Gait Motion](planning/gait-motion.md)

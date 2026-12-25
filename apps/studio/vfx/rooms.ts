@@ -1,8 +1,7 @@
 // The rooms of the reference library (docs/studio/guide.md), from the `tabs` table of the skill's offline
 // studio-build.mjs, and the loader of each. Loaded with import() when a room is first asked for, so the Studio carries
-// none of this, nor packages/vfx/library/, until then. The library is an optional part: a project opens one of its rooms
-// only when it lists the room in its effects capability or declares "vfx-library" in project.json; the rooms a project
-// supplies itself (castRoom) come first.
+// none of this, nor packages/vfx/library/, until then. A room opens where the library does, or where the project lists it in
+// its effects capability; the rooms a project supplies itself (castRoom) come first.
 import { t } from "../lang";
 import type { LabHost } from "./labhost";
 import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
@@ -26,7 +25,7 @@ const REFERENCE: Record<string, () => Promise<() => LabHost>> = {
 };
 
 /** The room's factory. `rooms` and `castRoom`: the project's effects capability (its list, and the rooms it supplies
- *  itself); `library`: the project declares the reference library ("vfx-library"). */
+ *  itself); `library`: the library is open here (project/capabilities.ts). */
 export async function room(id: string, rooms: readonly RoomInfo[], castRoom?: (id: string) => Promise<CastRoom | undefined>, library = false): Promise<() => LabHost> {
   const loaded = await castRoom?.(id);
   if (loaded) return () => loaded;

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-site lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,12 +8,15 @@
     <meta name="description" data-l="vi" content="Làm nhân vật 3D, chỉnh chiêu từng khung hình và hiệu ứng ngay trên trình duyệt. Dựng bằng three.js. Tải từ GitHub về chạy trên máy bạn.">
     <title data-l="en">AAA Studio: 3D character and combat animation editor</title>
     <title data-l="vi">AAA Studio: làm nhân vật 3D và dựng chiêu trên trình duyệt</title>
-    <!-- studio front -->
+    <link rel="icon" type="image/svg+xml" href="/apps/studio/brand/icon.svg">
+    <link rel="apple-touch-icon" href="/apps/studio/brand/touch.png">
+    <link rel="stylesheet" href="/apps/studio/styles/tokens.css">
+    <script type="module" src="/apps/studio/ui/page-theme.ts"></script>
     <link rel="stylesheet" href="./page.css">
   </head>
   <body>
     <!-- The front page (docs/planning/landing.md). Every picture opens the Studio on its own frame; the pictures, their
-         clips and times are landing/works.json, made again by pipelines/landing/capture.mjs, and tests/landing.mjs keeps
+         clips and times are works.json, made again by the pipeline of Studio Demo (pipelines/landing/capture.mjs), and tests/landing.mjs keeps
          this page and that list the same. Both languages stand here, and tools/front-page.ts makes a page of each: English at
          /, Vietnamese at /vi. data-l is the language of an element, data-vi an attribute's Vietnamese. -->
     <a class="skip" href="#more"><span data-l="en">Skip the pictures</span><span data-l="vi">Bỏ qua lưới hình</span></a>

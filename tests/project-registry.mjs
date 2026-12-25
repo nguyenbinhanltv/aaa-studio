@@ -5,11 +5,11 @@
 //   an allow list. Editor and avatar routes must give the same answer for every id, open-save-reopen must keep each
 //   project's own data, and the API must open exactly what Vite opens.
 // build: a full Studio build of a tree holding only alpha, beta and gamma (no page of its own: the Studio supplies it),
-//   which declare no vfx capability and have no vendor/ folder, passes; a package declaring "vfx-library" stops the
-//   build when the vendor manifest is missing or a file's SHA-256 is wrong.
+//   passes, and every page has the library of effects; a missing vendor manifest or a file with a wrong SHA-256 stops it.
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -171,8 +171,8 @@ async function endpoints() {
           same(note, 'alpha in off', 'default: alpha reopens with what was saved while the API was off')
           same((await ask('/studio-api/v1/projects/alpha/avatars')).doc.length, 1, 'default: alpha\'s character through the API')
           const read = (p) => client('read', p, fs.readFileSync(keyPath('read', p, process.env.AAA_HOME), 'utf8'), port)
-          same((await read('alpha')('capabilities')).features, [], 'default: alpha declares nothing')
-          same((await read('beta')('capabilities')).features, ['practice'], 'default: beta declares practice')
+          same((await read('alpha')('capabilities')).features, ['vfx-library'], 'default: alpha declares nothing, and has the library')
+          same((await read('beta')('capabilities')).features, ['vfx-library', 'practice'], 'default: beta declares practice')
         } else if (mode === 'explicit') {
           same(opened, ['alpha'], 'explicit: the API opens the allow list')
           same(rows.alpha, { editor: [200, 'OK'], avatar: [200, 'OK'] }, 'explicit: alpha')
@@ -201,10 +201,10 @@ async function endpoints() {
 }
 
 function build() {
-  // A tree with only the fixture's packages and no vendor/: the Studio's own folders are linked, the pages copied.
+  // A tree with only the fixture's packages: the Studio's own folders are linked, the pages copied.
   const sandbox = path.join(tmp, 'sandbox')
   fs.mkdirSync(sandbox)
-  const links = ['node_modules', 'apps', 'packages', 'tools']
+  const links = ['node_modules', 'apps', 'packages', 'tools', 'vendor']
   for (const dir of links) fs.symlinkSync(path.join(ROOT, dir), path.join(sandbox, dir), 'junction')
   for (const f of ['index.html', 'editor.html', 'vite.config.ts', 'tsconfig.json']) fs.copyFileSync(path.join(ROOT, f), path.join(sandbox, f))
   const projects = path.join(sandbox, 'projects')
@@ -213,6 +213,12 @@ function build() {
   pack(projects, 'gamma')
   fs.rmSync(path.join(projects, 'gamma', 'index.html'))
   fs.writeFileSync(path.join(projects, 'gamma', 'project.json'), JSON.stringify({ id: 'gamma', name: 'Gamma', integration: 'studio/index.ts' }))
+  // Beta serves a file of its own, out of its own folder.
+  const source = 'public/assets/beta/mark.json', mark = '{"mark":"beta"}\n', sha256 = crypto.createHash('sha256').update(mark).digest('hex')
+  for (const [f, text] of [[source, mark], ['catalog/sources.json', JSON.stringify({ public: [source] })], ['catalog/assets.json', JSON.stringify({ project: 'beta', scope: 'private', assets: [{ id: 'mark', source, sha256 }] })]]) {
+    fs.mkdirSync(path.dirname(path.join(projects, 'beta', f)), { recursive: true })
+    fs.writeFileSync(path.join(projects, 'beta', f), text)
+  }
   const run = (label) => {
     const out = path.join(tmp, 'out-' + label)
     const r = spawnSync(process.execPath, ['-e', `import('vite').then((v) => v.build({ logLevel: 'error', build: { outDir: ${JSON.stringify(out)}, emptyOutDir: true } })).catch((e) => { console.error(String(e && e.message || e)); process.exit(1) })`], {
@@ -225,18 +231,19 @@ function build() {
   }
   try {
     const plain = run('plain')
-    same(plain.code, 0, 'build: two packages without capabilities and without vendor/ build\n' + plain.err.slice(-2000))
+    same(plain.code, 0, 'build: packages without capabilities build\n' + plain.err.slice(-2000))
     const page = fs.readFileSync(path.join(plain.out, 'projects', 'alpha', 'index.html'), 'utf8')
-    same([page.includes('importmap'), page.includes('/apps/studio/boot.ts') || page.includes('<script type="module"')], [false, true], 'build: alpha\'s page has the Studio and no vendor import map')
+    same([page.includes('importmap'), page.includes('/apps/studio/boot.ts') || page.includes('<script type="module"')], [true, true], 'build: alpha\'s page has the Studio, and the import map of the library\'s effects')
     const supplied = fs.readFileSync(path.join(plain.out, 'projects', 'gamma', 'index.html'), 'utf8')
     same([/<title>Gamma · Studio<\/title>/.test(supplied), /<script type="module"[^>]*src="\/assets\//.test(supplied)], [true, true], 'build: gamma gets the Studio\'s page with the Studio in it')
     same(fs.existsSync(path.join(projects, 'gamma', 'index.html')), false, 'build: nothing written into the package')
+    same(fs.readFileSync(path.join(plain.out, 'assets/beta/mark.json'), 'utf8'), mark, 'build: beta\'s own public file, at its address')
     // The dev server answers the same URL with the same page (no file on disk).
     const dev = spawnSync(
       process.execPath,
       [
         '-e',
-        `import('vite').then(async (v) => { const s = await v.createServer({ logLevel: 'error', cacheDir: ${JSON.stringify(path.join(tmp, 'dev-deps'))}, optimizeDeps: { noDiscovery: true, include: [] }, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } }); await s.listen(); const base = s.resolvedUrls.local[0]; const out = {}; for (const u of ['projects/gamma/', '?project=gamma', 'projects/alpha/index.html']) { const r = await fetch(base + u); out[u] = [r.status, await r.text()] } await s.close(); console.log(JSON.stringify(out)); process.exit(0) }).catch((e) => { console.error(String(e && e.message || e)); process.exit(1) })`,
+        `import('vite').then(async (v) => { const s = await v.createServer({ logLevel: 'error', cacheDir: ${JSON.stringify(path.join(tmp, 'dev-deps'))}, optimizeDeps: { noDiscovery: true, include: [] }, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } }); await s.listen(); const base = s.resolvedUrls.local[0]; const out = {}; for (const u of ['projects/gamma/', '?project=gamma', 'projects/alpha/index.html', 'assets/beta/mark.json']) { const r = await fetch(base + u); out[u] = [r.status, await r.text()] } await s.close(); console.log(JSON.stringify(out)); process.exit(0) }).catch((e) => { console.error(String(e && e.message || e)); process.exit(1) })`,
       ],
       { cwd: sandbox, encoding: 'utf8', timeout: 120000, env: { ...process.env, AAA_HOME: path.join(tmp, 'dev-home') } },
     )
@@ -245,10 +252,11 @@ function build() {
     for (const u of ['projects/gamma/', '?project=gamma'])
       same([pages[u][0], pages[u][1].includes('Gamma · Studio'), pages[u][1].includes('/apps/studio/boot.ts')], [200, true, true], 'dev: ' + u + ' is the Studio\'s page for gamma')
     same(pages['projects/alpha/index.html'][1].includes('/apps/studio/boot.ts'), true, 'dev: alpha keeps its own page')
+    same(pages['assets/beta/mark.json'], [200, mark], 'dev: beta\'s own public file, at the same address')
     report.build = { plain: 'built', pageless: 'built', dev: 'served' }
-    pack(projects, 'vfxy', { capabilities: ['vfx-library'] })
+    fs.unlinkSync(path.join(sandbox, links.pop())) // vendor: from here on it is not there, then a folder of its own
     const missing = run('missing')
-    same(missing.code !== 0 && /00gamedevs[\\/]manifest\.json/.test(missing.err), true, 'build: "vfx-library" without vendor/ stops\n' + missing.err.slice(-800))
+    same(missing.code !== 0 && /00gamedevs[\\/]manifest\.json/.test(missing.err), true, 'build: without vendor/ it stops\n' + missing.err.slice(-800))
     const vendor = path.join(sandbox, 'vendor', '00gamedevs')
     fs.mkdirSync(vendor, { recursive: true })
     fs.writeFileSync(path.join(vendor, 'fx.js'), '/* The MIT License */ export default () => {}\n')

@@ -14,7 +14,7 @@ import { projectInput } from '../projects.ts'
 import { decision } from '../release.ts'
 import { EffectSettings, Placed, PlacedSound } from '../placing.ts'
 import { ShaderPreset, SkillPreset } from '../presets.ts'
-import { CAPABILITIES } from '../registry.ts'
+import { CAPABILITIES, LIBRARY } from '../registry.ts'
 import { rights } from '../rights.ts'
 import { NOTES, SignedNote, note } from './studio.ts'
 import { AT, GAME, EDITOR, GROUPS, HASH, LOCAL, P, VRM, route, time, whole, type GroupId } from './route.ts'
@@ -155,7 +155,8 @@ const owned = z.strictObject({
   bones: count.optional(),
   clips: count.optional(),
 })
-/** What a project contains (contents.ts). The lists up to the effects are projects/<id>/catalog/contents.json. */
+/** What a project contains (contents.ts). The lists up to the effects are projects/<id>/catalog/contents.json; the effects,
+ *  the same in every project, are apps/api/library.json. */
 export const Contents = z
   .strictObject({
     project: z.string(),
@@ -490,7 +491,7 @@ export const STORE = {
       access: z.enum(['owner', 'read', 'agent']),
       kind: z.enum(['package', 'local', 'listed']),
       editable: z.boolean().describe('It has a working document.'),
-      features: z.array(z.enum(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])),
+      features: z.array(z.enum([LIBRARY, ...(Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[])])),
     }),
     example: { answer: { project: GAME, contract: CONTRACT, version: 1, runners: ['verify'], storage: 'sqlite', access: 'read', kind: 'package', editable: true, features: ['vfx-library', 'avatar'] } },
   }),

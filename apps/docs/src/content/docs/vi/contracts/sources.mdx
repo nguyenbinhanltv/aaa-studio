@@ -5,7 +5,7 @@ description: Những tệp mà gói phát hành, mỗi tệp từ đâu ra, đư
 
 import Fields from '../../../../components/Fields.astro'
 
-`projects/<id>/catalog/sources.json` nêu tên mọi tệp trong `public/assets/` thuộc về một gói. Bản build chép đúng những tệp nêu ở đây, không thêm tệp nào. Mỗi tệp cần có nguồn gốc và giấy phép, để sau này không ai phải đoán thứ gì được chuyển cho người khác.
+`projects/<id>/catalog/sources.json` nêu tên mọi tệp mà một gói phục vụ. Tệp nằm trong thư mục của chính gói, `projects/<id>/public/assets/`, và ở đây được gọi tên tính từ `public/`. Bản build chép đúng những tệp nêu ở đây, không thêm tệp nào. Mỗi tệp cần có nguồn gốc và giấy phép, để sau này không ai phải đoán thứ gì được chuyển cho người khác.
 
 - **Ai ghi:** bạn
 - **Ai đọc:** `tools/studio/project-catalog.mjs`, công cụ kiểm tệp này; bản build, ngân sách, phép đo lượng tải và Studio chạy trên máy chủ

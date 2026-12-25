@@ -72,7 +72,7 @@ console.log('66 material samples and shared.js as in their manifest.json')
   assert(!served['effect.mjs'].body.includes('__ETERU_THREEJS_VFX_USER_PRESET_'), 'the placeholder is filled')
   assert.equal(assets.length, list.assets.length)
   // Dev serves the tree's file: the plugin fills it there, and leaves every other module alone.
-  const dev = vfxVendor(true)
+  const dev = vfxVendor()
   dev.configResolved({ command: 'serve', root })
   assert.equal(dev.transform(module, join(eteru, 'effect.mjs').replaceAll('\\', '/') + '?t=1').code, served['effect.mjs'].body)
   assert.equal(dev.transform('x', join(root, 'apps/studio/vfx/eteru.ts')), undefined)

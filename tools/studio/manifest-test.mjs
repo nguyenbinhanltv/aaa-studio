@@ -10,10 +10,11 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { check, imageSize, readGlb } from './manifest.mjs'
 import { selectedPackage } from './selected-package.mjs'
+import { sourceFile } from '../../apps/api/registry.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const { id, config } = selectedPackage()
-const model = config.public.find((p) => p.endsWith('.glb') && !(config.optional ?? []).includes(p) && existsSync(join(root, p)))
+const model = config.public.find((p) => p.endsWith('.glb') && !(config.optional ?? []).includes(p) && existsSync(sourceFile(id, p)))
 if (!model) throw Error(`manifest-test: project ${id} declares no tracked .glb in catalog/sources.json`)
 const dir = mkdtempSync(join(tmpdir(), 'studio-manifest-'))
 try {

@@ -18,6 +18,7 @@ const opt = (name, fallback) => {
 }
 import {selectedPackage} from './selected-package.mjs'
 import { orExit } from '../project-cli.mjs'
+import { sourceFile } from '../../apps/api/registry.ts'
 const quiet = args.includes('--quiet')
 
 const walk = (dir) =>
@@ -116,14 +117,14 @@ function main() {
   const out = resolve(root, opt('--out', join('work', id, 'asset-manifest.json')))
   const budgetsPath=resolve(root,opt('--budgets',base+'/catalog/budgets.json'))
   const budgets = JSON.parse(readFileSync(budgetsPath, 'utf8'))
-  const files = [...config.public.map(p=>join(root,p)),...walk(join(root,base,'content'))].filter(f=>f.endsWith('.glb'))
-  const seen = new Set(files.map(rel))
+  const files = [...config.public,...walk(join(root,base,'content')).map(rel)].filter(f=>f.endsWith('.glb'))
+  const seen = new Set(files)
   // Budgeted assets that are not on disk still get an entry, so a missing model is visible.
-  for (const p of Object.keys(budgets.assets)) if (!seen.has(p)) files.push(join(root, p))
+  for (const p of Object.keys(budgets.assets)) if (!seen.has(p)) files.push(p)
   const entries = []
   let failed = 0
-  for (const f of files.sort()) {
-    const path = rel(f)
+  for (const path of files.sort()) {
+    const f = sourceFile(id, path)
     const budget = budgets.assets[path] ?? budgets.default
     let entry
     if (!existsSync(f)) entry = { path, kind: budget?.kind ?? 'model', missing: true }

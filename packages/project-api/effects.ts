@@ -198,7 +198,7 @@ export interface ShaderTune {
 }
 
 /** Capability: effects (docs/architecture/overview.md#project-api). Kỹ năng VFX shows only with moves; Thư viện VFX
- *  with rooms, casts or the reference library ("vfx-library" in project.json). */
+ *  too where the project has rooms or casts of its own: the Studio's library itself is in every project. */
 export interface EffectsCapability {
   /** Each tree item's entries. */
   moves: Record<string, Fx[]>

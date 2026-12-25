@@ -6,7 +6,7 @@
 //            was drawn. Studio Demo's own declaration (projects/studio-demo/studio/effects/catalog.ts) keeps the ids
 //            and labels the workshop's test reads.
 //   rooms    apps/studio/vfx/rooms.ts opens a room the project supplies itself first; a reference-library room only when
-//            the project lists it or declares "vfx-library"; anything else is refused with its reason.
+//            the project lists it or the library is open there; anything else is refused with its reason.
 // Run: node tests/studio-effects-contract.mjs
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -148,6 +148,6 @@ console.log('Studio Demo: layers', LAYERS.map((l) => l.id).join(' '), '· tune',
   await assert.rejects(room('vendor', [], undefined, false), /does not use the reference VFX library/, 'the reference cards for a project that does not use the library')
   await assert.rejects(room('nowhere', [], undefined, true), /There is no room "nowhere"/)
   await assert.rejects(room('later', [{ id: 'later', title: 'Sau', loop: 'V9', range: '', topics: '', ready: false }], undefined, true), /is not in the Studio yet \(round V9\)/)
-  console.log('rooms: own first, reference only when listed or declared, others refused')
+  console.log('rooms: own first, reference only when listed or the library is open, others refused')
 }
 console.log('studio-effects-contract: ok')
