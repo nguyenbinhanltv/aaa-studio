@@ -3,7 +3,7 @@
 import * as T from "three";
 import { t } from "../lang";
 import type { EnvironmentCapability } from "../../../packages/project-api/environment";
-import { fixedFrame, viewSize } from "../../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
+import { drawnSize } from "../../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 import { mode as control } from "../arenas/mode";
 import type { avatarStage } from "../avatar/stage";
 import { studioCamera, type Subject } from "../camera";
@@ -77,7 +77,7 @@ export function staging(o: {
     },
   };
   // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (apps/studio/replay.ts).
-  const cam = studioCamera(host.canvas, subject, () => fixedFrame() ?? viewSize()),
+  const cam = studioCamera(host.canvas, subject, drawnSize),
     stage = studioStage(host.scene, host.lights, environment);
   // The same from the keyboard, with the focus on the picture (ui/shell.ts) or on nothing: the camera goes the arrow's way.
   // Where the picture does not show (a page over it, an effect's room, the fight) the keys pass on.

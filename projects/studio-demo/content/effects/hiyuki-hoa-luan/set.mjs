@@ -91,6 +91,7 @@ export function stage(scene,trace){
   }`
  }))
  floor.rotation.x=-Math.PI/2
+ floor.userData.floor=true
  scene.add(floor)
  const shadow=new T.Mesh(new T.PlaneGeometry(32,32),new T.ShadowMaterial({opacity:.59}))
  shadow.position.set(0,.003,1);shadow.rotation.x=-Math.PI/2;shadow.receiveShadow=true

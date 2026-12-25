@@ -131,11 +131,18 @@
 
 /* ---- Timeline lanes (the dock's "Dòng thời gian" tab) ---- */
 #studio .ui-lanes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-space-4);
   margin: 0 0 var(--st-space-3);
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
   line-height: var(--st-leading-xs);
   font-variant-numeric: tabular-nums;
+}
+#studio .ui-lanes-head[hidden] {
+  display: none;
 }
 #studio .ui-lanes {
   --label: 104px;
@@ -423,6 +430,55 @@
   outline: 1px solid var(--foreground);
   outline-offset: 2px;
 }
+/* What is laid on the clip (apps/studio/ui/bars.ts): a bar as long as it lasts, with the number of its first frame, which
+   goes on over the empty track where the bar is short. */
+#studio .ui-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-1);
+}
+#studio .ui-bars[hidden] {
+  display: none;
+}
+#studio .ui-bar {
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 calc(6px + var(--at) * (100% - 12px));
+  box-sizing: border-box;
+  /* Never too small to take hold of. */
+  width: max(24px, calc(var(--long) * (100% - 12px)));
+  padding-left: 6px;
+  border-left: 3px solid var(--st-tick-effect);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--st-tick-effect) 34%, transparent);
+  color: var(--foreground);
+  font-size: var(--st-text-xs);
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#studio .ui-bar:active {
+  cursor: grabbing;
+}
+#studio .ui-bar[aria-readonly="true"] {
+  border-left-style: dashed;
+  cursor: pointer;
+}
+#studio .ui-bar:hover {
+  background: color-mix(in srgb, var(--st-tick-effect) 50%, transparent);
+}
+#studio .ui-bar:focus-visible {
+  outline: 2px solid var(--st-focus);
+  outline-offset: 1px;
+}
+#studio .ui-lane-key[data-kind="effect"] {
+  height: 8px;
+  border-left: 3px solid var(--st-tick-effect);
+  background: color-mix(in srgb, var(--st-tick-effect) 34%, transparent);
+}
 /* Running text, its lines as far apart as a key cap is high: as a flex row the words left the keys they are about. */
 #studio .ui-lanes-hint {
   margin: var(--st-space-4) 0;
@@ -436,7 +492,9 @@
   align-items: center;
   gap: var(--st-space-3);
   min-height: 24px;
-  padding: 0;
+  /* Room for the ring beside the words, which stay under their column's name. */
+  margin: 0 calc(-1 * var(--st-space-2));
+  padding: 0 var(--st-space-2);
   border: 0;
   background: none;
   color: inherit;

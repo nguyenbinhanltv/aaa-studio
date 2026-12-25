@@ -1,7 +1,7 @@
 // The tools that work in a window of the Studio the user opened to agents (docs/planning/agent-access.md, AX6). They ask the
 // Studio's own server on this computer (tools/vite-studio-window.ts), which knows only the windows whose switch is on. A
-// picture is the one thing they can have without such a window: a hidden, silent browser of their own takes it then
-// (tools/studio/look.mjs). A hosted Studio has none of this.
+// picture and a frame's cost they can have without such a window: a hidden, silent browser of their own gives them then
+// (tools/studio/look.mjs), and the motion check always works there. A hosted Studio has none of this.
 import { spawn } from 'node:child_process'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -61,6 +61,7 @@ async function inWindow(does: string, said: Record<string, unknown>, a: Asked, b
 /** A Studio started before it knew the grounds leaves the word out, and the picture would not be the one asked for. */
 function heeded(args: Record<string, unknown>, r: Said) {
   if (args.ground && (r.answer.window ?? r.answer).ground !== args.ground) throw new Refused(`The Studio that runs is an older one and did not take "ground". Ask the user to start it again (npm run dev), or leave "ground" out.`)
+  if ((args.frames || args.reference) && !r.answer.moments) throw new Refused('The Studio that runs is an older one and does not know "frames" and "reference". Ask the user to start it again (npm run dev), or leave them out.')
   return r
 }
 
@@ -93,7 +94,7 @@ async function hidden(does: string, args: Record<string, unknown>, id: string): 
     look.once('error', fail)
     look.once('close', (code) => {
       // On a busy computer the page may need longer than an agent's program waits; it is prepared then, and comes sooner.
-      if (code !== 0) return fail(new Unseen(/no end after/.test(err) ? 'The picture was not ready in time: the computer is busy. Try once more, it comes sooner now.' : `The hidden browser did not take the picture. ${err.trim()}.`))
+      if (code !== 0) return fail(new Unseen(/no end after/.test(err) ? `${does === 'picture' ? 'The picture' : 'The answer'} was not ready in time: the computer is busy. Try once more, it comes sooner now.` : `The hidden browser did not ${does === 'picture' ? 'take the picture' : 'answer'}. ${err.trim()}.`))
       // A link to our own Studio leads nowhere once it has ended.
       const said = JSON.parse(Buffer.concat(out).toString().replaceAll(studio, reached().studio))
       if (said.refused) return fail(new Refused(said.refused))
@@ -133,7 +134,7 @@ const place = {
   frame: z.number().int().nonnegative().optional().describe('Of the clip, at its own rate. Left out: 0.'),
   move: z.string().max(120).optional().describe('The id of a move, in place of a clip.'),
   step: z.number().int().nonnegative().optional().describe('Into the move, in steps of 1/60 s.'),
-  camera: z.enum(['full', 'portrait', 'back']).optional().describe('"full": all of it from the front; "portrait": close to the head; "back": from behind. Left out, as the window has it.'),
+  camera: z.enum(['full', 'portrait', 'back', 'left_arm', 'right_arm']).optional().describe('"full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it.'),
   ground: z.enum(['light', 'dark']).optional().describe('The stage and its light.'),
 }
 const workspace = z.enum(['character', 'animation', 'vfx', 'sfx', 'library', 'arena', 'charakuru']).optional().describe('The workspace to show; left out, one that fits the place.')
@@ -143,6 +144,7 @@ const Where = {
   workspace: z.string(),
   item: z.object({ id: z.string(), name: z.string() }).describe('What stands on the stage.'),
   clip: z.object({ name: z.string(), frame: z.number().int(), frames: z.number().int().optional(), fps: z.number(), playing: z.boolean() }).optional().describe('The clip on the timeline.'),
+  reference: z.object({ open: z.boolean(), name: z.string().optional() }).optional().describe('The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".'),
   move: z.object({ id: z.string(), step: z.number().optional() }).optional().describe('The move that plays or is held.'),
   source: z.string().optional().describe('The effect source on the stage.'),
   room: z.string().optional().describe('The effect room that is open.'),
@@ -160,8 +162,29 @@ const SAME = { sameAs: 'See window_state.' }
 const Shown = { ...Where, clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
 const Frame = z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() })
 const Speed = z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable()
+/** The moments of a clip in one picture, and the frame of the reference video beside each. */
+function momentsTold(all: { frame: number; video?: number | null }[], name?: string) {
+  const list = (of: (string | number)[]) => (of.length > 1 ? `${of.slice(0, -1).join(', ')} and ${of.at(-1)}` : `${of[0]}`)
+  const frames = `frame${all.length > 1 ? 's' : ''} ${list(all.map((m) => m.frame))}`
+  return { frames, beside: all[0].video === undefined ? '' : `, and beside ${all.length > 1 ? 'each' : 'it'} the frame of the reference video${name ? ` "${name}"` : ''} that goes with it (${list(all.map((m) => m.video ?? 'none'))})` }
+}
 /** What a picture shows, for one that cannot be told by looking at it. */
-const shows = ({ item, clip, move, view, ground, surroundings }: Said['answer'], name = item.name) => `${name}${clip ? ` at frame ${clip.frame} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}`
+const shows = ({ item, clip, move, view, ground, surroundings, moments, reference }: Said['answer'], name = item.name) => `${name}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}`
+/** Places told in one answer: more than anybody looks at in one go. */
+const MOST_PLACES = 100
+/** The rows of the motion check with what they come to. */
+export function faultsTold({ checked, places }: Said['answer']) {
+  const n = places.length, clips = new Set(places.map((p: { clip: string }) => p.clip)).size
+  const ARMS_ONLY = 'Only the arms were checked: not the cloth, the hair, the blade or the feet.'
+  return {
+    checked,
+    places: places.slice(0, MOST_PLACES),
+    more: n > MOST_PLACES ? n - MOST_PLACES : undefined,
+    said: n
+      ? `${n} ${n === 1 ? 'place' : 'places'} in ${clips} of ${checked} ${checked === 1 ? 'clip' : 'clips'}. Look at each before you judge it: take_picture with this clip, "worst" as the frame, and left_arm or right_arm as the camera. A clip is not done while a place that is wrong stands here. ${ARMS_ONLY}`
+      : `No fault of the arms in ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${ARMS_ONLY}`,
+  } as any
+}
 const at = (r: Said) => ({ window: r.window, ...r.answer }) as any
 
 /** What the open windows show, in a sentence for each, for studio_start (tools.ts). It never fails: a Studio that does not run
@@ -254,10 +277,10 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Take a picture of the stage',
     description:
-      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.',
-    input: z.object({ ...place, hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
+      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments of a clip in one picture, and "reference" the user\'s own video of the movement beside each: compare a clip you made or changed with it.',
+    input: z.object({ ...place, frames: z.array(z.number().int().nonnegative()).min(1).max(8).optional().describe('In place of "frame": up to 8 frames of the clip in one picture, each with its number over it.'), reference: z.boolean().optional().describe('true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see.'), hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
-    output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
+    output: z.object({ ...Where, moments: z.array(z.object({ frame: z.number().int(), video: z.number().int().nullable().optional() })).optional().describe('With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.'), shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
     async run({ window, project, hidden: apart, ...args }, by) {
       const id = await chosen(project)
       const open = (apart ? [] : await windows()).filter((w) => w.project === id && (!window || w.window === window))
@@ -290,6 +313,50 @@ export const WINDOW: Tool[] = [
     },
   }),
   tool({
+    name: 'check_motion',
+    title: 'Find faults in a character\'s clips',
+    description:
+      'Looks through a character\'s clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. Call it when you made or changed a clip, before you say that it is done; then look at each place with take_picture. The user\'s window stays as it is.',
+    input: z.object({
+      item: z.string().max(120).describe('The id of a character.'),
+      clips: z.array(z.string().max(120)).min(1).max(200).optional().describe('Only these clips, by their names; left out, all of them.'),
+      project,
+    }),
+    example: { item: 'knight', clips: ['slash_01'] },
+    output: z.object({
+      checked: z.number().int().describe('How many clips were looked through.'),
+      places: z
+        .array(
+          z.object({
+            clip: z.string(),
+            what: z.enum(['wrist', 'inside']).describe('wrist: the hand is folded back along its forearm, by more than 130 degrees; inside: the hand or the forearm is more than 1 cm in the body.'),
+            side: z.enum(['left', 'right']).describe('The character\'s own.'),
+            from: z.number().int(),
+            to: z.number().int(),
+            worst: z.number().int().describe('The frame where it is worst: take the picture there.'),
+            degrees: z.number().optional().describe('Between the forearm and the hand; 180 lies flat on it.'),
+            cm: z.number().optional().describe('How deep under the skin.'),
+            also: z.array(z.string()).optional().describe('Clips with the same frames, a chain or a piece cut from this one: repairing this clip where it is made repairs them.'),
+          }),
+        )
+        .describe('The worst first.'),
+      more: z.number().int().optional().describe('So many more places, less bad: name the clips to see them.'),
+      said: z.string().describe('The result in words, and what to do next.'),
+    }),
+    async run({ project, ...args }) {
+      const id = await chosen(project)
+      const contents = await ask('contents', id)
+      // One the project does not know may be a file the user opened, so its clips are not told either.
+      if (!onStage(contents).includes(args.item)) throw new Refused(`There is no item "${args.item}" in ${id} that agents may see. list_contents gives the ids.`)
+      if (privately(contents)(args.item)) throw new Refused(`Not checked: the user keeps ${args.item} to themself, so nothing of its clips is told. They check it in the Studio: Animation, bottom panel, Motion, "Check for faults".`)
+      const clips = args.clips && (await Promise.all(args.clips.map((c) => clipIn(id, args.item, c))))
+      const { answer } = await hidden('faults', { item: args.item, clips }, id).catch((e) => {
+        throw /nothing an agent does here/.test(e.message) ? new Refused(OLDER) : e
+      })
+      return faultsTold(answer)
+    },
+  }),
+  tool({
     name: 'window_cost',
     title: 'What a frame costs',
     description: 'Measures the stage: draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also the frames a second while it is seen; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the same frame twice, with that effect and without it, and says what the effect adds; the effect stays in the project.',
@@ -300,7 +367,7 @@ export const WINDOW: Tool[] = [
       frame: Frame.describe('One frame; programs, geometries and textures are all the renderer holds, with "without" too.'),
       gpuMegabytes: z.number().describe('An estimate: compare before and after, not between computers.'),
       speed: Speed,
-      without: z.object({ frame: Frame, speed: Speed }).optional().describe('The same frame without the effect "placed".'),
+      without: z.object({ frame: Frame.meta({ sameAs: 'As "frame".' }), speed: Speed }).optional().describe('The same frame without the effect "placed".'),
       adds: z.object({ calls: z.number(), triangles: z.number() }).optional().describe('What the effect adds to the frame.'),
       why: z.string().optional().describe('Why there is no speed.'),
       now: Now.describe('Where the window is.'),

@@ -1,11 +1,13 @@
 // What an agent can do in a window of the Studio (docs/planning/agent-access.md, AX6): see where it is, open a place in it,
 // run a command of the table (marks.ts), take a picture of the stage, measure what a frame costs. line.ts calls it for a
 // window the user opened to agents; a hidden browser of the agent's own calls it as __studio.agent(), for a picture when no
-// window is open (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
+// window is open and to look for faults in a character's clips (tools/studio/look.mjs). Every answer and every refusal is read by a model, so they are in English.
 import type { Clip } from "../../../packages/project-api/scene";
 import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
+import type { Checked } from "../faultcheck";
 import { clipTitle } from "../motion";
+import { references, type Place, type Reference } from "../project/references";
 import { agentWork } from "../project/session";
 import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
@@ -15,6 +17,7 @@ import { roomChoices } from "../vfx/labhost";
 import { WORKSPACES, workspaceOf } from "../workspaces";
 import { frames } from "./frames";
 import { markOf } from "./marks";
+import { pair, sheet } from "./sheet";
 
 /** Why not, for the agent to read. */
 export class No extends Error {}
@@ -44,11 +47,15 @@ export interface AgentHost {
   /** Show the stage where the workspace has a page of its own over it. */
   stage(): void;
   cost(): { calls: number; triangles: number; programs: number; geometries: number; textures: number; gpuBytes: number; fps: number; p95: number; max: number };
+  /** The motion check over every clip or those named (apps/studio/faultcheck.ts); null when it was stopped. */
+  faults(clips?: readonly string[]): Promise<Checked | null>;
+  /** The camera close to the left (0) or the right arm as it stands now; false for an item without arms it can read. */
+  arm(side: 0 | 1): boolean;
   /** What the user is at that an agent must not disturb. */
   engaged(): string | undefined;
 }
 export interface Call {
-  does: "state" | "open" | "run" | "picture" | "cost";
+  does: "state" | "open" | "run" | "picture" | "cost" | "faults";
   args: Record<string, unknown>;
 }
 export interface Acted {
@@ -71,20 +78,27 @@ function viewWords(o: AgentHost, s: StudioState) {
     side = turn > 0 ? "left" : "right",
     zoom = s.cam?.[2] ?? 1;
   const from = far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
-  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
+  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", s.near ? "close to one part" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
 }
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };
 const groundOf = (key: string) => (Object.entries(GROUND).find(([, k]) => k === key) ?? [key])[0];
-function state(o: AgentHost) {
+/** Asks the store what the user lets agents see, each time before it is told or shown: another window may have taken it back.
+ *  False where it gives no answer. */
+const known = () => references.fresh().then(() => true, () => false);
+async function state(o: AgentHost) {
+  const sure = await known();
   const s = o.snapshot(),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
     fps = clip?.fps ?? s.fps ?? 30;
+  const film = s.clip ? references.of({ item: o.item().id, clip: s.clip }) : undefined;
   return {
     project: o.project,
     workspace: s.ws,
     item: o.item(),
     ...(s.clip && { clip: { name: s.clip, frame: Math.round((s.t ?? 0) * fps), frames: clip ? framesOf(clip) : undefined, fps, playing: !!s.run } }),
+    // Its name too is the user's to show.
+    ...(film && { reference: film.agents && sure ? { open: true, name: film.name } : { open: false } }),
     ...(s.fx && { move: { id: s.fx, step: s.step } }),
     ...(s.src && { source: s.src }),
     ...(s.room && { room: s.room.id }),
@@ -175,7 +189,7 @@ async function run(o: AgentHost, a: Call["args"]) {
     ...(got === LONG ? { still: "It is still running; the window's state says under \"running\" how far it is." } : { gave: told(got) }),
     ...(got === false && { note: `It did nothing: look at "args". It takes: ${mark.takes ?? "nothing"}.` }),
     ...(mark.use === "edit" && { saved: "Not saved: the user sees the change, can undo it with Ctrl+Z, and saves it themselves." }),
-    window: state(o),
+    window: await state(o),
   };
 }
 
@@ -184,6 +198,7 @@ async function run(o: AgentHost, a: Call["args"]) {
 const inOther = (label: string) => otherWords(label) || label.split(" · ").map((p) => otherWords(p) || p).join(" · ");
 /** Workspaces where the stage, and with it a clip, shows. */
 const STAGES = ["character", "animation", "vfx", "library"];
+const ARMS = { left_arm: 0, right_arm: 1 } as const;
 const PLACE = ["item", "clip", "frame", "move", "step", "workspace", "camera", "ground"] as const;
 const placeNamed = (a: Call["args"]) => PLACE.some((k) => a[k] !== undefined);
 
@@ -213,9 +228,9 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   stop?.throwIfAborted();
   if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
   if (ground) await go({ arena: GROUND[ground as keyof typeof GROUND] });
-  if (camera) {
+  if (camera && !(camera in ARMS)) {
     const { skipped } = await go({ shot: camera as StudioState["shot"] });
-    if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${choicesOf("camera.shot")?.map((c) => c.args).join(", ")}.`);
+    if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${[...(choicesOf("camera.shot") ?? []).map((c) => c.args), ...Object.keys(ARMS)].join(", ")}.`);
   }
   if (timed) {
     const said = clip ?? now.clip!,
@@ -231,6 +246,8 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
   }
   await o.settled();
+  // From where the arm is seen best, which only the pose says.
+  if (camera && camera in ARMS && !o.arm(ARMS[camera as keyof typeof ARMS])) throw new No(`${o.item().id} has no arm bones the Studio can read, so there is no "${camera}". Take "full" or "portrait".`);
   await frames(2);
 }
 
@@ -246,12 +263,58 @@ async function still(o: AgentHost) {
     await frames(3);
   }
 }
-async function picture(o: AgentHost) {
+/** The stage as it stands, without the panels over it. */
+async function seen(o: AgentHost) {
   if (o.snapshot().ws === "charakuru") throw new No("There is no picture of the Character workshop for an agent: what is made there is private. A character that is finished can be opened as an item.");
   o.stage();
   await o.settled();
   await still(o);
-  const all = await o.frame(),
+  return o.frame();
+}
+/** The most moments of a clip in one picture. */
+const MOMENTS = 8;
+/** The video kept with this clip, once the user lets agents see it. */
+async function shared(place: Place | undefined): Promise<Reference> {
+  if (!(await known())) throw new No("The project's store did not answer, so it is not known whether you may see the reference video. Try again.");
+  const ref = place && references.of(place);
+  if (!ref) throw new No(`${place ? `No reference video is kept with the clip "${place.clip}"` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
+  if (!ref.agents) throw new No('The user keeps a reference video with this clip and does not let agents see it. They allow it in the Studio: workspace Animation, panel Reference, "Agents may see it".');
+  return ref;
+}
+/** Some moments of the clip on the stage in one picture, each with the frame of its reference video beside it where it was
+ *  asked for; and which they are. */
+async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+  const s = o.snapshot(),
+    clip = o.clips().find((c) => c.name === s.clip);
+  if (!clip) throw new No('Name the "clip" the picture is of: only a clip has "frames" and a "reference".');
+  const fps = clip.fps ?? 30,
+    list = a.frames === undefined ? [Math.round((s.t ?? 0) * fps)] : (a.frames as unknown[]);
+  if (!Array.isArray(list) || !list.length || list.length > MOMENTS || list.some((f) => count(f) === undefined || !Number.isInteger(f))) throw new No(`"frames" is a list of 1 to ${MOMENTS} frames of the clip.`);
+  if (Math.max(...(list as number[])) > framesOf(clip)) throw new No(`The clip "${clip.name}" has the frames 0 to ${framesOf(clip)}.`);
+  const ref = a.reference === true ? await shared(s.clip ? { item: o.item().id, clip: s.clip } : undefined) : undefined,
+    film = ref && (await references.film(ref).catch(() => null));
+  if (film === null) throw new No("The reference video of this clip could not be opened; its file may be missing on this computer.");
+  const cells: Parameters<typeof sheet>[0][number][] = [],
+    told: { frame: number; video?: number | null }[] = [];
+  try {
+    for (const frame of list as number[]) {
+      stop?.throwIfAborted();
+      await o.restore({ clip: clip.name, t: frame / fps });
+      const stage = await seen(o),
+        of = await film?.at(frame / fps),
+        words = `frame ${frame} · ${(frame / fps).toFixed(2)} s`;
+      cells.push(film ? { picture: pair(stage, of === undefined ? null : film.video, { w: film.video.videoWidth, h: film.video.videoHeight }), words: `${words}   |   ${of === undefined ? "the video has no frame here" : `video frame ${of}`}` } : { picture: stage, words });
+      told.push({ frame, ...(film && { video: of ?? null }) });
+    }
+    // Taken back while the pictures were made.
+    if (ref && (await shared(ref)).hash !== ref.hash) throw new No("The user put another reference video in place of this one meanwhile. Take the picture again.");
+  } finally {
+    film?.end();
+  }
+  return { picture: jpeg(sheet(cells)), moments: told };
+}
+async function picture(o: AgentHost) {
+  const all = await seen(o),
     scale = Math.min(1, WIDEST / all.width);
   const out = document.createElement("canvas");
   out.width = Math.max(1, Math.round(all.width * scale));
@@ -259,8 +322,9 @@ async function picture(o: AgentHost) {
   const g = out.getContext("2d")!;
   g.imageSmoothingQuality = "high";
   g.drawImage(all, 0, 0, out.width, out.height);
-  return out.toDataURL("image/jpeg", 0.85).split(",")[1];
+  return jpeg(out);
 }
+const jpeg = (c: HTMLCanvasElement) => c.toDataURL("image/jpeg", 0.85).split(",")[1];
 
 // ---- What a frame costs -----------------------------------------------------------------------------------------------
 async function measured(o: AgentHost, stop?: AbortSignal) {
@@ -292,7 +356,23 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
     gpuMegabytes: Math.round(gpuBytes / 1e6),
     ...(without && { without, adds: { calls: now.frame.calls - without.frame.calls, triangles: now.frame.triangles - without.frame.triangles } }),
     ...(document.hidden && { why: "The window is covered or in the background, where the browser draws no frames, so there is no speed to measure. Ask the user to bring it to the front." }),
-    window: state(o),
+    window: await state(o),
+  };
+}
+
+// ---- What is wrong in a clip ------------------------------------------------------------------------------------------
+async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+  await open(o, { item: a.item, workspace: "animation" }, stop);
+  const off = offBecause(commands.all().find((c) => c.id === "motion.faults")!);
+  if (off) throw new No(`The motion of ${o.item().id} cannot be checked: ${off}.`);
+  const names = a.clips as string[] | undefined,
+    strange = names?.find((n) => !o.clips().some((c) => c.name === n));
+  if (strange) throw new No(`${o.item().id} has no clip "${strange}". describe_item gives their names.`);
+  const got = await o.faults(names);
+  if (!got) throw new No("The check was stopped before its end.");
+  return {
+    checked: got.clips,
+    places: got.places.map(({ what, side, much, also, ...p }) => ({ ...p, side: side ? "right" : "left", what, ...(what === "wrist" ? { degrees: Math.round(much) } : { cm: much }), ...(also.length && { also }) })),
   };
 }
 
@@ -304,18 +384,26 @@ export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal
   }
   switch (does) {
     case "state":
-      return { answer: { ...state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };
+      return { answer: { ...await state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };
     case "open":
       await open(o, args, stop);
-      return { answer: state(o) };
+      return { answer: await state(o) };
     case "run":
       return { answer: await run(o, args) };
-    case "picture":
-      if (placeNamed(args)) await open(o, args, stop);
-      return { picture: await picture(o), answer: state(o) };
+    case "picture": {
+      const many = args.frames !== undefined || args.reference === true;
+      if (many && args.move !== undefined) throw new No('"frames" and "reference" are of a clip: name a "clip" in place of the "move".');
+      if (args.frames !== undefined && args.frame !== undefined) throw new No('Name one "frame", or several as "frames", not both.');
+      if (placeNamed(args)) await open(o, args.frames === undefined ? args : { ...args, frame: (args.frames as unknown[])?.[0] }, stop);
+      if (!many) return { picture: await picture(o), answer: await state(o) };
+      const { picture: all, moments: of } = await moments(o, args, stop);
+      return { picture: all, answer: { ...await state(o), moments: of } };
+    }
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);
       return { answer: await cost(o, text(args.placed), stop) };
+    case "faults":
+      return { answer: await faults(o, args, stop) };
     default:
       throw new No(`There is nothing an agent does here called "${String(does)}".`);
   }

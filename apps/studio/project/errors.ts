@@ -15,6 +15,8 @@ const WORDS: Record<string, string> = {
   WRONG_PROJECT: t("The store returned another project's data. Reload the page and try again."),
   UNKNOWN_MODEL: t("A model in the list is no longer in the store. Close the panel, open it again, then save."),
   BAD_MODEL: t("The file of a model in the store cannot be read. The project keeps the copy saved before."),
+  BAD_VIDEO: t("The video is neither an MP4 nor a WebM the browser can play. Save it as one of those and try again."),
+  REFERENCES_FULL: t("This project keeps a video with 500 clips already. Remove one from another clip first."),
   NOT_FOUND: t("This model is not in the store. Another window may have just deleted it."),
   MODEL_IN_USE: t("The project uses this model again, or a package or a note needs it. Nothing was deleted."),
   MODEL_IN_BACKUP: t("A backup of this project needs this model. Nothing was deleted."),

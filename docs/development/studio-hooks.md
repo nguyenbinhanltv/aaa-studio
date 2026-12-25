@@ -123,6 +123,7 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | `request`, `request-discard` | **Nhờ agent** in Xưởng nhân vật, and the question before an edited request is thrown away. |
 | `project`, `project-conflicts` | **Tài nguyên**, and the question which window's change to keep. |
 | `baseline-overwrite`, `compare-zoom` | So sánh: the question before a saved baseline is replaced; one step's picture, large. |
+| `film` | **Record video** (`apps/studio/video/film.ts`): what to take, the film being taken, the film. |
 | `skill` | The project's skill videos (`apps/studio/skill-viewer.ts`, dev pages only). |
 
 ## Marks on the transport's bar: `data-tick`
@@ -152,6 +153,8 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `clip-group` | A group's heading in the clip list. |
 | `timeline`, `scrub`, `rate` | The transport: the bar, its range input, the group of Tốc độ, Lặp and Tại chỗ. |
 | `lane`, `lane-label`, `lane-key`, `lane-track`, `lane-mark`, `playhead`, `lane-ruler`, `ruler`, `ruler-tick`, `lanes-none`, `lanes-empty`, `lanes-hint` | **Dòng thời gian** and the plan of Hồ sơ (`apps/studio/ui/lanes.ts`): a lane (`data-kind`), its name, colour key, track and a mark on it; the ruler's own row, the ruler, a tick; the line of a clip without marks; what shows with no clip on the bar; the keys and what they do. |
+| `bars`, `bar-lane`, `bar` | What is laid on the clip, in **Dòng thời gian** (`apps/studio/ui/bars.ts`): `bars` holds the rows (`data-kind="effect"`), `bar-lane` is one row, `bar` its bar, a slider whose `aria-valuenow` is the frame it begins at (`data-bar`: the id of the placed effect) |
+| `faults`, `faults-sum` | **Soát lỗi** in **Chuyển động** (`apps/studio/faultcheck.ts`): the whole, hidden until this item was checked; the count of places and clips. Its rows are those of `[data-table="faults"]`, the one gone to with `aria-current`. |
 | `measure-status` | **Số đo**: how to begin, why there is nothing to measure, or what was measured. |
 | `table-empty`, `flag`, `badge` | A table's row when it has none, the reason on a flagged row, a kit badge. |
 | `toast` | A message. |
@@ -170,7 +173,10 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |
 | `perf-now`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the strip of numbers over the stage and its row. |
 | `measure-overlay` | The canvas Đo trên màn draws on. |
+| `film-clips`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
+| `ref-kept`, `ref-keep`, `ref-agents` | Tham khảo: the box of what is kept with the clip; its two switches, **Giữ cùng clip này** and **Cho agent xem**. |
+| `clip-filmed` | The camera in the clip list on a clip that has a reference video. |
 | `qa` | Kiểm thử's part. |
 | `compare`, `compare-view`, `compare-steps` | So sánh: the whole, the picture shown, the steps. |
 | `moves-head`, `move-list`, `move-row` | Kỹ năng VFX: the tools over the moves, the move list, a move with its small buttons. |
@@ -223,7 +229,8 @@ Members new scripts often need:
 - `__studio.project` (round 5): the open project's id; `__studio.timeline`: the timeline object itself. `timeline.list()` gives the clips of the item on the stage (`name`, `label`, `group`, `dur` in seconds, `fps`, a strike's `hits`) once `await __studio.ready` or `choose(id)` is done; `pick(name)` and `seek(seconds)` go to one; `timeline.clip` is a value, the clip on the bar.
 - `__studio.vfx.library()`: the **VFX library**'s grid, `null` until its workspace has opened. `pick(id)` chooses a card, `view(id)` plays it on the stage, `search(text)` and `filter(kind, value)` narrow the grid and give the count, `sceneOk()` the effects that can stand in the scene. `place({ kind, bone, offset, scale })` puts the chosen one there, on the clip that is shown and from the frame it is held at (`kind`: `pos`, `socket`, `tip`, `hilt` or `clip`), `placed()` says where it is in the scene (the stage's floor is not at height 0) and what it cost when it was put there, `draws` how many meshes it draws now, `unplace()` takes it out.
 - `__studio.vfx.placed()`: every effect placed on the item on the stage, also where the library was never opened: `id`, `effect`, `clip`, `frame`, whether it belongs to the clip that is shown (`here`), whether it `shows` now, its own time (`seconds`) and what it `draws`. `await __studio.vfx.settled()` gives the same once those that belong there are built.
-- `__studio.agent({ does, args })` (AX6): what an agent's tool does in the window (`state`, `open`, `run`, `picture`, `cost`), without the switch; the hidden browser of `take_picture` uses it. What an agent may do with a command stands in `apps/studio/agent/marks.ts`: a new command needs its mark there, or `tests/studio-agent.mjs` fails.
+- `__studio.agent({ does, args })` (AX6): what an agent's tool does in the window (`state`, `open`, `run`, `picture`, `cost`), without the switch, and `faults` (the motion check, with `item` and `clips`), which only the hidden browser of `check_motion` asks for; that of `take_picture` uses it too. What an agent may do with a command stands in `apps/studio/agent/marks.ts`: a new command needs its mark there, or `tests/studio-agent.mjs` fails.
+- `__studio.motion.faults`: the motion check. `await check(names?)` reads every clip of the item on the stage, or those named, and gives `{ item, clips, places }` (`null` when it was stopped) without a word on the page; each place has `clip`, `what` (`wrist` or `inside`), `side` (0 left, 1 right), `from`, `to`, `worst`, `much` (degrees or cm) and `also`. `found` is what the table shows, `go(i)` a press on its row, `look(side)` the camera close to an arm.
 - `tools/studio/look.mjs` runs a script against these from the command line, in a hidden, silent browser ([for agents](../studio/agents/pictures.md)).
 - A project made in the Studio (data only, `editor.html?project=local-<uuid>`) has the same shell and the same hooks (U4.8). With nothing on its stage the item is `stage` and `[data-ui="stage-empty"]` lies over the picture in **Nhân vật** and **Hoạt ảnh**. Its saved models are `[data-item="model:<id>"]`, its finished characters `[data-item="avatar:<id>"]`. The old page's own ids went with it (`#entries`, `#selection`, `#stats`, `#workshop`, `#view`, `#project-title`). Its three commands still run for one round, shown nowhere (`old` in `apps/studio/ui/commands.ts`): `editor.workshop` (use `ws.charakuru`), `stage.mode` (`arena.ground`) and `stage.frame` (`camera.shot` with `full`). `tests/studio-one-shell.mjs`.
 - A project without a capability keeps every locked member (`docs/architecture/overview.md#project-api`): `practice.enter()` rejects without `practice`, `lens()` and `tip()` give `[]`, `state().pos` is `[0, 0]`. Hidden workspaces keep their rail button (`[data-ui="ws:<id>"][hidden]`) and their command, which is off with the reason.

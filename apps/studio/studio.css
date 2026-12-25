@@ -435,6 +435,10 @@ body:has(.sh-back:not([hidden])) > .st-toasts {
   justify-content: space-between;
   font-size: var(--st-text-xs);
 }
+#studio .sh-panel button.st-clip svg {
+  width: 14px;
+  height: 14px;
+}
 #studio .sh-panel button.st-clip em {
   font-style: normal;
   color: var(--muted-foreground);

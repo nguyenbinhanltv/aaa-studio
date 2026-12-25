@@ -6,10 +6,15 @@ import { studioInspect } from "../inspect";
 import { t } from "../lang";
 import type { studioMotion } from "../motion";
 import type { ShellHost } from "../project/host";
+import { references } from "../project/references";
 import type { subjects } from "../subject";
 import { timeline } from "../timeline";
 import { commands } from "../ui/commands";
+import type { BarHost } from "../ui/bars";
+import { button } from "../ui/button";
+import { icon } from "../ui/icons";
 import { timelineLanes } from "../ui/lanes";
+import { effect } from "../ui/store";
 import type { Cast } from "./cast";
 import type { Panes } from "./panes";
 import type { Shell, Timeline } from "./parts";
@@ -28,6 +33,10 @@ export function clipBar(o: {
   /** Where the clip list goes, and the transport. */
   list: HTMLElement;
   transport: HTMLElement;
+  /** The effects placed on the clip (apps/studio/mount/placed.ts), in a project that declares the effect library. */
+  effects?: BarHost;
+  /** That library opens here. */
+  library: boolean;
 }) {
   const { sh, host, cast, book, playback: measured, motion } = o;
   /** The item's file is read: what it has no clip or bone of now, it never has. */
@@ -59,6 +68,7 @@ export function clipBar(o: {
       whole,
       lost,
       hidden: (name: string) => measured.hidden(name),
+      filmed: (clip: string) => !!references.of({ item: cast.item.id, clip }),
       play: (name: string) => measured.play(name),
       now: () => measured.now(),
       seek: (t: number) => measured.seek(t),
@@ -69,6 +79,11 @@ export function clipBar(o: {
     o.list,
     o.transport,
   );
+  // A clip got a reference video, or lost its own: the list marks it.
+  let films = references.films.peek();
+  effect(() => {
+    if (films !== (films = references.films())) tl.refresh();
+  });
   const lanes = timelineLanes(sh.tabs.dock.pane("timeline"), {
     clip: () => tl.current ?? null,
     t: () => {
@@ -79,6 +94,7 @@ export function clipBar(o: {
     shown: o.panes.shown("timeline"),
     feet: () => insp.feet() ?? null,
     none: noClip,
+    effects: o.effects && { ...o.effects, add: o.library ? button({ variant: "outline", size: "sm", cmd: "time.effect", attrs: { class: "w-auto" } }, icon("plus"), t("Put an effect here")) : undefined },
   });
   return { insp, tl, lanes };
 }

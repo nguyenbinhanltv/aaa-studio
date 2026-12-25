@@ -56,6 +56,16 @@ node .agents/skills/aaa-combat-animation/scripts/beats.mjs <events.json> "*" <ca
 
 The helper reads the metadata it is given and checks selected fields only. It cannot verify contact geometry, pose quality, damage code or runtime responsiveness. For other rigs, locate their actual clock and controller first.
 
+## Before a clip is called done
+
+Run the motion check on the character in the Studio and look at every place it lists, for a new clip and for a repair alike. It poses each clip frame by frame and lists hands folded back at the wrist (over 130°) and arms inside the body (over 1 cm): 21 of HIYUKI's 47 own clips had been delivered with a folded wrist before there was such a check.
+
+1. `check_motion` of the MCP server `aaa-studio`, with the item and the clips you touched. For the user it is **Check for faults** (**Animation**, bottom panel, **Motion**). Without the tools use the command in [agents: find faults in motion](../../../docs/studio/agents/motion.md).
+2. `take_picture` of each place at its `worst` frame, with the camera at `left_arm` or `right_arm`. Look at it. Repair the source of the clip, not a copy or a chain that contains it, and export again.
+3. Check again. Report the count before and after with the pictures. A place stays only when the user said that it is meant.
+
+A folded wrist usually comes from an arm that does not follow the weapon: solve the arm again, with the hand still on the hilt; one turn of the wrist moves the blade. The check sees nothing of cloth, hair, blade or feet, so an empty list replaces none of the checks above.
+
 ## Hand off and retain evidence
 
 Use the [review format](references/delivery.md). Include the tested branch, exact failing frames, missing checks and whether the playable asset changed. For iterative work keep a short record beside the versioned preview in work/ with source revision, clip, hypothesis, before/after measurement, camera, outcome and user decision. Consult previous records for that character before repeating a fix. Promote a finding into shared skill guidance only when maintaining the skill and evidence supports reuse. Keep character approvals distinct from technical findings.

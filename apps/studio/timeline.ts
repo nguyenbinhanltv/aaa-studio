@@ -38,6 +38,8 @@ export interface TimelineHost {
   play(name: string): void;
   /** A clip the list leaves out (an old note's). */
   hidden(name: string): Clip | undefined;
+  /** A reference video is kept with it (apps/studio/project/references.ts). */
+  filmed?(name: string): boolean;
   /** What is playing: name, seconds in, length (none for loops and gait). */
   now(): { name: string; t?: number; dur?: number };
   /** Move the playing clip to `t` seconds. */
@@ -111,6 +113,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
         c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
+        ...(host.filmed?.(c.name) ? [h("i", { class: "ml-auto grid flex-none place-items-center text-dim", role: "img", "aria-label": t("has a reference video"), title: t("A reference video is kept with this clip"), data: { hook: "clip-filmed" } }, icon("video"))] : []),
         h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s"),
       );
       b.classList.toggle("on", clip?.name === c.name);

@@ -43,14 +43,27 @@ function placedOn(parts: Parts, items: Set<string>): Parts {
   const kept = Object.entries(entriesOf(part) ?? {}).filter(([, p]) => items.has(String((p as { item?: unknown } | null)?.item)))
   return { ...rest, [PLACED]: { ...part, data: kept.length ? JSON.stringify(Object.fromEntries(kept)) : '' } }
 }
+/** The view as it was saved, unless it stands on a model or a character that is left out: it would name it and its clip. */
+function viewOn(view: string, items: Set<string>) {
+  let out = false
+  try {
+    JSON.parse(view, (_, v) => {
+      if (typeof v === 'string' && /^(model|avatar):/.test(v) && !items.has(v)) out = true
+      return v
+    })
+  } catch {
+    out = true
+  }
+  return out ? '' : view
+}
 /** The document without what a link does not show: the project's note, the models left out and what is placed on them, and the
  *  copies before a reset. */
 function shown(doc: Document, { files, characters }: Shown): Document {
   const models = doc.state.models.filter((m) => files.has(doc.modelHashes[m.id])), here = new Set(models.map((m) => m.id))
   const only = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([id]) => here.has(id)))
   const gone = doc.state.models.some((m) => !here.has(m.id) && doc.state.view.includes(m.id))
-  const extensions = placedOn(doc.state.extensions, new Set([...characters, ...models.map((m) => 'model:' + m.id)]))
-  return { ...doc, state: { ...doc.state, note: '', view: gone ? '' : doc.state.view, models, extensions }, modelHashes: only(doc.modelHashes), modelRights: only(doc.modelRights), backups: [], backupTimes: [] }
+  const items = new Set([...characters, ...models.map((m) => 'model:' + m.id)])
+  return { ...doc, state: { ...doc.state, note: '', view: gone ? '' : viewOn(doc.state.view, items), models, extensions: placedOn(doc.state.extensions, items) }, modelHashes: only(doc.modelHashes), modelRights: only(doc.modelRights), backups: [], backupTimes: [] }
 }
 /** What is written on a note from now on carries the name of who wrote it, and what was written stays as it was. */
 const signedBy = (notes: Notes, by: string): Notes => ({

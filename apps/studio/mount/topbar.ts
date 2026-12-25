@@ -36,6 +36,7 @@ export function cameraBar() {
   }
   effect(show);
   const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { class: TOOL, data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"));
+  const filmButton = button({ variant: "bare", cmd: "video.open", label: t("Record video"), attrs: { class: TOOL, title: t("Record the clip as an MP4 film, frame by frame, in the view you have now") } }, icon("video"));
   const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: t("Scene"), attrs: { class: TOOL, title: t("Scene: the shared stage Light or Dark, Bloom, Sharpness, Reduced flashing") } }, icon("image"));
   const root = h(
     "div",
@@ -47,12 +48,14 @@ export function cameraBar() {
     },
     shots.root,
     spin,
+    filmButton,
     sceneButton,
   );
 
   return {
     root,
     sceneButton,
+    filmButton,
     /** The select and Xoay show the camera as it is. */
     draw(cam: Pick<Camera, "shot" | "spin">) {
       shot = cam.shot;

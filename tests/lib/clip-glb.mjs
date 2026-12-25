@@ -2,6 +2,7 @@
 //   - node "Root" (a child of the scene) holding node "Body", a box 0.6 x 1.6 x 0.4 standing on the ground;
 //   - clip "Xoay": Body turns a full circle about Y in 1 s;
 //   - clip "Đi": Root walks 2 m along +Z in 2 s (root motion: "Tại chỗ" holds it on the spot), Body bobbing 5 cm.
+// `fps`: Body bobs in "Đi" by a key on each frame of that rate, as an exporter writes them, and not by five keys.
 // `boxes`: that many of them in the one mesh, one on another, 12 triangles each: files a test can tell apart on stage.
 // Pure JS. clipGlb() -> Uint8Array (a .glb of about 1.5 KB).
 
@@ -28,7 +29,7 @@ function boxMesh(w, h, d) {
   return { p, n, idx }
 }
 
-export function clipGlb({ boxes = 1 } = {}) {
+export function clipGlb({ boxes = 1, fps = 0 } = {}) {
   const { p, n, idx } = boxMesh(0.6, 1.6, 0.4)
   const one = { p: [...p], n: [...n], idx: [...idx] }
   for (let i = 1; i < boxes; i++) {
@@ -42,8 +43,8 @@ export function clipGlb({ boxes = 1 } = {}) {
   const turnQ = [0, 0, 0, 1, 0, s, 0, s, 0, 1, 0, 0, 0, s, 0, -s, 0, 0, 0, -1]
   const walkT = [0, 2]
   const walkP = [0, 0, 0, 0, 0, 2]
-  const bobT = [0, 0.5, 1, 1.5, 2]
-  const bobP = [0, 0, 0, 0, 0.05, 0, 0, 0, 0, 0, 0.05, 0, 0, 0, 0]
+  const bobT = fps ? Array.from({ length: 2 * fps + 1 }, (_, i) => i / fps) : [0, 0.5, 1, 1.5, 2]
+  const bobP = fps ? bobT.flatMap((t) => [0, 0.05 * Math.sin(Math.PI * t) ** 2, 0]) : [0, 0, 0, 0, 0.05, 0, 0, 0, 0, 0, 0.05, 0, 0, 0, 0]
   const parts = [f32(p), f32(n), u16(idx), f32(turnT), f32(turnQ), f32(walkT), f32(walkP), f32(bobT), f32(bobP)]
   const views = []
   let offset = 0

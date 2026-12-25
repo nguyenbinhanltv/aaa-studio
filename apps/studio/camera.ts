@@ -35,6 +35,17 @@ interface Size {
   height: number;
 }
 
+/** The view as numbers, for a note or a link. */
+export interface View {
+  shot: Shot;
+  yaw: number;
+  pitch: number;
+  zoom: number;
+  /** The picture is held close to a point of the subject (a place the motion check found): how far it is from the subject's
+   *  ground point, and how many metres away the camera stands. Choosing a shot ends it. */
+  near?: [x: number, y: number, z: number, away: number];
+}
+
 /** The view is no longer its shot's: turned or zoomed by hand, or by "Xoay". The camera's bar says so
  *  (apps/studio/mount/topbar.ts), and choosing the shot again brings it back. */
 export const moved = signal(false);
@@ -54,12 +65,15 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     yaw = 0.35,
     pitch = 0.06,
     zoom = 1,
+    near: View["near"],
     spin = false,
     // Eased values the frame is drawn with.
     cy = yaw,
     cp = pitch,
     cd = 3.6,
     ch = 0.95,
+    cx = 0,
+    cz = 0,
     ready = false,
     dragging: { x: number; y: number; id: number } | null = null;
   const look = new T.Vector3(),
@@ -67,6 +81,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
 
   /** Distance and look height of the current shot, before zoom: the subject fills the picture. */
   function framing() {
+    if (near) return { d: near[3], h: subject.at.y + near[1] };
     const v = view(),
       tall = 1,
       wide = max(0.3, v.width / max(1, v.height)),
@@ -85,13 +100,14 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   function setShot(next: Shot) {
     shot = next;
     zoom = 1;
+    near = undefined;
     ({ yaw, pitch } = shotOf(next));
     moved.set(false);
   }
   /** Turned, zoomed or put back: is it still the shot? A note or a link keeps three decimals of the view. */
   function tell() {
     const to = shotOf(shot);
-    moved.set(max(Math.abs(yaw - to.yaw), Math.abs(pitch - to.pitch), Math.abs(zoom - 1)) > 1e-3);
+    moved.set(!!near || max(Math.abs(yaw - to.yaw), Math.abs(pitch - to.pitch), Math.abs(zoom - 1)) > 1e-3);
   }
 
   /** Look from there, inside the limits; the picture eases to it. */
@@ -100,6 +116,16 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     pitch = min(1.25, max(-0.35, p));
     zoom = min(4, max(0.3, z));
     tell();
+  }
+
+  /** Hold the picture close to a point of the stage: the camera cuts there, `far` metres away, `round` from +z and `up`. */
+  function close({ point, round, up, far }: { point: T.Vector3; round: number; up: number; far: number }) {
+    const r3 = (x: number) => +x.toFixed(3);
+    near = [r3(point.x - subject.at.x), r3(point.y - subject.at.y), r3(point.z - subject.at.z), r3(far)];
+    // The short way round, for the shot chosen after it.
+    const turn = round - subject.facing();
+    aim(Math.atan2(sin(turn), cos(turn)), up, 1);
+    ready = false;
   }
 
   // The studio owns the mouse on the canvas: stop the game's own handlers
@@ -168,6 +194,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       spin = on;
     },
     setShot,
+    close,
     /** One press of a key (mount/staging.ts): 15° round, 10° up or down, or a fifth closer or away. */
     step(round: number, up: number, away: number) {
       aim(yaw + (round * Math.PI) / 12, pitch + (up * Math.PI) / 18, zoom * 1.2 ** away);
@@ -179,11 +206,12 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       ready = false;
     },
     /** For notes: the view as numbers. */
-    state() {
-      return { shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3) };
+    state(): View {
+      return { shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3), ...(near && { near }) };
     },
-    restore(s: { shot: Shot; yaw: number; pitch: number; zoom: number }) {
+    restore(s: View) {
       shot = s.shot;
+      near = s.near;
       yaw = s.yaw;
       pitch = s.pitch;
       zoom = s.zoom;
@@ -200,11 +228,14 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
         rate = ready ? 9 : 1e3;
       ready = true;
       cy = ease(cy, yaw, rate, dt);
-      cp = ease(cp, min(1.25, pitch + (shot === "full" ? subject.elevation?.() ?? 0 : 0)), rate, dt);
+      const rise = min(1.25, pitch + (shot === "full" && !near ? subject.elevation?.() ?? 0 : 0));
+      cp = ease(cp, rise, rate, dt);
       cd = ease(cd, f.d * zoom, rate, dt);
       ch = ease(ch, f.h, rate, dt);
+      cx = ease(cx, near?.[0] ?? 0, rate, dt);
+      cz = ease(cz, near?.[2] ?? 0, rate, dt);
       // Use the authored cut only on the full shot. The eased orbit continues behind it.
-      const cut = shot === "full" ? subject.closeUp?.() : undefined;
+      const cut = shot === "full" && !near ? subject.closeUp?.() : undefined;
       const a = subject.facing() + cy + (cut?.angle ?? 0);
       // Preserve the 32° camera track inside the free part of the 30° Studio viewport.
       const distance = cut?.distance32 !== undefined
@@ -212,7 +243,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
         : cut && !cut.fullDistance ? 1.94 * zoom : cd;
       const tilt = cut ? Math.min(1.32, pitch + (cut.tilt ?? 0)) : cp;
       if (cut) look.copy(cut.point);
-      else look.set(subject.at.x, ch, subject.at.z);
+      else look.set(subject.at.x + cx, ch, subject.at.z + cz);
       target.copy(look);
       eye.set(
         look.x + sin(a) * cos(tilt) * distance,
@@ -223,7 +254,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       seen.target.copy(target);
       // Where it goes, also while it is on its way: how far round from the front, and how high.
       seen.round = yaw + (cut?.angle ?? 0);
-      seen.tilt = cut ? tilt : min(1.25, pitch + (shot === "full" ? subject.elevation?.() ?? 0 : 0));
+      seen.tilt = cut ? tilt : rise;
       view.fov = 30;
       // Studio v2 L7: a cut, for the fight to take the lens at once too (fight/studio-ctl.ts).
       return cutting;

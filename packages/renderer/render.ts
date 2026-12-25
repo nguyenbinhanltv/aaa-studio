@@ -6,7 +6,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { sceneLens } from "../core/sceneLens";
-import { fixedFrame, viewSize } from "../core/view-size";
+import { drawnSize, fixedFrame } from "../core/view-size";
 export const DISTORTION_LAYER = 7;
 
 /** What a frame asks of the screen pass (render()'s arguments): a project's pass reads what it uses. */
@@ -101,15 +101,13 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
     framed = false,
     stale = true;
   function resize() {
-    const s = viewSize(),
-      f = fixedFrame(),
-      w = Math.max(1, f?.width ?? s.width),
-      h = Math.max(1, f?.height ?? s.height);
-    if (!stale && w === width && h === height && !!f === framed) return;
+    const { width: w, height: h } = drawnSize(),
+      f = !!fixedFrame();
+    if (!stale && w === width && h === height && f === framed) return;
     stale = false;
     width = w;
     height = h;
-    framed = !!f;
+    framed = f;
     const ratio = f ? 1 : Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))) * scale;
     r.setDrawingBufferSize(w, h, ratio);
     camera.aspect = w / h;
@@ -138,7 +136,8 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
     },
   };
   function quality(fps: number) {
-    if(preset)return;
+    // The fixed frame has a size of its own: how fast it is drawn says nothing about the canvas's.
+    if(preset||fixedFrame())return;
     const next =
       fps < 49
         ? Math.max(0.64, scale - 0.12)

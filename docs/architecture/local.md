@@ -162,12 +162,13 @@ erDiagram
   projects/<project>/published.json                  list of published releases
   projects/<project>/backups/<uuid>.json             copy taken before the working document is reset
   projects/<project>/annotations/                    the user's notes: notes.json, notes.md, shots/<note>.jpg
+  projects/<project>/references/                     videos kept with clips: <sha256>.mp4 or .webm, and one .json for each clip
   projects/<project>/pictures/<sha256>               a model's picture, by the SHA-256 of its file; drawn again when lost, in no backup
   projects/<project>/avatars/c_xxxxxxxx/             one character: project.json and its files
   projects/<project>/avatars/settings.json  request.json  motions/  .trash/
 ```
 
-The notes in the tree, in order: the folder an agent takes models from, made when the user lets agents edit; the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; the user's notes, the same to read, and their pictures; the models' pictures; one character's folder; the project's workshop settings, its one agent request, its motions and its deleted characters.
+The notes in the tree, in order: the folder an agent takes models from, made when the user lets agents edit; the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; the user's notes, the same to read, and their pictures; the reference videos (`apps/api/references.ts`: each file once, a taken-away one for a day, in a backup, never in the working document, a package or what moves to an account); the models' pictures; one character's folder; the project's workshop settings, its one agent request, its motions and its deleted characters.
 
 Objects are stored by SHA-256, once per project. The integration run creates its own store in `pilot/run-*` next to AAA_HOME.
 
@@ -327,7 +328,7 @@ The server `aaa-studio` shows an agent what a project contains, and changes sing
 
 `apps/api/backup.ts`:
 
-- **Snapshot** uses the SQLite Backup API and refuses while any release is still `publishing`. It copies objects, release folders, the characters' folders (without a file that is just being written), notes with their pictures, and the editor's copies, with their hashes, then writes last-backup.json. Left out: the models' pictures (`pictures/`, drawn again), the keys, and what is being built in `staging/`.
+- **Snapshot** uses the SQLite Backup API and refuses while any release is still `publishing`. It copies objects, release folders, the characters' folders (without a file that is just being written), notes with their pictures, the reference videos, and the editor's copies, with their hashes, then writes last-backup.json. Left out: the models' pictures (`pictures/`, drawn again), the keys, and what is being built in `staging/`.
 - **Restore** only goes into a new local folder that does not exist yet. It checks every file's hash, `integrity_check`, `foreign_key_check`, and compares the state with the backed-up copy.
 - **Check** reports free space, WAL size, the last backup, expired leases, missing objects and orphan objects, along with an integrity check.
 

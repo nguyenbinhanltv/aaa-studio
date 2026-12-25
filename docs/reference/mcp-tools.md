@@ -529,11 +529,12 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 
 For example `{"commands":"camera"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
 - `clip`: The clip on the timeline.
+- `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
@@ -561,7 +562,7 @@ Shows an item in a window the user has opened to you, at a frame of a clip or a 
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | "full": all of it from the front; "portrait": close to the head; "back": from behind. Left out, as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `workspace` | "character", "animation", "vfx", "sfx", "library", "arena", "charakuru" | The workspace to show; left out, one that fits the place. |
 | `window` | string | Such as "w1", where the user opened several. |
@@ -569,11 +570,12 @@ Shows an item in a window the user has opened to you, at a frame of a clip or a 
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
 - `clip`: The clip on the timeline.
+- `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
@@ -607,6 +609,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 - `now.window`: The window that answered; none for the hidden browser.
 - `now.item`: What stands on the stage.
 - `now.clip`: The clip on the timeline.
+- `now.reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `now.move`: The move that plays or is held.
 - `now.source`: The effect source on the stage.
 - `now.room`: The effect room that is open.
@@ -621,7 +624,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 
 ### take_picture
 
-A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.
+A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments of a clip in one picture, and "reference" the user's own video of the movement beside each: compare a clip you made or changed with it.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -630,19 +633,22 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | "full": all of it from the front; "portrait": close to the head; "back": from behind. Left out, as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
+| `frames` | list | In place of "frame": up to 8 frames of the clip in one picture, each with its number over it. |
+| `reference` | boolean | true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see. |
 | `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
 | `window` | string | Such as "w1", where the user opened several. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `shown`, `file`, and the picture.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `shown`, `file`, and the picture.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
 - `clip`: The clip on the timeline.
+- `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `move`: The move that plays or is held.
 - `source`: The effect source on the stage.
 - `room`: The effect room that is open.
@@ -654,8 +660,34 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `open`: The link to this very place, for the user.
+- `moments`: With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.
 - `shown`: What it shows, from where and on which ground, and where it was taken; or why it is not here.
 - `file`: The picture as a file on this computer. The user may not see the picture itself: give them this path.
+
+### check_motion
+
+Looks through a character's clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. Call it when you made or changed a clip, before you say that it is done; then look at each place with take_picture. The user's window stays as it is.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `item`, needed | string | The id of a character. |
+| `clips` | list | Only these clips, by their names; left out, all of them. |
+| `project` | string | Left out: the one studio_start names. |
+
+For example `{"item":"knight","clips":["slash_01"]}`.
+
+Answers: `checked`, `places`, `more`, `said`.
+
+- `checked`: How many clips were looked through.
+- `places`: The worst first.
+- `places.what`: wrist: the hand is folded back along its forearm, by more than 130 degrees; inside: the hand or the forearm is more than 1 cm in the body.
+- `places.side`: The character's own.
+- `places.worst`: The frame where it is worst: take the picture there.
+- `places.degrees`: Between the forearm and the hand; 180 lies flat on it.
+- `places.cm`: How deep under the skin.
+- `places.also`: Clips with the same frames, a chain or a piece cut from this one: repairing this clip where it is made repairs them.
+- `more`: So many more places, less bad: name the clips to see them.
+- `said`: The result in words, and what to do next.
 
 ### window_cost
 
@@ -668,7 +700,7 @@ Measures the stage: draw calls, triangles, programs, textures and graphics memor
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back" | "full": all of it from the front; "portrait": close to the head; "back": from behind. Left out, as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `placed` | string | The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows. |
 | `window` | string | Such as "w1", where the user opened several. |
@@ -687,6 +719,7 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `
 - `now.window`: The window that answered; none for the hidden browser.
 - `now.item`: What stands on the stage.
 - `now.clip`: The clip on the timeline.
+- `now.reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `now.move`: The move that plays or is held.
 - `now.source`: The effect source on the stage.
 - `now.room`: The effect room that is open.

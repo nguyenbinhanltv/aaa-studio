@@ -9,7 +9,7 @@ import { t } from "../lang";
 import * as T from "three";
 import "./vfx.css";
 import type { Cast, EffectsCapability, Fx } from "../../../packages/project-api/effects";
-import type { Clip } from "../timeline";
+import { fpsOf, type Clip } from "../timeline";
 import type { Frame } from "../replay";
 import type { EffectSource, Outcome, Scrub, SeekState } from "./source";
 import { gameSources, type GameHost } from "./adapters/game";
@@ -30,6 +30,7 @@ import type { EffectCost } from "../perf";
 
 /** The slice of the timeline the player drives (apps/studio/timeline.ts). */
 interface Timeline {
+  list(): Clip[];
   pick(name: string): boolean;
   seek(t: number): void;
   /** Its clips changed: the bar takes the one it shows anew. */
@@ -697,7 +698,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
      *  chosen card in `inspector` over the open room's panel and the test sources (Studio v3 W6). Built (with its chunk
      *  loaded) the first time `shown` is true, so a Studio that never opens the workspace asks for none of it. U1.2: a
      *  chunk that does not load says so in the page, with Thử lại (command lib.load, apps/studio/ui/lazy.ts). */
-    library(o: { main: HTMLElement; browser: HTMLElement; inspector: HTMLElement; shown: Read<boolean>; casts: readonly Cast[]; reference: boolean; placed(): Promise<SceneEffects | null>; stage(): void }) {
+    library(o: { main: HTMLElement; browser: HTMLElement; inspector: HTMLElement; shown: Read<boolean>; casts: readonly Cast[]; reference: boolean; placed(): Promise<SceneEffects | null>; back(): { label: string; run(): void } | null; stage(): void }) {
       o.inspector.append(libraryPart);
       return lazyPart({
         pane: o.main,
@@ -719,7 +720,9 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
             scene,
             item: () => host.item(),
             play: (clip) => void host.timeline()?.pick(clip),
+            fps: (clip) => fpsOf(host.timeline()?.list().find((c) => c.name === clip)),
             held: () => !roomHost.rate(),
+            back: o.back,
             begin: () => void (roomHost.rate() && host.clips.seek(0)),
             shelf: async (id) => void (await shelf(id)),
             relength,

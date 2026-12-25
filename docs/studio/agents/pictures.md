@@ -4,16 +4,30 @@ A picture of an item at a frame, and questions to the page itself. The Studio ne
 
 ## With the tools
 
-`take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full`, `portrait` (close) or `back` (from behind), `ground` is `light` or `dark`: there is no other colour. The answer says from where the picture was taken.
+`take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full`, `portrait` (close), `back` (from behind), `"left_arm"` or `"right_arm"` (close to that arm, from the side it is seen best), `ground` is `light` or `dark`: there is no other colour. The answer says from where the picture was taken.
 
 - With no window open to you it uses a hidden browser and shows the project as it was saved last. With [an open window](window.md) it takes the picture there, and the user sees that place too; `hidden` leaves the window alone.
 - The user may not see the picture that you see. `file` is the same picture on their computer: give them that path.
 - The first picture without a running Studio takes longest. If the answer says that it was not ready in time, ask once more.
 - Some moves bring a dark sky of their own. `shown` says so, and `ground` changes nothing there.
 - A picture of a private model does not come. Give the user the link.
+- There is no film for you yet: look at a move in pictures of several frames. The user makes a film of a clip with **Record video** on the camera's bar.
 - An effect only begins at the frame it was placed on: take the picture some frames later.
 
 **Look at the picture before you say how something looks or send it on.**
+
+## Several moments
+
+`frames` in place of `frame`: up to 8 frames of a clip in one picture, each with its number over it. Take them where the movement turns (the start, the strike, the end), not at even steps.
+
+## Beside the user's reference video
+
+`reference: true` puts the frame of the video that goes with each moment to the right of the stage, by the offset the user set. Use it whenever you make or change a clip after a video, and compare pose by pose: the body's lean, the feet, the hands, the blade.
+
+- `window_state` and every picture say under `reference` whether the clip has a video, and whether it is `open` to you.
+- **Only the user opens it**: workspace Animation, panel Reference, **Keep with this clip** and **Agents may see it**. When it is not open, ask them; do not look for the file.
+- `moments` in the answer lists the frame of the video beside each frame of the clip; `null` where the video has none.
+- The two cameras differ. Judge the pose and the timing by it, not the distance or the angle.
 
 ## Without the tools
 

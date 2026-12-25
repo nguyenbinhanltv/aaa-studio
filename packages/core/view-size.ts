@@ -29,6 +29,13 @@ let fixed: Size | null = null;
 /** The fixed size the picture is drawn at (device px), or null for the canvas's own size. */
 export const fixedFrame = () => fixed;
 
+/** The size this frame's picture is drawn at: the fixed one, else the picture's own. A frame that sets its camera asks here:
+ *  the camera's aspect is still that of the picture before until the renderer draws. */
+export function drawnSize(): Size {
+  const { width, height } = fixed ?? viewSize();
+  return { width: Math.max(1, width), height: Math.max(1, height) };
+}
+
 /** Draw the picture at a fixed size from now on, or (null) at the canvas's own size again. */
 export function fixFrame(size: Size | null) {
   fixed = size;

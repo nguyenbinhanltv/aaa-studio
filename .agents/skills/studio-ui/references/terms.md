@@ -29,6 +29,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). | Go back to this step |
 | Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. | Proportions |
 | Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau model ở khung Chính diện và Bên phải của bước Tỉ lệ. | Three-view image |
+| Quay video | `Ghi hình`, `Quay phim` | Clip trên thanh phát thành tệp MP4 (lệnh `video.open`, nút trên thanh camera). "Chụp ảnh" là một PNG, "Chuỗi frame" là nhiều PNG. | Record video |
 | Ảnh mốc | `Baseline`, `Lưu mốc`, `So với mốc` | Tab So sánh (UX10): ảnh của một chiêu lưu trước khi sửa, để so với bây giờ. "Mốc" một mình là dấu trên dòng thời gian. | Baseline |
 | Ảnh nguồn | `Ảnh gốc`, `Source` | Bước 1 · Nguồn của Xưởng nhân vật (vòng A4): ảnh agent dựa vào để vẽ 8 ảnh. | Source picture |
 | Dấu, Chỗ cần sửa | `Annotation` | Bước 2 · Ảnh: bút, khoanh, mũi tên, ghi chú, làm lại cả ảnh; mỗi dấu có một ghi chú có số. | Mark, What to change |
@@ -71,6 +72,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Frame | `Khung` | "tới 1 frame", "frame đầu", "168 frame", "frame {n}", của clip, video và hiệu năng. "Khung" chỉ còn ở việc giữ khung (dòng dưới), khung nhấn và khung chính của hồ sơ chiêu, khung quanh một hình, và tên riêng: `tools/test/words.mjs` có danh sách và báo câu khác. | Frame |
 | Mốc | `Marker` | Trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú trên thanh thời gian. | Mark |
 | Đo tất cả | `Measure all` | Lệnh `perf.measureAll`. | Measure all |
+| Soát lỗi | `Check for faults`, `Quét lỗi` | Nút ở tab Chuyển động (lệnh `motion.faults`, MC1): soát mọi clip tìm bàn tay gập ngược ở cổ tay và tay lún vào người. | Check for faults |
 | Dừng | `Stop` | Nút của việc dài (lệnh `task.cancel`). | Stop |
 | Về khung, Đang giữ khung, Tiếp | `Hold`, `Resume` | "Về khung N" của chiêu do trận đấu chạy: phát lại theo bước 1/60 s rồi giữ ở bước N; chip ở thanh phát "Đang giữ khung N · Tiếp" (U1.7, lệnh `vfx.resume`). Tên riêng của việc giữ này, ngoài ra vẫn viết "frame". | Go to frame, Holding frame, Go on |
 | Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). | Cancel |
