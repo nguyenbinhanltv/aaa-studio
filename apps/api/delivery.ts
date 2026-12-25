@@ -174,6 +174,19 @@ export async function takeListed(files: Files, project: string, c: Contents, h: 
   // The same bytes stand for two things: they are kept for each.
   for (const name of more) await takeFile(files, kept(files, place, { hash: h, bytes: f.bytes }), { most: MODEL_LIMIT, expected: { hash: h, bytes: f.bytes }, to: () => name, check: async () => {} })
 }
+/** Of what is `left` to come, the files that stand here already in the characters' own folders (characters.ts, going): they are
+ *  not sent again. One that cannot be taken from there just now comes like the others. */
+export async function takeOwn(files: Files, project: string, c: Contents, left: Set<string>, own: Iterable<[string, Buffer | string]>) {
+  const listed = filesOf(c)
+  for (const [h, it] of own) {
+    if (!left.has(h)) continue
+    const { bytes } = listed.get(h)!
+    try {
+      await takeListed(files, project, c, h, (async function* () { yield* Buffer.isBuffer(it) ? [it] : kept(files, it, { hash: h, bytes }) })(), String(bytes))
+      left.delete(h)
+    } catch {}
+  }
+}
 const JPEG = Buffer.from([0xff, 0xd8, 0xff])
 const at = z.string().min(10).max(40), status = z.enum(Object.keys(STATUS) as [Status, ...Status[]])
 const noteForm = z.array(z.looseObject({

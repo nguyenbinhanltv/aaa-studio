@@ -17,7 +17,8 @@ import { join } from 'node:path'
 import { mayEdit } from './changes.ts'
 import { freeName } from './changing.ts'
 import { port } from './client.ts'
-import { arrivingOf, bytesOf, compare, filesOf, meant, missing, putInPlace, putInto, readContents, sinceOf, takeListed, type Answers, type Compared, type Contents, type Ends, type Since, type Yes } from './delivery.ts'
+import { going } from './characters.ts'
+import { type Answers, arrivingOf, bytesOf, compare, type Compared, type Contents, type Ends, filesOf, meant, missing, putInPlace, putInto, readContents, type Since, sinceOf, takeListed, takeOwn, type Yes } from './delivery.ts'
 import { ensure, Fault, fingerprint, hash, nameOf, Turns } from './db.ts'
 import { Door, DoorSays } from './door.ts'
 import { failureOf } from './faults.ts'
@@ -384,6 +385,8 @@ export class Fetching {
       this.#keep(r, { list })
     }
     const list = r.list!, all = filesOf(list), left = new Set(await missing(this.#s, r.project, list))
+    if (r.joins && list.characters && left.size) await takeOwn(this.#s.files, r.project, list, left, (await going(this.#s, r.project, [])).flatMap((c) => [...c.from]))
+    if (this.#now !== r) return
     for (const [h, { bytes }] of [...all].filter(([h]) => left.has(h)).sort(([, a], [, b]) => Number(b.as.has('document')) - Number(a.as.has('document')) || a.bytes - b.bytes)) {
       await takeListed(this.#s.files, r.project, list, h, door.bring(h, bytes, this.#cut.signal), String(bytes))
       if (this.#now !== r) return

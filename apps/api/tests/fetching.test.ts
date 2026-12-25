@@ -269,10 +269,12 @@ test('characters into a project that is here: one from there, one that both chan
   await early.updateCharacter(here.character(mai), (p: any) => void (p.name = 'Mai ở nhà'))
   await characters.trashCharacter(there, cuc)
 
-  const { d, ticket } = site.ticket(id)
+  const { d, ticket } = site.ticket(id), from = site.asked.length
   await pc.api({ ticket })
   const link = await pc.through(d)
   await pc.is('compare')
+  // Two states: the document is the one of the last time, and every other file stands in the folders of the characters.
+  assert.equal(site.asked.slice(from).filter((w) => w === 'file').length, 2)
   const page = (await pc.visit(link)).text
   assert.match(words(page), /Nhân vật Cúc bỏ đi, và Hoàn tác không lấy lại được.*Nhân vật Lan đã đổi, nay tên là “ ?Lan mới ?”.*Cả hai bên đều đã đổi.*Nhân vật Mai/)
   await pc.visit(link, { form: { do: 'yes', seen: seen(page), q0: 'here' } })

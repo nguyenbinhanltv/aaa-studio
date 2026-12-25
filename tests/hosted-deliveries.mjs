@@ -679,10 +679,11 @@ try {
     await shut(nobody)
     await shut(with_(word()))
     // It brings nothing in, and a ticket that brings something gives nothing out.
-    for (const r of [door(b).list(list), door(b).file(sha(document), document), door(b).go('/model', { method: 'POST', headers: { 'Content-Length': blade.length }, body: blade })]) assert.deepEqual(await fault(r), [409, 'DELIVERY_KIND'])
+    for (const r of [door(b).list(list), door(b).go('/model', { method: 'POST', headers: { 'Content-Length': blade.length }, body: blade })]) assert.deepEqual(await fault(r), [409, 'DELIVERY_KIND'])
+    assert.deepEqual(await fault(door(b).file(sha(document), document)), [405, 'BAD_METHOD'])
     const quà = await (await agent(binh)).done({ name: 'Quà' })
     words.push(quà.ticket)
-    assert.deepEqual([await fault(door(quà).go('/contents')), await fault(door(quà).go('/files/' + sha(blade)))], [[409, 'DELIVERY_KIND'], [409, 'DELIVERY_KIND']])
+    assert.deepEqual([await fault(door(quà).go('/contents')), await fault(door(quà).go('/files/' + sha(blade)))], [[409, 'DELIVERY_KIND'], [405, 'BAD_METHOD']])
     // Her page. Without the link of a computer it has no yes, and it goes to no other address than one on the computer she sits at.
     for (const bad of ['80.' + link, `${port2}.${link}x`, `example.com:${port2}.${link}`, `${port2}.${link.slice(1)}/`, `${port2}@example.com.${link}`]) {
       assert.deepEqual([(await an.visit(`${at3}?back=${encodeURIComponent(bad)}`)).headers.location, /value="yes"/.test((await an.visit(at3)).text)], [at3, false], bad)
@@ -722,10 +723,13 @@ try {
     await page.goto(b.page), await look('arriving-back-done')
     assert.equal((await her({ delivery: b.delivery })).state, 'done')
     // A no, there or here.
-    const never = await her({ project: p }), stopped = await her({ project: p })
+    const never = await her({ project: p }), stopped = await her({ project: p }), its3 = '/arriving/' + stopped.delivery
     words.push(never.ticket, stopped.ticket)
     assert.equal((await good(door(never).how())).state, 'ended')
-    assert.equal((await good(door(stopped).go('/stop', end))).state, 'ended')
+    assert.deepEqual(await fault(door(stopped).go('/stop', end)), [409, 'DELIVERY_WAITS']) // whoever only has the ticket cannot stop it either
+    const w3 = /word=([\w-]{43})/.exec((await an.form(its3, { do: 'yes', listed: listedOn(await an.visit(its3)) ?? '', back })).text)[1]
+    words.push(w3)
+    assert.equal((await good(door(stopped).go('/stop', { ...end, headers: { ...end.headers, 'Studio-Word': w3 } }))).state, 'ended')
     assert.match((await an.visit('/arriving/' + stopped.delivery)).text, /Không có gì về máy của bạn nữa/)
   })
 
