@@ -393,6 +393,9 @@ async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
 
 // ---- A film -------------------------------------------------------------------------------------------------------------
 const PLAIN = ["black", "green"];
+/** A value as script for a command line, between single quotes. The name of a clip is whatever its file says: a quote in it, also a
+ *  typographic one, which PowerShell takes for the same, would end them, and the rest would run as a command. */
+const quotable = (value: unknown) => JSON.stringify(value).replace(/[^\w {}[\]":,.\\-]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 /** So long the stage goes through the film before its pace is believed (ms). */
 const PACE = 1500;
 /** What each of some moments of a film shows, in one picture taken from the file itself. */
@@ -481,7 +484,7 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
     const { within: _, ...rest } = a,
       at = `?${new URLSearchParams({ project: o.project, item: o.item().id })}`;
     throw new No(
-      `This film of ${n} frames takes about ${Math.ceil(long / 10) * 10} s here, and the program you run in does not wait that long for a tool. Ask for fewer frames with "from" and "to", a smaller "size", or no "sound". Or take all of it in a shell, in the background, from the repository: node tools/studio/look.mjs '${at}' --limit 900 --out film.mp4 --run 'return studio.agent(${JSON.stringify({ does: "film", args: { ...rest, item: o.item().id, clip: clip.name } })})'`,
+      `This film of ${n} frames takes about ${Math.ceil(long / 10) * 10} s here, and the program you run in does not wait that long for a tool. Ask for fewer frames with "from" and "to", a smaller "size", or no "sound". Or take all of it in a shell, in the background, from the repository: node tools/studio/look.mjs '${at}' --limit 900 --out film.mp4 --run 'return studio.agent(${quotable({ does: "film", args: { ...rest, item: o.item().id, clip: clip.name } })})'`,
     );
   }
   const src = URL.createObjectURL(made.file),
