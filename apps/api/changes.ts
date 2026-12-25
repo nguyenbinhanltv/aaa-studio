@@ -12,7 +12,7 @@ import { canonical, entriesOf, type Joinable } from '../../packages/project-api/
 import { ensure, hash, id, nameOf, objectOf, type Store, type Tx } from './db.ts'
 import type { Doc } from './editor.ts'
 import { finished, heldModel, modelHash } from './models.ts'
-import { PLACING, SETTINGS, adjusting, placing, type Effect, type Placed, type Where } from './placing.ts'
+import { PLACING, SETTINGS, SOUNDING, adjusting, placing, sounding, type Effect, type Placed, type PlacedSound, type Where } from './placing.ts'
 import { ShaderPreset, SkillPreset } from './presets.ts'
 import { STATE, shippedContents } from './registry.ts'
 import { rights } from './rights.ts'
@@ -51,6 +51,7 @@ export const CHANGES = {
     replace: id.optional().describe('A saved model whose file it takes the place of, as a new version.'),
   }),
   'placed-effect': z.strictObject({ change: z.literal('placed-effect'), ...PLACING }),
+  'placed-sound': z.strictObject({ change: z.literal('placed-sound'), ...SOUNDING }),
   effect: z.strictObject({
     change: z.literal('effect'),
     effect: z.string().max(120).describe('The id of an effect with "colors".'),
@@ -60,7 +61,7 @@ export const CHANGES = {
 /** What is said of a model whose file comes to a hosted Studio by itself (deliveries.ts). */
 export const SENT = CHANGES.model.omit({ change: true, file: true })
 export type Sent = z.infer<typeof SENT>
-const one = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model, CHANGES['placed-effect'], CHANGES.effect])
+const one = z.discriminatedUnion('change', [CHANGES.level, CHANGES.name, CHANGES['skill-preset'], CHANGES['shader-preset'], CHANGES.note, CHANGES.model, CHANGES['placed-effect'], CHANGES['placed-sound'], CHANGES.effect])
 type Change = z.infer<typeof one>
 
 const test = z.boolean().optional().describe('true: say what it would do, and save nothing.')
@@ -75,9 +76,8 @@ export const agentCommand = z.discriminatedUnion('action', [
 export type Work = z.infer<typeof agentCommand> | ({ action: 'change' } & z.infer<typeof changesInput>)
 
 /** What no tool changes, but a project that comes again does (delivery.ts): the name of an asset, whether an asset is in the
- *  project ("removed": it was taken out), the part of a tool as one value, a sound on a clip, and a place of the motion check marked as
- *  meant. */
-const MORE = ['asset-name', 'asset', 'part', 'placed-sound', 'meant'] as const
+ *  project ("removed": it was taken out), the part of a tool as one value, and a place of the motion check marked as meant. */
+const MORE = ['asset-name', 'asset', 'part', 'meant'] as const
 /** One change as it is told and written down: what, of which thing, and from what to what where that is one value. */
 export const Told = z
   .strictObject({
@@ -377,6 +377,10 @@ async function apply(t: Tx, p: string, doc: Doc, c: Change, nth: number, files: 
       const { [at]: was, ...others } = all
       return to(at, await placing(was, asked, Object.values(others), effects(p), whereIn(t, p, doc)))
     }
+    case 'placed-sound': {
+      const { change: _, ...asked } = c, all = entries(doc, 'placed-sound') as Record<string, PlacedSound>, at = c.placed ?? hash([p, head, nth, JSON.stringify(c)].join('\n')).slice(0, 8), { [at]: was, ...others } = all
+      return to(at, await sounding(was, asked, Object.values(others), sounds(p), whereIn(t, p, doc)))
+    }
     case 'effect': {
       const was = read(doc, { change: 'effect', id: c.effect }) as Parameters<typeof adjusting>[0]
       return to(c.effect, adjusting(was, c.settings, effects(p).find((e) => e.id === c.effect)))
@@ -488,6 +492,7 @@ export async function settings(s: Tx, p: string, doc: Doc, revision: number, fol
     skillPresets: entries(doc, 'skill-preset'),
     shaderPresets: entries(doc, 'shader-preset'),
     placedEffects: entries(doc, 'placed-effect'),
+    placedSounds: entries(doc, 'placed-sound'),
     effects: entries(doc, 'effect'),
     inbox: { folder, files: await inbox(s, p, doc) },
   }

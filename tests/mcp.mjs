@@ -70,7 +70,7 @@ try {
   assert.equal(await alive(), false, `port ${PORT} is taken`)
   const a = await connect()
   const { tools } = await a.client.listTools()
-  const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
+  const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'place_sound', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
   const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'take_video', 'check_motion', 'window_cost']
   assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'send_project', 'receive_project', 'window_run'])
   assert.deepEqual(tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['send_project'], 'what leaves this computer')
@@ -84,7 +84,7 @@ try {
   }
   // The list is read before the first call. The forms of the answers name every field, down to those of a list's entries.
   const listBytes = Buffer.byteLength(JSON.stringify({ tools }))
-  assert.ok(listBytes <= 51_000, `the list of tools has ${listBytes} bytes`)
+  assert.ok(listBytes <= 53_000, `the list of tools has ${listBytes} bytes`)
   const words = a.client.getInstructions()
   // Codex keeps 512 characters in front and Claude Code cuts at 4,096: the first part stands alone and ends there.
   const [first] = words.split('\n')
@@ -305,6 +305,7 @@ try {
     ['edit_project_note', { text: 'Checked' }],
     ['save_preset', { kind: 'skill', name: 'Soft', value: null }],
     ['place_effect', { effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20 }],
+    ['place_sound', { sound: sound.id, item: 'hiyuki', clip: 'HYK_H1', frame: 20 }],
     ['adjust_effect', { effect: 'eteru-haste-amber', settings: { rate: 0.5 } }],
     ['add_model', { file: 'crate.glb', name: 'Crate', author: 'not stated', source: 'not stated', licence: 'not stated' }],
     ['undo_changes', { revision: 1 }],
@@ -376,13 +377,27 @@ try {
   assert.match((await agent.call('place_effect', { effect: fire.id, item: 'hiyuki', clip: 'HYK_H1', frame: 400 })).refused, /no such frame/)
   const dyed = await change('adjust_effect', { effect: 'eteru-haste-amber', settings: { colors: [null, '#0a7cff', null] } })
   assert.equal((await settings()).effects['eteru-haste-amber'].colors[1], '#0a7cff')
+  // A sound on the frame a blow lands: placed, moved to another clip by the name people use, and undone.
+  const blow = heavy.hits[0], rung = await change('place_sound', { sound: sound.id, item: 'hiyuki', clip: 'H1', frame: blow, level: 0.8 })
+  assert.equal(new URL(rung.open).search, `?project=studio-demo&item=hiyuki&clip=HYK_H1&t=${+(blow / heavy.fps).toFixed(4)}`)
+  const [{ id: ringing, where: rings }] = rung.changes, onClip = { sound: sound.id, item: 'hiyuki', clip: 'HYK_H1', frame: blow, level: 0.8 }
+  assert.deepEqual(rings, { sound: sound.id, item: 'hiyuki', itemName: 'HIYUKI', clip: 'HYK_H1', frame: blow })
+  assert.deepEqual((await settings()).sounds, [{ id: ringing, ...onClip }])
+  const shifted = await change('place_sound', { placed: ringing, clip: 'A1', frame: 3, variant: 1 })
+  assert.deepEqual((await settings()).sounds, [{ id: ringing, ...onClip, variant: 1, clip: 'HYK_A1', frame: 3 }])
+  await change('undo_changes', { revision: shifted.revision })
+  assert.deepEqual((await settings()).sounds, [{ id: ringing, ...onClip }])
+  assert.match((await agent.call('place_sound', { sound: 'gong', item: 'hiyuki', clip: 'HYK_H1' })).refused, /no such sound/)
+  assert.match((await agent.call('place_sound', { sound: sound.id, item: 'hiyuki', clip: 'HYK_H1', frame: 400 })).refused, /no such frame/)
+  assert.match((await agent.call('place_sound', { sound: sound.id, item: 'hiyuki' })).refused, /no such clip/)
+
   // What is written down is what the Studio reads; what it does not read is refused.
-  const readers = await build({ stdin: { contents: "export * from './apps/studio/vfx/placed.ts'; export { tweakOf } from './apps/studio/vfx/tweaks.ts'; export { projectKey } from './apps/studio/project/storage.ts'", resolveDir: repo, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error', define: { 'import.meta.env.STUDIO_PACKAGES': '[]' } })
+  const readers = await build({ stdin: { contents: "export * from './apps/studio/vfx/placed.ts'; export { tweakOf } from './apps/studio/vfx/tweaks.ts'; export { placedSounds, PER_CLIP as SOUNDS_ON_CLIP, PER_PROJECT as SOUNDS_IN_PROJECT } from './apps/studio/sfx/placed.ts'; export { projectKey } from './apps/studio/project/storage.ts'", resolveDir: repo, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error', define: { 'import.meta.env.STUDIO_PACKAGES': '[]' } })
   const kept = new Map()
   globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) }
-  const { placements, tweakOf, projectKey, PER_CLIP, PER_PROJECT } = await import('data:text/javascript;base64,' + Buffer.from(readers.outputFiles[0].contents).toString('base64'))
+  const { placements, tweakOf, placedSounds, projectKey, PER_CLIP, PER_PROJECT, SOUNDS_ON_CLIP, SOUNDS_IN_PROJECT } = await import('data:text/javascript;base64,' + Buffer.from(readers.outputFiles[0].contents).toString('base64'))
   const rules = await at2('apps/api/placing.ts')
-  assert.deepEqual([PER_CLIP, PER_PROJECT], [rules.PER_CLIP, rules.PER_PROJECT])
+  assert.deepEqual([PER_CLIP, PER_PROJECT, SOUNDS_ON_CLIP, SOUNDS_IN_PROJECT], [rules.PER_CLIP, rules.PER_PROJECT, rules.SOUNDS_ON_CLIP, rules.SOUNDS_IN_PROJECT])
   const { z } = await import(pathToFileURL(join(repo, 'apps/node_modules/zod/index.js')).href)
   const PLACE = z.strictObject(rules.PLACING), SETS = rules.SETTINGS
   const full = { ...onHer, anchor: 'socket', bone: 'spine' }
@@ -391,6 +406,12 @@ try {
     kept.set(projectKey('effectPlacements'), JSON.stringify({ a: p }))
     assert.deepEqual(placements().get('a'), PLACE.safeParse(p).success ? p : undefined, 'the API and the Studio disagree about ' + JSON.stringify(more))
   }
+  const SOUND = z.strictObject(rules.SOUNDING)
+  for (const more of [{}, { level: 0 }, { level: 2 }, { level: 2.1 }, { level: -1 }, { variant: 1 }, { variant: 99 }, { frame: 0 }, { clip: undefined }, { sound: '' }, { item: undefined }]) {
+    const p = JSON.parse(JSON.stringify({ ...onClip, ...more })), whole = p.sound && p.item && p.clip
+    kept.set(projectKey('soundPlacements'), JSON.stringify({ a: p }))
+    assert.deepEqual(placedSounds.all().get('a'), whole && SOUND.safeParse(p).success ? p : undefined, 'the API and the Studio disagree about ' + JSON.stringify(more))
+  }
   for (const set of [{ scale: 0.25 }, { scale: 2.5 }, { scale: 0.2 }, { density: 0.2 }, { density: 2.1 }, { turbulence: 0 }, { turbulence: -1 }, { rate: 3 }, { rate: 3.1 }, { seed: 1 }, { seed: 9999 }, { seed: 0 }, { colors: ['#000000', '#ffffff', '#0a7cff'] }, { colors: ['red', '#ffffff', '#0a7cff'] }]) {
     kept.set(projectKey('effectTweaks'), JSON.stringify({ e: set }))
     assert.deepEqual(tweakOf('e'), SETS.safeParse(set).success ? set : {}, 'the API and the Studio disagree about ' + JSON.stringify(set))
@@ -398,7 +419,8 @@ try {
   delete globalThis.localStorage
   await change('undo_changes', { revision: dyed.revision })
   await change('place_effect', { placed, remove: true })
-  assert.deepEqual([(await settings()).placed, (await settings()).effects], [[], {}])
+  await change('place_sound', { placed: ringing, remove: true })
+  assert.deepEqual([(await settings()).placed, (await settings()).sounds, (await settings()).effects], [[], [], {}])
 
   // T5: a model from the inbox, private whatever is said of it.
   const { inbox } = await settings()

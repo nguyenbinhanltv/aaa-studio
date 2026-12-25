@@ -222,7 +222,7 @@ export function privately(c: Awaited<ReturnType<typeof ask<'contents'>>>) {
 // ---- Changes ------------------------------------------------------------------------------------------------------
 export const Change = z.strictObject({
   ...ApiChange.shape,
-  id: z.string().describe('The level of a sound, "model:<id>", the name of a preset, the id place_effect takes as "placed", or an effect; "note" for the project\'s note.'),
+  id: z.string().describe('The level of a sound, "model:<id>", the name of a preset, the id place_effect or place_sound takes as "placed", or an effect; "note" for the project\'s note.'),
 })
 /** A change as the API tells it, with a model named as the stage names it. */
 export const inWords = (c: z.output<typeof ApiChange>) => ({ ...c, ...((c.change === 'model' || c.change === 'name') && { id: 'model:' + c.id }) })
@@ -459,7 +459,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'read_settings',
     title: 'What can be changed, as it is now',
-    description: 'The project\'s note, the levels of its sounds, its presets by name, the effects placed on its items and those with colours of their own, and the files in its inbox: what the changing tools change. Name a preset to get its values.',
+    description: 'The project\'s note, the levels of its sounds, its presets by name, the effects and sounds placed on its items, the effects with colours of their own, and the files in its inbox: what the changing tools change. Name a preset to get its values.',
     input: z.object({ preset: z.string().max(120).optional().describe('The name of a skill or shader preset.'), project }),
     example: {},
     output: z.strictObject({
@@ -470,6 +470,7 @@ export const TOOLS: Tool[] = [
       skillPresets: z.array(z.string()).describe('Presets of the look of one move: speed, layers, colours.'),
       shaderPresets: z.array(z.string()).describe('Presets of held shader values.'),
       placed: z.array(z.looseObject({ id: z.string() })).describe('The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".'),
+      sounds: z.array(z.looseObject({ id: z.string() })).describe('The sounds placed on clips, so for place_sound.'),
       effects: z.record(z.string(), z.unknown()).describe('The effects that have colours or numbers of their own here: adjust_effect.'),
       preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown() })).optional(),
       inbox: z.strictObject({
@@ -484,7 +485,7 @@ export const TOOLS: Tool[] = [
       if (a.preset !== undefined && !held.length) throw new Refused(`No preset "${a.preset}" in ${id}. Call this without a name for the list.`)
       return {
         project: id, agents: s.agents, note: s.note, levels: s.levels, skillPresets: Object.keys(s.skillPresets), shaderPresets: Object.keys(s.shaderPresets), ...(held.length && { preset: held }),
-        placed: Object.entries(s.placedEffects).map(([id, p]) => ({ id, ...(p as object) })), effects: s.effects,
+        placed: Object.entries(s.placedEffects).map(([id, p]) => ({ id, ...(p as object) })), sounds: Object.entries(s.placedSounds).map(([id, p]) => ({ id, ...(p as object) })), effects: s.effects,
         inbox: { ...s.inbox, files: s.inbox.files.map((f) => ({ ...f, ...(f.model && { model: 'model:' + f.model }) })) },
       }
     },

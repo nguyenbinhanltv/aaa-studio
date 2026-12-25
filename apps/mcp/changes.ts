@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { CHANGES, type changesInput } from '../api/changes.ts'
 import { STATUS } from '../api/notes.ts'
-import { PLACING, SETTINGS } from '../api/placing.ts'
+import { PLACING, SETTINGS, SOUNDING } from '../api/placing.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
 import { ask } from './reach.ts'
 import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
@@ -31,6 +31,13 @@ export const idOf = (m: string) => m.replace(/^model:/, '')
 /** What each of them says last. */
 const ONLY = ' Only where the user lets agents edit.'
 const short = (metres: number) => +metres.toFixed(metres < 1 ? 2 : 1)
+
+const OPEN = z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).')
+/** The link to where a placed effect or sound begins. */
+async function linkTo(project: string, on: { item: string; clip?: string; frame?: number }) {
+  const fps = (await ask('contents', project)).items?.find((i) => i.id === on.item)?.clips.find((k) => k.name === on.clip)?.fps
+  return link(project, { item: on.item, clip: on.clip, t: fps && on.frame !== undefined ? seconds(on.frame, fps) : undefined })
+}
 
 /** The form of save_preset. One of each kind says what is wrong with a preset of that kind. */
 const preset = <K extends z.ZodType, V extends z.ZodType>(kind: K, value: V) =>
@@ -104,7 +111,7 @@ export const CHANGING: Tool[] = [
       project,
     }),
     example: { effect: 'fireball', item: 'knight', clip: 'slash_01', frame: 20 },
-    output: z.strictObject({ ...Made, size: z.string().optional().describe('How large the effect is there, beside the item it stands on.'), open: z.string().optional().describe('The link that shows it at its frame, once the Studio runs (npm run dev).') }),
+    output: z.strictObject({ ...Made, size: z.string().optional().describe('How large the effect is there, beside the item it stands on.'), open: OPEN }),
     changes: 'sets',
     async run({ project: at, try: only, place, ...c }, by) {
       const anchor = place && ({ bone: 'socket', item: 'pos', move: 'clip' } as const)[place]
@@ -125,8 +132,25 @@ export const CHANGING: Tool[] = [
       const scale = (c.scale ?? scaleOf(now.placedEffects[c.placed ?? '']) ?? 1) * (scaleOf(now.effects[on.effect]) ?? 1)
       const metres = ([wide, high]: number[]) => `${short(wide * scale)} m wide and ${short(high * scale)} m high`
       const size = effect?.size && `${effect.name} is ${metres(effect.size)}${effect.largest ? `, at its largest ${metres(effect.largest)}` : ''}${item?.tall ? `; ${item.name} is ${item.tall} m high` : ''}.`
-      const fps = item?.clips.find((k) => k.name === on.clip)?.fps
-      return { ...r, ...(size && { size }), ...(r.saved && { open: link(r.project, { item: on.item, clip: on.clip, t: fps && on.frame !== undefined ? seconds(on.frame, fps) : undefined }) }) }
+      return { ...r, ...(size && { size }), ...(r.saved && { open: await linkTo(r.project, on) }) }
+    },
+  }),
+  tool({
+    name: 'place_sound',
+    title: 'Put a sound on a clip',
+    description: 'Puts a sound of the library on a frame of a clip and saves it with the project: it is heard each time the clip plays there, and in a film of it. With "placed" it changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of sounds; describe_item the clips, their frames and where blows land.' + ONLY,
+    input: z.object({ ...SOUNDING, clip: SOUNDING.clip.describe(CLIP), placed: SOUNDING.placed.describe('The id of a sound already placed, to change it, as in place_effect.'), try: test, project }),
+    example: { sound: 'slot:sfx_parry_clang', item: 'knight', clip: 'slash_01', frame: 20 },
+    output: z.strictObject({ ...Made, open: OPEN }),
+    changes: 'sets',
+    async run({ project: at, try: only, ...c }, by) {
+      if (c.clip) {
+        const id = await chosen(at)
+        const there = c.item ?? (c.placed && ((await ask('changes.read', id)).placedSounds[c.placed] as { item?: string } | undefined)?.item)
+        c.clip = await clipIn(id, there || undefined, c.clip)
+      }
+      const r = await change({ project: at, try: only }, [{ change: 'placed-sound', ...c }], by), on = r.changes[0]?.where
+      return { ...r, ...(r.saved && !c.remove && on && { open: await linkTo(r.project, on) }) }
     },
   }),
   tool({

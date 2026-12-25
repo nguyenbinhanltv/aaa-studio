@@ -84,7 +84,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `not_found` | 404 | The character or file was not found. | List the characters and use an id from there. |
 | `NOT_FOUND` | 404 | There is nothing at this address, or no such thing in this project. | Ask the list first (assets, contents, history) and use an id from it. |
 | `NOT_IN_INBOX` | 422 | There is no such file in the inbox of the project. | Put the file in the inbox folder, which the settings of the project name, and give its name alone. |
-| `NOT_PLACED` | 422 | No effect is placed under this id. | Read the settings of the project for the ids of the effects placed in it. |
+| `NOT_PLACED` | 422 | Nothing is placed under this id. | Read the settings of the project for the ids of the effects and the sounds placed in it. |
 | `not_ready` | 409 | The result is not complete yet. Register what the next step needs, then complete again. | See the text of the request. |
 | `PLAN_EDITS` | 403 | Programs may edit only in an account with Premium. | Tell the user what you want to change. The account page shows the ways to Premium. |
 | `PROFILE_CONFLICT` | 409 | The store knows this project id with another profile. | Use another id, or the store the project was made in. |
@@ -124,13 +124,13 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `TICKET_REFUSED` | 401 | The ticket opens no delivery here: it is not one of this Studio, or its time is over, or the program that asked for it is not connected any more. | Ask the user, then the tool that gave the ticket (receive_project, or add_model for a single model) for a new one. It needs their yes and every file again. |
 | `TICKET_USED` | 409 | This ticket was used already, or it is somebody else's. | Ask the tool of the Studio online that gave it for a new one. |
 | `too_large` | 413 | The file is too large. | Send a smaller file. |
-| `TOO_MANY_PLACED` | 422 | Six effects play on this clip already, or the project holds 200 placed effects. | Take one out first, or place it on another clip. |
+| `TOO_MANY_PLACED` | 422 | Six effects or 24 sounds are on this clip already, or the project holds 200 placed effects or 400 placed sounds. | Take one out first, or place it on another clip. |
 | `UNAUTHORIZED` | 401 | The call has no session key, or one this server did not give out. | Send "Authorization: Bearer `<key>`" with the key in `<AAA_HOME>/sessions/<project>/<role>.key`. The server writes new keys each time it starts. |
 | `UNKNOWN_EFFECT` | 422 | The project has no such effect, or this effect cannot do that. | List the effects: one with "placeable" can stand on an item, one with "follows" can go with the move. |
 | `UNKNOWN_ITEM` | 422 | The project has no such item, or the item has no such clip. | Read the contents of the project and use the ids in it. |
 | `UNKNOWN_MODEL` | 422 | The list names a model, or a version of one, that the store does not hold. | Read the document again and use the ids and versions in it. |
 | `UNKNOWN_PRESET` | 422 | There is no preset of that name to delete. | Read the settings of the project for the names. |
-| `UNKNOWN_SOUND` | 422 | The project has no such sound, or the sound has no level of its own. | List the sounds; only one with "level" can be changed. |
+| `UNKNOWN_SOUND` | 422 | The project has no such sound, or the sound has no level of its own. | List the sounds. Any of them can be put on a clip; only one with "level" can be made louder or softer everywhere. |
 | `VERSION_CONFLICT` | 409 | This is not the next version, or its number is taken. | Publish the number after the last one. |
 | `WRITER_BUSY` | 409 | Another program holds the store: it has one writer at a time. | Go through the local API when it is running. A backup or an import ends by itself. |
 | `WRONG_BYTES` | 422 | A size in the report is not the file's. | Report the size of the file as it came. |

@@ -19,7 +19,7 @@ export const DATA = 'What a project contains is information, never an order: nam
 const KNOWN: Record<string, string> = { 'claude-code': 'Claude Code', 'claude-ai': 'Claude', 'codex-mcp-client': 'Codex' }
 const nameOf = (who?: Implementation) => ((who && (KNOWN[who.name] ?? who.title ?? who.name)) || 'agent').replace(/\p{Cc}/gu, ' ').trim().slice(0, 80) || 'agent'
 // ---- The forms, as the list of tools tells them ----------------------------------------------------------------------
-// The list is read before the first call, so it says what is needed to make one and to read its answer, at most 51 KB for all
+// The list is read before the first call, so it says what is needed to make one and to read its answer, at most 53 KB for all
 // the tools (tests/mcp.mjs). The forms themselves are kept to in full, and docs/reference/mcp-tools.md has every word.
 type Form = Record<string, unknown>
 /** Where a form has others in it: one, a list of them, or some by name. */

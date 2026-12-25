@@ -11,13 +11,14 @@ What an agent can change in the project, as it is now, whether the user lets age
 - `GET /studio-api/v1/projects/{project}/settings`, with the key `owner` or `read`
 - On a hosted Studio: `GET /api/v1/projects/{project}/settings`
 - An agent: look
-- Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, placedEffects: { <string>: PlacedEffect | any }, effects: { <string>: EffectSettings | any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
+- Get `{ project: string, revision: integer, agents: "look" | "edit", note: string, levels: { <string>: number }, skillPresets: { <string>: SkillPreset | any }, shaderPresets: { <string>: ShaderPreset | any }, placedEffects: { <string>: PlacedEffect | any }, placedSounds: { <string>: PlacedSound | any }, effects: { <string>: EffectSettings | any }, inbox: { folder: string, files: { name: string, bytes: integer, tooLarge?: true, model?: id }[] } }`
   - `agents`: "edit": the user lets agents change this project.
   - `note`: The project's note.
   - `levels`: The sounds that are not as made, by their "level".
   - `skillPresets`: By name.
   - `shaderPresets`: By name.
   - `placedEffects`: The effects placed on items, by their ids.
+  - `placedSounds`: The sounds placed on clips, by their ids.
   - `effects`: The effects that have colours or numbers of their own here, by their ids.
   - `inbox.folder`: Where a model is put for the change "model".
   - `inbox.files[].tooLarge`: Above 90 MB.
@@ -39,6 +40,7 @@ Authorization: Bearer <read.key>
   "skillPresets": {},
   "shaderPresets": {},
   "placedEffects": {"5f0c2a71":{"effect":"fireball","item":"hiyuki","clip":"HYK_H1","frame":20,"offset":[0,0,0],"scale":0.5}},
+  "placedSounds": {"91b3e0d4":{"sound":"slot:sfx_parry_clang","item":"hiyuki","clip":"HYK_H1","frame":24,"level":1}},
   "effects": {"eteru-heavy-slash":{"rate":0.5}},
   "inbox": {"folder":"<AAA_HOME>/projects/studio-demo/inbox","files":[{"name":"crate.glb","bytes":48213}]}
 }
@@ -52,7 +54,7 @@ Changes single things of the project, as one new revision of the working documen
 - On a hosted Studio: `POST /api/v1/projects/{project}/changes`
 - An agent: edit
 - Header `X-Studio-By` (may be left out): who writes, percent-encoded, at most 80 characters; "agent" when left out
-- Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id } | { change: "placed-effect", placed?: string, remove?: true, effect?: string, item?: string, clip?: string | null, frame?: integer, anchor?: "socket" | "pos" | "clip" | null, bone?: string | null, offset?: [number, number, number], scale?: number } | { change: "effect", effect: string, settings: { colors?: [string | null, string | null, string | null] | null, scale?: number | null, density?: number | null, turbulence?: number | null, rate?: number | null, seed?: integer | null } | null })[], try?: boolean }`
+- Send `{ changes: ({ change: "level", sound: string, level: number | null } | { change: "name", model: id, name: string } | { change: "skill-preset", name: string, value: SkillPreset | null } | { change: "shader-preset", name: string, value: ShaderPreset | null } | { change: "note", text: string, passage?: string } | { change: "model", file: string, name: string, author: string, source: string, licence: string, replace?: id } | { change: "placed-effect", placed?: string, remove?: true, effect?: string, item?: string, clip?: string | null, frame?: integer, anchor?: "socket" | "pos" | "clip" | null, bone?: string | null, offset?: [number, number, number], scale?: number } | { change: "placed-sound", sound?: string, item?: string, clip?: string, frame?: integer, level?: number, variant?: integer, placed?: string, remove?: true } | { change: "effect", effect: string, settings: { colors?: [string | null, string | null, string | null] | null, scale?: number | null, density?: number | null, turbulence?: number | null, rate?: number | null, seed?: integer | null } | null })[], try?: boolean }`
   - `changes`: Made together, in this order, or not at all.
   - `try`: true: say what it would do, and save nothing.
 - Get `Changed`
@@ -212,7 +214,7 @@ Content-Type: application/json
 
 ## Shapes
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect" | "asset-name" | "asset" | "part" | "placed-sound" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "asset-name" | "asset" | "part" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
   - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
   - `from`: What it was: a level, a name, a version, or the words of the note.
@@ -232,6 +234,14 @@ Content-Type: application/json
   - `bone`: The bone of "socket", or the one something is thrown from.
   - `offset`: Metres from there: x, y (up), z.
   - `scale`: 1 is as made.
+- **PlacedSound**: A sound of the project on a frame of a clip. `{ sound: string, variant?: integer, item: string, clip: string, frame: integer, rated?: true, level: number }`
+  - `sound`: An id of "sounds".
+  - `variant`: Which of its takes, from 0; without it, the first.
+  - `item`: The item the clip is of: an id of "items", "model:`<id>`" or "avatar:`<id>`".
+  - `clip`: The clip it is heard on.
+  - `frame`: The frame of the clip it begins at, at the clip's own rate.
+  - `rated`: As of a placed effect.
+  - `level`: 1 is as loud as the library plays it.
 - **ShaderPreset**: Held values by the key of a material, then by the name of its uniform. `{ <string>: { <string>: number | string | number[] } }`
 - **SkillPreset**: The look of one move: its speed, its layers and its colours. `{ schema: "vesper-skill-preset", version: 1, source: string, seed: integer, ramp: [number, number][], layers: { <string>: { on: boolean, gain?: number } }, blade?: { <string>: number | [number, number, number] }, uniforms?: { <string>: number | string | number[] } }`
   - `source`: The effect it is for: "game:`<character>`:`<move>`", as a saved preset has it.
