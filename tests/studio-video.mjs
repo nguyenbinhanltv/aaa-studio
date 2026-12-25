@@ -283,6 +283,7 @@ try {
     await usable(page, 'Save')
     await page.mouse.click(20, 400)
     assert(await button(page, 'Save').isVisible(), 'a press beside the window dropped the film')
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Save', 'the focus after a press beside the window')
     const down = page.waitForEvent('download')
     await button(page, 'Save').click()
     const file = await down

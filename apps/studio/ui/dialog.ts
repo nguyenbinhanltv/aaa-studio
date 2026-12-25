@@ -55,7 +55,8 @@ export function dialog(o: DialogOptions) {
     o.footer && h("div", { data: { hook: "dialog-footer" }, class: "ui-dialog-footer" }, o.footer),
     x,
   );
-  const overlay = h("div", { class: "ui-overlay", data: { state: "open" }, on: { click: () => kind !== "alert" && close(true) } });
+  // The focus stays in the window when a press beside it does not close it: outside, the keys are the Studio's (keymap.ts), Esc too.
+  const overlay = h("div", { class: "ui-overlay", data: { state: "open" }, on: { mousedown: (e) => e.preventDefault(), click: () => kind !== "alert" && close(true) } });
   const root = h("div", { class: "ui-dialog-layer" }, overlay, content);
   content.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return;
