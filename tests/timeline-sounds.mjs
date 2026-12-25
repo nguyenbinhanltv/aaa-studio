@@ -262,6 +262,26 @@ try {
   same((await placed()).map((p) => p.id), [SECOND_ID], 'library: taken off')
   await run('history.undo')
   same((await placed()).length, 2, 'library: and put back')
+  // One sound twice with two takes: to choose one, on whichever page, changes neither.
+  await run('sfx.pick', many)
+  await v((t) => window.__studio.tl.seek(t), 40 / fps)
+  await run('sfx.variant', 0)
+  same((await placed()).find((p) => p.id === SECOND_ID).variant ?? 0, 0, 'library: the first take again')
+  await run('history.undo')
+  await run('sfx.pick', SOUND)
+  await run('sfx.pick', many)
+  same(await v(() => [...document.querySelectorAll('#studio select')].find((s) => s.checkVisibility() && /^1 \/ \d/.test(s.options[0]?.text ?? '')).value), '1', 'library: the page shows the take that lies on the clip')
+  await run('sfx.place')
+  const THIRD = (await placed()).find((p) => ![FIRST, SECOND_ID].includes(p.id)).id
+  await run('sfx.variant', 0)
+  const kept = JSON.stringify(await placed())
+  for (const id of [SECOND_ID, THIRD, SECOND_ID, FIRST, THIRD, FIRST, SECOND_ID]) {
+    await run('sfx.placed', id)
+    same(JSON.stringify(await placed()), kept, `library: ${id} chosen, and nothing written`)
+    const want = (await placed()).find((p) => p.id === id).variant ?? 0
+    if (id !== FIRST) same(await v(() => [...document.querySelectorAll('#studio select')].find((s) => s.checkVisibility() && /^1 \/ \d/.test(s.options[0]?.text ?? '')).value), String(want), 'library: its take is shown')
+  }
+  await run('sfx.unplace', THIRD)
   await run('ws.show', 'animation')
   const both = await play(1, 3)
   assert(both.starts.length >= 2 * (both.begun - 1), `library: both sound: ${both.starts.length} in ${both.begun} times`)

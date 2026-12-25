@@ -30,7 +30,7 @@ export interface ClipHost {
   toast(text: string, more?: { action?: { label: string; run(): void } }): () => void;
 }
 
-export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () => void): void; byId: ReadonlyMap<string, Sound>; /** The sound on the page, and its take. */ picked(): { sound: Sound; variant: number } | null }) {
+export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () => void): void; byId: ReadonlyMap<string, Sound>; /** The sound on the page, and its take. */ picked(): { sound: Sound; variant: number } | null; /** Show a take of it; nothing on a clip is changed. */ show(variant: number): void }) {
   /** The placed sound the controls are for, one of the sound on the page. */
   let chosen: string | null = null;
   const all = placedSounds.all;
@@ -38,6 +38,8 @@ export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () =>
   const nameOf = (p: SoundPlacement) => o.byId.get(p.sound)?.label ?? p.sound;
   const clipNamed = (name: string) => o.clips().find((c) => c.name === name);
   const clipWords = (name: string) => clipNamed(name)?.label ?? name;
+  /** The take of the page that is the one on the clip; a library may have fewer now. */
+  const shownTake = (p: SoundPlacement | undefined) => (p ? Math.min(p.variant ?? 0, (o.byId.get(p.sound)?.variants ?? 1) - 1) : 0);
   const frameOf = (p: SoundPlacement) => startOf(p, fpsOf(clipNamed(p.clip) ?? null));
   const why = () => onlyLook() ?? (o.clip() ? undefined : t("choose a clip first"));
 
@@ -146,8 +148,9 @@ export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () =>
         if (!p) return;
         if (p.item === o.item() && p.clip !== o.clip()?.name && clipNamed(p.clip)) o.play(p.clip);
         if (o.byId.has(p.sound)) await commands.run("sfx.pick", p.sound);
-        if (p.variant) await commands.run("sfx.variant", p.variant);
         chosen = String(id);
+        // Only shown: sfx.variant would write it into a placed sound.
+        if (o.picked()?.sound.id === p.sound) o.show(shownTake(p));
         draw();
       },
     },
@@ -166,10 +169,11 @@ export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () =>
     root,
     list,
     draw,
-    /** Another sound is on the page: the controls are for one of its own, on the clip that stands there. */
+    /** Another sound is on the page: the controls are for one of its own, on the clip that stands there. The take to show. */
     picked(sound: string) {
       if (now()?.sound !== sound) chosen = [...all()].find(([, p]) => p.sound === sound && p.item === o.item() && p.clip === o.clip()?.name)?.[0] ?? null;
       draw();
+      return shownTake(now());
     },
     /** Another take of the sound is on the page: the one on the clip has it from now on. */
     variant(n: number) {

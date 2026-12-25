@@ -149,7 +149,7 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
   const usesBox = h("div", { data: { hook: "sfx-uses" }, class: "sfx-uses" });
   const body = h("div", { data: { hook: "sfx-facts" }, class: "sfx-inspector", hidden: true }, usesBox, h("h3", null, t("Parameters (view only)")), params, h("h3", null, t("Name in the code")), key);
   const empty = emptyState({ compact: true, class: "sfx-empty", say: t("Choose a sound to see the moves that use it and its parameters.") });
-  const placed = onClips({ ...o.clips, shown: o.shown, own: o.own, byId, picked: () => ((sound) => sound && { sound, variant: variant.peek() })(picked.peek()) });
+  const placed = onClips({ ...o.clips, shown: o.shown, own: o.own, byId, picked: () => ((sound) => sound && { sound, variant: variant.peek() })(picked.peek()), show: (v) => showTake(v) });
   o.inspector.replaceChildren(empty, body, h("div", { class: "sfx-inspector" }, placed.list));
 
   let take: ReturnType<typeof selectField> | null = null;
@@ -381,6 +381,13 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
     return m;
   }
   /** Measure the sound on the page; when that fails, say why and leave nothing of the sound before it. */
+  /** The sound on the page with this take of it. */
+  function showTake(v: number) {
+    variant.set(v);
+    // Also "Try again" comes here, for a sound with one take, which has no list of them.
+    if (take) take.select.value = String(v);
+    measureOrTell(picked.peek()!, v);
+  }
   function measureOrTell(s: Sound, v: number) {
     // Try again goes with the message; its focus moves to Listen.
     if (trouble.contains(document.activeElement)) actions.querySelector("button")!.focus();
@@ -416,13 +423,12 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
       run(id) {
         const s = byId.get(String(id));
         if (!s) throw new Error("no such sound: " + String(id));
-        variant.set(0);
         // Chosen elsewhere while the words in the box leave it out: they were for another sound.
         if (query.peek() && !finds(query.peek())(haystack.get(s.id)!)) query.set((search.value = ""));
         picked.set(s);
-        placed.picked(s.id);
+        variant.set(placed.picked(s.id));
         showPicked(s);
-        measureOrTell(s, 0);
+        measureOrTell(s, variant.peek());
         // The list is drawn again in the next frame when the words went.
         requestAnimationFrame(() => list.querySelector<HTMLElement>(`[data-sfx="${CSS.escape(s.id)}"]`)?.scrollIntoView({ block: "nearest" }));
         stop();
@@ -439,11 +445,8 @@ export function sfxLibrary(o: { browser: HTMLElement; listed: Read<boolean>; ins
         const s = picked.peek()!;
         const v = Number(n);
         if (!(v >= 0 && v < s.variants)) return;
-        variant.set(v);
-        // Also "Try again" comes here, for a sound with one take, which has no list of them.
-        if (take) take.select.value = String(v);
+        showTake(v);
         placed.variant(v);
-        measureOrTell(s, v);
       },
     },
     {
