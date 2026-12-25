@@ -572,11 +572,20 @@ try {
       await putTold.getByRole('button', { name: 'Hoàn tác' }).click()
       await told(b, 'Đã hoàn tác: gỡ hiệu ứng Cầu lửa khỏi HIYUKI')
       assert.deepEqual(await onHer(0), [])
+      // So does a sound: on the clip in the open window, by its name there, and gone with the Undo.
+      const rings = () => b.evaluate(async () => (await window.__studio.sounds.settled()).map(({ sound, clip, frame, level }) => [sound, clip, frame, level]))
+      const rung = await ask('agent', 'changes', { changes: [{ change: 'placed-sound', sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame: 24, level: 0.5 }] })
+      assert.equal(rung.status, 200, JSON.stringify(rung.doc))
+      const rungTold = await told(b, /Codex vừa đổi dự án: đặt âm thanh .+ lên HIYUKI: HYK_H1, frame 24/)
+      assert.deepEqual(await rings(), [['slot:sfx_dodge_whoosh', 'HYK_H1', 24, 0.5]])
+      await rungTold.getByRole('button', { name: 'Hoàn tác' }).click()
+      await told(b, /Đã hoàn tác: gỡ âm thanh .+ khỏi HIYUKI/)
+      assert.deepEqual(await rings(), [])
       await ask('agent', 'changes', { changes: [{ change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 2 } }] })
       await told(b, /Codex vừa đổi dự án: màu và thông số của hiệu ứng /)
       await ask('agent', 'changes', { changes: [{ change: 'effect', effect: 'eteru-haste-amber', settings: null }] })
       await told(b, /Codex vừa đổi dự án: hiệu ứng .+ trở lại như bản gốc/)
-      say('an effect an agent places shows at once in the open window, and goes with the Undo')
+      say('an effect and a sound an agent places are in the open window at once, and go with the Undo')
 
       await a.addScriptTag({ path: AXE })
       for (const theme of ['light', 'dark']) {

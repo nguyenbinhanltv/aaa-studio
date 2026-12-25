@@ -1,12 +1,12 @@
 ---
 title: Thư viện SFX
-description: Nghe và đo từng âm của dự án, so với lúc nó vang lên trong trận, và đặt mức phát cho nó.
+description: Nghe và đo từng âm của dự án, so với lúc nó vang lên trong trận, đặt mức phát và đặt nó lên clip.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
 import Shot from '../../../../components/Shot.astro'
 
-**Thư viện SFX** (Alt+5) liệt kê mọi âm của một dự án. Nó trả lời ba câu hỏi: âm này nghe ra sao, so với các âm khác thì to hay nhỏ, và chiêu nào dùng nó. Ở đây bạn chỉ đổi một thứ là mức phát. Bản thân âm thanh do mã hoặc script tạo ra, ở ngoài Studio.
+**Thư viện SFX** (Alt+5) liệt kê mọi âm của một dự án. Nó trả lời ba câu hỏi: âm này nghe ra sao, so với các âm khác thì to hay nhỏ, và chiêu nào dùng nó. Ở đây bạn đổi hai thứ: mức phát của âm, và chỗ nó vang lên trên clip. Bản thân âm thanh do mã hoặc script tạo ra, ở ngoài Studio.
 
 <Shot of="sfx-library" alt="Thư viện SFX: dạng sóng, phổ, mức phát và số đo của một âm." />
 
@@ -60,6 +60,22 @@ Số đo giúp bạn so sánh. Âm có hợp hay không vẫn phải nghe bằng
 
 Nếu chỉ muốn chỉnh cho tai mình, dùng các thanh **Tổng**, **Hiệu ứng**, **Lời thoại** và **Nhạc** cạnh nút loa. Chúng được nhớ trong trình duyệt này và không đổi gì trong dự án.
 
+## Đặt âm lên clip
+
+<Steps>
+
+1. Trong **Hoạt ảnh** (Alt+3), dừng clip ở frame mà âm phải bắt đầu, ví dụ ở một mốc **Trúng đòn**.
+
+2. Trong **Dòng thời gian**, bấm **Đặt âm thanh ở đây**. Thư viện mở ra và nhớ frame đó.
+
+3. Chọn một âm rồi bấm **Đặt vào frame** …. Thông báo hiện ra dẫn bạn về lại clip.
+
+</Steps>
+
+Mỗi lần clip chạy tới frame đó, âm lại vang lên, và [video quay từ clip](/docs/vi/modules/animation#quay-clip-thành-video) cũng có nó. Mức phát riêng ở đây chỉ tính cho chỗ này. Trên dòng thời gian, kéo thanh của âm để dời nó. **Lưu dự án** để giữ lại. Mỗi clip chứa tối đa 24 âm.
+
+Agent cũng làm được việc này, và một lần Hoàn tác là gỡ được: [đặt âm lên một frame](/docs/reference/agents/sounds) (tiếng Anh).
+
 ## Âm từ đâu ra
 
 Dự án mẫu có năm nguồn, danh sách chia nhóm theo đó:
@@ -81,7 +97,7 @@ Không gian này hiện khi gói dự án khai `audio` trong [project.json](/doc
 ## Giới hạn
 
 - Thư viện không ghi ra tệp âm thanh nào. Muốn làm hoặc thay một âm, dùng [quy trình âm thanh](/docs/vi/pipeline/audio-foley).
-- Dòng thời gian không có làn cho âm thanh. Frame của một cue được ghi ở thẻ **Âm đang chọn**.
+- Các cue của clip nằm trong mã nên không có hàng trên dòng thời gian. Frame của một cue được ghi ở thẻ **Âm đang chọn**.
 
 ## Khi có gì đó không ổn
 

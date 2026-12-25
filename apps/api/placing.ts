@@ -1,7 +1,8 @@
 // The effects of the library in a project (docs/planning/agent-access.md, AX5): where one stands on a character and when it
 // plays, and the colours and numbers an effect has here. The Studio reads both by its own rules (apps/studio/vfx/placed.ts,
 // tweaks.ts): what is refused there is refused here, which tests/mcp.mjs compares. The store never reads what the Studio
-// saved; changes.ts puts single changes on it by these rules.
+// saved; changes.ts puts single changes on it by these rules. So it is with the sounds on frames of a clip
+// (apps/studio/sfx/placed.ts), at the end.
 import { z } from 'zod'
 import { ensure } from './db.ts'
 
@@ -101,6 +102,55 @@ export async function placing(was: Placed | undefined, c: z.infer<z.ZodObject<ty
   // A frame that is given is counted at the clip's own rate; one that stays is counted as it was.
   const rated = !!frame && item!.startsWith('model:') && (c.frame !== undefined || was?.rated)
   return { effect: effect.id, item: item!, ...(clip && { clip }), frame, ...(rated && { rated: true as const }), ...(anchor && { anchor }), ...(bone && { bone }), offset: c.offset ?? was?.offset ?? [0, 0, 0], scale: c.scale ?? was?.scale ?? 1 }
+}
+
+// ---- A sound on a frame of a clip ------------------------------------------------------------------------------------
+/** How many lie on one clip, and how many a project holds. */
+export const SOUNDS_ON_CLIP = 24, SOUNDS_IN_PROJECT = 400
+
+/** What is written down for one placed sound, under an id of its own. */
+export const PlacedSound = z
+  .strictObject({
+    sound: z.string().describe('An id of "sounds".'),
+    variant: z.number().int().positive().optional().describe('Which of its takes, from 0; without it, the first.'),
+    item: z.string().describe('The item the clip is of: an id of "items", "model:<id>" or "avatar:<id>".'),
+    clip: z.string().describe('The clip it is heard on.'),
+    frame: z.number().int().nonnegative().describe('The frame of the clip it begins at, at the clip\'s own rate.'),
+    rated: z.literal(true).optional().describe('As of a placed effect.'),
+    level: z.number().describe('1 is as loud as the library plays it.'),
+  })
+  .meta({ id: 'PlacedSound', description: 'A sound of the project on a frame of a clip.' })
+export type PlacedSound = z.infer<typeof PlacedSound>
+/** One change of it, as PLACING has them for an effect. */
+export const SOUNDING = {
+  sound: name.optional().describe('The id of a sound.'),
+  item: name.optional().describe('The item the clip is of, by its id.'),
+  clip: name.optional().describe('The name of the clip it is heard on.'),
+  frame: PLACING.frame,
+  level: z.number().min(0).max(2).optional().describe('How loud, here only: 1 is as the library plays it, 2 twice as loud.'),
+  variant: z.number().int().min(0).max(99).optional().describe('Which take of a sound that has several, from 0.'),
+  placed: z.string().max(80).optional().describe('The id of a sound already placed, to change it: what you leave out stays as it is. Left out, one more is placed.'),
+  remove: z.literal(true).optional().describe('Takes the sound "placed" out; nothing else is given then.'),
+}
+export async function sounding(was: PlacedSound | undefined, c: z.infer<z.ZodObject<typeof SOUNDING>>, others: PlacedSound[], sounds: { id: string; level?: string }[], where: Where): Promise<PlacedSound | undefined> {
+  ensure(c.placed === undefined || was, 'NOT_PLACED')
+  if (c.remove) {
+    ensure(was, 'NOT_PLACED')
+    return undefined
+  }
+  const said = c.sound ?? was?.sound,
+    sound = sounds.find((s) => s.id === said) ?? sounds.find((s) => s.level && s.level === said),
+    item = c.item ?? was?.item,
+    clip = c.clip ?? (item === was?.item ? was?.clip : undefined),
+    frame = c.frame ?? (was && clip === was.clip && item === was.item ? was.frame : 0)
+  ensure(sound, 'UNKNOWN_SOUND')
+  const there = item === undefined || clip === undefined ? undefined : await where(item, clip)
+  ensure(there, 'UNKNOWN_ITEM')
+  ensure(frame < (there.frames ?? Infinity), 'NO_SUCH_FRAME')
+  ensure(others.filter((p) => p?.item === item && p?.clip === clip).length < SOUNDS_ON_CLIP && others.length < SOUNDS_IN_PROJECT, 'TOO_MANY_PLACED')
+  // A take belongs to its sound.
+  const variant = c.variant ?? (sound.id === was?.sound ? was.variant : undefined), rated = !!frame && item!.startsWith('model:') && (c.frame !== undefined || was?.rated)
+  return { sound: sound.id, ...(variant && { variant }), item: item!, clip: clip!, frame, ...(rated && { rated: true as const }), level: c.level ?? was?.level ?? 1 }
 }
 
 export function adjusting(was: EffectSettings | undefined, given: z.infer<typeof SETTINGS> | null, effect: Effect | undefined): EffectSettings | undefined {

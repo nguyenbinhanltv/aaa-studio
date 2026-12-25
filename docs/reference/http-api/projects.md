@@ -298,7 +298,7 @@ X-Studio: 1
 
 ## Shapes
 
-- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "effect" | "asset-name" | "asset" | "part" | "placed-sound" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "asset-name" | "asset" | "part" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
   - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
   - `from`: What it was: a level, a name, a version, or the words of the note.

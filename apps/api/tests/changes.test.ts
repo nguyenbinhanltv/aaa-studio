@@ -108,6 +108,12 @@ test('each kind of change, tried first, then made and undone', async (t) => {
       now: async () => Object.values((await read('settings')).placedEffects)[0],
       is: { effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20, offset: [0, 0, 0], scale: 1 },
     },
+    {
+      ask: { change: 'placed-sound', sound: 'sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame: 20, level: 0.5 },
+      tells: { how: 'added', name: 'Dodge whoosh', where: { sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', itemName: 'HIYUKI', clip: 'HYK_H1', frame: 20 } },
+      now: async () => Object.values((await read('settings')).placedSounds)[0],
+      is: { sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame: 20, level: 0.5 },
+    },
     { ask: { change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 0.5, density: 1 } }, tells: { id: 'eteru-haste-amber', name: 'Haste', how: 'added' }, now: async () => (await read('settings')).effects['eteru-haste-amber'], is: { rate: 0.5 } },
   ]
   for (const { ask, tells, now, is } of kinds) {
@@ -155,6 +161,7 @@ test('refusals say what is wrong, and a set of changes is made whole or not at a
   mkdirSync(join(inbox, 'folder.glb'))
   const add = (file: string) => ({ change: 'model', file, name: 'X', author: 'a', source: 'b', licence: 'c' })
   const place = (more: object) => ({ change: 'placed-effect', effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20, ...more })
+  const ring = (more: object) => ({ change: 'placed-sound', sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame: 20, ...more })
   for (const [ask, why] of [
     [{ change: 'level', sound: 'none', level: 1 }, 'UNKNOWN_SOUND'],
     [{ change: 'level', sound: 'sfx_dodge_whoosh', level: 3 }, 'BAD_INPUT'],
@@ -173,6 +180,15 @@ test('refusals say what is wrong, and a set of changes is made whole or not at a
     [place({ effect: 'eteru-rock-splitter-iron', anchor: 'clip' }), 'NO_SUCH_FRAME'],
     [place({ placed: '00000000' }), 'NOT_PLACED'],
     [{ change: 'placed-effect', remove: true }, 'NOT_PLACED'],
+    [ring({ sound: 'none' }), 'UNKNOWN_SOUND'],
+    [ring({ item: 'nobody' }), 'UNKNOWN_ITEM'],
+    [ring({ clip: 'none' }), 'UNKNOWN_ITEM'],
+    [ring({ clip: undefined, frame: undefined }), 'UNKNOWN_ITEM'],
+    [{ change: 'placed-sound', sound: 'slot:sfx_dodge_whoosh' }, 'UNKNOWN_ITEM'],
+    [ring({ frame: 78 }), 'NO_SUCH_FRAME'],
+    [ring({ level: 2.1 }), 'BAD_INPUT'],
+    [ring({ placed: '00000000' }), 'NOT_PLACED'],
+    [{ change: 'placed-sound', remove: true }, 'NOT_PLACED'],
     [place({ anchor: 'tip' }), 'BAD_INPUT'],
     [place({ scale: 9 }), 'BAD_INPUT'],
     [{ change: 'effect', effect: 'fireball', settings: { rate: 2 } }, 'FIXED_LOOK'],
@@ -236,6 +252,43 @@ test('a placed effect is changed bit by bit, and only so many play at once', asy
   await save((state) => (state.note = 'x'))
 })
 
+test('a sound on a clip: what is left out stays, and no more than a clip holds', async (t) => {
+  const { change, let_, read, root } = await api(t)
+  await let_('edit')
+  const ring = (more: object) => change({ change: 'placed-sound', ...more }), placed = async () => (await read('settings')).placedSounds, on = { item: 'hiyuki', clip: 'HYK_H1' }
+  const { id } = (await ring({ sound: 'slot:sfx_dodge_whoosh', ...on, frame: 20, variant: 2, level: 1.5 })).changes[0]
+  const base = { sound: 'slot:sfx_dodge_whoosh', ...on, level: 1.5 }
+  for (const [more, is] of [
+    [{ frame: 5 }, { ...base, variant: 2, frame: 5 }],
+    [{ level: 1 }, { ...base, variant: 2, frame: 5, level: 1 }],
+    // Another clip begins at its own first frame.
+    [{ clip: 'jog' }, { ...base, variant: 2, clip: 'jog', frame: 0, level: 1 }],
+    // A take goes with its sound.
+    [{ sound: 'slot:sfx_parry_clang', clip: 'HYK_H1' }, { ...base, sound: 'slot:sfx_parry_clang', frame: 0, level: 1 }],
+    [{ variant: 1, frame: 77 }, { ...base, sound: 'slot:sfx_parry_clang', variant: 1, frame: 77, level: 1 }],
+    [{ variant: 0 }, { ...base, sound: 'slot:sfx_parry_clang', frame: 77, level: 1 }],
+  ] as const) {
+    assert.partialDeepStrictEqual((await ring({ placed: id, ...more })).changes, [{ id, how: 'changed' }])
+    assert.deepEqual(await placed(), { [id]: is })
+  }
+  // The clip of one item is not that of another: it has to be named.
+  await assert.rejects(ring({ placed: id, item: 'tacet' }), code('UNKNOWN_ITEM'))
+  // On a saved model, whose clips only the open Studio knows, a frame is counted at the rate of its file.
+  writeFileSync(join(root, 'projects', demoId, 'inbox', 'box.glb'), glb)
+  const model = 'model:' + (await change({ change: 'model', file: 'box.glb', name: 'Box', author: 'a', source: 'b', licence: 'c' })).changes[0].id
+  const { id: other } = (await ring({ sound: 'slot:sfx_parry_clang', item: model, clip: 'Rise', frame: 12 })).changes[0]
+  assert.deepEqual((await placed())[other], { sound: 'slot:sfx_parry_clang', item: model, clip: 'Rise', frame: 12, rated: true, level: 1 })
+  // Twenty-three more beside the first; the next is too many, on this clip only.
+  await change(...Array.from({ length: 23 }, (_, frame) => ({ change: 'placed-sound', sound: 'slot:sfx_parry_clang', ...on, frame })))
+  assert.equal(Object.keys(await placed()).length, 25)
+  await assert.rejects(ring({ sound: 'slot:sfx_parry_clang', ...on }), code('TOO_MANY_PLACED'))
+  await ring({ placed: id, frame: 3 })
+  await ring({ sound: 'slot:sfx_parry_clang', item: 'hiyuki', clip: 'jog' })
+  await ring({ placed: id, remove: true })
+  assert.equal(Object.hasOwn(await placed(), id), false)
+  await ring({ sound: 'slot:sfx_parry_clang', ...on })
+})
+
 test('in a project made in the Studio an agent has the library of effects, and places one on a model', async (t) => {
   const { agent, let_, as, root } = await api(t)
   await let_('edit')
@@ -257,6 +310,7 @@ test('in a project made in the Studio an agent has the library of effects, and p
     [{ change: 'placed-effect', ...on, item: 'hiyuki' }, 'UNKNOWN_ITEM'],
     [{ change: 'placed-effect', ...on, item: 'stage', clip: undefined, frame: undefined }, 'UNKNOWN_ITEM'],
     [{ change: 'placed-effect', ...on, effect: 'none' }, 'UNKNOWN_EFFECT'],
+    [{ change: 'placed-sound', sound: 'slot:sfx_dodge_whoosh', item: 'model:' + model, clip: 'Rise' }, 'UNKNOWN_SOUND'],
     [{ change: 'level', sound: 'sfx_dodge_whoosh', level: 0.5 }, 'UNKNOWN_SOUND'],
   ] as const)
     await assert.rejects(change(ask), code(why), JSON.stringify(ask))

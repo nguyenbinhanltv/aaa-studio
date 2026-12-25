@@ -271,7 +271,7 @@ async function agentCalls(api, project, writeNew) {
   await newCall(agent, 'POST', 'changes', by({ ...note, try: true }, { as: 'try' }))
   const made = (await newCall(agent, 'POST', 'changes', by(note))).doc.revision
   await newCall(agent, 'POST', 'changes', { body: note, as: 'no key' })
-  for (const change of [{ change: 'level', sound: 'nothing', level: 1 }, { change: 'placed-effect', effect: 'nothing', item: 'hiyuki' }, { change: 'effect', effect: 'nothing', settings: null }, { change: 'name', model: 'local-nothing', name: 'X' }, { change: 'note', text: 'x', passage: 'nowhere' }, { change: 'model', file: 'none.glb', name: 'X', author: 'x', source: 'x', licence: 'x' }, { change: 'skill-preset', name: 'X', value: null }, { change: 'dance' }])
+  for (const change of [{ change: 'level', sound: 'nothing', level: 1 }, { change: 'placed-effect', effect: 'nothing', item: 'hiyuki' }, { change: 'placed-sound', sound: 'nothing', item: 'hiyuki', clip: 'idle' }, { change: 'effect', effect: 'nothing', settings: null }, { change: 'name', model: 'local-nothing', name: 'X' }, { change: 'note', text: 'x', passage: 'nowhere' }, { change: 'model', file: 'none.glb', name: 'X', author: 'x', source: 'x', licence: 'x' }, { change: 'skill-preset', name: 'X', value: null }, { change: 'dance' }])
     await newCall(agent, 'POST', 'changes', by({ changes: [change] }, { as: change.change }))
   await newCall(user, 'POST', 'editor', { as: 'the last changes', body: { action: 'agents' } })
   await newCall(agent, 'POST', 'changes/undo', by({ revision: made, try: true }, { as: 'try' }))

@@ -81,13 +81,13 @@ const FAULTS = {
 
   // What an agent changes (changes.ts).
   AGENTS_LOOK_ONLY: [403, 'The user lets agents only look at this project.', 'Tell the user what you want to change. They allow it in the Studio, in the panel Assets of this project: Agents, "May edit".'],
-  UNKNOWN_SOUND: [422, 'The project has no such sound, or the sound has no level of its own.', 'List the sounds; only one with "level" can be changed.'],
+  UNKNOWN_SOUND: [422, 'The project has no such sound, or the sound has no level of its own.', 'List the sounds. Any of them can be put on a clip; only one with "level" can be made louder or softer everywhere.'],
   UNKNOWN_PRESET: [422, 'There is no preset of that name to delete.', 'Read the settings of the project for the names.'],
   FIXED_LOOK: [422, 'This effect has no colours or numbers of its own to change.', 'Its size on an item is the "scale" where it is placed. For another colour offer the user an effect with "colors" in the list of effects.'],
   UNKNOWN_EFFECT: [422, 'The project has no such effect, or this effect cannot do that.', 'List the effects: one with "placeable" can stand on an item, one with "follows" can go with the move.'],
-  NOT_PLACED: [422, 'No effect is placed under this id.', 'Read the settings of the project for the ids of the effects placed in it.'],
+  NOT_PLACED: [422, 'Nothing is placed under this id.', 'Read the settings of the project for the ids of the effects and the sounds placed in it.'],
   NO_SUCH_FRAME: [422, 'The clip has no such frame, or the effect has no clip to begin in: it plays on every clip, or goes with the move.', 'Name the clip with the frame. A clip has the frames 0 to "frames" less one; the contents of the project list them.'],
-  TOO_MANY_PLACED: [422, 'Six effects play on this clip already, or the project holds 200 placed effects.', 'Take one out first, or place it on another clip.'],
+  TOO_MANY_PLACED: [422, 'Six effects or 24 sounds are on this clip already, or the project holds 200 placed effects or 400 placed sounds.', 'Take one out first, or place it on another clip.'],
   NO_SUCH_PASSAGE: [409, 'The note does not hold these words exactly once.', 'Read the settings of the project again and copy the passage as it stands, long enough to be the only one.'],
   NOT_IN_INBOX: [422, 'There is no such file in the inbox of the project.', 'Put the file in the inbox folder, which the settings of the project name, and give its name alone.'],
   NEWER_PART: [409, 'This part of the document was saved by a newer version of the Studio.', 'Update the program.'],

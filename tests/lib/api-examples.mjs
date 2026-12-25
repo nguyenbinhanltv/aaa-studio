@@ -262,9 +262,9 @@ const SCENES = {
     await saved(w, 1)
     fs.mkdirSync(path.join(w.folder, 'inbox'), { recursive: true })
     fs.writeFileSync(path.join(w.folder, 'inbox/crate.glb'), Buffer.alloc(48213))
-    const { levels, placedEffects, effects, note } = w.page['changes.read'].answer
+    const { levels, placedEffects, placedSounds, effects, note } = w.page['changes.read'].answer
     await opened(w)
-    await saved(w, 11, { note, extensions: { 'cue-levels': { version: 1, data: levels }, 'vfx.placed': { version: 1, data: JSON.stringify(placedEffects) }, 'vfx.effects': { version: 1, data: JSON.stringify(effects) } } })
+    await saved(w, 11, { note, extensions: { 'cue-levels': { version: 1, data: levels }, 'vfx.placed': { version: 1, data: JSON.stringify(placedEffects) }, 'sfx.placed': { version: 1, data: JSON.stringify(placedSounds) }, 'vfx.effects': { version: 1, data: JSON.stringify(effects) } } })
     await w.all('changes.read', 'changes.make', 'agents.may', 'changes.undo', 'projects.add')
     await w.go('agent', 'POST', 'changes', { headers: { 'X-Studio-By': 'my-program' }, body: JSON.parse(w.page['changes.make'].body) })
     await w.run('agents.undo', { later: 2 })

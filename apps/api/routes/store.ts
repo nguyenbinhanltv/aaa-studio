@@ -12,7 +12,7 @@ import { NOTE_ID, STATUS } from '../notes.ts'
 import { pictureCommand } from '../pictures.ts'
 import { projectInput } from '../projects.ts'
 import { decision } from '../release.ts'
-import { EffectSettings, Placed } from '../placing.ts'
+import { EffectSettings, Placed, PlacedSound } from '../placing.ts'
 import { ShaderPreset, SkillPreset } from '../presets.ts'
 import { CAPABILITIES } from '../registry.ts'
 import { rights } from '../rights.ts'
@@ -674,6 +674,7 @@ export const STORE = {
       skillPresets: z.record(z.string(), z.union([SkillPreset, z.unknown()])).describe('By name.'),
       shaderPresets: z.record(z.string(), z.union([ShaderPreset, z.unknown()])).describe('By name.'),
       placedEffects: z.record(z.string(), z.union([Placed, z.unknown()])).describe('The effects placed on items, by their ids.'),
+      placedSounds: z.record(z.string(), z.union([PlacedSound, z.unknown()])).describe('The sounds placed on clips, by their ids.'),
       effects: z.record(z.string(), z.union([EffectSettings, z.unknown()])).describe('The effects that have colours or numbers of their own here, by their ids.'),
       inbox: z.strictObject({
         folder: z.string().describe('Where a model is put for the change "model".'),
@@ -681,7 +682,7 @@ export const STORE = {
       }),
     }),
     errors: ['NOT_EDITABLE', 'NEWER_PART', 'BAD_EXTENSION'],
-    example: { answer: { project: GAME, revision: 11, agents: 'edit', note: 'Second pass on the sword', levels: { clang: 0.8 }, skillPresets: {}, shaderPresets: {}, placedEffects: { '5f0c2a71': { effect: 'flame', item: 'hero', clip: 'hero_slash', frame: 20, offset: [0, 0, 0], scale: 0.5 } }, effects: { 'flame-slash': { rate: 0.5 } }, inbox: { folder: '<AAA_HOME>/projects/my-game/inbox', files: [{ name: 'crate.glb', bytes: 48213 }] } } },
+    example: { answer: { project: GAME, revision: 11, agents: 'edit', note: 'Second pass on the sword', levels: { clang: 0.8 }, skillPresets: {}, shaderPresets: {}, placedEffects: { '5f0c2a71': { effect: 'flame', item: 'hero', clip: 'hero_slash', frame: 20, offset: [0, 0, 0], scale: 0.5 } }, placedSounds: { '91b3e0d4': { sound: 'slot:clang', item: 'hero', clip: 'hero_slash', frame: 24, level: 1 } }, effects: { 'flame-slash': { rate: 0.5 } }, inbox: { folder: '<AAA_HOME>/projects/my-game/inbox', files: [{ name: 'crate.glb', bytes: 48213 }] } } },
   }),
   'changes.make': route({
     group: AGENTS,

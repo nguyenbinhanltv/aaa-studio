@@ -15,6 +15,7 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 | Make a film of a clip | [agents/film.md](agents/film.md) |
 | Find what is wrong in a character's motion; check a clip you made or changed | [agents/motion.md](agents/motion.md) |
 | Put an effect on a character, change its look | [agents/effects.md](agents/effects.md) |
+| Put a sound on a frame of a clip | [agents/sounds.md](agents/sounds.md) |
 | Sound levels, names, presets, the project's note | [agents/settings.md](agents/settings.md) |
 | The user's notes: read, answer, write | [agents/notes.md](agents/notes.md) |
 | Work in the window the user has open | [agents/window.md](agents/window.md) |

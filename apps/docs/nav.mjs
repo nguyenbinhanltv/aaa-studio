@@ -23,6 +23,8 @@ export const ABOUT = {
   'reference/agents/look-up': 'Find characters, clips, frames, effects and sounds, and give the user a link.',
   'reference/agents/pictures': 'Take a picture of an item at a frame, and ask the page what no tool answers.',
   'reference/agents/motion': 'Find a hand bent back or an arm inside the body in every clip, and check a clip you changed.',
+  'reference/agents/film': 'Make an MP4 of a clip, with its effects and its sound.',
+  'reference/agents/sounds': 'Put a sound of the library on a frame of a clip, move it and take it out.',
   'reference/agents/effects': 'Put an effect of the library on an item, and change its colours, size and speed.',
   'reference/agents/settings': 'Sound levels, names, presets and the note of a project.',
   'reference/agents/notes': 'Read the notes the user left on frames, answer them, and write one.',
@@ -34,7 +36,7 @@ export const ABOUT = {
   'reference/agents/server': 'The same tools on a hosted Studio: what differs there.',
   'reference/agents/refusals': 'Refusals that need more than the sentence they give.',
 }
-const agent = ['look-up', 'pictures', 'motion', 'effects', 'settings', 'notes', 'window', 'models', 'online', 'online-refusals', 'back', 'server', 'refusals']
+const agent = ['look-up', 'pictures', 'film', 'motion', 'effects', 'sounds', 'settings', 'notes', 'window', 'models', 'online', 'online-refusals', 'back', 'server', 'refusals']
 export const REFERENCE = [
   { label: 'HTTP API', vi: 'HTTP API', pages: [['docs/reference/http-api.md', 'reference/http-api'], ...group.map((g) => [`docs/reference/http-api/${g}.md`, `reference/http-api/${g}`])] },
   { label: 'Agents and MCP', vi: 'Agent và MCP', pages: [['docs/studio/ask-an-agent.md', 'reference/ask-an-agent'], ['docs/studio/agents.md', 'reference/agents'], ['docs/reference/mcp-tools.md', 'reference/mcp-tools'], ...agent.map((a) => [`docs/studio/agents/${a}.md`, `reference/agents/${a}`])] },

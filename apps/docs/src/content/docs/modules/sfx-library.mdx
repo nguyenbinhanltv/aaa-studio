@@ -1,12 +1,12 @@
 ---
 title: SFX library
-description: Hear and measure every sound of a project, compare it with how a fight plays it, and set its level.
+description: Hear and measure every sound of a project, compare it with how a fight plays it, set its level, and put it on a clip.
 ---
 
 import { Steps } from '@astrojs/starlight/components'
 import Shot from '../../../components/Shot.astro'
 
-The **SFX library** (Alt+5) lists every sound a project has. It answers three questions: what does this sound like, how loud is it next to the others, and which move plays it. The one thing you change here is the level. The sounds themselves are made by code or by scripts, outside the Studio.
+The **SFX library** (Alt+5) lists every sound a project has. It answers three questions: what does this sound like, how loud is it next to the others, and which move plays it. Two things you change here: the level of a sound, and where it sounds on a clip. The sounds themselves are made by code or by scripts, outside the Studio.
 
 <Shot of="sfx-library" alt="The SFX library: the waveform, spectrum, level and measurements of one sound." />
 
@@ -60,6 +60,22 @@ The numbers help you compare. Whether a sound fits is still decided by ear.
 
 For your ears only, there are the sliders **Master**, **Effects**, **Voice** and **Music** beside the speaker button. They are remembered in this browser and change nothing in the project.
 
+## Put a sound on a clip
+
+<Steps>
+
+1. In **Animation** (Alt+3) stop the clip on the frame where the sound should begin, for example a **Hit**.
+
+2. In **Timeline** press **Put a sound here**. The library opens and remembers the frame.
+
+3. Choose a sound and press **Put on frame** …. The message leads back to the clip.
+
+</Steps>
+
+The sound plays each time the clip comes to its frame, and [a video of the clip](/docs/modules/animation#record-a-clip-as-a-video) has it. Its own level counts for this one place. On the timeline, drag its bar to move it. **Save the project** keeps it. A clip holds up to 24 sounds.
+
+An agent can do the same, and one Undo takes it back: [put a sound on a frame](/docs/reference/agents/sounds).
+
 ## Where the sounds come from
 
 The sample project has five sources, and the list shows them as groups:
@@ -81,7 +97,7 @@ The workspace shows when a package names `audio` in its [project.json](/docs/con
 ## Limits
 
 - The library writes no sound file. To make or replace a sound, use the [audio pipeline](/docs/pipeline/audio-foley).
-- The timeline has no lane for sounds. The frame of a cue is written in **Selected sound**.
+- The cues of a clip belong to its code and have no row on the timeline. Their frame is written in **Selected sound**.
 
 ## When something is wrong
 
