@@ -122,7 +122,7 @@ export async function saveLocked(at,project,files,{expected,snapshot=true,keepRe
  const removed=await sweep(c).catch(e=>{console.warn('使われなくなったファイルを整理できませんでした: '+e.message);return [];});
  return {project:copy,stamp:digest(json),removed};
 }
-function checkModel(bytes,name){try{checkFBX(bytes);}catch(e){throw new StoreError('broken_file',e.message+' '+name);}}
+export function checkModel(bytes,name){try{checkFBX(bytes);}catch(e){throw new StoreError('broken_file',e.message+' '+name);}}
 
 // Delete files under assets/, images/ and documents/ that neither the current nor the
 // previous generation lists, nor the state before a running request. Never runs without a

@@ -140,7 +140,8 @@ Authorization: Bearer <read.key>
   "saved": "2026-12-24T09:00:00.000Z",
   "bytes": 192,
   "models": [],
-  "stays": {"characters":0,"notes":0},
+  "characters": [],
+  "notes": {"count":0,"go":false},
   "online": {"project":"studio-demo","link":"https://studio3d.alandev.io.vn/studio?project=studio-demo"}
 }
 ```
@@ -151,9 +152,10 @@ Sends this project to the user's account online, with a ticket of receive_projec
 
 - `POST /studio-api/v1/projects/{project}/sending`, with the key `owner` or `read`
 - An agent: look
-- Send `{ ticket?: string, without?: id[] }`
+- Send `{ ticket?: string, without?: id[], notes?: boolean }`
   - `ticket`: From receive_project, as it is.
-  - `without`: Ids of models that stay on this computer. They stay for this delivery, also when a later call leaves this out or empty; a new one begins with everything.
+  - `without`: Ids of models and characters that stay on this computer. They stay for this delivery, also when a later call leaves this out or empty; a new one begins with everything.
+  - `notes`: Whether the notes on frames go too, with their pictures and answers. It counts for this delivery, also when a later call leaves it out; a new one begins without them.
 - Get `Sending`
 - Refused with `TICKET_REFUSED`, `ALL_PROJECTS`, `PLAN_EDITS`, `PROGRAM_LOOKS`, `DELIVERY_AGREED`, `SEND_ACCOUNT`, `SEND_BUSY`, `SEND_SHIPPED`, `SEND_UNSAVED`, `SITE_OLDER`, `TICKET_USED`, `SEND_TICKET`, `UNKNOWN_MODEL`, `SITE_SILENT`
 
@@ -174,7 +176,8 @@ Content-Type: application/json
   "saved": "2026-12-24T09:00:00.000Z",
   "bytes": 192,
   "models": [],
-  "stays": {"characters":0,"notes":0},
+  "characters": [],
+  "notes": {"count":0,"go":false},
   "online": {"project":"studio-demo","link":"https://studio3d.alandev.io.vn/studio?project=studio-demo"}
 }
 ```
@@ -287,14 +290,17 @@ X-Studio: 1
   - `status`: "available", or why the project does not open.
   - `editable`: It has a working document.
   - `code`: "OK", or the code of the refusal.
-- **Sending**: How it stands with sending a project to the user's account online. `{ project: string, state: "look" | "account" | "listed" | "sending" | "stopped" | "done" | "ended", name: string, revision: integer, saved: string, bytes: integer, models: { id: id, name: string, bytes: integer, onlyHere: boolean, cannot?: string }[], stays: { characters: integer, notes: integer }, online?: { project: string, link: string, sent?: string, changed?: boolean }, into?: string, account?: { name: string, email: string }, link?: string, until?: string, sent?: integer, of?: integer, why?: string }`
+- **Sending**: How it stands with sending a project to the user's account online. `{ project: string, state: "look" | "account" | "listed" | "sending" | "stopped" | "done" | "ended", name: string, revision: integer, saved: string, bytes: integer, models: { id: id, name: string, bytes: integer, onlyHere: boolean, cannot?: string }[], characters: { id: id, name: string, bytes: integer, finished: boolean, cannot?: string }[], notes: { count: integer, go: boolean }, online?: { project: string, link: string, sent?: string, changed?: boolean }, into?: string, account?: { name: string, email: string }, link?: string, until?: string, sent?: integer, of?: integer, why?: string }`
   - `state`: "look": nothing is on its way, this is what would go. "account": the user still has to show, through "link", whose account it goes to. "listed": the site has the list and waits for their yes. "sending": files go, or the list does. "stopped": see "why"; the next call without a ticket goes on. "done": it is there. "ended": nothing was made.
   - `revision`: The saved revision that goes. What was saved later does not.
   - `saved`: When it was saved, as text (ISO 8601); of a project that never was, when it was made.
   - `bytes`: All that goes: the document, and each file once.
   - `models[].onlyHere`: Marked "Only here": it goes to the user's own account and to nobody else.
   - `models[].cannot`: Why it cannot go, in words.
-  - `stays`: What of the project stays on this computer.
+  - `characters`: Characters of the workshop: each goes with its files, its picture and the finished version in use.
+  - `characters[].finished`: Whether it was finished in the workshop; an unfinished one goes with its step.
+  - `characters[].cannot`: Why it cannot go, in words.
+  - `notes`: How many notes the project has, and whether they go with their pictures and answers. They stay unless that is asked for.
   - `online`: In the state "look", and in "done" when something was saved since: where the project is online already. One that comes with the Studio is always there.
   - `online.project`: Its id there: what receive_project takes as "project".
   - `online.sent`: When it went there last from this computer (ISO 8601).

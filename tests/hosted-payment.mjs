@@ -8,7 +8,7 @@
 //   places      who is about to pay has one; without one the money waits for the owner
 //   codes       that lower the price, once for each account and as often as they were made for
 //   pages       in Chrome (muted): paying from the button to the thanks; three widths, two languages
-import { tempDir } from './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -42,8 +42,8 @@ const SITE = 'https://studio.test', PRICE = { 1: 99_000, 12: 990_000 }
   assert.equal(signed({ orderCode: '123' }), undefined)
 }
 
-const tmp = tempDir('aaa-hosted-payment-')
-const at = (...p) => join(tmp, ...p)
+const tmp = temporary('aaa-hosted-payment-')
+const at = (...p) => join(tmp.path, ...p)
 const PEOPLE = Object.fromEntries(Object.entries({ chu: 'Chủ nhà', an: 'An <b>', binh: 'Bình', cuc: 'Cúc', dung: 'Dung' }).map(([k, name], i) => [k, { id: 'g-' + i, email: k + '@example.com', name }]))
 const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
 const [start, db, bank] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers(), payos()])

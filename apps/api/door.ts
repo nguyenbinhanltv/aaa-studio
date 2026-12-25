@@ -58,7 +58,8 @@ interface Sent {
 }
 /** Small, so that on a slow line too something moves within the limit. */
 const SLICE = 64 * 1024
-const ANSWER = 1024 ** 2
+/** It names each file that is missing there. */
+const ANSWER = 4 * 1024 ** 2
 
 export class Door {
   #at: string

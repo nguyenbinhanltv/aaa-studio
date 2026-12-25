@@ -1,4 +1,4 @@
-import { tempDir } from '../../../tests/lib/tmp.mjs'
+import { temporary } from '../../../tests/lib/tmp.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -14,7 +14,7 @@ test(
   'loopback, concurrent claims, real worker, read-only SDK stdio and UI',
   { timeout: 90000 },
   async (t) => {
-    const root = tempDir('aaa-http-')
+    const root = temporary('aaa-http-').path
     const s = await LocalStore.open(root)
     const server = await start(s, ['alpha', 'beta'], 0)
     t.after(async () => {

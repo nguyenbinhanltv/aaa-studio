@@ -30,7 +30,7 @@
 //             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
 //   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list]   (stage: tree to removed; all without)
-import { tempDir } from './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -45,7 +45,7 @@ if (!fs.existsSync(path.join(outDir, 'index.html'))) {
   console.error('no build in ' + outDir)
   process.exit(2)
 }
-process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const home = process.env.AAA_HOME // a temporary folder, from demo-url.mjs
 const say = (...a) => console.log('[studio-project-models]', ...a)
 let checks = 0

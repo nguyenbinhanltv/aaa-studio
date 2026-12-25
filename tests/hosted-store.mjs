@@ -2,7 +2,7 @@
 // folders is filled as the page fills it, its nightly copy is moved to an account, and every address answers there as it
 // did before. Then two servers work on that one account. Needs Docker; no browser.
 //   node tests/hosted-store.mjs
-import { tempDir } from './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -13,8 +13,8 @@ import { promisify } from 'node:util'
 import { ask, clean, image, killAll, listen, own, ports, SITE, STOPPED, write } from './lib/hosted.mjs'
 import { studioServers } from './lib/servers.mjs'
 
-const tmp = tempDir('aaa-hosted-store-')
-const at = (...p) => join(tmp, ...p)
+const tmp = temporary('aaa-hosted-store-')
+const at = (...p) => join(tmp.path, ...p)
 const sha = (b) => createHash('sha256').update(b).digest('hex')
 const glb = (name, size = 0) => {
   const text = JSON.stringify({ asset: { version: '2.0', generator: name, extras: 'x'.repeat(size) }, scenes: [{ nodes: [0] }], nodes: [{}] })

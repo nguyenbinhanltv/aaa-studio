@@ -1,5 +1,5 @@
-import { tempDir } from './tmp.mjs'
-process.env.AAA_HOME = tempDir('studio-game-test-')
+import { temporary } from './tmp.mjs'
+process.env.AAA_HOME = temporary('studio-game-test-').path
 
 // Explicit project selection for game scenarios. Launcher tests exercise / without a selection.
 export function demoURL(input) {

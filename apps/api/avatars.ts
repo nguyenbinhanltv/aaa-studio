@@ -69,26 +69,26 @@ export async function indexAvatars(s: Tx, p: string, items: AvatarItem[], reques
   })
 }
 
+/** The number of a finished VRM whose file is kept already: the one it has, or the next. It becomes the one in use. */
+export async function numberAvatarVersion(t: Tx, p: string, avatar: string, { hash, bytes }: { hash: string; bytes: number }) {
+  const known = await t.get('select version,hash,bytes,created from avatar_versions where project=? and avatar=? and hash=?', p, avatar, hash)
+  if (known) {
+    await pickAvatarVersion(t, p, avatar, Number(known.version))
+    return known
+  }
+  await t.one('select 1 from avatars where project=? and avatar=?', p, avatar)
+  await t.run('insert into blobs values(?,?,?) on conflict do nothing', p, hash, bytes)
+  const version = Number((await t.one('select coalesce(max(version),0)+1 n from avatar_versions where project=? and avatar=?', p, avatar)).n), created = Date.now()
+  await t.run('insert into avatar_versions values(?,?,?,?,?,?)', p, avatar, version, hash, bytes, created)
+  await pickAvatarVersion(t, p, avatar, version)
+  return { version, hash, bytes, created }
+}
 /** Keep a finished VRM: the object first, then its number. The same bytes again return the version they already have.
  *  Either way that version becomes the one in use. */
 export async function addAvatarVersion(s: Store, p: string, avatar: string, given: Uint8Array) {
   ensure(given.length > 0, 'EMPTY_FILE')
-  const bytes = Buffer.from(given),
-    created = Date.now()
-  return keeping(s, p, async (t, keep) => {
-    const h = await keep(bytes)
-    const known = await t.get('select version,hash,bytes,created from avatar_versions where project=? and avatar=? and hash=?', p, avatar, h)
-    if (known) {
-      await pickAvatarVersion(t, p, avatar, Number(known.version))
-      return known
-    }
-    await t.one('select 1 from avatars where project=? and avatar=?', p, avatar)
-    await t.run('insert into blobs values(?,?,?) on conflict do nothing', p, h, bytes.length)
-    const version = Number((await t.one('select coalesce(max(version),0)+1 n from avatar_versions where project=? and avatar=?', p, avatar)).n)
-    await t.run('insert into avatar_versions values(?,?,?,?,?,?)', p, avatar, version, h, bytes.length, created)
-    await pickAvatarVersion(t, p, avatar, version)
-    return { version, hash: h, bytes: bytes.length, created }
-  })
+  const bytes = Buffer.from(given)
+  return keeping(s, p, async (t, keep) => numberAvatarVersion(t, p, avatar, { hash: await keep(bytes), bytes: bytes.length }))
 }
 
 /** Use this version of the character from now on (going back to an earlier one, or the one just finished). */

@@ -13,7 +13,7 @@
 // after its impact (or at 40 %), in one picture of 5 columns under 200 kB. Writes rooms.webp and rooms.json in
 // projects/<id>/studio/effects/, where the project names them (RoomInfo.picture in packages/project-api/effects.ts). A room
 // that tells more at another moment has its frame written by hand in rooms.json; the next run keeps it.
-import { tempDir } from '../../tests/lib/tmp.mjs'
+import { temporary } from '../../tests/lib/tmp.mjs'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -28,7 +28,7 @@ if (!outDir || !existsSync(join(outDir, 'index.html'))) {
   process.exit(2)
 }
 // The page's server-side store is a fresh folder, never the user's.
-process.env.AAA_HOME = tempDir('vfx-thumbs-store-')
+process.env.AAA_HOME = temporary('vfx-thumbs-store-').path
 const item = project.package.qa?.golden?.[0]
 const studioPage = 'studio?project=' + encodeURIComponent(project.id) + (item ? '&item=' + encodeURIComponent(item) : '')
 const W = 256, H = 144, LIMIT = ROOMS ? 200 * 1024 : 1.5 * 1024 * 1024

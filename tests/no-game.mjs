@@ -14,13 +14,13 @@
 // those are in the Phòng tập's browser, and only there. Studio v2 G9b: none of these pages names an item, so each loads the
 // whole set (`__studio.ready` gives { fight: false }, the only slot since Suhsin left on 2026-12-21; on ?qa the stand-in
 // fighter stands idle). Since R0 (2026-12-20) there are no cutscene items and no second hero.
-import { tempDir } from './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/no-game.mjs <buildDir>      (or DIST=<buildDir>)', true)
-process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14213 } })
 const browser = await launch()

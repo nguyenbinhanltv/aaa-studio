@@ -75,7 +75,9 @@ An agent looks from the start and changes nothing until you say so. Both switche
 
 **Sending a project online** needs none of the two. It needs both connections, Premium, and for the program "May edit" and all projects on the site's page **Programs and keys**; to send again, the one project is enough. You say yes to it on the site, where you first read what comes. The first time open the agent's link on this computer, in the browser where you use the site: so the Studio here learns which account is yours. The first sending makes a new project online; the one here stays as it is.
 
-**Sending it again** changes only what differs from the last time. The project online has to let agents edit: tick it on the page of the first sending, or switch it on there under **Assets**, **Agents**. The page lists what will change, and where you changed the same thing on both sides, you choose which one stays. One **Undo** online takes all of it back.
+**Sending it again** changes only what differs from the last time. The project online has to let agents edit: tick it on the page of the first sending, or switch it on there under **Assets**, **Agents**. The page lists what will change, and where you changed the same thing on both sides, you choose which one stays. One **Undo** online takes it back, except characters and notes.
+
+**What goes:** everything you saved in the project, its models and the characters of the workshop. Notes on frames go only when you ask for that: "send my notes too".
 
 Sharing, publishing, approving, deleting for good and paid services stay yours. An agent says what it would do, and you do it.
 

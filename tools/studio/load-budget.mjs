@@ -14,7 +14,7 @@
 // the project is --project or AAA_PROJECT (tools/project-cli.mjs; with neither, the legacy package, said on stderr).
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
-import { tempDir } from '../../tests/lib/tmp.mjs'
+import { temporary } from '../../tests/lib/tmp.mjs'
 import {selectedPackage} from './selected-package.mjs'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -39,8 +39,8 @@ const MARK = '/__load-budget-ready'
 const SPEEDS = { unthrottled: 0, '50mbps': 50 }
 
 // The notes plugin serves the user's notes on preview: an empty folder keeps the bytes the same from run to run.
-process.env.AAA_HOME = tempDir("load-budget-store-")
-process.env.STUDIO_NOTES_DIR = tempDir('load-budget-notes-')
+process.env.AAA_HOME = temporary("load-budget-store-").path
+process.env.STUDIO_NOTES_DIR = temporary('load-budget-notes-').path
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14215, strictPort: true } })
 const origin = server.resolvedUrls.local[0].replace(/\/$/, '')

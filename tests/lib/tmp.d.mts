@@ -1,1 +1,1 @@
-export function tempDir(prefix: string): string
+export function temporary(prefix: string): { path: string; remove(): void }

@@ -5,7 +5,7 @@
 //   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
-import { tempDir } from './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -21,9 +21,9 @@ const outDir = buildDir(USAGE, true)
 const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'dossier', 'jobs', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
-process.env.STUDIO_NOTES_DIR = tempDir('studio-vfx-notes-') // before Vite reads its config
+process.env.STUDIO_NOTES_DIR = temporary('studio-vfx-notes-').path // before Vite reads its config
 // V5: the dossiers' root, a temp folder with one sample dossier (spec.sample.json, a brief, a log with one approval).
-process.env.STUDIO_VFX_REF = tempDir('studio-vfx-ref-')
+process.env.STUDIO_VFX_REF = temporary('studio-vfx-ref-').path
 {
   const d = path.join(process.env.STUDIO_VFX_REF, 'sample', 'impact')
   fs.mkdirSync(d, { recursive: true })

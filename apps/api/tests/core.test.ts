@@ -1,4 +1,4 @@
-import { tempDir } from '../../../tests/lib/tmp.mjs'
+import { temporary } from '../../../tests/lib/tmp.mjs'
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
@@ -15,7 +15,7 @@ import { verifyStore, snapshot, restore } from '../backup.ts'
 
 const p = 'alpha',
   r = { asset: 'sample', rev: 1 }
-const root = () => tempDir('aaa-unit-')
+const root = () => temporary('aaa-unit-').path
 export function input(value = 1, base = 0, scope = 'local-test') {
   return {
     source: 'test',

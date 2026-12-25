@@ -48,7 +48,8 @@ export function pruneProject(p){
  if(Array.isArray(p.documents)){
   const keep=new Set(p.documents.filter(d=>named.has(d.path)||/^documents\/[^/]+$/.test(d.path)).map(d=>d.path));
   // A kept model document keeps its textures.
-  for(let grew=true;grew;){grew=false;for(const d of p.documents)if(keep.has(d.path))for(const r of d.resources||[])if(!keep.has(r.path)){keep.add(r.path);grew=true;}}
+  const at=new Map(p.documents.map(d=>[d.path,d])),todo=[...keep];
+  for(const path of todo)for(const r of at.get(path)?.resources||[])if(!keep.has(r.path)){keep.add(r.path);todo.push(r.path);}
   p.documents=p.documents.filter(d=>{if(keep.has(d.path))return true;dropped.documents.push(d.path);return false;});
  }
  return dropped;

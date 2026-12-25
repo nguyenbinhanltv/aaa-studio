@@ -27,7 +27,7 @@
 // it; the status bar offers only what works in the fight, Đặt lại trận đấu among it; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
 // its "Điều khiển trực tiếp" button do the same. With HIYUKI open the room says that she cannot fight, and a portrait of
 // her shows the stand-in whole.
-import { tempDir } from './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -35,7 +35,7 @@ import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/practice.mjs <buildDir>      (or DIST=<buildDir>)', true)
-process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const vrm = process.env.AAA_HOI_YEN_VRM
 if (vrm) {
   // demo-url.mjs supplies an isolated project store.

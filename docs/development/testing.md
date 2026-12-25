@@ -91,7 +91,7 @@ LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio-sfx.mjs work/<name>
 
 A test takes the build folder as an argument or through the `DIST` variable (default `dist`; do not use it). The Studio opens in English, but every test page starts in Vietnamese (`tests/lib/vietnamese.mjs`), so older checks keep reading Vietnamese labels; `browser.newPage({ studioLang: 'en' })` opens an English one. The same file starts a new Chrome when one opens no page: on macOS a Chrome sometimes locks itself in its first second when several start together, and used to stand there until the test's time was up. A multi-part test takes the part name after the folder, for example `node tests/studio-ui.mjs work/<name> a11y`. The browser tests see the light theme, since a headless Chrome's computer is light; `dark` after the part's name (`a11y dark`), or `--dark` for the sweep, runs in the dark one.
 
-A test makes its temporary folders with `tempDir('<name>-')` of `tests/lib/tmp.mjs`, which removes them when the test ends, also through `process.exit()` or an error. `tools/test/layout.mjs` fails for a test that would leave one behind. `AAA_KEEP_TMP=1` keeps them for a look and prints where they are.
+A test makes its temporary folders with `temporary('<name>-').path` of `tests/lib/tmp.mjs`, which removes them when the test ends, also through `process.exit()` or an error. `tools/test/layout.mjs` fails for a test that would leave one behind. `AAA_KEEP_TMP=1` keeps them for a look and prints where they are.
 
 ## Gate steps
 

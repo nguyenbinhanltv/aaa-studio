@@ -1,6 +1,6 @@
 # A project goes online, through agents
 
-**Status: approved by the user on 2026-12-24. AX13 to AX15 are built: an agent brings a project made here online, as a new one or into the one it became ([what they settled](#what-ax13-settled)). Characters, notes and single models are AX16.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17.
+**Status: approved by the user on 2026-12-24. AX13 to AX16 are built: an agent brings a project made here online with its characters and notes, as a new one or into the one it became ([what they settled](#what-ax13-settled)). Characters, notes and single models are AX16.** The user asked for a way to bring a project from this computer to the Studio on the server and decided its shape: no button in the Studio on the computer; everything between the two Studios goes through MCP. It goes on from [AX1 to AX12](agent-access.md), so the rounds are AX13 to AX17.
 
 ## What the user gets
 
@@ -50,8 +50,8 @@ For the agent that is four or five calls. A long upload does not hold a call: af
 | Name, note, names of things, removed things | Yes | In the document |
 | Sound levels, presets, placed effects, effects' settings, other tools' parts | Yes | In the document. A part this server does not know is kept as it is, as today |
 | Saved models | The version in use | As files, with maker, source, licence and what they may be used for |
-| Finished and unfinished characters of the workshop | From AX16 | File by file with their state, not as one `.charakit`: each file stays under the limit for one call, and an unchanged one is not sent again |
-| Notes with their pictures and answers | From AX16, when asked for | By their own ids, so a second time adds only what is new |
+| Finished and unfinished characters of the workshop | Yes | File by file with their state, not as one `.charakit`: each file stays under the limit for one call, and an unchanged one is not sent again |
+| Notes with their pictures and answers | When asked for | By their own ids, so a second time adds only what is new |
 | Where the camera stood | No | It belongs to the window |
 | History, deleted models, packages, jobs | No | The project begins online with one revision that says where it came from. The history stays here |
 | What came with the Studio (HIYUKI and the rest of Studio Demo) | Never | The server has its own. An account without HIYUKI's file is told that its effects do not show there |
@@ -132,7 +132,7 @@ It answers with the delivery, the ticket (once), until when, whose account it is
 | **AX13 · The question, and the place** (built) | First, half a day of proof: a small tool that asks, in Claude Code (terminal, desktop app, Remote Control) and Codex, in automatic mode too. Then the server's side: table, door, `receive_project` for a **new** project with document and models, the page with the question, limits, the night's work | A script with a ticket brings a project of 3 models; the same answers from both stores, as `move.ts` compares them. Broken off after each step, sent twice, too large, a wrong file, another account's ticket, an ended one: nothing half done and a refusal in words |
 | **AX14 · Send it** (built) | How this computer knows its user's account (rule 3), first. Then `send_project`: look, send the list, wait for the yes, send, go on after a break; the one account; `save_preset`; the skill, the agents' pages and [the page for people](../studio/ask-an-agent.md). Then a deploy, which the user decides | A project made here is online after one sentence and one yes, in both programs. A ticket planted in a note sends nothing. The lines between the two are cut in the middle of a 90 MB file, and it still arrives whole |
 | **AX15 · Send it again** (built) | The memory of the last delivery, the three-way join on the server, the questions on the page, Studio Demo into Studio Demo | Changes on both sides since the last time: none is lost, the test asks exactly about what both changed; one Undo takes the delivery back |
-| **AX16 · Characters, notes, one model** | Characters file by file, notes with pictures, `add_model` online | A finished character opens online and exports the same `.charakit`; a second time sends only what is new |
+| **AX16 · Characters, notes, one model** | Characters file by file, notes with pictures (built); `add_model` online (next) | A finished character opens online and exports the same `.charakit`; a second time sends only what is new |
 | **AX17 · Back, and the trial** | The same way from the server to this computer, also for a character that needs Blender: get it, work here, send it back. Then all sentences | The sentences below, in both programs, in two languages, on macOS and Windows |
 
 AX13 and AX14 come one after the other and give the first use. AX15 and AX16 come after that. AX17 is last. Each round has the full gate; AX13 to AX16 also run `tests/hosted-programs.mjs` with a server in Docker, as the hosted rounds did.
@@ -209,14 +209,14 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - An account that waits for this proof is kept in memory alone, and never takes the place of a sending that is under way.
 - The word is only for a browser that opens the address as a page, which it says of itself in two headers (`Sec-Fetch-Mode`, `Sec-Fetch-Dest`; Safari does since 16.4). A program gets the page for a link that no longer works: with the word, an agent could be talked into carrying it to whoever planted the ticket.
 - Once an account is known, neither a ticket nor a visit changes it.
-- From the site this computer takes facts, never sentences: a code, for which it has its own words, and names cut to one short line. What the agent reads was written here. Nor can the site keep it busy: it goes at most 250 steps without a pause, and a wait lasts a second at least.
+- From the site this computer takes facts, never sentences: a code, for which it has its own words, and names cut to one short line. What the agent reads was written here. Nor can the site keep it busy: it goes at most 150 steps, and two for each file, without a pause, and a wait lasts a second at least.
 
 **What is there.** The tool `send_project` here; in the local API `packing.ts` (what goes, checked by the rules of the other side first), `door.ts` (the line), `sending.ts` (one loop for the computer) and `online.ts`; two rows in the route table and the address `/online/<link>`.
 
 **Where it differs from what was planned:**
 
 - The ticket has the delivery's id in it, so the agent carries one thing.
-- The tool takes no `with`: there is nothing to choose before AX16.
+- The tool takes no `with`. What there is to choose since AX16 is `without` and `notes`.
 - Files go on file by file. One that was cut in the middle begins again, and is given up after ten tries.
 - The API is not left running by itself: it ends with the agent's program. What was on its way stands in `sessions/sending.json` and goes on when the Studio here is used the next time.
 - A document or a model the server can never take ends the delivery at once, so another can be opened.
@@ -238,6 +238,25 @@ A folder's settings can hold such a hook, so a question in the program cannot be
 - **Studio Demo** goes into Studio Demo and nowhere else.
 - **Nothing differs:** the delivery ends as done, makes no version, and says so.
 - **Database:** migration `012` gives `people.deliveries` whether it goes into a project that is there, the document's fingerprint, the models' and the answers. A project can have several deliveries, one after the other.
+
+## What AX16 settled
+
+**A character goes as a whole.** Nobody can join two shapes of a face, so a character is one thing in the comparison: its `project.json`, every file that names, its picture and the finished version in use. What scripts made beside them (`work/`), requests, the state before and older finished versions stay here. It keeps its id, because the project's effects and notes call it by that.
+
+- **Characters go unless they are kept back** (`without`), notes only when the user asks for them (`"notes": true`). The list has a second form for these; without them it stays the first, which an older server reads.
+- **Each file goes once and by itself,** so a change of a name sends one small file. Until it is over, this computer holds what is on the list under `sessions/sending/`: a character can be changed or deleted meanwhile, and what the user said yes to still arrives. The content of each is read before the user is asked, so a damaged file is said then, with the name of the character.
+- **Where both sides changed a character,** the page asks. If the one from the computer is taken, the one online stays beside it as a copy with the day after its name, and its finished version goes on with the copy. One deleted here goes into the bin there, unless it was changed there.
+- **What was said to stay holds for later calls** with the same ticket, also after the program that sends has started again. An agent that repeats its words in each call changes nothing on the page that the user reads.
+- **Notes are joined without a question:** a note has an id and a history, so each entry of both sides stays, in order of time, with the words that were changed last. The picture of a note that is there stays, and is not asked for again. No note is deleted by a delivery.
+- **Undo takes back neither,** since both live outside the project's document. The page says so beside each character that is taken out, and in the sentence about Undo.
+- **The yes counts for the characters as they stood on the page.** When one that would be written over was changed online since, the page asks again.
+- **A character an agent works on cannot go,** nor one with a file missing or damaged. The tool names it and why; the rest goes without it when the user wants that.
+- The same finished character exports the same `.charakit` on both sides, byte for byte (`tests/hosted-sending.mjs`).
+- **Not measured:** this Mac's store has no characters of its own, so no real one's size is known. A file may have 90 MB, and one character as many files as a `.charakit`.
+- **How many characters the plan allows** is asked with the yes, because a choice can leave a copy and a deletion makes room. The page says it before anything is sent.
+- **Limits of one delivery:** 100 characters, together 32 MB of `project.json`; 511 names of files in a character, as in a `.charakit`; 5,000 notes with 200 MB of pictures. A small `project.json` can be large in memory, so the server opens one at a time, and an account whose files take long to open waits before the next. Measured on a test server with the memory of the real one: four of 7 MB in 10 s, and two characters with 1,000 files and 500 pictures in 2.4 s.
+- **Pictures of notes do not count as storage** of the account, here as in the Studio online before. The daily limit counts them.
+- **Single models** (`add_model` online) come in a pull request of their own.
 
 ## Left out
 

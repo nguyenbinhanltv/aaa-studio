@@ -70,7 +70,7 @@ for (const f of all) {
   // 340 MB a run that way until 2026-12-25. A folder made inside another temporary one goes with it.
   if (/^(tests|apps\/api\/tests)\//.test(f) && f !== 'tests/lib/tmp.mjs') {
     const kept = /\bmkdtempSync\([^\n]*tmpdir\(\)/.test(text) && !/\brmSync\(/.test(text), skipped = /\bmkdtempDisposableSync\(/.test(text) && /^process\.exit\(/m.test(text)
-    check(!kept && !skipped, f + ' leaves its temporary folder behind: make it with tempDir() of tests/lib/tmp.mjs')
+    check(!kept && !skipped, f + ' leaves its temporary folder behind: make it with temporary() of tests/lib/tmp.mjs')
   }
   // Seeded trees for tools/test/project-boundary.mjs --self-test hold wrong imports on purpose.
   if (f.startsWith('tests/fixtures/boundary/')) continue

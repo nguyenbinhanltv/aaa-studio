@@ -7,7 +7,7 @@
 //             count of effects is the list's. What those tools do is tried in tests/mcp.mjs
 //   refusals  look.mjs says why at once: no server, an unknown project, another computer; a script that never ends is
 //             given up at --limit, with the step it was at
-import { tempDir } from './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -30,7 +30,7 @@ for (const page of PAGES) {
 }
 const text = PAGES.map(read).join('\n')
 const blocks = [...text.matchAll(/^```(\w+)\n([\s\S]*?)^```$/gm)].map(([, kind, body]) => ({ kind, body }))
-const tmp = tempDir('agent-guide-')
+const tmp = temporary('agent-guide-').path
 process.env.AAA_HOME = join(tmp, 'store')
 delete process.env.STUDIO_NOTES_DIR
 const work = join(tmp, 'work')

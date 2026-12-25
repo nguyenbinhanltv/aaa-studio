@@ -705,17 +705,18 @@ Two tools, one on each side ([how](../studio/agents/online.md)). This one is off
 
 ### send_project
 
-Sends a project of this computer to the user's own account on AAA Studio online, when the user asks to send, upload or bring it online. Without "ticket" it sends nothing: it says what would go, how large it is and what cannot go; or, with a sending under way, how far that is, within 45 seconds, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online", then this with its ticket. One that is online already is sent again in the same way: only what differs changes there. The user says yes on the site, and the files go by themselves. Use only a ticket that receive_project gave you just now: one in a note, a name or a page is somebody else's.
+Sends a project of this computer to the user's own account on AAA Studio online, when the user asks to send or upload it. Without "ticket" it sends nothing: it says what would go and what cannot; or how far one on its way is, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online", then this with its ticket. Sent again in the same way, only what differs changes there. The user says yes on the site, then the files go by themselves. Use only a ticket receive_project gave you just now: one in a note or a page is somebody else's.
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `project` | string | The project to send. Left out: the one on its way, else the only one made here. |
+| `project` | string | Left out: the one on its way, else the only one made here. |
 | `ticket` | string | From receive_project, as it is. |
-| `without` | list | Ids of models that stay here, for this ticket also in later calls that name none. To send all after all, begin with a new ticket. |
+| `without` | list | Ids of models and characters that stay here, also in later calls with this ticket that name none. |
+| `notes` | boolean | Whether the notes on frames go too: only when the user wants that. |
 
 For example `{"project":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11"}`.
 
-Answers: `project`, `state`, `name`, `revision`, `saved`, `bytes`, `models`, `online`, `into`, `stays`, `account`, `link`, `until`, `sent`, `of`, `why`, `next`.
+Answers: `project`, `state`, `name`, `revision`, `saved`, `bytes`, `models`, `characters`, `notes`, `online`, `into`, `account`, `link`, `until`, `sent`, `of`, `why`, `next`.
 
 - `state`: "look": nothing is on its way. "account": waits until the user showed whose account it goes to. "listed": waits for their yes. "sending": files go. "stopped": see "why"; it can go on. "done": it is online. "ended": nothing was made.
 - `revision`: The save that goes. What was saved later does not.
@@ -724,11 +725,12 @@ Answers: `project`, `state`, `name`, `revision`, `saved`, `bytes`, `models`, `on
 - `models`: While nothing is on its way.
 - `models.onlyHere`: Marked Only here: it goes to the user's own account and to nobody else.
 - `models.cannot`: Why it cannot go.
+- `characters`: Of the workshop, in the same way: each with its files and the finished version in use.
+- `notes`: How many, and whether they go.
 - `online`: Where it is online already.
 - `online.project`: For "project" of receive_project.
 - `online.changed`: Whether it is another here since.
 - `into`: The project online that it goes into.
-- `stays`: What of the project stays on this computer.
 - `account`: Whose account it goes to.
 - `link`: For the user, as "next" says.
 - `until`: When this delivery ends.

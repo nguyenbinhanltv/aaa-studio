@@ -9,12 +9,12 @@
 //
 // One loop (#run) does the steps, one function writes the file (#write), and one table says what a refusal means (MEANS).
 import { randomBytes } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import type { IncomingHttpHeaders } from 'node:http'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { port } from './client.ts'
-import { bytesOf, filesOf, type Contents } from './delivery.ts'
+import { bytesOf, filesOf, type Contents, type Kind } from './delivery.ts'
 import { ensure, Fault, fingerprint, hash, objectOf, Turns } from './db.ts'
 import { Door, DoorSays, LineBroke, type Told } from './door.ts'
 import { headOf } from './editor.ts'
@@ -22,8 +22,11 @@ import { failureOf, refusalOf, type Code } from './faults.ts'
 import { atomic, type LocalStore } from './local.ts'
 import { accountOf, remember, siteOf, type Account } from './online.ts'
 import { projectInfo } from './packages.ts'
-import { documentOf, kept, pack, type Pack } from './packing.ts'
+import { besideIn, besideOf, documentOf, pack, stillHere, type Pack } from './packing.ts'
+import { kept } from './uploads.ts'
 import type { Stands } from './routes/store.ts'
+
+const { hashFile } = (await import(new URL('./avatar/store/atomic.mjs', import.meta.url).href)) as { hashFile(file: string): Promise<string> }
 
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 /** In milliseconds. A test makes them short. */
@@ -46,12 +49,14 @@ const CLOCK = {
 }
 const TRIES = 10
 
-/** What one save has to send. The document is made again from the revision; its hash is in the list. */
-interface Goes {
-  revision: number
-  saved: number
+/** What stays on this computer, and whether the notes go. */
+interface Picks {
   without: string[]
-  stays: Pack['stays']
+  notes: boolean
+}
+/** What one save has to send. The document is made again from the revision; its hash is in the list. */
+interface Goes extends Pick<Pack, 'revision' | 'saved' | 'characters' | 'notes'> {
+  without: string[]
   list: Contents
 }
 interface Live {
@@ -73,10 +78,11 @@ interface Over {
   delivery: string
   at: number
   told: Stands
+  picks?: Picks
 }
 interface Beside extends Pick<Live, 'site' | 'delivery' | 'ticket' | 'project' | 'into' | 'account' | 'until'> {
   pack: Pack
-  without: string[]
+  picks: Picks
   link: string
   /** The SHA-256 of the words that visits took along. */
   words: { sha: string; until: number }[]
@@ -100,8 +106,8 @@ const MEANS: Partial<Record<string, 'pause' | 'wait' | 'again' | 'ended'>> = {
 class Stop extends Error {}
 /** The door takes what comes, and says the same as before, or wants more than there is. */
 class Circle extends Stop {}
-/** The most steps without a pause: the list, a hundred models, the document, the end, and as many again for what is asked anew. */
-const STEPS = 250
+/** The most steps without a pause, beside one for each file: the list, the end, and what is asked anew. */
+const STEPS = 150
 const meaning = (e: unknown) => (e instanceof LineBroke ? 'pause' : e instanceof Circle ? 'again' : e instanceof DoorSays ? (MEANS[e.message] ?? (e.status >= 500 ? 'pause' : 'stopped')) : 'stopped')
 const wordsOf = (e: unknown) => {
   if (e instanceof Stop) return e.message
@@ -122,24 +128,35 @@ const USED = `${refusalOf('TICKET_USED').message} ${refusalOf('TICKET_USED').hin
 const OTHER_YES = 'The yes was to another list. No file was sent.'
 /** Why a model cannot go, or the whole project. */
 const CANNOT: Partial<Record<Code, string>> = {
-  BODY_LIMIT: 'It is larger than the Studio online takes: 90 MB for a model, 32 MB for the rest of a project.',
+  BODY_LIMIT: 'It is larger than the Studio online takes: 90 MB for a model or a file of a character, 500 files for a character, 32 MB for the rest of a project.',
   BAD_INPUT: 'Its name or its rights hold something that cannot be sent.',
 }
-const cannotWords = (code: Code) => CANNOT[code] ?? refusalOf(code).message
+const cannotWords = (code: Code) => CANNOT[code] ?? `${refusalOf(code).message}${code === 'SEND_MANY' ? ' ' + refusalOf(code).hint : ''}`
+const notesWords = (code: Code) => (code === 'BODY_LIMIT' ? 'all of them are more than 8 MB, or a picture is more than 12 MB' : code === 'BAD_INPUT' ? 'one is longer than 100,000 characters, or is damaged' : refusalOf(code).message)
+const worded = <T extends { cannot?: Code }>({ cannot, ...m }: T) => ({ ...m, ...(cannot && { cannot: cannotWords(cannot) }) })
 
 const pause = (ms: number, signal?: AbortSignal) => sleep(ms, true, { signal, ref: false }).catch(() => false)
 const size = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`
 const pageOf = (at: Pick<Live, 'site' | 'delivery'>) => `${at.site}/arriving/${at.delivery}`
-const goesOf = ({ revision, saved, stays, list }: Pack, without: string[]): Goes => ({ revision, saved, stays, list, without })
+const goesOf = ({ revision, saved, characters, notes, list }: Pack, { without }: Picks): Goes => ({ revision, saved, characters, notes, list, without })
+const picksOf = ({ without, notes }: Goes): Picks => ({ without, notes: notes.go })
+const alike = (a: Partial<Picks>, b: Picks) => (a.notes ?? b.notes) === b.notes && (!a.without || (a.without.length === b.without.length && a.without.every((id) => b.without.includes(id))))
 const listedAs = (r: Live, told: Told) => r.lists.find((l) => fingerprint(l.list) === told.listed)
-const stopsIt = (p: Pack) =>
-  p.cannot ? cannotWords(p.cannot) : p.models.some((m) => m.cannot) ? `${p.models.filter((m) => m.cannot).map((m) => m.name).join(', ')} cannot go: see "cannot". Nothing was asked and nothing was sent. The user decides whether the rest goes without it.` : undefined
+const stopsIt = (p: Pack) => {
+  const cannot = [...p.models, ...p.characters].filter((m) => m.cannot)
+  if (p.notes.cannot) return `The notes cannot go: ${notesWords(p.notes.cannot)}. Nothing was asked and nothing was sent. The rest goes without them: leave "notes" out, or give false.`
+  return p.cannot ? cannotWords(p.cannot) : cannot.length ? `${cannot.map((m) => m.name).join(', ')} cannot go: see "cannot". Nothing was asked and nothing was sent. The user decides whether the rest goes without them.` : undefined
+}
+/** Files of characters and notes that are on their way, by their SHA-256: a character is another one after its next save. */
+const HELD = 'sessions/sending'
 
 export class Sending {
   #s: LocalStore
   #port: () => number
   #clock: typeof CLOCK
   #file: string
+  /** What was to stay with the last ticket whose account is not proven yet. The ticket itself is on no disk until then. */
+  #picks: string
   #now: Live | Over | undefined
   #beside: Beside | undefined
   /** The link of the ticket whose account was proven last: pressed again, it leads to the same page. */
@@ -150,6 +167,11 @@ export class Sending {
   #sent: number | undefined
   #since = 0
   #tried = { pause: 0, again: 0, hash: '', cut: 0, slow: 0, checked: false }
+
+  /** Files that are held for a list that is not written down yet. */
+  #coming: string[] = []
+  /** Of each file that is held, which one it was here when its content was read and found right. */
+  #good = new Map<string, string>()
 
   /** One ticket at a time: what two calls find, and which of them takes the place. */
   #turns = new Turns()
@@ -165,8 +187,11 @@ export class Sending {
     this.#port = at
     this.#clock = { ...CLOCK, ...clock }
     this.#file = join(s.root, 'sessions', 'sending.json')
+    this.#picks = join(s.root, 'sessions', 'sending-picks.json')
     try {
-      this.#now = JSON.parse(readFileSync(this.#file, 'utf8'))
+      const now = JSON.parse(readFileSync(this.#file, 'utf8')), none = { characters: [], notes: { count: 0, go: false } }
+      // One of the Studio before this one says nothing of characters and notes: they did not go.
+      this.#now = 'told' in now ? { ...now, told: { ...none, ...now.told } } : { ...now, lists: now.lists.map((l: Goes) => ({ ...none, ...l })) }
     } catch {} // none, or one that says nothing: the site ends its delivery by itself
   }
 
@@ -175,21 +200,30 @@ export class Sending {
   /** How it stands with a project. Nobody is asked. */
   async read(project: string): Promise<Stands> {
     const now = this.#standing(project)
-    return now ? this.#newer(now) : this.#look(project, [])
+    return now ? this.#newer(now) : this.#look(project, { without: [], notes: false })
   }
   /** It is online; and what was saved since is not. */
   async #newer(now: Stands): Promise<Stands> {
-    const online = now.state === 'done' && now.revision < (await headOf(this.#s, now.project)) ? await this.#online(now.project, false) : undefined
-    return online ? { ...now, online } : now
+    const online = now.state === 'done' ? await this.#online(now.project, false) : undefined
+    // A character or a note changes without a save of the project.
+    return online && (online.changed || now.revision < (await headOf(this.#s, now.project))) ? { ...now, online } : now
   }
   /** Goes on until the user is needed. */
-  async begin(project: string, { ticket, without: named }: { ticket?: string; without?: string[] }): Promise<Stands> {
+  async begin(project: string, { ticket, without: named, notes }: { ticket?: string; without?: string[]; notes?: boolean }): Promise<Stands> {
     // Some programs fill in every field: an empty list says nothing, and what was kept back before stays here.
     const without = named?.length ? named : undefined
     const end = AbortSignal.timeout(this.#clock.begin)
-    const told = await this.#turns.take('', () => (ticket === undefined ? this.#again(project, without) : this.#offer(project, ticket, without, end)))
+    const told = await this.#turns.take('', async () => {
+      try {
+        return await (ticket === undefined ? this.#again(project, { without, notes }) : this.#offer(project, ticket, { without, notes }, end))
+      } finally {
+        this.#coming = []
+      }
+    })
     if (!told) while (this.#live?.project === project && this.#live.state === 'open' && !end.aborted && !this.#closed) await pause(50)
-    const now = told ? await this.#newer(told) : await this.read(project), went = now.models.filter((m) => without?.includes(m.id)).map((m) => m.name)
+    const now = told ? await this.#newer(told) : await this.read(project), went = [...now.models, ...now.characters].filter((m) => without?.includes(m.id)).map((m) => m.name)
+    // The same of the notes: a yes is to one list.
+    if (notes !== undefined && now.notes.count && now.notes.go !== notes && this.#live?.project === project && this.#live.state === 'agreed') throw new Fault('DELIVERY_AGREED')
     if (!went.length) return now
     // They had said yes already, to a list with a model that shall stay here now.
     ensure(this.#live?.project !== project || this.#live.state !== 'agreed', 'DELIVERY_AGREED')
@@ -218,6 +252,7 @@ export class Sending {
     const dir = join(this.#s.root, 'sessions')
     // A write that was cut off left the ticket in a file of its own.
     if (existsSync(dir)) for (const name of readdirSync(dir)) if (/^sending\.json\..*\.tmp$/.test(name)) rmSync(join(dir, name), { force: true })
+    this.#letGo()
     if (this.#now) this.#fresh()
   }
   /** Cuts what is under way. The record stays for the next start. */
@@ -241,18 +276,19 @@ export class Sending {
     return this.#beside
   }
   /** What went to a project there the last time from here, or, with none named, to any: as #done wrote it down. */
-  async #last(project: string, site: string, account: string | undefined, into?: string): Promise<{ at: number; there: string; document: string; without: string[] } | undefined> {
+  async #last(project: string, site: string, account: string | undefined, into?: string): Promise<{ at: number; there: string; document: string; without: string[]; characters?: boolean; notes?: boolean; beside?: string } | undefined> {
     const rows = await this.#s.all("select created,detail from audit_events where project=? and event='sent' order by seq desc limit 200", project)
     for (const { created, detail } of rows) {
-      const { site: to, account: whose, there, document, without = [] } = JSON.parse(detail as string)
-      if (to === site && whose === account && (!into || there.project === into)) return { at: Number(created), there: there.project, document, without }
+      const { site: to, account: whose, there, document, without = [], characters, notes, beside } = JSON.parse(detail as string)
+      if (to === site && whose === account && (!into || there.project === into)) return { at: Number(created), there: there.project, document, without, characters, notes, beside }
     }
   }
   /** Where the project is online already, and whether it is another here since. */
   async #online(project: string, shipped: boolean): Promise<Stands['online']> {
     const site = siteOf(this.#s.root), last = await this.#last(project, site, accountOf(this.#s.root)?.id)
     if (!last) return shipped ? { project, link: `${site}/studio?project=${project}` } : undefined
-    const now = await this.#s.look(async (t) => documentOf(t, project, await headOf(t, project), last.without)), changed = hash(now) !== last.document
+    const now = await this.#s.look(async (t) => documentOf(t, project, await headOf(t, project), last.without))
+    const changed = hash(now) !== last.document || (await besideOf(this.#s, project, last.without, !!last.notes)) !== (last.beside ?? besideIn({}))
     // Of a model that was kept back nobody knows here how it stands there.
     return { project: last.there, link: `${site}/studio?project=${last.there}`, sent: new Date(last.at).toISOString(), ...((changed || !last.without.length) && { changed }) }
   }
@@ -265,10 +301,10 @@ export class Sending {
     return live ? this.#tell(live) : over?.told
   }
   #tell(r: Live): Stands {
-    const [{ list, revision, saved, stays }] = r.lists, { state } = r, why = r.why ?? this.#why
+    const [{ list, revision, saved, characters, notes }] = r.lists, { state } = r, why = r.why ?? this.#why
     return {
       project: r.project, state: state === 'open' || state === 'agreed' ? 'sending' : state, name: list.name, revision, saved: new Date(saved).toISOString(), bytes: bytesOf(list),
-      models: list.models.map((m) => ({ id: m.id, name: m.label, bytes: m.bytes, onlyHere: m.rights.scope === 'private' })), stays, ...(r.into && { into: r.into }),
+      models: list.models.map((m) => ({ id: m.id, name: m.label, bytes: m.bytes, onlyHere: m.rights.scope === 'private' })), characters, notes, ...(r.into && { into: r.into }),
       account: { name: r.account.name, email: r.account.email }, link: pageOf(r), until: r.until,
       ...(state === 'agreed' && this.#sent !== undefined && { sent: this.#sent, of: bytesOf(list) }), ...(why && { why }),
     }
@@ -282,36 +318,103 @@ export class Sending {
   #tellPack(project: string, p: Pack, why = stopsIt(p)): Stands {
     return {
       project, state: 'look', name: p.name, revision: p.revision, saved: new Date(p.saved).toISOString(), bytes: p.bytes,
-      models: p.models.map(({ cannot, ...m }) => ({ ...m, ...(cannot && { cannot: cannotWords(cannot) }) })), stays: p.stays, ...(why && { why }),
+      models: p.models.map(worded), characters: p.characters.map(worded), notes: { count: p.notes.count, go: p.notes.go }, ...(why && { why }),
     }
   }
 
   // ---- What a call begins ----
 
-  async #look(project: string, without: string[]): Promise<Stands> {
+  async #look(project: string, picks: Picks): Promise<Stands> {
     const { kind } = await projectInfo(project, this.#s)
     ensure(kind === 'package' || kind === 'local', 'NOT_EDITABLE')
     ensure(await headOf(this.#s, project), 'SEND_UNSAVED')
     const online = await this.#online(project, kind === 'package')
-    return { ...this.#tellPack(project, await pack(this.#s, project, { without })), ...(online && { online }) }
+    return { ...this.#tellPack(project, await pack(this.#s, project, picks)), ...(online && { online }) }
   }
-  /** Without a ticket: on with what had stopped. With other models left out, the user gets a new list. */
-  async #again(project: string, without?: string[]): Promise<Stands | undefined> {
-    const live = this.#live?.project === project ? this.#live : undefined, c = this.#candidate?.project === project && !this.#candidate.ended ? this.#candidate : undefined
-    if (without && live?.state !== 'agreed') {
-      if (!live && !c) return this.#look(project, without)
-      const p = await this.#pack((c ?? live)!, without)
-      if (stopsIt(p)) return this.#tellPack(project, p)
-      if (c) Object.assign(c, { pack: p, without })
-      else if (live) this.#list(live, goesOf(p, without))
+  /** Without a ticket: on with what had stopped. With something else left out, the user gets a new list. Some programs say in
+   *  each call what they said in the first: that changes nothing. */
+  async #again(project: string, named: Partial<Picks>): Promise<Stands | undefined> {
+    const live = this.#live?.project === project ? this.#live : undefined, last = this.#candidate?.project === project ? this.#candidate : undefined
+    const c = last?.ended ? undefined : last, over = this.#result?.told.project === project ? this.#result : undefined
+    const was = (last?.ended && live ? undefined : last?.picks) ?? (live ? picksOf(live.lists[0]) : over && (over.picks ?? { without: [], notes: over.told.notes.go }))
+    if (live?.state !== 'agreed' && !alike(named, was ?? { without: [], notes: false })) {
+      const picks = await this.#picked(project, named, was)
+      if (!live && !c) return this.#look(project, picks)
+      const p = await this.#pack((c ?? live)!, picks)
+      if (!(await this.#hold(p))) return this.#tellPack(project, p)
+      if (c) this.#remember(Object.assign(c, { pack: p, picks }))
+      else if (live) this.#list(live, goesOf(p, picks))
     }
-    if (live?.state === 'stopped') this.#keep(live, { state: 'open', why: undefined })
+    if (live?.state === 'stopped') {
+      // A file that was missing or damaged may be good again. If not, it stops with the same words.
+      await this.#picked(project, {}, picksOf(live.lists[0])).then((picks) => this.#pack(live, picks)).then((p) => this.#hold(p)).catch(() => {})
+      this.#keep(live, { state: 'open', why: undefined })
+    }
     if (live?.state === 'open') this.#fresh()
   }
-  async #pack({ project, into, site, account }: Pick<Live, 'project' | 'into' | 'site' | 'account'>, without: string[]) {
-    return pack(this.#s, project, { without, ...(into && { into: { project: into, since: (await this.#last(project, site, account.id, into))?.document } }) })
+  /** What was said before still counts, for what is still there. */
+  async #picked(project: string, { without, notes }: Partial<Picks>, was: Picks = { without: [], notes: false }): Promise<Picks> {
+    return { without: without ?? (await stillHere(this.#s, project, was.without)), notes: notes ?? was.notes }
   }
-  async #offer(project: string, given: string, named: string[] | undefined, end: AbortSignal): Promise<Stands | undefined> {
+  /** This program may end before the browser has come: the ticket is asked for again then, and not what stays. */
+  #remember({ delivery, picks }: Pick<Beside, 'delivery' | 'picks'>) {
+    atomic(this.#picks, JSON.stringify({ delivery, picks }))
+  }
+  #remembered(delivery: string): Picks | undefined {
+    try {
+      const was = JSON.parse(readFileSync(this.#picks, 'utf8'))
+      return was.delivery === delivery ? was.picks : undefined
+    } catch {} // none
+  }
+  async #pack({ project, into, site, account }: Pick<Live, 'project' | 'into' | 'site' | 'account'>, picks: Picks) {
+    const last = into ? await this.#last(project, site, account.id, into) : undefined
+    return pack(this.#s, project, { ...picks, ...(into && { into: { project: into, since: last?.document, characters: last?.characters } }) })
+  }
+  /** What goes of characters and notes stays here as it is until it is over: a second name for each file, or a copy where the
+   *  disk knows no second names. False when something of the project cannot go: a character with a damaged file is said to be
+   *  broken before the user is asked, as its list would name a size that never comes. */
+  async #hold(p: Pack): Promise<boolean> {
+    if (stopsIt(p)) return false
+    const at = (name: string) => join(this.#s.root, name)
+    this.#coming = [...p.from.keys()]
+    if (p.from.size) mkdirSync(at(HELD), { recursive: true })
+    for (const [h, from] of p.from) {
+      const to = at(`${HELD}/${h}`), next = `${to}.${randomBytes(6).toString('hex')}.tmp`
+      if (Buffer.isBuffer(from)) {
+        atomic(to, from)
+        continue
+      }
+      try {
+        const { ino, size, mtimeMs } = statSync(at(from)), stamp = `${ino} ${size} ${mtimeMs}`
+        if (this.#good.get(h) === stamp && existsSync(to)) continue
+        try {
+          linkSync(at(from), next)
+        } catch {
+          copyFileSync(at(from), next)
+        }
+        if ((await hashFile(next)) === h) {
+          renameSync(next, to)
+          this.#good.set(h, stamp)
+          continue
+        }
+        const broken = p.list.characters?.find((c) => [...c.files, c.vrm].some((f) => f?.hash === h))
+        if (!broken) throw new Fault('SEND_CHANGED') // a picture was replaced just now
+        Object.assign(p.characters.find((c) => c.id === broken.id)!, { cannot: 'CHARACTER_BROKEN' })
+      } catch (e) {
+        throw (e as { code?: string }).code === 'ENOENT' ? new Fault('SEND_CHANGED') : e // it went into the bin just now
+      } finally {
+        rmSync(next, { force: true }) // a rename onto another name of the same file does nothing
+      }
+    }
+    return !stopsIt(p)
+  }
+  /** Those that nothing on its way needs any more. */
+  #letGo() {
+    const lists = [...(this.#live?.lists.map((l) => l.list) ?? []), ...(this.#beside ? [this.#beside.pack.list] : [])], needed = new Set([...lists.flatMap((l) => [...filesOf(l).keys()]), ...this.#coming]), dir = join(this.#s.root, HELD)
+    if (existsSync(dir)) for (const name of readdirSync(dir)) if (!needed.has(name.slice(0, 64))) rmSync(join(dir, name), { force: true })
+    for (const h of this.#good.keys()) if (!needed.has(h)) this.#good.delete(h)
+  }
+  async #offer(project: string, given: string, named: Partial<Picks>, end: AbortSignal): Promise<Stands | undefined> {
     const [, delivery, ticket] = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.(aaat_[\w-]{43})$/.exec(given.trim()) ?? []
     ensure(!/^aaat_[\w-]{43}$/.test(given.trim()), 'SITE_OLDER') // the first tickets did not say of which delivery they are
     ensure(delivery, 'SEND_TICKET')
@@ -319,12 +422,12 @@ export class Sending {
     ensure(kind === 'package' || kind === 'local', 'NOT_EDITABLE')
     ensure(await headOf(this.#s, project), 'SEND_UNSAVED')
     const site = siteOf(this.#s.root), same = this.#live, over = this.#result, before = this.#candidate
-    const without = named ?? (same?.delivery === delivery ? same.lists[0].without : before?.delivery === delivery ? before.without : [])
+    const picks = await this.#picked(project, named, same?.delivery === delivery ? picksOf(same.lists[0]) : before?.delivery === delivery ? before.picks : this.#remembered(delivery))
     if (same && same.delivery === delivery && same.ticket === ticket) {
       ensure(same.project === project, 'TICKET_USED')
-      const p = await this.#pack(same, without)
-      if (stopsIt(p)) return this.#tellPack(project, p)
-      this.#list(same, goesOf(p, without))
+      const p = await this.#pack(same, picks)
+      if (!(await this.#hold(p))) return this.#tellPack(project, p)
+      this.#list(same, goesOf(p, picks))
       if (same.state === 'stopped') this.#keep(same, { state: 'open', why: undefined })
       this.#fresh()
       return
@@ -343,17 +446,18 @@ export class Sending {
     ensure(!mine || mine.id === account.id, 'SEND_ACCOUNT') // a ticket and a visit do not change who is known: the ticket may be planted
     ensure(kind !== 'package' || into, 'SEND_SHIPPED')
     ensure(!into || into === project || (kind !== 'package' && (await projectInfo(into, this.#s)).kind !== 'package'), 'DELIVERY_ELSEWHERE')
-    const p = await this.#pack({ project, into, site, account }, without), goes = goesOf(p, without)
-    if (stopsIt(p)) return this.#tellPack(project, p)
+    const p = await this.#pack({ project, into, site, account }, picks), goes = goesOf(p, picks)
+    if (!(await this.#hold(p))) return this.#tellPack(project, p)
     await this.#free(signal)
-    const was = this.#candidate
+    const asker = this.#candidate
     if (mine) {
       this.#take({ ...at, project, into, account, until, lists: [goes], state: 'open' })
       return
     }
     // The same ticket again: the link that the user has stays good, and a visit counts.
-    const asked = was && was.delivery === delivery && was.ticket === ticket && !was.ended ? { link: was.link, words: was.words } : { link: randomBytes(16).toString('base64url'), words: [] }
-    this.#beside = { ...at, ...asked, project, into, account, until, pack: p, without, tries: 0, at: Date.now() }
+    const asked = asker && asker.delivery === delivery && asker.ticket === ticket && !asker.ended ? { link: asker.link, words: asker.words } : { link: randomBytes(16).toString('base64url'), words: [] }
+    this.#beside = { ...at, ...asked, project, into, account, until, pack: p, picks, tries: 0, at: Date.now() }
+    this.#remember(this.#beside)
     this.#wake()
   }
   /** Another one may take the place of the one that is live, unless the user has said yes to that. */
@@ -371,6 +475,8 @@ export class Sending {
   /** The one place where a sending begins: its account is proven. */
   #take(r: Live) {
     this.#write(r, true)
+    rmSync(this.#picks, { force: true })
+    this.#letGo()
     this.#cut.abort()
     if (!this.#closed) this.#cut = new AbortController()
     this.#beside = undefined
@@ -405,7 +511,8 @@ export class Sending {
   }
   #end(r: Live, { state, ...more }: Pick<Stands, 'state' | 'link' | 'why'>) {
     const { link, until, sent, of, why, ...told } = this.#tell(r)
-    if (this.#now === r) this.#write({ delivery: r.delivery, at: Date.now(), told: { ...told, state, ...more } })
+    if (this.#now === r) this.#write({ delivery: r.delivery, at: Date.now(), told: { ...told, state, ...more }, picks: picksOf(r.lists[0]) })
+    this.#letGo()
     return HOUR
   }
 
@@ -473,7 +580,7 @@ export class Sending {
       }
       if (this.#beside === c && !c.ended) {
         const { site, delivery, ticket, project, into, account } = c
-        this.#take({ site, delivery, ticket, project, into, account, until: told.until, lists: [goesOf(c.pack, c.without)], state: 'open' })
+        this.#take({ site, delivery, ticket, project, into, account, until: told.until, lists: [goesOf(c.pack, c.picks)], state: 'open' })
         this.#led = { link: c.link, to: pageOf(c) }
       }
       return 0
@@ -492,7 +599,7 @@ export class Sending {
     try {
       let told = await door.how(this.#cut.signal)
       this.#why = undefined
-      for (let steps = STEPS; ; steps--) {
+      for (let steps = STEPS + 2 * filesOf(r.lists[0].list).size; ; steps--) {
         const next = await this.#step(r, told, door)
         if (this.#now !== r) return 0
         if (typeof next !== 'number') {
@@ -550,10 +657,10 @@ export class Sending {
   }
   async #done(r: Live, ours: Goes, told: Told) {
     this.#agreed(r, ours, told.until)
-    const { site, account, delivery, project } = r, { list, revision, without } = ours
+    const { site, account, delivery, project } = r, { list, revision, without, notes } = ours
     await this.#s.tx(async (t) => {
       if (await t.get("select 1 from audit_events where project=? and event='sent' and subject=?", project, delivery)) return
-      await t.audit(project, 'sent', delivery, { site, account: account.id, revision, there: { project: told.project, revision: told.revision }, document: list.document.hash, without, listed: told.listed })
+      await t.audit(project, 'sent', delivery, { site, account: account.id, revision, there: { project: told.project, revision: told.revision }, document: list.document.hash, without, listed: told.listed, characters: !!list.characters, notes: notes.go, beside: besideIn(list) })
     })
     return this.#end(r, { state: 'done', link: `${site}/studio?project=${told.project}` })
   }
@@ -566,12 +673,12 @@ export class Sending {
 
   /** The next file that is missing there, the document first, then the smallest; with none, the end. */
   async #send(r: Live, told: Told, door: Door): Promise<Told> {
-    const [{ list }] = r.lists, missing = new Set(told.missing), all = [...filesOf(list)].map(([hash, { bytes, model }]) => ({ hash, bytes, model }))
-    const left = all.filter((f) => missing.has(f.hash)).sort((a, b) => Number(a.model) - Number(b.model) || a.bytes - b.bytes)
+    const [{ list }] = r.lists, missing = new Set(told.missing), all = [...filesOf(list)].map(([hash, { bytes, as }]) => ({ hash, bytes, as }))
+    const left = all.filter((f) => missing.has(f.hash)).sort((a, b) => Number(b.as.has('document')) - Number(a.as.has('document')) || a.bytes - b.bytes)
     const here = (this.#sent = bytesOf(list) - left.reduce((sum, f) => sum + f.bytes, 0)), [f] = left
     if (!f) return door.finish(this.#cut.signal)
     if (this.#tried.hash !== f.hash) Object.assign(this.#tried, { hash: f.hash, cut: 0, slow: 0, checked: false })
-    const tried = this.#tried, name = f.model ? list.models.find((m) => m.hash === f.hash)!.label : 'the document', over = new AbortController()
+    const tried = this.#tried, name = calledIn(list, f), over = new AbortController()
     let moved = 0
     const began = performance.now(), watch = this.#watch(door, told.state, over)
     try {
@@ -597,13 +704,14 @@ export class Sending {
       await watch
     }
   }
-  async *#parts(r: Live, f: { hash: string; bytes: number; model: boolean }, name: string): AsyncGenerator<Buffer> {
+  async *#parts(r: Live, f: { hash: string; bytes: number; as: Set<Kind> }, name: string): AsyncGenerator<Buffer> {
     try {
-      if (f.model) return yield* kept(this.#s.files, objectOf(r.project, f.hash), f)
+      if (!f.as.has('document')) return yield* kept(this.#s.files, f.as.has('model') ? objectOf(r.project, f.hash) : `${HELD}/${f.hash}`, f)
       const [{ revision, without }] = r.lists, document = await this.#s.look((t) => documentOf(t, r.project, revision, without))
       if (hash(document) !== f.hash) throw new Stop('The document cannot be made again as it was when the list was sent. Stop this delivery on its page, then begin again.')
       yield document
     } catch (e) {
+      this.#good.delete(f.hash)
       throw e instanceof Fault ? new Stop(`The file of ${name} on this computer is missing or damaged, so it cannot go.`) : e
     }
   }
@@ -614,6 +722,12 @@ export class Sending {
       if (told instanceof Error ? told instanceof DoorSays && meaning(told) === 'ended' : told.state !== state) over.abort()
     }
   }
+}
+/** A file of the list in words, for a sentence that says what happened to it. */
+function calledIn(list: Contents, { hash, as }: { hash: string; as: Set<Kind> }) {
+  if (as.has('document')) return 'the document'
+  if (as.has('notes') || as.has('picture')) return as.has('notes') ? 'the notes' : 'the picture of a note'
+  return list.models.find((m) => m.hash === hash)?.label ?? `the character ${list.characters?.find((c) => [c.state, c.vrm, ...c.files, ...c.thumbs].some((x) => x?.hash === hash))?.label}`
 }
 /** What tells one answer of the door from the next: a step that changed nothing is not done again and again. */
 const where = (t: Told) => fingerprint([t.state, t.listed ?? '', t.missing ?? []])

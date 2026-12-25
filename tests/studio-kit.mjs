@@ -6,7 +6,7 @@
 // Tooltip on focus and Esc, Dialog/Alert/Sheet focus trap and focus return, Menu arrows/typeahead/Esc, Context menu,
 // Command filter and Enter, Resizable arrows and aria-valuenow, task bar 1..N and Stop, the store's one write per
 // frame); axe-core finds 0 serious or critical problems on the kit page (skipped with a note when axe-core is absent).
-import { tempDir } from './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -16,7 +16,7 @@ import { buildDir, launch } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-kit.mjs <buildDir> [baseBuildDir]', true)
 const baseDir = process.argv[3]
-process.env.STUDIO_NOTES_DIR = tempDir('studio-notes-')
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const { preview } = await import('vite')
 const servers = []
 const serve = async (dir, port) => {

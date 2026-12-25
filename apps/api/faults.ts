@@ -123,6 +123,9 @@ const FAULTS = {
   BAD_AVATAR: [422, 'A character has an id that is not one.', 'An id is c_ and eight letters or digits.'],
   BAD_VERSION: [422, 'The version is not a whole number from 1.', 'Use a number from the list of versions.'],
 
+  CHARACTER_BUSY: [409, 'An agent works on this character just now, for a request of the workshop.', 'Wait until the request is done, or stop it in the workshop.'],
+  CHARACTER_BROKEN: [409, 'The character cannot be read: its project.json, or a file it names, is missing or damaged.', 'Open it in the workshop, which names the file.'],
+
   // What an account of the hosted Studio may hold (plans.ts).
   SIGN_IN: [401, 'Nobody is signed in.', 'Open /sign-in in the browser and sign in.'],
   PLAN_STORAGE: [409, 'The storage of this account is full.', 'Delete models for good or characters that are not needed, then send the call again. Nothing was saved.'],
@@ -163,6 +166,8 @@ const FAULTS = {
   SEND_SHIPPED: [409, 'This project comes with both Studios, so it cannot become a new one online. Nothing was sent.', 'Call receive_project of the Studio online with the id of this project as "project", and give the ticket of that.'],
   SEND_UNSAVED: [409, 'This project was never saved, so there is nothing to send.', 'Open it in the Studio and save it once.'],
   SEND_BUSY: [409, 'Another project is on its way.', 'Wait until it is there, or let the user stop it on the page "Programs and keys".'],
+  SEND_CHANGED: [409, 'The project was changed while it was read. Nothing was sent.', 'Send the same call again.'],
+  SEND_MANY: [422, 'It is too much for one delivery: more than 100 models, 100 characters or 5,000 notes, or too many files.', 'Ask the user what stays: ids of models and characters go into "without", and notes stay when "notes" is left out.'],
   SEND_TICKET: [422, 'This is no ticket of receive_project.', 'Call receive_project of the Studio online, and give the ticket as it is.'],
   TICKET_USED: [409, 'This ticket was used already, or it is somebody else\'s.', 'Open a new delivery with receive_project.'],
   SEND_ACCOUNT: [409, 'This ticket is not for the account this computer sends to. Nothing was sent.', 'If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery.'],
