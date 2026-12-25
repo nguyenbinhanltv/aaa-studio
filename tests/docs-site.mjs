@@ -214,11 +214,17 @@ if (does('page')) {
   const shut = (page) => page.context().close()
   const SAMPLE = ['/docs', '/docs/vi/start/quickstart', '/docs/modules/character-workshop', '/docs/vi/start/glossary', '/docs/contracts/release-bundle', '/docs/reference/project-api/practice', '/docs/vi/contracts/project', '/docs/reference/studio/shortcuts', '/docs/reference/http-api', '/docs/404-nothing']
   try {
+    // A busy computer lays the page out for its new width a moment before the rules for that width hold.
+    const resized = async (page, width) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.waitForFunction((w) => matchMedia(`(width: ${w}px)`).matches, width)
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))))
+    }
     // Widths: nothing wider than the window; one column, then two from 800, then three from 1152.
     await Promise.all(SAMPLE.map(async (path) => {
       const page = await open(path)
       for (const width of [320, 375, 414, 768, 800, 1024, 1152, 1440, 1920]) {
-        await page.setViewportSize({ width, height: 900 })
+        await resized(page, width)
         const seen = await page.evaluate(() => {
           const shown = (s) => { const e = document.querySelector(s); return !!e && e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0 }
           return { wide: document.documentElement.scrollWidth, left: shown('#starlight__sidebar'), right: shown('starlight-toc'), menu: shown('.sl-menu-button') }
@@ -229,7 +235,7 @@ if (does('page')) {
       // With letters twice as large in the browser's own settings, still nothing is wider than the window.
       await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } })
       for (const width of [768, 1024, 1440]) {
-        await page.setViewportSize({ width, height: 900 })
+        await resized(page, width)
         const seen = await page.evaluate(() => [getComputedStyle(document.documentElement).fontSize, document.documentElement.scrollWidth])
         assert.deepEqual([path, ...seen], [path, '32px', width])
       }
