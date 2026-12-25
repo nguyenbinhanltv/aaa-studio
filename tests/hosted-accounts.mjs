@@ -3,16 +3,15 @@
 // table of routes on each other's work and get nothing. Then the same in Chrome (muted): from the invitation into the Studio,
 // and the pages at three widths in both languages. Google and GitHub are stand-ins (lib/sign-in.mjs). Needs Docker.
 //   node tests/hosted-accounts.mjs [folder for pictures of the pages]
-import './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import net from 'node:net'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { ask, clean, image, killAll, own, ports, STOPPED, write } from './lib/hosted.mjs'
@@ -25,7 +24,7 @@ const PEOPLE = {
   chu: { id: 'g-1', email: 'owner@example.com', name: 'Chủ nhà' }, an: { id: '1001', email: 'an@example.com', name: 'An <b>' }, binh: { id: 'g-2', email: 'binh@example.com', name: 'Bình' },
   mai: { id: 'g-6', email: 'mai@example.com', name: 'Mai' }, la: { id: 'g-3', email: 'stranger@example.com', name: 'Lạ' }, anGoogle: { id: 'g-4', email: 'an@example.com', name: 'An' }, anOther: { id: 'g-5', email: 'an.other@example.com', name: 'An' },
 }
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-accounts-'))
+const tmp = temporary('aaa-hosted-accounts-')
 const at = (...p) => join(tmp.path, ...p)
 /** `size` bytes stand behind the description, as the shapes and pictures of a real model do. */
 const glb = (name, size = 0) => {

@@ -16,16 +16,15 @@
 //   the end   the agent's program ends in the middle: the next one that starts goes on, without a new yes
 //   ticket    on the line in one header only, in no log and in no file of this computer when all is over
 //   node tests/hosted-sending.mjs [folder for the page's picture]
-import './lib/tmp.mjs'
+import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
 import { createServer } from 'node:net'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from 'playwright-core'
@@ -41,7 +40,7 @@ import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
 import { expressions, materials, models, png, rig } from './lib/avatar-sample.mjs'
 
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-hosted-sending-'))
+const tmp = temporary('aaa-hosted-sending-')
 const repo = resolve(import.meta.dirname, '..'), at = (...p) => join(tmp.path, ...p)
 const PEOPLE = Object.fromEntries(['chu', 'an', 'binh'].map((n, i) => [n, { id: 'g-' + i, email: n + '@example.com', name: { chu: 'Chủ nhà', an: 'An', binh: 'Bình' }[n] }]))
 const CODE = 'https://claude.example/oauth/client.json', BACK = 'http://localhost:43210/callback'
