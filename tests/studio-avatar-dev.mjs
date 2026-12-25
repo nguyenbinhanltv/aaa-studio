@@ -172,5 +172,4 @@ try {
 
 const after = await checkKit(ROOT)
 assert.deepEqual(after.changed, before.changed, 'the test changed the engine')
-fs.rmSync(process.env.AAA_HOME, { recursive: true, force: true, maxRetries: 3 })
 console.log('studio-avatar-dev: OK')

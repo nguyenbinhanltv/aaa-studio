@@ -1,9 +1,8 @@
-import '../../../tests/lib/tmp.mjs'
+import { temporary } from '../../../tests/lib/tmp.mjs'
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { hash } from '../db.ts'
 import { LocalStore } from '../local.ts'
@@ -16,7 +15,7 @@ import { verifyStore, snapshot, restore } from '../backup.ts'
 
 const p = 'alpha',
   r = { asset: 'sample', rev: 1 }
-const root = () => mkdtempSync(join(tmpdir(), 'aaa-unit-'))
+const root = () => temporary('aaa-unit-').path
 export function input(value = 1, base = 0, scope = 'local-test') {
   return {
     source: 'test',

@@ -3,7 +3,13 @@ import { demoURL } from './lib/demo-url.mjs'
 import assert from "node:assert/strict";
 import './lib/vietnamese.mjs';
 import { chromium } from "playwright-core";
+import { existsSync } from "node:fs";
 import { createServer } from "vite";
+
+if (!existsSync("assets/studio-skills")) {
+  console.log("studio-skills: skipped, no assets/studio-skills on this machine (tools/studio/import-skills.mjs)");
+  process.exit(0);
+}
 
 const server = await createServer({
   server: { host: "127.0.0.1", port: 5367, strictPort: true },

@@ -18,24 +18,17 @@
 // Node only: no browser, no paid service, nothing outside the temp folder.
 //   node tests/avatar-requests.mjs
 import './lib/tmp.mjs'
+import { agent, freePort } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'avatar-requests-'))
 const home = path.join(tmp, 'home')
-const freePort = () =>
-  new Promise((done) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-      const p = s.address().port
-      s.close(() => done(p))
-    })
-  })
 const apiPort = await freePort()
 const P = 'p-requests'
 // Before the engine and Vite read them.
@@ -57,13 +50,6 @@ const folderOf = (id) => path.join(store, id)
 const project = (id) => JSON.parse(fs.readFileSync(path.join(folderOf(id), 'project.json'), 'utf8'))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** The simulated agent: the CLI the request text tells it to run, as its own process. */
-const agent = (...args) =>
-  new Promise((done) =>
-    execFile(process.execPath, [path.join(ROOT, 'pipelines/avatar/agent-session.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 30000, env: process.env }, (e, out, err) =>
-      done({ code: e ? (e.code ?? 1) : 0, out, err }),
-    ),
-  )
 const register = (...args) =>
   new Promise((done, fail) =>
     execFile(process.execPath, [path.join(ROOT, 'pipelines/avatar/register-images.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 60000, env: process.env }, (e, out, err) => (e ? fail(Error(err)) : done(out))),
