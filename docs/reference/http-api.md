@@ -92,6 +92,7 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 | admin.script | never | The script of the admin page. |
 | admin.style | never | The styles of the admin page. |
 | online.open | never | Leads the user's browser to the page of the Studio online where they read what comes, so that this computer learns whose account it goes to. |
+| online.answer | never | The form of that page: what the user chose for a project that comes into one on this computer, or that they stop it. |
 
 ### [Projects](http-api/projects.md)
 
@@ -103,6 +104,8 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 | history | look, hosted | When the working document was saved and who said they saved it, newest first, 50 at a time. |
 | sending.read | look | How it stands with sending this project to the user's account online; with nothing on its way, what would go. It asks nobody and sends nothing. |
 | sending.begin | look | Sends this project to the user's account online, with a ticket of receive_project there. Without one it goes on with a sending that stopped, or says what would go. |
+| fetching.read | look | How it stands with a project that comes from the user's account online to this computer. There is one at a time, whichever project the address names. |
+| fetching.begin | look | Brings a project from the user's account online to this computer, with a ticket of send_project there. Without one it goes on with what stopped. |
 | registry | look | Every project this computer knows, also one that does not open, and why. |
 | projects.list | look | The projects made in the Studio, and no installed one; registry lists every project. |
 | projects.read | look | Whether one project opens here, and why not. The status of the answer is that of its "code". |

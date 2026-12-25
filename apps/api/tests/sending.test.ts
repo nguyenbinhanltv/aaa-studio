@@ -12,7 +12,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { register } from '../catalog.ts'
 import { keyPath } from '../client.ts'
 import { fingerprint, hash, objectOf } from '../db.ts'
-import { filesOf, readContents, type Contents } from '../delivery.ts'
+import { filesOf, readContents, sinceOf, type Contents } from '../delivery.ts'
 import { Door, LineBroke } from '../door.ts'
 import { editor } from '../editor.ts'
 import { refusalOf, type Code } from '../faults.ts'
@@ -50,6 +50,8 @@ interface Row {
   until: string
   computer: string | null
   list: Contents | null
+  /** The delivery that the computer names as its last one. */
+  last?: string
   files: Set<string>
   made: number
   /** The project there that it goes into. */
@@ -101,7 +103,7 @@ class Site {
     if (c.what === 'list') {
       const list = readContents(JSON.parse(Buffer.concat(parts).toString()))
       if (d.state === 'agreed' && fingerprint(list) !== fingerprint(d.list)) return no(409, 'DELIVERY_AGREED')
-      if (d.state !== 'agreed') Object.assign(d, { list, state: 'listed' })
+      if (d.state !== 'agreed') Object.assign(d, { list, state: 'listed', last: req.headers['studio-last'] })
     }
     if (file) {
       if (d.state !== 'agreed' && !(d.into && d.state === 'listed' && file === d.list!.document.hash)) return no(409, 'DELIVERY_WAITS')
@@ -281,7 +283,7 @@ test('from the ticket to the project: a visit proves the account, then the list,
     assert.deepEqual([row.made, ...filesOf(row.list!).keys()].slice(1).map((h) => site.count('file', h as string)), [1, 1, 1])
     assert.deepEqual(site.calls.filter((c) => c.what === 'file').map((c) => c.hash), [row.list!.document.hash, hash(glb('crate')), hash(glb('tree', 3000))], 'the document first, then the smallest')
     const [entry, ...more] = await s.all("select * from audit_events where project=? and event='sent'", p)
-    assert.deepEqual([more, entry.subject, JSON.parse(entry.detail)], [[], row.id, { site: site.at, account: 'an', revision: 2, there: { project: 'local-there', revision: 1 }, document: row.list!.document.hash, without: [], listed: fingerprint(row.list), characters: false, notes: false, beside: besideIn({}) }])
+    assert.deepEqual([more, entry.subject, JSON.parse(entry.detail)], [[], row.id, { site: site.at, account: 'an', revision: 2, there: { project: 'local-there', revision: 1 }, document: row.list!.document.hash, models: sinceOf(row.list!, undefined).models, without: [], listed: fingerprint(row.list), characters: false, notes: false, beside: besideIn({}) }])
     assert.ok(STORE['sending.begin'].answer.safeParse(done).success)
     // The same ticket again: what became of it. In another project it is used up.
     assert.deepEqual(await it().begin(p, { ticket }), done)
@@ -684,6 +686,7 @@ test('again: into the project it became, with the document before the yes, and b
     const { row, now } = await send({ into: 'local-there' })
     assert.deepEqual([now.state, now.into, now.link], ['listed', 'local-there', `${site.at}/arriving/${row.id}`])
     assert.deepEqual(row.list!.into, { project: 'local-there', from: p, since: first.row.list!.document.hash, without: [] })
+    assert.deepEqual([first.row.last, row.last], [undefined, first.row.id])
     await until('the document is there before the yes', () => row.files.has(row.list!.document.hash))
     assert.deepEqual([row.files.size, row.state], [1, 'listed'], 'and nothing else is')
     site.asks = true
@@ -706,7 +709,7 @@ test('again: into the project it became, with the document before the yes, and b
     assert.deepEqual([kept.project, 'changed' in kept], ['local-there', false])
     // Into another project there: what went to the first one is no beginning for it.
     const other = await send({ into: 'local-other' })
-    assert.equal(other.row.list!.into!.since, undefined)
+    assert.deepEqual([other.row.list!.into!.since, other.row.last], [undefined, undefined])
     other.row.state = 'ended'
     await is('ended')
   }))

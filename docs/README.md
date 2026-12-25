@@ -78,6 +78,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Studio interface redesign: light and dark](planning/studio-redesign.md)
 - [Landing page: concept and plan](planning/landing.md)
 - [Interface languages: English and Vietnamese](planning/languages.md)
+- [Four features next: film, motion check, compare, timeline](planning/studio-next.md)
 - [Logo and icons, sketched with Codex](planning/logo.md)
 - [Model library: pictures, versions, rights](planning/model-library.md)
 - [Agent access: documents, API and MCP](planning/agent-access.md)

@@ -1,12 +1,12 @@
-// The part of the page of a delivery (pages.ts, arrivingPage) for a project that comes again: what changes in the one that is
+// The part of the page of a delivery (apps/host/pages.ts, arrivingPage; fetching-page.ts) for a project that comes again: what changes in the one that is
 // there, and, where both sides changed the same thing, which of the two stays. The names in it are what somebody wrote: text
 // here, each on its own (bdi), so that one written from right to left turns nothing around it. The words of both languages
 // stand in one table, W, which the compiler compares:
 // words: list
-import type { Ask, Change, Compared, Contents } from '../api/delivery.ts'
-import type { Delivery } from '../api/deliveries.ts'
-import type { Rights } from '../api/rights.ts'
-import { h, type Html, type Lang } from './html'
+import type { Ask, Change, Compared, Contents } from './delivery.ts'
+import type { Delivery } from './deliveries.ts'
+import type { Rights } from './rights.ts'
+import { h, type Html, type Lang } from './html.ts'
 
 const percent = (level: unknown) => (typeof level === 'number' ? `${Math.round(level * 100)} %` : undefined)
 const b = (text: unknown) => h`<bdi>${String(text ?? '')}</bdi>`
@@ -28,6 +28,8 @@ const W = {
       effect: (n: Html) => h`Colours and settings of the effect ${n}`, 'asset-name': (n: Html) => h`Name of the asset ${n}`, asset: (n: Html) => h`Asset ${n}`, part: (n: Html) => h`Data of the tool ${n}`,
     },
     placed: (n: Html, item: Html) => h`Effect ${n} on ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'another file', called: (n: Html) => h`now called “${n}”`,
+    /** On the computer that fetches (fetching-page.ts), where the other side is the account. */
+    home: { here: 'From your account online', staysText: 'Your account online has something else for these, or nothing. They were changed here, so they stay. To bring one of them all the same, change it once more online.' },
     one: {
       title: (model: string, project: string) => `Add ${model} to ${project}?`, text: (program: string) => `${program} wants to add one model to this project, from a file on the computer it works on.`,
       next: (n: Html) => h`the next version of ${n}`, size: 'Its size is known when it comes: 90 MB at most.', from: 'from', coming: (model: string) => `${model} is on its way`,
@@ -51,6 +53,7 @@ const W = {
       effect: (n: Html) => h`Màu và thông số của hiệu ứng ${n}`, 'asset-name': (n: Html) => h`Tên của tài nguyên ${n}`, asset: (n: Html) => h`Tài nguyên ${n}`, part: (n: Html) => h`Dữ liệu của công cụ ${n}`,
     },
     placed: (n: Html, item: Html) => h`Hiệu ứng ${n} trên ${item}`, at: (clip: Html, frame: number | undefined) => h`${clip}, frame ${frame ?? 0}`, file: 'tệp khác', called: (n: Html) => h`nay tên là “${n}”`,
+    home: { here: 'Từ tài khoản online', staysText: 'Trên tài khoản online, những thứ này khác hoặc không có. Chúng đã được đổi ở đây nên giữ nguyên. Nếu vẫn muốn lấy một thứ về, hãy sửa lại nó trên bản online.' },
     one: {
       title: (model: string, project: string) => `Thêm ${model} vào ${project}?`, text: (program: string) => `${program} muốn thêm một model vào dự án này, từ một tệp trên máy mà chương trình đang làm việc.`,
       next: (n: Html) => h`phiên bản tiếp theo của ${n}`, size: 'Dung lượng chỉ biết khi tệp tới: nhiều nhất 90 MB.', from: 'từ', coming: (model: string) => `${model} đang được gửi lên`,
@@ -59,6 +62,9 @@ const W = {
   },
 }
 type Words = (typeof W)[Lang]
+/** Which side the page stands on: the site, or the computer that fetches. */
+export type Side = 'online' | 'computer'
+const wordsAt = (lang: Lang, side: Side): Words => (side === 'computer' ? { ...W[lang], ...W[lang].home } : W[lang])
 /** The most changes, and the most questions, that the page names one by one. What is taken out, and every
  *  model and character, always is. */
 const LINES = 60, ASKS = 200
@@ -112,8 +118,8 @@ const rows = (lines: Html[], more = 0, w: Words) => h`<ul class="rows">${lines}$
 
 /** What will be another here, whatever is chosen below, before the yes; and what differs and stays. `comes`: something else
  *  comes all the same, such as notes. */
-export function changesOf(lang: Lang, { changes, asks, stays, more, before }: Compared, comes: boolean): Html {
-  const w = W[lang], first = changes.filter((c) => c.how === 'removed').concat(changes.filter((c) => c.how !== 'removed' && (c.change === 'model' || c.change === 'character'))), rest = changes.filter((c) => !first.includes(c))
+export function changesOf(lang: Lang, { changes, asks, stays, more, before }: Compared, comes: boolean, side: Side = 'online'): Html {
+  const w = wordsAt(lang, side), first = changes.filter((c) => c.how === 'removed').concat(changes.filter((c) => c.how !== 'removed' && (c.change === 'model' || c.change === 'character'))), rest = changes.filter((c) => !first.includes(c))
   const some = changes.length > 0
   return h`${!before && h`<p>${w.first}</p>`}${(some || (!asks.length && !comes)) && h`<h2>${w.changes}</h2>`}${some ? rows([...first, ...rest.slice(0, LINES)].map((c) => line(w, c)), rest.length - LINES, w) : !asks.length && !comes && h`<p>${stays.length ? w.none : w.nothing}</p>`}${(some || asks.length > 0) && h`<p class="small">${w.undo}</p>`}
 ${stays.length > 0 && h`<details${!some && !asks.length && h` open`}><summary>${w.stays} (${stays.length + more})</summary><p class="small">${w.staysText}</p>${rows(stays.map((c) => h`<li><span>${thing(w, c)}</span><small>${standing(w, c)}</small></li>`), more, w)}</details>`}`
@@ -130,8 +136,8 @@ export function workshopRows(lang: Lang, { characters = [], notes }: Contents): 
 }
 export const notesJoined = (lang: Lang) => h`<p class="small">${W[lang].notesJoin}</p>`
 /** The questions, inside the form of the yes. */
-export function asksOf(lang: Lang, { asks, before }: Compared): Html {
-  const w = W[lang], many = asks.length > 1
+export function asksOf(lang: Lang, { asks, before }: Compared, side: Side = 'online'): Html {
+  const w = wordsAt(lang, side), many = asks.length > 1
   if (!asks.length) return h``
   return h`<h2>${before ? w.clash : w.differ}</h2>${asks.slice(0, ASKS).map((a, i) => choice(w, a, i, !many))}${asks.length > ASKS && h`<p>${w.unnamed(asks.length - ASKS)}</p>`}
 ${many && h`<fieldset><legend>${w.rest}</legend>${([['here', w.here], ['there', w.there], ['', w.restNone]] as const).map(([value, words]) => h`<label class="tick"><input type="radio" name="rest" value="${value}"${!value && h` checked`}><span>${words}</span></label>`)}</fieldset>`}`

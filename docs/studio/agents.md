@@ -19,6 +19,7 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 | Work in the window the user has open | [agents/window.md](agents/window.md) |
 | Add a model from a file; make a project | [agents/models.md](agents/models.md) |
 | Send a project from this computer online | [agents/online.md](agents/online.md), and [when it says no](agents/online-refusals.md) |
+| Bring one from online to this computer | [agents/back.md](agents/back.md) |
 | A Studio on a server | [agents/server.md](agents/server.md) |
 | Something said no | [agents/refusals.md](agents/refusals.md) |
 | Write a program of your own | [The HTTP API](../reference/http-api.md), then the page of one group of calls |

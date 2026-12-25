@@ -39,6 +39,8 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `conflict` | 409 | The character was changed by another operation. Reload and try again. | Read the character again first. |
 | `CONTENT_REQUIRED` | 409 | The content has not been approved yet. | The user approves the content first, then the publishing. |
 | `DELIVERY_AGREED` | 409 | The user said yes to another list than this one. | Send what they agreed to. For another list ask them to stop this delivery on its page, then begin a new one. |
+| `DELIVERY_ELSEWHERE` | 409 | This delivery is for another project. | A project that came with the Studio goes only into the same one there, and nothing else goes into it. Call receive_project with the "project" it belongs to. |
+| `DELIVERY_KIND` | 409 | This ticket is for something else. | One from add_model brings the file of one model, with the command that came with it. One from receive_project of the Studio online brings a whole project there, with send_project of the computer. One from send_project of the Studio online brings one to the computer, with receive_project of the computer. |
 | `DEPENDENCY_CYCLE` | 422 | The versions depend on each other in a circle. | Take one of the dependencies out. |
 | `DISK_FULL` | 507 | The disk has less than 128 MB left, or is full. | Free some space, then send the call again. Nothing was written. |
 | `DUPLICATE_DEPENDENCY` | 422 | The version names one dependency twice. | Name each dependency once. |
@@ -107,10 +109,10 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `RIGHTS_FORBIDDEN` | 422 | The terms inside the model's own file do not allow sharing it. | Keep it on this computer (scope "local-test" or "private"). |
 | `RIGHTS_INCOMPLETE` | 422 | A model that may be shared needs its maker and its licence. | Give author and licence, or leave the scope as it was. |
 | `RIGHTS_STALE` | 409 | The rights were written for another file than the one the model has now. | Read the document again and look at the new file first. |
-| `SEND_ACCOUNT` | 409 | This ticket is not for the account this computer sends to. Nothing was sent. | If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery. |
+| `SEND_ACCOUNT` | 409 | This ticket is of another account than the one this computer is used with. Nothing was sent, and nothing came. | If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery. |
 | `SEND_BUSY` | 409 | Another project is on its way. | Wait until it is there, or let the user stop it on the page "Programs and keys". |
 | `SEND_SHIPPED` | 409 | This project comes with both Studios, so it cannot become a new one online. Nothing was sent. | Call receive_project of the Studio online with the id of this project as "project", and give the ticket of that. |
-| `SEND_TICKET` | 422 | This is no ticket of receive_project. | Call receive_project of the Studio online, and give the ticket as it is. |
+| `SEND_TICKET` | 422 | This is no ticket of the Studio online. | Call receive_project there to send a project, or send_project there to bring one to this computer, and give the ticket as it is. |
 | `SEND_UNSAVED` | 409 | This project was never saved, so there is nothing to send. | Open it in the Studio and save it once. |
 | `SITE_OLDER` | 409 | The Studio online is older than this one. Nothing was sent. | It has to be updated first. |
 | `SITE_SILENT` | 503 | The Studio online does not answer. Nothing was sent. | Try again in a while. |
@@ -120,7 +122,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `store_busy` | 503 | The store is busy. | Send the same call again in a moment. |
 | `STORE_UNAVAILABLE` | 503 | The project store cannot be read just now. | Check the disk and the store's folder (AAA_HOME), then try again. |
 | `TICKET_REFUSED` | 401 | The ticket opens no delivery here: it is not one of this Studio, or its time is over, or the program that asked for it is not connected any more. | Ask the user, then the tool that gave the ticket (receive_project, or add_model for a single model) for a new one. It needs their yes and every file again. |
-| `TICKET_USED` | 409 | This ticket was used already, or it is somebody else's. | Open a new delivery with receive_project. |
+| `TICKET_USED` | 409 | This ticket was used already, or it is somebody else's. | Ask the tool of the Studio online that gave it for a new one. |
 | `too_large` | 413 | The file is too large. | Send a smaller file. |
 | `TOO_MANY_PLACED` | 422 | Six effects play on this clip already, or the project holds 200 placed effects. | Take one out first, or place it on another clip. |
 | `UNAUTHORIZED` | 401 | The call has no session key, or one this server did not give out. | Send "Authorization: Bearer `<key>`" with the key in `<AAA_HOME>/sessions/<project>/<role>.key`. The server writes new keys each time it starts. |

@@ -126,15 +126,15 @@ function unnamed(contents: Parameters<typeof onStage>[0]) {
 
 // ---- What they take and answer --------------------------------------------------------------------------------------
 const window = z.string().max(12).optional().describe('Such as "w1", where the user opened several.')
-const which = z.string().max(64).optional().describe('Only a window with this project; left out, any that is open to you.')
+const which = z.string().max(64).optional().describe('Only a window with this project.')
 const place = {
-  item: z.string().max(120).optional().describe('The id of an item; left out, the one on the stage.'),
+  item: z.string().max(120).optional().describe('Its id. Left out: the one on the stage.'),
   clip: z.string().max(120).optional().describe(CLIP + ' It stands still at "frame".'),
-  frame: z.number().int().nonnegative().optional().describe('Of the clip, at its own frames a second; 0 when left out.'),
-  move: z.string().max(120).optional().describe('A move with its effects, by its id, in place of a clip.'),
+  frame: z.number().int().nonnegative().optional().describe('Of the clip, at its own rate. Left out: 0.'),
+  move: z.string().max(120).optional().describe('The id of a move, in place of a clip.'),
   step: z.number().int().nonnegative().optional().describe('Into the move, in steps of 1/60 s.'),
   camera: z.enum(['full', 'portrait', 'back', 'left_arm', 'right_arm']).optional().describe('"full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it.'),
-  ground: z.enum(['light', 'dark']).optional().describe('The stage and its light; there is no other colour.'),
+  ground: z.enum(['light', 'dark']).optional().describe('The stage and its light.'),
 }
 const workspace = z.enum(['character', 'animation', 'vfx', 'sfx', 'library', 'arena', 'charakuru']).optional().describe('The workspace to show; left out, one that fits the place.')
 const Where = {
@@ -156,8 +156,8 @@ const Where = {
   open: z.string().describe('The link to this very place, for the user.'),
 }
 const Now = z.object(Where).meta({ sameAs: 'As window_state answers.' })
-/** The same fields for a second tool: what is in them stands in the list of tools once. */
-const There = { ...Where, ...Object.fromEntries((['item', 'clip', 'move', 'effects', 'running'] as const).map((k) => [k, Where[k].meta({ ...Where[k].meta(), sameAs: 'See window_state.' })])) } as typeof Where
+const SAME = { sameAs: 'See window_state.' }
+const Shown = { ...Where, clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
 const Frame = z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() })
 const Speed = z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable()
 /** What a picture shows, for one that cannot be told by looking at it. */
@@ -230,10 +230,10 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_open',
     title: 'Open a place in the user\'s window',
-    description: 'Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. Answers where the window is then. It saves nothing.',
+    description: 'Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. It saves nothing.',
     input: z.object({ ...place, workspace, window, project: which }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
-    output: z.object(There),
+    output: z.object(Shown),
     run: async ({ window, project, ...args }, by) => at(await inWindow('open', args, { window, project }, by)),
   }),
   tool({
@@ -269,7 +269,7 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Take a picture of the stage',
     description:
-      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved, also when the Studio does not run. Look at it before you say how something looks.',
+      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.',
     input: z.object({ ...place, hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
     output: z.object({ ...Where, shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),

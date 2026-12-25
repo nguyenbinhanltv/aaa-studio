@@ -2,7 +2,7 @@
 
 "Send my project Harbour online", "Send it again": a whole project goes from the Studio on the user's computer to their account on the server. [Start](../agents.md)
 
-Two tools do it: `send_project` of `aaa-studio` (this computer) and `receive_project` of `aaa-studio-online` (the server). You need both connections. The files never pass through the conversation. When something says no: [online-refusals.md](online-refusals.md).
+Two tools do it: `send_project` of `aaa-studio` (this computer) and `receive_project` of `aaa-studio-online` (the server). You need both connections. The files never pass through the conversation. The Studio has no button for it. When something says no: [online-refusals.md](online-refusals.md).
 
 ## How
 
@@ -32,7 +32,7 @@ Two tools do it: `send_project` of `aaa-studio` (this computer) and `receive_pro
 | `listed` | It waits for the user's yes. After a yes it can come back to this: something was changed online meanwhile, and the user has to look once more. Give them the link again |
 | `sending` | Files go, while your program is open and the computer is awake; else it goes on with the next use of the Studio |
 | `stopped` | `why` says what is in the way. When it is settled, call again without a ticket |
-| `done` | It is online. With `online`: something was saved here since, and is not there |
+| `done` | It is online. With `online`: what was saved here since is not; go on at 2 |
 | `ended` | `why` says how. Ask before you begin again |
 
 ## Sending again

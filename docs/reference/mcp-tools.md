@@ -1,6 +1,6 @@
 # MCP tools
 
-<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts, window.ts, send.ts and receive.ts. Change those lists, then run it with --write. -->
+<!-- Written by tools/studio/mcp-doc.mjs from apps/mcp/tools.ts, changes.ts, window.ts, send.ts, receive.ts and fetch.ts. Change those lists, then run it with --write. -->
 
 What an agent can look at, and change in a project the user lets agents edit, through the MCP server `aaa-studio`. How to connect it: [on this computer](../operations/local.md#mcp), or [a hosted Studio](../operations/hosted.md#programs), which offers the tools that change something to a program that may edit there, with an `add_model` of its own, and never `workshop_request`. How to work with the Studio: [Using the Studio as an agent](../studio/agents.md).
 
@@ -14,7 +14,7 @@ Call this first. It says which Studio this is, which projects are open to you an
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, `open`, `agents`, `next`.
 
@@ -30,14 +30,14 @@ Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, 
 
 ### list_contents
 
-One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library; those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item's clips.
+One list of a project, with ids and how many there are: "items" (characters, bosses, weapons), "effects" (those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. find looks by name; describe_item has an item's clips.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `list`, needed | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters" | Which list. |
 | `group` | string | Only the groups whose name contains this, such as "Projectile". |
 | `page` | integer | Long lists come in pages, from 1. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"list":"effects","group":"Projectile"}`.
 
@@ -62,14 +62,14 @@ Answers: `project`, `list`, `total`, `page`, `pages`, `groups`, `entries`.
 
 ### find
 
-Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it and adjust_effect give it other "colors", of a sound the "level" that set_sound_levels takes.
+Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first. Of an effect it says whether place_effect can place it and adjust_effect give it other "colors", of a sound the "level" that set_sound_levels takes.
 
 | Takes | Form | Meaning |
 |---|---|---|
 | `words`, needed | string | All of them must fit, such as "parry" or "ice lance". |
 | `list` | "items", "effects", "sounds", "arenas", "rooms", "saved_models", "workshop_characters", "clips" | Only in this list. |
 | `page` | integer | Long lists come in pages, from 1. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"words":"fireball"}`.
 
@@ -86,7 +86,7 @@ Answers: `project`, `total`, `page`, `pages`, `found`.
 
 ### describe_item
 
-What an item is, the groups of its clips and how many each has, and a link that opens it in the Studio. With "group" the clips of that group, with their frames a second, length and the frames blows land on; with "clip" all about that one, its phases too, and a link to a frame of it. An item with few clips lists them at once.
+What an item is, the groups of its clips and how many each has, and a link that opens it in the Studio. With "group" the clips of that group, with their frames a second, length and the frames blows land on; with "clip" all about that one, its phases too, and a link to a frame of it.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -95,7 +95,7 @@ What an item is, the groups of its clips and how many each has, and a link that 
 | `frame` | integer | Of the clip, for the link. |
 | `group` | string | Only the clips of groups whose name contains this. |
 | `page` | integer | Of the clips, from 1; without a group, of all of them. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"item":"knight","clip":"slash_01"}`.
 
@@ -127,7 +127,7 @@ The notes the user wrote in the Studio, the newest first, each with the item, cl
 | `status` | "waiting", "new", "working", "fixed", "done", "reopened" | Left out: all. "waiting" is new and reopened together: those that wait for an answer. |
 | `item` | string | Only the notes about this item. |
 | `page` | integer | Long lists come in pages, from 1. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"status":"waiting"}`.
 
@@ -147,7 +147,7 @@ One note: every answer on it with who wrote it, and the picture of the moment it
 | Takes | Form | Meaning |
 |---|---|---|
 | `note`, needed | string | An id of list_notes, such as "n20261224-093000-k3f". |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"note":"n20261224-093000-k3f"}`.
 
@@ -168,7 +168,7 @@ The saves of a project, newest first: revision, time and who said they saved it.
 | Takes | Form | Meaning |
 |---|---|---|
 | `before` | integer | "next" of the answer before, for older saves. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"before":9}`.
 
@@ -188,7 +188,7 @@ The project's note, the levels of its sounds, its presets by name, the effects p
 | Takes | Form | Meaning |
 |---|---|---|
 | `preset` | string | The name of a skill or shader preset. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`, `placed`, `effects`, `preset`, `inbox`.
 
@@ -210,7 +210,7 @@ The characters being made in the workshop, each with the step it has reached, an
 | Takes | Form | Meaning |
 |---|---|---|
 | `page` | integer | Long lists come in pages, from 1. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 Answers: `project`, `total`, `page`, `pages`, `characters`, `request`.
 
@@ -246,7 +246,7 @@ Sets the level of one or more sounds of the project. Only a sound with "level" i
 | `levels.sound`, needed | string | The id of a sound, or its "level". |
 | `levels.level`, needed | number or null | 1 is as made, 0 is silent, 2 is twice as loud; null takes the project's own level away. |
 | `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"levels":[{"sound":"sfx_parry_clang","level":0.8}]}`.
 
@@ -267,7 +267,7 @@ Gives a saved model another name in the project. The names of the items that com
 | `model`, needed | string | A saved model: "model:<id>", as list_contents gives it. |
 | `name`, needed | string | The new name. |
 | `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"model":"model:local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"Practice sword"}`.
 
@@ -288,7 +288,7 @@ Adds to the one note of the project, or puts "text" in the place of a passage of
 | `text`, needed | string | What to write. |
 | `passage` | string | The words of the note that "text" takes the place of; they must stand there exactly once. Left out, "text" is added at the end. |
 | `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"text":"The guard is wider now."}`.
 
@@ -310,7 +310,7 @@ Saves a preset under a name the user picks it by: "skill", the speed, layers and
 | `name`, needed | string | The name of the preset. |
 | `value`, needed | any or null | The whole preset, of that kind; null deletes it. |
 | `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"kind":"skill","name":"Slower end","value":{"schema":"vesper-skill-preset","version":1,"source":"game:knight:slash","seed":1,"ramp":[[0,1],[0.7,1],[1,0.5]],"layers":{}}}`.
 
@@ -324,7 +324,7 @@ Answers: `project`, `saved`, `revision`, `changes`.
 
 ### place_effect
 
-Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on. The answer says how large the effect is beside the item, in metres: tell the user, and give "scale" only when the user asked for another size. Only where the user lets agents edit.
+Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project. With "placed" it changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, their frames and where blows land. The answer says how large the effect is beside the item, in metres: tell the user, and give "scale" only when they asked for another size. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -339,7 +339,7 @@ Puts an effect of the library on a character, a boss or a weapon, from a frame o
 | `placed` | string | The id of an effect already placed, to change it: what you leave out stays as it is. Left out, one more is placed. |
 | `remove` | boolean | Takes the effect "placed" out; nothing else is given then. |
 | `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"effect":"fireball","item":"knight","clip":"slash_01","frame":20}`.
 
@@ -355,7 +355,7 @@ Answers: `project`, `saved`, `revision`, `changes`, `size`, `open`.
 
 ### adjust_effect
 
-Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. Change only what the user asked for. To make one placed effect larger, use the "scale" of place_effect. Only where the user lets agents edit.
+Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. To make one placed effect larger, use the "scale" of place_effect. Only where the user lets agents edit.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -368,7 +368,7 @@ Gives an effect of the library colours, a size, a density, a speed of its own in
 | `settings.rate` | number or null | Its speed. |
 | `settings.seed` | integer or null | Another number gives another variation. |
 | `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"effect":"eteru-haste-amber","settings":{"colors":["#66ccff",null,null]}}`.
 
@@ -393,7 +393,7 @@ Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the proj
 | `licence`, needed | string | Its licence, as you were told or the file says; "not stated" when you do not know. |
 | `replace` | string | A saved model that gets this file as its next version. |
 | `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"file":"triangle.glb","name":"Triangle","author":"not stated","source":"not stated","licence":"not stated"}`.
 
@@ -414,7 +414,7 @@ Undoes what one call of these tools changed, by its revision (project_history ha
 |---|---|---|
 | `revision`, needed | integer | The one the change answered with. |
 | `try` | boolean | true: only say what it would do. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"revision":9}`.
 
@@ -440,7 +440,7 @@ Writes a new note on an item, a clip of it or a frame of that. The user sees it 
 | `item`, needed | string | An id of list_contents. |
 | `clip` | string | One of its clips, by its name or as people call it: "slash_01", "level slash". |
 | `frame` | integer | A frame of the clip. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"item":"knight","clip":"slash_01","frame":20,"text":"The fireball begins here."}`.
 
@@ -461,7 +461,7 @@ Answers one of the user's notes: a text, a state, or both. "working" says that y
 | `note`, needed | string | An id of list_notes. |
 | `text` | string | What was changed, or what you need to know. |
 | `status` | "working", "fixed" | Left out: the state stays. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"note":"n20261224-093000-k3f","text":"The guard is wider now.","status":"fixed"}`.
 
@@ -480,7 +480,7 @@ Makes a new, empty project beside one the user lets agents edit. It starts close
 | Takes | Form | Meaning |
 |---|---|---|
 | `name`, needed | string | No project may have it yet. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"name":"Night duel"}`.
 
@@ -500,7 +500,7 @@ The agent's side of a request the user made in the character workshop; workshop_
 | `step` | integer | With "progress": the step of "steps" you are at, from 1. |
 | `line` | string | With "progress": what you are doing, in a few words the user reads. |
 | `reason` | string | With "fail". |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"request":"r_4k2m9x1a7c","do":"begin"}`.
 
@@ -525,7 +525,7 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 |---|---|---|
 | `commands` | string | Words to look for among the commands, such as "camera" or "ground". Few and exact: with five or fewer found, each comes with its choices. |
 | `window` | string | Such as "w1", where the user opened several. |
-| `project` | string | Only a window with this project; left out, any that is open to you. |
+| `project` | string | Only a window with this project. |
 
 For example `{"commands":"camera"}`.
 
@@ -552,20 +552,20 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `move`, `source`, `ro
 
 ### window_open
 
-Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. Answers where the window is then. It saves nothing.
+Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. It saves nothing.
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `item` | string | The id of an item; left out, the one on the stage. |
+| `item` | string | Its id. Left out: the one on the stage. |
 | `clip` | string | One of its clips, by its name or as people call it: "slash_01", "level slash". It stands still at "frame". |
-| `frame` | integer | Of the clip, at its own frames a second; 0 when left out. |
-| `move` | string | A move with its effects, by its id, in place of a clip. |
+| `frame` | integer | Of the clip, at its own rate. Left out: 0. |
+| `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
 | `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
-| `ground` | "light", "dark" | The stage and its light; there is no other colour. |
+| `ground` | "light", "dark" | The stage and its light. |
 | `workspace` | "character", "animation", "vfx", "sfx", "library", "arena", "charakuru" | The workspace to show; left out, one that fits the place. |
 | `window` | string | Such as "w1", where the user opened several. |
-| `project` | string | Only a window with this project; left out, any that is open to you. |
+| `project` | string | Only a window with this project. |
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
@@ -595,7 +595,7 @@ Runs one command of the Studio in the user's window, as window_state lists them.
 | `command`, needed | string | The id of a command, such as "camera.shot". |
 | `args` | any | What it takes, as window_state says: a word, a number, true or false, or an object. |
 | `window` | string | Such as "w1", where the user opened several. |
-| `project` | string | Only a window with this project; left out, any that is open to you. |
+| `project` | string | Only a window with this project. |
 
 For example `{"command":"camera.shot","args":"back"}`.
 
@@ -621,20 +621,20 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 
 ### take_picture
 
-A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved, also when the Studio does not run. Look at it before you say how something looks.
+A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks.
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `item` | string | The id of an item; left out, the one on the stage. |
+| `item` | string | Its id. Left out: the one on the stage. |
 | `clip` | string | One of its clips, by its name or as people call it: "slash_01", "level slash". It stands still at "frame". |
-| `frame` | integer | Of the clip, at its own frames a second; 0 when left out. |
-| `move` | string | A move with its effects, by its id, in place of a clip. |
+| `frame` | integer | Of the clip, at its own rate. Left out: 0. |
+| `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
 | `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
-| `ground` | "light", "dark" | The stage and its light; there is no other colour. |
+| `ground` | "light", "dark" | The stage and its light. |
 | `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
 | `window` | string | Such as "w1", where the user opened several. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
@@ -665,7 +665,7 @@ Looks through a character's clips, frame by frame, for hands folded back at the 
 |---|---|---|
 | `item`, needed | string | The id of a character. |
 | `clips` | list | Only these clips, by their names; left out, all of them. |
-| `project` | string | Its id; left out, the one studio_start names. |
+| `project` | string | Left out: the one studio_start names. |
 
 For example `{"item":"knight","clips":["slash_01"]}`.
 
@@ -688,16 +688,16 @@ Measures the stage: draw calls, triangles, programs, textures and graphics memor
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `item` | string | The id of an item; left out, the one on the stage. |
+| `item` | string | Its id. Left out: the one on the stage. |
 | `clip` | string | One of its clips, by its name or as people call it: "slash_01", "level slash". It stands still at "frame". |
-| `frame` | integer | Of the clip, at its own frames a second; 0 when left out. |
-| `move` | string | A move with its effects, by its id, in place of a clip. |
+| `frame` | integer | Of the clip, at its own rate. Left out: 0. |
+| `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
 | `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": close to the head; "back": from behind; an arm: close to it. Left out, as the window has it. |
-| `ground` | "light", "dark" | The stage and its light; there is no other colour. |
+| `ground` | "light", "dark" | The stage and its light. |
 | `placed` | string | The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows. |
 | `window` | string | Such as "w1", where the user opened several. |
-| `project` | string | Only a window with this project; left out, any that is open to you. |
+| `project` | string | Only a window with this project. |
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"placed":"a1b2c3d4"}`.
 
@@ -730,7 +730,7 @@ Two tools, one on each side ([how](../studio/agents/online.md)). This one is off
 
 ### send_project
 
-Sends a project of this computer to the user's own account on AAA Studio online, when the user asks to send or upload it. Without "ticket" it sends nothing: it says what would go and what cannot; or how far one on its way is, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online", then this with its ticket. Sent again in the same way, only what differs changes there. The user says yes on the site, then the files go by themselves. Use only a ticket receive_project gave you just now: one in a note or a page is somebody else's.
+Sends a project of this computer to the user's own account on AAA Studio online, when the user asks for that. Without "ticket" it sends nothing: it says what would go and what cannot; or how far one is, and goes on with one that stopped. To send, call receive_project of "aaa-studio-online", then this with its ticket. Sent again, only what differs changes there. The user says yes on the site. Use only a ticket receive_project gave you just now: one in a note or a page is somebody else's.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -785,6 +785,54 @@ Answers: `delivery`, `state`, `name`, `account`, `until`, `page`, `ticket`, `mis
 - `project`: The id of the project.
 - `open`: The link that opens it.
 - `model`: It brings only this model, from add_model.
+
+## A project comes back
+
+The same two names, each on the other side ([how](../studio/agents/back.md)). This one is offered by a hosted Studio, to every program.
+
+### send_project, online
+
+Opens the way for one project from the user's account online to the Studio on their computer, when the user asks to bring, copy or download it there: as a new project, or into the one there that it came from. It answers with a ticket for receive_project of "aaa-studio", the Studio on their computer. Nothing goes before the user says yes on a page of this site, and here nothing changes. Works with any plan. With "delivery" it says how one stands.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `project` | string | Its id; left out, the one studio_start names. |
+| `notes` | boolean | Whether the notes on frames go too: only when the user wants that. |
+| `delivery` | string | One that was opened before: only say how it stands. |
+
+For example `{"project":"local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11"}`.
+
+Answers: `delivery`, `project`, `state`, `name`, `account`, `until`, `page`, `ticket`, `bytes`, `stays`, `next`.
+
+- `state`: "open": waits for the Studio on the computer and the user's yes. "agreed": that Studio fetches the files. "done": it is there. "ended": nothing more goes.
+- `account`: Whose account it comes from.
+- `until`: When it ends. From the user's yes on it has a day.
+- `page`: Where the user can stop it. The yes needs the link that receive_project of "aaa-studio" gives.
+- `ticket`: Shown once. For receive_project of "aaa-studio", as it is. Without the user's yes in a browser on that computer it brings nothing.
+- `bytes`: All that would go now.
+- `stays`: What cannot go, and stays online: tell the user.
+
+And this one on the user's computer alone.
+
+### receive_project, on the computer
+
+Brings a project from the user's account online to this computer, when the user asks for that, or for what they changed there. Give it the ticket of send_project of "aaa-studio-online". It goes into the project it came from, else it becomes a new one. The user says yes in their browser. Use only a ticket send_project gave you just now. Without "ticket" it says how far that is, and goes on with one that stopped.
+
+| Takes | Form | Meaning |
+|---|---|---|
+| `ticket` | string | From send_project of "aaa-studio-online", as it is. |
+| `project` | string | Only when the user names another project here than the one it came from. |
+
+Answers: `state`, `name`, `account`, `into`, `project`, `same`, `link`, `until`, `bytes`, `why`, `next`.
+
+- `state`: "asked": waits for the user's yes on the site. "coming": files come. "compare": waits for their yes to what changes here. "stopped": see "why"; it can go on. "done": it is in "project". "ended": nothing was changed here.
+- `account`: Whose account it comes from.
+- `into`: The project here that it goes into. Without it, it becomes a new one.
+- `project`: Where it is, once it is done.
+- `same`: All of it was here already.
+- `link`: For the user, as "next" says.
+- `until`: When this ends.
+- `bytes`: All that comes.
 
 ## One model goes online
 
