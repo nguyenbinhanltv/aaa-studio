@@ -87,6 +87,9 @@ try {
   await save(an, Q, null, model('Của Q', 'của Q'))
   await an.send(notesOf(P), noted(NOTE, 'ghi chú kín'))
   const open = (await doc(an, P)).state.models.find((m) => m.label === 'Mở').id, closed = (await doc(an, P)).state.models.find((m) => m.label === 'Kín').id
+  // An effect on each: a link shows the one, and does not name the other.
+  const on = (id, clip) => ({ effect: 'fireball', item: 'model:' + id, ...(clip && { clip }), frame: 0, offset: [0, 0, 0], scale: 1 })
+  await save(an, P, (s) => ({ ...s, extensions: { ...s.extensions, 'vfx.placed': { version: 1, data: JSON.stringify({ seen: on(open), unseen: on(closed, 'Kín lại') }) } } }))
   // Two finished characters, one of them for others to see too, and one that is not finished.
   const [seen, unseen, raw] = [(await an.send(avatars(P), { name: 'Lan' })).id, (await an.send(avatars(P), { name: 'Huệ' })).id, (await an.send(avatars(P), { name: 'Dở' })).id]
   await an.send(`${avatars(P)}/${raw}/thumbnail`, sample.png(8, 8), 'PUT')
@@ -133,13 +136,16 @@ try {
   assert.deepEqual((await cuc.get('/__studio/projects')).json.map((p) => p.id), [P])
   const files = JSON.parse(readFileSync(at('app/projects', DEMO, 'catalog/assets.json'), 'utf8')).assets.filter((a) => a.source.startsWith('public/')).map((a) => a.source.replace(/^public/, ''))
   const script = /\/assets\/[\w.-]+\.js/.exec((await passer.visit('/studio?project=' + P)).text)[0]
-  assert.deepEqual([(await passer.get(script)).status, (await browser().get(script)).status, (await passer.get(files[0])).status], [200, 401, 401])
+  // The Studio's own program, with the library that the effects placed in the project are drawn with.
+  for (const file of [script, '/vfx-vendor/00gamedevs/fireball.js', '/vfx-vendor/eteru/effect.mjs', '/vfx-vendor/eteru/presets.json']) assert.deepEqual([(await passer.get(file)).status, (await browser().get(file)).status], [200, 401], file)
+  assert.equal((await passer.get(files[0])).status, 401)
   for (const path of ['/account', '/sharing', '/programs', '/studio', '/people', `/studio?project=${Q}`, `/studio?project=${DEMO}`]) assert.equal((await passer.visit(path)).status, 302, path)
 
   // The document says what is shown and no more.
   for (const who of [passer, cuc]) {
     const { state, modelHashes, modelRights, backups } = await doc(who, P)
     assert.deepEqual([state.note, state.models.map((m) => m.label), Object.keys(modelHashes), Object.keys(modelRights), backups], ['', ['Mở'], [open], [open], []])
+    assert.deepEqual(JSON.parse(state.extensions['vfx.placed'].data), { seen: on(open) })
     assert((await who.get(`/__studio/projects/${P}/models/${open}`)).bytes.equals(glb('mở, bản đầu')))
     assert.equal((await who.get(`/__studio/projects/${P}/models/${closed}`)).status, 404)
     assert.deepEqual((await who.get(notesOf(P))).json, [])
@@ -383,6 +389,10 @@ try {
       await page.waitForFunction(() => /Tam giác\s+\d/.test(document.body.innerText))
       const shown = await page.locator('body').innerText()
       assert(shown.includes('Mở') && shown.includes('Lan') && !shown.includes('Kín') && !shown.includes('Huệ'), shown)
+      // The effect placed there plays for who looks; the library, where one would place another, does not open.
+      await page.evaluate((id) => window.__studio.choose(id), 'model:' + open)
+      const effects = await page.evaluate(() => window.__studio.vfx.settled())
+      assert.deepEqual([effects.map((e) => [e.effect, e.built, e.failed]), await off('ws.library')], [[['fireball', true, undefined]], true])
       await picture('studio-look')
       assert.deepEqual(wrong.splice(0), [])
 

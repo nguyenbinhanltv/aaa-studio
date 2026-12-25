@@ -422,6 +422,10 @@ try {
   // T6: a project, closed until the user opens it.
   const made = await agent.get('make_project', { name: 'Forest' })
   assert.deepEqual([(await agent.get('studio_start', { project: made.project })).agents, new URL(made.open).searchParams.get('project')], ['look', made.project])
+  // The library of effects is in it already; nothing of the sample project's is.
+  const { contains } = await agent.get('studio_start', { project: made.project })
+  assert.deepEqual([contains.effects, contains.items, contains.sounds], [shipped.effects.length, 0, 0])
+  assert.equal((await agent.get('find', { project: made.project, words: 'cau lua', list: 'effects' })).found[0].id, 'fireball')
   assert.match((await agent.call('edit_project_note', { project: made.project, text: 'Hi' })).refused, /only look/)
   assert.match((await agent.call('make_project', { name: 'forest' })).refused, /of this name/)
   assert.match((await agent.call('take_picture', { project: made.project, hidden: true })).refused, /nothing yet that stands on a stage/)

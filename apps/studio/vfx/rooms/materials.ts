@@ -4,7 +4,7 @@
 // and drawn on the room's renderer with no tone mapping and no bloom, as the lab drew them. The two full-screen samples
 // run as the room's own passes, never in the Studio's composer: Pixel Outline is its demo's pipeline, Oil Paint a pass
 // of the object study's composer over the watercolour tree. Reference only: "Tham khảo, không phải hiệu ứng của
-// Vesper", source "mat:<id>" with origin "vendor"; no "Đặt vào cảnh" (no sample is in tools/studio/vfx-scene-ok.json).
+// dự án này", source "mat:<id>" with origin "vendor"; no "Đặt vào cảnh" (no sample is in tools/studio/vfx-scene-ok.json).
 // The lab's controls, as commands: the filter and search over names, ids, families and categories without Vietnamese
 // diacritics, the view (the shader alone, the scene before it, both split), the animation of a creature, the main
 // colour, the distortion sample's backdrop, the camera back to its framing. A drag orbits.

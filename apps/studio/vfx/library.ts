@@ -1,7 +1,7 @@
 // The reference effects of 00GameDevs (MIT) and Eteru (Apache-2.0) in a room of their own (docs/roadmap.md loop V3): each
 // is loaded with the browser's import() when picked (vendors.ts), byte for byte, and drawn in the room's viewport the way
 // its author draws it: 00GameDevs' with no tone mapping and no bloom, Eteru's through its film pass. Reference only:
-// "Tham khảo, không phải hiệu ứng của Vesper".
+// "Tham khảo, không phải hiệu ứng của dự án này".
 // Files are served in dev and preview only (tools/vite-vfx-vendor.ts).
 // The page of the "Thư viện VFX" workspace (libraryPanel, below; Studio v2 V4, in the main region since UX11): the
 // cards with their thumbnails (one atlas, tools/studio/vfx-thumbs.mjs) and the project's test rooms in one grid, a search
@@ -23,8 +23,8 @@ import { keepPlacement, newId, PER_CLIP, placements, SCALE, tooMany, type Placem
 import { drawn, type SceneEffects } from "./scene";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
+import { STAGE_ITEM } from "../workspaces";
 import { projectKey } from "../project/storage";
-import { onlyLook } from "../project/shared";
 import { finds, fold, written, type Written } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
@@ -38,7 +38,7 @@ import { fpsOf } from "../timeline";
 import { offer } from "../ui/palette";
 import { int } from "../ui/table";
 
-export const REFERENCE = t("Reference, not an effect of Vesper");
+export const REFERENCE = t("Reference, not an effect of this project");
 // The atlas's index, served beside the atlas (dev: vendor/thumbs from the tree; preview: tools/vite-vfx-thumbs.ts). Read
 // when this chunk loads, not imported: a Studio built for projects without "vfx-library" holds nothing of vendor/.
 interface Thumbs {
@@ -345,12 +345,12 @@ export function libraryPanel(ctx: LibraryCtx) {
     return thumb;
   };
   const grid = thumbGrid<Card>({
-    label: t("Effects and test rooms"),
+    label: rooms.length ? t("Effects and test rooms") : t("Reference effects"),
     cell: CELL,
     caption: CAPTION,
     gap: 12,
     key: (c) => c.key,
-    empty: t("No effect or room matches."),
+    empty: rooms.length ? t("No effect or room matches.") : t("No effect matches."),
     card: (c) =>
       h(
         "div",
@@ -363,8 +363,9 @@ export function libraryPanel(ctx: LibraryCtx) {
     pick: (c) => void (c === picked ? openPicked() : commands.run("lib.pick", c.key)),
   });
   const search = searchField({
-    label: t("Find an effect or a test room"),
-    placeholder: t("Find a name, a group or a test room…"),
+    // Only an installed package brings test rooms.
+    label: rooms.length ? t("Find an effect or a test room") : t("Find an effect"),
+    placeholder: rooms.length ? t("Find a name, a group or a test room…") : t("Find a name or a group…"),
     hook: "library-search", class: "ui-input vx-search h-9 w-full max-w-[420px]",
     onInput: (text) => void commands.run("lib.search", text),
     results: () => grid.cursor(),
@@ -686,6 +687,8 @@ export function libraryPanel(ctx: LibraryCtx) {
       !!e.colors && (adjusts ? tweaks.root : h("p", { class: NOTE }, t("Try it on the stage to change its colours, size and density."))),
     ];
     tweaks.show(adjusts ? e : null);
+    const placeIt = button({ variant: "secondary", size: "sm", cmd: "lib.place", attrs: { data: { act: "place" } } }, t("Place it in the scene"));
+    offWhy(placeIt, nobody());
     // "Đặt vào cảnh" exists only for the effects that passed tests/vfx-vendor-all.mjs in the Studio's scene.
     if (OK.has(c.id) && ctx.scene) {
       fillAnchors(c.fx);
@@ -706,7 +709,7 @@ export function libraryPanel(ctx: LibraryCtx) {
             { class: "flex flex-col gap-1" },
             p
               ? button({ variant: "outline", size: "sm", cmd: "lib.unplace" }, t("Take it out of the scene"))
-              : button({ variant: "secondary", size: "sm", cmd: "lib.place", attrs: { data: { act: "place" } } }, t("Place it in the scene")),
+              : placeIt,
             p && button({ variant: "ghost", size: "sm", cmd: "lib.place", args: { again: true }, attrs: { title: t("One more of the same effect, at the frame the timeline is held at") } }, t("Place it once more")),
             button({ variant: "ghost", size: "sm", cmd: "lib.copy", attrs: { title: t("Copy the effect's name, anchor, offset and scale to the clipboard") } }, t("Copy the settings")),
           ),
@@ -846,6 +849,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     if (!id || !placements().has(id)) return;
     put(id, null, { label: t("{label} taken out of the scene", { label: nameOfEffect(id) }) });
   }
+  /** Why nothing can be placed now: an effect belongs to who stands on the stage. */
+  const nobody = () => (ctx.item() === STAGE_ITEM ? t("put a model or a character on the stage first") : undefined);
   /** Place the chosen effect: at the frame the timeline is held at, or with the clip while that plays. */
   async function place(again = false) {
     const c = picked,
@@ -890,7 +895,7 @@ export function libraryPanel(ctx: LibraryCtx) {
         : next.frame
           ? t("{label} placed at {ANCHORS}, from frame {n}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind], n: next.frame })
           : t("{label} placed at {ANCHORS}. Save the project to keep it.", { label: c.label, ANCHORS: ANCHORS[kind] }),
-      onlyLook() ? {} : { action: { label: t("Open Project"), run: () => void commands.run("project.edit") } },
+      { action: { label: t("Open Project"), run: () => void commands.run("project.edit") } },
     );
     told = { id, close };
     return p;
@@ -990,7 +995,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     { id: "lib.filter.clear", title: t("Clear the library's filters"), group: g, enabled: () => Object.values(filters).some(Boolean), run: () => ((filters = {}), filter()) },
     { id: "lib.pick", title: t("Choose a reference effect or a test room"), group: g, run: (id) => pick(String(id)) },
     { id: "lib.room", title: t("Try the chosen effect on the stage"), group: g, enabled: () => effects.length > 0, run: (id) => view(String(id ?? picked?.id)) },
-    { id: "lib.place", title: t("Place the chosen effect in the scene, on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: (a) => place(!!(a as { again?: boolean } | undefined)?.again) },
+    { id: "lib.place", title: t("Place the chosen effect in the scene, on the character"), group: g, enabled: () => !!picked && OK.has(picked.id) && !nobody(), why: nobody, run: (a) => place(!!(a as { again?: boolean } | undefined)?.again) },
     { id: "lib.placed", title: t("Choose an effect placed on the character"), group: g, enabled: () => placements().size > 0, run: (id) => goTo(String(id)) },
     { id: "lib.start", title: t("The clip and the frame the chosen effect begins at"), group: g, enabled: () => !!placedNow(), run: (a) => setStart((a ?? {}) as Parameters<typeof setStart>[0]) },
     { id: "lib.copy", title: t("Copy the settings of the chosen effect on the character"), group: g, enabled: () => !!picked && OK.has(picked.id), run: copy },

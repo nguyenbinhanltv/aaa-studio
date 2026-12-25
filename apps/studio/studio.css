@@ -340,6 +340,10 @@ html.studio-shell:not(.studio-practice) #notice {
   gap: var(--st-space-3);
   pointer-events: none;
 }
+/* Under the way back to the grid too (.sh-back, apps/studio/mount/library.ts). */
+body:has(.sh-back:not([hidden])) > .st-toasts {
+  --st-stage-top: 40px;
+}
 .st-flash {
   display: flex;
   align-items: center;

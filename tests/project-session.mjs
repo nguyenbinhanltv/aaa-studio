@@ -96,4 +96,21 @@ assert.deepEqual(offered({ practice, audio }), ['character', 'animation'], 'unde
   assert.match(workspaceAccess(s).why('arena') ?? '', /Phòng tập/, 'a closed workspace says why')
   assert.equal(workspaceAccess(s).why('animation'), undefined)
 }
+// The library of effects: a project made in the Studio lacks it only where the build does. For somebody who only looks it is
+// closed, whatever is declared for the effects placed there.
+{
+  const of = (p) => {
+    const s = projectSession(p)
+    s.activate()
+    s.mount(stage())
+    const a = workspaceAccess(s)
+    return [a.has('library'), a.reference, a.why('library')]
+  }
+  const made = { ...project(), entry: '/editor.html' }, { markShared } = await import('../apps/studio/project/shared.ts')
+  assert.deepEqual(of(project()), [false, false, 'Dự án chưa có thư viện hiệu ứng'])
+  assert.deepEqual(of(made), [false, false, 'Bản Studio này không có thư viện hiệu ứng'])
+  assert.deepEqual(of({ ...made, capabilities: ['vfx-library'] }), [true, true, undefined])
+  markShared({ of: 'An', may: 'look' })
+  assert.deepEqual(of({ ...made, capabilities: ['vfx-library'] }), [false, false, 'An chia sẻ dự án này chỉ để xem'])
+}
 console.log('project-session: lifecycle, declared capabilities and the workspace gate pass')

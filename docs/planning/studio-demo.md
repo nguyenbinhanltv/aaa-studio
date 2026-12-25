@@ -1,6 +1,6 @@
 # Empty Studio and the studio-demo sample project
 
-The **Dự án** screen lists installed packages and projects created on this machine. A blank project opens the same Studio on a neutral stage, with the character workshop, model imports, statistics and a timeline. Studio Demo supplies its own playable scene. See the [guide](../studio/guide.md), [demo contents](../../projects/studio-demo/README.md), [state and backups](../architecture/local.md) and [acceptance](../operations/verification.md).
+The **Dự án** screen lists installed packages and projects created on this machine. A blank project opens the same Studio on a neutral stage, with the character workshop, model imports, statistics, a timeline and the library of 220 reference effects, which belong to the Studio and not to the demo. Studio Demo supplies its own playable scene. See the [guide](../studio/guide.md), [demo contents](../../projects/studio-demo/README.md), [state and backups](../architecture/local.md) and [acceptance](../operations/verification.md).
 
 ## Ownership boundary
 
