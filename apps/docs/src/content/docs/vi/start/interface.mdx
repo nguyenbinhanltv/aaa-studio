@@ -27,21 +27,19 @@ Kéo mép giữa hai vùng để đổi cỡ. **Bố cục bảng** hiện và �
 
 ## Thử ngay
 
+Bạn cần một dự án có model kèm clip: [dự án đầu tiên](/docs/vi/start/first-project) chỉ cách tạo. VRM không có clip, nhưng khi lưu sẽ được một dáng đi mẫu.
+
 <Steps>
 
-1. Khi Studio đang chạy, mở địa chỉ sau. Tacet Construct, đối thủ của dự án mẫu, ra đòn, và chiêu dừng ở nửa giây đầu.
-
-   ```text
-   http://localhost:5173/?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30
-   ```
+1. Bấm Alt+3 sang **Hoạt ảnh** rồi chọn một clip trong **Danh mục**. Clip chạy ngay. Phím cách để dừng; sau đó mỗi lần bấm → là một frame.
 
 2. Kéo trên khung hình để xoay, cuộn chuột để lại gần. **Góc máy** đưa bạn về **Toàn thân**.
 
-3. Bấm R. Chiêu phát lại từ đầu.
+3. Bấm R. Clip phát lại từ đầu.
 
-4. Bấm Ctrl+K, gõ `cầu lửa`, rồi bấm Enter ở **Cầu lửa**. Studio tự sang **Thư viện VFX** và phát hiệu ứng. Phím cách để dừng; sau đó mỗi lần bấm → là một frame.
+4. Bấm Ctrl+K, gõ `cầu lửa`, rồi bấm Enter ở **Cầu lửa**. Studio tự sang **Thư viện VFX** và phát hiệu ứng.
 
-5. Bấm Alt+4 để về **Kỹ năng VFX**, rồi bấm N. Viết điều bạn thấy và bấm Ctrl+Enter. Ghi chú giữ frame, góc máy và một bức hình.
+5. Bấm Alt+3 để về **Hoạt ảnh**, dừng clip ở chỗ bạn muốn rồi bấm N. Viết điều bạn thấy và bấm Ctrl+Enter. Ghi chú giữ frame, góc máy và một bức hình.
 
 </Steps>
 
@@ -83,15 +81,19 @@ Trên máy Mac, Ctrl là ⌘ và Alt là ⌥. Các phím của thanh phát hoạ
 
 ## Liên kết mở thẳng tới một frame
 
-Địa chỉ luôn đi theo bạn: mục, clip, frame, góc máy và thẻ đang mở. **Sao chép liên kết** ở đầu **Danh mục** chép địa chỉ đó, để gửi cho đồng nghiệp có cùng dự án hoặc dán vào ghi chú.
+Địa chỉ luôn đi theo bạn: mục, clip, frame, góc máy và thẻ đang mở. **Sao chép liên kết** ở đầu **Danh mục** chép địa chỉ đó, để gửi cho đồng nghiệp có cùng dự án hoặc dán vào ghi chú. Sau địa chỉ của Studio, nó có dạng:
+
+```text
+/?project=harbour&ws=animation&item=keeper&clip=walk&t=0.4
+```
 
 | Phần | Nghĩa |
 |---|---|
-| `project=studio-demo` | Dự án |
-| `ws=vfx` | Không gian làm việc: `character`, `charakuru` (xưởng), `animation`, `vfx`, `sfx`, `library`, `arena` (phòng tập) |
-| `item=tacet` | Mục |
-| `clip=Walk&t=0.4` | Một clip, dừng ở giây đó |
-| `fx=parry&step=30` | Một chiêu, dừng ở bước 1/60 giây đó. Không có `step` thì chiêu phát |
+| `project=harbour` | Dự án: thư mục của gói dự án, hoặc `local-…` với dự án tạo trong Studio |
+| `ws=animation` | Không gian làm việc: `character`, `charakuru` (xưởng), `animation`, `vfx`, `sfx`, `library`, `arena` (phòng tập) |
+| `item=keeper` | Mục. Model bạn đã thêm là `model:…` |
+| `clip=walk&t=0.4` | Một clip, dừng ở giây đó |
+| `fx=slash&step=30` | Một chiêu của gói dự án, dừng ở bước 1/60 giây đó. Không có `step` thì chiêu phát |
 | `shot=portrait` | Góc máy: `full`, `portrait`, `back` |
 
 Liên kết chỉ mang vị trí, không mang nội dung. Người không có model sẽ thấy tệp nào đang thiếu. Phần nào không khôi phục được, Studio vẫn mở phần còn lại và nói rõ đã bỏ gì.
