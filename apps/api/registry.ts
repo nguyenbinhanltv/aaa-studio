@@ -44,7 +44,8 @@ export const CAPABILITIES = {
 } as const
 export type Capability = keyof typeof CAPABILITIES
 
-const KEYS = new Set(['id', 'name', 'entry', 'front', 'integration', 'legacy', 'lightItem', 'storage', 'catalog', 'capabilities', 'qa'])
+// $schema is the editor's: it names the JSON Schema that completes and checks the file as it is written.
+const KEYS = new Set(['$schema', 'id', 'name', 'entry', 'front', 'integration', 'legacy', 'lightItem', 'storage', 'catalog', 'capabilities', 'qa'])
 
 export interface Package {
   id: string
@@ -112,6 +113,7 @@ export function parseManifest(
   if (typeof m.name !== 'string' || !m.name.trim() || m.name.length > 80) return bad('"name" must be a text of 1 to 80 characters')
   const extra = Object.keys(m).filter((k) => !KEYS.has(k))
   if (extra.length) return bad('unknown field ' + extra.map((k) => `"${k}"`).join(', '))
+  if (m.$schema !== undefined && typeof m.$schema !== 'string') return bad('"$schema" must be the address of a JSON Schema')
   const caps = m.capabilities ?? []
   if (!Array.isArray(caps) || caps.some((c) => typeof c !== 'string' || !Object.hasOwn(CAPABILITIES, c)))
     return bad('"capabilities" must list only ' + Object.keys(CAPABILITIES).join(', '))
