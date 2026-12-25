@@ -181,7 +181,9 @@ try {
   page = await visit('Xoay')
   await page.waitForFunction(() => /studio-ref\.webm/.test(document.querySelector('#studio [data-pane="reference"]').innerText) && !window.__studio.ref.state().loaded)
   assert.match(await page.locator('#studio [data-pane="reference"]').innerText(), /Không mở được studio-ref\.webm/, 'wrong: a video whose file is gone is told')
-  same(errors.splice(before).filter((e) => !e.startsWith('404')), [], 'wrong: an error of the page')
+  // The clip is let go of in the store: the next part opens it again, and nothing may ask for the lost file then.
+  await v(([url, body]) => fetch(url, { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body }), [`${base}__studio/projects/${project}/references`, JSON.stringify({ action: 'remove', item, clip: 'Xoay' })])
+  same([await kept(), errors.splice(before).filter((e) => !e.startsWith('404'))], [[], []], 'wrong: an error of the page')
   say('wrong')
   }
 
