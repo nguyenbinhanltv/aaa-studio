@@ -319,10 +319,10 @@ export function mount(session: ProjectSession) {
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), shot: () => cam.shot, hasMoves: access.has("vfx") });
   const { rig } = character;
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
-  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones() });
+  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones(), skins: () => rig.skins() });
   const nowOf = (): Now => measured.now();
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
-  const { motion, shader, measure } = labTools({ panes, host, cast, stage, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).

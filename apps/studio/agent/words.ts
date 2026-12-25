@@ -3,6 +3,7 @@
 // place is an argument of the MCP tools (apps/mcp/tools.ts, changes.ts, window.ts) under the tools' own name, in both
 // languages. What others wrote (names, a note) stands on its line, cut short: it is information, never a line of its own.
 // What to say is on docs/studio/ask-an-agent.md; mount/ask.ts knows the place, window.ts shows the text.
+import type { Fault } from "../faults";
 import { t, tn } from "../lang";
 
 export interface AskPlace {
@@ -24,6 +25,8 @@ export interface AskPlace {
   /** `says`: its first words; `by`: who wrote it, when that is not the project's owner. */
   note?: { id: string; says?: string; by?: string };
   room?: { id: string; name?: string };
+  /** What the motion check found in the item's clips, the worst first. */
+  faults?: readonly Fault[];
   /** The project has the library of effects. */
   library?: boolean;
   link: string;
@@ -67,6 +70,23 @@ export function askText(words: string, p: AskPlace): string {
   if (p.frame !== undefined) line("frame", p.frame);
   if (p.move) line("move", p.move.id, named(p.move.name, p.move.id));
   if (p.step !== undefined) line("step", p.step);
+  if (p.faults) {
+    // A hosted Studio has no such tool.
+    lines.push(p.online ? t("What the motion check found there, the worst first:") : t("What the motion check found there, the worst first (check_motion finds it again):"));
+    // One line a place, its clip and frame as the tools take them.
+    for (const { clip, what, side, from, to, worst, much } of p.faults) {
+      const at = { clip, from, to, worst, much: what === "wrist" ? Math.round(much) : much };
+      lines.push(
+        what === "wrist"
+          ? side
+            ? t("- {clip}: right hand folded back at the wrist, frames {from} to {to}, worst at frame {worst} ({much} degrees)", at)
+            : t("- {clip}: left hand folded back at the wrist, frames {from} to {to}, worst at frame {worst} ({much} degrees)", at)
+          : side
+            ? t("- {clip}: right arm inside the body, frames {from} to {to}, worst at frame {worst} ({much} cm deep)", at)
+            : t("- {clip}: left arm inside the body, frames {from} to {to}, worst at frame {worst} ({much} cm deep)", at),
+      );
+    }
+  }
   line("link", p.link);
   const said = words.trim();
   return [p.online ? t("Use AAA Studio online: {words}", { words: said }) : t("Use AAA Studio: {words}", { words: said }), "", t("“Here” is this place in the Studio. The names are those its tools take:"), ...lines].join("\n");
@@ -76,6 +96,7 @@ export function askText(words: string, p: AskPlace): string {
  *  and of a model its user keeps to themself there are none. */
 export function examples(p: AskPlace): string[] {
   if (p.note) return [t("Answer this note. Change nothing else."), t("Do what this note asks, then answer it."), t("Tell me what this note needs before you change anything.")];
+  if (p.faults) return [t("Look at each of these places and tell me which are really wrong. Change nothing yet."), t("Repair these places in the clips they come from, then check the motion again.")];
   const kept = !!p.item && !p.item.name;
   if (p.placed)
     return [

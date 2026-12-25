@@ -3,7 +3,7 @@
 // Yến, avatar:*), the boss, the fighter. An attached clip (Soi clip) and an effect's own clip borrow the bar in front.
 import type * as T from "three";
 import type { Clip } from "../timeline";
-import { subjects, type Now, type SubjectClock, type SubjectKind } from "../subject";
+import { subjects, type ArmBone, type Now, type SubjectClock, type SubjectKind } from "../subject";
 import type { ShellHost } from "../project/host";
 import type { Cast } from "./cast";
 
@@ -16,6 +16,7 @@ export function playback(o: {
   unloop(): void;
   clocks: readonly (() => SubjectClock | null)[];
   bones(): T.Bone[];
+  skins(): T.SkinnedMesh[];
 }) {
   const { host, cast } = o;
   const { isBoss, weaponOf, own, localOn, stand, avatar, vrmStands, local } = cast;
@@ -102,5 +103,9 @@ export function playback(o: {
       host.settle();
     },
   };
-  return subjects({ kinds: [modelKind, propKind, standKind, bossKind, fighterKind], clocks: o.clocks, rate: host.rate, bones: o.bones });
+  const mapped = (bone: ArmBone) => {
+    const o = own();
+    return o && "vrm" in o ? o.vrm?.humanoid.getRawBoneNode(bone) : null;
+  };
+  return subjects({ kinds: [modelKind, propKind, standKind, bossKind, fighterKind], clocks: o.clocks, rate: host.rate, bones: o.bones, skins: o.skins, mapped });
 }

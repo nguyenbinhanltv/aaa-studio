@@ -19,6 +19,7 @@ import { history } from "./ui/history";
 import { toast } from "./toast";
 import type { Feet, Now } from "./subject";
 import { fpsOf, type Clip } from "./timeline";
+import { faultCheck, type FaultHost } from "./faultcheck";
 import { onTheme } from "./ui/theme";
 import { tokenColour } from "./ui/token-colour";
 
@@ -68,7 +69,7 @@ export interface Motion {
   feet: { planted: number; slide: number; skate: number; fastest: number; spans: number; worst: number }[];
 }
 /** U2.1: the lab measures the subject (apps/studio/subject.ts): its root, its feet, its clips, never the hidden fighter's. */
-interface MotionHost {
+interface MotionHost extends FaultHost {
   /** The subject's root on its floor, world space, written into `out`. */
   root(out: T.Vector3): T.Vector3;
   /** Ankle and toe of each foot, or null when the subject's skeleton has none. */
@@ -77,7 +78,6 @@ interface MotionHost {
   play(name: string): boolean;
   inPlace(on: boolean): void;
   still(): boolean;
-  clips(): Clip[];
   /** The clip on the bar: it stays there once it has run out, when now() names no clip. */
   clip(): Clip | null;
   /** The tab is on screen. */
@@ -379,7 +379,9 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     { class: "st-soon" },
     t("Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Travel column): the clips in the list do not hold the game's travel."),
   );
-  pane.append(head, drawn, table.root, foot);
+  const noClip = () => (host.clips().length ? undefined : t("This item has no clip to measure"));
+  const faults = faultCheck(host, clipTitle, noClip);
+  pane.append(head, faults.root, drawn, table.root, foot);
   /** A button in the drawer's head, as a command (Studio v2 L1); `why` says what keeps it from doing anything now, `plays` that it plays clips on the stage. */
   const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, why?: () => string | undefined, plays = false) => {
     const c = { id, title, group: t("Motion"), run: act, ...(why && { enabled: () => !why(), why }) };
@@ -390,7 +392,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     return b;
   };
   /** Why no clip of the item, or not the one on the bar, can be measured. */
-  const noScan = () => (!host.clips().length ? t("This item has no clip to measure") : !host.feet() ? t("This item has no feet to measure") : undefined);
+  const noScan = () => noClip() ?? (host.feet() ? undefined : t("This item has no feet to measure"));
   const noRecord = () => noScan() ?? (host.clip() ? undefined : t("Choose a clip in the list first"));
   let busy = false;
   const record1 = add("motion.record", "circleDot", "secondary", t("Measure this clip"), t("Play the chosen clip once, travelling, and measure both feet"), () => {
@@ -410,6 +412,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     void scan().finally(() => (busy = false));
   }, noScan, true);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
+  head.append(faults.button);
   /** Why there is no path to draw. */
   const noTrail = () => (lastSamples.length > 1 ? undefined : (noScan() ?? t("Measure a clip first: there is no path to draw yet")));
   const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
@@ -422,6 +425,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     offWhy(record1, noRecord());
     offWhy(scanAll, noScan());
     offWhy(trailButton, noTrail());
+    faults.follow();
     // The empty table asks for a press only where one can measure something, and while no job locks the buttons.
     const none = noScan(),
       say = none ? none + "." : (busyWhy() ?? begin);
@@ -507,6 +511,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   return {
     record,
     scan,
+    faults,
     /** The frames of the last recording. */
     samples: () => lastSamples.slice(),
     feet: () => host.feet()?.map((s) => s.map((b) => b.name)) ?? null,
