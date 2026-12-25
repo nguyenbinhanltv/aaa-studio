@@ -339,6 +339,7 @@ export function mount(session: ProjectSession) {
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
   ref = studioRefVideo(refPane, shell, {
     now: () => nowOf(),
+    place: () => (nowOf().name ? { item: cast.item.id, clip: nowOf().name } : null),
     stopped: () => tl?.stopped ?? true,
     speed: () => tl?.speed ?? 1,
     fps: () => tl?.fps ?? 30,

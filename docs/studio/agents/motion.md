@@ -15,6 +15,7 @@ Whether an arm goes wrong anywhere in a character's clips. Use it when the user 
 
 - `also` names clips with the same frames: a chain of moves, or a piece cut from this clip. Repair the one in `clip`, and the others are right once they are built from it.
 - **A place is something to look at, not a verdict.** When the user says that one is meant, leave it, and say so the next time.
+- Made after a video the user keeps with the clip? Compare the two as well: [beside the reference video](pictures.md#beside-the-users-reference-video).
 - **An empty list says nothing about** cloth, hair, the blade, the feet, or a fault of another kind. Look at the clip all the same.
 - **It reads the clips of the Studio that runs** (`STUDIO`), and those of this checkout when none does. When you changed a clip in another worktree, let the Studio of that one run and name its address, or you check the old clip.
 - It needs a character whose arm bones the Studio knows: one from the Character workshop, HIYUKI, or a VRM. For another it says so.

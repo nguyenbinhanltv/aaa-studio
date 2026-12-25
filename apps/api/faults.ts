@@ -65,6 +65,8 @@ const FAULTS = {
   BAD_MODEL: [422, 'The saved file of this model cannot be read.', 'Upload the model again, or go back to an earlier version of it.'],
   INVALID_GLB: [422, 'The file is not a GLB or VRM (glTF 2.0, binary).', 'Export it again as a binary .glb or .vrm.'],
   EXTERNAL_URI: [422, 'The model points at files outside itself.', 'Export it with every buffer and texture inside the one file.'],
+  BAD_VIDEO: [422, 'The video is not an MP4 or a WebM.', 'Save it as one of those and send it again.'],
+  REFERENCES_FULL: [409, 'The project keeps a video with 500 clips already.', 'Take one away first.'],
   BAD_PICTURE: [422, 'The picture is not a PNG, JPEG or WebP.', 'Send one of those, up to 1 MB.'],
   MODEL_IN_USE: [409, 'The project still uses this model, or a package, a review or a job does.', 'Take it out of the list first. Nothing was deleted.'],
   MODEL_IN_BACKUP: [409, 'A copy kept before a reset needs this model.', 'It stays as long as that copy. Nothing was deleted.'],
