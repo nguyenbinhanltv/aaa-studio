@@ -37,8 +37,8 @@ test('contents: what the Studio ships and what the store holds; of a private mod
     const all = await contents(s, demoId) as any
     assert.deepEqual(all.models, [{ id: secret.id, name: 'Secret sword' }, { id: shield.id, name: 'Open shield', rev: 2, scope: 'local-test', triangles: 2, bones: 0, clips: 0 }])
     assert.ok(!JSON.stringify(all).includes(modelHashes[secret.id]))
-    // The one shipped character whose model is private has its name here and no clips.
-    for (const i of all.items.filter((i: any) => i.private)) assert.deepEqual(Object.keys(i).sort(), ['clips', 'id', 'kind', 'moves', 'name', 'private'])
+    // The one shipped character whose model is private has its name here, in both languages, and no clips.
+    for (const i of all.items.filter((i: any) => i.private)) assert.deepEqual(Object.keys(i).sort(), ['clips', 'id', 'kind', 'moves', 'name', 'nameVi', 'private'])
     assert.ok(all.items.some((i: any) => i.private && !i.clips.length))
     assert.deepEqual(Object.keys(await contents(s, demoId, 'effects')), ['project', 'effects'])
     const [item] = (await contents(s, demoId, undefined, all.items[0].id) as any).items

@@ -48,7 +48,7 @@ const all = async (parts: AsyncIterable<Buffer>) => {
 test('one save goes: the same bytes each time, without where the camera stood, and as the list is read where it arrives', () =>
   on(async (s, p, save) => {
     await save({ note: 'Cây cao' }, { upload: { label: 'Thùng', base64: glb('crate').toString('base64') } })
-    const now = await save({ note: 'Cây cao', view: '?ch=tacet&f=12', extensions: { 'some.tool': { version: 3, data: { kept: 'as it is' } } } })
+    const now = await save({ note: 'Cây cao', view: '?ch=crane&f=12', extensions: { 'some.tool': { version: 3, data: { kept: 'as it is' } } } })
     const one = await pack(s, p), two = await pack(s, p), doc = JSON.parse(one.document.toString())
     assert.ok(one.document.equals(two.document))
     assert.deepEqual([doc.view, doc.note, doc.extensions['some.tool'].data], ['', 'Cây cao', { kept: 'as it is' }])
@@ -67,13 +67,13 @@ test('one save goes: the same bytes each time, without where the camera stood, a
 
 test('what goes is taken and put in place on the other side', () =>
   on(async (s, p, save) => {
-    await save({ note: 'Cây cao', labels: { tacet: 'Người gác' } }, { upload: { label: 'Thùng', base64: glb('crate').toString('base64') } })
+    await save({ note: 'Cây cao', labels: { crane: 'Người gác' } }, { upload: { label: 'Thùng', base64: glb('crate').toString('base64') } })
     const { list, document, name } = await pack(s, p), project = newProjectId()
     await takeListed(s.files, project, list, list.document.hash, (async function* () { yield document })(), String(document.length))
     for (const m of list.models) await takeListed(s.files, project, list, m.hash, kept(s.files, objectOf(p, m.hash), m), String(m.bytes))
     await putInPlace(s, { project, name: name + ' 2', contents: list, by: 'Claude Code', delivery: 'd-1' }, { before: async () => undefined, after: async () => {} })
     const there: any = await editor(s, await register(s, project), undefined, project)
-    assert.deepEqual([there.state.note, there.state.labels, there.state.models.map((m: any) => m.label)], ['Cây cao', { tacet: 'Người gác' }, ['Thùng']])
+    assert.deepEqual([there.state.note, there.state.labels, there.state.models.map((m: any) => m.label)], ['Cây cao', { crane: 'Người gác' }, ['Thùng']])
   }))
 
 test('a model that is left out is in neither the list nor the document, and one that is not there is no mistake to pass over', () =>
