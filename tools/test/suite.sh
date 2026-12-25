@@ -193,6 +193,7 @@ run node tests/project-rebase.mjs # U4.5: two windows' edits of one project join
 q node tests/studio-agent.mjs "$DIST" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
 q node tests/studio-ask.mjs "$DIST" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$DIST" # MC1: the motion check: HIYUKI's places as a second calculation had them, the stage as it was, a VRM, no arms, the agents' tool
+q node tests/clip-versions.mjs "$DIST" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$DIST" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/project-lifecycle.mjs "$DIST" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
 run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library

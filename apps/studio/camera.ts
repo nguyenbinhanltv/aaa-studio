@@ -74,6 +74,9 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     ch = 0.95,
     cx = 0,
     cz = 0,
+    // Room for a second body `apart` metres to the left of the subject as the picture shows it (Versions, side by side).
+    apart = 0,
+    ca = 0,
     ready = false,
     dragging: { x: number; y: number; id: number } | null = null;
   const look = new T.Vector3(),
@@ -81,6 +84,14 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
 
   /** Distance and look height of the current shot, before zoom: the subject fills the picture. */
   function framing() {
+    const f = alone();
+    if (!apart) return f;
+    const v = view(),
+      // What is seen of each.
+      each = near || shot === "portrait" ? 0.6 : max(subject.box().wide, 0.6);
+    return { ...f, d: max(f.d, ((each + apart) * 1.05 * v.height) / max(1, v.width) / LENS) };
+  }
+  function alone(): { fit?: number; d: number; h: number } {
     if (near) return { d: near[3], h: subject.at.y + near[1] };
     const v = view(),
       tall = 1,
@@ -195,6 +206,9 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     },
     setShot,
     close,
+    beside(metres: number) {
+      apart = metres;
+    },
     /** One press of a key (mount/staging.ts): 15° round, 10° up or down, or a fifth closer or away. */
     step(round: number, up: number, away: number) {
       aim(yaw + (round * Math.PI) / 12, pitch + (up * Math.PI) / 18, zoom * 1.2 ** away);
@@ -234,6 +248,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       ch = ease(ch, f.h, rate, dt);
       cx = ease(cx, near?.[0] ?? 0, rate, dt);
       cz = ease(cz, near?.[2] ?? 0, rate, dt);
+      ca = ease(ca, apart / 2, rate, dt);
       // Use the authored cut only on the full shot. The eased orbit continues behind it.
       const cut = shot === "full" && !near ? subject.closeUp?.() : undefined;
       const a = subject.facing() + cy + (cut?.angle ?? 0);
@@ -244,6 +259,9 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       const tilt = cut ? Math.min(1.32, pitch + (cut.tilt ?? 0)) : cp;
       if (cut) look.copy(cut.point);
       else look.set(subject.at.x + cx, ch, subject.at.z + cz);
+      // The middle between the two.
+      look.x -= cos(a) * ca;
+      look.z += sin(a) * ca;
       target.copy(look);
       eye.set(
         look.x + sin(a) * cos(tilt) * distance,

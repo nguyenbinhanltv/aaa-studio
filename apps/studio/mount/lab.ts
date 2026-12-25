@@ -14,6 +14,26 @@ import type { Panes } from "./panes";
 import type { Camera, Player, Stage, Timeline } from "./parts";
 import { surroundedByDark } from "../../../packages/project-api/environment";
 
+/** The bar for what reads clips frame by frame (apps/studio/posed.ts): it stands still meanwhile, and holds a clip at a time. */
+export const heldBar = (measured: Pick<ReturnType<typeof subjects>, "now">, bar: () => Timeline) => ({
+  still: () => bar().still,
+  hold() {
+    const tl = bar(),
+      ran = !tl.stopped,
+      here = () => `${tl.clip} ${tl.at().t?.toFixed(3)}`;
+    tl.stop(true);
+    // One that ran out stands on its last frame meanwhile, and runs out again.
+    if (tl.current && measured.now().name !== tl.clip) tl.seek(tl.current.dur);
+    const was = here();
+    // Another clip chosen meanwhile, or another frame of this one, stays as it was asked for.
+    return () => void (ran && here() === was && tl.stop(false));
+  },
+  go(clip: string, t: number) {
+    const tl = bar();
+    return tl.pick(clip) && (tl.seek(t), true);
+  },
+});
+
 export function labTools(o: {
   panes: Panes;
   host: Pick<ShellHost, "scene" | "canvas">;
@@ -37,7 +57,6 @@ export function labTools(o: {
     now: () => measured.now(),
     play: (name) => !!o.tl()?.pick(name),
     inPlace: (on) => measured.inPlace(on),
-    still: () => o.tl()?.still ?? true,
     clips: () => measured.clips(),
     clip: () => o.tl()?.current ?? null,
     shown: o.panes.shown("motion"),
@@ -46,21 +65,7 @@ export function labTools(o: {
     borrowed: () => measured.borrowed(),
     arms: () => measured.arms(),
     subject: () => measured.current(),
-    hold() {
-      const tl = o.tl()!,
-        ran = !tl.stopped,
-        here = () => `${tl.clip} ${tl.at().t?.toFixed(3)}`;
-      tl.stop(true);
-      // One that ran out stands on its last frame meanwhile, and runs out again.
-      if (tl.current && measured.now().name !== tl.clip) tl.seek(tl.current.dur);
-      const was = here();
-      // Another clip chosen meanwhile, or another frame of this one, stays as it was asked for.
-      return () => ran && here() === was && tl.stop(false);
-    },
-    go(clip, t) {
-      const tl = o.tl()!;
-      return tl.pick(clip) && (tl.seek(t), true);
-    },
+    ...heldBar(measured, () => o.tl()!),
     near: (v) => o.cam.close(v),
   });
   const shader = studioShaderLab(host.scene, o.panes.lab("shader"), {

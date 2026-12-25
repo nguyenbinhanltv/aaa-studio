@@ -174,6 +174,8 @@
   --st-ink-held: #4ade80;
   --st-ink-slips: #fbbf24;
   --st-ink-slides: #f87171;
+  /* Versions: where a clip was before. */
+  --st-ink-then: #ff5a3c;
   /* The wireframe of the Rig tab, and the one over the grey solid in Kiểm mesh. */
   --st-ink-wire: #7dd3fc;
   --st-ink-mesh-wire: #4b62d6;

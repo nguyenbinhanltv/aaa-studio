@@ -24,6 +24,7 @@ const NAMES: Record<string, readonly [now: string, was: string]> = {
   performance: [t("Performance"), "Hiệu năng"], // words: name
   lod: ["LOD", "LOD"],
   motion: [t("Motion"), "Chuyển động"], // words: name
+  versions: [t("Versions"), "versions"],
   measure: [t("Measures"), "Số đo"], // words: name
   compare: [t("Compare"), "So sánh"], // words: name
   dossier: [t("Dossier"), "Hồ sơ"], // words: name

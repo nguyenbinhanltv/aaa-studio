@@ -4,7 +4,7 @@
 //   - clip "Đi": Root walks 2 m along +Z in 2 s (root motion: "Tại chỗ" holds it on the spot), Body bobbing 5 cm.
 // `fps`: Body bobs in "Đi" by a key on each frame of that rate, as an exporter writes them, and not by five keys.
 // `boxes`: that many of them in the one mesh, one on another, 12 triangles each: files a test can tell apart on stage.
-// Pure JS. clipGlb() -> Uint8Array (a .glb of about 1.5 KB).
+// Pure JS. clipGlb() -> Uint8Array (a .glb of about 1.5 KB). tracksGlb(name, tracks): a clip alone, for the bones it names.
 
 const f32 = (a) => new Uint8Array(new Float32Array(a).buffer)
 const u16 = (a) => new Uint8Array(new Uint16Array(a).buffer)
@@ -93,6 +93,10 @@ export function clipGlb({ boxes = 1, fps = 0 } = {}) {
       },
     ],
   }
+  return glb(json, bin)
+}
+
+function glb(json, bin) {
   const text = new TextEncoder().encode(JSON.stringify(json))
   const jsonLength = Math.ceil(text.length / 4) * 4
   const total = 12 + 8 + jsonLength + 8 + bin.byteLength
@@ -109,4 +113,24 @@ export function clipGlb({ boxes = 1, fps = 0 } = {}) {
   dv.setUint32(24 + jsonLength, 0x004e4942, true)
   out.set(bin, 28 + jsonLength)
   return out
+}
+
+/** A file with one clip and nothing to see: `tracks` as three.js names them ("handR.quaternion", { times, values }), each
+ *  node a child of the scene. */
+export function tracksGlb(name, tracks) {
+  const PATH = { position: ['translation', 'VEC3', 3], quaternion: ['rotation', 'VEC4', 4], scale: ['scale', 'VEC3', 3] }
+  const nodes = [...new Set(tracks.map((t) => t.name.split('.')[0]))], bufferViews = [], accessors = [], floats = []
+  const put = (values, type, wide, extra) => {
+    bufferViews.push({ buffer: 0, byteOffset: floats.length * 4, byteLength: values.length * 4 })
+    floats.push(...values)
+    return accessors.push({ bufferView: bufferViews.length - 1, componentType: 5126, count: values.length / wide, type, ...extra }) - 1
+  }
+  const animation = { name, samplers: [], channels: [] }
+  for (const { name: of, times, values } of tracks) {
+    const [node, property] = of.split('.'), [path, type, wide] = PATH[property]
+    animation.samplers.push({ input: put(times, 'SCALAR', 1, { min: [times[0]], max: [times.at(-1)] }), output: put(values, type, wide), interpolation: 'LINEAR' })
+    animation.channels.push({ sampler: animation.samplers.length - 1, target: { node: nodes.indexOf(node), path } })
+  }
+  const bin = f32(floats)
+  return glb({ asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes: nodes.map((name) => ({ name })), animations: [animation], accessors, bufferViews, buffers: [{ byteLength: bin.byteLength }] }, bin)
 }

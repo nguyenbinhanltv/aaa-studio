@@ -6,6 +6,7 @@ import type { ShellHost } from "../project/host";
 import type { StudioState } from "../state";
 import { toast } from "../toast";
 import { commands } from "../ui/commands";
+import type { Versions } from "../versions/panel";
 import type { Cast } from "./cast";
 import type { Panes } from "./panes";
 import type { Camera, Item, Player, Stage, Timeline } from "./parts";
@@ -31,6 +32,7 @@ export function noteHost(o: {
   /** Who stands on the stage in place of the item, in the Phòng tập ("" for nobody). */
   instead(): string;
   sync(): void;
+  versions: Pick<Versions, "note" | "of">;
   pane: HTMLElement;
   /** The count of open notes shows on it. */
   button: HTMLElement;
@@ -82,6 +84,8 @@ export function noteHost(o: {
           frozenAt = 0;
         }
       },
+      saved: (n) => void (n.t !== undefined && n.clip && o.versions.note(n.id, n.clip)),
+      before: (n) => !!o.versions.of(n.id),
       known: (id) => cast.items.some((i) => i.id === id),
       copyLink: (n: Note) => void o.copyLink(n.state ? held(n.state) : undefined),
       restore(n: Note) {
@@ -92,7 +96,7 @@ export function noteHost(o: {
         const listed = o.panes.shown("notes")();
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state)
-          return void o.restore(held(n.state)).then(() => {
+          return o.restore(held(n.state)).then(() => {
             if (listed) commands.run("ui.show", "tab:notes");
             toast(t("Went to the note “{n}”", { n: gist(n) }));
           });

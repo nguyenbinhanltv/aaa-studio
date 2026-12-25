@@ -52,6 +52,7 @@ const LOOK: Record<string, string> = {
   "lib.grid": "", "lib.search": "words", "lib.group": "the id of a group", "lib.filter": '{"kind": "<filter>", "value": "<value>"}', "lib.filter.clear": "",
   "lib.pick": "the id of an effect", "lib.room": "the id of an effect; without it, the chosen one", "lib.placed": "the id of a placed effect",
   // Sounds, looked at only
+  "version.show": "the id of a kept version", "version.view": "over, beside or off", "version.effects": ON, "version.go": "the row of what is different, from 0", "version.note": "the id of a note",
   "sfx.pick": "the id of a sound", "sfx.placed": "the id of a placed sound", "sfx.measure": "",
   // A part of the Studio that did not open, once more
   "lib.load": "", "sfx.load": "", "dossier.load": "",
@@ -121,10 +122,11 @@ const NEVER: [why: string, commands: string][] = [
   ["No agent takes a film yet. Use the tool take_picture for a frame.", "video.open video.record video.save"],
   ["Which version of a character the project uses is the user's to choose.", "char.version"],
   ["It overwrites the pictures the user compares with.", "compare.save compare.addFrame"],
+  ["Which versions of a clip are kept to compare with is the user's to say.", "version.keep version.drop"],
   ["It takes the user's clipboard. The answers of these tools have the link and the values.", "link.copy notes.link lib.copy lib.tweak.copy"],
   [
     "It reads or writes a file of the user's.",
-    "char.open ref.open shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
+    "char.open ref.open version.file shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
       "room.variantSave room.variantLoad room.field room.name room.save room.export room.import",
   ],
   ["A dossier is written by the scripts of the skill $aaa-combat-vfx.", "dossier.job dossier.perf dossier.core dossier.create dossier.saveBrief dossier.saveSpec dossier.layerAdd dossier.layerDel dossier.measure dossier.stills"],

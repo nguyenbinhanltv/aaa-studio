@@ -51,7 +51,7 @@ export const WORKSPACES: readonly Workspace[] = [
   { id: "charakuru", label: t("Character workshop"), icon: "shirt", browser: ["charakuru"], inspector: ["step", "vrm", "notes"], dock: ["progress", "performance"], stage: "light", transport: "never", items: [] },
   // UX9: Soi clip is the first tab, the notes last, as in every workspace.
   // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
-  { id: "animation", label: t("Animation"), icon: "film", browser: ["picker", "clips"], inspector: ["clip", "reference", "notes"], dock: ["timeline", "performance", "motion", "measure"], stage: "light", transport: "always", items: ["character", "boss", "cutscene", "local"] },
+  { id: "animation", label: t("Animation"), icon: "film", browser: ["picker", "clips"], inspector: ["clip", "reference", "notes"], dock: ["timeline", "performance", "motion", "versions", "measure"], stage: "light", transport: "always", items: ["character", "boss", "cutscene", "local"] },
   // UX10: the one-row picker over the moves, as in Hoạt ảnh, in place of the full tree.
   // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
   // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).

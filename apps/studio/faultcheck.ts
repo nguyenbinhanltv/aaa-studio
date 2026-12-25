@@ -1,12 +1,12 @@
 // The motion check of the Motion tab (docs/studio/guide.md; docs/planning/studio-next.md, MC1): "Check for faults" poses
 // every clip of the item frame by frame, by seeking, and lists where an arm is wrong, the worst first; a row holds its clip
 // on the worst frame with the camera close to that arm. What is measured, and why only that, is in faults.ts.
-// Nothing plays and nothing of it is seen: the frames are read in stretches of SLICE ms, and after each the character
-// stands again where the user has it, so the picture never shows another clip and no effect of one is ever drawn.
+// Nothing plays and nothing of it is seen (posed.ts).
 import type * as T from "three";
 import { armReader, armView, faultList, WIDE, type Fault, type What } from "./faults";
 import { t, tn } from "./lang";
-import type { Arms, SubjectKind } from "./subject";
+import { eachPose, framesOf, type PosedHost } from "./posed";
+import type { Arms } from "./subject";
 import { fpsOf, type Clip } from "./timeline";
 import { toast } from "./toast";
 import { button, offWhy } from "./ui/button";
@@ -19,19 +19,13 @@ import type { Read } from "./ui/store";
 import { dataTable, int, measure as unit } from "./ui/table";
 import { job, startTask } from "./ui/tasks";
 
-export interface FaultHost {
-  /** The item on stage, by its id. */
-  item(): string;
+export interface FaultHost extends PosedHost {
   clips(): Clip[];
   /** The clip on the bar. */
   clip(): Clip | null;
   /** That clip is not one of the item's own. */
   borrowed(): boolean;
   arms(): Arms | null;
-  /** Who plays the item's clips, behind the bar. */
-  subject(): SubjectKind | null;
-  /** The bar stands still until what this gives back is called; then it goes on if it ran and nobody moved it. */
-  hold(): () => void;
   /** Hold a clip at `t` seconds. */
   go(clip: string, t: number): boolean;
   /** The camera close to a point, from `round` and `up` (radians), `far` metres away. */
@@ -46,8 +40,6 @@ export interface Checked {
   places: Fault[];
 }
 
-/** ms of reading between two pictures. */
-const SLICE = 40;
 const WHAT: Record<What, string> = { wrist: t("Hand folded back at the wrist"), inside: t("Arm inside the body") };
 const SIDE = [t("Left"), t("Right")];
 const muchOf = ({ what, much }: Fault) => (what === "wrist" ? `${Math.round(much)}°` : unit(much, 1, "cm"));
@@ -72,53 +64,30 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
           ? t("Choose another clip first: the check would start this one over")
           : undefined);
 
-  /** Where the character stands now; what this gives back puts it there again. */
-  function standing(subject: SubjectKind) {
-    const { name, t } = subject.now();
-    return () => {
-      if (!name) return subject.settle();
-      subject.play(name);
-      if (t !== undefined) subject.seek(t);
-    };
-  }
   /** The faults of every clip, or of those named; null when it was stopped or another item came on stage. */
   async function check(names?: readonly string[]): Promise<Checked | null> {
     const item = host.item(),
       list = host.clips().filter((c) => (names ? names.includes(c.name) : !c.open)),
-      subject = host.subject()!,
       read = armReader(host.arms()!),
       faults = faultList(),
-      goOn = host.hold(),
       task = startTask(t("Check for faults"), list.length);
-    let back: (() => void) | undefined,
-      until = 0;
+    let data = new Float32Array(0);
     try {
-      for (const c of list) {
-        const fps = fpsOf(c),
-          frames = Math.round((c.dur - 1e-3) * fps) + 1,
-          data = new Float32Array(frames * WIDE);
-        let posed = false;
-        for (let f = 0; f < frames; f++) {
-          if (performance.now() >= until) {
-            back?.();
-            back = undefined;
-            await new Promise((r) => requestAnimationFrame(r));
-            if (task.signal.aborted || host.item() !== item) return null;
-            back = standing(subject);
-            posed = false;
-            until = performance.now() + SLICE;
-          }
-          if (!posed) subject.play(c.name);
-          posed = true;
-          subject.seek(Math.min(f / fps, c.dur - 1e-3));
+      const whole = await eachPose(
+        host,
+        list,
+        () => task,
+        (c, f) => {
+          if (!f) data = new Float32Array(framesOf(c) * WIDE);
           read(data, f * WIDE);
-        }
-        faults.add({ clip: c.name, fps, data });
-        task.step();
-      }
+        },
+        (c) => {
+          faults.add({ clip: c.name, fps: fpsOf(c), data });
+          task.step();
+        },
+      );
+      if (!whole) return null;
     } finally {
-      back?.();
-      goOn();
       task.end();
     }
     return { item, clips: faults.clips, places: faults.places() };
