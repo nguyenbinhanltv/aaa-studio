@@ -53,7 +53,7 @@ node tools/host-copies.mjs
 
 brings what is missing now. `--install` sets the daily job up, also after a change to the tool; `--uninstall` takes it away and leaves the copies.
 
-Not in a copy: `HIYUKI.glb` in `/data/private`. It comes from the [release](https://github.com/nguyenbinhanltv/aaa-studio-demo-assets/releases) of the private repository.
+Not in a copy: *HIYUKI.glb* in `/data/private`. It comes from the [release](https://github.com/nguyenbinhanltv/aaa-studio-demo-assets/releases) of the private repository.
 
 ## Going back to a copy
 
