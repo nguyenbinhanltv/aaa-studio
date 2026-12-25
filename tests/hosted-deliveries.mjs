@@ -16,6 +16,8 @@
 //   limits    storage, projects: said before anything comes
 //   the end   what came to nothing is taken away by the server's night (tests/lib/clock.mjs), and what is done stays; the account takes all of it along, and a
 //             file that is on its way when the account is deleted goes with it
+//   back      one of her projects to a computer: the ticket alone gets nothing of it; the yes only with the link of a computer, to
+//             an address there and to no other; only the newest word opens it; what she said yes to comes, whatever changes later
 //   pages     in Chrome (muted), three widths, two languages
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
@@ -241,7 +243,7 @@ try {
     assert.match((await an.visit(to)).text, /sẽ nhớ đây là tài khoản/)
     assert.equal((await good(door(d).how())).computer, sha(w))
   }
-  assert.match((await an.visit('/programs')).text, new RegExp(`Đang được đưa lên[\\s\\S]*Bến cảng[\\s\\S]*/arriving/${d.delivery}`))
+  assert.match((await an.visit('/programs')).text, new RegExp(`Đang được chuyển[\\s\\S]*Bến cảng[\\s\\S]*/arriving/${d.delivery}`))
   for (const r of [await binh.visit('/arriving/' + d.delivery), await an.visit('/arriving/' + randomUUID()), await an.visit('/arriving/x')]) assert.deepEqual([r.status, /Bến cảng|Kiếm/.test(r.text)], [404, false])
   assert.equal((await browser().visit('/arriving/' + d.delivery)).headers.location, '/sign-in?to=' + encodeURIComponent('/arriving/' + d.delivery))
   assert.equal((await binh.form('/arriving/' + d.delivery, { do: 'yes', listed: listedOn(shown) })).status, 404)
@@ -656,6 +658,75 @@ try {
     const whole = await claude2.done({ name: 'Cả dự án' })
     assert.deepEqual(await fault(door(whole).go('/model', { method: 'POST', headers: { 'Content-Length': blade.length }, body: blade })), [409, 'DELIVERY_KIND'])
     await an.form('/arriving/' + whole.delivery, { do: 'stop' })
+
+    // ---- Back to a computer of hers. Anybody's program may ask, also on Free and one that only looks, for a project it sees.
+    const free = await agent(cuc), eyes = await agent(an, OTHER, { may: 'look' }), her = async (args) => { const r = await claude2.call('send_project', args); assert.equal(r.refused, undefined, r.refused); return split(r.data) }
+    assert(free.offered.includes('send_project') && eyes.offered.includes('send_project') && !eyes.offered.includes('receive_project'))
+    assert.match((await claude2.call('send_project', { project: (await an.send('/__studio/projects', { name: 'Trống' })).id })).refused, /SEND_UNSAVED/)
+    assert((await few.call('send_project', { project: p })).refused)
+    assert.deepEqual(await rows("select id from people.deliveries where account in ($1,$2) and back and state<>'ended'", id.an, id.binh), [])
+    const eyed = (await eyes.call('send_project', { project: p })).data, port2 = 41234, link = randomBytes(16).toString('base64url')
+    words.push(eyed.ticket.split('.')[1])
+    assert.deepEqual([eyed.state, eyed.project], ['open', p])
+    assert.match((await claude2.call('send_project', { project: p })).refused, /DELIVERY_OPEN/) // one at a time for the account
+    await an.form('/arriving/' + eyed.delivery, { do: 'stop' })
+    const b = await her({ project: p }), at3 = '/arriving/' + b.delivery, with_ = (w) => (path, more = {}) => door(b).go(path, { ...more, headers: { ...more.headers, ...(w && { 'Studio-Word': w }) } }), nobody = with_(), end = { method: 'POST', headers: { 'Content-Length': 0 } }
+    words.push(b.ticket)
+    // The ticket alone, whoever has it: how it stands, and nothing of the project.
+    const stands = await good(nobody(''))
+    assert.deepEqual([stands.state, stands.name, stands.back, stands.account.email], ['open', 'Bến cảng', { project: p, carried: false }, 'a…@example.com'])
+    const shut = async (go) => { for (const [path, more] of [['/contents'], ['/files/' + sha(blade)], ['/finish', end]]) assert.deepEqual(await fault(go(path, more)), [409, 'DELIVERY_WAITS'], path) }
+    await shut(nobody)
+    await shut(with_(word()))
+    // It brings nothing in, and a ticket that brings something gives nothing out.
+    for (const r of [door(b).list(list), door(b).file(sha(document), document), door(b).go('/model', { method: 'POST', headers: { 'Content-Length': blade.length }, body: blade })]) assert.deepEqual(await fault(r), [409, 'DELIVERY_KIND'])
+    const quà = await (await agent(binh)).done({ name: 'Quà' })
+    words.push(quà.ticket)
+    assert.deepEqual([await fault(door(quà).go('/contents')), await fault(door(quà).go('/files/' + sha(blade)))], [[409, 'DELIVERY_KIND'], [409, 'DELIVERY_KIND']])
+    // Her page. Without the link of a computer it has no yes, and it goes to no other address than one on the computer she sits at.
+    for (const bad of ['80.' + link, `${port2}.${link}x`, `example.com:${port2}.${link}`, `${port2}.${link.slice(1)}/`, `${port2}@example.com.${link}`]) {
+      assert.deepEqual([(await an.visit(`${at3}?back=${encodeURIComponent(bad)}`)).headers.location, /value="yes"/.test((await an.visit(at3)).text)], [at3, false], bad)
+      const tried = await an.form(at3, { do: 'yes', listed: listedOn(await an.visit(at3)) ?? '', back: bad })
+      assert.deepEqual([tried.status, /word=/.test(tried.text)], [400, false], bad)
+    }
+    assert.equal((await binh.visit(at3)).status, 404)
+    await page.goto(`${SITE}${at3}?back=${port2}.${link}`)
+    await look('arriving-back')
+    assert.deepEqual([(await an.visit(`${at3}?back=${port2}.${link}`)).headers.location, an.jar.get('__Host-studio.back')], [at3, `${b.delivery}.${port2}.${link}`])
+    // The yes is to what stood on the page.
+    const back = `${port2}.${link}`, old1 = listedOn(await an.visit(at3)), state1 = await editorOf(), saves = async (note) => { const now = await editorOf(); return an.send(again, { action: 'save', base: now.revision, state: { ...now.state, note } }) }
+    await saves('Vừa đổi')
+    const stale = await an.form(at3, { do: 'yes', listed: old1, back })
+    assert.deepEqual([stale.status, /word=/.test(stale.text), (await good(nobody(''))).state], [400, false, 'open'])
+    const carried = async () => {
+      const r = await an.form(at3, { do: 'yes', listed: listedOn(await an.visit(at3)) ?? '', back }), [, w] = new RegExp(`http://127\\.0\\.0\\.1:${port2}/online/${link}\\?word=([\\w-]{43})(?:&#38;|&amp;|&)lang=vi`).exec(r.text) ?? []
+      assert(r.status === 200 && w, r.text)
+      words.push(w)
+      return w
+    }
+    const w1 = await carried()
+    assert.doesNotMatch((await an.visit(at3)).text, /word=/)
+    await page.goto(b.page), await look('arriving-back-agreed')
+    await shut(nobody)
+    // What was agreed to is what comes, whatever becomes of it here.
+    await saves('Sau khi đồng ý')
+    const mine = with_(w1), gives = await good(mine('/contents')), all = [gives.document, ...gives.models]
+    assert.deepEqual([(await good(mine(''))).back, gives.models.length, all.every((f) => /^[0-9a-f]{64}$/.test(f.hash))], [{ project: p, carried: true }, state1.state.models.length, true])
+    for (const f of all) assert.equal(sha((await mine('/files/' + f.hash)).bytes), f.hash)
+    assert.equal(JSON.parse((await mine('/files/' + gives.document.hash)).bytes).note, 'Vừa đổi')
+    assert.equal((await fault(mine('/files/' + '0'.repeat(64))))[1], 'DELIVERY_FILE')
+    // "Go on" once more: another word, and the one before is good for nothing.
+    const w2 = await carried(), last = with_(w2)
+    await shut(mine)
+    assert.deepEqual([(await good(last('/finish', end))).state, (await good(last('/finish', end))).state, (await fault(last('/contents')))[1]], ['done', 'done', 'DELIVERY_OVER'])
+    await page.goto(b.page), await look('arriving-back-done')
+    assert.equal((await her({ delivery: b.delivery })).state, 'done')
+    // A no, there or here.
+    const never = await her({ project: p }), stopped = await her({ project: p })
+    words.push(never.ticket, stopped.ticket)
+    assert.equal((await good(door(never).how())).state, 'ended')
+    assert.equal((await good(door(stopped).go('/stop', end))).state, 'ended')
+    assert.match((await an.visit('/arriving/' + stopped.delivery)).text, /Không có gì về máy của bạn nữa/)
   })
 
   // ---- What the account takes along, and what is left of it: nothing.
@@ -679,7 +750,7 @@ try {
   await sql.end()
   it.child.kill('SIGTERM')
   assert.equal(await it.ended, STOPPED, it.said)
-  console.log('hosted-deliveries ok: a project of three models came with a ticket and the person\'s yes, once and whole; nothing without the yes, and nothing left of what came to nothing')
+  console.log('hosted-deliveries ok: a project of three models came with a ticket and the person\'s yes, once and whole; nothing without the yes, and nothing left of what came to nothing; and one went back to the computer that her browser was on')
 } finally {
   killAll()
   db.stop()

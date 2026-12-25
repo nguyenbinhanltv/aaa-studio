@@ -33,7 +33,7 @@ body{margin:0;font:16px/1.5 system-ui,sans-serif;background:light-dark(#fff,#161
 export const POLICY = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 function framed(lang: Shown['lang'], title: string, body: Html, again?: boolean) {
-  return '<!doctype html>' + h`<html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${again && h`<meta http-equiv="refresh" content="3">`}<title>${title} · AAA Studio</title>`.html + `<style>${STYLE}</style>` + h`<main><h1>${title}</h1>${body}</main></html>`.html
+  return '<!doctype html>' + h`<html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${again && h`<meta http-equiv="refresh" content="3">`}<title>${title} · AAA Studio</title>`.html + `<style>${STYLE}</style>` + h`<main><p class="small">AAA Studio</p><h1>${title}</h1>${body}</main></html>`.html
 }
 export function fetchingPage({ lang, state, name, into, list, compared, again, same, left, why, error }: Shown): string {
   const w = W[lang], act = (what: string, words: string, more?: Html) => h`<button${more} name="do" value="${what}">${words}</button>`, alarm = error && h`<p class="wrong" role="alert">${w.error[error]}</p>`

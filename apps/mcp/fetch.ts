@@ -26,10 +26,10 @@ export const FETCH = tool({
   name: 'receive_project',
   title: 'Bring a project from the user\'s account online',
   description:
-    'Brings a project from the user\'s own account on AAA Studio online to this computer, when the user asks to bring, copy or download it here, or to get what was changed there. Call send_project of "aaa-studio-online" first and give its ticket here. It goes into the project here that it came from, where the user is asked about what both sides changed; else it becomes a new one. The user says yes in their browser. Without "ticket" it says how far that is, and goes on with one that stopped.',
+    'Brings a project from the user\'s account online to this computer, when the user asks for that, or for what they changed there. Give it the ticket of send_project of "aaa-studio-online". It goes into the project it came from, else it becomes a new one. The user says yes in their browser. Without "ticket" it says how far that is, and goes on with one that stopped.',
   input: z.object({
     ticket: z.string().max(200).optional().describe('From send_project of "aaa-studio-online", as it is.'),
-    project: z.string().max(64).optional().describe('With a ticket: the project here that it goes into, when the user names another than the one it came from.'),
+    project: z.string().max(64).optional().describe('Only when the user names another project here than the one it came from.'),
   }),
   example: {},
   output: z.strictObject({

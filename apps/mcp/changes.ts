@@ -86,7 +86,7 @@ export const CHANGING: Tool[] = [
   tool({
     name: 'place_effect',
     title: 'Put an effect on an item',
-    description: 'Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project: the user sees it at once in an open Studio, and wherever the project is opened. With "placed" it moves or changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, with their frames and the frames blows land on. The answer says how large the effect is beside the item, in metres: tell the user, and give "scale" only when the user asked for another size.' + ONLY,
+    description: 'Puts an effect of the library on a character, a boss or a weapon, from a frame of one of its clips on, and saves it with the project. With "placed" it changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of effects; describe_item the clips, their frames and where blows land. The answer says how large the effect is beside the item, in metres: tell the user, and give "scale" only when they asked for another size.' + ONLY,
     input: z.object({
       effect: PLACING.effect,
       item: PLACING.item,
@@ -130,7 +130,7 @@ export const CHANGING: Tool[] = [
   tool({
     name: 'adjust_effect',
     title: 'Change the look of an effect',
-    description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. Change only what the user asked for. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
+    description: 'Gives an effect of the library colours, a size, a density, a speed of its own in this project, wherever it is shown. What you leave out stays as it is; null puts one back as made, and "settings": null all of them. Only an effect with "colors" in list_contents has them. To make one placed effect larger, use the "scale" of place_effect.' + ONLY,
     input: z.object({ effect: CHANGES.effect.shape.effect, settings: SETTINGS.nullable().describe('What it has in this project; null: the effect as made.'), try: test, project }),
     example: { effect: 'eteru-haste-amber', settings: { colors: ['#66ccff', null, null] } },
     output: made,

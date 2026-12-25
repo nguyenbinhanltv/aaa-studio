@@ -148,12 +148,12 @@ const FAULTS = {
 
   // A project on its way from another Studio (delivery.ts, deliveries.ts).
   TICKET_REFUSED: [401, 'The ticket opens no delivery here: it is not one of this Studio, or its time is over, or the program that asked for it is not connected any more.', 'Ask the user, then the tool that gave the ticket (receive_project, or add_model for a single model) for a new one. It needs their yes and every file again.'],
-  DELIVERY_OPEN: [409, 'A project is on its way to this account just now.', 'Wait until it is done, or let the user stop it on the page "Programs and keys".'],
+  DELIVERY_OPEN: [409, 'A project is on its way to or from this account just now.', 'Wait until it is done, or let the user stop it on the page "Programs and keys".'],
   DELIVERY_OVER: [409, 'This delivery is over: the user said no or stopped it, a new one took its place, or what came could not be read there.', 'Nothing was made. Ask the user before you begin a new one.'],
   DELIVERY_GONE: [404, 'There is no such delivery in this account.', 'One that came to nothing is forgotten after a night, and no project was made. Ask the user before you begin a new one.'],
   DELIVERY_WAITS: [409, 'The user has not said yes to this delivery.', 'Give them the link "page" from the answer of the delivery, and go on when its state is "agreed".'],
   MODELS_FULL: [422, 'The project has 100 saved models, the most that one can hold.', 'Let the user delete one in Assets, then do the same again.'],
-  DELIVERY_KIND: [409, 'This ticket is for something else.', 'One from add_model brings the file of one model, with the command that came with it. One from receive_project brings a whole project, with send_project.'],
+  DELIVERY_KIND: [409, 'This ticket is for something else.', 'One from add_model brings the file of one model, with the command that came with it. One from receive_project of the Studio online brings a whole project there, with send_project of the computer. One from send_project of the Studio online brings one to the computer, with receive_project of the computer.'],
   DELIVERY_AGREED: [409, 'The user said yes to another list than this one.', 'Send what they agreed to. For another list ask them to stop this delivery on its page, then begin a new one.'],
   DELIVERY_UNLISTED: [404, 'This file is not on the list of the delivery.', 'Send the files that "missing" names.'],
   DELIVERY_FILE: [422, 'The file is not the one on the list: its size or its SHA-256 is another.', 'Send the file as it was when the list was made. If it has changed since, ask the user to stop this delivery on its page, then begin a new one.'],
@@ -162,7 +162,7 @@ const FAULTS = {
   DELIVERY_ASKS: [409, 'Both sides changed the same thing, and the user has not said which one stays.', 'They choose on the page of the delivery, with their yes.'],
   DELIVERY_ELSEWHERE: [409, 'This delivery is for another project.', 'A project that came with the Studio goes only into the same one there, and nothing else goes into it. Call receive_project with the "project" it belongs to.'],
   DELIVERY_LIMIT: [422, 'Together the two are more than one project can hold, or they differ in too much.', 'A project has at most 100 models, a note of 16,000 characters and 500,000 characters for each tool, and the two may differ in 2,000 things. Nothing was changed. Let the user take something out first.'],
-  DELIVERY_NEWER: [422, 'This Studio cannot read the project: it was saved by a newer one, or is damaged.', 'Tell the user that the Studio online is older than the one on their computer. Nothing was made.'],
+  DELIVERY_NEWER: [422, 'This Studio cannot read the project: it was saved by a newer one, or is damaged.', 'Tell the user that this Studio is older than the one the project comes from, and has to be updated first. Nothing was made.'],
 
   // The other end of it, on the user's computer (sending.ts).
   SEND_SHIPPED: [409, 'This project comes with both Studios, so it cannot become a new one online. Nothing was sent.', 'Call receive_project of the Studio online with the id of this project as "project", and give the ticket of that.'],
@@ -170,9 +170,9 @@ const FAULTS = {
   SEND_BUSY: [409, 'Another project is on its way.', 'Wait until it is there, or let the user stop it on the page "Programs and keys".'],
   SEND_CHANGED: [409, 'The project was changed while it was read. Nothing was sent.', 'Send the same call again.'],
   SEND_MANY: [422, 'It is too much for one delivery: more than 100 models, 100 characters or 5,000 notes, or too many files.', 'Ask the user what stays: ids of models and characters go into "without", and notes stay when "notes" is left out.'],
-  SEND_TICKET: [422, 'This is no ticket of receive_project.', 'Call receive_project of the Studio online, and give the ticket as it is.'],
-  TICKET_USED: [409, 'This ticket was used already, or it is somebody else\'s.', 'Open a new delivery with receive_project.'],
-  SEND_ACCOUNT: [409, 'This ticket is not for the account this computer sends to. Nothing was sent.', 'If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery.'],
+  SEND_TICKET: [422, 'This is no ticket of the Studio online.', 'Call receive_project there to send a project, or send_project there to bring one to this computer, and give the ticket as it is.'],
+  TICKET_USED: [409, 'This ticket was used already, or it is somebody else\'s.', 'Ask the tool of the Studio online that gave it for a new one.'],
+  SEND_ACCOUNT: [409, 'This ticket is of another account than the one this computer is used with. Nothing was sent, and nothing came.', 'If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery.'],
   SITE_OLDER: [409, 'The Studio online is older than this one. Nothing was sent.', 'It has to be updated first.'],
   SITE_SILENT: [503, 'The Studio online does not answer. Nothing was sent.', 'Try again in a while.'],
 

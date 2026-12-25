@@ -257,6 +257,7 @@ export async function start(s: LocalStore, projects: string[], n = port(), sendi
         if (it) {
           res.setHeader('Content-Type', 'text/html; charset=utf-8')
           res.setHeader('Content-Security-Policy', POLICY)
+          res.setHeader('Referrer-Policy', 'same-origin') // with none at all a browser says of the page's own form that it comes from nowhere
           return void res.end(fetchingPage(it.shown))
         }
         res.setHeader('Content-Type', (ROUTES[open.name].answer as Bytes).type + '; charset=utf-8')

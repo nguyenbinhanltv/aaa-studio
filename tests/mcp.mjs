@@ -72,10 +72,10 @@ try {
   const { tools } = await a.client.listTools()
   const CHANGE = ['set_sound_levels', 'rename_model', 'edit_project_note', 'save_preset', 'place_effect', 'adjust_effect', 'add_model', 'undo_changes', 'add_note', 'answer_note', 'make_project', 'workshop_request']
   const WINDOW = ['window_state', 'window_open', 'window_run', 'take_picture', 'window_cost']
-  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'send_project', 'window_run'])
+  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), [...CHANGE, 'send_project', 'receive_project', 'window_run'])
   assert.deepEqual(tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name), ['send_project'], 'what leaves this computer')
   assert.deepEqual(tools.slice(-5).map((t) => t.name), WINDOW)
-  assert.ok(tools.length <= 28, `${tools.length} tools`)
+  assert.ok(tools.length <= 29, `${tools.length} tools`)
   for (const t of tools) {
     assert.ok(t.title && t.description.length > 60, t.name + ' is not described')
     assert.ok(t.annotations.readOnlyHint || t.annotations.destructiveHint === false, t.name)
@@ -94,7 +94,7 @@ try {
   say('tools', tools.length, 'list', listBytes, 'instructions', words.length)
 
   // ---- Wrong arguments ----
-  const { TOOLS } = await at2('apps/mcp/tools.ts'), { CHANGING } = await at2('apps/mcp/changes.ts'), OPEN = (await at2('apps/mcp/window.ts')).WINDOW, { PACKAGES } = await at2('apps/mcp/packages.ts'), { SEND } = await at2('apps/mcp/send.ts'), LOCAL = [...TOOLS, ...CHANGING, SEND, ...OPEN]
+  const { TOOLS } = await at2('apps/mcp/tools.ts'), { CHANGING } = await at2('apps/mcp/changes.ts'), OPEN = (await at2('apps/mcp/window.ts')).WINDOW, { PACKAGES } = await at2('apps/mcp/packages.ts'), { SEND } = await at2('apps/mcp/send.ts'), { FETCH } = await at2('apps/mcp/fetch.ts'), LOCAL = [...TOOLS, ...CHANGING, SEND, FETCH, ...OPEN]
   assert.deepEqual(LOCAL.map((t) => t.name), tools.map((t) => t.name))
   for (const t of LOCAL) {
     const { outputSchema: told } = tools.find((x) => x.name === t.name), full = t.output.toJSONSchema()
@@ -535,10 +535,30 @@ try {
   assert.deepEqual([...mine3.files.keys()], [mine3.list.document.hash])
   mine3.state = 'ended'
   assert.equal((await a.get('send_project', { project: made.project })).state, 'ended')
+
+  // ---- And back ----
+  const looks = await a.get('receive_project')
+  assert.deepEqual([looks.state, /send_project of "aaa-studio-online"/.test(looks.next)], ['none', true])
+  assert.match((await a.call('receive_project', { project: made.project })).refused, /only together with a ticket/)
+  const goesBack = (account) => { const [d, t] = deliver(account); d.back = { project: 'local-there', carried: false }; return [d, t] }
+  assert.match((await a.call('receive_project', { ticket: goesBack(BINH)[1] })).refused, /SEND_ACCOUNT/)
+  assert.match((await a.call('receive_project', { ticket: deliver(AN)[1] })).refused, /DELIVERY_KIND/, 'a ticket for sending')
+  const [mine4, fourth] = goesBack(AN)
+  assert.match((await a.call('send_project', { project: made.project, ticket: fourth })).refused, /DELIVERY_KIND/)
+  // It goes into the project that was sent there, so that one has to let agents edit.
+  assert.match((await a.call('receive_project', { ticket: fourth })).refused, /AGENTS_LOOK_ONLY/)
+  const openTo = (may) => fetch(`http://127.0.0.1:${PORT}/studio-api/v1/projects/${made.project}/editor`, { method: 'POST', headers: { authorization: 'Bearer ' + own, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ action: 'agents', may }) })
+  assert.ok((await openTo('edit')).ok)
+  const begun4 = await a.get('receive_project', { ticket: fourth })
+  assert.deepEqual([begun4.state, begun4.into, begun4.account, new URL(begun4.link).origin], ['asked', made.project, 'An, a…@example.com', `http://127.0.0.1:${PORT}`])
+  assert.equal(new URL((await visit(begun4.link)).headers.location).pathname, `/arriving/${mine4.delivery}`)
+  mine4.state = 'ended'
+  assert.equal((await a.get('receive_project')).state, 'ended')
+  assert.ok((await openTo('look')).ok)
   for (const f of readdirSync(env.AAA_HOME, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())) assert.ok(!readFileSync(join(f.parentPath, f.name)).includes(SECRET), `the ticket is still in ${f.name}`)
   site.closeAllConnections()
   await new Promise((ok) => site.close(ok))
-  say('a project goes online: ok')
+  say('a project goes online, and back: ok')
 
   // ---- Documents ----
   const { pages } = await a.get('read_page')

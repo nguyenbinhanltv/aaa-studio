@@ -438,6 +438,7 @@ export class Sending {
     const told = await this.#door(at).how(signal).catch((e) => {
       throw new Fault(e instanceof DoorSays && e.status < 500 ? (failureOf(e)?.code ?? 'TICKET_REFUSED') : 'SITE_SILENT')
     })
+    ensure(!told.back, 'DELIVERY_KIND')
     ensure(told.computer !== undefined, 'SITE_OLDER')
     ensure(told.state === 'open', 'TICKET_USED')
     const { account, until, into } = told, mine = accountOf(this.#s.root)

@@ -54,7 +54,7 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
 })
 
 // ---- The project a call means -------------------------------------------------------------------------------------
-export const project = z.string().max(64).optional().describe('Its id; left out, the one studio_start names.')
+export const project = z.string().max(64).optional().describe('Left out: the one studio_start names.')
 export async function chosen(id?: string) {
   const { project, account } = reached(), named = id ?? project
   if (named) return named
@@ -276,7 +276,7 @@ export const TOOLS: Tool[] = [
     name: 'list_contents',
     title: 'List what a project contains',
     description:
-      'One list of a project, with ids and how many there are: "items" (what stands on the stage: characters, bosses, weapons), "effects" (the VFX library; those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. Use find when you know a word of the name, and describe_item for an item\'s clips.',
+      'One list of a project, with ids and how many there are: "items" (characters, bosses, weapons), "effects" (those with "placeable" can stand on a character), "sounds", "arenas", "rooms" (test rooms of effects), "saved_models" (added by the user) or "workshop_characters" (finished in the character workshop). "private" marks a model the user keeps to themself. find looks by name; describe_item has an item\'s clips.',
     input: z.object({ list: z.enum(LISTS).describe('Which list.'), group: z.string().max(80).optional().describe('Only the groups whose name contains this, such as "Projectile".'), page, project }),
     example: { list: 'effects', group: 'Projectile' },
     means(a) {
@@ -298,7 +298,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'find',
     title: 'Find by name',
-    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first; one that fits by its group or description only comes last. Of an effect it says whether place_effect can place it and adjust_effect give it other "colors", of a sound the "level" that set_sound_levels takes.',
+    description: 'Looks for words in the ids and names of everything a project contains, clips too, in English or Vietnamese, with or without accents. The best matches come first. Of an effect it says whether place_effect can place it and adjust_effect give it other "colors", of a sound the "level" that set_sound_levels takes.',
     input: z.object({ words: z.string().trim().min(1).max(80).describe('All of them must fit, such as "parry" or "ice lance".'), list: z.enum([...LISTS, 'clips']).optional().describe('Only in this list.'), page, project }),
     example: { words: 'fireball' },
     output: z.strictObject({
@@ -323,7 +323,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'describe_item',
     title: 'One item and its clips',
-    description: 'What an item is, the groups of its clips and how many each has, and a link that opens it in the Studio. With "group" the clips of that group, with their frames a second, length and the frames blows land on; with "clip" all about that one, its phases too, and a link to a frame of it. An item with few clips lists them at once.',
+    description: 'What an item is, the groups of its clips and how many each has, and a link that opens it in the Studio. With "group" the clips of that group, with their frames a second, length and the frames blows land on; with "clip" all about that one, its phases too, and a link to a frame of it.',
     input: z.object({
       item: z.string().max(120).describe('Its id, as list_contents or find gives it. A saved model is "model:<id>", a character of the workshop "avatar:<id>".'),
       clip: z.string().max(120).optional().describe(CLIP),

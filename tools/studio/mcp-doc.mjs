@@ -38,7 +38,7 @@ for (const t of ALL) {
   if (t === WINDOW[0]) lines.push('', '## Tools for the open window', '', 'They work in a window of the Studio on this computer that the user opened to agents (panel Assets, **Agents: Let an agent use this window**), and end when the user presses Esc. A hosted Studio has none of them. `take_picture` works without such a window too.')
   if (t === SEND) lines.push('', '## A project goes online', '', 'Two tools, one on each side ([how](../studio/agents/online.md)). This one is offered on the user\'s computer alone.')
   if (t === RECEIVE) lines.push('', 'And this one by a hosted Studio alone, to a program that may edit and was given all projects. The files do not come through the conversation, and the user says yes on the site ([Programs](../operations/hosted.md#programs)).')
-  if (t === GIVE) lines.push('', '## A project comes back', '', 'The same two names, each on the other side ([how](../studio/agents/online.md#back-to-this-computer)). This one is offered by a hosted Studio, to every program.')
+  if (t === GIVE) lines.push('', '## A project comes back', '', 'The same two names, each on the other side ([how](../studio/agents/back.md)). This one is offered by a hosted Studio, to every program.')
   if (t === FETCH) lines.push('', 'And this one on the user\'s computer alone.')
   if (t === ADD) lines.push('', '## One model goes online', '', 'A hosted Studio alone offers this one, to a program that may edit. The tool of the same name above is the one on the user\'s own computer.')
   lines.push('', `### ${t.name}${t === ADD || t === GIVE ? ', online' : t === FETCH ? ', on the computer' : ''}`, '', t.description)

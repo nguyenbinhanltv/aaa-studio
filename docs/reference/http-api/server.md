@@ -27,13 +27,14 @@ What is here: the projects this API has open, and where to go on.
 - `GET /studio-api/v1`, without a key
 - On a hosted Studio: `GET /api/v1`
 - An agent: look
-- Get `{ name: "AAA Studio", version: string | null, description: string, part: string, groups: { <string>: string }, keys: string, projects: ({ id: string, name: string, kind: "package" | "local" | "listed", editable: boolean, contents: string, history: string })[], sending: string | null }`
+- Get `{ name: "AAA Studio", version: string | null, description: string, part: string, groups: { <string>: string }, keys: string, projects: ({ id: string, name: string, kind: "package" | "local" | "listed", editable: boolean, contents: string, history: string })[], sending: string | null, fetching?: boolean }`
   - `version`: The commit it runs from; null for a copy without Git.
   - `description`: The address of the whole description.
   - `part`: The address of one group's part of it.
   - `groups`: The groups that go into that address, with their names.
   - `keys`: The file that holds the read key of a project; on a hosted Studio, the page where a person makes one.
   - `sending`: The project that is on its way to the Studio online, or waits there for the user's yes; always null on a hosted Studio.
+  - `fetching`: Whether one comes from there to this computer.
 
 ```http
 GET http://127.0.0.1:47831/studio-api/v1
@@ -139,10 +140,25 @@ Leads the user's browser to the page of the Studio online where they read what c
 - `GET /online/{link}`, without a key
 - An agent: never
 - Path `link`: `string`
-- Get a page that says that the link does not work any more
+- Query `word` (may be left out): What the site gives the browser with the yes to a project that comes here (fetching). It leaves the address at once. `string`
+- Query `lang` (may be left out): `string`
+- Get how it stands with a project that comes here, for the browser that brought the word; else a page that says that the link does not work any more
 
 ```http
 GET http://127.0.0.1:47831/online/4fJ2mT9xQ0aLr7VbYk3ZsA
+```
+
+## online.answer
+
+The form of that page: what the user chose for a project that comes into one on this computer, or that they stop it. It takes a form of at most 256 KB, from the browser that came with the word of the site and from no other: a cookie of this page tells it. It answers 303 back to the page.
+
+- `POST /online/{link}`, without a key
+- An agent: never
+- Path `link`: `string`
+- Get the page again, when a question is open or something changed
+
+```http
+POST http://127.0.0.1:47831/online/4fJ2mT9xQ0aLr7VbYk3ZsA
 ```
 
 
