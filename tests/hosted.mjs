@@ -230,11 +230,19 @@ async function serve() {
   for (const p of ['/?fbclid=x', '/?utm_source=chatgpt.com&utm_medium=x', '/?', '/?projects=1']) assert.deepEqual([(await ask(open, p)).text === page.text, p], [true, p])
   assert.equal((await ask(open, '/vi?fbclid=x')).text, vi.text)
   const robots = await ask(open, '/robots.txt')
-  assert.deepEqual([robots.headers['content-type'], robots.text.split('\n').filter(Boolean)], ['text/plain; charset=utf-8', ['User-agent: *', 'Allow: /$', 'Allow: /vi$', 'Allow: /agents$', 'Allow: /vi/agents$', 'Allow: /landing/', 'Disallow: /', `Sitemap: ${SITE}/sitemap.xml`]])
+  assert.deepEqual([robots.headers['content-type'], robots.text.split('\n').filter(Boolean)], ['text/plain; charset=utf-8', ['User-agent: *', 'Allow: /$', 'Allow: /vi$', 'Allow: /agents$', 'Allow: /vi/agents$', 'Allow: /landing/', 'Allow: /docs$', 'Allow: /docs/', 'Allow: /llms.txt$', 'Disallow: /', `Sitemap: ${SITE}/sitemap.xml`, `Sitemap: ${SITE}/docs/sitemap-index.xml`]])
   const map = await ask(open, '/sitemap.xml')
   assert.deepEqual([map.headers['content-type'], [...map.text.matchAll(/<loc>([^<]+)/g)].map((m) => m[1]), map.text.match(/hreflang="/g).length], ['application/xml; charset=utf-8', ['/', '/vi', '/agents', '/vi/agents'].map((p) => SITE + p), 12])
   for (const p of ['/studio', editor, '/' + HIYUKI, '/index.htm', '/vi/', '/vi/x', '/agents/', '/agents/x', '/landing/../package.json', '/landing/', '//evil.example']) assert.equal((await ask(open, p, { headers: own })).status, 404, p)
   assert.equal((await ask(open, '/', { method: 'POST' })).status, 405)
+  // The docs are in the image, on this site's address (all of them: tests/docs-site.mjs), and in the Studio's build there is nothing of them.
+  for (const [p, lang] of [['/docs', 'en'], ['/docs/vi', 'vi']]) {
+    const it = await ask(open, p)
+    assert.deepEqual([it.status, it.headers['cache-control']], [200, 'public, no-cache'], p)
+    assert(it.text.includes(`<link rel="canonical" href="${SITE}${p}"`) && new RegExp(`<html[^>]*lang="${lang}"`).test(it.text), p)
+  }
+  assert.equal((await ask(open, '/llms.txt')).text, (await ask(open, '/docs/llms.txt')).text)
+  assert(!existsSync(at('app', 'dist/studio/docs')) && !existsSync(at('app', 'docs/start')), 'the docs site is in the Studio')
   front.child.kill('SIGTERM')
   assert.equal(await front.ended, STOPPED)
   console.log(`serve ok: ${named.length} public files; Host, Origin and X-Studio asked; saved work there after a restart and out of the night's copy; ${hasModel ? 'the private model by its SHA-256' : 'no model on this machine'}`)
@@ -248,11 +256,11 @@ async function inChrome() {
   const [[a], [b]] = await Promise.all([ports(studio, 'Studio for'), ports(front, 'front page')])
   // The ingress's own rule, read from its file: an exact path first, then the longest prefix by whole parts.
   const rules = [...readFileSync('k8s/ingress.yaml', 'utf8').matchAll(/path: (\S+), pathType: (\w+), backend: \{ service: \{ name: (\w+)/g)].map(([, path, type, name]) => ({ path, type, name }))
-  assert.deepEqual(rules.filter((r) => r.name === 'landing').map((r) => r.type + ' ' + r.path), ['Exact /', 'Exact /vi', 'Exact /agents', 'Exact /vi/agents', 'Exact /robots.txt', 'Exact /sitemap.xml', 'Prefix /landing'])
+  assert.deepEqual(rules.filter((r) => r.name === 'landing').map((r) => r.type + ' ' + r.path), ['Exact /', 'Exact /vi', 'Exact /agents', 'Exact /vi/agents', 'Exact /robots.txt', 'Exact /sitemap.xml', 'Exact /llms.txt', 'Prefix /docs', 'Prefix /landing'])
   const goesTo = (path) =>
     (rules.find((r) => r.type === 'Exact' && r.path === path) ??
       rules.filter((r) => r.type === 'Prefix' && (r.path === '/' || path === r.path || path.startsWith(r.path + '/'))).sort((a, b) => b.path.length - a.path.length)[0]).name
-  assert.deepEqual(['/', '/vi', '/vi/x', '/agents', '/vi/agents', '/agents/x', '/landing/a.jpg', '/landingx', '/studio', '/index.html', '/assets/a.js', '/projects/studio-demo/index.html'].map(goesTo), ['landing', 'landing', 'studio', 'landing', 'landing', 'studio', 'landing', 'studio', 'studio', 'studio', 'studio', 'studio'])
+  assert.deepEqual(['/', '/vi', '/vi/x', '/agents', '/vi/agents', '/agents/x', '/landing/a.jpg', '/landingx', '/docs', '/docs/vi/start/quickstart', '/docsx', '/llms.txt', '/studio', '/index.html', '/assets/a.js', '/projects/studio-demo/index.html'].map(goesTo), ['landing', 'landing', 'studio', 'landing', 'landing', 'studio', 'landing', 'studio', 'landing', 'landing', 'studio', 'landing', 'studio', 'studio', 'studio', 'studio'])
   const asked = []
   const ingress = http.createServer((req, res) => {
     const path = req.url.split('?')[0]
