@@ -1,6 +1,6 @@
 # Trang /docs: kế hoạch triển khai
 
-**Trạng thái: P0, P1 và P2 đã làm xong (2026-12-25), theo lời người dùng: "Làm toàn bộ".** Còn hai việc chỉ người dùng làm được, ở [mục 10](#10-còn-lại-cho-người-dùng). Cách viết và chạy site: [trang phát triển](development/docs-site.md). Trang này viết bằng tiếng Việt và nằm ở `docs/` theo yêu cầu của người dùng, khác với [quy tắc chung](decisions/organization.md) (tiếng Anh, trong `docs/planning/`).
+**Trạng thái: P0, P1 và P2 đã làm xong và chạy trên site thật (2026-12-25), theo lời người dùng: "Làm toàn bộ".** Còn ba việc chỉ người dùng làm được, ở [mục 10](#10-còn-lại-cho-người-dùng). Cách viết và chạy site: [trang phát triển](development/docs-site.md). Trang này viết bằng tiếng Việt và nằm ở `docs/` theo yêu cầu của người dùng, khác với [quy tắc chung](decisions/organization.md) (tiếng Anh, trong `docs/planning/`).
 
 Quy ước: đường dẫn trong `khung mã` đã có trong repo lúc viết kế hoạch; đường dẫn *in nghiêng* là thứ kế hoạch tạo ra.
 
@@ -382,7 +382,7 @@ Chạy hết trong *tests/docs-site.mjs*, trừ dòng ghi "tay". Mức P là lú
 - [x] P0 · Không cuộn ngang ở 320, 375, 414, 768, 800, 1024, 1152, 1440, 1920 px; bảng và mã tự cuộn trong khung
 - [x] P0 · Cột trái và mục lục hiện đúng bảng ở mục 4.1; ngăn kéo mở, đóng, giữ tiêu điểm bằng phím
 - [x] P0 · Cỡ chữ 200% không tràn ngang; vùng chạm tối thiểu 40 px
-- [ ] P0 · Tay: mở trên một điện thoại thật. Đã thử bằng Chrome giả lập cảm ứng 375 px
+- [ ] P0 · Tay: mở trên một điện thoại thật. Đã thử trên site thật bằng Chrome 375 px và WebKit (lõi của Safari) cỡ iPhone 15, dọc và ngang, sáng và tối: không tràn ngang, menu và tìm kiếm bằng chạm đều được
 
 **Sáng / tối**
 - [x] P0 · Theo máy ở lần đầu, nhớ lựa chọn, khớp với Studio, không nháy khi tải
@@ -414,14 +414,15 @@ Chạy hết trong *tests/docs-site.mjs*, trừ dòng ghi "tay". Mức P là lú
 | Rủi ro | Cách giữ |
 |---|---|
 | Starlight chưa tới 1.0, bản nhỏ cũng có thể đổi cấu hình (bản nháp đã gặp với thanh bên) | Ghim phiên bản chính xác, nâng bằng PR riêng chạy đủ checklist |
-| Docs lệch với Studio | Tham chiếu sinh từ code; ảnh chụp bằng script; `docs.mjs` kiểm đường dẫn và lệnh |
+| Docs lệch với Studio | Tham chiếu sinh từ code; ảnh chụp bằng script; `docs.mjs` kiểm đường dẫn, lệnh, và mọi tên in đậm trong các bước phải có thật trên màn hình Studio |
 | Vite 7 và Vite 8 lẫn nhau khi cài | Lockfile riêng; dòng "bundle chính không đổi" bắt được |
 | Đưa nhầm tài liệu vận hành lên site | Danh sách cho phép, và test đếm đúng số trang tham chiếu |
 
 ## 10. Còn lại cho người dùng
 
 1. **Cloudflare:** đặt "Agent" thành Allow cho tên miền, để trợ lý AI đọc được `llms.txt`.
-2. **Google Search Console:** xem số trang `/docs` được lập chỉ mục, theo vòng S5 của [kế hoạch SEO](planning/seo.md).
+2. **Google Search Console:** gửi `https://studio3d.alandev.io.vn/docs/sitemap-index.xml`, rồi xem số trang `/docs` được lập chỉ mục, theo vòng S5 của [kế hoạch SEO](planning/seo.md).
+3. **Điện thoại thật:** mở `/docs/vi` một lần, thử menu và ô tìm.
 
 Đã theo: trang ElevenLabs chỉ mô tả quy trình thủ công, và hình trong docs giữ luật của trang chủ (chỉ HIYUKI).
 
