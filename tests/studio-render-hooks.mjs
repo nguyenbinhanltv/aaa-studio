@@ -1,10 +1,12 @@
 // The render-hook registry (Studio upgrade U4.1, apps/studio/renderhooks.ts).
 //   node tests/studio-render-hooks.mjs              in Node with three: no build or browser
-//   node tests/studio-render-hooks.mjs <buildDir>   the same, then the Studio page headless and muted
+//   node tests/studio-render-hooks.mjs <buildDir>   the same, then the Studio page headless and muted, on harbour
+//                                                   (tests/lib/harbour.mjs)
 // Proves:
 //   static    no file under apps/, packages/ or projects/ but the registry assigns, reads or wraps a scene's
 //             onBeforeRender or onAfterRender; the per-object hooks that remain (a mesh's) are each listed below with
-//             their file, and a planted `scene.onBeforeRender = ...` is caught
+//             their file, and a planted `scene.onBeforeRender = ...` is caught. A project with such objects of its own
+//             has the same check with its own list in projects/<id>/tests/boundary-render-hooks.mjs
 //   order     hooks registered in any order run in the declared order (ORDER), phase by phase; the declared order is
 //             the order the old chains ran in, worked out by building those chains again as they were on main before
 //             U4.1 (each module wrapping the hook before it, in the Studio's construction order, the inspector and the
@@ -20,6 +22,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as T from 'three'
+import { offences, scan } from './lib/object-hooks.mjs'
+
+if (process.argv[2]) await import('./lib/harbour.mjs')
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const { ORDER, renderHooks } = await import('../apps/studio/renderhooks.ts')
@@ -30,67 +35,21 @@ const ids = (when) => ORDER[when].map(([, id]) => id)
 const OBJECT_HOOKS = {
   'apps/studio/stagekit/floor.ts': ['ground'], // the floor disc takes the look of the scene that draws it (UX14)
   'apps/studio/stagekit/look.ts': ['sweep', 'disc'], // the stage's tone, per material
-  'projects/studio-demo/content/effects/hiyuki-combat/effects.mjs': ['ring'], // a ring that faces the camera
-  'projects/studio-demo/content/effects/hiyuki-water/water.mjs': ['mist'], // mist that reads the renderer's size
-  'projects/studio-demo/pipelines/hiyuki-student10/review-r1.mjs': ['shoe'], // an offline review script
-  'projects/studio-demo/studio/avatar.ts': ['floor'], // a one-shot hook on the VRM disc
-}
-const SKIP = new Set(['node_modules', 'dist', 'work'])
-function* files(dir) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP.has(e.name)) continue
-    const p = path.join(dir, e.name)
-    if (e.isDirectory()) yield* files(p)
-    else if (/\.(ts|tsx|js|mjs)$/.test(e.name)) yield p
-  }
-}
-/** Code occurrences (comments left out) of onBeforeRender or onAfterRender that are not an allowed object's. */
-function offences(rel, text) {
-  const allowed = OBJECT_HOOKS[rel] ?? []
-  const out = []
-  let block = false
-  text.split(/\r?\n/).forEach((line, i) => {
-    let code = line
-    if (block) {
-      const end = code.indexOf('*/')
-      if (end < 0) return
-      code = code.slice(end + 2)
-      block = false
-    }
-    code = code.replace(/\/\*.*?\*\//g, '')
-    const open = code.indexOf('/*')
-    if (open >= 0) (block = true), (code = code.slice(0, open))
-    code = code.replace(/(^|[^:'"`])\/\/.*$/, '$1')
-    for (const m of code.matchAll(/(\b[\w$]+\s*\.\s*)?on(Before|After)Render\b/g)) {
-      const target = m[1]?.replace(/\s*\.\s*$/, '')
-      if (target && allowed.includes(target)) continue
-      out.push(`${rel}:${i + 1}: ${line.trim().slice(0, 120)}`)
-    }
-  })
-  return out
 }
 {
-  const found = [],
-    seen = new Set()
-  // test:studio runs with no projects/ installed: a missing folder is skipped, with its listed files.
-  const tops = ['apps', 'packages', 'projects'].filter((top) => fs.existsSync(path.join(root, top)))
-  for (const top of tops)
-    for (const p of files(path.join(root, top))) {
-      const rel = path.relative(root, p).split(path.sep).join('/')
-      if (rel === 'apps/studio/renderhooks.ts') continue
-      const text = fs.readFileSync(p, 'utf8')
-      if (OBJECT_HOOKS[rel]) seen.add(rel)
-      found.push(...offences(rel, text))
-    }
+  // A project with object hooks of its own lists them in a check of its own (projects/<id>/tests/boundary-render-hooks.mjs).
+  const projects = fs.existsSync(path.join(root, 'projects')) ? fs.readdirSync(path.join(root, 'projects'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => 'projects/' + e.name) : []
+  const own = projects.filter((dir) => fs.existsSync(path.join(root, dir, 'tests/boundary-render-hooks.mjs')))
+  const tops = ['apps', 'packages', ...projects.filter((dir) => !own.includes(dir))]
+  const { found, seen } = scan(root, tops, { allowed: OBJECT_HOOKS, except: ['apps/studio/renderhooks.ts'] })
   assert.deepEqual(found, [], 'scene render callbacks assigned or wrapped outside apps/studio/renderhooks.ts')
   // The list is not stale, and the scan is not blind.
-  const listed = Object.keys(OBJECT_HOOKS).filter((rel) => tops.includes(rel.split('/')[0]))
-  assert.deepEqual([...seen].sort(), listed.sort(), 'a listed object hook file is gone: update OBJECT_HOOKS')
+  assert.deepEqual(seen.sort(), Object.keys(OBJECT_HOOKS).sort(), 'a listed object hook file is gone: update OBJECT_HOOKS')
   assert.equal(offences('apps/studio/x.ts', 'const was = scene.onBeforeRender;\nscene.onBeforeRender = function () { was() }').length, 2)
   assert.equal(offences('apps/studio/x.ts', '  host.scene.onAfterRender = () => {}').length, 1)
   assert.equal(offences('apps/studio/x.ts', '// scene.onBeforeRender = f\n/* scene.onAfterRender */').length, 0)
-  assert.equal(offences('apps/studio/stagekit/look.ts', 'sweep.onBeforeRender = tone(m)').length, 0)
-  console.log('static: no scene render callback outside the registry in ' + tops.join(', ') + ';', listed.length, 'object-hook files listed')
+  assert.equal(offences('apps/studio/stagekit/look.ts', 'sweep.onBeforeRender = tone(m)', OBJECT_HOOKS['apps/studio/stagekit/look.ts']).length, 0)
+  console.log('static: no scene render callback outside the registry in ' + tops.join(', ') + ';', seen.length, 'object-hook files listed' + (own.length ? '; with a check of their own: ' + own.join(', ') : ''))
 }
 
 // ---- order -------------------------------------------------------------------------------------------------------
