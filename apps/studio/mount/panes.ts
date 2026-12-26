@@ -13,8 +13,7 @@ export interface Panes {
 }
 
 export function shellPanes(sh: Pick<Shell, "tabs" | "seen">): Panes {
-  // What the regions hold. The old panel's sections move in whole, so their ids
-  // and the handlers src/main.ts gave them keep working.
+  // What the regions hold: a section each, by its name.
   const paneOf = (name: string) => h("section", { class: "sh-panel", data: { pane: name } });
   // What is on screen, for the Lab tools' store effects (Studio v2 L3b): a tool shows while its panel is open and its
   // tab is the one selected there.
