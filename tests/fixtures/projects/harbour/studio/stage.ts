@@ -78,7 +78,7 @@ export async function start(services: StudioServices, sound: ReturnType<typeof m
       equipment: { entries: EQUIPMENT, models: WEAPONS },
       vrms: vrms(sound.play).filter((c) => c.id !== gone),
     },
-    effects: { moves: { crane: craneMoves(machine, sound.play) }, layers: { list: LAYERS } },
+    effects: { moves: { crane: craneMoves(machine, sound.play) }, layers: LAYERS },
     audio: sound.capability,
   }))
 }
