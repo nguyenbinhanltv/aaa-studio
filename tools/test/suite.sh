@@ -2,7 +2,7 @@
 # The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
 # build, then the Studio's interface baseline. Headless and muted.
 #   bash tools/test/suite.sh <name> [build|nobuild] [--failed] [--only <text>]... [--keep]
-# Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
+# Takes about an hour and a half. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
 # Run it without a lock: each browser test queues for a test slot on its own (q, tools/test/queued.sh), so other
 # runs go between them, and the tests that measure frame times take every slot (qx). Type-check, build, docs and
 # the file checks need no slot.
@@ -214,6 +214,7 @@ q node tests/project-lifecycle.mjs "$HARBOUR" # P6: public/ copies, lost save an
 run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library, by the hashes they were sealed with
 run node tests/vfx-vendor.mjs "$HARBOUR" # Studio v2 V3: the 100 reference effects, byte for byte, none in the build
 run node tests/avatar-fbx.mjs # an FBX keeps its size: the unit the assemble step writes, no pictures in Node, 64-bit records
+run node tests/model-facts.mjs # HU19: what cannot be read in a model, against the installed three.js and three-vrm: red when one of them reads something else
 run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
 run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
 run node tests/avatar-lod.mjs # the three levels of a finished character and their check table
@@ -294,6 +295,7 @@ q node tests/studio-project-models.mjs "$HARBOUR" versions # their versions: loo
 q node tests/studio-project-models.mjs "$HARBOUR" rights # their rights: only here at first, what sharing asks for, a file that forbids it, a file replaced meanwhile
 q node tests/studio-project-models.mjs "$HARBOUR" list # one list: the workshop's finished characters beside them, narrowed by rights, and what uses a model
 q node tests/studio-project-models.mjs "$HARBOUR" stage # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
+q node tests/studio-project-models.mjs "$HARBOUR" unread # HU19: what the Studio cannot read in a file, said before the save and after it; a 90 MB file is not read whole
 q node tests/studio-project-models.mjs "$HARBOUR" deleted # the model on stage deleted and saved: nothing unsaved is left, and the project opens again without a message
 q node tests/studio-avatar-requests.mjs "$HARBOUR" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent
 q node tests/studio-avatar-ends.mjs "$HARBOUR" # HU8: how a job of the workshop ended, what came back the same, the warnings of the checks, passed steps while an agent works
