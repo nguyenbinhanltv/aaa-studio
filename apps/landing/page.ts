@@ -2,6 +2,7 @@
 // started once they stand: played, with one canvas behind pinned chapters, or still, with one picture a chapter, where motion
 // is not wanted or the window is too low. The rest is what the visitor's hands do.
 import { onTheme } from '../studio/ui/theme'
+import { blow } from './blow'
 import type { Place } from './scene/scroll'
 import type { Stage } from './scene/stage'
 
@@ -18,6 +19,7 @@ const TEXT = vi
   ? {
       pause: 'Dừng chuyển động', // words: both
       copied: 'Đã chép', // words: both
+      marked: 'Trình duyệt không cho chép. Các lệnh đã được chọn sẵn.', // words: both
       fits: 'Vừa khít.', // words: both
       effect: 'Hiệu ứng', // words: both
       sound: 'Âm thanh', // words: both
@@ -29,6 +31,7 @@ const TEXT = vi
   : {
       pause: 'Pause motion',
       copied: 'Copied',
+      marked: 'The browser did not allow it. The commands are selected.',
       fits: 'That sits right.',
       effect: 'The effect',
       sound: 'The sound',
@@ -68,10 +71,38 @@ async function begin() {
   let stage: Stage | undefined,
     turn = 0,
     width = 0,
-    height = 0
+    height = 0,
+    plain = false
 
-  const mode = () => {
-    const play = !calm.matches && fits(free)
+  /** Where the visitor is: the chapter, and in the played page the moment of it. */
+  const place = (): [number, number?] => {
+    if (stage && root.classList.contains('live')) return [stage.scroll.place.chapter, stage.scroll.place.t]
+    const seen = chapters.map((c) => c.getBoundingClientRect()),
+      asked = chapters.findIndex((c, i) => '#' + c.id === location.hash && seen[i].top < innerHeight && seen[i].bottom > 0)
+    return [asked < 0 ? Math.max(0, seen.filter((r) => r.top < innerHeight / 4).length - 1) : asked]
+  }
+  const draw = () => {
+    const mine = ++turn
+    stills(all, dark(), () => mine === turn, (act) => act.section.id === 'strike' && label()).catch(bare)
+  }
+  /** The words alone, as without a scene. */
+  const bare = () => {
+    const [i] = place()
+    plain = true
+    turn++
+    stage?.sleep(true)
+    root.classList.remove('scene', 'story', 'live', 'still')
+    $('story').querySelectorAll('.picture').forEach((p) => p.remove())
+    document.querySelector<HTMLElement>('.ruler')!.hidden = hold.hidden = true
+    if (i) chapters[i].scrollIntoView()
+  }
+
+  /** Plays the story, or shows it still. The two differ in length, and with the window: the visitor stays where they are. */
+  const mode = (at = place()) => {
+    if (plain) return
+    const was = root.classList.contains('still'),
+      y = scrollY,
+      play = !calm.matches && fits(free)
     root.classList.add('scene')
     root.classList.toggle('story', play)
     root.classList.toggle('live', play)
@@ -81,12 +112,26 @@ async function begin() {
     hold.hidden = !play
     if (play) {
       turn++
-      if (stage) stage.sleep(false)
-      else stage = new Stage($<HTMLCanvasElement>('stage'), all, { dark, paused: () => hold.getAttribute('aria-pressed') === 'true', told })
+      try {
+        if (stage) stage.sleep(false)
+        else stage = new Stage($<HTMLCanvasElement>('stage'), all, { dark, paused: () => hold.getAttribute('aria-pressed') === 'true', told, lost }, at)
+        stage.go(...at)
+      } catch {
+        bare()
+      }
     } else {
       stage?.sleep(true)
-      const mine = ++turn
-      void stills(all, dark(), () => mine === turn, (act) => act.section.id === 'strike' && label())
+      if (was) scrollTo({ top: y, behavior: 'instant' })
+      else if (at[0]) chapters[at[0]].scrollIntoView()
+      draw()
+    }
+  }
+  /** Without a graphics card the words go on by themselves; when it is back, so does the scene. */
+  const lost = (gone: boolean) => {
+    if (gone) bare()
+    else if (plain) {
+      plain = false
+      mode()
     }
   }
 
@@ -116,6 +161,7 @@ async function begin() {
       here = now
       ticks.forEach((a, i) => (i === here ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')))
       $('get').toggleAttribute('data-draw', here === chapters.length - 1)
+      root.dataset.at = chapters[here].id
     }
     if (chapter < 3) label()
     if (chapter === 2) steps.forEach((li, i) => li.toggleAttribute('data-on', i === hands.step))
@@ -125,8 +171,9 @@ async function begin() {
   const touch = () => stage?.touch()
   const show = (id: string, value: number) => {
     const input = $<HTMLInputElement>(id)
-    if (document.activeElement !== input || id !== 'frame') input.value = String(value)
-    document.querySelector(`output[for="${id}"]`)!.textContent = String(value)
+    input.value = String(value)
+    const said = document.querySelector(`output[for="${id}"]`)!
+    if (said.textContent !== String(value)) said.textContent = String(value)
   }
   /** Runs `step` with 0 to 1 over some seconds. */
   const over = (seconds: number, step: (k: number) => void, end?: () => void) => {
@@ -158,7 +205,8 @@ async function begin() {
     letGo()
     hands.frame = value
     show('frame', value)
-    const from = hands.picked,
+    // from now on it is the visitor's, not the story's
+    const from = (hands.picked = Math.max(hands.picked, 0.001)),
       y = scrollY
     const stop = over(0.35, (k) => (hands.picked = from + (1 - from) * smooth(k)))
     const away = () => {
@@ -190,7 +238,6 @@ async function begin() {
     })
   let stop = () => {}
   $('play').addEventListener('click', async () => {
-    const { blow } = await import('./blow')
     stop()
     const RATE = 30,
       REST = 0.12,
@@ -198,13 +245,18 @@ async function begin() {
     // the clip runs once, holds the hit for a moment, and comes round to the hit again
     const frame = (s: number) => (s < 13 / RATE ? s * RATE : s < 13 / RATE + REST ? 13 : ((s - REST) * RATE) % 36)
     const at = (f: number) => f / RATE + (f > 13 ? REST : 0)
-    blow(at(hands.effect), at(hands.sound))
     verdict.textContent = ''
-    stop = over(
+    const quiet = await blow(at(hands.effect), at(hands.sound))
+    stop()
+    const still = over(
       long,
       (k) => (hands.play = k < 1 ? frame(k * long) : -1),
       () => judge(),
     )
+    stop = () => {
+      still()
+      quiet()
+    }
   })
 
   // an agent is asked
@@ -294,8 +346,10 @@ async function begin() {
 
   // a chapter that is reached by keyboard comes on the stage
   words.forEach((w, i) =>
-    w.addEventListener('focusin', () => {
-      if (stage && root.classList.contains('story') && stage.scroll.place.chapter !== i) scrollTo(0, stage.scroll.rest(i))
+    w.addEventListener('focusin', (e) => {
+      if (!stage || !root.classList.contains('story')) return
+      const { chapter, cut } = stage.scroll.place
+      if (chapter !== i || (cut < 1 && (e.target as Element).matches(':focus-visible'))) scrollTo(0, stage.scroll.rest(i))
     }),
   )
   hold.lastElementChild!.textContent = TEXT.pause
@@ -305,31 +359,59 @@ async function begin() {
     touch()
   })
 
+  // the footer pushes the last words up: the bar makes room for them
+  new IntersectionObserver(([foot]) => root.toggleAttribute('data-end', foot.isIntersecting)).observe(document.querySelector('footer')!)
+
+  const KEPT = 'aaa_front_place'
+  let soon = 0,
+    at: [number, number?] | undefined
   const size = () => {
+    const from = at
+    at = undefined
     // a phone's bars come and go: the height alone changes a little and nothing is moved
     if (innerWidth === width && Math.abs(innerHeight - height) < 130 && matchMedia('(pointer: coarse)').matches) return
     width = innerWidth
     height = innerHeight
-    mode()
+    mode(from)
   }
-  let soon = 0
   addEventListener('resize', () => {
+    at ??= place() // before the page has another length
     clearTimeout(soon)
     soon = window.setTimeout(size, 120)
   })
-  calm.addEventListener('change', mode)
-  onTheme(() => (root.classList.contains('still') ? mode() : touch()))
+  calm.addEventListener('change', () => mode())
+  onTheme(() => (root.classList.contains('still') ? draw() : touch()))
+  // A browser brings a visitor back to a height in the page, which is another one until the story is there: this page does it
+  // itself, by chapter, when it is loaded again.
+  addEventListener('pagehide', () => {
+    history.scrollRestoration = 'manual'
+    sessionStorage.setItem(KEPT, JSON.stringify(place()))
+  })
+  addEventListener('pageshow', (e) => e.persisted && (history.scrollRestoration = 'auto'))
   // what fits is measured in the page's own letters, unless they are long in coming
   await Promise.race([document.fonts.ready, new Promise((late) => setTimeout(late, 1200))])
+  if (['reload', 'back_forward'].includes((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? '')) at = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') ?? undefined
   size()
+  history.scrollRestoration = 'auto'
 }
 
-$('copy').addEventListener('click', async (e) => {
-  const label = (e.currentTarget as HTMLElement).querySelector('span')!,
-    before = label.textContent
-  await navigator.clipboard.writeText(document.querySelector('#get pre')!.textContent!)
-  label.textContent = TEXT.copied
-  setTimeout(() => (label.textContent = before), 2000)
+const copy = $('copy').querySelector('span')!,
+  offer = copy.textContent
+let back = 0
+$('copy').hidden = false
+$('copy').addEventListener('click', async () => {
+  const commands = document.querySelector('#get pre')!
+  clearTimeout(back)
+  $('copied').textContent = ''
+  try {
+    await navigator.clipboard.writeText(commands.textContent!)
+    $('copied').textContent = copy.textContent = TEXT.copied
+    back = window.setTimeout(() => (copy.textContent = offer), 2000)
+  } catch {
+    // not allowed: they are marked, ready for the visitor's own copying
+    getSelection()?.selectAllChildren(commands)
+    $('copied').textContent = TEXT.marked
+  }
 })
 
 // the words are painted first

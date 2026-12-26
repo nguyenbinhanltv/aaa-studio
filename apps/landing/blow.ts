@@ -2,18 +2,21 @@
 // presses the button that says so.
 let ear: AudioContext | undefined
 let hiss: AudioBuffer | undefined
+const wait = (ms: number) => new Promise((next) => setTimeout(next, ms))
 
-/** Plays the air `air` seconds from here and the blow `blow` seconds from here. */
-export function blow(air: number, hit: number) {
+/** Plays the air `air` seconds and the blow `hit` seconds from the moment it answers: the first time, the clock of the sound
+ *  has to start before anything can follow it. The answer stops them. */
+export async function blow(air: number, hit: number) {
   ear ??= new AudioContext()
-  void ear.resume()
+  await Promise.race([ear.resume(), wait(400)])
+  for (let i = 0; i < 24 && !ear.currentTime; i++) await wait(8)
   if (!hiss) {
     hiss = ear.createBuffer(1, ear.sampleRate, ear.sampleRate)
     const d = hiss.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   }
   const out = ear.createGain(),
-    t0 = ear.currentTime + 0.03
+    t0 = ear.currentTime + 0.01
   out.gain.value = 0.5
   out.connect(ear.destination)
   const noise = (at: number, long: number, from: number, to: number, q: number, loud: number, attack: number) => {
@@ -47,4 +50,5 @@ export function blow(air: number, hit: number) {
     voice.start(at)
     voice.stop(at + long)
   }
+  return () => out.disconnect()
 }

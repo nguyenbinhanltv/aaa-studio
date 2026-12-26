@@ -46,14 +46,17 @@ export function seal(pot: () => Ink): Chapter {
         shot = SEAL[form],
         on = form === 'wide' ? board({ ...shot, y: 0 }, 1440, 900) : board({ ...shot, y: 0 }, 390, 844),
         way = WAY[form],
+        // the line runs in below the words: in a low window they reach further down
+        full = Math.min(view.height, view.width / 1.6),
+        low = view.tall || !view.words ? 0 : clamp(((view.words[3] - (view.height - full) / 2) / full) * 900 + 74 - way.y[2], 0, 110),
         x = scalar(way.x, KNOTS),
-        y = scalar(way.y, KNOTS),
+        y = scalar(way.y.map((v, i) => v + low * [1.4, 1.2, 1, 0.55, 0.2, 0][i]), KNOTS),
         pressed = ease(0.1, 0.62, t),
         ran = ease(0, 0.4, t)
       place(camera, along([[0, { ...shot, az: shot.az - 9, high: shot.high * 1.06 }], [1, shot]], t), view)
       ink.begin([on.eye.x, on.eye.y, on.eye.z])
       ink.group(`mark ${form} ${pressed.toFixed(3)}`, () => mark(ink, view.tall, pressed))
-      ink.group(`line ${form} ${ran.toFixed(3)}`, () =>
+      ink.group(`line ${form} ${low.toFixed(0)} ${ran.toFixed(3)}`, () =>
         wave(ink, {
           at: (s) => on.point(x(s), y(s), view.tall ? 3.2 * 17 ** (s ** 0.85) : 2.3 * 26 ** s),
           swing: (s) => 0.56 * way.size * Math.min(1, swell(s, 0.44, view.tall ? 1 : 0.5, 0.06) + swell(s, 0.58, 1, 0.1) + swell(s, 0.8, 0.8, 0.14)),

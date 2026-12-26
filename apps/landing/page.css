@@ -27,7 +27,8 @@
 *, ::before, ::after { box-sizing: border-box; }
 html { overflow-x: clip; -webkit-text-size-adjust: 100%; }
 body { margin: 0; overflow-x: clip; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
-[hidden] { display: none !important; }
+[hidden], [data-page-theme]:empty { display: none !important; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 h1, h2, h3, p, ol, dl, dd, pre { margin: 0; }
 h1, h2, h3, dt { font-family: var(--head); font-weight: 700; }
 h1, h2 { line-height: var(--tight); text-transform: uppercase; text-wrap: balance; }
@@ -57,6 +58,7 @@ button { border: 0; padding: 0; background: none; cursor: pointer; text-align: s
 .bar a, .bar button { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; white-space: nowrap; }
 .brand { display: inline-flex; align-items: center; gap: 12px; font: 700 20px/1 var(--head); text-transform: uppercase; }
 #hold { gap: 8px; }
+.scene #hold i { filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 1px var(--paper)); }
 #hold i { width: 12px; height: 14px; border: solid currentColor; border-width: 0 4px; }
 #hold[aria-pressed="true"] i { border-width: 7px 0 7px 12px; border-color: transparent transparent transparent currentColor; }
 
@@ -81,7 +83,6 @@ code { font: inherit; }
 /* What hands can do. */
 .hands { display: none; }
 .live .hands { display: grid; gap: 10px; width: min(100%, 420px); }
-.live .go.hands { display: inline-flex; width: auto; }
 .hands label { font-weight: 600; }
 output { display: inline-block; min-width: 2ch; color: var(--st-accent); font: 700 1.35em/1 var(--head); font-variant-numeric: tabular-nums; }
 input[type="range"] { --ticks: 35; appearance: none; width: 100%; height: 44px; margin: 0; background: linear-gradient(var(--ink), var(--ink)) center / 100% 2px no-repeat, repeating-linear-gradient(90deg, var(--soft) 0 1px, transparent 1px calc((100% - 1px) / var(--ticks))) center / 100% 12px no-repeat; cursor: ew-resize; touch-action: pan-y; }
@@ -120,6 +121,9 @@ footer .brand { margin-right: auto; }
 .still .chapter { isolation: isolate; }
 
 .story .bar { position: fixed; inset: 0 0 auto; }
+.story[data-end] .bar:not(:focus-within) { opacity: 0; pointer-events: none; }
+/* among the sheets of paper the links lie on slips of their own */
+.story[data-at="time"] .bar :is(a, button) { margin-inline: -7px; padding-inline: 7px; background: linear-gradient(var(--paper), var(--paper)) center / 100% 28px no-repeat; }
 .story #story { position: relative; }
 .story .back { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
 .story .back[data-front] { z-index: 2; }
@@ -128,6 +132,8 @@ footer .brand { margin-right: auto; }
 .story .chapter:first-of-type { height: calc(var(--len) / 100 * var(--pin) + 3 * var(--pin)); margin-top: 0; scroll-margin-top: 0; }
 .story .chapter:last-of-type { height: calc(var(--len) / 100 * var(--pin) + 2 * var(--pin)); }
 .story .words { position: sticky; top: 0; height: var(--pin); overflow: clip; }
+.story .words[data-away] { position: relative; top: calc(var(--pin) + var(--rest) / 100 * var(--pin)); }
+.story .chapter:first-of-type .words[data-away] { top: 0; }
 .story .words > * { pointer-events: auto; }
 .story h1, .story h2, .story .say { pointer-events: none; }
 .story #get[data-draw] { pointer-events: auto; touch-action: pan-y; cursor: crosshair; }
@@ -154,7 +160,7 @@ footer .brand { margin-right: auto; }
   .scene .layers li:nth-child(n + 3) { transform: translate(var(--x, 0), var(--y, 0)) translate(-50%, 0); }
   .story .layers li:not([data-on]) p { opacity: 0; }
   .scene .layers li[data-on] h3 { color: var(--st-accent); }
-  .story .layers:not([data-shown]) { visibility: hidden; }
+  .story .layers:not([data-shown]) { opacity: 0; }
 }
 
 /* The place in the story: a ruler of its chapters. */
@@ -163,6 +169,8 @@ footer .brand { margin-right: auto; }
 .ruler a::after { content: ""; position: absolute; right: 0; width: 16px; height: 2px; background: var(--soft); }
 .ruler a span { opacity: 0; }
 .ruler a:hover span, .ruler a:focus-visible span { opacity: 1; }
+.ruler a:is(:hover, :focus-visible) { background: var(--paper); }
+.ruler a:focus-visible { outline-offset: -3px; }
 .ruler a[aria-current]::after { width: 26px; background: var(--st-accent); }
 .ruler > i { display: none; }
 @media (max-width: 1099px) { .ruler { display: none; } }
@@ -218,6 +226,18 @@ footer .brand { margin-right: auto; }
   .scene dd { font-size: 14px; line-height: 1.45; }
   .scene pre { padding: 10px 14px; font-size: 12px; line-height: 1.6; }
   .steps { gap: 2px 14px; font-size: 13px; }
+}
+/* With the system's own colours what is drawn as a ground would be gone: it takes them by name. */
+@media (forced-colors: active) {
+  :root { --paper: Canvas; --ink: CanvasText; --soft: CanvasText; }
+  input[type="range"], .go, .go::before, .ruler a::after, #hold i { forced-color-adjust: none; }
+  input[type="range"]::-webkit-slider-thumb { background: Highlight; }
+  input[type="range"]::-moz-range-thumb { background: Highlight; }
+  .go { color: ButtonFace; }
+  .go::before, .go:hover::before { background: ButtonText; }
+  .ruler a::after { background: CanvasText; }
+  .ruler a[aria-current]::after { background: Highlight; }
+  #hold i { color: ButtonText; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }

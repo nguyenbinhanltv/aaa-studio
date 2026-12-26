@@ -11,6 +11,8 @@ export interface Told {
   paused(): boolean
   /** Called after every picture, with the place in the story. */
   told(place: Place): void
+  /** The graphics card is gone and has not come back, or has come back after that. */
+  lost(gone: boolean): void
 }
 
 /** The cut leans as the strokes of the mark do: 19 to the right for 30 up. */
@@ -22,12 +24,14 @@ const NONE = 'polygon(0 0, 0 0, 0 0)'
 const DENSE = { low: 1.75, high: 2 }
 const STEPS = [1, 0.8, 0.64, 0.5]
 
-/** Watches the time between pictures. A steady 30 a second that a smaller picture does not improve is the browser saving
- *  power, not a slow machine: then the picture goes back to full size and stays there. */
+/** Watches the time between pictures. A slow machine gets smaller and smaller ones until they come in time; when even the
+ *  smallest do not, the largest that came as fast as any. So a steady 30 a second that no size improves, the browser saving
+ *  power, keeps the full size. */
 class Governor {
   level = 0
   private seen: number[] = []
-  private before = 0
+  /** The time at each size tried since the last time all was well. */
+  private readonly tried = new Map<number, number>()
   private settled = false
   /** True when the size of the picture has changed. */
   tick(dt: number) {
@@ -36,16 +40,19 @@ class Governor {
     if (this.seen.length < 45) return false
     const median = this.seen.sort((a, b) => a - b)[22]
     this.seen = []
-    if (this.before && median > this.before * 0.9) {
-      this.settled = true
-      this.level = 0
+    if (median < 0.0215) {
+      this.tried.clear()
+      return false
+    }
+    this.tried.set(this.level, median)
+    if (this.level < STEPS.length - 1) {
+      this.level++
       return true
     }
-    this.before = 0
-    if (median < 0.0215 || this.level === STEPS.length - 1) return false
-    this.before = median
-    this.level++
-    return true
+    const best = Math.min(...this.tried.values())
+    this.settled = true
+    this.level = [...this.tried].find(([, time]) => time < best * 1.1)![0]
+    return this.level < STEPS.length - 1
   }
 }
 
@@ -83,11 +90,13 @@ export class Stage {
   private raf = 0
   private life = {}
   private dense = 0
+  private late = 0
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly acts: readonly Act[],
     private readonly page: Told,
+    at?: readonly [number, number?],
   ) {
     this.low = slim()
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })
@@ -123,7 +132,9 @@ export class Stage {
     canvas.addEventListener('webglcontextrestored', this.back)
     addEventListener('pointermove', this.point, { passive: true })
     document.addEventListener('visibilitychange', this.wake)
+    addEventListener('scroll', this.wake, { passive: true }) // paused, the loop has stopped
     this.resize()
+    if (at) this.scroll.go(...at)
     this.fetch(this.scroll.place.chapter)
     this.wake()
   }
@@ -141,13 +152,22 @@ export class Stage {
     }
   }
 
+  /** Shows a chapter at once: the moment `t` of it, or where it rests. */
+  go(i: number, t?: number) {
+    this.scroll.go(i, t)
+    this.touch()
+  }
+
   /** Stops drawing while the page shows its chapters another way, and goes on. */
   sleep(asleep: boolean) {
     this.asleep = asleep
     if (asleep) {
       cancelAnimationFrame(this.raf)
       this.raf = 0
-      for (const { words } of this.acts) words.style.clipPath = ''
+      for (const { words } of this.acts) {
+        words.style.clipPath = ''
+        words.removeAttribute('data-away')
+      }
       this.clips.length = 0
     } else this.resize()
   }
@@ -160,10 +180,17 @@ export class Stage {
     this.canvas.style.visibility = 'hidden'
     // now, while there is nothing to delete: the next context does not know what this one held
     this.empty()
+    clearTimeout(this.late)
+    this.late = window.setTimeout(() => {
+      this.scroll.settle()
+      this.page.lost(true)
+    }, 1200)
   }
 
   private back = () => {
     this.lost = false
+    clearTimeout(this.late)
+    this.page.lost(false)
     this.canvas.style.visibility = ''
     this.fetch(this.scroll.place.chapter)
     this.touch()
@@ -324,7 +351,8 @@ export class Stage {
   }
 
   /** The words of a chapter stand left of the line, those of the one before it right of it; all others are cut away. They
-   *  stay in the page, so a keyboard and a screen reader find them. */
+   *  stay in the page, so a keyboard and a screen reader find them, and stand where their chapter rests, so that the browser
+   *  goes there when it looks for a word (page.css, data-away). */
   private clip(i: number, x?: number) {
     const h = this.scroll.pin,
       up = (this.height / 2) * LEAN
@@ -337,7 +365,9 @@ export class Stage {
           far = k === i ? '-9999px' : '9999px'
         clip = `polygon(${far} 0, ${top}px 0, ${foot}px ${h}px, ${far} ${h}px)`
       }
-      if (this.clips[k] !== clip) words.style.clipPath = this.clips[k] = clip
+      if (this.clips[k] === clip) return
+      words.style.clipPath = this.clips[k] = clip
+      words.toggleAttribute('data-away', clip === NONE)
     })
   }
 

@@ -97,7 +97,7 @@
           <h2 data-l="vi"><span>36 frame.</span> <span>Dừng ở frame nào cũng được.</span></h2>
           <p class="say"><span data-l="en">This strike lasts 1.2 seconds. Hold a frame, look at it from any side, leave a note on it.</span><span data-l="vi">Nhát chém này dài 1,2 giây. Giữ yên một frame, nhìn từ mọi phía, để lại ghi chú ngay trên đó.</span></p>
           <div class="hands">
-            <label for="frame"><span data-l="en">Frame</span><span data-l="vi">Frame</span> <output for="frame">0</output></label>
+            <label for="frame"><span data-l="en">Frame</span><span data-l="vi">Frame</span> <output for="frame" aria-live="off">0</output></label>
             <input id="frame" type="range" min="0" max="35" value="0" step="1">
           </div>
         </div>
@@ -108,8 +108,8 @@
           <h2><span data-l="en">Frame 13. The hit.</span><span data-l="vi">Frame 13. Trúng đòn.</span></h2>
           <p class="say"><span data-l="en">An effect and a sound each have a bar on the clip’s timeline. Move them, play the strike, and hear when it sits right.</span><span data-l="vi">Hiệu ứng và âm thanh đều có một thanh trên dòng thời gian của clip. Dời thử, phát nhát chém, và nghe xem lúc nào thì vừa.</span></p>
           <div class="hands lanes">
-            <div class="lane"><label for="effect"><span data-l="en">Effect</span><span data-l="vi">Hiệu ứng</span></label><input id="effect" type="range" min="0" max="30" value="7" step="1"><output for="effect">7</output></div>
-            <div class="lane"><label for="sound"><span data-l="en">Sound</span><span data-l="vi">Âm thanh</span></label><input id="sound" type="range" min="0" max="30" value="20" step="1"><output for="sound">20</output></div>
+            <div class="lane"><label for="effect"><span data-l="en">Effect</span><span data-l="vi">Hiệu ứng</span></label><input id="effect" type="range" min="0" max="30" value="7" step="1"><output for="effect" aria-live="off">7</output></div>
+            <div class="lane"><label for="sound"><span data-l="en">Sound</span><span data-l="vi">Âm thanh</span></label><input id="sound" type="range" min="0" max="30" value="20" step="1"><output for="sound" aria-live="off">20</output></div>
             <button class="go" id="play" type="button"><span data-l="en">Play it, with sound</span><span data-l="vi">Phát, có tiếng</span></button>
             <p id="verdict" role="status"></p>
           </div>
@@ -152,7 +152,7 @@ npm ci
 npm --prefix apps ci --ignore-scripts
 npm run dev</code></pre>
           <p class="do">
-            <button class="go hands" id="copy" type="button"><span data-l="en">Copy the commands</span><span data-l="vi">Chép các lệnh</span></button>
+            <button class="go" id="copy" type="button" hidden><span data-l="en">Copy the commands</span><span data-l="vi">Chép các lệnh</span></button><span class="unseen" id="copied" role="status"></span>
             <a class="more" data-l="en" href="/docs/start/quickstart">What you need, and the first steps</a><a class="more" data-l="vi" href="/docs/vi/start/quickstart">Cần cài gì trước, và các bước đầu tiên</a>
           </p>
           <p class="hands draw"><button type="button" id="draw"><span data-l="en">Paint a stroke</span><span data-l="vi">Vẽ một nét</span></button> <span data-l="en">or draw one on the paper.</span><span data-l="vi">hoặc tự vẽ lên giấy.</span></p>

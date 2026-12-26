@@ -70,6 +70,18 @@ export class Scroll {
     return { chapter: i, t: Math.min(1, on / this.long[i]), cut: i ? Math.min(1, on / this.pin) : 1 }
   }
 
+  /** Goes to a chapter at once: to the moment `t` of it, or where it rests. */
+  go(i: number, t?: number) {
+    scrollTo({ top: Math.round(t === undefined ? this.rest(i) : this.from[i] + t * this.long[i]), behavior: 'instant' })
+    this.settle()
+  }
+
+  /** Is where the page is, without a way there. */
+  settle() {
+    this.x = Math.max(0, scrollY)
+    this.v = 0
+  }
+
   /** The place in the page where a chapter rests. */
   rest(i: number) {
     return this.from[i] + (Number.parseFloat(this.sections[i].style.getPropertyValue('--rest')) / 100) * this.pin

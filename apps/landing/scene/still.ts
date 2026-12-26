@@ -2,7 +2,7 @@
 // rest, and put into the chapter as a plain picture. The canvas that drew them is given back afterwards.
 import { LinearSRGBColorSpace, Vector4, WebGLRenderer } from 'three'
 import { fit, stand, type Act } from './story'
-import { slim } from './world'
+import { slim, type Chapter } from './world'
 
 const RATIO = 1.5
 const number = (act: Act, name: string) => Number.parseFloat(act.section.style.getPropertyValue(name))
@@ -13,36 +13,41 @@ export async function stills(acts: readonly Act[], dark: boolean, current: () =>
   renderer.outputColorSpace = LinearSRGBColorSpace
   renderer.setClearColor(0, 0)
   const life = {},
-    made = [],
+    made: Chapter[] = [],
     ratio = Math.min(devicePixelRatio, RATIO)
-  for (const act of acts) {
-    const chapter = await act.load(renderer, slim(), life)
-    if (!current()) break
-    made.push(chapter)
-    const { clientWidth, clientHeight } = act.section
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(clientWidth, clientHeight, false)
-    const { width, height } = renderer.domElement,
-      tall = clientWidth / clientHeight < 0.9,
-      [k, down] = fit(act, clientWidth),
-      [left, top, right, bottom] = stand(act.words).map((v) => v * ratio)
-    renderer.setRenderTarget(null)
-    renderer.clear()
-    chapter.draw(number(act, '--rest') / number(act, '--len'), { width, height, ratio, tall, fit: [k, down * ratio], dark, low: slim(), time: 5, side: new Vector4(0, 0, -1, 0), box: [0, 0, width, height], lean: [0, 0], words: [left, top, right, bottom] })
-    let picture = act.section.querySelector<HTMLCanvasElement>('.picture')
-    if (!picture) {
-      picture = document.createElement('canvas')
-      picture.className = 'picture'
-      picture.setAttribute('aria-hidden', 'true')
-      act.section.prepend(picture)
+  try {
+    for (const act of acts) {
+      // a chapter whose file does not come keeps its words alone
+      const chapter = await act.load(renderer, slim(), life).catch(() => undefined)
+      if (!current()) break
+      if (!chapter) continue
+      made.push(chapter)
+      const { clientWidth, clientHeight } = act.section
+      renderer.setPixelRatio(ratio)
+      renderer.setSize(clientWidth, clientHeight, false)
+      const { width, height } = renderer.domElement,
+        tall = clientWidth / clientHeight < 0.9,
+        [k, down] = fit(act, clientWidth),
+        [left, top, right, bottom] = stand(act.words).map((v) => v * ratio)
+      renderer.setRenderTarget(null)
+      renderer.clear()
+      chapter.draw(number(act, '--rest') / number(act, '--len'), { width, height, ratio, tall, fit: [k, down * ratio], dark, low: slim(), time: 5, side: new Vector4(0, 0, -1, 0), box: [0, 0, width, height], lean: [0, 0], words: [left, top, right, bottom] })
+      let picture = act.section.querySelector<HTMLCanvasElement>('.picture')
+      if (!picture) {
+        picture = document.createElement('canvas')
+        picture.className = 'picture'
+        picture.setAttribute('aria-hidden', 'true')
+        act.section.prepend(picture)
+      }
+      picture.width = width
+      picture.height = height
+      picture.getContext('2d')?.drawImage(renderer.domElement, 0, 0)
+      placed(act)
+      await new Promise((next) => setTimeout(next, 0))
     }
-    picture.width = width
-    picture.height = height
-    picture.getContext('2d')?.drawImage(renderer.domElement, 0, 0)
-    placed(act)
-    await new Promise((next) => setTimeout(next, 0))
+  } finally {
+    for (const chapter of made) chapter.dispose()
+    renderer.dispose()
+    renderer.forceContextLoss()
   }
-  for (const chapter of made) chapter.dispose()
-  renderer.dispose()
-  renderer.forceContextLoss()
 }
