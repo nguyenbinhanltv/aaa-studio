@@ -9,9 +9,10 @@ Look at the message first: the Studio says what failed and where. **Copy the det
 
 | You see | Why | Do |
 |---|---|---|
-| `Unknown file extension ".ts"`, a syntax error in a `.ts` file, or `needs Node.js 24.14 or newer, below 25` | Another version of Node runs | `node -v` must say 24.14 or a later 24. Install it, open a new terminal, run both installs again |
+| `Unknown file extension ".ts"`, a syntax error in a `.ts` file, or `needs Node.js 24.14 or newer, below 27` | Another version of Node runs | `node -v` must say 24.14 or newer, below 27. Install Node.js 26, open a new terminal, run both installs again |
 | `Cannot find package …` | One of the two sets of packages is missing | `npm ci`, then `npm --prefix apps ci --ignore-scripts`, both in the folder of the repository |
 | The address `http://localhost:5173` shows something else, or nothing | The port is taken, and Vite took the next free one | Open the address that Vite printed. Settings of the browser belong to one port, so sound and layout start fresh there |
+| A card with **This project cannot open** | A file of that package in `projects/` breaks a rule. The other projects open | The card says what is wrong and names the file, and so does the terminal. Repair it, then stop `npm run dev` and start it again. [What the messages mean](/docs/contracts/project#errors) |
 | **That project is not here. Choose one from the list.** | The link names a project of another store or computer | Choose from the list, or start with the `AAA_HOME` that holds it |
 
 In PowerShell write `npm.cmd` in place of `npm`.
@@ -72,6 +73,7 @@ A file that is left out does not stop the others: they are saved. More on models
 |---|---|
 | Knows no `studio_start` | It is not connected. Run `node tools/studio/connect.mjs`, then start a **new** conversation |
 | Was connected before you moved the repository | Run the command in the new place, with `--replace` |
+| Says that AAA Studio needs Node.js 24.14 or newer, below 27 | Install Node.js 26 and run `node tools/studio/connect.mjs` again with it. In the folder of the repository the agent takes the first `node` in your PATH |
 | Says that the packages of `apps/` are not installed | `npm --prefix apps ci --ignore-scripts`, then start its program again |
 | Says that it may only look | In **Assets**, **Agents**, switch on **May edit**. It counts at once, for this project |
 | Finds no open window | Switch on **Let an agent use this window** in the same place. Three windows at most |

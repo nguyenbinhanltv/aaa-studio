@@ -17,6 +17,8 @@
 //   lines(input, lang)     the user's inputs as lines of the request text
 //   check(project, input)  on complete: a message when the result would break the next
 //             step, otherwise null. Only what breaks the next step (requirements 2.4)
+//   made(project, input)   what the request has to make again, as {name: SHA-256} (HU8): complete compares it with the
+//             state from before the request and names what is the same. Nothing for a kind that makes it for the first time
 //   by(input)              what another mesh source changes (skills, steps, make): the Studio's own, see meshSourceOf
 //             in packages/avatar/steps/early-data.mjs. Without a source in the input: nothing, the kit's request
 //   undo(project)          remove what this kind made (used by remake: every kind whose
@@ -40,11 +42,11 @@ const SOURCE={agent:{ja:'メッシュ：スクリプトで作る（Tripo は使�
 export const sourceLines=(input,lang)=>SOURCE[input.source]?[pick(SOURCE[input.source],lang)]:[];
 
 export function defineKind(def){
- const k={input:()=>({}),lines:()=>[],check:()=>null,undo:()=>{},by:()=>null,skills:[],placeholder:false,...def};
+ const k={input:()=>({}),lines:()=>[],check:()=>null,made:()=>({}),undo:()=>{},by:()=>null,skills:[],placeholder:false,...def};
  if(!/^[a-z][a-z-]{1,30}$/.test(k.kind))throw Error('kind: '+k.kind);
  if(!STEP_ORDER.includes(k.from)&&k.from!=='finished')throw Error(k.kind+': from '+k.from);
  if(k.to!==null&&!STEP_ORDER.includes(k.to))throw Error(k.kind+': to '+k.to);
- for(const f of ['input','lines','check','undo','by'])if(typeof k[f]!=='function')throw Error(k.kind+': '+f);
+ for(const f of ['input','lines','check','made','undo','by'])if(typeof k[f]!=='function')throw Error(k.kind+': '+f);
  if(!Array.isArray(k.steps?.ja)||!Array.isArray(k.steps?.en))throw Error(k.kind+': steps');
  return Object.freeze(k);
 }

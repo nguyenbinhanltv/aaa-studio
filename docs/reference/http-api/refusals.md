@@ -91,8 +91,8 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `PROGRAM_LOOKS` | 403 | The user lets this program only look. | Tell the user what you want to change. They let it edit on the page "Programs and keys". |
 | `PROJECT_CONFLICT` | 409 | What the store holds here is not a document of the Studio. | Nothing was overwritten. Check which store this is (AAA_HOME). |
 | `PROJECT_CREATE_FAILED` | 503 | The local API did not make the project. | Check that the local API answers, then try again. |
-| `project_invalid` | 422 | The project.json of this project breaks a rule. | The sentence says which one. Correct the file. |
-| `PROJECT_INVALID` | 422 | The project.json of this project breaks a rule. | The sentence says which one. Correct the file. |
+| `project_invalid` | 422 | A file of this project breaks a rule. | The sentence says which one. Correct the file. |
+| `PROJECT_INVALID` | 422 | A file of this project breaks a rule. | The sentence says which one. Correct the file. |
 | `project_not_authorized` | 403 | The project is on this computer but not in the list that may be opened (AAA_PROJECTS). | Only the owner of the computer changes that list. |
 | `PROJECT_NOT_AUTHORIZED` | 403 | The project is on this computer but not in the list that may be opened (AAA_PROJECTS). | Only the owner of the computer changes that list. |
 | `project_not_found` | 404 | This project is not on this computer. | List the projects to see their ids. |

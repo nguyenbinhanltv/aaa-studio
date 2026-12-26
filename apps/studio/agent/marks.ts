@@ -114,6 +114,7 @@ const NEVER: [why: string, commands: string][] = [
   ["Only the user opens this window to an agent, and the agent leaves it alone.", "agent.window agent.stop"],
   ["With it the user asks an agent for something; you are asked already.", "agent.ask agent.connect"],
   ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit"],
+  ["It closes the window to you, and what the user has not saved may go with it. Ask the user to reload.", "page.reload"],
   ["Use the tools add_note and answer_note.", "notes.open notes.save notes.unmark notes.close"],
   ["The user decides on an answered note.", "notes.accept notes.reopen notes.dismiss"],
   ["Which place of the motion check is meant is the user's to say.", "motion.meant"],

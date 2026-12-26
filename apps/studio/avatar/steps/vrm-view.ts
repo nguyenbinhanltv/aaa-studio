@@ -13,6 +13,7 @@ import { t } from "../../lang";
 import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import type { PreviewAvatar } from "../../../../packages/avatar/preview-avatar.mjs";
+import { part } from "../../ui/chunks";
 import { effect } from "../../ui/store";
 import { tokenColour } from "../../ui/token-colour";
 import { errorWords, fileBytes } from "../api";
@@ -20,7 +21,7 @@ import { errorWords, fileBytes } from "../api";
 import { BLINKS, GAZE, VOWELS, type LateContext, type LatePlace, type LateState } from "./state";
 
 const WALK = new URL("../../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
-let engine: Promise<typeof import("../../../../packages/avatar/preview-avatar.mjs")> | null = null;
+const engine = part(() => import("../../../../packages/avatar/preview-avatar.mjs"));
 /** The last files fetched (the VRM, motions), kept so going through the steps does not fetch them again. */
 const fetched = new Map<string, Promise<ArrayBuffer>>();
 const KEEP = 6;
@@ -197,7 +198,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
     }
     loading++;
     try {
-      const [{ PreviewAvatar }, bytes] = await Promise.all([(engine ??= import("../../../../packages/avatar/preview-avatar.mjs")), bytesOf(next)]);
+      const [{ PreviewAvatar }, bytes] = await Promise.all([engine(), bytesOf(next)]);
       if (disposed || my !== token) return;
       if (!player) {
         player = new PreviewAvatar({ scene: root });

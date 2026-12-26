@@ -54,7 +54,7 @@ The user works in the app and pastes a short request from it. Start with the com
 
 ## 必要なもの
 
-- Node.js 24。工房は AAA Studio の `npm run dev`（または preview、ローカル API）で開きます。依頼文の URL（`http://127.0.0.1:ポート/studio-api/v1/projects/<プロジェクト>/avatars`）がそのプロジェクトの戻り先で、`agent-session.mjs` にそのまま渡します。画面のない API だけなら `node apps/api/avatar/server.mjs` が `http://127.0.0.1:8766` で応えます。
+- Node.js 24.14 以上、27 未満。工房は AAA Studio の `npm run dev`（または preview、ローカル API）で開きます。依頼文の URL（`http://127.0.0.1:ポート/studio-api/v1/projects/<プロジェクト>/avatars`）がそのプロジェクトの戻り先で、`agent-session.mjs` にそのまま渡します。画面のない API だけなら `node apps/api/avatar/server.mjs` が `http://127.0.0.1:8766` で応えます。
 - Tripo Studio MCP（モデルの生成・リギング）、Blender 5.2 以上と VRM Add-on for Blender。Blender が見つからないときは環境変数 `BLENDER` に実行ファイルを指定します。
 - 画像の生成：Claude は Chrome 拡張でユーザーがサインイン済みの Tripo Studio を操作します（アプリの設定で「自分の画像生成」を選んだ場合はそれに従います）。Codex は内蔵の画像生成を使います。
 - キャラクターは Studio のプロジェクトの保存場所（`AAA_HOME/projects/<プロジェクト>/avatars/c_xxxxxxxx`、AAA_HOME の既定は `%LOCALAPPDATA%\AAAStudio\local`）にあります。場所は `begin` が示すので、探し回りません。キットの保存場所（`%APPDATA%\Charakuru`）は使いません。

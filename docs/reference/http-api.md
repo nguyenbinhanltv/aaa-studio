@@ -240,7 +240,7 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 | requests.attach | never | Adds a picture of the screen to the request. |
 | requests.begin | asked | The agent takes the request, or takes it up again; the character is locked until it ends. A character's id works in place of the request's. |
 | requests.progress | asked | The agent says which step it is at. |
-| requests.complete | asked | The agent is done; the character goes on to the next step when everything that step needs is there. |
+| requests.complete | asked | The agent is done; the character goes on to the next step when everything that step needs is there. The answer names what came back as it was; nothing is refused for that. |
 | requests.fail | asked | The agent cannot do it, and says why. |
 | requests.cancel | never | The user stops the agent. |
 | requests.dismiss | never | The user puts a request that ended away. |

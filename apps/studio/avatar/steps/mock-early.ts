@@ -154,8 +154,8 @@ export function serverInput(kind: KindId, e: EarlyData, features: string, body: 
   return body;
 }
 
-/** What the agent registers before it reports complete. */
-export async function produce(e: EarlyData, kind: KindId, input: Record<string, unknown>) {
+/** What the agent registers before it reports complete; `keep` names what comes back as it was. */
+export async function produce(e: EarlyData, kind: KindId, input: Record<string, unknown>, keep: readonly string[] = []) {
   const s = await sample();
   if (kind === "images") {
     const got = await s.sampleImages(++e.made.images);
@@ -167,13 +167,14 @@ export async function produce(e: EarlyData, kind: KindId, input: Record<string, 
   } else if (kind === "image-fix") {
     const keys = new Set(e.marks.items.map((m) => m.key));
     const got = await s.sampleImages(++e.made.images);
-    for (const k of keys) e.images[k] = got.images[k];
+    for (const k of keys) if (!keep.includes(k)) e.images[k] = got.images[k];
     e.marks = { seq: e.marks.seq, items: e.marks.items.filter((m) => !keys.has(m.key)) };
     for (const k of keys) delete e.overlays[k];
   } else if (kind === "models") {
     e.candidates = { head: await s.sampleModel("head", ++e.made.head), body: await s.sampleModel("body", ++e.made.body) };
   } else if (kind === "regenerate" && e.candidates) {
     const part = input.part === "body" ? "body" : "head";
+    if (keep.includes(part)) return;
     e.candidates = { ...e.candidates, [part]: await s.sampleModel(part, ++e.made[part]) };
   }
 }

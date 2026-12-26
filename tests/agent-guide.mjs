@@ -104,7 +104,7 @@ try {
     [[`?project=${P}`, '--at', 'http://127.0.0.1:9'], 1, /nothing answers/],
     [[`?project=${P}`, '--at', 'https://example.com'], 2, /only a Studio on this computer/],
     [['?ws=vfx'], 2, /names no project/],
-    [[`?project=${P}`, '--limit', '15', '--run', 'await new Promise(() => {})'], 1, /no end after 15 s, while running the script/],
+    [[`?project=${P}`, '--limit', '15', '--run', 'await new Promise((done) => setTimeout(done, 60000))'], 1, /no end after 15 s, while running the script/],
   ]) {
     const r = await run(process.execPath, ['tools/studio/look.mjs', ...args])
     assert.equal(r.code, code, args.join(' '))

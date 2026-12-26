@@ -9,6 +9,7 @@ import { t } from "../lang";
 import type { ShellHost } from "../project/host";
 import { projectLink } from "../project/links";
 import { toast } from "../toast";
+import { RELOAD } from "../ui/chunks";
 import { h } from "../ui/dom";
 import type { Item } from "./parts";
 
@@ -98,7 +99,7 @@ export function pageLoader(o: {
     if (host.items.fight) return Promise.resolve();
     return loadSlots(() => (host.items.fight ? [] : ["fight"]), t("the fight"), under).catch((e) => {
       console.warn("in-page load", "fight", e);
-      toast(t("The fight could not be loaded on this page"), { action: { label: t("Reload the page"), run: () => location.reload() } });
+      toast(t("The fight could not be loaded on this page"), { action: RELOAD });
       throw e;
     });
   }

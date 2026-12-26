@@ -33,14 +33,31 @@ const site = frontOnly ? siteOf(process.env.AAA_SITE) : undefined
 const isFront = (file: string) => file.replaceAll('\\', '/').endsWith('/' + FRONT)
 
 // The one project registry (apps/api/registry.ts): which packages are installed and what each declares. Optional
-// services start only for a declared capability, never because some package is installed.
-const registry = studioRegistry(editorOnly || frontOnly)
+// services start only for a declared capability, never because some package is installed. A broken one is left out and named,
+// in the terminal and in the project list; a build stops on it (projectPackages).
+const registry = studioRegistry(editorOnly || frontOnly, 'projects', true)
 const installed = registry.installed
 const entries = Object.fromEntries(installed.map((p) => ['project-' + p.id, p.entry.slice(1)]))
 // The dependency scan reads files: a page the Studio supplies (no "entry" in project.json) has none on disk.
 const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
 
 const DOCS_SITE = 'https://studio3d.alandev.io.vn'
+
+/** Adds files of LICENSES to the build's page of notices, or makes the page: the fonts of the front page, and in the Studio the
+ *  icons and the code of others inside three. Vite writes that page by package (build.license). */
+const notices = (page: string, names: string[]): Plugin => ({
+  name: 'studio-notices',
+  generateBundle: {
+    order: 'post',
+    handler(_, bundle) {
+      const own = bundle[page]
+      const parts = names.map((name) => '## LICENSES/' + name + '.txt\n\n' + readFileSync('LICENSES/' + name + '.txt', 'utf8').trim() + '\n')
+      const source = [own?.type === 'asset' ? String(own.source).trimEnd() + '\n' : '# Licenses\n', ...parts].join('\n')
+      if (own?.type === 'asset') own.source = source
+      else this.emitFile({ type: 'asset', fileName: page, source })
+    },
+  },
+})
 
 function studioRoute(): Plugin {
   let outDir = ''
@@ -150,13 +167,14 @@ export default defineConfig({
   // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
   cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
   publicDir: false, // a package's public files are in its own folder, served and copied from there (project-assets)
-  define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed) },
+  define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed), 'import.meta.env.STUDIO_BROKEN': JSON.stringify(registry.broken) },
   plugins: [
     tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
     studioRoute(),
+    frontOnly ? notices('landing/licenses.md', ['be-vietnam-pro', 'phudu']) : notices('assets/licenses.md', ['in-three', 'lucide']),
     studioTheme(),
     studioWords(),
-    projectPackages(installed),
+    projectPackages(registry),
     projectEditor(registry), // studio-1
     studioReferences(registry), // the videos kept with clips; not in a hosted Studio
     projectScope(registry),
@@ -218,8 +236,9 @@ export default defineConfig({
   }, // scan only the app, not worktrees or work/
   build: {
     copyPublicDir: false,
-    license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' }, // the notices that three and three-vrm ask for
     assetsDir: frontOnly ? 'landing' : 'assets',
+    // The notices that three.js and three-vrm ask for go wherever their code goes; notices() adds what no package names.
+    license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' },
     rollupOptions: {
       input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
       output: {

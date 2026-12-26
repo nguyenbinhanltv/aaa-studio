@@ -1,5 +1,5 @@
 // The MCP server for agents (apps/mcp), as a program that uses it sees it, on stores of its own.
-//   node tests/mcp.mjs      on harbour (tests/lib/harbour.mjs)
+//   node tests/mcp.mjs      on harbour (tests/lib/harbour.mjs); the server runs on the Node.js the test runs on
 //   tools     few, each described with every field it takes, marked as looking or as changing something; the server's words to
 //             an agent fit in what Claude Code keeps of them
 //   wrong     each tool refuses a name it does not have, and does nothing; what several programs really sent is told the
@@ -20,6 +20,8 @@
 //             server that is killed takes its API with it
 //   refusals  an unknown project, item, clip or page, a port of another program, another store: each says what to do
 //   missing   without its packages the server still answers, in both ways of connecting, and says what to run
+//   node      which versions of Node.js it takes (apps/mcp/node.mjs), asked about versions that are not here; another one is
+//             refused in one sentence that says what to install; the address of Homebrew's that survives an update
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
@@ -41,7 +43,7 @@ const env = { ...process.env, AAA_HOME: join(home, 'store'), AAA_PORT: String(PO
 for (const k of ['AAA_PROJECT', 'AAA_PROJECTS', 'STUDIO', 'STUDIO_NOTES_DIR']) delete env[k]
 
 const open = []
-async function connect({ mode = 'legacy', more = {}, name = 'test', command = 'node', args = [join(repo, 'apps/mcp/index.mjs')], cwd = home } = {}) {
+async function connect({ mode = 'legacy', more = {}, name = 'test', command = process.execPath, args = [join(repo, 'apps/mcp/index.mjs')], cwd = home } = {}) {
   const client = new Client({ name, version: '1' }, { versionNegotiation: { mode } })
   const line = new StdioClientTransport({ command, args, cwd, env: { ...env, ...more }, stderr: 'ignore' })
   await client.connect(line)
@@ -64,7 +66,8 @@ const alive = () => fetch(`http://127.0.0.1:${PORT}/health`, { signal: AbortSign
 const until = async (what, is) => {
   for (const end = Date.now() + 8000; !(await is()); await new Promise((ok) => setTimeout(ok, 100))) assert.ok(Date.now() < end, what)
 }
-const shipped = Object.assign({}, ...['projects/harbour/catalog/contents.json', 'apps/api/library.json'].map((f) => JSON.parse(readFileSync(join(repo, f), 'utf8'))))
+const read = (file) => JSON.parse(readFileSync(join(repo, file), 'utf8'))
+const shipped = Object.assign({}, ...['projects/harbour/catalog/contents.json', 'apps/api/library.json'].map(read))
 const P = 'harbour'
 
 try {
@@ -468,8 +471,23 @@ try {
   const begun = await agent.get('workshop_request', { request: asked.id, do: 'begin' })
   assert.ok(begun.make && begun.steps.length && begun.folder.includes(knight) && begun.skills.length)
   await agent.get('workshop_request', { request: asked.id, do: 'progress', step: 1, line: 'Drawing the head' })
-  assert.equal((await agent.get('workshop_status')).request.id, asked.id)
+  const waits = (await agent.get('workshop_status')).request
+  assert.equal(waits.id, asked.id)
+  assert.ok(Date.parse(waits.reported) >= Date.parse(waits.asked), 'when the agent last reported: ' + JSON.stringify(waits))
   assert.equal((await agent.get('workshop_request', { request: asked.id, do: 'fail', reason: 'The picture shows nobody' })).stage, 'failed')
+  // How the last job ended; and one that is handed over with a picture as it was names that picture.
+  const ended = async () => (await agent.get('workshop_status')).characters.find((c) => c.id === knight).ended
+  assert.equal(await ended(), undefined)
+  await shop('POST', `/requests/${asked.id}/dismiss`, {})
+  assert.deepEqual([(await ended()).kind, (await ended()).end], ['images', 'failed'])
+  const { registerImages } = await at2('pipelines/avatar/register-images.mjs'), drawing = (key) => ({ key, filename: key + '.png', bytes: new Uint8Array(Buffer.from(png, 'base64')), prompt: key })
+  await registerImages(begun.folder, { images: ['head-front', 'body-back'].map(drawing) })
+  await shop('PATCH', `/${knight}/early`, { marks: { seq: 1, items: [{ id: 'n1', key: 'body-back', type: 'pin', color: '#ff5a5f', points: [[1, 1]], note: 'x' }] } })
+  const again = (await shop('POST', '/requests', { characterId: knight, kind: 'image-fix' })).request.id
+  assert.equal((await agent.get('workshop_status')).request.reported, undefined, 'no agent has it yet')
+  await agent.get('workshop_request', { request: again, do: 'begin' })
+  assert.deepEqual((await agent.get('workshop_request', { request: again, do: 'complete' })).same, ['body-back'])
+  assert.deepEqual([(await ended()).end, (await ended()).same], ['finished', ['body-back']])
 
   // The user takes the word back.
   await post('editor', { action: 'agents', may: 'look' })
@@ -617,6 +635,15 @@ try {
     ['read_page', { page: 'docs/../package.json' }, /No page/],
   ])
     assert.match((await a.call(name, args)).refused ?? '', words, name + JSON.stringify(args))
+  // A package that is there and broken: the refusal says what to repair, and where.
+  const torn = join(repo, 'projects/mcp-torn')
+  mkdirSync(torn)
+  try {
+    writeFileSync(join(torn, 'project.json'), JSON.stringify({ id: 'mcp-torn', name: 'Torn', integration: 'studio/index.ts', capabilities: ['sails'] }))
+    assert.match((await a.call('studio_start', { project: 'mcp-torn' })).refused, /^No project "mcp-torn" is open here\. It is left out: "capabilities" must list only .*, not "sails"\. Repair projects\/mcp-torn\/project\.json, then start the Studio again\. Open: harbour/)
+  } finally {
+    rmSync(torn, { recursive: true })
+  }
   const strange = await connect({ more: { AAA_HOME: join(home, 'other') } })
   assert.match((await strange.call('list_notes')).refused, /keeps another store/)
 
@@ -649,15 +676,39 @@ try {
 
   // ---- A clone without its packages ----
   mkdirSync(join(home, 'clone/apps/mcp'), { recursive: true })
-  cpSync(join(repo, 'apps/mcp/index.mjs'), join(home, 'clone/apps/mcp/index.mjs'))
+  for (const f of ['index.mjs', 'node.mjs']) cpSync(join(repo, 'apps/mcp', f), join(home, 'clone/apps/mcp', f))
   for (const mode of ['legacy', 'auto']) {
     const bare = await connect({ mode, args: [join(home, 'clone/apps/mcp/index.mjs')] })
     assert.deepEqual((await bare.client.listTools()).tools.map((t) => t.name), ['studio_start'])
     assert.match((await bare.call('studio_start')).refused, /npm --prefix apps ci/)
   }
 
+  // ---- Another Node.js ----
+  const { refusal, lasting } = await at2('apps/mcp/node.mjs')
+  for (const v of ['24.14.0', '24.24.0', '25.0.0', '25.9.0', '26.0.0', '26.11.1']) assert.equal(refusal(v, 'node', repo), '', v)
+  for (const v of ['18.20.8', '22.22.3', '23.14.0', '24.0.0', '24.13.1', '27.0.0', '27.14.0', '30.1.0']) assert.match(refusal(v, 'node', repo), /^AAA Studio needs Node\.js 24\.14 or newer, below 27\b/, v)
+  // What npm is told is the same.
+  for (const f of ['.', 'apps', 'apps/docs']) for (const { engines } of [read(f + '/package.json'), read(f + '/package-lock.json').packages['']]) assert.equal(engines.node, '>=24.14 <27', f)
+  for (const v of ['22.22.3', '27.0.0']) {
+    const other = `data:text/javascript,Object.defineProperty(process,'versions',{value:{...process.versions,node:'${v}'}})`
+    const { refused } = await (await connect({ args: ['--import', other, join(repo, 'apps/mcp/index.mjs')] })).call('studio_start')
+    assert.match(refused, /^AAA Studio needs Node\.js 24\.14 or newer, below 27, and .* install Node\.js 26 from https:\/\/nodejs\.org, .*first "node" in your PATH.* run "node tools\/studio\/connect\.mjs"/)
+    assert.ok(refused.includes(`${v} (${process.execPath})`) && !/\.\s/.test(refused), 'not one sentence with the version: ' + refused)
+  }
+  if (process.platform !== 'win32') {
+    const brew = join(home, 'brew'), node = (dir) => join(brew, dir, 'bin/node')
+    for (const v of ['node/26.0.0', 'node@24/24.24.0', 'node@25/25.9.0']) mkdirSync(join(brew, 'Cellar', v, 'bin'), { recursive: true }), writeFileSync(node('Cellar/' + v), '')
+    mkdirSync(join(brew, 'opt'))
+    symlinkSync('../Cellar/node/26.0.0', join(brew, 'opt/node'))
+    symlinkSync('../Cellar/node/26.0.0', join(brew, 'opt/node@25'))
+    assert.equal(lasting(node('Cellar/node/26.0.0')), node('opt/node'))
+    // No link, one that leads to another version, and addresses no update takes away: as they are.
+    for (const path of [node('Cellar/node@24/24.24.0'), node('Cellar/node@25/25.9.0'), node('opt/node'), '/usr/local/bin/node', '/home/an/.nvm/versions/node/v24.14.0/bin/node']) assert.equal(lasting(path), path)
+  }
+  say('another Node.js: ok')
+
   // ---- The settings of the two programs ----
-  const { command, args } = JSON.parse(readFileSync(join(repo, '.mcp.json'), 'utf8')).mcpServers['aaa-studio']
+  const { command, args } = read('.mcp.json').mcpServers['aaa-studio']
   const toml = readFileSync(join(repo, '.codex/config.toml'), 'utf8')
   const theirs = [args.map((x) => x.replace('${CLAUDE_PROJECT_DIR:-.}', '.')), JSON.parse(/^args = (.+)$/m.exec(toml)[1])]
   assert.match(toml, /^\[mcp_servers\.aaa-studio\]$/m)

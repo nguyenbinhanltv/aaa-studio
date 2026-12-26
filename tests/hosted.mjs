@@ -15,6 +15,7 @@ import net from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
+import { answerNote, notesStore } from '../apps/api/notes.ts'
 import { sourceFile } from '../apps/api/registry.ts'
 import { eteruCatalog } from '../tools/vite-vfx-vendor.ts'
 import { ask, clean, image, killAll, listen, own, ports, SITE, STOPPED, write } from './lib/hosted.mjs'
@@ -77,9 +78,10 @@ async function serve() {
   assert.deepEqual([piece.status, piece.text, piece.headers['content-range']], [206, js.text.slice(2, 6), `bytes 2-5/${js.bytes.length}`])
   assert.equal((await ask(port, script, { headers: { Range: `bytes=${js.bytes.length}-` } })).status, 416)
   assert.equal((await ask(port, script, { method: 'HEAD' })).bytes.length, 0)
-  // The notices of the packages that are in the build go out with it.
+  // The licences of the packages in the build, beside the code they are for.
   const notices = await ask(port, '/assets/licenses.md')
-  assert.deepEqual([notices.status, notices.headers['content-type'], ...['three', '@pixiv/three-vrm'].map((name) => notices.text.includes(`\n## ${name} - `)), /Permission is hereby granted/.test(notices.text)], [200, 'text/markdown; charset=utf-8', true, true, true])
+  assert.deepEqual([notices.status, notices.headers['content-type']], [200, 'text/markdown; charset=utf-8'])
+  for (const words of [/^## three - /m, /^## @pixiv\/three-vrm - /m, /Copyright © 2010-\d+ three\.js authors/, /Copyright \(c\) 2019-\d+ pixiv Inc\./, /Arseny Kapoulkine/, /Arjun Barrett/, /Lucide Contributors/, /Permission is hereby granted/]) assert.match(notices.text, words)
   // Every answer is for this reader's browser alone: a cache on the way would hand it to people without the login.
   for (const p of ['/studio', script, '/editor.html', '/nothing', editor, avatars, '/vfx-vendor/thumbs/thumbs.json'])
     assert.match((await ask(port, p, { headers: own })).headers['cache-control'], /private|no-store/, p)
@@ -131,7 +133,17 @@ async function serve() {
   assert.equal((await ask(port, editor, { headers: own })).json.revision, doc.revision, 'a refused save was kept')
   assert.equal((await ask(port, editor, write(save, { Origin: SITE }))).status, 200)
   const note = { id: 'n20261223-101500-abc', item: 'keeper', text: 'a note' }
-  assert.equal((await ask(port, '/__studio/projects/harbour/notes', write({ note }))).status, 200)
+  const notes = '/__studio/projects/harbour/notes'
+  assert.equal((await ask(port, notes, write({ note }))).status, 200)
+  // An agent answers twice; the page that sends "Not yet" knows the first answer alone, and its clock is an hour late.
+  const answer = (text) => notesStore('harbour', false, at('home')).change((all) => answerNote(all[0], 'Helper', 'fixed', text))
+  await answer('once')
+  const [older] = (await ask(port, notes, { headers: own })).json
+  await answer('twice')
+  const pressed = await ask(port, notes, write({ note: { ...older, status: 'reopened', history: [...older.history, { at: new Date(Date.now() - 3600_000).toISOString(), status: 'reopened' }] } }))
+  const [stored] = (await ask(port, notes, { headers: own })).json
+  assert.deepEqual([stored.status, stored.reply, stored.history.map((h) => h.text ?? h.status)], ['reopened', 'twice', ['new', 'once', 'twice', 'reopened']])
+  assert.deepEqual(pressed.json, stored, 'the page is not told what is stored')
   const made = await ask(port, avatars, write({ name: 'Một' }))
   assert.equal(made.status, 201)
 

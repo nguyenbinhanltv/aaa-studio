@@ -3,12 +3,15 @@
 import { t } from "../lang";
 import { onlyLook } from "../project/shared";
 import type { Bar, BarHost } from "../ui/bars";
+import { part, ways, why } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { history } from "../ui/history";
 import { beginsAt } from "../project/laid";
 import { onPlacements, placements } from "../vfx/placed";
 import { placeStep, startStep } from "../vfx/steps";
 import type { SceneEffects, SceneHost } from "../vfx/scene";
+
+const sceneChunk = part(() => import("../vfx/scene"));
 
 export function placedEffects(o: SceneHost & { /** Stop with the project. */ own(cleanup: () => void): void }) {
   let scene: SceneEffects | null = null,
@@ -17,7 +20,7 @@ export function placedEffects(o: SceneHost & { /** Stop with the project. */ own
     item = "";
   o.own(onPlacements(() => (changed = true)));
   const load = () =>
-    (coming ??= import("../vfx/scene").then(
+    (coming ??= sceneChunk().then(
       (m) => {
         scene = m.sceneEffects(o);
         o.own(scene.dispose);
@@ -39,7 +42,7 @@ export function placedEffects(o: SceneHost & { /** Stop with the project. */ own
       if (coming || (!changed && item === o.item())) return;
       item = o.item();
       changed = false;
-      if (here()) load().catch((e) => o.toast(t("The effects placed here could not be loaded: {why}", { why: e instanceof Error ? e.message : String(e) })));
+      if (here()) load().catch((e) => o.toast(t("The effects placed here could not be loaded: {why}", { why: why(e) }), { error: true, action: ways(e, () => (changed = true)) }));
     },
     /** For the tests and for programs (window.__studio.vfx): each effect placed in the project, and a promise that settles
      *  once those that belong on the stage now are there. */

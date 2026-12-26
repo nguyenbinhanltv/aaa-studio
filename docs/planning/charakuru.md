@@ -77,7 +77,7 @@ The workshop uses the Studio's shared layout and does not cover the whole window
 | Area | Contents |
 |---|---|
 | Browser cell | The project's characters: thumbnail, step, request state; create, duplicate, rename, delete, import `.charakit` |
-| Step bar (top of the viewport) | The seven steps and Đã xong; a past step can be clicked to look back, also while the agent works; then nothing in it can be changed (HU8, not built yet: today the bar is locked) |
+| Step bar (top of the viewport) | The seven steps and Đã xong; a past step can be clicked to look back, also while the agent works; then nothing in it can be changed (HU8) |
 | Viewport | The main renderer on the shared stage (the second renderer goes). By step: source picture, grid of 8 images, turning mesh, proportion gizmo with three frames, VRM with bones, expressions and motions |
 | Properties | The panel of the current step: values, note box, the **Nhờ agent** (ask the agent) button, remake; tabs Thông tin VRM, Ghi chú |
 | Dock | **Tiến trình** (Progress): the running request, the steps the agent reports, the log; **Hiệu năng** (Performance) |

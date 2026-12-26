@@ -7,11 +7,12 @@
 //   - `complete` moves the character to the kind's step; `fail` keeps the request as failed until it is dismissed;
 //   - cancel while locked puts the character back as it was at begin;
 //   - remake goes back to an earlier step (optionally on a copy), finished goes off;
-//   - round A7: a request the agent left (agent.idle) is stale; closeRequest ends it and keeps what is there.
+//   - round A7: a request the agent left (agent.idle) is stale; closeRequest ends it and keeps what is there;
+//   - HU8: a character's row says how its last requests ended, and what came back as it was (agent.complete's `keep`).
 // `agent` plays the agent's side (pipelines/avatar/agent-session.mjs: begin, progress, complete, fail) for the tests.
 // Round A4: the data of steps 1-3 (source picture, images and marks, meshes) is ./steps/mock-early.ts.
-import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Info, type Job, type Motion, type Request } from "./api";
-import { kindOf, placeIndex, RUNNING, workOf, type KindId, type Place, type StepId } from "./steps";
+import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Ended, type Info, type Job, type Motion, type Request } from "./api";
+import { kindOf, placeIndex, RUNNING, workOf, type End, type KindId, type Place, type StepId } from "./steps";
 import { mockProportion, patchProportion, proportionEarly, type MockProportion } from "./steps/proportion-mock";
 import { copyEarly, describe, done, emptyEarly, filled, patchMarks, produce, putModel, putOverlay, putSource, serverInput, setMeshSource, turnModel, undoAfter, type EarlyData } from "./steps/mock-early";
 
@@ -30,12 +31,16 @@ interface Row {
   /** Round A5: placements and three-view settings (step 4 Tỉ lệ). */
   prop: MockProportion;
   early: EarlyData;
+  /** What the checks of the agent's work found (agent.warn). */
+  warnings?: string[];
 }
 interface Live extends Request {
   /** The character as it was at begin: put back by a cancel while locked. */
   base?: Row;
 }
 
+/** The time limit of a request (apps/api/avatar/requests/store.mjs REQUEST_LIMIT_MS). */
+const LIMIT = 30 * 60000;
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 const token = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ALPHABET[b % 36]).join("");
 const clone = <T>(v: T): T => structuredClone(v);
@@ -44,6 +49,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
   const rows = new Map<string, Row>(),
     bin = new Map<string, Row>();
   let current: Live | null = null;
+  const ended = new Map<string, Ended[]>();
   let clock = Date.parse("2026-12-21T09:00:00Z");
   const now = () => new Date((clock += 1000)).toISOString();
   const fail = (code: string): never => {
@@ -83,7 +89,17 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     rows.set(id, { id, name, updatedAt: now(), step, finished, features: "", info: { ...INFO }, gazeScale: 1, prop: mockProportion(), early: emptyEarly() });
     return id;
   }
-  const job = (r: Request): Job => ({ id: r.id, kind: r.kind, stage: r.stage, from: r.from, to: r.to, steps: r.steps, index: r.index, line: r.line, progress: r.progress, error: r.error, stale: !!r.stale });
+  const job = (r: Request): Job => ({ id: r.id, kind: r.kind, stage: r.stage, from: r.from, to: r.to, steps: r.steps, index: r.index, line: r.line, progress: r.progress, error: r.error, stale: !!r.stale, seenAt: r.seenAt, staleAt: r.staleAt });
+  /** The agent (or the copy) gave a sign this many minutes ago, by the real clock: the page says how long ago. */
+  const seen = (r: Live, minutes = 0) => {
+    const at = Date.now() - minutes * 60000;
+    Object.assign(r, { seenAt: new Date(at).toISOString(), staleAt: new Date(at + LIMIT).toISOString(), stale: minutes * 60000 >= LIMIT });
+  };
+  function finish(r: Live, end?: End, same: string[] = []) {
+    end ??= r.stage === "failed" ? "failed" : RUNNING.includes(r.stage) ? "stopped" : "withdrawn";
+    ended.set(r.characterId, [{ id: r.id, kind: r.kind, end, at: now(), ...(same.length ? { same } : {}) }, ...(ended.get(r.characterId) ?? [])]);
+    current = null;
+  }
   const publicRequest = (r: Live | null): Request | null => {
     if (!r) return null;
     const { base: _base, ...rest } = r;
@@ -98,8 +114,9 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     finished: r.finished,
     thumb: { kind: "none", url: null },
     job: current && current.characterId === r.id ? job(current) : null,
+    ...(ended.has(r.id) ? { ended: clone(ended.get(r.id)!) } : {}),
   });
-  const detail = (r: Row): Detail => ({ ...item(r), files: { source: null, vrm: null }, info: { name: r.name, ...r.info }, vrmSize: 0, gazeScale: r.gazeScale, integrated: LEVEL[r.step] >= 4 });
+  const detail = (r: Row): Detail => ({ ...item(r), files: { source: null, vrm: null }, info: { name: r.name, ...r.info }, vrmSize: 0, gazeScale: r.gazeScale, integrated: LEVEL[r.step] >= 4, ...(r.warnings?.length ? { warnings: [...r.warnings] } : {}) });
   // Steps 1-3 (A4) come from the early data, step 4 (A5) from the proportion data; three views the agent made win.
   const early = async (r: Row): Promise<Early> => {
     const d = describe(r.id, r.updatedAt, r.features, await filled(r.early));
@@ -171,7 +188,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       writable(id);
       bin.set(id, r);
       rows.delete(id);
-      if (current?.characterId === id) current = null;
+      if (current?.characterId === id) finish(current);
       return { ok: true, id };
     },
     async restoreCharacter(id) {
@@ -203,7 +220,9 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     async requestJob(characterId, kind, opt = {}) {
       if (running()) fail(current!.characterId === characterId ? "locked" : "request_busy");
       const r = draft(characterId, kind, opt.input, opt.id);
+      if (current) finish(current);
       r.stage = "copied";
+      seen(r);
       if (opt.text) r.text = opt.text;
       current = r;
       return { request: publicRequest(r)!, text: opt.text ?? text(r) };
@@ -216,19 +235,19 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     async cancelJob(requestId) {
       const r = live(requestId);
       if (RUNNING.includes(r.stage) && r.base) rows.set(r.characterId, r.base);
-      current = null;
+      finish(r);
       return null;
     },
     async closeRequest(requestId) {
       const r = live(requestId);
       if (!r.stale || !["copied", ...RUNNING].includes(r.stage)) fail("bad_stage");
-      current = null;
+      finish(r, "expired");
       return null;
     },
     async dismissFailure(requestId) {
       if (!current || current.id !== requestId) return null;
       if (current.stage !== "failed") fail("bad_stage");
-      current = null;
+      finish(current);
       return null;
     },
     async remake(id, from, copy, name = row(id).name + " (copy)") {
@@ -333,15 +352,15 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
 
   /** The agent's side, as pipelines/avatar/agent-session.mjs reports it. */
   const agent = {
-    /** Round A7: the agent goes quiet past the time limit (the server's stale). */
-    idle(requestId: string) {
-      live(requestId).stale = true;
+    /** Round A7: the agent goes quiet, by default past the time limit (the server's stale). */
+    idle(requestId: string, minutes = 31) {
+      seen(live(requestId), minutes);
       return publicRequest(current);
     },
     async begin(requestId: string) {
       const r = live(requestId);
       if (r.stage === "failed") fail("bad_stage");
-      r.stale = false;
+      seen(r);
       if (!RUNNING.includes(r.stage)) {
         r.base = clone(row(r.characterId));
         Object.assign(r, { stage: "lock", index: -1, line: "", progress: 0, updatedAt: now() });
@@ -352,24 +371,31 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       const r = live(requestId);
       if (!RUNNING.includes(r.stage)) fail("bad_stage");
       r.stage = "run";
-      r.stale = false;
+      seen(r);
       if (typeof p.step === "number") r.index = Math.max(0, Math.min(r.steps.length - 1, p.step));
       if (typeof p.line === "string") r.line = p.line.slice(0, 500);
       r.progress = r.steps.length ? (r.index + 1) / r.steps.length : 0;
       r.updatedAt = now();
       return publicRequest(r);
     },
-    async complete(requestId: string) {
+    /** `keep`: what comes back as it was, by its name (body-back, head, expressions, model). */
+    async complete(requestId: string, keep: string[] = []) {
       const r = live(requestId);
       if (!RUNNING.includes(r.stage)) fail("bad_stage");
       const c = row(r.characterId);
       // What the agent registers before it reports (the samples), then the kind's done-check.
-      await produce(await filled(c.early), r.kind, r.input);
+      await produce(await filled(c.early), r.kind, r.input, keep);
       if (!done(c.early, r.kind)) fail("not_ready");
       if (r.to) Object.assign(c, { step: r.to, finished: false });
       touch(c);
-      current = null;
-      return { ok: true, step: r.to };
+      finish(r, "finished", keep);
+      return { ok: true, step: r.to, ...(keep.length ? { same: keep } : {}) };
+    },
+    /** What the checks of its work found. */
+    warn(characterId: string, warnings: string[]) {
+      const c = row(characterId);
+      c.warnings = warnings;
+      touch(c);
     },
     /** The marked pictures the screen sent for a character (the kit's work/marks/<key>.png): key and size. */
     overlays: (id: string) => Object.fromEntries(Object.entries(row(id).early.overlays).map(([k, b]) => [k, b.size])),

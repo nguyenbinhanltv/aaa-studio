@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { keyPath, port, type Role } from '../api/client.ts'
 import { failureOf } from '../api/faults.ts'
+import { scanPackages } from '../api/registry.ts'
 import { STORE, addressOf, isBytes, type Route } from '../api/routes/index.ts'
 import { openWindows } from './window.ts'
 import { ROWS, Refused, refuse, type Answer, type Reach, type RowName, type Sent } from './reach.ts'
@@ -104,8 +105,12 @@ function key(role: Role, project: string) {
 /** Why a project has no key, or a wrong one. */
 async function unopened(project: string): Promise<Refused> {
   const { projects, keys } = await here()
-  if (!projects.some((p) => p.id === project))
-    return new Refused(`No project "${project}" is open here. Open: ${projects.map((p) => `${p.id} (${p.name})`).join(', ') || 'none'}.`)
+  if (!projects.some((p) => p.id === project)) {
+    // One that is there and broken is left out by the API; whoever asks can often repair it.
+    const broken = scanPackages(fileURLToPath(new URL('../../projects', import.meta.url))).problems.find((p) => p.id === project)
+    const why = broken ? ` It is left out: ${broken.reason}. Repair ${broken.file}, then start the Studio again.` : ''
+    return new Refused(`No project "${project}" is open here.${why} Open: ${projects.map((p) => `${p.id} (${p.name})`).join(', ') || 'none'}.`)
+  }
   return keys.replace('<project>', project) === keyPath('read', project)
     ? refuse('UNAUTHORIZED')
     : new Refused(`The local API that runs keeps another store (${keys}). Set AAA_HOME to the same folder for this server, or stop that API.`)

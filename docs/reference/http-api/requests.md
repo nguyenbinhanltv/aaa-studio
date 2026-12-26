@@ -203,13 +203,14 @@ Content-Type: application/json
 
 ## requests.complete
 
-The agent is done; the character goes on to the next step when everything that step needs is there.
+The agent is done; the character goes on to the next step when everything that step needs is there. The answer names what came back as it was; nothing is refused for that.
 
 - `POST /studio-api/v1/projects/{project}/avatars/requests/{request}/complete`, with the key `owner` or `agent`
 - On the Studio's own server: the same address
 - An agent: asked
 - Path `request`: The id of the request. `string`
-- Get `{ ok: true, step: string | null }`
+- Get `{ ok: true, step: string | null, same?: string[] }`
+  - `same`: What the job had to make again and that is as it was before: pictures by their key (head-front, body-back …), head or body, expressions, or model. Left out when there is nothing to name.
 - Refused with `bad_stage`, `cancelled`, `conflict`, `locked`, `missing_file`, `not_ready`, `request_done`, `broken`, `broken_file`
 
 ```http

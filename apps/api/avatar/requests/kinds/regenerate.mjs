@@ -24,5 +24,6 @@ export default defineKind({
  input:(project,body)=>({part:body?.part==='body'?'body':'head',...sourceInput(project)}),
  by:({source})=>source==='agent'?{skills:['agent-built-character'],steps:BUILT,make:{ja:'指定の部位（input.part）だけを Blender のスクリプトで作り直し（Tripo は使わない）、画像と見比べて直し、pipelines/avatar/tripo-receive.mjs で今の候補と置き換えます。もう一方はそのままです。',en:'Build only the given part (input.part) again with Blender scripts, without Tripo, compare it with the images, and replace the current candidate with pipelines/avatar/tripo-receive.mjs. Leave the other part as it is.'}}:null,
  lines:(input,lang)=>[pick(LABEL,lang)+pick(PART[input.part],lang),...sourceLines(input,lang)],
+ made:(p,{part})=>({[part]:p.production?.candidates?.[part]?.map(c=>c.sha256).join()}),
  check:(p,input)=>p.production?.candidates?.[input.part]?.length?null:'作り直したモデルが登録されていません。'
 });

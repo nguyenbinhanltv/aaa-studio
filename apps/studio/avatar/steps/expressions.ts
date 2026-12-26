@@ -160,10 +160,10 @@ export function expressionTools(s: LateState, c: LateContext) {
     const v = Math.round(k * 100);
     if (rangeSlider.value() !== v) rangeSlider.set(v);
     putValue(rangeSlider.root, rangeOut, f?.gaze ? `${Math.round(f.outer * k)}°` : "");
-    put(rangeHint, f && !f.gaze ? t("This VRM does not turn its eyes with bones.") : keyText(t("Written into the VRM on export. Ctrl+Z to undo.")));
-  });
-  effect(() => {
-    rangeSlider.root.disabled = !!(c.locked() || c.reviewing());
+    // Ctrl+Z takes it back only where it can be changed (../scope.ts).
+    const off = !!(c.locked() || c.reviewing());
+    put(rangeHint, f && !f.gaze ? t("This VRM does not turn its eyes with bones.") : off ? t("Written into the VRM on export.") : keyText(t("Written into the VRM on export. Ctrl+Z to undo.")));
+    rangeSlider.root.disabled = off;
   });
 
   const only = [

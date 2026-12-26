@@ -740,6 +740,8 @@ const MORE = {
   // The Studio lends its library of effects to every project made in it.
   'studio GET /__studio/projects/<local>': { capabilities: ['vfx-library'] },
 }
+/** A row of the workshop also says how its character's last job ended (HU8); the table holds what is in it. */
+const row = (c, answer) => (/ GET \S*avatars$/.test(c.name) && Array.isArray(answer) ? answer.map(({ ended, ...rest }) => rest) : answer)
 /** An error without what it may say on top of before: a hint, the name of what is wrong, and what to send instead. */
 function less(now, was) {
   if (!now || !was || typeof now !== 'object' || typeof was !== 'object') return now
@@ -763,7 +765,7 @@ for (const c of calls.filter((c) => !c.fresh)) {
   const status = c.server === 'studio' && old.status === 409 ? (STATUS[old.answer.code] ?? 409) : old.status
   if (c.status !== status) wrong.push(`${c.name}: ${c.status}, was ${old.status}`)
   if (c.type !== old.type) wrong.push(`${c.name}: ${c.type}, was ${old.type}`)
-  const answer = c.status >= 400 ? less(c.answer, old.answer) : c.answer,
+  const answer = c.status >= 400 ? less(c.answer, old.answer) : row(c, c.answer),
     was = MORE[c.name] ? { ...old.answer, ...MORE[c.name] } : old.answer
   if (!isDeepStrictEqual(sorted(answer), sorted(was))) wrong.push(`${c.name}: ${differs(answer, was)}`)
 }

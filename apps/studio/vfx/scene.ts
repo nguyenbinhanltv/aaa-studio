@@ -11,6 +11,7 @@ import { follower, followOf } from "./follow";
 import { bestAnchor, placeEffect, type Anchor, type PlaceHost, type Placed } from "./place";
 import { onPlacements, placements, type Placement } from "./placed";
 import { startOf } from "../project/laid";
+import type { Actions } from "../toast";
 import type { Bar } from "../ui/bars";
 import { shotOf } from "./shots";
 import { goesOn } from "./tags";
@@ -42,7 +43,7 @@ export interface SceneHost {
   fps(): number;
   /** The cost of an object in the Studio's scene. */
   cost(root: T.Object3D): EffectCost | null;
-  toast(text: string): void;
+  toast(text: string, o?: { error?: boolean; action?: Actions }): void;
 }
 
 export function sceneEffects(o: SceneHost) {

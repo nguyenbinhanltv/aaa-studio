@@ -13,11 +13,14 @@ import { watchDocument } from "../project/session";
 import { onlyLook } from "../project/shared";
 import { projectKey } from "../project/storage";
 import { toast } from "../toast";
+import { part } from "../ui/chunks";
 import { commands, fire, type Command } from "../ui/commands";
 import { computed, effect, signal, type Read } from "../ui/store";
 import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Item, Shell } from "./parts";
+
+const practiceChunk = part(() => import("../arenas/practice"));
 
 export function practiceRoom(o: {
   session: Pick<ProjectSession, "project" | "stage" | "caps" | "own">;
@@ -155,7 +158,7 @@ export function practiceRoom(o: {
   // Its code loads on the first enter, never before.
   let practiceRun: Promise<{ enter(): Promise<void>; leave(): Promise<void>; face(kind: Opponent): void }> | null = null;
   const practiceLoad = () =>
-    (practiceRun ??= import("../arenas/practice").then((m) =>
+    (practiceRun ??= practiceChunk().then((m) =>
       m.practice({
         stage: session.stage!,
         practice: practice!,
@@ -183,7 +186,10 @@ export function practiceRoom(o: {
           }
         },
       }),
-    ));
+    ).catch((e) => {
+      practiceRun = null;
+      throw e;
+    }));
   const api = {
     // Studio v3 B2: the fight loads first if the page has not; then the Phòng tập opens while the cover is still up, so
     // what it shows (the HUD) is composited behind the cover before it goes.

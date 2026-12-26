@@ -48,6 +48,11 @@ const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;
 };
 const clock = (iso: string | null | undefined) => (iso ? when(iso, { hour: "2-digit", minute: "2-digit" }) : "");
+/** How long ago the agent last reported. */
+function reported(r: Request) {
+  const n = Math.max(0, Math.floor((Date.now() - Date.parse(r.seenAt!)) / 60000));
+  return n ? t("Last report {n} min ago.", { n }) : t("Last report just now.");
+}
 /** The time limit in minutes, from the server's two times. */
 const limitOf = (r: Request) => (r.seenAt && r.staleAt ? Math.round((Date.parse(r.staleAt) - Date.parse(r.seenAt)) / 60000) : 0);
 
@@ -176,6 +181,8 @@ export function requestFlow(c: RequestContext) {
   }
 
   // ---- stop, take back, close ---------------------------------------------------------------------------------------
+  /** The requests ended on this page: the workspace says how each one ended when it reads that (endWords of ./steps.ts). */
+  const ended = new Set<string>();
   /** Shift+X: take back a copied request, stop a working one (asked first unless `sure`), close a failure. */
   async function stop(sure = false, id?: string) {
     const r = c.request.peek();
@@ -184,6 +191,7 @@ export function requestFlow(c: RequestContext) {
       working = RUNNING.includes(r.stage);
     if (working && !sure && !(await c.ask(t("Stop the agent's job?"), t("The character goes back to how it was before the agent started; the unfinished work is not used and cannot be continued."), t("Stop the job")))) return false;
     try {
+      ended.add(r.id);
       await (failed ? api.dismissFailure(r.id) : api.cancelJob(r.id));
     } catch (e) {
       const words = errorWords(e);
@@ -192,7 +200,6 @@ export function requestFlow(c: RequestContext) {
       await c.refresh();
       return false;
     }
-    c.toast(failed ? t("The agent's error is closed.") : working ? t("Stopped. The character is as it was before the agent started; stop the agent in its chat session too.") : t("The request is withdrawn."));
     await c.refresh();
     return true;
   }
@@ -202,14 +209,13 @@ export function requestFlow(c: RequestContext) {
     if (!r?.stale) return false;
     if (RUNNING.includes(r.stage) && !sure && !(await c.ask(t("Close the overdue job?"), t("The job ends; the character keeps what the agent has saved and does not go to the next step. If the agent reports later, it is told to stop."), t("Close the job")))) return false;
     try {
+      ended.add(r.id);
       await api.closeRequest(r.id);
     } catch (e) {
       c.toast(t("Could not close the job: {e}", { e: errorWords(e) }));
       await c.refresh();
       return false;
     }
-    c.toast(t("The overdue job is closed. The character keeps what the agent has saved."));
-    c.note(t("Closed the overdue job: {title} ({characterId})", { title: kindOf(r.kind).title, characterId: c.nameOf(r.characterId) }));
     await c.refresh();
     return true;
   }
@@ -227,6 +233,7 @@ export function requestFlow(c: RequestContext) {
   /** Where the request stands, in words, with its buttons. `mine`: only for the chosen character (Bước). */
   function notice(mine: boolean) {
     const say = h("p", { data: { hook: "notice-text" }, class: "av-notice-text" });
+    const seen = h("p", { data: { hook: "notice-seen" }, class: "m-0 text-xs text-dim" });
     const fault = h("p", { data: { hook: "request-fault" }, class: "av-error", role: "alert", hidden: true });
     const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, t("Stop the agent's job"));
     const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again"));
@@ -237,7 +244,7 @@ export function requestFlow(c: RequestContext) {
     const bar = progress(t("The agent's progress in this step"), 100);
     const at = h("p", { class: "m-0 text-xs text-dim" });
     const far = mine ? h("div", { class: "flex flex-col gap-1", hidden: true }, bar.root, at) : null;
-    const root = h("div", { class: "av-notice", hidden: true, data: { notice: "" } }, say, far, fault, mine ? null : textField.root, h("div", { class: "av-notice-actions" }, recopyB, stopB, closeB));
+    const root = h("div", { class: "av-notice", hidden: true, data: { notice: "" } }, say, seen, far, fault, mine ? null : textField.root, h("div", { class: "av-notice-actions" }, recopyB, stopB, closeB));
     effect(() => {
       const r = c.request(),
         ch = c.chosen();
@@ -257,6 +264,9 @@ export function requestFlow(c: RequestContext) {
               ? t("The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.", { seenAt: clock(r.seenAt), who, r: limitOf(r) })
               : t("The job did not finish{who}.", { who }),
       );
+      // Said again with every read of the poll.
+      put(seen, state === "working" && r.seenAt ? reported(r) : "");
+      seen.hidden = !seen.textContent;
       if (far) {
         far.hidden = !RUNNING.includes(r.stage);
         bar.set(Math.round(r.progress * 100));
@@ -355,6 +365,7 @@ export function requestFlow(c: RequestContext) {
   return {
     ask,
     stop,
+    endedHere: (id: string) => ended.has(id),
     closeStale,
     recopy,
     /** For Bước (the chosen character's request) and Tiến trình (the project's one request). */
