@@ -1,10 +1,11 @@
-// The last rooms of the VFX library (docs/studio/guide.md): Bàn phối with the browser checks of the library's
+// The last rooms of the VFX library (docs/studio/guide.md), on harbour: Bàn phối with the browser checks of the library's
 // studio-test.mjs, three of the 66 material samples, every room opened and closed in turn, and the rooms at 1024 x 768.
 // Pictures are compared with a tolerance, never by hash: this machine's GPU does not draw the same pixels twice (up to
 // 48 pixels one level apart, V8). Headless and muted, port 14247.
 //   node tests/vfx-prism.mjs <buildDir> [part...]      parts: prism materials tour fail layout (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
-import { demoURL } from './lib/demo-url.mjs'
+import './lib/harbour.mjs'
+import { demoURL, installed } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -63,7 +64,7 @@ async function open(url, viewport = { width: 1366, height: 768 }) {
 }
 
 try {
-  const page = await open('studio?item=hiyuki')
+  const page = await open('studio?item=keeper')
   const v = (fn, arg) => page.evaluate(fn, arg)
   const { leave, stroke } = inRoom(page)
   const cmd = (id, arg) => v(([id, arg]) => window.__studio.commands.run(id, arg), [id, arg])
@@ -71,6 +72,8 @@ try {
   // A moment of the library's tests as a frame of the 60 a second clock, whole: the timeline holds whole frames, and a
   // fractional seek is drawn once and then again on its whole frame.
   const at = (ms) => Math.round((ms / 1000) * 60)
+  /** Where the browser keeps the desk's snapshots. */
+  const KEPT = installed + ':vesper_prism_presets_v1'
 
   // ---- Pictures: the room canvas read now, kept in the page; compared with a tolerance.
   /** Read the room canvas; returns its index and its numbers (mean, bright pixels, near-white share, colours, GL error). */
@@ -126,7 +129,7 @@ try {
     return p
   }
   /** The main renderer's program count once it holds still. Studio v3 B2: Kỹ năng VFX brings the fight in on a lean page
-   *  (?item=hiyuki), and its warm-up links a program a moment after the workspace opens. */
+   *  (?item=), and its warm-up links a program a moment after the workspace opens. */
   async function settled() {
     let programs = -1
     for (let k = 0, same = 0; k < 60 && same < 4; k++) {
@@ -176,7 +179,7 @@ try {
 
   if (parts.includes('prism')) {
     const { recipes, budget } = await import('../packages/vfx/library/prism.mjs')
-    await v(() => localStorage.removeItem('studio-demo:vesper_prism_presets_v1'))
+    await v((k) => localStorage.removeItem(k), KEPT)
     const before = await enter('prism')
     const a = await v(() => window.__studio.vfx.active())
     check.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.length], ['lib:prism', 180, 'pure', 'library', 'room', 0])
@@ -306,7 +309,7 @@ try {
     await cmd('room.name', 'Thử nghiệm')
     await cmd('room.save')
     check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 3)
-    check.equal(await v(() => JSON.parse(localStorage.getItem('studio-demo:vesper_prism_presets_v1')).length), 3)
+    check.equal(await v((k) => JSON.parse(localStorage.getItem(k)).length, KEPT), 3)
     const mine = await shot(at(1340), ['network'])
     const exported = JSON.parse(fs.readFileSync(await saved('room.export'), 'utf8'))
     check.equal(exported.version, 1)
@@ -338,7 +341,7 @@ try {
     await page.waitForTimeout(400)
     check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 5, 'a set past 24 was taken')
     // Xóa bản removes the snapshot chosen; the message gives it back, and so does Ctrl+Z after the room was left.
-    const copies = () => v(() => JSON.parse(localStorage.getItem('studio-demo:vesper_prism_presets_v1')).map((x) => x.p.name))
+    const copies = () => v((k) => JSON.parse(localStorage.getItem(k)).map((x) => x.p.name), KEPT)
     const five = await copies()
     await page.click('#studio button[data-cmd="room.snapshot"] >> nth=4')
     await cmd('room.drop')
@@ -388,7 +391,7 @@ try {
     check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 4, 'the snapshots did not stay in the browser')
     check.match(await stats(), /^600 \/ 600 hạt|^0 \/ 600 hạt/)
     await leave('prism', before)
-    await v(() => localStorage.removeItem('studio-demo:vesper_prism_presets_v1'))
+    await v((k) => localStorage.removeItem(k), KEPT)
     report.prism = { seven: { calls: +calls, triangles: tris }, twice, roundTrip, left }
     say('prism', JSON.stringify(report.prism))
   }
@@ -561,7 +564,7 @@ try {
   if (parts.includes('layout')) {
     // studio-test.mjs's layout check, on the Studio's smallest desk, 1024 x 768: the room's picture shows, its panel
     // does not spill sideways and its last control can be reached.
-    const small = await open('studio?item=hiyuki', { width: 1024, height: 768 })
+    const small = await open('studio?item=keeper', { width: 1024, height: 768 })
     const rows = []
     // What one uses first shows, the rest folds: these panels were up to 2.4 times as long as their view, and nothing folded.
     // A section opened is open again with its room.

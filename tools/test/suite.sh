@@ -260,15 +260,18 @@ q node tests/studio-ui.mjs "$DIST" keyboard # Studio v3 F2: the main tasks by ke
 q node tests/studio-ui.mjs "$DIST" tasks # U1.4, U1.7: a long job locks the others and says so, the top bar's task, the hold's end
 q node tests/studio-ui.mjs "$DIST" errors # U1.1, U1.3: forced throws show error messages; the messages' live region, timers and axe
 q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB
-qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
-q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
+qx node tests/studio-vfx.mjs "$HARBOUR" # Studio v2 V1: effect sources
+qx node projects/studio-demo/tests/browser/effect-sources.mjs "$DIST" # HIYUKI's clips and the construct's strikes as sources, step 20 on a take, ?qa without room code
+q node tests/studio-sfx.mjs "$HARBOUR" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
+q node projects/studio-demo/tests/browser/sound-library.mjs "$DIST" # its registry, Foley bank and cues as rows, its four volumes, a bank that does not come
 q node tests/studio-video.mjs "$HARBOUR" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
 q node projects/studio-demo/tests/browser/hiyuki-video.mjs "$DIST" # VD1, VD3: a fight and a held move are not filmed; a move's own floor, sky and recorded track
 q node tests/timeline-effects.mjs "$HARBOUR" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
 q node tests/timeline-sounds.mjs "$HARBOUR" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
 q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent
-q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
-q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
+q node tests/vfx-library.mjs "$HARBOUR" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
+q node projects/studio-demo/tests/browser/effects-place.mjs "$DIST" # the pictures of its rooms, an effect at HIYUKI's grip and at the blade of the fight
+q node tests/vfx-prism.mjs "$HARBOUR" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$DIST"
 q node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
 q node tests/studio-stagekit.mjs "$DIST" # Studio v3 N1: the shared stage, the same backdrop for every item, Sáng and Tối; N3: the VFX library's room; audit rows 11, 18: every VFX room through look

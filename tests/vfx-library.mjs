@@ -1,5 +1,6 @@
-// Studio v2 V4: the card grid of the "Thư viện VFX" workspace, on a build served by vite preview (headless, muted,
-// port 14247). The bars of docs/studio/guide.md:
+// Studio v2 V4: the card grid of the "Thư viện VFX" workspace, on harbour, on a build served by vite preview (headless, muted,
+// port 14247). Studio Demo's own rooms and the blade of its fight are in projects/studio-demo/tests/browser/effects-place.mjs.
+// The bars of docs/studio/guide.md:
 //   grid     a card for every effect of manifest.json; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; (UX11) at 1366 x 768 at least 12 cards are
 //            whole in the main region and a scroll of 120 frames has a median frame of at most 17.5 ms
@@ -13,7 +14,8 @@
 //            length); an effect of 00GameDevs has no such controls. That they are saved: tests/project-windows.mjs
 //   rooms    (UX11) the test rooms are cards of the group Phòng thử: Mở phòng shows one in place of the grid, with no frame
 //            of the item on stage between them, Về lưới brings the grid back, and the card keeps the room's last picture. A room not opened yet has its cell of the
-//            project's one picture, at most 200 kB, asked for when the group shows; a room the project has none of, the icon
+//            project's one picture, asked for when the group shows; a room the project has none of, the icon. Harbour has no
+//            picture of the rooms: the test lends it one sheet
 //   groups   while a room or an effect shows, the list marks the group it is in, and Về lưới comes back to its card; a
 //            group pressed then goes back to the grid, on that group
 //   card     choosing a card asks for nothing, Thử trên sân for exactly its one effect file (an Eteru card: the engine and its
@@ -21,14 +23,13 @@
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
 //   follow   (V7) an effect that can follow a move offers it first and takes it when a clip plays: Rock Splitter finds the one
-//            swing of HYK_H1 and draws at it, the three of HYK_CHAIN_1 once that clip is picked, Boot Prints in Clay a step of
+//            swing of HBR_H1 and draws at it, the two of HBR_H2 once that clip is picked, Boot Prints in Clay the steps of
 //            jog, Ember Arrow its throws; the second round of each links 0 programs, the lights stay as many, and nothing is
 //            left in the scene. What the trails and prints touch is checked in Node (tests/vfx-follow.mjs)
-//   place    with no anchor chosen an effect goes to the grip of HIYUKI's katana, on a clip that starts again; the fight's
-//            blade is not offered, 300 m from her; the play bar is there with her, and not under the grid
-//   scene    fireball at the tip anchor while HIYUKI's ue_katana_iai plays: within 5 cm of host.tip() at three sampled
-//            frames; its second play links 0 programs; the scene's lights stay as many. host.tip() is the fight's
-//            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
+//   place    with no anchor chosen an effect goes to the hand that holds the boathook; the blade of a fight is not
+//            offered, harbour has none; the play bar is there with the keeper, and not under the grid
+//   scene    fireball in that hand while the keeper hooks twice: within 5 cm of the bone at three sampled frames, the hand
+//            having moved in between; its second play links 0 programs; the scene's lights stay as many
 //   left     a reload brings back the group, the card chosen and where it goes on the character
 //   cost     the frame-contract sample at frame 44 adds 2 draw calls
 //   panel    with the effect on the stage every control of Hiệu ứng has a name in words, a list's arrow is in its box and
@@ -41,7 +42,8 @@
 //            data-fail with Thử lại (lib.room); each Thử lại, with the file let through, opens what failed. Then two
 //            cards picked at once, the first one's file held back 1.5 s: the second stays the one shown
 //   node tests/vfx-library.mjs <buildDir>
-import { demoURL } from './lib/demo-url.mjs'
+import './lib/harbour.mjs'
+import { demoURL, installed } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
@@ -86,7 +88,7 @@ async function failures() {
   }
   try {
     const lib = await block(/\/assets\/library-[^/]+\.js$/)
-    await p.goto(demoURL(base + 'studio?item=hiyuki'))
+    await p.goto(demoURL(base + 'studio?item=keeper'))
     await p.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await p.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
     // The grid's chunk.
@@ -166,7 +168,7 @@ async function failures() {
 async function english() {
   const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })).newPage()
   try {
-    await p.goto(demoURL(base + 'studio?item=hiyuki&ws=library'))
+    await p.goto(demoURL(base + 'studio?item=keeper&ws=library'))
     await p.waitForFunction(() => window.__studio?.vfx?.library(), null, { timeout: 90000 })
     await p.click('#studio [data-hook="library-search"]')
     await p.keyboard.type('kiếm lửa')
@@ -190,7 +192,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
   const asked = requests(page)
-  await page.goto(demoURL(base + 'studio?item=hiyuki'))
+  await page.goto(demoURL(base + 'studio?item=keeper'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await page.waitForTimeout(800)
@@ -218,7 +220,7 @@ try {
   assert(grid.dom > 0 && grid.dom < ALL && grid.dom === grid.shown, 'cards in the DOM (only the rows in view): ' + grid.dom + ', grid says ' + grid.shown)
   assert.deepEqual(images, [new URL(grid.atlas, base).pathname], 'opening the grid asked for these images: ' + images)
   assert.deepEqual(vendorJs, [], 'opening the grid asked for effect files: ' + vendorJs)
-  assert(!grid.room && grid.item === 'hiyuki', 'a room is open, or the subject changed, with the grid open: ' + JSON.stringify(grid))
+  assert(!grid.room && grid.item === 'keeper', 'a room is open, or the subject changed, with the grid open: ' + JSON.stringify(grid))
   const firstRow = await v(() => {
     const g = document.querySelector('#studio [data-hook="thumb-grid"]').getBoundingClientRect()
     const cards = [...document.querySelectorAll('#studio [data-hook="card"][data-fx]')].filter((c) => c.checkVisibility())
@@ -254,6 +256,16 @@ try {
   const atlasResponse = await page.request.get(base.replace(/\/$/, '') + new URL(grid.atlas, base).pathname)
   assert.equal(atlasResponse.status(), 200, 'atlas status')
   assert((await atlasResponse.body()).length <= 1.5 * 1024 * 1024, 'atlas over 1.5 MB')
+  // A project gives its rooms cells of one picture. Harbour has none, so it is lent one before the first card of a room is
+  // drawn; one room is left without.
+  const bare = 'materials', lent = '/harbour-rooms.webp'
+  await page.route('**' + lent, (route) => route.fulfill({ path: 'vendor/thumbs/eteru.webp' }))
+  const own = await v(async ([bare, sheet]) => {
+    const all = (await window.__studio.vfx.rooms()).filter((r) => r.ready), own = all.filter((r) => r.picture).length
+    all.forEach((r, cell) => { if (r.id !== bare) r.picture = { sheet, columns: 4, rows: 4, cell } })
+    return own
+  }, [bare, lent])
+  assert.equal(own, 0, 'harbour has pictures of its rooms: the test need not lend it one')
   const found = await v(() => window.__studio.vfx.library().search('impact-frame'))
   const shownIds = await v(() => [...document.querySelectorAll('#studio [data-hook="card"][data-fx]')].filter((c) => c.isConnected).map((c) => c.dataset.fx))
   assert.equal(found, 2, '"impact-frame" leaves ' + found)
@@ -294,13 +306,7 @@ try {
   say('search: impact-frame 2, "hoa than kiem"', accents, ', group screen 2')
 
   // ---- rooms (UX11): cards of the same grid ----
-  // One room is left without its picture, as in a project that has made none.
-  const bare = 'materials'
-  const rooms = await v(async (bare) => {
-    const all = (await window.__studio.vfx.rooms()).filter((r) => r.ready), pictured = all.filter((r) => r.picture).length
-    delete all.find((r) => r.id === bare).picture
-    return { shown: await window.__studio.vfx.library().group('rooms'), all: all.length, pictured }
-  }, bare)
+  const rooms = await v(async () => ({ shown: await window.__studio.vfx.library().group('rooms'), all: (await window.__studio.vfx.rooms()).filter((r) => r.ready).length }))
   assert(rooms.shown > 0 && rooms.shown === rooms.all, 'the group Phòng thử: ' + JSON.stringify(rooms))
   await wait(500)
   const roomCards = await v(() => [...document.querySelectorAll('#studio [data-hook="card"][data-room]')].map((c) => {
@@ -309,14 +315,11 @@ try {
   }))
   // A search above may have shown rooms, and effects of the other source with their own sheet.
   const sheet = asked.paths.slice(before).filter((p) => /\.(webp|png|jpe?g|avif|gif)$/.test(p) && !p.startsWith('/vfx-vendor/thumbs/'))
-  assert.equal(rooms.pictured, rooms.all, 'rooms with no picture: run tools/studio/vfx-thumbs.mjs --rooms')
   assert.equal(roomCards.length, rooms.all, 'every room card is in the DOM')
   assert.deepEqual(roomCards.filter((c) => c.icon || !c.cell).map((c) => [c.id, c.icon, c.cell]), [[bare, true, null]], 'the only card with an icon and no picture')
   assert.equal(new Set(roomCards.map((c) => c.cell)).size, rooms.all, 'two rooms show the same cell: ' + JSON.stringify(roomCards))
-  assert.equal(sheet.length, 1, 'the rooms asked for these images: ' + sheet)
-  const sheetBytes = (await (await page.request.get(base.replace(/\/$/, '') + sheet[0])).body()).length
-  assert(sheetBytes > 0 && sheetBytes <= 200 * 1024, "the rooms' picture " + sheetBytes + ' B')
-  say('room cards', roomCards.length, 'one picture', sheetBytes, 'B')
+  assert.deepEqual(sheet, [lent], 'the rooms asked for these images')
+  say('room cards', roomCards.length, 'one picture')
   await page.click('#studio [data-hook="card"][data-room="eclipse"]')
   // Frame by frame from the press: the grid stays until the room is in the picture. The stage below shows the item, which
   // stood there for a quarter of a second.
@@ -345,17 +348,17 @@ try {
   await page.waitForFunction(() => document.activeElement?.dataset.hook === 'thumb-grid', null, { timeout: 2000 }).catch(() => {})
   assert.deepEqual(await v(() => { const g = document.activeElement; return [g.dataset.hook, document.getElementById(g.getAttribute('aria-activedescendant'))?.dataset.room] }), ['thumb-grid', 'eclipse'], 'Về lưới drops the focus')
   assert(await v(() => !!document.querySelector('#studio [data-hook="card"][data-room="eclipse"] img')), "the room's card did not keep its last picture")
-  // Sân is offered only where it changes the picture: the builds and Nhật thực's duel have a scene of their own, and the ink
-  // effect is always on light paper.
+  // Sân is offered only where it changes the picture: Nhật thực's duel has a scene of its own, and the ink effect is
+  // always on light paper.
   const offered = () => v(() => [!!document.querySelector('#studio [data-hook="room-panel"] [data-cmd="room.stage"]')?.checkVisibility(), window.__studio.commands.list().find((c) => c.id === 'room.stage').enabled])
   const stageBox = async (room, state) => { await v(([r, s]) => window.__studio.vfx.open(r, s), [room, state]); return offered() }
-  const boxes = { brush: await stageBox('brush'), build: await stageBox('crystal-prism-slash'), ink: await stageBox('vendor', { id: 'comic-ink-arcs' }), effect: await stageBox('vendor', { id: 'plasma-bolt' }), duel: await stageBox('eclipse', { scene: 'duel' }) }
+  const boxes = { brush: await stageBox('brush'), ink: await stageBox('vendor', { id: 'comic-ink-arcs' }), effect: await stageBox('vendor', { id: 'plasma-bolt' }), duel: await stageBox('eclipse', { scene: 'duel' }) }
   await page.click('#studio [data-cmd="room.scene"][data-scene="orbit"]')
   boxes.orbit = await offered()
   await page.click('#studio [data-cmd="room.scene"][data-scene="duel"]')
   boxes.back = await offered()
   const [yes, no] = [[true, true], [false, false]]
-  assert.deepEqual(boxes, { brush: yes, build: no, ink: no, effect: yes, duel: no, orbit: yes, back: no }, 'where the Sân box shows, and its command works')
+  assert.deepEqual(boxes, { brush: yes, ink: no, effect: yes, duel: no, orbit: yes, back: no }, 'where the Sân box shows, and its command works')
   await v(() => window.__studio.commands.run('lib.grid'))
   await v(() => window.__studio.vfx.library().group(''))
   say('rooms', JSON.stringify(rooms))
@@ -520,7 +523,7 @@ try {
 
   // ---- adjust (V3) ----
   {
-    const id = 'eteru-haste-amber', KEY = 'studio-demo:vesper_studio_effect_tweaks_v1'
+    const id = 'eteru-haste-amber', KEY = installed + ':vesper_studio_effect_tweaks_v1'
     const show = async () => {
       assert(await v((x) => window.__studio.vfx.library().view(x), id), id + ' does not open')
       await v(() => window.__studio.tl.stop(true))
@@ -671,9 +674,9 @@ try {
     }, n)
     const seen = {}
     for (const [effect, clip, count, next, then] of [
-      ['eteru-rock-splitter-iron', 'HYK_H1', [1, 1], 'HYK_CHAIN_1', [3, 3]],
-      ['eteru-hiking-boots-clay', 'jog', [4, 12]],
-      ['eteru-ember-arrow', 'HYK_H1', [1, 1], 'HYK_CHAIN_1', [3, 3]],
+      ['eteru-rock-splitter-iron', 'HBR_H1', [1, 1], 'HBR_H2', [2, 2]],
+      ['eteru-hiking-boots-clay', 'jog', [2, 12]],
+      ['eteru-ember-arrow', 'HBR_H1', [1, 1], 'HBR_H2', [2, 2]],
     ]) {
       await pick(clip)
       const own = await rounds(1)
@@ -729,12 +732,12 @@ try {
   await v((x) => window.__studio.vfx.library().pick(x), id)
   await wait(400)
   assert.equal(await v(() => [...document.querySelectorAll('#studio [data-cmd="lib.place"]')].length), 1, 'no "Đặt vào cảnh" for ' + id)
-  const CLIP = 'ue_katana_iai'
+  const CLIP = 'HBR_H2', HAND = 'RightHand'
   await v((c) => window.__studio.tl.pick(c), CLIP)
   await wait(300)
-  // With nothing chosen the effect goes where the character on the stage holds her sword, and the clip starts again: it is seen
-  // at once. The fight's blade, 300 m away, is not offered.
-  await page.waitForFunction(() => window.__studio.now().t > 4, null, { timeout: 15000 })
+  // With nothing chosen the effect goes to the hand that holds the boathook. The blade of a fight is not offered: harbour has
+  // none. That a clip which plays starts again is asked of HIYUKI (projects/studio-demo/tests/browser/effects-place.mjs): the
+  // Studio does it through the project's stage (apps/studio/mount/effects.ts), which has no hold on a VRM's clip.
   await page.click('#studio [data-cmd="lib.place"]')
   await page.waitForFunction(() => window.__studio.vfx.library().placed(), null, { timeout: 15000 })
   const first = await v(() => ({ ...window.__studio.vfx.library().placed(), t: window.__studio.now().t, off: [...document.querySelectorAll('#studio [data-hook="card-facts"] select')][0].selectedOptions[0].parentElement.querySelectorAll('option:disabled').length }))
@@ -743,7 +746,7 @@ try {
   await page.click('#studio [data-cmd="lib.copy"]')
   await wait(200)
   const copied = await v(async () => [await navigator.clipboard.readText(), [...document.querySelectorAll('[data-hook="toast"]')].map((x) => x.textContent).at(-1)])
-  assert.deepEqual([JSON.parse(copied[0] || 'null'), copied[1]], [{ effect: id, name: 'Blazing Fireball', clip: CLIP, frame: 0, anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 }, 'Đã chép thông số.'], 'Chép thông số')
+  assert.deepEqual([JSON.parse(copied[0] || 'null'), copied[1]], [{ effect: id, name: 'Blazing Fireball', clip: CLIP, frame: 0, anchor: 'socket', bone: HAND, offset: [0, 0, 0], scale: 1 }, 'Đã chép thông số.'], 'Chép thông số')
   // The bar of her clip is under the picture, for the frame the effect starts at; the grid of cards has none.
   const bar = () => v(() => document.querySelector('#studio [data-ui="transport"]').checkVisibility())
   const bars = [await bar(), await v(() => window.__studio.commands.run('lib.grid')).then(bar)]
@@ -753,15 +756,15 @@ try {
   await v(() => window.__studio.vfx.library().unplace())
   const reach = Math.hypot(...first.at.map((x, i) => x - ground[i]))
   say('placed first', JSON.stringify({ anchor: first.anchor, reach: +reach.toFixed(2), t: +first.t.toFixed(2), off: first.off }))
-  assert.deepEqual([first.anchor.kind, first.anchor.bone, first.off], ['socket', 'katana_gripR', 2], 'the anchor nobody chose: ' + JSON.stringify(first))
-  assert(reach < 4 && first.t < 3, `the effect is ${reach.toFixed(2)} m from the character, the clip at ${first.t.toFixed(2)} s`)
+  assert.deepEqual([first.anchor.kind, first.anchor.bone, first.off], ['socket', HAND, 2], 'the anchor nobody chose: ' + JSON.stringify(first))
+  assert(reach < 4, `the effect is ${reach.toFixed(2)} m from the character`)
   const lights0 = await v(() => window.__studio.vfx.library().lights())
-  const placedOk = await v(() => window.__studio.vfx.library().place({ kind: 'tip', offset: [0, 0, 0], scale: 1 }))
+  const placedOk = await v(() => window.__studio.vfx.library().place({ kind: 'socket', bone: 'RightHand', offset: [0, 0, 0], scale: 1 }))
   assert(placedOk, 'placing ' + id + ' failed')
   const sample = () => v(() => {
     const p = window.__studio.vfx.library().placed()
-    const tip = window.__studio.tip().slice(0, 3)
-    return { at: p.at, tip, d: Math.hypot(p.at[0] - tip[0], p.at[1] - tip[1], p.at[2] - tip[2]), t: window.__studio.now().t, clip: window.__studio.now().name, lights: p.lights, room: window.__studio.vfx.room() }
+    const bone = window.__studio.rig.bones().find((b) => b.name === 'RightHand'), hand = bone.getWorldPosition(bone.position.clone()).toArray()
+    return { at: p.at, hand, d: Math.hypot(...p.at.map((x, i) => x - hand[i])), t: window.__studio.now().t, clip: window.__studio.now().name, lights: p.lights, room: window.__studio.vfx.room() }
   })
   const dur = await v(() => window.__studio.now().dur)
   const programs = () => v(() => window.__studio.vfx.programs())
@@ -780,9 +783,11 @@ try {
   say('scene', JSON.stringify({ dur, linked, samples: samples.map((s) => ({ t: +s.t.toFixed(3), d: +s.d.toFixed(4), clip: s.clip, lights: s.lights })) }))
   for (const s of samples) {
     assert.equal(s.clip, CLIP, 'clip ' + s.clip)
-    assert(s.d <= 0.05, `effect root ${s.d.toFixed(3)} m from the tip at t ${s.t}`)
+    assert(s.d <= 0.05, `effect root ${s.d.toFixed(3)} m from the hand at t ${s.t}`)
     assert.equal(s.room, null, 'the room stayed open over the stage')
   }
+  const ways = samples.slice(1).map((s, i) => Math.hypot(...s.hand.map((x, k) => x - samples[i].hand[k])))
+  assert(ways.every((d) => d > 0.05), 'the hand stands still, so nothing says that the effect goes with it: ' + ways)
   assert.equal(linked, 0, 'the second play linked ' + linked + ' programs')
   await v(() => window.__studio.vfx.library().unplace())
   const after = await v(() => ({ placed: window.__studio.vfx.library().placed(), lights: window.__studio.vfx.library().lights() }))
