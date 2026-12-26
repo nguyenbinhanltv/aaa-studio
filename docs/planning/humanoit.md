@@ -59,7 +59,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 
 | | What changes | Size | Waits for |
 |---|---|---|---|
-| [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | nothing |
+| [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | done 2026-12-26 |
 | [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) | Find a setting by a word or by a right click on the model | M | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed), [HU13](#hu13--try-the-look-of-a-material-in-every-project); not beside ML3, ML8 |
 | [HU22](#hu22--a-view-without-perspective) | The figure without perspective, to hold it against a drawing and to measure right | S | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
 | [HU23](#hu23--small-things-and-pages-that-fell-behind) | Two chips over the VFX library, dead code, and the pages that fell behind the code | S | nothing; goes along with others |
@@ -672,6 +672,14 @@ This round begins with a trial and ends there if the trial fails.
 
 ### HU20 · A covered stage rests
 
+**Done on 2026-12-26**, with the two chips of [HU23](#hu23--small-things-and-pages-that-fell-behind). On harbour the browser takes 12 % of a processor core under the VFX library and 11 % under the SFX library, against 49 % and 45 % with `?cover=0`. Three things came out differently:
+
+- An open effect room takes 27 % against 71 %, not less than half in every run: it draws itself, and that stays. The test counts the drawings, and only tells the processor time, which depends on what else the computer does.
+- The stage rests only after 30 drawn frames in which no item, no ground and no shader program came new, so that nothing is left to compile when somebody comes back.
+- The tests stand in a file of their own, `tests/studio-cover.mjs`.
+
+Nobody has tried it on Windows.
+
 | | |
 |---|---|
 | **Learnt from** | At most one drawing is waiting, and it is asked for by what changed ([the stage](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/studio/stage.js#L409-L429)). The panel says "Idle" when nothing was drawn, and not a frame rate ([the panel](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/app/preview-diagnostics.js#L28-L35)). A still picture is never drawn at the lower sharpness ([the rule](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/studio/quality-pipeline.js#L89-L95)) |
@@ -691,10 +699,10 @@ This round begins with a trial and ends there if the trial fails.
 
 - Under both libraries and in an open effect room the main renderer draws nothing for five seconds, and the browser takes less than half of the processor time it takes with *?cover=0* in the same run.
 - Back on the stage the picture is there within two frames and compiles nothing, also on a page that was opened in the SFX library.
-- Sounds and the time of the clip go on under the page as before, and a scan of every clip that runs when the SFX library is opened still measures every clip.
+- The time of the clip goes on under a library as before, and a scan of every clip that runs when the SFX library is opened still measures every clip.
 - `P`, a note and an agent's picture work from the SFX library too. Films are the same, pixel for pixel.
 
-**Tests:** `tests/studio-render-hooks.mjs`, which counts the drawings of a covered stage from then on, `tests/studio-agent.mjs`, `tests/studio-notes.mjs`, `tests/studio-vfx.mjs`, `tests/vfx-library.mjs`, `tests/studio-sfx.mjs`.
+**Tests:** `tests/studio-cover.mjs`, which counts the drawings of a covered stage, `tests/studio-render-hooks.mjs`, `tests/studio-agent.mjs`, `tests/studio-notes.mjs`, `tests/studio-vfx.mjs`, `tests/vfx-library.mjs`, `tests/studio-sfx.mjs`.
 
 **Watch out:** work that waits for a drawing while the stage is covered would wait for ever. That is why the need is a count, and why the round goes once through every entry of `apps/studio/renderhooks.ts`. The steps of the workshop leave a strip of the stage free, so they do not count as covering it. The page of the motion library covers the stage in the same way: ML8 adds it to *cover.ts*. **Not part of it:** the open stage goes on being drawn 60 times a second, also with a still figure, because hair, cloth, breath and effects move without anybody touching anything.
 
@@ -763,7 +771,7 @@ Only the first row comes from humanoit. The others were found while the Studio w
 
 | What | Where | Done when |
 |---|---|---|
-| Two more chips over the VFX library: **In this project** and **Follows the move**. humanoit keeps apart what belongs to this project and what to all ([the lists](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L61-L66), [their order](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L111-L112)). Today one sees it only on the open card or in a list apart | `apps/studio/vfx/library.ts`, with HU20 | The first leaves the placed and the changed effects, up to date without a reload. The second leaves the 23 of 220 that follow a move |
+| **Done on 2026-12-26, with HU20.** Two more chips over the VFX library: **In this project** and **Follows the move**. humanoit keeps apart what belongs to this project and what to all ([the lists](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L61-L66), [their order](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L111-L112)). Today one sees it only on the open card or in a list apart | `apps/studio/vfx/library.ts`, with HU20 | The first leaves the placed and the changed effects, up to date without a reload. The second leaves the 23 of 220 that follow a move |
 | Code that nothing uses: `RATE_SOURCE`, and the baseline from before the last one. That one is written and never opened, and the dialog promises the user that it is kept | `apps/studio/inspect.ts` with HU15. `apps/studio/compare.ts` with its sentence in `apps/studio/lang/vi.json`, `docs/studio/guide.md` and `tests/lib/studio-ui-fields.mjs` | Gone, and the check for dead code and the tests stay green |
 | Comments that name files which no longer exist, and one that gives two keys without the project's id before them | `apps/studio/studio.ts`, `apps/studio/mount/panes.ts`, `apps/studio/replay.ts`, `packages/core/lights.ts`, `apps/studio/vfx/preset.ts`, and the head of `tools/test/suite.sh`, with HU3 | They say what is there |
 
@@ -869,7 +877,6 @@ These checks hold today's behaviour. The round that changes it changes them on p
 | `tests/studio-character.mjs` | A weapon has no bar with modes on the picture | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) |
 | `apps/api/tests/editor.test.ts`, `tests/api-calls.mjs` with `tests/fixtures/api-calls.json` | A save without a reset cannot be restored | [HU14](#hu14--go-back-to-any-save) |
 | `tests/studio-agent.mjs`, `tests/studio-avatar-requests.mjs`, `tests/lib/studio-ui-tasks.mjs` | Measuring a clip takes as long as the clip, and serves as the long job | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) |
-| `tests/studio-render-hooks.mjs` | The stage is drawn on every frame | [HU20](#hu20--a-covered-stage-rests) |
 
 ## Risks
 

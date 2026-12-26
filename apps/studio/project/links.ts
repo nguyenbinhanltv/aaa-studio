@@ -6,10 +6,11 @@ import { activeProject } from "./storage";
 
 /** The parameters, besides a link's own (apps/studio/state.ts), that describe the page and stay in its address and in
  *  every link made from it (U1.6): the project; the bare fight's test pages (`qa`, `teamQA`, `rate`); the workshop's
- *  in-browser mock (`avatars=mock`); the Iai audition's mode (`iai`); the fitting copy of the katana (`equip`). Any
+ *  in-browser mock (`avatars=mock`); the Iai audition's mode (`iai`); the fitting copy of the katana (`equip`); the stage drawn also
+ *  while a page covers it (`cover=0`, packages/renderer/covered.ts). Any
  *  other parameter is read as the page opens and then dropped: the one-time flags `manage` (open Dự án), `model` (show
  *  a saved model, `version` an older version of it) and `practice` (enter the Phòng tập) act once, on the page that was opened with them. */
-export const KEPT = ["project", "qa", "teamQA", "rate", "avatars", "iai", "equip"] as const;
+export const KEPT = ["project", "qa", "teamQA", "rate", "avatars", "iai", "equip", "cover"] as const;
 
 /** The address of `params` on this page's path, for the open project: its own parameters first, then `project`.
  *  Only what `params` names goes in (a one-time flag too, when it is named). */

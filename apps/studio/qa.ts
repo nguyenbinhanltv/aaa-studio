@@ -1,5 +1,6 @@
 import { t } from "./lang"
 import {projectTool} from "./project/storage"
+import { needPicture } from "../../packages/renderer/covered";
 import { renderHooks } from "./renderhooks";
 // Studio v2 A5: the testing tools (docs/studio/guide.md). Hit-stop on or off and the camera shake's gain for
 // the fight (studioCtl.stop and studioCtl.shake, through host.tuning); "P", a PNG of the drawing buffer read right
@@ -120,9 +121,12 @@ export function studioQa(c: QaCtx) {
   /** A copy of the next drawn frame, at the drawing buffer's size; armed at once, so a fixed step started right after
    *  the call is the frame read. A room's canvas keeps its buffer: if the main scene draws nothing for half a second,
    *  the canvas is read as it is. The main canvas is empty then: with `drawn` only a drawn frame of it will do, however
-   *  late it comes on a busy computer; nobody waits for it longer than 50 s (tools/vite-studio-window.ts). */
+   *  late it comes on a busy computer; nobody waits for it longer than 50 s (tools/vite-studio-window.ts). Where a page
+   *  covers the stage it is drawn for this alone, and at full sharpness everywhere. */
   function nextFrame(drawn = false): Promise<HTMLCanvasElement> {
-    return new Promise((resolve) => {
+    return new Promise((done) => {
+      const seen = needPicture(true),
+        resolve = (copy: HTMLCanvasElement) => (seen(), done(copy));
       want.push(resolve);
       armed = true;
       let checks = 100;
@@ -131,7 +135,7 @@ export function studioQa(c: QaCtx) {
         if (at < 0) return;
         if (!drawn || c.canvas() !== host.canvas) flush();
         else if (--checks) setTimeout(late, 500);
-        else want.splice(at, 1);
+        else want.splice(at, 1), seen();
       };
       setTimeout(late, 500);
     });

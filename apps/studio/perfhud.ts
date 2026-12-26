@@ -9,6 +9,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { pressed } from "./ui/field";
+import { effect, type Read } from "./ui/store";
 import { int } from "./ui/table";
 import type { studioPerf, Memory } from "./perf";
 
@@ -19,7 +20,8 @@ const MEMORY_EVERY = 2000;
 
 const mb = (n: number) => (n / 1048576).toFixed(n < 104857600 ? 1 : 0);
 
-export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement) {
+/** `rests`: the stage is not drawn, so there is no frame rate to tell (apps/studio/mount/cover.ts). */
+export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement, rests: Read<boolean>) {
   const node = document.createTextNode("");
   const strip = h("span", { data: { hook: "perf-hud" }, class: "pf-hud truncate text-fg tabular-nums", title: t("The numbers of one drawn frame. GPU memory is an estimate: geometry, textures, render targets and the frame buffer added up; use it only to compare before and after.") }, node);
   const toggle = button({ variant: "bare", cmd: "perf.hud", attrs: { class: "pf-hud-btn [&.on]:bg-inset [&.on]:text-fg", title: t("Show or hide the performance strip in the status bar (FPS, draw calls, triangles, shaders, estimated GPU memory)") } }, t("Strip in the status bar"));
@@ -35,9 +37,15 @@ export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement
   // The numbers the strip shows now, and the frame they came from.
   let shown: { fps: number; calls: number; triangles: number; programs: number; gpuBytes: number; frame: number } | null = null;
 
+  function write(text: string) {
+    if (node.data === text) return;
+    node.data = text;
+    writes++;
+  }
   function hear(s: { calls: number; triangles: number; frame: number }) {
     const now = performance.now();
-    if (now - at < EVERY) return;
+    // A frame drawn for a picture alone says nothing of the speed here.
+    if (now - at < EVERY || rests.peek()) return;
     at = now;
     if (!mem || now - memAt >= MEMORY_EVERY) {
       mem = perf.memory();
@@ -46,11 +54,13 @@ export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement
     const l = perf.live();
     shown = { fps: l.fps, calls: s.calls, triangles: s.triangles, programs: mem.programs, gpuBytes: mem.gpuBytes, frame: s.frame };
     const text = t("{fps} FPS · {calls} draw calls · {triangles} triangles · {programs} shaders · GPU ~{gpuBytes} MB estimated", { fps: l.fps, calls: int(s.calls), triangles: int(s.triangles), programs: mem.programs, gpuBytes: mb(mem.gpuBytes) });
-    if (node.data !== text) {
-      node.data = text;
-      writes++;
-    }
+    write(text);
   }
+  effect(() => {
+    if (rests()) write(t("The stage is not drawn here"));
+    // Its numbers again with the first frame.
+    else at = 0;
+  });
   function set(on: boolean) {
     open = on;
     pressed(toggle, on);

@@ -10,6 +10,7 @@
 import * as T from "three";
 import type { LightRig } from "../../../packages/core/lights";
 import { stageKit } from "../stagekit";
+import { needPicture } from "../../../packages/renderer/covered";
 import { renderHooks } from "../renderhooks";
 import type {Arena, ArenaId, EnvironmentCapability} from "../../../packages/project-api/environment"
 export type {Arena, ArenaId, Ground} from "../../../packages/project-api/environment"
@@ -48,7 +49,11 @@ export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapabil
       counting = null;
     }
   });
-  const drawn = () => new Promise<void>((resolve) => seen.push(resolve));
+  const drawn = () =>
+    new Promise<void>((resolve) => {
+      const done = needPicture();
+      seen.push(() => (done(), resolve()));
+    });
 
   function show() {
     // The shared stage keeps its floor under a prop (it stands on the turntable); the ink-wash stage hides its own.
@@ -170,9 +175,11 @@ export function arenaBook(scene: T.Scene, rig: LightRig, env: EnvironmentCapabil
       return direct.call(this, camera, s, geometry, material, object, group);
     };
     counting = c;
+    const done = needPicture();
     try {
       return await n;
     } finally {
+      done();
       r.renderBufferDirect = direct;
     }
   }

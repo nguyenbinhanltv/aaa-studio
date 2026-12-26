@@ -136,5 +136,6 @@ The target is 60–120 FPS, with no frame over 17 ms in the tests.
 - **No compiling or uploading mid-fight.** Every material is compiled under the loading screen: `warmup()` in `packages/renderer/render.ts` compiles hidden objects too, and every character and effect module has `warm(on)`. A new effect needs such a function too. Check with `tools/test/probe-frame.mjs`: it must report 0 programs linked.
 - **Use pools, do not allocate.** Effects are built once and reused.
 - **Stalls usually come from the DOM HUD, not WebGL.** Chrome rasters the HUD on the GPU process. Animate only opacity or transform, keep the existing layers (`will-change`), write to the DOM only when a value changes, and fade `#hud` as one layer.
+- **A covered stage is not drawn.** `render()` leaves before it draws while something lies over the whole picture and nobody needs it (`packages/renderer/covered.ts`; `apps/studio/mount/cover.ts` says when). A project's own loop changes nothing for it. Code that waits for a drawn frame or reads the canvas holds `needPicture()` for as long as it does, or it would wait for ever.
 - **Lights live for the whole session**; only dim them, never add new ones: a new light recompiles every lit material.
 - **Hidden objects** directly under the scene skip the matrix update, so hide whole groups.

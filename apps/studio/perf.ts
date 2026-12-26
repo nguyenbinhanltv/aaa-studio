@@ -3,6 +3,7 @@
 // See docs/studio/guide.md.
 import { t, tn } from "./lang";
 import * as T from "three";
+import { needPicture } from "../../packages/renderer/covered";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
@@ -64,8 +65,9 @@ export interface EffectCost {
 const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const round = (n: number, d = 2) => +n.toFixed(d);
 
-/** `shown`: the drawer section is on screen (apps/studio/mount/panes.ts); the live numbers are worked out only then. */
-export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolean>) {
+/** `shown`: the drawer section is on screen (apps/studio/mount/panes.ts); the live numbers are worked out only then.
+ *  `rests`: the stage is not drawn, so there are none (apps/studio/mount/cover.ts). */
+export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolean>, rests: Read<boolean>) {
   let device: T.WebGLRenderer | null = null,
     eye: T.Camera | null = null;
   // A room's renderer (Studio v2 V2): while one is watched, its frames are the ones measured.
@@ -76,7 +78,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     liveAt = 0;
   const recent: Sample[] = [];
   // The move being measured.
-  let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void } | null = null;
+  let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void; seen: () => void; again: boolean } | null = null;
   const costs: Cost[] = [];
   const counts = () => {
     const i = (watched?.renderer ?? device!).info;
@@ -146,6 +148,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     const r = run;
     if (!r) return;
     run = null;
+    r.seen();
     const end = device ? counts() : { programs: r.programs, geometries: r.geometries, textures: r.textures };
     const ms = r.samples.map((s) => s.ms).sort((a, b) => a - b);
     const calls = r.samples.map((s) => s.calls);
@@ -167,12 +170,15 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     r.resolve(c);
   }
 
-  /** Start measuring a move; the record closes when `done` has held for 0.4 s. */
-  function begin(label: string, done: () => boolean): Promise<Cost> {
+  /** Start measuring a move; the record closes when `done` has held for 0.4 s. `again`: one more round of a loop, which
+   *  goes on under a library that is opened meanwhile. */
+  function begin(label: string, done: () => boolean, again = false): Promise<Cost> {
     finish();
     return new Promise((resolve) => {
       const c = device ? counts() : { programs: 0, geometries: 0, textures: 0 };
-      run = { label, started: performance.now(), samples: [], ...c, done, quiet: 0, resolve };
+      // A library opened while the move plays does not cut its record short; a room's frames are its own, and a loop would
+      // keep the stage drawn for ever.
+      run = { label, started: performance.now(), samples: [], ...c, done, quiet: 0, resolve, seen: watched || again ? () => {} : needPicture(), again };
     });
   }
 
@@ -376,7 +382,12 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   const foot = h("p", { class: "st-soon" }, t("Press a move in the move list (the Skill VFX workspace) or Measure all: the numbers show here when the move ends. New shader programs during a fight must be 0."));
   const moves = h("div", null, table.root, foot);
   const itemBox = h("section", { data: { hook: "item-cost" }, class: "ch-cost flex flex-col gap-2 py-2", hidden: true });
-  pane.append(head, itemBox, now, moves);
+  const still = h("p", { data: { hook: "perf-rests" }, class: "m-0 my-2 text-sm text-dim", hidden: true }, t("The stage is not drawn here"));
+  effect(() => {
+    now.hidden = rests();
+    still.hidden = !rests();
+  });
+  pane.append(head, itemBox, now, still, moves);
   // The seven live numbers: fixed nodes, each a text effect on its own signal.
   const meters = (
     [
@@ -483,6 +494,12 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       draw();
     },
     memory,
+    /** The stage was not drawn now: the time to its next frame is no frame time, and a round of a loop that was not drawn
+     *  to its end tells nothing. */
+    gap() {
+      if (!watched) last = 0;
+      if (run?.again) run = null;
+    },
     /** Studio v2 A5: hear every sampled frame (the Perf HUD); returns the undo. */
     listen(fn: (s: Sample) => void) {
       listeners.add(fn);

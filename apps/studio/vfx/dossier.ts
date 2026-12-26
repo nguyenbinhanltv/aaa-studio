@@ -12,6 +12,7 @@ import {projectTool} from "../project/storage"
 // route that writes log.md. Rule R2: nothing here runs per frame; the DOM changes only after a click, a key or a reply.
 // Studio v2 V6: the skill's scripts as jobs at steps 01, 10, 18 and 19, and step 20's performance runs (dossier-jobs.ts).
 import "./dossier.css";
+import { withPicture } from "../../../packages/renderer/covered";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { badge, emptyState } from "../ui/bits";
@@ -689,8 +690,8 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       },
     },
     { id: "dossier.seek", title: t("Go to this frame on the open source"), group, run: (f) => { const s = host.source(); if (s && s.scrub !== "live") { host.hold(); return host.player.seek(Number(f)); } } },
-    { id: "dossier.measure", title: t("Measure the effect's draw calls at the hero frame"), group, run: () => once(measureCost) },
-    { id: "dossier.stills", title: t("Take the stills at the accent frames, the hero frame and four angles round it"), group, enabled: () => !!current, run: () => once(takeStills) },
+    { id: "dossier.measure", title: t("Measure the effect's draw calls at the hero frame"), group, run: () => once(() => withPicture(measureCost)) },
+    { id: "dossier.stills", title: t("Take the stills at the accent frames, the hero frame and four angles round it"), group, enabled: () => !!current, run: () => once(() => withPicture(takeStills, true)) },
     {
       id: "dossier.gray",
       title: t("See the picture in black and white"),
