@@ -194,6 +194,7 @@ q node tests/project.mjs "$HARBOUR"
 run node tests/studio-effects-contract.mjs # the effects capability: a project's layers and rooms by its own names
 run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with their material
 q node tests/studio-render-hooks.mjs "$HARBOUR" # U4.1: one registry for the scene's render hooks, in the code and on the page
+q node tests/studio-cover.mjs "$HARBOUR" # HU20: a stage that a page covers draws nothing, is back at once, and is there for who needs it
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
 run node tests/studio-camera.mjs # HU4: the stage's camera in Node: the three shots as they were, the exact sides, moving the picture, for every kind of figure
 run node tests/studio-history.mjs # U4.4: undo and redo by scope

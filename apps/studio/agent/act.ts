@@ -4,6 +4,7 @@
 // window is open, to look for faults in a character's clips and to make a film of one (tools/studio/look.mjs). Every answer
 // and every refusal is read by a model, so they are in English.
 import type { Clip } from "../../../packages/project-api/scene";
+import { withPicture } from "../../../packages/renderer/covered";
 import { bare, clipNamed, notOne } from "../../api/clip-name";
 import { loadOther, otherWords, t } from "../lang";
 import { isMeant, type Checked } from "../faultkept";
@@ -340,9 +341,8 @@ const jpeg = (c: HTMLCanvasElement) => c.toDataURL("image/jpeg", 0.85).split(","
 
 // ---- What a frame costs -----------------------------------------------------------------------------------------------
 async function measured(o: AgentHost, stop?: AbortSignal) {
-  // Two seconds of frames of this place, none of the one before.
-  if (!document.hidden) await new Promise((done) => setTimeout(done, 2000));
-  else await frames(3);
+  // Two seconds of frames of this place, none of the one before; of the stage, also while the user reads a page over it.
+  await withPicture(() => (!document.hidden ? new Promise<void>((done) => setTimeout(done, 2000)) : frames(3)));
   stop?.throwIfAborted();
   const { fps, p95, max, gpuBytes, ...frame } = o.cost();
   return { frame, gpuBytes, speed: document.hidden ? null : { fps, slowest5percentMs: p95, slowestMs: max } };

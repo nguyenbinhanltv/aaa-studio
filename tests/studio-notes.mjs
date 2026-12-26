@@ -534,7 +534,8 @@ try {
   // The item's own first clip starts once its file is in: after that, the clip asked for here stays.
   await ran.waitForFunction(() => window.__studio?.ready && window.__studio.tl.clip, null, { timeout: 60000 })
   await ran.evaluate(() => window.__studio.ready)
-  const spot = () => ran.evaluate(() => { const n = window.__studio.notes.notes.at(-1); return { clip: n.clip, frame: n.frame, bar: document.querySelector('[data-cmd="time.goto"]').textContent.replace(/\s+/g, ' '), button: document.querySelector('[data-act="play"]').getAttribute('aria-label') } })
+  // Read as a frame is made: between two, while the clip is read for its kept version, the bar is at another place.
+  const spot = () => ran.evaluate(async () => { await new Promise((r) => requestAnimationFrame(r)); const n = window.__studio.notes.notes.at(-1); return { clip: n.clip, frame: n.frame, bar: document.querySelector('[data-cmd="time.goto"]').textContent.replace(/\s+/g, ' '), button: document.querySelector('[data-act="play"]').getAttribute('aria-label') } })
   await ran.evaluate(() => { const s = window.__studio; if (s.tl.loop) s.commands.run('play.loop'); s.commands.run('clip.play', 'HBR_ROPE_3') })
   await ran.waitForFunction(() => /144\/144/.test(document.querySelector('[data-cmd="time.goto"]').textContent) && window.__studio.now().t === undefined && document.querySelector('[data-act="play"]').getAttribute('aria-label') === 'Chạy', null, { timeout: 8000 })
   await ran.evaluate(() => window.__studio.commands.run('notes.open'))

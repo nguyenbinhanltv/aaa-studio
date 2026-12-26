@@ -425,8 +425,9 @@ async function inPlace() {
     report.bare = await v(() => [...document.querySelectorAll('link[rel="stylesheet"]')].filter((l) => { try { return !l.sheet?.cssRules.length } catch { return true } }).map((l) => l.href))
     assert.deepEqual(report.bare, [], 'stylesheets without a rule')
 
-    // Both rooms import the textures, trinity by trinity-stage too. That one came, and Chrome remembers for it that the
-    // textures did not: no file of the server brings trinity, and only the reload is offered.
+    // Both rooms import the textures, trinity by trinity-stage too. That one came, and a Chrome that remembers for it that
+    // the textures did not opens trinity with no file of the server: only the reload is offered. Chrome 159 asks for the
+    // textures again, and the room opens.
     await v(() => window.__studio.ui.show('ws:library'))
     const textures = await block(/\/assets\/textures-[^/]+\.js$/)
     await v(() => window.__studio.vfx.open('tempest').catch(() => {}))
@@ -435,9 +436,12 @@ async function inPlace() {
     assert.deepEqual(report.tempest, ['Thử lại', 'Tải lại trang'], 'the room whose own import is gone')
     await textures()
     await v(() => window.__studio.vfx.open('trinity').catch(() => {}))
-    const room = p.locator(TOASTS + ' [role="alert"]', { hasText: 'phòng "trinity"' })
-    report.between = { says: await room.locator('span').textContent(), buttons: await room.locator('button').allTextContents() }
-    assert.deepEqual([report.between.says.endsWith(ALONE), report.between.buttons], [true, ['Tải lại trang']], 'a room behind a file that lost an import: ' + JSON.stringify(report.between))
+    if (await v(() => window.__studio.vfx.room()?.id === 'trinity')) report.between = 'open'
+    else {
+      const room = p.locator(TOASTS + ' [role="alert"]', { hasText: 'phòng "trinity"' })
+      report.between = { says: await room.locator('span').textContent(), buttons: await room.locator('button').allTextContents() }
+      assert.deepEqual([report.between.says.endsWith(ALONE), report.between.buttons], [true, ['Tải lại trang']], 'a room behind a file that lost an import: ' + JSON.stringify(report.between))
+    }
     assert.deepEqual(errors, [], 'page errors in inPlace: ' + errors.slice(0, 3).join(' | '))
     say('fail, in place', JSON.stringify(report))
   } finally {
@@ -469,7 +473,9 @@ async function byItself() {
     report.sfx = { ...(await told(sfx)), again: await v(() => window.__studio.commands.list().find((c) => c.id === 'sfx.load')?.enabled ?? false) }
     assert.deepEqual(report.sfx, { role: 'alert', says: ['Không mở được thư viện âm.', ALONE], buttons: [['page.reload', 'Tải lại trang']], again: false }, 'the sound library of the project: ' + JSON.stringify(report.sfx))
 
-    // A sound laid on the character that stands there, as another window of this browser would do it.
+    // A sound laid on the character that stands there, as another window of this browser would do it. Cut off once more:
+    // Chrome 159 would ask for the file again, and bring it.
+    const more = await block(ALL_FILES, 'cut')
     await v(() => {
       const key = new URLSearchParams(location.search).get('project') + ':vesper_studio_sound_placements_v1'
       localStorage.setItem(key, JSON.stringify({ a1b2c3d4: { sound: 'slot:clang', item: 'keeper', clip: 'idle', frame: 1, level: 1 } }))
@@ -478,6 +484,7 @@ async function byItself() {
     const placed = TOASTS + ' [data-hook="toast"]'
     await p.locator(placed, { hasText: 'Không tải được các âm' }).waitFor({ timeout: 5000 })
     report.placed = await told(placed)
+    await more()
     assert.deepEqual([report.placed.says[0].endsWith(ALONE), report.placed.buttons.map((b) => b[1])], [true, ['Tải lại trang']], 'the sounds on a character: ' + JSON.stringify(report.placed))
 
     assert.deepEqual(errors, [], 'page errors in own: ' + errors.slice(0, 3).join(' | '))
@@ -828,7 +835,7 @@ try {
       const all = kinds.flat(), gaps = kinds.slice(1).map((k, i) => [k[0], kinds[i].at(-1)]).filter(([a, b]) => a.top === b.top).map(([a, b]) => Math.round(a.left - b.right))
       return { kinds: kinds.length, lines: new Set(all.map((r) => r.top)).size, gaps, starts: [...new Set(all.map((r) => r.top))].map((top) => Math.min(...all.filter((r) => r.top === top).map((r) => r.left))) }
     })
-    assert(row.kinds === 3 && row.lines <= 2 && row.gaps.length > 0 && row.gaps.every((g) => g >= 14) && new Set(row.starts).size === 1, 'the chips at 1366 x 768: ' + JSON.stringify(row))
+    assert(row.kinds === 4 && row.lines <= 2 && row.gaps.length > 0 && row.gaps.every((g) => g >= 14) && new Set(row.starts).size === 1, 'the chips at 1366 x 768: ' + JSON.stringify(row))
     const top = () => v(() => document.querySelector('#studio [data-hook="thumb-grid"]').getBoundingClientRect().top)
     const rest = await top()
     await chip('element:water')
@@ -846,9 +853,41 @@ try {
     await chip('source:eteru')
     const own = await left()
     assert(own.ids.includes('eteru-splash-crown') && own.ids.every((x) => x.startsWith('eteru-')), 'water, Eteru: ' + own.ids)
-    await page.click('#studio [data-hook="library-filters"] [data-cmd="lib.filter.clear"]')
+    await page.click('#studio [data-cmd="lib.filter.clear"]')
     assert.deepEqual(await v(() => [window.__studio.vfx.library().count(), !!document.querySelector('#studio [data-cmd="lib.filter.clear"]')?.checkVisibility()]), [ALL, false], 'Bỏ lọc')
     assert.equal(new Set((await looks()).map((r) => r.colour)).size, 1, 'the groups look unlike each other with no filter')
+    // What follows a move, and what the project has of its own: as it is placed, changed and taken back.
+    const titled = () => v(() => document.querySelector('#studio [data-filter="own:yes"]').title)
+    await chip('move:yes')
+    const follows = await left()
+    assert(follows.groups.all === 23 && ['weapon-smear', 'spatial-smear'].every((id) => follows.ids.includes(id)) && !follows.ids.includes('fireball'), 'follows the move: ' + JSON.stringify(follows.groups))
+    await chip('move:yes')
+    await chip('own:yes')
+    const owned = [await left(), await titled()]
+    assert.deepEqual([owned[0].ids, owned[1]], [[], 'Của dự án này: 0'], 'an effect of the project before there is one')
+    await v(async () => (await window.__studio.vfx.library().pick('fireball'), await window.__studio.vfx.library().place(), await window.__studio.ui.stage(false)))
+    assert.deepEqual([(await left()).ids, await titled()], [['fireball'], 'Của dự án này: 1'], 'a placed effect')
+    await v(() => window.__studio.vfx.library().unplace())
+    assert.deepEqual((await left()).ids, [], 'an effect taken out of the scene')
+    // An effect that the grid does not list brings the grid to its group, without the filters: pressed again with it open.
+    const changed = async (id, args) => {
+      await v(async ([id, args]) => (await window.__studio.vfx.library().view('eteru-haste-amber'), await window.__studio.commands.run(id, args), await window.__studio.vfx.close(), window.__studio.vfx.library().group('')), [id, args])
+      if (!(await left()).on.includes('own:yes')) await chip('own:yes')
+      return [(await left()).ids, await titled()]
+    }
+    assert.deepEqual(await changed('lib.tweak', { key: 'scale', value: 1.5 }), [['eteru-haste-amber'], 'Của dự án này: 1'], 'a changed effect')
+    // On a page that opened with it. The address leaves the room that was closed a moment later: reloaded before, it opens again.
+    await page.waitForFunction(() => !new URLSearchParams(location.search).has('room'), null, { timeout: 20000 })
+    await page.reload()
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    await v(() => window.__studio.ready)
+    await v(() => window.__studio.ui.show('ws:library'))
+    await page.waitForFunction(() => window.__studio.vfx.library() && document.querySelector('#studio [data-filter="own:yes"]')?.checkVisibility(), null, { timeout: 20000 })
+    await chip('own:yes')
+    assert.deepEqual([(await left()).ids, await titled()], [['eteru-haste-amber'], 'Của dự án này: 1'], 'a changed effect after a reload')
+    await v(async () => (await window.__studio.vfx.library().view('eteru-haste-amber'), await window.__studio.commands.run('lib.tweak.reset'), await window.__studio.vfx.close()))
+    assert.deepEqual([(await left()).ids, await titled()], [[], 'Của dự án này: 0'], 'an effect as its author made it')
+    await chip('own:yes')
     await v(() => window.__studio.vfx.library().group('rooms'))
     assert(await v(() => !document.querySelector('#studio [data-hook="library-filters"]').checkVisibility()), 'the filters stand over the test rooms')
     await v(() => window.__studio.vfx.library().group(''))

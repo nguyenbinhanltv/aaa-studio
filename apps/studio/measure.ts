@@ -4,6 +4,7 @@
 // side, with the 1:1 tolerances of that script. Plan: docs/roadmap.md, part C2.
 import { num, t } from "./lang";
 import * as T from "three";
+import { needPicture } from "../../packages/renderer/covered";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
@@ -299,7 +300,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
   const live: Sample[] = [];
   // A recording of one move: the stage and, when it follows, the reference video.
-  let rec: { game: Sample[]; video: Sample[]; name: string; title: string; light: boolean; t0: number; done: (r: Result) => void; start: number; area: number | null; videoArea: number | null } | null = null;
+  let rec: { game: Sample[]; video: Sample[]; name: string; title: string; light: boolean; t0: number; done: (r: Result) => void; seen: () => void; start: number; area: number | null; videoArea: number | null } | null = null;
   interface Result {
     name: string;
     /** The clip's name on the clip list. */
@@ -365,6 +366,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   function finish() {
     const r = rec!;
     rec = null;
+    r.seen();
     const game = read(r.game, r.area),
       video = read(r.video, r.videoArea);
     const checks = game && video
@@ -388,11 +390,13 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       frame = canvas.getBoundingClientRect();
     const area = hp ? (frame.width * frame.height) / (hp * hp) : null,
       videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
+    // Drawn to the end of the move, whatever page is opened over it meanwhile.
+    const seen = needPicture();
     return new Promise((done) => {
       // The clip starts on the next frame: wait for it, then record.
       requestAnimationFrame(() => {
         const n = host.now();
-        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, start: performance.now() / 1000, area, videoArea };
+        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, seen, start: performance.now() / 1000, area, videoArea };
         status.textContent = t("Measuring…");
       });
     });
