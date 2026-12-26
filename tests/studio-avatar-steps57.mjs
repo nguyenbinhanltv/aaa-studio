@@ -10,6 +10,9 @@
 //   rig       on Rig the bones show and hide (Shift+B); a joint slider turns the arm by its degrees, Về tư thế đầu
 //             puts it back; Lắc thử moves the swaying hair
 //   faces     on Biểu cảm an expression moves its morph, at the strength set; the eyes turn left; blink switches
+//   beside    Shift+S puts the approved picture beside the figure in the four steps: the head's in Biểu cảm, the body's in the
+//             others, of the side on view (from the front, its left, its right and behind), also while the walk plays; the
+//             figure stands clear of it; a second press puts it away; Tỉ lệ, which has pictures of its own, says why not
 //   flow      remake from Rig; the agent's expressions request (begin locks Độ xoay mắt, complete moves on); Độ xoay mắt
 //             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; set, and a note for the agent typed, then
 //             another character chosen at once: both stay with the first one; Sang Chạy thử
@@ -259,6 +262,52 @@ try {
   await spoken('expressions', 2)
   report.faces = { full, half, eye }
   say('faces: surprised', full, 'at 100%,', half, 'at 50% · eye turns', eye + '°')
+
+  // ---- beside (HU9; reviewing the steps of a finished character) ----
+  const beside = () => v(() => {
+    const fig = document.querySelector('#studio [data-hook="avatar-beside"]'), img = fig.querySelector('img')
+    const room = fig.checkVisibility() ? Math.round(fig.getBoundingClientRect().left - window.__studio.avatar.figure().right) : null
+    return { ...window.__studio.avatar.beside(), src: img?.src ?? null, read: !!img?.naturalWidth, words: fig.checkVisibility() ? fig.querySelector('figcaption').textContent : null, room }
+  })
+  const pictures = await v((id) => window.__studio.avatar.api.getEarly(id).then((e) => Object.fromEntries(Object.entries(e.images).map(([k, p]) => [k, p.url]))), c.id)
+  /** The picture `key` is beside, read. */
+  const seen = (key) => page.waitForFunction(([k, src]) => {
+    const img = document.querySelector('#studio [data-hook="avatar-beside"] img')
+    return window.__studio.avatar.beside().key === k && img?.src === src && img.naturalWidth > 0
+  }, [key, pictures[key]], { timeout: 10000 })
+  const compare = () => v(() => { const { enabled, title } = window.__studio.commands.list().find((c) => c.id === 'avatar.compare'); return { enabled, title } })
+  assert.equal((await beside()).on, false, 'a picture is beside before anybody asked')
+  await page.keyboard.press('Shift+S')
+  report.beside = {}
+  for (const [place, kind] of [['expressions', 'head'], ['rig', 'body'], ['finished', 'body'], ['review', 'body']]) {
+    assert(await run('avatar.step', place))
+    await loaded(place)
+    await run('camera.from.front')
+    await seen(kind + '-front')
+    await page.waitForTimeout(700)
+    const at = (report.beside[place] = await beside())
+    assert(at.src === pictures[kind + '-front'] && at.read && at.words === (kind === 'head' ? 'Đầu · trước' : 'Thân · trước'), `beside in ${place}: ` + JSON.stringify(at))
+    // Biểu cảm looks at the head from near, so its shoulders go out of the picture.
+    if (kind === 'body') assert(at.room >= 0, `the figure in ${place} stands under its picture: ` + JSON.stringify(at))
+    for (const [side, key] of place === 'review' || place === 'expressions' ? [['left', 'left'], ['behind', 'back'], ['right', 'right'], ['front', 'front']] : []) {
+      await run('camera.from.' + side)
+      await seen(`${kind}-${key}`)
+    }
+  }
+  assert.equal(await shown('#studio [data-ui="avatar-frame"] [data-cmd="avatar.compare"][aria-pressed="true"]'), 1, 'the button does not say that the picture is beside')
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps57-beside.png') })
+  await run('avatar.step', 'proportion')
+  await frames()
+  assert.deepEqual([(await beside()).shown, (await compare()).enabled], [false, false], 'Tỉ lệ shows a second picture')
+  assert(await run('avatar.step', 'review'))
+  await loaded('review')
+  await seen('body-front')
+  await page.keyboard.press('Shift+S')
+  await frames()
+  const away = await beside()
+  assert(!away.shown && !away.on && away.src === null, 'a second Shift+S does not put the picture away: ' + JSON.stringify(away))
+  await run('camera.shot', 'full')
+  say('beside: head in Biểu cảm, body in Rig, Chạy thử and Đã xong, four sides, room', Object.values(report.beside).map((b) => b.room).join(' '))
 
   // ---- flow: remake from Rig, the agent's expressions, gaze range, review ----
   assert(await run('avatar.step', 'rig'))

@@ -43,7 +43,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 
 | | What changes | Size | Waits for |
 |---|---|---|---|
-| [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | SD2 |
+| [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | done 2026-12-26 |
 | [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | [HU8](#hu8--the-workshop-says-what-really-happened), [HU9](#hu9--the-approved-picture-beside-and-over-the-model) |
 | [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | [HU10](#hu10--before-and-now-and-take-a-job-back); not beside ML2 |
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
@@ -372,13 +372,15 @@ humanoit has little to teach about motion, effects and sound, because it makes b
 
 - `Shift+S` shows the approved picture beside the model in all five steps, and a second press puts it away. In Images it does what it does today.
 - **Over** is off, with the reason, while a joint is turned or a motion plays. **Beside** always works: Test run and Finished open with the walk playing.
-- Without a mark by the user, crown and soles of the four body pictures lie within 1 % of the figure's height, and in Meshes both ends of the four head pictures within 1 % of the head's.
+- Without a mark by the user, both ends of the four body pictures lie within 1 % of the figure's height, and in Meshes both ends of the four head pictures within 1 % of the head's. The ends of a body picture are the top of the neck and the soles, not the crown: the agent draws the body without its head ([the contract](../../.agents/skills/character-images/references/part-contract.md)).
 - One slow turn changes the picture exactly four times, and writes nothing to the page in between.
 - A press compiles no shader program. After the step is left, geometries and textures are back at their number.
 
-**Tests:** `tests/studio-avatar-steps13.mjs`, `tests/studio-avatar-steps57.mjs`, `tests/studio-render-hooks.mjs`, whose list `LATER` takes the new row. `tests/studio-avatar-step4.mjs` and `tests/avatar-proportion.mjs` stay green without a change after the second commit. The test draws the sample VRM from its four sides itself, so that the right answer is known.
+**Tests:** `tests/studio-avatar-over.mjs` for **Over**; `tests/studio-avatar-steps13.mjs` and `tests/studio-avatar-steps57.mjs` for **Beside**; `tests/studio-render-hooks.mjs`, whose list `LATER` takes the new row. `tests/studio-avatar-step4.mjs` and `tests/avatar-proportion.mjs` stay green without a change after the second commit. The test draws the sample VRM from its four sides itself, so that the right answer is known.
 
 **After** the part of [SD2](demo-online.md#sd2--a-small-package-for-the-tests) that moves the tests of the workshop. **Watch out:** "left" in the eight pictures is the character's own left; a sample with a mark on one side proves it. The approved picture is a drawing, so what does not fit may be the picture. That is why no score is shown ([what the pilot found](character-sources.md)).
+
+**Done on 2026-12-26.** Measured on the sample figure from its four sides: at most 0.7 % of its height off. The picture stays an image of the page over the canvas, so it costs no memory of the graphics card.
 
 ### HU10 · Before and now, and take a job back
 

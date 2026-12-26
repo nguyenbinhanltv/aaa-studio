@@ -19,7 +19,8 @@
 //             after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
 //             grey solid on the turntable of the shared stage, the file's vertices, triangles and materials; Thân,
 //             Wireframe, Xoay chậm, Chính diện (still, the front to the camera, wherever the view was turned); Xoay 90°
-//             of the user's own file does the same and is undone, as is another file in its place; Dựng lại thân asks regenerate {part: body}, the screen says the agent
+//             of the user's own file does the same and is undone, as is another file in its place; Shift+S puts the
+//             approved picture beside, four changes in one slow turn and no write in between; Dựng lại thân asks regenerate {part: body}, the screen says the agent
 //             remakes it and shows the new mesh after complete; read-only while the agent works
 //   gpu       one WebGL context; going through steps 1-3 three times leaves the geometries and textures as they were
 //   idle      an idle step writes no DOM (childList) in the panels, the strip or the frame
@@ -447,6 +448,40 @@ try {
   assert.equal(await run('avatar.meshPart', 'body'), 'body')
   await page.waitForFunction(() => window.__studio.avatar.early.state().meshes.body.state === 'ready', null, { timeout: 15000 })
   await clear('the body')
+  // HU9: Shift+S puts the approved picture of the side on view beside the mesh. One slow turn changes it four times, in the
+  // order the sides come by, and nothing is written to it in between.
+  await run('avatar.meshFront')
+  await page.keyboard.press('Shift+S')
+  const beside = () => v(() => window.__studio.avatar.beside())
+  await page.waitForFunction(() => document.querySelector('#studio [data-hook="avatar-beside"] img')?.naturalWidth > 0, null, { timeout: 5000 })
+  await clear('the body beside its picture')
+  const room = await v(() => Math.round(document.querySelector('#studio [data-hook="avatar-beside"]').getBoundingClientRect().left - window.__studio.avatar.figure().right))
+  assert(room >= 0, 'the mesh stands under its picture: ' + room)
+  assert.equal(await run('avatar.meshSpin'), true)
+  report.turn = await v(() => new Promise((done) => {
+    const fig = document.querySelector('#studio [data-hook="avatar-beside"]'), seen = [window.__studio.avatar.beside().key], end = performance.now() + 60000
+    let writes = 0
+    const o = new MutationObserver((l) => (writes += l.length))
+    o.observe(fig, { subtree: true, childList: true, attributes: true, characterData: true })
+    const step = () => {
+      const k = window.__studio.avatar.beside().key
+      if (k !== seen.at(-1)) seen.push(k)
+      if (seen.length < 5 && performance.now() < end) return requestAnimationFrame(step)
+      setTimeout(() => (o.disconnect(), done({ seen, writes })), 300)
+    }
+    step()
+  }))
+  assert.deepEqual(report.turn.seen, ['front', 'right', 'back', 'left', 'front'].map((s) => 'body-' + s), 'one slow turn: ' + JSON.stringify(report.turn))
+  // A picture out, one in, and its name: three writes a change.
+  assert(report.turn.writes <= 12, 'the picture is written between two sides: ' + JSON.stringify(report.turn))
+  assert.equal(await run('avatar.meshPart', 'head'), 'head')
+  await run('avatar.meshFront')
+  await page.waitForFunction(() => window.__studio.avatar.beside().key === 'head-front', null, { timeout: 5000 })
+  await run('avatar.meshPart', 'body')
+  await run('avatar.meshSpin')
+  await page.keyboard.press('Shift+S')
+  await frames()
+  assert.deepEqual(await beside(), { on: false, key: null, side: 'front', shown: false, over: false, mix: 0.5 }, 'a second Shift+S leaves the picture')
   const g0 = (await v(() => window.__studio.avatar.stage())).geometries
   assert.equal(await run('avatar.meshWire'), true)
   await frames()
