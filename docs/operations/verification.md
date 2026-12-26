@@ -56,7 +56,7 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 | | The default build still has exactly one card; files copied from public/ equal their source in the catalog, same SHA-256 | `tests/project.mjs`; `tests/project-lifecycle.mjs` (42 files) | Passed |
 | Opening the demo | Catalog | `tools/studio/project-catalog.mjs` (59 assets) | Passed |
 | | Clips, sound by cue | `tests/studio-workshops.mjs` inspect, `tests/studio-character.mjs`, `tests/studio-sfx.mjs` | Passed |
-| | Seven workspaces, **Phòng tập** (Practice room) | `tests/studio-ui.mjs` workspaces, `tests/studio-sweep.mjs`, `tests/practice.mjs` | Passed |
+| | Seven workspaces, **Phòng tập** (Practice room) | `tests/studio-ui.mjs` workspaces, `tests/studio-sweep.mjs`, *projects/studio-demo/tests/browser/practice.mjs* | Passed |
 | | Golden images | `tools/studio/golden.mjs --compare work/f3-base` (run by hand, outside the gate): 114 frames, 56 identical, 0 over the noise threshold | Passed |
 | | Demo opening measured separately from the first screen | `tests/studio-boot.mjs` and `tools/studio/load-budget.mjs`. The default avatar and session resolve before ready (42.01 MB). Tacet loads 9.81 MB. The default route excludes the fight runtime. | Passed |
 | Edit and save on the machine | Outside traffic blocked; edit a VFX preset, an SFX cue, import a model, remove and delete items; save, reload | `tests/project.mjs` | Passed |

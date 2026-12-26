@@ -9,7 +9,7 @@
   - `tests/studio-workshops.mjs … arena`: "the fill light did not fade to 0", in three gates that did not share any code. The fade follows the clock but is only written when a frame is drawn (`packages/core/lights.ts`), so a busy main thread leaves it partway.
   - `tests/studio-sfx.mjs`: the Foley bank had not loaded in time.
   - The avatar engine test (on the Xưởng nhân vật branch): ECONNRESET.
-  - `tests/practice.mjs`: an 8.5 s gameplay wait ran out.
+  - *projects/studio-demo/tests/browser/practice.mjs*: an 8.5 s gameplay wait ran out.
   - *tests/studio-charakuru.mjs* (removed in round A9): a 60 s wait for the old workshop ran out.
 - **Shared state between gates.** Every gate writes to the same `work/` folder:
   - `tools/test/docs.mjs` failed while another gate's files under `work/` were missing.
