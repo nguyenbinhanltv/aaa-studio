@@ -86,6 +86,8 @@ export function slider(o: SliderOptions) {
     let x = e.clientX,
       fine = e.shiftKey,
       moved = false,
+      // What the hand set last: when the slider says another value, something else has set one since (Ctrl+Z).
+      hand = shown,
       // A finger may be about to scroll the panel: the value waits for its first move across.
       waits = finger,
       // Where the hand is, between two steps and past the ends too. Pressed beside the thumb, the thumb comes to it.
@@ -96,7 +98,8 @@ export function slider(o: SliderOptions) {
     const go = () => {
       const was = el.value;
       set(at);
-      if (el.value === was) return;
+      hand = el.value;
+      if (hand === was) return;
       moved = true;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     };
@@ -119,13 +122,14 @@ export function slider(o: SliderOptions) {
         go();
       },
       end() {
-        go();
+        // A finger that tapped. Else the value is set, or was set anew since.
+        if (waits) go();
         if (el.value === shown) return false;
         el.dispatchEvent(new Event("change", { bubbles: true }));
         return true;
       },
       cancel(undone) {
-        if (!moved) return;
+        if (!moved || (undone && el.value !== hand)) return;
         if (o.onBack) o.onBack(first, undone);
         else if (!undone) o.onInput?.(first);
         set(first);

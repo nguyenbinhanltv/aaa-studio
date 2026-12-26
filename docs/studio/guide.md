@@ -206,7 +206,7 @@ A link, a note or `__studio.restore()` that cannot be applied whole says which p
 - **Slider:** drag it, or press beside its thumb. With **Shift** the mouse goes ten times finer; with an arrow key **Shift** goes ten steps. **Home** and **End** go to its ends.
 - **Number box:** type a number and press **Enter**; it is kept exactly. **↑** and **↓** go by the slider's step, with **Shift** by ten.
 - **Colour:** the well opens the picker, and the box beside it takes a code, typed or pasted: `#ff8800`, `ff8800` or `#f80`. A text that is no colour gives way to the one that is set.
-- **Change your mind in a drag:** **Esc** before you let go gives back the value from before, and nothing is saved, no step made. So does a drag that the system breaks off, or a window that loses the focus. It holds for every slider that sets a value, the bars on the timeline, the points of the speed curve and the handle in **Proportions**. A scrub bar and the divider of a comparison only go to a place: there **Shift** and **Esc** do nothing.
+- **Change your mind in a drag:** **Esc** before you let go gives back the value from before, and nothing is saved, no step made. So does a drag that the system breaks off, or a window that loses the focus. It holds for every slider that sets a value, also in **Assets** on the project page, the bars on the timeline, the points of the speed curve and the handle in **Proportions**. A scrub bar and the divider of a comparison only go to a place: there **Shift** and **Esc** do nothing.
 - **Give it back:** the button with the counter-clockwise arrow is off while there is nothing to give back; its name says the value that comes back, where the Studio knows it.
 
 ## Undo and redo

@@ -2,7 +2,7 @@
 // and the way back out of it. Esc, a drag that the system breaks off, a window that loses the focus and a control that is
 // taken off the page or locked give the first value back: nothing is changed, nothing sent, no step made. One that ends
 // where it began is the same. A second finger, a pen beside the mouse or another button starts none meanwhile.
-import { keepFocus } from "./dom";
+import { escFirst, keepFocus } from "./dom";
 import { history } from "./history";
 
 export interface Drag {
@@ -12,6 +12,8 @@ export interface Drag {
   end(): boolean;
   /** Put the first value back. `undone`: the history has taken the drag's step back already. */
   cancel(undone: boolean): void;
+  /** What it moves was taken out meanwhile, by a program or another window: nothing is put back, and what was done is a step. */
+  gone?(): boolean;
 }
 
 let stop: ((kept: boolean) => void) | null = null;
@@ -28,7 +30,7 @@ export function drag(el: Element, { pointerId }: PointerEvent, d: Drag) {
     stop = null;
     heard.abort();
     if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
-    if (kept && history.during(d.end)) history.end();
+    if (d.gone?.() || (kept && history.during(d.end))) history.end();
     else keepFocus(() => d.cancel(history.cancel()));
   };
   const mine = (f: (e: PointerEvent) => void) => (e: PointerEvent) => e.pointerId === pointerId && f(e),
@@ -51,5 +53,9 @@ export function drag(el: Element, { pointerId }: PointerEvent, d: Drag) {
 
 /** Give the drag up; false when none runs. */
 export const giveUp = () => !!stop && (stop(false), true);
-/** Esc gives the drag up. The keymap asks here first (its `first`), so no dialog closes and no command runs. */
-export const dragKey = (e: Pick<KeyboardEvent, "key">) => e.key === "Escape" && giveUp();
+/** Esc gave a drag up and may be held down still: its repeats are the drag's too. */
+let spent = false;
+/** Esc gives the drag up. The keymap asks here first (its `first`), and so do the layers of dom.ts on a page that has no
+ *  keymap: no dialog closes and no command runs. */
+export const dragKey = (e: Pick<KeyboardEvent, "key" | "repeat">) => e.key === "Escape" && (spent = giveUp() || (spent && e.repeat));
+escFirst(dragKey);

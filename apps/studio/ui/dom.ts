@@ -65,12 +65,15 @@ interface Layer {
   outside?: boolean;
 }
 const stack: Layer[] = [];
-let listening = false;
+let listening = false,
+  first: (e: KeyboardEvent) => boolean = () => false;
+/** Who hears Esc before the layers do (a drag, gesture.ts); true: it took the key. */
+export const escFirst = (f: typeof first) => void (first = f);
 function onKey(e: KeyboardEvent) {
   if (e.key !== "Escape" || !stack.length) return;
   e.preventDefault();
   e.stopPropagation();
-  stack[stack.length - 1].dismiss("escape");
+  if (!first(e)) stack[stack.length - 1].dismiss("escape");
 }
 function onPress(e: PointerEvent) {
   const top = stack[stack.length - 1];

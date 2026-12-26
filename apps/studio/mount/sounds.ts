@@ -34,6 +34,7 @@ export function placedSounds(o: SoundHost & { audio: AudioCapability; own(cleanu
   const rows: BarHost = {
     kind: "sound",
     list: () => player?.rows() ?? NONE,
+    has: (id) => store.all().has(id),
     move(id, frame) {
       const p = store.all().get(id);
       if (p) soundStep(id, { ...p, ...beginsAt(p.item, frame) }, { label: t("When the sound plays"), mergeKey: soundStart(id) });

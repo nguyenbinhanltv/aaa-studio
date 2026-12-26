@@ -62,6 +62,7 @@ const NONE: readonly Bar[] = [];
 export const effectRows = (placed: () => PlacedEffects | null): BarHost => ({
   kind: "effect",
   list: () => placed()?.rows() ?? NONE,
+  has: (id) => placements().has(id),
   move(id, frame) {
     const p = placements().get(id);
     if (p) placeStep(id, { ...p, ...beginsAt(p.item, frame) }, { label: t("When it plays"), mergeKey: startStep(id) });

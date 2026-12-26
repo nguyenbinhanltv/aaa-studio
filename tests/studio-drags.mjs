@@ -6,14 +6,16 @@
 //   way back   Esc, a drag the system breaks off and a window that loses the focus, for a uniform, a bar of the timeline, a point
 //              of the speed curve (one that was there, one just added) and the handle in Tỉ lệ: the value is the one from
 //              before, the steps to undo and to redo are the same, the handle and its number send nothing, and the hand that
-//              goes on with the button down changes nothing. A drag that ends where it began is no step either
+//              goes on with the button down changes nothing. A drag that ends where it began is no step either. A bar taken out in its drag, with Delete or by
+//              a program, stays out, and comes back where it was
 //   slider     a value typed between two steps comes back as typed; another button and a second finger change nothing; one that
 //              is off, or goes off or off the page in a drag; a finger that scrolls, taps and slides; the arrow keys, Home and End;
-//              events of a program; a project's volume, a level in a dialog (which stays open) and a slider of a test room
-//   seek       the scrub bar goes where it is pressed, with Shift too, and Esc leaves it there
-//   fields     the arrow keys in a number box go by the row's step, with Shift by ten; #f80, ff8800 and a pasted #FF8800 are one
-//              colour, what is no colour gives way to the one that is set, Esc to what was there; the button that gives a value
-//              back names it
+//              events of a program; a project's volume, a level in a dialog (which stays open, on the project page too, also when
+//              Esc is held down) and a slider of a test room. Ctrl+Z in a drag stands when it is let go, and can be redone
+//   seek       the two scrub bars go where they are pressed, with Shift too, and Esc leaves them there
+//   fields     the arrow keys in a number box go by the row's step, with Shift by ten; #f80, ff8800
+//              and a pasted #FF8800 are one colour, what is no colour gives way to the one that is set, Esc to what was there;
+//              the button that gives a value back names it
 //   axe        wcag 2.2 aa on the Shader tab in both themes: 0 serious or critical
 import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
@@ -32,18 +34,21 @@ const base = server.resolvedUrls.local[0]
 const browser = await launch()
 const errors = []
 
+/** The Studio at `query`; with none the project page. */
 async function open(query, more = {}) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', ...more })
   const page = await context.newPage()
   page.setDefaultTimeout(20000)
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(demoURL(base + 'studio?' + query))
-  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
-  await page.evaluate(() => window.__studio.ready)
+  await page.goto(query ? demoURL(base + 'studio?' + query) : base)
+  if (query) {
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    await page.evaluate(() => window.__studio.ready)
+  }
   const v = (fn, arg) => page.evaluate(fn, arg)
   /** Two pictures later: what the pointer did is on the screen. */
   const drawn = () => v(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))))
-  const rows = () => v(() => window.__studio.history.rows())
+  const rows = () => v(() => window.__studio?.history.rows())
   const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a), [id, args])
   const middle = async (what) => {
     const at = typeof what === 'string' ? page.locator(what).first() : what
@@ -51,7 +56,18 @@ async function open(query, more = {}) {
     const b = await at.boundingBox()
     return [b.x + b.width / 2, b.y + b.height / 2, b]
   }
-  return { page, v, drawn, rows, run, middle }
+  /** A place on a slider: the middle of its thumb when it stands there (0 to 1). */
+  const across = (what, share) => async () => { const [, y, b] = await middle(what); return [b.x + 8 + (b.width - 16) * share, y] }
+  /** Press at `from`, move to `to`, and leave the button down. */
+  const hold = async (from, to) => {
+    await page.mouse.move(...(await from()))
+    await page.mouse.down()
+    const [x, y] = await to()
+    await page.mouse.move(x - 2, y)
+    await page.mouse.move(x, y)
+    await drawn()
+  }
+  return { page, v, drawn, rows, run, middle, across, hold }
 }
 
 /** Every way out of a drag from `at` to `to`; `read` gives what must be as it was. Esc is the keyboard's, the other two what the
@@ -84,10 +100,32 @@ async function wayBack(name, { page, drawn, rows }, at, to, read, rest = () => {
   say('way back:', name)
 }
 
+/** The level of a sound in the dialog Tài nguyên, which the Studio and the project page open: no way out of a drag closes it. */
+async function level(name, on) {
+  const { page, v, drawn, across, hold } = on, gain = page.locator('[data-dialog="project"] [data-gain]')
+  await gain.waitFor()
+  await gain.scrollIntoViewIfNeeded()
+  const said = () => v(() => { const d = document.querySelector('[data-dialog="project"]'); return d && [d.querySelector('[data-gain]').value, d.querySelector('[data-level]').textContent, /^Chưa lưu$|thay đổi chưa lưu/.test(d.querySelector('[data-status]').textContent)] })
+  const stays = async () => assert(await gain.isVisible(), name + ': the dialog closed')
+  await wayBack(name, on, across(gain, 0.5), across(gain, 0.8), said, stays)
+  // Held down, Esc says itself again: that is still the drag's.
+  await hold(across(gain, 0.5), across(gain, 0.8))
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Escape')
+  await page.keyboard.up('Escape')
+  await drawn()
+  await stays()
+  same(await said(), ['100', '100%', false], name + ': Esc held down')
+  await page.mouse.up()
+  // A press of its own closes it, and nothing is unsaved: it goes without asking.
+  await page.keyboard.press('Escape')
+  await gain.waitFor({ state: 'detached', timeout: 5000 })
+  return said
+}
+
 try {
   // ---- The Shader tab: the lines of the ground, which nothing else moves ---------------------------------------------
   const shader = await open('item=crane&ws=vfx')
-  const { page, v, drawn, rows, run, middle } = shader
+  const { page, v, drawn, rows, run, middle, across, hold } = shader
   const key = await v(async () => {
     await window.__studio.ui.show('tab:shader')
     return window.__studio.shader.scan().find((m) => m.uniforms.some((u) => u.name === 'uMinor')).key
@@ -314,20 +352,55 @@ try {
   await page.mouse.up()
   same([await curve(), await rows()], [[[0, 1], [0.5, 1], [1, 1]], stood], 'the curve: a press that moves nothing')
 
+  // ---- a row that stays while the value goes back: the factor of the shake ----
+  const shake = page.locator('#studio input[data-skill="gain"]'), typing = shake.locator('xpath=../input[@type="number"]')
+  const factor = async () => [await v(() => window.__studio.skill.current().layers.shake.gain), +(await shake.inputValue()), (+(await typing.inputValue())).toFixed(2)]
+  await typing.fill('0.512')
+  await typing.press('Enter')
+  same(await factor(), [0.512, 0.5, '0.51'], 'the shake: typed between two steps')
+  await wayBack('a typed number in a row that stays', shader, across(shake, 0.5), across(shake, 0.9), factor)
+  // What the box holds, not only what it says: an arrow goes on from there.
+  await typing.press('ArrowUp')
+  same(await factor(), [0.562, 0.55, '0.56'], 'the shake: the number after a drag that was given up')
+  // Ctrl+Z with the button still down takes the drag back, for good: letting go sets nothing again, and it can be redone.
+  const undos = async () => { const r = await rows(); return [r.undo.length, r.redo.length, r.redo.at(-1)?.label] }
+  const [steps1] = await undos()
+  for (const end of ['let go', 'Esc']) {
+    await hold(across(shake, 0.55), across(shake, 0.2))
+    same((await factor())[0], 0.2)
+    await page.keyboard.press('ControlOrMeta+z')
+    await drawn()
+    if (end === 'Esc') await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await drawn()
+    same([await factor(), await undos()], [[0.562, 0.55, '0.56'], [steps1, 1, 'Hệ số rung']], `Ctrl+Z in a drag, then ${end}`)
+  }
+  // Twice: the step before it too.
+  await hold(across(shake, 0.55), across(shake, 0.2))
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+z')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await drawn()
+  same([await factor(), await undos()], [[0.512, 0.5, '0.51'], [steps1 - 1, 2, 'Hệ số rung']], 'Ctrl+Z twice in a drag, then Esc')
+  // A uniform's rows are drawn again by the undo: the slider in the hand is gone.
+  await v(() => window.__studio.ui.show('tab:shader'))
+  const [value] = await now(), [steps2] = await undos()
+  await hold(() => thumb(), () => thumb(0.9))
+  assert.notEqual((await now())[0], value)
+  await page.keyboard.press('ControlOrMeta+z')
+  await drawn()
+  await page.mouse.up()
+  await drawn()
+  same([(await now())[0], await undos()], [value, [steps2, 1, 'Uniform uMinor']], 'Ctrl+Z in the drag of a uniform')
+  say('Ctrl+Z in a drag')
+
   // ---- a level in a dialog, a project's volume, a room's slider ----
   await run('project.edit')
-  await page.waitForSelector('[data-dialog="project"] [data-gain]')
-  const gain = page.locator('[data-dialog="project"] [data-gain]')
-  await gain.scrollIntoViewIfNeeded()
-  const said = () => v(() => { const d = document.querySelector('[data-dialog="project"]'); return [d.querySelector('[data-gain]').value, d.querySelector('[data-level]').textContent, d.querySelector('[data-status]').textContent === 'Chưa lưu'] })
-  const across = (of, share) => async () => { const [, y, b] = await middle(of); return [b.x + 8 + (b.width - 16) * share, y] }
-  await wayBack('a level in a dialog', shader, across(gain, 0.5), across(gain, 0.8), said, async () => {
-    await gain.waitFor({ timeout: 2000 })
-    assert(await gain.isVisible(), 'a level in a dialog: the dialog closed')
-  })
-  // Nothing is unsaved: the dialog goes without asking.
-  await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !document.querySelector('[data-dialog="project"]')?.checkVisibility(), null, { timeout: 5000 })
+  const said = await level('a level in a dialog', shader), gain = page.locator('[data-dialog="project"] [data-gain]')
+  const front = await open()
+  await front.page.getByRole('button', { name: 'Tài nguyên của Harbour' }).click()
+  await level('a level on the project page', front)
+  await front.page.context().close()
   await v(() => window.__studio.ui.show('panel:audio'))
   const volume = page.locator('#studio [data-ctl="volMaster"]')
   const heard = () => v(() => [document.querySelector('#studio [data-ctl="volMaster"]').value, document.querySelector('#studio [data-ctl="volMaster"]').getAttribute('aria-valuetext'), document.querySelector('#studio [data-hook="control-range"] input[type="number"]').value])
@@ -409,7 +482,7 @@ try {
   // ---- way back: a bar of the timeline ----
   const line = await open('item=keeper&ws=animation')
   {
-    const { page, v, drawn, rows, run, middle } = line
+    const { page, v, drawn, rows, run, middle, across, hold } = line
     await v(async () => {
       window.__studio.tl.pick('HBR_ROUND')
       window.__studio.tl.stop(true)
@@ -455,23 +528,51 @@ try {
     same((await rows()).undo.length, kept.undo.length + 1, 'a bar: one step for a drag')
     await page.keyboard.press('ControlOrMeta+z')
     same(await at(), start)
-
-    // ---- seek ----
-    const scrub = page.locator('#studio [data-hook="scrub"]'), second = async () => (await drawn(), v(() => window.__studio.tl.at().t / 18)), [, sy, sb] = await middle(scrub), sx = (u) => sb.x + 8 + (sb.width - 16) * u
-    assert.doesNotMatch((await scrub.getAttribute('title')) ?? '', /Shift/, 'seek: the scrub bar promises a finer drag')
-    await page.keyboard.down('Shift')
-    await page.mouse.move(sx(0.2), sy)
-    await page.mouse.down()
-    await page.mouse.move(sx(0.4), sy)
-    await page.mouse.move(sx(0.6), sy)
-    const went = await second()
-    assert(Math.abs(went - 0.6) < 0.02, 'seek: with Shift: ' + went)
-    await page.keyboard.up('Shift')
-    await page.keyboard.press('Escape')
-    same(await second(), went, 'seek: Esc took it away')
-    await page.mouse.move(sx(0.3), sy)
-    assert(Math.abs((await second()) - 0.3) < 0.02, 'seek: Esc ended the drag')
+    // Taken out with the button still down. With Delete the drag is given up first: the bar comes back where it was.
+    const bars = () => page.locator('#studio [data-kind="sound"] [data-hook="bar"]').count(), label = async () => (await rows()).undo.at(-1).label, count = kept.undo.length
+    await hold(grip(0), grip(90))
+    await page.keyboard.press('Delete')
+    await drawn()
+    await page.mouse.move(gx + 40, gy)
     await page.mouse.up()
+    await drawn()
+    same([await bars(), (await rows()).undo.length], [0, count + 1], 'a bar: Delete in its drag')
+    assert.match(await label(), /^Đã gỡ .* khỏi clip$/)
+    await page.keyboard.press('ControlOrMeta+z')
+    same([await at(), (await rows()).undo.length], [start, count], 'a bar: Delete in its drag, undone')
+    // By a program or another window: it is not written back. What the drag did is a step below that one.
+    await hold(grip(0), grip(90))
+    const half = await at()
+    assert(half > start + 20)
+    await run('sfx.unplace', await bar.getAttribute('data-bar'))
+    await drawn()
+    await page.mouse.move(gx + 40, gy)
+    await page.mouse.up()
+    await drawn()
+    same([await bars(), (await rows()).undo.length], [0, count + 2], 'a bar: taken out by a program in its drag')
+    await page.keyboard.press('ControlOrMeta+z')
+    same(await at(), half)
+    await page.keyboard.press('ControlOrMeta+z')
+    same([await at(), (await rows()).undo.length], [start, count], 'a bar: taken out by a program in its drag, undone')
+
+    // ---- seek: under the picture, and over the ruler of the timeline ----
+    for (const [name, what] of [['the scrub bar', '[data-hook="scrub"]'], ["the timeline's", '[data-act="lane-scrub"]']]) {
+      const scrub = page.locator('#studio ' + what), second = async () => (await drawn(), v(() => window.__studio.tl.at().t / 18)), [, , sb] = await middle(scrub), sy = sb.y + Math.min(8, sb.height / 2), sx = (u) => sb.x + 8 + (sb.width - 16) * u
+      assert.doesNotMatch((await scrub.getAttribute('title')) ?? '', /Shift/, `seek: ${name} promises a finer drag`)
+      await page.keyboard.down('Shift')
+      await page.mouse.move(sx(0.2), sy)
+      await page.mouse.down()
+      await page.mouse.move(sx(0.4), sy)
+      await page.mouse.move(sx(0.6), sy)
+      const went = await second()
+      assert(Math.abs(went - 0.6) < 0.02, `seek: ${name} with Shift: ${went}`)
+      await page.keyboard.up('Shift')
+      await page.keyboard.press('Escape')
+      same(await second(), went, `seek: Esc took ${name} away`)
+      await page.mouse.move(sx(0.3), sy)
+      assert(Math.abs((await second()) - 0.3) < 0.02, `seek: Esc ended the drag of ${name}`)
+      await page.mouse.up()
+    }
     say('seek')
 
     // ---- a test room: its sliders are the kit's, and leave no step ----
@@ -482,15 +583,14 @@ try {
     await tuned.waitFor({ timeout: 60000 })
     const says = () => tuned.evaluate((b) => [b.value, b.parentElement.querySelector('output').textContent])
     const reach = await tuned.evaluate((b) => (b.value - b.min) / (b.max - b.min))
-    const along = (share) => async () => { const [, y, b] = await middle(tuned); return [b.x + 8 + (b.width - 16) * share, y] }
-    await wayBack('a slider of a test room', line, along(reach), along(reach > 0.5 ? 0.1 : 0.9), says)
+    await wayBack('a slider of a test room', line, across(tuned, reach), across(tuned, reach > 0.5 ? 0.1 : 0.9), says)
     await page.context().close()
   }
 
   // ---- way back: the handle in Tỉ lệ and its numbers, on the workshop's stand-in ----
   const work = await open('ws=animation&avatars=mock')
   {
-    const { page, v, drawn, rows, run, middle } = work
+    const { page, v, drawn, rows, run, across, hold } = work
     await v(async () => {
       await window.__studio.ui.show('panel:inspector')
       await window.__studio.ui.show('ws:charakuru')
@@ -519,10 +619,10 @@ try {
     const hand = (dx, dy) => async () => { const h = await v(() => window.__studio.avatar.proportion.handles().z); return [h.x + dx, h.y + dy] }
     assert((await rows()).redo.length, 'the handle: nothing to redo')
     await wayBack('the handle in Tỉ lệ', work, hand(0, 0), hand(0, -40), state)
-    const num = page.locator('#studio [data-num="y"] input[type="range"]'), to = (share) => async () => { const [, y, b] = await middle(num); return [b.x + 8 + (b.width - 16) * share, y] }
-    await wayBack('a number in Tỉ lệ', work, to(0.51234), to(0.9), state)
-    const guide = page.locator('#studio [data-guide="opacity"] input[type="range"]'), on = (share) => async () => { const [, y, b] = await middle(guide); return [b.x + 8 + (b.width - 16) * share, y] }
-    await wayBack('a number of the three-view image', work, on(0.4), on(0.8), () => v(() => [window.__studio.avatar.proportion.state().threeView, window.__sent.length]))
+    const num = page.locator('#studio [data-num="y"] input[type="range"]')
+    await wayBack('a number in Tỉ lệ', work, across(num, 0.51234), across(num, 0.9), state)
+    const guide = page.locator('#studio [data-guide="opacity"] input[type="range"]')
+    await wayBack('a number of the three-view image', work, across(guide, 0.4), across(guide, 0.8), () => v(() => [window.__studio.avatar.proportion.state().threeView, window.__sent.length]))
     // Another character in a drag: nothing of the one is written on the other.
     const c = await v(() => window.__studio.avatar.state().characters.find((c) => c.name === 'Nhân vật mẫu C').id), before = await state()
     const [hx, hy] = await hand(0, 0)()

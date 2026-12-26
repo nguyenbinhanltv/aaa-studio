@@ -4,7 +4,7 @@
 // puts it back where it was (gesture.ts).
 import { t } from "../lang";
 import { h, keyed } from "./dom";
-import { drag, dragging } from "./gesture";
+import { drag, dragging, giveUp } from "./gesture";
 import { history } from "./history";
 import { measure } from "./table";
 
@@ -22,6 +22,8 @@ export interface BarHost {
   kind: string;
   /** Those on the clip on the bar; a new list when one is another. */
   list(): readonly Bar[];
+  /** It is still laid on a clip, this one or another. */
+  has(id: string): boolean;
   move(id: string, frame: number): void;
   /** The key press is over: the next one is another step to undo, as a drag is by itself. */
   settled(): void;
@@ -51,6 +53,8 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
   }
   function remove(b: Bar) {
     if (host.locked()) return;
+    // In a drag it goes from where it was, and an undo brings it back there.
+    giveUp();
     const ids = [...now.keys()],
       at = ids.indexOf(b.id),
       next = ids[at + 1] ?? ids[at - 1];
@@ -92,6 +96,7 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
               want = null;
               draw();
             },
+            gone: () => !host.has(id),
           });
         },
         dblclick: () => host.open(id),

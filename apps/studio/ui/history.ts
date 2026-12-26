@@ -167,11 +167,12 @@ export const history = {
     drag = null;
   },
   /** The drag is given up, or ended where it began: its entries are undone and gone, and what could be redone still can.
-   *  True when it had one. */
+   *  True when it had one. Ctrl+Z may have taken them, with the button still down: then that stands, and can be redone. */
   cancel(): boolean {
     const d = drag;
     drag = null;
     if (!d?.own.length) return false;
+    if (!d.own.some((e) => done.includes(e))) return true;
     for (const e of d.own.reverse()) {
       const at = done.indexOf(e),
         back = undone.indexOf(e);
