@@ -672,6 +672,8 @@ This round begins with a trial and ends there if the trial fails.
 
 ### HU20 · A covered stage rests
 
+**Being built** since 2026-12-26, on `codex/studio-hu20`.
+
 | | |
 |---|---|
 | **Learnt from** | At most one drawing is waiting, and it is asked for by what changed ([the stage](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/studio/stage.js#L409-L429)). The panel says "Idle" when nothing was drawn, and not a frame rate ([the panel](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/app/preview-diagnostics.js#L28-L35)). A still picture is never drawn at the lower sharpness ([the rule](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/studio/quality-pipeline.js#L89-L95)) |
