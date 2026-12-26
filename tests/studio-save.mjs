@@ -16,7 +16,8 @@
 //            project list; a question or a save that runs keeps the key; an undo from a message is no other window's save
 //   room     a drawing in an effect room lights no mark, as no save can take it; the key names it, on the stage and in Assets
 //   limit    presets over the limit are named, stay in this browser through a save, a reload and another window's save, and go
-//            into the project once they are small enough
+//            into the project once they are small enough, beside what the other window made: no save that leaves them out,
+//            by the key or in Assets, gives that up or brings an older copy of it back
 //   windows  two windows: different parts are joined and said, one part changed twice is asked about, Cancel keeps the edits
 //   look     who may only look sees no mark, and Ctrl+S says why with no request
 //   offline  a build with no store behind it: no mark, no error, Ctrl+S says that nothing answers
@@ -604,13 +605,26 @@ try {
   for (const [part, kept, name] of wants('limit') ? [['shader.presets', 'studio_shader_presets_v1', SHADERS], ['motion.meant', 'vesper_studio_motion_meant_v1', 'Những chỗ soát lỗi đã đánh dấu là cố ý']] : []) {
     const { id } = await (await fetch(base + '__studio/projects', { method: 'POST', headers, body: JSON.stringify({ name: 'Nhiều preset' }) })).json()
     const at = `${base}editor.html?project=${id}`, to = `${base}__studio/projects/${id}/editor`
-    const { ctx, page, v, run, lit, press, mark, el, status } = await visit({ at })
+    let meanwhile
+    const { ctx, page, v, run, lit, press, mark, el, status } = await visit({
+      at,
+      before: (p) => p.route('**/editor', async (route) => {
+        if (route.request().postData()?.includes('"save"')) await meanwhile?.()
+        meanwhile = undefined
+        return route.continue()
+      }),
+    })
     const key = `${id}:${kept}`
     const here = (p = page) => p.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k) ?? '{}')).sort(), key)
     const there = async () => Object.keys(JSON.parse((await (await fetch(to, { headers })).json()).state.extensions[part]?.data || '{}')).sort()
     same(part in (await (await fetch(to, { headers })).json()).state.extensions, part === 'shader.presets')
-    await v((k) => localStorage.setItem(k, JSON.stringify({ lớn: { x: 'a'.repeat(510000) } })), key)
+    const big = () => v((k) => localStorage.setItem(k, JSON.stringify({ lớn: { x: 'a'.repeat(510000) } })), key)
+    await big()
     await lit(name, 'over the limit')
+    // Made small enough while a save that leaves it out is on its way: it is here, and still to be saved.
+    meanwhile = () => v((k) => localStorage.setItem(k, JSON.stringify({ nhỏ: {} })), key)
+    same([(await press()).saves, await here(), await mark()], [1, ['nhỏ'], name], 'small enough during a save')
+    await big()
     const refused = `Đã lưu. ${name} vượt hạn mức 500 nghìn ký tự`
     for (const what of ['the first save', 'the next one']) {
       const { saves, told } = await press()
@@ -625,9 +639,17 @@ try {
     await el('cancel').click()
     await el('done').click()
     // One of another window comes in later: what is here stays, and nothing of the other's is lost once this one fits.
-    await saveElsewhere((s) => (s.extensions[part] = { version: 1, data: JSON.stringify({ kia: {} }) }), { to })
+    await saveElsewhere((s) => (s.extensions[part] = { version: 1, data: JSON.stringify({ kia: {}, cũ: {} }) }), { to })
     await page.waitForTimeout(1500)
     same([await here(), await mark()], [['lớn'], name], 'another window saved')
+    // Left out of the next saves too, of the key and of Assets: the other's stays the other's, also when it changes meanwhile.
+    same([(await press()).saves, await there()], [1, ['cũ', 'kia']], 'left out once more')
+    await run('project.edit')
+    await el('note').fill('bên cạnh')
+    await saveElsewhere((s) => (s.extensions[part].data = JSON.stringify({ kia: { n: 2 } })), { to })
+    await page.waitForTimeout(1500)
+    same([(await press()).saves, await there(), await here()], [1, ['kia'], ['lớn']], 'left out in Assets: ' + (await status()))
+    await el('done').click()
     const again = await visit({ at, context: ctx })
     same([await here(again.page), await again.lit(name, 'after a reload') < 4000], [['lớn'], true])
     // Made small enough, and the page is opened again before a save: joined with the other's, and still to be saved.

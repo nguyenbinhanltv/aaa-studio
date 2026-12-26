@@ -416,7 +416,15 @@ export function saveDocument(o: {
     const refused = capture(o.state)
     const seen = place && onScreen(place),
       options = { viewTouched: placeMoved(), sameView: samePlace, names: { view: viewWords, ...o.names } }
-    let { from, state, id } = o
+    // A part left out of this save still starts from what it did, and the project's copy in its place is no change made here.
+    const parts = { ...o.state.extensions },
+      copies = { ...o.from.extensions }
+    for (const { id } of refused) {
+      parts[id] = o.from.extensions[id]
+      copies[id] = o.state.extensions[id]
+    }
+    let from: Workspace = { ...o.from, extensions: copies },
+      { state, id } = o
     let head = current!
     const joined = new Set<string>()
     const hash = o.upload && (await sendModel(o.upload.file))
@@ -437,7 +445,7 @@ export function saveDocument(o: {
         const doc = await request({ action: 'save', base: head.revision, request: id, state: next.state, upload, rights })
         announceSave(doc.revision)
         // The tools' data may have moved on while the save ran: what was captured is what it started from.
-        accept(doc, { extensions: o.state.extensions, view: next.state.view }, true)
+        accept(doc, { extensions: parts, view: next.state.view }, true)
         if (studio() && !refused.some((r) => r.id === 'view')) settlePlace(seen)
         return { doc, refused, joined: [...joined] }
       } catch (e) {
