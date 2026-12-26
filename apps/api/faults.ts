@@ -51,7 +51,7 @@ const FAULTS = {
   BAD_PROJECT_ID: [400, 'The project id is not valid.', 'Use a to z, 0 to 9, - and _, up to 64 characters. List the projects to see their ids.'],
   PROJECT_NOT_FOUND: [404, 'This project is not on this computer.', 'List the projects to see their ids.'],
   PROJECT_UNSUPPORTED: [404, 'The project has only project.json; its Studio part (studio/index.ts) is missing.', 'Add projects/<id>/studio/index.ts and name it as "integration".'],
-  PROJECT_INVALID: [422, 'The project.json of this project breaks a rule.', 'The sentence says which one. Correct the file.'],
+  PROJECT_INVALID: [422, 'A file of this project breaks a rule.', 'The sentence says which one. Correct the file.'],
   PROJECT_NOT_AUTHORIZED: [403, 'The project is on this computer but not in the list that may be opened (AAA_PROJECTS).', 'Only the owner of the computer changes that list.'],
   NOT_EDITABLE: [403, 'The project has data only (AAA_PROJECTS) and no Studio workspace to edit it in.', 'Use the catalogue\'s routes (assets, bundles, releases) for it.'],
   CAPABILITY_MISSING: [404, 'The project does not have what this tool needs.', 'Name the capability in projects/<id>/project.json if the project should have it.'],

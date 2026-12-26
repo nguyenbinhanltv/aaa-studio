@@ -9,6 +9,7 @@ import {
   type Capability,
   type Context,
   type Package,
+  type Problem,
   type Resolution,
 } from '../apps/api/registry.ts'
 import type { Home } from '../apps/api/home.ts'
@@ -19,6 +20,8 @@ import { thisComputer } from './vite-home'
 export interface StudioRegistry {
   /** The installed packages this server builds and serves (none on the editor-only server). */
   installed: (Package & { assets?: number })[]
+  /** The broken packages this server leaves out, each with its reason and the file to repair. */
+  broken: Problem[]
   /** Does any installed package declare this capability? Optional services start only then. */
   uses(capability: Capability): boolean
   /** The registry's decision on one id. A project made in the Studio is looked for in this home, by itself this computer's. */
@@ -29,18 +32,21 @@ export interface StudioRegistry {
 
 /** For the project page's card: how many assets a package's catalogue lists, if it has one. */
 const countAssets = (file: string): number | undefined =>
-  existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).assets?.length : undefined
+  existsSync(file) ? JSON.parse(readFileSync(file, 'utf8'))?.assets?.length : undefined
 
-/** `editorOnly`: no package is built or opened, and only local projects are (VITE_EDITOR_ONLY=1). A build stops on an
- *  invalid package. `root`: the packages' folder, for a test's fixture; a running Studio always reads projects/. */
-export function studioRegistry(editorOnly: boolean, root = 'projects'): StudioRegistry {
-  const scan = editorOnly ? { root, packages: [], problems: [] } : assertValid(scanPackages(resolve(root)))
+/** `editorOnly`: no package is built or opened, and only local projects are (VITE_EDITOR_ONLY=1). `root`: the packages'
+ *  folder, for a test's fixture; a running Studio always reads projects/. A broken package stops who asks, the hosted server
+ *  for one. `leaveOut`: it is left out and named in `broken` instead, on a person's own computer (projectPackages). */
+export function studioRegistry(editorOnly: boolean, root = 'projects', leaveOut = false): StudioRegistry {
+  const scan = editorOnly ? { root, packages: [], problems: [] } : scanPackages(resolve(root))
+  if (!leaveOut) assertValid(scan)
   const context = async (needLocals: boolean, home = thisComputer()): Promise<Context> => {
     const rows = needLocals ? await home.projects() : []
     return { scan, locals: () => rows, env: process.env, listed: !editorOnly }
   }
   return {
     installed: scan.packages.map((p) => ({ ...p, assets: countAssets(join(scan.root, p.id, 'catalog/assets.json')) })),
+    broken: scan.problems.filter((p) => p.status === 'invalid'),
     uses: (capability) => scan.packages.some((p) => p.capabilities.includes(capability)),
     resolve: async (id, home) => resolveProject(id, await context(typeof id === 'string' && id.startsWith('local-'), home)),
     describe: async (home) => describeProjects(await context(true, home)),
@@ -56,7 +62,7 @@ const ICONS =
 export const studioPage = (p: Package) =>
   `<!doctype html>\n<html lang="vi">\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width,initial-scale=1" />\n    <title>${p.name.replace(/[<>&"]/g, '')} · Studio</title>\n  </head>\n  <body>\n    <!-- studio entry -->\n  </body>\n</html>\n`
 
-export function projectPackages(installed: Package[]): Plugin[] {
+export function projectPackages({ installed, broken }: Pick<StudioRegistry, 'installed' | 'broken'>): Plugin[] {
   let root = process.cwd()
   const pageless = installed.filter((p) => !p.ownPage)
   /** The package whose generated page this module id or URL path names. */
@@ -81,6 +87,8 @@ export function projectPackages(installed: Package[]): Plugin[] {
     enforce: 'pre',
     configResolved(c) {
       root = c.root
+      if (c.command === 'build') assertValid({ problems: broken })
+      for (const p of broken) c.logger.warn(`projects/${p.id} is left out: ${p.reason}. Repair ${p.file}, then start again.`)
     },
     // A package without a page: the build's input at /projects/<id>/index.html, generated.
     resolveId(id) {

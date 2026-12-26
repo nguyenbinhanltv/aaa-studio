@@ -36,5 +36,7 @@ export function pageFor(target: string, { installed, list }: Pages): string | un
   if (url.pathname === '/editor.html') {
     const pack = installed.find((p) => p.id === project)
     if (pack) return pack.entry + url.search
+    // Another package is not here, or is broken: the list says which.
+    if (project && !project.startsWith('local-')) return list + url.search
   }
 }

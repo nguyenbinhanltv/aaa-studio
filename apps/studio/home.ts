@@ -2,6 +2,7 @@ import { t, tn } from './lang'
 import './styles/home.css'
 import type { Project } from '../../packages/project-api'
 import './ui/page-theme'
+import { brokenWords, type Broken } from './project/broken'
 import { projectErrorWords } from './project/errors'
 import { lastOpened, whenOpened } from './project/opened'
 import type { SharedRow } from './project/shared'
@@ -11,11 +12,15 @@ import type { SharedRow } from './project/shared'
 
 type Row = Project & SharedRow & { models?: number }
 const installed: Project[] = import.meta.env.STUDIO_PACKAGES
+/** What the development server left out (vite.config.ts); a build has none. */
+const broken: Broken[] = import.meta.env.STUDIO_BROKEN
 const message = document.querySelector<HTMLElement>('#home-hint')!
 const template = document.querySelector<HTMLTemplateElement>('#project-card')!
 const params = new URLSearchParams(location.search)
 const list = document.querySelector('#project-list')!
 const opened = lastOpened()
+/** The broken package this address means: its own page leads here too (tools/project-route.ts). */
+const asked = broken.find((p) => p.id === (params.get('project') ?? /^\/projects\/([^/]+)\//.exec(location.pathname)?.[1]))
 
 /** A drawn picture, the same for the same project: its first letters over two shapes. Never a picture of a model. */
 function art(p: Project) {
@@ -83,17 +88,31 @@ function row(p: Row) {
   }
   return card
 }
+/** The card of a package that is left out. What its files say goes in as text, never as markup. */
+function brokenRow(p: Broken) {
+  const card = (document.querySelector<HTMLTemplateElement>('#broken-card')!.content.cloneNode(true) as DocumentFragment).querySelector('article')!
+  card.dataset.broken = p.id
+  const title = card.querySelector('h2')!
+  title.textContent = title.title = p.name
+  const why = card.querySelector<HTMLElement>('[data-why]')!
+  const words = brokenWords(p.reason)
+  why.textContent = words ?? p.reason
+  if (!words) why.lang = 'en'
+  card.querySelector('[data-repair]')!.textContent = t('Repair {file}, then start the Studio again.', { file: p.file })
+  return card
+}
 /** The names on the page: a new project may not take one, or its card could not be told from the other's. */
 let names: string[] = []
 const plain = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('vi')
-/** All cards, the last opened first; one main button on the page: open that project, or make the first one. */
+/** All cards, the last opened first, then the broken ones; the one the address means stands before all. One main button on
+ *  the page: open the last project, or make the first one. */
 function show(projects: Row[]) {
-  names = projects.filter((p) => !p.of).map((p) => plain(p.name))
+  names = [...projects.filter((p) => !p.of), ...broken].map((p) => plain(p.name))
   const cards = projects
     .map((p, i) => ({ p, i }))
     .sort((a, b) => (opened[b.p.id] ?? 0) - (opened[a.p.id] ?? 0) || a.i - b.i)
     .map(({ p }) => row(p))
-  list.replaceChildren(...cards)
+  list.replaceChildren(...(asked ? [brokenRow(asked)] : []), ...cards, ...broken.filter((p) => p !== asked).map(brokenRow))
   const open = cards[0]?.querySelector('a')
   if (open) open.dataset.main = 'true'
   submit.dataset.main = String(!open)
@@ -121,7 +140,8 @@ if (account) {
   document.querySelector('header')!.append(link)
 }
 show(installed)
-if (params.has('project')) message.textContent = t('That project is not here. Choose one from the list.')
+if (asked) message.textContent = t('The project {name} cannot open. Its card says why, and which file to repair.', { name: asked.name })
+else if (params.has('project')) message.textContent = t('That project is not here. Choose one from the list.')
 else if (!installed.length) message.textContent = t('Create an empty project to start.')
 const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
 async function directory(name?: string) {
