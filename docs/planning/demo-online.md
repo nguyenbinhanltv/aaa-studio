@@ -117,6 +117,8 @@ The order that keeps the old way open until the new one is proven: the private r
 
 The site is deployed once this way **while the demo is still in both places**, and the two builds are compared. That proves the road before the old one is closed.
 
+**Done on 2026-12-26.** Release `6a1addd718a8-23cad04c1275`, with the demo still in both places, took the site over in 17 seconds, and the front page answered all the time. The Studio's 167 files on the site were the same, byte for byte, as a build of `main` on the Mac; `host-check` said `0 wrong`.
+
 **Done when** the site runs on the private image, a stranger cannot fetch that image, `host-check` says `0 wrong` with the demo's addresses asked, HIYUKI and Tạ Hồi Yến open in the user's account, and saved work is unchanged.
 
 ### SD5 · The demo goes
@@ -135,16 +137,16 @@ The site is deployed once this way **while the demo is still in both places**, a
 
 **A forced push is not enough.** GitHub keeps every old commit under the 176 pull requests of this repository, open to anybody, and the owner cannot remove those references. Support [removes them for data that is a danger](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) and says that it does not for other data. So the repository is replaced:
 
-1. **The new history** is written on a copy. It holds only the paths that are in the source after SD5. A list of what to keep cannot miss a file; a list of what to delete can, because before 2026-12-21 the demo lay in several hundred places of an older game. Tried on 2026-12-26 with today's files:
+1. **The new history** is written on a copy. It holds only the paths that are in the source after SD5. A list of what to keep cannot miss a file; a list of what to delete can, because before 2026-12-21 the demo lay in several hundred places of an older game. Tried on 2026-12-26 with `main` as SD5 left it:
 
    | | Before | After |
    |---|---|---|
-   | Commits on `main` | 2,735 | 2,172 (the others touched only the demo or files that are gone) |
+   | Commits on `main` | 2,846 | 2,223 (the others touched only the demo or files that are gone) |
    | Files of today that stay | – | the same, byte for byte |
-   | Versions of the demo's files in the history | 896 | 0 |
-   | Download of a clone | about 200 MB | about 61 MB |
+   | Versions of the demo's files in the history | 948 | 0 |
+   | Download of a clone | about 200 MB | 25 MB |
 
-   It takes a second. The script waits in the private repository (*history/*).
+   It takes a few seconds. *history/write.sh* in the private repository does it: it makes the history, compares it, and leaves a repository that is ready to be pushed, or stops and says what is wrong.
    Before this step no test may need an old commit: `tests/lib/frozen.mjs` and the three tests of the vendored effects compare with the tags `vfx-library-frozen` and `game-final`, which are not carried over. They get the hashes they compare with as a file (SD2).
 2. **The user** renames this repository to *aaa-studio-archive* and makes it private. It keeps all commits, pull requests and their talk. It had no fork, no star and no issue on 2026-12-26.
 3. **The user** makes a new, empty, public repository with the old name and pushes `main` to it. That is a first push, not a forced one. All links to files keep working, because the address is the same.
@@ -197,7 +199,7 @@ About a day on the clock. The rounds are a rough guess; the gate is measured, on
 | Where the release runs | In the private repository (SD4). First planned here with a key to the private one; GitHub's pages say that image would have been public | Proposed on 2026-12-26 |
 | The front page | Keeps its pictures of HIYUKI in the public source: everybody sees them on the site | Told to the user, no objection |
 
-**Only the user can do:** make the GHCR token (classic, `read:packages`), say yes to Argo CD's read-only key on the private repository, rename and close the old repository, make the new one and push to it, delete the old images.
+**Only the user can do:** rename and close the old repository, make the new one and push to it, delete the old images. The two keys that only read are in place since 2026-12-26 ([which ones](../operations/hosted.md#the-keys-the-cluster-reads-with)).
 
 ## Risks
 

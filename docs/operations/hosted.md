@@ -25,6 +25,8 @@ It asks as a stranger. It must end with `0 wrong`.
 
 `sh k8s/image.sh try <image>` fetches an image once in a pod of its own, before the Studio needs it.
 
+**In use since 2026-12-26:** `studio-image` is a copy of the pull secret `ghcr` in the namespace `oleqima`, at the user's word, so both projects fetch with one token. When that token is taken back or runs out, both need the new one. Argo CD's key is the deploy key *Argo CD alandev (reads only)*, and its secret half is `studio-source` in the namespace `argocd`.
+
 ## Copies of the store
 
 They are made by [the data services](hosted-data.md#bringing-something-back): the database every night at half past one and its log all the time, older versions of a file for 30 days. All of that is on the disk of the cluster. Outside it there is a copy only when [the Mac makes one](hosted-data.md#the-copies-on-the-mac) or [R2 has one](hosted-data.md#the-copy-of-everything-on-r2).
