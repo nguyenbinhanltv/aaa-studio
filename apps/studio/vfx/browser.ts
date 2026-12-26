@@ -198,6 +198,8 @@ export function takeBrowser() {
       }
       b.closest("details")!.open = true;
       bring();
+      // Away and back between two frames, the list has the size it had: no change to hear of (tree.ts does the same).
+      if (toShow) requestAnimationFrame(bring);
     },
   };
 }
