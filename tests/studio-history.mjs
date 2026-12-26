@@ -5,7 +5,8 @@
 // them; an entry `by: "workspace"` follows its workspace across items; a new entry clears the redo of its own scope
 // only; a merge never crosses scopes; an entry pushed with a scope read before an await keeps it; an entry whose undo
 // throws stays where it was; one whose server refused it goes back where it was, under what was done meanwhile; take()
-// undoes one entry wherever it was made; moved() tells the watchers once.
+// undoes one entry wherever it was made; moved() tells the watchers once; a drag (begin, during, end or cancel) that is
+// given up leaves both stacks as they were, with what could be redone, and what others did meanwhile stays.
 import assert from 'node:assert/strict'
 
 const { history } = await import('../apps/studio/ui/history.ts')
@@ -171,4 +172,52 @@ await Promise.resolve()
 assert.equal(told, 1, 'moved() twice is one call')
 stop()
 
-console.log('[studio-history] scoped undo and redo: ok')
+// A drag. Let go it is one entry, closed; given up its entries are undone and gone, and what could be redone still can.
+go('library', 'hiyuki')
+const drag = (...values) => {
+  history.begin()
+  for (const v of values) history.during(() => set('a', 'A ' + v, v, { mergeKey: 'slider' }))
+}
+value.a = 0
+set('a', 'A 1', 1, { mergeKey: 'slider' })
+set('b', 'B 4', 4)
+assert(history.undo())
+const before = history.rows()
+drag(2, 3)
+assert.deepEqual(history.list(), { undo: ['A 1', 'A 3'], redo: [] }, 'a drag merged with the step before it, or is more than one')
+assert.equal(history.cancel(), true)
+assert.equal(value.a, 1, 'a drag that was given up left its value')
+assert.deepEqual(history.rows(), before, 'a drag that was given up changed the steps')
+drag()
+assert.equal(history.cancel(), false, 'a drag with no step has nothing to take back')
+assert.deepEqual(history.rows(), before)
+// What came from elsewhere while the button was down is not the drag's.
+drag(5)
+set('b', 'Late', 9)
+history.during(() => set('a', 'A 6', 6, { mergeKey: 'slider' }))
+assert(history.cancel())
+assert.deepEqual([value.a, value.b], [1, 9], 'giving a drag up took back what something else did meanwhile')
+assert.deepEqual(history.list(), { undo: ['A 1', 'Late'], redo: [] }, 'what could be redone came back over a newer step')
+// Ctrl+Z with the button down takes the drag's own step: nothing is undone twice.
+drag(7)
+assert(history.undo())
+assert(history.cancel())
+assert.deepEqual([value.a, history.list()], [1, { undo: ['A 1', 'Late'], redo: [] }], 'a drag undone, then given up')
+drag(7)
+assert(history.undo())
+history.during(() => set('a', 'A 7', 7, { mergeKey: 'slider' }))
+assert(history.cancel())
+assert.deepEqual([value.a, history.list()], [1, { undo: ['A 1', 'Late'], redo: [] }], 'a drag undone, gone on with, then given up')
+drag(8)
+history.end()
+set('a', 'A 9', 9, { mergeKey: 'slider' })
+assert.deepEqual(history.list().undo, ['A 1', 'Late', 'A 8', 'A 9'], 'the entry of a drag stays open after it')
+// A full history: the oldest step, pushed out by a drag that is given up, is there again.
+for (let i = 0; i < 100; i++) set('b', 'Fill ' + i, i)
+const full = history.rows()
+drag(1)
+assert.notDeepEqual(history.rows(), full)
+history.cancel()
+assert.deepEqual(history.rows(), full, 'a drag that was given up pushed the oldest step out')
+
+console.log('[studio-history] scoped undo and redo, and a drag that is given up: ok')

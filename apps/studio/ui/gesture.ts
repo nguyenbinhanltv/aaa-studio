@@ -1,0 +1,55 @@
+// The one drag that runs on the page (a slider, a bar of the timeline, a point of the speed curve, the handle in Proportions)
+// and the way back out of it. Esc, a drag that the system breaks off, a window that loses the focus and a control that is
+// taken off the page or locked give the first value back: nothing is changed, nothing sent, no step made. One that ends
+// where it began is the same. A second finger, a pen beside the mouse or another button starts none meanwhile.
+import { keepFocus } from "./dom";
+import { history } from "./history";
+
+export interface Drag {
+  /** The pointer moved, with the button down. */
+  move(e: PointerEvent): void;
+  /** Let go: false when it ended where it began. */
+  end(): boolean;
+  /** Put the first value back. `undone`: the history has taken the drag's step back already. */
+  cancel(undone: boolean): void;
+}
+
+let stop: ((kept: boolean) => void) | null = null;
+/** A drag runs: what begins one asks first. */
+export const dragging = () => !!stop;
+
+/** Follow the pointer that pressed `el` until it is let go. */
+export function drag(el: Element, { pointerId }: PointerEvent, d: Drag) {
+  const heard = new AbortController(),
+    on = { capture: true, signal: heard.signal };
+  el.setPointerCapture(pointerId);
+  history.begin();
+  stop = (kept) => {
+    stop = null;
+    heard.abort();
+    if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
+    if (kept && history.during(d.end)) history.end();
+    else keepFocus(() => d.cancel(history.cancel()));
+  };
+  const mine = (f: (e: PointerEvent) => void) => (e: PointerEvent) => e.pointerId === pointerId && f(e),
+    there = () => el.isConnected && !el.matches(":disabled");
+  addEventListener(
+    "pointermove",
+    mine((e) => {
+      if (!there()) stop!(false);
+      // Let go where the page did not hear it, behind a menu of the system.
+      else if (!(e.buttons & 1)) stop!(true);
+      else history.during(() => d.move(e));
+    }),
+    on,
+  );
+  addEventListener("pointerup", mine(() => stop!(there())), on);
+  for (const gone of ["pointercancel", "lostpointercapture"] as const) addEventListener(gone, mine(() => stop!(false)), on);
+  // Not in the capture phase, where the window hears every field that loses the focus.
+  addEventListener("blur", () => stop!(false), { signal: heard.signal });
+}
+
+/** Give the drag up; false when none runs. */
+export const giveUp = () => !!stop && (stop(false), true);
+/** Esc gives the drag up. The keymap asks here first (its `first`), so no dialog closes and no command runs. */
+export const dragKey = (e: Pick<KeyboardEvent, "key">) => e.key === "Escape" && giveUp();

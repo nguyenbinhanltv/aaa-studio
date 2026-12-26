@@ -454,7 +454,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
       },
       slider(cmd, label, range, set, title) {
         const out = h("output");
-        const s = slider({ label, look: "native", ...range, attrs: { data: { cmd } }, onInput: (to) => void commands.run(cmd, to) });
+        const s = slider({ label, look: "native", ...range, attrs: { title, data: { cmd } }, onInput: (to) => void commands.run(cmd, to) });
         const paint = () => (out.textContent = String(s.value()));
         roomValues.set(cmd, (to) => {
           if (!Number.isFinite(Number(to))) return;

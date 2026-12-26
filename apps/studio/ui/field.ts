@@ -124,6 +124,8 @@ interface NumberFieldOptions {
   onInput(v: number): void;
   /** The gesture ended: the slider let go, Enter or leaving the box. */
   onCommit?(): void;
+  /** The drag of the slider was given up, and no step of the history took it back: without it onInput gets the first value. */
+  onCancel?(): void;
 }
 
 /** A slider with a number box beside it, its unit and a reset button, all under one label. Typing a number and Enter
@@ -144,6 +146,7 @@ export function numberField(o: NumberFieldOptions) {
     // The number of the box, which the slider only comes near.
     say: o.unit ? () => show(now) + (o.unit === "%" ? "" : " ") + o.unit : undefined,
     attrs: o.attrs,
+    exact: () => now,
     onInput: (v) => {
       now = v;
       box.value = show(v);
@@ -151,6 +154,12 @@ export function numberField(o: NumberFieldOptions) {
       reset.see();
     },
     onChange: () => o.onCommit?.(),
+    onBack: (first, undone) => {
+      if (!undone) (o.onCancel ?? o.onInput)(first);
+      now = first;
+      box.value = show(first);
+      reset.see();
+    },
   });
   const id = uid("num");
   sl.root.id = id;
