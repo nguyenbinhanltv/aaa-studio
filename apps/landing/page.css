@@ -139,6 +139,7 @@ footer .brand { margin-right: auto; }
 .scene #strike .say { max-width: min(26ch, 19vw); }
 .scene #body .words { max-width: min(46vw, 660px); }
 .scene #get .words { max-width: min(43.5vw, 660px); }
+.scene pre { font-size: 13px; }
 .scene #hit .words { max-width: min(37vw, 600px); }
 .scene #time .words { align-content: end; max-width: min(40vw, 580px); padding-bottom: 7vh; }
 .scene #time h2 { font-size: clamp(30px, 3.2vw, 56px); }
