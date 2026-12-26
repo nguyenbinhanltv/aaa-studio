@@ -275,7 +275,7 @@ export class Stage {
     r.clear()
     // both sides of the cut are seen through the same camera, which goes from the place of the one to that of the other
     if (this.tall) {
-      const k = ease(0, 1, cut),
+      const k = ease(0, 0.6, cut),
         [from, to] = [this.fits[Math.max(0, i - 1)], this.fits[i]]
       this.fit = [lerp(from[0], to[0], k), lerp(from[1], to[1], k) * this.ratio]
     } else this.fit = undefined
