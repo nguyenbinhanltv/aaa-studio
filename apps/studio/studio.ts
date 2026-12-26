@@ -463,7 +463,7 @@ export function mount(session: ProjectSession) {
   // ---- State round trips and the command palette (Studio v2 L7) -----------------------------------------------------
   // apps/studio/state.ts, on what the Studio reads and applies (apps/studio/mount/statehost.ts).
   const { read, stateApi, copyLink } = stateHost({
-    sh, cam, stage, tl, vfx, skill, shader, replay, ctl, cast, dummy,
+    sh, cam, stage, tl, vfx, skill, shader, replay, rig, ctl, cast, dummy,
     palette: () => effects?.palette?.() ?? "",
     loaded,
     bring,
@@ -557,7 +557,7 @@ export function mount(session: ProjectSession) {
   let quiet = 0;
   const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
   // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
-  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton });
+  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton, look: rig.label });
   session.own(commands.add(filmClip));
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({

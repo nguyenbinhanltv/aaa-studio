@@ -1,9 +1,10 @@
 // The studio's rig inspector: the subject's skins and joints, its blendshapes, a skeleton overlay, sockets, the material
-// modes (Gốc, Wireframe, Trọng số, Xương chi phối) and the gaze. It reads the scene graph and never changes the game's own
-// materials: a mode is a second skinned mesh on the same skeleton, drawn over the body (the weights) or in its place (the
-// wireframe hides the body while it is on). Blendshape overrides are applied before each draw (render hook rig.hold,
-// apps/studio/renderhooks.ts), after the game has posed the frame. Every overlay is compiled (renderer.compileAsync) when the subject is first read, so turning one on
-// links no shader program.
+// modes (Gốc, Wireframe, Đất sét, Trọng số, Xương chi phối) and the gaze. It reads the scene graph and never changes the game's
+// own materials: a mode is a second mesh hung on each of the model's, on the same geometry and skeleton, drawn over the body
+// (the weights) or in its place (the wireframe and the clay take the body off every layer while they are on). Blendshape
+// overrides are applied before each draw (render hook rig.hold, apps/studio/renderhooks.ts), after the game has posed the frame.
+// Every mode is changed in one place, setMode(): what it draws is compiled first (warm()), while the stage goes on
+// as it was, and is then there from one frame to the next. Wireframe and clay are for every model, the weights for one with bones.
 // See docs/studio/guide.md (modes, gaze, blendshape groups, the warm compile).
 // Studio v2 L6: a blendshape row is a apps/studio/ui/field.ts numberField (slider, number box, reset), and every hold goes
 // through the history (apps/studio/ui/history.ts); letting one go writes back the value it had when it was first held.
@@ -16,13 +17,14 @@ import { h, uid } from "./ui/dom";
 import { button, offWhy, TOOL } from "./ui/button";
 import { numberField, pressed, selectField } from "./ui/field";
 import { history } from "./ui/history";
-import { effect, every, type Read } from "./ui/store";
+import { effect, every, signal, type Read } from "./ui/store";
 import { int } from "./ui/table";
 import { tokenColour } from "./ui/token-colour";
 import { icon, type IconName } from "./ui/icons";
 import type { Shot } from "./stagekit/shots";
 import { toast } from "./toast";
 import type { CharacterEntry } from "./characters/registry";
+import { clayOf, noSurface } from "./characters/clay";
 import { isStudio, markStudio } from "./characters/model";
 
 interface Skin {
@@ -33,14 +35,20 @@ export interface RigInfo {
   skeletons: { root: string; joints: number; meshes: string[] }[];
   meshes: { name: string; vertices: number; triangles: number; joints: number; morphs: string[] }[];
 }
-/** Gốc (the game's own look), Wireframe, Trọng số (one bone's weights), Xương chi phối (each vertex in its leading bone's colour). */
-export type RigMode = "base" | "wire" | "weight" | "segment";
+/** Gốc (the game's own look), Wireframe, Đất sét (one matt colour under one light), Trọng số (one bone's weights), Xương chi
+ *  phối (each vertex in its leading bone's colour). */
+export type RigMode = "base" | "wire" | "clay" | "weight" | "segment";
 const MODES: [RigMode, string, string][] = [
   ["base", t("Original"), t("The game's materials")],
-  ["wire", "Wireframe", t("Wireframe on the same skeleton; the body itself is hidden")],
+  ["wire", "Wireframe", t("The model's triangles in place of its surface")],
+  ["clay", t("Clay"), t("One matt colour under one light, to see the form alone; it stays on for the next item")],
   ["weight", t("Weights"), t("Colours one bone's skin weights")],
   ["segment", t("Leading bone"), t("Each vertex has the colour of the bone that leads it")],
 ];
+const isMode = (m: unknown): m is RigMode => MODES.some(([x]) => x === m);
+const nameOf = (m: RigMode) => MODES.find(([x]) => x === m)![1];
+/** A mode that shows bones. */
+const ofBones = (m: RigMode) => m === "weight" || m === "segment";
 /** What the rig needs from the Studio beyond the scene. */
 export interface RigHost {
   canvas: HTMLCanvasElement;
@@ -50,8 +58,12 @@ export interface RigHost {
   entry(): CharacterEntry | undefined;
   /** The picture's cell: the ring of Hướng nhìn lies on it, so a page over the picture covers the ring too. */
   cell: HTMLElement;
+  /** Every mesh of the item on stage, with a skeleton or not (./characters/model.ts meshesOf). */
+  meshes(): T.Mesh[];
   /** Why the item on stage is not there, in words: its file did not come. Empty while it is, or is on its way. */
   missing(): string;
+  /** The model is still on its way, or put away for now: what it has is not known yet. */
+  waits(): boolean;
   /** The camera's angle now: the button of the blendshapes turns between the face and the whole body. */
   shot(): Shot;
 }
@@ -131,12 +143,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -4,
   });
-  const wire = new T.MeshBasicMaterial({ color: tokenColour("--st-ink-wire"), wireframe: true });
+  const wire = new T.MeshBasicMaterial({ name: "studio_wire", color: tokenColour("--st-ink-wire"), wireframe: true });
   // One line material for the skeleton, the sockets and the gaze ray (the helpers' own, made shared).
   const lines = new T.LineBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, toneMapped: false, transparent: true });
-  const overlays: T.SkinnedMesh[] = [];
-  // Bodies the wireframe stands in for, and whether they were visible.
-  const bodies = new Map<T.Object3D, boolean>();
+  const overlays: T.Mesh[] = [];
+  // Bodies something stands in for: the layers they were on, and the material they had.
+  const bodies = new Map<T.Mesh, { layers: number; material: T.Mesh["material"] }>();
+  /** Another mode than Gốc is asked for: only then is the stage looked at for what came since. */
+  const worn = signal(false);
   // mesh -> blendshape index -> value held over the game's.
   const held = new Map<T.Mesh, Map<number, number>>();
   // mesh -> blendshape index -> its value before it was first held.
@@ -156,7 +170,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     scene.traverseVisible((o) => {
       const m = o as T.SkinnedMesh;
       // A mesh off every layer is hidden too (a rig that runs hidden to drive another body).
-      if (!m.isSkinnedMesh || !m.skeleton || isStudio(m) || !m.layers.mask) return;
+      if (!m.isSkinnedMesh || !m.skeleton || isStudio(m) || !(m.layers.mask || bodies.has(m))) return;
       m.skeleton.bones[0].getWorldPosition(p);
       all.push({ mesh: m, skeleton: m.skeleton, d: Math.hypot(p.x - at.x, p.z - at.z) });
     });
@@ -167,7 +181,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   function refresh(force = false) {
     const k = key();
     // With no skin found yet (HIYUKI or a local model still loading), look again.
-    if (!force && k === seenKey && skins.length) return;
+    if (!force && k === seenKey && (skins.length || !find().length)) return;
     seenKey = k;
     const on = [skeletonOn, socketsOn, gazeOn] as const,
       was = mode;
@@ -225,25 +239,36 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     for (const o of overlays) o.removeFromParent();
     overlays.length = 0;
     for (const [b, was] of bodies) {
-      b.visible = was;
+      b.layers.mask = was.layers;
       delete b.userData.studioHidden;
     }
     bodies.clear();
   }
-  /** A skinned mesh on the body's own skeleton, geometry and blendshapes, in another material. */
-  function overlay(mesh: T.SkinnedMesh, material: T.Material, name: string) {
+  /** A mesh on the body's own geometry, skeleton and blendshapes, in another material. */
+  function overlay(mesh: T.Mesh, material: T.Mesh["material"], name: string) {
+    const skin = mesh as T.SkinnedMesh;
     // The Studio's own (U0.1): the Sổ nhân vật, Vật liệu, LOD, find() and the GPU memory leave it out.
-    const o = markStudio(new T.SkinnedMesh(mesh.geometry, material));
+    let o: T.Mesh;
+    if (skin.isSkinnedMesh) {
+      const s = new T.SkinnedMesh(mesh.geometry, material);
+      s.bindMode = skin.bindMode;
+      s.bind(skin.skeleton, skin.bindMatrix);
+      o = s;
+    } else if ((mesh as T.InstancedMesh).isInstancedMesh) o = new T.InstancedMesh(mesh.geometry, material, 0);
+    else o = new T.Mesh(mesh.geometry, material);
     o.name = `${mesh.name} (${name})`;
-    o.bindMode = mesh.bindMode;
-    o.bind(mesh.skeleton, mesh.bindMatrix);
     o.frustumCulled = mesh.frustumCulled;
-    // The same blendshapes as the body, so the face lines up.
-    o.morphTargetInfluences = mesh.morphTargetInfluences;
-    o.morphTargetDictionary = mesh.morphTargetDictionary;
+    // Read from the body each time, as the game may change them while this is drawn: its shape, how many there are and how far
+    // they reach (measured once for both), and its blendshapes, so the face lines up.
+    const body = mesh as unknown as Record<string, unknown>;
+    for (const k of ["geometry", "count", "instanceMatrix", "boundingSphere", "morphTargetInfluences", "morphTargetDictionary"])
+      if (k in body) Object.defineProperty(o, k, { get: () => body[k], set: (v) => (body[k] = v) });
     o.renderOrder = mesh.renderOrder + 1;
-    return o;
+    return markStudio(o);
   }
+  /** What the wireframe and the clay stand in for: every surface of the item. */
+  const surfaces = () => [...new Set([...skins.map((s) => s.mesh as T.Mesh), ...host.meshes()])].filter((m) => (bodies.get(m)?.layers ?? m.layers.mask) & 1 && ![m.material].flat().every(noSurface));
+  const clayFor = (m: T.Mesh) => (Array.isArray(m.material) ? m.material.map(clayOf) : clayOf(m.material));
   function skeletonHelper(k: T.Skeleton) {
     const h = markStudio(new T.SkeletonHelper(k.bones[0]));
     (h.material as T.Material).dispose();
@@ -258,33 +283,62 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     a.renderOrder = 999;
     return a;
   }
-  function setMode(m: RigMode) {
-    mode = m;
+  /** What draws `mode` now, in one step: no frame is without the body. */
+  function wear() {
     dropOverlays();
-    if (m === "base") return;
-    if (m === "wire") {
+    if (mode === "base") return;
+    if (ofBones(mode)) {
+      weight.uniforms.uMode.value = mode === "segment" ? 1 : 0;
       for (const { mesh } of skins) {
-        // In the body's place: a sibling with its transform, so hiding the body leaves the wireframe drawn.
-        const o = overlay(mesh, wire, "wireframe");
-        o.position.copy(mesh.position);
-        o.quaternion.copy(mesh.quaternion);
-        o.scale.copy(mesh.scale);
-        mesh.parent?.add(o);
+        const o = overlay(mesh, weight, t("weights"));
+        mesh.add(o);
         overlays.push(o);
-        bodies.set(mesh, mesh.visible);
-        // Hidden by the Studio, not by the game: the readers still count the body, not its wireframe.
-        if (mesh.visible) mesh.userData.studioHidden = true;
-        mesh.visible = false;
       }
       return;
     }
-    weight.uniforms.uMode.value = m === "segment" ? 1 : 0;
-    for (const { mesh } of skins) {
-      const o = overlay(mesh, weight, t("weights"));
+    for (const mesh of surfaces()) {
+      // In the body's place, and hung on it: it goes where the body goes and hides when the body does.
+      const o = overlay(mesh, mode === "wire" ? wire : clayFor(mesh), mode === "wire" ? "wireframe" : "clay");
+      if (mode === "clay") {
+        // The body's shadow, from the same outline.
+        o.castShadow = mesh.castShadow;
+        o.customDepthMaterial = mesh.customDepthMaterial;
+        o.customDistanceMaterial = mesh.customDistanceMaterial;
+        o.renderOrder = mesh.renderOrder;
+      }
+      o.layers.mask = mesh.layers.mask;
+      bodies.set(mesh, { layers: mesh.layers.mask, material: mesh.material });
+      // Hidden by the Studio, not by the game: the readers still count the body, not what stands in for it.
+      mesh.userData.studioHidden = true;
+      mesh.layers.mask = 0;
       mesh.add(o);
       overlays.push(o);
     }
   }
+  /** What was asked for last; an earlier wish that is still being compiled is dropped. */
+  let turn = 0,
+    there: Promise<void> = Promise.resolve();
+  /** Why the item is not seen in `m`, in words: it has no bones, or draws itself. Empty when it is, or while that is not known. */
+  function unseen(m: RigMode) {
+    if (m === "base" || host.waits() || (ofBones(m) ? skins : host.meshes()).length) return "";
+    return host.missing() || (ofBones(m) ? t("This item has no skeleton") : t("The Studio cannot change how this item is drawn"));
+  }
+  /** The one way from a mode to another; Gốc in place of the weights of an item without bones. The buttons and the state say the
+   *  new one at once; the stage follows as soon as nothing of it is left to compile, which is at once when it was compiled before. */
+  function setMode(m: RigMode) {
+    if (ofBones(m) && unseen(m)) m = "base";
+    mode = m;
+    worn.set(m !== "base");
+    const mine = ++turn;
+    if (m === "base" || !cold().length) return wear();
+    there = warm().then(() => void (mine === turn && wear()));
+  }
+  /** While a mode is on: a model that came since, and what it hung on itself or changed, is drawn in it too. */
+  function follow() {
+    refresh();
+    if (!ofBones(mode) && surfaces().some((m) => bodies.get(m)?.material !== m.material)) setMode(mode);
+  }
+  every(worn, follow, 150);
   function setSkeleton(on: boolean) {
     skeletonOn = on;
     for (const h of helpers.filter((h) => h.userData.lab === "skeleton")) {
@@ -438,35 +492,47 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   }
 
   // ---- Compile once per subject -------------------------------------------------
-  let warmed = "";
   let ready: Promise<void> = Promise.resolve();
-  /** Compile every overlay of the subject now, hidden, into the target the game draws to: no toggle links a program after. */
+  // Each mesh with the material it had when its overlays were asked for, and once they were compiled.
+  const asked = new WeakMap<T.Mesh, T.Mesh["material"]>(),
+    done = new WeakMap<T.Mesh, T.Mesh["material"]>();
+  const cold = (by = done) => surfaces().filter((m) => by.get(m) !== m.material);
+  const later = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  /** Compile every overlay of the subject now, hidden, into the target the game draws to: no toggle links a program after.
+   *  A subject that finished loading under the same item is compiled then. One that fails is said in the console and holds up
+   *  no other. */
   function warm() {
-    // The skins in the key: a subject that finished loading under the same item is compiled again.
-    const k = `${seenKey}|${skins.length}`;
-    if (warmed === k) return ready;
-    warmed = k;
-    const list = skins.slice(),
+    const list = cold(asked),
       ks = skeletons();
+    if (!list.length) return ready;
+    for (const m of list) asked.set(m, m.material);
+    const pairs = list.map((m) => [m, m.material] as const);
     ready = ready.then(async () => {
       if (!device) await new Promise<void>((resolve) => seen.push(resolve));
       // Out of the frame being drawn.
-      await new Promise((resolve) => setTimeout(resolve));
+      await later();
       const group = new T.Group();
-      for (const { mesh } of list) group.add(overlay(mesh, weight, "warm"), overlay(mesh, wire, "warm"));
+      for (const mesh of list) {
+        if ((mesh as T.SkinnedMesh).isSkinnedMesh) group.add(overlay(mesh, weight, "warm"));
+        for (const m of new Set([wire, ...[clayFor(mesh)].flat()])) if (m.visible && !noSurface(m)) group.add(overlay(mesh, m, "warm"));
+      }
       if (ks[0]) group.add(skeletonHelper(ks[0]));
       group.add(axes(), gazeLines());
       const { r, camera, target: into } = device!;
       const was = r.getRenderTarget();
       r.setRenderTarget(into);
-      const job = r.compileAsync(group, camera, scene);
+      r.compile(group, camera, scene);
       r.setRenderTarget(was);
-      await job;
+      // Not compileAsync: its wait never ends once a material is let go under it, as the clay of a model taken away is, and it
+      // knows the last program of a material only, which has several (for a skin, for a plain mesh). A link that is never said
+      // to be done holds up one frame after this, not every mode from now on.
+      for (const end = performance.now() + 10000; performance.now() < end && r.info.programs?.some((p) => !(p as unknown as { isReady(): boolean }).isReady()); ) await later(10);
       group.traverse((o) => {
-        if (!(o as T.SkinnedMesh).isSkinnedMesh) (o as T.LineSegments).geometry?.dispose();
+        if (!(o as T.Mesh).isMesh) (o as T.LineSegments).geometry?.dispose();
       });
       group.clear();
-    });
+      for (const [m, material] of pairs) done.set(m, material);
+    }).catch((e) => console.warn("material modes not compiled:", e));
     return ready;
   }
 
@@ -560,22 +626,20 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     modeRow.append(b);
     return b;
   });
-  const isMode = (m: unknown): m is RigMode => MODES.some(([x]) => x === m);
+  /** A mode somebody asked for; it says why when the item cannot be seen so. */
+  function want(m: RigMode) {
+    refresh();
+    const why = unseen(m);
+    if (why) toast(why);
+    else setMode(m);
+    draw();
+    return mode;
+  }
+  const flip = (m: RigMode) => () => void want(mode === m ? "base" : m);
   commands.add(
-    {
-      id: "rig.mode",
-      title: t("Material mode: Original, Wireframe, Weights, Leading bone"),
-      group: "Rig",
-      run(m) {
-        if (!isMode(m)) return mode;
-        refresh();
-        setMode(m);
-        draw();
-        return mode;
-      },
-    },
+    { id: "rig.mode", title: t("Material mode: Original, Wireframe, Clay, Weights, Leading bone"), group: "Rig", run: (m) => (isMode(m) ? want(m) : mode) },
     // The old toggle (docs/studio/guide.md): Trọng số on, or back to Gốc.
-    { id: "rig.weights", title: t("Turn the Weights mode on or off"), group: "Rig", run: () => (refresh(), setMode(mode === "weight" ? "base" : "weight"), draw()) },
+    { id: "rig.weights", title: t("Turn the Weights mode on or off"), group: "Rig", run: flip("weight") },
     {
       id: "rig.face",
       title: t("Camera on the face, or back on the whole body"),
@@ -607,33 +671,42 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       },
     },
   );
-  // UX7: Khung xương and Wireframe on the picture itself, in Nhân vật (apps/studio/mount/character.ts shows the bar there while the
-  // item has a skeleton). What else the Rig tab draws has its switch here only while it is on: the tab is Nhân vật's, and
-  // the drawing stays on the picture in Hoạt ảnh and Kỹ năng VFX.
-  commands.add({ id: "rig.wire", title: t("Turn Wireframe on the stage on or off"), group: "Rig", run: () => (refresh(), setMode(mode === "wire" ? "base" : "wire"), draw()) });
+  // UX7: Khung xương, Wireframe and Đất sét on the picture itself, in Nhân vật (apps/studio/mount/character.ts shows the bar there
+  // while the item has a model, the first of them while it has a skeleton). What else the Rig tab draws has its switch here
+  // only while it is on: the tab is Nhân vật's, and the drawing stays on the picture in Hoạt ảnh and Kỹ năng VFX.
+  commands.add(
+    { id: "rig.wire", title: t("Turn Wireframe on the stage on or off"), group: "Rig", run: flip("wire") },
+    { id: "rig.clay", title: t("Turn Clay on the stage on or off"), group: "Rig", run: flip("clay") },
+  );
   const tool = (cmd: string, name: IconName, text: string, title: string) =>
     button({ variant: "bare", cmd, label: text, attrs: { class: TOOL, title } }, icon(name), h("span", { class: "hidden min-[1280px]:inline" }, text));
   const boneTool = tool("rig.skeleton", "bone", t("Skeleton", "drawn"), toggles[0][2]),
-    wireTool = tool("rig.wire", "box", "Wireframe", MODES[1][2]);
+    wireTool = tool("rig.wire", "box", "Wireframe", MODES[1][2]),
+    clayTool = tool("rig.clay", "ball", MODES[2][1], MODES[2][2]);
   const only = (cmd: string, args: unknown, [text, title]: string[], on: () => boolean) => ({ on, tool: button({ variant: "bare", cmd, args, attrs: { class: TOOL, title, "aria-pressed": "true" } }, text) });
   const rest = [
     ...toggles.slice(1).map(([id, text, title, get]) => only(id, undefined, [text, title], get)),
-    ...MODES.slice(2).map(([m, text, title]) => only("rig.mode", "base", [text, title], () => mode === m)),
+    ...MODES.filter(([m]) => ofBones(m)).map(([m, text, title]) => only("rig.mode", "base", [text, title], () => mode === m)),
   ];
   const bar = h(
     "div",
     { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 flex items-center gap-1 rounded-pill border border-solid border-line bg-panel p-1 shadow-float", role: "group", "aria-label": t("See the rig on stage"), hidden: true, data: { ui: "rig" } },
     boneTool,
     wireTool,
+    clayTool,
   );
+  /** Something the bar has a switch for is on. */
+  const on = signal(false);
   function drawBar() {
+    on.set(skeletonOn || socketsOn || gazeOn || mode !== "base");
     boneTool.setAttribute("aria-pressed", String(skeletonOn));
     wireTool.setAttribute("aria-pressed", String(mode === "wire"));
+    clayTool.setAttribute("aria-pressed", String(mode === "clay"));
     for (const { on, tool } of rest) {
       if (on() === (tool.parentNode === bar)) continue;
       if (on()) bar.append(tool);
       else {
-        if (tool === document.activeElement) boneTool.focus();
+        if (tool === document.activeElement) (boneTool.hidden ? wireTool : boneTool).focus();
         tool.remove();
       }
     }
@@ -647,23 +720,30 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   function pickBone(name: string) {
     const k = skeletons()[0];
     const i = k ? k.bones.findIndex((b) => b.name === name) : -1;
-    if (i >= 0) weight.uniforms.uBone.value = i;
+    if (i >= 0) boneSelect.selectedIndex = weight.uniforms.uBone.value = i;
     return i;
   }
 
-  /** What the item was missing when the tab was drawn. */
-  let missing = "";
+  /** What the item was missing when the tab was drawn, and whether it had a model. */
+  let missing = "",
+    solid = false;
   function draw() {
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
-    // Nothing to draw on an item with no skin, or one whose file did not come: its switches are off and it has no numbers.
-    // The tab says why first.
+    // No bones to draw on an item with no skin, and nothing on one whose file did not come: those switches are off and it has
+    // no numbers. The tab says why first.
     missing = host.missing();
-    const none = !skins.length && (missing || t("This item has no skeleton"));
-    away.textContent = missing || (none ? t("This item has no skeleton, so these buttons are off.") : "");
+    solid = host.meshes().length > 0;
+    const none = !skins.length && (missing || t("This item has no skeleton")),
+      same = none && !solid && (missing || t("The Studio cannot change how this item is drawn"));
+    away.textContent =
+      missing ||
+      (!none ? "" : solid ? t("This item has no skeleton: only Original, Wireframe and Clay change how it looks.") : unseen(mode) ? t("{mode} does not show on this item: the Studio cannot change how it is drawn. {mode} stays on for the next item.", { mode: nameOf(mode) }) : t("This item has no skeleton, so these buttons are off."));
     away.hidden = !away.textContent;
     numbers.hidden = !away.hidden;
-    for (const b of [...toggleButtons, ...modeButtons]) offWhy(b, none);
+    for (const b of toggleButtons) offWhy(b, none);
+    // Clay stays on for an item that has nothing to show it on: Gốc still turns it off.
+    modeButtons.forEach((b, i) => offWhy(b, ofBones(MODES[i][0]) ? none : !(mode !== "base" && MODES[i][0] === "base") && same));
     if (!head) offWhy(toggleButtons[2], none || t("This skeleton has no head bone"));
     drawBar();
     const r = info();
@@ -679,11 +759,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     const list = bones();
     if (boneSelect.options.length !== list.length || boneSelect.options[0]?.value !== list[0]?.name) {
       boneSelect.replaceChildren(...list.map((b) => new Option(b.name, b.name)));
-      const start = list.findIndex((b) => /spine|chest/i.test(b.name));
-      if (start >= 0) {
-        boneSelect.selectedIndex = start;
-        pickBone(list[start].name);
-      }
+      const start = list.find((b) => /spine|chest/i.test(b.name));
+      if (start) pickBone(start.name);
     }
     weightRow.hidden = mode !== "weight";
     gazeRow.hidden = !gazeOn;
@@ -724,19 +801,26 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       shapes.append(d);
     }
   }
-  // The subject changed while the drawer is open, or the drawer opened: read its rig again (a store effect, no polling).
+  // The subject changed while the drawer is open or a mode is on, or the drawer opened: read its rig again (a store effect, no
+  // polling).
   effect(() => {
-    if (!shown()) return;
+    if (!shown() && !worn()) return;
     stage();
     refresh();
   });
   // Its file is read, or does not come, after the item is on stage: look again while there is nothing to show.
-  every(shown, () => !skins.length && (find().length || host.missing() !== missing) && refresh(true));
+  every(shown, () => !skins.length && (find().length || host.missing() !== missing || !!host.meshes().length !== solid) && refresh(true));
+  /** What the last state named and the item has not (show()). */
+  let lost = "";
 
   return {
     /** The switches on the picture (UX7), and whether something they show is on. */
     bar,
-    on: () => skeletonOn || socketsOn || gazeOn || mode !== "base",
+    /** The item has a skeleton, so the bar has its switch. */
+    boned(on: boolean) {
+      if (boneTool.hidden === on) boneTool.hidden = !on;
+    },
+    on: on as Read<boolean>,
     info: () => (refresh(), info()),
     skeleton: (on: boolean) => (refresh(), setSkeleton(on), draw()),
     sockets: (on: boolean) => (refresh(), setSockets(on), draw(), sockets().map((b) => b.name)),
@@ -748,6 +832,29 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       draw();
       return i;
     },
+    /** The material mode as a state keeps it (./state.ts), with the bone the weights are of; nothing in Gốc, or while it waits
+     *  for the next item on one it is not seen on. */
+    look(): { mode?: RigMode; bone?: string } {
+      const bone = mode === "weight" && bones()[weight.uniforms.uBone.value]?.name;
+      return mode === "base" || unseen(mode) ? {} : { mode, ...(bone && { bone }) };
+    },
+    /** Its name on the page; nothing where look() has nothing. */
+    label: () => (mode === "base" || unseen(mode) ? "" : nameOf(mode)),
+    /** Back to a mode a state names, once it is drawn. False when it is not one, or when the item has not what it is about:
+     *  the mode is Gốc then, or the bone another one, and lost() names it. */
+    async show(m: string, bone?: string) {
+      refresh();
+      const known = isMode(m) ? m : "base",
+        why = known === m ? unseen(m) : m;
+      setMode(why ? "base" : known);
+      const named = m !== "weight" || !!why || bone === undefined || pickBone(bone) >= 0;
+      lost = why || (named ? "" : t("bone {name}", { name: bone! }));
+      draw();
+      // A page that is not looked at draws no frame, and compiles nothing.
+      await Promise.race([there, later(3000)]);
+      return !lost;
+    },
+    lost: () => lost,
     /** The material mode; with an argument, switch to it. */
     mode(m?: RigMode) {
       refresh();
@@ -768,8 +875,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       if (at && gazeOn) target.fromArray(at);
       return reading;
     },
-    /** Resolves once every overlay of the subject on stage is compiled. */
-    ready: () => (refresh(), warm()),
+    /** Resolves once every overlay of the subject on stage is compiled, and the mode asked for stands there. */
+    ready: () => (refresh(), warm().then(() => there)),
     hold,
     /** The first skeleton's bones (the body's). */
     bones: () => (refresh(), bones()),
@@ -783,12 +890,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     },
     /** Objects the inspector has added to the scene right now. */
     added: () => helpers.length + overlays.length,
-    /** Everything off and every blendshape back to the game: for a new subject. */
+    /** Everything off and every blendshape back to the game: for a new subject. Clay stays on for it, so that two can be
+     *  compared; weights would be of a bone it has not. */
     reset() {
       setSkeleton(false);
       setSockets(false);
       setGaze(false);
-      setMode("base");
+      if (mode === "clay") turn++, dropOverlays();
+      else setMode("base");
       letGo();
       seenKey = "";
       drawBar();

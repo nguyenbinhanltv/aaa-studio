@@ -5,11 +5,14 @@
 // (./panel.ts, ./materials.ts); __studio.characters.model() hands it to tests.
 // Only what is drawn counts: an object hidden by .visible, or a mesh on no layer (a rig that runs hidden to drive another
 // body), is left out, and so is what the caller's `skip` names (a stand's floor disc).
-// U0.1: what the Studio itself puts on a model (the Rig tab's Wireframe and Trọng số overlays, its skeleton, socket and
-// gaze helpers) carries userData.studio and is left out with all it holds; a body the Studio hid in an overlay's place
+// U0.1: what the Studio itself puts on a model (the Rig tab's overlays, its skeleton, socket and gaze helpers) carries
+// userData.studio and is left out with all it holds; a body the Studio took off every layer, for an overlay in its place,
 // carries userData.studioHidden and still counts. So a Rig mode never changes the numbers.
+// HU5: each material has an id that is the same after a reload, made as the Shader tab makes its keys (../shaderkeys.ts), and
+// its colours as in the file and as on the stage. A VRM's drawn edge is a copy of its material and has no row.
 import { t } from "../lang";
 import * as T from "three";
+import { labelOf } from "../shaderkeys";
 
 /** Mark an object (and so everything under it) as the Studio's own, not the model's (U0.1). */
 export function markStudio<O extends T.Object3D>(o: O): O {
@@ -18,6 +21,28 @@ export function markStudio<O extends T.Object3D>(o: O): O {
 }
 /** The Studio's own object (markStudio), which the readers of a model, the rig and the GPU memory leave out. */
 export const isStudio = (o: T.Object3D) => o.userData.studio === true;
+/** The layers a mesh is on by itself: the Studio takes a body off them all while it draws in its place. */
+export const layersOf = (o: T.Object3D) => (o.userData.studioHidden === true ? 1 : o.layers.mask);
+/** A mesh the model draws. */
+const drawsMesh = (o: T.Object3D): o is T.Mesh => (o as T.Mesh).isMesh === true && layersOf(o) !== 0;
+/** Every mesh of the item under `roots`, also one the item hides for now (another LOD level, a weapon put away): what is to
+ *  look another way does so from the frame it shows. A root, or what stands right under it, is left out while it is hidden:
+ *  that is another item, put away. */
+export function meshesOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean = () => false): T.Mesh[] {
+  const out: T.Mesh[] = [];
+  const visit = (o: T.Object3D, deep: number) => {
+    if ((deep < 2 && !o.visible) || isStudio(o) || skip(o)) return;
+    if (drawsMesh(o)) out.push(o);
+    for (const c of o.children) visit(c, deep + 1);
+  };
+  for (const r of roots) visit(r, 0);
+  return out;
+}
+
+/** The colours of a material the Studio fitted to its stage (./vrm.ts studioLook), as its file has them. */
+export const fileColours = new WeakMap<T.Material, Record<string, T.Color>>();
+/** A texture's slot (a row's `textures`) and the texture itself, for its small picture; no part of what the numbers say. */
+export const pictureOf = new WeakMap<object, T.Texture>();
 
 export interface TextureRow {
   /** The texture's name in its file, else the image's, else "Texture n". */
@@ -30,13 +55,23 @@ export interface TextureRow {
   /** What it takes on the GPU: 4 bytes a pixel, a third more with mipmaps (an estimate: a compressed format takes less). */
   bytes: number;
 }
+export interface ColourRow {
+  /** The property or the uniform: color, shadeColorFactor... */
+  slot: string;
+  /** #rrggbb, in the file and as it is drawn now. */
+  file: string;
+  stage: string;
+}
 export interface MaterialRow {
+  /** "/<named objects above it>/<material>", "#2" from the second of a name on. */
+  id: string;
   name: string;
   /** three's type: MeshStandardMaterial, ShaderMaterial, MToonMaterial... */
   type: string;
   /** Meshes drawn with it. */
   meshes: number;
   triangles: number;
+  colours: ColourRow[];
   /** slot -> texture name. */
   textures: { slot: string; texture: string; width: number; height: number }[];
   transparent: boolean;
@@ -90,6 +125,43 @@ export function texturesOf(m: T.Material): [slot: string, t: T.Texture][] {
   return out;
 }
 
+/** What is drawn only when it is not black, or not at all: left out then. */
+const MORE = ["emissive", "parametricRimColorFactor", "outlineColorFactor", "sheenColor"];
+function coloursOf(m: T.Material): ColourRow[] {
+  const of = m as unknown as Record<string, unknown>,
+    own = fileColours.get(m),
+    found: [string, T.Color][] = [];
+  for (const slot of ["color", "shadeColorFactor", ...MORE]) {
+    const c = of[slot];
+    if (!(c instanceof T.Color) || (MORE.includes(slot) && !c.getHex()) || (slot === "outlineColorFactor" && of.outlineWidthMode === "none")) continue;
+    found.push([slot, c]);
+  }
+  // A shader of its own: whatever colour it takes.
+  if (!found.length) for (const [k, u] of Object.entries((m as T.ShaderMaterial).uniforms ?? {})) if (u?.value instanceof T.Color) found.push([k, u.value]);
+  return found.map(([slot, c]) => ({ slot, file: "#" + (own?.[slot] ?? c).getHexString(), stage: "#" + c.getHexString() }));
+}
+const isEdge = (m: T.Material) => (m as T.Material & { isOutline?: boolean }).isOutline === true;
+/** The id of every material under `roots`, hidden or not, in the order of the scene. */
+function idsOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean) {
+  const ids = new Map<T.Material, string>(),
+    count = new Map<string, number>();
+  const visit = (o: T.Object3D, above: string) => {
+    if (isStudio(o) || skip(o)) return;
+    const here = o.name ? `${above}/${o.name}` : above;
+    if ((o as T.Mesh).isMesh)
+      for (const m of [(o as T.Mesh).material].flat()) {
+        if (ids.has(m)) continue;
+        const path = `${here}/${labelOf(m)}`,
+          n = (count.get(path) ?? 0) + 1;
+        count.set(path, n);
+        ids.set(m, n > 1 ? `${path}#${n}` : path);
+      }
+    for (const c of o.children) visit(c, here);
+  };
+  for (const r of roots) visit(r, "");
+  return ids;
+}
+
 /** A texture's size in px, from its image (a bitmap, an element, a canvas, raw data or the first mip of a compressed one). */
 function sizeOf(t: T.Texture) {
   const img = (t.image ?? (t as T.CompressedTexture).mipmaps?.[0]) as { width?: number; height?: number; videoWidth?: number; videoHeight?: number } | undefined;
@@ -104,8 +176,8 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
   const skeletons = new Set<T.Skeleton>();
   const materials = new Map<T.Material, MaterialRow>();
   const textures = new Map<T.Texture, TextureRow>();
-  const drawn = (o: T.Object3D) => (o.visible || o.userData.studioHidden === true) && !isStudio(o) && !skip(o);
-  const meshOn = (o: T.Object3D): o is T.Mesh => (o as T.Mesh).isMesh === true && o.layers.mask !== 0;
+  const ids = idsOf(roots, skip);
+  const drawn = (o: T.Object3D) => o.visible && !isStudio(o) && !skip(o);
 
   function textureRow(tex: T.Texture) {
     let row = textures.get(tex);
@@ -135,7 +207,7 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
           let triangles = 0,
             meshes = 0;
           l.object.traverse((m) => {
-            if (!meshOn(m) || isStudio(m) || skip(m)) return;
+            if (!drawsMesh(m) || isStudio(m) || skip(m)) return;
             meshes++;
             triangles += trianglesOf(m);
           });
@@ -143,7 +215,7 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
         }),
       });
     }
-    if (meshOn(o)) {
+    if (drawsMesh(o)) {
       const tris = trianglesOf(o);
       out.meshes++;
       out.triangles += tris;
@@ -157,13 +229,16 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
         out.skeletons.push({ root: s.bones[0]?.name ?? "", joints: s.bones.length });
       }
       for (const mat of [o.material].flat()) {
+        if (isEdge(mat)) continue;
         let row = materials.get(mat);
         if (!row) {
-          row = { name: mat.name || t("(no name)"), type: mat.type, meshes: 0, triangles: 0, textures: [], transparent: mat.transparent, doubleSided: mat.side === T.DoubleSide };
+          row = { id: ids.get(mat)!, name: mat.name || t("(no name)"), type: mat.type, meshes: 0, triangles: 0, colours: coloursOf(mat), textures: [], transparent: mat.transparent, doubleSided: mat.side === T.DoubleSide };
           for (const [slot, t] of texturesOf(mat)) {
             const tr = textureRow(t);
             tr.slots.push(`${slot} · ${row.name}`);
-            row.textures.push({ slot, texture: tr.name, width: tr.width, height: tr.height });
+            const filled = { slot, texture: tr.name, width: tr.width, height: tr.height };
+            pictureOf.set(filled, t);
+            row.textures.push(filled);
           }
           materials.set(mat, row);
         }

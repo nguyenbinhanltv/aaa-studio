@@ -16,13 +16,19 @@ Hình chụp trong Studio Demo, dự án có trên Studio của site này. HIYUK
 | Bạn muốn biết | Mở | Để ý |
 |---|---|---|
 | Model có nặng quá không? | **Sổ nhân vật** | **Tam giác**, **Xương**, **Texture**, **Vật liệu** |
+| Không có texture thì hình khối có đẹp không? | **Đất sét**, góc dưới bên trái sân khấu | Chỗ bẹt hoặc lồi lõm, đường viền có rõ không |
 | Bộ xương có nằm đúng trong thân không? | **Khung xương**, góc dưới bên trái sân khấu | Xương nằm trong tay chân, không cái nào bị bỏ lại |
 | Xương nào kéo phần này? | **Rig**, **Xương chi phối** | Mỗi xương một màu |
 | Một xương ảnh hưởng tới đâu? | **Rig**, **Trọng số** | Vùng da mà xương bạn chọn kéo theo |
 | Mặt có cử động đúng không? | **Rig**, các thanh trượt blendshape | **Nhìn gần mặt** đưa máy quay lại gần |
 | Vũ khí gắn vào đâu? | **Rig**, **Điểm gắn** | Các trục ở bàn tay và chỗ cầm |
+| Model có những màu và texture nào? | **Vật liệu** | Mỗi thẻ có từng màu kèm mã, và hình nhỏ của từng texture |
 | Thứ gì chiếm bộ nhớ texture? | **Vật liệu** | Bảng texture; bấm **GPU** để xếp |
 | Vẽ nó tốn bao nhiêu? | **Hiệu năng**, **Chi phí của** mục đang xem | Lệnh vẽ, tam giác, shader, bộ nhớ texture |
+
+**Đất sét** vẽ mọi model bằng cùng một màu, dưới cùng một nguồn sáng, và vẫn bật khi bạn chọn mục khác, nên so hai model rất dễ. Liên kết và ghi chú giữ chế độ này; còn dự án luôn mở ở **Gốc**.
+
+Studio vẽ các màu chính của VRM tối hơn cho hợp với ánh sáng trên sân khấu. Khi đó **Vật liệu** cho thấy cả hai: màu trong tệp, và màu **trên sân**.
 
 Kéo một blendshape chỉ là thử, lưu dự án không giữ nó. Nó trở về như cũ khi bạn bấm mũi tên trả lại, chọn mục khác, hoặc bấm Ctrl+Z.
 
@@ -85,7 +91,9 @@ npm run studio:assets -- --project <id>
 |---|---|---|
 | Báo tệp nén bằng Draco hoặc KTX2 | Studio không đọc hai kiểu này | Xuất lại mà không dùng chúng. Meshopt thì được |
 | Báo tệp cần các tệp khác đi kèm | `.gltf` để texture hoặc buffer ở tệp riêng | Xuất thành một tệp `.glb` |
-| Các nút của **Rig** bị tắt | Mục này không có bộ xương, ví dụ vũ khí | Không cần sửa gì |
+| Các nút về xương trong **Rig** bị tắt | Mục này không có bộ xương, ví dụ vũ khí | Không cần sửa gì. **Wireframe** và **Đất sét** vẫn dùng được |
+| **Đất sét** đang bật mà mục này vẫn giữ màu của nó | Dự án tự vẽ mục này bằng mã riêng, ví dụ một cỗ máy | Không cần sửa gì. **Đất sét** hiện ở mục sau |
+| Má hồng hoặc nét viền biến mất | **Đất sét** đang bật, và bỏ cả hai | Chọn **Gốc** |
 | Số liệu không hiện | Tệp không có trên máy này, hoặc đang tải | Thêm tệp ở **Tài nguyên** |
 | Tải lại trang thì model biến mất | Nó chỉ được mở để xem nhanh | Thêm ở **Tài nguyên** rồi lưu |
 

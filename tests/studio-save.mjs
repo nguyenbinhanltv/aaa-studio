@@ -279,6 +279,25 @@ try {
     const { item, ws, cam } = await shown()
     same([item, ws, cam, await other.press()], ['crane', 'animation', [0.5, 0.1, 1.2], NOTHING])
     await other.ctx.close()
+    // HU5: clay, the wireframe and the weights are a way to look for now. They are no work, a save leaves them out, and the
+    // project opens in Original, also when another program wrote one into its view.
+    const clay = await visit()
+    await clay.press()
+    const looks = async (p) => p.v(() => window.__studio.rig.ready().then(() => window.__studio.rig.mode()))
+    for (const mode of ['weight', 'clay']) {
+      await clay.run('rig.mode', mode)
+      same([await looks(clay), await clay.mark(), await clay.press()], [mode, '', NOTHING], mode + ' is something to save')
+    }
+    await clay.run('camera.shot', 'back')
+    await clay.page.waitForTimeout(800)
+    same([await clay.press(), (await shown()).shot, 'mode' in (await shown()), 'bone' in (await shown())], [ONCE, 'back', false, false], 'a project saved in clay')
+    await clay.ctx.close()
+    for (const written of [undefined, 'clay']) {
+      if (written) await saveElsewhere((s) => (s.view = JSON.stringify({ ...JSON.parse(s.view), mode: written })))
+      const again = await visit({ query: '' })
+      same([await looks(again), await again.v(() => window.__studio.rig.added()), await again.v(() => window.__studio.state().shot), await again.mark()], ['base', 0, 'back', ''], 'opened again, with the mode ' + written)
+      await again.ctx.close()
+    }
     // In Assets it is the button.
     const assets = await visit()
     await assets.run('project.edit')

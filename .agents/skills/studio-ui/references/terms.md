@@ -46,6 +46,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). | Inspector |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". | Tools |
 | Lớp nổi | `Popover`, `Ngăn kéo` | Cảnh, Âm thanh: đè lên viewport, Esc đóng. | Floating panel |
+| Đất sét | `Clay`, `Đất nặn` | Chế độ vật liệu của tab Rig và nút trên hình (HU5): model một màu không bóng, để xem hình khối. | Clay |
 | Góc nhìn | `View`, `State`, `Trạng thái` | Chỗ đang xem của dự án: mục, workspace, clip hoặc chiêu, sân, máy quay (U4.5). Lưu cùng dự án. | View |
 | Góc chính xác | `Exact view`, `Góc chuẩn` | Nhóm thứ hai của ô Góc máy (HU4): Chính diện, Bên phải, Bên trái, Sau lưng, Từ trên, tính từ chính diện của chính nhân vật (lệnh `camera.from.*`, phím 5 4 6 7 8). | Exact view |
 | Lại gần | `Zoom vào`, `Close to` | Nhóm thứ ba của ô Góc máy (HU4): Tay trái, Tay phải, Bàn tay trái, Bàn tay phải, Bàn chân, Toàn bộ (lệnh `camera.closeTo`, `camera.all`). | Close to |

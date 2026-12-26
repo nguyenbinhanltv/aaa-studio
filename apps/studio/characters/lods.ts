@@ -4,6 +4,7 @@
 // paint every level; its file is read without its pictures. The LOD tab reads the T.LOD (./model.ts).
 import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
+import { layersOf } from "./model";
 import { vrmLoader } from "./vrm";
 
 export interface LevelFile {
@@ -87,7 +88,7 @@ export async function addLevels(vrm: VRM, files: readonly LevelFile[]): Promise<
         m.castShadow = from.castShadow;
         m.receiveShadow = from.receiveShadow;
         m.frustumCulled = from.frustumCulled;
-        m.layers.mask = from.layers.mask;
+        m.layers.mask = layersOf(from);
         m.renderOrder = from.renderOrder;
         if (m.morphTargetInfluences && from.morphTargetInfluences) {
           if (shapes) copies.push({ from, to: m, shapes });

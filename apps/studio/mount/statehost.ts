@@ -11,7 +11,7 @@ import { toast } from "../toast";
 import { report } from "../ui/errors";
 import { workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
-import type { Camera, Controls, Item, Player, Replay, Shader, Shell, Skill, Stage, Timeline } from "./parts";
+import type { Camera, Controls, Item, Player, Replay, Rig, Shader, Shell, Skill, Stage, Timeline } from "./parts";
 
 export function stateHost(o: {
   sh: Pick<Shell, "ws" | "seen" | "tabs">;
@@ -22,6 +22,8 @@ export function stateHost(o: {
   skill: Pick<Skill, "sync">;
   shader: Pick<Shader, "heldValues" | "holdValues" | "missed">;
   replay: Pick<Replay, "heldAt" | "seed">;
+  /** The material mode of the Rig tab, with the bone of its weights. */
+  rig: Pick<Rig, "look" | "show" | "lost">;
   /** The project's controls that carry a link field (bloom, q). */
   ctl: Pick<Controls, "read" | "write">;
   cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "made" | "documentNow" | "missing">;
@@ -49,7 +51,7 @@ export function stateHost(o: {
     sync(): void;
   };
 }) {
-  const { sh, cam, stage, tl, vfx, skill, shader, replay, ctl, cast, dummy, moves, go, loaded, bring } = o;
+  const { sh, cam, stage, tl, vfx, skill, shader, replay, rig, ctl, cast, dummy, moves, go, loaded, bring } = o;
   const items = cast.items;
   // The link fields bloom and q, from the project's controls that carry them; their defaults without one.
   const qualityOf = () => String(ctl.read("q") ?? "auto");
@@ -103,13 +105,13 @@ export function stateHost(o: {
     if (Object.keys(held).length) s.held = held;
     // Studio v2 A4: the fixed steps' seed, when it is not the default.
     if (replay.seed !== SEED) s.seed = replay.seed;
-    return s;
+    return Object.assign(s, rig.look());
   }
   /** The parts of a state, in the words of the guide's link table, for the message naming what a restore skipped. */
   const PART_NAMES: Record<string, string> = {
     ws: "workspace", item: t("item"), arena: t("stage"), pal: t("palette"), bloom: "Bloom", q: t("Sharpness"), dummy: t("Dummy"),
     src: t("effect source"), clip: "clip", speed: t("speed"), loop: t("Loop"), still: t("In place"), fx: t("move"), shot: t("camera angle"),
-    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed",
+    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed", mode: t("material mode"),
   };
   /** The item the last state named is on stage, but its file did not come. */
   let unread = false;
@@ -120,11 +122,11 @@ export function stateHost(o: {
     // that threw makes it an error message with "Chép chi tiết".
     skipped(parts, errors) {
       // The picture says what that item is missing (./character.ts), and its clips are in the same file.
-      if (unread && cast.missing() && !errors.length) parts = parts.filter((p) => p !== "item" && p !== "clip");
+      if (unread && cast.missing() && !errors.length) parts = parts.filter((p) => p !== "item" && p !== "clip" && !(p === "mode" && rig.lost() === cast.missing()));
       if (!parts.length) return;
       // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
       const missed = shader.missed();
-      const name = (p: string) => (p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? t(" and {n} more", { n: missed.length - 3 }) : ""})` : PART_NAMES[p] ?? p);
+      const name = (p: string) => (p === "mode" ? `${PART_NAMES.mode} (${rig.lost()})` : p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? t(" and {n} more", { n: missed.length - 3 }) : ""})` : PART_NAMES[p] ?? p);
       const text = t("Could not restore {parts}", { parts: parts.map(name).join(", ") });
       if (errors.length) report(text, errors[0]);
       else toast(text + ".");
@@ -215,6 +217,7 @@ export function stateHost(o: {
       held: (s) => shader.holdValues(s.held!),
       // Studio v2 A4: the seed of the fixed steps (apps/studio/replay.ts), as the Kỹ năng tab sets it.
       seed: (s) => Number.isInteger(s.seed) && s.seed! >= 0 && ((replay.seed = s.seed!), skill.sync(), true),
+      mode: (s) => rig.show(s.mode!, s.bone),
     },
   });
   /** The address of a state (now by default) to the clipboard; said in a message either way. */

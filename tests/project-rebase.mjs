@@ -13,7 +13,7 @@ const out = await build({
   stdin: {
     contents: [
       "export { rebase, differences, rebasePart, canonical } from './apps/studio/project/rebase.ts'",
-      "export { placeKey, samePlace } from './apps/studio/project/place.ts'",
+      "export { keptView, placeKey, samePlace } from './apps/studio/project/place.ts'",
       "export { registerExtension } from './apps/studio/project/extensions.ts'",
     ].join('\n'),
     resolveDir: process.cwd(),
@@ -21,7 +21,7 @@ const out = await build({
   },
   bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error',
 })
-const { rebase, differences, rebasePart, canonical, placeKey, samePlace, registerExtension } = await import(
+const { rebase, differences, rebasePart, canonical, keptView, placeKey, samePlace, registerExtension } = await import(
   'data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64')
 )
 
@@ -199,6 +199,8 @@ const view = { v: 2, ws: 'animation', item: 'x', arena: 'neutral-grid', clip: 'i
 const at = placeKey(view)
 assert.equal(placeKey({ ...view, t: 2.5, tab: 'Rig', dock: 'LOD', fps: 60 }), at, 'time that runs and the tabs are no place')
 assert.equal(placeKey({ ...view, run: undefined, t: 0 }), at, 'a clip that stands at its start neither')
+assert.equal(placeKey({ ...view, mode: 'weight', bone: 'Head' }), at, 'nor the way the model is drawn for now')
+assert.deepEqual([keptView({ ...view, mode: 'weight', bone: 'Head' }), keptView(view), keptView(null)], [view, view, null], 'what a project keeps of a view')
 for (const change of [{ item: 'y' }, { ws: 'vfx' }, { clip: 'walk' }, { cam: [0.1, 0, 1] }, { near: [0, 1, 0, 4] }, { arena: 'studio' }, { fx: 'E' }, { run: undefined, t: 1 }, { held: { 'a|b': 1 } }, { room: { id: 'r' } }])
   assert.notEqual(placeKey({ ...view, ...change }), at, JSON.stringify(change))
 assert.equal(placeKey({ ...view, cam: [2, 0, 1] }, true), placeKey(view, true), 'a camera going round by itself')

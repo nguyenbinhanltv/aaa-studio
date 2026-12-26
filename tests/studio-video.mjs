@@ -167,6 +167,17 @@ try {
     await run(page, 'rig.skeleton')
     await run(page, 'anim.markers.bones', false)
 
+    // HU5: clay is how the stage shows the model, so the film has it, frame for frame.
+    await run(page, 'rig.mode', 'clay')
+    await page.evaluate(() => window.__studio.rig.ready())
+    const clay = await film(page, { range: [FROM, FROM + 19], size: '1280x720', quality: 'full' })
+    await page.keyboard.press('Escape')
+    const c = whole(clay.bytes, 20, [1280, 720]), own = (await compare(page, clay.bytes, c, pair)).found[0]
+    say('a film in clay against the model in its own materials: ' + own)
+    await stage(page, clay.bytes, c, FROM, 'a move in clay')
+    assert(own > 3, 'the film does not show the clay')
+    await run(page, 'rig.mode', 'base')
+
     // 30 frames a second of its own: 10 frames are a third of a second, and the film still has 60.
     await pick(page, 'HBR_WAVE')
     await page.evaluate(() => { window.__studio.tl.setSpeed(0.5); return window.__studio.commands.run('camera.spin') })

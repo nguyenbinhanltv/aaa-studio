@@ -15,6 +15,7 @@ import { workspaceOf, type WorkspaceId } from "./workspaces";
 import type { Shot, View } from "./camera";
 import { isSide, shotOf } from "./stagekit/shots";
 import { KEPT, projectLink } from "./project/links";
+import type { RigMode } from "./rig";
 import { tabId } from "./tabnames";
 import { every, signal } from "./ui/store";
 
@@ -61,12 +62,16 @@ export interface StudioState {
   dock?: string;
   /** Shader uniforms held in the Shader tab, "<material key>|<uniform>". */
   held?: Record<string, number | number[] | string>;
+  /** The Rig tab's material mode (apps/studio/rig.ts), left out in Original, and the bone whose weights show. A project is
+   *  saved without them (./project/place.ts). */
+  mode?: RigMode;
+  bone?: string;
 }
-type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed";
+type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed" | "mode";
 /** The order restore() applies a state in: what stands on stage, then the page's frame, then what plays, the camera,
  *  and the panels. A clip's `t` goes with its clip, a move's `step` with its move. `item` comes before `ws` (U1.6):
  *  choosing an item leaves Xưởng nhân vật, so a state of the workshop that names another item would land in Nhân vật. */
-export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed"];
+export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed", "mode"];
 const FIELDS: Record<Part, (keyof StudioState)[]> = {
   ws: ["ws"],
   item: ["item"],
@@ -87,6 +92,7 @@ const FIELDS: Record<Part, (keyof StudioState)[]> = {
   dock: ["dock"],
   held: ["held"],
   seed: ["seed"],
+  mode: ["mode", "bone"],
 };
 
 /** What apps/studio/mount/statehost.ts gives: the state now, and how to apply each part (false: it could not). */
@@ -107,7 +113,7 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
 const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
 /** Keys of a link; of the rest of an address only project/links.ts KEPT stays (?qa, ?rate). */
-const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "pal", "bloom", "q", "dummy", "tab", "dock", "held"];
+const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "pal", "bloom", "q", "dummy", "tab", "dock", "held", "mode", "bone"];
 
 export function studioState(host: StateHost) {
   // What the page shows when an address names nothing: link() leaves out what equals it, parse() fills it in.
@@ -122,6 +128,8 @@ export function studioState(host: StateHost) {
       skipped: Part[] = [],
       errors: unknown[] = [];
     let moving = false;
+    // A whole state that names no material mode was taken in Original.
+    if (s.v && s.mode === undefined) s = { ...s, mode: "base", bone: undefined };
     restoring++;
     try {
       for (const part of ORDER) {
@@ -191,6 +199,8 @@ export function studioState(host: StateHost) {
     put("tab", s.tab);
     put("dock", s.dock);
     if (s.held && Object.keys(s.held).length) put("held", JSON.stringify(s.held));
+    put("mode", s.mode, s.mode === "base");
+    put("bone", s.bone);
     // Of the rest of the address only the kept parameters stay (U1.6); projectLink names the project.
     for (const [k, v] of new URLSearchParams(location.search)) if ((KEPT as readonly string[]).includes(k) && !q.has(k)) q.append(k, v);
     return projectLink(q);
@@ -250,6 +260,9 @@ export function studioState(host: StateHost) {
     } catch {
       // A held list that does not read is left out.
     }
+    const mode = p.get("mode");
+    if (mode) s.mode = mode as RigMode;
+    if (mode) s.bone = text(p.get("bone"));
     for (const k of Object.keys(s) as (keyof StudioState)[]) if (s[k] === undefined) delete s[k];
     return s;
   }

@@ -5,7 +5,7 @@
 // The shapes and the pictures are the model's own, never copied. Nothing here is the project's: rig, book and costs leave out
 // what is marked as the Studio's.
 import * as T from "three";
-import { isStudio, markStudio } from "../characters/model";
+import { isStudio, layersOf, markStudio } from "../characters/model";
 import { renderHooks } from "../renderhooks";
 import { tokenColour } from "../ui/token-colour";
 import { nodeAt, shapeAt, type Motion, type Part, type Reading } from "./pose";
@@ -64,7 +64,7 @@ export function twinOf(root: T.Object3D) {
       // Only the meshes are marked: a film leaves out the Studio's lines and helpers, and shows this body.
       b = (a as T.Bone).isBone ? new T.Bone() : skin.isSkinnedMesh ? markStudio(new T.SkinnedMesh(mesh.geometry, mesh.material)) : mesh.isMesh ? markStudio(new T.Mesh(mesh.geometry, mesh.material)) : new T.Object3D();
     b.name = a.name;
-    b.layers.mask = a.layers.mask;
+    b.layers.mask = layersOf(a);
     b.frustumCulled = false;
     b.position.copy(a.position);
     b.quaternion.copy(a.quaternion);

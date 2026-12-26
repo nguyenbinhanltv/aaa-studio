@@ -62,9 +62,31 @@
   white-space: nowrap;
 }
 #studio .ch-slots dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+#studio .ch-colour {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+#studio .ch-swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+#studio .ch-picture {
+  width: auto;
+  height: auto;
+  max-width: 40px;
+  max-height: 40px;
+  border: 1px solid var(--border);
 }
 #studio .ch-hint {
   margin: 4px 0;
