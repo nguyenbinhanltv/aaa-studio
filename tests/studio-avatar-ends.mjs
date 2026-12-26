@@ -16,7 +16,7 @@
 //              language marked; without warnings there is no such part
 //   look       while the agent works each step already passed opens, by the mouse and by the keys, and none ahead; whatever
 //              is pressed, moved or typed there, nothing is sent, and no command that changes the character is on; an end that
-//              comes while one looks back is said
+//              comes while one looks back is said; no text of a step promises Ctrl+Z where it takes nothing back
 //   words      Go back says that the work after the step cannot be brought back, and what keeps it; Delete is red in English too
 //   a11y       axe (wcag2a/aa, 2.1, 2.2 aa) on the line of what came back the same, a passed step while the agent works, and
 //              the warnings: 0 serious or critical
@@ -171,6 +171,8 @@ async function open(studioLang, query = '') {
 const sameLine = (w) => w.v(() => [...document.querySelectorAll('#studio [data-hook="avatar-same"]')].find((n) => n.checkVisibility())?.textContent ?? null)
 const warned = (w) => w.v(() => [...document.querySelectorAll('#studio [data-late="checks"] li')].filter((n) => n.checkVisibility()).map((n) => ({ text: n.textContent, lang: (n.matches('[lang]') ? n : n.querySelector('[lang]'))?.lang ?? null })))
 const LATE = ['rig', 'expressions', 'review', 'finished']
+/** What the step says about taking a change back. */
+const undoes = (w) => w.v(() => [...document.querySelectorAll('#studio [data-hook="avatar-pane"] p, #studio [data-ui="avatar-frame"] p')].filter((n) => n.checkVisibility() && /undo|⌘Z|Ctrl\+Z/.test(n.textContent)).map((n) => n.textContent))
 
 try {
   const A = await made('Aster', 'images'), F = await made('Fern', 'review', true)
@@ -342,6 +344,7 @@ try {
     await w.page.waitForTimeout(300)
     const on = await w.v((ids) => window.__studio.commands.list().filter((c) => ids.includes(c.id) && c.enabled).map((c) => c.id), CHANGES)
     assert.deepEqual(on, [], `${step}: commands that change the character are on`)
+    assert.deepEqual(await undoes(w), [], `${step}: Ctrl+Z is promised while the agent works`)
     // Everything that can be pressed, moved or typed into, but the steps themselves and the agent's Stop.
     const poked = await w.v(() => {
       const seen = [...document.querySelectorAll('#studio [data-hook="avatar-pane"], #studio [data-ui="avatar-frame"], #studio [data-ui="avatar-sheet"]')].flatMap((box) => [...box.querySelectorAll('button, input, textarea, select')])
@@ -385,6 +388,20 @@ try {
   await act(r, 'complete')
   await w.refresh()
   assert.match((await w.toasts()).slice(before).join(), SAYS.en.finished)
+  // Nor without an agent, at a step one looks back at; at the step the character is at, Ctrl+Z takes back what is changed.
+  for (const [step, at] of [['source', 'characters at most.'], ['expressions', 'Written into the VRM on export.']]) {
+    await updateCharacter(folderOf(F), (p) => void (p.app = { ...p.app, step: 'review', finished: true }))
+    await w.refresh()
+    await w.run('avatar.step', step)
+    await w.page.waitForFunction((words) => [...document.querySelectorAll('#studio [data-hook="avatar-pane"] p')].some((n) => n.checkVisibility() && n.textContent.includes(words)), at, { timeout: 20000 })
+    assert.deepEqual(await undoes(w), [], `${step}: Ctrl+Z is promised at a past step`)
+    await updateCharacter(folderOf(F), (p) => void (p.app = { ...p.app, step, finished: false }))
+    await w.refresh()
+    const now = await undoes(w)
+    assert.equal(now.length, 1, `${step}, the step now: ` + JSON.stringify(now))
+  }
+  await updateCharacter(folderOf(F), (p) => void (p.app = { ...p.app, step: 'review', finished: true }))
+  await w.refresh()
   // None ahead.
   r = await asked(A, 'models')
   await act(r, 'begin')

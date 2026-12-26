@@ -2883,6 +2883,7 @@
     "Withdraw the request: the agent can no longer take it": "Rút lời nhờ lại: agent không nhận được nữa",
     "Withdraw: the character goes back to how it was before you asked (Shift+X)": "Rút lại: nhân vật về như trước khi nhờ (Shift+X)",
     "Write freely what to do": "Viết tự do điều cần làm",
+    "Written into the VRM on export.": "Ghi vào VRM khi xuất.",
     "Written into the VRM on export. Ctrl+Z to undo.": "Ghi vào VRM khi xuất. Ctrl+Z để hoàn tác.",
     "Written into the VRM on export. Saved when you leave the field; Ctrl+Z to undo.": "Ghi vào VRM khi xuất. Lưu khi rời ô; Ctrl+Z để hoàn tác.",
     "You approve the images. The agent builds the head and body meshes.": "Bạn duyệt ảnh. Agent dựng mesh đầu và thân.",

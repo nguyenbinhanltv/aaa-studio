@@ -906,7 +906,7 @@ export function avatarWorkshop(o: {
   const stepDone = h("p", { class: "av-muted" });
   const stepSame = h("p", { class: "m-0 rounded-md bg-inset px-3 py-2 text-sm", data: { hook: "avatar-same" } });
   const featuresBox = textarea({ rows: 4, maxLength: 2000, class: "av-features", data: { field: "features" } });
-  const featuresField = field({ label: t("Features to keep"), control: featuresBox, hint: keyText(t("{n} characters at most. Saved when you leave the field; Ctrl+Z to undo.", { n: int(2000) })) });
+  const featuresField = field({ label: t("Features to keep"), control: featuresBox, hint: t("{n} characters at most.", { n: int(2000) }) });
   featuresBox.addEventListener("change", () => void saveFeatures(featuresBox.value));
   effect(() => {
     const v = features();
@@ -959,6 +959,7 @@ export function avatarWorkshop(o: {
     // The kit asks for the features once there is a source picture.
     featuresField.root.hidden = !c || v !== "source" || !early.hasSource();
     featuresBox.disabled = lock || !here;
+    put(featuresField.hint!, featuresBox.disabled ? t("{n} characters at most.", { n: int(2000) }) : keyText(t("{n} characters at most. Saved when you leave the field; Ctrl+Z to undo.", { n: int(2000) })));
     redoField.root.hidden = !here || now !== "expressions";
     flow.freePanel.hidden = !here || now !== "finished";
     // One main button a step: the user's own step forward where there is one, else the first request that can be made.
