@@ -220,6 +220,8 @@ export default defineConfig({
   build: {
     copyPublicDir: false,
     assetsDir: frontOnly ? 'landing' : 'assets',
+    // The notices that three.js, three-vrm and the others ask for go wherever their code goes.
+    license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' },
     rollupOptions: {
       input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
       output: {

@@ -154,6 +154,7 @@ for d in "$DIST" "$HARBOUR"; do [ -f "$d/index.html" ] || { echo "no build in $d
 run $IN_HARBOUR npx tsc --noEmit # the package the tests run on, with the Studio around it
 run node tools/test/docs.mjs
 run node tools/test/layout.mjs
+run node tools/test/layout.mjs --self-test # what Git may hold: planted models, keys and large files, added by force or gone in a later commit
 run node tools/test/project-boundary.mjs
 run node tools/test/project-boundary.mjs --self-test # the seeded wrong import, Studio DOM use, project without combat, missing capability
 q node tests/agent-guide.mjs # the pages for agents that use the Studio: their commands and scripts, run as printed
