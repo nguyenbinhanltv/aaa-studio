@@ -37,8 +37,8 @@ export function stateHost(o: {
   captured(): boolean;
   moves: {
     find(id: unknown): Fx | undefined;
-    /** Play a move once, the fight loaded first. */
-    start(f: Fx): Promise<void>;
+    /** Play a move once, the fight loaded first, unless it is `late` by then; false: it was. */
+    start(f: Fx, late: () => boolean): Promise<boolean>;
     wantDummy(on: boolean): void;
   };
   go: {
@@ -113,6 +113,13 @@ export function stateHost(o: {
     src: t("effect source"), clip: "clip", speed: t("speed"), loop: t("Loop"), still: t("In place"), fx: t("move"), shot: t("camera angle"),
     cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed", mode: t("material mode"),
   };
+  /** For what an agent asked for: whether it was stopped since, or the user went elsewhere while it loaded. What they have on
+   *  the stage stays then. */
+  function since(stop?: AbortSignal) {
+    const item = cast.item,
+      ws = sh.ws.peek();
+    return () => !!stop && (stop.aborted || cast.item !== item || sh.ws.peek() !== ws);
+  }
   /** The item the last state named is on stage, but its file did not come. */
   let unread = false;
   const stateApi = studioState({
@@ -136,8 +143,9 @@ export function stateHost(o: {
         const w = workspaceOf(s.ws);
         return !!w && (go.workspace(w), true);
       },
-      async item(s) {
+      async item(s, stop) {
         unread = false;
+        let late = since(stop);
         // U2.3: a saved model's item comes with the project's document.
         if (s.item && isModelItem(s.item) && !items.some((i) => i.id === s.item)) await cast.documentNow();
         // U4.8: a character finished in Xưởng nhân vật comes with the project's list of them.
@@ -145,10 +153,15 @@ export function stateHost(o: {
         const it = items.find((i) => i.id === s.item);
         if (!it) return false;
         if (cast.saved.has(it.id)) {
-          if (it !== cast.item || !cast.saved.ready(it.id)) await go.pick(it).catch(() => {});
+          const stands = it === cast.item && cast.saved.ready(it.id);
+          if (!cast.saved.ready(it.id)) await cast.saved.prepare(it.id);
+          if (late()) return "late";
           if (!cast.saved.ready(it.id)) return false;
-          const o = cast.own(it);
-          return o ? await o.load() : true;
+          if (!stands) await go.pick(it).catch(() => {});
+          late = since(stop);
+          const o = cast.own(it),
+            ok = o ? await o.load() : true;
+          return late() ? "late" : ok;
         }
         // An item the page has not loaded (Studio v2 G9c): it loads in the page first. If it cannot, the rest of the
         // state is skipped and the message's button opens the whole state on a page that has it; the page itself stays.
@@ -158,6 +171,7 @@ export function stateHost(o: {
           } catch {
             return "reload";
           }
+        if (late()) return "late";
         // U1.6: a state of Xưởng nhân vật (`ws` comes after `item`) changes the item behind the workshop without leaving
         // it; the item comes on stage on the way out, as any item put away there does.
         if (it !== cast.item && sh.ws.peek() === "charakuru" && workspaceOf(s.ws ?? "") === "charakuru") {
@@ -166,8 +180,10 @@ export function stateHost(o: {
           return true;
         }
         if (it !== cast.item) go.choose(it);
+        late = since(stop);
         const o = cast.own(it),
           ok = o ? await o.load() : true;
+        if (late()) return "late";
         unread = !ok;
         return ok;
       },
@@ -196,10 +212,10 @@ export function stateHost(o: {
       speed: (s) => [1, 0.5, 0.25].includes(s.speed!) && (tl.setSpeed(s.speed!), true),
       loop: (s) => (tl.setLoop(!!s.loop), true),
       still: (s) => (tl.setStill(!!s.still), true),
-      async fx(s) {
+      async fx(s, stop) {
         const f = moves.find(s.fx);
         if (!f) return false;
-        await moves.start(f);
+        if (!(await moves.start(f, since(stop)))) return "late";
         if (s.step === undefined) return true;
         // "Back to frame N" of the move's source: plays it again in fixed steps and holds there (apps/studio/vfx).
         await vfx.api.seek(s.step);

@@ -24,7 +24,9 @@
 //   agent   What an agent's pictures ask of it (HU6). Round: any angle from the figure's own front, of all of it, its head or
 //           a place, in every one of those cases. Lent: meanwhile a note, a link and the mouse have the user's view, and
 //           given back the picture goes on as if nothing had been, also from the middle of its way or turning by itself. A
-//           view the user asks for meanwhile gives it back first, and theirs stays.
+//           view the user asks for meanwhile gives it back first, and theirs stays. A mouse button pressed before it or
+//           meanwhile moves the picture from there on. Lent for the place the user sees too, it can stay where it went, and
+//           turns on from there; from a spot it does not
 //           Spot: six numbers from the item's ground point and its front, given back in a window of another size, with the
 //           dummy out, on another height or to a weapon that was turned, put eye and target where they were
 //   hands   A hand is seen square to its palm and whole, from the tip of its fingers to the wrist, on skeletons with the names
@@ -440,6 +442,45 @@ for (const [asked, ask] of Object.entries(ASKED))
     back()
     assert.deepEqual([r.draw(), r.cam.state(), r.moved(), r.cam.spin, told], [twin.draw(), twin.cam.state(), twin.moved(), twin.cam.spin, 1], say + ': given back once more')
   }
+// A button held over it: what the hand does meanwhile is nothing, and it goes on from the user's view.
+for (const more of [{}, SHIFT])
+  for (const pressed of ['before', 'meanwhile']) {
+    const r = rig('stand'), twin = rig('stand'), say = `a button pressed ${pressed}${more === SHIFT ? ', with Shift' : ''}`
+    arrive(r), arrive(twin)
+    if (pressed === 'before') r.press(more)
+    const back = r.cam.lend()
+    r.cam.around(2.6, 'head')
+    r.draw(3)
+    if (pressed === 'meanwhile') r.press(more)
+    r.move(-70, 30)
+    r.draw(3)
+    back()
+    twin.press(more)
+    for (const w of [r, twin]) w.move(60, 10), w.release()
+    for (let i = 0; i < 9; i++) assert.deepEqual(r.draw(), twin.draw(), `${say}: frame ${i}`)
+    assert.deepEqual([r.cam.state(), r.moved()], [twin.cam.state(), true], say)
+  }
+{
+  // Lent for the place the user sees too.
+  const r = rig('stand'), point = r.subject.foot.clone().add({ x: 0.3, y: 1, z: 0.2 })
+  arrive(r)
+  r.cam.spin = true
+  r.draw(9)
+  let back = r.cam.lend(undefined, true)
+  r.cam.closeTo({ point, far: 0.5, round: 1, up: 0.2 })
+  r.draw()
+  const at = from(r), { near } = r.cam.state()
+  r.draw(9)
+  assert(abs(near0(from(r).round - at.round)) < 1e-6, 'lent here, it turns')
+  assert.deepEqual([r.cam.lent, r.cam.spin, !!near], [true, true, true], 'lent here, it does not say where it is')
+  back(true)
+  r.draw(9)
+  assert(abs(from(r).far - at.far) < 1e-3 && abs(near0(from(r).round - at.round)) > 0.02, 'left there, it does not turn on')
+  back = r.cam.lend(undefined, true)
+  r.cam.stand(r.cam.spot)
+  back(true)
+  assert.equal(r.cam.spin, false, 'it turns away from a spot')
+}
 // In metres from the item, turned with it.
 const own = ({ subject }, p) => p.clone().sub(subject.foot).applyAxisAngle(new T.Vector3(0, 1, 0), -subject.front())
 for (const who of Object.keys(CAST))

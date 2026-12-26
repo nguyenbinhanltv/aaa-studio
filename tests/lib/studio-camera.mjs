@@ -122,6 +122,8 @@ export function rig(name = 'fighter', size = [1200, 675], { practice = false } =
     }
   }
   const eye = new T.Vector3(), target = new T.Vector3()
+  // Where the mouse is.
+  let x = 600, y = 300
   const hears = { ...heard }, event = (type, more) => hears[type]({ target: canvas, pointerId: 1, stopPropagation() {}, preventDefault() {}, ...more })
   return {
     ...stage, eye, target, moved, commands: own, holder, fixFrame,
@@ -130,12 +132,14 @@ export function rig(name = 'fighter', size = [1200, 675], { practice = false } =
       for (let i = 0; i < n; i++) cam.frame(1 / 60, eye, target, {})
       return [...eye.toArray(), ...target.toArray()]
     },
-    /** The mouse pressed, moved by each [dx, dy] in turn, with `n` pictures after each, and let go. */
+    /** The mouse pressed, moved by [dx, dy], and let go; `drag` all of it, by each [dx, dy] in turn with `n` pictures after it. */
+    press: (more = {}) => event('pointerdown', { button: 0, clientX: (x = 600), clientY: (y = 300), ...more }),
+    move: (dx, dy, more = {}) => event('pointermove', { clientX: (x += dx), clientY: (y += dy), ...more }),
+    release: (more = {}) => event('pointerup', { clientX: x, clientY: y, ...more }),
     drag(steps, more = {}, n = 0) {
-      let x = 600, y = 300
-      event('pointerdown', { button: 0, clientX: x, clientY: y, ...more })
-      for (const [dx, dy] of steps) event('pointermove', { clientX: (x += dx), clientY: (y += dy), ...more }), this.draw(n)
-      event('pointerup', { clientX: x, clientY: y, ...more })
+      this.press(more)
+      for (const [dx, dy] of steps) this.move(dx, dy, more), this.draw(n)
+      this.release(more)
     },
     wheel: (deltaY) => event('wheel', { deltaY }),
     run: (id, args) => own.get(id).run(args),

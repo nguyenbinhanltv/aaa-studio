@@ -33,7 +33,7 @@ import { httpAvatarApi } from "./avatar/api";
 import { mockAvatarApi } from "./avatar/mock";
 import { activeProject } from "./project/storage";
 import { skillRows, skillViewer } from "./skill-viewer";
-import { agentKey, closeToAgents } from "./agent/state";
+import { agentKey, closeToAgents, takeStage } from "./agent/state";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/practice";
 import { bind, commands } from "./ui/commands";
@@ -475,10 +475,10 @@ export function mount(session: ProjectSession) {
     captured: () => control.captured,
     moves: {
       find: moves.find,
-      async start(f) {
+      async start(f, late) {
         moves.once();
         await fightFirst(); // Studio v3 B2
-        void moves.run(f);
+        return !late() && (void moves.run(f), true);
       },
       wantDummy: rows.wantDummy,
     },
@@ -575,6 +575,8 @@ export function mount(session: ProjectSession) {
     frame: () => qa.frame(true),
     film,
     dark: () => surroundedByDark(host.scene),
+    workshop: inWorkshop,
+    instead: () => room.instead(),
     hush,
     writing: () => notes.writing,
     playing: () => control.captured,
@@ -583,6 +585,7 @@ export function mount(session: ProjectSession) {
   // The way to one: a text to paste, with the place in it (apps/studio/mount/ask.ts).
   session.own(commands.add(...askAgent({ project: session.project.id, library: access.has("library"), rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
   session.own(() => void closeToAgents());
+  session.own(control.on((fights) => fights && takeStage()));
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });

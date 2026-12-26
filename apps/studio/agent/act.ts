@@ -28,6 +28,7 @@ import { WORKSPACES, workspaceOf } from "../workspaces";
 import { frames } from "./frames";
 import { markOf } from "./marks";
 import { pair, sheet } from "./sheet";
+import { callEnds } from "./state";
 
 /** Why not, for the agent to read. */
 export class No extends Error {}
@@ -35,11 +36,16 @@ export class No extends Error {}
 export interface AgentHost {
   project: string;
   snapshot(): StudioState;
-  restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ applied: string[]; skipped: string[] }>;
+  /** `late`: it was stopped, or the user went elsewhere while the item loaded; the rest was not done. */
+  restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ applied: string[]; skipped: string[]; late: boolean }>;
   link(s?: StudioState): string;
   /** The item on the stage, and the name of the item of an id, where there is one. */
   item(): { id: string; name: string };
   nameOf(id: string): string | undefined;
+  /** The Character workshop has the stage, also on the way into it and out; and who stands there in place of the item, by
+   *  name, in the Training room ("" for nobody). */
+  workshop(): boolean;
+  instead(): string;
   clips(): Clip[];
   moves(): { id: string; name: string }[];
   /** The effects placed on the item, one of them off the stage until what this gives back is called, and a promise for when
@@ -53,11 +59,14 @@ export interface AgentHost {
   view(): { round: number; tilt: number; part: boolean };
   /** The camera as an agent moves it (apps/studio/camera.ts). */
   camera: {
-    /** Both give the camera back as it stands now, once what they give is called; lent, nobody is told meanwhile, what plays
-     *  stands still, and a view the user asks for ends it. */
+    /** Both give the camera back as it stands now, once what they give is called; lent, what plays and turns stands still, and
+     *  a view the user asks for ends it, as another moment does. Nobody is told where it stands meanwhile, unless it is `here`,
+     *  for a picture of the place the user sees too: with `stays` it is left there. */
     keep(): () => void;
-    lend(): () => void;
+    lend(here: boolean): (stays?: boolean) => void;
     readonly lent: boolean;
+    /** It does not turn round the item by itself any more. */
+    rest(): void;
     /** Close to a part as it stands now, from where it is seen best; false for an item without bones for it. */
     part(id: Part): boolean;
     /** So many degrees round from the item's own front: all of it, its head or a part; false as above. */
@@ -73,7 +82,7 @@ export interface AgentHost {
    *  ends (false when it had ended before), or null where the item cannot be drawn so (apps/studio/rig.ts). */
   look: { drawn(): { mode?: RigMode; bone?: string }; lend(mode: RigMode, bone?: string): Promise<(() => boolean) | null> };
   /** A note, and its place put on the stage as it was written: `gone` is what could not come back. */
-  note(id: string): Promise<{ item: string; itemName: string; clip?: string; t?: number; frame?: number; ws?: string; room: boolean; look?: { mode: RigMode; bone?: string }; show(stop?: AbortSignal): Promise<{ gone: string[] }> } | undefined>;
+  note(id: string): Promise<{ item: string; itemName: string; clip?: string; t?: number; frame?: number; ws?: string; room: boolean; look?: { mode: RigMode; bone?: string }; show(stop?: AbortSignal): Promise<{ gone: string[]; late: boolean }> } | undefined>;
   /** A move brings dark surroundings of its own just now, whatever the ground is. */
   dark(): boolean;
   /** A copy of the next frame drawn: the stage, without the panels and buttons over it. */
@@ -136,8 +145,9 @@ function lookWords({ mode, bone }: { mode?: RigMode; bone?: string }) {
 }
 /** What the item is drawn in on the stage; an open effect room has a look of its own. */
 const lookOf = (o: AgentHost, s = o.snapshot()) => (s.room ? {} : o.look.drawn());
-async function state(o: AgentHost) {
-  const sure = await known();
+const state = async (o: AgentHost) => named(o, await known());
+/** `sure`: what known() said just now. Nothing is waited for here, so that a picture and its words are of the same frame. */
+function named(o: AgentHost, sure: boolean) {
   const s = o.snapshot(),
     look = lookOf(o, s),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
@@ -260,6 +270,8 @@ const ANGLES = () => (choicesOf("camera.shot") ?? []).map((c) => String(c.args))
 const without = (o: AgentHost, part: Part) =>
   new No(`${o.item().id} has no ${part.endsWith("hand") ? "hand" : part === "feet" ? "foot" : "arm"} bones the Studio can read, so there is no "${part}". Take ${[...ANGLES(), ...o.parts()].map((c) => `"${c}"`).join(", ")}.`);
 
+/** The user is not where the agent had gone, or was going. */
+const ELSEWHERE = "The user went to another place in this window meanwhile, and it is theirs. Try again in a moment.";
 /** Does it, and calls `back` when it fails, or as soon as it is stopped: its next step may never come. */
 async function orBack<R>(back: () => void, stop: AbortSignal | undefined, does: () => Promise<R>): Promise<R> {
   stop?.addEventListener("abort", back);
@@ -289,16 +301,30 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   const timed = clip !== undefined || a.frame !== undefined,
     here = STAGES.includes(now.ws) && !(timed && now.ws === "character");
   const ws = named ?? (move ? "vfx" : here ? now.ws : timed ? "animation" : "character");
-  /** One step after another: when the user stops the agent, the rest is not done. */
-  const go = async (s: Partial<StudioState>) => {
+  /** Where the agent has gone; the user may go on from there. */
+  const at = () => [o.item().id, o.snapshot().ws].join();
+  let mine = at();
+  /** One step after another: when the user stops the agent or goes elsewhere, the rest is not done. */
+  const holds = () => {
     stop?.throwIfAborted();
-    return o.restore(s, stop);
+    if (at() !== mine) throw new No(ELSEWHERE);
+  };
+  const go = async (s: Partial<StudioState>) => {
+    holds();
+    const done = await o.restore(s, stop);
+    stop?.throwIfAborted();
+    if (done.late) throw new No(ELSEWHERE);
+    return done;
   };
   await go({ ...(item && { item }), ws });
-  stop?.throwIfAborted();
   if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
+  mine = at();
+  // The item comes back on the stage a frame after the workshop is left, from its beginning.
+  if (ws !== "charakuru" && o.workshop()) await frames(2);
   // From here on a refusal leaves the camera as it was.
   await orBack(o.camera.keep(), stop, async () => {
+    // A view that was asked for does not go on turning.
+    if (camera) o.camera.rest();
     if (ground) await go({ arena: GROUND[ground as keyof typeof GROUND] });
     if (camera && !isPart(camera)) {
       const { skipped } = await go({ shot: camera as StudioState["shot"] });
@@ -318,12 +344,13 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
       await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
     }
     await o.settled();
-    stop?.throwIfAborted();
+    holds();
     // From where it is seen best, which only the pose says.
     if (isPart(camera) && !o.camera.part(camera)) throw without(o, camera);
   });
   await frames(2);
-  stop?.throwIfAborted();
+  holds();
+  if (ground && o.snapshot().arena !== GROUND[ground as keyof typeof GROUND]) throw new No(ELSEWHERE);
 }
 
 // ---- A picture ------------------------------------------------------------------------------------------------------
@@ -338,13 +365,49 @@ async function still(o: AgentHost) {
     await frames(3);
   }
 }
-/** The stage as it stands, without the panels over it. */
-async function seen(o: AgentHost) {
-  if (o.snapshot().ws === "charakuru") throw new No("There is no picture of the Character workshop for an agent: what is made there is private. A character that is finished can be opened as an item.");
-  o.stage();
+/** What stands on the stage, as an answer names it: a clip that is held at its moment, one that plays at any. */
+const standing = (o: AgentHost) => (({ ws, item, arena, clip, run, t, fx, step, src, room, mode, bone }) => JSON.stringify([ws, item, arena, clip, run ? undefined : t, fx, step, src, room?.id, mode, bone]))(o.snapshot());
+const CHANGED = "The view was changed while the picture was taken. Take it again.";
+/** Refuses what is private, and what the answer would not name: somebody else on the stage, or not what `was` there. */
+function same(o: AgentHost, was?: string) {
+  if (o.workshop()) throw new No("There is no picture of the Character workshop for an agent, and nothing is measured there: what is made in it is private. A character that is finished can be opened as an item.");
+  if (o.instead()) throw new No(`In the Training room ${o.instead()} stands on the stage in place of ${o.item().id}. Name the "item" to look at.`);
+  if (was !== undefined && standing(o) !== was) throw new No(o.engaged() ?? CHANGED);
+}
+/** Every frame an agent gets is taken by the `shot` this hands out: the stage as it stands, without the panels over it. The
+ *  camera is lent for it, so that what plays and turns stands still, and after each frame what stands there is compared with
+ *  what `was` there, which the answer names. `does` waits for nothing but its shots: the user has their part between two frames.
+ *  `here`: of the place the user sees too, where the camera stays; else, and after a refusal, it stands where it was, or where
+ *  the user meanwhile put it. */
+async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined, here: boolean, does: (shot: () => Promise<HTMLCanvasElement>) => Promise<R>): Promise<R> {
+  const mine = () => {
+    stop?.throwIfAborted();
+    same(o, was);
+    if (!o.camera.lent) throw new No(o.engaged() ?? CHANGED);
+  };
+  // What may never come is waited for before: lent, the camera does not follow the mouse.
   await o.settled();
-  await still(o);
-  return o.frame();
+  stop?.throwIfAborted();
+  same(o, was);
+  const give = o.camera.lend(here),
+    back = () => give();
+  // As soon as it is stopped: its next step may never come.
+  stop?.addEventListener("abort", back);
+  try {
+    const got = await does(async () => {
+      mine();
+      await still(o);
+      const stage = await o.frame();
+      mine();
+      return stage;
+    });
+    mine();
+    give(here);
+    return got;
+  } finally {
+    stop?.removeEventListener("abort", back);
+    back();
+  }
 }
 /** How far two spots are from each other (m). */
 const beside = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b[i]));
@@ -360,7 +423,7 @@ async function shared(place: Place | undefined): Promise<Reference> {
 }
 /** Some moments of the clip on the stage in one picture, each with the frame of its reference video beside it where it was
  *  asked for; and which they are. */
-async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+async function moments(o: AgentHost, a: Call["args"], was: string, sure: boolean, stop?: AbortSignal) {
   const s = o.snapshot(),
     clip = o.clips().find((c) => c.name === s.clip);
   if (!clip) throw new No('Name the "clip" the picture is of: only a clip has "frames" and a "reference".');
@@ -373,18 +436,28 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   if (film === null) throw new No("The reference video of this clip could not be opened; its file may be missing on this computer.");
   const cells: Parameters<typeof sheet>[0][number][] = [],
     told: { frame: number; video?: number | null; spot?: number[] }[] = [];
+  let now: ReturnType<typeof named> | undefined;
   try {
     for (const frame of list as number[]) {
       stop?.throwIfAborted();
-      await o.restore({ clip: clip.name, t: frame / fps }, stop);
+      // Where the user has gone since the last one is theirs: the clip is not put back over it.
+      same(o, was);
+      const { applied } = await o.restore({ clip: clip.name, t: frame / fps }, stop);
       stop?.throwIfAborted();
-      // A hand or an arm is out of the picture some frames later. At the feet the camera stands, or a foot that slides stands too.
-      if (isPart(text(a.camera)) && a.camera !== "feet") o.camera.part(a.camera as Part);
-      const stage = await seen(o),
+      if (!applied.includes("clip")) throw new No(CHANGED);
+      was = standing(o);
+      const stage = await lent(o, was, stop, true, async (shot) => {
+        // A hand or an arm is out of the picture some frames later. At the feet the camera stands, or a foot that slides stands too.
+        if (isPart(text(a.camera)) && a.camera !== "feet") o.camera.part(a.camera as Part);
+        const taken = await shot();
+        now = named(o, sure);
+        return taken;
+      });
+      const spot = o.camera.spot,
         of = await film?.at(frame / fps),
         words = `frame ${frame} · ${(frame / fps).toFixed(2)} s`;
       cells.push(film ? { picture: pair(stage, of === undefined ? null : film.video, { w: film.video.videoWidth, h: film.video.videoHeight }), words: `${words}   |   ${of === undefined ? "the video has no frame here" : `video frame ${of}`}` } : { picture: stage, words });
-      told.push({ frame, ...(film && { video: of ?? null }), spot: o.camera.spot });
+      told.push({ frame, ...(film && { video: of ?? null }), spot });
     }
     // Taken back while the pictures were made.
     if (ref && (await shared(ref)).hash !== ref.hash) throw new No("The user put another reference video in place of this one meanwhile. Take the picture again.");
@@ -394,54 +467,31 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   // One place for all, unless the clip brings a camera of its own or the camera went with a hand.
   const [{ spot }] = told,
     one = told.every((m) => beside(m.spot!, spot!) < 1e-3);
-  return { picture: jpeg(sheet(cells)), moments: one ? told.map(({ spot: _, ...m }) => m) : told, ...(one && { spot }) };
+  return { picture: jpeg(sheet(cells)), answer: { ...now, moments: one ? told.map(({ spot: _, ...m }) => m) : told, ...(one && { spot }) } };
 }
-/** The stage as it stands from up to four sides, measured from the item's own front, in one picture. The camera is lent for
- *  it: whatever happens it stands where it was afterwards, or where the user meanwhile put it; what plays plays on. */
-async function sides(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+/** The stage as it stands from up to four sides, measured from the item's own front, in one picture. */
+async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, stop?: AbortSignal) {
   const s = o.snapshot(),
     about = a.camera === "portrait" || isPart(text(a.camera)) ? (a.camera as Part | "portrait") : undefined;
   if (text(a.camera) && !about && a.camera !== "full") throw new No(`There is nothing to go round called "${a.camera}". Take ${["full", "portrait", ...o.parts()].map((c) => `"${c}"`).join(", ")}.`);
   if (s.room) throw new No("An effect room is open in this window, with a camera of its own. Name the item to go round.");
   const cells: Parameters<typeof sheet>[0][number][] = [],
     told: { degrees: number; from: string; spot: number[] }[] = [],
-    back = o.camera.lend();
-  /** Another item, view or moment, or a note: the stage is the user's again. */
-  const moment = () => (({ item, clip, t, fx, step }) => [item, clip, t, fx, step].join())(o.snapshot()),
-    held = moment();
-  const mine = () => {
-    stop?.throwIfAborted();
-    if (!o.camera.lent || moment() !== held) throw new No(o.engaged() ?? "The view was changed while the picture was taken. Take it again.");
-  };
-  // As soon as it is stopped: its next step may never come.
-  stop?.addEventListener("abort", back);
-  try {
+    // The user's own, which the camera has again afterwards.
+    view = viewWords(o, s);
+  const now = await lent(o, was, stop, false, async (shot) => {
     for (const degrees of a.round as number[]) {
-      mine();
       if (!o.camera.round(degrees, about)) throw without(o, about as Part);
-      const stage = await seen(o),
+      const stage = await shot(),
         off = Math.abs(((o.camera.degrees - degrees + 540) % 360) - 180);
-      mine();
-      if (off > 0.5) throw new No("The view was changed while the picture was taken. Take it again.");
+      if (off > 0.5) throw new No(CHANGED);
       cells.push({ picture: stage, words: `${degrees}° · ${sideWords(degrees)}` });
       told.push({ degrees, from: sideWords(degrees), spot: o.camera.spot });
     }
-  } finally {
-    stop?.removeEventListener("abort", back);
-    back();
-  }
+    return named(o, sure);
+  });
   await frames(2);
-  return { picture: jpeg(sheet(cells)), sides: told };
-}
-/** The camera at the spot of an earlier picture, or back where it was when it cannot stand there. */
-async function stands(o: AgentHost, spot: number[]) {
-  if (o.snapshot().room) throw new No("An effect room is open in this window, with a camera of its own. Name the item the spot is of.");
-  const back = o.camera.keep();
-  o.camera.stand(spot);
-  await frames(2);
-  if (beside(o.camera.spot, spot) < 1e-3) return;
-  back();
-  throw new No("The camera cannot stand there now: this window shows two bodies side by side. Take the picture with \"hidden\".");
+  return { picture: jpeg(sheet(cells)), answer: { ...now, view, sides: told } };
 }
 /** The place of a note as its writer saw it, and what of it is there no more. */
 async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
@@ -453,17 +503,27 @@ async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
   const only = n.room ? outsideWork() : [];
   if (only.length) throw new No(`The note "${id}" was written in an effect room, and going there would throw away what only this window has: ${only.join(", ")}. Take the picture with "hidden".`);
   stop?.throwIfAborted();
+  // As in open(): its clip would begin anew.
+  if (o.workshop()) {
+    await o.restore({ ws: "character" }, stop);
+    await frames(2);
+    stop?.throwIfAborted();
+  }
   const back = o.camera.keep(),
     was = o.item().id;
   // The camera of an item that is gone from the stage says nothing.
   const { gone } = await orBack(() => void (o.item().id === was && back()), stop, async () => {
     const shown = await n.show(stop);
     stop?.throwIfAborted();
+    if (shown.late) throw new No(ELSEWHERE);
     if (o.item().id !== n.item) throw new No(`"${n.item}", which the note is about, could not be put on the stage; its file may be missing on this computer.`);
     return shown;
   });
+  await frames(2);
+  stop?.throwIfAborted();
   // A clip that is shorter now is held at its end.
   const s = o.snapshot();
+  if (s.item !== n.item) throw new No(ELSEWHERE);
   if (s.clip === n.clip && n.t !== undefined && s.t !== undefined && Math.abs(s.t - n.t) > 0.5 / (s.fps ?? 30)) gone.push(`frame ${n.frame ?? Math.round(n.t * (s.fps ?? 30))} of the clip`);
   return { gone, look: n.look };
 }
@@ -489,23 +549,37 @@ async function drawnIn<R>(o: AgentHost, look: { mode: RigMode; bone?: string } |
     stop?.throwIfAborted();
     const got = await take();
     stop?.throwIfAborted();
-    if (now() !== drawn || !back()) throw new No(o.engaged() ?? "The view was changed while the picture was taken. Take it again.");
+    if (now() !== drawn || !back()) throw new No(o.engaged() ?? CHANGED);
     return got;
   } finally {
     stop?.removeEventListener("abort", back);
     back();
   }
 }
-async function picture(o: AgentHost) {
-  const all = await seen(o),
-    scale = Math.min(1, WIDEST / all.width);
+/** One picture of the stage: where it stands now, close to a part, or from the spot of an earlier picture. */
+async function picture(o: AgentHost, a: Call["args"], was: string, sure: boolean, stop?: AbortSignal) {
+  const { room } = o.snapshot(),
+    spot = a.spot as number[] | undefined,
+    camera = text(a.camera);
+  if (spot && room) throw new No("An effect room is open in this window, with a camera of its own. Name the item the spot is of.");
+  const { all, now } = await lent(o, was, stop, true, async (shot) => {
+    if (spot) o.camera.stand(spot);
+    // Where it is now: in a clip that plays it has gone on since the camera went there.
+    else if (isPart(camera)) o.camera.part(camera);
+    const all = await shot();
+    if (spot && beside(o.camera.spot, spot) > 1e-3) throw new No("The camera cannot stand there now: this window shows two bodies side by side. Take the picture with \"hidden\".");
+    const now = named(o, sure);
+    // Where it was taken from; a room has a camera of its own.
+    return { all, now: { ...now, ...(!room && { spot: o.camera.spot }), ...(spot && { view: `${now.view.split(",")[0]}, from the spot that was given` }) } };
+  });
+  const scale = Math.min(1, WIDEST / all.width);
   const out = document.createElement("canvas");
   out.width = Math.max(1, Math.round(all.width * scale));
   out.height = Math.max(1, Math.round(all.height * scale));
   const g = out.getContext("2d")!;
   g.imageSmoothingQuality = "high";
   g.drawImage(all, 0, 0, out.width, out.height);
-  return jpeg(out);
+  return { picture: jpeg(out), answer: now };
 }
 const jpeg = (c: HTMLCanvasElement) => c.toDataURL("image/jpeg", 0.85).split(",")[1];
 
@@ -523,12 +597,22 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
     one = here.find((p) => p.id === placed);
   if (placed && !one) throw new No(`No effect "${placed}" is placed on what the stage shows now. ${here.length ? `There: ${here.map((p) => `${p.id} (${p.name})`).join(", ")}.` : "There is none: name the item and the clip it is on."}`);
   if (one && !one.shows) throw new No(`"${placed}" (${one.name}) does not show at this frame: name a "frame" of the clip after it begins.`);
-  const { gpuBytes, ...now } = await measured(o, stop);
+  /** Its numbers are those of what the answer names. */
+  const stands = () => (({ ws, item, room }) => [ws, item, room?.id].join())(o.snapshot()),
+    was = stands();
+  const measure = async () => {
+    same(o);
+    const got = await measured(o, stop);
+    same(o);
+    if (stands() !== was) throw new No("The view was changed while the frame was measured. Measure it again.");
+    return got;
+  };
+  const { gpuBytes, ...now } = await measure();
   let without: typeof now | undefined;
   if (one) {
     const back = o.without(one.id);
     try {
-      without = (({ frame, speed }) => ({ frame, speed }))(await measured(o, stop));
+      without = (({ frame, speed }) => ({ frame, speed }))(await measure());
     } finally {
       back();
     }
@@ -619,6 +703,7 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
   if (a.sound === true && !(await o.film.heard())) throw new No("This project has no sounds, or this browser cannot make the sound of a film: leave \"sound\" out.");
   await still(o);
   stop?.throwIfAborted();
+  const was = standing(o);
 
   const wanted: Film = { takes: [{ clip, from, to }], turn, size, quality, ground: plain ? (behind as Film["ground"]) : "stage", sound: a.sound === true },
     n = filmFrames(wanted),
@@ -646,7 +731,9 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
     // Its sound takes as long as it plays: no need to begin.
     const heard = performance.now() / 1000 + (steps - n) / RATE;
     if (heard > within) long = heard + n / RATE;
+    same(o, was);
     made = long ? null : await o.film.take(wanted, task);
+    if (made) same(o, was);
   } finally {
     waits.set(false);
     task.end();
@@ -688,8 +775,9 @@ export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted
       on = undefined;
     }
     stop?.throwIfAborted();
-    const end = new AbortController(),
-      work = once(o, call, stop ? AbortSignal.any([stop, end.signal]) : end.signal),
+    const end = new AbortController();
+    callEnds(() => end.abort(new No(o.engaged() ?? ELSEWHERE)));
+    const work = once(o, call, stop ? AbortSignal.any([stop, end.signal]) : end.signal),
       gone = new Promise<never>((_, no) => end.signal.addEventListener("abort", () => no(end.signal.reason)));
     const mine = (on = {
       done: work.then(() => {}, () => {}).then(() => void (on === mine && (on = undefined))),
@@ -725,20 +813,15 @@ async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Pro
       const at = args.round === undefined ? args : { ...args, camera: undefined },
         note = text(args.note) ? await noted(o, args.note as string, stop) : undefined;
       if (placeNamed(at)) await open(o, args.frames === undefined ? at : { ...at, frame: (args.frames as unknown[])?.[0] }, stop);
-      if (args.spot !== undefined) await stands(o, args.spot as number[]);
+      same(o);
+      o.stage();
+      const was = standing(o);
       const taken = async () => {
-        if (args.round !== undefined) {
-          const { picture: all, sides: of } = await sides(o, args, stop);
-          return { picture: all, answer: { ...await state(o), sides: of } };
-        }
-        if (many) {
-          const { picture: all, ...of } = await moments(o, args, stop);
-          return { picture: all, answer: { ...await state(o), ...of } };
-        }
-        const one = await picture(o),
-          // Where it was taken from; a room has a camera of its own.
-          now = { ...await state(o), ...(!o.snapshot().room && { spot: o.camera.spot }), ...(note && { note: args.note as string, ...(note.gone.length && { gone: note.gone }) }) };
-        return { picture: one, answer: args.spot === undefined ? now : { ...now, view: `${now.view.split(",")[0]}, from the spot that was given` } };
+        const sure = await known();
+        if (args.round !== undefined) return sides(o, args, was, sure, stop);
+        if (many) return moments(o, args, was, sure, stop);
+        const one = await picture(o, args, was, sure, stop);
+        return { ...one, answer: { ...one.answer, ...(note && { note: args.note as string, ...(note.gone.length && { gone: note.gone }) }) } };
       };
       // The user's window may have a mode of its own on; a note has the one it was written in.
       if (args.show !== undefined) return drawnIn(o, { mode: LOOKS[args.show as string] }, undefined, stop, taken);
