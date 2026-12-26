@@ -30,8 +30,8 @@ const quick = (x: number) => String(Math.round(x * 500))
 export function action(pot: () => Ink): { hit: Chapter; agents: Chapter } {
   const eye = new Vector3(-9, 1.1, 0.7)
   /** The strike as the page's hands have set it. `rails` is how much of the timeline is painted. */
-  const strike = (ink: Ink, time: number, rails: number) => {
-    const { effect, play, asks } = hands,
+  const strike = (ink: Ink, time: number, rails: number, effect = hands.effect) => {
+    const { play, asks } = hands,
       f = play < 0 ? HIT : play,
       start = Math.max(0, effect - 2 * asks.earlier),
       ran = (f - start + AHEAD) / LASTS,
@@ -39,7 +39,7 @@ export function action(pot: () => Ink): { hit: Chapter; agents: Chapter } {
       doubt = Math.max(...[asks.wider, asks.earlier, asks.colour].map((v) => Math.sin(Math.PI * clamp(v))))
     ink.begin([0, 0, 0])
     if (ran > 0 && over < 1) ink.group(`red ${quick(start)} ${quick(ran)} ${quick(asks.wider)} ${quick(asks.colour)}`, () => sweep(ink, wake(start, 1 + 0.75 * asks.wider), { eye, to: clamp(ran), from: over * 0.7, red: 1 - asks.colour, pale: Math.max(over, doubt * 0.7), loose: 0.35, flown: clamp(ran) }))
-    ink.group(`rail ${quick(rails)} ${effect} ${hands.sound} ${quick(play)}`, () => timeline(ink, rails, play))
+    ink.group(`rail ${quick(rails)} ${quick(effect)} ${hands.sound} ${quick(play)}`, () => timeline(ink, rails, play, effect))
     ink.group(`man ${quick(f)} ${quick(time / 8)}`, () => fighter(ink, { f, eye, time, red: ease(start, HIT, f) * (1 - asks.colour) }))
     return f
   }
@@ -65,7 +65,9 @@ export function action(pot: () => Ink): { hit: Chapter; agents: Chapter } {
         const ink = pot(),
           form = view.tall ? 'tall' : 'wide'
         place(camera, along([[0, { ...LOW[form], az: LOW[form].az - 5 }], [0.42, ASKED[form]], [1, { ...ASKED[form], az: ASKED[form].az - 8 }]], t), view)
-        const f = strike(ink, view.time, 1 - ease(0, 0.3, t))
+        // wherever the visitor has put the effect, the requests begin with a strike that sits right
+        const rails = 1 - ease(0, 0.3, t),
+          f = strike(ink, view.time, rails, lerp(7, hands.effect, rails))
         ink.draw(camera, view, look(f, 2.4))
       },
     },
@@ -73,9 +75,9 @@ export function action(pot: () => Ink): { hit: Chapter; agents: Chapter } {
 }
 
 /** The line of the frames with a tick for each, the bar of the effect, the line of the sound, and where the clip stands. */
-function timeline(ink: Ink, rails: number, play: number) {
+function timeline(ink: Ink, rails: number, play: number, effect: number) {
   if (rails <= 0) return
-  const { effect, sound } = hands,
+  const { sound } = hands,
     up: Point = [0, 1, 0],
     flat = { flat: up, k: 0.12, wobble: 0.02 }
   ink.stroke({ ...flat, p: [rail(-1), rail(15), rail(31)], w: 0.007, dry: 0.1, n: 60, seed: 300, bias: -0.3, to: rails })

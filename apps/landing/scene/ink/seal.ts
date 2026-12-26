@@ -62,11 +62,14 @@ export function seal(pot: () => Ink): Chapter {
           to: ran,
         }),
       )
-      ink.group(`own ${view.width} ${view.height} ${t.toFixed(3)} ${hands.drawn.length} ${hands.drawn.at(-1)?.length} ${hands.wet.toFixed(3)}`, () => own(ink))
+      ink.group(`own ${view.width} ${view.height} ${hands.drawn.length} ${hands.drawn.at(-1)?.length} ${hands.wet.toFixed(3)}`, () => own(ink))
       ink.draw(camera, view, { aperture: view.tall ? 0.018 : 0.02, focus: 7.4, fog: view.tall ? [12, 52, 1] : [9, 46, 1], floor: [0.7, 1.6, 1.1, 0, 1.75], window: [0.7, 0.7, false] })
     },
   }
 }
+
+/** Where the points of the visitor's strokes lie, once they are on the paper: the camera may move on. */
+const spots = new WeakMap<readonly number[], Point>()
 
 /** What the visitor drew, on a sheet a little nearer than the mark. */
 function own(ink: Ink) {
@@ -75,12 +78,16 @@ function own(ink: Ink) {
   ink.eye = [eye.x, eye.y, eye.z]
   hands.drawn.forEach((line, i) => {
     if (line.length < 2) return
-    const points = line.map(([a, b]): Point => {
-      p.set(a, b, 0.5).unproject(camera).sub(eye).normalize().multiplyScalar(6).add(eye)
-      return [p.x, p.y, p.z]
+    const points = line.map((spot) => {
+      let at = spots.get(spot)
+      if (!at) {
+        p.set(spot[0], spot[1], 0.5).unproject(camera).sub(eye).normalize().multiplyScalar(7.2).add(eye)
+        spots.set(spot, (at = [p.x, p.y, p.z]))
+      }
+      return at
     })
     const n = points.length,
-      wide = 0.085
+      wide = 0.102
     ink.stroke({ p: points, w: points.map((_, k) => wide * lerp(0.55, 1, Math.sin(Math.PI * clamp((k + 0.6) / n)))), k: 0.2, dry: points.map((_, k) => 0.55 * (k / n) ** 2), relief: 0.75, seed: 60 + i, n: Math.min(500, 60 + n * 14), halo: 0.006, split: 0.3, smooth: n < 40, bias: 1 + i * 0.1, tail: [2, 0.8, 0], to: i === hands.drawn.length - 1 ? hands.wet : 1 })
   })
 }

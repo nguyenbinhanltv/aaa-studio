@@ -60,7 +60,7 @@ void main(){
   vAB = vec4(a, b, aS.zw); vI = aI; vX = aX; vY = vec4(aY, 0.); vR = aZ.yz; vT = T; vW = W;
 }`
 
-export const INK = /* glsl */ `precision highp float; precision highp int;
+export const INK = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D;
 in vec2 vR; in float vS, vH, vC, vPx, vL, vCot, vHalo; in vec4 vSec, vAB, vI, vX, vY; in vec3 vT, vW, vP; out vec4 o;
 uniform sampler2D uBristle; uniform vec4 uFog, uLens; uniform vec3 uInk, uInkThin, uRed, uRedDeep, uRedLight; uniform mat3 uKeyM, uRimM, uSideM; uniform vec4 uGlow; uniform vec3 uSky; // the white room behind; the tall window on the left, for sharp and for blurred parts
 uniform vec3 uPaper; uniform float uDark;

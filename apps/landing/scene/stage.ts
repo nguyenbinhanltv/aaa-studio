@@ -82,6 +82,7 @@ export class Stage {
   private warming = false
   private raf = 0
   private life = {}
+  private dense = 0
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -157,12 +158,13 @@ export class Stage {
     cancelAnimationFrame(this.raf)
     this.raf = 0
     this.canvas.style.visibility = 'hidden'
+    // now, while there is nothing to delete: the next context does not know what this one held
+    this.empty()
   }
 
   private back = () => {
     this.lost = false
     this.canvas.style.visibility = ''
-    this.empty()
     this.fetch(this.scroll.place.chapter)
     this.touch()
   }
@@ -180,7 +182,7 @@ export class Stage {
       height = this.canvas.clientHeight
     this.scroll.measure()
     this.acts.forEach((a, i) => (this.offsets[i] = a.words.getBoundingClientRect().left))
-    if (width !== this.width || Math.abs(height - this.height) > 1) {
+    if (width !== this.width || Math.abs(height - this.height) > 1 || devicePixelRatio !== this.dense) {
       this.width = width
       this.height = height
       this.sharpen()
@@ -193,23 +195,27 @@ export class Stage {
   }
 
   private sharpen() {
+    this.dense = devicePixelRatio
     this.ratio = Math.min(devicePixelRatio, this.low ? DENSE.low : DENSE.high) * STEPS[this.governor.level]
     this.renderer.setPixelRatio(this.ratio)
     this.renderer.setSize(this.width, this.height, false)
   }
 
-  /** Fetches a chapter and then the others, nearest first. */
+  /** Fetches a chapter and then the others, nearest first. One whose file does not come leaves its words alone on the paper and
+   *  holds up no other; a browser asks for the file again only when the page is loaded again. */
   private fetch(first: number) {
     const life = this.life,
       order = this.acts.map((_, i) => i).sort((a, b) => Math.abs(a - first - 0.1) - Math.abs(b - first - 0.1))
     const next = async () => {
       const i = order.shift()
       if (i === undefined || life !== this.life) return
-      const made = await this.acts[i].load(this.renderer, this.low, life)
+      const made = await this.acts[i].load(this.renderer, this.low, life).catch(() => undefined)
       if (life !== this.life) return
-      this.chapters[i] = made
-      this.touch()
-      this.warm()
+      if (made) {
+        this.chapters[i] = made
+        this.touch()
+        this.warm()
+      }
       if (i === first) later(next)
       else void next()
     }
@@ -239,6 +245,8 @@ export class Stage {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60,
       paused = this.page.paused()
     this.last = now
+    // a window that is moved to a sharper screen keeps its size, so nothing else tells
+    if (devicePixelRatio !== this.dense) this.resize()
     const moved = this.scroll.follow(dt)
     let leaning = false
     for (const i of [0, 1] as const) {

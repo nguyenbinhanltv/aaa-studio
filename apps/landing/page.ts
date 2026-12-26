@@ -23,7 +23,7 @@ const TEXT = vi
       sound: 'Âm thanh', // words: both
       late: (what: string, n: number) => `${what} trễ ${n} frame.`, // words: both
       early: (what: string, n: number) => `${what} sớm ${n} frame.`, // words: both
-      done: { wider: () => 'vệt chém rộng hơn', earlier: (frame: number) => `bắt đầu ở frame ${frame}`, colour: () => 'vệt chém màu đen' }, // words: both
+      done: { wider: 'vệt chém rộng hơn', earlier: 'bắt đầu ở frame 5', colour: 'vệt chém màu đen' }, // words: both
       back: 'như lúc đầu', // words: both
     }
   : {
@@ -34,7 +34,7 @@ const TEXT = vi
       sound: 'The sound',
       late: (what: string, n: number) => `${what} is ${n} ${n === 1 ? 'frame' : 'frames'} late.`,
       early: (what: string, n: number) => `${what} is ${n} ${n === 1 ? 'frame' : 'frames'} early.`,
-      done: { wider: () => 'the sweep is wider', earlier: (frame: number) => `it starts on frame ${frame}`, colour: () => 'the sweep is black' },
+      done: { wider: 'the sweep is wider', earlier: 'it starts on frame 5', colour: 'the sweep is black' },
       back: 'as it was',
     }
 
@@ -220,7 +220,7 @@ async function begin() {
   const TOOL = { wider: 'place_effect', earlier: 'place_effect', colour: 'adjust_effect' }
   const say = (tool: string, what?: keyof typeof hands.asks) => {
     answer.innerHTML = `<code>${tool}</code> `
-    answer.append(what ? TEXT.done[what](Math.max(0, hands.effect - 2)) : TEXT.back)
+    answer.append(what ? TEXT.done[what] : TEXT.back)
   }
   for (const b of asks)
     b.addEventListener('click', () => {

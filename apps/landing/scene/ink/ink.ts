@@ -485,8 +485,9 @@ export class Ink {
         q = o + 2 * FLOATS,
         v = -(e[2] * (d[o] + d[q]) + e[6] * (d[o + 1] + d[q + 1]) + e[10] * (d[o + 2] + d[q + 2])) * 0.5 - e[14] - this.bias[i]
       key[i] = v
-      if (v < lo) lo = v
-      if (v > hi) hi = v
+      // as it is kept, in 32 bits: a piece nearer than the nearest would have no place in the row
+      if (key[i] < lo) lo = key[i]
+      if (key[i] > hi) hi = key[i]
     }
     heads.fill(-1)
     const f = last / Math.max(1e-6, hi - lo)
