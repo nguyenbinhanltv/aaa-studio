@@ -84,9 +84,9 @@ export function slider(o: SliderOptions) {
       span = Math.max(1, box.width - THUMB),
       y = e.clientY,
       none = o.gone?.();
-    let first = o.exact?.() ?? +el.value,
-      shown = el.value,
-      x = e.clientX,
+    const first = o.exact?.() ?? +el.value,
+      shown = el.value;
+    let x = e.clientX,
       fine = e.shiftKey,
       moved = false,
       // What the hand set last: when the slider says another value, something else has set one since (an agent).
@@ -100,8 +100,6 @@ export function slider(o: SliderOptions) {
     if (!fine && Math.abs(press - reach) * span > THUMB / 2) at = min + press * (max - min);
     const go = () => {
       const was = el.value;
-      // Then that is what the drag goes back to.
-      if (was !== hand) (shown = hand = was), (first = o.exact?.() ?? +was);
       set(at);
       if (el.value === was) return;
       moved = true;

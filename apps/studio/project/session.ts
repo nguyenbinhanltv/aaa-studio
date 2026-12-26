@@ -419,11 +419,14 @@ export function saveDocument(o: {
     const refused = capture(o.state)
     const seen = place && onScreen(place),
       options = { viewTouched: placeMoved(), sameView: samePlace, names: { view: viewWords, ...o.names } }
-    // A part left out of this save still starts from what it did, and the project's copy in its place is no change made here.
     const parts = { ...o.state.extensions },
-      copies = { ...o.from.extensions }
+      copies = { ...o.from.extensions },
+      started = whole(origin!.extensions)
+    // The tools' data is this window's, not the draft's: it may have taken another save since a panel made the draft.
+    for (const e of extensions()) if (e.capture) copies[e.id] = origin!.extensions[e.id]
+    // A part left out of this save still starts from what it did, and the project's copy in its place is no change made here.
     for (const { id } of refused) {
-      parts[id] = o.from.extensions[id]
+      parts[id] = started[id]
       copies[id] = o.state.extensions[id]
     }
     let from: Workspace = { ...o.from, extensions: copies },

@@ -403,6 +403,20 @@ try {
 
   while (await v(() => window.__studio.history.undo()));
   await undoIn('a point of the speed curve', shader, () => spot(0.5), () => spot(0.7, 20), async () => [await curve(), await curve()])
+  // Another curve, set by an agent meanwhile, stands: the point in the hand is not on it.
+  const ours = await curve(), theirs = [[0, 1], [1, 0.5]]
+  for (const key of ['Escape', null]) {
+    const count = (await rows()).undo.length
+    await hold(() => spot(0.5), () => spot(0.7, 20))
+    assert.notDeepEqual(await curve(), ours)
+    await run('skill.ramp', theirs)
+    await page.mouse.move(...(await spot(0.6, 10)))
+    if (key) await page.keyboard.press(key)
+    await page.mouse.up()
+    await drawn()
+    same([await curve(), (await rows()).undo.length], [theirs, count + 1], 'the curve: set by an agent in the drag of a point, then ' + (key ?? 'let go'))
+    await run('skill.ramp', ours)
+  }
 
   // ---- a row that stays while the value goes back: the factor of the shake ----
   const shake = page.locator('#studio input[data-skill="gain"]'), typing = shake.locator('xpath=../input[@type="number"]')
@@ -656,10 +670,13 @@ try {
     await run('ws.show', 'library')
     await page.waitForFunction(() => window.__studio.vfx.library()?.count() > 0)
     await v(() => window.__studio.vfx.library().pick('fireball'))
+    const large = page.locator('#studio [data-hook="card-facts"]').getByRole('slider', { name: 'Tỉ lệ', exact: true })
+    await large.waitFor()
+    await wayBack('how large an effect is that is on no clip yet', { page, drawn, rows }, async () => across(large, await large.evaluate((b) => (b.value - b.min) / (b.max - b.min)))(), across(large, 0.9), () => large.inputValue())
     await run('lib.place')
     await its('placed-frame').waitFor()
     await goes('when an effect plays', its('placed-frame'), 0.9, 'lib.unplace', laid('effect'))
-    await goes('how large an effect is', page.locator('#studio [data-hook="card-facts"]').getByRole('slider', { name: 'Tỉ lệ', exact: true }), 0.9, 'lib.unplace', laid('effect'))
+    await goes('how large an effect is', large, 0.9, 'lib.unplace', laid('effect'))
     await run('ws.show', 'animation')
     await v(() => window.__studio.ui.show('dock:timeline'))
 
@@ -786,6 +803,35 @@ try {
       same([await state(), await rows()], inRow, 'the handle: an arrow key in its drag')
     }
     await page.evaluate(() => document.activeElement.blur())
+    await take(hand(0, 0), hand(0, -40))
+    // A key of the Studio's own commands too: this one goes to the step before.
+    await page.keyboard.press('Shift+ArrowLeft')
+    await drawn()
+    assert(await num.isVisible(), 'the handle: Shift+ArrowLeft in its drag leaves the step')
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    // The other part, or the other view of the three-view image, is not chosen while a number of this one is in the hand.
+    for (const [name, at, to, other, what] of [
+      ['a number in Tỉ lệ', across(num, 0.5), across(num, 0.9), () => page.keyboard.press('Shift+P'), ['proportion', numbered]],
+      ['a number of the three-view image', across(page.locator('#studio [data-guide="x"] input[type="range"]'), 0.5), across(page.locator('#studio [data-guide="x"] input[type="range"]'), 0.8), () => run('avatar.guideView', 'side'), ['threeView', '[data-guide="x"]']],
+    ])
+      for (const [up, own] of [['Esc', 0], ['Esc', 10], ['let go', 0], ['let go', 10], ['Ctrl+Z', 0]]) {
+        for (const part of ['head', 'body']) await run('avatar.part', part), await run('avatar.propReset')
+        await run('avatar.part', 'head')
+        if (own) await run('avatar.propSet', { part: 'head', key: 'y', value: own }), await run('avatar.guideSet', { key: 'x', value: own })
+        await drawn()
+        const read = kept(...what), [was] = await read(), count = (await rows()).undo.length
+        await hold(at, to)
+        await other()
+        const [far] = await read()
+        assert.notDeepEqual(far, was, name + ': the drag changed nothing')
+        if (up !== 'let go') await page.keyboard.press(up === 'Esc' ? 'Escape' : 'ControlOrMeta+z')
+        await page.mouse.up()
+        await drawn()
+        const now = up === 'let go' ? far : was
+        same([await read(), (await rows()).undo.length - count], [[now, now], +(up === 'let go')], `${name}: another one chosen in its drag, then ${up}`)
+        if (up === 'let go') await undo()
+      }
     const { bodyScale, bodyOff } = (await state())[0]
     await take(hand(0, 0), hand(0, -40))
     await page.keyboard.press('Shift+P')
