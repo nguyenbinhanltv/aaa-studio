@@ -558,6 +558,15 @@ try {
     report.unread = took.ms
     await d('[data-upload] button').click()
     same(await lines(), [], 'unread: a file left out takes its line along')
+    // A folder of packed files at once: their lines scroll, also by keyboard, and the models stay in view.
+    const box = d('[data-upload-unread]')
+    await d('[data-file]').setInputFiles([...Array(20)].map((_, i) => ({ name: `packed ${i}.glb`, mimeType: 'model/gltf-binary', buffer: Buffer.from(made.packed.bytes) })))
+    await page.waitForFunction(() => document.querySelectorAll('[data-upload-unread] p').length === 20, null, { timeout: 5000 })
+    const many = await box.evaluate((e) => ({ high: e.offsetHeight, scrolls: e.scrollHeight > e.clientHeight, tab: e.tabIndex, models: document.querySelector('[data-dialog="project"] [data-list]').parentElement.clientHeight }))
+    ok(many.high <= 100 && many.scrolls && many.tab === 0 && many.models > 150, `unread: twenty lines leave the models their room ${JSON.stringify(many)}`)
+    await page.screenshot({ path: path.join(outDir, 'studio-project-models-unread-many.png') })
+    while (await d('[data-upload] button').count()) await d('[data-upload] button').first().click()
+    same(await box.evaluate((e) => [e.childElementCount, e.hasAttribute('tabindex')]), [0, false], 'unread: nothing left to scroll')
   }
   if (does('deleted')) {
     // ---- deleted on stage: the stage goes to another item by itself, which is nothing to save, and the project keeps no

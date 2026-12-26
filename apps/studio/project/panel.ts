@@ -154,8 +154,8 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
   const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 90 MB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
   const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
   /** What the Studio cannot read in those files, said as soon as they are chosen. It is there while empty, out of the way, or a
-   *  screen reader misses its first line; and it reads the new line alone. */
-  const uploadUnread = h('div', { class: 'flex flex-col gap-1 text-xs text-fg empty:absolute', role: 'status', 'aria-atomic': 'false', ...data('uploadUnread') })
+   *  screen reader misses its first line; and it reads the new line alone. Many of them scroll, or they push the models out. */
+  const uploadUnread = h('div', { class: 'flex max-h-22 flex-col gap-1 overflow-auto rounded-sm text-xs text-fg empty:absolute focus-visible:outline-2 focus-visible:outline-focus', role: 'status', 'aria-label': t('What the Studio cannot read'), 'aria-atomic': 'false', ...data('uploadUnread') })
   const kinds = tabs({
     label: t('Kinds of asset'),
     class: 'min-w-0',
@@ -971,6 +971,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
     const lines = queue.flatMap((u) => (u.facts ?? []).map((f) => t('{name}: {reason}', { name: u.file.name, reason: unreadWords(f) })))
     for (const p of [...uploadUnread.children]) if (!lines.includes(p.textContent!)) p.remove()
     for (const line of lines) if (![...uploadUnread.children].some((p) => p.textContent === line)) uploadUnread.append(h('p', { class: 'm-0 wrap-anywhere' }, line))
+    // By keyboard too, once there is something to scroll to.
+    if (uploadUnread.scrollHeight > uploadUnread.clientHeight) uploadUnread.tabIndex = 0
+    else uploadUnread.removeAttribute('tabindex')
   }
   function take(files: Iterable<File>, replace?: string) {
     const bad: string[] = []

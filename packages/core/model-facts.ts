@@ -21,6 +21,18 @@ export const VRM_READ = [
   'VRM', 'VRMC_vrm', 'VRMC_materials_mtoon', 'VRMC_materials_hdr_emissiveMultiplier', 'VRMC_springBone', 'VRMC_springBone_extended_collider',
   'VRMC_springBone_limit', 'VRMC_node_constraint',
 ]
+/** The textures of a material's extensions that those two read. */
+export const TEXTURES: Record<string, readonly string[]> = {
+  KHR_materials_clearcoat: ['clearcoatTexture', 'clearcoatRoughnessTexture', 'clearcoatNormalTexture'],
+  KHR_materials_iridescence: ['iridescenceTexture', 'iridescenceThicknessTexture'],
+  KHR_materials_sheen: ['sheenColorTexture', 'sheenRoughnessTexture'],
+  KHR_materials_transmission: ['transmissionTexture'],
+  KHR_materials_volume: ['thicknessTexture'],
+  KHR_materials_specular: ['specularTexture', 'specularColorTexture'],
+  KHR_materials_anisotropy: ['anisotropyTexture'],
+  EXT_materials_bump: ['bumpTexture'],
+  VRMC_materials_mtoon: ['shadeMultiplyTexture', 'shadingShiftTexture', 'matcapTexture', 'rimMultiplyTexture', 'outlineWidthMultiplyTexture', 'uvAnimationMaskTexture'],
+}
 /** The versions of a VRM 1 that three-vrm takes, and the one licence it takes with them. */
 export const VRM_VERSIONS = ['1.0', '1.0-beta'], VRM_LICENCE = 'https://vrm.dev/licenses/1.0/'
 /** The bones without which three-vrm opens no VRM. */
@@ -41,6 +53,8 @@ export type ModelFact =
   /** It may bend otherwise: there is room for more than four bones a point, of which four are used. */
   | { is: 'weights' }
 
+// A description may hold millions of numbers (apps/api/json.ts), and the server that asks this serves every account. So nothing
+// here makes something new for each entry of a list of the file: it is gone through once, and what is not an object is passed over.
 type Json = Record<string, any>
 const list = (x: unknown): any[] => (Array.isArray(x) ? x : [])
 const names = (x: unknown) => list(x).filter((e): e is string => typeof e === 'string')
@@ -57,29 +71,36 @@ function vrmOf(doc: Json): ModelFact | 'sound' | undefined {
   const meta = one?.meta || zero?.meta, humanoid = one?.humanoid || zero?.humanoid
   if (!meta || !humanoid || (one?.meta && one.meta.licenseUrl !== VRM_LICENCE)) return { is: 'vrm' }
   // The newer kind has the bones by name, the older one in a list, where one without a name or a node is passed over.
-  const bones: [unknown, unknown][] = one?.humanoid
-    ? Object.entries((humanoid.humanBones ?? {}) as Json).map(([bone, b]) => [bone, b?.node])
-    : list(humanoid.humanBones).flatMap((b): [unknown, unknown][] => (b?.bone == null || b.node == null || b.node < 0 ? [] : [[b.bone, b.node]]))
+  const bones: [unknown, unknown][] = [], named = humanoid.humanBones
+  if (!one?.humanoid) {
+    for (const b of list(named)) if (b?.bone != null && b.node != null && !(b.node < 0)) bones.push([b.bone, b.node])
+  } else if (named && typeof named === 'object' && !Array.isArray(named)) for (const bone in named) bones.push([bone, named[bone]?.node])
   const nodes = list(doc.nodes), there = (node: unknown) => Number.isInteger(node) && nodes[node as number] != null
   const missing = BONES.filter((bone) => !bones.some(([name, node]) => name === bone && there(node)))
   if (missing.length) return { is: 'bones', bones: missing }
   return bones.every(([, node]) => there(node)) ? 'sound' : { is: 'vrm' }
 }
 
-/** The textures that the materials of its shapes use. An older VRM keeps its own in a list beside them: there all count. */
-function texturesUsed(doc: Json): Set<number> {
-  const all = list(doc.textures), found = new Set<number>()
-  if (doc.extensions?.VRM) return new Set(all.keys())
-  const open: unknown[] = [...new Set(list(doc.meshes).flatMap((m) => list(m?.primitives).map((p) => p?.material)))].map((i) => list(doc.materials)[i as number])
-  while (open.length) {
-    const it = open.pop()
-    if (!it || typeof it !== 'object') continue
-    for (const [key, value] of Object.entries(it as Json)) {
-      if (/Texture$/.test(key) && Number.isInteger(value?.index)) found.add(value.index)
-      open.push(value)
-    }
+/** The meshes that a node stands somewhere; `skinned`: those that bones bend. No other is opened. */
+function standing(doc: Json, skinned = false): Json[] {
+  const all = list(doc.meshes), at = new Set<number>()
+  for (const n of list(doc.nodes)) if (Number.isInteger(n?.mesh) && (!skinned || n.skin !== undefined)) at.add(n.mesh)
+  return [...at].map((i) => all[i]).filter(Boolean)
+}
+/** Whether a material of those meshes has one of these textures in a place that is read. */
+function shown(doc: Json, textures: Set<number>): boolean {
+  const materials = list(doc.materials), at = new Set<number>()
+  for (const mesh of standing(doc)) for (const p of list(mesh.primitives)) if (Number.isInteger(p?.material)) at.add(p.material)
+  const has = (of: Json | undefined, places: readonly string[]) => places.some((place) => textures.has(of?.[place]?.index))
+  for (const i of at) {
+    const m = materials[i], more = m?.extensions
+    if (has(m?.pbrMetallicRoughness, ['baseColorTexture'])) return true
+    // Without light the colour is all there is, unless it is MToon, which has that beside it for others.
+    if (more?.KHR_materials_unlit && !more.VRMC_materials_mtoon) continue
+    if (has(m?.pbrMetallicRoughness, ['metallicRoughnessTexture']) || has(m, ['normalTexture', 'occlusionTexture', 'emissiveTexture'])) return true
+    for (const e in TEXTURES) if (has(more?.[e], TEXTURES[e])) return true
   }
-  return found
+  return false
 }
 
 function told(doc: Json): ModelFact[] {
@@ -88,8 +109,13 @@ function told(doc: Json): ModelFact[] {
   // The loader gives up as soon as Draco is named, also where a primitive could do without.
   if (used.includes('KHR_draco_mesh_compression')) packed.push(PACKED.KHR_draco_mesh_compression)
   // A packed picture may have another one beside it, which is then used, unless the file says that it needs the packed one.
-  const inUse = texturesUsed(doc), alone = (x: Json) => x.source === undefined && !x.extensions.EXT_texture_webp && !x.extensions.EXT_texture_avif
-  if (list(doc.textures).some((x, i) => x?.extensions?.KHR_texture_basisu && inUse.has(i) && (needed.includes('KHR_texture_basisu') || alone(x)))) packed.push(PACKED.KHR_texture_basisu)
+  const basis = new Set<number>(), must = needed.includes('KHR_texture_basisu')
+  list(doc.textures).forEach((x, i) => {
+    const e = x?.extensions
+    if (e?.KHR_texture_basisu && (must || (x.source === undefined && !e.EXT_texture_webp && !e.EXT_texture_avif))) basis.add(i)
+  })
+  // An older VRM names its textures in a list beside the materials: there each counts.
+  if (basis.size && (doc.extensions?.VRM || shown(doc, basis))) packed.push(PACKED.KHR_texture_basisu)
   if (needed.includes(PACKED_NEW)) packed.push(PACKED_NEW)
   if (packed.length) facts.push({ is: 'packed', with: packed })
   const vrm = vrmOf(doc)
@@ -97,8 +123,7 @@ function told(doc: Json): ModelFact[] {
   const read = new Set([...READ, ...Object.keys(PACKED), PACKED_NEW, ...(vrm ? VRM_READ : [])]), unknown = [...new Set(needed)].filter((e) => !read.has(e))
   const extensions = unknown.filter((e) => NAME.test(e)).slice(0, NAMED), more = unknown.length - extensions.length
   if (unknown.length) facts.push({ is: 'unknown', extensions, ...(more && { more }) })
-  const further = new Set([...list(doc.meshes).entries()].filter(([, m]) => list(m?.primitives).some((p) => p?.attributes?.WEIGHTS_1 !== undefined)).map(([i]) => i))
-  if (further.size && list(doc.nodes).some((n) => n?.skin !== undefined && further.has(n.mesh))) facts.push({ is: 'weights' })
+  if (standing(doc, true).some((m) => list(m.primitives).some((p) => p?.attributes?.WEIGHTS_1 !== undefined))) facts.push({ is: 'weights' })
   return facts
 }
 /** What cannot be read in the model with this description, the worst first; nothing for a sound one. A description so odd that this
