@@ -206,8 +206,8 @@ q node tests/studio-faults.mjs "$DIST" # MC1, MC2: the motion check: HIYUKI's pl
 q node tests/clip-versions.mjs "$DIST" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$DIST" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/project-lifecycle.mjs "$HARBOUR" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
-run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library
-run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 100 reference effects, byte for byte, none in the build
+run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library, by the hashes they were sealed with
+run node tests/vfx-vendor.mjs "$HARBOUR" # Studio v2 V3: the 100 reference effects, byte for byte, none in the build
 run node tests/avatar-fbx.mjs # an FBX keeps its size: the unit the assemble step writes, no pictures in Node, 64-bit records
 run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
 run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
@@ -261,9 +261,9 @@ q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agen
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
 q node tests/studio-video.mjs "$DIST" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
-q node tests/timeline-effects.mjs "$DIST" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
-q node tests/timeline-sounds.mjs "$DIST" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
-q node tests/studio-reference.mjs "$DIST" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent
+q node tests/timeline-effects.mjs "$HARBOUR" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
+q node tests/timeline-sounds.mjs "$HARBOUR" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
+q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent
 q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
 q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$DIST"

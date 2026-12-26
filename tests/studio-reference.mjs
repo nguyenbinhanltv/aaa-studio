@@ -11,6 +11,7 @@
 //   axe      wcag 2.2 aa on the panel, in both themes: 0 serious or critical
 // No page error, no request off this machine.
 //   node tests/studio-reference.mjs <buildDir> [user | agent]   "agent" is the part of that name, "user" all the others
+import './lib/harbour.mjs'
 import './lib/demo-url.mjs' // AAA_HOME on a temporary folder
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
