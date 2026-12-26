@@ -3549,5 +3549,31 @@
     "The version of {when} is deleted": "Đã xóa bản {when}",
     "See the clip as it was when the note was written, over the clip as it is now": "Xem clip lúc viết ghi chú chồng lên clip bây giờ",
     "Before and now": "Trước và nay"
+  },
+  "packages": {
+    "{file} is not valid JSON: {why}": "{file} không phải JSON hợp lệ: {why}",
+    "{file} cannot be read ({code}).": "Không đọc được {file} ({code}).",
+    "{file} is missing.": "Thiếu tệp {file}.",
+    "project.json does not hold a JSON object.": "project.json không chứa một object JSON.",
+    "The folder needs another name: small letters, digits, - and _, no space, at most 64 characters.": "Thư mục cần tên khác: chữ thường không dấu, chữ số, - và _, không có dấu cách, tối đa 64 ký tự.",
+    "The Studio keeps the name “{id}” for itself. Rename the folder, and \"id\" with it.": "Studio giữ riêng tên “{id}”. Đổi tên thư mục, và đổi cả \"id\".",
+    "\"id\" must be \"{id}\", the name of the folder.": "\"id\" phải là \"{id}\", đúng tên thư mục.",
+    "\"name\" must be a text of 1 to 80 characters.": "\"name\" phải là chữ, dài từ 1 đến 80 ký tự.",
+    "project.json has a field the Studio does not know: {fields}.": "project.json có trường Studio không biết: {fields}.",
+    "\"capabilities\" names {odd}, which the Studio does not have. It may list {names}.": "\"capabilities\" ghi {odd}, Studio không có năng lực này. Chỉ được ghi {names}.",
+    "\"capabilities\" lists a name twice.": "\"capabilities\" ghi một tên hai lần.",
+    "\"asset-budgets\" needs catalog/sources.json and catalog/budgets.json.": "\"asset-budgets\" cần có catalog/sources.json và catalog/budgets.json.",
+    "\"integration\" must be \"studio/index.ts\".": "\"integration\" phải là \"studio/index.ts\".",
+    "\"entry\" must be \"{entry}\". Without it the Studio supplies the page.": "\"entry\" phải là \"{entry}\". Bỏ trường này thì Studio tự cấp trang.",
+    "\"catalog\" must name a JSON file inside the package.": "\"catalog\" phải trỏ tới một tệp JSON nằm trong gói.",
+    "\"legacy\" must be true or false.": "\"legacy\" phải là true hoặc false.",
+    "Another package says \"legacy\": true as well, and only one may.": "Một gói khác cũng ghi \"legacy\": true, mà chỉ một gói được ghi.",
+    "\"lightItem\" must be the id of an item.": "\"lightItem\" phải là id của một mục.",
+    "\"storage\" may only be \"local\".": "\"storage\" chỉ được là \"local\".",
+    "\"qa\" may hold only \"golden\".": "\"qa\" chỉ được có \"golden\".",
+    "\"golden\" in \"qa\" must be a list of item ids.": "\"golden\" trong \"qa\" phải là danh sách id của các mục.",
+    "\"$schema\" must be the address of a JSON Schema.": "\"$schema\" phải là địa chỉ của một JSON Schema.",
+    "Repair {file}, then start the Studio again.": "Sửa {file} rồi khởi động lại Studio.",
+    "The project {name} cannot open. Its card says why, and which file to repair.": "Dự án {name} không mở được. Thẻ của dự án ghi lý do và tệp cần sửa."
   }
 }

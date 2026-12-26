@@ -1,6 +1,6 @@
 // Which page an address of the Studio opens. One rule for the Vite servers (vite.config.ts studioRoute) and the hosted
 // server (apps/host/server.ts), so a link means the same everywhere.
-import type { Package } from '../apps/api/registry.ts'
+import { LOCAL, type Package } from '../apps/api/registry.ts'
 
 /** `list`: where this server keeps the project list. */
 export interface Pages {
@@ -29,12 +29,14 @@ export function pageFor(target: string, { installed, list }: Pages): string | un
       installed.find((p) => p.id === project) ??
       (!project && (url.searchParams.has('qa') || url.searchParams.has('teamQA')) ? installed.find((p) => p.legacy) : undefined)
     if (pack) return pack.entry + url.search
-    if (project?.startsWith('local-')) return '/editor.html' + url.search
+    if (project && LOCAL.test(project)) return '/editor.html' + url.search
     return list + url.search
   }
   // The page of the projects made in the Studio: an installed one has its own.
   if (url.pathname === '/editor.html') {
     const pack = installed.find((p) => p.id === project)
     if (pack) return pack.entry + url.search
+    // Another package is not here, or is broken: the list says which.
+    if (project && !LOCAL.test(project)) return list + url.search
   }
 }

@@ -1,19 +1,27 @@
 // One project registry for Vite, the local API and the avatar routes (apps/api/registry.ts, docs/architecture/local.md#projects).
-//   node tests/project-registry.mjs [endpoints|build]        no browser, nothing played; temp folders only
+//   node tests/project-registry.mjs [endpoints|build|broken]        temp folders only, nothing played; `broken` opens a browser
 // endpoints: two non-legacy packages (alpha, beta), a folder with only project.json (plain), an unknown id and a bad id,
 //   through the Vite routes (editor, avatars, notes, VFX jobs) with the API off, on with its default policy, and on with
 //   an allow list. Editor and avatar routes must give the same answer for every id, open-save-reopen must keep each
 //   project's own data, and the API must open exactly what Vite opens.
 // build: a full Studio build of a tree holding only alpha, beta and gamma (no page of its own: the Studio supplies it),
 //   passes, and every page has the library of effects; a missing vendor manifest or a file with a wrong SHA-256 stops it.
+// broken: one right package beside one for each rule a package can break. The development server and the local API start, say
+//   folder and reason in one line each, and open the right one; the project list has a card for each, in both languages and
+//   both themes, that is no link and says the reason and the file to repair, and the addresses of a broken one lead there.
+//   A build and the hosted server stop.
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { launch } from './lib/studio-page.mjs'
+import { cloneTree, removeTree } from './lib/tree-clone.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 process.chdir(ROOT)
@@ -48,6 +56,7 @@ const report = {}
 try {
   if (want('endpoints')) await endpoints()
   if (want('build')) build()
+  if (want('broken')) await broken()
   console.log(JSON.stringify(report, null, 1))
   console.log(`project-registry: ${checks} checks passed`)
 } finally {
@@ -276,5 +285,177 @@ function build() {
       assert.equal(fs.existsSync(link), false, 'link removed: ' + dir)
     }
     for (const dir of links) assert.ok(fs.existsSync(path.join(ROOT, dir)), 'repository folder intact: ' + dir)
+  }
+}
+
+async function broken() {
+  const copy = path.join(tmp, 'broken'), links = ['node_modules', 'apps/node_modules'], projects = path.join(copy, 'projects')
+  fs.mkdirSync(copy)
+  const running = new Set()
+  /** A program that stays open, from the copy: what it wrote until `ready` finds what it waits for. */
+  const open = (args, env, ready) =>
+    new Promise((ok, fail) => {
+      const child = spawn(process.execPath, args, { cwd: copy, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+      const it = { said: '', stop: () => new Promise((r) => (child.exitCode !== null || child.signalCode ? r() : (child.once('exit', r), child.kill()))) }
+      running.add(it)
+      const late = setTimeout(() => fail(Error('did not start in 60 s:\n' + it.said)), 60000)
+      const look = (d) => {
+        it.said += d
+        const m = ready.exec(it.said)
+        if (m) (clearTimeout(late), ok(Object.assign(it, { at: m[1] })))
+      }
+      child.stdout.on('data', look)
+      child.stderr.on('data', look)
+      child.once('exit', (code) => (clearTimeout(late), fail(Error(`ended with ${code}:\n${it.said}`))))
+    })
+  const ends = (args, env = {}) => {
+    const r = spawnSync(process.execPath, args, { cwd: copy, encoding: 'utf8', timeout: 300000, env: { ...process.env, VITE_EDITOR_ONLY: '', ...env } })
+    return { code: r.status, said: (r.stderr || '') + (r.stdout || '') }
+  }
+  const vite = (call) => ['-e', `import('vite').then(async (v) => { ${call} }).catch((e) => { console.error(e); process.exit(1) })`]
+  let browser
+  try {
+    cloneTree(copy, [], links)
+    pack(projects, 'alpha')
+    // A folder for each rule: its project.json, or that and one more file.
+    const EVIL = '<img src=x onerror="window.hit=1">'
+    const good = (id, more) => ({ id, name: 'Nice ' + id, integration: 'studio/index.ts', ...more })
+    const cases = {
+      torn: 'no JSON\r\nat all', list: [good('list'), 'catalog/assets.json', '{ "assets": ['], array: [[]], twin: good('alpha', { name: 'Alpha' }), nameless: good('nameless', { name: undefined }),
+      field: good('field', { [EVIL + '\n\u001b[31m']: 1 }), typo: good('typo', { name: 'Typo ' + EVIL, capabilities: ['practice', EVIL] }), twice: good('twice', { capabilities: ['audio', 'audio'] }),
+      schema: good('schema', { $schema: 1 }), qa: good('qa', { qa: { silver: [] } }), golden: good('golden', { qa: { golden: 'crane' } }), old: good('old', { legacy: 'true' }), light: good('light', { lightItem: 'A B' }),
+      cloud: good('cloud', { storage: 'cloud' }), away: good('away', { catalog: '../x.json' }), home: good('home'), module: good('module', { integration: 'studio/main.ts' }), empty: good('empty'),
+      entry: good('entry', { entry: '/x.html' }), pageless: good('pageless', { entry: '/projects/pageless/index.html' }), budgets: good('budgets', { capabilities: ['asset-budgets'] }),
+      'Nice copy': good('nice'), 'two\nlines \u001b[31mred': good('two'), 'local-copy': good('local-copy'), first: good('first', { legacy: true }), second: good('second', { legacy: true }),
+    }
+    for (const [id, given] of Object.entries(cases)) {
+      const [manifest, file, text] = Array.isArray(given) ? given : [given]
+      fs.mkdirSync(path.join(projects, id, 'studio'), { recursive: true })
+      if (id !== 'empty') fs.writeFileSync(path.join(projects, id, 'studio', 'index.ts'), 'export const integration = {}\n')
+      if (file) (fs.mkdirSync(path.dirname(path.join(projects, id, file)), { recursive: true }), fs.writeFileSync(path.join(projects, id, file), text))
+      fs.writeFileSync(path.join(projects, id, 'project.json'), typeof manifest === 'string' ? manifest : JSON.stringify(manifest))
+    }
+    fs.mkdirSync(path.join(projects, 'folder', 'project.json'), { recursive: true })
+    const { scanPackages } = await import('../apps/api/registry.ts')
+    const { packages, problems } = scanPackages(projects)
+    same([packages.map((p) => p.id), problems.map((p) => p.id).sort()], [['alpha'], [...Object.keys(cases), 'folder'].sort()], 'broken: the registry finds each')
+    const env = { AAA_HOME: path.join(tmp, 'home-of-broken') }
+    /** What a person reads in the terminal: a line for each broken folder with its reason, and no stack trace. */
+    const terminal = (what, said) => {
+      const lines = said.split('\n')
+      for (const { id, reason } of problems) {
+        const own = lines.filter((l) => l.includes(`projects/${id.replace(/[\n \u001b]+/g, ' ')} `))
+        same([own.length, own[0]?.includes(reason)], [1, true], `${what}: one line for ${id}: ${reason}\n${said.slice(0, 3000)}`)
+      }
+      same([/^\s+at /m.test(said), said.includes('\u001b[31m')], [false, false], what + ': no stack trace, and no sign of the file that colours the terminal')
+    }
+
+    const dev = await open(vite(`const s = await v.createServer({ cacheDir: ${JSON.stringify(path.join(tmp, 'broken-deps'))}, server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } }); await s.listen(); console.log('at ' + s.resolvedUrls.local[0] + ' .')`), env, /^at (\S+) \.$/m)
+    terminal('dev', dev.said)
+    const ask = async (url) => {
+      const r = await fetch(dev.at + url, { headers: { 'X-Studio': '1' } })
+      return [r.status, await r.json()]
+    }
+    for (const route of ['__studio/projects/typo', '__studio/projects/typo/editor', '__studio/projects/typo/notes', 'studio-api/v1/projects/typo/avatars']) {
+      const [status, said] = await ask(route)
+      same([status, JSON.stringify(said).includes('capabilities')], [422, true], `broken: ${route} says why: ${JSON.stringify(said)}`)
+    }
+    same((await ask('__studio/projects/alpha/editor'))[0], 200, 'broken: the right one has its document')
+
+    browser = await launch()
+    const errors = [], english = new Map()
+    for (const lang of ['en', 'vi']) {
+      const p = await browser.newPage({ studioLang: lang, viewport: { width: 1366, height: 900 } })
+      p.on('pageerror', (e) => errors.push(e.message))
+      const cards = () =>
+        p.$$eval('[data-broken]', (all) =>
+          all.map((c) => ({
+            id: c.dataset.broken, name: c.querySelector('h2').textContent, why: c.querySelector('[data-why]').textContent, english: !!c.querySelector('[data-why][lang="en"]'),
+            repair: c.querySelector('[data-repair]').textContent, active: c.matches('a') || c.querySelectorAll('a,button,input,[tabindex]').length > 0, read: c.checkVisibility() && !c.closest('[aria-hidden="true"]'),
+            cut: c.scrollWidth > c.clientWidth || c.scrollHeight > c.clientHeight,
+          })),
+        )
+      await p.goto(dev.at + 'studio')
+      await p.waitForSelector('[data-broken]')
+      const shown = await cards()
+      same([shown.map((c) => c.id).sort(), await p.$$eval('[data-project]', (all) => all.map((c) => c.dataset.project))], [problems.map((x) => x.id).sort(), ['alpha']], `list ${lang}: a card for each, and the right one as ever`)
+      for (const c of shown) {
+        const { name, reason, file } = problems.find((x) => x.id === c.id)
+        same([c.name, c.active, c.read, c.cut], [name, false, true, false], `list ${lang}: ${c.id} is no link, can be read, and is not cut off`)
+        same([c.repair.includes(file), c.english], [true, false], `list ${lang}: ${c.id} names the file, and the page has words for "${reason}"`)
+        if (lang === 'en') english.set(c.id, c.why)
+        else same(c.why === english.get(c.id), false, `list ${lang}: ${c.id} says it in Vietnamese: ${c.why}`)
+      }
+      for (const [id, text] of [['field', EVIL], ['typo', JSON.stringify(EVIL)]]) same(shown.find((c) => c.id === id).why.includes(text), true, `list ${lang}: ${id}: what the file says stands there as text`)
+      const page = await p.evaluate(() => ({ html: document.body.outerHTML, hit: window.hit, img: document.querySelectorAll('#project-list img').length }))
+      same([page.hit, page.img, page.html.includes(copy) || page.html.includes(ROOT)], [undefined, 0, false], `list ${lang}: words of a file are never markup, and no path of this computer is on the page`)
+      // A reader finds each by its heading; Tab goes from the right card to the form and stops at no broken one.
+      same(await p.getByRole('heading', { level: 2, name: 'Typo ' + EVIL, exact: true }).count(), 1, `list ${lang}: a heading for a screen reader`)
+      await p.focus('[data-project="alpha"] a')
+      const stops = []
+      for (let i = 0; i < 2; i++) (await p.keyboard.press('Tab'), stops.push(await p.evaluate(() => document.activeElement.id || document.activeElement.textContent.trim())))
+      same(stops[1], 'project-name', `list ${lang}: Tab goes on to the form: ${stops}`)
+      // Every address of a broken one says so, with its card first.
+      for (const at of ['?project=typo', 'studio?project=typo&ws=vfx', 'editor.html?project=typo', 'projects/typo/', 'projects/typo/index.html?project=typo']) {
+        await p.goto(dev.at + at)
+        await p.waitForSelector('[data-broken]')
+        const said = await p.evaluate(() => [document.querySelector('#home-hint').textContent, document.querySelector('#project-list > *').dataset.broken])
+        same([said[0].includes('Typo ' + EVIL), said[1]], [true, 'typo'], `address ${lang}: ${at}: ${said[0]}`)
+      }
+      // A name that begins like the id of a project made in the Studio, and one that an address has to encode.
+      for (const [at, id] of [['?project=local-copy', 'local-copy'], ['editor.html?project=local-copy', 'local-copy'], ['projects/local-copy/', 'local-copy'], ['projects/Nice%20copy/', 'Nice copy'], ['?project=Nice%20copy', 'Nice copy']]) {
+        await p.goto(dev.at + at)
+        await p.waitForSelector('[data-broken]')
+        same(await p.evaluate(() => document.querySelector('#project-list > *').dataset.broken), id, `address ${lang}: ${at}`)
+      }
+      // A new project may not take the name of one that only waits for its repair.
+      await p.fill('#project-name', 'nice CLOUD')
+      await p.press('#project-name', 'Enter')
+      same(await p.isVisible('#create-problem'), true, `list ${lang}: the name of a broken one is taken`)
+      for (let theme = 0; theme < 3; theme++) {
+        await p.click('#home-theme')
+        await p.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
+        const bad = await p.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.map((v) => v.id + ' ' + v.nodes[0].html))
+        same(bad, [], `list ${lang}: axe`)
+      }
+      await p.close()
+    }
+    // The right one opens beside them.
+    const p = await browser.newPage()
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.goto(dev.at + '?project=alpha')
+    await p.waitForFunction(() => document.body.dataset.started === 'alpha', null, { timeout: 60000 })
+    same(errors, [], 'broken: no error on any page')
+    await browser.close()
+    await dev.stop()
+
+    // The local API says the same at its start. It asks for the port itself, so a free one is found first.
+    const free = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)) }) })
+    const api = await open(['apps/api/server.ts'], { ...env, AAA_PORT: String(free) }, /^(typo) PROJECT_INVALID .*\n/m)
+    await new Promise((r) => setTimeout(r, 200))
+    // "Nice copy", "home" and the name of two lines can be no id at all: the API says that of them.
+    const told = api.said.split('\n').filter((l) => / (PROJECT_INVALID|BAD_PROJECT_ID) /.test(l))
+    same([/^alpha \S/m.test(api.said), told.length], [true, problems.length], 'api: opens the right one, and has one line for each other: ' + api.said)
+    for (const { id, reason } of problems) if (!['Nice copy', 'home'].includes(id) && !id.includes('\n')) same(told.some((l) => l.startsWith(id + ' PROJECT_INVALID ') && l.endsWith(reason)), true, `api: ${id}: ${reason}`)
+    await api.stop()
+
+    // The tool that writes a catalogue opens the package whose catalogue is broken: that is the repair.
+    fs.writeFileSync(path.join(projects, 'list', 'catalog', 'sources.json'), JSON.stringify({ public: [] }))
+    const wrote = ends(['tools/studio/project-catalog.mjs', '--project', 'list', '--write'])
+    same([wrote.code, scanPackages(projects).packages.map((x) => x.id)], [0, ['alpha', 'list']], 'broken: its catalogue is written again\n' + wrote.said)
+
+    // What people are given is whole or not at all.
+    const out = path.join(tmp, 'broken-out')
+    const built = ends(vite(`await v.build({ logLevel: 'error', build: { outDir: ${JSON.stringify(out)} } })`))
+    same([built.code, /Invalid project package: .*projects\/typo: "capabilities"/.test(built.said), fs.existsSync(out)], [1, true, false], 'build: stops\n' + built.said.slice(-1500))
+    const { build: bundle } = await import('esbuild')
+    await bundle({ absWorkingDir: copy, entryPoints: ['apps/host/server.ts'], bundle: true, platform: 'node', format: 'esm', loader: { '.css': 'text' }, outfile: path.join(copy, 'server.mjs'), logLevel: 'error' })
+    const hosted = ends(['server.mjs', 'studio'], { ...env, AAA_ORIGIN: 'http://studio.test', PORT: '0', HEALTH_PORT: '0' })
+    same([hosted.code, /Invalid project package: .*projects\/typo: "capabilities"/.test(hosted.said)], [1, true], 'hosted: stops\n' + hosted.said.slice(-1500))
+    report.broken = { packages: problems.length, dev: 'opens the others', api: 'opens the others', build: 'stopped', hosted: 'stopped' }
+  } finally {
+    await browser?.close()
+    for (const it of running) await it.stop()
+    removeTree(copy, links)
   }
 }

@@ -617,6 +617,15 @@ try {
     ['read_page', { page: 'docs/../package.json' }, /No page/],
   ])
     assert.match((await a.call(name, args)).refused ?? '', words, name + JSON.stringify(args))
+  // A package that is there and broken: the refusal says what to repair, and where.
+  const torn = join(repo, 'projects/mcp-torn')
+  mkdirSync(torn)
+  try {
+    writeFileSync(join(torn, 'project.json'), JSON.stringify({ id: 'mcp-torn', name: 'Torn', integration: 'studio/index.ts', capabilities: ['sails'] }))
+    assert.match((await a.call('studio_start', { project: 'mcp-torn' })).refused, /^No project "mcp-torn" is open here\. It is left out: "capabilities" must list only .*, not "sails"\. Repair projects\/mcp-torn\/project\.json, then start the Studio again\. Open: harbour/)
+  } finally {
+    rmSync(torn, { recursive: true })
+  }
   const strange = await connect({ more: { AAA_HOME: join(home, 'other') } })
   assert.match((await strange.call('list_notes')).refused, /keeps another store/)
 

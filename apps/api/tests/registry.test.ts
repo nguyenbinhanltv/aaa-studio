@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import {
   allowList,
   assertValid,
@@ -75,7 +75,7 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   fixture(tmp.path)
   const scan = scanPackages(tmp.path)
   assert.deepEqual(scan.packages.map((p) => p.id).sort(), ['alpha', 'beta'])
-  assert.deepEqual(scan.problems, [{ id: 'plain', status: 'unsupported', reason: 'project.json declares no integration (studio/index.ts)' }])
+  assert.deepEqual(scan.problems, [{ id: 'plain', name: 'PLAIN', status: 'unsupported', reason: 'project.json declares no integration (studio/index.ts)', file: 'projects/plain/project.json' }])
   assert.deepEqual(scan.packages.find((p) => p.id === 'beta')?.capabilities, ['practice'])
   assert.deepEqual(scan.packages.find((p) => p.id === 'alpha')?.capabilities, [], 'no capability unless declared')
   const open = ctx(tmp.path)
@@ -108,6 +108,60 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   const broken = ctx(tmp.path)
   assert.deepEqual(status('beta', broken), ['invalid', 422, 'PROJECT_INVALID', null, false])
   assert.throws(() => assertValid(broken.scan), /projects\/beta: "entry"/)
+})
+
+test('a broken package is left out and named: its reason in one line, the file to repair, no path of this computer', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-registry-'))
+  fixture(tmp.path)
+  const good = { name: 'Good', integration: 'studio/index.ts' }
+  const put = (id: string, data: unknown, file = 'project.json') => {
+    mkdirSync(join(tmp.path, id, 'studio'), { recursive: true })
+    mkdirSync(join(tmp.path, id, 'catalog'), { recursive: true })
+    writeFileSync(join(tmp.path, id, 'studio', 'index.ts'), '')
+    writeFileSync(join(tmp.path, id, file), typeof data === 'string' ? data : JSON.stringify(data))
+  }
+  put('torn', 'no JSON\r\nat all')
+  put('nameless', { id: 'nameless', integration: 'studio/index.ts' })
+  put('twin', { ...good, id: 'alpha', name: 'ALPHA' }) // a copied folder: two packages with one id
+  put('typo', { ...good, id: 'typo', capabilities: ['practice', 'vfx\u001b[2J\n<b>'] })
+  put('many', { ...good, id: 'many', ['x'.repeat(5000)]: 1 })
+  put('list', { ...good, id: 'list' })
+  put('list', '{ "assets": [', 'catalog/assets.json')
+  put('bare', { id: 'bare', name: 'Bare', integration: 'studio/index.ts', entry: '/projects/bare/index.html' })
+  mkdirSync(join(tmp.path, 'folder', 'project.json'), { recursive: true })
+  put('Harbour copy', { ...good, id: 'harbour' })
+  put('locked', { ...good, id: 'locked' })
+  chmodSync(join(tmp.path, 'locked', 'project.json'), 0)
+  const guarded = process.platform !== 'win32' && process.getuid?.() !== 0 // who may read everything finds nothing wrong with it
+  const { packages, problems } = scanPackages(tmp.path)
+  assert.deepEqual(packages.map((p) => p.id).sort(), ['alpha', 'beta', ...(guarded ? [] : ['locked'])], 'the right ones stay')
+  const said = Object.fromEntries(problems.map((p) => [p.id, p]))
+  const is = (id: string, name: string, file: string, reason: RegExp) => {
+    assert.deepEqual([said[id]?.status, said[id]?.name, said[id]?.file], ['invalid', name, 'projects/' + file], id)
+    assert.match(said[id].reason, reason)
+  }
+  is('torn', 'torn', 'torn/project.json', /^project\.json cannot be read as JSON: /)
+  is('nameless', 'nameless', 'nameless/project.json', /^"name" must be/)
+  is('twin', 'ALPHA', 'twin/project.json', /^"id" must be "twin", the folder's name$/)
+  is('typo', 'Good', 'typo/project.json', /^"capabilities" must list only vfx-jobs, .*, not "vfx.*<b>"$/)
+  is('many', 'Good', 'many/project.json', /^unknown field "x+…$/)
+  is('list', 'Good', 'list/catalog/assets.json', /^catalog\/assets\.json cannot be read as JSON: /)
+  is('bare', 'Bare', 'bare/index.html', /^index\.html is missing$/)
+  is('folder', 'folder', 'folder/project.json', /^project\.json cannot be read \(EISDIR\)$/)
+  is('Harbour copy', 'Harbour copy', 'Harbour copy', /not a project id/)
+  if (guarded) is('locked', 'locked', 'locked/project.json', /^project\.json cannot be read \(EACCES\)$/)
+  for (const p of problems) {
+    assert.match(p.reason, /^\P{Cc}{1,300}$/u, p.id + ': one line, and no sign that moves a terminal')
+    assert.ok(!JSON.stringify(p).includes(tmp.path), p.id + ': no path of this computer')
+  }
+  // The answer of every route and of the API holds the same reason and name; a build stops and names each.
+  const c = ctx(tmp.path)
+  const twin = resolveProject('twin', c)
+  assert.deepEqual([twin.http, twin.code, twin.name, twin.message.endsWith(said.twin.reason)], [422, 'PROJECT_INVALID', 'ALPHA', true])
+  assert.deepEqual(backendProjects(c).filter((id) => id !== 'locked').sort(), ['alpha', 'beta', LOCAL].sort(), 'the API opens the others')
+  assert.throws(() => assertValid(c.scan), /projects\/torn: .*projects\/twin: /)
+  // The tool that writes a catalogue has to open the package whose catalogue is broken.
+  assert.ok(scanPackages(tmp.path, false).packages.some((p) => p.id === 'list'))
 })
 
 test('the API opens the same projects the editor routes accept', () => {

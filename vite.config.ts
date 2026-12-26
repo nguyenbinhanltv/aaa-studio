@@ -33,8 +33,9 @@ const site = frontOnly ? siteOf(process.env.AAA_SITE) : undefined
 const isFront = (file: string) => file.replaceAll('\\', '/').endsWith('/' + FRONT)
 
 // The one project registry (apps/api/registry.ts): which packages are installed and what each declares. Optional
-// services start only for a declared capability, never because some package is installed.
-const registry = studioRegistry(editorOnly || frontOnly)
+// services start only for a declared capability, never because some package is installed. A broken one is left out and named,
+// in the terminal and in the project list; a build stops on it (projectPackages).
+const registry = studioRegistry(editorOnly || frontOnly, 'projects', true)
 const installed = registry.installed
 const entries = Object.fromEntries(installed.map((p) => ['project-' + p.id, p.entry.slice(1)]))
 // The dependency scan reads files: a page the Studio supplies (no "entry" in project.json) has none on disk.
@@ -150,13 +151,13 @@ export default defineConfig({
   // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
   cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
   publicDir: installed.length ? 'public' : false,
-  define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed) },
+  define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed), 'import.meta.env.STUDIO_BROKEN': JSON.stringify(registry.broken) },
   plugins: [
     tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
     studioRoute(),
     studioTheme(),
     studioWords(),
-    projectPackages(installed),
+    projectPackages(registry),
     projectEditor(registry), // studio-1
     studioReferences(registry), // the videos kept with clips; not in a hosted Studio
     projectScope(registry),

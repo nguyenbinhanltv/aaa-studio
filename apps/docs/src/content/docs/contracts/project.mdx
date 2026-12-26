@@ -79,11 +79,13 @@ Name only what you use. A capability that is declared and not used costs loading
 
 ## Errors
 
-A broken manifest stops a build and `npm run dev` at their start, with the package and the reason. The local API starts all the same and refuses only that project:
+A broken package does not stop the others on your own computer. `npm run dev` leaves it out and names the folder and the reason in one line. The project list has a card for it, with the reason and the file to repair. Repair the file, then start `npm run dev` again. The local API leaves it out in the same way. A build stops on it, and so does a Studio on a server.
+
+What a call about the project is answered:
 
 | Code | Status | Meaning | Do |
 |---|---|---|---|
-| `PROJECT_INVALID` | 422 | A field breaks a rule. The message names it | Correct the field |
+| `PROJECT_INVALID` | 422 | A field or a file breaks a rule. The message names it | Correct it |
 | `PROJECT_UNSUPPORTED` | 404 | There is no `integration` | Add it and the file it names |
 | `PROJECT_NOT_FOUND` | 404 | No package and no project of the store has this id | Check the folder's name |
 | `PROJECT_NOT_AUTHORIZED` | 403 | `AAA_PROJECTS` is set and does not name it | Add the id there, or unset the variable |
@@ -94,7 +96,10 @@ Frequent messages of `PROJECT_INVALID`:
 | Message | Cause |
 |---|---|
 | `"id" must be "harbour", the folder's name` | The folder was renamed and the file was not |
+| `project.json cannot be read as JSON: …` | A comma or a quote is missing or too many. Most often the message names the line |
+| `catalog/assets.json cannot be read as JSON: …` | The same in the catalog. [Write it again](/docs/contracts/assets) with `--write` |
 | `unknown field "…"` | A typing mistake, or a field of another file |
+| `"capabilities" must list only …, not "…"` | A typing mistake, or a capability the Studio does not have any more |
 | `studio/index.ts is missing` | `integration` is there, the module is not |
 | `"entry" must be …, or left out for the Studio's page` | `entry` names another address |
 | `more than one package says "legacy": true` | Two packages claim the old links; both are refused |

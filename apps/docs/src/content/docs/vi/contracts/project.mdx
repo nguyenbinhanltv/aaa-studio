@@ -79,11 +79,13 @@ Chỉ khai những gì bạn dùng. Năng lực đã khai mà không dùng vẫn
 
 ## Lỗi
 
-Manifest hỏng làm bản build và `npm run dev` dừng ngay lúc khởi động, kèm tên gói và lý do. API trên máy vẫn khởi động và chỉ từ chối riêng dự án đó:
+Trên máy của bạn, một gói hỏng không làm các gói khác dừng theo. `npm run dev` bỏ gói đó ra, ghi tên thư mục và lý do trên một dòng. Danh sách dự án có một thẻ cho gói đó, ghi lý do và tệp cần sửa. Sửa tệp rồi chạy lại `npm run dev`. API trên máy cũng bỏ gói đó ra như vậy. Bản build thì dừng lại, Studio trên máy chủ cũng vậy.
+
+Khi có lệnh gọi tới dự án, câu trả lời là:
 
 | Mã | Trạng thái | Ý nghĩa | Cách xử lý |
 |---|---|---|---|
-| `PROJECT_INVALID` | 422 | Một trường sai quy định. Thông báo nêu tên trường | Sửa trường đó |
+| `PROJECT_INVALID` | 422 | Một trường hoặc một tệp sai quy định. Thông báo nêu rõ | Sửa chỗ đó |
 | `PROJECT_UNSUPPORTED` | 404 | Không có `integration` | Thêm trường này và tệp nó trỏ tới |
 | `PROJECT_NOT_FOUND` | 404 | Không gói nào, không dự án nào trong kho có id này | Kiểm tên thư mục |
 | `PROJECT_NOT_AUTHORIZED` | 403 | Đã đặt `AAA_PROJECTS` mà không có id này | Thêm id vào đó, hoặc bỏ biến |
@@ -94,7 +96,10 @@ Các thông báo hay gặp của `PROJECT_INVALID`:
 | Thông báo | Nguyên nhân |
 |---|---|
 | `"id" must be "harbour", the folder's name` | Đổi tên thư mục mà chưa sửa tệp |
+| `project.json cannot be read as JSON: …` | Thiếu hoặc thừa dấu phẩy, dấu nháy. Thông báo thường ghi số dòng |
+| `catalog/assets.json cannot be read as JSON: …` | Danh mục bị lỗi như trên. [Ghi lại danh mục](/docs/vi/contracts/assets) bằng `--write` |
 | `unknown field "…"` | Gõ sai, hoặc là trường của tệp khác |
+| `"capabilities" must list only …, not "…"` | Gõ sai, hoặc là năng lực Studio không còn nữa |
 | `studio/index.ts is missing` | Có `integration` nhưng thiếu module |
 | `"entry" must be …, or left out for the Studio's page` | `entry` trỏ tới địa chỉ khác |
 | `more than one package says "legacy": true` | Hai gói cùng nhận liên kết cũ; cả hai bị từ chối |
