@@ -32,7 +32,7 @@ The main checkout (`D:\METAGRIT\aaa-game-threejs`) has every file outside Git, a
 
 A clone has no `work/`, `assets/`, `tools/blender/out/` and no models of 5 MB or more.
 
-- **The tags** `vfx-library-frozen` and `game-final` exist on `origin` only if they have been pushed. `tests/vfxlib.mjs` and `tests/vfx-vendor.mjs` need the first one.
+- **The tags** `vfx-library-frozen` and `game-final` exist on `origin` only if they have been pushed. No test needs them: the sealed effect library is compared with the hashes in `tests/fixtures/vfx-sealed.json`.
 
 ## Rules to give an agent
 

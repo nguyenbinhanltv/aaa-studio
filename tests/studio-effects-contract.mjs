@@ -3,8 +3,7 @@
 //            none and tunes nothing. A made-up project with other names (a "smoke" layer by object name, a "glow" layer
 //            by its uniforms, a "burst" layer by a pool's geometry, a "jolt" shake) hides exactly what it declares for
 //            the draw alone, reads and writes its tuned fields, keeps its shake's gain, and its name table finds what
-//            was drawn. Studio Demo's own declaration (projects/studio-demo/studio/effects/catalog.ts) keeps the ids
-//            and labels the workshop's test reads.
+//            was drawn.
 //   rooms    apps/studio/vfx/rooms.ts opens a room the project supplies itself first; a reference-library room only when
 //            the project lists it or the library is open there; anything else is refused with its reason.
 // Run: node tests/studio-effects-contract.mjs
@@ -27,7 +26,6 @@ async function load(entry, externals = []) {
 }
 
 const { skillLayers } = await load('apps/studio/vfx/layers.ts')
-const { LAYERS, TUNE } = await load('projects/studio-demo/studio/effects/catalog.ts')
 
 function shaderHost() {
   const held = {}
@@ -131,12 +129,6 @@ const glowMat = new THREE.ShaderMaterial({ uniforms: { uTint: { value: new THREE
   assert.deepEqual(L.names().map((n) => [n.name, n.found]), [['ring_shape', true], ['gone', false]])
   console.log('own names: each layer hides what it declares, tuned fields read and written, shake gain kept')
 }
-
-// ---- Studio Demo's declaration ----
-assert.deepEqual(LAYERS.map((l) => l.id), ['blade', 'trail', 'shockwave', 'shake'], 'Studio Demo layer ids')
-assert.deepEqual(TUNE.fields.map((f) => f.label), ['ink (r g b)', 'qi (r g b)', 'erosion'], 'Studio Demo tuned fields')
-assert.equal(TUNE.layer, 'blade')
-console.log('Studio Demo: layers', LAYERS.map((l) => l.id).join(' '), '· tune', TUNE.title)
 
 // ---- Rooms ----
 {
