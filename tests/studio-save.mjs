@@ -1,16 +1,20 @@
 // HU7: what is not in the project yet is said on the Project button, and Ctrl+S saves it (apps/studio/project/unsaved.ts,
 // save.ts, ui/keymap.ts); and a saved model comes back out of it (model-file.ts). On harbour.
-//   node tests/studio-save.mjs <buildDir> [mark|quiet|keys|assets|windows|look|offline|download]
+//   node tests/studio-save.mjs <buildDir> [mark|quiet|view|keys|assets|room|windows|look|offline|download]
 //   mark     a preset saved, an effect placed, a uniform held, a level moved: within 1.5 s the button has the dot and names
 //            that part, and that part alone, with words in the rail and with icons only; an undo takes it away again;
 //            Ctrl+S puts it out and says when the project was saved
 //   quiet    the camera turned, a clip chosen and ten seconds of playing light nothing; one look takes under 1 ms, and nothing
 //            is written to the page while nothing changes; a hidden page is not looked at
+//   view     opened from an address on another view than the project's, the key saves that view, on the stage and in Assets;
+//            opened on the project's own there is nothing to save
 //   keys     Ctrl+S and Cmd+S on the stage, in a text box, with a number half typed, in the middle of a drag, with the guide,
 //            a note and Ctrl+K open save once, and the browser never gets the key; held down it saves once; with nothing to
-//            save no request goes out; two presses while the store is slow save once
+//            save no request goes out; two presses while the store is slow save once; a note half written is said to be not
+//            saved, and a box that saves when it is left (VRM details) is saved, once
 //   assets   with Assets open it is that panel's save: a changed name and a waiting file go together, in the Studio and on the
 //            project list; a question or a save that runs keeps the key; an undo from a message is no other window's save
+//   room     a drawing in an effect room lights no mark, as no save can take it; the key names it, on the stage and in Assets
 //   windows  two windows: different parts are joined and said, one part changed twice is asked about, Cancel keeps the edits
 //   look     who may only look sees no mark, and Ctrl+S says why with no request
 //   offline  a build with no store behind it: no mark, no error, Ctrl+S says that nothing answers
@@ -28,8 +32,9 @@ import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
+import { inRoom } from './lib/vfx-room.mjs'
 
-const outDir = buildDir('node tests/studio-save.mjs <buildDir> [mark|quiet|keys|assets|windows|look|offline|download]', true)
+const outDir = buildDir('node tests/studio-save.mjs <buildDir> [mark|quiet|view|keys|assets|room|windows|look|offline|download]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const tmp = temporary('studio-save-').path
@@ -93,7 +98,8 @@ async function visit({ query = '?item=keeper', before, context, at = demoURL(bas
     }
     return Date.now() - from
   }
-  const toasts = () => v(() => [...document.querySelectorAll('[data-ui="toasts"] > *')].map((t) => t.textContent))
+  /** The messages, with the keys named as on a computer that is no Mac. */
+  const toasts = () => v(() => [...document.querySelectorAll('[data-ui="toasts"] > *')].map((t) => t.textContent.replaceAll('⌘', 'Ctrl+')))
   /** Press the key; what was sent for it once all is quiet: the number of saves, whether the browser got it, the last message. */
   async function press(key = 'Control+s', times = 1) {
     const was = saves.length
@@ -119,7 +125,7 @@ async function visit({ query = '?item=keeper', before, context, at = demoURL(bas
   return { ctx, page, v, run, mark, lit, toasts, press, saves, el, status, check, level }
 }
 const HELD = 'Giá trị shader đang giữ', LEVELS = 'Mức âm thanh dự án', PRESETS = 'Preset Kỹ năng VFX', PLACED = 'Hiệu ứng đặt trên nhân vật', SHADERS = 'Preset Shader'
-const ONCE = { saves: 1, kept: 1, told: 'Đã lưu' }, NOTHING = { saves: 0, kept: 1, told: 'Mọi thứ đã lưu' }
+const ONCE = { saves: 1, kept: 1, told: 'Đã lưu' }, NOTHING = { saves: 0, kept: 1, told: 'Dự án không có gì mới để lưu' }
 
 try {
   if (wants('mark')) {
@@ -256,6 +262,55 @@ try {
     await ctx.close()
   }
 
+  if (wants('view')) {
+    const shown = async () => JSON.parse((await stored()).state.view || '{}')
+    const first = await visit()
+    await first.press()
+    same([(await shown()).item, await first.press()], ['keeper', NOTHING])
+    await first.ctx.close()
+    // An address asks for another view: no work, so no mark, and the project does not have it yet.
+    const other = await visit({ query: '?item=crane&ws=animation&cam=0.5,0.1,1.2' })
+    await other.page.waitForTimeout(1500)
+    same([await other.mark(), await other.press()], ['', ONCE], 'opened on another view than the project’s')
+    const { item, ws, cam } = await shown()
+    same([item, ws, cam, await other.press()], ['crane', 'animation', [0.5, 0.1, 1.2], NOTHING])
+    await other.ctx.close()
+    // In Assets it is the button.
+    const assets = await visit()
+    await assets.run('project.edit')
+    await assets.el('note').waitFor()
+    same([(await assets.press()).saves, (await shown()).item], [1, 'keeper'], 'the same in Assets')
+    same([(await assets.press()).saves, await assets.status()], [0, NOTHING.told])
+    // On the project's own view nothing is sent, whatever that is.
+    await assets.el('done').click()
+    for (const [what, go] of [
+      ['a clip at a frame, on the dark ground', async () => {
+        await assets.v(async () => {
+          const { tl, ui } = window.__studio
+          await ui.show('ws:animation')
+          await tl.pick(tl.list()[1].name)
+          tl.stop(true)
+          tl.seek(0.4)
+        })
+        await assets.run('arena.ground')
+      }],
+      ['an effect room', async () => {
+        await assets.v(() => window.__studio.ui.show('ws:library'))
+        await assets.v(() => window.__studio.vfx.open('brush'))
+      }],
+      ['the sounds', () => assets.v(() => window.__studio.ui.show('ws:sfx'))],
+    ]) {
+      await go()
+      await assets.page.waitForTimeout(500)
+      same(await assets.press(), ONCE, what)
+      const again = await visit({ query: '' })
+      same(await again.press(), NOTHING, 'opened again on ' + what)
+      await again.ctx.close()
+    }
+    say('view')
+    await assets.ctx.close()
+  }
+
   if (wants('keys')) {
     let slow = 0, down = false
     const { ctx, page, v, run, mark, lit, press, toasts, saves, level } = await visit({
@@ -273,6 +328,7 @@ try {
       await lit(SHADERS, 'a new preset')
     }
     const kept = async () => Object.keys(JSON.parse((await stored()).state.shaders)).filter((k) => /^k\d/.test(k)).length
+    await press() // the view this address opened on
     same(await press(), NOTHING, 'a project just opened')
     for (const key of ['Control+s', 'Meta+s']) {
       await more()
@@ -289,12 +345,19 @@ try {
     await search.blur()
     await page.keyboard.press('n')
     const note = page.locator('textarea:focus')
+    same(await press(), NOTHING, 'a note with no word yet')
     await note.fill('chưa xong')
+    const noted = 'Chưa lưu: Ghi chú đang viết (Ctrl+Enter để lưu)'
     await more()
-    same(await press(), ONCE, 'while a note is written')
-    same(await note.inputValue(), 'chưa xong')
+    same(await press(), { ...ONCE, told: 'Đã lưu. ' + noted }, 'while a note is written')
+    same(await press(), { ...NOTHING, told: noted }, 'with nothing but the note')
+    /** Whether a reload or a closed tab would ask first. */
+    const asks = () => v(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+    same([await note.inputValue(), await mark(), await asks()], ['chưa xong', '', true])
     await note.fill('')
     await page.keyboard.press('Escape')
+    await note.waitFor({ state: 'detached' })
+    same([await press(), await asks()], [NOTHING, false], 'the note is gone')
     // Over the guide, the search of commands and a dialog; each stays open.
     for (const [what, open, shown] of [
       ['the guide', () => run('guide.toggle'), '[data-dialog="guide"]'],
@@ -377,6 +440,30 @@ try {
     say('keys')
     await ctx.close()
 
+    // A box that saves when it is left, in the workshop: the key takes what is typed in it, as Tab would, and that is one step.
+    const its = `${base}studio-api/v1/projects/${installed}/avatars`
+    const { id } = await (await fetch(its, { method: 'POST', headers, body: JSON.stringify({ name: 'Người thử' }) })).json()
+    const author = async () => (await (await fetch(`${its}/${id}`)).json()).info.author
+    const shop = await visit({ query: '?ws=charakuru' }), sent = []
+    shop.page.on('request', (r) => r.method() === 'PATCH' && sent.push(r.postDataJSON()))
+    await shop.run('avatar.pick', id)
+    await shop.v(() => window.__studio.ui.show('tab:vrm'))
+    const words = shop.page.locator('#studio [data-info="author"]')
+    await words.click()
+    await shop.press()
+    same([await shop.press(), sent], [NOTHING, []], 'a box nobody typed in')
+    await words.fill('Vesper')
+    same([await shop.press(), await author(), sent], [NOTHING, 'Vesper', [{ author: 'Vesper' }]], 'a box that saves when it is left')
+    same([await words.inputValue(), await words.evaluate((e) => e === document.activeElement)], ['Vesper', true])
+    await shop.page.keyboard.press('Tab')
+    await shop.page.waitForTimeout(300)
+    same(sent.length, 1, 'left after that')
+    await shop.run('history.undo')
+    await shop.page.waitForTimeout(300)
+    same(await author(), '')
+    await shop.ctx.close()
+    say('keys: a box of the workshop')
+
     // Before the Studio is there the browser does not get the key either.
     const early = await browser.newPage()
     await early.addInitScript(() => {
@@ -402,9 +489,10 @@ try {
       }),
     })
     const file = { name: 'Phao.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb({ fps: 30 })) }
+    await press() // the view this address opened on
     await run('project.edit')
     await el('note').waitFor()
-    same([(await press()).saves, await status()], [0, 'Mọi thứ đã lưu'], 'nothing to save')
+    same([(await press()).saves, await status()], [0, NOTHING.told], 'nothing to save')
     await page.locator('[data-asset]').first().click()
     const asset = await page.locator('[data-asset][aria-selected="true"]').getAttribute('data-asset')
     await el('file').setInputFiles(file)
@@ -436,7 +524,36 @@ try {
     same((await press()).saves, 1)
     await check('Đã lưu')
     await el('done').click()
-    same(saves.length, 3)
+    same(saves.length, 4)
+
+    // What an agent changed, taken back from the message over the panel: this window did it, no other one.
+    const { LocalStore } = await import('../apps/api/local.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
+    const store = await LocalStore.open(), api = await start(store, [installed], 0)
+    process.env.AAA_PORT = String(api.address().port) // the Studio's own server asks it from now on
+    try {
+      const may = await fetch(editor, { method: 'POST', headers, body: JSON.stringify({ action: 'agents', may: 'edit' }) })
+      assert.equal(may.status, 200, await may.clone().text())
+      const r = await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/${installed}/changes`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + readFileSync(keyPath('agent', installed, process.env.AAA_HOME), 'utf8'), 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-Studio-By': 'Codex' },
+        body: JSON.stringify({ changes: [{ change: 'note', text: 'Agent viết' }] }),
+      })
+      assert.equal(r.status, 200, await r.clone().text())
+      const message = page.locator('[data-ui="toasts"] > *', { hasText: 'Codex vừa đổi dự án' })
+      await message.waitFor()
+      await run('project.edit')
+      await el('note').waitFor()
+      assert.match(await el('note').inputValue(), /Agent viết/)
+      await message.getByRole('button', { name: 'Hoàn tác' }).click()
+      const heard = []
+      for (const end = Date.now() + 2000; Date.now() < end; await page.waitForTimeout(50)) heard.push(await status())
+      same([heard.filter((t) => t.includes('cửa sổ khác')), await el('note').inputValue()], [[], 'đang viết'], 'its own undo is told as another window’s')
+    } finally {
+      delete process.env.AAA_PORT
+      api.closeAllConnections()
+      await new Promise((ok) => api.close(ok))
+      await store.close()
+    }
     await ctx.close()
 
     // The same panel on the project list, where nothing else of the Studio is.
@@ -452,6 +569,32 @@ try {
     same([sent.length, (await stored()).state.note, await home.evaluate(() => !!window.gone)], [1, 'từ danh sách', false], 'on the list of projects')
     await list.close()
     say('assets')
+  }
+
+  if (wants('room')) {
+    const { ctx, page, v, run, mark, lit, press, el, status } = await visit({ query: '?item=keeper&ws=library' })
+    await v(() => window.__studio.vfx.open('brush'))
+    await v(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
+    await press()
+    same(await press(), NOTHING, 'a room with nothing drawn')
+    await inRoom(page).stroke(0.3, 0.12, 0.9, 0.12)
+    await page.waitForFunction(() => window.__studio.vfx.pad().changes > 0)
+    await page.waitForTimeout(2500)
+    same(await mark(), '', 'a mark for what no save can take')
+    const drawn = 'Chưa lưu: Hình vẽ ở Nét chém (giữ lại bằng Xuất PNG)'
+    same(await press(), { ...NOTHING, told: drawn }, 'a drawing alone')
+    await run('project.edit')
+    await el('note').waitFor()
+    same([(await press()).saves, await status()], [0, drawn], 'a drawing alone, in Assets')
+    await el('note').fill('có hình vẽ')
+    same([(await press()).saves, await status()], [1, drawn], 'the note is saved, the drawing is not')
+    await el('done').click()
+    await v(() => window.__studio.shader.save('room'))
+    await lit(SHADERS, 'a preset beside a drawing')
+    same(await press(), { ...ONCE, told: 'Đã lưu. ' + drawn })
+    await lit('')
+    say('room')
+    await ctx.close()
   }
 
   if (wants('windows')) {

@@ -26,7 +26,7 @@ import { cueLevels } from './parts'
 import { projectErrorWords as message } from './errors'
 import { askConflicts } from './conflicts'
 import { downloadCommand } from './model-file'
-import { saveCommand, saveWith } from './save'
+import { nothingWords, saveCommand, saveWith } from './save'
 import { differences } from './rebase'
 import { samePlace } from './place'
 import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures'
@@ -296,7 +296,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     saveWith(() => {
       if (busy || !confirm.hidden) return
       if (!lastSaved() || dirty || toSave()) save.click()
-      else if (!closing) status.textContent = t('Everything is saved')
+      else if (!closing) status.textContent = nothingWords()
     }),
   )
   // The list of projects has no commands and no keymap of its own.

@@ -95,7 +95,7 @@ export function scopeLabel(s: readonly Scope[]) {
 }
 
 const TEXT = /^(text|search|number|email|url|password|tel)$/;
-const typing = (n: Element | null) =>
+export const typing = (n: Element | null): n is HTMLElement =>
   !!n && (n.tagName === "TEXTAREA" || (n as HTMLElement).isContentEditable || (n.tagName === "INPUT" && TEXT.test((n as HTMLInputElement).type)));
 /** U4.4: text fields typed in since they took the focus. One that is not (a new mark's note box, which takes the focus
  *  by itself) lets an `untouched` command's key through: Ctrl+Z there undoes the mark, not an empty field. */

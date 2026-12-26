@@ -23,11 +23,11 @@ export function placeKey(view: unknown, turning = false): string {
   return canonical({ ...s, heldAt })
 }
 
-/** The same place in two saved views (JSON texts; '' for none). */
-export function samePlace(a: string, b: string) {
+/** The same place in two saved views (JSON texts; '' for none); `turning` as for placeKey(). */
+export function samePlace(a: string, b: string, turning = false) {
   const key = (text: string) => {
     try {
-      return text ? placeKey(JSON.parse(text)) : ''
+      return text ? placeKey(JSON.parse(text), turning) : ''
     } catch {
       return text
     }

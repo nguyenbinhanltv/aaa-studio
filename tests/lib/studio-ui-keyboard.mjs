@@ -32,7 +32,7 @@ export async function saveInTheFight(page) {
   }
   await ev(() => window.__studio.shader.save('trong trận'))
   assert.deepEqual(await press('Đã lưu'), [1, true], 'Ctrl+S in the fight: saves, still under control')
-  assert.deepEqual(await press('Mọi thứ đã lưu'), [1, true], 'Ctrl+S in the fight with nothing left to save')
+  assert.deepEqual(await press('Dự án không có gì mới để lưu'), [1, true], 'Ctrl+S in the fight with nothing left to save')
   assert(await ev(() => !dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', metaKey: true, bubbles: true, cancelable: true }))), 'the browser gets Cmd+S in the fight')
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !window.__studio.practice.captured)

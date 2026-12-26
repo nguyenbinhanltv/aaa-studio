@@ -5,6 +5,7 @@ import { t } from '../lang'
 import { mode } from '../arenas/mode'
 import { toast } from '../toast'
 import { commands, type Command } from '../ui/commands'
+import { typing } from '../ui/keymap'
 import { askConflicts } from './conflicts'
 import { projectErrorWords } from './errors'
 import { resources } from './installed'
@@ -41,6 +42,10 @@ export function saveWindow() {
 export const savedWords = ({ refused, joined }: Saved, first: string) =>
   [first, joined.length ? t('Joined from another window: {joined}', { joined: joined.join(', ') }) : '', ...refused.map((r) => r.message)].filter(Boolean).join('. ')
 
+const left = () => outsideWork().map((label) => t('Not saved: {left}', { left: label }))
+/** The answer when there is nothing to save: what no save can take, by name, if this window holds any. */
+export const nothingWords = () => left().join('. ') || t('Nothing new to save in the project')
+
 let panel: (() => void) | undefined
 /** From now on, until the returned function is called, the command presses `save` of the panel that is open. */
 export function saveWith(save: () => void) {
@@ -51,16 +56,15 @@ export function saveWith(save: () => void) {
 async function run() {
   const why = onlyLook()
   if (why) return void toast(why)
-  // A number half typed counts, as when its box is left (ui/field.ts numberDrafts).
+  // What is half typed counts, as when its box is left: a number (ui/field.ts numberDrafts), the VRM details of the workshop.
   const box = document.activeElement
-  if (box instanceof HTMLInputElement && box.type === 'number') box.dispatchEvent(new Event('change', { bubbles: true }))
+  if (typing(box)) box.dispatchEvent(new Event('change', { bubbles: true }))
   if (panel) return panel()
   try {
     await connect()
-    const left = outsideWork().map((label) => t('Not saved: {left}', { left: label }))
-    if (!running && !toSave()) return void toast(left.join('. ') || t('Everything is saved'))
+    if (!running && !toSave()) return void toast(nothingWords())
     const saved = await saveWindow()
-    if (saved) toast([savedWords(saved, t('Saved')), ...left].join('. '))
+    if (saved) toast([savedWords(saved, t('Saved')), ...left()].join('. '))
   } catch (e) {
     toast(projectErrorWords(e), { error: true })
   }

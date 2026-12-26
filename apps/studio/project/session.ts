@@ -369,8 +369,13 @@ export function unsavedWork(): string[] {
   const over = extensions().filter((e) => refused.some((r) => r.id === e.id && r.code !== 'NEWER_EXTENSION'))
   return [...(valuesHeld() ? [t('Held shader values')] : []), ...[...changedParts(parts), ...over].map((e) => e.label), ...worksHere(false)]
 }
+/** The view on screen is not the one the project opens on: an address may have asked for another, which is no move. */
+function viewDiffers() {
+  if (!place || follows) return false
+  return !samePlace(JSON.stringify(place.read()), current!.state.view, place.turning?.())
+}
 /** Whether a save would write something: that work, or another view. */
-export const toSave = () => unsavedWork().length > 0 || (!!origin && !!studio() && placeMoved())
+export const toSave = () => unsavedWork().length > 0 || (!!origin && !!studio() && viewDiffers())
 /** The work here that no save can take, in words. */
 export const outsideWork = () => worksHere(true)
 /** Leave the view and the tools' data as the project has them. */
