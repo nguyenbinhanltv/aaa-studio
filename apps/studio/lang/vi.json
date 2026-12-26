@@ -2700,6 +2700,8 @@
     "Lay the picture over the model, drawn flat from the same side": "Đặt ảnh chồng lên model, vẽ phẳng từ cùng phía",
     "Over the model": "Chồng lên model",
     "{n}% model": "{n}% model",
+    "Over the model: {why}": "Chồng lên model: {why}",
+    "the approved pictures are not read yet": "chưa đọc được ảnh đã duyệt",
     "{name}: no picture": "{name}: chưa có ảnh",
     "Put it beside the source (Shift+S)": "Đặt cạnh ảnh nguồn (Shift+S)",
     "Put the part being set back to 100% at its own place": "Đưa phần đang chỉnh về cỡ 100% trên chỗ ngồi của nó",

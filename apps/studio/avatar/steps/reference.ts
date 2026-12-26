@@ -5,7 +5,8 @@
 //                              it puts the source picture beside the open image, as before (steps/images.ts).
 //   avatar.over                over the model: the same frame shows the model drawn flat, exactly from that side
 //                              (flat-view.ts), and the picture lies on it. Only on a model that stands as in the picture:
-//                              not while a joint is turned or a motion plays; the picture stands beside meanwhile.
+//                              not while a joint is turned or a motion plays; the picture stands beside meanwhile, and says
+//                              why. A picture taken of the stage has no flat model: it would show it without the drawing.
 //   avatar.overMix {0..1}      from the picture to the model
 // The picture is placed by its character's first and last row. The body's pictures have no head (.agents/skills/
 // character-images/references/part-contract.md): on a whole figure they go from the top of the neck to the soles, and a
@@ -17,6 +18,7 @@
 //   __studio.avatar.beside()   what is shown, plain values
 import { t } from "../../lang";
 import * as T from "three";
+import { pictureSharp } from "../../../../packages/renderer/covered";
 import { renderHooks } from "../../renderhooks";
 import { button, offWhy } from "../../ui/button";
 import { commands } from "../../ui/commands";
@@ -41,7 +43,7 @@ export interface Model {
   solid(): { root: T.Object3D; head?: T.Object3D | null } | null;
   /** Why the picture can only stand beside it now. */
   off(): string | undefined;
-  /** It has parts that sway: they come to rest a little after it stands still, and it is measured again then. */
+  /** It moves by itself and has parts that sway: it comes to rest a little after it is told to stand still. */
   sways?: boolean;
 }
 /** A step that puts something else beside by the same key. */
@@ -69,8 +71,8 @@ const TALL = 1.12,
 /** How far off the flat camera stands (m), and how much it sees before and behind the model. */
 const AWAY = 10,
   DEEP = 0.5;
-/** After this the swaying parts of a figure that has just stood still hang down (ms). */
-const REST = 1500;
+/** A figure that sways is measured again when it stands as told, a frame or two later, and when its hair hangs down (ms). */
+const LATER = [50, 1500];
 const pct = (v: number) => `${+(v * 100).toFixed(3)}%`;
 
 export function referencePicture(o: {
@@ -103,6 +105,7 @@ export function referencePicture(o: {
     if (!o.chosen.peek() || !v) return t("no character is chosen");
     if (own[v]) return own[v]!.why();
     if (!models[v]) return v === "proportion" ? t("this step has its own pictures beside the model") : t("there is no model in this step");
+    if (!o.pictures.peek()) return t("the approved pictures are not read yet");
     return some.peek() ? undefined : t("this character has no approved pictures");
   };
   commands.add({
@@ -113,7 +116,8 @@ export function referencePicture(o: {
     also: "approved reference source",
     enabled: () => !why(),
     why,
-    run: () => own[o.view.peek()!]?.run() ?? (on.set(!on.peek()), on.peek()),
+    // Put away, it stands beside again the next time.
+    run: () => own[o.view.peek()!]?.run() ?? (on.set(!on.peek()), on.peek() || wish.set(false), on.peek()),
   });
   const whyOver = () => (own[o.view.peek()!] ? t("there is no model in this step") : (why() ?? model.peek()!.off()));
   commands.add(
@@ -143,8 +147,10 @@ export function referencePicture(o: {
   const toggle = button({ variant: "outline", size: "sm", cmd: "avatar.compare", attrs: { title: t("Put the approved picture beside the model (Shift+S)") } }, t("Approved picture"));
   const overButton = button({ variant: "outline", size: "sm", cmd: "avatar.over", attrs: { title: t("Lay the picture over the model, drawn flat from the same side") } }, t("Over the model"));
   effect(() => {
-    const hide = !model() || !some();
+    const read = o.pictures(),
+      hide = !model() || (!!read && !some());
     if (toggle.hidden !== hide) toggle.hidden = hide;
+    if (!hide) offWhy(toggle, read ? undefined : t("the approved pictures are not read yet"));
     pressed(toggle, on());
     if (overButton.hidden === shows()) overButton.hidden = !shows();
     pressed(overButton, over());
@@ -162,7 +168,9 @@ export function referencePicture(o: {
     onInput: (v) => void commands.run("avatar.overMix", v / 100),
   });
   const mixer = h("div", { class: "av-over-mix", hidden: true, data: { hook: "avatar-over-mix" } }, h("span", null, t("The picture")), blend.root, h("span", null, t("The model")));
-  const figure = h("figure", { class: "av-beside", hidden: true, data: { hook: "avatar-beside" } }, box, h("figcaption", null, name), mixer);
+  /** Why it stands beside and cannot lie over the model, in the slider's place: a button that is off shows no title. */
+  const reason = h("p", { class: "av-over-mix", hidden: true, data: { hook: "avatar-over-why" } });
+  const figure = h("figure", { class: "av-beside", hidden: true, data: { hook: "avatar-beside" } }, box, h("figcaption", null, name), mixer, reason);
   o.viewport.append(figure);
   o.stage.cover("right", figure);
   /** The pictures shown so far, by address, each with the part of it its character takes: a side seen again needs no
@@ -198,9 +206,19 @@ export function referencePicture(o: {
   });
 
   // ---- over the model ------------------------------------------------------------------------------------------------
+  /** How far the model reaches: measured when a picture is laid over it, as it may have moved since the last time, and once
+   *  more at each time of `later`. */
+  let reach: (NonNullable<ReturnType<typeof reachOf>> & { root: T.Object3D; later: number[] }) | null = null;
   effect(() => {
-    const is = over();
+    const is = over(),
+      off = shows() ? model()!.off() : undefined;
+    if (reason.hidden === !!off) reason.hidden = !off;
+    if (off) {
+      const words = t("Over the model: {why}", { why: off });
+      if (reason.textContent !== words) reason.textContent = words;
+    }
     if (mixer.hidden === is) mixer.hidden = !is;
+    if (!is) reach = null;
     if (is) figure.dataset.over = "";
     else delete figure.dataset.over;
   });
@@ -210,8 +228,6 @@ export function referencePicture(o: {
     const n = Math.round(v * 100);
     if (blend.value() !== n) blend.set(n);
   });
-  /** How far the model reaches: measured when a picture is laid over it, as it may have moved since the last time. */
-  let reach: (NonNullable<ReturnType<typeof reachOf>> & { root: T.Object3D; again: number }) | null = null;
   /** The frame as a share of the canvas and its shape, read when a size changes. */
   let size: { at: Share; aspect: number } | null = null;
   let canvas: HTMLCanvasElement | null = null;
@@ -247,7 +263,7 @@ export function referencePicture(o: {
     s.height = pct(high / tall);
   }
   o.stage.before((renderer) => {
-    if (!shows.peek()) return void (reach = null);
+    if (!shows.peek()) return;
     const m = model.peek()!,
       turn = m.turn?.() ?? 0,
       next = sideAt(o.stage.facing() - turn, side.peek());
@@ -255,12 +271,12 @@ export function referencePicture(o: {
     const what = over.peek() ? m.solid() : null;
     if (!what) return void (reach = null);
     const now = performance.now(),
-      first = reach?.root !== what.root,
-      stale = first || now >= reach!.again;
+      last = reach?.root === what.root ? reach : null,
+      stale = !last || now >= last.later[0];
     if (!stale && size) return;
     if (stale) {
       const r = reachOf(what.root, o.stage.at, turn, what.head);
-      reach = r && { ...r, root: what.root, again: first && m.sways ? now + REST : Infinity };
+      reach = r && { ...r, root: what.root, later: last ? last.later.slice(1) : m.sways ? LATER.map((ms) => now + ms) : [] };
     }
     if (!size) {
       if (!canvas) watch.observe((canvas = renderer.domElement));
@@ -273,7 +289,7 @@ export function referencePicture(o: {
   const { scene } = o.stage,
     hooks = renderHooks(scene);
   hooks.after("reference.over", (renderer) => {
-    if (!over.peek() || !reach || !size) return;
+    if (!over.peek() || !reach || !size || pictureSharp()) return;
     const turn = model.peek()!.turn?.() ?? 0,
       angle = turn + SIDES.indexOf(side.peek()) * QUARTER,
       deep = reach.all.getSize(new T.Vector3()).length() / 2 + DEEP,

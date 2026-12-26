@@ -41,13 +41,15 @@ export function characterIn(img: HTMLImageElement) {
 }
 
 /** How far a model reaches as it stands now, vertex by vertex, in metres from `at` and in its own axes (`turn`: how far it
- *  is turned from facing +Z). `body` is the part of a whole figure below its `head` bone's meshes: a mesh belongs to the
- *  head when most of it hangs on that bone or on one under it, as the hair does. Without `head` it is all of the model.
+ *  is turned from facing +Z). `body` is a whole figure without its head: a mesh belongs to the head when nearly all of it
+ *  hangs on the `head` bone or on one under it, as the face and the hair do; of a mesh that has both, as a figure in one
+ *  piece, the vertices that hang there by more than half. A neck keeps its last ring. Without `head` it is all of the model.
  *  What the Studio draws on a figure (userData.aid: its bones) does not count. For the moment one asks, not for a frame. */
 export function reachOf(root: T.Object3D, at: T.Vector3, turn: number, head?: T.Object3D | null) {
   const all = new T.Box3(),
     body = new T.Box3(),
     one = new T.Box3(),
+    low = new T.Box3(),
     v = new T.Vector3(),
     up = new T.Vector3(0, 1, 0);
   const under = new Set<T.Object3D>();
@@ -62,18 +64,22 @@ export function reachOf(root: T.Object3D, at: T.Vector3, turn: number, head?: T.
       let count = 0,
         hung = 0;
       one.makeEmpty();
+      low.makeEmpty();
       for (let k = 0; k < (index?.count ?? position.count); k++) {
         const i = index ? index.getX(k) : k;
         if (seen[i]) continue;
         seen[i] = 1;
         count++;
         one.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).sub(at).applyAxisAngle(up, -turn));
-        if (!under.size) continue;
-        if (!m.isSkinnedMesh) hung += under.has(m) ? 1 : 0;
-        else for (let c = 0; c < 4; c++) if (under.has(m.skeleton.bones[skinIndex.getComponent(i, c)])) hung += skinWeight.getComponent(i, c);
+        let w = 0;
+        if (under.size && !m.isSkinnedMesh) w = under.has(m) ? 1 : 0;
+        else if (under.size) for (let c = 0; c < 4; c++) if (under.has(m.skeleton.bones[skinIndex.getComponent(i, c)])) w += skinWeight.getComponent(i, c);
+        hung += w;
+        if (w <= 0.5) low.expandByPoint(v);
       }
       all.union(one);
-      if (hung * 2 <= count) body.union(one);
+      const share = hung / count;
+      if (share < 0.9) body.union(share < 0.1 ? one : low);
     }
     for (const c of n.children) walk(c);
   };
@@ -96,10 +102,11 @@ export function shareOf(box: Element, c: DOMRect): Share {
 const saved = { viewport: new T.Vector4(), scissor: new T.Vector4() };
 /** Draws into boxes of the picture just drawn (a hook of ORDER.after, apps/studio/renderhooks.ts), in the target it was
  *  drawn into: `draw` is given a function that draws `scene` in one box, with the camera made for the box's shape. The
- *  renderer is left as it was found. */
+ *  renderer is left as it was found, and what it counts in a frame has both. */
 export function drawFlat(renderer: T.WebGLRenderer, draw: (into: (s: Share, scene: T.Scene, camera: (aspect: number) => T.Camera) => void) => void) {
   const rt = renderer.getRenderTarget(),
-    clear = renderer.autoClear;
+    clear = renderer.autoClear,
+    reset = renderer.info.autoReset;
   const size = rt ? { w: rt.width, h: rt.height } : renderer.getSize(new T.Vector2()).toArray();
   const W = Array.isArray(size) ? size[0] : size.w,
     H = Array.isArray(size) ? size[1] : size.h;
@@ -110,6 +117,7 @@ export function drawFlat(renderer: T.WebGLRenderer, draw: (into: (s: Share, scen
   const test = rt ? rt.scissorTest : renderer.getScissorTest();
   try {
     renderer.autoClear = true;
+    renderer.info.autoReset = false;
     draw((s, scene, camera) => {
       const x = Math.round(s.x * W),
         w = Math.round(s.w * W),
@@ -131,6 +139,7 @@ export function drawFlat(renderer: T.WebGLRenderer, draw: (into: (s: Share, scen
     });
   } finally {
     renderer.autoClear = clear;
+    renderer.info.autoReset = reset;
     if (rt) {
       rt.viewport.copy(saved.viewport);
       rt.scissor.copy(saved.scissor);

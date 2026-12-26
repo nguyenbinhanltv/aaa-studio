@@ -4,16 +4,23 @@
 // as tall, and draws the triangles that do not hang on the head from the four sides, as the agent's contract has the body's
 // pictures (no head, "left" is the character's own left). Each is drawn at another size and place in its picture, once on
 // white and once on nothing. Then it compares what is on the screen, pixel by pixel. Checks:
+//   reach   (in Node) where the body of a figure ends: made of a mesh for each part, in one piece, without a skin, turned,
+//           scaled, without a head bone, and with the Studio's own drawings on it
 //   place   Rig, from four sides: the picture's first and last row lie on the top of the neck and the soles, and its sides
 //           on the hands, the feet and the back, within 1 % of the figure's height; the tall hand is on the same side of
 //           the picture and of the model, so no two sides are mixed up
 //   slider  0 is the picture alone, 1 the model alone, by the command and by the slider's keys
 //   off     a joint turned, a motion that plays and Biểu cảm each say why the picture cannot lie over the model, and it
-//           stands beside meanwhile; at rest it lies over the model again by itself
-//   mesh    Kiểm mesh, head and body from four sides: both ends of the picture on both ends of the mesh, within 1 %; one
-//           slow turn changes the picture four times, and nothing is written in between
-//   room    the frame stands clear of the step's frame and of the camera's bar, at 1366x768 and 1024x700, in two languages
-//   cost    laying it over compiles no shader program and makes no geometry and no texture; none is left behind
+//           stands beside meanwhile, with the reason in words; at rest it lies over the model again by itself, in the very
+//           place it had. Put away, it stands beside the next time
+//   shot    a picture taken of the stage meanwhile shows the model once, without the flat one
+//   read    pictures that could not be read are said to be so, and are read again by themselves
+//   mesh    Kiểm mesh, head and body from four sides, and turned between two sides: both ends of the picture on both ends
+//           of the mesh, within 1 %; one slow turn changes the picture four times, and nothing is written in between
+//   room    the frame stands clear of the step's frame and of the camera's bar, at 1366x768 and 1024x700, in two languages,
+//           and beside the model in the narrowest viewport too
+//   cost    laying it over compiles no shader program and makes no geometry and no texture; after Rig is left and entered
+//           again, with the picture put away, there are as many as before
 // Writes <buildDir>/studio-avatar-over.json and .png.
 //   node tests/studio-avatar-over.mjs <buildDir>
 // On harbour (tests/lib/harbour.mjs).
@@ -22,6 +29,8 @@ import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import * as T from 'three'
+import './lib/studio-modules.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
@@ -29,6 +38,47 @@ const outDir = buildDir('node tests/studio-avatar-over.mjs <buildDir>', true)
 const say = (...a) => console.log('[studio-avatar-over]', ...a)
 const report = {}
 const SIDES = ['front', 'left', 'back', 'right']
+
+// ---- reach: where the body ends -------------------------------------------------------------------------------------
+{
+  const { reachOf } = await import('../apps/studio/avatar/steps/flat-view.ts')
+  // A figure of three boxes, soles at 0: the body to 1.4 m, its neck to 1.5, the head from there to 1.8, its hair behind.
+  const PARTS = [[0.7, 1.4, 0, 0.5], [1.45, 0.1, 0, 0.1], [1.65, 0.3, 0, 0.2], [1.6, 0.4, -0.15, 0.1]]
+  const figure = (groups, { skin = true, scale = 1, turn = 0 } = {}) => {
+    const root = new T.Group(), hips = new T.Bone(), neck = new T.Bone(), head = new T.Bone(), hair = new T.Bone()
+    neck.position.y = 1.4; head.position.y = 0.1; hair.position.y = 0.1
+    hips.add(neck); neck.add(head); head.add(hair)
+    root.add(hips)
+    const bones = [hips, neck, head, hair], made = []
+    root.updateMatrixWorld(true)
+    const skeleton = new T.Skeleton(bones)
+    for (const parts of groups) {
+      const position = [], index = [], skinIndex = []
+      for (const p of parts) {
+        const [y, high, z, wide] = PARTS[p], g = new T.BoxGeometry(wide, high, 0.2).translate(0, y, z), n = position.length / 3
+        position.push(...g.attributes.position.array); index.push(...[...g.index.array].map((i) => i + n))
+        for (let i = 0; i < g.attributes.position.count; i++) skinIndex.push(p, 0, 0, 0)
+      }
+      const g = new T.BufferGeometry().setIndex(index).setAttribute('position', new T.Float32BufferAttribute(position, 3))
+      if (!skin) { bones[parts[0]].attach(new T.Mesh(g)); continue }
+      g.setAttribute('skinIndex', new T.Uint16BufferAttribute(skinIndex, 4)).setAttribute('skinWeight', new T.Float32BufferAttribute(skinIndex.flatMap((_, i) => (i % 4 ? [] : [1, 0, 0, 0])), 4))
+      const m = new T.SkinnedMesh(g)
+      root.add(m); m.bind(skeleton, new T.Matrix4()); made.push(m)
+    }
+    // What the Studio draws on it: far out, and not to be counted.
+    const aid = new T.Mesh(new T.BoxGeometry(9, 9, 9)); aid.userData.aid = true; hips.add(aid)
+    root.scale.setScalar(scale); root.rotation.y = turn; root.position.set(3, 1, -180)
+    root.updateMatrixWorld(true)
+    return { root, head, at: new T.Vector3(3, 1, -180), turn }
+  }
+  const all = [[0], [1], [2], [3]], one = [[0, 1, 2, 3]]
+  for (const [what, groups, o = {}, headless] of [['a mesh for each part', all], ['skin and head in one mesh', [[0, 1, 2], [3]]], ['one piece', one], ['no skin', all, { skin: false }], ['turned', one, { turn: 1.1 }], ['scaled', one, { scale: 0.5 }], ['without a head bone', one, {}, true]]) {
+    const f = figure(groups, o), k = o.scale ?? 1, r = reachOf(f.root, f.at, f.turn, headless ? null : f.head)
+    const got = [r.all.min.y, r.all.max.y, r.body.min.y, r.body.max.y, r.all.min.z, r.body.min.z].map((n) => +(n / k).toFixed(4))
+    assert.deepEqual(got, headless ? [0, 1.8, 0, 1.8, -0.25, -0.25] : [0, 1.8, 0, 1.5, -0.25, -0.1], `${what}: all from, all to, body from, body to, and how far back`)
+  }
+  say('reach: the body ends at the neck, however the figure is made')
+}
 
 // ---- the figure, and what of it each picture shows -------------------------------------------------------------------
 const glb = Buffer.from(sampleVRM())
@@ -186,7 +236,7 @@ try {
         .filter((e) => { const b = e.getBoundingClientRect(); return hit(b) && !(b.width >= all.width - 2 && b.height >= all.height - 2) })
       return { over: over.map((e) => e.className || e.outerHTML.slice(0, 80)), inside: a.left >= all.left && a.right <= all.right && a.top >= all.top && a.bottom <= all.bottom, wide: Math.round(a.width), high: Math.round(a.height) }
     })
-    assert(!under.over.length && under.inside && under.wide > 200 && under.high > 200, `${what}: the frame lies over something else: ` + JSON.stringify(under))
+    assert(!under.over.length && under.inside && under.wide > 150 && under.high > 200, `${what}: the frame lies over something else: ` + JSON.stringify(under))
     return under
   }
 
@@ -195,6 +245,9 @@ try {
   await step('rig')
   await run('avatar.rigBones')
   await run('avatar.rigSprings')
+  // Left and entered once, so that what Rig holds is counted without the bones it drew first.
+  await step('finished')
+  await step('rig')
   await run('camera.from.front')
   await page.waitForFunction(() => window.__studio.commands.list().find((c) => c.id === 'avatar.over').enabled, null, { timeout: 10000 })
   await run('avatar.compare')
@@ -260,18 +313,46 @@ try {
   await run('avatar.overMix', 0.5)
   await page.evaluate(() => document.activeElement.blur())
 
+  // ---- shot: a picture taken now has the model alone ----
+  const { file } = await v(() => window.__studio.qa.shot())
+  const png = fs.readFileSync(file).toString('base64')
+  report.shot = await v(async (png) => {
+    const from = document.querySelector('[data-hook="avatar-beside"]').getBoundingClientRect(), canvas = document.querySelector('canvas[data-ready]'), all = canvas.getBoundingClientRect()
+    const inFrame = (source) => {
+      const c = new OffscreenCanvas(60, 90), g = c.getContext('2d'), kx = source.width / all.width, ky = source.height / all.height
+      g.drawImage(source, (from.x - all.x) * kx, (from.y - all.y) * ky, from.width * kx, from.height * ky, 0, 0, 60, 90)
+      const { data } = g.getImageData(0, 0, 60, 90)
+      let n = 0
+      for (let y = 0; y < 90; y++) for (let x = 0; x < 60; x++) n += [0, 1, 2].reduce((s, k) => s + Math.abs(data[(y * 60 + x) * 4 + k] - data[y * 240 + k]), 0) > 36
+      return n
+    }
+    const live = await new Promise((r) => requestAnimationFrame(() => createImageBitmap(canvas).then(r)))
+    const taken = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob())
+    return { live: inFrame(live), taken: inFrame(taken) }
+  }, png)
+  assert(report.shot.live > 300 && report.shot.taken < 30, 'the picture taken has the flat model in it (pixels of 5400): ' + JSON.stringify(report.shot))
+  await settled('body-front')
+
   // ---- off: why the picture stands beside only ----
   const only = async (what, words) => {
-    await page.waitForFunction(() => !window.__studio.avatar.beside().over && document.querySelector('#studio [data-cmd="avatar.over"]').getAttribute('aria-disabled') === 'true', null, { timeout: 5000 }).catch(() => {})
+    await page.waitForFunction((w) => {
+      const why = document.querySelector('[data-hook="avatar-over-why"]')
+      return !window.__studio.avatar.beside().over && document.querySelector('#studio [data-ui="avatar-frame"] [data-cmd="avatar.over"]').disabled && why.checkVisibility() && why.textContent.includes(w)
+    }, words, { timeout: 5000 })
     const b = await beside(), c = await command('avatar.over'), u = await button()
     assert(b.on && b.shown && !b.over && !c.enabled && u.off && u.on === 'false' && u.title.includes(words), `${what}: ` + JSON.stringify({ b, c, u }))
     assert.equal(await v(() => document.querySelector('[data-hook="avatar-beside"] img').getAttribute('style')), null, what + ': the picture beside keeps its place over the model')
     assert(!(await v(() => document.querySelector('[data-hook="avatar-over-mix"]').checkVisibility())), what + ': the slider shows')
   }
+  // Its place in the frame, in shares of it, before a joint is turned and just after the first pose is back.
+  const place = () => v(() => ['left', 'top', 'width', 'height'].map((k) => parseFloat(document.querySelector('[data-hook="avatar-beside"] img').style[k])))
+  const was = await place()
   assert.equal(await run('avatar.rigJoint', { joint: 'arm', value: 40 }), true)
   await only('a joint is turned', 'có khớp đang xoay')
   await run('avatar.rigReset')
   await settled('body-front')
+  report.back = (await place()).map((n, i) => +(n - was[i]).toFixed(3))
+  assert(report.back.every((n) => Math.abs(n) < 0.3), 'back in the first pose the picture lies elsewhere, in % of the frame: ' + report.back)
   await step('review')
   await run('avatar.motion', 'walk')
   await only('the walk plays', 'chuyển động đang chạy')
@@ -282,6 +363,30 @@ try {
   await step('finished')
   await run('avatar.motion', 'pose')
   await settled('body-front')
+  // The same step again, with the picture put away: nothing more is held than before it was first laid over.
+  await run('avatar.compare')
+  await step('rig')
+  await page.waitForTimeout(400)
+  const after = await held()
+  report.held = { before, after }
+  assert.deepEqual([after.geometries, after.textures], [before.geometries, before.textures], 'something is left behind: ' + JSON.stringify(report.held))
+  // The next time it stands beside, as the key says.
+  await run('avatar.compare')
+  await frames(page)
+  assert.deepEqual(await beside().then(({ on, over }) => ({ on, over })), { on: true, over: false }, 'put away over the model, it comes back over it')
+
+  // ---- read: the pictures could not be read ----
+  await v(() => { const api = window.__studio.avatar.api; window.__early = api.getEarly; api.getEarly = () => Promise.reject(new Error('gone')) })
+  await pick('candidates')
+  await frames(page)
+  await pick('finished')
+  await step('rig')
+  await page.waitForFunction(() => { const c = window.__studio.commands.list().find((c) => c.id === 'avatar.compare'); return !c.enabled && c.title.includes('chưa đọc được') || !c.enabled && document.querySelector('#studio [data-ui="avatar-frame"] [data-cmd="avatar.compare"]').title.includes('chưa đọc được') }, null, { timeout: 5000 })
+  await v(() => (window.__studio.avatar.api.getEarly = window.__early))
+  await page.waitForFunction(() => window.__studio.avatar.beside().shown, null, { timeout: 10000 })
+  await run('avatar.over')
+  await settled('body-front')
+
   // Beside again by the same button, and away with the other.
   await page.click('#studio [data-cmd="avatar.over"]')
   await frames(page)
@@ -294,7 +399,10 @@ try {
   await page.waitForFunction(() => Object.values(window.__studio.avatar.early.state().meshes).every((m) => m.state === 'ready'), null, { timeout: 15000 })
   await run('avatar.meshFront')
   await run('avatar.meshWire')
+  // The word about the picture taken above lies over the frame until it goes.
+  await page.waitForFunction(() => !document.querySelector('[data-ui="toasts"] [data-hook="toast"]')?.checkVisibility(), null, { timeout: 15000 })
   report.mesh = {}
+  let side90
   for (const part of ['head', 'body']) {
     await run('avatar.meshPart', part)
     for (const [side, from] of [['front', 'front'], ['left', 'left'], ['back', 'behind'], ['right', 'right']]) {
@@ -306,10 +414,25 @@ try {
       await run('avatar.overMix', 0)
       await page.waitForTimeout(120)
       const drawn = await pixels(vi, DRAWN), tall = model.foot - model.top
+      side90 = model // the last one, from the right
       const at = (report.mesh[part + '-' + side] = Object.fromEntries(Object.entries({ top: drawn.top - model.top, foot: drawn.foot - model.foot, middle: (drawn.left + drawn.right - model.left - model.right) / 2 }).map(([k, n]) => [k, +((100 * n) / tall).toFixed(2)])))
       assert(tall > 200 && Object.values(at).every((n) => Math.abs(n) <= 1), `the ${part} mesh from ${side}, in % of its height (${tall} px): ` + JSON.stringify(at))
     }
   }
+  // Turned some way between two sides, as a slow turn leaves it: the picture is still seen from its own side exactly.
+  await run('camera.from.front')
+  await settled('body-front')
+  await run('avatar.meshSpin')
+  await page.waitForFunction(() => window.__studio.avatar.beside().side === 'right', null, { timeout: 30000, polling: 'raf' })
+  await page.waitForTimeout(700)
+  await run('avatar.meshSpin')
+  await settled('body-right')
+  await run('avatar.overMix', 1)
+  await page.waitForTimeout(120)
+  const turned = await pixels(vi, WIRED)
+  report.mesh.turned = Object.fromEntries(Object.entries({ wide: turned.right - turned.left - side90.right + side90.left, high: turned.foot - turned.top - side90.foot + side90.top }).map(([k, n]) => [k, +((100 * n) / (turned.foot - turned.top)).toFixed(2)]))
+  assert(Object.values(report.mesh.turned).every((n) => Math.abs(n) <= 1), 'the turned mesh is not seen from its side: ' + JSON.stringify(report.mesh.turned))
+  await run('avatar.meshFront')
   say('mesh, % of the height:', JSON.stringify(report.mesh))
   await run('avatar.meshWire')
   await run('camera.from.front')
@@ -347,6 +470,12 @@ try {
     if (!(await en.beside()).over) await en.page.waitForFunction(() => window.__studio.commands.list().find((c) => c.id === 'avatar.over').enabled), await en.run('avatar.over')
     await en.settled('body-front')
     report.room.push(await room('1024x700 ' + place, en.page))
+  }
+  await en.run('avatar.over')
+  for (const width of [1024, 860]) {
+    await en.page.setViewportSize({ width, height: 700 })
+    await en.page.waitForTimeout(500)
+    report.room.push(await room(`${width}x700, beside`, en.page))
   }
   await en.page.context().close()
   fs.writeFileSync(path.join(outDir, 'studio-avatar-over.json'), JSON.stringify(report, null, 2))

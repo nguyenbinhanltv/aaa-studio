@@ -105,13 +105,13 @@
   font-size: var(--st-text-xs);
 }
 
-/* The approved picture beside the model (HU9, steps/reference.ts): the right third, between the strip of steps and the
-   camera's bar. The mouse goes through to the stage, so the view turns from there too. */
+/* The approved picture beside the model (HU9, steps/reference.ts): the right third, between the strip of steps and what
+   stands at the foot, the camera's bar and the step's frame (its height: workspace.ts). The mouse goes through to the stage, so the view turns from there too. */
 #studio .av-beside {
   position: absolute;
   top: calc(var(--st-space-4) + 64px);
   right: var(--st-space-4);
-  bottom: calc(var(--st-control-md) + 3 * var(--st-space-4));
+  bottom: calc(max(var(--st-control-md) + var(--st-space-4), var(--av-frame-high, 0px)) + 2 * var(--st-space-4));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -139,8 +139,7 @@
 }
 /* Over the model: the canvas shows through, with the model drawn flat in this very place (reference.ts lays the picture). */
 #studio .av-beside[data-over] {
-  /* Wider, as arms held out fill it; so it ends above the step's frame too (its height: workspace.ts). */
-  bottom: calc(max(var(--st-control-md) + var(--st-space-4), var(--av-frame-high, 0px)) + 2 * var(--st-space-4));
+  /* Wider, as arms held out fill it. */
   width: min(560px, 46%);
   background: none;
 }
@@ -157,6 +156,7 @@
   display: flex;
   align-items: center;
   gap: var(--st-space-2);
+  margin: 0;
   padding: var(--st-space-1) var(--st-space-3);
   border-radius: var(--st-radius-sm);
   background: var(--st-surface-1);

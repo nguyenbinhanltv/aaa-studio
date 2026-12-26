@@ -127,7 +127,7 @@ export function avatarWorkshop(o: {
   const log = signal<{ n: number; at: string; text: string }[]>([]);
   const info = signal<Info | null>(null);
   const features = signal("");
-  /** The eight pictures of step 2, for the one beside the model (HU9). */
+  /** The eight pictures of step 2, for the one beside the model (HU9); null until they are read. */
   const pictures = signal<Early["images"] | null>(null);
 
   const chosen = computed(() => list().find((c) => c.id === chosenId()) ?? null);
@@ -257,8 +257,15 @@ export function avatarWorkshop(o: {
   const refresh = () => polling.now();
   /** The chosen character's detail and early data; choosing another aborts the reads of the last one. */
   let detail: AbortController | null = null;
+  /** The chosen character's updatedAt when its pictures were read here; null when they could not be. */
+  let picturesOf: string | null = null;
+  const readPictures = (e: Early | null, at: string | null) => {
+    picturesOf = e && at;
+    if (e) pictures.set(e.images);
+  };
   async function loadDetail(id: string) {
     detail?.abort();
+    const at = chosen.peek()?.updatedAt ?? null;
     const c = (detail = new AbortController());
     const { signal } = c;
     const [d, e] = await Promise.all([api.getCharacter(id, { signal }).catch(() => null), api.getEarly(id, { signal }).catch(() => null)]);
@@ -266,8 +273,24 @@ export function avatarWorkshop(o: {
     if (detail === c) detail = null;
     info.set(d?.info ?? null);
     features.set(e?.features ?? "");
-    pictures.set(e?.images ?? null);
+    readPictures(e, at);
   }
+  // The pictures are read again when the character changed, also from another window, or when they could not be read. In
+  // steps 1 to 3 the early data brings them (steps/steps13.ts).
+  let again: AbortController | null = null;
+  effect(() => {
+    const c = chosen(),
+      v = view();
+    if (!o.shown() || !c || !v || ["source", "images", "candidates"].includes(v) || detail || again || picturesOf === c.updatedAt) return;
+    const mine = (again = new AbortController());
+    void api
+      .getEarly(c.id, { signal: mine.signal })
+      .catch(() => null)
+      .then((e) => {
+        if (again === mine) again = null;
+        if (!mine.signal.aborted && chosenId.peek() === c.id) readPictures(e, c.updatedAt);
+      });
+  });
   function choose(id: string | null) {
     if (chosenId.peek() === id) return;
     chosenId.set(id);
@@ -277,6 +300,9 @@ export function avatarWorkshop(o: {
     info.set(null);
     features.set("");
     pictures.set(null);
+    picturesOf = null;
+    again?.abort();
+    again = null;
     if (id) void loadDetail(id);
     else detail?.abort();
   }

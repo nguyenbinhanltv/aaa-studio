@@ -205,6 +205,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `avatar-source`, `avatar-tips` | Step Nguồn: the source picture, what makes a good one. |
 | `avatar-beside` | The approved picture beside the model (HU9), or over it, in the five steps that show one. `__studio.avatar.beside()` gives `{ on, key, side, shown, over, mix }`: `key` is the picture's (`body-left`), `over` whether it lies on the model now, `mix` 0 for the picture alone to 1 for the model alone (`avatar.over`, `avatar.overMix`). |
 | `avatar-over-mix` | The slider in that frame, from the picture to the model; it shows only while the picture lies over the model. |
+| `avatar-over-why` | In its place while the picture stands beside: why it cannot lie over the model now. |
 | `avatar-images`, `avatar-image-count`, `avatar-redo`, `avatar-reference`, `avatar-art`, `avatar-ink`, `avatar-mark`, `avatar-note`, `avatar-note-image` | Step Ảnh: the sheet, an image's number of marks and its **Làm lại cả ảnh**, the source beside the open image, the open image, the drawing layer, a mark, its note and the note's image. |
 | `mesh-source`, `mesh-change`, `mesh-turn` | **Nguồn mesh**: what the choice means. Step Kiểm mesh with the user's own files: **Đổi FBX** and **Xoay 90°**, with `data-part`. |
 | `request-route`, `request-skills`, `request-error`, `request-fault`, `notice-text`, `notice-seen` | The request to the agent: the step it is for, the kinds of free request, why it was refused, the agent's reason when it failed, the notice's line, the agent's last report. |
