@@ -42,8 +42,11 @@ interface Sheets {
   boxes: Vector4[]
   /** For every moment: the corner of its box, one through its size. */
   plyBoxes: Vector4[]
-  /** What is still to be made, each a few milliseconds. */
+  /** What is made once, each piece a few milliseconds. */
   work: (() => void)[]
+  /** The pieces that cut all sheets for the form of a window: from how far the figure is seen where two materials meet, and
+   *  how much of the sweep is left out. They cut into the same textures, whatever form these had. */
+  cuts(far: number, from: number): (() => void)[]
   dispose(): void
 }
 
@@ -53,10 +56,8 @@ function corner(list: Outline[], wide: number): Point {
   return [(Math.min(...u) + Math.max(...u) - wide) / 2, -0.24]
 }
 
-export function makeSheets(renderer: WebGLRenderer, far: number, low: boolean, tall: boolean): Sheets {
-  const figure = drawn(far),
-    { cut } = figure,
-    fine = low ? [400, 334] : [704, 586],
+export function makeSheets(renderer: WebGLRenderer, low: boolean): Sheets {
+  const fine = low ? [400, 334] : [704, 586],
     set = { type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false } as const,
     frames = new WebGLArrayRenderTarget(fine[0], fine[1], LENGTH, { ...set, format: RedFormat }),
     plies = new WebGLArrayRenderTarget(fine[0], fine[1], PLIES * SPLIT + 1, { ...set, format: RGFormat }),
@@ -116,34 +117,38 @@ export function makeSheets(renderer: WebGLRenderer, far: number, low: boolean, t
   const [grain, fill] = makeGrain(),
     [digits, print] = makeDigits(),
     work: (() => void)[] = [fill, print, () => renderer.compile(scene, camera), ...[frames, plies, wide].map((x) => () => renderer.initRenderTarget(x))]
-  const red = swept(figure, tall ? 0 : 0.33),
-    hit = [...red.body.map((o) => ({ ...o, blade: false })), red.sweep]
-  work.push(() => {
-    const [x] = corner(hit, WHOLE[0])
-    plyBoxes[0].set(x, -0.55, 1 / WHOLE[0], 1 / WHOLE[1])
-    bake(hit, plies, 0, [x, -0.55, ...WHOLE], BAND, false)
-  })
-  work.push(() => bake(hit, wide, 0, FAR, 5, true))
-  for (let f = 0; f < LENGTH; f++)
-    work.push(() => {
-      const list = cut(f),
-        [x, y] = corner(list, BOX[0]),
-        knob = list[KNOB].points,
-        top = knob.reduce((a, b) => (b[1] > a[1] ? b : a))
-      boxes[f].set(x, y, top[0], top[1])
-      bake(list, frames, f, [x, y, ...BOX], BAND, true)
-    })
-  for (let i = 0; i < PLIES * SPLIT; i++)
-    work.push(() => {
-      const f = HIT + i / PLIES,
-        list = i ? cut(f, f - 0.5 / PLIES, f + 0.5 / PLIES) : red.body,
-        [x, y] = corner(list, BOX[0])
-      plyBoxes[i + 1].set(x, y, 1 / BOX[0], 1 / BOX[1])
-      bake(list, plies, i + 1, [x, y, ...BOX], BAND, false)
-    })
+  function cuts(far: number, from: number) {
+    const figure = drawn(far),
+      { cut } = figure,
+      red = swept(figure, from),
+      hit = [...red.body.map((o) => ({ ...o, blade: false })), red.sweep]
+    return [
+      () => {
+        const [x] = corner(hit, WHOLE[0])
+        plyBoxes[0].set(x, -0.55, 1 / WHOLE[0], 1 / WHOLE[1])
+        bake(hit, plies, 0, [x, -0.55, ...WHOLE], BAND, false)
+      },
+      () => bake(hit, wide, 0, FAR, 5, true),
+      ...boxes.map((box, f) => () => {
+        const list = cut(f),
+          [x, y] = corner(list, BOX[0]),
+          knob = list[KNOB].points,
+          top = knob.reduce((a, b) => (b[1] > a[1] ? b : a))
+        box.set(x, y, top[0], top[1])
+        bake(list, frames, f, [x, y, ...BOX], BAND, true)
+      }),
+      ...plyBoxes.slice(1).map((box, i) => () => {
+        const f = HIT + i / PLIES,
+          list = i ? cut(f, f - 0.5 / PLIES, f + 0.5 / PLIES) : red.body,
+          [x, y] = corner(list, BOX[0])
+        box.set(x, y, 1 / BOX[0], 1 / BOX[1])
+        bake(list, plies, i + 1, [x, y, ...BOX], BAND, false)
+      }),
+    ]
+  }
 
   return {
-    frames, plies, far: wide, grain, digits, boxes, plyBoxes, work,
+    frames, plies, far: wide, grain, digits, boxes, plyBoxes, work, cuts,
     dispose() {
       for (const x of [frames, plies, wide, grain, digits, points, geometry, material]) x.dispose()
     },

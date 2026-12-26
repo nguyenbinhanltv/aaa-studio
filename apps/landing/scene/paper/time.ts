@@ -2,12 +2,12 @@
 // chapter. It lies closed on the first frame, opens into a row while the figures come down on their threads, comes apart
 // into thin plies the eye flies through, and closes on frame 13. The sheet of the frame the story is on always stands at
 // x = 0, so both ends are seen through the lens of the cut (world.ts, MEET) as they are.
-import { BufferAttribute, BufferGeometry, Camera, Color, CustomBlending, GLSL3, Mesh, OneFactor, NearestFilter, NoBlending, OneMinusSrcAlphaFactor, PerspectiveCamera, RawShaderMaterial, RedFormat, Scene, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer } from 'three'
+import { BufferAttribute, BufferGeometry, Camera, Color, CustomBlending, GLSL3, LinearFilter, Mesh, OneFactor, NearestFilter, NoBlending, OneMinusSrcAlphaFactor, PerspectiveCamera, RawShaderMaterial, RedFormat, Scene, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type ShaderMaterialParameters, type WebGLRenderer } from 'three'
 import { hands } from '../hands'
 import { HIT, LENGTH } from '../strike'
 import { MEET, along, clamp, ease, lerp, mixShots, place, slim, type Chapter, type Shot, type View } from '../world'
 import { BOX, FAR, makeSheets } from './sheets'
-import { FRAGMENT, INSIDE, OPENING, PLIES, SHUT, TILE, VERTEX } from './stack'
+import { FRAGMENT, INSIDE, LIFT, MARGIN, OPENING, PLIES, SHUT, TILE, VERTEX } from './stack'
 
 /** Everything about the stack that changes on the way; the names are those of the shader (stack.ts), without the u. */
 const CLOSED = {
@@ -44,7 +44,7 @@ const PATH: Record<'wide' | 'tall', readonly (readonly [number, Shot])[]> = {
   tall: [
     [0, MEET.guard.tall],
     [0.26, MEET.guard.tall],
-    [0.34, { at: [0.2, 1.05, 1], az: -64, el: 7, high: 6, fov: 24, x: 0, y: 0.16 }],
+    [0.34, { at: [0.2, 1.05, 1], az: -64, el: 7, high: 6.3, fov: 24, x: 0, y: 0.18 }],
     [0.42, { at: [0.6, 1.1, 3.1], az: -49, el: 12, high: 7.6, fov: 34, x: -0.08, y: 0.17 }],
     [0.59, { at: [0.6, 1.1, 3.1], az: -52, el: 10, high: 7.2, fov: 34, x: -0.08, y: 0.17 }],
     [0.68, { at: [1.5, 1.05, 0.8], az: -98, el: 2, high: 2.6, fov: 78, x: 0, y: 0.17 }],
@@ -82,17 +82,24 @@ const THEMES = {
   dark: { uPaper: '#0d0e12', uGround: '#0d0e12', uInk: '#ebecef', uRed: '#cf3a14', uHot: '#ff6a40', uBack: '#ff6a40' },
 }
 
+/** The most pixels the picture of the stack has, and how many while it comes apart, which costs most and passes quickly. For
+ *  a larger buffer it is brought up with sharp edges (LIFT). */
+const MOST = { high: [1.8e6, 1e6], low: [0.7e6, 0.5e6] }
+
 export function time(renderer: WebGLRenderer): Chapter {
   const size = renderer.getDrawingBufferSize(new Vector2()),
-    tall = size.x / size.y < 0.9,
     low = slim(),
-    meet = MEET.guard[tall ? 'tall' : 'wide'],
     lens = (shot: Shot) => shot.high / 2 / Math.tan((shot.fov * Math.PI) / 360),
     ahead = new WebGLRenderTarget(1, 1, { format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false }),
-    sheets = makeSheets(renderer, lens(meet) * Math.max(1, (tall ? 0.46 : 1.6) / (size.x / size.y)), low, tall)
+    picture = new WebGLRenderTarget(1, 1, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false }),
+    sheets = makeSheets(renderer, low),
+    // the page's words stand where the sweep starts in a wide window
+    cuts = (tall: boolean) => sheets.cuts(lens(MEET.guard[tall ? 'tall' : 'wide']), tall ? 0 : 0.33)
+  // the form of the window the sheets are cut for
+  let tall = size.x / size.y < 0.9
 
   const u: Record<string, IUniform> = {
-    uFrames: { value: sheets.frames.texture }, uPlies: { value: sheets.plies.texture }, uFar: { value: sheets.far.texture }, uGrain: { value: sheets.grain }, uDigits: { value: sheets.digits }, uAhead: { value: null },
+    uFrames: { value: sheets.frames.texture }, uPlies: { value: sheets.plies.texture }, uFar: { value: sheets.far.texture }, uGrain: { value: sheets.grain }, uDigits: { value: sheets.digits }, uAhead: { value: ahead.texture }, uPicture: { value: picture.texture }, uScale: { value: new Vector3() }, uSoft: { value: 1 },
     uBoxes: { value: sheets.boxes }, uPlyBoxes: { value: sheets.plyBoxes }, uBox: { value: new Vector2(1 / BOX[0], 1 / BOX[1]) }, uFarBox: { value: new Vector4(FAR[0], FAR[1], 1 / FAR[2], 1 / FAR[3]) },
     uEye: { value: new Vector3() }, uRight: { value: new Vector3() }, uUp: { value: new Vector3() }, uFwd: { value: new Vector3() }, uLens: { value: new Vector3() }, uSun: { value: new Vector3() },
     uRes: { value: new Vector2() }, uMid: { value: new Vector2(0.35, 1.1) }, uHalf: { value: new Vector2(2.3, 1.45) }, uTab: { value: new Vector4() }, uEdge: { value: new Vector4() }, uSide: { value: new Vector4() },
@@ -102,14 +109,10 @@ export function time(renderer: WebGLRenderer): Chapter {
   for (const n of Object.keys(CLOSED)) u[`u${n}`] ??= { value: 0 }
   for (const [n, c] of Object.entries(THEMES.light)) u[n] = { value: new Color(c) }
 
-  const states = [SHUT, OPENING, INSIDE].map(
-      (STATE) =>
-        new RawShaderMaterial({
-          glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: u, defines: { STATE }, depthTest: false, depthWrite: false,
-          transparent: true, premultipliedAlpha: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-        }),
-    ),
-    scouts = [OPENING, INSIDE].map((STATE) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: u, defines: { STATE, AHEAD: 1 }, depthTest: false, depthWrite: false, blending: NoBlending })),
+  const paint = (fragmentShader: string, more: ShaderMaterialParameters) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending, ...more }),
+    states = [SHUT, OPENING, INSIDE].map((STATE) => paint(FRAGMENT, { defines: { STATE } })),
+    scouts = [OPENING, INSIDE].map((STATE) => paint(FRAGMENT, { defines: { STATE, AHEAD: 1 } })),
+    lift = paint(LIFT, { transparent: true, premultipliedAlpha: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }),
     geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)),
     full = new Mesh(geometry, states[SHUT]),
     scene = new Scene().add(full),
@@ -117,13 +120,25 @@ export function time(renderer: WebGLRenderer): Chapter {
     eye = new PerspectiveCamera(),
     scissor = new Vector4()
   full.frustumCulled = false
-  // the programs first: they are made ready beside the page while the sheets are cut
+  /** Draws the triangle with a program into a target. */
+  const run = (material: RawShaderMaterial, target: WebGLRenderTarget | null) => {
+    full.material = material
+    renderer.setRenderTarget(target)
+    renderer.render(scene, flat)
+  }
+  // the programs first: they are made ready beside the page while the sheets are cut. A program is only finished when it
+  // draws for the first time, so each does that once, into one pixel
   const work = [
-    ...[...states, ...scouts].map((s) => () => {
+    ...[...states, ...scouts, lift].map((s) => () => {
       full.material = s
       renderer.compile(scene, flat)
     }),
     ...sheets.work,
+    ...cuts(tall),
+    ...[...states, ...scouts].map((s, i) => () => {
+      run(s, i < states.length ? picture : ahead)
+      renderer.setRenderTarget(null)
+    }),
   ]
   function warm() {
     work.shift()?.()
@@ -133,10 +148,18 @@ export function time(renderer: WebGLRenderer): Chapter {
   /** The world's axes as the sheets have them: z to the right, y up, -x towards the eye. */
   const turned = (to: IUniform, x: number, y: number, z: number) => (to.value as Vector3).set(z, y, -x)
 
+  const fitted = (target: WebGLRenderTarget, width: number, height: number) => {
+    if (target.width !== width || target.height !== height) target.setSize(width, height)
+  }
+
   let held = 0,
     last = -1e4
   function draw(t: number, view: View) {
     while (!warm());
+    if (view.tall !== tall) {
+      tall = view.tall
+      for (const piece of cuts(tall)) piece()
+    }
     const way = view.tall ? 'tall' : 'wide',
       k = ease(0, 1, hands.picked),
       look = { ...mixLooks(lookAt(t), ROW, k) },
@@ -161,8 +184,6 @@ export function time(renderer: WebGLRenderer): Chapter {
     turned(u.uRight, m[0], m[1], m[2])
     turned(u.uUp, m[4], m[5], m[6])
     turned(u.uFwd, -m[8], -m[9], -m[10])
-    u.uLens.value.set(2 / (p[5] * view.height), p[8] / p[0], p[9] / p[5])
-    u.uRes.value.set(view.width, view.height)
 
     for (const [n, v] of Object.entries(look)) if (u[`u${n}`]) u[`u${n}`].value = v
     const state = open <= 0 ? SHUT : open < 1 ? OPENING : INSIDE
@@ -201,42 +222,57 @@ export function time(renderer: WebGLRenderer): Chapter {
     // the page's own window in front of the inside: a bar for its head, a corner for its words
     const css = view.ratio,
       W = view.width / css,
-      H = view.height / css,
       edge = clamp(0.044 * W, 20, 72),
-      bar = W <= 820 ? 64 : 80,
       off = (1 - window) * 0.6 * W,
-      away = (1 - corner) * 0.6 * W
-    if (view.tall) {
-      u.uTab.value.set(2 * W * css, (H - Math.max(20, 0.03 * H) - (W < 520 ? 330 : 290) + away) * css, 0, 0)
-      u.uEdge.value.set((bar - off) * css, -1e4, 1e5, css)
-    } else {
-      const words = 0.07 * H + 129 + (W < 1200 ? 82 : 54) + 3.48 * clamp(0.032 * W, 30, 56) + 34
-      u.uTab.value.set((Math.min(0.4 * W, 580) - edge + 40 - away) * css, (H - words + away) * css, 0, 0)
-      u.uEdge.value.set((bar - off) * css, (edge - 8 - off) * css, (W - (W >= 1100 ? 44 : 0) + off) * css, css)
+      away = (1 - corner) * 0.6 * W,
+      [, upper, right] = view.words ?? [0, view.height - (view.tall ? 340 : 380) * css, Math.min(0.36 * W, 520) * css]
+    u.uTab.value.set(view.tall ? 2 * view.width : right + (40 - away) * css, upper + (away - (view.tall ? 26 : 34)) * css, 0, 0)
+    u.uEdge.value.set(((W <= 820 ? 64 : 80) - off) * css, view.tall ? -1e4 : (edge - 8 - off) * css, view.tall ? 1e5 : (W - (W >= 1100 ? 44 : 0) + off) * css, css)
+
+    // how large the picture of the stack is, in parts of the buffer. The targets have the size of the largest there is in
+    // this buffer; on the way apart a part of them is used
+    const area = view.width * view.height,
+      [most, less] = MOST[view.low ? 'low' : 'high'],
+      full = area > most * 1.3 ? most : area,
+      s = Math.sqrt(lerp(full, Math.min(full, less), 4 * open * (1 - open)) / area),
+      largest = Math.sqrt(full / area),
+      wide = Math.ceil(view.width * largest),
+      high = Math.ceil(view.height * largest),
+      tab = u.uTab.value.clone(),
+      frame = u.uEdge.value.clone()
+    fitted(picture, wide, high)
+    fitted(ahead, Math.ceil(wide / TILE), Math.ceil(high / TILE))
+    /** Gives the shader the size of what it draws into. */
+    const sized = (s: number) => {
+      u.uLens.value.set(2 / (p[5] * view.height * s), p[8] / p[0], p[9] / p[5])
+      u.uRes.value.set(view.width * s, view.height * s)
+      u.uTab.value.copy(tab).multiplyScalar(s)
+      u.uEdge.value.copy(frame).multiplyScalar(s)
     }
-    u.uSide.value.copy(view.side)
 
     const auto = renderer.autoClear,
       cut = renderer.getScissorTest(),
       r = renderer.getPixelRatio(),
-      [x, y, w, h] = view.box
+      [x, y, w, h] = view.box,
+      [left, foot] = [x, y].map((v) => Math.max(0, Math.floor(v * s) - MARGIN)),
+      [end, top] = [x + w, y + h].map((v) => Math.ceil(v * s) + MARGIN)
     renderer.getScissor(scissor)
     renderer.autoClear = false
-    if (state !== SHUT) {
-      const across = Math.ceil(view.width / TILE),
-        up = Math.ceil(view.height / TILE)
-      if (ahead.width !== across || ahead.height !== up) ahead.setSize(across, up)
-      full.material = scouts[state - OPENING]
-      u.uAhead.value = null
-      renderer.setRenderTarget(ahead)
-      renderer.render(scene, flat)
-      u.uAhead.value = ahead.texture
-    }
-    full.material = states[state]
-    renderer.setRenderTarget(null)
+    sized(s)
+    // a little wider edges, which LIFT makes steep again
+    u.uSoft.value = lerp(1, 1.35, clamp((1 - s) * 6))
+    u.uSide.value.copy(view.side)
+    u.uSide.value.z = view.side.z * s - MARGIN
+    if (state !== SHUT) run(scouts[state - OPENING], ahead)
+    picture.scissorTest = true
+    picture.scissor.set(left, foot, end - left, top - foot)
+    run(states[state], picture)
+    sized(1)
+    u.uScale.value.set(s, 1 / wide, 1 / high)
+    u.uSide.value.copy(view.side)
     renderer.setScissorTest(true)
     renderer.setScissor((x + 0.01) / r, (y + 0.01) / r, (w + 0.01) / r, (h + 0.01) / r)
-    renderer.render(scene, flat)
+    run(lift, null)
     renderer.setScissorTest(cut)
     renderer.setScissor(scissor)
     renderer.autoClear = auto
@@ -247,7 +283,7 @@ export function time(renderer: WebGLRenderer): Chapter {
     draw,
     dispose() {
       sheets.dispose()
-      for (const s of [...states, ...scouts, ahead]) s.dispose()
+      for (const s of [...states, ...scouts, lift, ahead, picture]) s.dispose()
       geometry.dispose()
     },
   }

@@ -14,8 +14,10 @@ export const SPLIT = 6
 export const SHUT = 0
 export const OPENING = 1
 export const INSIDE = 2
-/** Pixels across a tile of the small picture that is drawn before the open sheets: how far every ray in it is free. */
+/** Pixels across a tile of what is drawn before the open sheets: how far every ray in it is free. */
 export const TILE = 8
+/** Pixels the picture of the stack is drawn beyond what is seen of it, for LIFT to read. */
+export const MARGIN = 3
 /** Distances are kept up to this many metres from a cut. */
 export const BAND = 0.34
 /** 8 bits of distance: fine near the cut, coarse far from it. */
@@ -24,16 +26,23 @@ export const ENCODE = /* glsl */ `float enc(float d) { d = clamp(d, -${BAND}, ${
 
 export const VERTEX = /* glsl */ `in vec3 position; void main() { gl_Position = vec4(position, 1.); }`
 
+/** The page itself stands in front of the inside, with a window; the words have a corner of it. How far a pixel, counted from
+ *  the top left, is out of the window. */
+const PAGE = /* glsl */ `
+uniform vec4 uTab, uEdge; uniform vec3 uGround;
+float beside(vec2 p) { return max(max(max(uEdge.x - p.y, uEdge.y - p.x), p.x - uEdge.z), min(uTab.x - p.x, p.y - uTab.y)); }
+vec3 srgb(vec3 c) { return mix(12.92 * c, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); }`
+
+/** The stack in a picture of its own, without the side of the cut and without the page's window: LIFT puts it into them. */
 export const FRAGMENT = /* glsl */ `precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
 const int K = ${PLIES}, HIT = ${HIT}, SPLIT = ${HIT + SPLIT}, CORE = 7, HITS = 3;
 const float BAND = ${BAND}, KF = float(K);
 uniform sampler2DArray uFrames, uPlies; uniform sampler2D uFar, uGrain, uDigits, uAhead;
 uniform vec4 uBoxes[${LENGTH}]; uniform vec4 uPlyBoxes[${PLIES * SPLIT + 1}]; uniform vec2 uBox; uniform vec4 uFarBox;
 uniform vec3 uEye, uRight, uUp, uFwd, uLens, uSun; uniform vec2 uRes, uMid, uHalf;
-uniform vec3 uPaper, uInk, uRed, uHot, uGround, uBack;
-uniform vec4 uTab, uEdge;
+uniform vec3 uPaper, uInk, uRed, uHot, uBack;
 uniform int uFirst, uFrom, uTo;
-uniform float uAt, uGone, uGoneOver, uGap, uGrow, uThick, uDark, uTime;
+uniform float uSoft, uAt, uGone, uGoneOver, uGap, uGrow, uThick, uDark, uTime;
 uniform float uSunK, uSkyK, uSunAt, uSkyAt, uAo, uPen, uCrease, uCreaseK, uInner, uFlat, uDeep, uDeepFrom, uBody, uGlow, uLampAt, uReach, uAper, uFocus, uAside, uFogFrom, uFogOver;
 // the same shader three times: shut sheets, sheets on their way apart, and the inside. What is known does not have to be drawn
 #if STATE == ${SHUT}
@@ -44,6 +53,7 @@ const float uOpen = 1., uShut = 0., uHang = 0., uRow = 0.; uniform float uSlit, 
 uniform float uOpen, uSlit, uMask, uShut, uHang, uRow;
 #endif
 ${SIDE}
+${PAGE}
 out vec4 o;
 
 float dec(float e) { float s = (e * 255. - 128.) / 127.; return ${KNEE} * s / (${((BAND + KNEE) / BAND).toFixed(6)} - abs(s)); }
@@ -93,11 +103,12 @@ float dist(vec2 p, int b, int k, int kind) {
 vec2 grad(vec2 p, float d, int b, int k, int kind) { vec2 g = vec2(dist(p + vec2(.005, 0.), b, k, kind), dist(p + vec2(0., .005), b, k, kind)) - d; return g / max(length(g), 1e-5); }
 
 const int BACK[3] = int[3](1, 4, 999);
-/** Light that reaches a point through the sheets in front: x the lamp, y the open sky, z the crease under the next edge. */
-vec3 light(vec2 p, int b, int k, int kind) {
+/** Light that reaches a point through the sheets in front: x the lamp, y the open sky, z the crease under the next edge. For
+ *  paper that is only a trace in its pixel, the next sheet alone. */
+vec3 light(vec2 p, int b, int k, int kind, bool trace) {
   float sun = 1., sky = 1., crease = 1., z = place(moment(b, k)); int i = b * K + k; vec2 slope = uSun.xy / uSun.z;
   for (int n = uOpen > 0. ? 0 : 1; n < (uOpen < .3 ? 3 : 2); n++) {
-    if (i <= uFirst) break; int j = max(i - BACK[n], uFirst), jb = j / K, jk = j - jb * K; if (kind == 1) jk = 0;
+    if (i <= uFirst || trace && n > 0) break; int j = max(i - BACK[n], uFirst), jb = j / K, jk = j - jb * K; if (kind == 1) jk = 0;
     float many = n == 2 ? 1. - uOpen / .3 : jk == 0 ? 1. : jb < SPLIT ? uOpen : 0., h = max(place(moment(jb, jk)) - z, 0.), w = uPen * h + .0012;
     float a = dist(p + slope * h * uSunAt, jb, jk, kind), c = uSkyAt == uSunAt ? a : dist(p + slope * h * uSkyAt, jb, jk, kind);
     sun = min(sun, mix(1., smoothstep(w, -w, a), n == 2 ? many : 1.)); sky *= pow(max(1. - (.5 + .5 * c / sqrt(c * c + h * h * .55 + 1e-7)) / (1. + h * h * .8), 1e-3), uAo * many * (kind == 1 ? .2 : 1.));
@@ -131,7 +142,7 @@ vec3 paper(vec2 p, vec2 q, int b, int k, int kind, float front, float edge, floa
   float m = moment(b, k), z = place(m), deep = exp(-max(uDeepFrom - z, 0.) * uDeep), through = clamp(-d / max(e - d, 1e-5), 0., 1.), on = mark(b); int f = frame(b); bool red = f == HIT && k == 0;
   vec2 at = front > edge ? p : mix(p, q, through), n = vec2(0.);
   if (edge > .002 || d < .005 + min(w, .002)) n = grad(at, front > edge ? d : 0., b, k, kind);
-  vec3 l = light(at + n * .003, b, k, kind), own = stock(b, k), dim = mix(vec3(.05, .052, .062), vec3(1.), deep), c = vec3(0.);
+  vec3 l = light(at + n * .003, b, k, kind, front + edge < .2), own = stock(b, k), dim = mix(vec3(.05, .052, .062), vec3(1.), deep), c = vec3(0.);
   float glow = uSlit > 0. && b >= HIT && m < 17.6 && !red ? hole(at, b, k).y : 9., way = smoothstep(17.6, 14.5, m) * uSlit;
   float light_ = way * (.75 * exp(-max(glow, 0.) / .022) + .28 * exp(-max(glow, 0.) / .09));
   if (kind == 1 && !red) own = mix(own, uInk, skin(b));
@@ -199,13 +210,8 @@ void main() {
 }
 #else
 void main() {
-  float mine = side(); if (mine <= 0.) discard;
-  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  vec3 col = vec3(0.); float A = 0., page = 0.;
-  if (uMask > 0.) { // the page itself stands in front, with a window; the words have a corner of it
-    float k = max(max(max(uEdge.x - px.y, uEdge.y - px.x), px.x - uEdge.z), min(uTab.x - px.x, px.y - uTab.y)); page = clamp(k + .5, 0., 1.);
-    if (page >= 1.) { o = vec4(pow(uGround, vec3(1. / 2.4)) * 1.055 - .055, 1.); if (uDark > .5) o.rgb = mix(uGround * 12.92, o.rgb, step(.0031308, uGround)); o *= mine; return; }
-  }
+  if (side() <= 0. || uMask > 0. && beside(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y)) > ${MARGIN}.) discard;
+  vec3 col = vec3(0.); float A = 0.;
   vec2 s = (gl_FragCoord.xy - .5 * uRes) * uLens.x + uLens.yz; vec3 rd = uRight * s.x + uUp * s.y + uFwd;
   float iz = 1. / rd.z, pix = uLens.x, an = .5 * (length(uRight.xy - rd.xy * uRight.z * iz) + length(uUp.xy - rd.xy * uUp.z * iz)), dt = uThick * -iz, right = uMid.x + uHalf.x + .15;
   // where the ray comes into the room the sheets fill, and where it leaves it
@@ -222,7 +228,7 @@ void main() {
     if (m > uAt) { if (t > leave || uOpen >= 1. && b >= SPLIT) break; if (t < into) { j = max(j, start); continue; } }
     float air = uOpen >= 1. ? 1. : exp(-max(t - uFogFrom, 0.) / uFogOver); if (air < .004 || (uDeepFrom - z) * uDeep > 3.9) break;
     vec2 p = uEye.xy + rd.xy * t; int kind = p.x > right ? 1 : 0; if (kind == 1 && (uHang <= 0. || k > 0)) continue;
-    float w = pix * t * an + uAper * abs(t / uFocus - 1.), reach = length(rd.xy) * dt + w;
+    float w = pix * t * an * uSoft + uAper * abs(t / uFocus - 1.), reach = length(rd.xy) * dt + w;
     if (kind == 1 && uHang > .67) { // the thread it hangs from
       vec2 top = uBoxes[frame(b)].zw + aside(b); top.y += gone(m) * 4.8 * (1. - uOpen); float fine = pix * t, line = min(clamp((.0022 - abs(p.x - top.x)) / fine + .5, 0., .0044 / fine), 1.) * step(top.y, p.y) * .5 * air * clamp(uHang * 3. - 2., 0., 1.);
       col += (1. - A) * line * mix(uInk, uGround, .25); A += (1. - A) * line;
@@ -253,12 +259,40 @@ void main() {
     float z = place(uLampAt) - uEye.z; vec2 a = uHalf - abs(uEye.xy + rd.xy * max(place(uAt) - uEye.z, z) * iz - uMid), c = uHalf - abs(uEye.xy + rd.xy * z * iz - uMid);
     col += (1. - A) * mix(ground(rd), back(uEye.xy + rd.xy * z * iz), uOpen * smoothstep(0., .02, min(min(a.x, a.y), min(c.x, c.y))));
   } else col /= A;
-  if (uMask > 0.) { // the page throws its shadow through the window
-    vec2 u = px - vec2(-10., 16.) * uEdge.w; float k = max(max(max(uEdge.x - u.y, uEdge.y - u.x), u.x - uEdge.z), min(uTab.x - u.x, u.y - uTab.y));
-    col = mix(col * (1. - .5 * pow(uMask, 6.) * smoothstep(-46. * uEdge.w, 6. * uEdge.w, k)), uGround, page);
-  }
-  col = mix(12.92 * col, 1.055 * pow(max(col, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, col));
+  col = srgb(col);
   col += (texelFetch(uGrain, ivec2(gl_FragCoord.xy) & 255, 0).b - .5) * .96 / 255.;
-  o = vec4(clamp(col, 0., 1.), 1.) * mine;
+  o = vec4(clamp(col, 0., 1.), 1.);
 }
 #endif`
+
+/** Puts the picture of the stack into the buffer: on its side of the cut, behind the page's window. Where the picture is the
+ *  smaller one it is brought up. Read between its pixels, an edge is wide and has small steps. So the way across the edge is
+ *  found, the steps are evened out along it, and the change from the colour on one side to that on the other is made as steep
+ *  as in an edge drawn at full size. Thin lines and soft shadows stay as they were read. */
+export const LIFT = /* glsl */ `precision highp float; precision highp sampler2D;
+uniform sampler2D uPicture; uniform vec3 uScale; uniform vec2 uRes; uniform float uMask;
+${SIDE}
+${PAGE}
+out vec4 o;
+vec3 read(vec2 p) { return textureLod(uPicture, p * uScale.yz, 0.).rgb; }
+void main() {
+  float mine = side(); if (mine <= 0.) discard;
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y); float page = 0.;
+  if (uMask > 0.) { page = clamp(beside(px) + .5, 0., 1.); if (page >= 1.) { o = vec4(srgb(uGround), 1.) * mine; return; } }
+  vec2 p = gl_FragCoord.xy * uScale.x;
+  vec3 c = read(p); float raise = min((1. - uScale.x) * 6., 1.);
+  if (raise > 0.) {
+    vec3 sw = read(p - .7), ne = read(p + .7), se = read(p + vec2(.7, -.7)), nw = read(p + vec2(-.7, .7)), x = ne + se - nw - sw, y = ne + nw - se - sw, g = x * x + y * y;
+    vec2 way = g.r > max(g.g, g.b) ? vec2(x.r, y.r) : g.g > g.b ? vec2(x.g, y.g) : vec2(x.b, y.b); float much = length(way);
+    if (much > .006) {
+      way /= much; vec2 along = .8 * vec2(-way.y, way.x); vec3 m = .4 * c + .3 * (read(p + along) + read(p - along));
+      vec3 a = read(p - way), b = read(p + way), ab = b - a; float size = dot(ab, ab), at = clamp(dot(m - a, ab) / max(size, 1e-3), 0., 1.), steep = mix(1., 1.5 / uScale.x, smoothstep(.0002, .003, size));
+      c = mix(c, clamp(m + ab * (clamp((at - .5) * steep + .5, 0., 1.) - at), min(min(a, b), m), max(max(a, b), m)), raise);
+    }
+  }
+  if (uMask > 0.) { // the page throws its shadow through the window
+    float shade = 1. - .5 * pow(uMask, 6.) * smoothstep(-46. * uEdge.w, 6. * uEdge.w, beside(px - vec2(-10., 16.) * uEdge.w));
+    c = mix(max((c + .055) * pow(shade, 1. / 2.4) - .055, 0.), srgb(uGround), page);
+  }
+  o = vec4(c, 1.) * mine;
+}`
