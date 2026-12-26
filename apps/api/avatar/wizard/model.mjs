@@ -114,12 +114,12 @@ export function requireWizard(test, code = 'not_ready') {
 }
 
 /** Only called under the character lock, after checking the revision of both the Wizard and project.json. */
-export function review(state, node, { action, comparison, picture, pictures, changes, note, checks }) {
+export function review(state, node, { action, comparison, picture, pictures, changes, note, checks, reference }) {
   const at = new Date().toISOString(), entry = state.nodes[node.id]
   if (action === 'submit') {
     requireWizard(node.submit && picture)
     if (entry.comparison) entry.previous = entry.comparison
-    entry.comparison = { id: randomUUID(), key: node.key, at, picture, pictures, changes }
+    entry.comparison = { id: randomUUID(), key: node.key, at, picture, pictures, changes, reference }
     return
   }
   if (action === 'approve' || action === 'reject') {

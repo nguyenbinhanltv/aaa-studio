@@ -8,12 +8,16 @@ import { h } from "../../ui/dom";
 import { field, textarea } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import type { Early } from "../api";
-import { byName, choosePictures, evidence, fold, pictureFile, pictures, referenceNote, references, slotName, slots, type Slot } from "./pictures";
-import type { Review, Wizard, WizardApi } from "./types";
+import { signal } from "../../ui/store";
+import { VIEW_NAMES } from "../steps/marks";
+import { byName, choosePictures, evidence, fold, png, pictureFile, pictures, referenceNote, references, slotName, slots, type Slot } from "./pictures";
+import { isPart, meshOf, type Review, type Wizard, type WizardApi } from "./types";
 import { names } from "./words";
 
 type Actions = {
   api?: WizardApi;
+  picture?(): Promise<HTMLCanvasElement>;
+  displaying(id: string, at: string, final: boolean): boolean;
   current(): Wizard;
   selected(): Review;
   editing(): boolean;
@@ -55,9 +59,13 @@ function comment(r: Review, returning: boolean): Promise<Answer | undefined> {
 }
 
 export function reviews(o: Actions) {
+  const views = ["front", "left", "right", "back"];
+  const angle = signal("front");
+  const taking = signal(false);
   const at = (id: string) => o.selected().id === id;
   const ready = () => o.editing() && (at("preview") || at("fitting"));
   const canSubmit = () => o.editing() && (at("ideation") || at("preview")) && o.selected().submit;
+  const canCapture = () => o.editing() && !taking.peek() && !at("ideation") && !at("preview") && o.selected().submit;
   const upload = async (w: Wizard, blob: Blob) => (await o.api!.upload(w.character, blob)).picture;
   async function addReference() {
     const w = o.current();
@@ -109,6 +117,22 @@ export function reviews(o: Actions) {
     if (latest?.character !== w.character || o.selected().id !== r.id) return;
     return o.change(latest, { action: "submit", node: r.id });
   }
+  async function capture() {
+    const w = o.current(), r = o.selected(), view = angle.peek();
+    const showing = () => o.editing() && o.selected()?.id === r.id && o.displaying(w.character, w.updatedAt, r.id === "result");
+    const wait = t("Open the current model and wait for it to finish loading and saving before taking a picture.");
+    taking.set(true);
+    try {
+      await o.flush();
+      if (!o.picture || !showing()) return o.toast(wait);
+      const snapshot = await png(await o.picture());
+      if (!showing()) return o.toast(wait);
+      const picture = await upload(w, snapshot);
+      return o.change(w, { action: "submit", node: r.id, picture, view });
+    } catch (e) { o.fail(e); }
+    finally { taking.set(false); }
+  }
+
   async function approve() {
     const w = o.current(), r = o.selected();
     if (!r.approve || !r.comparison) return;
@@ -126,6 +150,7 @@ export function reviews(o: Actions) {
     } catch (e) { o.fail(e); }
   }
 
+  offer("wizard.angle", () => views.map(key => ({ label: VIEW_NAMES[key], args: key })));
   offer("wizard.image", () => slots.map(k => ({ label: slotName(k), args: k })));
   offer("wizard.removeReference", () => (o.current()?.references ?? []).map((r, i) => ({ label: t("Reference {n}", { n: i + 1 }), args: r.picture })));
   const { command } = o;
@@ -134,6 +159,10 @@ export function reviews(o: Actions) {
     command("removeReference", t("Remove a reference"), () => o.editing() && at("ideation") && !!o.current().references.length, removeReference),
     command("image", t("Choose a picture for a view"), ready, k => slots.includes(k as Slot) && images(k as Slot)),
     command("import", t("Import named pictures"), ready, () => images()),
+    command("angle", t("Choose a comparison view"), () => o.feedback() && isPart(o.selected().id), key => {
+      if (typeof key === "string" && views.includes(key)) angle.set(key);
+    }),
+    command("capture", t("Capture for review"), canCapture, capture),
     command("submit", t("Submit for review"), canSubmit, submit),
     command("approve", t("Approve"), () => o.editing() && o.selected().approve, approve),
     command("reject", t("Send back"), () => o.editing() && o.selected().reject, () => feedback(true)),
@@ -146,7 +175,34 @@ export function reviews(o: Actions) {
     const row = h("div", { class: "wz-actions", data: { hook: "wizard-decide" } });
     if (r.id === "ideation") tools.append(references(w, url, off));
     if (r.id === "preview" || r.id === "fitting") tools.append(pictures(w, r, data, url, off));
-    if (c && r.id !== "preview") {
+    if (isPart(r.id)) {
+      const part = meshOf(r.id);
+      const refs = w.nodes.preview.comparison?.pictures ?? {};
+      const key = part + "-" + angle();
+      const choices = h("div", { class: "wz-angles", role: "group", "aria-label": t("Choose a comparison view") },
+        views.map(v => button({ cmd: "wizard.angle", args: v, variant: "bare", disabled: w.paused,
+          attrs: { class: "wz-angle", "aria-pressed": String(v === angle()), data: { wizardAngle: v } } }, VIEW_NAMES[v])));
+      tools.append(h("p", { class: "text-xs text-dim" }, part === "head"
+        ? t("Head and hair share one mesh. Rebuilding it can reopen both reviews.")
+        : t("Body and clothing share one mesh. Rebuilding it can reopen both reviews.")));
+      if (w.assembled && refs[key]) {
+        const pair = h("div", { class: "wz-proof", data: { hook: "wizard-proof" } });
+        const fixed = c?.reference;
+        pair.append(h("div", null, evidence(url(refs[key].picture), slotName(key as Slot)), h("span", { class: "text-xs" }, t("Approved view"))));
+        if (c) {
+          const label = c.key === r.key ? t("Submitted comparison") : t("Previous comparison");
+          pair.append(h("div", null, evidence(url(c.picture), label, fixed && url(fixed.picture), fixed && slotName(fixed.slot as Slot)),
+            h("span", { class: "text-xs" }, fixed ? label + " · " + slotName(fixed.slot as Slot) : label)));
+        }
+        tools.append(choices, pair);
+        if (!deciding && !r.bind) tools.append(h("p", { class: "text-xs text-dim" }, t("Turn the assembly to match the chosen view, then capture it.")));
+      } else if (!w.assembled && !r.needs.length) {
+        tools.append(h("p", { class: "text-sm text-dim" }, w.candidates
+          ? t("Check both meshes. Ask for materials and assembly to review the four parts.")
+          : t("Build both meshes from the eight pictures or select your FBX files in Images.")));
+      }
+    }
+    if (c && r.id !== "preview" && !isPart(r.id)) {
       const label = c.key === r.key ? t("Submitted comparison") : t("Previous comparison");
       tools.append(h("div", { class: "wz-ref" }, evidence(url(c.picture), label, previous && url(previous.picture)),
         h("span", { class: "text-xs text-dim" }, label, " · ", when(new Date(c.at), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }))));
@@ -159,6 +215,9 @@ export function reviews(o: Actions) {
       tools.append(fold(t("Feedback · {n}", { n: notes.length }), r.status === "rejected", ...notes));
     }
     if (!deciding && (r.id === "ideation" || r.id === "preview")) row.append(button({ cmd: "wizard.submit", size: "sm", disabled: off || !r.submit }, t("Submit for review")));
+    if (!deciding && !["preview", "ideation"].includes(r.id) && r.ready && !r.bind) {
+      row.append(button({ cmd: "wizard.capture", size: "sm", disabled: off || !r.submit || taking() }, t("Capture for review")));
+    }
     if (r.approve) row.append(button({ cmd: "wizard.approve", size: "sm", disabled: off }, t("Approve")));
     if (r.reject) row.append(button({ cmd: "wizard.reject", size: "sm", variant: "outline", disabled: off }, t("Send back")));
     row.append(button({ cmd: "wizard.feedback", variant: "outline", size: "sm", disabled: w.paused }, t("Give feedback")));

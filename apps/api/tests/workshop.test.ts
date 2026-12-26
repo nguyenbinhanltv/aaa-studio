@@ -379,6 +379,111 @@ test('Wizard preview requires changed pixels, keeps the rejected sheet and treat
   await w.sound()
 })
 
+test('Wizard keeps the approved body and clothes through a head rebuild, and only the owner finishes a reviewed result', async () => {
+  await using w = await workshop()
+  if (!(w.s instanceof LocalStore)) return
+  const id = await w.make('Review'), url = '/' + id + '/wizard'
+  const get = () => w.get('GET', url)
+  const post = (path: string, args = {}) => w.get('POST', path, args)
+  const doIt = async (action: string, args = {}) => post(url, { action, revision: (await get()).revision, ...args })
+  const slot = async (slot: string, bytes: Buffer) => ({ slot, ...await w.get('PUT', url + '/pictures', bytes) })
+  const { picture } = await (async () => {
+    await doIt('start')
+    await w.get('PUT', '/' + id + '/early/source', sample.png(32, 64))
+    return slot('comparison', sample.png(64, 72))
+  })()
+  const accept = async (node: string) => {
+    const first = await get()
+    assert.ok(first.nodes[node].submit, node + ' cannot be submitted at ' + first.step + ' (' + first.nodes[node].status + ')')
+    await doIt('submit', { node, picture, view: 'right' })
+    const graph = await get(), comparison = graph.nodes[node].comparison.id
+    if (node === 'fitting' || node === 'result') {
+      await w.no('not_ready', 'POST', url, { action: 'approve', node, comparison, revision: graph.revision })
+    }
+    await doIt('approve', { node, comparison, checks: true })
+    assert.equal((await get()).nodes[node].approved, true)
+    return comparison
+  }
+  const work = async (kind: string, node: string, edit: (p: any, f: any) => void, input = {}) => {
+    const job = { characterId: id, kind, input: { ...input, wizard: { node, revision: (await get()).revision } } }
+    const { request } = await post('/requests', job)
+    const path = '/requests/' + request.id
+    const result = await post(path + '/begin')
+    await early.updateCharacter(result.character.folder, (p: unknown, f: unknown) => edit(p, f))
+    await post(path + '/complete')
+    return result
+  }
+  const finish = '/' + id + '/finish'
+  await accept('ideation')
+  await doIt('images', { slots: await Promise.all(EIGHT.map((key, i) => slot(key, sample.png(16, 32, 50 + i)))) })
+  await w.get('PATCH', '/' + id + '/early', { meshSource: 'agent' })
+  await accept('preview')
+  await work('models', 'body', sample.models)
+  // The ordinary test double adds a fresh UUID inside each FBX. Use the same
+  // physical file twice so a new path alone cannot invalidate the body.
+  const part = { bytes: readFileSync(join(root, 'tests/fixtures/avatar-fbx/assembled-part.fbx')) }
+  const joinParts = () => work('materials', 'hair', (p, f) => sample.materials(p, f, part))
+  await joinParts()
+  await w.no('not_ready', 'POST', url, { action: 'submit', node: 'hair', picture, revision: (await get()).revision })
+  const body = await accept('body'), clothing = await accept('clothing')
+  await accept('head')
+  const hair = await accept('hair'), all = await get()
+  assert.equal(all.count, 4)
+  assert.equal(all.nodes.hair.comparison.reference.picture, all.nodes.preview.comparison.pictures['head-right'].picture)
+  assert.equal(all.nodes.fitting.submit, false, 'no guides')
+  await doIt('images', { slots: await Promise.all(['front', 'side', 'back'].map(view => slot('guide-' + view, sample.png(32, 80)))) })
+  assert.equal((await get()).count, 4)
+  await accept('fitting')
+  const note = 'Move the fringe off the eyes'
+  const marked = sample.png(64, 72, 200)
+  const mark = await slot('mark', marked)
+  await doIt('reject', { node: 'hair', comparison: hair, note, picture: mark.picture })
+  assert.equal((await get()).count, 3)
+  assert.equal((await get()).nodes.fitting.approved, false)
+  await w.no('not_ready', 'POST', '/requests', { characterId: id, kind: 'rig', input: { wizard: { revision: (await get()).revision, node: 'fitting' } } })
+  await w.no('not_ready', 'POST', finish, {})
+  await post('/' + id + '/remake', { from: 'candidates' })
+  const rebuild = await work('regenerate', 'hair', (p, f) => {
+    const head = sample.addCandidate(p, f, 'head')
+    p.production.selected.head = head
+  }, { part: 'head' })
+  assert.equal(rebuild.request.input.wizard.node, 'hair')
+  assert.ok(JSON.stringify(rebuild.request.input.wizard.notes).includes(note))
+  assert.ok(rebuild.attachments.some((name: string) => name.endsWith('/hair-marked.png')))
+  await joinParts()
+  const now = await get()
+  assert.equal(now.count, 2)
+  assert.equal(now.nodes.head.status, 'stale')
+  assert.equal(now.nodes.hair.bind, 'head')
+  assert.equal(now.nodes.body.comparison.id, body)
+  assert.equal(now.nodes.clothing.comparison.id, clothing)
+  assert.deepEqual([now.nodes.body.approved, now.nodes.clothing.approved], [true, true])
+  await w.no('conflict', 'POST', url, { action: 'approve', node: 'hair', comparison: hair, revision: all.revision })
+  await accept('head')
+  await accept('hair')
+  await w.no('conflict', 'POST', url, { action: 'approve', node: 'hair', comparison: hair, revision: (await get()).revision })
+  await accept('fitting')
+  await work('rig', 'fitting', (p, f) => sample.rig(p, f, vrm.sampleVRM({ name: 'Rig', expressions: false })))
+  await w.no('not_ready', 'POST', finish, {})
+  await work('expressions', 'result', (p, f) => sample.expressions(p, f, vrm.sampleVRM({ name: 'Review' })))
+  await w.no('not_ready', 'POST', finish, {})
+  await post('/' + id + '/review')
+  await w.get('PATCH', '/' + id + '/info', info('Review'))
+  await w.no('not_ready', 'POST', finish, {})
+  await accept('result')
+  assert.equal((await w.project(id)).app.finished, false)
+  assert.ok(!(await w.get('GET', '/versions')).some((v: { id: string }) => v.id === id))
+  await w.get('PATCH', '/' + id + '/info', { author: 'Another author' })
+  await w.no('not_ready', 'POST', finish, {})
+  await accept('result')
+  await post(finish)
+  assert.equal((await get()).nodes.result.status, 'done')
+  const [live] = await w.get('GET', '/versions')
+  assert.deepEqual([live.current, live.versions.length], [1, 1])
+  assert.equal(hash((await w.call('GET', '/' + id + '/versions/1.vrm')).bytes), hash((await w.call('GET', '/' + id + '/export.vrm')).bytes))
+  await w.sound()
+})
+
 // A temporary folder of its own: other tests that run now have theirs.
 const own = mkdtempDisposableSync(join(tmpdir(), 'aaa-workshop-test-'))
 process.env.TMPDIR = process.env.TEMP = own.path

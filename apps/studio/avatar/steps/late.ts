@@ -156,6 +156,10 @@ export function lateSteps(c: LateContext, reference: Reference, last: Around) {
       playing: s.playing.peek(),
       motions: s.motions.peek().map((m) => ({ id: m.id, name: m.name })),
     }),
+    displaying: (id: string, at: string) => {
+      const d = s.detail.peek();
+      return d?.id === id && d.updatedAt === at && !!d.integrated && !!s.facts.peek() && !!view?.solid();
+    },
     probe: () => (view as ReturnType<typeof vrmStepView> | null)?.probe() ?? null,
   };
 }

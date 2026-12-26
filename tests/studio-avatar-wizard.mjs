@@ -2,7 +2,8 @@
 //   node tests/studio-avatar-wizard.mjs <buildDir>
 import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
-import { png } from './lib/avatar-sample.mjs'
+import { png, models, materials, sha256 } from './lib/avatar-sample.mjs'
+import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
 import { IMAGE_KEYS } from '../packages/avatar/steps/early-data.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
@@ -15,6 +16,28 @@ const outDir = buildDir('node tests/studio-avatar-wizard.mjs <buildDir>', true)
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: await freePort(), strictPort: true }, logLevel: 'error' })
 const base = server.resolvedUrls.local[0]
+const routes = base + 'studio-api/v1/projects/harbour/avatars'
+async function post(route, values = {}) {
+  const response = await fetch(routes + route, { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(values) })
+  const answer = await response.json()
+  assert.ok(response.ok, route + ' ' + JSON.stringify(answer))
+  return answer
+}
+const model = fs.readFileSync(new URL('fixtures/avatar-fbx/assembled-part.fbx', import.meta.url))
+const centred = scale => ({ scale, offset: [-0.1 * scale, -0.75 * scale, 0.05 * scale] })
+function makeModels(p, files) {
+  models(p, files)
+  for (const candidates of Object.values(p.production.candidates)) {
+    const candidate = candidates.at(-1)
+    candidate.sha256 = p.documents.find(f => f.path === candidate.path).sha256 = sha256(model)
+    files.set(candidate.path, model)
+  }
+}
+function assemble(p, files) {
+  p.placements.body = { position: [0, 0, 0.725], rotation: [0, 0, 0], scale: 1 }
+  p.placements.head = { position: [0, 0, 1.6], rotation: [0, 0, 0], scale: 1 }
+  materials(p, files, { bytes: model, body: centred(1.45 / 1.5), head_neutral: centred(0.2) })
+}
 const browser = await launch()
 const errors = [], report = {}
 const axe = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
@@ -171,6 +194,50 @@ try {
         await cmd('wizard.open').click()
         await graph.waitFor()
         await shot(page, 'preview')
+        await card('hair').click()
+        // The default source is Tripo. Declining here costs nothing and creates no request.
+        await page.locator('[data-ask="models"]:visible').click()
+        await page.locator('[role="alertdialog"] [data-cancel]').click()
+        assert.equal(await page.evaluate(() => window.__studio.avatar.state().request), null)
+        await run('avatar.meshSource', 'agent')
+        await until(() => window.__studio.avatar.early.state().meshSource === 'agent')
+        const job = async (kind, edit, node) => {
+          await run('avatar.ask', kind)
+          const request = page.locator('[data-dialog="request"]')
+          await request.waitFor()
+          const text = await request.locator('[data-field="request-text"]').inputValue()
+          assert.ok(text.includes('Wizard · ' + node))
+          await request.locator('[data-act="copy-request"]').click()
+          await request.locator('[data-act="hide"]').click()
+          const rid = await page.evaluate(() => window.__studio.avatar.state().request.id)
+          const root = '/requests/' + rid
+          const begun = await post(root + '/begin')
+          assert.ok(begun.character.folder.includes('/wizard/'))
+          await page.evaluate(() => window.__studio.avatar.refresh())
+          await post(root + '/progress', { step: 1, line: 'Local sample' })
+          await updateCharacter(begun.character.folder, edit)
+          await post(root + '/complete')
+          await page.evaluate(() => window.__studio.avatar.refresh())
+          await until(() => !window.__studio.avatar.state().request)
+          return begun
+        }
+        await job('models', makeModels, 'hair')
+        await until(() => window.__studio.avatar.early.state().candidates.length === 2)
+        await job('materials', assemble, 'hair')
+        await until(() => window.__studio.avatar.proportion.state().status === 'ready')
+        const inspect = async key => {
+          await cmd('wizard.open').click()
+          await card(key).click()
+          await cmd('wizard.capture').click()
+          await waitStatus(key, 'review')
+          await cmd('wizard.approve').click()
+          await yes()
+          await waitStatus(key, 'approved')
+        }
+        for (const key of ['head', 'hair', 'body', 'clothing']) await inspect(key)
+        assert.equal((await state()).count, 4)
+        await shot(page, 'parts')
+        await check(page, 'parts')
       }
       if (lang === 'en') {
         const mem = () => page.evaluate(() => {

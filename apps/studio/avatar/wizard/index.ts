@@ -35,6 +35,8 @@ type Options = {
   toast(text: string, options?: { error?: boolean }): void;
   refresh(): Promise<void>;
   flush(): Promise<void>;
+  picture?(): Promise<HTMLCanvasElement>;
+  displaying(id: string, at: string, final: boolean): boolean;
   goStep(p: Place): boolean;
   now(): void;
 };
@@ -198,7 +200,7 @@ export function characterWizard(o: Options) {
     why: () => !o.shown.peek() ? t("only in the Character workshop") : !api ? t("Use the local Studio for the Wizard.") : busy.peek() ? t("Saving…") : t("Open the Wizard and select a stage first."),
   });
   const detail = reviews({
-    api, command, current: () => current.peek()!, selected: () => node()!,
+    api, command, picture: o.picture, displaying: o.displaying, current: () => current.peek()!, selected: () => node()!,
     editing: () => writable() && !waiting() && mode.peek() === "detail",
     feedback: () => writable() && mode.peek() === "detail",
     ask: o.ask, toast: o.toast, flush: o.flush, refresh: o.refresh, reread: auto.now, change, fail,

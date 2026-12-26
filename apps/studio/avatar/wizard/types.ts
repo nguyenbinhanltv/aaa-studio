@@ -16,6 +16,7 @@ export interface Comparison {
   decision?: "approved" | "rejected";
   pictures?: Record<string, { picture: string }>;
   changes?: string[];
+  reference?: { slot: string; picture: string };
 }
 export interface Reference {
   picture: string;

@@ -33,7 +33,8 @@ Start, pause, resume or leave a Wizard, keep references, queue work, submit a co
 - On the Studio's own server: the same address
 - An agent: never
 - Path `character`: The id of the character. `string`
-- Send `{ action: "start" | "pause" | "resume" | "leave" | "reference" | "remove-reference" | "images" | "queue" | "unqueue" | "feedback" | "submit" | "approve" | "reject", revision?: sha256, picture?: sha256, comparison?: uuid, slots?: { slot: string, picture: sha256 }[], node?: "ideation" | "preview" | "body" | "head" | "hair" | "clothing" | "fitting" | "result", note?: string, checks?: boolean }`
+- Send `{ action: "start" | "pause" | "resume" | "leave" | "reference" | "remove-reference" | "images" | "queue" | "unqueue" | "feedback" | "submit" | "approve" | "reject", revision?: sha256, picture?: sha256, comparison?: uuid, view?: "front" | "left" | "right" | "back", slots?: { slot: string, picture: sha256 }[], node?: "ideation" | "preview" | "body" | "head" | "hair" | "clothing" | "fitting" | "result", note?: string, checks?: boolean }`
+  - `view`: The approved picture against which a part was checked.
 - Get `{ ok: true }`
 - Refused with `invalid_image`, `hosted`, `bad_stage`, `conflict`, `locked`, `missing_file`, `not_ready`, `broken`, `broken_file`
 

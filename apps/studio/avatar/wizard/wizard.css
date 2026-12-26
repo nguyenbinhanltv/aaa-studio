@@ -115,6 +115,28 @@
     align-items: center;
     gap: var(--st-space-3);
   }
+  #studio .wz-proof, #studio .wz-angles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--st-space-2);
+    text-align: center;
+  }
+  #studio .wz-proof .wz-evidence { height: 120px; }
+  #studio .wz-proof > :only-child { grid-column: span 2; }
+  #studio .wz-angles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--st-space-1); }
+  #studio .wz-angle {
+    cursor: pointer;
+    padding: var(--st-space-2) var(--st-space-1);
+    color: var(--muted-foreground);
+    background: var(--st-surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--st-radius-md);
+    font: var(--st-text-xs) / var(--st-leading-xs) var(--st-font);
+  }
+  #studio .wz-angle[aria-pressed="true"] {
+    border-color: var(--st-accent);
+    color: var(--st-accent);
+  }
   #studio .wz-note { display: grid; gap: var(--st-space-1); margin-block: var(--st-space-2); }
   #studio .wz-note .wz-evidence { max-width: 112px; }
   #studio .wz-slot {
@@ -138,13 +160,13 @@
   #studio .wz-evidence { cursor: zoom-in; }
   #studio .wz-evidence:hover { border-color: var(--st-accent); }
   #studio .wz-evidence:focus-visible { outline: var(--st-focus-width) solid var(--st-focus); }
-  #studio .wz-image { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  .ui-portal .wz-image, #studio .wz-image { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
   #studio .wz-slot[data-changed="true"] .wz-evidence { border-color: var(--st-accent); }
-  #studio .wz-lightbox { width: min(90vw, 1040px); max-width: 90vw; }
-  #studio .wz-pair { display: flex; gap: var(--st-space-4); }
-  #studio .wz-pair figure { flex: 1; min-width: 0; margin: 0; text-align: center; }
-  #studio .wz-pair img { height: min(60vh, 720px); }
-  #studio [data-dialog="wizard-reference"] img { height: 26vh; }
+  .ui-portal .wz-lightbox { width: min(90vw, 1040px); max-width: 90vw; }
+  .ui-portal .wz-pair { display: flex; gap: var(--st-space-4); }
+  .ui-portal .wz-pair figure { flex: 1; min-width: 0; margin: 0; text-align: center; }
+  .ui-portal .wz-pair img { height: min(60vh, 720px); }
+  .ui-portal [data-dialog="wizard-reference"] img { height: 26vh; }
   #studio .wz-detail { display: grid; gap: var(--st-space-3); }
   #studio .wz-actions { display: flex; flex-wrap: wrap; gap: var(--st-space-2); }
   #studio .wz-actions > button { flex: 1 1 auto; }

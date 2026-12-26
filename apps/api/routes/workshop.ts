@@ -332,6 +332,7 @@ export const WORKSHOP = {
     body: z.strictObject({
       action: z.enum(['start', 'pause', 'resume', 'leave', 'reference', 'remove-reference', 'images', 'queue', 'unqueue', 'feedback', 'submit', 'approve', 'reject']),
       revision: digest.optional(), picture: digest.optional(), comparison: z.uuid().optional(),
+      view: z.enum(['front', 'left', 'right', 'back']).optional().describe('The approved picture against which a part was checked.'),
       slots: z.array(z.strictObject({ slot: z.string().regex(/^(?:(?:head|body)-(?:front|left|right|back)|guide-(?:front|side|back))$/), picture: digest })).min(1).max(11).optional(),
       node: z.enum(['ideation', 'preview', 'body', 'head', 'hair', 'clothing', 'fitting', 'result']).optional(),
       note: z.string().max(2000).optional(), checks: z.boolean().optional(),

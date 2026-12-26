@@ -983,6 +983,8 @@ export function proportionStep(o: {
       views: { drawn, shares: shares && structuredClone(shares) },
       gizmo: { on: gizmoOn(), hot, dragging: !!pulled },
     }),
+    /** A camera capture is evidence only of the assembly actually on the stage. */
+    displaying: (id: string, at: string) => loadedId === id && stamp === at && ready.peek() && !saving && !gesture && !guideGesture,
     /** Every save sent so far has its answer. */
     settled: () => queue.then(() => saving),
     /** The gizmo's handles and the parts on the page, in client pixels (null while the gizmo is off). */

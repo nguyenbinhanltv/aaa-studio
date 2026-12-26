@@ -104,7 +104,16 @@
     "Give feedback": "Góp ý",
     "Submitted comparison": "Bản đối chiếu đã gửi",
     "Marked picture": "Ảnh đánh dấu",
-    "Feedback · {n}": "Góp ý · {n}"
+    "Feedback · {n}": "Góp ý · {n}",
+    "Open the current model and wait for it to finish loading and saving before taking a picture.": "Mở mẫu hiện tại và chờ tải, lưu xong trước khi chụp.",
+    "Choose a comparison view": "Chọn góc đối chiếu",
+    "Capture for review": "Chụp để duyệt",
+    "Head and hair share one mesh. Rebuilding it can reopen both reviews.": "Đầu và tóc dùng chung một mesh. Khi dựng lại, bạn có thể cần duyệt lại cả hai.",
+    "Body and clothing share one mesh. Rebuilding it can reopen both reviews.": "Thân và trang phục dùng chung một mesh. Khi dựng lại, bạn có thể cần duyệt lại cả hai.",
+    "Approved view": "Ảnh đã duyệt",
+    "Turn the assembly to match the chosen view, then capture it.": "Xoay bản ghép theo góc đã chọn rồi chụp lại.",
+    "Check both meshes. Ask for materials and assembly to review the four parts.": "Kiểm tra hai mesh, rồi nhờ agent làm vật liệu và ghép mẫu để duyệt bốn phần.",
+    "Build both meshes from the eight pictures or select your FBX files in Images.": "Dựng hai mesh từ tám ảnh hoặc chọn tệp FBX của bạn ở bước Ảnh."
   },
   "language": {
     "Choose the language": "Chọn ngôn ngữ",

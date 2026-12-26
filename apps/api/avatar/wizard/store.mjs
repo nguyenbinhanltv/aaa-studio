@@ -11,7 +11,7 @@ import { decodePng } from '../../../../pipelines/avatar/early-place.mjs'
 import { importImagePackage } from '../../../../packages/avatar/image-package.mjs'
 import { THREE_VIEWS } from '../../../../packages/avatar/three-view-data.mjs'
 import { IMAGE_KEYS, dropMarks } from '../../../../packages/avatar/steps/early-data.mjs'
-import { NODES, graphOf, requireWizard, review, viewsOf, newWizard } from './model.mjs'
+import { MESH, NODES, PARTS, graphOf, requireWizard, review, viewsOf, newWizard } from './model.mjs'
 import { wizardFolder } from './staging.mjs'
 
 const fileOf = c => path.join(wizardFolder(c), 'state.json')
@@ -58,7 +58,7 @@ export async function loadPicture(c, picture) {
 
 function evidence(comparison) {
   if (!comparison) return []
-  return [comparison.picture, ...Object.values(comparison.pictures ?? {}).map(p => p.picture)]
+  return [comparison.picture, ...(comparison.reference ? [comparison.reference.picture] : []), ...Object.values(comparison.pictures ?? {}).map(p => p.picture)]
 }
 function keep(state) {
   return new Set([...state.references.map(r => r.picture), ...Object.values(state.nodes).flatMap(n =>
@@ -203,6 +203,12 @@ export async function changeWizard(c, body, request) {
         requireWizard(node.submit)
         if (id === 'ideation') input.picture = await savePicture(c, await c.read(project.sourceImage))
         else if (id === 'preview') Object.assign(input, await sheet(c, project, node.comparison))
+        else if (PARTS.includes(id)) {
+          const slot = MESH[id] + '-' + (body.view ?? 'front')
+          const ref = current.nodes.preview.comparison.pictures?.[slot]
+          requireWizard(ref && picture)
+          input.reference = { slot, picture: ref.picture }
+        }
       }
       review(current, node, input)
       if (action === 'approve') current.queue = current.queue.filter(q => q.node !== id)

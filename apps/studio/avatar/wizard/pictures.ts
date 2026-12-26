@@ -52,10 +52,10 @@ function image(url: string, alt: string) {
   return h("img", { class: "wz-image", src: url, alt, draggable: "false" });
 }
 /** Immutable evidence. The enlarged view never rereads a mutable slot. */
-export function evidence(url: string, label: string, previous?: string) {
+export function evidence(url: string, label: string, previous?: string, priorLabel = t("Previous comparison")) {
   return button({ variant: "bare", attrs: { class: "wz-evidence", data: { act: "wizard-picture" }, title: label }, onClick: () => {
     const pair = h("div", { class: "wz-pair" });
-    if (previous) pair.append(h("figure", null, image(previous, label), h("figcaption", null, t("Previous comparison"))));
+    if (previous) pair.append(h("figure", null, image(previous, priorLabel), h("figcaption", null, priorLabel)));
     pair.append(h("figure", null, image(url, label), h("figcaption", null, label)));
     const d = dialog({ title: label, name: "wizard-picture", className: "wz-lightbox", body: pair,
       footer: button({ onClick: () => d.close() }, t("Close")) });

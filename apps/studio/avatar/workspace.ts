@@ -1179,6 +1179,10 @@ export function avatarWorkshop(o: {
   const wizard = characterWizard({
     api, chosenId, updatedAt: computed(() => chosen()?.updatedAt ?? null), place, view, request, shown: o.shown, viewport: o.viewport, pane: o.panes.step, nav, frame, start,
     create, ask: confirmDialog, toast: o.toast, refresh, goStep, now: last.now, notice: flow.notice(true),
+    picture: o.picture,
+    displaying: (id, at, final) => !last.look.peek() && !o.stage.info().loading && (final
+      ? (view.peek() === "review" || view.peek() === "finished") && late.displaying(id, at)
+      : view.peek() === "proportion" && proportion.displaying(id, at)),
     flush: async () => { await early.ready(); await early.flush(); await featuresSaved; await infoSaves; await proportion.settled(); },
   });
 
