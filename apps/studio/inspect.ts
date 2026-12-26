@@ -729,10 +729,11 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       ...ofBones,
       run(args) {
         const was = { on: marks.bonesOn, bones: marks.bones.slice() };
-        const names = Array.isArray(args) ? args.map(String) : undefined;
-        setBones(names ? names.length > 0 : !marks.bonesOn, names);
-        history.push({ label: t("Bone traces"), undo: () => setBones(was.on, was.bones), redo: () => setBones(names ? names.length > 0 : !was.on, names) });
-        return marks.bonesOn;
+        const names = Array.isArray(args) ? args.map(String) : undefined,
+          to = names ? names.length > 0 : typeof args === "boolean" ? args : !was.on;
+        setBones(to, names);
+        if (names || to !== was.on) history.push({ label: t("Bone traces"), undo: () => setBones(was.on, was.bones), redo: () => setBones(to, names) });
+        return to;
       },
     },
     {

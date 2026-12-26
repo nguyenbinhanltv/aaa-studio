@@ -646,12 +646,12 @@ try {
   if (wants('told')) {
     // A project made in the Studio, whose own stage is empty: nothing of it stands before the models in a list that is cut.
     const { id } = await post('projects', { name: 'Told' }), editor = (body) => post(`projects/${id}/editor`, body)
-    const upload = async (label, bytes, open) => {
+    const upload = async (label, bytes, open, over) => {
       const now = async () => (await fetch(`${base}__studio/projects/${id}/editor`, { headers: { 'X-Studio': '1' } })).json()
       const { revision, state } = await now()
-      const made = await editor({ action: 'save', base: revision, state, upload: { label, base64: Buffer.from(bytes).toString('base64') } })
+      const made = await editor({ action: 'save', base: revision, state, upload: { label, base64: Buffer.from(bytes).toString('base64'), ...(over && { replace: over.slice('model:'.length) }) } })
       assert.equal(made.status, 200, JSON.stringify(made).slice(0, 300))
-      const { id: model } = made.state.models.at(-1)
+      const { id: model } = over ? { id: over.slice('model:'.length) } : made.state.models.at(-1)
       if (open) assert.equal((await editor({ action: 'save', base: made.revision, state: made.state, rights: [{ id: model, hash: made.modelHashes[model], scope: 'local-test', author: '', source: '', licence: '' }] })).status, 200)
       return 'model:' + model
     }
@@ -725,7 +725,17 @@ try {
     assert.deepEqual([await trail(), (await get('state', { commands: 'motion.trail' })).answer.commands[0].off !== undefined, await p.evaluate(() => window.__studio.motion.trail(true))], [false, true, false], 'the path of the clip of another item')
     await choose(moves)
     assert.equal(await trail(), true, 'the path is not there again with its item')
+    // Its file replaced by one the user lets agents see: under the same id stands another model.
+    await upload('Moves.glb', riggedGlb((n) => n, [{ name: 'OPEN_nod', tracks: [{ name: 'leftHand.quaternion', times: [0, 1], values: [...turned(2, 170), ...turned(2, 170)] }] }]), true, moves)
+    await p.waitForFunction(() => window.__studio.timeline.list().some((c) => c.name === 'OPEN_nod'), null, { timeout: 20000 })
+    assert.equal(await trail(), false, 'the path of the file before this one')
+    await run(p, 'clip.play', 'OPEN_nod')
+    await run(p, 'motion.record')
+    assert.equal(await trail(), true, 'the path of the new file')
     await get('run', { command: 'motion.trail' })
+    // Told true or false, a command does that, also when it is so already.
+    const traces = async (args) => (await get('run', { command: 'anim.markers.bones', args })).answer.gave
+    assert.deepEqual([await traces(true), await traces(true), await traces(false), await traces(false)], [true, true, false, false], 'the traces of the bones')
 
     // Values the user holds on a material of each.
     const hold = async (word) => {

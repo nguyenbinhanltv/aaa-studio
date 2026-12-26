@@ -106,9 +106,14 @@ function measure(clip: string, title: string, s: Sample[]): Motion {
 
 export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost) {
   let lastSamples: Sample[] = [];
-  /** The item they are of. Their path is drawn while it stands there, and not beside another. */
-  let lastOf = "";
-  const path = () => (lastOf === host.item() ? lastSamples : []);
+  /** The item they are of, by its id and a foot of it. Their path is drawn while it stands there, and neither beside another
+   *  nor beside another model that came in its place under the same id. */
+  let lastOf: { item: string; foot: T.Object3D } | null = null;
+  const standsHere = (o: T.Object3D) => {
+    while (o.parent) o = o.parent;
+    return o === scene;
+  };
+  const path = () => (lastOf?.item === host.item() && standsHere(lastOf.foot) ? lastSamples : []);
   const results: Motion[] = [];
   const p = new T.Vector3(),
     q = new T.Vector3();
@@ -149,7 +154,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   async function read(clips: readonly Clip[], by: PosedHost, task: (frames: number) => Task, each: (m: Motion | null) => void) {
     const feet = host.feet();
     if (!feet) return;
-    const of = host.item();
+    const of = { item: host.item(), foot: feet[0][0] };
     let samples: Sample[] = [],
       seen = performance.now(),
       unseen = false;
