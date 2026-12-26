@@ -14,7 +14,7 @@ Call this first. It says which Studio this is, which projects are open to you an
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `project` | string | Left out: the one studio_start names. |
+| `project` | string | An id of "projects". Left out, here and in every tool: the one this answers as "project". |
 
 Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, `open`, `agents`, `next`.
 
@@ -550,7 +550,7 @@ They work in a window of the Studio on this computer that the user opened to age
 
 ### window_state
 
-Where the Studio's window that the user opened to agents is: item, clip and frame, effects, camera, long jobs. With "commands" it also lists the commands you may run there whose name holds those words. Only the user opens a window, with the switch "Let an agent use this window" (panel Assets, Agents).
+Where the Studio's window that the user opened to agents is: item, clip and frame, effects, camera, long jobs, and what is not saved yet. With "commands" it also lists the commands you may run there whose name holds those words. Only the user opens a window, with the switch "Let an agent use this window" (panel Assets, Agents).
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -560,7 +560,7 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 
 For example `{"commands":"camera"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `unsaved`, `commands`, `more`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -577,6 +577,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, 
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `open`: The link to this very place, for the user.
+- `unsaved`: What is not saved in it yet, in the user's words. Only they save it.
 - `commands.takes`: What "args" of window_run is; none for a command that takes nothing.
 - `commands.changes`: It changes the user's work in the window: only where the user lets agents edit the project.
 - `commands.off`: Why it cannot run now.
@@ -584,7 +585,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, 
 
 ### window_open
 
-Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. It saves nothing.
+Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. It saves nothing. The place is named as in take_picture.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -593,7 +594,7 @@ Shows an item in a window the user has opened to you, at a frame of a clip or a 
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": the head; "back": from behind; an arm: close to it. Left out: as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm", "left_hand", "right_hand", "feet" | "full": all of it, 20° round from the front; "portrait": the head; "back": from behind; else close to that part. Left out: as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `workspace` | "character", "animation", "vfx", "sfx", "library", "arena", "charakuru" | The workspace to show; left out, one that fits the place. |
 | `window` | string | Such as "w1", where the user opened several. |
@@ -655,7 +656,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 
 ### take_picture
 
-A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare a clip you made or changed with the user's own video of it: "reference".
+A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close, from behind or from up to four sides at once, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user's window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare a clip you made or changed with the user's own video of it: "reference".
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -664,17 +665,20 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": the head; "back": from behind; an arm: close to it. Left out: as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm", "left_hand", "right_hand", "feet" | "full": all of it, 20° round from the front; "portrait": the head; "back": from behind; else close to that part. Left out: as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `frames` | list | In place of "frame": up to 8 frames of the clip in one picture, each with its number over it. |
 | `reference` | boolean | true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see. |
+| `round` | list | Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part. |
+| `spot` | list | The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames. |
+| `note` | string | The id of a note, alone: its place as the user saw it. |
 | `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
 | `window` | string | Such as "w1", where the user opened several. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `shown`, `file`, and the picture.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `sides`, `spot`, `note`, `gone`, `shown`, `file`, and the picture.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -692,6 +696,10 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, 
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `open`: The link to this very place, for the user.
 - `moments`: With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.
+- `sides`: With "round": the sides in the picture, row by row, each with its "spot".
+- `spot`: Where the camera stood and what it looked at, in metres from the item: give it back as "spot" for a picture to compare with this one. With "round" each side has its own, and with "frames" each moment where the camera went with an arm, a hand or the clip.
+- `note`: The note whose place this is.
+- `gone`: What the user saw when they wrote the note and is not there any more.
 - `shown`: What it shows, from where and on which ground, and where it was taken; or why it is not here.
 - `file`: The picture as a file on this computer. The user may not see the picture itself: give them this path.
 
@@ -705,7 +713,7 @@ An MP4 of a clip of an item at its real speed, with its effects: a file on this 
 | `clip`, needed | string | One of its clips, by its name or as people call it: "slash_01", "level slash". |
 | `from` | integer | The first frame, at the clip's own rate. Left out: 0. |
 | `to` | integer | Left out: the clip's last. |
-| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | As take_picture takes it. Left out: all of it from the front. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm", "left_hand", "right_hand", "feet" | As take_picture takes it. Left out: all of it from the front. |
 | `turn` | integer | Once round the character in so many seconds: the film is that long, the clip repeats. |
 | `ground` | "light", "dark", "black", "green" | The stage, or one plain colour to cut the character out. |
 | `size` | "1280x720", "1920x1080", "1080x1920" | Left out: 1280x720. 1080x1920 is upright. |
@@ -753,7 +761,7 @@ Answers: `checked`, `places`, `more`, `meant`, `said`.
 
 ### window_cost
 
-Draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also its frames a second; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the frame with that effect and without it, and says what the effect adds; the effect stays in the project.
+Draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also its frames a second; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the frame with that effect and without it, and says what the effect adds; the effect stays in the project. The place is named as in take_picture.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -762,7 +770,7 @@ Draw calls, triangles, programs, textures and graphics memory of a frame. In a w
 | `frame` | integer | Of the clip, at its own rate. Left out: 0. |
 | `move` | string | The id of a move, in place of a clip. |
 | `step` | integer | Into the move, in steps of 1/60 s. |
-| `camera` | "full", "portrait", "back", "left_arm", "right_arm" | "full": all of it from the front; "portrait": the head; "back": from behind; an arm: close to it. Left out: as the window has it. |
+| `camera` | "full", "portrait", "back", "left_arm", "right_arm", "left_hand", "right_hand", "feet" | "full": all of it, 20° round from the front; "portrait": the head; "back": from behind; else close to that part. Left out: as the window has it. |
 | `ground` | "light", "dark" | The stage and its light. |
 | `placed` | string | The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows. |
 | `window` | string | Such as "w1", where the user opened several. |

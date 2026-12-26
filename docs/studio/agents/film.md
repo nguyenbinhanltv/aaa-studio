@@ -9,7 +9,7 @@ An MP4 of a clip as the stage shows it, with its effects, at its real speed, 60 
 | | |
 |---|---|
 | `from`, `to` | The first and the last frame, at the clip's own rate |
-| `camera` | `full` (from the front), `portrait`, `back`, `"left_arm"`, `"right_arm"` |
+| `camera` | `full` (20° round from the front), `portrait`, `back`, `"left_arm"`, `"right_arm"`, `"left_hand"`, `"right_hand"`, `feet` |
 | `turn` | Once round the character in 3 to 20 seconds. The film is that long, and the clip repeats |
 | `ground` | `light`, `dark`; `black` or `green` for one plain colour, to cut the character out |
 | `size` | `1280x720`, `1920x1080`, `1080x1920` (upright) |

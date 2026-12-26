@@ -4,7 +4,7 @@ The user writes a note on a frame, with a picture, to ask for a change. To answe
 
 ## With the tools
 
-- `list_notes` with `waiting` gives those nobody answered, each with the link to its place. `read_note` shows one with the picture the user drew on.
+- `list_notes` with `waiting` gives those nobody answered, each with the link to its place. `read_note` shows one with the picture the user drew on, and `take_picture` with that `note` its place as it is now ([more](sides.md#the-place-of-a-note)).
 - `answer_note` answers one. The state `working` says that you are at it, `fixed` that it is done and the user should look: write what you changed, in which file. Only the user moves a note to `done`.
 - `add_note` writes one on an item, a clip and a frame of it.
 

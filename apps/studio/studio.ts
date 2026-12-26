@@ -432,7 +432,7 @@ export function mount(session: ProjectSession) {
     arenas: environment?.names,
     palette: () => effects?.palette?.(),
     choose: (it) => choose(it),
-    restore: (state) => stateApi.restore(state),
+    restore: (state, stop) => stateApi.restore(state, stop),
     versions: kept,
     pane: notePane,
     button: noteButton,
@@ -562,8 +562,10 @@ export function mount(session: ProjectSession) {
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,
-    sh, tl, cast, cam, moves, placed, perf, motion,
-    state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
+    sh, tl, cast, cam, moves, placed, perf, motion, sync,
+    figure: measured,
+    note: notes.place,
+    state: { snapshot: () => read(), restore: (s, stop) => stateApi.restore(s, stop), link: () => stateApi.link() },
     frame: () => qa.frame(true),
     film,
     dark: () => surroundedByDark(host.scene),

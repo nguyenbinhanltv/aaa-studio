@@ -2,6 +2,7 @@
 // calls take of the Studio (apps/studio/agent/act.ts). The line and the calls are loaded with the first press.
 import type { AgentHost, Call } from "../agent/act";
 import { closeToAgents, openToAgents } from "../agent/state";
+import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import type { studioMotion } from "../motion";
 import type { studioPerf } from "../perf";
@@ -20,10 +21,15 @@ const HERE = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 export function agentWindow(o: {
   project: string;
   sh: Pick<Shell, "lead" | "stage">;
-  /** The clips on the timeline's list. */
-  tl: Pick<Timeline, "list">;
+  /** The clips on its list; what plays, to stand still for a picture from several sides. */
+  tl: Pick<Timeline, "list" | "at" | "stop" | "stopped">;
   cast: Pick<Cast, "item" | "find">;
-  cam: Pick<Camera, "seen" | "part">;
+  cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "close" | "around" | "stand" | "degrees" | "spot">;
+  /** The arms and the feet of the item, by the names of its bones. */
+  figure: Parameters<typeof partView>[1];
+  /** The camera's bar shows where it is. */
+  sync(): void;
+  note: AgentHost["note"];
   moves: Pick<Moves, "of">;
   placed: Pick<PlacedEffects, "api"> | null;
   perf: Pick<ReturnType<typeof studioPerf>, "live" | "memory">;
@@ -39,6 +45,48 @@ export function agentWindow(o: {
   writing(): boolean;
   playing(): boolean;
 }) {
+  const { cam } = o,
+    see = (id: Part) => partView(id, o.figure);
+  const camera: AgentHost["camera"] = {
+    keep() {
+      const back = cam.keep();
+      return () => (back(), o.sync());
+    },
+    lend() {
+      const at = () => JSON.stringify(o.tl.at()),
+        plays = !o.tl.stopped;
+      let held = "";
+      // It plays on, unless the user went to another moment meanwhile.
+      const back = cam.lend(() => void (plays && o.tl.stopped && at() === held && o.tl.stop(false)));
+      if (plays) o.tl.stop(true);
+      held = at();
+      return back;
+    },
+    get lent() {
+      return cam.lent;
+    },
+    part(id) {
+      const at = see(id);
+      if (!at) return false;
+      // The feet from where the whole body is seen, a little from above.
+      if (at.round === undefined) cam.around(0.35, at, 0.12);
+      else cam.close(at);
+      o.sync();
+      return true;
+    },
+    round(degrees, about) {
+      const at = about === undefined ? undefined : about === "portrait" ? "head" : see(about);
+      if (at !== null) cam.around((degrees * Math.PI) / 180, at);
+      return at !== null;
+    },
+    get degrees() {
+      return cam.degrees;
+    },
+    get spot() {
+      return cam.spot;
+    },
+    stand: (spot) => (cam.stand(spot), o.sync()),
+  };
   const host: AgentHost = {
     ...o.state,
     project: o.project,
@@ -57,7 +105,9 @@ export function agentWindow(o: {
     stage: () => o.sh.stage(true),
     cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),
     faults: o.motion.faults.check,
-    arm: o.motion.faults.look,
+    camera,
+    parts: () => PARTS.map((p) => p.id).filter(see),
+    note: o.note,
     engaged: () =>
       o.writing()
         ? "The user is writing a note in this window. Leave it alone and ask them when they are done."

@@ -31,14 +31,17 @@ export function staging(o: {
   const headAt = new T.Vector3();
   const between = new T.Vector3();
   const subject: Subject = {
-    get at() {
+    get foot() {
       if (workshop.on()) return workshop.spot.at;
       if (room()) return host.pos;
       if (weaponOf()) return stand.at;
       if (own()) return own()!.at;
       if (localOn()) return local.at;
-      // With the target dummy out, the middle of the two.
-      return isBoss() ? host.target : dummyOn ? between.copy(host.pos).lerp(host.target, 0.5) : host.pos;
+      return isBoss() ? host.target : host.pos;
+    },
+    get at() {
+      const { foot } = subject;
+      return dummyOn && !room() && foot === host.pos ? between.copy(host.pos).lerp(host.target, 0.5) : foot;
     },
     head() {
       if (workshop.on()) return workshop.spot.head();

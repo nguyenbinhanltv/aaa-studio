@@ -5,8 +5,9 @@ Whether an arm goes wrong anywhere in a character's clips. Use it when the user 
 ## With the tools
 
 1. `check_motion` with the item, and `clips` for only some of them. It poses every clip frame by frame in a hidden browser, takes some seconds, and changes nothing.
-2. Look at each place: `take_picture` with its clip, `worst` as the frame, and `"left_arm"` or `"right_arm"` as `camera`, as `side` says.
-3. Repair what is wrong **where the clip is made**, never in the Studio, and check again. Tell the user the count before and after, and give them the picture.
+2. Look at each place: `take_picture` with its clip, `worst` as the frame, and `"left_arm"` or `"right_arm"` as `camera`, as `side` says. Keep the `spot` of the answer.
+3. Repair what is wrong **where the clip is made**, never in the Studio, and check again. Take the same frame with that `spot`: the arm's camera goes by the pose, so after a repair it stands elsewhere, and two such pictures say nothing about each other. Tell the user the count before and after, and give them both pictures.
+4. **After three tries at one fault without gain, stop** and say what is left.
 
 | `what` | What it means | Listed from |
 |---|---|---|
@@ -16,7 +17,7 @@ Whether an arm goes wrong anywhere in a character's clips. Use it when the user 
 - `also` names clips with the same frames: a chain of moves, or a piece cut from this clip. Repair the one in `clip`, and the others are right once they are built from it.
 - **A place is something to look at, not a verdict.** When the user says that one is meant, leave it, and ask them to tick **Meant** in its row (**Animation**, bottom panel, **Motion**): the mark is theirs to set. The tool then leaves the place out and says only how many there are (`meant`), until it gets worse.
 - Made after a video the user keeps with the clip? Compare the two as well: [beside the reference video](pictures.md#beside-the-users-reference-video).
-- **An empty list says nothing about** cloth, hair, the blade, the feet, or a fault of another kind. Look at the clip all the same.
+- **An empty list says nothing about** cloth, hair, the blade, the feet, or a fault of another kind. Look at the clip all the same: [which picture shows it](sides.md). What no picture showed is "not seen", not right.
 - **It reads the clips of the Studio that runs** (`STUDIO`), and those of this checkout when none does. When you changed a clip in another worktree, let the Studio of that one run and name its address, or you check the old clip.
 - It needs a character whose arm bones the Studio knows: one from the Character workshop, a VRM, or a file with the bone names of one of these, of VRoid or of Mixamo. For another it says so.
 - Of a private model, or one the project does not list, nothing is told. The user checks it themself: **Animation**, bottom panel, **Motion**, **Check for faults**.

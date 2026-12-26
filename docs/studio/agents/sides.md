@@ -1,0 +1,31 @@
+# Agents: which picture shows it
+
+Which picture shows a fault, from which side, and from the same place again after a repair. How `take_picture` works at all is on [pictures](pictures.md). [Start](../agents.md)
+
+| What may be wrong | The picture |
+|---|---|
+| The whole pose: balance, where it faces, one side against the other | `round: [0, 90, 180, 270]` at that frame |
+| A wrist folds or twists | `camera` at `"left_arm"` or `"right_arm"`, with `frames` through the movement; then that hand at the worst frame |
+| A hand beside its hilt, its fingers | `"left_hand"` or `"right_hand"`; with `round`, leave out the side where the body is in between: 90 for the right hand, 270 for the left |
+| An arm goes into the body | `"left_arm"` or `"right_arm"` at that frame, then with `round: [0, 180]` |
+| A foot slides | `feet`, with `frames` while the foot should stand. The camera stands still, so the foot has to stay at one place of each cell. In a walk on the spot every foot goes back, and this says nothing |
+| A foot is in the ground or over it | `feet`, with `round: [0, 90]` at the frame it lands |
+| A coat, a skirt or hair goes through the body | `round: [0, 90, 180, 270]` at the widest step, then `frames` around it |
+
+- **Compare only pictures from the same spot.** Keep the `spot` of the picture that shows the fault, and take the same frame [from there](#from-the-same-spot-again) after the repair.
+- **After three tries at one fault without gain, stop.** Say what is left, and give the user the picture.
+- **What no picture showed is "not seen".** Say so; do not call it right.
+
+## From several sides
+
+`round` with up to 4 numbers gives one picture with a cell for each, its number over it: degrees round the figure from its own front, 0 the front, 90 its own left, 180 behind, 270 its own right, and any between. With `camera` it goes round that part. It shows one moment, so it does not go with `frames`; what plays stands still for it. In the user's window the camera turns for a moment, and then stands where it was. If the user does something there meanwhile, that counts: you get no picture, and ask again.
+
+## From the same spot again
+
+Each answer has a `spot`: where the camera stood and what it looked at, in metres from the item and turned with it. With `round` each of the `sides` has its own; with `frames` each of the `moments` where the camera went along with an arm or a hand. Give one back as `spot`, with the item, the clip and frame or the move and step, and the ground, and the picture is taken from exactly there: after a repair, after other items, in another browser. A weapon that turned meanwhile shows the same side, in other light.
+
+Without it an arm or a hand is seen from another side as soon as its pose is another one.
+
+## The place of a note
+
+`note` with the id of a note, and nothing else, shows its place as the user saw it: their clip, frame, camera and ground, with the project as it is now. How they had it play, their settings and their panels do not come with it. Put it beside the picture that `read_note` gives. `gone` names what they saw and is not there any more. Shader values held in the note come back only in the hidden browser (`hidden: true`): the user's window keeps the ones it holds now, and `gone` says so. A note from an effect room is refused there while a drawing in such a room is not saved. Of a note with a private model there is no picture.

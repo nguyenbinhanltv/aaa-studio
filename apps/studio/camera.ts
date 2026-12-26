@@ -13,8 +13,10 @@ export type { Shot } from "./stagekit/shots";
 
 /** What the camera frames: a ground position, its extents and a facing. */
 export interface Subject {
-  /** Ground point under the subject. */
+  /** Ground point under the subject; with the target dummy out, the middle of the two. */
   at: T.Vector3;
+  /** Ground point under the item itself. */
+  foot: T.Vector3;
   /** Where its head is (world y), for the portrait. */
   head(): number;
   /** Its lowest and highest point (world y) and its width (m), for the full shot. */
@@ -56,6 +58,7 @@ export const moved = signal(false);
 const { sin, cos, exp, min, max } = Math;
 /** Metres of height a 30° lens shows per metre of distance. */
 const LENS = 0.536;
+const UP = new T.Vector3(0, 1, 0);
 const ease = (from: number, to: number, rate: number, dt: number) =>
   to + (from - to) * exp(-rate * dt);
 
@@ -84,6 +87,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     apart = 0,
     ca = 0,
     ready = false,
+    // The user's view while an agent has the camera, and the end of that (lend()).
+    lent: { view: View; spin: boolean; end(): void } | null = null,
     dragging: { x: number; y: number; id: number; moves: boolean } | null = null;
   const look = new T.Vector3(),
     seen = { eye: new T.Vector3(), target: new T.Vector3(), round: 0, tilt: 0 };
@@ -168,6 +173,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     near = here;
   }
   function setShot(next: Shot) {
+    giveBack();
     const to = shotOf(next);
     if (isSide(next)) absorb();
     face(next, to.yaw, to.pitch);
@@ -177,6 +183,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   }
   /** An exact side of what the picture shows: as close as it was, and about the same point; from the portrait, the head. */
   function side(next: Side) {
+    giveBack();
     const to = shotOf(next);
     if (shot === "portrait") hold();
     else absorb();
@@ -187,6 +194,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   }
   /** All of the subject, from the side the picture shows: no longer close to a point, and with nothing a clip adds. */
   function all() {
+    giveBack();
     const adds = subject.closeUp?.() || subject.elevation?.();
     if (shot === "full" || shot === "portrait") {
       absorb();
@@ -201,6 +209,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   }
   /** Turned, zoomed or put back: is it still the shot? A note or a link keeps three decimals of the view. */
   function tell() {
+    if (lent) return;
     const to = shotOf(shot),
       turned = max(Math.abs(yaw - to.yaw), Math.abs(pitch - to.pitch));
     moved.set(exact ? turned > 1e-3 : !!near || max(turned, Math.abs(zoom - 1)) > 1e-3);
@@ -218,6 +227,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
    *  `hand`: it stays under the mouse, else it eases there. */
   function pan(right: number, down: number, hand = false) {
     if (!right && !down) return;
+    giveBack();
     hold();
     const [x, y, z, away] = near!,
       // As the picture is drawn, on its way too.
@@ -230,11 +240,12 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   }
 
   /** Hold the picture close to a point of the stage, `far` metres away: cut there, `round` from +z and `up`; or, without
-   *  these, go there from the side it is seen from, and in a picture narrower than tall as far as shows as much across. */
+   *  these, go there from the side it is seen from. In a picture narrower than tall as far as shows as much across. */
   function close({ point, round, up, far }: { point: T.Vector3; round?: number; up?: number; far: number }) {
-    const r3 = (x: number) => +x.toFixed(3),
-      v = view();
-    if (round === undefined) absorb(), (far *= max(1, v.height / v.width));
+    const r3 = (x: number) => +x.toFixed(3);
+    giveBack();
+    if (round === undefined) absorb();
+    far *= narrow();
     near = [r3(point.x - subject.at.x), r3(point.y - subject.at.y), r3(point.z - subject.at.z), r3(far)];
     if (round === undefined || up === undefined) return aim(yaw, pitch, 1);
     // The short way round, for the shot chosen after it.
@@ -243,13 +254,74 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     ready = false;
   }
 
+  const narrow = () => max(1, view().height / view().width);
+
+  // ---- What an agent's pictures ask of it (HU6, agent/act.ts) ----
+  /** The view as numbers. */
+  const state = (): View => ({ shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3), ...(near && { near }) });
+  /** The camera as it stands, also on its way, to be put back by what this gives. */
+  function keep() {
+    const was = { shot, exact, yaw, pitch, zoom, near, spin, cy, cp, cd, ch, cx, cz, ca, ready },
+      by = moved.peek();
+    return () => {
+      ({ shot, exact, yaw, pitch, zoom, near, spin, cy, cp, cd, ch, cx, cz, ca, ready } = was);
+      moved.set(by);
+    };
+  }
+  /** The same for a moment nobody may notice: until it is put back a note, a link and a save have the user's view, and the
+   *  mouse leaves the camera alone. A view asked for meanwhile puts it back first; `ended` hears of it either way. */
+  function lend(ended?: () => void) {
+    giveBack();
+    const back = keep(),
+      loan = (lent = {
+        view: state(),
+        spin,
+        end() {
+          lent = null;
+          back();
+          ended?.();
+        },
+      });
+    spin = false;
+    dragging = null;
+    return () => {
+      if (lent === loan) loan.end();
+    };
+  }
+  /** Lent or not, the camera is the user's from here on. */
+  function giveBack() {
+    lent?.end();
+  }
+  /** Cut to `turn` round from the subject's own front, `up` high (radians): all of it, its head, or a point `far` metres away.
+   *  Nothing a clip adds to the view. */
+  function around(turn: number, about?: "head" | { point: T.Vector3; far: number }, up = 0) {
+    zoom = 1;
+    near = undefined;
+    if (about === "head") (shot = "portrait"), hold();
+    else if (about) {
+      const { x, y, z } = about.point.clone().sub(subject.at);
+      near = [x, y, z, about.far * narrow()];
+    }
+    face("front", Math.atan2(sin(turn), cos(turn)), up);
+    ready = false;
+    tell();
+  }
+  /** Cut to where `spot` was read: the eye and what it looks at, in metres from the item's ground point, turned with it. */
+  function stand(spot: readonly number[]) {
+    const target = new T.Vector3().fromArray(spot, 3),
+      { x, y, z } = new T.Vector3().fromArray(spot).sub(target),
+      flat = Math.hypot(x, z);
+    spin = false;
+    around(Math.atan2(x, z), { point: target.applyAxisAngle(UP, subject.front()).add(subject.foot), far: Math.hypot(flat, y) / narrow() }, Math.atan2(y, flat));
+  }
+
   // The studio owns the mouse on the canvas: stop the game's own handlers
   // (attack on click, orbit on drag, zoom on wheel) from seeing it.
   const own = (e: Event) => e.target === canvas;
   const down = (e: PointerEvent) => {
     if (!own(e)) return;
     e.stopPropagation();
-    if (e.button > 2) return;
+    if (e.button > 2 || lent) return;
     dragging = { x: e.clientX, y: e.clientY, id: e.pointerId, moves: e.button === 1 || (e.button === 0 && e.shiftKey) };
     canvas.setPointerCapture(e.pointerId);
   };
@@ -277,7 +349,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     if (!own(e)) return;
     e.stopPropagation();
     e.preventDefault();
-    aim(yaw, pitch, zoom * exp(e.deltaY * 0.0012));
+    if (!lent) aim(yaw, pitch, zoom * exp(e.deltaY * 0.0012));
   };
   const menu = (e: Event) => own(e) && e.preventDefault();
   // The middle button moves the picture: no scrolling by itself, which Windows starts with it.
@@ -311,12 +383,13 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
 
   return {
     get shot() {
-      return shot;
+      return lent?.view.shot ?? shot;
     },
     get spin() {
-      return spin;
+      return lent?.spin ?? spin;
     },
     set spin(on: boolean) {
+      giveBack();
       spin = on;
     },
     setShot,
@@ -324,11 +397,13 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     all,
     /** Another item: an exact side stays, any other view goes back to its shot; one turned from an exact side has none. */
     again() {
+      giveBack();
       setShot(exact && moved.peek() ? "full" : shot);
     },
     /** Someone else stands there now, and no item was chosen: a place on who stood there is none on them, so all of them
      *  shows, from the same side. False: no place was held. */
     release() {
+      giveBack();
       const held = !!near;
       if (held) all();
       return held;
@@ -340,6 +415,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     pan,
     /** One press of a key (mount/staging.ts): 15° round, 10° up or down, or a fifth closer or away. */
     step(round: number, up: number, away: number) {
+      giveBack();
       aim(yaw + (round * Math.PI) / 12, pitch + (up * Math.PI) / 18, zoom * 1.2 ** away);
     },
     /** The last frame's camera, for tests. */
@@ -353,10 +429,27 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       ready = false;
     },
     /** For notes: the view as numbers. */
-    state(): View {
-      return { shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3), ...(near && { near }) };
+    state: () => lent?.view ?? state(),
+    keep,
+    lend,
+    /** An agent has it now. */
+    get lent() {
+      return !!lent;
+    },
+    giveBack,
+    around,
+    stand,
+    /** Six numbers for stand(), to a hundredth of a millimetre; and how far round from the subject's own front the last picture
+     *  was taken, 0 to 360 degrees. */
+    get spot() {
+      return [seen.eye, seen.target].flatMap((p) => p.clone().sub(subject.foot).applyAxisAngle(UP, -subject.front()).toArray().map((v) => +v.toFixed(5)));
+    },
+    get degrees() {
+      const { x, z } = seen.eye.clone().sub(seen.target);
+      return (((Math.atan2(x, z) - subject.front()) * 180) / Math.PI + 720) % 360;
     },
     restore(s: View) {
+      giveBack();
       face(s.shot, s.yaw, min(TOP, s.pitch));
       near = s.near;
       zoom = s.zoom;

@@ -6,11 +6,13 @@
 import type { Clip } from "../../../packages/project-api/scene";
 import { withPicture } from "../../../packages/renderer/covered";
 import { bare, clipNamed, notOne } from "../../api/clip-name";
+import { clash } from "../../api/picture";
+import { PARTS, type Part } from "../closeup";
 import { loadOther, otherWords, t } from "../lang";
 import { isMeant, type Checked } from "../faultkept";
 import { clipTitle } from "../motion";
 import { references, type Place, type Reference } from "../project/references";
-import { agentWork } from "../project/session";
+import { agentWork, outsideWork, unsavedWork } from "../project/session";
 import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
 import { choicesOf } from "../ui/palette";
@@ -32,7 +34,7 @@ export class No extends Error {}
 export interface AgentHost {
   project: string;
   snapshot(): StudioState;
-  restore(s: Partial<StudioState>): Promise<{ applied: string[]; skipped: string[] }>;
+  restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ applied: string[]; skipped: string[] }>;
   link(): string;
   /** The item on the stage, and the name of the item of an id, where there is one. */
   item(): { id: string; name: string };
@@ -48,6 +50,26 @@ export interface AgentHost {
    *  close to a part of the item. */
   eye(): number[];
   view(): { round: number; tilt: number; part: boolean };
+  /** The camera as an agent moves it (apps/studio/camera.ts). */
+  camera: {
+    /** Both give the camera back as it stands now, once what they give is called; lent, nobody is told meanwhile, what plays
+     *  stands still, and a view the user asks for ends it. */
+    keep(): () => void;
+    lend(): () => void;
+    readonly lent: boolean;
+    /** Close to a part as it stands now, from where it is seen best; false for an item without bones for it. */
+    part(id: Part): boolean;
+    /** So many degrees round from the item's own front: all of it, its head or a part; false as above. */
+    round(degrees: number, about?: Part | "portrait"): boolean;
+    /** How far round the last picture was taken, 0 to 360; and its place, which stand() takes back. */
+    readonly degrees: number;
+    readonly spot: number[];
+    stand(spot: number[]): void;
+  };
+  /** The parts of the item the camera can go close to. */
+  parts(): Part[];
+  /** A note, and its place put on the stage as it was written: `gone` is what could not come back. */
+  note(id: string): Promise<{ item: string; itemName: string; clip?: string; t?: number; frame?: number; ws?: string; room: boolean; show(stop?: AbortSignal): Promise<{ gone: string[] }> } | undefined>;
   /** A move brings dark surroundings of its own just now, whatever the ground is. */
   dark(): boolean;
   /** A copy of the next frame drawn: the stage, without the panels and buttons over it. */
@@ -60,8 +82,6 @@ export interface AgentHost {
   cost(): { calls: number; triangles: number; programs: number; geometries: number; textures: number; gpuBytes: number; fps: number; p95: number; max: number };
   /** The motion check over every clip or those named (apps/studio/faultcheck.ts); null when it was stopped. */
   faults(clips?: readonly string[]): Promise<Checked | null>;
-  /** The camera close to the left (0) or the right arm as it stands now; false for an item without arms it can read. */
-  arm(side: 0 | 1): boolean;
   /** What the user is at that an agent must not disturb. */
   engaged(): string | undefined;
 }
@@ -82,16 +102,19 @@ const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v 
 const framesOf = (c: Clip) => Math.round(c.dur * (c.fps ?? 30));
 
 // ---- Where the window is --------------------------------------------------------------------------------------------
+/** A side in words, by the degrees round from the item's front. */
+function sideWords(degrees: number) {
+  const turn = ((degrees % 360) + 540) % 360 - 180,
+    far = Math.abs(turn),
+    side = turn > 0 ? "left" : "right";
+  return far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
+}
 /** From where the stage is seen, in words: the user may have turned the camera, so a preset's name does not say it. */
 function viewWords(o: AgentHost, s: StudioState) {
   if (s.room) return "as the open effect room shows it";
   const { round, tilt, part } = o.view(),
-    turn = ((((round * 180) / Math.PI) % 360) + 540) % 360 - 180,
-    far = Math.abs(turn),
-    side = turn > 0 ? "left" : "right",
     zoom = s.cam?.[2] ?? 1;
-  const from = far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
-  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
+  return [sideWords((round * 180) / Math.PI), tilt > 0.6 && "from above", tilt < -0.2 && "from below", part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
 }
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };
@@ -180,7 +203,7 @@ const COMES: Record<string, string> = {
   compare: "it comes with the panel lab:compare (ui.show)",
 };
 const PATIENCE = 20_000;
-async function run(o: AgentHost, a: Call["args"]) {
+async function run(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   const id = text(a.command) ?? "",
     c = commands.all().find((x) => x.id === id),
     mark = markOf(id);
@@ -192,6 +215,7 @@ async function run(o: AgentHost, a: Call["args"]) {
   const off = offBecause(c);
   if (off) throw new No(`"${id}" (${c.title}) is off now: ${off}.`);
   if (a.args === undefined && mark.needs) throw new No(`"${id}" (${c.title}) needs "args": ${mark.takes}.`);
+  stop?.throwIfAborted();
   let late: ReturnType<typeof setTimeout> | undefined;
   const LONG = Symbol("long");
   const got = await Promise.race([commands.run(id, a.args), new Promise((done) => (late = setTimeout(done, PATIENCE, LONG)))]);
@@ -211,10 +235,27 @@ async function run(o: AgentHost, a: Call["args"]) {
 const inOther = (label: string) => otherWords(label) || label.split(" · ").map((p) => otherWords(p) || p).join(" · ");
 /** Workspaces where the stage, and with it a clip, shows. */
 const STAGES = ["character", "animation", "vfx", "library"];
-const ARMS = { left_arm: 0, right_arm: 1 } as const;
+const isPart = (camera: string | undefined): camera is Part => PARTS.some((p) => p.id === camera);
 const PLACE = ["item", "clip", "frame", "move", "step", "workspace", "camera", "ground"] as const;
 const placeNamed = (a: Call["args"]) => PLACE.some((k) => a[k] !== undefined);
 
+const ANGLES = () => (choicesOf("camera.shot") ?? []).map((c) => String(c.args));
+/** The item has no bones for that part: what works in its place. */
+const without = (o: AgentHost, part: Part) =>
+  new No(`${o.item().id} has no ${part.endsWith("hand") ? "hand" : part === "feet" ? "foot" : "arm"} bones the Studio can read, so there is no "${part}". Take ${[...ANGLES(), ...o.parts()].map((c) => `"${c}"`).join(", ")}.`);
+
+/** Does it, and calls `back` when it fails, or as soon as it is stopped: its next step may never come. */
+async function orBack<R>(back: () => void, stop: AbortSignal | undefined, does: () => Promise<R>): Promise<R> {
+  stop?.addEventListener("abort", back);
+  try {
+    return await does();
+  } catch (e) {
+    if (!stop?.aborted) back();
+    throw e;
+  } finally {
+    stop?.removeEventListener("abort", back);
+  }
+}
 async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   const item = text(a.item),
     clip = text(a.clip),
@@ -235,33 +276,38 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   /** One step after another: when the user stops the agent, the rest is not done. */
   const go = async (s: Partial<StudioState>) => {
     stop?.throwIfAborted();
-    return o.restore(s);
+    return o.restore(s, stop);
   };
   await go({ ...(item && { item }), ws });
   stop?.throwIfAborted();
   if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
-  if (ground) await go({ arena: GROUND[ground as keyof typeof GROUND] });
-  if (camera && !(camera in ARMS)) {
-    const { skipped } = await go({ shot: camera as StudioState["shot"] });
-    if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${[...(choicesOf("camera.shot") ?? []).map((c) => c.args), ...Object.keys(ARMS)].join(", ")}.`);
-  }
-  if (timed) {
-    const said = clip ?? now.clip!,
-      found = clipNamed(o.clips().map((c) => ({ c, name: c.name, label: c.label, labelVi: c.label && inOther(c.label) })), said),
-      c = found.clip?.c;
-    if (!c) throw new No(notOne(o.item().id, said, found));
-    const frame = count(a.frame) ?? 0;
-    if (frame > framesOf(c)) throw new No(`The clip "${c.name}" has the frames 0 to ${framesOf(c)}.`);
-    await go({ clip: c.name, t: frame / (c.fps ?? 30) });
-  }
-  if (move) {
-    if (!o.moves().some((m) => m.id === move)) throw new No(`${o.item().id} has no move "${move}". Its moves: ${o.moves().map((m) => m.id).join(", ") || "none"}.`);
-    await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
-  }
-  await o.settled();
-  // From where the arm is seen best, which only the pose says.
-  if (camera && camera in ARMS && !o.arm(ARMS[camera as keyof typeof ARMS])) throw new No(`${o.item().id} has no arm bones the Studio can read, so there is no "${camera}". Take "full" or "portrait".`);
+  // From here on a refusal leaves the camera as it was.
+  await orBack(o.camera.keep(), stop, async () => {
+    if (ground) await go({ arena: GROUND[ground as keyof typeof GROUND] });
+    if (camera && !isPart(camera)) {
+      const { skipped } = await go({ shot: camera as StudioState["shot"] });
+      if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${[...ANGLES(), ...PARTS.map((p) => p.id)].join(", ")}.`);
+    }
+    if (timed) {
+      const said = clip ?? now.clip!,
+        found = clipNamed(o.clips().map((c) => ({ c, name: c.name, label: c.label, labelVi: c.label && inOther(c.label) })), said),
+        c = found.clip?.c;
+      if (!c) throw new No(notOne(o.item().id, said, found));
+      const frame = count(a.frame) ?? 0;
+      if (frame > framesOf(c)) throw new No(`The clip "${c.name}" has the frames 0 to ${framesOf(c)}.`);
+      await go({ clip: c.name, t: frame / (c.fps ?? 30) });
+    }
+    if (move) {
+      if (!o.moves().some((m) => m.id === move)) throw new No(`${o.item().id} has no move "${move}". Its moves: ${o.moves().map((m) => m.id).join(", ") || "none"}.`);
+      await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
+    }
+    await o.settled();
+    stop?.throwIfAborted();
+    // From where it is seen best, which only the pose says.
+    if (isPart(camera) && !o.camera.part(camera)) throw without(o, camera);
+  });
   await frames(2);
+  stop?.throwIfAborted();
 }
 
 // ---- A picture ------------------------------------------------------------------------------------------------------
@@ -284,6 +330,8 @@ async function seen(o: AgentHost) {
   await still(o);
   return o.frame();
 }
+/** How far two spots are from each other (m). */
+const beside = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b[i]));
 /** The most moments of a clip in one picture. */
 const MOMENTS = 8;
 /** The video kept with this clip, once the user lets agents see it. */
@@ -308,23 +356,100 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     film = ref && (await references.film(ref).catch(() => null));
   if (film === null) throw new No("The reference video of this clip could not be opened; its file may be missing on this computer.");
   const cells: Parameters<typeof sheet>[0][number][] = [],
-    told: { frame: number; video?: number | null }[] = [];
+    told: { frame: number; video?: number | null; spot?: number[] }[] = [];
   try {
     for (const frame of list as number[]) {
       stop?.throwIfAborted();
-      await o.restore({ clip: clip.name, t: frame / fps });
+      await o.restore({ clip: clip.name, t: frame / fps }, stop);
+      stop?.throwIfAborted();
+      // A hand or an arm is out of the picture some frames later. At the feet the camera stands, or a foot that slides stands too.
+      if (isPart(text(a.camera)) && a.camera !== "feet") o.camera.part(a.camera as Part);
       const stage = await seen(o),
         of = await film?.at(frame / fps),
         words = `frame ${frame} · ${(frame / fps).toFixed(2)} s`;
       cells.push(film ? { picture: pair(stage, of === undefined ? null : film.video, { w: film.video.videoWidth, h: film.video.videoHeight }), words: `${words}   |   ${of === undefined ? "the video has no frame here" : `video frame ${of}`}` } : { picture: stage, words });
-      told.push({ frame, ...(film && { video: of ?? null }) });
+      told.push({ frame, ...(film && { video: of ?? null }), spot: o.camera.spot });
     }
     // Taken back while the pictures were made.
     if (ref && (await shared(ref)).hash !== ref.hash) throw new No("The user put another reference video in place of this one meanwhile. Take the picture again.");
   } finally {
     film?.end();
   }
-  return { picture: jpeg(sheet(cells)), moments: told };
+  // One place for all, unless the clip brings a camera of its own or the camera went with a hand.
+  const [{ spot }] = told,
+    one = told.every((m) => beside(m.spot!, spot!) < 1e-3);
+  return { picture: jpeg(sheet(cells)), moments: one ? told.map(({ spot: _, ...m }) => m) : told, ...(one && { spot }) };
+}
+/** The stage as it stands from up to four sides, measured from the item's own front, in one picture. The camera is lent for
+ *  it: whatever happens it stands where it was afterwards, or where the user meanwhile put it; what plays plays on. */
+async function sides(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+  const s = o.snapshot(),
+    about = a.camera === "portrait" || isPart(text(a.camera)) ? (a.camera as Part | "portrait") : undefined;
+  if (text(a.camera) && !about && a.camera !== "full") throw new No(`There is nothing to go round called "${a.camera}". Take ${["full", "portrait", ...o.parts()].map((c) => `"${c}"`).join(", ")}.`);
+  if (s.room) throw new No("An effect room is open in this window, with a camera of its own. Name the item to go round.");
+  const cells: Parameters<typeof sheet>[0][number][] = [],
+    told: { degrees: number; from: string; spot: number[] }[] = [],
+    back = o.camera.lend();
+  /** Another item, view or moment, or a note: the stage is the user's again. */
+  const moment = () => (({ item, clip, t, fx, step }) => [item, clip, t, fx, step].join())(o.snapshot()),
+    held = moment();
+  const mine = () => {
+    stop?.throwIfAborted();
+    if (!o.camera.lent || moment() !== held) throw new No(o.engaged() ?? "The view was changed while the picture was taken. Take it again.");
+  };
+  // As soon as it is stopped: its next step may never come.
+  stop?.addEventListener("abort", back);
+  try {
+    for (const degrees of a.round as number[]) {
+      mine();
+      if (!o.camera.round(degrees, about)) throw without(o, about as Part);
+      const stage = await seen(o),
+        off = Math.abs(((o.camera.degrees - degrees + 540) % 360) - 180);
+      mine();
+      if (off > 0.5) throw new No("The view was changed while the picture was taken. Take it again.");
+      cells.push({ picture: stage, words: `${degrees}° · ${sideWords(degrees)}` });
+      told.push({ degrees, from: sideWords(degrees), spot: o.camera.spot });
+    }
+  } finally {
+    stop?.removeEventListener("abort", back);
+    back();
+  }
+  await frames(2);
+  return { picture: jpeg(sheet(cells)), sides: told };
+}
+/** The camera at the spot of an earlier picture, or back where it was when it cannot stand there. */
+async function stands(o: AgentHost, spot: number[]) {
+  if (o.snapshot().room) throw new No("An effect room is open in this window, with a camera of its own. Name the item the spot is of.");
+  const back = o.camera.keep();
+  o.camera.stand(spot);
+  await frames(2);
+  if (beside(o.camera.spot, spot) < 1e-3) return;
+  back();
+  throw new No("The camera cannot stand there now: this window shows two bodies side by side. Take the picture with \"hidden\".");
+}
+/** The place of a note as its writer saw it, and what of it is there no more. */
+async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
+  const n = await o.note(id);
+  if (!n) throw new No(`There is no note "${id}" in ${o.project}. list_notes gives the ids.`);
+  if (!o.nameOf(n.item)) throw new No(`The note "${id}" is about "${n.itemName}" (${n.item}), which is not in the project any more, so there is no picture of its place.`);
+  if (n.ws === "charakuru" || n.ws === "arena") throw new No(`The note "${id}" was written in ${n.ws === "arena" ? "the Training room, where only the user plays" : "the Character workshop, where what is made is private"}. read_note has the picture they drew on.`);
+  // The room opens as the note has it, and a drawing in it would be lost with what was there.
+  const only = n.room ? outsideWork() : [];
+  if (only.length) throw new No(`The note "${id}" was written in an effect room, and going there would throw away what only this window has: ${only.join(", ")}. Take the picture with "hidden".`);
+  stop?.throwIfAborted();
+  const back = o.camera.keep(),
+    was = o.item().id;
+  // The camera of an item that is gone from the stage says nothing.
+  const { gone } = await orBack(() => void (o.item().id === was && back()), stop, async () => {
+    const shown = await n.show(stop);
+    stop?.throwIfAborted();
+    if (o.item().id !== n.item) throw new No(`"${n.item}", which the note is about, could not be put on the stage; its file may be missing on this computer.`);
+    return shown;
+  });
+  // A clip that is shorter now is held at its end.
+  const s = o.snapshot();
+  if (s.clip === n.clip && n.t !== undefined && s.t !== undefined && Math.abs(s.t - n.t) > 0.5 / (s.fps ?? 30)) gone.push(`frame ${n.frame ?? Math.round(n.t * (s.fps ?? 30))} of the clip`);
+  return { note: id, ...(gone.length && { gone }) };
 }
 async function picture(o: AgentHost) {
   const all = await seen(o),
@@ -448,6 +573,7 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
   if (!(Number.isInteger(from) && Number.isInteger(to) && from < to && to <= last)) throw new No(`"from" and "to" are frames of ${clip.name}, 0 to ${last}, "to" after "from".`);
   if (a.sound === true && !(await o.film.heard())) throw new No("This project has no sounds, or this browser cannot make the sound of a film: leave \"sound\" out.");
   await still(o);
+  stop?.throwIfAborted();
 
   const wanted: Film = { takes: [{ clip, from, to }], turn, size, quality, ground: plain ? (behind as Film["ground"]) : "stage", sound: a.sound === true },
     n = filmFrames(wanted),
@@ -498,28 +624,75 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
   };
 }
 
+/** So long a call waits for the one before it (ms). One that is not done by then waits for something that does not come, a file
+ *  say: it is stopped, and the stage is the next one's. Only a check or a film that goes on is left alone. */
+const TURN = 20_000;
+/** The call on the stage, and those behind it, one after the other: the camera is given back before the next moves it. */
+let on: { done: Promise<unknown>; goes(): boolean; out(why: Error): void } | undefined;
+let line: Promise<unknown> = Promise.resolve();
 /** `stop` ends an answer nobody waits for any more. */
-export async function act(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Promise<Acted> {
+export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted> {
+  if (call.does === "state") return once(o, call, stop);
+  const turn = line.then(async () => {
+    if (on) {
+      let late: ReturnType<typeof setTimeout> | undefined;
+      const over = await Promise.race([on.done, new Promise((done) => (late = setTimeout(done, TURN, on)))]);
+      clearTimeout(late);
+      if (over && on.goes()) throw new No("The window is still at the call before this one. Ask for its state in a moment, then try again.");
+      if (over) on.out(new No("The Studio stopped this call: it did not end in time, and the next one was waiting. Something it needs may not load."));
+      on = undefined;
+    }
+    stop?.throwIfAborted();
+    const end = new AbortController(),
+      work = once(o, call, stop ? AbortSignal.any([stop, end.signal]) : end.signal),
+      gone = new Promise<never>((_, no) => end.signal.addEventListener("abort", () => no(end.signal.reason)));
+    const mine = (on = {
+      done: work.then(() => {}, () => {}).then(() => void (on === mine && (on = undefined))),
+      goes: () => (call.does === "film" || call.does === "faults") && tasks.peek().length > 0,
+      out: (why: Error) => end.abort(why),
+    });
+    return { answer: Promise.race([work, gone]) };
+  });
+  // Without what they answered: a picture is large.
+  line = turn.then(() => {}, () => {});
+  return turn.then((x) => x.answer);
+}
+async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Promise<Acted> {
   if (does !== "state") {
     const at = o.engaged();
     if (at) throw new No(at);
   }
   switch (does) {
     case "state":
-      return { answer: { ...await state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };
+      return { answer: { ...await state(o), unsaved: unsavedWork(), ...(text(args.commands) && (await listed(args.commands as string))) } };
     case "open":
       await open(o, args, stop);
       return { answer: await state(o) };
     case "run":
-      return { answer: await run(o, args) };
+      return { answer: await run(o, args, stop) };
     case "picture": {
-      const many = args.frames !== undefined || args.reference === true;
+      const many = args.frames !== undefined || args.reference === true,
+        no = clash(args);
+      if (no) throw new No(no);
       if (many && args.move !== undefined) throw new No('"frames" and "reference" are of a clip: name a "clip" in place of the "move".');
       if (args.frames !== undefined && args.frame !== undefined) throw new No('Name one "frame", or several as "frames", not both.');
-      if (placeNamed(args)) await open(o, args.frames === undefined ? args : { ...args, frame: (args.frames as unknown[])?.[0] }, stop);
-      if (!many) return { picture: await picture(o), answer: await state(o) };
-      const { picture: all, moments: of } = await moments(o, args, stop);
-      return { picture: all, answer: { ...await state(o), moments: of } };
+      // Round it the camera is lent, so what it goes round is not its view.
+      const at = args.round === undefined ? args : { ...args, camera: undefined },
+        note = text(args.note) && (await noted(o, args.note as string, stop));
+      if (placeNamed(at)) await open(o, args.frames === undefined ? at : { ...at, frame: (args.frames as unknown[])?.[0] }, stop);
+      if (args.round !== undefined) {
+        const { picture: all, sides: of } = await sides(o, args, stop);
+        return { picture: all, answer: { ...await state(o), sides: of } };
+      }
+      if (args.spot !== undefined) await stands(o, args.spot as number[]);
+      if (many) {
+        const { picture: all, ...of } = await moments(o, args, stop);
+        return { picture: all, answer: { ...await state(o), ...of } };
+      }
+      const one = await picture(o),
+        // Where it was taken from; a room has a camera of its own.
+        now = { ...await state(o), ...(!o.snapshot().room && { spot: o.camera.spot }), ...(note || {}) };
+      return { picture: one, answer: args.spot === undefined ? now : { ...now, view: `${now.view.split(",")[0]}, from the spot that was given` } };
     }
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);

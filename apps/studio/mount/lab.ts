@@ -70,7 +70,7 @@ export function labTools(o: {
     ...heldBar(measured, () => o.tl()!),
     near: (v) => o.cam.close(v),
   });
-  // "Close to" in the camera's list and Ctrl+K: an arm or the feet of the item on stage as it stands now. The Phòng tập and
+  // "Close to" in the camera's list and Ctrl+K: an arm, a hand or the feet of the item on stage as it stands now. The Phòng tập and
   // the workshop show someone else, and the item's bones wait behind the scene.
   const away = () => ["arena", "charakuru"].includes(o.shell.dataset.ws ?? "") || !document.getElementById("st-picture")?.checkVisibility(),
     partOf = (id: Part) => (away() ? null : partView(id, measured)),
@@ -81,10 +81,11 @@ export function labTools(o: {
     title: t("Close to"),
     group: t("Camera"),
     enabled: () => parts().length > 0,
-    why: () => (away() ? t("the stage does not show here") : t("this item has no arms or feet that are known by name")),
+    why: () => (away() ? t("the stage does not show here") : t("this item has no arms, hands or feet that are known by name")),
     run(id) {
       const at = partOf(id as Part);
-      if (at) o.cam.close(at);
+      // From the side the user looks from.
+      if (at) o.cam.close({ point: at.point, far: at.far });
       return !!at;
     },
   });
