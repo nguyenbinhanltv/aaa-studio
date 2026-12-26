@@ -7,13 +7,14 @@ Two folders, two rules:
 - **`tests/*.mjs` run in Node alone**: no build, no browser, and green or skipped in words when HIYUKI's model is not there. `node tools/test/projects.mjs --only studio-demo` runs them all, and so does the release of the project's own repository.
 - **`tests/browser/*.mjs` need a build or a browser.** Each stands on a line of its own in `tools/test/suite.sh`, or is run by hand. They are headless and muted; `projects/studio-demo/tests/lib/page.mjs` serves the build for them.
 
-A test here may import the shared helpers of the repository's `tests/lib/`, and nothing of `apps/`: what it needs from there comes through `tests/lib/package-files.mjs`.
+A test here may import the shared helpers of the repository's `tests/lib/`, and nothing of `apps/`: what it needs from there comes through a helper there (`package-files.mjs`, `agent-marks.mjs`).
 
 ## In Node
 
 | Test | What it checks |
 |---|---|
 | `boundary.mjs` | The layers of the project: nothing in `runtime/` or `content/` reaches `studio/`, names a Studio command or a Studio control; the HIYUKI combat take table and the fight state run with no DOM |
+| `boundary-render-hooks.mjs` | No file of the project sets a render callback of a scene, which belong to the Studio's registry (`apps/studio/renderhooks.ts`); the four files whose own objects have one are listed, and a listed file that no longer has one fails |
 | `clip-words.mjs` | Every clip, part and move name in HIYUKI's motion data has its English |
 | `fighter-contract.mjs` | One fighter contract (`PracticeFighter`, `packages/project-api/practice.ts`), through Vite's module loader: the stand-in is a `PracticeFighter` (its walk and run speeds, clip names, flinch and refusals from `stand-in.data.ts`); the Phòng tập's fighters are exactly the folders of `projects/studio-demo/content/practice/fighters` (a `data.ts` and a `fighter.ts`), listed from their data and named nowhere else; Tạ Hồi Yến's module strikes 900, 1100 and 1800 (3800) with her data's shred, hit-stop and heavy third cut, sounds each cut's own row on its swing marker, and dashes and flinches by her data's numbers; Tacet Construct's name, life, strike, break and hurt volume and the fighters' health are written only in their data files, and a hit never depends on `Math.random()`; nothing reads `party`; through the real key and mouse handlers every key does with both fighters what it did before the action map, and no map takes a key of the fight's own; a fixture fighter (`projects/studio-demo/tests/fixtures/fighters/ban-thu`) added to a temporary copy of the project type-checks, is listed, answers its own action on its own key, holds its guard and shows in the sound library, with nothing else edited |
 | `sound-registry.mjs` | The sound registry (`projects/studio-demo/content/audio/registry.ts`), the audio modules bundled for Node over a recording AudioContext: keys, recipes, Foley maps, files and uses hold; the sounds a fighter's moves and actions name are slots of the table; nothing else lists sounds; one appended row is baked, played, catalogued and offered a level; a project level reaches every play path |
@@ -41,10 +42,12 @@ Each takes the build as its first argument, then the parts to run; without one i
 | `effect-sources.mjs` | | HIYUKI's clips are sources that scrub and the construct's two strikes live ones, which stay the source while the fight loads; `?qa` loads no room code and no vendor file; the project's 15 rooms; step 20 on a take, which has no layers of its own. Alone on the machine (`qx`) |
 | `sound-library.mjs` | | **Thư viện SFX** (SFX library) with this project's sounds: every row of the registry, region of the Foley bank and cue is listed, found in both languages and grouped by who plays it; what a slot mixes in; the four volumes of the project; the levels of a cue, a step and a recorded line; a Foley bank that does not come |
 | `effects-place.mjs` | | The pictures of the project's rooms, 200 kB at most; effects that follow HYK_H1 and HYK_CHAIN_1; an effect at the grip of HIYUKI's katana, on a clip that starts again; one at the blade of the fight within 5 cm |
+| `studio-ui.mjs` | `training`, `training-axe [dark]`, `clips`, `screens` | One part at a time, always named. What of the interface only a project with a fight, a boss and a character's own tools can show, by the rules of `tests/studio-ui.mjs`. `training`: the Phòng tập as the seventh tab of the rail, its contract, its practice controls and HUD, live control and back to the same clip, time and pose, what `?practice` and `?qa` ask for. `training-axe`: axe there on its four grounds and with the controls captured. `clips`: a boss's clips on the fight's clock, what an agent is told of them, the mark of every command of the project, every button on three items, the list of HIYUKI's takes with its search box and Ctrl+K. `screens`: the Phòng tập, HIYUKI's tools and Huyết Hoa in both languages |
+| `stagekit.mjs` | | The shared stage beside the old arena and the test backdrops, which show only in the Phòng tập; the library's reference room has the corners of the main scene; Huyết Hoa stands on the stage |
 | `front-page-links.mjs` | | A picture of the site's front page opens the Studio paused on the frame just seen (HIYUKI's is skipped without her model) |
 | `sweep.mjs` `strict` | | The sweep of `tests/studio-sweep.mjs` over this project, and no text of the old game outside the Phòng tập |
 
-`tools/studio/load-budget.mjs` measures the pages of `catalog/sources.json` against `catalog/budgets.json`, also in the gate.
+`tools/studio/load-budget.mjs` measures the pages of `catalog/sources.json` against `catalog/budgets.json`, also in the gate. `tools/studio/keys-doc.mjs` compares the key table of the [guide](../../../docs/studio/guide.md) with this project's keys there too, as only a project with a Training room and three stages has them all.
 
 ## In a browser, by hand
 
