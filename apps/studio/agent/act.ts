@@ -18,7 +18,7 @@ import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
 import { choicesOf } from "../ui/palette";
 import { every, signal } from "../ui/store";
-import { startTask, tasks, type Task } from "../ui/tasks";
+import { busy, startTask, tasks, type Task } from "../ui/tasks";
 import { RATE, canFilm } from "../video/codec";
 import type { Film, record } from "../video/record";
 import { framesOf as filmFrames, lastFrame, shownIn } from "../video/takes";
@@ -28,10 +28,17 @@ import { WORKSPACES, workspaceOf } from "../workspaces";
 import { frames } from "./frames";
 import { markOf } from "./marks";
 import { pair, sheet } from "./sheet";
-import { callEnds } from "./state";
+import { callEnds, heldHere, jobName } from "./state";
 
-/** Why not, for the agent to read. */
-export class No extends Error {}
+/** Why not, for the agent to read. What stands on the stage may be a model the user keeps to themself, and what a refusal says of
+ *  one is not told then (apps/mcp/kept.ts), unless it is marked `plain`: true where its words name nothing of who stands there,
+ *  no clip, move, bone or job; the id of a command where they are what that command says of itself. */
+export class No extends Error {
+  plain?: true | string;
+  static plain(words: string, of: true | string = true) {
+    return Object.assign(new No(words), { plain: of });
+  }
+}
 
 export interface AgentHost {
   project: string;
@@ -171,9 +178,10 @@ function named(o: AgentHost, sure: boolean) {
     ...(lookWords(look) && { drawn: lookWords(look) }),
     ...(o.dark() && { surroundings: "dark, brought by the move itself: the ground does not show here" }),
     effects: o.placed().filter((p) => p.here).map(({ id, effect, name, shows, draws }) => ({ placed: id, effect, name, shows, meshes: draws })),
-    running: tasks.peek().map((x) => ({ name: x.label, done: x.done.peek(), of: x.total })),
+    running: tasks.peek().map((x) => ({ name: jobName(x, o.item().id), done: x.done.peek(), of: x.total })),
     seen: !document.hidden,
-    open: o.link({ ...s, mode: look.mode, bone: look.bone }),
+    // Who is made in the Character workshop is private, and the state is of the item behind them.
+    open: o.link({ ...s, held: o.workshop() ? undefined : heldHere(), mode: look.mode, bone: look.bone }),
   };
 }
 
@@ -239,14 +247,14 @@ async function run(o: AgentHost, a: Call["args"], own: Own, stop?: AbortSignal) 
   const id = text(a.command) ?? "",
     c = commands.all().find((x) => x.id === id),
     mark = markOf(id);
-  if (mark?.use === "never") throw new No(`"${id}"${c ? ` (${c.title})` : ""} is not for an agent. ${mark.why}`);
-  if (!c) throw new No(mark ? `"${id}" is not here yet: ${COMES[id.split(".")[0]] ?? "it comes with its workspace"}. Open that first.` : `The Studio has no command "${id}". The window's state lists them: "commands" takes words to look for.`);
-  if (!mark) throw new No(`"${id}" (${c.title}) is not marked for agents, so it stays with the user. Tell them what you would do with it.`);
+  if (mark?.use === "never") throw No.plain(`"${id}"${c ? ` (${c.title})` : ""} is not for an agent. ${mark.why}`);
+  if (!c) throw No.plain(mark ? `"${id}" is not here yet: ${COMES[id.split(".")[0]] ?? "it comes with its workspace"}. Open that first.` : `The Studio has no command "${id}". The window's state lists them: "commands" takes words to look for.`);
+  if (!mark) throw No.plain(`"${id}" (${c.title}) is not marked for agents, so it stays with the user. Tell them what you would do with it.`);
   if (mark.use === "edit" && (await agentWork()).may !== "edit")
-    throw new No(`"${id}" (${c.title}) changes the user's work, and they let agents only look at this project. They allow it in the Studio, in the panel Assets: Agents, "May edit". Tell them what you want to change.`);
+    throw No.plain(`"${id}" (${c.title}) changes the user's work, and they let agents only look at this project. They allow it in the Studio, in the panel Assets: Agents, "May edit". Tell them what you want to change.`);
   const off = offBecause(c);
-  if (off) throw new No(`"${id}" (${c.title}) is off now: ${off}.`);
-  if (a.args === undefined && mark.needs) throw new No(`"${id}" (${c.title}) needs "args": ${mark.takes}.`);
+  if (off) throw No.plain(`"${id}" (${c.title}) is off now: ${off}.`, id);
+  if (a.args === undefined && mark.needs) throw No.plain(`"${id}" (${c.title}) needs "args": ${mark.takes}.`);
   stop?.throwIfAborted();
   let late: ReturnType<typeof setTimeout> | undefined;
   const LONG = Symbol("long");
@@ -278,6 +286,14 @@ const without = (o: AgentHost, part: Part) =>
 
 /** The user is not where the agent had gone, or was going. */
 const ELSEWHERE = "The user went to another place in this window meanwhile, and it is theirs. Try again in a moment.";
+/** What the user or a long job does here, or else `or`. */
+function meanwhile(o: AgentHost, or: string) {
+  const at = o.engaged(),
+    job = busy.peek();
+  if (!at || !job) return No.plain(at ?? or);
+  // The name of a job may be that of a clip.
+  return jobName(job, o.item().id) === job.label ? new No(at) : No.plain(at.replace(`"${job.label}"`, "A long job"));
+}
 /** Does it, and calls `back` when it fails, or as soon as it is stopped: its next step may never come. */
 async function orBack<R>(back: () => void, stop: AbortSignal | undefined, does: () => Promise<R>): Promise<R> {
   stop?.addEventListener("abort", back);
@@ -297,13 +313,14 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     camera = text(a.camera),
     ground = text(a.ground),
     now = o.snapshot();
-  if (item && !o.nameOf(item)) throw new No(`There is no item "${item}" in ${o.project}. list_contents gives the ids.`);
-  if (a.frame !== undefined && !clip && !now.clip) throw new No('Name the "clip" the frame is of.');
-  if (clip && move) throw new No("Name a clip or a move, not both.");
-  if (ground && !Object.hasOwn(GROUND, ground)) throw new No(`There is no ground "${ground}". There are: ${Object.keys(GROUND).join(", ")}.`);
+  if (item && !o.nameOf(item)) throw No.plain(`There is no item "${item}" in ${o.project}. list_contents gives the ids.`);
+  // The clip on the stage is of who stands there now.
+  if (a.frame !== undefined && !clip && (!now.clip || (item && item !== o.item().id))) throw No.plain('Name the "clip" the frame is of.');
+  if (clip && move) throw No.plain("Name a clip or a move, not both.");
+  if (ground && !Object.hasOwn(GROUND, ground)) throw No.plain(`There is no ground "${ground}". There are: ${Object.keys(GROUND).join(", ")}.`);
   const asked = text(a.workspace),
     named = asked === undefined ? undefined : workspaceOf(asked);
-  if (asked !== undefined && !named) throw new No(`There is no workspace "${asked}". There are: ${WORKSPACES.map((w) => w.id).join(", ")}.`);
+  if (asked !== undefined && !named) throw No.plain(`There is no workspace "${asked}". There are: ${WORKSPACES.map((w) => w.id).join(", ")}.`);
   const timed = clip !== undefined || a.frame !== undefined,
     here = STAGES.includes(now.ws) && !(timed && now.ws === "character");
   const ws = named ?? (move ? "vfx" : here ? now.ws : timed ? "animation" : "character");
@@ -313,17 +330,17 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   /** One step after another: when the user stops the agent or goes elsewhere, the rest is not done. */
   const holds = () => {
     stop?.throwIfAborted();
-    if (at() !== mine) throw new No(ELSEWHERE);
+    if (at() !== mine) throw No.plain(ELSEWHERE);
   };
   const go = async (s: Partial<StudioState>) => {
     holds();
     const done = await o.restore(s, stop);
     stop?.throwIfAborted();
-    if (done.late) throw new No(ELSEWHERE);
+    if (done.late) throw No.plain(ELSEWHERE);
     return done;
   };
   await go({ ...(item && { item }), ws });
-  if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
+  if (item && o.item().id !== item) throw No.plain(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
   mine = at();
   // The item comes back on the stage a frame after the workshop is left, from its beginning.
   if (ws !== "charakuru" && o.workshop()) await frames(2);
@@ -334,7 +351,7 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
     if (ground) await go({ arena: GROUND[ground as keyof typeof GROUND] });
     if (camera && !isPart(camera)) {
       const { skipped } = await go({ shot: camera as StudioState["shot"] });
-      if (skipped.length) throw new No(`There is no camera angle "${camera}". Its choices: ${[...ANGLES(), ...PARTS.map((p) => p.id)].join(", ")}.`);
+      if (skipped.length) throw No.plain(`There is no camera angle "${camera}". Its choices: ${[...ANGLES(), ...PARTS.map((p) => p.id)].join(", ")}.`);
     }
     if (timed) {
       const said = clip ?? now.clip!,
@@ -356,7 +373,7 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   });
   await frames(2);
   holds();
-  if (ground && o.snapshot().arena !== GROUND[ground as keyof typeof GROUND]) throw new No(ELSEWHERE);
+  if (ground && o.snapshot().arena !== GROUND[ground as keyof typeof GROUND]) throw No.plain(ELSEWHERE);
 }
 
 // ---- A picture ------------------------------------------------------------------------------------------------------
@@ -376,9 +393,9 @@ const standing = (o: AgentHost) => (({ ws, item, arena, clip, run, t, fx, step, 
 const CHANGED = "The view was changed while the picture was taken. Take it again.";
 /** Refuses what is private, and what the answer would not name: somebody else on the stage, or not what `was` there. */
 function same(o: AgentHost, was?: string) {
-  if (o.workshop()) throw new No("There is no picture of the Character workshop for an agent, and nothing is measured there: what is made in it is private. A character that is finished can be opened as an item.");
-  if (o.instead()) throw new No(`In the Training room ${o.instead()} stands on the stage in place of ${o.item().id}. Name the "item" to look at.`);
-  if (was !== undefined && standing(o) !== was) throw new No(o.engaged() ?? CHANGED);
+  if (o.workshop()) throw No.plain("There is no picture of the Character workshop for an agent, and nothing is measured there: what is made in it is private. A character that is finished can be opened as an item.");
+  if (o.instead()) throw No.plain(`In the Training room ${o.instead()} stands on the stage in place of ${o.item().id}. Name the "item" to look at.`);
+  if (was !== undefined && standing(o) !== was) throw meanwhile(o, CHANGED);
 }
 /** Every frame an agent gets is taken by the `shot` this hands out: the stage as it stands, without the panels over it. The
  *  camera is lent for it, so that what plays and turns stands still, and after each frame what stands there is compared with
@@ -389,7 +406,7 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
   const mine = () => {
     stop?.throwIfAborted();
     same(o, was);
-    if (!o.camera.lent) throw new No(o.engaged() ?? CHANGED);
+    if (!o.camera.lent) throw meanwhile(o, CHANGED);
   };
   // What may never come is waited for before: lent, the camera does not follow the mouse.
   await o.settled();
@@ -421,7 +438,7 @@ const beside = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b
 const MOMENTS = 8;
 /** The video kept with this clip, once the user lets agents see it. */
 async function shared(place: Place | undefined): Promise<Reference> {
-  if (!(await known())) throw new No("The project's store did not answer, so it is not known whether you may see the reference video. Try again.");
+  if (!(await known())) throw No.plain("The project's store did not answer, so it is not known whether you may see the reference video. Try again.");
   const ref = place && references.of(place);
   if (!ref) throw new No(`${place ? `No reference video is kept with the clip "${place.clip}"` : "There is no clip on the stage"}. The user keeps one with a clip in the Studio: workspace Animation, panel Reference, "Keep with this clip".`);
   if (!ref.agents) throw new No('The user keeps a reference video with this clip and does not let agents see it. They allow it in the Studio: workspace Animation, panel Reference, "Agents may see it".');
@@ -435,7 +452,7 @@ async function moments(o: AgentHost, a: Call["args"], was: string, sure: boolean
   if (!clip) throw new No('Name the "clip" the picture is of: only a clip has "frames" and a "reference".');
   const fps = clip.fps ?? 30,
     list = a.frames === undefined ? [Math.round((s.t ?? 0) * fps)] : (a.frames as unknown[]);
-  if (!Array.isArray(list) || !list.length || list.length > MOMENTS || list.some((f) => count(f) === undefined || !Number.isInteger(f))) throw new No(`"frames" is a list of 1 to ${MOMENTS} frames of the clip.`);
+  if (!Array.isArray(list) || !list.length || list.length > MOMENTS || list.some((f) => count(f) === undefined || !Number.isInteger(f))) throw No.plain(`"frames" is a list of 1 to ${MOMENTS} frames of the clip.`);
   if (Math.max(...(list as number[])) > framesOf(clip)) throw new No(`The clip "${clip.name}" has the frames 0 to ${framesOf(clip)}.`);
   const ref = a.reference === true ? await shared(s.clip ? { item: o.item().id, clip: s.clip } : undefined) : undefined,
     film = ref && (await references.film(ref).catch(() => null));
@@ -450,7 +467,7 @@ async function moments(o: AgentHost, a: Call["args"], was: string, sure: boolean
       same(o, was);
       const { applied } = await o.restore({ clip: clip.name, t: frame / fps }, stop);
       stop?.throwIfAborted();
-      if (!applied.includes("clip")) throw new No(CHANGED);
+      if (!applied.includes("clip")) throw No.plain(CHANGED);
       was = standing(o);
       const stage = await lent(o, was, stop, true, async (shot) => {
         // A hand or an arm is out of the picture some frames later. At the feet the camera stands, or a foot that slides stands too.
@@ -480,7 +497,7 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
   const s = o.snapshot(),
     about = a.camera === "portrait" || isPart(text(a.camera)) ? (a.camera as Part | "portrait") : undefined;
   if (text(a.camera) && !about && a.camera !== "full") throw new No(`There is nothing to go round called "${a.camera}". Take ${["full", "portrait", ...o.parts()].map((c) => `"${c}"`).join(", ")}.`);
-  if (s.room) throw new No("An effect room is open in this window, with a camera of its own. Name the item to go round.");
+  if (s.room) throw No.plain("An effect room is open in this window, with a camera of its own. Name the item to go round.");
   const cells: Parameters<typeof sheet>[0][number][] = [],
     told: { degrees: number; from: string; spot: number[] }[] = [],
     // The user's own, which the camera has again afterwards.
@@ -490,7 +507,7 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
       if (!o.camera.round(degrees, about)) throw without(o, about as Part);
       const stage = await shot(),
         off = Math.abs(((o.camera.degrees - degrees + 540) % 360) - 180);
-      if (off > 0.5) throw new No(CHANGED);
+      if (off > 0.5) throw No.plain(CHANGED);
       cells.push({ picture: stage, words: `${degrees}° · ${sideWords(degrees)}` });
       told.push({ degrees, from: sideWords(degrees), spot: o.camera.spot });
     }
@@ -502,12 +519,12 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
 /** The place of a note as its writer saw it, and what of it is there no more. */
 async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
   const n = await o.note(id);
-  if (!n) throw new No(`There is no note "${id}" in ${o.project}. list_notes gives the ids.`);
+  if (!n) throw No.plain(`There is no note "${id}" in ${o.project}. list_notes gives the ids.`);
   if (!o.nameOf(n.item)) throw new No(`The note "${id}" is about "${n.itemName}" (${n.item}), which is not in the project any more, so there is no picture of its place.`);
-  if (n.ws === "charakuru" || n.ws === "arena") throw new No(`The note "${id}" was written in ${n.ws === "arena" ? "the Training room, where only the user plays" : "the Character workshop, where what is made is private"}. read_note has the picture they drew on.`);
+  if (n.ws === "charakuru" || n.ws === "arena") throw No.plain(`The note "${id}" was written in ${n.ws === "arena" ? "the Training room, where only the user plays" : "the Character workshop, where what is made is private"}. read_note has the picture they drew on.`);
   // The room opens as the note has it, and a drawing in it would be lost with what was there.
   const only = n.room ? outsideWork() : [];
-  if (only.length) throw new No(`The note "${id}" was written in an effect room, and going there would throw away what only this window has: ${only.join(", ")}. Take the picture with "hidden".`);
+  if (only.length) throw No.plain(`The note "${id}" was written in an effect room, and going there would throw away what only this window has: ${only.join(", ")}. Take the picture with "hidden".`);
   stop?.throwIfAborted();
   // As in open(): its clip would begin anew.
   if (o.workshop()) {
@@ -521,15 +538,15 @@ async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
   const { gone } = await orBack(() => void (o.item().id === was && back()), stop, async () => {
     const shown = await n.show(stop);
     stop?.throwIfAborted();
-    if (shown.late) throw new No(ELSEWHERE);
-    if (o.item().id !== n.item) throw new No(`"${n.item}", which the note is about, could not be put on the stage; its file may be missing on this computer.`);
+    if (shown.late) throw No.plain(ELSEWHERE);
+    if (o.item().id !== n.item) throw No.plain(`"${n.item}", which the note is about, could not be put on the stage; its file may be missing on this computer.`);
     return shown;
   });
   await frames(2);
   stop?.throwIfAborted();
   // A clip that is shorter now is held at its end.
   const s = o.snapshot();
-  if (s.item !== n.item) throw new No(ELSEWHERE);
+  if (s.item !== n.item) throw No.plain(ELSEWHERE);
   if (s.clip === n.clip && n.t !== undefined && s.t !== undefined && Math.abs(s.t - n.t) > 0.5 / (s.fps ?? 30)) gone.push(`frame ${n.frame ?? Math.round(n.t * (s.fps ?? 30))} of the clip`);
   return { gone, look: n.look };
 }
@@ -538,7 +555,7 @@ async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
 async function drawnIn<R>(o: AgentHost, look: { mode: RigMode; bone?: string } | undefined, lost: ((what: string) => void) | undefined, stop: AbortSignal | undefined, take: () => Promise<R>): Promise<R> {
   let back = () => true;
   const { mode = "base", bone } = o.look.drawn();
-  if (look && o.snapshot().room) throw new No("An effect room is open in this window, and what it shows has one look only. Name the item to show.");
+  if (look && o.snapshot().room) throw No.plain("An effect room is open in this window, and what it shows has one look only. Name the item to show.");
   if (look && (look.mode !== mode || look.bone !== bone)) {
     let loan = await o.look.lend(look.mode, look.bone);
     if (!loan && lost) {
@@ -555,7 +572,7 @@ async function drawnIn<R>(o: AgentHost, look: { mode: RigMode; bone?: string } |
     stop?.throwIfAborted();
     const got = await take();
     stop?.throwIfAborted();
-    if (now() !== drawn || !back()) throw new No(o.engaged() ?? CHANGED);
+    if (now() !== drawn || !back()) throw meanwhile(o, CHANGED);
     return got;
   } finally {
     stop?.removeEventListener("abort", back);
@@ -567,13 +584,13 @@ async function picture(o: AgentHost, a: Call["args"], was: string, sure: boolean
   const { room } = o.snapshot(),
     spot = a.spot as number[] | undefined,
     camera = text(a.camera);
-  if (spot && room) throw new No("An effect room is open in this window, with a camera of its own. Name the item the spot is of.");
+  if (spot && room) throw No.plain("An effect room is open in this window, with a camera of its own. Name the item the spot is of.");
   const { all, now } = await lent(o, was, stop, true, async (shot) => {
     if (spot) o.camera.stand(spot);
     // Where it is now: in a clip that plays it has gone on since the camera went there.
     else if (isPart(camera)) o.camera.part(camera);
     const all = await shot();
-    if (spot && beside(o.camera.spot, spot) > 1e-3) throw new No("The camera cannot stand there now: this window shows two bodies side by side. Take the picture with \"hidden\".");
+    if (spot && beside(o.camera.spot, spot) > 1e-3) throw No.plain("The camera cannot stand there now: this window shows two bodies side by side. Take the picture with \"hidden\".");
     const now = named(o, sure);
     // Where it was taken from; a room has a camera of its own.
     return { all, now: { ...now, ...(!room && { spot: o.camera.spot }), ...(spot && { view: `${now.view.split(",")[0]}, from the spot that was given` }) } };
@@ -610,7 +627,7 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
     same(o);
     const got = await measured(o, stop);
     same(o);
-    if (stands() !== was) throw new No("The view was changed while the frame was measured. Measure it again.");
+    if (stands() !== was) throw No.plain("The view was changed while the frame was measured. Measure it again.");
     return got;
   };
   const { gpuBytes, ...now } = await measure();
@@ -774,8 +791,8 @@ export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted
       let late: ReturnType<typeof setTimeout> | undefined;
       const over = await Promise.race([on.done, new Promise((done) => (late = setTimeout(done, TURN, on)))]);
       clearTimeout(late);
-      if (over && on.goes()) throw new No("The window is still at the call before this one. Ask for its state in a moment, then try again.");
-      if (over) on.out(new No("The Studio stopped this call: it did not end in time, and the next one was waiting. Something it needs may not load."));
+      if (over && on.goes()) throw No.plain("The window is still at the call before this one. Ask for its state in a moment, then try again.");
+      if (over) on.out(No.plain("The Studio stopped this call: it did not end in time, and the next one was waiting. Something it needs may not load."));
       on = undefined;
     }
     stop?.throwIfAborted();
@@ -792,7 +809,7 @@ export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted
     };
     callEnds((job) => {
       if (job && owns && !signal.aborted) return void begun.add(job);
-      end.abort(new No(o.engaged() ?? ELSEWHERE));
+      end.abort(meanwhile(o, ELSEWHERE));
       o.giveBack();
     });
     const work = once(o, call, own, signal),
@@ -809,10 +826,7 @@ export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted
   return turn.then((x) => x.answer);
 }
 async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSignal): Promise<Acted> {
-  if (does !== "state") {
-    const at = o.engaged();
-    if (at) throw new No(at);
-  }
+  if (does !== "state" && o.engaged()) throw meanwhile(o, CHANGED);
   switch (does) {
     case "state":
       return { answer: { ...await state(o), unsaved: unsavedWork(), ...(text(args.commands) && (await listed(args.commands as string))) } };
@@ -824,9 +838,9 @@ async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSi
     case "picture": {
       const many = args.frames !== undefined || args.reference === true,
         no = clash(args);
-      if (no) throw new No(no);
-      if (many && args.move !== undefined) throw new No('"frames" and "reference" are of a clip: name a "clip" in place of the "move".');
-      if (args.frames !== undefined && args.frame !== undefined) throw new No('Name one "frame", or several as "frames", not both.');
+      if (no) throw No.plain(no);
+      if (many && args.move !== undefined) throw No.plain('"frames" and "reference" are of a clip: name a "clip" in place of the "move".');
+      if (args.frames !== undefined && args.frame !== undefined) throw No.plain('Name one "frame", or several as "frames", not both.');
       // Round it the camera is lent, so what it goes round is not its view.
       const at = args.round === undefined ? args : { ...args, camera: undefined },
         note = text(args.note) ? await noted(o, args.note as string, stop) : undefined;
@@ -853,7 +867,7 @@ async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSi
     case "film":
       return own(() => film(o, args, stop));
     default:
-      throw new No(`There is nothing an agent does here called "${String(does)}".`);
+      throw No.plain(`There is nothing an agent does here called "${String(does)}".`);
   }
 }
 

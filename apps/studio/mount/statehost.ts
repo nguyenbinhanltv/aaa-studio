@@ -3,6 +3,7 @@
 // notes, the baselines and the Phòng tập all go through it.
 import { t } from "../lang";
 import type { Fx } from "../../../packages/project-api/effects";
+import { heldShows } from "../agent/state";
 import { PROJECT_ITEM } from "../characters/project";
 import { isModelItem } from "../characters/saved";
 import { SEED } from "../replay";
@@ -53,6 +54,7 @@ export function stateHost(o: {
 }) {
   const { sh, cam, stage, tl, vfx, skill, shader, replay, rig, ctl, cast, dummy, moves, go, loaded, bring } = o;
   const items = cast.items;
+  heldShows(() => shader.heldValues(true));
   // The link fields bloom and q, from the project's controls that carry them; their defaults without one.
   const qualityOf = () => String(ctl.read("q") ?? "auto");
   const bloomOn = () => ctl.read("bloom") !== false;
