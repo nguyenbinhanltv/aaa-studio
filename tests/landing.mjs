@@ -336,12 +336,13 @@ async function struck(page) {
 }
 const count = (html.match(/<section class="chapter\b/g) ?? []).length
 const only = (i) => Array.from({ length: count }, (_, k) => (k === i ? 'all' : 'none'))
-/** Goes `more` screens into a chapter, or where it rests, and waits for its picture. */
+/** Goes `more` screens into a chapter, or where it rests, and waits for its picture. In a cut the figures can stand beside the
+ *  line, which is then nearly all there is (0.9 % in the one from chapter 5 to 6); what is on its sides is looked at later. */
 async function go(page, i, more) {
   await page.evaluate(([i, more]) => scrollTo(0, window.eyes.at(i, more)), [i, more])
   await until(page, `chapter ${i} on the stage`, ([i, more]) => {
     const { words } = window.eyes.told()
-    return words[i] === (more === undefined || more >= 1 ? 'all' : 'part') && window.eyes.drawn() > 0.01
+    return words[i] === (more === undefined || more >= 1 ? 'all' : 'part') && window.eyes.drawn() > (more < 1 ? 0.002 : 0.01)
   }, [i, more])
 }
 const quiet = (what) => check(`nothing in the console, ${what}`, () => {
@@ -806,11 +807,13 @@ run.cuts = async () => {
         const seen = []
         for (const more of [0.35, 0.65, 0.8]) {
           await go(page, i, more)
-          // The scroll is followed by a spring: until the line stands.
+          // The scroll is followed by a spring: until the line stands for three frames. A look between two slow frames sees
+          // the same line twice, wherever it is going.
+          await page.evaluate(() => (window.lineWas = ''))
           await until(page, 'the line at rest', () => {
-            const now = JSON.stringify([...document.querySelectorAll('.words')].map((w) => w.style.clipPath)), same = now === window.lineWas
-            window.lineWas = now
-            return same
+            const now = JSON.stringify([...document.querySelectorAll('.words')].map((w) => w.style.clipPath)), { frames } = window.eyes.seen
+            if (now !== window.lineWas) [window.lineWas, window.lineSince] = [now, frames]
+            return frames >= window.lineSince + 3
           })
           const { here, words } = await page.evaluate(() => window.eyes.told())
           assert.deepEqual(words, Array.from({ length: count }, (_, k) => (k === i || k === i - 1 ? 'part' : 'none')), 'whose words are seen')
