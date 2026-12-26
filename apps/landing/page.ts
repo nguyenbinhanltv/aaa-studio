@@ -92,6 +92,7 @@ async function begin() {
     turn++
     stage?.sleep(true)
     root.classList.remove('scene', 'story', 'live', 'still')
+    $('top').classList.remove('first')
     $('story').querySelectorAll('.picture').forEach((p) => p.remove())
     document.querySelector<HTMLElement>('.ruler')!.hidden = hold.hidden = true
     if (i) chapters[i].scrollIntoView()
@@ -104,6 +105,7 @@ async function begin() {
       y = scrollY,
       play = !calm.matches && fits(free)
     root.classList.add('scene')
+    $('top').classList.add('first')
     root.classList.toggle('story', play)
     root.classList.toggle('live', play)
     root.classList.toggle('still', !play)
@@ -416,3 +418,4 @@ $('copy').addEventListener('click', async () => {
 
 // the words are painted first
 if (able()) requestAnimationFrame(() => setTimeout(() => void begin(), 0))
+else $('top').classList.remove('first')

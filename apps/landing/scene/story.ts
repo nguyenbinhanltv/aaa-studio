@@ -37,7 +37,7 @@ const WORLDS: Record<string, Act['load']> = {
   get: async (...a) => (await drawn(...a)).get,
 }
 const JOINED = ['strike', 'agents']
-const FILLED: Record<string, Act['filled']> = { top: [0.26, 0.78], strike: [0.07, 0.59], body: [0.09, 0.61], time: [0.07, 0.57], hit: [0.06, 0.58], agents: [0.04, 0.55], facts: [0.08, 0.39], get: [0.16, 0.47] }
+const FILLED: Record<string, Act['filled']> = { top: [0.26, 0.78], strike: [0.07, 0.59], body: [0.09, 0.61], time: [0.07, 0.61], hit: [0.06, 0.61], agents: [0.04, 0.55], facts: [0.08, 0.39], get: [0.16, 0.47] }
 
 export const acts = (sections: Iterable<HTMLElement>): Act[] => [...sections].map((section) => ({ section, words: section.querySelector<HTMLElement>('.words')!, joined: JOINED.includes(section.id), filled: FILLED[section.id], load: WORLDS[section.id] }))
 

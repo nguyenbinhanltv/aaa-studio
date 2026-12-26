@@ -22,7 +22,14 @@ export async function stills(acts: readonly Act[], dark: boolean, current: () =>
       if (!current()) break
       if (!chapter) continue
       made.push(chapter)
-      const { clientWidth, clientHeight } = act.section
+      const fresh = document.createElement('canvas'),
+        picture = act.section.querySelector<HTMLCanvasElement>('.picture') ?? fresh
+      if (picture === fresh) {
+        picture.className = 'picture'
+        picture.setAttribute('aria-hidden', 'true')
+        act.section.prepend(picture)
+      }
+      const { clientWidth, clientHeight } = picture
       renderer.setPixelRatio(ratio)
       renderer.setSize(clientWidth, clientHeight, false)
       const { width, height } = renderer.domElement,
@@ -32,13 +39,6 @@ export async function stills(acts: readonly Act[], dark: boolean, current: () =>
       renderer.setRenderTarget(null)
       renderer.clear()
       chapter.draw(number(act, '--rest') / number(act, '--len'), { width, height, ratio, tall, fit: [k, down * ratio], dark, low: slim(), time: 5, side: new Vector4(0, 0, -1, 0), box: [0, 0, width, height], lean: [0, 0], words: [left, top, right, bottom] })
-      let picture = act.section.querySelector<HTMLCanvasElement>('.picture')
-      if (!picture) {
-        picture = document.createElement('canvas')
-        picture.className = 'picture'
-        picture.setAttribute('aria-hidden', 'true')
-        act.section.prepend(picture)
-      }
       picture.width = width
       picture.height = height
       picture.getContext('2d')?.drawImage(renderer.domElement, 0, 0)

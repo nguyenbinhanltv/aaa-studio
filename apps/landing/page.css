@@ -3,7 +3,8 @@
      without a class   the words in the order of the page: no script, no WebGL 2 on a graphics card
      .scene            the pictures are there: .story pins the chapters and plays them, .still keeps one picture
                        for each: reduced motion, a window too small for the words
-     .live             the story runs, so what hands can do shows */
+     .live             the story runs, so what hands can do shows
+   and on the first chapter .first: it stands where the scene will have it, so nothing jumps when the scene comes. */
 @font-face { font-family: "Phudu"; font-weight: 700; font-display: swap; src: url("fonts/phudu-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+2000-206F; }
 @font-face { font-family: "Phudu"; font-weight: 700; font-display: swap; src: url("fonts/phudu-vietnamese-700-normal.woff2") format("woff2"); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
 @font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-display: swap; src: url("fonts/be-vietnam-pro-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+2000-206F; }
@@ -22,7 +23,9 @@
   --edge: clamp(20px, 4.4vw, 72px);
   --bar: 80px;
   --tight: 1.02;
+  --pin: 100vh;
 }
+@supports (height: 100svh) { :root { --pin: 100svh; } }
 :root:lang(vi) { --tight: 1.16; }
 *, ::before, ::after { box-sizing: border-box; }
 html { overflow-x: clip; -webkit-text-size-adjust: 100%; }
@@ -53,7 +56,7 @@ button { border: 0; padding: 0; background: none; cursor: pointer; text-align: s
 .skip { position: absolute; z-index: 9; left: var(--edge); top: 12px; padding: 12px 20px; background: var(--ink); color: var(--paper); font-weight: 600; transform: translateY(-90px); }
 .skip:focus { transform: none; }
 
-.bar { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: var(--bar); padding: 0 var(--edge); }
+.bar { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: var(--bar); padding: 0 var(--edge); }
 .bar nav { display: flex; align-items: center; gap: 4px 28px; font-size: 15px; }
 .bar a, .bar button { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; white-space: nowrap; }
 .brand { display: inline-flex; align-items: center; gap: 12px; font: 700 20px/1 var(--head); text-transform: uppercase; }
@@ -64,7 +67,8 @@ button { border: 0; padding: 0; background: none; cursor: pointer; text-align: s
 
 /* The words, in the order of the page. */
 #stage { display: none; }
-.chapter { padding: clamp(56px, 9vw, 120px) var(--edge); }
+.chapter { --air: clamp(56px, 9vw, 120px); padding: var(--air) var(--edge); }
+#top { padding-top: calc(var(--bar) + var(--air)); }
 .words { display: grid; gap: 24px; justify-items: start; max-width: 1180px; margin: auto; }
 .layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 20px 40px; width: 100%; }
 .layers h3 { font-size: 26px; line-height: 1.2; }
@@ -109,21 +113,21 @@ footer .brand { margin-right: auto; }
 /* With the scene. .scene: every chapter is a picture with its words on it. .story: the pictures are one, which stays while its
    chapter plays; a chapter is pinned one screen before it is cut in and one after it is cut away, so that the words never move
    while a scroll is being caught up. .still: each chapter keeps one picture of its own, and nothing moves. */
-.scene { --pin: 100vh; }
-@supports (height: 100svh) { .scene { --pin: 100svh; } }
-.scene .chapter { position: relative; padding: 0; }
-.scene .words { max-width: none; margin: 0; padding: calc(var(--bar) + 2vh) var(--edge) max(4vh, 24px); align-content: center; }
+.scene .chapter { position: relative; }
+.scene .chapter:not(#top), #top.first { padding: 0; }
+.scene .words, .first .words { max-width: none; margin: 0; padding: calc(var(--bar) + 2vh) var(--edge) max(4vh, 24px); align-content: center; }
 /* what lies on a picture keeps an edge of paper */
 .scene :is(.bar, .words) :is(a, button, h1, h2, h3, p) { text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper); }
 .scene .words .go { text-shadow: none; }
-.still .words { position: relative; min-height: var(--pin); }
+.still .words { position: relative; }
+.still .words, .first .words { min-height: var(--pin); }
 .still .picture { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
 .still .chapter { isolation: isolate; }
 
-.story .bar { position: fixed; inset: 0 0 auto; }
+.story .bar { position: fixed; }
 .story[data-end] .bar:not(:focus-within) { opacity: 0; pointer-events: none; }
 /* among the sheets of paper the links lie on slips of their own */
-.story[data-at="time"] .bar :is(a, button) { margin-inline: -7px; padding-inline: 7px; background: linear-gradient(var(--paper), var(--paper)) center / 100% 28px no-repeat; }
+.story:is([data-at="time"], [data-at="hit"]) .bar :is(a, button) { margin-inline: -7px; padding-inline: 7px; background: linear-gradient(var(--paper), var(--paper)) center / 100% 28px no-repeat; }
 .story #story { position: relative; }
 .story .back { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
 .story .back[data-front] { z-index: 2; }
@@ -131,6 +135,9 @@ footer .brand { margin-right: auto; }
 .story .chapter { z-index: 1; height: calc(var(--len) / 100 * var(--pin) + 4 * var(--pin)); margin-top: calc(-4 * var(--pin)); scroll-margin-top: calc(-1 * var(--pin) - var(--rest) / 100 * var(--pin)); pointer-events: none; }
 .story .chapter:first-of-type { height: calc(var(--len) / 100 * var(--pin) + 3 * var(--pin)); margin-top: 0; scroll-margin-top: 0; }
 .story .chapter:last-of-type { height: calc(var(--len) / 100 * var(--pin) + 2 * var(--pin)); }
+/* a chapter's box shows nothing itself, and a browser would count its new place as a jump of the page */
+.story .chapter { visibility: hidden; }
+.story .words { visibility: visible; }
 .story .words { position: sticky; top: 0; height: var(--pin); overflow: clip; }
 .story .words[data-away] { position: relative; top: calc(var(--pin) + var(--rest) / 100 * var(--pin)); }
 .story .chapter:first-of-type .words[data-away] { top: 0; }
@@ -139,7 +146,7 @@ footer .brand { margin-right: auto; }
 .story #get[data-draw] { pointer-events: auto; touch-action: pan-y; cursor: crosshair; }
 
 /* Where the words stand, chapter by chapter; the pictures leave these places empty. */
-.scene #top .words { align-content: start; padding-top: calc(var(--bar) + 7vh); }
+#top.first .words { align-content: start; padding-top: calc(var(--bar) + 7vh); }
 .scene #strike .words { align-content: start; gap: 14px; }
 .scene #strike h2 { max-width: 12ch; }
 .scene #strike .say { max-width: min(26ch, 19vw); }
@@ -161,6 +168,15 @@ footer .brand { margin-right: auto; }
   .story .layers li:not([data-on]) p { opacity: 0; }
   .scene .layers li[data-on] h3 { color: var(--st-accent); }
   .story .layers:not([data-shown]) { opacity: 0; }
+}
+
+/* Still, in a small window wider than high: no room round the picture for all four sentences at once, so they stand below it. */
+@media (min-aspect-ratio: 9/10) and (max-width: 1023px), (min-aspect-ratio: 9/10) and (max-height: 599px) {
+  .still #strike { --shown: min(var(--pin), 72vw); }
+  .still #strike .picture { height: var(--shown); }
+  .still #strike .layers { grid-template-columns: repeat(4, 1fr); gap: 20px 24px; }
+  .still #strike .words { grid-template-rows: auto calc(var(--shown) - var(--bar) - 2vh - 2 * var(--tight) * clamp(30px, 6.4vh, 46px)); }
+  .still #strike .layers li { position: static; width: auto; transform: none; text-align: start; }
 }
 
 /* The place in the story: a ruler of its chapters. */
@@ -186,9 +202,9 @@ footer .brand { margin-right: auto; }
 }
 /* Higher than wide: the picture has the upper part, the words the lower. */
 @media (max-aspect-ratio: 9/10) {
-  .scene .words { gap: 14px; align-content: end; padding-bottom: max(20px, 3vh); }
-  .scene #top .words { grid-template-rows: auto 1fr auto; align-content: stretch; padding-top: calc(var(--bar) + 1vh); }
-  .scene #top .say { align-self: end; }
+  .scene .words, .first .words { gap: 14px; align-content: end; padding-bottom: max(20px, 3vh); }
+  #top.first .words { grid-template-rows: auto 1fr auto; align-content: stretch; padding-top: calc(var(--bar) + 1vh); }
+  .first .say { align-self: end; }
   .scene #body .words, .scene #hit .words, .scene #get .words, .scene #time .words, .scene #agents .words, .scene #facts dl { max-width: none; margin-left: 0; }
   .scene #strike .words, .scene #facts .words { align-content: end; }
   .still .chapter:not(#top) .words { padding-top: calc(var(--bar) + min(96vw, 60vh)); align-content: start; }
@@ -211,14 +227,20 @@ footer .brand { margin-right: auto; }
   .story [data-on] > dd { opacity: 1; }
 }
 @media (max-height: 720px) and (min-aspect-ratio: 9/10) {
-  .scene .words { gap: 16px; }
-  .scene #top .words { padding-top: calc(var(--bar) + 3vh); }
+  .scene .words, .first .words { gap: 16px; }
+  #top.first .words { padding-top: calc(var(--bar) + 3vh); }
   .scene h2 { font-size: clamp(30px, 6.4vh, 46px); }
-  .scene .say { font-size: 16px; }
+  .scene .say, .first .say { font-size: 16px; }
+}
+/* the first words keep off the fighter */
+@media (min-aspect-ratio: 9/10) and (max-width: 1099px) { .first .say { max-width: 40vw; } }
+@media (min-aspect-ratio: 9/10) and (max-height: 480px) {
+  h1 { font-size: 34px; }
+  #top.first .words { gap: 10px; padding-top: var(--bar); }
 }
 @media (max-width: 820px) {
   .scene h2 { font-size: clamp(30px, 8.6vw, 44px); }
-  .scene .say { font-size: 15px; line-height: 1.5; }
+  .scene .say, .first .say { font-size: 15px; line-height: 1.5; }
   .scene .layers h3 { font-size: 20px; }
   .scene .layers p { font-size: 14px; line-height: 1.45; }
   .scene dl > div { padding: 7px 0; }
@@ -239,6 +261,7 @@ footer .brand { margin-right: auto; }
   .ruler a[aria-current]::after { background: Highlight; }
   #hold i { color: ButtonText; }
 }
+@media (scripting: none) { #top.first .words { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }
 }
