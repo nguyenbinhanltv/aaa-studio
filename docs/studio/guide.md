@@ -149,12 +149,12 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Shift+F | Finish the character | Character workshop |
 | Shift+E | Export VRM | Character workshop |
 | Shift+K | Export a .charakit file | Character workshop |
+| Shift+S | Put the picture to compare with beside, or put it away | Character workshop |
 | Shift+O | Choose or change the source picture | Character workshop |
 | Shift+Y | Go on to Meshes | Character workshop |
 | Shift+G | Back to all images | Character workshop |
 | Shift+PageUp | Previous image | Character workshop |
 | Shift+PageDown | Next image | Character workshop |
-| Shift+S | Put the picture to compare with beside, or put it away | Character workshop |
 | Shift+W | Draw the whole open image again | Character workshop |
 | Shift+Space | Turn the mesh slowly, or stop it | Character workshop |
 | Shift+L | Turn the mesh's wireframe on or off | Character workshop |
