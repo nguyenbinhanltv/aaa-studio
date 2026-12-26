@@ -65,7 +65,8 @@ export function sceneHandle(o: {
     },
     dummy: o.wantDummy,
     spin: (on: boolean) => ((cam.spin = on), o.sync()),
-    weapon: () => ({ visible: cast.stand.holder.visible, ...cast.stand.size }),
+    /** `turned`: how far its turntable has turned it (radians). */
+    weapon: () => ({ visible: cast.stand.holder.visible, turned: cast.stand.holder.rotation.y, ...cast.stand.size }),
     // Studio v3 N1: the shared stage, for tests/studio-stagekit.mjs.
     stage: () => {
       const kit = stage.book.kit;

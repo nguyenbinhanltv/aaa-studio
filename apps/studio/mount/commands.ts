@@ -5,7 +5,7 @@ import { t } from "../lang";
 import { langNow } from "../lang/setting";
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
-import type { Shot } from "../stagekit/shots";
+import { SIDES, type Shot } from "../stagekit/shots";
 import { part } from "../ui/chunks";
 import { commands, release, type Command } from "../ui/commands";
 import { downloadCommand } from "../project/model-file";
@@ -98,7 +98,7 @@ export function pageCommands(o: {
 export function shellCommands(o: {
   sh: Pick<Shell, "ws" | "seen" | "open" | "bare" | "labels" | "focusRegion">;
   access: { has(id: WorkspaceId): boolean; why(id: WorkspaceId): string | undefined };
-  cam: Pick<Camera, "setShot" | "spin">;
+  cam: Pick<Camera, "setShot" | "side" | "all" | "spin">;
   /** The camera's buttons follow. */
   sync(): void;
   opens: ReturnType<typeof targets>;
@@ -106,8 +106,12 @@ export function shellCommands(o: {
 }): Command[] {
   const { sh, access, cam, sync, setWorkspace } = o;
   const { need, isShown, openPanel, showTarget, hideTarget } = o.opens;
+  // The keys of an exact side lie as on a number pad; they work where the camera's other keys do (mount/staging.ts).
+  const onPicture = { group: t("Camera"), scope: "viewport", enabled: () => !!document.getElementById("st-picture")?.checkVisibility(), why: () => t("the stage does not show here") } as const;
   return [
     { id: "camera.shot", title: t("Camera angle"), group: t("Camera"), run: (s) => (cam.setShot(s as Shot), sync()) },
+    ...SIDES.map((s): Command => ({ id: "camera.from." + s.id, title: s.title, keys: [s.key], ...onPicture, run: () => (cam.side(s.id), sync()) })),
+    { id: "camera.all", title: t("Show all of it, from the side you look from"), keys: ["0"], ...onPicture, run: () => (cam.all(), sync()) },
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
     // Its title says what is done there: Ctrl+K finds a command by these words ("save project" found nothing).
     { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async (...[at]: unknown[]) => (await projectChunk()).openProject(true, at === "agents" ? at : undefined) },

@@ -22,13 +22,13 @@ import { tabs } from "../ui/tabs";
 import { dataTable, int, measure } from "../ui/table";
 import { check } from "../../../packages/vfx/spec.mjs";
 import { effect, type Read } from "../ui/store";
+import type { View } from "../camera";
 import type { Cost } from "../perf";
 import type { EffectSource } from "./source";
 import { dossierJobs } from "./dossier-jobs";
 import { projectKey } from "../project/storage";
 
 type Spec = Record<string, unknown>;
-type CamState = { shot: "full" | "portrait" | "back"; yaw: number; pitch: number; zoom: number };
 interface StepRow {
   step: string;
   title: string;
@@ -77,7 +77,7 @@ export interface DossierHost {
   perf: { begin(label: string, done: () => boolean): Promise<Cost> };
   /** The canvas on screen: a room's while one is open. */
   canvas(): HTMLCanvasElement;
-  camera: { state(): CamState; restore(s: CamState): void };
+  camera: { state(): View; restore(s: View): void };
   toast(text: string, o?: { error?: boolean }): void;
 }
 

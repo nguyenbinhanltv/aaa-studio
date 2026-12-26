@@ -35,7 +35,9 @@ const LOOK: Record<string, string> = {
   "notes.filter": "a state of the notes", "notes.go": "the id of a note",
   // The camera and the stage
   "camera.shot": "the id of a camera angle", "camera.spin": "",
+  "camera.from.front": "", "camera.from.right": "", "camera.from.left": "", "camera.from.behind": "", "camera.from.above": "", "camera.all": "",
   "camera.left": "", "camera.right": "", "camera.up": "", "camera.down": "", "camera.closer": "", "camera.away": "",
+  "camera.move.left": "", "camera.move.right": "", "camera.move.up": "", "camera.move.down": "", "camera.closeTo": "left_arm, right_arm or feet",
   "arena.neutral": "", "arena.ink": "", "arena.legacy": "", "arena.ground": "light or dark; without it, the other one", "scene.backdrop": "studio or arena",
   "scene.bloom": ON, "scene.quality": "the word of a sharpness; without it, the next one",
   "arena.hitstop": ON, "arena.shake": "a number from 0 to 1; without it, on or off",

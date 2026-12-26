@@ -402,7 +402,7 @@ const page = join(small, 'qa.mjs')
 await build({ stdin: { contents: "export { studioQa } from './apps/studio/qa.ts'; export { studioState } from './apps/studio/state.ts'", resolveDir: ROOT }, bundle: true, outfile: page, format: 'esm', define: { 'import.meta.env': '{"STUDIO_PACKAGES":[]}' }, logLevel: 'error' })
 const { studioQa, studioState } = await import(pathToFileURL(page).href)
 // A link that names every part of a state.
-const state = { v: 2, fps: 30, run: false, ...studioState({}).parse('?ws=vfx&item=crane&arena=neutral-grid:dark&clip=Idle&t=1.5&fx=parry&step=30&seed=7&src=lib:eclipse&outcome=miss&cancelAt=12&layers=a,b&room=eclipse&rs={"a":1}&speed=0.5&loop=1&still=0&shot=back&cam=0.1,0.2,1&pal=Havoc&bloom=1&q=auto&dummy=0&tab=checks&dock=performance&held={"m|u":[1,2]}') }
+const state = { v: 2, fps: 30, run: false, ...studioState({}).parse('?ws=vfx&item=crane&arena=neutral-grid:dark&clip=Idle&t=1.5&fx=parry&step=30&seed=7&src=lib:eclipse&outcome=miss&cancelAt=12&layers=a,b&room=eclipse&rs={"a":1}&speed=0.5&loop=1&still=0&shot=back&cam=0.1,0.2,1&near=0.1,1.2,0,0.6&pal=Havoc&bloom=1&q=auto&dummy=0&tab=checks&dock=performance&held={"m|u":[1,2]}') }
 assert.deepEqual(Object.keys(state).sort(), Object.keys(schemas['qa-bundle'].properties.state.properties).sort(), 'the parts of a state')
 let back
 const qa = studioQa({

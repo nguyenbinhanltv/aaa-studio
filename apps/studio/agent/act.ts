@@ -43,9 +43,10 @@ export interface AgentHost {
   placed(): { id: string; effect: string; name: string; here: boolean; shows: boolean; draws: number }[];
   without(id: string): () => void;
   settled(): Promise<unknown>;
-  /** Where the camera stands; and from which side it looks, in radians round from the item's front and up. */
+  /** Where the camera stands; and from which side it looks, in radians round from the item's front and up, and whether it is
+   *  close to a part of the item. */
   eye(): number[];
-  view(): { round: number; tilt: number };
+  view(): { round: number; tilt: number; part: boolean };
   /** A move brings dark surroundings of its own just now, whatever the ground is. */
   dark(): boolean;
   /** A copy of the next frame drawn: the stage, without the panels and buttons over it. */
@@ -83,13 +84,13 @@ const framesOf = (c: Clip) => Math.round(c.dur * (c.fps ?? 30));
 /** From where the stage is seen, in words: the user may have turned the camera, so a preset's name does not say it. */
 function viewWords(o: AgentHost, s: StudioState) {
   if (s.room) return "as the open effect room shows it";
-  const { round, tilt } = o.view(),
+  const { round, tilt, part } = o.view(),
     turn = ((((round * 180) / Math.PI) % 360) + 540) % 360 - 180,
     far = Math.abs(turn),
     side = turn > 0 ? "left" : "right",
     zoom = s.cam?.[2] ?? 1;
   const from = far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
-  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", s.near ? "close to one part" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
+  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
 }
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };

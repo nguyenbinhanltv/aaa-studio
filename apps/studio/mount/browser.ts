@@ -39,7 +39,7 @@ export function itemBrowser(o: {
     now() {
       const c = cam.state(),
         full = shotOf("full");
-      if (o.rigged() || o.replay.fixed || c.shot !== "full" || c.zoom !== 1 || Math.abs(c.yaw - full.yaw) > 0.05 || Math.abs(c.pitch - full.pitch) > 0.05) return null;
+      if (o.rigged() || o.replay.fixed || c.shot !== "full" || c.zoom !== 1 || c.near || Math.abs(c.yaw - full.yaw) > 0.05 || Math.abs(c.pitch - full.pitch) > 0.05) return null;
       const m = o.model();
       // A model that has just loaded stands in its rest pose until its clip starts: the picture is taken again then.
       return m.meshes ? { id: cast.item.id, key: [cast.item.id, m.triangles, m.textures.length, o.moves() ? "moves" : "rests"].join("|") } : null;
