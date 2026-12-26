@@ -410,6 +410,11 @@ test('HU14: every save that is still kept can be read and brought back, and none
     doc = await ask({ action: 'restore', base: 12, revision: 3 })
     assert.deepEqual(doc.state, left.state)
     assert.equal((await saves()).revisions.length, 13)
+    // Deleted for good and come back from another Studio under its id, its versions count anew: the first is not the one an
+    // older save named.
+    const boat = third.models[1].id
+    await s.tx((t) => t.run('update asset_versions set created=created+120000 where project=? and asset=?', demoId, boat))
+    assert.deepEqual((await ask({ action: 'saved', revision: 3 })).gone.map((m: any) => m.id), [crate, boat])
 
     // One that was cleared away is in no list, and asking for it says so.
     await shorten(s, demoId, { last: 4 }, Date.now() + 1000 * 86400_000)

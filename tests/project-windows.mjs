@@ -896,8 +896,12 @@ try {
     // One says what differs, and is brought back after a question.
     await at(3).locator('button').first().click()
     await at(3).getByText('Khác với bây giờ: Ghi chú dự án, Model.').waitFor()
+    // Everybody with a link sees a model that is there and not private: none sees one that is not there.
+    assert.equal(await at(3).getByText('Có thể được chia sẻ rộng hơn').count(), 0, 'a private one goes to nobody')
+    const seen = () => at(3).locator('button').last().evaluate((b) => { const r = b.getBoundingClientRect(), s = b.closest('.overflow-auto').getBoundingClientRect(); return r.top >= s.top - 1 && r.bottom <= s.bottom + 1 })
+    assert.ok(await seen(), 'what a pressed row says is brought into view')
     await el(p, 'save-restore').click()
-    await check(p, 'Thay trạng thái hiện tại bằng bản lưu lúc ')
+    await check(p, 'Thay trạng thái hiện tại bằng bản lưu ')
     await el(p, 'stay').click()
     assert.equal((await kept()).length, 10)
     await el(p, 'save-restore').click()
@@ -917,17 +921,65 @@ try {
     await list.nth(11).waitFor()
     assert.equal(await p.evaluate(() => document.activeElement?.tagName + ' ' + document.activeElement?.textContent), 'SUMMARY Sao lưu và khôi phục')
     await at(3).locator('button').first().click()
-    await at(3).getByText('Đã xóa hẳn sau đó nên không khôi phục được: Thùng.').waitFor()
+    await at(3).getByText('Không còn được giữ nên không khôi phục được: Thùng.').waitFor()
     await put({ note: 'mới' }, {}, 'Codex')
     await at(13).getByText('Codex').waitFor()
     assert.match(await list.first().innerText(), /Bản lưu 13 [^]*Đang dùng/)
     say('a model deleted for good is named, and a save of a program comes into the open list')
 
+    // Deleted for good while its row stands open: the question names it, and so does the row, when it was deleted here.
+    await put({ models: doc.state.models }, { upload: { label: 'Xuồng', base64: Buffer.from(clipGlb({ boxes: 2 })).toString('base64') } })
+    const fourteen = doc.state
+    await put({ models: [] })
+    await at(14).locator('button').first().click()
+    await at(14).getByText('Khác với bây giờ: Model.').waitFor()
+    await send(to, { action: 'purge', id: fourteen.models[0].id })
+    await el(p, 'save-restore').click()
+    await check(p, 'bằng bản lưu 14, lúc ')
+    assert.match(await status(p), /Không còn được giữ nên không khôi phục được: Xuồng\./)
+    await el(p, 'stay').click()
+
+    // What a link would show again is said: of a model that was made private since, and of one that is not there at all now.
+    const raft = { scope: 'redistributable', author: 'Thợ mộc', source: 'tự làm', licence: 'CC0' }
+    await put({}, { upload: { label: 'Bè', base64: Buffer.from(clipGlb({ boxes: 3 })).toString('base64') } })
+    const its = doc.state.models[0].id, may = (r) => ({ rights: [{ id: its, hash: doc.modelHashes[its], ...r }] })
+    await put({}, may(raft))
+    const wide = doc.revision
+    await put({}, may({ ...raft, scope: 'private' }))
+    const wider = at(wide).getByText('Có thể được chia sẻ rộng hơn bây giờ, theo quyền sử dụng của bản này: Bè.')
+    await at(doc.revision).waitFor()
+    await at(wide).locator('button').first().click()
+    await wider.waitFor()
+    await put({ models: [] })
+    await at(doc.revision).waitFor()
+    await at(wide).locator('button').first().click()
+    await wider.waitFor()
+    // And what an older save did not have is taken out by going back to it.
+    await put({ models: [{ id: its, label: 'Bè', rev: 3 }] })
+    await at(doc.revision).waitFor()
+    await at(2).locator('button').first().click()
+    await at(2).getByText('Sẽ được gỡ ra và nằm ở mục Đã gỡ: Bè.').waitFor()
+
+    // Two rows pressed one after the other: the answer about the first comes last, and changes nothing.
+    let first
+    const gate = new Promise((go) => (first = go)), late = (r) => r.request().postData()?.includes('"revision":4}')
+    await p.route('**/editor', async (r) => { if (late(r)) await gate; await r.fallback() })
+    await at(4).locator('button').first().click()
+    await at(5).locator('button').first().click()
+    await at(5).getByText('Khác với bây giờ').waitFor()
+    const answered = p.waitForResponse((r) => r.request().postData()?.includes('"revision":4}'))
+    first()
+    await answered
+    await p.waitForTimeout(100)
+    assert.deepEqual([await list.locator('[aria-expanded="true"]').count(), await at(4).getByText('Khác với bây giờ').count()], [1, 0], 'a late answer opens nothing')
+    await p.unroute('**/editor')
+    say('what goes, what does not come back and what would be shared again is named before the question')
+
     // The keys alone, and the look of an open row in both themes.
     await fold.focus()
-    for (let i = 0; i < 20 && (await p.evaluate(() => document.activeElement?.closest('[data-save]')?.dataset.save)) !== '12'; i++) await p.keyboard.press('Tab')
+    for (let i = 0; i < 60 && (await p.evaluate(() => document.activeElement?.closest('[data-save]')?.dataset.save)) !== '12'; i++) await p.keyboard.press('Tab')
     await p.keyboard.press('Enter')
-    await at(12).getByText('Khác với bây giờ: Ghi chú dự án.').waitFor()
+    await at(12).getByText('Khác với bây giờ: Ghi chú dự án').waitFor()
     assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-expanded')), 'true', 'the row keeps the focus')
     await p.addScriptTag({ path: AXE })
     for (const theme of ['light', 'dark']) {
@@ -939,12 +991,15 @@ try {
     }
     await p.keyboard.press('Tab')
     await p.keyboard.press('Enter')
-    await check(p, 'Thay trạng thái hiện tại bằng bản lưu lúc ')
+    await check(p, 'Thay trạng thái hiện tại bằng bản lưu ')
     await el(p, 'stay').click()
 
-    // Fifty at a time.
+    // Fifty at a time. More than that came while the list was closed: it begins anew, without a hole.
+    await fold.click()
     while (doc.revision < 120) await put({ note: 'nữa ' + doc.revision })
+    await fold.click()
     await at(120).waitFor()
+    assert.deepEqual([await list.count(), await list.last().getAttribute('data-save')], [50, '71'], 'no hole in the list')
     await open(p, url)
     asked.length = 0
     await panel(p)

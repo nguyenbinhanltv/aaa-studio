@@ -294,11 +294,14 @@ export const author = z.string().max(400).transform((v, c) => {
   }
 }).pipe(z.string().min(1).max(80).regex(/^[^\p{Cc}]+$/u)).optional()
 /** What a save held that is still kept, as it can be brought back: a model that was deleted for good since is left out, by
- *  name, and with it a view that stands on it. */
+ *  name, and with it a view that stands on it. One that came from another Studio afterwards under the same id counts its
+ *  versions anew: a version made after the save is not the one it named (a minute is left for two servers' clocks). */
 async function bringable(t: Tx, project: string, revision: number) {
   ensure(revision <= (await headOf(t, project)) && (await hasRevision(t, project, revision)), 'NO_BACKUP')
   const doc = await savedAt(t, project, revision), models: Doc['models'] = [], gone: Doc['models'] = []
-  for (const m of doc.models) ((await heldModel(t, project, m)) ? models : gone).push(m)
+  const made = async (asset: string, rev: number) => Number((await t.get('select created from asset_versions where project=? and asset=? and rev=?', project, asset, rev))?.created ?? Infinity)
+  const then = await made(STATE, revision)
+  for (const m of doc.models) ((await heldModel(t, project, m)) && (await made(m.id, m.rev)) <= then + 60_000 ? models : gone).push(m)
   return { state: { ...doc, models, view: gone.some((m) => doc.view.includes(m.id)) ? '' : doc.view }, gone }
 }
 /** The document at one of its revisions, as the API sends it. */

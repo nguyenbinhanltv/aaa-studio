@@ -227,7 +227,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
     h('a', { class: 'rounded-sm text-xs text-fg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus', href: '/sharing?project=' + encodeURIComponent(activeProject()), target: '_blank', rel: 'noopener' }, t('Open the page Sharing')),
   )
   const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, t('Reset the project'))
-  const earlier = earlierSaves((s) => void write('restore', s))
+  const earlier = earlierSaves((s, without) => void write('restore', { ...s, without }))
   const backups = h(
     'details',
     { class: 'text-sm', hidden: !!shared(), on: { toggle: () => earlier.shown(backups.open) }, ...data('backups') },
@@ -728,6 +728,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
         busy = save.disabled = false
       }
       await removed()
+      earlier.refresh()
       ;(options().find((e) => e.tabIndex === 0) ?? filter).focus()
     })
   }
@@ -1050,7 +1051,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
     }
     no.focus()
   }
-  async function write(action: 'save' | 'reset' | 'restore', back?: ProjectSave, confirmed = false) {
+  async function write(action: 'save' | 'reset' | 'restore', back?: ProjectSave & { without: string }, confirmed = false) {
     if (busy) return
     if (action !== 'save' && dirty) {
       status.textContent = t('Save or discard your changes before restoring.')
@@ -1059,7 +1060,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
     if (action !== 'save' && !confirmed) {
       const lost = unsaved()
       ask(
-        (action === 'reset' ? t('Back up, then reset this project?') : t('Replace what is here now with the save of {at}?', { at: dated(back!.at) })) +
+        (action === 'reset' ? t('Back up, then reset this project?') : t('Replace what is here now with save {n} of {at}?', { n: back!.revision, at: dated(back!.at) }) + (back!.without ? ' ' + t('No longer kept, so it does not come back: {names}.', { names: back!.without }) : '')) +
           (lost.length ? t(' What is not saved will be lost: {lost}.', { lost: lost.join(', ') }) : ''),
         () => void write(action, back, true),
       )
@@ -1179,6 +1180,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
       if (!confirm.hidden) no.click()
       if (dirty) {
         void agents()
+        earlier.refresh()
         if (!closing && !here) status.textContent = t('The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.', { what: what && ` (${what})` })
         return
       }

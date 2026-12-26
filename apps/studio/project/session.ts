@@ -37,8 +37,6 @@ export type DocumentState = {
   modelHashes?: Record<string, string>
   modelRights?: Record<string, ModelRights>
   backups: number[]
-  /** When each backup was made (ms), in the same order; an older local API leaves it out. */
-  backupTimes?: number[]
   /** When this revision was saved (ms): none before the first save, or from an older local API. */
   savedAt?: number
 }
