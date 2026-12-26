@@ -32,7 +32,7 @@ import { refill } from "./ui/refill";
 import { effect, every, type Read } from "./ui/store";
 import { projectKey } from "./project/storage";
 import { findEntry, isShader, placeOf, scanMaterials, slotsOf, titleOf, type MaterialEntry } from "./shaderkeys";
-import { atStrength, GROUPS, idle, strength, wordsOf, type Parts } from "./shaderwords";
+import { atStrength, GROUPS, idle, inFile, strength, wordsOf, type Parts, type Tried } from "./shaderwords";
 
 const STORE = projectKey("shaderPresets");
 export interface UniformView {
@@ -75,6 +75,8 @@ export interface ShaderHost {
   item(): readonly T.Object3D[];
   /** The tab stands in Nhân vật: it is about the item's own materials, whatever plays. */
   ofItem: Read<boolean>;
+  /** How much of its file's colours the Studio shows of a material: 1 for all. */
+  drawn(m: T.Material): number;
 }
 
 export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderHost) {
@@ -695,6 +697,13 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
         if (key) for (const [name, v] of h) out[`${key}|${name}`] = Array.isArray(v) ? v.slice() : v;
       }
       return out;
+    },
+    /** HU13: the values held on the item's materials, as its file would hold them; for a note. */
+    tried(): Tried[] {
+      return [...held].flatMap(([m, h]) => {
+        const e = entries.find((e) => e.material === m);
+        return e?.ofItem ? [...h].flatMap(([name, v]) => (idle(m, name, e.outlines.length) ? [] : (inFile(m, name, v, host.drawn(m)) ?? []))) : [];
+      });
     },
     /** Hold these values (a state's), with no history; false when one of them found no material or uniform (named by
      *  missed()). A key saved before U2.4 is found through the old key (shaderkeys.ts). */

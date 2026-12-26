@@ -434,6 +434,7 @@ export function mount(session: ProjectSession) {
   const notes = noteHost({
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
     read: () => read(),
+    tried: () => shader.tried(),
     copyLink: (s) => copyLink(s),
     instead: () => room.instead(),
     arenas: environment?.names,

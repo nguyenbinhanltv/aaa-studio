@@ -6,6 +6,7 @@ import { gist, studioNotes, type Note } from "../notes";
 import { named, picker } from "../pick";
 import type { ShellHost } from "../project/host";
 import { renderHooks } from "../renderhooks";
+import type { Tried } from "../shaderwords";
 import type { StudioState } from "../state";
 import { toast } from "../toast";
 import { commands } from "../ui/commands";
@@ -28,6 +29,8 @@ export function noteHost(o: {
   /** The project's one palette, by name. */
   palette(): string | undefined;
   read(): StudioState;
+  /** What is held in the Shader tab on the item's materials. */
+  tried(): Tried[];
   restore(s: StudioState): Promise<unknown>;
   copyLink(s?: StudioState): Promise<unknown>;
   choose(it: Item): void;
@@ -59,7 +62,8 @@ export function noteHost(o: {
         const c = tl.at(),
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
           fps = tl.clip === c.name ? tl.fps : 30,
-          instead = o.instead();
+          instead = o.instead(),
+          tried = instead ? [] : o.tried();
         // The item is put away, its clip with it: the picture shows who stands there. Its id is the way back.
         const about = instead ? { itemName: t("Training room") + " · " + instead } : { itemName: cast.item.name + " · " + cast.item.sub, clip: c.name };
         if (instead) c.t = undefined;
@@ -76,6 +80,7 @@ export function noteHost(o: {
           palette: o.palette(),
           camera: cam.state(),
           vfx: vfx.state() ?? undefined,
+          tried: tried.length ? tried : undefined,
           state: o.read(),
         };
       },

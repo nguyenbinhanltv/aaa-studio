@@ -623,6 +623,27 @@ try {
         }, key)
         same(ends, ['0,5,0.05'], 'look: the ends of the outline after ten redraws')
       }
+      // A note tells what is held as the model's file would hold it: the colour the stage shows now is the one in the file.
+      const own = kind === 'vrm' ? json.materials.find((m) => key.endsWith('/' + m.name)).pbrMetallicRoughness.baseColorFactor.slice(0, 3) : null
+      const written = await v(async ([key, colour]) => {
+        const { shader, commands, notes } = window.__studio, live = shader.value(key, colour), save = async (value) => {
+          shader.holdValues({ [`${key}|${colour}`]: value })
+          await commands.run('notes.open')
+          for (let i = 0; i < 100 && !document.querySelector('[data-dialog="note"] textarea'); i++) await new Promise((r) => setTimeout(r, 50))
+          const text = document.querySelector('[data-dialog="note"] textarea')
+          text.value = 'look ' + Math.random()
+          text.dispatchEvent(new Event('input', { bubbles: true }))
+          await commands.run('notes.save')
+          for (let i = 0; i < 200 && !notes.notes.some((n) => n.text === text.value.trim()); i++) await new Promise((r) => setTimeout(r, 50))
+          shader.release()
+          return notes.notes.find((n) => n.text === text.value.trim())?.tried
+        }
+        return { live, same: await save(live), bright: await save([2.4, 1.1, 0.3]) }
+      }, [key, COLOUR])
+      const code = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), srgb = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
+      const [told] = written.same ?? [], [over] = written.bright ?? [], from = own ? own.map(srgb) : code(written.live)
+      ok(told?.setting === 'baseColorFactor' && told.material === key.slice(key.lastIndexOf('/') + 1) && told.reached && code(told.value).every((x, i) => Math.abs(x - from[i]) <= 1), `look: the note's number for the file ${JSON.stringify({ told, own, live: written.live })}`)
+      ok(over && !over.reached && Math.max(...over.linear) === 1, 'look: a colour brighter than the file can hold is told as not reached ' + JSON.stringify(over))
       report.look[kind] = { materials: materials.length, rows: rows[key].length, changed: look.held }
     }
   }

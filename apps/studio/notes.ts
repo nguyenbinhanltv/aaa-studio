@@ -35,6 +35,7 @@ import { trackUnsaved } from "./project/session";
 import { onlyLook } from "./project/shared";
 import { projectKey } from "./project/storage";
 import type { Under } from "./pick";
+import type { Tried } from "./shaderwords";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -58,6 +59,8 @@ export interface Note {
   camera?: unknown;
   /** The effect source, its frame and its room (apps/studio/vfx/player.ts state()). */
   vfx?: unknown;
+  /** HU13: the values tried on the item's materials, as its file would hold them. */
+  tried?: Tried[];
   shot?: string;
   /** HU12: what lies under each ring on the picture, from front to back. None for a ring that has nothing of the item. */
   rings?: Under[][];
@@ -69,7 +72,7 @@ export interface Note {
   /** `by`: who wrote the entry; none for the owner of the project, in the Studio. */
   history?: { at: string; status: string; text?: string; by?: string }[];
 }
-export type Where = Pick<Note, "item" | "itemName" | "clip" | "clipName" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "state">;
+export type Where = Pick<Note, "item" | "itemName" | "clip" | "clipName" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "tried" | "state">;
 
 export interface NotesHost {
   canvas: HTMLCanvasElement;
