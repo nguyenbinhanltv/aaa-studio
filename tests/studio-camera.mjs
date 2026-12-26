@@ -28,7 +28,8 @@
 //           on another height, put eye and target where they were
 //   hands   A hand is seen square to its palm and whole, from the tip of its fingers to the wrist, on skeletons with the names
 //           of the kit, the VRM standard, Mixamo and VRoid, with fingers and without, in a T-pose, with the arm down, before
-//           the belly and folded back along the forearm; never through the body, and in a narrow picture too
+//           the belly, folded back along the forearm and with the palm down; never through the body, and in a narrow
+//           picture too. The fingers say how it lies where the rest pose does not
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
@@ -456,17 +457,23 @@ say('agent: round, lent and given back, the spot of a picture')
     'before the belly': [[0, 0, -80], [-90, -80, 0], [0, 0, 0]],
     'folded back': [[0, 0, -20], [0, -40, 0], [0, 0, 165]],
     'a palm shown': [[0, 0, -30], [0, 0, 100], [-90, 0, 0]],
+    'the palm to the front and down': [[0, 0, 0], [0, 0, 0], [-60, 0, 0]],
   }
+  // How far round and up some are seen from: a palm that looks down from its back, over the camera's lowest; and a hand that
+  // rests with the thumb up from the front, which only its fingers say.
+  const SEEN = { 'the palm to the front and down': [180, 30], ' with the thumb up': [0, 0] }
   for (const [way, named] of Object.entries(NAMED))
-    for (const fingers of [true, false])
+    for (const fingers of ['', ' without fingers', ' with the thumb up'])
       for (const [pose, turns] of Object.entries(POSES)) {
-        const bones = new Map()
+        const bones = new Map(), thumbUp = fingers === ' with the thumb up'
+        if (thumbUp && pose !== 'a T-pose') continue
         for (const [name, parent, at] of FIGURE) {
-          if (/Proximal/.test(name) && !fingers) continue
-          const b = Object.assign(new T.Bone(), { name: named(name) }), over = bones.get(parent)
-          b.position.fromArray(at).sub(over ? over.at : new T.Vector3())
+          if (/Proximal/.test(name) && fingers === ' without fingers') continue
+          const b = Object.assign(new T.Bone(), { name: named(name) }), over = bones.get(parent), rest = new T.Vector3().fromArray(at)
+          if (/Proximal/.test(name) && thumbUp) rest.set(rest.x, rest.y + rest.z, 0)
+          b.position.copy(rest).sub(over ? over.at : new T.Vector3())
           over?.b.add(b)
-          bones.set(name, { b, at: new T.Vector3().fromArray(at) })
+          bones.set(name, { b, at: rest })
         }
         const skin = new T.SkinnedMesh(new T.BufferGeometry(), new T.MeshBasicMaterial()), root = new T.Group()
         root.position.set(1.25, 300, -2.5)
@@ -479,11 +486,12 @@ say('agent: round, lent and given back, the spot of a picture')
         const arms = armsOf([skin], () => undefined), place = (name, p) => new T.Vector3(...p).applyMatrix4(bones.get(name).b.matrixWorld), body = place('spine', [0, 0.15, 0])
         assert(arms, `${way}: no arms`)
         for (const [i, name] of ['left', 'right'].entries()) {
-          const say = `the ${name} hand of ${way}${fingers ? '' : ' without fingers'}, ${pose}`, s = i ? -1 : 1, view = partView(name + '_hand', { arms: () => arms, feet: () => null }), hand = name + 'Hand'
+          const say = `the ${name} hand of ${way}${fingers}, ${pose}`, s = i ? -1 : 1, view = partView(name + '_hand', { arms: () => arms, feet: () => null }), hand = name + 'Hand'
           assert(view, say + ': no such part')
-          const palm = place(hand, [0, 1, 0]).sub(place(hand, [0, 0, 0]))
+          const palm = place(hand, thumbUp ? [0, 0, 1] : [0, 1, 0]).sub(place(hand, [0, 0, 0])), seen = SEEN[fingers] ?? SEEN[pose]
+          if (seen) assert(abs(near0(view.round - (seen[0] * PI) / 180)) < 1e-3 && abs(view.up - (seen[1] * PI) / 180) < 1e-3, `${say}: seen from ${[view.round, view.up].map((x) => ((x * 180) / PI).toFixed(1))}°, not ${seen}°`)
           // All of an open hand: its fingers 17 cm from the wrist, 9 cm across with the thumb.
-          const skinOf = [0, 0.17].flatMap((x) => [-0.045, 0.045].map((z) => place(hand, [x * s, 0, z]))).concat(place(hand, [0.17 * s, 0, 0]))
+          const skinOf = [0, 0.17].flatMap((x) => [-0.045, 0.045].map((z) => place(hand, thumbUp ? [x * s, z, 0] : [x * s, 0, z]))).concat(place(hand, [0.17 * s, 0, 0]))
           for (const size of [[1200, 675], [500, 900]]) {
             const r = rig('stand', size)
             r.cam.close(view)
