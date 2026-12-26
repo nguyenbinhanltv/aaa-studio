@@ -19,7 +19,8 @@
 //   a no      nothing is made
 //   the end   the agent's program ends in the middle: the next one that starts goes on, without a new yes
 //   ticket    on the line in one header only, in no log and in no file of this computer when all is over
-//   node tests/hosted-sending.mjs [folder for the page's picture]
+//   node tests/hosted-sending.mjs [folder for the page's picture]      on harbour (tests/lib/harbour.mjs)
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
@@ -161,7 +162,7 @@ try {
     return until(() => `not ${state}: ${JSON.stringify(now)} ${JSON.stringify(calls.slice(-6))} ${it.said.slice(-600)}`, async () => ((now = await send({ project })), now.state === state && now), 150)
   }
   /** What the Studio's window does with a project of this computer. */
-  const DEMO = 'studio-demo', as = (project, root = home, port = free) => async (path, type, body) => {
+  const DEMO = 'harbour', as = (project, root = home, port = free) => async (path, type, body) => {
     const own = readFileSync(join(root, 'sessions', project, 'owner.key'), 'utf8')
     const r = await fetch(`http://127.0.0.1:${port}/studio-api/v1/projects/${project}/${path}`, { method: 'POST', headers: { authorization: 'Bearer ' + own, 'content-type': type, 'idempotency-key': randomUUID() }, body })
     assert(r.ok, `${path}: ${r.status} ${r.ok ? '' : await r.text()}`)
@@ -189,12 +190,12 @@ try {
   }
 
   // ---- The first. Looking asks nobody, and with a ticket the site is asked whose it is and gets no list.
-  const harbour = await made('Harbour', 'Sóng to ở khung 12', [['Kiếm', glb('Kiếm', 200_000)], ['Áo choàng', glb('Áo')]])
-  const look = await send({ project: harbour.project })
+  const quay = await made('Quay', 'Sóng to ở khung 12', [['Kiếm', glb('Kiếm', 200_000)], ['Áo choàng', glb('Áo')]])
+  const look = await send({ project: quay.project })
   assert.deepEqual([look.state, look.models.map((m) => [m.name, m.onlyHere]), look.link, calls.length], ['look', [['Kiếm', true], ['Áo choàng', true]], undefined, 0])
 
   // ---- Bình has put a ticket of his into something she opened, and her agent takes it.
-  const planted = await (await receiver(binh))({ name: 'Quà' }), trap = await send({ project: harbour.project, ticket: planted.ticket })
+  const planted = await (await receiver(binh))({ name: 'Quà' }), trap = await send({ project: quay.project, ticket: planted.ticket })
   assert.deepEqual([trap.state, trap.account, new URL(trap.link).hostname], ['account', undefined, '127.0.0.1'])
   // She opens the link: she is An there, and it is not hers.
   const led = await new Promise((r, no) => http.get(trap.link, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', accept: 'text/html' } }, r).on('error', no)), to = new URL(led.headers.location) // Node's fetch says of itself what it is
@@ -213,7 +214,7 @@ try {
   assert.equal(accountOf(home), undefined)
 
   // ---- Her own.
-  const d1 = await receive({ name: 'Bến cảng' }), first = await send({ project: harbour.project, ticket: d1.ticket })
+  const d1 = await receive({ name: 'Bến cảng' }), first = await send({ project: quay.project, ticket: d1.ticket })
   assert.deepEqual([first.state, first.account, new URL(first.link).origin, of(d1.ticket)], ['account', undefined, 'http://127.0.0.1:' + free, ['GET']])
   // A program that opens the link gets no word, and the site hears nothing of it.
   assert.deepEqual([(await fetch(first.link, { redirect: 'manual' })).status, (await fetch(first.link, { redirect: 'manual' })).headers.get('location')], [200, null])
@@ -227,10 +228,10 @@ try {
     assert.equal(page.url(), SITE + pageOf(d1))
     for (const text of ['Kiếm', 'Áo choàng', 'an@example.com', 'sẽ nhớ đây là tài khoản của bạn']) assert.equal(await page.getByText(text).first().isVisible(), true, text)
     if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], 'sending-first.png') })
-    assert.deepEqual([(await comes(harbour.project, 'listed')).link, accountOf(home), files().length], [SITE + pageOf(d1), undefined, 0]) // before her yes nothing is kept, and no file goes
+    assert.deepEqual([(await comes(quay.project, 'listed')).link, accountOf(home), files().length], [SITE + pageOf(d1), undefined, 0]) // before her yes nothing is kept, and no file goes
     await page.click('button[value="yes"]')
-    const done = await comes(harbour.project, 'done')
-    await same(done.link, 'Sóng to ở khung 12', harbour.models)
+    const done = await comes(quay.project, 'done')
+    await same(done.link, 'Sóng to ở khung 12', quay.models)
     there1 = new URL(done.link).searchParams.get('project')
     assert.match(done.account, /^An, a.*@example\.com$/)
   } finally {
@@ -239,28 +240,28 @@ try {
   assert.deepEqual([accountOf(home)?.id, files().length, files().every((c) => c.whole)], [id.an, 3, true])
 
   // ---- Again: the site's own address at once, and no visit to this computer.
-  const d2 = await receive({ name: 'Bến cảng 2' }), second = await send({ project: harbour.project, ticket: d2.ticket })
+  const d2 = await receive({ name: 'Bến cảng 2' }), second = await send({ project: quay.project, ticket: d2.ticket })
   assert.deepEqual([second.state, second.link], ['listed', SITE + pageOf(d2)])
   await yes(d2)
-  await same((await comes(harbour.project, 'done')).link, 'Sóng to ở khung 12', harbour.models)
+  await same((await comes(quay.project, 'done')).link, 'Sóng to ở khung 12', quay.models)
 
   // ---- Into the first of the two, which was changed on the site since.
   {
     const online = `/__studio/projects/${there1}/editor`, now = async () => (await an.get(online)).json, name = (models, from, to) => models.map((m) => (m.label === from ? { ...m, label: to } : m))
     const { revision, state: was } = await now()
     await an.send(online, { action: 'agents', may: 'edit' })
-    await an.send(online, { action: 'save', base: revision, state: { note: was.note, removed: [], labels: { tacet: 'Người gác' }, view: '', models: name(was.models, 'Kiếm', 'Kiếm ngắn'), extensions: {} } })
-    const post = as(harbour.project), bow = glb('Cung', 50_000), { hash } = await post('models', 'model/gltf-binary', bow)
-    await post('editor', 'application/json', JSON.stringify({ action: 'save', base: harbour.saved.revision, state: { note: 'Sóng lặng', removed: [], labels: {}, view: '', models: name(harbour.saved.state.models, 'Kiếm', 'Kiếm dài'), extensions: {} }, upload: { label: 'Cung', hash } }))
-    const d = await receive({ project: there1 }), asks = await send({ project: harbour.project, ticket: d.ticket })
+    await an.send(online, { action: 'save', base: revision, state: { note: was.note, removed: [], labels: { crane: 'Người gác' }, view: '', models: name(was.models, 'Kiếm', 'Kiếm ngắn'), extensions: {} } })
+    const post = as(quay.project), bow = glb('Cung', 50_000), { hash } = await post('models', 'model/gltf-binary', bow)
+    await post('editor', 'application/json', JSON.stringify({ action: 'save', base: quay.saved.revision, state: { note: 'Sóng lặng', removed: [], labels: {}, view: '', models: name(quay.saved.state.models, 'Kiếm', 'Kiếm dài'), extensions: {} }, upload: { label: 'Cung', hash } }))
+    const d = await receive({ project: there1 }), asks = await send({ project: quay.project, ticket: d.ticket })
     assert.deepEqual([d.name, asks.state, asks.into, asks.link], ['Bến cảng', 'listed', there1, SITE + pageOf(d)])
     const text = await until('the page does not say what changes', async () => { const { text } = await an.visit(pageOf(d)); return /Những gì sẽ đổi ở đây/.test(text) && text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') })
-    assert.match(text, /Model Cung mới, Chỉ dùng ở đây.*Ghi chú của dự án từ “ ?Sóng to ở khung 12 ?” thành “ ?Sóng lặng ?”.*Những gì giữ nguyên như ở đây.*Tên của tài nguyên tacet “ ?Người gác ?”.*Cả hai bên đều đã đổi.*Từ máy của bạn: “ ?Kiếm dài ?”.*Như đang có ở đây: “ ?Kiếm ngắn ?”/)
+    assert.match(text, /Model Cung mới, Chỉ dùng ở đây.*Ghi chú của dự án từ “ ?Sóng to ở khung 12 ?” thành “ ?Sóng lặng ?”.*Những gì giữ nguyên như ở đây.*Tên của tài nguyên crane “ ?Người gác ?”.*Cả hai bên đều đã đổi.*Từ máy của bạn: “ ?Kiếm dài ?”.*Như đang có ở đây: “ ?Kiếm ngắn ?”/)
     const from = files().length // the document went before the page could say this
     await yes(d, { q0: 'there' })
-    const done = await comes(harbour.project, 'done'), { state } = await now()
+    const done = await comes(quay.project, 'done'), { state } = await now()
     assert.equal(done.link, `${SITE}/studio?project=${there1}`)
-    assert.deepEqual([state.note, state.labels, state.models.map((m) => m.label)], ['Sóng lặng', { tacet: 'Người gác' }, ['Kiếm ngắn', 'Áo choàng', 'Cung']])
+    assert.deepEqual([state.note, state.labels, state.models.map((m) => m.label)], ['Sóng lặng', { crane: 'Người gác' }, ['Kiếm ngắn', 'Áo choàng', 'Cung']])
     assert.equal(sha((await an.get(`/__studio/projects/${there1}/models/${state.models[2].id}?rev=1`)).bytes), sha(bow))
     assert(files().slice(from).every((c) => c.path.endsWith(sha(bow))), 'a model that is there already went again: ' + JSON.stringify(files().slice(from)))
   }
@@ -274,7 +275,7 @@ try {
     await setThumbnail(shelf, lan, png(8, 8))
     assert.equal((await post(`avatars/${lan}/finish`, 'application/json', '{}')).finished, true)
     const N = 'n20261224-080000-aaa', day = '2026-12-24T08:00:00.000Z', photo = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(5000)])
-    await notes.change((all) => void all.push({ id: N, created: day, updated: day, status: 'new', text: 'Tay cao quá', item: 'tacet', itemName: 'Tacet', clip: 'idle', clipName: 'idle', frame: 12, history: [{ at: day, status: 'new' }] }))
+    await notes.change((all) => void all.push({ id: N, created: day, updated: day, status: 'new', text: 'Tay cao quá', item: 'crane', itemName: 'Quay crane', clip: 'idle', clipName: 'idle', frame: 12, history: [{ at: day, status: 'new' }] }))
     await notes.keepPicture(N, photo)
 
     const look = await send({ project })
@@ -369,7 +370,7 @@ try {
       const here1 = await doc(), site1 = (await an.get(online)).json, axe = glb('Rìu', 40_000)
       await post2('editor', 'application/json', JSON.stringify({ action: 'save', base: here1.revision, state: { ...here1.state, note: 'Ở máy hai' } }))
       const up = (await an.ask(`/__studio/projects/${there}/models`, { method: 'POST', headers: { ...ours, 'Content-Type': 'model/gltf-binary' }, body: axe })).json
-      await an.send(online, { action: 'save', base: site1.revision, state: { ...site1.state, note: 'Trên mạng', labels: { tacet: 'Gác cổng' } }, upload: { label: 'Rìu', hash: up.hash } })
+      await an.send(online, { action: 'save', base: site1.revision, state: { ...site1.state, note: 'Trên mạng', labels: { crane: 'Gác cổng' } }, upload: { label: 'Rìu', hash: up.hash } })
       const b2 = await give({ project: there }), from = files().length, next = await fetch2({ ticket: b2.ticket })
       assert.deepEqual([next.state, next.into], ['asked', got.project])
       await page.goto(next.link)
@@ -385,7 +386,7 @@ try {
       await page.click('button[value="yes"]')
       await page.getByText('Các thay đổi đã vào dự án của bạn').waitFor()
       const merged = await doc(), went = files().slice(from).map((c) => c.path.split('/').at(-1))
-      assert.deepEqual([merged.state.note, merged.state.labels, merged.state.models.map((m) => m.label)], ['Ở máy hai', { tacet: 'Gác cổng' }, ['Rìu']])
+      assert.deepEqual([merged.state.note, merged.state.labels, merged.state.models.map((m) => m.label)], ['Ở máy hai', { crane: 'Gác cổng' }, ['Rìu']])
       assert(went.length === 2 && went.includes(sha(axe)), 'more came than the document and the new model: ' + went)
       const undone = await other.get('undo_changes', { project: got.project, revision: merged.revision })
       const { state: before } = await doc()
@@ -421,7 +422,7 @@ try {
   }
 
   // ---- Bình's ticket once more. Now this computer knows whose account it sends to.
-  const asked = await nothingOfHers(), again = await mine.call('send_project', { project: harbour.project, ticket: planted.ticket })
+  const asked = await nothingOfHers(), again = await mine.call('send_project', { project: quay.project, ticket: planted.ticket })
   assert.match(again.refused, /SEND_ACCOUNT/)
   assert.deepEqual([await nothingOfHers(), accountOf(home).id], [asked + 1, id.an])
 
@@ -439,10 +440,10 @@ try {
 
   // ---- She says no.
   const d4 = await receive({ name: 'Không' }), before = files().length
-  assert.match((await mine.call('send_project', { ticket: d4.ticket })).refused, /Say which project\. Made on this computer: .*Harbour.*Castle|Castle.*Harbour/) // it guesses none
-  assert.equal((await send({ project: harbour.project, ticket: d4.ticket })).state, 'listed')
+  assert.match((await mine.call('send_project', { ticket: d4.ticket })).refused, /Say which project\. Made on this computer: .*Quay.*Castle|Castle.*Quay/) // it guesses none
+  assert.equal((await send({ project: quay.project, ticket: d4.ticket })).state, 'listed')
   assert.equal((await an.form(pageOf(d4), { do: 'stop' })).status, 303)
-  const no = await comes(harbour.project, 'ended')
+  const no = await comes(quay.project, 'ended')
   assert.deepEqual([/Nothing was made/.test(no.why), files().length, await state(d4)], [true, before, 'ended'])
 
   // ---- The agent's program ends while the large file is on the line. The next one goes on by itself.

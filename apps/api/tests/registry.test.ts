@@ -63,11 +63,11 @@ test('manifest rules: required fields, unknown fields and capabilities, data-onl
   assert.deepEqual(problem({ id: 'a', name: 'A' }).status, 'unsupported')
   assert.equal(problem({ id: 'a', name: 'A', capabilities: ['oops'] }).status, 'invalid')
   const legacy = { ...base, legacy: true }
-  const r = parseManifest('a', { ...legacy, capabilities: ['vfx-jobs'], qa: { golden: ['tacet'] } }, has)
+  const r = parseManifest('a', { ...legacy, capabilities: ['vfx-jobs'], qa: { golden: ['crane'] } }, has)
   assert.ok('package' in r)
   assert.deepEqual(r.package.capabilities, ['vfx-jobs'])
   assert.match(problem({ ...base, capabilities: ['vfx-library'] }).reason, /capabilities/, 'the library is the Studio\'s own')
-  assert.deepEqual(r.package.qa.golden, ['tacet'])
+  assert.deepEqual(r.package.qa.golden, ['crane'])
 })
 
 test('statuses: installed, local, listed, unsupported, invalid, missing, bad id, not authorized', () => {

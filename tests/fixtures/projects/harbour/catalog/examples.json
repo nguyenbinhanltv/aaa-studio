@@ -1,0 +1,20 @@
+{
+  "about": "What stands in this project for the names in the examples of the API (apps/api/routes). tools/studio/api-doc.mjs prints these on the pages of docs/reference/http-api, and tests/api-calls.mjs sends each example as it is printed.",
+  "names": {
+    "my-game": "harbour",
+    "My game": "Harbour",
+    "hero": "keeper",
+    "Hero": "Harbour keeper",
+    "hero_slash": "HBR_H1",
+    "Slash down": "H1 · Heavy downward hook",
+    "ogre": "crane",
+    "Ogre": "Quay crane",
+    "strike": "drop",
+    "Strike": "Drops the crate",
+    "Đòn đánh": "Thả thùng",
+    "flame": "fireball",
+    "flame-slash": "eteru-heavy-slash",
+    "clang": "clang",
+    "Clang": "Hook strikes (clang)"
+  }
+}

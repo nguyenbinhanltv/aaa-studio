@@ -216,7 +216,7 @@ export const STUDIO = {
     },
     example: {
       body: { does: 'open', args: { item: 'hero', clip: 'hero_slash', frame: 40 }, by: 'Codex' },
-      answer: { window: 'w1', answer: { project: GAME, workspace: 'animation', item: { id: 'hero', name: 'Hero' }, clip: { name: 'hero_slash', frame: 40, frames: 78, fps: 60, playing: false } } },
+      answer: { window: 'w1', answer: { project: GAME, workspace: 'animation', item: { id: 'hero', name: 'Hero' }, clip: { name: 'hero_slash', frame: 40, frames: 90, fps: 60, playing: false } } },
     },
   }),
   'windows.line': route({

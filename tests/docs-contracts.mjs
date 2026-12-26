@@ -1,7 +1,7 @@
 // The JSON Schemas that the docs publish (apps/docs/src/schemas, /docs/contracts) and the code that reads the same files
 // agree: what the code writes, and the files of the installed and the fixture projects, pass both; what the code refuses,
 // as far as a schema can say it, both refuse; the examples on the pages are valid. No browser, no server, about 2 s.
-//   node tests/docs-contracts.mjs
+//   node tests/docs-contracts.mjs      on harbour (tests/lib/harbour.mjs)
 // The code of each contract:
 //   project         parseManifest and scanPackages (apps/api/registry.ts)
 //   sources, assets tools/studio/project-catalog.mjs, run on a small copy of the repository
@@ -12,6 +12,7 @@
 //   release-bundle  the form of the API's answer and checkRelease (apps/api/release.ts), on a release made here
 //   qa-bundle       bundle() and load() (apps/studio/qa.ts), on a page that is only pretended. load() looks at four
 //                   fields; the schema gives the types of the others too
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -71,9 +72,9 @@ async function agree(name, code, whole, good, broken) {
     count.both++
   }
 }
-/** The first example of a contract's page; both languages show the same one. */
-function example(name) {
-  const [en, vi] = ['', 'vi/'].map((lang) => /```json\n([\s\S]*?)```/.exec(readFileSync(join(DOCS, `content/docs/${lang}contracts/${name}.mdx`), 'utf8'))?.[1])
+/** The first example of a contract's page, or the one after `nth` others; both languages show the same one. */
+function example(name, nth = 0) {
+  const [en, vi] = ['', 'vi/'].map((lang) => [...readFileSync(join(DOCS, `content/docs/${lang}contracts/${name}.mdx`), 'utf8').matchAll(/```json\n([\s\S]*?)```/g)][nth]?.[1])
   assert(en, `the page contracts/${name} has no example`)
   assert.equal(en, vi, `the example of contracts/${name} is another in Vietnamese`)
   return JSON.parse(en)
@@ -105,7 +106,7 @@ const manifest = (folder) => (data) => {
   const r = parseManifest(folder, data, () => true)
   if ('problem' in r && r.problem.status === 'invalid') throw Error(r.problem.reason)
 }
-const demo = join(ROOT, 'projects/studio-demo')
+const harbour = join(ROOT, 'projects/harbour')
 for (const root of ['projects', 'tests/fixtures/projects']) {
   const { packages, problems } = scanPackages(join(ROOT, root))
   assert(packages.length && !problems.length, `${root}: ${JSON.stringify(problems)}`)
@@ -113,8 +114,9 @@ for (const root of ['projects', 'tests/fixtures/projects']) {
 }
 assert.deepEqual(schemas.project.properties.capabilities.items.enum, Object.keys(CAPABILITIES), 'the capabilities')
 manifest('harbour')(example('project'))
-await agree('project', manifest('studio-demo'), json(join(demo, 'project.json')), [
-  ['a manifest that opens nothing', { id: 'studio-demo', name: 'Studio Demo' }],
+assert.deepEqual(example('project', 1), json(join(harbour, 'project.json')), 'the full example on contracts/project is not the package it names')
+await agree('project', manifest('harbour'), json(join(harbour, 'project.json')), [
+  ['a manifest that opens nothing', { id: 'harbour', name: 'Harbour' }],
   ['a name of 80 characters', (m) => (m.name = 'x'.repeat(80))],
   ['no capabilities', (m) => (m.capabilities = [])],
   ['qa without golden', (m) => (m.qa = {})],
@@ -122,25 +124,25 @@ await agree('project', manifest('studio-demo'), json(join(demo, 'project.json'))
 ], [
   ['a list', []],
   ['no id', (m) => delete m.id],
-  ['an id with a capital', (m) => (m.id = 'Studio-Demo')],
+  ['an id with a capital', (m) => (m.id = 'Harbour')],
   ['no name', (m) => delete m.name],
   ['a blank name', (m) => (m.name = '  ')],
   ['a name of 81 characters', (m) => (m.name = 'x'.repeat(81))],
   ['an unknown field', (m) => (m.capabilites = [])],
   ['$schema that is no text', (m) => (m.$schema = { path: 'project.schema.json' })],
   ['another module', (m) => (m.integration = 'studio/main.ts')],
-  ['an entry elsewhere', (m) => (m.entry = '/studio-demo/index.html')],
+  ['an entry elsewhere', (m) => (m.entry = '/harbour/index.html')],
   ['an unknown capability', (m) => (m.capabilities = ['vfx'])],
   ['a capability twice', (m) => (m.capabilities = ['audio', 'audio'])],
   ['capabilities as text', (m) => (m.capabilities = 'audio')],
   ['a catalog outside the package', (m) => (m.catalog = 'catalog/../../x.json')],
   ['a catalog that is not JSON', (m) => (m.catalog = 'catalog/assets.csv')],
   ['another storage', (m) => (m.storage = 'cloud')],
-  ['an item id with a capital', (m) => (m.lightItem = 'Hiyuki')],
+  ['an item id with a capital', (m) => (m.lightItem = 'Keeper')],
   ['legacy as text', (m) => (m.legacy = 'true')],
   ['an unknown field in qa', (m) => (m.qa.silver = [])],
-  ['golden as text', (m) => (m.qa.golden = 'tacet')],
-  ['a golden id with a space', (m) => (m.qa.golden = ['tacet 2'])],
+  ['golden as text', (m) => (m.qa.golden = 'crane')],
+  ['a golden id with a space', (m) => (m.qa.golden = ['crane 2'])],
 ])
 for (const id of ['local-harbour', 'home', 'editor', 'con', 'com1']) {
   const taken = { id, name: 'Taken', integration: 'studio/index.ts' }
@@ -265,9 +267,9 @@ for (const limit of ['maxBytes', 'maxTriangles', 'maxJoints', 'maxTexture']) {
 }
 refuses('budgets', { assets: {}, load: { pages: { '/': { files: [] } } } }, 'a page without its limit')
 
-const demoManifest = join(small, 'work/demo.json')
-run(ROOT, 'tools/studio/manifest.mjs', '--project', 'studio-demo', '--quiet', '--out', demoManifest)
-passes('asset-manifest', json(demoManifest), 'that of studio-demo')
+const ofHarbour = join(small, 'work/harbour.json')
+run(ROOT, 'tools/studio/manifest.mjs', '--project', 'harbour', '--quiet', '--out', ofHarbour)
+passes('asset-manifest', json(ofHarbour), 'that of harbour')
 measure({ assets: { 'public/assets/far.glb': { required: true } } })
 const report = json(measured), of = (name) => report.assets.find((a) => a.path.endsWith(name))
 passes('asset-manifest', report, 'that of the small package')
@@ -285,9 +287,9 @@ for (const [what, edit] of [
 }
 
 // ---- catalog/contents.json ----
-const listed = (data) => Contents.parse({ project: 'studio-demo', ...data })
+const listed = (data) => Contents.parse({ project: 'harbour', ...data })
 const item = { id: 'gull', name: 'Gull', kind: 'character', tall: 0.4, clips: [{ name: 'fly', fps: 30, frames: 45, seconds: 1.5, hits: [12], phases: [{ frame: 0, label: 'Up' }] }], moves: [{ id: 'dive', name: 'Dive', fps: 60, frames: 90 }] }
-listed(json(join(demo, 'catalog/contents.json')))
+listed(json(join(harbour, 'catalog/contents.json')))
 listed(example('contents'))
 await agree('contents', listed, { items: [item], arenas: [{ id: 'pier', name: 'Pier' }], rooms: [{ id: 'room:rain', name: 'Rain' }], sounds: [{ id: 'cue:cry', name: 'Cry', level: 'cry' }] }, [
   ['nothing at all', {}],
@@ -310,23 +312,23 @@ await agree('contents', listed, { items: [item], arenas: [{ id: 'pier', name: 'P
 ])
 
 // ---- The working document, and a release, in a store of their own ----
-const store = await LocalStore.open(join(small, 'home')), P = 'studio-demo'
+const store = await LocalStore.open(join(small, 'home')), P = 'harbour'
 try {
   const kept = async (state, base) => {
     const { revision } = await studioEditor(store, { action: 'save', base, state }, P)
     return JSON.parse((await store.bytes(P, (await inspect(store, P, STATE, revision)).files[0].hash)).toString())
   }
-  const shared = { note: 'Second pass', removed: ['crane'], labels: { hiyuki: 'Lead' }, view: '', models: [] }
+  const shared = { note: 'Second pass', removed: ['crane'], labels: { keeper: 'Lead' }, view: '', models: [] }
   passes('workspace', await kept({ ...shared, extensions: { 'cue-levels': { version: 1, data: { parry: 0.8 } }, 'vfx.placed': { version: 1, data: '{}' } } }, 0), 'what a save wrote')
   passes('workspace', await kept({ ...shared, extensions: {} }, 1), 'what a save without parts wrote')
   readDocument(example('workspace'))
   const part = { version: 1, data: null }, parts = (n) => Object.fromEntries([...Array(n)].map((_, i) => ['p' + i, part]))
   const model = { id: 'local-7b3d9a52', label: 'Sword', rev: 1 }
-  await agree('workspace', readDocument, { note: '', removed: ['crane'], labels: { hiyuki: 'Lead' }, cues: { parry: 2 }, presets: '', shaders: '', prism: '', view: '', models: [model], extensions: { 'vfx.placed': { version: 3, data: { a: 1 } } } }, [
+  await agree('workspace', readDocument, { note: '', removed: ['crane'], labels: { keeper: 'Lead' }, cues: { parry: 2 }, presets: '', shaders: '', prism: '', view: '', models: [model], extensions: { 'vfx.placed': { version: 3, data: { a: 1 } } } }, [
     ['a document from before two of its fields', (d) => (delete d.shaders, delete d.prism)],
     ['no parts', (d) => delete d.extensions],
     ['64 parts', (d) => (d.extensions = parts(64))],
-    ['a label of 120 characters', (d) => (d.labels.hiyuki = 'x'.repeat(120))],
+    ['a label of 120 characters', (d) => (d.labels.keeper = 'x'.repeat(120))],
   ], [
     ...['note', 'removed', 'labels', 'cues', 'presets', 'view', 'models'].map((k) => ['no ' + k, (d) => delete d[k]]),
     ['an unknown field', (d) => (d.placed = [])],
@@ -334,9 +336,9 @@ try {
     ['a removed id with a capital', (d) => (d.removed = ['Crane'])],
     ['a removed id that Windows keeps for itself', (d) => (d.removed = ['com1'])],
     ['1,025 removed items', (d) => (d.removed = Array(1025).fill('x'))],
-    ['a blank label', (d) => (d.labels.hiyuki = ' ')],
-    ['a label of 121 characters', (d) => (d.labels.hiyuki = 'x'.repeat(121))],
-    ['a label of no id', (d) => (d.labels['Hi Yuki'] = 'x')],
+    ['a blank label', (d) => (d.labels.keeper = ' ')],
+    ['a label of 121 characters', (d) => (d.labels.keeper = 'x'.repeat(121))],
+    ['a label of no id', (d) => (d.labels['The Keeper'] = 'x')],
     ['a level over 2', (d) => (d.cues.parry = 2.1)],
     ['a level under 0', (d) => (d.cues.parry = -1)],
     ['presets of 500,001 characters', (d) => (d.presets = 'x'.repeat(500001))],
@@ -375,7 +377,7 @@ try {
     ...Object.keys(released).map((k) => ['no ' + k, (m) => delete m[k]]),
     ['another form', (m) => (m.schema = 'tt-bundle/2')],
     ['an unknown field', (m) => (m.author = 'x')],
-    ['a project that is no id', (m) => (m.projectId = 'Studio Demo')],
+    ['a project that is no id', (m) => (m.projectId = 'The Harbour')],
     ['a name that is no id', (m) => (m.bundleId = 'Sword')],
     ['release 0', (m) => (m.version = 0)],
     ['a rig', (m) => (m.rigHash = m.sourceFingerprint)],
@@ -400,7 +402,7 @@ const page = join(small, 'qa.mjs')
 await build({ stdin: { contents: "export { studioQa } from './apps/studio/qa.ts'; export { studioState } from './apps/studio/state.ts'", resolveDir: ROOT }, bundle: true, outfile: page, format: 'esm', define: { 'import.meta.env': '{"STUDIO_PACKAGES":[]}' }, logLevel: 'error' })
 const { studioQa, studioState } = await import(pathToFileURL(page).href)
 // A link that names every part of a state.
-const state = { v: 2, fps: 30, run: false, ...studioState({}).parse('?ws=vfx&item=tacet&arena=neutral-grid:dark&clip=Idle&t=1.5&fx=parry&step=30&seed=7&src=lib:eclipse&outcome=miss&cancelAt=12&layers=a,b&room=eclipse&rs={"a":1}&speed=0.5&loop=1&still=0&shot=back&cam=0.1,0.2,1&pal=Havoc&bloom=1&q=auto&dummy=0&tab=checks&dock=performance&held={"m|u":[1,2]}') }
+const state = { v: 2, fps: 30, run: false, ...studioState({}).parse('?ws=vfx&item=crane&arena=neutral-grid:dark&clip=Idle&t=1.5&fx=parry&step=30&seed=7&src=lib:eclipse&outcome=miss&cancelAt=12&layers=a,b&room=eclipse&rs={"a":1}&speed=0.5&loop=1&still=0&shot=back&cam=0.1,0.2,1&pal=Havoc&bloom=1&q=auto&dummy=0&tab=checks&dock=performance&held={"m|u":[1,2]}') }
 assert.deepEqual(Object.keys(state).sort(), Object.keys(schemas['qa-bundle'].properties.state.properties).sort(), 'the parts of a state')
 let back
 const qa = studioQa({
@@ -417,7 +419,7 @@ const load = async (data) => {
   if (!ok) throw Error(reason)
 }
 await load(example('qa-bundle'))
-const shot = { file: 'work/studio-demo/qa/2026-12-25/tacet-idle-f12.png', frame: 12, fps: 30, w: 1280, h: 720, sha256: hash('x') }
+const shot = { file: 'work/harbour/qa/2026-12-25/keeper-idle-f12.png', frame: 12, fps: 30, w: 1280, h: 720, sha256: hash('x') }
 const exported = JSON.parse(JSON.stringify(qa.bundle()))
 await agree('qa-bundle', load, { ...exported, shots: [shot] }, [
   ['only what an import needs', { schema: 'vesper-studio-qa', version: 1, state: {}, shots: [] }],
@@ -430,7 +432,7 @@ await agree('qa-bundle', load, { ...exported, shots: [shot] }, [
   ['version 2', (b) => (b.version = 2)],
   ['the version as text', (b) => (b.version = '1')],
   ['no state', (b) => delete b.state],
-  ['a state as text', (b) => (b.state = '?item=tacet')],
+  ['a state as text', (b) => (b.state = '?item=crane')],
   ['no pictures', (b) => delete b.shots],
   ['pictures that are no list', (b) => (b.shots = {})],
 ])

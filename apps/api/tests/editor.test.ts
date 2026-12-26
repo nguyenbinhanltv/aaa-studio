@@ -19,6 +19,8 @@ import { addAvatarVersion, indexAvatars, pickAvatarVersion } from '../avatars.ts
 import { createProject, listProjects } from '../projects.ts'
 import { snapshot, restore, verifyStore } from '../backup.ts'
 
+const TRIANGLE = new URL('../../../tests/fixtures/projects/minimal/content/triangle.glb', import.meta.url)
+
 test('model pictures: by the file, replaceable, only pictures, out of a backup', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-pictures-'))
   const s = await open(join(tmp.path, 'home'))
@@ -139,12 +141,12 @@ test('what an agent changes: on the newest document, a model from the inbox, tol
     await s.files.put(inboxOf(demoId) + '/Thùng gỗ.glb', Buffer.from(glb('thùng', 3), 'base64'))
     const said = { author: 'An', source: 'a test', licence: 'CC0' }
     const crate = { change: 'model' as const, file: 'Thùng gỗ.glb'.normalize('NFD'), name: 'Thùng', ...said }
-    const level = { change: 'level' as const, sound: 'sfx_dodge_whoosh', level: 0.5 }
+    const level = { change: 'level' as const, sound: 'swing', level: 0.5 }
     assert.deepEqual([(await work({ action: 'change', changes: [level, crate], try: true })).saved, (await doc()).revision], [false, 0])
     // Two models of one file are two models.
     const made = await work({ action: 'change', changes: [level, crate, { ...crate, name: 'Thùng nữa' }] })
     const { revision, state, modelRights } = await doc()
-    assert.deepEqual([made.revision, revision, state.models.map((m: any) => m.label), state.cues], [1, 1, ['Thùng', 'Thùng nữa'], { sfx_dodge_whoosh: 0.5 }])
+    assert.deepEqual([made.revision, revision, state.models.map((m: any) => m.label), state.cues], [1, 1, ['Thùng', 'Thùng nữa'], { swing: 0.5 }])
     assert.partialDeepStrictEqual(modelRights[state.models[0].id], { scope: 'private', ...said })
     const { inbox } = await settings(s, demoId, await savedAt(s, demoId, 1), 1, 'here')
     assert.ok(state.models.some((m: any) => m.id === inbox.files[0].model))
@@ -303,7 +305,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
       presets: '{}',
       removed: ['test'],
     }
-    const glb = readFileSync(new URL('../../../public/assets/dummy.glb', import.meta.url)).toString(
+    const glb = readFileSync(TRIANGLE).toString(
       'base64',
     )
     const save = { action: 'save', base: 0, state, upload: { label: 'Bia', base64: glb } }
@@ -345,7 +347,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     assert.equal(saved.state.models.length, 1)
     assert.equal(
       saved.modelHashes[saved.state.models[0].id],
-      hash(readFileSync(new URL('../../../public/assets/dummy.glb', import.meta.url))),
+      hash(readFileSync(TRIANGLE)),
     )
     assert.equal(saved.state.cues.hit, 0.35)
     assert.deepEqual(saved.state.removed, ['test'])
@@ -380,7 +382,7 @@ test('HTTP editor isolated to demo owner', localOnly, async () => {
       await localEditor({ action: 'save', base: 0, state: { ...empty.state, note: 'private A' } }, a.id)
       assert.equal((await localEditor(undefined, b.id)).state.note, '')
       assert.equal((await localEditor(undefined, a.id)).state.note, 'private A')
-      const glb = readFileSync(join(import.meta.dirname, '../../../public/assets/dummy.glb')).toString('base64')
+      const glb = readFileSync(TRIANGLE).toString('base64')
       const { state } = await localEditor(undefined, a.id)
       await localEditor({ action: 'save', base: 1, state, upload: { label: 'dummy.glb', base64: glb } }, a.id)
       assert.deepEqual(

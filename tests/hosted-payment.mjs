@@ -1,6 +1,6 @@
 // Premium that is paid for (docs/planning/hosted-accounts.md, H10), from the folder of the hosted Studio's image. payOS is a
 // stand-in (lib/payos.mjs); no money moves. Needs Docker.
-//   node tests/hosted-payment.mjs [folder for pictures of the pages]
+//   node tests/hosted-payment.mjs [folder for pictures of the pages]      on harbour (tests/lib/harbour.mjs)
 //   signature   payOS's own published example; whatever is changed in it, or signed by somebody else, does nothing
 //   an order    one at a time for an account, its price and page; what a browser says when it comes back changes nothing
 //   transfers   the same message ten times at once, paid twice, too little, the rest later, too late, told by nobody
@@ -8,6 +8,7 @@
 //   places      who is about to pay has one; without one the money waits for the owner
 //   codes       that lower the price, once for each account and as often as they were made for
 //   pages       in Chrome (muted): paying from the button to the thanks; three widths, two languages
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'

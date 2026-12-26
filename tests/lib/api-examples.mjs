@@ -193,7 +193,7 @@ export async function examples(t) {
     fs.writeFileSync(file, script)
     const run = async () => (await promisify(execFile)(process.execPath, [file], { cwd: t.tmp, env: process.env })).stdout
     const closed = await run()
-    if (!/^hiyuki HIYUKI \d+ clips$/m.test(closed) || !/Only the user lets agents change/.test(closed)) wrong.push('the script of the first page, in a closed project, says ' + closed.slice(-300))
+    if (!/^keeper Harbour keeper \d+ clips$/m.test(closed) || !/Only the user lets agents change/.test(closed)) wrong.push('the script of the first page, in a closed project, says ' + closed.slice(-300))
     await opened(w)
     const open = await run()
     if (!/change: 'note'/.test(open)) wrong.push('the script of the first page, in an open project, says ' + open.slice(-300))

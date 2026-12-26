@@ -59,21 +59,21 @@ Chỉ khai những gì bạn dùng. Năng lực đã khai mà không dùng vẫn
 
 ## Bản đầy đủ
 
-Dự án mẫu dùng đủ mọi trường:
+`tests/fixtures/projects/harbour`, gói mà các bài kiểm thử của Studio chạy trên đó, có đủ mọi trường:
 
 ```json
 {
   "$schema": "../../apps/docs/src/schemas/project.schema.json",
-  "id": "studio-demo",
-  "name": "Studio Demo",
+  "id": "harbour",
+  "name": "Harbour",
   "storage": "local",
   "catalog": "catalog/assets.json",
-  "entry": "/projects/studio-demo/index.html",
+  "entry": "/projects/harbour/index.html",
   "legacy": true,
   "integration": "studio/index.ts",
-  "lightItem": "hiyuki",
-  "capabilities": ["vfx-jobs", "asset-budgets", "practice", "avatar", "audio"],
-  "qa": { "golden": ["tacet"] }
+  "lightItem": "keeper",
+  "capabilities": ["vfx-jobs", "asset-budgets", "avatar", "audio"],
+  "qa": { "golden": ["crane"] }
 }
 ```
 

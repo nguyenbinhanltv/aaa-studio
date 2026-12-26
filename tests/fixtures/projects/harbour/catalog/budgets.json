@@ -1,0 +1,13 @@
+{
+  "_about": "Budgets for tools/studio/manifest.mjs. The two figures are the same small VRM.",
+  "default": {
+    "kind": "model",
+    "maxBytes": 1048576,
+    "maxTexture": 2048,
+    "extensions": ["VRMC_vrm", "VRMC_materials_mtoon", "VRMC_springBone"]
+  },
+  "assets": {
+    "public/assets/harbour/harbourmaster.glb": { "kind": "character", "required": false, "maxBytes": 131072, "maxTriangles": 600 },
+    "public/assets/harbour/keeper.glb": { "kind": "character", "maxBytes": 131072, "maxTriangles": 600 }
+  }
+}

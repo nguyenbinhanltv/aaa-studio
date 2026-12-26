@@ -16,7 +16,7 @@ const root = join(import.meta.dirname, '../../..')
 const node = promisify(execFile)
 const run = (home: string, ...args: string[]) => node(process.execPath, ['tools/studio-note.mjs', ...args], { cwd: root, env: { ...process.env, AAA_HOME: home, STUDIO: '', STUDIO_NOTES_DIR: '', AAA_PROJECT: '' } })
 const cli = async (home: string, ...args: string[]) => (await run(home, ...args)).stdout.trim()
-const P = ['--project', 'studio-demo']
+const P = ['--project', 'harbour']
 
 test('a note says who wrote each entry; the Studio\'s own are the user\'s', () => {
   const items = [{ id: 'knight', name: 'Knight', clips: [{ name: 'slash', label: 'Slash', fps: 60 }] }, { id: 'ghost', name: 'Ghost', clips: [] }]
@@ -30,15 +30,15 @@ test('a note says who wrote each entry; the Studio\'s own are the user\'s', () =
 
 test('programs that write at once lose nothing, and one that was stopped holds nobody up', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
-  const store = notesStore('studio-demo', false, tmp.path)
-  const dir = join(tmp.path, 'projects/studio-demo/annotations')
+  const store = notesStore('harbour', false, tmp.path)
+  const dir = join(tmp.path, 'projects/harbour/annotations')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'notes.lock'), '')
   utimesSync(join(dir, 'notes.lock'), 1, 1)
   const place = placeOf([{ id: 'knight', name: 'Knight' }], { item: 'knight' })!
   await store.change((all) => all.push(newNote(place, 'the first', 'me', all)))
   const write = `import { newNote, notesStore } from ${JSON.stringify(join(root, 'apps/api/notes.ts'))}
-    const s = notesStore('studio-demo', false, ${JSON.stringify(tmp.path)})
+    const s = notesStore('harbour', false, ${JSON.stringify(tmp.path)})
     for (let i = 0; i < 25; i++) await s.change((all) => all.push(newNote({ item: 'knight', itemName: 'Knight' }, 'x', 'p', all)))`
   await Promise.all(Array.from({ length: 4 }, () => node(process.execPath, ['--input-type=module', '-e', write])))
   assert.equal((await store.load()).length, 101)
@@ -49,22 +49,22 @@ test('the command line lists, adds and answers in English, in the store or throu
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-note-cli-'))
   const none = await run(tmp.path, 'list', ...P)
   assert.equal(none.stdout, '')
-  assert.ok(none.stderr.includes('studio-demo in ' + join(tmp.path, 'projects/studio-demo/annotations')) && none.stderr.includes('no notes'), none.stderr)
-  const id = await cli(tmp.path, 'add', 'hiyuki', 'The left foot slides', '--clip', 'idle', '--frame', '30', '--by', 'Helper', ...P)
-  assert.match(await cli(tmp.path, 'list', 'new', ...P), new RegExp(`^${id}  \\[New\\]  HIYUKI · idle · frame 30 · [-\\d]{10} [:\\d]{5} UTC\n    The left foot slides$`))
+  assert.ok(none.stderr.includes('harbour in ' + join(tmp.path, 'projects/harbour/annotations')) && none.stderr.includes('no notes'), none.stderr)
+  const id = await cli(tmp.path, 'add', 'keeper', 'The left foot slides', '--clip', 'idle', '--frame', '30', '--by', 'Helper', ...P)
+  assert.match(await cli(tmp.path, 'list', 'new', ...P), new RegExp(`^${id}  \\[New\\]  Harbour keeper · idle · frame 30 · [-\\d]{10} [:\\d]{5} UTC\n    The left foot slides$`))
   assert.equal(await cli(tmp.path, 'set', id, 'fixed', 'held', 'still', ...P), `${id} -> Fixed, waiting for you`)
   assert.match(await cli(tmp.path, 'list', 'fixed', ...P), /The left foot slides\n    Answer: held still$/)
-  const file = join(tmp.path, 'projects/studio-demo/annotations/notes')
+  const file = join(tmp.path, 'projects/harbour/annotations/notes')
   const [note] = JSON.parse(readFileSync(file + '.json', 'utf8'))
   assert.deepEqual([note.fps, note.t, note.reply, note.history.map((h: any) => [h.status, h.by])], [60, 0.5, 'held still', [['new', 'Helper'], ['fixed', 'agent']]])
   assert.match(readFileSync(file + '.md', 'utf8'), new RegExp(`### ${id} · Fixed, waiting for you\n\nThe left foot slides\n\n- Where: Idle \\(clip \`idle\`\\) · 0.50 s · frame 30 \\(60 fps\\)`))
-  await Promise.all([['add', 'nobody', 'x'], ['add', 'hiyuki', 'x', '--clip', 'none'], ['add', 'hiyuki'], ['add', 'hiyuki', 'x', '--frame', '3'], ['set', id, 'closed'], ['set', 'n20261224-093000-zzz', 'fixed'], ['list', 'closed'], ['remove', id]]
+  await Promise.all([['add', 'nobody', 'x'], ['add', 'keeper', 'x', '--clip', 'none'], ['add', 'keeper'], ['add', 'keeper', 'x', '--frame', '3'], ['set', id, 'closed'], ['set', 'n20261224-093000-zzz', 'fixed'], ['list', 'closed'], ['remove', id]]
     .map((wrong) => assert.rejects(cli(tmp.path, ...wrong, ...P), /studio-note: /, wrong.join(' '))))
 
   // A Studio with another store: the notes are its own.
   const theirs: Note[] = []
   const studio = createServer(async (req, res) => {
-    assert.equal(req.url, '/__studio/projects/studio-demo/notes')
+    assert.equal(req.url, '/__studio/projects/harbour/notes')
     let body = ''
     for await (const part of req) body += part
     if (req.method === 'POST') {
@@ -78,10 +78,10 @@ test('the command line lists, adds and answers in English, in the store or throu
   try {
     const at = ['--at', 'http://127.0.0.1:' + (studio.address() as { port: number }).port, ...P]
     const other = join(tmp.path, 'empty')
-    const there = await cli(other, 'add', 'tacet', 'Too fast', ...at)
+    const there = await cli(other, 'add', 'crane', 'Too fast', ...at)
     await cli(other, 'set', there, 'working', ...at)
     const list = await run(other, 'list', ...at)
-    assert.match(list.stdout, /\[Being fixed\] {2}Tacet Construct/)
+    assert.match(list.stdout, /\[Being fixed\] {2}Quay crane/)
     assert.ok(list.stderr.includes('in the Studio at ' + at[1]), list.stderr)
     assert.ok(theirs.length === 1 && !existsSync(other))
   } finally {

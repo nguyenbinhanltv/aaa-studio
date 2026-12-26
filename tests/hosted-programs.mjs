@@ -1,6 +1,6 @@
 // The programs of an account on a hosted Studio (docs/planning/hosted-accounts.md, H7), from the folder of its image. Needs
 // Docker.
-//   node tests/hosted-programs.mjs [folder for pictures of the pages]
+//   node tests/hosted-programs.mjs [folder for pictures of the pages]      on harbour (tests/lib/harbour.mjs)
 //   keys      made on the page, shown once, kept as a fingerprint; one for some projects opens no other; ended, removed or of a
 //             closed account it opens nothing; as many as the plan allows
 //   API       every address of the table that is marked for it answers in its form, only with the account's own things; the
@@ -13,6 +13,7 @@
 //             person's own has no address and no tool. A person and programs change one project at once and nothing is lost,
 //             in the store and in an open Studio
 //   pages     in Chrome (muted), three widths, two languages; the way back to a program on this computer
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
 import assert from 'node:assert/strict'
@@ -29,7 +30,7 @@ import { agents, browsers, cookiesOf, inChrome, settings } from './lib/hosted-pe
 import { studioServers } from './lib/servers.mjs'
 import { NAMES, ROUTES, addressOf, isBytes } from '../apps/api/routes/index.ts'
 
-const SITE = 'https://studio.test', DEMO = 'studio-demo', MCP = SITE + '/mcp'
+const SITE = 'https://studio.test', DEMO = 'harbour', MCP = SITE + '/mcp'
 const tmp = temporary('aaa-hosted-programs-')
 const at = (...p) => join(tmp.path, ...p)
 const PEOPLE = { chu: { id: 'g-1', email: 'owner@example.com', name: 'Chủ nhà' }, an: { id: 'g-2', email: 'an@example.com', name: 'An' }, binh: { id: 'g-3', email: 'binh@example.com', name: 'Bình' } }
@@ -74,7 +75,7 @@ try {
       const { state, revision } = (await who.get(editorOf(p))).json
       await who.send(editorOf(p), { action: 'save', base: revision, state: { ...state, note: 'bí mật của ' + name }, upload: { label: 'Mẫu của ' + name, base64: glb.toString('base64') } })
       const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('ảnh của ' + name), Buffer.alloc(200)])
-      await who.send(`/__studio/projects/${p}/notes`, { note: { id: NOTE, item: 'tacet', itemName: 'Tacet', text: 'ghi chú của ' + name, status: 'new', created: DAY, updated: DAY, history: [{ at: DAY, status: 'new' }] }, image: 'data:image/jpeg;base64,' + jpeg.toString('base64') })
+      await who.send(`/__studio/projects/${p}/notes`, { note: { id: NOTE, item: 'crane', itemName: 'Quay crane', text: 'ghi chú của ' + name, status: 'new', created: DAY, updated: DAY, history: [{ at: DAY, status: 'new' }] }, image: 'data:image/jpeg;base64,' + jpeg.toString('base64') })
     }
     const c = (await who.send(`/studio-api/v1/projects/${DEMO}/avatars`, { name: 'Nhân vật của ' + name })).id
     await who.send(`/studio-api/v1/projects/${DEMO}/avatars/${c}/thumbnail`, sample.png(8, 8), 'PUT')
@@ -136,7 +137,7 @@ try {
   assert.deepEqual(Object.entries(notesOf.paths).flatMap(([at, how]) => Object.keys(how).map((m) => m.toUpperCase() + ' ' + at)).sort(), remote.filter((n) => n.startsWith('notes.')).map((n) => ROUTES[n].method + ' ' + ROUTES[n].api.replace('/studio-api', '/api')).sort())
   assert.deepEqual(await fault(get('/api/v1/openapi/jobs.json')), [404, 'NOT_FOUND'])
   const inDemo = (await get(`/api/v1/projects/${DEMO}/contents`)).json
-  assert(inDemo.items.some((i) => i.id === 'tacet') && !inDemo.items.some((i) => i.private), 'an item whose file this account has not')
+  assert(inDemo.items.some((i) => i.id === 'crane') && !inDemo.items.some((i) => i.private), 'an item whose file this account has not')
   assert.deepEqual([(await get(`/api/v1/projects/${DEMO}/settings`)).json].map((s) => [s.note, s.agents, s.inbox]), [['bí mật của An', 'look', { folder: '', files: [] }]])
   // The rest of the table is not there, whatever the method; and no way round it.
   for (const n of NAMES.filter((n) => ROUTES[n].api?.startsWith('/studio-api/v1') && !ROUTES[n].remote)) {
@@ -286,7 +287,7 @@ try {
   // All her projects, for the program on her computer: every tool answers, and says nothing of Bình's.
   const own = begin(CODE, 'http://localhost:43210/callback'), whole = (await own.token(await allow(an, own))).json
   const all = await connect(whole.access_token, 'auto')
-  const args = { find: { words: 'idle' }, list_contents: { list: 'saved_models' }, describe_item: { item: 'tacet' }, read_note: { note: NOTE }, read_page: { page: 'docs/studio/agents.md' } }
+  const args = { find: { words: 'idle' }, list_contents: { list: 'saved_models' }, describe_item: { item: 'crane' }, read_note: { note: NOTE }, read_page: { page: 'docs/studio/agents.md' } }
   const answers = {}
   for (const { name } of TOOLS) {
     const r = (answers[name] = await all.call(name, { ...(name !== 'read_page' && { project: DEMO }), ...args[name] }))
@@ -296,7 +297,7 @@ try {
   assert.deepEqual(answers.list_contents.data.entries.map((e) => [e.name, e.private]), [['Mẫu của An', true]])
   assert.equal(answers.read_note.pictures.length, 1)
   assert.equal(answers.workshop_status.data.characters[0].name, 'Nhân vật của An')
-  assert.equal(answers.list_notes.data.notes[0].open, `${SITE}/studio?project=${DEMO}&item=tacet`)
+  assert.equal(answers.list_notes.data.notes[0].open, `${SITE}/studio?project=${DEMO}&item=crane`)
   assert.equal((await all.call('studio_start')).data.project, ofAn) // her own before the one that came with the Studio
   const pages = (await all.client.listResources()).resources
   // The documents about using the Studio, and none about how it is planned and built.
