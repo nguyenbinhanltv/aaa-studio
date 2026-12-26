@@ -124,6 +124,20 @@ export async function errors({ open, outDir }) {
   report.twice.error = await said('Không tải được.', 'Thử lại', true)
   assert.deepEqual(report.twice, { plain: { shown: 1, anew: true }, action: { shown: 2, anew: false }, error: { shown: 1, anew: true } }, 'the same words twice: ' + JSON.stringify(report.twice))
   await drain()
+  // Who is on its button when it comes again stays on that button.
+  report.twice.focus = await ev(async () => {
+    const say = () => window.__studio.toast('Không tải được.', { action: ['Thử lại', 'Tải lại trang'], error: true, ms: 2500 })
+    say()
+    const old = [...document.querySelectorAll('[data-hook="toast"] button')].at(-1)
+    old.focus()
+    say()
+    const now = document.activeElement
+    const kept = { button: now.textContent, anew: now !== old, waits: !!now.closest('[data-paused]') }
+    now.blur()
+    return kept
+  })
+  assert.deepEqual(report.twice.focus, { button: 'Tải lại trang', anew: true, waits: true }, 'the focus in a message that comes again')
+  await drain()
 
   // ---- HU1: two buttons, one message ----
   const PAIR = ['Thử lại', 'Tải lại trang']

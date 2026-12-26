@@ -11,26 +11,32 @@ Characters, clips, frames, effects and sounds, and a link for the user. Nothing 
 
 Use the ids they give; do not guess one. `skill:<name>` is a reference video of a move, not a model. Of a private model only the id and the name are told.
 
-Several sounds can fit what the user said (three have to do with a parry): choose by the name, and ask when it does not decide. A sound's `level` is the key of its volume; one without it has no volume of its own.
+Several sounds can fit what the user said (one hook that swings, one that strikes): choose by the name, and ask when it does not decide. A sound's `level` is the key of its volume; one without it has no volume of its own.
 
 ## Without the tools
 
-The same lists are in two files, except for the models the user added. The clips as item, name, label, frame rate and seconds, then the effects, then the sounds:
+The project's id stands in the address the user has open. A package keeps the same lists in a file, except for the models the user added; the effects are the same in every project. The clips as item, name, label, frame rate and seconds, then the effects, then the sounds:
 
 ```bash
-node -e 'for (const i of JSON.parse(fs.readFileSync("projects/studio-demo/catalog/contents.json")).items) for (const c of i.clips) console.log([i.id, c.name, c.label, c.fps, c.seconds].join(" | "))'
+node -e 'for (const i of JSON.parse(fs.readFileSync("projects/harbour/catalog/contents.json")).items) for (const c of i.clips) console.log([i.id, c.name, c.label, c.fps, c.seconds].join(" | "))'
 node -e 'for (const e of JSON.parse(fs.readFileSync("apps/api/library.json")).effects) console.log([e.id, e.name, e.group, e.seconds, e.placeable ? "can be placed" : "-"].join(" | "))'
-node -e 'for (const s of JSON.parse(fs.readFileSync("projects/studio-demo/catalog/contents.json")).sounds) console.log([s.id, s.name, s.level ?? "-"].join(" | "))'
+node -e 'for (const s of JSON.parse(fs.readFileSync("projects/harbour/catalog/contents.json")).sounds) console.log([s.id, s.name, s.level ?? "-"].join(" | "))'
 ```
 
 Each prints a long list: add `| grep -i <word>`.
 
+A project made in the Studio has no such file. Its page gives the items, and with an `item` in the address the clips of that one, with frame rate and seconds:
+
+```bash
+node tools/studio/look.mjs '?project=harbour&item=keeper' --run 'return { items: [...new Set([...document.querySelectorAll("[data-item]")].map((e) => e.dataset.item))], clips: studio.timeline.list().map((c) => [c.name, c.fps, c.dur]) }'
+```
+
 ## A link for the user
 
-`describe_item` and `list_notes` give it ready. By hand it is `/?project=studio-demo&ws=animation&item=hiyuki&clip=idle&t=0.5` behind the Studio's address:
+`describe_item` and `list_notes` give it ready. By hand it is `/?project=harbour&ws=animation&item=keeper&clip=idle&t=0.5` behind the Studio's address:
 
 - `ws` is the workspace: `character`, `animation`, `vfx`, `library`.
-- `t` is in seconds: the frame divided by the clip's frame rate. A move has `fx=parry&step=30` instead of clip and time.
+- `t` is in seconds: the frame divided by the clip's frame rate. A move has `fx=raise&step=30` instead of clip and time.
 - `shot=back` looks from behind (`full`, `portrait`), `arena=neutral-grid:dark` puts it on dark ground.
 
 All parameters are in the [guide](../guide.md#deep-links), a very long page: read only that heading.

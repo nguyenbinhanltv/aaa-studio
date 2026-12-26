@@ -29,6 +29,8 @@
 //             of a model in another format or any other file a message says what the step takes
 // Writes <buildDir>/studio-avatar.json and studio-avatar.png.
 //   node tests/studio-avatar.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -409,8 +411,8 @@ try {
   const says = (hasText) => page.locator('[data-hook="toast"]').filter({ hasText }).waitFor({ timeout: 5000 })
   await says('Chưa nhận ảnh: chỉ ở bước Nguồn.')
   // A model in another format, or any other file, is no broken .charakit: the message says what this step takes.
-  await drop('[data-avatar]', 'other', 'HIYUKI.glb')
-  await says('Chưa nhận HIYUKI.glb: ở bước này chỉ thả được tệp .charakit')
+  await drop('[data-avatar]', 'other', 'keeper.glb')
+  await says('Chưa nhận keeper.glb: ở bước này chỉ thả được tệp .charakit')
   await run('avatar.step', 'images')
   // Looking back: going back undoes the steps after, so it is offered, but nothing here is the page's main button.
   await run('ui.show', 'tab:step')

@@ -8,11 +8,11 @@ A package keeps its public files in `projects/<id>/public/assets/` and what its 
 
 Models of 5 MB or more are not committed (user, 2026-12-18). For each one:
 
-- `.gitignore` names the file, so nobody adds it by accident. Do not force-add it.
+- The `.gitignore` of the package names the file, so nobody adds it by accident. Do not force-add it.
 - The package lists it in `optional` of its `catalog/sources.json`, so a checkout without it still passes.
 - The documents of the package say how to build it again.
 
-A clone and a new worktree do not have these files. Build them again from their pipeline, or copy them from a checkout that has them: `bash tools/studio/worktree.sh link` does that for a worktree. The Studio says "The file … is missing" when it needs one, and goes on without it. Today there is one, HIYUKI's model in Studio Demo; the steps are on her page among that project's documents.
+A clone and a new worktree do not have these files. Build them again from their pipeline, or copy them from a checkout that has them: `bash tools/studio/worktree.sh link` does that for a worktree. The Studio says "The file … is missing" when it needs one, and goes on without it.
 
 A model that only one person may use is not a file of the package at all: import it in the panel **Assets**, and it stays in the local store. The project editor accepts self-contained GLB and VRM up to 90 MB.
 
@@ -21,12 +21,10 @@ A model that only one person may use is not a file of the package at all: import
 This repository is public. What was pushed once can be read by anybody, also after it is deleted, so models and keys are kept out before the push:
 
 - **A plain `git add` leaves them out.** `.gitignore` names the endings of models, scenes, archives and key files, `.npmrc` and `.env`.
-- **`node tools/test/layout.mjs` looks through every file Git holds or has staged,** and through the commits of the branch that `origin/main` does not have: none of these endings, no key file, nothing of 5 MB or more and no Git LFS. It runs in the gate and on every pull request. GitHub looks at the files only, because its checkout has no `origin/main` to compare the commits with; the check says so there. Run it before the first push of a branch: on GitHub it comes too late to keep a file private.
-- **The exceptions** are in `tools/test/tracked.mjs`, each with the page that records where the file comes from, and again in `.gitignore`. The check compares the two.
+- **`node tools/test/layout.mjs` looks through every file Git holds or has staged,** and through the commits of the branch that `origin/main` does not have: none of these endings, no key file and nothing of 5 MB or more. A file that one commit adds and the next one deletes is pushed all the same. The check runs in the gate and on every pull request, where it sees the files only: GitHub's checkout has no `origin/main` to compare the commits with. Run it before the first push of a branch: on GitHub it comes too late to keep a file private.
+- **The exceptions** are listed in the same script, each with the record of its rights, or with what it is where it was made for the tests.
 
 It sees names and sizes, not contents. A picture, a film or a text of a private character passes, and so does a model under a name that hides what it is.
-
-The small models under `tests/fixtures` are made for the tests and hold nothing of anybody else: `tests/fixtures/avatar-fbx/assembled-part.fbx` and `tests/fixtures/avatar-fbx/rigged-cube.fbx` are boxes exported from Blender, `tests/fixtures/projects/harbour/public/assets/harbour/keeper.glb` and `tests/fixtures/projects/minimal/content/triangle.glb` are written by code.
 
 ## A character built by scripts
 

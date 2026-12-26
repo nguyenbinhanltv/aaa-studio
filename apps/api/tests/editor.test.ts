@@ -286,7 +286,15 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
   const root = join(tmp.path, 'home')
   delete process.env.AAA_PROJECT
   delete process.env.AAA_PROJECTS
-  assert.deepEqual(await configuredProjects(), [demoId])
+  // On a store of its own: the one in the home folder may hold projects.
+  const home = process.env.AAA_HOME
+  process.env.AAA_HOME = join(tmp.path, 'empty')
+  try {
+    assert.deepEqual(await configuredProjects(), [demoId])
+  } finally {
+    if (home === undefined) delete process.env.AAA_HOME
+    else process.env.AAA_HOME = home
+  }
   assert.throws(() => project())
   const s = await LocalStore.open(root)
   try {

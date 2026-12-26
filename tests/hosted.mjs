@@ -3,7 +3,7 @@
 //   node tests/hosted.mjs [serve|page]   both parts, or one, on harbour (tests/lib/harbour.mjs)
 //   serve   what each program answers and refuses, what keeps it from starting, the private folder, a restart
 //   page    in Chrome, at one public address with the two behind it as the cluster's ingress has them: the front page for
-//           everyone, a picture that leads into the Studio (which frame of which project it opens: tests/landing.mjs, links),
+//           everyone, its scene and the way from it into the Studio, an address that names a frame,
 //           a project made, saved and there again, an agent's step refused in words
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
@@ -222,14 +222,17 @@ async function serve() {
     assert.deepEqual([...it.text.matchAll(/<link rel="(?:canonical|alternate)"(?: hreflang="([\w-]+)")? href="([^"]+)"/g)].map((m) => [m[1], m[2]]), [[undefined, at], ['en', SITE + '/'], ['vi', SITE + '/vi'], ['x-default', SITE + '/']])
   }
   const named = [...new Set([...(page.text + vi.text).matchAll(/(?:src|href|poster)="(\/[^"?]+)"/g)].map((m) => m[1]))].filter((p) => !['/studio', '/', '/vi'].includes(p))
-  assert(named.length > 40)
+  assert(named.some((p) => p.endsWith('.js')) && named.some((p) => p.endsWith('.css')))
   assert.equal((await ask(open, '/robots.txt')).headers['cache-control'], 'no-store') // Cloudflare keeps a text file otherwise
+  // The scene's files are named by the scripts and the styles, so each file read adds the ones it names.
   for (const p of named) {
-    if (/^\/docs(\/|$)/.test(p)) { assert.equal((await ask(open, p)).status, 200, p); continue }
+    if (/^\/docs(\/|$)|^(\/vi)?\/agents$/.test(p)) { assert.equal((await ask(open, p)).status, 200, p); continue }
     assert(p.startsWith('/landing/'), p + ' would go to the Studio behind the login')
     const file = await ask(open, p)
     assert.deepEqual([file.status, file.headers['cache-control']], [200, 'public, max-age=31536000, immutable'], p)
+    if (/\.(js|css)$/.test(p)) for (const [, f] of file.text.matchAll(/["'(](?:\.\/|\/?landing\/)([\w.-]+\.(?:js|css|woff2))["')]/g)) if (!named.includes('/landing/' + f)) named.push('/landing/' + f)
   }
+  assert(named.some((p) => /\/webgl-/.test(p)) && named.some((p) => p.endsWith('.woff2')), 'the scene or the type is not among the files: ' + named)
   // The page for agents, made the same way: this site's own address, not the one of the package in plugins/.
   for (const [p, other, lang, title] of [['/agents', '/vi/agents', 'en', 'Connect an agent'], ['/vi/agents', '/agents', 'vi', 'Kết nối agent']]) {
     const it = await ask(open, p)
@@ -302,9 +305,11 @@ async function inChrome() {
     page.on('pageerror', (e) => wrong.push(e.message))
     page.on('response', (r) => r.status() >= 400 && wrong.push(r.status() + ' ' + new URL(r.url()).pathname))
 
-    await page.goto(SITE + '/')
-    await page.waitForSelector('.tile.playing', { timeout: 15000 })
-    assert.match(await page.locator('.mid .site').innerText(), /private/)
+    // `?scene`: also where WebGL is computed, without a graphics card.
+    await page.goto(SITE + '/?scene')
+    await page.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 30000 })
+    await page.waitForLoadState('networkidle')
+    assert.match(await page.locator('#get .say').textContent(), /private/)
     assert.deepEqual(asked.filter(([to]) => to === 'studio'), [], 'the front page asks for something behind the login')
 
     // The page for agents: nothing behind the login, the commands inside a phone's width, no serious fault of axe.
@@ -321,22 +326,21 @@ async function inChrome() {
     assert.deepEqual(asked.filter(([to]) => to === 'studio'), [], 'the page for agents asks for something behind the login')
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(SITE + '/')
+    await page.locator('header a[href="/studio"]').click()
+    await page.waitForURL(SITE + '/studio')
 
-    // A picture leads into the Studio, one address further on, and takes its frame along. Its project is the site's own and
-    // not in this image, so the same address is opened for harbour.
-    await page.locator('.tile:has(img[src*="long-an"])').click()
-    await page.waitForURL(/\/studio\?project=[\w-]+&.*room=wyrm/)
-    const frame = new URL(page.url())
-    frame.searchParams.set('project', 'harbour')
-    frame.searchParams.set('item', 'keeper')
+    // An address that names a room and a moment, as they were given before the Studio had one of its own, is led one
+    // further on and keeps both.
+    const frame = new URL(SITE + '/?project=harbour&ws=library&item=keeper&room=wyrm&clip=lib:wyrm&src=lib:wyrm&t=2.2')
     wrong.length = 0
     await page.goto(frame.href)
+    await page.waitForURL(/\/studio\?project=harbour&.*room=wyrm/)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await page.evaluate(() => window.__studio.ready)
     // The room itself, not only its name in the address, which an unknown one would leave there too.
     await page.waitForFunction(() => window.__studio.tl.clip === 'lib:wyrm' && window.__studio.tl.stopped, null, { timeout: 30000 })
     const held = await page.evaluate(() => Number(document.querySelector('[data-cmd="time.goto"]').textContent.match(/[\d.]+/)[0]))
-    assert(Math.abs(held - Number(frame.searchParams.get('t'))) < 0.02, `the picture asks for ${frame.searchParams.get('t')}, the room holds ${held}`)
+    assert(Math.abs(held - Number(frame.searchParams.get('t'))) < 0.02, `the address asks for ${frame.searchParams.get('t')}, the room holds ${held}`)
     assert.deepEqual(wrong, [], 'opening the Studio')
 
     // An agent's step: the reason in words, from the page's own client.
@@ -362,7 +366,7 @@ async function inChrome() {
     await page.locator(`[data-project="${id}"]`).waitFor({ timeout: 10000 })
     assert.match(await page.locator(`[data-project="${id}"]`).innerText(), /On the server/)
     assert.deepEqual(wrong, [], 'making and saving a project')
-    console.log('page ok: front page, a picture into the Studio, a project made and saved at', SITE)
+    console.log('page ok: front page, from it into the Studio, a project made and saved at', SITE)
   } finally {
     await browser.close()
     ingress.closeAllConnections()

@@ -54,7 +54,7 @@ export async function theme({ open, browser, base, outDir, errors }) {
   const run = (id, a) => ev(([id, a]) => window.__studio.commands.run(id, a), [id, a])
   const shown = () => ev(() => document.documentElement.dataset.theme)
   await ev(() => window.__studio.ready)
-  await ev(() => window.__studio.choose('hiyuki'))
+  await ev(() => window.__studio.choose('keeper'))
   await page.waitForTimeout(600)
   await ev(() => { window.__studio.tl.stop(); window.__studio.tl.seek(0.5); window.__sameDocument = true })
   await page.waitForTimeout(800)
@@ -193,13 +193,20 @@ export async function theme({ open, browser, base, outDir, errors }) {
     }
     return got
   }
-  await ev(() => { const tl = window.__studio.tl; window.__studio.ui.show('dock:timeline'); tl.pick('Hiyuki_Violet'); tl.seek(0.5) })
+  await ev(() => { const tl = window.__studio.tl; window.__studio.ui.show('dock:timeline'); tl.pick('HBR_H1'); tl.seek(0.5) })
   report.contrast = {}
   for (const colorScheme of ['dark', 'light']) {
     await page.emulateMedia({ colorScheme, forcedColors: 'active' })
     await page.keyboard.press('Control+k')
     await page.keyboard.type('khung')
     await page.waitForSelector('[data-hook="command-match"]')
+    // The colours fade over to the new theme: read on the way, on a busy computer, words stand between two of them. What
+    // inherits its colour fades after its parent, so three frames in a row are to have no fade.
+    await ev(() => new Promise((done) => {
+      let still = 0
+      const look = () => ((still = document.getAnimations().some((a) => a instanceof CSSTransition) ? 0 : still + 1) < 3 ? requestAnimationFrame(look) : done())
+      look()
+    }))
     const got = {}
     for (const [name, sel] of Object.entries({
       workspace: '#studio [data-ui="rail"] [aria-selected="true"]',

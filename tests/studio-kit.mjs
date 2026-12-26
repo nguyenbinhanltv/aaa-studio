@@ -6,6 +6,8 @@
 // Tooltip on focus and Esc, Dialog/Alert/Sheet focus trap and focus return, Menu arrows/typeahead/Esc, Context menu,
 // Command filter and Enter, Resizable arrows and aria-valuenow, task bar 1..N and Stop, the store's one write per
 // frame); axe-core finds 0 serious or critical problems on the kit page (skipped with a note when axe-core is absent).
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'

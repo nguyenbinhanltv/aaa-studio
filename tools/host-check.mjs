@@ -53,13 +53,15 @@ check((await ask('/docs/nothing')).status === 404, '/docs/nothing is not "not fo
 check((await ask('/docs/pagefind/pagefind.js')).status === 200, 'the search of the docs is not there')
 check(robots.includes('Allow: /docs/') && robots.includes(`Sitemap: ${site}/docs/sitemap-index.xml`) && (await (await ask('/docs/sitemap-0.xml')).text()).includes(`<loc>${site}/docs/start/quickstart</loc>`), 'robots.txt or the sitemap does not name the docs')
 const files = [...new Set([...(page + vi).matchAll(/(?:src|href|poster)="(\/landing\/[^"?]+)"/g)].map((m) => m[1]))]
-check(files.length > 40, `the front page names ${files.length} files of its own`)
-await Promise.all(files.map(async (f) => {
+// The scene's files are named by the scripts, so each file read adds the ones it names.
+for (const f of files) {
   const r = await ask(f)
   check(r.status === 200 && !/text\/html/.test(r.headers.get('content-type') ?? ''), `${f} answers ${r.status}`)
-}))
+  if (r.status === 200 && /\.(js|css)$/.test(f)) for (const [, name] of (await r.text()).matchAll(/["'(](?:\.\/|\/?landing\/)([\w.-]+\.(?:js|css|woff2))["')]/g)) if (!files.includes('/landing/' + name)) files.push('/landing/' + name)
+}
+check(files.some((f) => /\/webgl-/.test(f)), `the scene is not among the ${files.length} files of the front page`)
 const link = await ask('/?project=x&t=1')
-check(link.status === 302 && link.headers.get('location')?.endsWith('/studio?project=x&t=1'), 'a picture does not lead to /studio')
+check(link.status === 302 && link.headers.get('location')?.endsWith('/studio?project=x&t=1'), 'an address that names a project does not lead to /studio')
 const plain = await ask('/', {}).then(() => fetch(site.replace('https:', 'http:') + '/', { redirect: 'manual' }))
 check(!site.startsWith('https:') || (plain.status >= 300 && plain.status < 400), `http answers ${plain.status}, not a redirect to https`)
 

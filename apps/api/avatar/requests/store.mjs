@@ -187,7 +187,8 @@ export class RequestStore{
    const c=this.character(r),{made}=this.kinds[r.kind],input=r.input||{};
    const before=RUNNING.includes(r.stage)?await c.state(REQUEST_BASE_FILE):null;   // none when the agent never began it
    const after=await finishing(r,this.kinds[r.kind]);
-   const same=before&&after?sameIn(made(JSON.parse(before),input),made(after,input)):[];
+   let same=[];
+   try{if(before&&after)same=sameIn(made(JSON.parse(before),input),made(after,input));}catch{}   // a state that cannot be read says nothing: the job ends all the same
    await dropBase(c);
    await this.end('completed',same);
    return {...r,same};
@@ -198,7 +199,7 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=await this.find(id);
    if(r.stage==='failed')return r;
-   r.stage='failed';r.error={message:str(reason,1000)||say('failNoReason',r.lang)};r.updatedAt=now();
+   r.stage='failed';r.error={message:str(reason,1000)||say('failNoReason',r.lang)};r.updatedAt=r.seenAt=now();   // saying that it failed is a report too
    await dropBase(this.character(r));
    await this.save();return r;
   });

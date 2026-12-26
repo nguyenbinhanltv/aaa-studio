@@ -22,6 +22,8 @@
 //   size      a file of over a megabyte has a decimal point in both languages, as every measure: 1.2 MB
 // Writes <buildDir>/studio-avatar-steps57.json and .png.
 //   node tests/studio-avatar-steps57.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

@@ -3,10 +3,10 @@
 import type { RoomInfo } from '../../../packages/project-api/effects'
 import { say } from '../../../packages/project-api/words'
 
-const room = (id: string, range: string, title: string, topics: string): RoomInfo => ({ id, range, title, topics, loop: 'LAB', ready: true })
+const room = (id: string, range: string, title: string, topics: string, summary?: string): RoomInfo => ({ id, range, title, topics, summary, loop: 'LAB', ready: true })
 export const ROOMS: RoomInfo[] = [
   room('eclipse', 'LAB', say('Eclipse', 'Nhật thực'), say('duel, magic circle', 'duel, vòng phép')),
-  room('arts', 'ART', say('Six Arts', 'Lục thức'), say('move set, elements', 'bộ chiêu, nguyên tố')),
+  room('arts', 'ART', say('Six Arts', 'Lục thức'), say('move set, elements', 'bộ chiêu, nguyên tố'), say('14 moves', '14 chiêu')),
   room('brush', '05–08', say('Slash Strokes', 'Nét chém'), say('brush, slash, impact', 'cọ, nét chém, va chạm')),
   room('tempest', '09–13', 'Thiên Lôi', say('particle flow, lightning', 'dòng hạt, sét')), // words: name
   room('bloom', '14–20', 'Tứ Linh', say('elements, aura, breaking rock', 'nguyên tố, hào quang, vỡ đá')), // words: name

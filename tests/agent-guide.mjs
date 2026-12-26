@@ -1,12 +1,16 @@
 // The pages for agents that use the Studio (docs/studio/agents.md and the short ones in docs/studio/agents/) do what they
 // say: their commands and scripts are run as they are printed there, against a development server with an empty store.
-//   node tests/agent-guide.mjs          headless and muted; port 14283
+//   node tests/agent-guide.mjs          on harbour (tests/lib/harbour.mjs), whose names the examples use; headless and muted;
+//             port 14283
 //   pages     the start names every page, each names the start and stays short, and a link to a heading finds it
-//   commands  every ```bash block ends well: the clips, the effects, the sounds, two pictures, the camera's commands, a note
+//   commands  every ```bash block ends well: the clips, the effects and the sounds are those of the lists, the page gives the
+//             same items and clips, two pictures, a film, the motion check, the camera's commands, a note
+//   harbour   no example names another package: a reader's clone holds none
 //   names     every tool the pages name is one of the MCP server's, and none that changes something is left out; the
 //             count of effects is the list's. What those tools do is tried in tests/mcp.mjs
 //   refusals  look.mjs says why at once: no server, an unknown project, another computer; a script that never ends is
 //             given up at --limit, with the step it was at
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -29,6 +33,8 @@ for (const page of PAGES) {
   }
 }
 const text = PAGES.map(read).join('\n')
+const P = 'harbour'
+assert.deepEqual([...new Set([...text.matchAll(/(?:[?&]project=|--project |projects\/)([\w-]+)/g)].map((m) => m[1]))], [P], 'the examples name another package')
 const blocks = [...text.matchAll(/^```(\w+)\n([\s\S]*?)^```$/gm)].map(([, kind, body]) => ({ kind, body }))
 const tmp = temporary('agent-guide-').path
 process.env.AAA_HOME = join(tmp, 'store')
@@ -39,7 +45,13 @@ mkdirSync(work)
 const { createServer } = await import('vite')
 const server = await createServer({ logLevel: 'error', clearScreen: false, cacheDir: join(tmp, 'deps'), server: { host: '127.0.0.1', port: 14283, strictPort: true, hmr: false, watch: null } })
 await server.listen()
-const shipped = { ...JSON.parse(readFileSync('projects/studio-demo/catalog/contents.json', 'utf8')), ...JSON.parse(readFileSync('apps/api/library.json', 'utf8')) }
+const shipped = { ...JSON.parse(readFileSync(`projects/${P}/catalog/contents.json`, 'utf8')), ...JSON.parse(readFileSync('apps/api/library.json', 'utf8')) }
+// A name that is not there opens the Studio all the same, with something else on the stage.
+for (const [address] of text.matchAll(/\/?\?project=[^\s'`]+/g)) {
+  const q = new URLSearchParams(address.replace(/^\/?\?/, '')), item = shipped.items.find((i) => i.id === q.get('item'))
+  assert.ok(item || !q.has('item'), `${address}: no such item`)
+  for (const [key, list] of [['clip', item?.clips.map((c) => c.name)], ['fx', item?.moves.map((m) => m.id)]]) assert.ok(!q.has(key) || list?.includes(q.get(key)), `${address}: ${q.get('item')} has no ${key} "${q.get(key)}"`)
+}
 const env = { ...process.env, STUDIO: server.resolvedUrls.local[0].replace(/\/$/, '') }
 const say = (...a) => console.log('[agent-guide]', ...a)
 const run = (file, args) => new Promise((done) => execFile(file, args, { env, timeout: 110000, maxBuffer: 1 << 24 }, (e, out, err) => done({ code: e ? (e.code ?? 1) : 0, out, err })))
@@ -53,23 +65,29 @@ try {
   const bash = blocks.filter((b) => b.kind === 'bash').flatMap((b) => b.body.trim().split(/\n(?=node )/))
   assert.ok(bash.length >= 8, 'the pages lost their commands')
   // Vite prepares its packages on the first visit and reloads the page then: once, before the commands that count.
-  await run(process.execPath, ['tools/studio/look.mjs', '?project=studio-demo&ws=library', '--run', 'return 1'])
+  await run(process.execPath, ['tools/studio/look.mjs', `?project=${P}&ws=library`, '--run', 'return 1'])
   const outs = []
   for (const line of bash) outs.push(await ok('bash', ['-c', line.replaceAll(' work/', ` ${work.replaceAll('\\', '/')}/`)]))
   const [clips, effects, sounds] = outs.filter((_, i) => /contents\.json|library\.json/.test(bash[i])).map((o) => o.trim().split('\n').map((l) => l.split(' | ')))
-  assert.ok(clips.length > 100 && clips.every((c) => c.length === 5 && +c[3] > 0 && +c[4] > 0) && clips.some((c) => c[0] === 'tacet'), 'clips: ' + clips[0])
+  assert.ok(shipped.items.some((i) => i.clips.length > 20) && shipped.sounds.length > 4, 'harbour lost its lists')
+  assert.deepEqual(clips, shipped.items.flatMap((i) => i.clips.map((c) => [i.id, c.name, c.label, c.fps, c.seconds].map(String))), 'clips')
   assert.ok(effects.length === shipped.effects.length && effects.every((e) => e.length === 5 && !e.includes('undefined')), 'effects: ' + effects[0])
-  const cues = sounds.map((x) => x[2]).filter((k) => k !== '-')
-  assert.ok(cues.length > 100, 'sounds')
+  assert.deepEqual(sounds, shipped.sounds.map((s) => [s.id, s.name, s.level ?? '-']), 'sounds')
+  // The page itself, for a project without such a file: every item of the list, and the clips of the one on the stage.
+  const shown = JSON.parse(outs.find((o) => o.includes('"items"')))
+  assert.deepEqual(shipped.items.map((i) => i.id).filter((id) => !shown.items.includes(id)), [], 'items the page leaves out')
+  assert.deepEqual(shown.clips.map((c) => c[0]).sort(), shipped.items.find((i) => i.id === 'keeper').clips.map((c) => c.name).sort(), 'the clips of the page')
+  assert.ok(shown.clips.every(([, fps, seconds]) => fps > 0 && seconds > 0), 'the clips of the page have no length')
   for (const picture of ['look.png', 'effect.png', 'film.mp4', 'film.jpg']) assert.ok(statSync(join(work, picture)).size > 20000, picture)
   const placed = JSON.parse(outs.find((o) => o.includes('"anchor"')))
-  assert.deepEqual([placed.id, placed.anchor.kind], ['fireball', 'socket'])
+  assert.deepEqual([placed.id, placed.anchor.kind, placed.clip, placed.frame], ['fireball', 'socket', 'HBR_BELL', 20])
+  assert.equal(JSON.parse(outs.find((o) => o.includes('"places"'))).checked, 1, 'the motion check read the clip it was given')
   assert.ok(JSON.parse(outs.find((o) => o.includes('"camera.shot"'))).every((c) => c.startsWith('camera.')), 'the commands of the camera')
   say('pages', PAGES.length, 'commands', bash.length, 'clips', clips.length, 'effects', effects.length, 'sounds', sounds.length)
 
   const note = outs.map((o) => o.trim()).find((o) => /^n\d{8}-\d{6}-\w{3}$/.test(o))
   assert.ok(note, 'the command that writes a note prints its id')
-  const cli = (...a) => ok(process.execPath, ['tools/studio-note.mjs', ...a, '--project', 'studio-demo'])
+  const cli = (...a) => ok(process.execPath, ['tools/studio-note.mjs', ...a, '--project', P])
   assert.match(await cli('list', 'new'), new RegExp(note + '[\\s\\S]*The left foot slides here'))
   await cli('set', note, 'fixed', 'the foot is held')
   assert.match(await cli('list', 'fixed'), new RegExp(note))
@@ -83,10 +101,10 @@ try {
 
   for (const [args, code, why] of [
     [['?project=nobody'], 1, /PROJECT_NOT_FOUND/],
-    [['?project=studio-demo', '--at', 'http://127.0.0.1:9'], 1, /nothing answers/],
-    [['?project=studio-demo', '--at', 'https://example.com'], 2, /only a Studio on this computer/],
+    [[`?project=${P}`, '--at', 'http://127.0.0.1:9'], 1, /nothing answers/],
+    [[`?project=${P}`, '--at', 'https://example.com'], 2, /only a Studio on this computer/],
     [['?ws=vfx'], 2, /names no project/],
-    [['?project=studio-demo', '--limit', '15', '--run', 'await new Promise(() => {})'], 1, /no end after 15 s, while running the script/],
+    [[`?project=${P}`, '--limit', '15', '--run', 'await new Promise((done) => setTimeout(done, 60000))'], 1, /no end after 15 s, while running the script/],
   ]) {
     const r = await run(process.execPath, ['tools/studio/look.mjs', ...args])
     assert.equal(r.code, code, args.join(' '))

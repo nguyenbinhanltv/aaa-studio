@@ -166,7 +166,7 @@ function studioWords(): Plugin {
 export default defineConfig({
   // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
   cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
-  publicDir: installed.length ? 'public' : false,
+  publicDir: false, // a package's public files are in its own folder, served and copied from there (project-assets)
   define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed), 'import.meta.env.STUDIO_BROKEN': JSON.stringify(registry.broken) },
   plugins: [
     tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
@@ -238,7 +238,7 @@ export default defineConfig({
     copyPublicDir: false,
     assetsDir: frontOnly ? 'landing' : 'assets',
     // The notices that three.js and three-vrm ask for go wherever their code goes; notices() adds what no package names.
-    license: frontOnly ? false : { fileName: 'assets/licenses.md' },
+    license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' },
     rollupOptions: {
       input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
       output: {

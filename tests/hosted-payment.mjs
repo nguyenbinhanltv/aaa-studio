@@ -48,7 +48,6 @@ const at = (...p) => join(tmp.path, ...p)
 const PEOPLE = Object.fromEntries(Object.entries({ chu: 'Chủ nhà', an: 'An <b>', binh: 'Bình', cuc: 'Cúc', dung: 'Dung' }).map(([k, name], i) => [k, { id: 'g-' + i, email: k + '@example.com', name }]))
 const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
 const [start, db, bank] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers(), payos()])
-process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
   const env = { ...settings(SITE, db, PEOPLE), ...KEYS, PAYOS: bank.url }

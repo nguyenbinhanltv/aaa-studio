@@ -1,5 +1,6 @@
 // Studio upgrade U1.5 (docs/planning/studio-upgrade.md): the notes stay fresh and work by keyboard.
-//   node tests/studio-notes.mjs <buildDir>          headless and muted, at 1366x768; writes <buildDir>/studio-notes.json
+//   node tests/studio-notes.mjs <buildDir>          headless and muted, at 1366x768, on harbour (tests/lib/harbour.mjs);
+//                                                   writes <buildDir>/studio-notes.json
 // Notes go to a temporary folder (STUDIO_NOTES_DIR, AAA_HOME by tests/lib/demo-url.mjs): the user's own are never opened.
 // Checks:
 //   freshness  while the Ghi chú tab shows, the list is read again (2 reads or more in 9 s) and an unchanged answer
@@ -19,12 +20,12 @@
 //   end        a note written when a clip has just run out with Lặp off keeps the clip and its last frame, and Về chỗ
 //              ghi chú này goes back there; one written while the clip plays goes back to its frame and holds it, and its
 //              link names that frame
-//   names      the card's line calls a clip what the clip list does (Chào đón, not greet), and a note in a test room names the
+//   names      the card's line calls a clip what the clip list does (Kéo dây vào, not HBR_ROPE_3), and a note in a test room names the
 //              room as its card in the library does, not the item chosen before; it goes back to the room, on its frame
 //   whose      a note in a test room is the room's: under Mục đang xem and on the time line there, whichever item was chosen
 //              before, not in that item's count in the tree, and Ctrl+K names the room; a note on a clip counts for its item
 //              and has its tick, also one written before notes kept the Studio's state
-//   notes.md   what agents read has the card's words with the code beside them (Chào đón (clip `greet`), Sân chung: Sáng
+//   notes.md   what agents read has the card's words with the code beside them (Kéo dây vào (clip `HBR_ROPE_3`), Sân chung: Sáng
 //              (nền `studio`)), a room's notes under the room, and no palette
 //   card       at 1366x768, 1366x650 and 1024x768 the whole picture and its three buttons are in view without a scroll,
 //              and a ring drawn over the picture lies where it was drawn
@@ -54,6 +55,7 @@
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
 //              its picture there too; localStorage holds no picture
 //   thumb      the small picture in the list shows the whole of it (it was cut to the middle: no head, no feet, no ring)
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -75,10 +77,10 @@ const at = '2026-12-22T08:00:00.000Z'
 const seed = (id, item, itemName, text, status = 'new') => ({ id, created: at, updated: at, status, text, item, itemName, history: [{ at, status }] })
 const A = 'n20261222-080000-aaa', B = 'n20261222-080100-bbb', C = 'n20261222-080200-ccc', D = 'n20261222-080300-ddd'
 fs.writeFileSync(FILE, JSON.stringify([
-  seed(A, 'hiyuki', 'HIYUKI · thử', 'cổ tay gập quá'),
-  { ...seed(B, 'tacet', 'Tacet Construct · thử', 'vai lệch'), backdrop: 'neutral-grid:dark', palette: 'Havoc' },
-  seed(C, 'hiyuki', 'HIYUKI · thử', 'tóc xuyên vai'),
-  { ...seed(D, 'hiyuki', 'HIYUKI · thử', 'bóng chân trễ'), clip: 'greet', t: 1, frame: 30 },
+  seed(A, 'keeper', 'Người gác cảng · thử', 'cổ tay gập quá'),
+  { ...seed(B, 'crane', 'Cần cẩu bến · thử', 'vai lệch'), backdrop: 'neutral-grid:dark', palette: 'Havoc' },
+  seed(C, 'keeper', 'Người gác cảng · thử', 'tóc xuyên vai'),
+  { ...seed(D, 'keeper', 'Người gác cảng · thử', 'bóng chân trễ'), clip: 'HBR_ROPE_3', t: 1, frame: 30 },
 ], null, 2))
 const saved = () => JSON.parse(fs.readFileSync(FILE, 'utf-8'))
 const agent = (...args) => execFileSync('node', ['tools/studio-note.mjs', 'set', ...args], { env: process.env })
@@ -213,9 +215,9 @@ try {
   // Enter on the row goes back to the note's item.
   const toB = order.indexOf(B) - order.indexOf(held.note)
   for (let i = 0; i < Math.abs(toB); i++) await page.keyboard.press(toB > 0 ? 'ArrowDown' : 'ArrowUp')
-  assert.deepEqual(await active(), { cmd: 'notes.go', note: B }, 'the arrows do not reach the Tacet note')
+  assert.deepEqual(await active(), { cmd: 'notes.go', note: B }, "the arrows do not reach the crane's note")
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 5000 })
+  await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 5000 })
   const wentTo = (page, words) => page.waitForFunction((w) => [...document.querySelectorAll('section[data-ui="toasts"] [data-hook="toast"]')].some((e) => e.textContent === w), `Đã về chỗ ghi chú “${words}”`, { timeout: 5000 }).then(() => true, () => false)
   report.told = { old: await wentTo(page, 'vai lệch') } // written before notes kept the Studio's state
   report.stage = {
@@ -280,7 +282,7 @@ try {
   const kept = fs.readFileSync(FILE, 'utf-8')
   {
     const E = 'n20261222-080400-eee', entry = (status, text) => ({ at, status, text, by: 'agent' })
-    fs.writeFileSync(FILE, JSON.stringify([...saved(), { ...seed(E, 'hiyuki', 'HIYUKI · thử', 'khớp cứng', 'fixed'), reply: 'đã nới', history: [{ at, status: 'new' }, entry('fixed', 'đã nới')] }], null, 2))
+    fs.writeFileSync(FILE, JSON.stringify([...saved(), { ...seed(E, 'keeper', 'Người gác cảng · thử', 'khớp cứng', 'fixed'), reply: 'đã nới', history: [{ at, status: 'new' }, entry('fixed', 'đã nới')] }], null, 2))
     const windows = await browser.newContext({ viewport: { width: 1366, height: 768 } })
     const late = (p) => p.addInitScript(() => { const D = Date, off = 3600_000; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() - off) } static now() { return D.now() - off } } })
     const one = await open(null, windows), two = await open(late, windows)
@@ -324,7 +326,7 @@ try {
     assert(report.older.card, 'the words of another window are in the list and not on the card: ' + JSON.stringify(await one.evaluate((id) => [window.__studio.notes.notes.find((x) => x.id === id).text, document.querySelector(`[data-note="${id}"] [data-hook="note-words"]`).textContent], E)))
     // A program sends a state without an entry (POST, as tools/studio-note.mjs --at does): kept from the stored copy, not from an older one.
     const post = async (note) => {
-      const r = await fetch(new URL('/__studio/projects/studio-demo/notes', base), { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) })
+      const r = await fetch(new URL('/__studio/projects/harbour/notes', base), { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) })
       return r.ok ? (await r.json()).status : r.status
     }
     const { history: _, ...before } = stored()
@@ -336,7 +338,7 @@ try {
   // ---- an agent's answer is told wherever the user is ----
   {
     const W = 'n20261222-080500-www', FIXED = 'Đã sửa, chờ bạn xem: “lưng cong quá”', WORDS = 'Đã trả lời: “lưng cong quá”'
-    fs.writeFileSync(FILE, JSON.stringify([{ ...seed(C, 'hiyuki', 'HIYUKI · thử', 'tóc xuyên vai', 'fixed') }, seed(W, 'tacet', 'Tacet Construct · thử', 'lưng cong quá')], null, 2))
+    fs.writeFileSync(FILE, JSON.stringify([{ ...seed(C, 'keeper', 'Người gác cảng · thử', 'tóc xuyên vai', 'fixed') }, seed(W, 'crane', 'Cần cẩu bến · thử', 'lưng cong quá')], null, 2))
     const windows = await browser.newContext({ viewport: { width: 1366, height: 768 } })
     let asked = 0, cut = false
     await windows.route(/\/__studio\/projects\/[^/]+\/notes$/, (r) => {
@@ -375,7 +377,7 @@ try {
     away.ms = await says(FIXED)
     assert(away.ms < 10000, 'an answer was not told within 10 s: ' + JSON.stringify([away, await page.evaluate(() => window.__told)]))
     await page.locator('section[data-ui="toasts"] [data-hook="toast"]', { hasText: FIXED }).locator('button', { hasText: 'Xem' }).click({ timeout: 3000 })
-    await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 20000 })
+    await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 20000 })
     await page.waitForFunction(([sel, id]) => document.querySelector(`${sel} [data-note="${id}"] [data-cmd="notes.accept"]`)?.checkVisibility(), [PANE, W], { timeout: 5000 })
     // Nobody waits any more: nothing is asked, and nothing told again.
     await show(page, 'tab:reference')
@@ -481,9 +483,9 @@ try {
   }
 
   // ---- offline: pictures in IndexedDB ----
-  const KEY = 'studio-demo:vesper_studio_notes_v1', DB = KEY + ':pictures'
+  const KEY = 'harbour:vesper_studio_notes_v1', DB = KEY + ':pictures'
   const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='
-  const old = { ...seed('n20261220-100000-old', 'hiyuki', 'HIYUKI · thử', 'ảnh cũ trong localStorage'), thumb: JPEG }
+  const old = { ...seed('n20261220-100000-old', 'keeper', 'Người gác cảng · thử', 'ảnh cũ trong localStorage'), thumb: JPEG }
   const off = await open(async (p) => {
     await p.route(/\/__studio\/projects\/[^/]+\/notes/, (r) => r.fulfill({ status: 404, body: '' }))
     await p.addInitScript(([k, v]) => localStorage.getItem(k) || localStorage.setItem(k, v), [KEY, JSON.stringify([old])])
@@ -533,11 +535,11 @@ try {
   await ran.waitForFunction(() => window.__studio?.ready && window.__studio.tl.clip, null, { timeout: 60000 })
   await ran.evaluate(() => window.__studio.ready)
   const spot = () => ran.evaluate(() => { const n = window.__studio.notes.notes.at(-1); return { clip: n.clip, frame: n.frame, bar: document.querySelector('[data-cmd="time.goto"]').textContent.replace(/\s+/g, ' '), button: document.querySelector('[data-act="play"]').getAttribute('aria-label') } })
-  await ran.evaluate(() => { const s = window.__studio; if (s.tl.loop) s.commands.run('play.loop'); s.commands.run('clip.play', 'greet') })
-  await ran.waitForFunction(() => /144\/144/.test(document.querySelector('[data-cmd="time.goto"]').textContent) && window.__studio.now().t === undefined, null, { timeout: 8000 })
+  await ran.evaluate(() => { const s = window.__studio; if (s.tl.loop) s.commands.run('play.loop'); s.commands.run('clip.play', 'HBR_ROPE_3') })
+  await ran.waitForFunction(() => /144\/144/.test(document.querySelector('[data-cmd="time.goto"]').textContent) && window.__studio.now().t === undefined && document.querySelector('[data-act="play"]').getAttribute('aria-label') === 'Chạy', null, { timeout: 8000 })
   await ran.evaluate(() => window.__studio.commands.run('notes.open'))
   const line = () => ran.evaluate(() => document.getElementById(document.querySelector('[data-dialog="note"]').getAttribute('aria-describedby')).textContent)
-  report.names = { clip: await line(), clipList: await ran.evaluate(() => document.querySelector('[data-clip="greet"] span').textContent) }
+  report.names = { clip: await line(), clipList: await ran.evaluate(() => document.querySelector('[data-clip="HBR_ROPE_3"] span').textContent) }
   await ran.locator('[data-dialog="note"] textarea').fill('tư thế cuối')
   await ran.keyboard.press('Control+Enter')
   await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
@@ -553,7 +555,7 @@ try {
   await ran.waitForTimeout(500)
   report.atEnd.space = +(await spot()).bar.match(/frame (\d+)\//)[1]
   // One written while the clip plays holds its frame too, and its link names that frame.
-  await ran.evaluate(() => { const s = window.__studio; s.commands.run('play.loop'); s.commands.run('clip.play', 'greet') })
+  await ran.evaluate(() => { const s = window.__studio; s.commands.run('play.loop'); s.commands.run('clip.play', 'HBR_ROPE_3') })
   await ran.waitForTimeout(900)
   await ran.evaluate(() => window.__studio.commands.run('notes.open'))
   await ran.locator('[data-dialog="note"] textarea').fill('giữa clip')
@@ -570,17 +572,17 @@ try {
   const mid = await spot(), link = await ran.evaluate(() => new URL(window.__copied).searchParams.get('t'))
   report.midway = { frame: mid.frame, bar: +mid.bar.match(/frame (\d+)\//)[1], button: mid.button, link: Math.round(link * 60) }
   assert(mid.frame > 0 && report.midway.bar === mid.frame && mid.button === 'Chạy' && Math.abs(report.midway.link - mid.frame) <= 1, 'a note written while the clip plays: ' + JSON.stringify(report.midway))
-  const theEnd = { clip: 'greet', frame: 144, bar: '2.40 s frame 144/144', button: 'Chạy' }
+  const theEnd = { clip: 'HBR_ROPE_3', frame: 144, bar: '2.40 s frame 144/144', button: 'Chạy' }
   assert.deepEqual(report.atEnd, { wrote: theEnd, back: theEnd, space: report.atEnd.space }, 'a note at the end of a clip: ' + JSON.stringify(report.atEnd))
   assert(report.atEnd.space > 5 && report.atEnd.space < 100, 'Space on the last frame: ' + JSON.stringify(report.atEnd))
-  // Whose the notes are: the tree's count of HIYUKI, the ticks of the clip on the bar, the count under Mục đang xem.
+  // Whose the notes are: the tree's count of the keeper, the ticks of the clip on the bar, the count under Mục đang xem.
   const whose = () => ran.evaluate(() => ({
-    tree: +document.querySelector('[data-hook="tree-item"][data-item="hiyuki"] [data-hook="open-notes"]').textContent,
+    tree: +document.querySelector('[data-hook="tree-item"][data-item="keeper"] [data-hook="open-notes"]').textContent,
     ticks: document.querySelectorAll('[data-tick="note"]').length,
     view: +document.querySelector('[data-pane="notes"] [data-filter="item"] b').textContent,
   }))
-  const mine = saved().filter((n) => n.status !== 'done' && n.item === 'hiyuki'), onClip = mine.filter((n) => n.clip === 'greet')
-  assert(onClip.length === 3 && onClip.some((n) => !n.state), 'notes on Chào đón, one of them old: ' + JSON.stringify(onClip.map((n) => n.id)))
+  const mine = saved().filter((n) => n.status !== 'done' && n.item === 'keeper'), onClip = mine.filter((n) => n.clip === 'HBR_ROPE_3')
+  assert(onClip.length === 3 && onClip.some((n) => !n.state), 'notes on Kéo dây vào, one of them old: ' + JSON.stringify(onClip.map((n) => n.id)))
   report.whose = { clip: await whose() }
   // A note in a test room, and back to it from another workspace.
   const petals = 'cánh hoa thưa quá, thêm chừng gấp đôi ở vòng ngoài và bay chậm hơn'
@@ -612,15 +614,15 @@ try {
   const { names } = report
   assert(names.clip.includes(` · ${names.clipList} · 2.40 s · `) && names.roomTitle && names.room.startsWith(names.roomTitle + ' · ') && Math.abs(names.back) <= 1, 'the names in the line of a note: ' + JSON.stringify(names))
   await ran.evaluate(() => window.__studio.commands.run('ws.character'))
-  await ran.evaluate(() => window.__studio.commands.run('item.choose', 'tacet'))
-  await ran.waitForFunction(() => window.__studio.state().item === 'tacet' && !window.__studio.snapshot().room, null, { timeout: 15000 })
+  await ran.evaluate(() => window.__studio.commands.run('item.choose', 'crane'))
+  await ran.waitForFunction(() => window.__studio.state().item === 'crane' && !window.__studio.snapshot().room, null, { timeout: 15000 })
   await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'bloom'))
   await ran.waitForFunction(() => window.__studio.tl.clip === 'lib:bloom', null, { timeout: 30000 })
   await show(ran, 'tab:notes')
   await ran.waitForTimeout(500)
-  report.whose.tacet = await whose()
+  report.whose.crane = await whose()
   const tree = mine.length, room = { tree, ticks: 1, view: 1 }
-  assert.deepEqual(report.whose, { clip: { tree, ticks: 3, view: saved().filter((n) => n.item === 'hiyuki' && !n.state?.room).length }, room, palette: 'Về chỗ ghi chú: ' + petals.slice(0, 47) + '… · ' + names.roomTitle, tacet: room }, 'whose the notes are: ' + JSON.stringify(report.whose))
+  assert.deepEqual(report.whose, { clip: { tree, ticks: 3, view: saved().filter((n) => n.item === 'keeper' && !n.state?.room).length }, room, palette: 'Về chỗ ghi chú: ' + petals.slice(0, 47) + '… · ' + names.roomTitle, crane: room }, 'whose the notes are: ' + JSON.stringify(report.whose))
   // A room that shows one of many: a note on a material sample is that sample's, not the next one's.
   await ran.evaluate(() => window.__studio.commands.run('vfx.room.open', 'materials'))
   const samples = () => ran.evaluate(() => [...document.querySelectorAll('#studio [data-cmd="room.sample"]')].map((b) => b.dataset.id))
@@ -639,19 +641,12 @@ try {
   await ran.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 8000 })
   report.samples.push(await sample(one), await sample(next), await sample(one))
   assert.deepEqual(report.samples, [0, 1, 0, 1], 'whose the note on a sample is: ' + JSON.stringify([one, next, report.samples]))
-  // In the Phòng tập the item is put away: the note is about who stands there, with no clip of the item's.
-  await ran.evaluate(() => window.__studio.commands.run('ws.arena'))
-  await ran.waitForTimeout(800)
-  await ran.evaluate(() => window.__studio.commands.run('notes.open'))
-  report.names.arena = await line()
-  await ran.keyboard.press('Escape')
-  assert(/^Phòng tập · Đấu thủ tạm/.test(report.names.arena) && !/HIYUKI|Tacet|frame/.test(report.names.arena), 'whom a note in the Training room is about: ' + report.names.arena)
   // What agents read of the same notes.
   const md = fs.readFileSync(path.join(notesDir, 'notes.md'), 'utf-8'), part = (head) => md.split('\n## ').find((s) => s.startsWith(head)) ?? ''
   report.md = {
-    clip: part('HIYUKI · Avatar VRM').includes('- Where: Chào đón (clip `greet`) · 2.40 s · frame 144 (60 fps) · Shared stage: Light (stage `studio`)\n'),
+    clip: part('Người gác cảng · Trông coi bến').includes('- Where: Kéo dây vào (clip `HBR_ROPE_3`) · 2.40 s · frame 144 (60 fps) · Shared stage: Light (stage `studio`)\n'),
     room: part('Test room `bloom`').includes(petals) && part('Test room `bloom`').includes('- Where: Tứ Linh (clip `lib:bloom`) · '),
-    old: part('Tacet Construct').includes('- Where: Shared stage: Dark (stage `neutral-grid:dark`)\n') && part('HIYUKI · thử').includes('- Where: clip `greet` · 1.00 s · frame 30 (30 fps)\n'),
+    old: part('Cần cẩu bến').includes('- Where: Shared stage: Dark (stage `neutral-grid:dark`)\n') && part('Người gác cảng · thử').includes('- Where: clip `HBR_ROPE_3` · 1.00 s · frame 30 (30 fps)\n'),
     palette: md.includes('Havoc'),
   }
   assert.deepEqual(report.md, { clip: true, room: true, old: true, palette: false }, 'notes.md: ' + JSON.stringify(report.md) + '\n' + md)
@@ -714,7 +709,7 @@ try {
     }, ground)
   }
   assert.deepEqual(report.stage, {
-    back: 'neutral-grid:dark', list: 'Tacet Construct · thử · Sân chung: Tối',
+    back: 'neutral-grid:dark', list: 'Cần cẩu bến · thử · Sân chung: Tối',
     light: { line: 'Sân chung: Sáng', button: 'Sân chung: Sáng' }, dark: { line: 'Sân chung: Tối', button: 'Sân chung: Tối' },
   }, 'the stage in the words of a note: ' + JSON.stringify(report.stage))
   // In the list the words of a long note run on under its picture, to the card's full width.

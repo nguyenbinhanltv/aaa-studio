@@ -7,27 +7,12 @@ work/
 /exports/
 /assets/
 tools/blender/out/
-*.zip
-*.7z
-*.rar
-*.tar
-*.tar.*
-*.tgz
-*.blend
-*.blend[0-9]*
 .claude/settings.local.json
 __pycache__/
 *.pyc
 
-# Models of 5 MB or more are not committed (user, 2026-12-18): rebuild them from their pipeline (docs/production/assets.md)
-/public/assets/hiyuki/HIYUKI.glb
-
-# The old Studio settings on this machine (Charakuru kit folder; nothing reads it since round A9): kept out of git
-/studio.local.json
-
-# Models, scenes, archives and keys: this repository is public, and what was pushed once can be read by anybody. A plain
-# "git add" leaves them out. The exceptions below stand in tools/test/tracked.mjs too, each with the record of its rights;
-# tools/test/layout.mjs compares the two lists and looks through what Git holds (docs/production/assets.md).
+# Models, what they are made from, and keys: this repository is public, and what was pushed once can be read by anybody.
+# tools/test/layout.mjs finds one that was added by force, and lists those that are here on purpose.
 *.vrm
 *.vrma
 *.vroid
@@ -36,7 +21,6 @@ __pycache__/
 *.fbx
 *.obj
 *.psd
-*.charakit
 *.usd
 *.usd[acz]
 *.stl
@@ -44,18 +28,22 @@ __pycache__/
 *.ply
 *.3mf
 *.3ds
-*.max
-*.ma
-*.mb
 *.pmx
 *.unitypackage
+*.blend
+*.blend[0-9]
+*.charakit
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.*
+*.tgz
 *.pem
 *.key
+*.p8
 *.p12
 *.pfx
-*.ppk
-*.jks
-*.keystore
 id_rsa
 id_dsa
 id_ecdsa
@@ -63,21 +51,21 @@ id_ed25519
 .npmrc
 .env
 .env.*
-!.env.example
-# The avatar engine's donor rig and walk, from the Charakuru kit (docs/planning/charakuru.md 3.1)
-!/packages/avatar/assets/donor/weighted-body.blend
+!/tests/fixtures/**/*.glb
+!/tests/fixtures/**/*.fbx
 !/packages/avatar/assets/elyth-base-walk.vrma
-# Studio Demo's, until they leave with it
-!/public/assets/dummy.glb
-!/public/assets/hiyuki/katana.glb
-!/public/assets/hiyuki/saya.glb
-!/public/assets/env/sanctuary.glb
-!/public/assets/vfx/vfx_meshes.glb
-# Made in code for the tests
-!/tests/fixtures/avatar-fbx/assembled-part.fbx
-!/tests/fixtures/avatar-fbx/rigged-cube.fbx
-!/tests/fixtures/projects/harbour/public/assets/harbour/keeper.glb
-!/tests/fixtures/projects/minimal/content/triangle.glb
+
+# What is installed on this computer: packages with code of their own, each from a repository of its own
+# (docs/planning/demo-online.md). A package lists its own large models in the .gitignore of its folder.
+/projects/
+# Until 2026-12-26 Studio Demo's public files stood here; a computer may still hold its private model
+/public/
+
+# The old Studio settings on this machine (Charakuru kit folder; nothing reads it since round A9): kept out of git
+/studio.local.json
+
+# The avatar engine's donor rig (1.1 MB, from the Charakuru kit; docs/planning/charakuru.md 3.1)
+!/packages/avatar/assets/donor/weighted-body.blend
 
 # The docs site: its cache, and the pages sync.mjs copies out of docs/ (docs/development/docs-site.md)
 /apps/docs/.astro/

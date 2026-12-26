@@ -14,6 +14,7 @@
 //   axe        wcag 2.2 aa on the tab, in both themes: 0 serious or critical
 // No page error, no request off this machine.
 //   node tests/timeline-effects.mjs <buildDir>
+import './lib/harbour.mjs'
 import './lib/demo-url.mjs' // AAA_HOME on a temporary folder
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'

@@ -413,6 +413,12 @@ test('a job that ended keeps its kind and how it really ended, and names what ca
     const told = await does(r, 'complete')
     assert.deepEqual([told.ok, told.same, (await last()).same, (await row()).ended?.[0].same], [true, same, same, servers ? undefined : same], what)
   }
+  // The state from before cannot be read: nothing is known to compare with, and the job ends all the same.
+  const torn = await ask('free')
+  await does(torn, 'begin')
+  await w.at(id).keepState('project.request.json', Buffer.from('{'))
+  const end = await does(torn, 'complete')
+  assert.deepEqual([end.ok, end.same, (await last()).end], [true, undefined, 'finished'])
 
   // A job that ended before this was kept is still read; there is just nothing to say about it.
   const s = JSON.parse(await w.shelf.paper('request.json'))

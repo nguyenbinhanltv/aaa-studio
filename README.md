@@ -20,7 +20,7 @@ Open the address Vite prints. It is the project list, also at /studio. The landi
 
 An agent opened in this folder, Claude Code or Codex, has the Studio's tools at once ([MCP](docs/operations/local.md#mcp)). The SQLite asset store and the worker run on their own. See [local setup](docs/operations/local.md) to import, review, export and restore packages. Cloud is on hold.
 
-**Alt+2** opens the **Character workshop**. Three more workspaces, **Skill VFX**, **SFX library** and **Training room**, belong to projects with code of their own under `projects/<id>`. A clone brings one, the sample Studio Demo, without its main character's model, which is private.
+**Alt+2** opens the **Character workshop**. Three more workspaces, **Skill VFX**, **SFX library** and **Training room**, belong to projects with code of their own under `projects/<id>`. A clone has none: such a package comes from a repository of its own and is put into that folder. Studio Demo, the one on the Studio's site, is private.
 
 ## Find the right place to edit
 
@@ -46,6 +46,6 @@ The licence does not cover:
 
 | What | Terms |
 |---|---|
-| Characters, models, pictures, clips, sound and voices: `public`, the content data of the projects in `projects`, and the pictures in `docs` | All rights reserved unless a file's own record says otherwise: in the project's `catalog/sources.json` ([how](docs/operations/data.md#public-sources)) or in `LICENSES` |
-| Third-party code, effects, fonts and icons: `vendor`, `LICENSES` | Each under the licence that lies beside it |
-| The packages from npm in a build (three.js, three-vrm), and the code and icons of others in it | Each under its own; the build writes their notices to `assets/licenses.md` |
+| Pictures, clips and characters: the ones of the docs site in `apps/docs/media`, which show the user's own character HIYUKI, and the pictures in `docs` | All rights reserved unless a file's own record in `LICENSES` says otherwise |
+| A package in `projects` | Its own terms, in its `catalog/sources.json` ([how](docs/operations/data.md#public-sources)) |
+| Third-party code, effects, fonts and icons: `vendor`, `LICENSES` | Each under the licence that lies beside it. A build writes the notices of the npm packages in it, and of the code and icons of others, to `assets/licenses.md` |

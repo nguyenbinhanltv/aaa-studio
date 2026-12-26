@@ -1,43 +1,20 @@
 // Studio v3, round F2 (v2's L8): the `keyboard` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> keyboard).
 // The main tasks with the keyboard only, at 1366x768: no mouse event reaches the page (counted), every step is a key
 // press or typed text, and the page is only read in between:
-//   choose HIYUKI (Alt+1, F6 to the browser, the tree's search or typeahead, Enter), play Hiyuki_Loi_Giang (Alt+3,
-//   Ctrl+K "clip hiyuki_loi_giang"), go to a frame (Esc, Space, →), write and save a note (N, text, Ctrl+Enter), open
-//   Hiệu năng (Ctrl+K "mo tab hieu nang"), run and stop "Đo tất cả" on the construct, the item with moves since 2026-12-21 (Ctrl+K "chon muc tacet", Ctrl+K
+//   choose the keeper (Alt+1, F6 to the browser, the tree's search or typeahead, Enter), play HBR_ROUND (Alt+3,
+//   Ctrl+K "clip hbr_round"), go to a frame (Esc, Space, →), write and save a note (N, text, Ctrl+Enter), open
+//   Hiệu năng (Ctrl+K "mo tab hieu nang"), run and stop "Đo tất cả" on the crane, the item with moves (Ctrl+K "chon muc can cau", Ctrl+K
 //   "do tat ca tung chieu", then Ctrl+K "dung viec"), type a
 //   uniform's value (Alt+4, Ctrl+K "mo tab shader", Ctrl+K "quet vat lieu", F6 to the inspector, Tab to the first number
 //   box, the value, Enter), undo it (Esc, Ctrl+Z), open and close the guide (?, Esc).
 //   Then on the transport bar: with the focus on Play, Space presses it and ← → go frame by frame, the focus staying.
 // Then: single-character shortcuts turned off by keyboard (the guide's switch) leave R doing nothing and Ctrl+K working,
-// and on again; docs/studio/guide.md's key table equals the guide's (tools/studio/keys-doc.mjs). The number of key presses
+// and on again; docs/studio/guide.md's key table has the guide's rows, two of them with more in them (tools/studio/keys-doc.mjs). The number of key presses
 // is printed and written to <buildDir>/studio-ui-keyboard.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { docTable, guideTable } from '../../tools/studio/keys-doc.mjs'
-
-/** HU7: Ctrl+S in the Training room under control saves once, the browser does not get the key, and the fight goes on.
- *  `page` stands on an item with moves. The other places of the key are tests/studio-save.mjs's: harbour has no fight. */
-export async function saveInTheFight(page) {
-  const ev = (fn, arg) => page.evaluate(fn, arg), saves = []
-  const count = (r) => r.method() === 'POST' && r.url().endsWith('/editor') && r.postDataJSON()?.action === 'save' && saves.push(r)
-  page.on('request', count)
-  await ev(() => window.__studio.practice.enter())
-  await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 20000 })
-  const said = () => ev(() => document.querySelector('[data-ui="toasts"]')?.textContent ?? '')
-  const press = async (words) => {
-    await page.keyboard.press('Control+s')
-    await page.waitForFunction((w) => document.querySelector('[data-ui="toasts"]')?.textContent.includes(w), words, { timeout: 10000 }).catch(async () => assert.fail(`"${words}" expected in the fight, got "${await said()}"`))
-    return [saves.length, await ev(() => window.__studio.practice.captured)]
-  }
-  await ev(() => window.__studio.shader.save('trong trận'))
-  assert.deepEqual(await press('Đã lưu'), [1, true], 'Ctrl+S in the fight: saves, still under control')
-  assert.deepEqual(await press('Dự án không có gì mới để lưu'), [1, true], 'Ctrl+S in the fight with nothing left to save')
-  assert(await ev(() => !dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', metaKey: true, bubbles: true, cancelable: true }))), 'the browser gets Cmd+S in the fight')
-  await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !window.__studio.practice.captured)
-  page.off('request', count)
-}
 
 export async function keyboard({ open, outDir, errors }) {
   const report = { steps: [], keys: 0 }
@@ -82,37 +59,37 @@ export async function keyboard({ open, outDir, errors }) {
     }
     throw new Error('F6 did not reach ' + ui)
   }
-  // Start on another item, so choosing HIYUKI changes something.
-  await ev(() => window.__studio.choose('tacet'))
-  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  // Start on another item, so choosing the keeper changes something.
+  await ev(() => window.__studio.choose('crane'))
+  await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 30000 })
   await wait(500)
 
-  // 1. HIYUKI, in the Nhân vật tree.
+  // 1. The keeper, in the Nhân vật tree.
   let at = keys
   await press('Alt+1')
   await wait(300)
   await toRegion('browser')
   if ((await active()).tag === 'INPUT') {
-    await type('hiyuki')
+    await type('nguoi gac')
     await press('Enter')
   } else {
-    await type('hi')
+    await type('ng')
     await press('Enter')
   }
-  await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 })
-  // Her clips come once her model is in.
-  await page.waitForFunction(() => window.__studio.tl.list().some((c) => c.name === 'Hiyuki_Loi_Giang'), null, { timeout: 30000 })
+  await page.waitForFunction(() => window.__studio.state().item === 'keeper', null, { timeout: 30000 })
+  // The clips come once the model is in.
+  await page.waitForFunction(() => window.__studio.tl.list().some((c) => c.name === 'HBR_ROUND'), null, { timeout: 30000 })
   await wait(600)
-  step('chọn HIYUKI', at)
+  step('chọn người gác cảng', at)
 
-  // 2. Hiyuki_Loi_Giang in Hoạt ảnh.
+  // 2. HBR_ROUND in Hoạt ảnh.
   at = keys
   await press('Alt+3')
   await wait(300)
-  report.clipRow = await palette('clip hiyuki_loi_giang')
-  assert(/Hiyuki_Loi_Giang/.test(report.clipRow ?? ''), 'Ctrl+K "clip hiyuki_loi_giang": ' + JSON.stringify(report.rows['clip hiyuki_loi_giang']))
-  await page.waitForFunction(() => window.__studio.tl.clip === 'Hiyuki_Loi_Giang', null, { timeout: 10000 })
-  step('phát Hiyuki_Loi_Giang', at)
+  report.clipRow = await palette('clip hbr_round')
+  assert(/HBR_ROUND/.test(report.clipRow ?? ''), 'Ctrl+K "clip hbr_round": ' + JSON.stringify(report.rows['clip hbr_round']))
+  await page.waitForFunction(() => window.__studio.tl.clip === 'HBR_ROUND', null, { timeout: 10000 })
+  step('phát HBR_ROUND', at)
 
   // 3. One frame: the stage has the focus after Esc, Space stops, → steps.
   at = keys
@@ -158,8 +135,8 @@ export async function keyboard({ open, outDir, errors }) {
   at = keys
   // U3.12: the palette ranks, so "do tat ca" alone gives Đo tất cả first (before, it listed Chuyển động's "Quét tất cả"
   // and Đo chiêu ahead of it, and the words "tung chieu" were added to reach it).
-  report.itemRow = await palette('chon muc tacet')
-  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  report.itemRow = await palette('chon muc can cau')
+  await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 30000 })
   await wait(400)
   report.measureRow = await palette('do tat ca')
   await page.waitForFunction(() => window.__studio.tasks.list().length > 0, null, { timeout: 10000 })
@@ -180,6 +157,8 @@ export async function keyboard({ open, outDir, errors }) {
   await toRegion('inspector')
   let a = await active()
   for (let i = 0; i < 150 && !(a.uniform && a.type === 'number' && a.boxes === 1); i++) {
+    // "Other settings", closed: Enter opens it.
+    if (a.tag === 'SUMMARY' && (await ev(() => document.activeElement.closest('details') && !document.activeElement.closest('details').open && !!document.activeElement.closest('details').querySelector('[data-uniform]')))) await press('Enter')
     await press('Tab')
     a = await active()
   }
@@ -243,8 +222,10 @@ export async function keyboard({ open, outDir, errors }) {
   report.singleOff = await ev(() => ({ saved: JSON.parse(localStorage.getItem('vesper_studio_keys_v1') || '{}').single, checked: document.querySelector('[data-cmd="keys.single"]').getAttribute('aria-checked') }))
   await press('Escape')
   await page.waitForSelector('[data-dialog="guide"]', { state: 'hidden' })
-  // A stopped clip on the bar: R would start it again from its first frame. (The construct's strike lasts 1.25 s.)
-  await palette('clip strike_dodge')
+  // A stopped clip on the bar: R would start it again from its first frame. 
+  await palette('chon muc nguoi gac')
+  await page.waitForFunction(() => window.__studio.tl.list().length > 0, null, { timeout: 30000 })
+  await palette('clip hbr_h2')
   await press('Escape')
   await wait(200)
   await press('Space')
@@ -289,28 +270,42 @@ export async function keyboard({ open, outDir, errors }) {
     return Math.max(0, ...[...document.querySelectorAll('#studio ' + head)].filter((h) => h.checkVisibility()).map((h) => h.getBoundingClientRect()).map((h) => Math.min(h.bottom, r.bottom) - Math.max(h.top, r.top)))
   }, [row, head])
   const hidden = { clips: 0, sounds: 0 }
-  await ev(async () => { await window.__studio.choose('hiyuki'); await window.__studio.ui.show('ws:animation') })
+  await ev(async () => { await window.__studio.choose('keeper'); await window.__studio.ui.show('ws:animation') })
   await wait(600)
-  await ev(() => window.__studio.commands.run('clip.play', 'HYK_CHAIN_6'))
+  await ev(() => window.__studio.commands.run('clip.play', 'HBR_FLAG_Z'))
   await wait(500)
   for (let i = 0; i < 40; i++) {
     await ev(() => window.__studio.commands.run('clip.prev'))
     await wait(120)
     if ((await under('[data-clip][aria-current="true"]', '[data-hook="clip-group"]')) > 3) hidden.clips++
   }
+  /** The window made lower until the list round `row` scrolls: harbour's lists are short. */
+  const low = async (row) => {
+    for (const height of [700, 600, 520, 460, 420, 380]) {
+      await page.setViewportSize({ width: 1366, height })
+      await wait(200)
+      if (await ev((row) => {
+        let box = [...document.querySelectorAll('#studio ' + row)].find((x) => x.checkVisibility())?.parentElement
+        while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+        return !!box && box.scrollHeight > box.clientHeight + 40
+      }, row)) return height
+    }
+    throw Error('no window is low enough for the list of ' + row + ' to scroll')
+  }
   await ev(() => window.__studio.ui.show('ws:sfx'))
   await wait(500)
-  await ev(() => [...document.querySelectorAll('#studio [data-sfx]')][60].focus())
+  report.low = { sounds: await low('[data-sfx]') }
+  await ev(() => [...document.querySelectorAll('#studio [data-sfx]')].findLast((x) => x.checkVisibility()).focus())
   for (let i = 0; i < 30; i++) {
     await press('ArrowUp')
     if ((await under('[data-sfx]:focus', '[data-hook="sfx-group"]')) > 3) hidden.sounds++
   }
   // An item put on stage from elsewhere is in sight in the tree, also when the tree was away at the time.
-  await page.setViewportSize({ width: 1366, height: 700 })
   await ev(() => window.__studio.ui.show('ws:character'))
   await ev(() => window.__studio.ui.show('dock:lod'))
   await page.fill('#studio [data-hook="tree-find"]', '') // the words of a step above
   await ev(() => document.activeElement.blur())
+  report.low.tree = await low('[data-hook="tree"] [data-hook="tree-item"]')
   const inTree = async (id) => {
     await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 30000 })
     // It comes into view a frame or two later, on a busy machine more; and it stays there.
@@ -327,14 +322,14 @@ export async function keyboard({ open, outDir, errors }) {
     return ev(seen)
   }
   const sight = []
-  for (const id of ['w:xuyen-vu', 'hiyuki']) {
+  for (const id of ['w:boathook', 'keeper']) {
     await ev((id) => window.__studio.choose(id), id)
     sight.push(await inTree(id))
   }
   await ev(() => window.__studio.ui.show('ws:sfx'))
-  await ev(() => window.__studio.choose('w:xuyen-vu'))
+  await ev(() => window.__studio.choose('w:boathook'))
   await ev(() => window.__studio.ui.show('ws:character'))
-  sight.push(await inTree('w:xuyen-vu'))
+  sight.push(await inTree('w:boathook'))
   assert.deepEqual(sight, [true, true, true], 'the item on stage is out of sight in the tree: ' + sight)
   await page.setViewportSize({ width: 1366, height: 768 })
   report.hidden = hidden
@@ -351,7 +346,7 @@ export async function keyboard({ open, outDir, errors }) {
       return at === document.body ? 'nothing' : was ? 'the button is still there' : at.getAttribute('role') === 'tab' ? 'tab ' + at.textContent : at.closest('[role="tabpanel"], [data-ui]') ? 'beside it' : at.tagName
     }, selector)
   }
-  await ev(async () => { await window.__studio.choose('hiyuki'); await window.__studio.ui.show('ws:animation') })
+  await ev(async () => { await window.__studio.choose('keeper'); await window.__studio.ui.show('ws:animation') })
   await wait(500)
   await ev(() => document.querySelector('#studio [data-ui="dock"]').checkVisibility() && window.__studio.commands.run('panel.toggle', 'dock'))
   await wait(300)
@@ -384,20 +379,21 @@ export async function keyboard({ open, outDir, errors }) {
   report.kept = kept
   assert.deepEqual(kept, { opened: 'tab Số đo', left: ['BODY', 'BODY'], off: 'beside it', gone: 'beside it' }, 'the focus after a button that went: ' + JSON.stringify(kept))
 
-  // The key table of docs/studio/guide.md is the English guide's.
+  // The key table of docs/studio/guide.md is the English guide's. It has the keys of a project with a Training room and
+  // three stages (compared whole with Studio Demo: node tools/studio/keys-doc.mjs <build>); here two rows say less.
   const english = await open(1366, 768, '', { studioLang: 'en' })
   const want = await guideTable(english), have = docTable()
   await english.close()
-  report.docTable = { rows: want.length - 2, same: JSON.stringify(want) === JSON.stringify(have) }
-  assert(report.docTable.same, 'docs/studio/guide.md key table differs from the guide: node tools/studio/keys-doc.mjs <build> --write')
+  const here = have.map((row) => row
+    .replace(/^\| Alt\+1 … Alt\+7 \| (.*), Training room \(/, '| Alt+1 … Alt+6 | $1 (')
+    .replace(/^\| 1 … 3 \| Shared stage, .* \| Stage \|$/, '| 1 | Shared stage | Stage |'))
+  report.docTable = { rows: want.length - 2, less: here.filter((row, i) => row !== have[i]).length }
+  assert.deepEqual(want, here, 'docs/studio/guide.md key table differs from the guide: node tools/studio/keys-doc.mjs <build> --write')
+  assert.equal(report.docTable.less, 2, 'the rows of the key table that need a Training room and three stages')
 
   report.mouse = await ev(() => window.__mouse)
   assert.equal(report.mouse, 0, 'mouse events reached the page')
   await page.close()
-  // Ctrl+S reaches the save also where the fight has the keys.
-  await ev(() => window.__studio.choose('tacet'))
-  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
-  await saveInTheFight(page)
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-ui-keyboard.json'), JSON.stringify(report, null, 2))
   console.log('studio-ui keyboard ->', path.join(outDir, 'studio-ui-keyboard.json'))

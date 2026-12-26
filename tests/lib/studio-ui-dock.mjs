@@ -5,20 +5,20 @@
 //             of Hiệu năng are in sight under the live numbers; the Hiệu năng panel scrolled by 300 px
 //             keeps the header row's top on the top of the dock's content area; a click or Enter on a header sorts
 //             and sets aria-sort; every flagged row has its icon and a reason in words (one slow frame is forced);
-//   lanes     the construct's Strike_Parry in "Dòng thời gian" (a clip that declares no foot locks): the six lanes carry their
+//   lanes     the keeper's HBR_H1 in "Dòng thời gian": the lanes carry their
 //             names, each beside a key of 14 px or less (U0.6; the diamond turned 45°), the marks' table has as many rows as the scrub bar has ticks, Ctrl+→ from the first frame visits
 //             every mark in order and stops at the last, Ctrl+← comes back, a lane mark goes to its frame (the blow
-//             at 1.14 s is frame 34), and .st-tl-hit on the whole page is still 1;
+//             at 0.6 s is frame 36), and .st-tl-hit on the whole page is still 1;
 //   transport (U3.2, U3.3, UX5) at 1366x768 the scrub is 314 px and 40% of the transport row or more; the shots are one
 //             select on the picture ([data-shot] on its options) that runs and follows camera.shot, with Xoay and Cảnh; speed
 //             (one select that runs and follows play.speed), Lặp and Tại chỗ are one group, a click
 //             on the readout opens the typed frame field (20, Enter: frame 20, held); a click on the lanes' ruler seeks
 //             there, a drag over a lane's empty track scrubs, ← and Shift+← on the lanes' scrub step 1 and 10 frames, no
-//             lane mark is a Tab stop; with no clip chosen the frame steps are off and Space plays the first clip; with Lặp off a clip that runs out leaves the bar and the lanes at its last frame
+//             lane mark is a Tab stop; an effect of Thư viện VFX gives the row back to the clip on the stand; with Lặp off a clip that runs out leaves the bar and the lanes at its last frame
 //             with Chạy on the button, ← steps back from it and Space plays it again; with Lặp on the clip goes round (3
-//             rounds or more in 4.5 s) and a move of the move list plays it once; an idle clip of HIYUKI shows no empty lane and the "no marks" line;
-//   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
-//             table is checked for its columns only, as no item left has feet the motion lab finds)
+//             rounds or more in 5 s); an idle clip shows no empty lane and the "no marks" line;
+//   (the cost rows are eight runs of the crane's two moves; a boss's clips, which its own clock plays, are Studio Demo's:
+//             projects/studio-demo/tests/browser/studio-ui.mjs)
 //   compare   at 1366x768 with the dock at 260 px: after Lưu ảnh mốc and So với ảnh mốc one step shows, the
 //             baseline and now under a divider that follows the keys, the steps in a list; the page does not scroll,
 //             Chỗ khác nhau shows the difference, and Phóng to opens the picture large (UX10);
@@ -43,8 +43,8 @@ export async function dock({ open, browser, outDir, errors }) {
   await ui('show', 'panel:dock'); await wait(150)
   const dockHeight = await ev(() => document.querySelector('#studio > [data-ui="dock"]').getBoundingClientRect().height)
   assert.equal(Math.round(dockHeight), 200, 'the dock at 1366x768 opens 200 px high')
-  // Rows for the cost table: the construct's two strikes, eight times, one of them with a frame held for 60 ms.
-  await ev(() => window.__studio.choose('tacet')); await wait(1200)
+  // Rows for the cost table: the crane's two moves, eight times, one of them with a frame held for 60 ms.
+  await ev(() => window.__studio.choose('crane')); await wait(1200)
   await ev(() => setTimeout(() => { const t = performance.now(); while (performance.now() - t < 60); }, 900))
   for (let i = 0; i < 8; i++) await ev(() => window.__studio.perf.all())
   await ui('show', 'dock:performance'); await wait(300)
@@ -121,8 +121,8 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(flagged.length > 0, 'no flagged row although a frame was held for 60 ms')
   assert(flagged.every((f) => f.icon && f.text && f.why), 'a flagged row without its icon or reason: ' + JSON.stringify(flagged))
 
-  // The motion table's columns. No item left has feet the motion lab finds (HIYUKI's footL/toesL), so it has no rows.
-  await ev(() => window.__studio.choose('hiyuki')); await wait(800)
+  // The motion table's columns.
+  await ev(() => window.__studio.choose('keeper')); await wait(800)
   await ui('show', 'dock:motion'); await wait(300)
   const motion = await table('motion')
   say('Chuyển động', motion.rows, 'rows, columns', motion.heads.map((x) => x.text).join(' | '), JSON.stringify(motion.panel))
@@ -133,9 +133,9 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(motion.flagged.every((f) => f.icon && f.text && f.why), 'a flagged motion row without its icon or reason: ' + JSON.stringify(motion.flagged))
 
   // ---- Lanes ------------------------------------------------------------------------------------------------
-  await ev(() => window.__studio.choose('tacet')); await wait(600)
+  await ev(() => window.__studio.choose('keeper')); await wait(600)
   await ui('show', 'ws:animation'); await ui('show', 'dock:timeline'); await wait(150)
-  await ev(() => window.__studio.tl.pick('Strike_Parry')); await wait(300)
+  await ev(() => window.__studio.tl.pick('HBR_H1')); await wait(300)
   const lanes = () => ev(() => {
     const pane = document.querySelector('#studio [data-pane="timeline"]')
     const rows = [...pane.querySelectorAll('[data-table="marks"] tbody tr:not([data-hook="table-empty"])')]
@@ -144,6 +144,7 @@ export async function dock({ open, browser, outDir, errors }) {
       rows: rows.length,
       current: rows.findIndex((r) => r.getAttribute('aria-current') === 'true'),
       marks: pane.querySelectorAll('[data-hook="lane-mark"]').length,
+      declared: pane.querySelectorAll('[data-hook="lane-mark"][data-kind="declared"]').length,
       ticks: document.querySelectorAll('#studio [data-hook="timeline"] [data-tick]').length,
       hits: document.querySelectorAll('[data-tick="hit"]').length,
       ruler: pane.querySelectorAll('[data-hook="ruler-tick"]').length,
@@ -151,7 +152,7 @@ export async function dock({ open, browser, outDir, errors }) {
     }
   })
   const l0 = await lanes()
-  say('Strike_Parry lanes', JSON.stringify(l0))
+  say('HBR_H1 lanes', JSON.stringify(l0))
   report.lanes = l0
   for (const name of LANES) assert(l0.labels.includes(name), `no lane named ${name}: ${l0.labels}`)
   assert(l0.labels.every((s) => s.length > 0), 'a lane without a name')
@@ -165,9 +166,10 @@ export async function dock({ open, browser, outDir, errors }) {
   }))
   say('lane keys', JSON.stringify(report.keys))
   assert(report.keys.every((k) => k.key <= 14 && k.clear), 'a lane key covers its name: ' + JSON.stringify(report.keys))
-  assert.equal(l0.rows, l0.ticks, 'the marks table and the scrub bar\'s ticks')
+  // The one lock HBR_H1 declares has its lane and its row, and no tick on the bar.
+  assert.deepEqual([l0.declared, l0.rows - l0.declared], [1, l0.ticks], 'the marks table and the scrub bar\'s ticks')
   assert.equal(l0.marks, l0.rows, 'marks on the lanes and rows in the table')
-  assert.equal(l0.hits, 1, '[data-tick="hit"] on the whole page with Strike_Parry')
+  assert.equal(l0.hits, 1, '[data-tick="hit"] on the whole page with HBR_H1')
   assert(l0.ruler >= 2, 'no ruler')
   // Ctrl+→ from the first frame: every mark in turn, in time order; then nothing past the last; Ctrl+← back.
   await ev(() => document.activeElement?.blur())
@@ -185,10 +187,10 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.deepEqual(times, [...times].sort((a, b) => a - b), 'Ctrl+→ goes back in time')
   await page.keyboard.press('Control+ArrowLeft'); await wait(120)
   assert.equal((await lanes()).current, l0.rows - 2, 'Ctrl+← does not go to the mark before')
-  // A lane mark goes to its frame: the blow at 1.14 s, frame 34 of 38.
+  // A lane mark goes to its frame: the blow at 0.6 s, frame 36 of 90.
   await page.click('#studio [data-pane="timeline"] [data-hook="lane-mark"][data-kind="hit"]'); await wait(150)
   report.hitLabel = (await lanes()).label
-  assert.match(report.hitLabel, /frame 34\//, 'the hit mark does not go to frame 34: ' + report.hitLabel)
+  assert.match(report.hitLabel, /frame 36\//, 'the hit mark does not go to frame 36: ' + report.hitLabel)
 
   // ---- Transport and scrubbing (U3.2, U3.3) -----------------------------------------------------------------
   // At 1366x768 the scrub takes at least 314 px and 40% of the transport row; the shots are one select on the picture
@@ -233,23 +235,11 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.match(report.typed, /frame 20\//, 'typing 20 and Enter does not go to frame 20: ' + report.typed)
   assert.deepEqual(await ev(() => ({ field: document.querySelector('#studio [data-act="frame-field"]').checkVisibility(), readout: document.querySelector('#studio [data-cmd="time.goto"]').checkVisibility(), stopped: window.__studio.tl.stopped })), { field: false, readout: true, stopped: true }, 'the field does not give the readout back')
 
-  // Before a clip is chosen nothing on the row looks ready and does nothing: the steps are off, Play starts the first clip.
   const bare = await open(1366, 768)
-  await bare.evaluate(() => (window.__studio.ui.show('ws:animation'), window.__studio.choose('tacet')))
-  await bare.waitForFunction(() => window.__studio.state().item === 'tacet' && window.__studio.tl.list().length === 2, null, { timeout: 60000 })
-  await bare.waitForTimeout(600)
-  const row = () => bare.evaluate(() => ({ clip: window.__studio.tl.clip, play: document.querySelector('#studio [data-act="play"]').getAttribute('aria-label'), off: ['back', 'play', 'fwd'].filter((a) => document.querySelector(`#studio [data-act="${a}"]`).disabled) }))
-  report.noClip = { start: await row() }
-  await bare.evaluate(() => document.activeElement?.blur())
-  await bare.keyboard.press('Space')
-  await bare.waitForTimeout(300)
-  report.noClip.space = await row()
-  assert.deepEqual(report.noClip, { start: { clip: null, play: 'Chạy', off: ['back', 'fwd'] }, space: { clip: 'Strike_Parry', play: 'Dừng', off: [] } }, 'the transport with no clip chosen: ' + JSON.stringify(report.noClip))
   // An effect of Thư viện VFX borrows the row; in another workspace the row is about the item on stage again, on the clip
-  // it plays (a stand) or on none (the boss at rest), and Space holds or plays that one.
-  report.afterEffect = {}
-  for (const item of ['tacet', 'hiyuki']) {
-    await bare.evaluate(async (id) => { await window.__studio.ui.show('ws:animation'); await window.__studio.choose(id); await window.__studio.ui.show('ws:library') }, item)
+  // it plays, and Space holds that one.
+  {
+    await bare.evaluate(async () => { await window.__studio.ui.show('ws:animation'); await window.__studio.choose('keeper'); await window.__studio.ui.show('ws:library') })
     await bare.locator('section[data-main="library"] [data-hook="card"]').first().click()
     await bare.evaluate(() => window.__studio.commands.run('lib.room'))
     await bare.waitForFunction(() => /^vendor:/.test(window.__studio.tl.clip ?? ''), null, { timeout: 20000 })
@@ -260,10 +250,10 @@ export async function dock({ open, browser, outDir, errors }) {
     await bare.evaluate(() => document.activeElement?.blur())
     await bare.keyboard.press('Space')
     await bare.waitForTimeout(300)
-    report.afterEffect[item] = { back, space: await at() }
+    report.afterEffect = { back, space: await at() }
   }
-  const { tacet, hiyuki } = report.afterEffect
-  assert(tacet.back.clip === null && tacet.space.clip === 'Strike_Parry' && hiyuki.back.clip === 'idle' && hiyuki.back.now === 'idle' && hiyuki.back.facts === 'Đứng chờ' && hiyuki.space.clip === 'idle' && hiyuki.space.stopped, 'the row after an effect: ' + JSON.stringify(report.afterEffect))
+  const { back: given, space: heldAgain } = report.afterEffect
+  assert(given.clip === 'idle' && given.now === 'idle' && given.facts === 'Đứng chờ' && heldAgain.clip === 'idle' && heldAgain.stopped, 'the row after an effect: ' + JSON.stringify(report.afterEffect))
   await bare.close()
 
   // With Lặp off a clip that runs out leaves the bar and the lanes at its last frame, with Chạy on the button; ← steps
@@ -271,7 +261,7 @@ export async function dock({ open, browser, outDir, errors }) {
   const bar = () => ev(() => ({ frame: +document.querySelector('#studio [data-cmd="time.goto"]').textContent.match(/frame (\d+)\//)[1], button: document.querySelector('#studio [data-act="play"]').getAttribute('aria-label'), lanes: +document.querySelector('#studio [data-act="lane-scrub"]').value }))
   const last = await ev(() => Math.round(window.__studio.tl.current.dur * window.__studio.tl.fps))
   const runOut = async () => {
-    await ev(() => window.__studio.commands.run('clip.play', 'Strike_Parry'))
+    await ev(() => window.__studio.commands.run('clip.play', 'HBR_H1'))
     await page.waitForFunction(() => window.__studio.now().t === undefined, null, { timeout: 8000 })
     await wait(300)
     await ev(() => document.activeElement?.blur())
@@ -289,8 +279,7 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(report.ranOut.space.button === 'Dừng' && report.ranOut.space.frame > 0 && report.ranOut.space.frame < last - 5, 'Space does not play a clip that ran out again: ' + JSON.stringify(report.ranOut))
   assert(report.ranOut.back.button === 'Chạy' && report.ranOut.back.frame < last && report.ranOut.back.frame > last / 2, '← does not step back from the end: ' + JSON.stringify(report.ranOut))
 
-  // With Lặp on the boss's clip goes round (its clock stops at the end, its name stays); a move of the move list plays
-  // its clip once whatever Lặp says, or it would never be over.
+  // With Lặp on the clip goes round.
   const rounds = (ms) => ev(async (ms) => {
     const end = performance.now() + ms
     let last = Infinity, n = 0
@@ -302,14 +291,10 @@ export async function dock({ open, browser, outDir, errors }) {
     }
     return n
   }, ms)
-  await ev(() => window.__studio.commands.run('clip.play', 'Strike_Parry'))
-  report.looped = { on: await ev(() => window.__studio.tl.loop), clip: await rounds(4500) }
-  await ev(() => void window.__studio.fx('parry')); await wait(100)
-  report.looped.move = await rounds(4500)
-  report.looped.after = (await bar()).button
-  assert(report.looped.on && report.looped.clip >= 3, 'the boss clip does not go round with Lặp on: ' + JSON.stringify(report.looped))
-  assert(report.looped.move <= 1 && report.looped.after === 'Chạy', 'a move of the list goes round with the bar: ' + JSON.stringify(report.looped))
-  await ev(() => window.__studio.commands.run('clip.play', 'Strike_Parry')); await wait(100)
+  await ev(() => window.__studio.commands.run('clip.play', 'HBR_H1'))
+  report.looped = { on: await ev(() => window.__studio.tl.loop), clip: await rounds(5000) }
+  assert(report.looped.on && report.looped.clip >= 3, 'the clip does not go round with Lặp on: ' + JSON.stringify(report.looped))
+  await ev(() => window.__studio.commands.run('clip.play', 'HBR_H1')); await wait(100)
 
   // The ruler seeks where it is clicked; a drag over a lane's empty track scrubs; with the focus on the scrub, → steps
   // one frame and Shift+→ ten.
@@ -362,12 +347,12 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(report.laneHint.marks.length === 4 && report.laneHint.marks.every((k) => k.beside), 'a key left the words it is about: ' + JSON.stringify(report.laneHint))
 
   // An idle clip (no combat mark): no empty combat lane, one line that says so, the ruler still scrubs.
-  await ev(() => window.__studio.choose('hiyuki')); await wait(1500)
+  await ev(() => window.__studio.choose('keeper')); await wait(1500)
   const idle = await ev(() => {
     const plain = (c) => !(c.hits?.length || c.swings?.length || c.stops?.length || c.cuts?.length || c.phases?.length || c.footLocks?.length || (c.cancel !== undefined && c.cancel < c.dur - 1e-3))
     return window.__studio.tl.list().find(plain)?.name ?? null
   })
-  assert(idle, 'HIYUKI has no clip without combat marks')
+  assert(idle, 'the keeper has no clip without combat marks')
   await ev((n) => window.__studio.tl.pick(n), idle); await wait(300)
   await ui('show', 'dock:timeline'); await wait(200)
   report.idle = await ev(() => {
@@ -394,8 +379,7 @@ export async function dock({ open, browser, outDir, errors }) {
   }))
   assert(report.beats.length > 2 && report.beats.every((b) => b.off <= 1 && b.inside && b.ground), 'the number of a beat in its box: ' + JSON.stringify(report.beats))
   // Back where the lanes part left the page (Compare opens its address again).
-  await ev(() => window.__studio.choose('tacet')); await wait(1200)
-  await ev(() => { window.__studio.tl.pick('Strike_Parry'); window.__studio.tl.seek(34 / 30) }); await wait(400)
+  await ev(() => { window.__studio.tl.pick('HBR_H1'); window.__studio.tl.seek(0.6) }); await wait(400)
 
   // ---- Compare ------------------------------------------------------------------------------------------------
   await page.close()
@@ -406,7 +390,7 @@ export async function dock({ open, browser, outDir, errors }) {
   await p2.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await p2.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await p2.waitForTimeout(800)
-  await p2.evaluate(async () => { await window.__studio.choose('tacet'); window.__studio.ui.show('ws:vfx') })
+  await p2.evaluate(async () => { await window.__studio.choose('crane'); window.__studio.ui.show('ws:vfx') })
   await p2.evaluate(() => window.__studio.ui.show('dock:compare'))
   await p2.waitForTimeout(300)
   // With no picture yet the buttons lie in one row; the narrow column is for beside the pictures.
@@ -417,13 +401,13 @@ export async function dock({ open, browser, outDir, errors }) {
   // The one main button is the next step: a baseline first, then the comparison with it.
   const main = () => p2.evaluate(() => [...document.querySelectorAll('#studio [data-pane="compare"] [data-variant="default"]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd))
   assert.deepEqual(await main(), ['compare.save'], 'the main button with no baseline')
-  await p2.evaluate(() => window.__studio.compare.save('parry'))
+  await p2.evaluate(() => window.__studio.compare.save('raise'))
   assert(/đã lưu ảnh mốc/i.test(await how()), 'after Lưu ảnh mốc: ' + await how())
   await p2.waitForFunction(() => document.querySelector('#studio [data-cmd="compare.against"]').dataset.variant === 'default', null, { timeout: 5000 })
   assert.deepEqual(await main(), ['compare.against'], 'the main button once a baseline is saved')
-  const diffs = await p2.evaluate(() => window.__studio.compare.against('parry'))
+  const diffs = await p2.evaluate(() => window.__studio.compare.against('raise'))
   // Studio v2 L7: the move's own steps, as many as its baseline says.
-  const steps = (await p2.evaluate(() => window.__studio.compare.info('parry'))).steps.length
+  const steps = (await p2.evaluate(() => window.__studio.compare.info('raise'))).steps.length
   await p2.waitForTimeout(200)
   report.compare = await p2.evaluate(() => {
     const d = document.querySelector('#studio > [data-ui="dock"]').getBoundingClientRect()

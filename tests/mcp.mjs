@@ -688,7 +688,7 @@ try {
   for (const v of ['24.14.0', '24.24.0', '25.0.0', '25.9.0', '26.0.0', '26.11.1']) assert.equal(refusal(v, 'node', repo), '', v)
   for (const v of ['18.20.8', '22.22.3', '23.14.0', '24.0.0', '24.13.1', '27.0.0', '27.14.0', '30.1.0']) assert.match(refusal(v, 'node', repo), /^AAA Studio needs Node\.js 24\.14 or newer, below 27\b/, v)
   // What npm is told is the same.
-  for (const f of ['apps', 'apps/docs']) for (const { engines } of [read(f + '/package.json'), read(f + '/package-lock.json').packages['']]) assert.equal(engines.node, '>=24.14 <27', f)
+  for (const f of ['.', 'apps', 'apps/docs']) for (const { engines } of [read(f + '/package.json'), read(f + '/package-lock.json').packages['']]) assert.equal(engines.node, '>=24.14 <27', f)
   for (const v of ['22.22.3', '27.0.0']) {
     const other = `data:text/javascript,Object.defineProperty(process,'versions',{value:{...process.versions,node:'${v}'}})`
     const { refused } = await (await connect({ args: ['--import', other, join(repo, 'apps/mcp/index.mjs')] })).call('studio_start')

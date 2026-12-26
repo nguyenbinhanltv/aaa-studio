@@ -46,7 +46,7 @@ browser ─ Cloudflare ─ ingress-nginx (TLS, one address)
 
 One image holds both programs, `apps/host/server.ts` bundled into one file; the word after it says which one runs.
 
-- **The front page is a build of its own** (`VITE_FRONT_ONLY=1`): all its files are under `/landing/` but the two pages, `/` in English and `/vi` in Vietnamese, `robots.txt` and the sitemap. The site's address in them comes from `AAA_SITE`, which the workflow reads from `k8s/ingress.yaml`. Its program has no other file to give, so a mistake in the ingress cannot show the Studio through it. A line under its button says that this Studio is private and where to find the commands for a copy.
+- **The front page is a build of its own** (`VITE_FRONT_ONLY=1`): all its files are under `/landing/` but the two pages, `/` in English and `/vi` in Vietnamese, `robots.txt` and the sitemap. The site's address in them comes from `AAA_SITE`, which the workflow reads from `k8s/ingress.yaml`. Its program has no other file to give, so a mistake in the ingress cannot show the Studio through it. It holds no picture, video or model file but the Studio's icon ([its plan](landing.md)). Its last chapter says that this Studio is private and gives the commands for a copy.
 - **A Studio link, `/?project=…`, goes to `/studio` with the same query.** The login proxy and the ingress choose by path alone, so the front page's program sends it on. Any other query stays on the front page: other sites add words of theirs to the links people follow (`opensStudio` in `tools/project-route.ts`). `/studio?project=…` opened the same pages already (`tools/project-route.ts`, one rule for the Vite servers and this one).
 - **The login is in the same pod as the Studio.** The Studio keeps listening on `127.0.0.1`, so its loopback rule stays true and nothing in the cluster or on the network can reach it around the login. An ingress-level login would leave the Service open inside the cluster.
 - **One replica, strategy Recreate.** The store has one writer (`writer.lock`). A deploy means a few seconds without the server; what is unsaved stays in the open page.
@@ -59,11 +59,11 @@ One image holds both programs, `apps/host/server.ts` bundled into one file; the 
 
 | File | Where it is | Never in |
 |---|---|---|
-| `HIYUKI.glb` | On the volume (`AAA_PRIVATE`), served at its usual address after login, only when its SHA-256 is the catalogue's | Git, the image, GitHub Actions |
+| *HIYUKI.glb* | On the volume (`AAA_PRIVATE`), served at its usual address after login, only when its SHA-256 is the catalogue's | Git, the image, GitHub Actions |
 | Tạ Hồi Yến's model | In the project store on the volume, as on the user's machine | the same |
 | GitHub client secret, cookie secret | A Kubernetes Secret the user creates | the same, and the `deploy` branch |
 
-The repository is public, and so is the image, so the build in CI runs without the private model; `sources.json` already lists it as optional.
+The repository is public, and so is the image, so the build in CI runs without the private model; the package's list of sources already names it as optional.
 
 ### What runs there
 
@@ -88,10 +88,10 @@ Each round is one pull request or one approved change on the cluster.
 |---|---|---|
 | D0 · done | The app on GitHub (callback `https://studio3d.alandev.io.vn/oauth2/callback`), the DNS record made like the ones of the other sites | The app exists; the name resolves |
 | D1 · done | The two programs; `AAA_ORIGIN` in the guard; `/healthz`; private file folder; cache headers; the front page's own build; the interface explains what does not run there, and no longer says "on this machine" of the store | A test runs it on a temporary store: another Host, another Origin, a write without `X-Studio` and a path outside the build are refused; saving, notes and HIYUKI work; `npm run dev` behaves as before |
-| D2 · done | `Dockerfile` (Node 24, linux/amd64, two stages) and `k8s/` (Kustomize): namespace with the `restricted` pod security level, two Deployments and Services, the Ingress with its public paths, volume claim, network policy | The image runs in Docker on the Mac as a non-root user with a read-only root; a scan finds no VRM, no `HIYUKI.glb`, no key and no path of a personal machine in it |
-| D3 · done | GitHub Actions (`.github/workflows/studio.yml`): on a pull request, types, the quick checks, the server's own test on the folder the image is made of, and the image itself; on a button, image → GHCR → the `deploy` branch | The first run of the button writes a manifest that names the image by commit |
+| D2 · done | `Dockerfile` (Node 24, linux/amd64, two stages) and `k8s/` (Kustomize): namespace with the `restricted` pod security level, two Deployments and Services, the Ingress with its public paths, volume claim, network policy | The image runs in Docker on the Mac as a non-root user with a read-only root; a scan finds no VRM, no *HIYUKI.glb*, no key and no path of a personal machine in it |
+| D3 · done | GitHub Actions (`.github/workflows/studio.yml`; since 2026-12-26 the button is in the private repository, [why](demo-online.md)): on a pull request, types, the quick checks, the server's own test on the folder the image is made of, and the image itself; on a button, image → GHCR → the `deploy` branch | The first run of the button writes a manifest that names the image by commit |
 | D4 · done | First start on the cluster with an empty store: namespace, Secret (typed by the user), the Argo CD application, certificate | Signed out: the front page opens; every other address answers with the login page or 401, also for a picture fetched a minute earlier while signed in. A second GitHub account is refused. The Studio opens signed in |
-| D5 · done | The private data: a snapshot of the user's store (`apps/api/backup.ts`) restored on the volume, the character folders `projects/<project>/avatars` copied beside it (a snapshot leaves them out), and `HIYUKI.glb` copied with its SHA-256 checked | Same record counts and hashes as the source; both characters open; a saved change is still there after the pod restarts |
+| D5 · done | The private data: a snapshot of the user's store (`apps/api/backup.ts`) restored on the volume, the character folders `projects/<project>/avatars` copied beside it (a snapshot leaves them out), and *HIYUKI.glb* copied with its SHA-256 checked | Same record counts and hashes as the source; both characters open; a saved change is still there after the pod restarts |
 | D6 · done | Backup and care: a nightly copy with the character folders, made while the server runs (`apps/host/nightly.ts`); each copy brought to the user's Mac every day (the user's choice; `tools/host-copies.mjs`); how to go back to a copy or a version ([the Studio on the server](../operations/hosted.md)) | The first copy was restored on the Mac and, sent back, on the server: the same counts as the store in use |
 
 D2 and D3 can go side by side. Nothing touches the cluster before D4, and D4 starts only on the user's word.
@@ -106,7 +106,7 @@ Tried in Docker on the Mac on 2026-12-23 (linux/amd64, user 10001, read-only roo
 
 1. `kubectl --context alandev apply -f k8s/namespace.yaml`
 2. The user runs `sh k8s/secrets.sh` and types the client id and the client secret of the app on GitHub. Nobody else sees or handles them. The user's app is a **GitHub App**, which needs Account permissions > Email addresses > Read-only: without it a sign-in ends in "500 Internal Server Error" and the login's log says "Resource not accessible by integration". An OAuth App needs no such setting.
-3. Actions > Studio > Run workflow on `main`. The first image package on GHCR may start private: make it public (it holds nothing the public repository does not), so the cluster needs no key for it.
+3. [A new version](../operations/hosted.md#a-new-version), and [the keys](../operations/hosted.md#the-keys-the-cluster-reads-with) the cluster fetches it with. On 2026-12-23 the image was public and needed none.
 4. `kubectl --context alandev apply -f k8s/argocd.yaml`
 5. `node tools/host-check.mjs https://studio3d.alandev.io.vn`, then the checks that need a person: sign in, sign in with a second account.
 
@@ -118,7 +118,7 @@ Tried in Docker on the Mac on 2026-12-23 (linux/amd64, user 10001, read-only roo
 
 ### The private data (D5)
 
-Done on 2026-12-23, while the store on the server was still empty: `node apps/api/backup.ts <folder>` on the user's machine, the folder copied to the volume with `kubectl exec` and `tar`, restored there into a new folder with the same command, and swapped in only after the counts matched; then `HIYUKI.glb` into `private/assets/hiyuki/`, and a restart, because the server reads the private files when it starts. All SHA-256 are the same on both sides, also after a second restart: 2 models and documents, no characters, no notes. HIYUKI and Tạ Hồi Yến were both seen on the server's stage. A stranger still gets the sign-in page for the model.
+Done on 2026-12-23, while the store on the server was still empty: `node apps/api/backup.ts <folder>` on the user's machine, the folder copied to the volume with `kubectl exec` and `tar`, restored there into a new folder with the same command, and swapped in only after the counts matched; then *HIYUKI.glb* into `private/assets/hiyuki/`, and a restart, because the server reads the private files when it starts. All SHA-256 are the same on both sides, also after a second restart: 2 models and documents, no characters, no notes. HIYUKI and Tạ Hồi Yến were both seen on the server's stage. A stranger still gets the sign-in page for the model.
 
 From that day there are two stores, and nothing syncs them.
 

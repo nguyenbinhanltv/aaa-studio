@@ -1,4 +1,5 @@
-# Applied once by hand: kubectl apply -f k8s/argocd.yaml
+# Applied once by hand: kubectl apply -f k8s/argocd.yaml. The branch is in the private repository of Studio Demo, whose release
+# writes it; Argo CD reads it with the key that k8s/image.sh made.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -7,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/nguyenbinhanltv/aaa-studio.git
+    repoURL: git@github.com:nguyenbinhanltv/aaa-studio-demo-assets.git
     targetRevision: deploy
     path: .
   destination:
