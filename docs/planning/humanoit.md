@@ -1,6 +1,6 @@
 # What the Studio takes from humanoit
 
-**Status: P0 approved by the user, 2026-12-26**, and then the user looks again. P1 and P2 wait for their own word. Asked for the same day ("REA toàn diện repository humanoit, đối chiếu với aaa-studio, lập kế hoạch nâng cấp tính năng và UI/UX").
+**Status: all of it approved by the user, 2026-12-26**: P0 in the morning, P1 and P2 later that day ("tiếp tục làm toàn bộ nâng cấp studio dựa trên humanoit"). The rounds are being built. Asked for the same day ("REA toàn diện repository humanoit, đối chiếu với aaa-studio, lập kế hoạch nâng cấp tính năng và UI/UX").
 
 [humanoit](https://github.com/nguyenbinhanltv/humanoit) is a browser editor that makes a person with sliders. It was taken apart in [a page of its own](../research/humanoit.md): its architecture and libraries in section 2, its logic, 3D, files and developer tools in 3, its interface and states in 4, the comparison with the Studio in 7.1 to 7.3, and [what must not come over](../research/humanoit.md#74-what-must-not-come-over) in 7.4. This page says what the Studio should build after it, in which order, and how each part is accepted.
 
@@ -44,11 +44,11 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | | What changes | Size | Waits for |
 |---|---|---|---|
 | [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | SD2 |
-| [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | your yes for the second part; [HU8](#hu8--the-workshop-says-what-really-happened), [HU9](#hu9--the-approved-picture-beside-and-over-the-model), ML2 |
-| [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | your yes; [HU10](#hu10--before-and-now-and-take-a-job-back), not beside ML2 |
+| [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | [HU8](#hu8--the-workshop-says-what-really-happened), [HU9](#hu9--the-approved-picture-beside-and-over-the-model) |
+| [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | [HU10](#hu10--before-and-now-and-take-a-job-back); not beside ML2 |
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
-| [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out), ML2; not beside ML9 |
+| [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out); not beside ML2, ML9 |
 | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | nothing; not beside ML9 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | your yes; [HU10](#hu10--before-and-now-and-take-a-job-back) |
@@ -68,7 +68,11 @@ P2 is short on purpose. The small interactions that humanoit does well help ever
 
 ## Open for the user
 
-**Answered on 2026-12-26 ("Duyệt"), as advised:** P0, begun as SD2 is merged and before the motion library, then the user looks again; and the yes for [HU8](#hu8--the-workshop-says-what-really-happened). Everything below that names P1 is still open.
+**Answered on 2026-12-26 ("Duyệt"), as advised:** P0, begun as SD2 is merged and before the motion library; and the yes for [HU8](#hu8--the-workshop-says-what-really-happened).
+
+**Answered later that day ("Thay repo để sau đi, tiếp tục làm toàn bộ nâng cấp studio dựa trên humanoit"):** all rounds, one row after the other, without a stop after P0. The replacement of the repository ([SD6](demo-online.md#sd6--the-history-and-what-is-left-behind)) waits. "All of it" is read as the yes to the advice of point 3 too, for [HU10](#hu10--before-and-now-and-take-a-job-back) and [HU11](#hu11--say-what-to-change-when-something-is-built-again); nobody asked for those two one by one, so both are named to the user before they are merged.
+
+**Still open: point 4**, the user's finished characters. It is asked before [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) begins.
 
 1. **How far?** Advice: P0, and then look again. P1 does not begin before that. Each round is useful alone, so the work can stop after any of them.
 2. **When?** Advice: P0 as soon as [SD2](demo-online.md#sd2--a-small-package-for-the-tests) is merged, because it moves the tests that every round here extends, and the [motion library](motion-library.md) after P0. The motion library could begin now, since SD1 is merged, so P0 first puts it back by about a day. If it shall not wait, [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet), [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) and [HU8](#hu8--the-workshop-says-what-really-happened) go first, because ML1a and ML2 change the same files, and the rest of P0 runs beside it, two rounds at a time.
@@ -411,7 +415,7 @@ The second keeps the state from before and shows it:
 
 **Tests:** `tests/avatar-requests.mjs`, `tests/avatar-engine.mjs`, `apps/api/tests/workshop.test.ts`, `apps/api/tests/server.test.ts`, `tests/studio-avatar-requests.mjs`, `tests/studio-avatar-client.mjs`, `tests/studio-avatar-steps13.mjs`, `tests/studio-avatar-steps57.mjs`, `tests/avatar-versions.mjs`, `tests/avatar-sources.mjs`, `tests/api-calls.mjs` with its scenes in `tests/lib/api-examples.mjs`.
 
-**Needs the user's yes** for the second commit: the approved plan knows only [two ways to change the step](charakuru.md#2-the-workflow-to-keep-exactly), and this is a third. **After** HU8, HU9 and ML2. **If it has to be smaller:** **Before** for pictures and meshes only, and taking back for all.
+**Needs the user's yes** for the second commit: the approved plan knows only [two ways to change the step](charakuru.md#2-the-workflow-to-keep-exactly), and this is a third. **After** HU8 and HU9, and not beside ML2. **If it has to be smaller:** **Before** for pictures and meshes only, and taking back for all.
 
 ### HU11 · Say what to change when something is built again
 
@@ -526,7 +530,7 @@ Values are tried and held here, as in the Shader tab today. Nothing is written i
 
 **Tests:** `apps/api/tests/editor.test.ts`, `tests/api-calls.mjs` with `tests/fixtures/api-calls.json`, `tests/project-windows.mjs`. Three of today's checks say that a save without a reset cannot be restored; they then ask for one that was cleared away.
 
-**After** HU7 and ML2, which change the same files; not beside ML9. **Watch out:** restoring stays the user's and is never open to an agent. What would survive a crash, such as a half-written note, is not in this round: nobody has missed it yet.
+**After** HU7, which changes the same files; not beside ML2 or ML9. **Watch out:** restoring stays the user's and is never open to an agent. What would survive a crash, such as a half-written note, is not in this round: nobody has missed it yet.
 
 ### HU15 · Feet measured within seconds, and the worst places in one picture
 
@@ -778,7 +782,7 @@ Only the first row comes from humanoit. The others were found while the Studio w
 | `docs/studio/guide.md`, on closing the tab | A half-written note or changes in **Assets** are asked about | Sound levels and a drawing in an effect room too |
 | `docs/development/testing.md`, on the gate | More than ten minutes | About one and a half hours |
 
-**Done when** each sentence is corrected or gone in one pull request that changes no code, and both document checks report no error. Dated records stay as they are.
+**Done on 2026-12-26.** Most of these sentences went as Studio Demo left the source; the rest, with the comment in *follow.ts*, came with the pull request that records the approval of P1 and P2. Dated records stay as they are.
 
 ## Room in the agents' list of tools
 
@@ -805,14 +809,14 @@ An agent reads the whole list of tools before its first call, so the list has a 
 |---|---|---|
 | First | [HU1](#hu1--five-repairs-the-studio-opens-agents-start-no-answer-is-lost), then [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) · [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag) · [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) · [HU8](#hu8--the-workshop-says-what-really-happened) | Four agents, and no file in two of the rows. The guard comes early because the repository gets a new history soon |
 | Second | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) · [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) · [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) | All three change `apps/studio/agent/act.ts` and `apps/mcp/window.ts`. These parts are merged one after the other: [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours), [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) |
-| Then you look again | | P1 begins with your word |
 | Third | [HU9](#hu9--the-approved-picture-beside-and-over-the-model) · [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture), then [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) · [HU14](#hu14--go-back-to-any-save), then [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it), then [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) and [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) share the files for agents, [HU14](#hu14--go-back-to-any-save) and [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) the Assets panel |
 | Fourth | [HU10](#hu10--before-and-now-and-take-a-job-back) · [HU13](#hu13--try-the-look-of-a-material-in-every-project) | [HU10](#hu10--before-and-now-and-take-a-job-back) changes the files that [HU9](#hu9--the-approved-picture-beside-and-over-the-model) has just changed |
 | Fifth | [HU11](#hu11--say-what-to-change-when-something-is-built-again), then [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength), then [HU18](#hu18--eight-test-poses-in-rig) | All three change the page of the workshop |
 | Sixth | [HU20](#hu20--a-covered-stage-rests) · [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model), then [HU22](#hu22--a-view-without-perspective) | [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) and [HU22](#hu22--a-view-without-perspective) change the camera and the words of a link, [HU20](#hu20--a-covered-stage-rests) and [HU22](#hu22--a-view-without-perspective) a file for agents, so [HU22](#hu22--a-view-without-perspective) is last |
 
 - **P0 begins as [SD2](demo-online.md#sd2--a-small-package-for-the-tests) is merged**, because it moves the tests that the rounds here extend; a round begun earlier would write its tests twice. Its first part (SD2a: server, API, agents, hosted) is in main since 2026-12-26, so [HU1](#hu1--five-repairs-the-studio-opens-agents-start-no-answer-is-lost) and [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) begin. [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) and [HU8](#hu8--the-workshop-says-what-really-happened) extend tests of SD2b and SD2c and wait for those.
-- **Nothing of this plan is open on the days of [SD5](demo-online.md) and [SD6](demo-online.md#sd6--the-history-and-what-is-left-behind).** SD5 takes *projects/studio-demo* and `public/` away and moves tests, SD6 replaces the repository.
+- **[SD6](demo-online.md#sd6--the-history-and-what-is-left-behind) waits for a day when no round is open**, because it replaces the repository. It can come between two rows or after the last one; the new history is then written again from the `main` of that day.
+- **ML2 of the motion library comes after this plan.** Three rounds named it in **Waits for** only because both change the same files ([HU10](#hu10--before-and-now-and-take-a-job-back), [HU14](#hu14--go-back-to-any-save), [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it)). None needs anything that ML2 makes, and ML2 has not begun, so they do not wait.
 - **Beside the motion library** at most two rounds of this plan at once, and at most four agents over all plans. Two open rounds never change the same file; the column **Waits for** names where the plans meet.
 
 **How long.** Four agents at most, at the pace of the plan of 2026-12-25 ([measured there](motion-library.md)): twelve rounds, 1.4 hours of work each, all merged after 7 hours and 50 minutes.
