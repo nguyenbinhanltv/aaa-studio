@@ -376,7 +376,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     // Only an installed package brings test rooms.
     label: rooms.length ? t("Find an effect or a test room") : t("Find an effect"),
     placeholder: rooms.length ? t("Find a name, a group or a test room…") : t("Find a name or a group…"),
-    hook: "library-search", class: "ui-input vx-search h-9 w-full max-w-[420px]",
+    hook: "library-search", class: "ui-input vx-search h-9 max-w-[420px] flex-[1_1_240px]",
     onInput: (text) => void commands.run("lib.search", text),
     results: () => grid.cursor(),
   });
@@ -386,8 +386,8 @@ export function libraryPanel(ctx: LibraryCtx) {
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
     chips = new Map<string, HTMLButtonElement>(),
-    // 28 px among chips of 24: it takes no more height than they do, so the grid stays put when it comes and goes.
-    clear = button({ variant: "ghost", size: "sm", cmd: "lib.filter.clear", attrs: { class: "-my-0.5 w-auto" } }, t("Clear the filters")),
+    // Beside the count, where the search box makes room for it: among the chips it took a line of its own, and the grid moved.
+    clear = button({ variant: "ghost", size: "sm", cmd: "lib.filter.clear", attrs: { class: "w-auto flex-none" } }, t("Clear the filters")),
     filterRow = h(
       "div",
       { class: "vx-filters flex flex-wrap items-center gap-x-1 gap-y-1.5", data: { hook: "library-filters" } },
@@ -405,14 +405,13 @@ export function libraryPanel(ctx: LibraryCtx) {
           })),
         ),
       ),
-      clear,
     ),
     note = h("p", { class: NOTE }, t("{REFERENCE}. Needs the Studio's own server: a static copy does not have them.", { REFERENCE }));
   ctx.main.append(
     h(
       "div",
       { class: "vx-lib flex h-full min-h-0 flex-col gap-3 p-4 font-sans" },
-      h("div", { class: "flex flex-wrap items-center justify-between gap-3" }, h("div", { class: "flex items-baseline gap-2" }, title, count), search),
+      h("div", { class: "flex flex-wrap items-center justify-between gap-3" }, h("div", { class: "flex min-w-0 items-baseline gap-2" }, title, count, clear), search),
       filterRow,
       note,
       grid.root,

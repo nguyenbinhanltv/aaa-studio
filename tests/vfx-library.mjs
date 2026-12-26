@@ -512,7 +512,7 @@ try {
     await chip('source:eteru')
     const own = await left()
     assert(own.ids.includes('eteru-splash-crown') && own.ids.every((x) => x.startsWith('eteru-')), 'water, Eteru: ' + own.ids)
-    await page.click('#studio [data-hook="library-filters"] [data-cmd="lib.filter.clear"]')
+    await page.click('#studio [data-cmd="lib.filter.clear"]')
     assert.deepEqual(await v(() => [window.__studio.vfx.library().count(), !!document.querySelector('#studio [data-cmd="lib.filter.clear"]')?.checkVisibility()]), [ALL, false], 'Bỏ lọc')
     assert.equal(new Set((await looks()).map((r) => r.colour)).size, 1, 'the groups look unlike each other with no filter')
     // What follows a move, and what the project has of its own: as it is placed, changed and taken back.
@@ -524,14 +524,18 @@ try {
     await chip('own:yes')
     const owned = [await left(), await titled()]
     assert.deepEqual([owned[0].ids, owned[1]], [[], 'Của dự án này: 0'], 'an effect of the project before there is one')
-    await v(async () => (await window.__studio.vfx.library().pick('fireball'), await window.__studio.vfx.library().place({ kind: 'pos' }), await window.__studio.ui.stage(false)))
+    await v(async () => (await window.__studio.vfx.library().pick('fireball'), await window.__studio.vfx.library().place(), await window.__studio.ui.stage(false)))
     assert.deepEqual([(await left()).ids, await titled()], [['fireball'], 'Của dự án này: 1'], 'a placed effect')
     await v(() => window.__studio.vfx.library().unplace())
     assert.deepEqual((await left()).ids, [], 'an effect taken out of the scene')
-    await v(async () => (await window.__studio.vfx.library().view('eteru-haste-amber'), await window.__studio.commands.run('lib.tweak', { key: 'scale', value: 1.5 }), await window.__studio.vfx.close()))
-    assert.deepEqual([(await left()).ids, (await left()).on], [['eteru-haste-amber'], ['own:yes']], 'a changed effect')
-    await v(async () => (await window.__studio.vfx.library().view('eteru-haste-amber'), await window.__studio.commands.run('lib.tweak.reset'), await window.__studio.vfx.close()))
-    assert.deepEqual((await left()).ids, [], 'an effect as its author made it')
+    // An effect that the grid does not list brings the grid to its group, without the filters: pressed again with it open.
+    const changed = async (id, args) => {
+      await v(async ([id, args]) => (await window.__studio.vfx.library().view('eteru-haste-amber'), await window.__studio.commands.run(id, args), await window.__studio.vfx.close(), window.__studio.vfx.library().group('')), [id, args])
+      if (!(await left()).on.includes('own:yes')) await chip('own:yes')
+      return [(await left()).ids, await titled()]
+    }
+    assert.deepEqual(await changed('lib.tweak', { key: 'scale', value: 1.5 }), [['eteru-haste-amber'], 'Của dự án này: 1'], 'a changed effect')
+    assert.deepEqual(await changed('lib.tweak.reset'), [[], 'Của dự án này: 0'], 'an effect as its author made it')
     await chip('own:yes')
     await v(() => window.__studio.vfx.library().group('rooms'))
     assert(await v(() => !document.querySelector('#studio [data-hook="library-filters"]').checkVisibility()), 'the filters stand over the test rooms')
