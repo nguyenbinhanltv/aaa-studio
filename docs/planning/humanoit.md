@@ -211,7 +211,7 @@ humanoit has little to teach about motion, effects and sound, because it makes b
 - The three shots give the same eye and target as today, and links from before open as they did.
 - No key does two things, with single keys off none of them acts, and nothing compiles a shader program.
 
-**Tests:** `tests/studio-character.mjs`, `tests/lib/studio-ui-dock.mjs`, `tests/lib/studio-ui-keyboard.mjs`, `tests/lib/studio-ui-links.mjs`, `tests/studio-faults.mjs`, `tests/studio-agent.mjs`, `tests/practice.mjs`, and the golden pictures.
+**Tests:** `tests/studio-character.mjs`, `tests/lib/studio-ui-dock.mjs`, `tests/lib/studio-ui-keyboard.mjs`, `tests/lib/studio-ui-links.mjs`, `tests/studio-faults.mjs`, `tests/studio-agent.mjs`, `projects/studio-demo/tests/browser/practice.mjs`, and the golden pictures.
 
 **Watch out:** this round takes the arm view out of `apps/studio/faults.ts`; ML1a later finds only its two rules there. `1` to `3` go on choosing the ground in the Training room. While a line is measured, every drag belongs to the line, and its message says so. On Windows `Alt+Shift` pressed alone changes the language of the keyboard: try the four keys there with two languages first, and leave the four commands without a key if they disturb.
 
@@ -859,7 +859,7 @@ These checks hold today's behaviour. The round that changes it changes them on p
 | Test | It says today | With |
 |---|---|---|
 | `tests/lib/studio-ui-dock.mjs`, `tests/studio-character.mjs` | The camera's select has exactly three choices | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
-| `tests/practice.mjs` | The key `4` changes nothing outside the Training room. No fighter reads it any more, and the guide still names it | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
+| `projects/studio-demo/tests/browser/practice.mjs` | The key `4` changes nothing outside the Training room. No fighter reads it any more, and the guide still names it | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
 | `tests/studio-character.mjs` | A weapon has no bar with modes on the picture | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) |
 | `apps/api/tests/editor.test.ts`, `tests/api-calls.mjs` with `tests/fixtures/api-calls.json` | A save without a reset cannot be restored | [HU14](#hu14--go-back-to-any-save) |
 | `tests/studio-agent.mjs`, `tests/studio-avatar-requests.mjs`, `tests/lib/studio-ui-tasks.mjs` | Measuring a clip takes as long as the clip, and serves as the long job | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) |
