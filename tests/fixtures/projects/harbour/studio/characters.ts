@@ -31,7 +31,8 @@ export const EQUIPMENT: readonly CharacterEntry[] = [
 ]
 export const BOOK: readonly CharacterEntry[] = [
   { id: KEEPER.id, name: KEEPER.name, kind: 'character', item: KEEPER.id, files: ['public/assets/harbour/keeper.glb'], origin: 'repo', rigRoot: 'Hips',
-    sockets: ['RightHand'], gaze: { head: 'Head', neck: 'Neck', eyes: ['LeftEye', 'RightEye'] }, equipment: ['w:' + HOOK.id] },
+    sockets: ['RightHand'], gaze: { head: 'Head', neck: 'Neck', eyes: ['LeftEye', 'RightEye'] }, equipment: ['w:' + HOOK.id],
+    spine: { version: '4.1', notes: say('27 joints in one skin.', '27 khớp trong một skin.') } },
   { id: 'crane', name: say('Quay crane', 'Cần cẩu bến'), kind: 'character', item: 'crane', files: ['projects/harbour/content/crane.ts'], origin: 'repo', notes: say('No skeleton: content/crane.ts builds and moves it in code.', 'Không có bộ xương: content/crane.ts dựng và điều khiển nó trong mã.') },
   { id: MASTER.id, name: MASTER.name, kind: 'character', item: MASTER.id, files: [], origin: 'repo' },
 ]
