@@ -468,8 +468,23 @@ try {
   const begun = await agent.get('workshop_request', { request: asked.id, do: 'begin' })
   assert.ok(begun.make && begun.steps.length && begun.folder.includes(knight) && begun.skills.length)
   await agent.get('workshop_request', { request: asked.id, do: 'progress', step: 1, line: 'Drawing the head' })
-  assert.equal((await agent.get('workshop_status')).request.id, asked.id)
+  const waits = (await agent.get('workshop_status')).request
+  assert.equal(waits.id, asked.id)
+  assert.ok(Date.parse(waits.reported) >= Date.parse(waits.asked), 'when the agent last reported: ' + JSON.stringify(waits))
   assert.equal((await agent.get('workshop_request', { request: asked.id, do: 'fail', reason: 'The picture shows nobody' })).stage, 'failed')
+  // How the last job ended; and one that is handed over with a picture as it was names that picture.
+  const ended = async () => (await agent.get('workshop_status')).characters.find((c) => c.id === knight).ended
+  assert.equal(await ended(), undefined)
+  await shop('POST', `/requests/${asked.id}/dismiss`, {})
+  assert.deepEqual([(await ended()).kind, (await ended()).end], ['images', 'failed'])
+  const { registerImages } = await at2('pipelines/avatar/register-images.mjs'), drawing = (key) => ({ key, filename: key + '.png', bytes: new Uint8Array(Buffer.from(png, 'base64')), prompt: key })
+  await registerImages(begun.folder, { images: ['head-front', 'body-back'].map(drawing) })
+  await shop('PATCH', `/${knight}/early`, { marks: { seq: 1, items: [{ id: 'n1', key: 'body-back', type: 'pin', color: '#ff5a5f', points: [[1, 1]], note: 'x' }] } })
+  const again = (await shop('POST', '/requests', { characterId: knight, kind: 'image-fix' })).request.id
+  assert.equal((await agent.get('workshop_status')).request.reported, undefined, 'no agent has it yet')
+  await agent.get('workshop_request', { request: again, do: 'begin' })
+  assert.deepEqual((await agent.get('workshop_request', { request: again, do: 'complete' })).same, ['body-back'])
+  assert.deepEqual([(await ended()).end, (await ended()).same], ['finished', ['body-back']])
 
   // The user takes the word back.
   await post('editor', { action: 'agents', may: 'look' })
