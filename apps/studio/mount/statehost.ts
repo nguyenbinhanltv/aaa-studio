@@ -23,7 +23,7 @@ export function stateHost(o: {
   shader: Pick<Shader, "heldValues" | "holdValues" | "missed">;
   replay: Pick<Replay, "heldAt" | "seed">;
   /** The material mode of the Rig tab, with the bone of its weights. */
-  rig: Pick<Rig, "look" | "show" | "lost">;
+  rig: Pick<Rig, "look" | "mode" | "show" | "lost">;
   /** The project's controls that carry a link field (bloom, q). */
   ctl: Pick<Controls, "read" | "write">;
   cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "made" | "documentNow" | "missing">;
@@ -217,7 +217,8 @@ export function stateHost(o: {
       held: (s) => shader.holdValues(s.held!),
       // Studio v2 A4: the seed of the fixed steps (apps/studio/replay.ts), as the Kỹ năng tab sets it.
       seed: (s) => Number.isInteger(s.seed) && s.seed! >= 0 && ((replay.seed = s.seed!), skill.sync(), true),
-      mode: (s) => rig.show(s.mode!, s.bone),
+      // A bone alone is another bone of the mode that is on.
+      mode: (s) => rig.show(s.mode ?? rig.mode(), s.bone),
     },
   });
   /** The address of a state (now by default) to the clipboard; said in a message either way. */

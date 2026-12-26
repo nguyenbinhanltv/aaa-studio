@@ -5,7 +5,8 @@
 //           as it is played (Clip.open) and a subject with no clip have nothing to follow
 //   blade   a trail for each swing, along the real blade (2 cm) and in its seconds, for a clip that names its swings and for
 //           one that does not (within two frames); the blow is where the blade is when the clip's lands; the engine puts each
-//           author's cut on the path meant for it, the cuts of a stroke not used out of the picture
+//           author's cut on the path meant for it, the cuts of a stroke not used out of the picture; what a material mode
+//           hangs on the model is no blade
 //   shots   a volley is in the hand until the blow, leaves from there and flies at the target
 //   steps   a print where and when a foot lands, the foot that comes down as the walk starts over too; on the spot the prints
 //           go back with the ground, on a walk that travels they stay where they were made, over several rounds
@@ -175,6 +176,14 @@ try {
     assert.equal(f.blade(0.68, grip, tip), true)
     near(tip, bladeAt(0.68, 1), 0.03, 'the point')
     near(grip, bladeAt(0, 0), 1e-6, 'the grip')
+    // In a material mode the Studio hangs a plain mesh on every other one, on the glow round the blade too: it is no longer blade.
+    const glow = new T.Mesh(new T.BoxGeometry(0.1, LONG * 1.5, 0.1).translate(0, LONG * 0.75, 0), new T.ShaderMaterial()), clay = new T.Mesh(glow.geometry, new T.MeshBasicMaterial())
+    clay.userData.studio = true
+    s.bones.find((b) => b.name === 'RightHand').add(glow.add(clay))
+    const g = follower(of('weapon-smear'), s.host, anchor)
+    g.look()
+    g.blade(0.68, grip, tip)
+    near(tip, bladeAt(0.68, 1), 0.03, 'the point, in clay')
   }
   say('blade', got.join(' '))
 

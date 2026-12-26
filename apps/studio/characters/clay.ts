@@ -55,6 +55,8 @@ export function clayOf(m: T.Material): T.Material {
   const holes = (m.transparent || m.alphaTest > 0) && !!(map || alphaMap),
     key = [m.side, m.shadowSide, flatShading].join();
   const known = holes ? holed.get(m) : solid.get(key);
+  // As much of it as there is of the material now.
+  if (known && holes) known.opacity = m.opacity;
   if (known) return known;
   const clay = new T.MeshMatcapMaterial({
     name: "studio_clay",

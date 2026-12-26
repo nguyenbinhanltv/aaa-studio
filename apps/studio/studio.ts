@@ -352,7 +352,7 @@ export function mount(session: ProjectSession) {
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
   ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows }));
   // CP3: a clip as it was and as it is (apps/studio/mount/versions.ts).
-  const kept = clipVersions({ panes, host, cast, cam, playback: measured, skins: () => rig.skins(), bar: { insp, tl }, noted: () => notes.refresh() });
+  const kept = clipVersions({ panes, host, cast, cam, playback: measured, skins: () => rig.skins(), paint: rig.paint, bar: { insp, tl }, noted: () => notes.refresh() });
   document.body.append(shell);
   sh.layout();
   themeCommands();

@@ -1,7 +1,7 @@
 // Studio v3 W2: the Nhân vật workspace's Vật liệu tab (inspector) and LOD tab (dock), read-only. Both show the model on
 // stage as ./model.ts reads it from the loaded objects: the materials with their type, meshes, colours (as in the file, and
 // as on the stage where that is another one) and texture slots, each with a small picture, and the textures with their size,
-// colour space and GPU estimate; the LOD levels with the distance each starts at and what it draws (a model without three's
+// colour space and GPU estimate; the cards are there at once and their pictures follow, a few a frame; the LOD levels with the distance each starts at and what it draws (a model without three's
 // T.LOD draws one level everywhere, and the tab says so). Like the Sổ nhân vật they read again when the item changes and each
 // second while shown, and write rows only when a number changed.
 import { t } from "../lang";
@@ -17,15 +17,27 @@ const px = (w: number, h: number) => (w || h ? `${int(w)} × ${int(h)}` : "-");
 
 /** The longer side of a texture's small picture, in its own pixels: twice what it shows at. */
 const SMALL = 80;
+/** How many are drawn small in one frame, so that a model of many large textures holds up none. */
+const A_FRAME = 2;
 const pictures = new WeakMap<Texture, HTMLCanvasElement | null>();
-/** A texture small, made once; null for one the page cannot draw (compressed for the GPU, or not read yet). */
-function small(t: Texture): HTMLCanvasElement | null {
+type Source = CanvasImageSource & { width: number; height: number; data?: ArrayLike<number> };
+/** What a texture is drawn from; null for one the page cannot draw: compressed for the GPU, not read yet, or made of other
+ *  numbers than bytes. */
+function sourceOf(t: Texture): Source | null {
+  const image = t.image as Source | null;
+  if (!image?.width || !image.height || (t as Texture & { isCompressedTexture?: boolean }).isCompressedTexture) return null;
+  return !image.data || image.data instanceof Uint8Array || image.data instanceof Uint8ClampedArray ? image : null;
+}
+/** Its small picture, empty. */
+function blank({ width, height }: Source, props = {}) {
+  const k = Math.min(1, SMALL / Math.max(width, height));
+  return h("canvas", { ...props, width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) });
+}
+/** A texture small, made once; null for one that cannot be drawn. */
+function small(t: Texture, image: Source): HTMLCanvasElement | null {
   const known = pictures.get(t);
   if (known !== undefined) return known;
-  const image = t.image as (CanvasImageSource & { width: number; height: number; data?: ArrayLike<number> }) | null;
-  if (!image?.width || !image.height) return null;
-  const k = Math.min(1, SMALL / Math.max(image.width, image.height)),
-    to = h("canvas", { width: Math.max(1, Math.round(image.width * k)), height: Math.max(1, Math.round(image.height * k)) });
+  const to = blank(image);
   let made: HTMLCanvasElement | null = to;
   try {
     let from: CanvasImageSource = image;
@@ -41,13 +53,41 @@ function small(t: Texture): HTMLCanvasElement | null {
   pictures.set(t, made);
   return made;
 }
-/** A copy for each slot: one element stands in one place. */
-function picture(t: Texture | undefined, slot: string, name: string) {
-  const of = t && small(t);
-  if (!of) return "";
-  const c = h("canvas", { class: "ch-picture", role: "img", "aria-label": name, width: of.width, height: of.height, data: { hook: "texture-picture", slot } });
-  c.getContext("2d")!.drawImage(of, 0, 0);
-  return c;
+/** The pictures of the cards that are there, while the tab shows and the item is the one they are of. */
+function painter(o: Common) {
+  let waiting: (() => void)[] = [],
+    frame = 0,
+    item = "";
+  const next = () => {
+    frame = 0;
+    if (!o.shown.peek() || item !== o.stage.peek()) waiting = [];
+    for (const paint of waiting.splice(0, A_FRAME)) paint();
+    if (waiting.length) frame = requestAnimationFrame(next);
+  };
+  return {
+    /** Others take the place of the cards: what those still waited for is not drawn. */
+    start() {
+      waiting = [];
+      item = o.stage.peek();
+    },
+    /** A copy for each slot: one element stands in one place. Empty until its turn, unless the texture was drawn before. */
+    picture(t: Texture | undefined, slot: string, name: string) {
+      const from = t && sourceOf(t);
+      if (!from || pictures.get(t) === null) return "";
+      const c = blank(from, { class: "ch-picture", role: "img", "aria-label": name, data: { hook: "texture-picture", slot } });
+      const paint = () => {
+        const of = small(t, from);
+        if (of) c.getContext("2d")!.drawImage(of, 0, 0);
+        else c.remove();
+      };
+      if (pictures.has(t)) paint();
+      else {
+        waiting.push(paint);
+        frame ||= requestAnimationFrame(next);
+      }
+      return c;
+    },
+  };
 }
 /** A colour with its code, on one line with what it is. */
 const swatch = (hex: string, what = "", title?: string) =>
@@ -106,6 +146,7 @@ export function materialPanel(pane: HTMLElement, o: Common) {
   const texture = h("div", { class: "lab-section" }, h("h4", null, "Texture"), h("div", { class: "lab-scroll" }, textures.root));
   pane.append(h("div", { class: "lab-section" }, h("h4", null, t("The model's materials")), head, list), texture);
 
+  const { start, picture } = painter(o);
   const card = (m: MaterialRow) =>
     h(
       "div",
@@ -135,6 +176,7 @@ export function materialPanel(pane: HTMLElement, o: Common) {
             )
           : h("p", { data: { hook: "item-hint" }, class: "ch-hint" }, t("No model on stage yet.")),
       );
+      start();
       list.replaceChildren(...m.materials.map(card));
       texture.hidden = !m.meshes;
       textures.set(m.textures);

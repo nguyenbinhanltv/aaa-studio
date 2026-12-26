@@ -92,23 +92,28 @@ export function characterWorkspace(o: {
   const isDisc = (o: T.Object3D) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry";
   const modelNow = () => readModel(modelRoots(), isDisc);
   // UX7: Khung xương, Wireframe and Đất sét on the picture in Nhân vật, while the item there has a model; in another workspace,
-  // and on an item without one, when something was left on, so there is always a way to turn it off.
+  // and on an item without one, when something was left on, so there is always a way to turn it off. Not in Xưởng nhân vật: its
+  // boxes lie there, and nothing is left on (below).
   sh.viewport.append(rig.bar);
   const rigBar = () => {
     const m = modelNow(),
-      off = !rig.on.peek() && !(o.inCharacter.peek() && m.meshes);
+      off = sh.ws.peek() === "charakuru" || (!rig.on.peek() && !(o.inCharacter.peek() && m.meshes));
     rig.boned(m.bones > 0);
     if (rig.bar.hidden !== off) rig.bar.hidden = off;
   };
   effect(() => {
-    o.inCharacter();
+    sh.ws();
     o.onStage();
     rigBar();
   });
+  // Xưởng nhân vật puts the item away, and what is drawn on it with it: all but Đất sét goes off, as when another is chosen,
+  // which it is on the way back.
+  effect(() => void (sh.ws() === "charakuru" && rig.reset()));
   // What a link, a note or Ctrl+K turns on brings the bar. What is turned off leaves it there until the item or the workspace
   // changes: the hand and the keyboard are still on that switch.
   effect(() => void (rig.on() && rigBar()));
-  every(o.inCharacter, rigBar);
+  // Its file may come after the item, with the skeleton.
+  every(computed(() => o.inCharacter() || rig.on()), rigBar);
   materialPanel(sh.tabs.inspector.pane("materials"), { stage: o.onStage, shown: o.panes.shown("materials"), model: modelNow });
   lodPanel(sh.tabs.dock.pane("lod"), { stage: o.onStage, shown: o.panes.shown("lod"), model: modelNow });
   // Studio v2 A2: the book of characters, the asset table and the models opened from this machine.

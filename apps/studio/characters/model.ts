@@ -141,12 +141,13 @@ function coloursOf(m: T.Material): ColourRow[] {
   return found.map(([slot, c]) => ({ slot, file: "#" + (own?.[slot] ?? c).getHexString(), stage: "#" + c.getHexString() }));
 }
 const isEdge = (m: T.Material) => (m as T.Material & { isOutline?: boolean }).isOutline === true;
-/** The id of every material under `roots`, hidden or not, in the order of the scene. */
+/** The id of every material of the item under `roots`, hidden or not, in the order of the scene. An item put away beside it
+ *  (as in meshesOf) does not count: which ones were opened before is no part of an id. */
 function idsOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean) {
   const ids = new Map<T.Material, string>(),
     count = new Map<string, number>();
-  const visit = (o: T.Object3D, above: string) => {
-    if (isStudio(o) || skip(o)) return;
+  const visit = (o: T.Object3D, above: string, deep: number) => {
+    if ((deep < 2 && !o.visible) || isStudio(o) || skip(o)) return;
     const here = o.name ? `${above}/${o.name}` : above;
     if ((o as T.Mesh).isMesh)
       for (const m of [(o as T.Mesh).material].flat()) {
@@ -156,9 +157,9 @@ function idsOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean) {
         count.set(path, n);
         ids.set(m, n > 1 ? `${path}#${n}` : path);
       }
-    for (const c of o.children) visit(c, here);
+    for (const c of o.children) visit(c, here, deep + 1);
   };
-  for (const r of roots) visit(r, "");
+  for (const r of roots) visit(r, "", 0);
   return ids;
 }
 
