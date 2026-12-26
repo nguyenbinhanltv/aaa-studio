@@ -92,7 +92,6 @@ const SITE = 'https://localhost:' + line.address().port
 const files = () => calls.filter((c) => c.path.includes('/files/')), of = (ticket) => calls.filter((c) => ticket.endsWith(c.ticket)).map((c) => c.method)
 
 const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
-process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
   // ---- The site, and two people in it who may be brought projects.
