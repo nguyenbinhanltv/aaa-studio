@@ -6,6 +6,7 @@ import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 import { png, models, materials, addCandidate, sha256, rig, expressions } from './lib/avatar-sample.mjs'
 import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
 import { IMAGE_KEYS } from '../packages/avatar/steps/early-data.mjs'
+import { START, records, within } from '../packages/avatar/fbx-records.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import assert from 'node:assert/strict'
@@ -37,7 +38,15 @@ function makeModels(p, files) {
 function assemble(p, files) {
   p.placements.body = { position: [0, 0, 0.725], rotation: [0, 0, 0], scale: 1 }
   p.placements.head = { position: [0, 0, 1.6], rotation: [0, 0, 0], scale: 1 }
-  materials(p, files, { bytes: model, body: centred(1.45 / 1.5), head_neutral: centred(0.2) })
+  const bytes = Buffer.from(model)
+  if (p.production.candidates.head.length > 1) {
+    // Re-export the unchanged body as Blender does, with a new timestamp.
+    const headers = within(bytes, records(bytes, START, bytes.length), 'FBXHeaderExtension')
+    const clock = [...within(bytes, headers, 'CreationTimeStamp')]
+    bytes[clock.find(field => field.name === 'Millisecond').values + 1] ^= 1
+    assert.notEqual(sha256(bytes), sha256(model))
+  }
+  materials(p, files, { bytes, body: centred(1.45 / 1.5), head_neutral: centred(0.2) })
 }
 const browser = await launch()
 const errors = [], report = {}
