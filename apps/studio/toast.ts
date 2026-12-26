@@ -110,6 +110,8 @@ function region() {
 export function toast(text: string, o: ToastOptions = {}) {
   const root = region();
   const again = shown.find((x) => x.text === text && x.error === !!o.error && (x.error || !(x.action || o.action)));
+  // Whoever is on a button of the message that goes is then on the same one of the new message.
+  const on = again ? [...again.el.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement) : -1;
   if (again) drop(again);
   const ms = lasts(text, o);
   let t!: Shown;
@@ -141,14 +143,15 @@ export function toast(text: string, o: ToastOptions = {}) {
     if (!out) break;
     drop(out);
   }
+  el.querySelectorAll("button")[on]?.focus();
   if (!hovered && !focused) start(t);
   return () => drop(t);
 }
 
 /** U1.1: from now on, errors become error messages: "<where>: <message>" with "Chép chi tiết" (where, message, address,
- *  time, browser, stack). The same text shows at most once in 10 s, unless a button of it was pressed: who then tries again
- *  is told again. Errors nothing caught count too, once the boot
- *  screen (apps/studio/boot-screen.ts, which shows its own) has gone; they still reach the console as before.
+ *  time, browser, stack). The same text shows at most once in 10 s, unless "Tải lại trang" in it was pressed:
+ *  who then stays and tries again is told again. Errors nothing caught count too, once the boot screen
+ *  (apps/studio/boot-screen.ts, which shows its own) has gone; they still reach the console as before.
  *  Returns the list of what was shown (the last 20), for __studio.errors.list(). */
 export function showFaults() {
   region();
@@ -165,9 +168,8 @@ export function showFaults() {
     log.push({ title, message, at });
     if (log.length > 20) log.shift();
     const details = [t("AAA Studio: error"), t("At: {title}", { title }), t("Error: {message}", { message }), t("Address: {href}", { href: location.href }), t("Time: {at}", { at }), t("Browser: {userAgent}", { userAgent: navigator.userAgent }), "Stack:", e.stack ?? t("(none)")].join("\n");
-    const closes = ({ label, run }: Action): Action => ({ label, run: () => (last.delete(text), run()) });
-    const copying = closes({ label: t("Copy the details"), run: () => void copy(details) });
-    toast(text, { error: true, action: gone(e) ? [closes(RELOAD), copying] : copying });
+    const copying = { label: t("Copy the details"), run: () => void copy(details) };
+    toast(text, { error: true, action: gone(e) ? [{ ...RELOAD, run: () => (last.delete(text), RELOAD.run()) }, copying] : copying });
   });
   const booting = () => !!document.getElementById("st-boot");
   addEventListener("unhandledrejection", (ev) => void (booting() || report(t("Something went wrong"), ev.reason)));

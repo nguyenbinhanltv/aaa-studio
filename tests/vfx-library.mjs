@@ -36,7 +36,7 @@
 //            the link has the text's colour
 //   esc      Esc goes back from an effect to the grid, after a number half typed and the field; a test room stays open
 //   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
-//   fail     (U1.2, HU1, five pages of its own; alone with `fail` after the folder) gone: the grid's, the rooms' and the
+//   fail     (U1.2, HU1, seven pages of its own; alone with `fail` after the folder) gone: the grid's, the rooms' and the
 //            project panel's chunks and one card's file, each answered with 404, or with the page in its place, as after an
 //            update: the grid's page shows "Không mở được …" (role=alert, data-lazy="failed"), a room and a command a
 //            message, the card's Hiệu ứng tab data-fail, each saying what helps when, with Thử lại (lib.load, lib.room; in a
@@ -50,6 +50,9 @@
 //            searched: the search (Ctrl+K) asks for the grid's chunk while the network is gone, then the grid opens with its
 //            styles. beside: while the grid's file is missing, and a look for it breaks off or gets no answer, a room and Hồ sơ open
 //            as ever, and the grid's Thử lại says what helps, at the latest when its time is up
+//            in place: a page (200) where the styles or all files of a part are asked for, which Chrome takes for a
+//            stylesheet without rules: the grid and Hồ sơ say so and come with their styles after Thử lại; a room that a
+//            loaded file with a lost import keeps shut has Tải lại trang alone
 //            own: what the project loads itself (harbour's list of sounds) has Tải lại trang alone, as asking again brings
 //            nothing in Chrome: the Thư viện SFX, with every file cut off, and the sounds on a character
 //   node tests/vfx-library.mjs <buildDir> [fail]
@@ -94,12 +97,13 @@ async function failPage() {
   p.on('pageerror', (e) => errors.push(e.message))
   const v = (fn, arg) => p.evaluate(fn, arg)
   /** Answer the requests whose path matches `re` as `how` says until let through: "gone", with a 404, or "page", with the
-   *  page in its place, as servers do after an update; "cut", as when the network goes; else with that text as the file.
+   *  page in its place, as servers do after an update; "cut", as when the network goes; "never"; else with that text as the file.
    *  Returns the release; `asked` counts them. */
   async function block(re, how = 'gone') {
     const hit = (u) => re.test(new URL(u).pathname)
     const handler = (route) => {
       release.asked++
+      if (how === 'never') return
       if (how === 'cut') return route.abort()
       if (how === 'gone' || how === 'page') return route.fulfill({ status: how === 'gone' ? 404 : 200, contentType: 'text/html', body: '<!doctype html><p>Not found' })
       return route.fulfill({ contentType: 'text/javascript', body: how })
@@ -395,12 +399,69 @@ async function beside() {
   }
 }
 
+/** A page in the place of a stylesheet, which Chrome takes for one, and a file that stands between a room and the missing one. */
+async function inPlace() {
+  const { p, v, errors, block, told, rules } = await failPage()
+  const report = {}
+  try {
+    const css = await block(/\/assets\/[^/]+\.css$/, 'page')
+    await v(() => window.__studio.ui.show('ws:library'))
+    await p.waitForSelector(GRID, { timeout: 15000 })
+    report.css = { buttons: (await told(GRID)).buttons }
+    assert.deepEqual(report.css.buttons, BOTH('lib.load'), 'the grid without its styles')
+    await css()
+    await p.click(GRID + ' button')
+    await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
+    report.css.styled = await rules('library')
+    assert(report.css.styled > 0, 'the grid came without its styles after a page in their place')
+    // Hồ sơ with a page in the place of all its files.
+    const all = await block(ALL_FILES, 'page')
+    await v(() => window.__studio.ui.show('dock:dossier'))
+    const dossier = '#studio section[data-pane="dossier"] [data-lazy="failed"]'
+    await p.waitForSelector(dossier, { timeout: 15000 })
+    await all()
+    await p.click(dossier + ' button')
+    await p.waitForFunction(() => { const s = document.querySelector('#studio section[data-pane="dossier"]'); return !s.querySelector('[data-lazy]') && s.children.length > 0 }, null, { timeout: 15000 })
+    report.bare = await v(() => [...document.querySelectorAll('link[rel="stylesheet"]')].filter((l) => { try { return !l.sheet?.cssRules.length } catch { return true } }).map((l) => l.href))
+    assert.deepEqual(report.bare, [], 'stylesheets without a rule')
+
+    // Both rooms import the textures, trinity by trinity-stage too. That one came, and Chrome remembers for it that the
+    // textures did not: no file of the server brings trinity, and only the reload is offered.
+    await v(() => window.__studio.ui.show('ws:library'))
+    const textures = await block(/\/assets\/textures-[^/]+\.js$/)
+    await v(() => window.__studio.vfx.open('tempest').catch(() => {}))
+    assert(textures.asked > 0, 'tempest does not ask for the textures')
+    report.tempest = (await told(TOASTS + ' [role="alert"]')).buttons.map((b) => b[1])
+    assert.deepEqual(report.tempest, ['Thử lại', 'Tải lại trang'], 'the room whose own import is gone')
+    await textures()
+    await v(() => window.__studio.vfx.open('trinity').catch(() => {}))
+    const room = p.locator(TOASTS + ' [role="alert"]', { hasText: 'phòng "trinity"' })
+    report.between = { says: await room.locator('span').textContent(), buttons: await room.locator('button').allTextContents() }
+    assert.deepEqual([report.between.says.endsWith(ALONE), report.between.buttons], [true, ['Tải lại trang']], 'a room behind a file that lost an import: ' + JSON.stringify(report.between))
+    assert.deepEqual(errors, [], 'page errors in inPlace: ' + errors.slice(0, 3).join(' | '))
+    say('fail, in place', JSON.stringify(report))
+  } finally {
+    await p.close()
+  }
+}
+
 /** What the project loads itself: only a reload brings it. */
 async function byItself() {
   const { p, v, errors, block, told } = await failPage()
   const report = {}
   try {
     const sfx = '#studio section[data-pane="sounds"] [data-lazy="failed"]'
+    // The Studio's file is gone and the project's gets no answer: the first is told, and does not wait for ever.
+    const other = await failPage()
+    try {
+      await other.block(/\/assets\/panel-[^/]+\.js$/)
+      await other.block(/\/assets\/sound-list-[^/]+\.js$/, 'never')
+      await other.v(() => window.__studio.ui.show('ws:sfx'))
+      await other.p.waitForSelector(sfx, { timeout: 8000 })
+      assert.deepEqual((await other.told(sfx)).buttons, BOTH('sfx.load'), 'the sound library, its panel gone and the list of sounds without an answer')
+    } finally {
+      await other.p.close()
+    }
     const cut = await block(ALL_FILES, 'cut')
     await v(() => window.__studio.ui.show('ws:sfx'))
     await p.waitForSelector(sfx, { timeout: 15000 })
@@ -454,6 +515,7 @@ try {
     await cutOff()
     await searched()
     await beside()
+    await inPlace()
     await byItself()
     console.log('vfx-library fail passed')
     await browser.close()
@@ -1132,6 +1194,7 @@ try {
   await cutOff()
   await searched()
   await beside()
+  await inPlace()
   await byItself()
   await english()
   console.log('vfx-library passed')
