@@ -190,13 +190,16 @@ function deliver(doc: DocumentState, from: Start | 'replace') {
   }
   origin = { ...doc.state, view, extensions: start }
   openParts(parts, doc.revision)
-  remember(doc.revision, start)
+  remember(doc.revision, whole(start))
 }
+/** What the tools' data started from, said of every tool: a part the document does not have was the tool's empty one. Only
+ *  what is remembered from an older page may say nothing of a part, and the tool takes the document's then. */
+const whole = (parts: Parts): Parts => ({ ...Object.fromEntries(extensions().map((e) => [e.id, { version: e.version, data: e.empty() }])), ...parts })
 // What this browser's kept data (extensions.ts `kept`: the presets) started from, so a page that closed without saving,
 // or a second window opening, does not take a preset away: accept() finds the unsaved part by it.
 function remember(revision: number, parts: Parts) {
   if (revision <= 0) return
-  const kept = Object.fromEntries(extensions().flatMap(({ id, kept }) => (kept && parts[id] ? [[id, parts[id]]] : [])))
+  const kept = Object.fromEntries(extensions().flatMap(({ id, kept }) => (kept ? [[id, parts[id]]] : [])))
   try {
     localStorage.setItem(projectKey('synced'), JSON.stringify(kept))
   } catch {
@@ -416,7 +419,15 @@ export function saveDocument(o: {
     const refused = capture(o.state)
     const seen = place && onScreen(place),
       options = { viewTouched: placeMoved(), sameView: samePlace, names: { view: viewWords, ...o.names } }
-    let { from, state, id } = o
+    // A part left out of this save still starts from what it did, and the project's copy in its place is no change made here.
+    const parts = { ...o.state.extensions },
+      copies = { ...o.from.extensions }
+    for (const { id } of refused) {
+      parts[id] = o.from.extensions[id]
+      copies[id] = o.state.extensions[id]
+    }
+    let from: Workspace = { ...o.from, extensions: copies },
+      { state, id } = o
     let head = current!
     const joined = new Set<string>()
     const hash = o.upload && (await sendModel(o.upload.file))
@@ -437,7 +448,7 @@ export function saveDocument(o: {
         const doc = await request({ action: 'save', base: head.revision, request: id, state: next.state, upload, rights })
         announceSave(doc.revision)
         // The tools' data may have moved on while the save ran: what was captured is what it started from.
-        accept(doc, { extensions: o.state.extensions, view: next.state.view }, true)
+        accept(doc, { extensions: parts, view: next.state.view }, true)
         if (studio() && !refused.some((r) => r.id === 'view')) settlePlace(seen)
         return { doc, refused, joined: [...joined] }
       } catch (e) {
@@ -474,7 +485,7 @@ export async function catchUp(here = false) {
   const start = origin!,
     viewTouched = placeMoved(),
     { parts } = captureParts(start.extensions)
-  accept(doc, start, here)
+  accept(doc, { ...start, extensions: whole(start.extensions) }, here)
   const mine: Workspace = { ...start, extensions: parts, view: viewTouched ? JSON.stringify(place!.read()) : start.view }
   const { conflicts } = rebase(start, mine, doc.state, { viewTouched, sameView: samePlace })
   return { changed: differences(before.state, doc.state, samePlace), clash: conflicts.map((c) => c.label) }
