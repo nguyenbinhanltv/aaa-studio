@@ -29,6 +29,8 @@ export function stageCast(o: {
   rows: { add(it: Item): void; remove(id: string): void };
   /** The workshop is on the project's routes, not on the in-browser mock. */
   live(): boolean;
+  /** The selected item is put away until the user leaves the Character workshop. */
+  inWorkshop(): boolean;
 }) {
   const { session, host } = o;
   const { characters, practice } = session.caps;
@@ -88,7 +90,9 @@ export function stageCast(o: {
       o.rows.remove(id);
     },
     swapped(id) {
-      if (item.id === id) o.choose(item);
+      // Choosing an item would leave the workshop for Character, even when the
+      // requested destination is Animation. The workshop restores the stand on exit.
+      if (item.id === id && !o.inWorkshop()) o.choose(item);
     },
     toast,
   });

@@ -2,7 +2,7 @@
 // A different character, another tab or a new model cannot inherit a pending decision.
 import { t, when } from "../../lang";
 import { button } from "../../ui/button";
-import type { Command } from "../../ui/commands";
+import { commands as studio, type Command } from "../../ui/commands";
 import { dialog } from "../../ui/dialog";
 import { h } from "../../ui/dom";
 import { field, textarea } from "../../ui/field";
@@ -70,6 +70,11 @@ function comment(r: Review, returning: boolean, src?: string): Promise<Answer | 
 export function reviews(o: Actions) {
   const views = ["front", "left", "right", "back"];
   const angle = signal("front");
+  function chooseView(key: unknown) {
+    if (typeof key !== "string" || !views.includes(key)) return;
+    angle.set(key);
+    return studio.run("camera.from." + (key === "back" ? "behind" : key));
+  }
   const taking = signal(false);
   const at = (id: string) => o.selected().id === id;
   const ready = () => o.editing() && (at("preview") || at("fitting"));
@@ -173,9 +178,7 @@ export function reviews(o: Actions) {
     command("removeReference", t("Remove a reference"), () => o.editing() && at("ideation") && !!o.current().references.length, removeReference),
     command("image", t("Choose a picture for a view"), ready, k => slots.includes(k as Slot) && images(k as Slot)),
     command("import", t("Import named pictures"), ready, () => images()),
-    command("angle", t("Choose a comparison view"), () => o.feedback() && isPart(o.selected().id), key => {
-      if (typeof key === "string" && views.includes(key)) angle.set(key);
-    }),
+    command("angle", t("Choose a comparison view"), () => o.feedback() && isPart(o.selected().id) && o.current().assembled, chooseView),
     command("capture", t("Capture for review"), canCapture, capture),
     command("submit", t("Submit for review"), canSubmit, submit),
     command("approve", t("Approve"), () => o.editing() && o.selected().approve, approve),
@@ -196,7 +199,7 @@ export function reviews(o: Actions) {
       const refs = w.nodes.preview.comparison?.pictures ?? {};
       const key = part + "-" + angle();
       const choices = h("div", { class: "wz-angles", role: "group", "aria-label": t("Choose a comparison view") },
-        views.map(v => button({ cmd: "wizard.angle", args: v, variant: "bare", disabled: w.paused,
+        views.map(v => button({ cmd: "wizard.angle", args: v, variant: "bare", disabled: w.paused, label: t("Compare from {view}", { view: VIEW_NAMES[v] }),
           attrs: { class: "wz-angle", "aria-pressed": String(v === angle()), data: { wizardAngle: v } } }, VIEW_NAMES[v])));
       tools.append(h("p", { class: "text-xs text-dim" }, part === "head"
         ? t("Head and hair share one mesh. Rebuilding it can reopen both reviews.")
@@ -211,7 +214,7 @@ export function reviews(o: Actions) {
             h("span", { class: "text-xs" }, fixed ? label + " · " + slotName(fixed.slot as Slot) : label)));
         }
         tools.append(choices, pair);
-        if (!deciding && !r.bind) tools.append(h("p", { class: "text-xs text-dim" }, t("Turn the assembly to match the chosen view, then capture it.")));
+        if (!deciding && !r.bind) tools.append(h("p", { class: "text-xs text-dim" }, t("Choose a view to turn the assembly. Adjust the framing, then capture it.")));
       } else if (!w.assembled && !r.needs.length) {
         tools.append(h("p", { class: "text-sm text-dim" }, w.candidates
           ? t("Check both meshes. Ask for materials and assembly to review the four parts.")
@@ -239,5 +242,5 @@ export function reviews(o: Actions) {
     row.append(button({ cmd: "wizard.feedback", variant: "outline", size: "sm", disabled: w.paused }, t("Give feedback")));
     tools.append(row);
   }
-  return { commands, fill };
+  return { commands, fill, chooseView };
 }

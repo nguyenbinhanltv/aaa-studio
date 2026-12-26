@@ -3,12 +3,12 @@
 import { t } from "../../lang";
 import { button, TOOL } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
-import { h } from "../../ui/dom";
+import { h, keepFocus } from "../../ui/dom";
 import { icon } from "../../ui/icons";
 import { offer } from "../../ui/palette";
 import { computed, effect, poll, signal, type Read } from "../../ui/store";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Early, type Request } from "../api";
-import { placeIndex, placeName, type Place, type StepId, type KindId } from "../steps";
+import { STAGE_WORDS, placeIndex, placeName, type Place, type StepId, type KindId } from "../steps";
 import { evidence } from "./pictures";
 import { reviews } from "./reviews";
 import { wizardGraph } from "./graph";
@@ -85,6 +85,12 @@ export function characterWizard(o: Options) {
   const local = () => !!api && o.shown.peek();
   const ownRequest = signal(false);
   effect(() => ownRequest.set(o.request()?.characterId === o.chosenId()));
+  const requestStatus = computed(() => {
+    const job = o.request();
+    if (!job) return t("No active request");
+    if (job.characterId !== o.chosenId()) return t("Busy with another character");
+    return job.stale ? status.overdue : STAGE_WORDS[job.stage];
+  });
   const waiting = () => o.request.peek()?.characterId === o.chosenId.peek();
   const writable = () => active.peek() && !busy.peek() && !current.peek()?.paused;
   const picture = (w: Wizard, hash: string) => api!.picture(w.character, hash);
@@ -199,7 +205,12 @@ export function characterWizard(o: Options) {
     } else mode.set("graph");
     await commands.run("ui.show", "tab:step");
     if (r.needs.length) title.focus();
-    else focus(id);
+    else {
+      if (isPart(id) && active.peek() && selected.peek() === id && current.peek()?.assembled && mode.peek() === "detail") {
+        await detail.chooseView(r.comparison?.reference?.slot.split("-")[1] ?? "front");
+      }
+      focus(id);
+    }
     return true;
   }
   const group = t("Character Wizard");
@@ -281,7 +292,8 @@ export function characterWizard(o: Options) {
     const steps = r.needs.length ? r.needs : r.bind ? [r.bind] : [];
     const links = steps.map(id => button({ cmd: "wizard.node", args: id, variant: "outline", size: "sm" }, names[id]));
     const row = h("div", { class: "wz-actions" }, links);
-    if (overview && !r.needs.length) row.append(button({ cmd: "wizard.node", args: r.id, size: "sm" }, t("Open {name}", { name: placeName(destination(r.id, place)) })));
+    if (overview && !r.needs.length) row.append(button({ cmd: "wizard.node", args: r.id, size: "sm" },
+      r.id === "result" && w.finished ? t("View final result") : t("Open {name}", { name: placeName(destination(r.id, place)) })));
     if (!overview) row.prepend(action("wizard.open", t("Back to graph")), action("wizard.steps", t("Steps")));
     const folds = new Map([...tools.querySelectorAll("details")].map(d => [d.querySelector("summary")?.textContent, d.open]));
     tools.replaceChildren(row);
@@ -298,10 +310,10 @@ export function characterWizard(o: Options) {
         if (w.source !== "file") tools.append(action("wizard.rebuild", t("Rebuild {name}", { name: names[meshOf(r.id)] }), block || mine));
       }
       detail.fill(tools, w, r, early(), block || mine);
-      if (r.id === "result" && r.status === "done") tools.append(h("div", { class: "wz-actions" },
-        action("wizard.openCharacter", t("Open in Character")), action("wizard.openAnimation", t("Open in Animation"))));
       for (const d of tools.querySelectorAll("details")) d.open = folds.get(d.querySelector("summary")?.textContent) ?? d.open;
     }
+    if (r.id === "result" && r.status === "done") tools.append(h("div", { class: "wz-actions" },
+      action("wizard.openCharacter", t("Open in Character")), action("wizard.openAnimation", t("Open in Animation"))));
     if (overview) {
       const last = r.feedback.at(-1);
       if (last) {
@@ -315,7 +327,14 @@ export function characterWizard(o: Options) {
         w.queue.forEach(({ node }, i) => list.append(h("li", null, button({ cmd: "wizard.node", args: node, variant: "bare", attrs: { class: TOOL } }, (i + 1) + ". " + names[node], " · " + status[w.nodes[node].status]))));
         tools.append(h("strong", { class: "text-sm font-semibold" }, t("Planned work")), list);
       }
-      tools.append(h("p", { class: "text-xs text-dim" }, t("The agent runs on your computer. Review and copy each request yourself. No service is called automatically.")));
+      const source = w.source === "tripo" ? t("Tripo · paid credits") : w.source === "agent" ? t("The agent builds") : t("My FBX files");
+      const item = (name: string, value: string) => h("div", { class: "flex justify-between gap-2" },
+        h("dt", { class: "text-dim" }, name), h("dd", { class: "m-0 text-right" }, value));
+      tools.append(h("dl", { class: "wz-fold text-xs grid gap-2 m-0", data: { hook: "wizard-summary" } },
+        item(t("Mesh source"), source),
+        item(t("Pictures"), t("{n}/8 views · {g}/3 guides", { n: w.images, g: w.guides })),
+        item(t("Agent"), requestStatus())),
+        h("p", { class: "text-xs text-dim" }, t("Review and copy each request yourself. No service runs automatically.")));
       tools.append(o.notice);
     }
     actions.replaceChildren();
@@ -344,7 +363,7 @@ export function characterWizard(o: Options) {
   });
   effect(() => {
     const w = current();
-    if (active() && w && mode() !== "steps" && placeOnScreen()) fill(w, w.nodes[selected()], covered());
+    if (active() && w && mode() !== "steps" && placeOnScreen()) keepFocus(() => fill(w, w.nodes[selected()], covered()));
   });
   /** The same rule is used by the classic buttons and by the palette. The server
    *  rechecks the real data at copy, begin, publication and the user's last click. */
@@ -373,6 +392,7 @@ export function characterWizard(o: Options) {
   }
   return {
     gate, prepare,
+    pendingVersion: () => active.peek() && current.peek()?.nodes.result.status === "approved",
     revision: () => active.peek() ? current.peek()?.revision : undefined,
     covered: covered.peek,
     state: () => {

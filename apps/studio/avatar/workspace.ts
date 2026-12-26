@@ -117,6 +117,7 @@ export function avatarWorkshop(o: {
   onStep(p: Place | null): void;
   /** Round A7: the next drawn frame of the stage (the free request's picture). */
   picture?(): Promise<HTMLCanvasElement>;
+  reviewPicture?(): Promise<HTMLCanvasElement>;
   openVersion?: import("./wizard/types").OpenVersion;
 }) {
   const api = o.api;
@@ -788,7 +789,7 @@ export function avatarWorkshop(o: {
       why: () => why() ?? t("only from the Expressions step"),
       run: () => review(),
     },
-    { id: "avatar.finish", title: t("Finish the character"), group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && place() === "review" && !reviewing() && !wizard.gate("finish")), why: () => why() ?? wizard.gate("finish") ?? t("only in the Test run step"), run: (sure) => finish(sure === true) },
+    { id: "avatar.finish", title: t("Finish the character"), group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && (place() === "review" || place() === "finished" && wizard.pendingVersion()) && !reviewing() && !wizard.gate("finish")), why: () => why() ?? wizard.gate("finish") ?? t("only in the Test run step"), run: (sure) => finish(sure === true) },
     {
       id: "avatar.exportVrm",
       title: t("Export VRM"),
@@ -1203,7 +1204,7 @@ export function avatarWorkshop(o: {
   const wizard = characterWizard({
     api, chosenId, updatedAt: computed(() => chosen()?.updatedAt ?? null), place, view, request, shown: o.shown, viewport: o.viewport, pane: o.panes.step, nav, frame, start,
     create, remake: from => remake({ from }), ask: confirmDialog, toast: o.toast, refresh, goStep, now: last.now, notice: flow.notice(true),
-    picture: o.picture, openVersion: o.openVersion,
+    picture: o.reviewPicture, openVersion: o.openVersion,
     displaying: (id, at, final) => !last.look.peek() && !o.stage.info().loading && (final
       ? (view.peek() === "review" || view.peek() === "finished") && late.displaying(id, at)
       : view.peek() === "proportion" && proportion.displaying(id, at)),

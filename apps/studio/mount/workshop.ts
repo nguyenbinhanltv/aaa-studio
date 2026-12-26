@@ -60,16 +60,17 @@ export function workshopWorkspace(o: {
     api: o.data.api,
     async openVersion(id, hash, destination, askToSwitch) {
       const key = PROJECT_ITEM + id;
+      const stillHere = (): boolean => shown.peek() && workshop.chosenId() === id;
       if (!await cast.made.refresh()) return false;
       const entry = cast.made.character(key);
       const match = entry?.versions.find(v => v.hash === hash);
       const item = cast.find(key);
-      if (!entry || !match || !item || !shown.peek()) return false;
+      if (!entry || !match || !item || !stillHere()) return false;
       if (entry.current !== match.version) {
-        if (!await askToSwitch(match.version)) return true;
+        if (!await askToSwitch(match.version) || !stillHere()) return true;
         if (!await cast.made.pick(key, match.version)) return false;
       }
-      if (!shown.peek() || cast.made.character(key)?.current !== match.version) return false;
+      if (!stillHere() || cast.made.character(key)?.current !== match.version) return false;
       o.setWorkspace(destination);
       o.choose(item);
       return true;
@@ -87,6 +88,8 @@ export function workshopWorkspace(o: {
     },
     // Round A7: the picture of the view a free request carries (the next drawn frame, apps/studio/qa.ts).
     picture: o.picture,
+    // A fast capture after choosing a side must see the requested angle, even during the orbit easing.
+    reviewPicture: () => { o.stage.cut(); return o.picture(); },
     onStep,
   });
   /** __studio.avatar: the workspace, plus the mock's agent for the tests. */

@@ -128,6 +128,7 @@ export function mount(session: ProjectSession) {
     choose: (it) => choose(it),
     rows: { add: (it) => tree.add(it), remove: (id) => tree.remove(id) },
     live: () => avatarData.agent === null,
+    inWorkshop: () => inWorkshop(),
   });
   // Round A3: Xưởng nhân vật's spot on the shared stage; while its workspace shows it is the subject the camera frames and
   // the item is put away (apps/studio/mount/workshop.ts).

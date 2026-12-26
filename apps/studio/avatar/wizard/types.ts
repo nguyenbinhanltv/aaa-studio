@@ -50,6 +50,7 @@ export interface Wizard {
   paused: boolean;
   step: StepId;
   finished: boolean;
+  reviewedVersion?: number;
   hasAuthor: boolean;
   integrated: boolean;
   source: MeshSource;

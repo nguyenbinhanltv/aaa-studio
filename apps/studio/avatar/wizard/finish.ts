@@ -43,7 +43,7 @@ export function finishTools(w: Wizard, off: boolean) {
   const row = h("div", { class: "wz-actions" });
   const root = h("div", { class: "wz-detail", data: { hook: "wizard-finish" } });
   const note = (text: string) => root.append(h("p", { class: "text-sm text-dim" }, text));
-  if (w.finished && w.nodes.result.approved) return root;
+  if (w.nodes.result.status === "done") return root;
   if (w.step === "proportion") note(t("Request the rig on the fitted model. Check its joints before requesting expressions."));
   else if (w.step === "rig") note(t("Test the rig and request expressions on this model."));
   else if (w.step === "expressions") note(w.integrated
@@ -53,7 +53,7 @@ export function finishTools(w: Wizard, off: boolean) {
   else if (!w.nodes.result.ready) note(t("A current integrated model is required. Go back to Expressions to update the test model."));
   else if (w.nodes.result.approved) note(t("The review is complete. Finish to keep this VRM in the project."));
   if (w.step === "review") row.append(button({ cmd: "ui.show", args: "tab:vrm", size: "sm", variant: "outline" }, t("VRM details")));
-  if (w.nodes.result.approved && !w.finished) row.append(button({ cmd: "avatar.finish", disabled: off, size: "sm" }, t("Finish")));
+  if (w.nodes.result.approved) row.append(button({ cmd: "avatar.finish", disabled: off, size: "sm" }, t("Finish")));
   root.append(row);
   return root;
 }

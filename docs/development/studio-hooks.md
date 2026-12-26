@@ -206,7 +206,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `sfx-onclip`, `sfx-frame`, `sfx-loud`, `sfx-placed` | Thư viện SFX (`apps/studio/sfx/onclip.ts`): the button that puts the sound on the frame shown, with the controls of the one that lies there, the frame it begins at and its loudness; in the inspector every sound on the clips of the character, a row each with `data-placed` (its id) |
 | `status-hints`, `status-fps`, `status-keys` | The status bar: what the pointer does on the picture, with the fight's own buttons during a fight; the frame rate; the shell's keys. |
 | `practice-bar`, `practice-keys`, `practice-away` | The Phòng tập's bar in the transport row, and in it the keys of who fights; in its browser, the line that says the character on stage cannot fight and is put away. |
-| `wizard-graph`, `wizard-review`, `wizard-queue` | The Character workshop graph, selected stage and planned work. |
+| `wizard-graph`, `wizard-review`, `wizard-summary`, `wizard-queue` | The Character workshop graph, selected stage, sources and request status, and planned work. |
 | `wizard-references`, `wizard-slots`, `wizard-changes` | Supplementary pictures, image groups and views changed since the last submission. `[data-wizard-slot]` names one view, `[data-changed]` records a changed picture. |
 | `wizard-decide`, `wizard-proof`, `wizard-mark`, `wizard-last-feedback` | Review actions, comparison with a reference, the drawing area and the last note on the graph. `[data-wizard-angle]` selects one of four sides. |
 | `wizard-fitting`, `wizard-finish` | The parts and their status with `[data-wizard-return]` links, and the final steps up to Finish. |
