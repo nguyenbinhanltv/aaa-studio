@@ -715,7 +715,9 @@ try {
   // ---- way back: the handle in Tỉ lệ and its numbers, on the workshop's stand-in ----
   const work = await open('ws=animation&avatars=mock')
   {
-    const { page, v, drawn, rows, run, across, hold } = work
+    const { page, v, drawn, rows, run, hold } = work
+    // In the middle of the pane: at its foot the step's buttons lie over a number that counts as in view.
+    const across = (what, share) => async () => (await what.evaluate((n) => n.scrollIntoView({ block: 'center' })), work.across(what, share)())
     await v(async () => {
       await window.__studio.ui.show('panel:inspector')
       await window.__studio.ui.show('ws:charakuru')

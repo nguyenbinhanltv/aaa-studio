@@ -53,10 +53,10 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   const cmp = signal(false);
   const hot = signal("");
   const natural = signal<Record<string, number>>({});
-  const notes = computed(() => E.marks().items);
-  const url = (k: Key) => (k === "source" ? (E.data()?.source?.url ?? "") : (E.data()?.images?.[k]?.url ?? ""));
+  const notes = computed(() => E.seenMarks().items);
+  const url = (k: Key) => (k === "source" ? (E.seen()?.source?.url ?? "") : (E.seen()?.images?.[k]?.url ?? ""));
   const aspect = (k: Key) => {
-    const d = k === "source" ? E.data()?.source : E.data()?.images?.[k];
+    const d = k === "source" ? E.seen()?.source : E.seen()?.images?.[k];
     return d?.width && d?.height ? d.width / d.height : (natural()[k] ?? 0.8);
   };
   const available = () => NAV.filter((k) => !!url(k));
@@ -86,7 +86,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   // ---- edits: each one an entry of the history -------------------------------------------------------------------
   let focusNote = "";
   /** Registering a new image ends its marks: what was changed on the ones before is no longer there to take back. */
-  const pictures = () => IMAGE_KEYS.map(url).join();
+  const pictures = () => IMAGE_KEYS.map((k) => E.data()?.images?.[k]?.url).join();
   function scope() {
     const was = pictures();
     return changeScope(w, "images", () => (pictures() === was ? undefined : t("images drawn again since")));
@@ -99,7 +99,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
       after = clone(before);
     change(after);
     E.setMarks(after);
-    const back = (m: Marks) => async () => E.id() === id && !E.ro.peek() && E.setMarks(clone(m));
+    const back = (m: Marks) => async () => (w.last.now(), E.id() === id && !E.ro.peek() && E.setMarks(clone(m)));
     history.push({ label, scope: scope(), undo: back(before), redo: back(after) });
     return true;
   }
@@ -136,8 +136,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
   // ---- commands ---------------------------------------------------------------------------------------------------
   const whyHere = () => (!here() ? t("only in the Images step") : undefined);
   const whyBig = () => whyHere() ?? (!big() ? t("open an image first") : undefined);
-  const whyMark = () => whyBig() ?? (big() === "source" ? t("the source picture takes no marks") : E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : undefined);
-  const whyMarks = () => whyHere() ?? (E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : !notes().length ? t("there are no marks yet") : undefined);
+  const whyMark = () => whyBig() ?? (big() === "source" ? t("the source picture takes no marks") : E.ro() ? E.whyRo() : undefined);
+  const whyMarks = () => whyHere() ?? (E.ro() ? E.whyRo() : !notes().length ? t("there are no marks yet") : undefined);
   const nav = (by: number) => {
     const all = available(),
       at = all.indexOf(sel.peek() as Key);
@@ -173,8 +173,9 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     const svg = svgEl("svg", { class: "av-over", "aria-hidden": "true" });
     const count = h("b", { data: { hook: "avatar-image-count" }, class: "av-cnt", hidden: true });
     const whole = h("span", { data: { hook: "avatar-redo" }, class: "av-whole", hidden: true }, t("Draw the whole image again"));
+    const changed = h("span", { data: { hook: "avatar-changed" }, class: "av-changed", hidden: true }, t("Changed", "image"));
     const cap = h("span", { class: "av-cap" }, k === "source" ? IMAGE_NAMES.source : VIEW_NAMES[k.split("-")[1]]);
-    const b = button({ variant: "bare", cmd: "avatar.image", args: k, attrs: { class: "av-fig", data: { image: k } } }, img, cap, " ", whole, " ", count);
+    const b = button({ variant: "bare", cmd: "avatar.image", args: k, attrs: { class: "av-fig", data: { image: k } } }, img, cap, " ", whole, " ", changed, " ", count);
     // The marks lie over the button, not in it: their numbers are not part of its name.
     const fig = h("div", { class: "av-figbox" }, b, svg);
     const ghost = h("div", { class: "av-fig av-ghost", data: { image: k, empty: "" } }, h("span", { class: "av-cap" }, k === "source" ? t("No source picture yet") : t("No image yet")));
@@ -183,8 +184,9 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
       const u = url(k),
         ms = marksOn(k),
         wh = wholeOn(k),
+        ch = w.last.pictures().includes(k),
         shim = working();
-      const s = JSON.stringify([u, aspect(k), ms.map((m) => [m.id, m.points, m.color, numOf(m.id)]), wh, shim]);
+      const s = JSON.stringify([u, aspect(k), ms.map((m) => [m.id, m.points, m.color, numOf(m.id)]), wh, ch, shim]);
       if (s === sig) return;
       sig = s;
       fig.hidden = !u;
@@ -197,8 +199,9 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
       count.hidden = !ms.length;
       count.textContent = String(ms.length);
       whole.hidden = !wh;
+      changed.hidden = !ch;
       // The words on the picture, in their order, then what a click does (the name holds the visible text).
-      const shown = [IMAGE_NAMES[k], ...(wh ? [t("Draw the whole image again")] : []), ...(ms.length ? [tn("{n} drawn mark", "{n} drawn marks", ms.length)] : [])].join(", ");
+      const shown = [IMAGE_NAMES[k], ...(wh ? [t("Draw the whole image again")] : []), ...(ch ? [t("Changed", "image")] : []), ...(ms.length ? [tn("{n} drawn mark", "{n} drawn marks", ms.length)] : [])].join(", ");
       const label = k === "source" ? t("{shown}. Open it to look", { shown }) : t("{shown}. Open it to mark", { shown });
       b.setAttribute("aria-label", label);
       b.title = label;
@@ -400,6 +403,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
       before.set(id, now);
       if (old === now) return;
       const put = (v: string) => async () => {
+        w.last.now();
         const l = clone(E.marks.peek()),
           n = l.items.find((x) => x.id === id);
         if (E.id() !== cid || E.ro.peek() || !n) return false;
@@ -460,8 +464,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
 
   // ---- the agent buttons of the step (the kit's ftImages) -----------------------------------------------------------
   const all8 = () => IMAGE_KEYS.every((k) => E.data()?.images?.[k]);
-  w.askGate["image-fix"] = () => (notes().length ? { label: t("Ask the agent: Draw the marked images again ({n})", { n: notes().length }) } : { hidden: true, why: t("there are no marks yet") });
-  w.askGate.models = () => (from.source() === "file" ? { hidden: true, why: t("the meshes come from your own files") } : notes().length ? { hidden: true, why: t("some marks are not done: ask for new images or delete the marks first") } : !all8() ? { why: t("all 8 images are needed") } : {});
+  w.askGate["image-fix"] = () => (E.marks().items.length ? { label: t("Ask the agent: Draw the marked images again ({n})", { n: E.marks().items.length }) } : { hidden: true, why: t("there are no marks yet") });
+  w.askGate.models = () => (from.source() === "file" ? { hidden: true, why: t("the meshes come from your own files") } : E.marks().items.length ? { hidden: true, why: t("some marks are not done: ask for new images or delete the marks first") } : !all8() ? { why: t("all 8 images are needed") } : {});
 
   return { state: () => ({ open: big.peek() || null, tool: tool.peek(), color: color.peek(), compare: cmp.peek() }) };
 }

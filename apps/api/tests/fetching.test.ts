@@ -469,9 +469,12 @@ test('a character that an agent works on here is not written over: it waits unti
   await yes()
   await until(() => pc.read().why?.startsWith('An agent works on this character'), () => JSON.stringify(pc.read()))
   assert.deepEqual([pc.read().state, await has()], ['coming', ['Sáng', 'Lan']])
-  await requests.cancel(id)
+  await requests.fail(id, 'x')
+  assert.ok((await requests.keptJobs()).has(lan))
   await pc.is('done')
   assert.deepEqual(await has(), ['Tối', 'Lan trên mạng'])
+  // HU10: that job was not of the one that came.
+  assert.deepEqual([(await requests.keptJobs()).has(lan), await here.character(lan).state('project.request.json')], [false, null])
 })
 
 test('what the workshop saves while it is put in place stays, and they are asked', async () => {

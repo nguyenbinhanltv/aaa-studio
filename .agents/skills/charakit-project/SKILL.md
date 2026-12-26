@@ -15,7 +15,7 @@ description: "Where every request from the Character workshop begins: work only 
 | --- | --- |
 | `project.json` | 今の状態（正本）。読むだけにします |
 | `project.prev.json` | 1つ前の世代。アプリが管理します |
-| `project.request.json` | 作業中だけある、依頼の前の状態。アプリが中断のときに戻すためのもので、触りません |
+| `project.request.json` | 依頼の前の状態。`begin` で作られ、このキャラクターの次の依頼が始まるまで残ります。中断のときや、ユーザーが依頼を取り消すときにアプリが戻すためのもので、触りません |
 | `assets/`・`images/`・`documents/` | `project.json` が並べるファイル。並べていないファイルはアプリが片付けます |
 | `work/` | 作業用の場所。Blend や途中のファイルは `work/<作業名>/` に置きます |
 | `thumb/` | ホームのサムネ。触りません |

@@ -7,6 +7,7 @@ import {duplicateCharacter} from '../store/characters.mjs';
 import {STEP_ORDER} from './kind.mjs';
 import {progressOf} from '../store/progress.mjs';
 import {KINDS,kindsAfter} from './registry.mjs';
+import {requestStore} from './store.mjs';
 
 // The steps a remake can start from: the mock offers 画像〜表情; looking back at 元絵 also works.
 export const REMAKE_FROM=Object.freeze(['source','images','candidates','proportion','rig','expressions']);
@@ -29,5 +30,7 @@ export async function remakeCharacter(root,id,{from,copy=false,suffix=' のコ�
   rewind(project,from,kinds);
   await saveLocked(c,project,null,{expected:stamp});   // a new generation: the old results stay one step back
  });
+ // What the last job made is off now, so there is nothing of it to take back.
+ if(!copy)await requestStore(root).letGo(id);
  return target;
 }

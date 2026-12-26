@@ -102,6 +102,12 @@ export async function pickAvatarVersion(s: Tx, p: string, avatar: string, versio
   return version
 }
 
+/** The version of a character that the project uses: the one picked, else the newest; null before the first. */
+export async function versionInUse(s: Tx, p: string, avatar: string): Promise<number | null> {
+  const r = await s.get('select coalesce((select version from avatar_current where project=? and avatar=?),(select max(version) from avatar_versions where project=? and avatar=?)) n', p, avatar, p, avatar)
+  return r?.n == null ? null : Number(r.n)
+}
+
 /** The blob of one version, by its SHA-256, and its size. */
 export async function avatarVersionFile(s: Tx, p: string, avatar: string, version: number) {
   const v = await s.get('select hash,bytes from avatar_versions where project=? and avatar=? and version=?', p, avatar, version)

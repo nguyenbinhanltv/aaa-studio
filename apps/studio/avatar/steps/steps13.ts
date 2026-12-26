@@ -6,7 +6,8 @@
 //   - the marks as the user has them, saved 400 ms after the last change (a newer edit wins over an older answer),
 //     and the marked pictures for the agent, drawn 900 ms after a change, only for the images whose marks changed;
 //   - flush(): the requests read what the steps saved, so pending saves go first;
-//   - read-only while looking back at a step already passed or while the agent works on the character.
+//   - read-only while looking back at a step already passed, while the agent works on the character, or while the state
+//     on view is the other one of its last job (../last-job.ts): `seen` and `seenMarks` are what is drawn.
 // The steps themselves are ./source.ts, ./images.ts and ./mesh.ts; they plug into the workspace's frame (the viewport's
 // foot, wide for the two picture steps), the Bước pane's step tools, the stage's builders and the agent buttons' gates.
 import { t } from "../../lang";
@@ -15,6 +16,7 @@ import { h } from "../../ui/dom";
 import { history } from "../../ui/history";
 import { computed, effect, signal, type Read, type Signal } from "../../ui/store";
 import { errorWords, type AvatarApi, type Character, type Early, type Request } from "../api";
+import type { Around } from "../last-job";
 import type { KindId, Place } from "../steps";
 import type { avatarStage } from "../stage";
 import { marksOf, overlayPng, IMAGE_KEYS, type ImageKey, type Marks } from "./marks";
@@ -47,6 +49,8 @@ export interface Workshop {
   /** The approved picture beside the model (HU9), and the addresses of the eight pictures it shows. */
   reference: Reference;
   pictures: Signal<Early["images"] | null>;
+  /** The state before the agent's last job, or after it. */
+  last: Around;
   askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>>;
   askGate: Partial<Record<KindId, () => AskGate>>;
   /** The steps that have tools of their own (the frame drops its placeholder line). */
@@ -76,7 +80,10 @@ export function earlyState(w: Workshop) {
   let before: Marks | null = null;
   const on = computed(() => w.shown() && !!w.view() && MINE.includes(w.view()!));
   /** Nothing may be changed: looking back, or the agent works on the character. */
-  const ro = computed(() => w.reviewing() || w.locked());
+  const ro = computed(() => w.reviewing() || w.locked() || !!w.last.look());
+  const whyRo = () => (w.locked() ? t("the agent is working on this character") : w.last.look() ? t("this is not how the character is now") : t("this is a past step"));
+  const seen = computed(() => w.last.look()?.early ?? data());
+  const seenMarks = computed(() => (w.last.look() ? marksOf(w.last.look()!.early.marks) : marks()));
 
   function adopt(d: Early, force = false) {
     data.set(d);
@@ -213,7 +220,7 @@ export function earlyState(w: Workshop) {
     }
   }
 
-  return { data, marks, failed, ro, on, setMarks, flush, adopt, ready, reload: () => (forId ? load(forId) : Promise.resolve()), id: () => forId };
+  return { data, marks, seen, seenMarks, failed, ro, whyRo, on, setMarks, flush, adopt, ready, reload: () => (forId ? load(forId) : Promise.resolve()), id: () => forId };
 }
 export type EarlyState = ReturnType<typeof earlyState>;
 

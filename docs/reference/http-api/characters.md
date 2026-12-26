@@ -448,15 +448,17 @@ Authorization: Bearer <read.key>
 
 ## Shapes
 
-- **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], thumb: { kind: string, url: string | null }, error?: string }`
+- **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], kept?: KeptJob, thumb: { kind: string, url: string | null }, error?: string }`
   - `id`: The id of the character.
   - `step`: Where the character is: source, images, candidates, proportion, rig, expressions, review, or finished.
   - `ended`: How its last requests ended, the newest first, on the user's own computer. A project keeps 30 in all.
+  - `kept`: Its last job, when it can still be taken back, on the user's own computer.
   - `error`: Why the character cannot be opened.
-- **CharacterDetail**: One character with its model information and the addresses of its files. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], thumb: { kind: string, url: string | null }, error?: string, info: { name: string, author: string, version: string, contact: string, avatar: "onlyAuthor" | "onlySeparatelyLicensedPerson" | "everyone", commercial: "personalNonProfit" | "personalProfit" | "corporation", modify: "prohibited" | "allowModification" | "allowModificationRedistribution", credit: "required" | "unnecessary" }, vrmSize: integer, gazeScale: number, integrated: boolean, files: { source: string | null, vrm: string | null, … }, … }`
+- **CharacterDetail**: One character with its model information and the addresses of its files. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], kept?: KeptJob, thumb: { kind: string, url: string | null }, error?: string, info: { name: string, author: string, version: string, contact: string, avatar: "onlyAuthor" | "onlySeparatelyLicensedPerson" | "everyone", commercial: "personalNonProfit" | "personalProfit" | "corporation", modify: "prohibited" | "allowModification" | "allowModificationRedistribution", credit: "required" | "unnecessary" }, vrmSize: integer, gazeScale: number, integrated: boolean, files: { source: string | null, vrm: string | null, … }, … }`
   - `id`: The id of the character.
   - `step`: Where the character is: source, images, candidates, proportion, rig, expressions, review, or finished.
   - `ended`: How its last requests ended, the newest first, on the user's own computer. A project keeps 30 in all.
+  - `kept`: Its last job, when it can still be taken back, on the user's own computer.
   - `error`: Why the character cannot be opened.
   - `integrated`: The expressions are on the body.
 - **EndedJob**: How a request to an agent ended. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "stopped" | "withdrawn" | "failed" | "expired", at: string, same?: string[] }`
@@ -466,6 +468,9 @@ Authorization: Bearer <read.key>
 - **FinishedCharacter**: A finished character: each of its versions, newest first, and the one the project uses. `{ id: string, name: string, status: string, current: integer, versions: { version: integer, hash: sha256, bytes: integer, created: integer, url: string, levels?: { url: string, distance: number, triangles: number }[] }[] }`
   - `id`: The id of the character.
   - `versions[].created`: Milliseconds since 1970.
+- **KeptJob**: The last job of an agent on a character, while the state from before it is kept, and which of the two states the character has now. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "failed" | "expired", at: string, side: "before" | "after" }`
+  - `id`: The id of the request.
+  - `side`: before: as the character was when the job began; after: with what the job made.
 - **WorkshopJob**: How far an agent is with a request. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", stage: string, from: string, to: string | null, steps: string[], index: integer, line: string, progress: number, error: any, … }`
   - `id`: The id of the request.
 
