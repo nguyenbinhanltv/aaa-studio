@@ -57,7 +57,7 @@ async function open(url, viewport = { width: 1366, height: 768 }) {
   await page.evaluate(() => window.__studio.ready)
   await page.waitForTimeout(1200)
   // A room puts the stage on the shared one in its dark mode: the arenas' warm-up (apps/studio/arenas/index.ts) builds
-  // its backdrop's program with HIYUKI's lights once she has loaded, so the checks that the main renderer links nothing
+  // its backdrop's program with the character's lights once it has loaded, so the checks that the main renderer links nothing
   // for a room measure the rooms alone.
   await page.waitForFunction(() => window.__studio.arena().warm, null, { timeout: 60000 })
   return page
@@ -128,8 +128,8 @@ try {
     assert.equal(p.gl, 0, 'GL error ' + p.gl)
     return p
   }
-  /** The main renderer's program count once it holds still. Studio v3 B2: Kỹ năng VFX brings the fight in on a lean page
-   *  (?item=), and its warm-up links a program a moment after the workspace opens. */
+  /** The main renderer's program count once it holds still. A project may bring its fight in with Kỹ năng VFX (Studio v3
+   *  B2), whose warm-up links a program a moment after the workspace opens. */
   async function settled() {
     let programs = -1
     for (let k = 0, same = 0; k < 60 && same < 4; k++) {
@@ -498,7 +498,7 @@ try {
     // The ten rooms of the library and the material samples one after another, then out (V9 "Đạt khi"): one room
     // canvas at a time, each room's renderer held nothing when the next one opened, and the page is left with the
     // canvases and the main renderer's programs it had. The page's own three canvases stay (V7: "còn 1 canvas" counts
-    // the room canvases, not the game's #field and the Lab's two drawing surfaces).
+    // the room canvases, not the Studio's own canvas and the Lab's two drawing surfaces).
     await show(page, 'VFX')
     const before = { canvases: await canvasCount(), programs: await settled() }
     const seen = []
