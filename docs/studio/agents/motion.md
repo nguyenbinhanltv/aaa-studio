@@ -18,13 +18,13 @@ Whether an arm goes wrong anywhere in a character's clips. Use it when the user 
 - Made after a video the user keeps with the clip? Compare the two as well: [beside the reference video](pictures.md#beside-the-users-reference-video).
 - **An empty list says nothing about** cloth, hair, the blade, the feet, or a fault of another kind. Look at the clip all the same.
 - **It reads the clips of the Studio that runs** (`STUDIO`), and those of this checkout when none does. When you changed a clip in another worktree, let the Studio of that one run and name its address, or you check the old clip.
-- It needs a character whose arm bones the Studio knows: one from the Character workshop, HIYUKI, a VRM, or a file with the bone names of VRM, VRoid or Mixamo. For another it says so.
+- It needs a character whose arm bones the Studio knows: one from the Character workshop, a VRM, or a file with the bone names of one of these, of VRoid or of Mixamo. For another it says so.
 - Of a private model, or one the project does not list, nothing is told. The user checks it themself: **Animation**, bottom panel, **Motion**, **Check for faults**.
 
 ## Without the tools
 
 ```bash
-node tools/studio/look.mjs '?project=studio-demo&item=hiyuki' --run 'return (await studio.agent({ does: "faults", args: { item: "hiyuki", clips: ["HYK_A1"] } })).answer'
+node tools/studio/look.mjs '?project=harbour&item=keeper' --run 'return (await studio.agent({ does: "faults", args: { item: "keeper", clips: ["HBR_H1"] } })).answer'
 ```
 
 Leave out `clips` for all of them.

@@ -34,7 +34,7 @@ A picture of an item at a frame, and questions to the page itself. The Studio ne
 Any link gives a picture. `--stage` leaves out the panels and everything that lies over the stage:
 
 ```bash
-node tools/studio/look.mjs '?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30' --out work/look.png --stage
+node tools/studio/look.mjs '?project=harbour&ws=vfx&item=crane&fx=raise&step=30' --out work/look.png --stage
 ```
 
 What the link can say is on [Look things up](look-up.md#a-link-for-the-user). It is a hidden, silent browser of its own, never the user's window, and it closes itself.
@@ -46,7 +46,7 @@ What the link can say is on [Look things up](look-up.md#a-link-for-the-user). It
 For what no tool answers, `--run` takes a script that gets the Studio as `studio` and prints what it returns. This one names the commands that have to do with the camera:
 
 ```bash
-node tools/studio/look.mjs '?project=studio-demo&ws=animation&item=hiyuki' --run 'return studio.commands.list().filter((c) => c.id.startsWith("camera.")).map((c) => c.id)'
+node tools/studio/look.mjs '?project=harbour&ws=animation&item=keeper' --run 'return studio.commands.list().filter((c) => c.id.startsWith("camera.")).map((c) => c.id)'
 ```
 
 - `studio.commands.list()` names everything the Studio can do, and `studio.commands.run(id, args)` does it.
