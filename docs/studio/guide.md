@@ -200,7 +200,7 @@ Example: `?project=harbour&ws=animation&item=keeper&clip=walk&t=0.4` opens the c
 | `src=lib:eclipse&room=eclipse` | effect source and test room; with `outcome`, `cancelAt`, `layers` (layers turned off, comma-separated), `rs` (room state, JSON) |
 | `speed=0.5&loop=0&still=1` | speed (1, 0.5, 0.25), **Loop**, **In place** |
 | `shot=portrait&cam=0.28,0.02,1` | camera angle (`full`, `portrait`, `back`, or an exact view: `front`, `right`, `left`, `behind`, `above`) and camera: orbit angle, pitch, zoom. An exact view needs no `cam` until it is turned or zoomed |
-| `near=0.31,1.12,0.2,0.9` | with `cam`: held close to a point of the character (a place of **Check for faults**), as far from its ground point, and metres away |
+| `near=0.31,1.12,0.2,0.9` | with `cam`: held at a point of the character (the picture was moved, **Close to**, or a place of **Check for faults**): how far the point is from the character's ground point, and how many metres away the camera stands |
 | `bloom=0&q=75` | Bloom, sharpness (`auto`, `full`, `75`); `pal` remains only to read old links and changes nothing |
 | `dummy=1` | the dummy in front of the character |
 | `tab=shader&dock=performance` | the open tab in Inspector and in the bottom panel |

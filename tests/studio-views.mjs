@@ -11,11 +11,12 @@
 //   moved   Shift and drag, or the middle button, moves the picture of the keeper and of the boathook: what the picture is
 //           about goes 200 px with the mouse, within 2, from 0.4 m, 1 m and all of it. Pressing alone changes no pixel. The
 //           link has the place to a millimetre; no words of the page are marked; while a line is measured every drag is the
-//           line's, and it says so; the picture of the item in the grid is not taken from a moved view
+//           line's, and it says so; the picture of the item in the grid is not taken from a moved view. What the mouse does
+//           stands whole in the status bar down to 820 px, in both languages
 //   close   "Close to" in the list and in Ctrl+K: the arms and the feet of the keeper, from the side one looks from; the crane
 //           and the boathook have none, and the list does not offer them. Close to the feet no frame of the walk on the spot
 //           has an ankle or a toe outside the picture, from any side, whichever frame it was asked on, in a narrow window too.
-//           An agent sees an arm from where it did before
+//           An agent sees an arm from where it did before, is told what it sees, and that a part which is none moved nothing
 //   workshop  The Character workshop shows its own character whole after a close view of the item, from the same side, and
 //           so does the step after Expressions when an exact side was chosen there
 //   keys    No key does two things. With single keys off none of these acts, and none in a text field, with Alt on the
@@ -25,6 +26,7 @@ import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { buildDir, launch, mutations } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-views.mjs <buildDir>', true)
@@ -182,15 +184,17 @@ try {
   await stands('right', 0, 'the crane after the keeper')
   await ev(() => window.__studio.choose('w:boathook'))
   await stands('right', 0, 'the boathook after the crane')
+  // Its turntable turns it, under a camera that stands still; then its right side is where the turntable took it.
+  const before = await still()
   await run('camera.spin')
   await page.waitForTimeout(1500)
   assert.equal((await bar()).value, '', 'the boathook turns, and the list still names an exact side of it')
   await run('camera.spin')
-  const stood = await still()
+  assert((await still()).every((x, i) => Math.abs(x - before[i]) < 1e-5), 'the camera goes round with the boathook')
+  const turnedBy = await ev(() => window.__studio.weapon().turned)
+  assert(turnedBy > 0.3, 'the boathook did not turn: ' + turnedBy)
   await run('camera.from.right')
-  const seen = await still()
-  assert(Math.abs(near0(from(seen).round - from(stood).round)) > 0.3, 'the exact side of a turned boathook is not from its own front')
-  await stands('right', near0(from(seen).round + PI / 2), 'the turned boathook')
+  await stands('right', turnedBy, 'the turned boathook')
   await open('ws=character&item=crane&dummy=1')
   await still()
   await all(0, 'the crane beside the dummy')
@@ -247,8 +251,11 @@ try {
         const b = await still(), [x, y] = place(b, a.slice(3), (await shown()).height)
         assert(Math.hypot(x - dx, y - dy) < 2, `${what}${far}: moved by ${x.toFixed(1)}, ${y.toFixed(1)} px for ${dx}, ${dy}`)
       }
-      assert.equal((await bar()).text, 'Tùy chỉnh', 'the list names a shot that was moved')
+      assert.deepEqual([(await bar()).text, await ev(() => document.querySelector('#studio [data-act="shot"]').title)], ['Tùy chỉnh', 'Bạn đã xoay, dời hoặc zoom hình: chọn một góc máy để về lại'], 'the list names a shot that was moved')
     }
+  // A QA bundle carries the state: its published form names every field.
+  const form = JSON.parse(readFileSync(new URL('../apps/docs/src/schemas/qa-bundle.schema.json', import.meta.url), 'utf8')).properties.state.properties
+  assert.deepEqual(await ev(() => Object.keys(window.__studio.snapshot())).then((all) => [all.includes('near'), all.filter((k) => !form[k])]), [true, []], 'fields of the state that the form of a QA bundle leaves out')
   // By key, and the link of it.
   await open(WALK)
   await ev(() => window.__studio.tl.stop(true))
@@ -270,6 +277,24 @@ try {
   await drag(150, 40)
   assert.equal(await ev(() => getSelection().toString()), '', 'Shift and drag marks words of the page')
   assert.deepEqual(await ev(() => [...document.querySelectorAll('#studio [data-hook="status-hints"] span')].filter((e) => e.checkVisibility()).map((e) => e.textContent)), ['Kéo để xoay', 'Shift và kéo để dời', 'Cuộn để zoom'])
+  // Nothing of the status bar is cut off in a narrow window; the way to move the picture goes first.
+  for (const studioLang of ['vi', 'en']) {
+    const narrow = await browser.newPage({ viewport: { width: 1024, height: 700 }, studioLang })
+    await narrow.goto(demoURL(base + 'studio?' + WALK))
+    await narrow.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+    await narrow.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    for (const [width, hints] of [[1024, 3], [990, 3], [960, 2], [900, 2], [820, 2]]) {
+      await narrow.setViewportSize({ width, height: 700 })
+      await narrow.waitForTimeout(300)
+      const got = await narrow.evaluate(() => {
+        const bar = document.querySelector('#studio [data-ui="status"]').getBoundingClientRect(), right = (sel) => [...document.querySelectorAll('#studio [data-ui="status"] ' + sel)].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().right)
+        const hints = right('[data-hook="status-hints"] > span'), [fps] = right('[data-hook="status-fps"]')
+        return { hints: hints.length, over: Math.round(Math.max(fps, ...hints) - bar.right) }
+      })
+      assert(got.hints === hints && got.over <= 0, `the status bar at ${width} px, ${studioLang}: ${JSON.stringify(got)}`)
+    }
+    await narrow.close()
+  }
   // While a line is measured every drag is the line's.
   await run('ui.show', 'dock:measure')
   await run('measure.line')
@@ -319,9 +344,21 @@ try {
   await run('camera.shot', 'full')
   await still()
   assert.match(await told(), /, all of it$/)
+  await run('camera.closeTo', 'feet')
+  await still()
+  assert.match(await told(), /, close to one part$/, 'the feet')
+  await run('camera.shot', 'full')
   await run('camera.move.left')
   await still()
-  assert.match(await told(), /, moved by hand, so not all of it may be in the picture$/)
+  assert.match(await told(), /, not about its middle, so part of it may be outside the picture$/)
+  // A part that is none: nothing moves, and an agent hears it.
+  const wasAt = await still()
+  for (const args of ['left_hand', 'left_foot', 'head', 'toString', undefined]) {
+    assert.equal(await run('camera.closeTo', args), false, `camera.closeTo ${args} says that it went there`)
+    assert((await still()).every((x, i) => Math.abs(x - wasAt[i]) < 1e-5), `camera.closeTo ${args} goes somewhere`)
+  }
+  const none = await ev(() => window.__studio.agent({ does: 'run', args: { command: 'camera.closeTo', args: 'left_hand' } }).then((r) => r.answer))
+  assert.deepEqual([none.gave, /did nothing.*left_arm, right_arm or feet/.test(none.note)], [false, true], JSON.stringify(none))
   // Every frame of the walk.
   const FEET = ['LeftFoot', 'LeftToes', 'RightFoot', 'RightToes'], walk = []
   for (let f = 0; f < 72; f++) {

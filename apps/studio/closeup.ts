@@ -16,12 +16,14 @@ export const PARTS: readonly { id: Part; label: string }[] = [
 const HALF = Math.PI / 12;
 const at = (b: T.Object3D) => new T.Vector3().setFromMatrixPosition(b.matrixWorld);
 
-/** Where that part is on a figure with these arms and feet, and how far from it the camera stands; null: it has none. */
+/** Where that part is on a figure with these arms and feet, and how far from it the camera stands; null: it has none, or
+ *  there is no such part (a command is given any word). */
 export function partView(part: Part, of: { arms(): Arms | null; feet(): Feet | null }): { point: T.Vector3; far: number } | null {
   if (part === "feet") {
     const feet = of.feet();
     return feet && feetView(feet);
   }
+  if (part !== "left_arm" && part !== "right_arm") return null;
   const arms = of.arms();
   if (!arms) return null;
   const { point, far } = armView(arms, part === "left_arm" ? 0 : 1);

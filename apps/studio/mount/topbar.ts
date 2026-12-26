@@ -47,8 +47,9 @@ export function cameraBar() {
   const shotSelect = shots.select;
   shotSelect.dataset.act = "shot";
   for (const o of shotSelect.options) o.dataset.shot = o.value;
-  // A view turned or zoomed by hand is no shot of the list: the select says so, so that choosing any shot, the one it was
-  // turned from too, is a change and brings it back (a browser tells nothing when the row chosen already is chosen again).
+  // A view turned, moved or zoomed by hand is no shot of the list: the select says so, so that choosing any shot, the one
+  // it was turned from too, is a change and brings it back (a browser tells nothing when the row chosen already is chosen
+  // again).
   const custom = h("option", { value: "", hidden: true }, t("Custom", "camera"));
   let shot = shotSelect.value;
   function show() {
@@ -56,7 +57,7 @@ export function cameraBar() {
     else custom.remove();
     const now = moved() ? "" : shot;
     if (shotSelect.value !== now) shotSelect.value = now;
-    shotSelect.title = moved() ? t("You turned or zoomed the view: choose an angle to go back to it") : t("Camera angle");
+    shotSelect.title = moved() ? t("You turned, moved or zoomed the view: choose an angle to go back to it") : t("Camera angle");
   }
   effect(show);
   // The parts this figure has, as it stands when the list is about to open.

@@ -314,6 +314,14 @@ function away(who, far, [yaw, pitch], size) {
     const [x, y] = at(r, held, 675)
     assert(hypot(x - dx * 67.5, y - dy * 67.5) < 0.5, `Alt+Shift+${key}: ${x.toFixed(1)}, ${y.toFixed(1)} px`)
   }
+  // A link with an angle past straight down, which the Studio never wrote, looks straight down and not from behind.
+  for (const pitch of [1.6, 1.7, 2.5]) {
+    const r = rig('stand')
+    link(r, 'full', [0.35, pitch, 1])
+    arrive(r)
+    const { round, up } = from(r)
+    assert(abs(near0(round - 0.35)) < 1e-6 && abs(up - TOP) < 1e-6, `cam=0.35,${pitch},1: from ${round.toFixed(2)} rad round, ${up.toFixed(2)} up`)
+  }
   // Its name: a shot that was moved is no shot any more; an exact side is an angle only. Another item is shown whole.
   for (const [shot, named] of [['full', true], ['portrait', true], ['left', false]]) {
     const r = rig('stand')

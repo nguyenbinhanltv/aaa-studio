@@ -99,14 +99,16 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   }
   function alone(): { fit?: number; d: number; h: number } {
     if (near) return { d: near[3], h: subject.at.y + near[1] };
+    if (shot === "portrait") return { d: subject.near(), h: subject.head() - 0.02 };
+    return whole();
+  }
+  function whole() {
     const v = view(),
       tall = 1,
       wide = max(0.3, v.width / max(1, v.height)),
-      head = subject.head();
-    if (shot === "portrait") return { d: subject.near(), h: head - 0.02 };
-    const b = subject.box(),
+      b = subject.box(),
       // A fighter who hovers stays in the frame.
-      high = max(b.high, head + 0.14);
+      high = max(b.high, subject.head() + 0.14);
     return {
       fit: max(1 / tall, 1.45 / wide),
       d: max(((high - b.low) * 1.14) / tall, (b.wide * 1.05) / wide) / LENS,
@@ -342,6 +344,10 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     },
     /** The last frame's camera, for tests. */
     seen,
+    /** Held at a place, and clearly nearer than where all of the subject shows. */
+    get part() {
+      return !!near && near[3] * zoom < 0.7 * whole().d;
+    },
     /** Cut to the next view instead of easing to it. */
     cut() {
       ready = false;
@@ -351,7 +357,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       return { shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3), ...(near && { near }) };
     },
     restore(s: View) {
-      face(s.shot, s.yaw, s.pitch);
+      face(s.shot, s.yaw, min(TOP, s.pitch));
       near = s.near;
       zoom = s.zoom;
       tell();
