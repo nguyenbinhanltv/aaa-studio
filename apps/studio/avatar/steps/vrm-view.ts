@@ -21,6 +21,7 @@ import { effect } from "../../ui/store";
 import { tokenColour } from "../../ui/token-colour";
 import { errorWords, fileBytes } from "../api";
 import type { Around } from "../last-job";
+import { jointTurns, stanceOf, turnBones } from "./stances";
 import { BLINKS, GAZE, VOWELS, type LateContext, type LatePlace, type LateState } from "./state";
 
 const WALK = new URL("../../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
@@ -195,6 +196,9 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
   let disposed = false;
   let loading = 0;
   let idleT = 0;
+  const turned = turnBones();
+  let jointsSeen: unknown = null,
+    stanceSeen: string | null = null;
   let shakeLeft = 0;
   let shakeSeen = s.shake.peek();
   let saySeen = s.say.peek();
@@ -268,6 +272,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
           chains: n.chains,
           expressions: (vrm.expressionManager?.expressions ?? []).map((e) => e.expressionName),
           gaze: !!maps,
+          fingers: !!vrm.humanoid.getRawBoneNode("leftIndexProximal"),
           outer: maps ? maps[0].outputScale : 0,
           name: meta.name ?? meta.title ?? "",
           authors: meta.authors ?? (meta.author ? [meta.author] : []),
@@ -355,7 +360,6 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
   function pose(f: Figure, dt: number) {
     const { vrm, player, gazeBase, octa } = f;
     const hum = vrm.humanoid;
-    const R = Math.PI / 180;
     // The gaze range: the file's ranges times the one set in Biểu cảm (what the export writes).
     const ap = vrm.lookAt?.applier as unknown as Record<string, { outputScale: number }> | undefined;
     if (gazeBase && ap) {
@@ -370,22 +374,15 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
       vrm.lookAt.pitch = pitch;
     }
     if (place === "rig") {
-      const t = s.joints.peek();
+      const joints = s.joints.peek(),
+        stance = s.stance.peek();
+      if (joints !== jointsSeen || stance !== stanceSeen) {
+        turned.aim(stanceOf(stance)?.[2] ?? jointTurns(joints), stanceSeen === null || stance === stanceSeen);
+        jointsSeen = joints;
+        stanceSeen = stance;
+      }
       hum.resetNormalizedPose();
-      const add = (b: string, x: number, y: number, z: number) => {
-        const n = hum.getNormalizedBoneNode(b as never);
-        if (n) n.rotation.set(n.rotation.x + x * R, n.rotation.y + y * R, n.rotation.z + z * R);
-      };
-      add("leftUpperArm", 0, 0, t.arm);
-      add("rightUpperArm", 0, 0, -t.arm);
-      add("leftLowerArm", 0, -t.elbow, 0);
-      add("rightLowerArm", 0, t.elbow, 0);
-      add("leftUpperLeg", -t.knee * 0.6, 0, 0);
-      add("rightUpperLeg", -t.knee * 0.6, 0, 0);
-      add("leftLowerLeg", t.knee, 0, 0);
-      add("rightLowerLeg", t.knee, 0, 0);
-      add("spine", 0, t.twist, 0);
-      add("neck", 0, 0, t.tilt);
+      turned.step(vrm, dt);
       if (s.shake.peek() !== shakeSeen) {
         shakeSeen = s.shake.peek();
         shakeLeft = 1;
@@ -424,9 +421,11 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
       if (player.action) player.playing = go;
       if (want === "idle") {
         if (go) idleT += dt;
-        const sw = Math.sin(idleT * 1.6);
-        hum.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.15);
-        hum.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.15);
+        // A VRM 0.x has x and z the other way round (./stances.ts).
+        const side = vrm.meta.metaVersion === "0" ? -1 : 1,
+          sw = Math.sin(idleT * 1.6) * side;
+        hum.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.15 * side);
+        hum.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.15 * side);
         hum.getNormalizedBoneNode("chest")?.rotation.set(sw * 0.03, 0, 0);
         hum.getNormalizedBoneNode("head")?.rotation.set(-sw * 0.02, Math.sin(idleT * 0.7) * 0.08, 0);
       } else if (want === "pose") hum.resetNormalizedPose();
@@ -484,6 +483,16 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
         leftEye: turn(eye, eye ? rest.get(eye) : undefined),
         hair: turn(hair, hair ? rest.get(hair) : undefined),
         morph: +morph.toFixed(3),
+        /** Every standard bone as it stands in the world: its place, then its turn as a quaternion. */
+        bones: Object.fromEntries(
+          Object.keys(vrm.humanoid.humanBones).flatMap((b) => {
+            const n = raw(b);
+            if (!n) return [];
+            const p = n.getWorldPosition(new T.Vector3()),
+              q = n.getWorldQuaternion(new T.Quaternion());
+            return [[b, [...p.toArray(), ...q.toArray()]]];
+          }),
+        ),
         bonesShown: octa ? octa.std.filter((g) => g.visible).length : 0,
         springsShown: octa ? octa.spr.filter((g) => g.visible).length : 0,
         lookOuter: (vrm.lookAt?.applier as unknown as { rangeMapHorizontalOuter?: { outputScale: number } } | undefined)?.rangeMapHorizontalOuter?.outputScale ?? null,

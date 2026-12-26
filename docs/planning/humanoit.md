@@ -52,7 +52,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | dropped 2026-12-26: the trial failed |
-| [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | [HU10](#hu10--before-and-now-and-take-a-job-back), which changes the same file |
+| [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | done 2026-12-26 |
 | [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | [HU14](#hu14--go-back-to-any-save); not beside ML1b, ML2, ML3, ML7 |
 
 ### P2 · Speed, polish, tidying
@@ -658,6 +658,15 @@ This round begins with a trial and ends there if the trial fails.
 - A press compiles no shader program, and hair and cloth come to rest within two seconds.
 
 **Tests:** `tests/studio-avatar-steps57.mjs`.
+
+**Done on 2026-12-26**, with these choices:
+
+- The figure goes into a pose and out of it in 0.4 seconds. In a jump the hair would pass through the body and could come to rest on its wrong side.
+- The degrees are about the character's own axes. A VRM 0.x has two of the three the other way round in its bones, so the five sliders turned such a figure the wrong way until now, and **Idle** in **Test run** lifted its arms. Both are right with this round.
+- **Fists** bends the thumbs too, and is off with its reason for a VRM without bones for the fingers.
+- The squat does not bring the figure down to the floor, as the slider for the knees never did.
+- On a real finished character, hair and cloth were at rest about a second after every press, no shader was compiled, and **Back to the first pose** gave the picture from before to the pixel.
+- Not tried: Windows, Safari, Firefox.
 
 **The numbers stay out, after a trial on 2026-12-26.** The same finished character stood in the eight poses, and the edges that grew most were drawn. They point at three places: a cloth that stretches into a web between the legs when one leg goes forward (53 to 156 mm), which is a fault; the hip in a squat and the shoulders with the arms down, which are sound. One of three is fewer than half, and the web is plain to see in the pose itself. What the trial was for: humanoit can also say how large the largest distance is and at which point ([the measure](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/rig/pose-review.js#L14-L34)). Here that would be how much each edge of the skin grew, the longest first, with the two bones that pull there; one pose of a body of 100,000 triangles took 24 ms in Node. Whether such rows point at real faults is not known. So a script first measures finished characters and the worst three places of each are looked at. If at least half show something wrong, the rows follow, each with a press that goes there. If not, they stay out. Skirts and hair stay with the eye: the one low mark for bending was for a skirt.
 

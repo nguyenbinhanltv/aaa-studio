@@ -9,6 +9,10 @@
 //             The checkboxes and switches of Đã xong, Rig and Biểu cảm keep their own size, their words whole in the pane
 //   rig       on Rig the bones show and hide (Shift+B); a joint slider turns the arm by its degrees, Về tư thế đầu
 //             puts it back; Lắc thử moves the swaying hair
+//   poses     the eight test poses of Rig on a VRM 1.0 and a VRM 0.x (tests/lib/vrm-kinds.mjs): each bone stands as its
+//             degrees say, within 0.1°, left being the character's own, and no other bone turns; the sliders turn both kinds
+//             the same way; the hair is at rest after two seconds; no shader is compiled; Về tư thế đầu gives the picture from
+//             before to the pixel; a slider ends a pose, and so does leaving the step; Nắm tay is off without finger bones
 //   faces     on Biểu cảm an expression moves its morph, at the strength set; the eyes turn left; blink switches
 //   beside    Shift+S puts the approved picture beside the figure in the four steps: the head's in Biểu cảm, the body's in the
 //             others, of the side on view (from the front, its left, its right and behind), also while the walk plays; the
@@ -32,6 +36,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
+import { vrmOf } from './lib/vrm-kinds.mjs'
 
 const outDir = buildDir('node tests/studio-avatar-steps57.mjs <buildDir>', true)
 const say = (...a) => console.log('[studio-avatar-steps57]', ...a)
@@ -528,6 +533,140 @@ try {
   }
   assert.deepEqual(report.size, ['1.2 MB', '1.2 MB'], 'the size of a file in Vietnamese and in English')
   await english.close()
+
+  // ---- the eight poses, on both kinds of VRM ----
+  /** Degrees about the character's own axes in the first pose: x to its left, y up, z to the front. The right in a mirror. */
+  const both = (bone, x, y, z) => ({ ['left' + bone]: [x, y, z], ['right' + bone]: [x, -y, -z] })
+  const curl = Object.assign({}, ...['Index', 'Middle', 'Ring', 'Little'].flatMap((f) => ['Proximal', 'Intermediate', 'Distal'].map((part) => both(f + part, 0, 0, -80))))
+  const POSES = {
+    down: both('UpperArm', 0, 0, -75),
+    up: both('UpperArm', 0, 0, 75),
+    forward: both('UpperArm', 0, -85, 0),
+    elbows: { ...both('UpperArm', 0, 0, -60), ...both('LowerArm', 0, -120, 0) },
+    squat: { ...both('UpperLeg', -95, 0, 0), ...both('LowerLeg', 110, 0, 0), ...both('Foot', -20, 0, 0) },
+    leg: { leftUpperLeg: [-80, 0, 0], leftLowerLeg: [20, 0, 0] },
+    turned: { spine: [0, 15, 0], chest: [0, 15, 0], neck: [0, 25, 0], head: [0, 25, 0] },
+    fist: { ...curl, ...both('ThumbProximal', 0, 30, 0), ...both('ThumbDistal', 0, 45, 0) },
+  }
+  const mul = ([a, b, c, d], [e, f, g, h]) => [d * e + a * h + b * g - c * f, d * f - a * g + b * h + c * e, d * g + a * f - b * e + c * h, d * h - a * e - b * f - c * g]
+  const back = ([x, y, z, w]) => [-x, -y, -z, w]
+  /** One axis at a time, as every pose has it. */
+  const about = (deg) => { const i = deg.findIndex(Boolean), q = [0, 0, 0, 1], half = ((deg[i] ?? 0) * Math.PI) / 360; if (i >= 0) (q[i] = Math.sin(half)), (q[3] = Math.cos(half)); return q }
+  const PARENT = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', leftEye: 'head', rightEye: 'head' }
+  for (const side of ['left', 'right']) {
+    Object.assign(PARENT, { [side + 'Shoulder']: 'chest', [side + 'UpperArm']: side + 'Shoulder', [side + 'LowerArm']: side + 'UpperArm', [side + 'Hand']: side + 'LowerArm', [side + 'UpperLeg']: 'hips', [side + 'LowerLeg']: side + 'UpperLeg', [side + 'Foot']: side + 'LowerLeg', [side + 'Toes']: side + 'Foot' })
+    for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Little']) ['Hand', ...(f === 'Thumb' ? ['Metacarpal', 'Proximal', 'Distal'] : ['Proximal', 'Intermediate', 'Distal'])].reduce((up, part) => ((PARENT[side + f + part] = up === 'Hand' ? side + 'Hand' : side + f + up), part))
+  }
+  /** How far each bone is from the turn it should have against its parent, in degrees: the worst. */
+  const astray = (rest, now, want) => Object.keys(rest).map((b) => {
+    const turned = (n) => (n ? mul(now[n].slice(3), back(rest[n].slice(3))) : [0, 0, 0, 1])
+    const is = mul(back(turned(PARENT[b])), turned(b)), off = mul(back(about(want[b] ?? [0, 0, 0])), is)
+    return [b, (2 * Math.atan2(Math.hypot(off[0], off[1], off[2]), Math.abs(off[3])) * 180) / Math.PI]
+  }).sort((a, b) => b[1] - a[1])[0]
+  report.poses = {}
+  for (const kind of ['1', '0']) {
+    const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.goto(demoURL(base + '?ws=animation&avatars=mock'))
+    await p.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    await p.evaluate(() => window.__studio.ready)
+    const at = (fn, arg) => p.evaluate(fn, arg)
+    const cmd = (id, args) => at(([i, a]) => window.__studio.commands.run(i, a), [id, args])
+    const seen = () => at(() => window.__studio.avatar.late.probe())
+    const wait = (ms) => p.waitForTimeout(ms)
+    const step = async (id) => {
+      await cmd('avatar.step', id)
+      await p.waitForFunction((id) => { const s = window.__studio.avatar.stage(), n = window.__studio.avatar.late.probe(); return s.place === id && !s.loading && n?.place === id && window.__studio.avatar.late.state().facts }, id, { timeout: 20000 })
+    }
+    // The stand-in has no fingers.
+    await at(async () => {
+      const s = window.__studio
+      s.ui.show('ws:charakuru')
+      await s.avatar.refresh()
+      await s.commands.run('avatar.pick', s.avatar.state().characters.find((c) => c.place === 'finished').id)
+      s.ui.show('tab:step')
+    })
+    await step('rig')
+    const fist = p.locator('#studio [data-stance="fist"]')
+    assert(await fist.isDisabled(), 'Nắm tay can be pressed without a finger bone')
+    assert.equal(await fist.getAttribute('title'), 'VRM này không có xương ngón tay')
+    assert.equal(await cmd('avatar.rigStance', 'fist'), false)
+    await step('finished')
+    await at((b64) => {
+      const { api } = window.__studio.avatar, get = api.getCharacter, url = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]))
+      api.getCharacter = async (id) => { const d = await get.call(api, id); return { ...d, files: { ...d.files, vrm: url } } }
+    }, vrmOf(kind).toString('base64'))
+    await cmd('avatar.step', 'images')
+    await wait(200)
+    await step('rig')
+    await p.waitForFunction(() => window.__studio.avatar.late.state().facts?.fingers, null, { timeout: 20000 })
+    await wait(2500)
+    const facts = (await at(() => window.__studio.avatar.late.state())).facts
+    assert.deepEqual([facts.spec, facts.fingers], [kind === '1' ? 'VRM 1.0' : 'VRM 0.x', true])
+    const rest = (await seen()).bones
+    assert(rest.leftHand[0] > 0.4 && rest.leftToes[2] > rest.leftFoot[2], 'the figure does not look to the front: ' + rest.leftHand)
+    const picture = () => at(() => new Promise((r) => requestAnimationFrame(() => {
+      const from = document.querySelector('canvas[data-ready]'), c = document.createElement('canvas')
+      ;[c.width, c.height] = [from.width, from.height]
+      const g = c.getContext('2d', { willReadFrequently: true })
+      g.drawImage(from, 0, 0)
+      window.__was ??= []
+      window.__was.push(g.getImageData(0, 0, c.width, c.height).data)
+      const [a, b] = window.__was.slice(-2)
+      r(b ? a.reduce((n, x, i) => n + (x !== b[i]), 0) : null)
+    })))
+    await picture()
+    assert.equal(await picture(), 0, 'a figure that stands still is drawn differently each time')
+    const programs = () => at(() => window.__studio.perf.memory().programs), built = await programs()
+    const out = (report.poses[kind] = {})
+    for (const [id, want] of Object.entries(POSES)) {
+      const button = p.locator(`#studio [data-stance="${id}"]`)
+      await button.click()
+      await wait(2000)
+      const one = await seen()
+      await wait(500)
+      const two = await seen()
+      const [bone, deg] = astray(rest, one.bones, want)
+      out[id] = { bone, deg: +deg.toFixed(4), hair: +Math.abs(two.hair - one.hair).toFixed(3) }
+      assert(deg < 0.1, `VRM ${kind}, ${id}: ${bone} is ${deg.toFixed(2)}° from its pose`)
+      assert(out[id].hair < 0.2, `VRM ${kind}, ${id}: the hair still swings after two seconds, ${out[id].hair}°`)
+      assert.equal(await button.getAttribute('aria-pressed'), 'true')
+      assert.equal(await p.locator('#studio [data-stance][aria-pressed="true"]').count(), 1)
+      const b = one.bones
+      if (id === 'up') assert(b.leftHand[1] > rest.leftHand[1] + 0.2 && b.rightHand[1] > rest.rightHand[1] + 0.2, 'arms up')
+      if (id === 'forward') assert(b.leftHand[2] > rest.leftHand[2] + 0.3 && b.rightHand[2] > rest.rightHand[2] + 0.3, 'arms forward')
+      if (id === 'leg') assert(b.leftFoot[2] > rest.leftFoot[2] + 0.3 && Math.abs(b.rightFoot[2] - rest.rightFoot[2]) < 0.001 && b.leftFoot[0] > 0, 'the left leg')
+      if (id === 'squat') assert(b.leftLowerLeg[2] > rest.leftLowerLeg[2] + 0.3 && b.leftFoot[2] < b.leftLowerLeg[2], 'squat')
+      if (id === 'turned') assert(b.leftEye[2] < rest.leftEye[2] && b.rightEye[0] > 0, 'turned to its left')
+      if (id === 'fist') assert(b.leftIndexDistal[1] < rest.leftIndexDistal[1], 'fingers curl down')
+    }
+    assert.equal(await programs(), built, 'a pose compiles a shader')
+    await p.locator('#studio [data-stance="squat"]').click()
+    await wait(700)
+    if (kind === '1') await p.screenshot({ path: path.join(outDir, 'studio-avatar-steps57-pose.png') })
+    await p.locator('#studio [data-cmd="avatar.rigReset"]').click()
+    await wait(3000)
+    out.back = await picture()
+    assert.equal(out.back, 0, `VRM ${kind}: Về tư thế đầu does not give the picture from before (${out.back} values)`)
+    assert.equal(await p.locator('#studio [data-stance][aria-pressed="true"]').count(), 0)
+    // A slider ends the pose, and turns both kinds of file the same way.
+    await cmd('avatar.rigStance', 'up')
+    await wait(600)
+    await cmd('avatar.rigJoint', { joint: 'knee', value: 50 })
+    await wait(600)
+    const knee = (await seen()).bones, slid = astray(rest, knee, { ...both('UpperLeg', -30, 0, 0), ...both('LowerLeg', 50, 0, 0) })
+    assert(slid[1] < 0.1, `VRM ${kind}: the slider leaves ${slid[0]} ${slid[1].toFixed(2)}° off`)
+    assert.deepEqual(await at(() => { const s = window.__studio.avatar.late.state(); return [s.stance, s.joints.knee, s.joints.arm] }), ['', 50, 0])
+    await cmd('avatar.rigStance', 'down')
+    assert.equal(await at(() => window.__studio.avatar.late.state().joints.knee), 0, 'the slider stays where it was under a pose')
+    await step('review')
+    await step('rig')
+    await wait(300)
+    assert.equal(await at(() => window.__studio.avatar.late.state().stance), '', 'the pose is there again after the step was left')
+    assert(astray(rest, (await seen()).bones, {})[1] < 0.1)
+    await p.close()
+  }
+  say('poses:', JSON.stringify(report.poses))
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-avatar-steps57.json'), JSON.stringify(report, null, 2))
   say('passed ->', path.join(outDir, 'studio-avatar-steps57.json'))
