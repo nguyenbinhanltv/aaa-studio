@@ -1,6 +1,6 @@
 // U4.8 of docs/planning/studio-upgrade.md: one shell for both editors. A project made in the Studio (data only: its saved
-// models, notes and characters, no code) opens in the docked shell the installed projects have, in the build with Studio
-// Demo beside it. On that build served by vite preview (headless, muted), with a temporary AAA_HOME.
+// models, notes and characters, no code) opens in the docked shell the installed projects have, in the build with
+// harbour beside it (tests/lib/harbour.mjs). On that build served by vite preview (headless, muted), with a temporary AAA_HOME.
 //   addresses  /editor.html?project=<id>, /?project=<id> and /studio?project=<id> open the project; &manage=1 opens Tài
 //              nguyên and &model=<id> puts a saved model on stage, both dropped from the address after; an id nobody has,
 //              and no id, end on the error screen in words with the way back to the list
@@ -9,7 +9,7 @@
 //              Ctrl+Shift+Z walk the one history; nothing of the old page (its bar, its lists, its footer) is there
 //   offers     the rail shows Nhân vật, Xưởng nhân vật, Hoạt ảnh and Thư viện VFX; the others are off with a reason, a link
 //              to one opens the default, and no panel names one; no Bảng âm lượng and no sound key in a project without sound
-//   demo       the page asks for no file or chunk of Studio Demo, and at first for none of the library of effects
+//   apart      the page asks for no file or chunk of the installed project, and at first for none of the library of effects
 //   stage      an empty project says where a model comes from; Sáng and Tối draw the shared stage's own backdrop (a stage
 //              without the project's arenas stayed near black), and the page's ground keeps the theme's; Góc máy puts the
 //              camera back
@@ -26,6 +26,7 @@
 //   axe        wcag 2.2 aa on the empty project, in both themes: 0 serious or critical
 // No page error, no request off this machine. Writes <buildDir>/studio-one-shell.json.
 //   node tests/studio-one-shell.mjs <buildDir>
+import './lib/harbour.mjs'
 import './lib/demo-url.mjs' // AAA_HOME on a temporary folder
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -140,7 +141,7 @@ try {
   await open(plain(first))
   const atFirst = [...asked].map((u) => new URL(u).pathname)
   report.first = atFirst.length
-  same(ofLibrary(atFirst), [], 'demo: the first page of a project without placed effects asks for the library')
+  same(ofLibrary(atFirst), [], 'apart: the first page of a project without placed effects asks for the library')
   same(
     await v(() => Object.fromEntries(['#studio', '#studio [data-ui="top"]', '#studio [data-ui="rail"]', '#studio [data-hook="search"]', '[data-cmd="history.undo"]', '[data-cmd="history.redo"]', '[data-ui="top"] [data-cmd="notes.open"]', '[data-cmd="guide.toggle"]', '[data-pane="notes"]', '[data-ui="toasts"]', 'main.editor, #entries, #project-title, body > main > footer'].map((s) => [s, document.querySelectorAll(s).length]))),
     { '#studio': 1, '#studio [data-ui="top"]': 1, '#studio [data-ui="rail"]': 1, '#studio [data-hook="search"]': 1, '[data-cmd="history.undo"]': 1, '[data-cmd="history.redo"]': 1, '[data-ui="top"] [data-cmd="notes.open"]': 1, '[data-cmd="guide.toggle"]': 1, '[data-pane="notes"]': 1, '[data-ui="toasts"]': 1, 'main.editor, #entries, #project-title, body > main > footer': 0 },
@@ -229,12 +230,14 @@ try {
   await open(plain(first) + '&ws=arena')
   same(await v(() => document.querySelector('#studio').dataset.ws), 'animation', 'offers: a link to a closed workspace opens the default')
 
-  // ---- demo ----
-  // Every file of this build the page asked for, but the project page's: none is Studio Demo's.
+  // ---- apart ----
+  // Every file of this build the page asked for, but the project page's: none is the installed project's.
   const files = [...asked].map((u) => new URL(u).pathname).filter((p) => !p.startsWith('/__studio') && !p.startsWith('/studio-api'))
   const foreign = files.filter((p) => /^\/projects\/|\.(glb|gltf|ogg|mp3|wav|ktx2|hdr|vrma)$/i.test(p))
-  const inside = files.filter((p) => p.endsWith('.js') && /ta-hoi-yen|hiyuki\/HIYUKI|sanctuary\.glb|boss_fox|Tacet Construct/i.test(fs.readFileSync(path.join(outDir, p), 'utf8')))
-  same([foreign, inside], [[], []], 'demo: nothing of Studio Demo is asked for')
+  const theirs = fs.readdirSync(path.join(outDir, 'assets')).filter((p) => p.endsWith('.js') && /harbour\/keeper\.glb|HBR_ROUND|crane_crate/.test(fs.readFileSync(path.join(outDir, 'assets', p), 'utf8'))).map((p) => '/assets/' + p)
+  ok(theirs.length > 0, 'apart: the build has no chunk of harbour, so this shows nothing')
+  ok(files.some((p) => p.endsWith('.js')), 'apart: the page asked for no script of the build')
+  same([foreign, files.filter((p) => theirs.includes(p))], [[], []], 'apart: nothing of the installed project is asked for')
   report.files = files.length
 
   // ---- stage ----
@@ -281,7 +284,7 @@ try {
     same(bad, [], 'axe: the empty project, ' + theme)
   }
   await run('theme.set', 'system')
-  say('offers, nothing of Studio Demo, the stage, axe')
+  say('offers, nothing of the installed project, the stage, axe')
 
   // ---- models ----
   await page.click('[data-ui="stage-empty"] [data-cmd="project.edit"]')
