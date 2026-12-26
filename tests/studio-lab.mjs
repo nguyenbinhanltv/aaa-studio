@@ -12,7 +12,7 @@ import { chromium } from 'playwright-core'
 import { show, toggle, section, has, drawers } from './lib/studio-page.mjs'
 import { decoder } from './lib/stage-corners.mjs'
 import { clipGlb, glb } from './lib/clip-glb.mjs'
-import { riggedGlb } from './lib/rigged-glb.mjs'
+import { riggedGlb, turned } from './lib/rigged-glb.mjs'
 import { readGlb } from '../tools/studio/manifest.mjs'
 import { sourceFile } from '../apps/api/registry.ts'
 import assert from 'node:assert/strict'
@@ -36,18 +36,22 @@ function glowing() {
 }
 
 /** The same figure on its two feet, 60 frames a second. In "slip" (1.5 s) the left foot is pushed 8 cm to the side from 0.5 s
- *  to 0.8 s, on the floor, and in "slip_early" within the first 0.1 s; in "two" there are two frames alone. The others go on for
- *  twenty minutes, and are read on a computer slowed down, so that a measure of them takes its time. */
+ *  to 0.8 s, on the floor, and in "slip_early" within the first 0.1 s; in "two" there are two frames alone. "lean" holds the left
+ *  leg out to the side, and "slip_straight" is "slip" with that leg held straight. The others go on for an hour, and are read
+ *  on a computer slowed down, so that a measure of them takes its time. */
 const LONG = 12
 function stepping() {
   const every = (n, at) => ({ times: Array.from({ length: n }, (_, f) => f / 60), values: Array.from({ length: n }, (_, f) => at(f / 60)).flat() })
   const foot = (n, from, to) => [{ name: 'leftFoot.position', ...every(n, (t) => [0.08 * Math.min(1, Math.max(0, (t - from) / (to - from))), -0.4, 0]) }]
-  const times = [0, 1200], values = [0, 0, 0, 1, 0, 0, 0, 1]
+  const leg = (degrees) => [{ name: 'leftUpperLeg.quaternion', times: [0, 1.5], values: [...turned(2, degrees), ...turned(2, degrees)] }]
+  const times = [0, 3600], values = [0, 0, 0, 1, 0, 0, 0, 1]
   const calm = ['hips', 'spine', 'chest', 'neck', 'head', ...['left', 'right'].flatMap((s) => ['Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot', 'Toes'].map((b) => s + b))].map((b) => ({ name: b + '.quaternion', times, values }))
   return riggedGlb((name) => 'mixamorig:' + name, [
     { name: 'slip', tracks: foot(91, 0.5, 0.8) },
     { name: 'slip_early', tracks: foot(91, 0, 0.1) },
     { name: 'two', tracks: foot(2, 0, 1) },
+    { name: 'lean', tracks: leg(40) },
+    { name: 'slip_straight', tracks: [...foot(91, 0.5, 0.8), ...leg(0)] },
     ...Array.from({ length: LONG }, (_, i) => ({ name: 'long_' + (i + 1), tracks: calm })),
   ])
 }
@@ -336,7 +340,53 @@ try {
 
     await page.evaluate(() => window.__studio.tl.setStill(true))
 
-    // A foot that is pushed a known way, a clip with too few frames, and clips of twenty minutes.
+    // The project makes no sound for the clips that are read, though it does for one that plays.
+    const heard = await page.evaluate(async () => {
+      const s = window.__studio, proto = AudioBufferSourceNode.prototype, start = proto.start, rest = (ms) => new Promise((r) => setTimeout(r, ms)), out = []
+      let n = 0
+      proto.start = function (...a) { n++; return start.apply(this, a) }
+      s.tl.pick('HBR_H2')
+      s.tl.stop(false)
+      await rest(1800)
+      s.tl.stop(true)
+      await rest(200)
+      out.push(n > 0)
+      n = 0
+      await s.motion.scan()
+      await s.motion.record('HBR_H2')
+      out.push(n)
+      proto.start = start
+      return out
+    })
+    assert.deepEqual(heard, [true, 0], 'sounds as a clip plays, and sounds as the clips are read')
+    // The hair hangs as it hung, and a walk that is in its second round goes on from there, with its travel.
+    const round = await page.evaluate(async () => {
+      const s = window.__studio, frame = () => new Promise((r) => requestAnimationFrame(r)), hair = s.rig.bones().filter((b) => /^hair/i.test(b.name))
+      const now = () => ({ hair: hair.map((b) => b.quaternion.toArray()), root: s.subject().root.slice(), t: s.timeline.at().t }), out = []
+      const spot = s.subject().root[2]
+      // The walk travels 1.32 m a round.
+      for (const [clip, on] of [['jog', () => s.timeline.at().t > 0.4], ['walk', () => s.subject().root[2] - spot > 1.6]]) {
+        s.tl.pick(clip)
+        s.tl.setStill(false)
+        s.tl.stop(false)
+        for (const until = performance.now() + 8000; !on(); await frame()) if (performance.now() > until) throw Error(`${clip} stands at ${JSON.stringify(s.timeline.at())}, ${s.subject().root}`)
+        s.tl.stop(true)
+        await frame()
+        await frame()
+        const was = now()
+        await s.motion.scan()
+        await frame()
+        await frame()
+        const is = now(), off = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])))
+        out.push({ clip, gone: was.root[2] - spot, hair: Math.max(...was.hair.map((q, i) => off(q, is.hair[i]))), root: off(was.root, is.root), t: Math.abs(was.t - is.t), swung: Math.max(...was.hair.map((q) => Math.hypot(q[0], q[1], q[2]))) })
+      }
+      s.tl.setStill(true)
+      return { joints: hair.length, out }
+    })
+    say('motion the hair and the round after a scan', JSON.stringify(round))
+    assert(round.joints > 1 && round.out.every((x) => x.hair < 1e-4 && x.root < 1e-3 && x.t < 1e-3) && round.out[1].gone > 1.6, 'a scan leaves the hair or the round of a walk otherwise: ' + JSON.stringify(round))
+
+    // A foot that is pushed a known way, a clip with too few frames, and clips of an hour.
     await page.setInputFiles('#studio input[type=file][data-local]', { name: 'steps.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(stepping()) })
     // It comes on stage by itself.
     await page.waitForFunction(() => { const s = window.__studio, all = s.characters.local(); return all.length === 2 && s.state().item === all[1].entry.id }, null, { timeout: 30000 })
@@ -352,22 +402,53 @@ try {
     assert.deepEqual(pushed.out, [[8, 0], [8, 0]], 'a foot pushed by 8 cm, in the middle and at the start')
     assert.equal(pushed.two, null)
     assert.match(await page.evaluate(() => [...document.querySelectorAll('[data-hook="toast"]')].map((t) => t.textContent).join()), /Không đo được two: clip có chưa tới ba frame/)
-    // The same move out of a file, attached: it is measured in front of the figure's own, and stays attached on its frame.
+    // The same move out of a file, attached: it is measured in front of the figure's own, and stays attached on its frame. One
+    // of the figure's own clips holds the left leg out, which the attached one holds straight: that is what is measured, and
+    // seen, from its first frame on too.
     const given = await page.evaluate(async ([file, item]) => {
-      const s = window.__studio, i = s.inspect, of = (id) => s.commands.list().find((c) => c.id === id).enabled
-      const refs = await i.load(new File([Uint8Array.from(file)], 'more.glb')), slip = refs.find((c) => c.name === 'slip')
-      const ok = i.attach(slip, item).ok
+      const s = window.__studio, i = s.inspect, of = (id) => s.commands.list().find((c) => c.id === id).enabled, frame = () => new Promise((r) => requestAnimationFrame(r)), out = []
+      const refs = await i.load(new File([Uint8Array.from(file)], 'more.glb')), foot = s.rig.bones().find((b) => /leftFoot$/i.test(b.name))
+      const at = () => foot.getWorldPosition(foot.position.clone()).toArray()
+      s.tl.pick('slip')
       s.tl.stop(true)
-      s.tl.seek(0.3)
-      await s.commands.run('motion.record')
-      const { clip, frames, feet } = s.motion.results[0], out = { ok, clip, frames, slides: feet.map((f) => f.skate), at: s.timeline.at().t, on: i.attached()?.id === slip.id, scan: of('motion.scanAll') }
-      i.detach()
-      return { ...out, after: of('motion.scanAll') }
+      s.tl.seek(0)
+      await frame()
+      const straight = at()
+      for (const [own, name, t] of [['slip', 'slip', 0.3], ['lean', 'slip_straight', 0], ['lean', 'slip_straight', 0.3]]) {
+        s.tl.pick(own)
+        const ref = refs.find((c) => c.name === name), ok = i.attach(ref, item).ok
+        s.tl.stop(true)
+        s.tl.seek(t)
+        await s.commands.run('motion.record')
+        await frame()
+        await frame()
+        const { clip, frames, feet } = s.motion.results[0]
+        out.push({ ok, clip: clip.startsWith('attach:'), frames, slides: feet.map((f) => f.skate), at: +s.timeline.at().t.toFixed(3), on: i.attached()?.id === ref.id, scan: of('motion.scanAll'), off: +Math.hypot(...at().map((x, k) => x - straight[k])).toFixed(3) })
+        i.detach()
+      }
+      return { out, after: of('motion.scanAll') }
     }, [[...stepping()], steps])
     say('motion attached', JSON.stringify(given))
-    assert(given.clip.startsWith('attach:'), given.clip)
-    assert.deepEqual({ ...given, clip: '', at: +given.at.toFixed(3) }, { ok: true, clip: '', frames: 91, slides: [8, 0], at: 0.3, on: true, scan: false, after: true }, 'an attached clip')
-    // Đo clip này on twenty minutes shows a task that counts its frames; its Dừng ends it, with no row and no message.
+    assert.deepEqual(given, { out: [0.3, 0, 0.3].map((at) => ({ ok: true, clip: true, frames: 91, slides: [8, 0], at, on: true, scan: false, off: 0 })), after: true }, 'an attached clip')
+    const cdp1 = await page.context().newCDPSession(page)
+    await cdp1.send('Emulation.setCPUThrottlingRate', { rate: 8 })
+    // Detached in the middle: what the figure goes on with is not measured under the attached clip's name.
+    const cut = await page.evaluate(async ([file, item]) => {
+      const s = window.__studio, i = s.inspect, n = s.motion.results.length, ref = (await i.load(new File([Uint8Array.from(file)], 'long.glb'))).find((c) => c.name === 'long_1')
+      const ok = i.attach(ref, item).ok
+      s.tl.stop(true)
+      await new Promise((r) => setTimeout(r, 500))
+      let ended = false
+      const on = s.tl.current?.name, got = s.motion.record().finally(() => (ended = true))
+      while (!s.tasks.list().length && !ended) await new Promise((r) => requestAnimationFrame(r))
+      const early = ended
+      i.detach()
+      return { ok, on: !!on?.startsWith('attach:'), early, got: await got, rows: s.motion.results.length - n }
+    }, [[...stepping()], steps])
+    await cdp1.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await cdp1.detach()
+    assert.deepEqual(cut, { ok: true, on: true, early: false, got: null, rows: 0 }, 'an attached clip that is detached while it is read')
+    // Đo clip này on an hour shows a task that counts its frames; its Dừng ends it, with no row and no message.
     await page.evaluate(() => { const s = window.__studio; s.tl.pick('long_1'); s.tl.stop(true); s.tl.seek(3) })
     await section(page, 'Chuyển động')
     await wait(500)
@@ -390,16 +471,16 @@ try {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 })
     const one = await stop('motion.record', 1)
     say('motion a long clip', JSON.stringify(one))
-    assert(one.label === 'Đo long 1' && one.kind === 'exclusive' && one.done < one.total && one.total === 36001, 'the task of Đo clip này: ' + JSON.stringify(one))
+    assert(one.label === 'Đo long 1' && one.kind === 'exclusive' && one.done < one.total && one.total === 108001, 'the task of Đo clip này: ' + JSON.stringify(one))
     assert(one.bar && one.locked.every((x) => x === 'true'), 'Đo clip này runs without its bar, or its buttons stay on: ' + JSON.stringify(one))
     assert(one.ms < 2000 && !one.off && !/long 1/.test(one.toast) && (await rows()) === had, 'Dừng on Đo clip này: ' + JSON.stringify(one))
     assert.deepEqual(await stands(), held, 'the clip held is not as before after Dừng')
-    const many = await stop('motion.scanAll', 4)
+    const many = await stop('motion.scanAll', 6)
     say('motion Quét tất cả, stopped', JSON.stringify(many))
-    assert(many.label === 'Quét tất cả' && many.total === 3 + LONG && many.done < many.total && many.ms < 2000, 'Dừng on Quét tất cả: ' + JSON.stringify(many))
+    assert(many.label === 'Quét tất cả' && many.total === 5 + LONG && many.done < many.total && many.ms < 2000, 'Dừng on Quét tất cả: ' + JSON.stringify(many))
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
     const kept = (await rows()) - had
-    assert(kept >= 3 && kept < 2 + LONG, `Quét tất cả stopped after ${many.done} clips keeps ${kept}`)
+    assert(kept >= 5 && kept < 4 + LONG, `Quét tất cả stopped after ${many.done} clips keeps ${kept}`)
     assert.deepEqual(await stands(), held, 'the clip held is not as before after Dừng on Quét tất cả')
     // Clips that grow as they are played: a scan leaves them out, and with one on the bar both buttons are off.
     const grows = await page.evaluate(async () => {
@@ -411,7 +492,18 @@ try {
       await new Promise((r) => setTimeout(r, 700))
       return { read, whys: ['motion.record', 'motion.scanAll'].map((id) => document.querySelector(`#studio [data-ui="dock"] [data-cmd="${id}"]`)).map((b) => b.disabled && b.title) }
     })
-    assert.deepEqual(grows, { read: ['slip', 'slip_early'], whys: Array(2).fill('Chọn clip khác trước: đo sẽ đưa clip này về đầu') }, 'clips that grow as they are played')
+    // A figure without clips of its own: one that is attached to it can be measured.
+    await page.setInputFiles('#studio input[type=file][data-local]', { name: 'bare.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(riggedGlb((name) => 'mixamorig:' + name, [])) })
+    await page.waitForFunction(() => { const s = window.__studio, all = s.characters.local(); return all.length === 3 && s.state().item === all[2].entry.id && s.rig.bones().length }, null, { timeout: 30000 })
+    const bare = await page.evaluate(async (file) => {
+      const s = window.__studio, i = s.inspect, why = () => { const c = s.commands.list().find((c) => c.id === 'motion.record'); return c.enabled || c.why }, had = why()
+      i.attach((await i.load(new File([Uint8Array.from(file)], 'more.glb'))).find((c) => c.name === 'slip'), s.state().item)
+      const is = why()
+      return { had, is, slides: (await s.motion.record())?.feet.map((f) => f.skate) }
+    }, [...stepping()])
+    say('motion a figure without clips', JSON.stringify(bare))
+    assert.deepEqual([bare.had === true, bare.is, bare.slides], [false, true, [8, 0]], 'a clip attached to a figure without clips')
+    assert.deepEqual(grows, { read: ['slip', 'slip_early', 'lean', 'slip_straight'], whys: Array(2).fill('Chọn clip khác trước: đo sẽ đưa clip này về đầu') }, 'clips that grow as they are played')
     await choose('keeper')
 
     const floor = await page.evaluate(async () => {

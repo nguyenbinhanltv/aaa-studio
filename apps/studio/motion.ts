@@ -180,7 +180,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     try {
       await read(
         [clip],
-        clip === on && host.borrowed() ? { ...host, subject: host.lender } : host,
+        // Detached, or another clip chosen in the middle: what plays then is not this one.
+        clip === on && host.borrowed() ? { ...host, subject: host.lender, item: () => `${host.item()} ${host.clip()?.name}` } : host,
         (frames) => {
           // Most clips are read before the first pause, and need no bar.
           task ??= startTask(t("Measure {c}", { c }), framesOf(clip));
@@ -315,11 +316,12 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     return b;
   };
   /** Why nothing of the item, not the clip on the bar, or not all its clips can be measured. One that grows as it is
-   *  played would begin again. */
-  const nothing = () => noClip() ?? (host.feet() ? undefined : t("This item has no feet to measure"));
+   *  played would begin again; an attached one is measured on an item without clips, too. */
+  const noFeet = () => (host.feet() ? undefined : t("This item has no feet to measure"));
+  const nothing = () => (host.clip() ? undefined : noClip()) ?? noFeet();
   const grows = () => (host.clip()?.open ? t("Choose another clip first: measuring would start this one over") : undefined);
   const noRecord = () => nothing() ?? (!host.clip() ? t("Choose a clip in the list first") : host.effect() ? t("An effect has no feet to measure") : grows());
-  const noScan = () => nothing() ?? (host.borrowed() ? t("Choose one of the item's own clips first") : grows());
+  const noScan = () => noClip() ?? noFeet() ?? (host.borrowed() ? t("Choose one of the item's own clips first") : grows());
   const record1 = add("motion.record", "circleDot", "secondary", t("Measure this clip"), t("Read every frame of the chosen clip, travelling, and measure both feet"), async () => void (await record()), noRecord, true);
   const scanAll = add("motion.scanAll", "play", "outline", t("Scan every clip"), t("Measure every clip of this item, one after another"), async () => void (await scan()), noScan, true);
   for (const b of [record1, scanAll]) lockWhileBusy(b);

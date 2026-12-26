@@ -115,13 +115,15 @@ function readClips(url: string): Promise<Loaded> {
   });
 }
 
-/** The median step between keys of all the clip's tracks, as a frame rate (a whole number when it is within 0.05 of one). */
+/** The median step between keys of all the clip's tracks, as a frame rate (a whole number when it is within 0.05 of one).
+ *  Null when they are farther apart than frames ever are: a clip with a key for each pose is read at the usual rate. */
 export function keyRate(clip: T.AnimationClip): number | null {
   const gaps: number[] = [];
   for (const tr of clip.tracks) for (let i = 1; i < tr.times.length; i++) if (tr.times[i] - tr.times[i - 1] > 1e-6) gaps.push(tr.times[i] - tr.times[i - 1]);
   if (!gaps.length) return null;
   gaps.sort((a, b) => a - b);
   const fps = 1 / gaps[gaps.length >> 1];
+  if (fps < 6) return null;
   return Math.abs(fps - Math.round(fps)) < 0.05 ? Math.round(fps) : +fps.toFixed(2);
 }
 
@@ -790,6 +792,9 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   function pose() {
     const at = attached;
     if (!at) return;
+    // Begun anew each time: a mixer writes a track only when its value is another than the one it wrote last, and the item's
+    // own clip has moved the bones since.
+    at.action.stop().play();
     at.action.time = time;
     at.mixer.update(0);
     at.top.updateMatrixWorld(true);
