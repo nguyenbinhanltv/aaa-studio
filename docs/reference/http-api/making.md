@@ -390,12 +390,111 @@ Content-Type: application/json
 }
 ```
 
+## steps.before
+
+The state of a character from before the last job of an agent, to look at beside the one it has now. It is kept until the next job begins.
+
+- `GET /studio-api/v1/projects/{project}/avatars/{character}/before`, with the key `owner` or `read`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Get `{ job: { id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "failed" | "expired", at: string }, side: "before" | "after", since: ("name" | "features" | "marks" | "source" | "meshSource" | "images" | "meshes" | "proportion" | "info" | "gaze" | "step")[], step: string, finished: boolean, changed: { images: string[], meshes: string[], vrm: boolean }, early: EarlySteps, files: { source: string | null, vrm: string | null, expressions: string | null, … }, gazeScale: number }`
+  - `job.id`: The id of the request.
+  - `side`: before: as the character was when the job began; after: with what the job made.
+  - `since`: What a person changed since the job ended, or since it was taken back.
+  - `step`: Of the other state, as everything below.
+  - `changed`: What is not the same in the two: pictures by their key, the mesh of the head or the body, and the model with its bones and expressions.
+- Refused with `nothing_kept`, `broken`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/before
+Authorization: Bearer <read.key>
+```
+
+```json
+{
+  "job": {"id":"r_7d3kq0z8pa","kind":"models","end":"finished","at":"2026-12-24T09:30:00.000Z"},
+  "side": "after",
+  "since": [],
+  "step": "images",
+  "finished": false,
+  "changed": {"images":[],"meshes":["head","body"],"vrm":false},
+  "early": {
+    "id": "c_4k2m9x1a",
+    "updatedAt": "2026-12-24T09:30:00.000Z",
+    "source": {
+      "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
+      "width": 1024,
+      "height": 1536
+    },
+    "features": "Long hair",
+    "meshSource": "tripo",
+    "images": {"head-front":null},
+    "marks": {"seq":0,"items":[]},
+    "threeViews": {},
+    "threeView": {},
+    "production": null,
+    "candidates": null,
+    "assembled": [],
+    "placements": {},
+    "proportion": {"bodyScale":1,"bodyOff":{"x":0,"y":0,"z":0},"headScale":1,"headOff":{"x":0,"y":0,"z":0}}
+  },
+  "files": {
+    "source": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
+    "vrm": null,
+    "expressions": null
+  },
+  "gazeScale": 1
+}
+```
+
+## steps.back
+
+Takes the last job of an agent back, or brings its result back: the two states change places, with what the user changed in each. The project uses the finished version again that it had with that state.
+
+- `POST /studio-api/v1/projects/{project}/avatars/{character}/take-back`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Send `{ job: string, to: "before" | "after" }`
+  - `job`: The id of the request.
+  - `to`: before: as the character was when the job began; after: with what the job made.
+- Get `Character`
+- Refused with `conflict`, `locked`, `missing_file`, `nothing_kept`, `request_waiting`, `broken`, `broken_file`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/take-back
+Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{"job":"r_7d3kq0z8pa","to":"before"}
+```
+
+```json
+{
+  "id": "c_4k2m9x1a",
+  "name": "Knight",
+  "updatedAt": "2026-12-24T09:30:00.000Z",
+  "step": "images",
+  "level": 1,
+  "finished": false,
+  "job": null,
+  "thumb": {
+    "kind": "image",
+    "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png"
+  },
+  "ended": [{"id":"r_7d3kq0z8pa","kind":"models","end":"finished","at":"2026-12-24T09:30:00.000Z"}],
+  "kept": {"id":"r_7d3kq0z8pa","kind":"models","end":"finished","at":"2026-12-24T09:30:00.000Z","side":"before"}
+}
+```
+
 ## Shapes
 
-- **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], thumb: { kind: string, url: string | null }, error?: string }`
+- **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], kept?: KeptJob, thumb: { kind: string, url: string | null }, error?: string }`
   - `id`: The id of the character.
   - `step`: Where the character is: source, images, candidates, proportion, rig, expressions, review, or finished.
   - `ended`: How its last requests ended, the newest first, on the user's own computer. A project keeps 30 in all.
+  - `kept`: Its last job, when it can still be taken back, on the user's own computer.
   - `error`: Why the character cannot be opened.
 - **EarlySteps**: Everything the first four steps of a character show and save. `{ id: string, updatedAt: string | null, source: { url: string, width: number | null, height: number | null, … } | null, features: string, meshSource: "tripo" | "agent" | "file", images: { <string>: { url: string, width: number | null, height: number | null, … } | null }, marks: { items: any[], … }, threeView: object, production: { phase: string, … } | null, candidates: object | null, assembled: { role: string, … }[], placements: object, proportion: { bodyScale: number, bodyOff: { x: number, y: number, z: number }, headScale: number, headOff: { x: number, y: number, z: number } }, … }`
   - `id`: The id of the character.
@@ -403,6 +502,9 @@ Content-Type: application/json
   - `id`: The id of the request.
   - `end`: finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. After the last two the character keeps what the agent saved.
   - `same`: What the job had to make again and that is as it was before: pictures by their key (head-front, body-back …), head or body, expressions, or model. Left out when there is nothing to name.
+- **KeptJob**: The last job of an agent on a character, while the state from before it is kept, and which of the two states the character has now. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "failed" | "expired", at: string, side: "before" | "after" }`
+  - `id`: The id of the request.
+  - `side`: before: as the character was when the job began; after: with what the job made.
 - **WorkshopJob**: How far an agent is with a request. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", stage: string, from: string, to: string | null, steps: string[], index: integer, line: string, progress: number, error: any, … }`
   - `id`: The id of the request.
 

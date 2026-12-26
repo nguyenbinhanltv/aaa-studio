@@ -3,7 +3,7 @@
 // the user copies its text, locked when the agent runs `begin`, running with each `progress`, then completed, failed
 // (until closed), cancelled or dismissed. This module draws it:
 //   the dialog     Nhờ agent: the step it goes from and to, the request text (edited freely, Đặt lại puts the server's
-//                  back), Chép lời nhờ; then the wait for the paste with Chép lại, Rút lại and Đóng (closing the dialog
+//                  back), a copy of the character made first when that is on (HU10), Chép lời nhờ; then the wait for the paste with Chép lại, Rút lại and Đóng (closing the dialog
 //                  keeps the request: it stays in the Bước pane and in Tiến trình)
 //   the notice     in Bước and Tiến trình: copied (Chép lại, Rút lại), working (Dừng việc của agent, asked first),
 //                  failed (the reason, Đóng lỗi), past its time limit (Rút lại, Đóng việc)
@@ -40,6 +40,8 @@ export interface RequestContext {
   note(line: string): void;
   refresh(): Promise<void>;
   ask(title: string, description: string, yes: string): Promise<boolean>;
+  /** Make a copy of the character as it is now; in the list once it is there. */
+  keepCopy(characterId: string): Promise<void>;
   /** The next drawn frame of the stage, for the free request's picture. */
   picture?(): Promise<HTMLCanvasElement>;
 }
@@ -111,19 +113,30 @@ export function requestFlow(c: RequestContext) {
     const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: TEXT_BOX, data: { field: "request-text" } });
     const f = field({ label: t("Request to the agent"), control: box, hint: t("You can edit it before you copy it. Copy it, then paste it into Claude Code or Codex; the agent reports its progress here.") });
     const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: t("Put back the request as the server wrote it") } }, t("Reset the request"));
+    const keep = switchControl({ label: t("Keep a copy first"), attrs: { data: { hook: "request-keep" } } });
+    let kept = false;
     const problem = h("p", { data: { hook: "request-error" }, class: "m-0 text-sm text-danger", role: "alert", hidden: true });
     let watch = () => {};
     const d = requestWindow({
       title: t("Ask the agent: {title}", { title: k.title }),
       description: k.makes,
       name: "request",
-      body: [h("p", { data: { hook: "request-route" }, class: "m-0 text-sm" }, h("strong", null, t("Step: ")), route), f.root, h("div", { class: "flex justify-end" }, reset), problem],
+      body: [
+        h("p", { data: { hook: "request-route" }, class: "m-0 text-sm" }, h("strong", null, t("Step: ")), route),
+        f.root,
+        h("div", { class: "flex justify-end" }, reset),
+        h("label", { class: "av-switch" }, keep.root, h("span", { class: "grid gap-1" }, t("Keep a copy first"), h("span", { class: "text-xs text-dim" }, t("A copy of the character as it is now goes into the list; the agent works on this one.")))),
+        problem,
+      ],
       // U0.5: the server keeps the request first; only a request it accepted reaches the clipboard, so a refused one
       // (locked, another request live) is never pasted into an agent.
       async take() {
         problem.hidden = true;
         const text = box.value.trim() ? box.value : draft.text;
         try {
+          // Pressed again after a refusal, it is there already.
+          if (keep.checked() && !kept) await c.keepCopy(characterId);
+          kept ||= keep.checked();
           made = (await api.requestJob(characterId, kind, { id: draft.request.id, text, input })).request.id;
           return text;
         } catch (e) {

@@ -19,6 +19,9 @@
 //   remake     from a step already passed, on the real store
 //   free       Đã xong: the kind of change, the words (needed), the switch; the copy sends the picture of the view
 //              (PNG, at most 1280 px wide) kept with the character and listed by begin; complete keeps it finished
+//   last job   (HU10) Giữ một bản sao trước puts a copy in the project before the request, which goes to the character
+//              itself; after the job Trước khi làm shows the VRM of before; Trả lại như trước puts project.json back as it
+//              was, byte for byte, and Ctrl+Z the agent's; the lists of the project have both
 //   errors     another character's request while one works (request_busy in the dialog), the local API's {code}
 //              refusal and a server that does not answer (the browser's line), an unknown request id and a wrong state
 //              (Vietnamese words, never a bare HTTP status)
@@ -31,6 +34,7 @@ import { demoURL } from './lib/demo-url.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -461,6 +465,42 @@ try {
   assert(lost.some((t) => t.includes('Không gửi được ảnh màn hình: Không đọc được hình trên sân')), 'the picture that failed: ' + JSON.stringify(lost))
   for (const step of ['begin', 'complete']) assert.equal((r = await agent(step, q.url, q.id)).code, 0, `free without its picture: ${step} ` + r.err)
   await refresh()
+
+  // ---- the last job on the real store: a copy made first, before and now, taken back and brought again
+  const sha = () => createHash('sha256').update(fs.readFileSync(path.join(folderOf(F), 'project.json'))).digest('hex')
+  const all = async () => (await st()).characters.map((c) => c.name)
+  const lastJob = (side) => page.waitForFunction((side) => window.__studio.avatar.lastJob().kept?.side === side, side, { timeout: 15000 })
+  const stands = (url) => page.waitForFunction((url) => { const p = window.__studio.avatar.late.probe(); return p && !window.__studio.avatar.stage().loading && (p.url === url[0]) === url[1] }, url, { timeout: 20000 })
+  await page.fill('#studio [data-field="free-text"]', 'Tóc đỏ hơn')
+  await frames()
+  const known = await all()
+  q = await ask('free', { edit: () => page.click('[data-dialog="request"] [data-hook="request-keep"]') })
+  const copies = (await all()).filter((n) => !known.includes(n))
+  assert(copies.length === 1 && copies[0].startsWith('Đã xong F, trước khi nhờ: Đã xong, '), 'the copy made first: ' + JSON.stringify(copies))
+  assert.equal((await http('GET', '/requests/current')).json.characterId, F, 'the request went to the copy')
+  const shas = [sha()]
+  assert.equal((r = await agent('begin', q.url, q.id)).code, 0, 'last job: begin ' + r.err)
+  await updateCharacter(folderOf(F), (p, f) => void sample.expressions(p, f, sampleVRM({ name: 'Đã xong F, tóc đỏ' })))
+  assert.equal((r = await agent('complete', q.url, q.id)).code, 0, 'last job: complete ' + r.err)
+  shas.push(sha())
+  assert.notEqual(shas[1], shas[0])
+  await refresh()
+  await page.waitForFunction(() => window.__studio.avatar.lastJob().can && window.__studio.avatar.late.probe(), null, { timeout: 20000 })
+  await stands(['', false])
+  const red = await v(() => window.__studio.avatar.late.probe().url)
+  assert.equal(await run('avatar.before', 'other'), true)
+  await stands([red, false])
+  assert.equal(await run('avatar.takeBack', true), true)
+  await lastJob('before')
+  assert.equal(sha(), shas[0], 'the character is not byte for byte as it was before the job')
+  await stands([red, false])
+  await v(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+z')
+  await lastJob('after')
+  assert.equal(sha(), shas[1], 'Ctrl+Z does not give the agent\'s work back byte for byte')
+  await stands([red, true])
+  report.lastJob = { copy: copies[0], shas }
+  say('last job: “' + copies[0] + '” first; before, now; taken back and brought again, the same bytes')
   assert(await run('avatar.pick', A))
   await refresh()
   report.free = { picture: size, skill: 'shape' }

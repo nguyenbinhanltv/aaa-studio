@@ -4,17 +4,17 @@ A picture of an item at a frame, and questions to the page itself. The Studio ne
 
 ## With the tools
 
-`take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full` (all of it, 20° round from the front), `portrait` (close), `back` (from behind), or close to a part, from where it is seen best: `"left_arm"`, `"right_arm"`, `"left_hand"`, `"right_hand"`, `feet`. `ground` is `light` or `dark`: there is no other colour. The answer says from where the picture was taken.
+`take_picture` with the item, the clip and the frame, or a move and its step. `camera` is `full` (all of it, 20° round from the front), `portrait` (close), `back` (from behind), or close to a part, from where it is seen best: `"left_arm"`, `"right_arm"`, `"left_hand"`, `"right_hand"`, `feet`. `ground` is `light` or `dark`: there is no other colour.
 
 - With no window open to you it uses a hidden browser and shows the project as it was saved last. With [an open window](window.md) it takes the picture there, and the user sees that place too; `hidden` leaves the window alone.
-- The user may not see the picture that you see. `file` is the same picture on their computer: give them that path.
-- The first picture without a running Studio takes longest. If the answer says that it was not ready in time, ask once more.
-- Some moves bring a dark sky of their own. `shown` says so, and `ground` changes nothing there.
+- The user may not see the picture that you see. `file` is its path on their computer: give them that.
+- What plays stands still for the picture, and a camera that turns by itself stops when you name `camera`. If the user goes to another item, view, moment or workspace meanwhile, or begins a note, there is no picture: ask again.
+- Not ready in time? Ask once more: the first takes longest.
+- Some moves bring a dark sky of their own (`shown` says so), and `ground` changes nothing there.
 - To find a fault, compare before and after, see four sides or the form in clay, or stand at a note's place: [which picture shows it](sides.md).
 - From above: `camera.from.above` in [an open window](window.md), then the picture without `camera`.
 - A picture of a private model does not come. Give the user the link.
 - To see how a clip moves, take a picture of [several moments](#several-moments); for a film of it, see [films](film.md).
-- An effect only begins at the frame it was placed on: take the picture some frames later.
 
 **Look at the picture before you say how something looks or send it on.**
 
@@ -41,7 +41,7 @@ node tools/studio/look.mjs '?project=harbour&ws=vfx&item=crane&fx=raise&step=30'
 
 What the link can say is on [Look things up](look-up.md#a-link-for-the-user). It is a hidden, silent browser of its own, never the user's window, and it closes itself.
 
-**In a sandbox,** as Codex has one, Chrome closes as it starts. Ask the user to allow this command outside the sandbox. Without that, `take_picture` answers with the link to the place: give it to the user, and say that you have no picture. The link needs the user's own Studio (`npm run dev`).
+**In a sandbox,** as Codex has one, Chrome closes as it starts. Ask the user to allow this command outside the sandbox. Without that, `take_picture` answers with the link to the place: give it to the user (it needs their own Studio, `npm run dev`), and say that you have no picture.
 
 ## Ask the page something
 

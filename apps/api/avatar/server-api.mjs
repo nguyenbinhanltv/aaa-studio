@@ -50,6 +50,8 @@ const KO={
  request_done:'이 요청은 이미 끝났습니다.',
  not_ready:'결과가 아직 갖춰지지 않았습니다. 다음 단계에 필요한 것을 등록한 뒤 다시 complete 해 주세요.',
  bad_stage:'이 요청은 지금 그 조작을 할 수 없습니다.',
+ nothing_kept:'이 작업 이전의 상태는 더 이상 남아 있지 않습니다.',
+ request_waiting:'이 캐릭터의 요청이 에이전트를 기다리고 있습니다. 먼저 그 요청을 취소해 주세요.',
 };
 const ZH={
  bad_request:'请求无效。',
@@ -80,6 +82,8 @@ const ZH={
  request_done:'这个请求已经结束。',
  not_ready:'结果还不完整。请登记下一步需要的内容后再次 complete。',
  bad_stage:'这个请求现在无法执行该操作。',
+ nothing_kept:'这项工作之前的状态已不再保留。',
+ request_waiting:'这个角色的请求正在等待智能体。请先撤回该请求。',
 };
 const OTHER={ko:KO,'zh-CN':ZH};
 const JA={bad_model:'モデルとして読み取れないファイルです。メッシュを含むバイナリ FBX（7.4 以降）で書き出してください。',rigged_model:'ボーン付きの FBX です。スケルトンなしでメッシュだけを書き出してください。',bad_request:'リクエストの形式が正しくありません。',method_not_allowed:'この操作には対応していません。',too_large:'ファイルが大きすぎます。',internal:'問題が発生しました。もう一度お試しください。'};

@@ -39,7 +39,10 @@ delete process.env.CHARAKURU_DATA_DIR
 
 const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
 const { parseRequestText } = await import('../apps/api/avatar/requests/text.mjs')
-const { REQUEST_LIMIT_MS } = await import('../apps/api/avatar/requests/store.mjs')
+const { REQUEST_LIMIT_MS, RequestStore } = await import('../apps/api/avatar/requests/store.mjs')
+const { shelfOf } = await import('../apps/api/avatar/store/folders.mjs')
+const { createCharacter } = await import('../apps/api/avatar/store/characters.mjs')
+const { readProject } = await import('../apps/api/avatar/store/project-folder.mjs')
 const sample = await import('./lib/avatar-sample.mjs')
 
 let checks = 0
@@ -50,6 +53,7 @@ const base = `/studio-api/v1/projects/${P}/avatars`
 const store = path.join(home, 'projects', P, 'avatars')
 const folderOf = (id) => path.join(store, id)
 const project = (id) => JSON.parse(fs.readFileSync(path.join(folderOf(id), 'project.json'), 'utf8'))
+const stateOf = (id, which = 'project.json') => sha(fs.readFileSync(path.join(folderOf(id), which)))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const register = (...args) =>
@@ -143,14 +147,44 @@ try {
   run = await agent('complete', r.url, r.id)
   same(run.code, 0, 'complete: exit 0 ' + run.err)
   same([await current(), project(A).app.step], [null, 'images'], 'complete: the request ends, the character is at Ảnh')
-  ok(!fs.existsSync(path.join(folderOf(A), 'project.request.json')), 'complete: the base is dropped')
+  ok(fs.existsSync(path.join(folderOf(A), 'project.request.json')), 'complete: the state from before stays (HU10)')
   run = await agent('progress', r.url, r.id, '--line', 'muộn')
   same([run.code, /already ended/.test(run.err)], [1, true], 'complete: a later report is refused (request_done) ' + run.err)
 
-  // ---- HU8: two pictures marked, one comes back as it was
   const lastOf = async (id) => (await api('GET', base)).json.find((c) => c.id === id).ended?.[0]
   same([(await lastOf(A)).id, (await lastOf(A)).kind, (await lastOf(A)).end, 'same' in (await lastOf(A))], [r.id, 'images', 'finished', false], 'the row says how the last job ended')
   same(await lastOf(B), undefined, 'a character without a job says nothing')
+
+  // ---- HU10: taking the job back, with what the user changed since
+  const looked = async (id) => (await api('GET', `${base}/${id}/before`)).json
+  const swap = (id, job, to) => api('POST', `${base}/${id}/take-back`, { job, to })
+  const keptOf = async (id) => (await api('GET', base)).json.find((c) => c.id === id).kept
+  const { at: endedAt, ...kept0 } = await keptOf(A)
+  same([kept0, !!Date.parse(endedAt), await keptOf(B)], [{ id: r.id, kind: 'images', end: 'finished', side: 'after' }, true, undefined], 'the row says which job can be taken back')
+  await api('PATCH', `${base}/${A}/early`, { features: 'Tóc dài', marks: { seq: 1, items: [{ id: 'n1', key: 'head-front', type: 'pin', color: '#ff5a5f', points: [[10, 10]], note: 'x' }] } })
+  let look = await looked(A)
+  same([look.since, look.changed.images.length, Object.values(look.early.images).filter(Boolean).length], [['features', 'marks'], 8, 0], 'what the user changed since is named, and the state from before is shown')
+  same(code(await swap(A, 'r_0000000000', 'before')), 'nothing_kept', 'another job cannot be taken back')
+  same((await api('POST', `${base}/${A}/take-back`, { job: r.id, to: 'x' })).status, 400, 'nor to anywhere else')
+  const mine = stateOf(A)
+  same([(await swap(A, r.id, 'before')).json.kept.side, project(A).app?.step ?? 'source', project(A).app?.features], ['before', 'source', undefined], 'taken back: at Nguồn, as it was')
+  await api('PATCH', `${base}/${A}/early`, { features: 'Tóc ngắn' })
+  look = await looked(A)
+  same([look.side, look.since, look.early.features], ['before', ['features'], 'Tóc dài'], 'the other way round it is the same')
+  same([(await swap(A, r.id, 'before')).status, project(A).app.features], [200, 'Tóc ngắn'], 'twice changes nothing')
+  same([(await swap(A, r.id, 'after')).status, stateOf(A)], [200, mine], 'brought back, with what the user had changed')
+  same(fs.readdirSync(path.join(folderOf(A), 'images'), { recursive: true }).filter((f) => f.endsWith('.png')).length, 8, 'its files stayed')
+  same(fs.readdirSync(folderOf(A)).filter((f) => f.startsWith('project.')).sort(), ['project.json', 'project.prev.json', 'project.request.json'], 'three states of it on the disk, and nothing left of the changes')
+  // A request that waits for the agent, and an agent at work.
+  const next = await copied(A, 'free', { text: 'x' })
+  same(code(await swap(A, r.id, 'before')), 'request_waiting', 'not while a request of it waits')
+  await agent('begin', next.url, next.id)
+  same([code(await swap(A, r.id, 'before')), stateOf(A)], ['locked', mine], 'not while the agent works')
+  await api('POST', `${base}/requests/${next.id}/cancel`, {})
+  same([code(await swap(A, r.id, 'before')), await keptOf(A), stateOf(A)], ['nothing_kept', undefined, mine], 'nor when another job began since')
+  await api('PATCH', `${base}/${A}/early`, { features: '' })
+
+  // ---- HU8: two pictures marked, one comes back as it was
   await api('PATCH', `${base}/${A}/early`, { marks: { seq: 2, items: ['head-front', 'body-left'].map((key, i) => ({ id: 'n' + (i + 1), key, type: 'pin', color: '#ff5a5f', points: [[10, 10]], note: 'x' })) } })
   r = await copied(A, 'image-fix')
   await agent('begin', r.url, r.id)
@@ -167,24 +201,74 @@ try {
   same(run.code, 0, 'fail: exit 0')
   now = await current()
   same([now.stage, now.error.message, now.stale], ['failed', 'Tripo hết lượt', false], 'fail: failed with the reason, never stale')
-  same([project(A).name, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['agent đã sửa', false], 'fail: the agent\'s save stays, the base is dropped')
+  same([project(A).name, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['agent đã sửa', true], 'fail: the agent\'s save stays, and so does the state from before')
+  const [failedAt, begunAt] = [stateOf(A), stateOf(A, 'project.request.json')]
+  same([(await swap(A, r.id, 'before')).status, stateOf(A), await current(), (await keptOf(A)).end], [200, begunAt, null, 'failed'], 'fail: taken back byte for byte, and the failure is closed')
+  same([(await swap(A, r.id, 'after')).status, stateOf(A)], [200, failedAt], 'fail: and what the agent had saved again')
   same((await api('PATCH', `${base}/${A}`, { name: 'Yêu cầu A' })).status, 200, 'fail: the character is writable again')
   for (const cmd of ['begin', 'progress', 'complete']) same((await agent(cmd, r.url, r.id)).code, 1, `fail: ${cmd} refused (bad_stage)`)
   same(code(await api('POST', `${base}/requests`, { characterId: B, kind: 'images', preview: true })), undefined, 'fail: a draft for another character is allowed')
   same((await api('POST', `${base}/requests/${r.id}/dismiss`, {})).status, 200, 'dismiss: the user closes the failure')
+  ok(await keptOf(A), 'dismiss: it can still be taken back')
   same(await current(), null, 'dismiss: no request')
   same((await agent('progress', r.url, r.id)).code, 1, 'dismiss: a report on it is refused')
   same((await api('POST', `${base}/requests/${r.id}/dismiss`, {})).status, 200, 'dismiss again: nothing to close, no error')
 
   // ---- kit quirks: fail and complete are taken while copied; cancel on a failure closes it
+  const earlier = await keptOf(A)
   r = await copied(A, 'models')
   same((await agent('fail', r.url, r.id, '--reason', 'chưa bắt đầu')).code, 0, 'quirk: fail while copied')
   same((await current()).stage, 'failed', 'quirk: failed without begin')
   same((await api('POST', `${base}/requests/${r.id}/cancel`, {})).status, 200, 'quirk: cancel closes a failure')
   same((await agent('begin', r.url, r.id)).code, 1, 'quirk: ended as dismissed, not stopped (exit 1)')
+  same((await keptOf(A)).id, earlier.id, 'the agent never began it: the job before it can still be taken back')
   r = await copied(A, 'image-fix')
   same((await agent('complete', r.url, r.id)).code, 0, 'quirk: complete while copied (image-fix has no done-check)')
   same([await current(), project(A).app.step], [null, 'images'], 'quirk: image-fix keeps the step')
+
+  // ---- HU10: the two states change places, stopped at each point of it. The store alone, in a folder of its own.
+  {
+    const root = path.join(home, 'stops'), shelf = shelfOf(root)
+    const nameOf = async (c, which) => ((b) => b && JSON.parse(b).name)(await c.state(which))
+    const after = async (c, what) => {
+      const again = new RequestStore(shelf), [, k] = [...(await again.keptJobs())].find(([id]) => id === c.id), said = await again.lookBack(c.id)
+      same([await nameOf(c), await nameOf(c, 'project.request.json')], k.side === 'before' ? ['trước', 'sau'] : ['sau', 'trước'], what + ': which one the character has is said truly')
+      same([said.side, said.project.name, said.other.name], [k.side, await nameOf(c), await nameOf(c, 'project.request.json')], what + ': and shown so')
+      const to = k.side === 'before' ? 'after' : 'before'
+      await again.takeBack(c.id, { id: k.id, to })
+      same([await nameOf(c), (await again.keptJobs()).get(c.id).side, fs.readdirSync(c.folder).filter((f) => f.startsWith('project.')).length], [to === 'before' ? 'trước' : 'sau', to, 3], what + ': and it goes on from there')
+      return k.side
+    }
+    const made = async () => {
+      const requests = new RequestStore(shelf), id = await createCharacter(shelf, { name: 'trước' }), c = shelf.character(id)
+      const asked = await requests.create({ characterId: id, kind: 'free', input: { text: 'x' }, project: (await readProject(c)).project })
+      await requests.begin(asked.id)
+      await updateCharacter(c, (p) => void (p.name = 'sau'), { root })
+      await requests.fail(asked.id, 'x')
+      await requests.dismiss(asked.id)
+      return { requests, c, job: asked.id }
+    }
+    const real = { rename: fs.promises.rename, keepPaper: shelf.keepPaper }
+    const refuse = (when) => (fs.promises.rename = async (a, b) => { if (when(path.basename(a), path.basename(b))) throw Object.assign(Error('made up'), { code: 'ENOSPC' }); return real.rename(a, b) })
+    const stopped = async (what, how, side) => {
+      const { requests, c, job } = await made()
+      how(shelf)
+      await requests.takeBack(c.id, { id: job, to: 'before' }).catch(() => {})
+      fs.promises.rename = real.rename
+      delete shelf.keepPaper
+      same(await after(c, what), side, what + ': the side it was left on')
+    }
+    await stopped('the first paper is not written', () => (shelf.keepPaper = async () => { throw Error('made up') }), 'after')
+    await stopped('nothing can be put aside', () => refuse((a, b) => b === 'project.aside.json'), 'after')
+    await stopped('the first change is refused', () => refuse((a, b) => a === 'project.request.json'), 'after')
+    await stopped('the second change is refused', () => refuse((a) => a === 'project.aside.json'), 'before')
+    let papers = 0
+    await stopped('the last paper is not written', () => (shelf.keepPaper = async function (...a) { if (papers++) throw Error('made up'); return real.keepPaper.apply(this, a) }), 'before')
+    // One that cannot be read does not take the place of one that can.
+    const { requests, c, job } = await made()
+    fs.writeFileSync(path.join(c.folder, 'project.request.json'), '{"broken')
+    same([await requests.takeBack(c.id, { id: job, to: 'before' }).catch((e) => e.code), await nameOf(c)], ['broken', 'sau'], 'a broken state is not brought in')
+  }
 
   // ---- stop from the Studio while the agent works: the character goes back
   r = await copied(A, 'models')
@@ -210,8 +294,15 @@ try {
   const copy = await api('POST', `${base}/${A}/remake`, { from: 'source', copy: true })
   same([copy.status, copy.json.step, copy.json.id !== A], [201, 'source', true], 'remake: a copy is made while locked')
   await api('POST', `${base}/requests/${r.id}/cancel`, {})
+  // A failure, so that there is something to take back.
+  r = await copied(A, 'models')
+  await agent('begin', r.url, r.id)
+  await agent('fail', r.url, r.id, '--reason', 'x')
+  await api('POST', `${base}/requests/${r.id}/dismiss`, {})
+  const keptBefore = (await keptOf(A)).end
   const back = await api('POST', `${base}/${A}/remake`, { from: 'source', copy: false })
   same([back.status, back.json.step, project(A).app.step], [200, 'source', 'source'], 'remake: back to Nguồn')
+  same([keptBefore, back.json.kept, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['failed', undefined, false], 'remake: nothing of the job before is left to take back')
   ok(fs.existsSync(path.join(folderOf(A), 'project.prev.json')), 'remake: the state before is the previous generation')
 
   // ---- the free request with the picture of the view
@@ -256,7 +347,10 @@ try {
   age()
   const closed = await api('POST', `${base}/requests/${r.id}/close`, {})
   same([closed.status, closed.json, await current()], [200, null, null], 'time limit: closed')
-  same([project(A).name, project(A).app.step, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['agent làm một nửa', 'source', false], 'time limit: what the agent saved stays, the step does not move')
+  same([project(A).name, project(A).app.step, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['agent làm một nửa', 'source', true], 'time limit: what the agent saved stays, the step does not move')
+  const half = stateOf(A), whole = stateOf(A, 'project.request.json')
+  same([(await swap(A, r.id, 'before')).status, stateOf(A), project(A).name, (await keptOf(A)).end], [200, whole, 'Yêu cầu A', 'expired'], 'time limit: a closed job is taken back byte for byte')
+  same([(await swap(A, r.id, 'after')).status, stateOf(A)], [200, half], 'time limit: and what it left again')
   run = await agent('progress', r.url, r.id, '--line', 'còn sống')
   // Code cancelled, as a stop (the engine words it by code outside Japanese): the agent stops with exit 2.
   same([run.code, /Stopped/.test(run.err)], [2, true], 'time limit: the agent is told to stop ' + run.err)

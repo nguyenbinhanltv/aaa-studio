@@ -429,9 +429,10 @@ export const TOOLS: Tool[] = [
     async run(a) {
       const id = await chosen(a.project)
       const n = await noteOf(id, a.note)
-      // A picture goes to whoever runs the agent's model, so one with a model the user keeps to themself stays here.
-      const kept = keptIn(await ask('contents', id), n)
-      const picture = n.shot && !kept ? await ask('notes.picture', id, { params: { note: n.id } }) : undefined
+      const shot = n.shot ? await ask('notes.picture', id, { params: { note: n.id } }) : undefined
+      // A picture goes to whoever runs the agent's model, so one with a model the user keeps to themself stays here: asked
+      // once it is here, for they may take a model back at any moment.
+      const kept = keptIn(await ask('contents', id), n), picture = kept ? undefined : shot
       const history = n.history.map((h) => ({ at: h.at, by: h.by, status: h.status, text: h.text }))
       return {
         data: {

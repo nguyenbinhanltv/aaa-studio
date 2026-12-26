@@ -86,6 +86,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `NOT_IN_INBOX` | 422 | There is no such file in the inbox of the project. | Put the file in the inbox folder, which the settings of the project name, and give its name alone. |
 | `NOT_PLACED` | 422 | Nothing is placed under this id. | Read the settings of the project for the ids of the effects and the sounds placed in it. |
 | `not_ready` | 409 | The result is not complete yet. Register what the next step needs, then complete again. | See the text of the request. |
+| `nothing_kept` | 409 | The state from before this job is not kept any more. | Only the last job of a character can be taken back, until the next one begins. |
 | `PLAN_EDITS` | 403 | Programs may edit only in an account with Premium. | Tell the user what you want to change. The account page shows the ways to Premium. |
 | `PROFILE_CONFLICT` | 409 | The store knows this project id with another profile. | Use another id, or the store the project was made in. |
 | `PROGRAM_LOOKS` | 403 | The user lets this program only look. | Tell the user what you want to change. They let it edit on the page "Programs and keys". |
@@ -103,6 +104,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `PROJECT_UNSUPPORTED` | 404 | The project has only project.json; its Studio part (studio/index.ts) is missing. | Add `projects/<id>/studio/index.ts` and name it as "integration". |
 | `request_busy` | 409 | Another character is being worked on. Wait until that work is done. | Read requests/current to see which one. |
 | `request_done` | 409 | This request has already ended. | Stop working on it. |
+| `request_waiting` | 409 | A request for this character waits for the agent. Take that request back first. | Read requests/current to see it. |
 | `RESERVED_ASSET` | 422 | This id belongs to the Studio. | Save the document and its models through the editor route, or use another id. |
 | `rigged_model` | 400 | This FBX has bones. Export the meshes without the skeleton. | The workshop makes the skeleton itself, in a later step. |
 | `RIGHTS_DENIED` | 403 | The rights of a file do not allow this. | Only a file with scope "redistributable" goes into a package; the user decides that. |
