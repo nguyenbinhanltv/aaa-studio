@@ -377,8 +377,14 @@ run.files = async () => {
   const files = fs.readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(out, path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
   const text = (f) => fs.readFileSync(path.join(out, f), 'utf8')
   const icons = [...text('index.html').matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]* href="\/([^"]+)"/g)].map((m) => m[1])
+  // The notices of what the page is made of: no page names them, they lie beside the files they are about.
+  const NOTICES = 'landing/licenses.md'
+  await check('the notices of three.js and the fonts go with them', () => {
+    const heads = [...text(NOTICES).matchAll(/^## (.+)$/gm)].map((m) => m[1].replace(/ - .*/, ''))
+    for (const name of ['three', 'LICENSES/be-vietnam-pro.txt', 'LICENSES/phudu.txt']) assert(heads.includes(name), `${NOTICES} has no ${name}, only ${heads.join(', ')}`)
+  })
   await check('the build holds no picture, video, sound or model', () => {
-    assert.deepEqual(files.filter((f) => !/\.(?:js|css|html|woff2|xml|txt)$/.test(f) && !(icons.includes(f) && /\.(?:svg|png|ico)$/.test(f))), [])
+    assert.deepEqual(files.filter((f) => !/\.(?:js|css|html|woff2|xml|txt)$/.test(f) && f !== NOTICES && !(icons.includes(f) && /\.(?:svg|png|ico)$/.test(f))), [])
     return `${files.length} files, of them ${icons.length} icons`
   })
   await check('and none is written into its code', () => {
@@ -394,7 +400,7 @@ run.files = async () => {
     const named = ['index.html', 'vi.html', 'agents.html', 'vi/agents.html'].flatMap((f) => [...text(f).matchAll(/(?:src|href)="\/(landing\/[^"?#]+)"/g)].map((m) => m[1]))
     const loaded = files.filter((f) => /\.(?:js|css)$/.test(f)).flatMap((f) => [...text(f).matchAll(/["'(](?:\.\/|\/?landing\/)([\w.-]+\.(?:js|css|woff2|svg|png))/g)].map((m) => 'landing/' + m[1]))
     assert.deepEqual([...new Set([...named, ...loaded])].filter((f) => !files.includes(f)), [])
-    assert.deepEqual(files.filter((f) => f.startsWith('landing/') && ![...named, ...loaded].includes(f)), [], 'files nothing asks for')
+    assert.deepEqual(files.filter((f) => f.startsWith('landing/') && ![NOTICES, ...named, ...loaded].includes(f)), [], 'files nothing asks for')
   })
   const packed = (f) => gzipSync(fs.readFileSync(path.join(out, f))).length / 1024
   console.log('  the build, KB compressed: ' + files.filter((f) => /\.(?:js|css)$|^(?:index|vi)\.html$/.test(f)).map((f) => `${path.basename(f).replace(/-[\w-]{8}(?=\.)/, '')} ${packed(f).toFixed(1)}`).join(', '))

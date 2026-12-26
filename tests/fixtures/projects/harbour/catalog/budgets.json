@@ -12,14 +12,14 @@
   },
   "load": {
     "_about": "What the Studio loads until it is ready, for tools/studio/load-budget.mjs: a new file, or 10% more bytes, is a deliberate step (--write).",
-    "rev": 1,
+    "rev": 2,
     "measured": "2026-12-26",
     "headroom": 0.1,
     "pages": {
       "/": {
-        "bytes": 797756,
-        "maxBytes": 877532,
-        "byType": { "api": 958, "css": 26840, "html": 1166, "image": 612, "js": 700028, "model": 67890, "other": 262 },
+        "bytes": 809644,
+        "maxBytes": 890609,
+        "byType": { "api": 958, "css": 26864, "html": 1211, "image": 612, "js": 711847, "model": 67890, "other": 262 },
         "files": [
           "/",
           "/__studio/projects/harbour/editor",
@@ -33,6 +33,7 @@
           "/assets/boot-[hash].css",
           "/assets/boot-[hash].js",
           "/assets/button-[hash].js",
+          "/assets/crane-[hash].js",
           "/assets/harbour/keeper.glb",
           "/assets/icon-[hash].svg",
           "/assets/index-[hash].js",
@@ -53,9 +54,9 @@
         ]
       },
       "/?item=crane": {
-        "bytes": 797629,
-        "maxBytes": 877392,
-        "byType": { "api": 958, "css": 26840, "html": 1166, "image": 612, "js": 700028, "model": 67763, "other": 262 },
+        "bytes": 809517,
+        "maxBytes": 890469,
+        "byType": { "api": 958, "css": 26864, "html": 1211, "image": 612, "js": 711847, "model": 67763, "other": 262 },
         "files": [
           "/",
           "/__studio/projects/harbour/editor",
@@ -69,6 +70,7 @@
           "/assets/boot-[hash].css",
           "/assets/boot-[hash].js",
           "/assets/button-[hash].js",
+          "/assets/crane-[hash].js",
           "/assets/harbour/keeper.glb",
           "/assets/icon-[hash].svg",
           "/assets/index-[hash].js",

@@ -6,6 +6,7 @@ import { existsSync, mkdtempDisposableSync, readFileSync, readdirSync, utimesSyn
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { answerNote, joinNotes, newNote, notesStore, placeOf, saveNote, signed, type Note } from '../notes.ts'
 import { rowNotes } from '../notes-rows.ts'
@@ -217,6 +218,20 @@ test('an agent answers while a page holds the older copy, and the user presses "
       const again = await it.send(press(await it.send(press(structuredClone(more), 'done')), 'reopened', 'no'))
       const done = await it.send(press(window, 'done'))
       assert.deepEqual([again.history!.length, done.history!.length, done.status], [7, 8, 'done'])
+    } finally {
+      await it.s.close()
+    }
+  })
+  await t.test('"Not yet" without words in two windows, with an answer between them: the second press counts too', async () => {
+    using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
+    const it = await noted(tmp.path)
+    try {
+      const one = await it.page(), two = await it.page()
+      await it.send(press(one, 'reopened'))
+      await it.answer('held')
+      await sleep(5)
+      const n = await it.send(press(two, 'reopened'))
+      assert.deepEqual([told(n).slice(2), n.status, n.reply], [['reopened', 'Helper: fixed "held"', 'reopened'], 'reopened', 'held'])
     } finally {
       await it.s.close()
     }

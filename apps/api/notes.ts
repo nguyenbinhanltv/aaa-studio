@@ -210,8 +210,8 @@ export function saveNote(stored: Note, page: Note): Note {
   const fresh = sent.filter((e) => !known.has(said(e)))
   const twice = (e: Entry) => {
     const at = was.findLastIndex((x) => x.status === e.status && (x.text || '') === (e.text || '') && !knows.has(said(x)))
-    // Not where a person has pressed something else since.
-    return at >= 0 && ms(was[at].at) > Date.now() - AGAIN_MS && was.slice(at + 1).every((x) => x.by && x.status !== 'reopened')
+    // Not where a person has pressed something else since, nor when it was pressed after an answer that came since.
+    return at >= 0 && ms(was[at].at) > Date.now() - AGAIN_MS && was.slice(at + 1).every((x) => x.by && x.status !== 'reopened' && !(ms(e.at) > ms(x.at)))
   }
   const more = fresh.filter((e) => !twice(e))
   if (fresh.length && !more.length) return stored

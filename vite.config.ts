@@ -238,7 +238,7 @@ export default defineConfig({
     copyPublicDir: false,
     assetsDir: frontOnly ? 'landing' : 'assets',
     // The notices that three.js and three-vrm ask for go wherever their code goes; notices() adds what no package names.
-    license: frontOnly ? false : { fileName: 'assets/licenses.md' },
+    license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' },
     rollupOptions: {
       input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
       output: {
