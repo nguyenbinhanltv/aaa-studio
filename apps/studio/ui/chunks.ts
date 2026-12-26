@@ -149,7 +149,8 @@ async function renewed<M>(e: unknown): Promise<M> {
 
 /** A part of the page: `load` is its import(), `pick` what is wanted of it. Each call of the function returned loads it, and
  *  after a failure really asks again. One chunk is one part, also when several ask for it: it knows which stylesheets are its
- *  own, and gives nobody the module without them. */
+ *  own, and gives nobody the module without them. Its own are those it was the first to ask for: Vite puts a stylesheet into the
+ *  page once, so of one that two parts share and that did not come, only the first knows. No two late parts share one today. */
 export function part<M, P = M>(load: () => Promise<M>, pick?: (module: M) => P): () => Promise<P> {
   /** Its stylesheets not known to be there, by address. */
   const wanted = new Set<string>();

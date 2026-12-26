@@ -222,18 +222,24 @@ test('an agent answers while a page holds the older copy, and the user presses "
       await it.s.close()
     }
   })
-  await t.test('"Not yet" without words in two windows, with an answer between them: the second press counts too', async () => {
-    using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
-    const it = await noted(tmp.path)
-    try {
-      const one = await it.page(), two = await it.page()
-      await it.send(press(one, 'reopened'))
-      await it.answer('held')
-      await sleep(5)
-      const n = await it.send(press(two, 'reopened'))
-      assert.deepEqual([told(n).slice(2), n.status, n.reply], [['reopened', 'Helper: fixed "held"', 'reopened'], 'reopened', 'held'])
-    } finally {
-      await it.s.close()
+  await t.test('"Not yet" without words in two windows, with an answer between them: both count, and each only once, whatever the clock of the page says', async () => {
+    for (const off of [-HOUR, -2000, 0, 2000, HOUR]) {
+      using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
+      const it = await noted(tmp.path, off)
+      try {
+        const one = press(await it.page(), 'reopened', '', off)
+        await sleep(5)
+        const two = press(await it.page(), 'reopened', '', off)
+        await sleep(5)
+        await it.send(structuredClone(one))
+        await it.answer('held')
+        const twice = await it.send(structuredClone(one))
+        assert.deepEqual([told(twice).slice(2), twice.status], [['reopened', 'Helper: fixed "held"'], 'fixed'], off + ' ms: the first press came again')
+        const n = await it.send(structuredClone(two))
+        assert.deepEqual([told(n).slice(2), n.status, n.reply], [['reopened', 'Helper: fixed "held"', 'reopened'], 'reopened', 'held'], off + ' ms: the second press')
+      } finally {
+        await it.s.close()
+      }
     }
   })
   await t.test('the same card sent again, its first answer lost: one entry, the newer words', async () => {

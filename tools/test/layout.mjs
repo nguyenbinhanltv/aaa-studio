@@ -43,7 +43,7 @@ const isRepo = !!gitTop && resolve(gitTop) === resolve(root)
 // text about a private character passes. .gitignore keeps the same endings out of a plain `git add`.
 const LARGE = 5 * 2 ** 20
 const KEPT_OUT = [
-  [/\.(?:vrma?|vroid|glb|gltf|fbx|obj|psd|usd[acz]?|stl|dae|ply|pmx|unitypackage|blend\d?|charakit|zip|7z|rar|tar|tgz)(?:\.(?:gz|br|zst|xz|bak|old|orig)|~)?$/i, 'a model, or what one is made from'],
+  [/\.(?:vrma?|vroid|glb|gltf|fbx|obj|psd|usd[acz]?|stl|dae|ply|3mf|3ds|pmx|unitypackage|blend\d?|charakit|zip|7z|rar|tar|tgz)(?:\.(?:gz|br|zst|xz|bak|old|orig)|~)?$|\.tar\.[^/]+$/i, 'a model, or what one is made from'],
   [/(?:^|\/)(?:\.npmrc|\.env(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519))$|\.(?:pem|key|p8|p12|pfx)$/i, 'a key or a setting with keys'],
 ]
 /** The files that are here on purpose. Each with the record of its rights: a file that names it, or what it is. */
@@ -61,11 +61,11 @@ const holds = (dir) =>
     .filter(Boolean)
     .map((line) => ({ size: parseInt(line) || 0, file: line.slice(line.indexOf(' ') + 1) }))
 /** What a push would publish besides: every version of a file in the commits that origin/main does not have, also of one that a
- *  later commit deletes or makes small. `-c`: what a merge commit brings in itself too. GitHub's checkout has no origin/main. */
+ *  later commit deletes or makes small. `-c`: what a merge commit brings in itself too. Nothing without origin/main, as in GitHub's checkout. */
 const passed = (dir) => {
   const git = (args, input) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', input, maxBuffer: 2 ** 28, stdio: ['pipe', 'pipe', 'ignore'] })
   try {
-    git(['rev-parse', '--verify', '--quiet', 'origin/main^{commit}'])
+    for (const end of ['origin/main', 'HEAD']) git(['rev-parse', '--verify', '--quiet', end + '^{commit}']) // a new branch may have no commit yet
   } catch {
     return []
   }
@@ -94,7 +94,7 @@ if (process.argv.includes('--self-test')) {
   // A hook or `git rebase -x` says which repository it is in, and that goes before the folder: what follows would land there.
   for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name]
   const dir = temporary('aaa-layout-').path, git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, stdio: 'pipe', encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } })
-  const names = ['ninja.vrm', 'apps/walk.vrma', 'docs/body.glb', 'tools/a/b.gltf', 'part.fbx', 'part.obj', 'face.psd', 'body.blend', 'kit.charakit', 'server.key', 'k8s/tls.pem', 'id_ed25519', '.npmrc', '.env', 'apps/.env.local', 'head.vroid', 'scene.usdz', 'pack.tar.gz']
+  const names = ['ninja.vrm', 'apps/walk.vrma', 'docs/body.glb', 'tools/a/b.gltf', 'part.fbx', 'part.obj', 'face.psd', 'body.blend', 'kit.charakit', 'server.key', 'k8s/tls.pem', 'id_ed25519', '.npmrc', '.env', 'apps/.env.local', 'head.vroid', 'scene.usdz', 'body.3mf', 'pack.tar.bz2']
   const loud = 'apps/WALK2.VRMA'
   const fine = ['keys.ts', 'docs/environment.md', 'apps/monkey.json', 'tests/fixtures/avatar-fbx/rigged-cube.fbx']
   git('init', '-q')

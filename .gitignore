@@ -26,6 +26,8 @@ __pycache__/
 *.stl
 *.dae
 *.ply
+*.3mf
+*.3ds
 *.pmx
 *.unitypackage
 *.blend

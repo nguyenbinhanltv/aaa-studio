@@ -198,27 +198,27 @@ export function joinNotes(a: Note, b: Note): Note {
   if (answer) out.reply = answer.text
   return out
 }
-/** How long a save may come again as the same one. */
-const AGAIN_MS = 120_000
+/** The last presses that pages sent, by the page's own time of each, and the time under which each was written here. A browser
+ *  sends a save again by itself when the connection broke before the answer: that one has the same time of the page, and a
+ *  second press never has. It is not kept on the note: a server of an older version takes no entry with a field it does not know. */
+const written = new Map<string, string>()
 /** What a page sends: its own copy of a note with what the user just did. It may not know the last answers: every stored entry
  *  stays as it is, its name too, and what is new in the page's copy comes after them, at the server's time. So the state is the
- *  one the user pressed. An answer stays the note's `reply` until another one comes. A browser sends a save again by itself when
- *  the connection broke before the answer: what the page does not know of, and just wrote here in the same words, is there. */
+ *  one the user pressed. An answer stays the note's `reply` until another one comes. What a save brings a second time is there. */
 export function saveNote(stored: Note, page: Note): Note {
   const said = (e: Entry) => JSON.stringify([e.at, e.status, e.text ?? null]), sent = page.history ?? []
   const was = historyOf(stored), known = new Set(was.map(said)), knows = new Set(sent.map(said))
   const fresh = sent.filter((e) => !known.has(said(e)))
-  const twice = (e: Entry) => {
-    const at = was.findLastIndex((x) => x.status === e.status && (x.text || '') === (e.text || '') && !knows.has(said(x)))
-    // Not where a person has pressed something else since, nor when it was pressed after an answer that came since.
-    return at >= 0 && ms(was[at].at) > Date.now() - AGAIN_MS && was.slice(at + 1).every((x) => x.by && x.status !== 'reopened' && !(ms(e.at) > ms(x.at)))
-  }
+  const press = (e: Entry) => JSON.stringify([stored.id, e.at, e.status])
+  const twice = (e: Entry) => was.some((x) => x.at === written.get(press(e)) && x.status === e.status && (x.text || '') === (e.text || ''))
   const more = fresh.filter((e) => !twice(e))
   if (fresh.length && !more.length) return stored
   const out: Note = { ...stored, ...page, history: was, updated: stored.updated }
   for (const e of more) {
     out.updated = timeOn(out)
     out.history = [...out.history!, { ...e, at: out.updated }]
+    if (ms(e.at)) written.set(press(e), out.updated) // one without a time of its own could be any press
+    if (written.size > 1000) written.delete(written.keys().next().value!)
     if (e.status in STATUS) out.status = e.status as Status
   }
   const there = stored.text.split('\n\n'), here = page.text.split('\n\n')
