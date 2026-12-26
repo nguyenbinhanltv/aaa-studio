@@ -63,6 +63,7 @@ const WAYS = {
 }
 async function wayBack(name, { page, drawn, rows }, at, to, read, rest = () => {}) {
   for (const [way, act] of Object.entries(WAYS)) {
+    await drawn()
     const [x, y] = await at(), [x2, y2] = await to(), before = [await read(), await rows()]
     await page.mouse.move(x, y)
     await drawn()
@@ -252,8 +253,8 @@ try {
   const enter = async (text, how = 'Enter') => {
     await code.focus()
     await page.keyboard.press('ControlOrMeta+a')
-    if (how === 'paste') await v((text) => { const d = new DataTransfer(); d.setData('text/plain', text); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) || document.execCommand('insertText', false, text); document.execCommand('insertText', false, text) }, text)
-    else await page.keyboard.type(text)
+    // In one go, as a paste.
+    await page.keyboard[how === 'paste' ? 'insertText' : 'type'](text)
     await page.keyboard.press(how === 'paste' ? 'Enter' : how)
     return colour()
   }
