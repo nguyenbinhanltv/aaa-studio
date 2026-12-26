@@ -10,7 +10,7 @@ import {toolProject} from './project-scope'
 import { failureOf } from '../apps/api/faults.ts'
 import type { HomeOf } from '../apps/api/home.ts'
 import { openJson } from '../apps/api/json.ts'
-import { NOTE_ID, type Note } from '../apps/api/notes.ts'
+import { NOTE_ID, saveNote, type Note } from '../apps/api/notes.ts'
 import { thisComputer } from './vite-home'
 import { fromStudio } from './vite-local-guard'
 
@@ -72,7 +72,7 @@ async function handle(homeOf: HomeOf, req: IncomingMessage, res: ServerResponse,
         return n
       }
       if (!data.image) n.shot = notes[at].shot
-      return (notes[at] = { ...notes[at], ...n })
+      return (notes[at] = saveNote(notes[at], n))
     }))
   } catch (e) {
     const no = failureOf(e)

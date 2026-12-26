@@ -470,11 +470,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     });
     modal.open();
     addEventListener("beforeunload", keep);
-    // One card is one note: its id is made once, a save on its way is not started again (Ctrl+Enter pressed twice wrote
-    // the note twice), and a save that comes back closes its own card, not one opened since.
+    // One card is one note: its id and its first entry are made once (a save whose answer was lost may be stored), a save on
+    // its way is not started again (Ctrl+Enter pressed twice wrote the note twice), and a save that comes back closes its
+    // own card, not one opened since.
     const card = modal,
       id = newId();
-    let saving = false;
+    let saving = false,
+      born = "";
     // Nothing more is taken while the save is on its way: words typed and rings drawn then would not be in the note, and
     // would go with the card.
     const lock = (on: boolean) => {
@@ -504,7 +506,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       const o = out.getContext("2d")!;
       o.drawImage(frame, 0, 0);
       o.drawImage(ink, 0, 0);
-      const now = new Date().toISOString(),
+      const now = (born ||= new Date().toISOString()),
         n: Note = {
           id,
           created: now,
@@ -687,6 +689,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     });
     d.open();
   }
+  /** `n` may be older than what is stored (an agent answers, another window is used): the server joins the two (saveNote() in
+   *  apps/api/notes.ts), and what it answers is what shows. */
   async function setStatus(n: Note, status: Status, text = "") {
     const now = new Date().toISOString();
     const next: Note = {

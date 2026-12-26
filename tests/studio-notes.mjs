@@ -39,6 +39,8 @@
 //              with it; a server that never answers is told within 10 s, and the card takes words again
 //   told       going to a note says so in the note's own words, cut to 48 letters, not by its id
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
+//   older      an agent answers while two windows hold the older copy of a note, one with its clock an hour late: "Chưa được" in
+//              both keeps every entry, once and in order, and the words of both; each window then shows what is stored
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
 //              its picture there too; localStorage holds no picture
@@ -79,8 +81,8 @@ const base = server.resolvedUrls.local[0]
 const errors = []
 const report = {}
 
-async function open(init) {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+async function open(init, at = browser) {
+  const page = await at.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(e.message))
   if (init) await init(page)
   await page.goto(demoURL(base + 'studio'))
@@ -264,6 +266,43 @@ try {
   }, [TAGS, PANE])
   assert.deepEqual(report.axe, [], 'axe on the Ghi chú pane: ' + JSON.stringify(report.axe))
   await page.close()
+
+  // ---- "Chưa được" on a copy that is older than what is stored ----
+  {
+    const E = 'n20261222-080400-eee', entry = (status, text) => ({ at, status, text, by: 'agent' })
+    fs.writeFileSync(FILE, JSON.stringify([...saved(), { ...seed(E, 'hiyuki', 'HIYUKI · thử', 'khớp cứng', 'fixed'), reply: 'đã nới', history: [{ at, status: 'new' }, entry('fixed', 'đã nới')] }], null, 2))
+    const windows = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+    const late = (p) => p.addInitScript(() => { const D = Date, off = 3600_000; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() - off) } static now() { return D.now() - off } } })
+    const one = await open(null, windows), two = await open(late, windows)
+    const held = new Set([one, two])
+    for (const p of held) {
+      await show(p, 'tab:notes')
+      await p.waitForSelector(`${PANE} [data-note="${E}"][data-status="fixed"]`)
+      await p.route(/\/notes$/, (r) => (held.has(p) && r.request().method() === 'GET' ? r.abort() : r.continue()))
+      await p.waitForTimeout(300)
+    }
+    agent(E, 'fixed', 'đã nới thêm')
+    const stored = () => saved().find((n) => n.id === E), said = (n) => n.history.map((h) => h.text ?? h.status)
+    const notYet = async (p, words) => {
+      await p.click(`${PANE} [data-note="${E}"] [data-cmd="notes.reopen"]`)
+      const card = p.locator('[role="dialog"]', { hasText: 'Còn gì chưa được?' })
+      await card.locator('textarea').fill(words)
+      await card.locator('[data-hook="dialog-footer"] button').last().click()
+      await p.waitForSelector(`${PANE} [data-note="${E}"][data-status="reopened"]`, { timeout: 5000 })
+      return p.evaluate((id) => {
+        const n = window.__studio.notes.notes.find((n) => n.id === id), card = document.querySelector(`[data-note="${id}"]`)
+        return { entries: n.history.map((h) => h.text ?? h.status), reply: card.querySelector('[data-hook="note-reply"]').textContent, words: card.querySelector('[data-hook="note-words"]').textContent.replace(/\(\d{4}-\d\d-\d\d\) /g, '').split(/\n+/) }
+      }, E)
+    }
+    const first = { entries: ['new', 'đã nới', 'đã nới thêm', 'còn cứng'], reply: 'Đã sửa: đã nới thêm', words: ['khớp cứng', 'còn cứng'] }
+    report.older = { one: await notYet(one, 'còn cứng') }
+    assert.deepEqual([report.older.one, said(stored()), stored().status], [first, first.entries, 'reopened'], '"Chưa được" on an older copy: ' + JSON.stringify([report.older, stored()]))
+    const both = { entries: [...first.entries, 'cả bên trái'], reply: first.reply, words: [...first.words, 'cả bên trái'] }
+    report.older.two = await notYet(two, 'cả bên trái')
+    assert.deepEqual([report.older.two, said(stored()), stored().status], [both, both.entries, 'reopened'], '"Chưa được" in a second window: ' + JSON.stringify([report.older, stored()]))
+    held.clear()
+    await windows.close()
+  }
 
   // ---- offline: pictures in IndexedDB ----
   const KEY = 'studio-demo:vesper_studio_notes_v1', DB = KEY + ':pictures'
@@ -683,7 +722,8 @@ try {
   answer = 'now'
   await done()
   report.oneNote.lost = many('ghi chú viết sau')
-  assert.deepEqual(report.oneNote, { posts: 1, late: 1, next: 'ghi chú viết sau', lost: 1 }, 'one card wrote more than one note, or closed another card')
+  report.oneNote.entries = saved().at(-1).history.length
+  assert.deepEqual(report.oneNote, { posts: 1, late: 1, next: 'ghi chú viết sau', lost: 1, entries: 1 }, 'one card wrote more than one note, or closed another card')
   assert.deepEqual(report.noAnswer, { shown: true, role: 'alert', says: 'Máy chủ dự án không trả lời. Xem Studio còn chạy không. Ghi chú vẫn còn ở đây: bấm Lưu để thử lại.', kept: 'ghi chú viết sau', whileAgain: false }, 'a save without an answer: ' + JSON.stringify(report.noAnswer))
   // OK on a note without the server says the same, not the browser's "Failed to fetch". A command that fails is an error of
   // the page too (ui/commands.ts fire()): these are ours.

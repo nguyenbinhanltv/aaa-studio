@@ -253,6 +253,7 @@ In `apps/api/jobs.ts`. There is currently only the `verify` runner: it checks th
 - **Who wrote it.** Each entry of a note's `history` carries `by`. The Studio writes none, because only the user writes there, and the API then answers `user`. A program is `agent` unless it gives a name (`X-Studio-By`, or `--by` on the command line).
 - **Who closes it.** Through the API a program may set `working` or `fixed`. Only the user, in the Studio, sets a note to done or opens it again.
 - **Several writers.** A change reads, edits and writes the list while it holds the file notes.lock, and puts the new file in place whole. A lock left by a program that was stopped is taken after two seconds.
+- **An older copy.** The page sends its whole copy of a note, and an agent or another window may have answered since it read it. `saveNote()` joins the two, on a computer and on the server alike: every entry of both stays, once, and what the user just did is the last, so the state is the one they pressed, whatever the page's clock says. The page gets the joined note back and shows it. `joinNotes()`, which deliveries use too, puts entries in the order of time but never changes the order a copy has.
 
 These are not the rows of the table `notes`: those are remarks on a revision, written on the admin page, at `.../revision-remarks`. Their first address, `.../notes`, still answers.
 
