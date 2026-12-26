@@ -9,7 +9,7 @@ Hãy đọc thông báo trước: Studio nói cái gì hỏng và hỏng ở đ�
 
 | Bạn thấy | Vì sao | Cách xử lý |
 |---|---|---|
-| `Unknown file extension ".ts"`, lỗi cú pháp trong tệp `.ts`, hoặc `needs Node.js 24.14 or newer, below 25` | Máy đang chạy phiên bản Node khác | `node -v` phải ra 24.14 hoặc bản 24 mới hơn. Cài đúng bản, mở cửa sổ dòng lệnh mới, chạy lại cả hai lệnh cài |
+| `Unknown file extension ".ts"`, lỗi cú pháp trong tệp `.ts`, hoặc `needs Node.js 24.14 or newer, below 27` | Máy đang chạy phiên bản Node khác | `node -v` phải ra 24.14 trở lên, dưới 27. Cài Node.js 26, mở cửa sổ dòng lệnh mới, chạy lại cả hai lệnh cài |
 | `Cannot find package …` | Thiếu một trong hai bộ thư viện | `npm ci`, rồi `npm --prefix apps ci --ignore-scripts`, đều chạy ở thư mục gốc của kho mã |
 | Địa chỉ `http://localhost:5173` ra thứ khác, hoặc không ra gì | Cổng đang bận và Vite đã lấy cổng trống kế tiếp | Mở địa chỉ Vite in ra. Cài đặt của trình duyệt gắn với từng cổng, nên âm thanh và bố cục ở đó trở về ban đầu |
 | **Không tìm thấy dự án đó. Chọn một dự án có sẵn.** | Liên kết trỏ tới dự án của kho khác hoặc máy khác | Chọn trong danh sách, hoặc khởi động với `AAA_HOME` chứa dự án đó |

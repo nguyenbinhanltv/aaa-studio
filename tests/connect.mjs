@@ -141,7 +141,7 @@ async function online() {
 async function lacks() {
   const it = await computer('lacks'), before = it.settings()
   // A clone whose packages nobody installed.
-  for (const f of ['tools/studio/connect.mjs', 'plugins/aaa-studio-online/.mcp.json', 'apps/mcp/index.mjs']) cpSync(f, join(it.dir, 'clone', f))
+  for (const f of ['tools/studio/connect.mjs', 'plugins/aaa-studio-online/.mcp.json', 'apps/mcp/index.mjs', 'apps/mcp/node.mjs']) cpSync(f, join(it.dir, 'clone', f))
   const clone = join(it.dir, 'clone/tools/studio/connect.mjs')
   await refused(it, before, await it.run(process.execPath, [clone]), /Nothing was written[\s\S]*npm --prefix apps ci --ignore-scripts/)
   // Nobody there but Node; then Codex alone.

@@ -6,7 +6,7 @@ A fresh install has the packages that lie in `projects/`, today Studio Demo, and
 
 ## Running
 
-You need Node 24.14–24.x (tested with 24.22.3), Git and PowerShell. From the worktree root, install only when dependencies are missing:
+You need Node 24.14–26.x (tested with 24.22.3, 25.9.0 and 26.0.0), Git and PowerShell. From the worktree root, install only when dependencies are missing:
 
 ```powershell
 Set-Location -LiteralPath .\apps

@@ -17,6 +17,7 @@ import { delimiter, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
+import { NEEDED } from '../../apps/mcp/node.mjs'
 
 const windows = process.platform === 'win32'
 const root = fileURLToPath(new URL('../../', import.meta.url)).replaceAll('\\', '/')
@@ -231,7 +232,7 @@ if (online && !opt.try && (opt.remove ? !another : connected)) {
     if (opt.remove) forget(store)
     else setSite(store, new URL(want.url).origin)
   } catch (e) {
-    const why = e.code === 'ERR_UNKNOWN_FILE_EXTENSION' ? `that needs Node.js 24.14 or newer, as the Studio does, and this is ${process.versions.node}. Run this again with it` : e.message
+    const why = e.code === 'ERR_UNKNOWN_FILE_EXTENSION' ? `that needs ${NEEDED}, as the Studio does, and this is ${process.versions.node}. Run this again with it` : e.message
     console.log(`\n${opt.remove ? 'Which account is yours was not forgotten' : 'No project can be sent there from this computer yet'}: ${why}`)
     if (!(opt.remove && e.code)) left++
   }
