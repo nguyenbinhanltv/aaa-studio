@@ -17,6 +17,7 @@ import { history } from "../../ui/history";
 import { computed, effect, signal, type Read, type Signal } from "../../ui/store";
 import { errorWords, type AvatarApi, type Character, type Early, type Request } from "../api";
 import type { Around } from "../last-job";
+import type { requestFlow } from "../requests";
 import type { KindId, Place } from "../steps";
 import type { avatarStage } from "../stage";
 import { marksOf, overlayPng, IMAGE_KEYS, type ImageKey, type Marks } from "./marks";
@@ -51,10 +52,13 @@ export interface Workshop {
   pictures: Signal<Early["images"] | null>;
   /** The state before the agent's last job, or after it. */
   last: Around;
-  askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>>;
+  /** What a kind takes from the screen, beside what its button or an agent has `given`. */
+  askInput: Partial<Record<KindId, (given?: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>>>;
   askGate: Partial<Record<KindId, () => AskGate>>;
   /** The steps that have tools of their own (the frame drops its placeholder line). */
   withTools: Set<Place>;
+  /** What to change when a kind makes something again, and the picture sent with it (../requests.ts). */
+  again: ReturnType<typeof requestFlow>["again"];
   toast(text: string): void;
   note(line: string): void;
   refresh(): Promise<void>;
@@ -261,6 +265,8 @@ export function steps13(w: Workshop) {
       };
     },
     flush: E.flush,
+    /** The mesh on view is still being read. */
+    loading: mesh.loading,
     /** Resolves once the data of the character on view is read. */
     ready: E.ready,
     /** The user's own mesh files take the place of the agent in Ảnh: the way on, and whether both are there. */

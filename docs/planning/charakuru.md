@@ -28,10 +28,10 @@ The order of the steps is fixed. Only two things change the current step: the ag
 |---|---|---|---|---|
 | 1 | Nguồn | Uploads the source picture (PNG, JPEG, WebP ≤ 20 MB), writes the features to keep (≤ 2,000 characters) | `images`: draws 8 images (head and body, four views each) and 3 three-view images | all 8 images |
 | 2 | Ảnh | Marks what to fix (pen, circle, arrow, pin, whole image) with a note | `image-fix`: redraws the marked images · `models`: builds grey head and body meshes with Tripo | one head mesh and one body mesh |
-| 3 | Kiểm mesh | Turns the meshes to check them, chooses to remake the head or the body | `regenerate {part}` · `materials`: splits into parts, UV, 4K textures, assembles with MToon | the assembly exists |
+| 3 | Kiểm mesh | Turns the meshes to check them, chooses to remake the head or the body and may say what to change | `regenerate {part, note, picture}` · `materials`: splits into parts, UV, 4K textures, assembles with MToon | the assembly exists |
 | 4 | Tỉ lệ | Sets the proportions and positions of head and body with the gizmo, places the three views | `rig`: VRM rig with Tripo, weights transferred from the donor rig, hair bones and springs | weights transferred, springs set, review VRM exists |
 | 5 | Rig | Tries the joints, shakes the model to see the springs | `expressions`: builds 26 expressions in Blender and puts them on the VRM | expressions on the body, review VRM exists |
-| 6 | Biểu cảm | Looks at the expressions, sets the gaze range (0.5–2.5), writes a note if a redo is needed | `expressions-redo {note}`. The user moves to step 7 alone | — |
+| 6 | Biểu cảm | Looks at the expressions, sets the gaze range (0.5–2.5), writes a note if a redo is needed | `expressions-redo {note, picture}`. The user moves to step 7 alone | — |
 | 7 | Chạy thử | Plays the walk, the idle pose and their own VRMA; fills in the VRM information; presses Hoàn tất | — | review VRM exists |
 | — | Đã xong | Previews; exports the VRM or a `.charakit` | `free {skill, text, screenshot}`: changes colour, shape, sway, face or anything else | review VRM exists |
 

@@ -24,7 +24,7 @@ The **Character workshop** (Alt+2) builds a rigged VRM with 26 expressions from 
 |---|---|---|
 | 1 · **Source** | Add the picture, write **Features to keep** | Draws 8 images (head and body from four sides) and 3 three-view images |
 | 2 · **Images** | Mark what is wrong, choose where the meshes come from | Draws the marked images again, then builds the head and the body |
-| 3 · **Meshes** | Turn both round, ask for one part again if needed | Splits the parts, unwraps, paints the textures, joins |
+| 3 · **Meshes** | Turn both round, ask for one part again and say what to change | Splits the parts, unwraps, paints the textures, joins |
 | 4 · **Proportions** | Size and place head and body against the three-view image | Adds bones, weights and springs |
 | 5 · **Rig** | Try the joints, shake the hair and cloth | Makes the expressions and the gaze |
 | 6 · **Expressions** | Look at each one, set how far the eyes turn | Corrects those you name |
@@ -51,6 +51,12 @@ From **Meshes** on, press **Approved picture** (Shift+S) to put the picture you 
 One character works with an agent at a time. Meanwhile you can open the steps already passed to look at them; nothing on that character can be changed until the agent is done. The step says when the agent last reported. **Stop the agent's job** puts the character back as it was before the agent began. After 30 minutes without a sign the request is marked **Overdue, no report from the agent**: **Withdraw** puts the character back, **Close the job** keeps what was saved.
 
 However a job ends, the log in **Progress** says how, also when it ended while the Studio's browser tab was hidden. Did you ask for something again and it came back as it was? The job is done all the same, but the step names it: **this came back as it was before: Body · back**. Ask once more, with a clearer note.
+
+### Say what to change
+
+In **Meshes**, write under **What to change in the mesh** before you press **Build the head again** or **Build the body again**. In **Expressions** the box is **What to change in the expressions**. Turn on **Send a picture of what I see with it** and the agent gets the view as it was when you asked, with the approved picture beside the model if you opened it. So turn the model until the fault shows, then ask.
+
+The words stay in the box until the job is done, as long as you keep the page open. If it fails, is stopped or changes nothing, they are still there for the next try.
 
 From **Rig** on, **Warnings from the checks** lists what the checks found on the preview VRM, such as a lock of hair that does not sway. They stop nothing: look at those places yourself.
 
