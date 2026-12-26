@@ -293,6 +293,7 @@ q node tests/studio-project-models.mjs "$HARBOUR" pictures # the models' picture
 q node tests/studio-project-models.mjs "$HARBOUR" versions # their versions: look, compare, go back; put back, delete for good
 q node tests/studio-project-models.mjs "$HARBOUR" rights # their rights: only here at first, what sharing asks for, a file that forbids it, a file replaced meanwhile
 q node tests/studio-project-models.mjs "$HARBOUR" list # one list: the workshop's finished characters beside them, narrowed by rights, and what uses a model
+q node tests/studio-project-models.mjs "$HARBOUR" look # HU13: the look of a material tried in Nhân vật, on a VRM with outlines and a plain GLB
 q node tests/studio-project-models.mjs "$HARBOUR" stage # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
 q node tests/studio-project-models.mjs "$HARBOUR" deleted # the model on stage deleted and saved: nothing unsaved is left, and the project opens again without a message
 q node tests/studio-avatar-requests.mjs "$HARBOUR" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent

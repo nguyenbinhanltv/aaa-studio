@@ -35,8 +35,8 @@ const VRM: Record<string, Words> = {
   litFactor: colour(COLOUR, t("Main colour")),
   opacity: number(COLOUR, t("Opacity"), 1, 0.01),
   shadeColorFactor: colour(SHADE, t("Shade colour")),
-  shadingShiftFactor: number(SHADE, t("Where the shade begins"), 1, 0.01, { min: -1 }),
-  shadingToonyFactor: number(SHADE, t("Sharpness of the edge"), 1, 0.01),
+  shadingShiftFactor: number(SHADE, t("Edge position"), 1, 0.01, { min: -1 }),
+  shadingToonyFactor: number(SHADE, t("Edge sharpness"), 1, 0.01),
   emissive: colour(GLOW, t("Glow colour")),
   emissiveIntensity: number(GLOW, t("Glow strength"), 10, 0.05),
   parametricRimColorFactor: colour(RIM, t("Rim colour")),
@@ -68,8 +68,9 @@ export function wordsOf(m: T.Material, name: string): { words: Words; at: number
     words = table && Object.hasOwn(table, name) ? table[name] : null;
   return words && { words, at: Object.keys(table!).indexOf(name) };
 }
-/** Whether a setting does nothing on `m` as the file made it: those of an outline, where none is drawn. */
-export const idle = (m: T.Material, name: string, outlines: number) => isVrm(m) && /^outline/i.test(name) && !outlines;
+/** Whether a setting does nothing on `m` as the file made it: those of an outline, where none is drawn, and how much shows
+ *  through one that is drawn solid. */
+export const idle = (m: T.Material, name: string, outlines: number) => isVrm(m) && ((/^outline/i.test(name) && !outlines) || (name === "opacity" && !m.transparent));
 
 // ---- Colours --------------------------------------------------------------------------------------------------------
 /** The three parts of a colour, as the light is counted; over 1 where it is brighter than white. */

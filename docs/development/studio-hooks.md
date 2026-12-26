@@ -103,6 +103,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-hook="skeleton-table"][data-from]` | The skeletons in Sổ nhân vật, read from the `scene` or from the `manifest`. |
 | `input[data-local]` | The file input in Sổ nhân vật that opens a model of this computer (`char.open`). |
 | `[data-shape="<blendshape>"]` | A blendshape's slider in **Rig**, inside its mesh's `[data-mesh]`. |
+| `[data-shader="before"]` | **Before** in the Shader tab: held down it shows the look without the values held; `aria-pressed` while it does. |
 | `[data-shader="missed"]` | The line under the Shader tab's list that names what a preset or a link did not find. |
 | `button[data-variant]`, `[data-icon="<name>"]` | A kit button's look (`default` is the main one of its region), and the icon a button shows now (`apps/studio/ui/icons.ts`). |
 | `[data-cancel]` | The button of a question that changes nothing; an alert gives it the focus (`apps/studio/ui/dialog.ts`). |

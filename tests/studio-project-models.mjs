@@ -528,7 +528,7 @@ try {
         for (const key of keys) {
           pick.value = key
           pick.dispatchEvent(new Event('change', { bubbles: true }))
-          out[key] = [...document.querySelectorAll('#studio [data-pane="shader"] [data-uniform]')].map((r) => [r.dataset.uniform, ...((n) => [n.textContent, n.title])(r.querySelector('.ui-label')), ...['min', 'max', 'step'].map((n) => r.querySelector('input[type=range]')?.[n])])
+          out[key] = [...document.querySelectorAll('#studio [data-pane="shader"] [data-uniform]')].map((r) => [r.dataset.uniform, ...((n) => [n.textContent, n.title])(r.querySelector('label, span')), ...['min', 'max', 'step'].map((n) => r.querySelector('input[type=range]')?.[n])])
         }
         return out
       }, materials.map((m) => m.key))
