@@ -1,12 +1,12 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD0 and SD1 are done. Of SD2 the package harbour, SD2a and SD2d are merged; SD2b is in its pull request, SD2c is being written. Of SD3 the first part is merged, the pages for agents are in their pull request. SD4 is written and waits for its keys. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD0 to SD5 are done; the source holds nothing of Studio Demo. SD6, the history, waits for the user's own steps.** What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` are in this source; paths in *italics* were in it until SD5, or are in the private repository.
 
 ## What there is afterwards
 
-| Where | Today | Afterwards |
+| Where | Before | Afterwards |
 |---|---|---|
 | A clone of this repository | Studio, front page, docs, and Studio Demo with HIYUKI's clips, the fight, its effects and sounds | Studio, front page, docs. The project list is empty and offers **New project**. The library of 220 effects is there |
 | <https://studio3d.alandev.io.vn> | The same, and the private models on its volume | No change for anybody who signs in: Studio Demo under the same id, with the same saved work |
@@ -121,11 +121,15 @@ The site is deployed once this way **while the demo is still in both places**, a
 
 ### SD5 · The demo goes
 
-One pull request: *projects/studio-demo* and `public` leave, `/projects/` enters `.gitignore`, the demo's own tests leave with its folder, the documents say what a clone holds, `current-state.md` records it. Full gate, merge, deploy, then:
+*projects/studio-demo* and the root's *public/* left the source, with the demo's own tests, the documents about HIYUKI, the demo's figures, sounds and voices, and the rights to its models. All of it is in the private repository, with its history. `/projects/` and `/public/` are in `.gitignore`. What had to change with it:
 
-- a fresh clone: install, build, new project, a model in, an effect, save, open again;
-- the site: Studio Demo in the user's account and in a second account, front page, `/agents`, the docs, `host-check`;
-- no name of the demo's files in the public build, by the check `tests/independent.mjs` has already.
+- **Public files come only from the package.** The fallback to a *public/* of the repository is gone from the store (`sourceFile` in `apps/api/registry.ts`) and from the build.
+- **The gate asks an installed package for its own steps,** in the package's *tests/gate.sh*. A clone has none, and harbour stands for them.
+- **An installed package is a Git repository of its own,** so `tools/studio/worktree.sh` gives each new worktree a worktree of it, and stops before it removes one with work that is not committed.
+- **A Studio without a project answers its agents.** `studio_start` refused where there is no project, or several, and `tools/studio/connect.mjs` took that for a Studio that does not answer.
+- **The documents** say what a clone holds: `README.md`, [the current state](../overview/current-state.md), [the folders](../architecture/overview.md), [production assets](../production/assets.md), the Quickstart in both languages.
+
+**Done when** the full gate is green without the demo; a fresh clone installs, builds, makes a project and opens it again; the site still has Studio Demo, for the user and for a second account; `tests/independent.mjs` finds no name of the demo's files in the public build.
 
 ### SD6 · The history, and what is left behind
 

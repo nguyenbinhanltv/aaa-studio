@@ -6,6 +6,7 @@
 //   node tests/cluster.mjs --keep   leave the cluster running, and use it again the next time
 // Not as on the real cluster: there is no Longhorn here, so the volumes are folders and the weekly trim is left out; no Argo CD,
 // only its record of the Studio, and this test applies what it would; and nothing leaves for Google, GitHub or R2.
+import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
@@ -162,7 +163,7 @@ const at = (...p) => join(home, ...p)
 for (const f of ['app', 'k8s', 'copies', 'key.txt']) rmSync(at(f), { recursive: true, force: true })
 image(at('app'), SITE)
 // The private model is this test's own.
-const catalog = (f) => at('app/projects/studio-demo/catalog', f), her = Buffer.from('glTF of her'), [source] = JSON.parse(readFileSync(catalog('sources.json'), 'utf8')).optional
+const catalog = (f) => at('app/projects/harbour/catalog', f), her = Buffer.from('glTF of her'), [source] = JSON.parse(readFileSync(catalog('sources.json'), 'utf8')).optional
 const assets = JSON.parse(readFileSync(catalog('assets.json'), 'utf8'))
 assets.assets.find((a) => a.source === source).sha256 = createHash('sha256').update(her).digest('hex')
 writeFileSync(catalog('assets.json'), JSON.stringify(assets))
@@ -196,7 +197,7 @@ await ready('deployment', 'aaa-studio', 'studio')
   const { hash } = await send(`/__studio/projects/${id}/models`, Buffer.concat([head, json]))
   const doc = (await ask(port, editor, { headers: own })).json
   await send(editor, { action: 'save', base: doc.revision, state: { ...doc.state, note: 'như cũ' }, upload: { label: 'Lớn', hash } })
-  await send('/studio-api/v1/projects/studio-demo/avatars', { name: 'Một' })
+  await send('/studio-api/v1/projects/harbour/avatars', { name: 'Một' })
   stop()
 }
 done('the Studio of today runs, with work in it')
