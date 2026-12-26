@@ -115,13 +115,15 @@ function readClips(url: string): Promise<Loaded> {
   });
 }
 
-/** The median step between keys of all the clip's tracks, as a frame rate (a whole number when it is within 0.05 of one). */
+/** The median step between keys of all the clip's tracks, as a frame rate (a whole number when it is within 0.05 of one).
+ *  Null when they are farther apart than frames ever are: a clip with a key for each pose is read at the usual rate. */
 export function keyRate(clip: T.AnimationClip): number | null {
   const gaps: number[] = [];
   for (const tr of clip.tracks) for (let i = 1; i < tr.times.length; i++) if (tr.times[i] - tr.times[i - 1] > 1e-6) gaps.push(tr.times[i] - tr.times[i - 1]);
   if (!gaps.length) return null;
   gaps.sort((a, b) => a - b);
   const fps = 1 / gaps[gaps.length >> 1];
+  if (fps < 6) return null;
   return Math.abs(fps - Math.round(fps)) < 0.05 ? Math.round(fps) : +fps.toFixed(2);
 }
 
@@ -786,15 +788,19 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   );
 
   // ---- Each frame and on screen ------------------------------------------------------------------------------
-  renderHooks(host.scene).before("inspect.attach", () => {
-    // The attached clip's pose goes on after the game's update, before the markers sample it and the frame is drawn.
+  /** The bones as the attached clip has them now. */
+  function pose() {
     const at = attached;
-    if (at) {
-      at.action.time = time;
-      at.mixer.update(0);
-      at.top.updateMatrixWorld(true);
-    }
-  });
+    if (!at) return;
+    // Begun anew each time: a mixer writes a track only when its value is another than the one it wrote last, and the item's
+    // own clip has moved the bones since.
+    at.action.stop().play();
+    at.action.time = time;
+    at.mixer.update(0);
+    at.top.updateMatrixWorld(true);
+  }
+  // It goes on after the game's update, before the markers sample it and the frame is drawn.
+  renderHooks(host.scene).before("inspect.attach", pose);
   // The bone list follows the subject while the tab is on screen (a store effect, no polling).
   effect(() => {
     if (host.shown()) drawBones();
@@ -821,6 +827,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       if (!attached) return false;
       time = Math.min(Math.max(0, t), attached.clip.dur - 1e-3);
       over = false;
+      // At once, for what reads it frame by frame between two pictures (apps/studio/posed.ts).
+      pose();
       return true;
     },
     rate(r?: number) {
