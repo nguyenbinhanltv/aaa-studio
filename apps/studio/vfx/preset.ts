@@ -1,8 +1,8 @@
 // Studio v2 A4: a move's look in the Kỹ năng VFX workshop as one preset (docs/studio/guide.md): the effect
 // source, the seed of the fixed steps, the speed curve, which layers are on (and the shake's gain), the values of the
-// shader the project tunes (kept as `blade`, its name since version 1) and the shader uniforms held. Kept in this browser under `studio_skill_presets_v1` and written to and read from JSON
+// shader the project tunes (kept as `blade`, its name since version 1) and the shader uniforms held. Kept in this browser under `<project's id>:studio_skill_presets_v1` (apps/studio/project/storage.ts) and written to and read from JSON
 // files; `validate()` refuses anything else, an unknown version first, with the reason. The Shader tab's own presets
-// (`studio_shader_presets_v1`, held uniforms only) are read as presets of this kind.
+// (`<project's id>:studio_shader_presets_v1`, held uniforms only) are read as presets of this kind.
 //   rateAt(ramp, u)     the speed curve's rate at u (0 to 1 over the move), the points joined by straight lines
 //   rampSteps(ramp, n)  the frames a fixed-step run of a move `n` steps long takes under that curve
 import { t } from "../lang";

@@ -3617,7 +3617,7 @@
     "while the Training room has control": "khi Phòng tập giữ điều khiển",
     "{SOURCES} (source of other sounds)": "{SOURCES} (nguồn của âm khác)",
     "{id} against the baseline saved {base}.": "{id} so với ảnh mốc lưu lúc {base}.",
-    "{id} already has a baseline saved {when}. A new one replaces it; the old one is kept as the version before.": "{id} đã có ảnh mốc lưu lúc {when}. Lưu ảnh mới sẽ thay ảnh đó; ảnh cũ được giữ lại làm bản trước.",
+    "{id} already has a baseline saved {when}. A new one replaces it, and the old one cannot be brought back.": "{id} đã có ảnh mốc lưu lúc {when}. Lưu ảnh mới sẽ thay ảnh đó, và không lấy lại ảnh cũ được.",
     "{id}: baseline saved, {n} frames (steps {steps}).": "{id}: đã lưu ảnh mốc, {n} frame (bước {steps}).",
     "{id}: no baseline yet, press Save baseline before you change anything.": "{id}: chưa có ảnh mốc, bấm Lưu ảnh mốc trước khi sửa.",
     "{id}: step {step} is added to the baseline ({n} steps).": "{id}: đã thêm bước {step} vào ảnh mốc ({n} bước).",

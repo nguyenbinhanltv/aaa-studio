@@ -1,8 +1,7 @@
 // Studio v2 A3: the animation viewer's inspector (`__studio.inspect`, the "Soi clip" tab of the Hoạt ảnh workspace).
 // It wraps the timeline (apps/studio/timeline.ts) and adds what the plan's section 7 asks of it:
-//   - each clip's own frame rate: a clip without `fps` gets the median step between the keys of its tracks in the GLB
-//     the game plays it from (RATE_SOURCE below), read once with the game's GLTFLoader and meshopt
-//     decoder, meshes left out; frame numbers are round(t * fps);
+//   - the frame rate of a clip read from a file: the median step between the keys of its tracks (keyRate below); the
+//     file is read once with the game's GLTFLoader and meshopt decoder, meshes left out; frame numbers are round(t * fps);
 //   - bone markers: the motion lab's sampler (apps/studio/motion.ts) also takes up to six bones every drawn frame; each
 //     bone's path is drawn with a cross on every frame of the clip;
 //   - foot-lock markers: the motion lab's rule for a planted foot (footLocks(): within 2.5 cm of its lowest, under
@@ -95,9 +94,6 @@ const sourcesOf = (book: readonly CharacterEntry[]): Source[] => [
       }),
   ),
 ];
-/** The GLB whose keys give an item's clips their rate: the one the game's mixer plays them from. None since 2026-12-21:
- *  the old fighter's clips were the only ones read so; the stand-in fighter has no clips. */
-const RATE_SOURCE: Record<string, string> = {};
 
 interface Loaded {
   clips: T.AnimationClip[];
@@ -161,7 +157,7 @@ export interface InspectHost {
 
 export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const SOURCES = sourcesOf(host.book);
-  // ---- Frame rates -------------------------------------------------------------------------------------------
+  // ---- The files clips are read from --------------------------------------------------------------------------
   const files = new Map<string, Promise<Loaded>>();
   const load = (url: string) => {
     let p = files.get(url);
@@ -172,36 +168,6 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     }
     return p;
   };
-  const rates = new Map<string, Map<string, number | null>>();
-  const pending = new Map<string, Promise<void>>();
-  let ratesIn: (() => void) | null = null;
-  /** Rates of an item's clips, loading them once; resolves when they are known (or could not be read). */
-  function ratesOf(item: string): Promise<void> {
-    const src = SOURCES.find((s) => s.id === RATE_SOURCE[item]);
-    if (!src || rates.has(item)) return Promise.resolve();
-    let p = pending.get(item);
-    if (!p) {
-      p = load(src.url).then(
-        (l) => {
-          rates.set(item, new Map(l.clips.map((c) => [c.name, keyRate(c)])));
-          ratesIn?.();
-        },
-        () => void rates.set(item, new Map()),
-      );
-      pending.set(item, p);
-    }
-    return p;
-  }
-  /** The clips with the rate of their keys where they have none of their own (apps/studio/mount/playback.ts). */
-  function rated(item: string, list: Clip[]): Clip[] {
-    if (list.every((c) => c.fps)) return list;
-    const r = rates.get(item);
-    if (!r) {
-      void ratesOf(item);
-      return list;
-    }
-    return list.map((c) => (c.fps || !r.get(c.name) ? c : { ...c, fps: r.get(c.name)! }));
-  }
 
   // ---- Clip refs ---------------------------------------------------------------------------------------------
   const loaded: { ref: ClipRef; clip: T.AnimationClip; nodes: Map<string, T.Object3D>; label: string }[] = [];
@@ -800,10 +766,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     if (host.shown()) drawBones();
   });
 
-  ratesIn = () => host.tl().refresh();
-
   return {
-    rated,
     /** For the timeline host (apps/studio/mount/playback.ts): the attached clip stands in for the game's while it is on. */
     now: () => (!attached ? null : over ? { name: "" } : { name: attached.clip.name, t: time, dur: attached.clip.dur }),
     play(name: string) {
@@ -870,8 +833,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     feet: () => lanesLocks,
     api: {
       clips,
-      /** Wait until the item on stage knows its clips' rates. */
-      ready: () => ratesOf(host.item()),
+      /** For the scripts that wait for it: a clip has its rate from the start. */
+      ready: () => Promise.resolve(),
       sources: () => SOURCES.map(({ id, item, label, url }) => ({ id, item, label, url })),
       load: loadClips,
       play(id: string, o: { loop?: boolean; speed?: number } = {}) {

@@ -3,8 +3,8 @@
 // so the same frame is compared. Baselines stay in this browser (IndexedDB), raw pixels, no compression noise.
 // See docs/studio/guide.md.
 // Studio v2 L6: "Lưu ảnh mốc" on a move that has a baseline asks first, in a dialog that gives the old one's date (an
-// overwrite is the one thing the history cannot take back); "Ghi đè" keeps the old one as "<key>|trước", "Hủy" leaves
-// it untouched. A script's compare.save() still saves at once.
+// overwrite is the one thing the history cannot take back); "Ghi đè" puts the new one in its place, "Hủy" leaves it
+// untouched. A script's compare.save() still saves at once.
 // Studio v2 L7: a baseline keeps the Studio's state (apps/studio/state.ts), its steps, the picture size, its date and the
 // version of the 16:9 frame (`rev`, apps/studio/replay.ts). The steps come from the move itself: the frames where it
 // hits and its marks, and steps spaced evenly to its end (host.plan scouts it once in fixed steps), in place of the old
@@ -347,7 +347,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     status.textContent = t("{id}: the two plays differ in {changed}% of the pixels (a still frame changes by {floor}% on its own): {x}.", { id: name(id), changed: (r.runs.changed * 100).toFixed(2), floor: (floor * 100).toFixed(2), x: r.runs.changed <= 2 * floor + 0.002 ? t("the same") : t("not the same") });
     return r;
   }
-  /** Before "Lưu ảnh mốc" over a baseline: a dialog with the old one's date. Yes keeps the old one as the one before. */
+  /** Before "Lưu ảnh mốc" over a baseline: a dialog with the old one's date. */
   async function overwrite(id: string) {
     const old = await find(id);
     if (!old) return true;
@@ -361,12 +361,12 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
       const d = dialog({
         kind: "alert",
         title: t("Replace the baseline?"),
-        description: t("{id} already has a baseline saved {when}. A new one replaces it; the old one is kept as the version before.", { id: name(id), when: when(old.at) }),
+        description: t("{id} already has a baseline saved {when}. A new one replaces it, and the old one cannot be brought back.", { id: name(id), when: when(old.at) }),
         name: "baseline-overwrite",
         className: "lab-overwrite",
         footer: [
           button({ variant: "outline", onClick: () => say(false) }, t("Cancel")),
-          button({ variant: "destructive", onClick: () => void put({ ...old, key: key(id) + "|trước" }).then(() => say(true)) }, t("Replace")), // words: name
+          button({ variant: "destructive", onClick: () => say(true) }, t("Replace")),
         ],
         onClose: () => said || answer(false),
       });
