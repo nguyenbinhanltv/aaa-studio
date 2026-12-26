@@ -96,6 +96,7 @@ export class Table {
     uClip: { value: new Vector2() },
     uFit: { value: new Vector4() },
     uSoften: { value: 0 },
+    uAlong: { value: 0 },
     uSide: { value: new Vector4() },
     uCanvas: { value: new Vector2() },
     uDigits: { value: new Vector4(...NUMBERS) },
@@ -210,7 +211,7 @@ export class Table {
       high = view.height - under,
       many = wide * high,
       samples = !this.low && many <= 1.36e6 ? 4 : 2,
-      room = this.low ? 0.72e6 : samples === 4 ? many : 2.1e6,
+      room = this.low ? 0.72e6 : samples === 4 ? many : 3e6,
       k = Math.min(1, Math.sqrt(room / many)),
       [w, h] = [Math.round(wide * k), Math.round(high * k)]
     if (!this.main || this.main.width !== w || this.main.height !== h || this.main.samples !== samples) {
@@ -355,7 +356,8 @@ export class Table {
     r.setScissor(x / css, y / css, bw / css, bh / css)
     u.uSide.value.copy(view.side)
     u.uFit.value.set(0, under, 1 / view.width, 1 / (view.height - under))
-    u.uSoften.value = k < 0.99 ? 0.4 : 0
+    u.uSoften.value = k > 0.99 ? 0 : this.low ? 0.4 : 1
+    u.uAlong.value = this.low ? 0 : 2.2
     r.render(this.passes.together, this.none)
     const marks = look.marks?.length ?? 0
     if (marks) {

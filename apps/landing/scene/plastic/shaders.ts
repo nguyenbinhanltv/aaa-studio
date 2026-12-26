@@ -136,14 +136,35 @@ void main() {
 }`
 
 export const TOGETHER = /* glsl */ `${HEAD}${SIDE}
-uniform sampler2D tCol, tCorners, tDepth; uniform vec4 uFit; uniform vec3 uGround; uniform vec2 uClip; uniform float uSoften; out vec4 o; // uFit: the picture's part of the canvas, one over its size; uSoften: texels, where a smaller picture is drawn larger
+uniform sampler2D tCol, tCorners, tDepth; uniform vec4 uFit; uniform vec3 uGround; uniform vec2 uClip; uniform float uSoften, uAlong; out vec4 o; // uFit: the picture's part of the canvas, one over its size; where a smaller picture is drawn larger, uSoften: texels round a point, uAlong: texels along an edge
 float far(ivec2 p) { return uClip.x * uClip.y / (uClip.y - texelFetch(tDepth, p, 0).r * (uClip.y - uClip.x)); }
+// how colour changes to the right and upwards in the four squares round a point: the squares of it and the product
+void add(inout vec3 way, vec3 x, vec3 y) { way += vec3(dot(x, x), dot(y, y), dot(x, y)); }
+void lie(inout vec3 way, vec4 ur, vec4 ul, vec4 dr, vec4 dl, vec4 r, vec4 l, vec4 u, vec4 d, vec4 m) {
+  add(way, (r - m + ur - u).rgb, (u - m + ur - r).rgb); add(way, (m - l + u - ul).rgb, (ul - l + u - m).rgb); add(way, (r - m + dr - d).rgb, (m - d + r - dr).rgb); add(way, (m - l + d - dl).rgb, (l - dl + m - d).rgb);
+}
 void main() {
   float cut = side(); if (cut <= 0.) discard;
-  vec2 q = (gl_FragCoord.xy - uFit.xy) * uFit.zw; vec4 c = vec4(uGround, 1.);
-  if (q.y > 0.) { vec2 e = uSoften / vec2(textureSize(tCol, 0)), f = vec2(e.x, -e.y); c = uSoften > 0. ? (texture(tCol, q + e) + texture(tCol, q - e) + texture(tCol, q + f) + texture(tCol, q - f)) * .25 : texture(tCol, q); }
+  vec2 q = (gl_FragCoord.xy - uFit.xy) * uFit.zw; vec4 c = vec4(uGround, 1.); bool edge = false;
+  if (q.y > 0.) c = texture(tCol, q);
+  if (q.y > 0. && uSoften > 0.) {
+    vec2 e = 1. / vec2(textureSize(tCol, 0)), d = e * uSoften, f = vec2(d.x, -d.y), x = vec2(d.x, 0.), y = vec2(0., d.y); vec4 a = texture(tCol, q + d), b = texture(tCol, q - d), g = texture(tCol, q + f), h = texture(tCol, q - f);
+    vec3 most = max(max(a.rgb, b.rgb), max(g.rgb, h.rgb)) - min(min(a.rgb, b.rgb), min(g.rgb, h.rgb));
+    if (uAlong <= 0.) c = (a + b + g + h) * .25;
+    else if (max(most.r, max(most.g, most.b)) > .02) {
+      // an edge is drawn along itself, not across: its steps go and it stays as sharp as it was
+      edge = true; vec4 r = texture(tCol, q + x), l = texture(tCol, q - x), u = texture(tCol, q + y), w = texture(tCol, q - y); vec3 way = vec3(0.);
+      lie(way, a, h, g, b, r, l, u, w, c); c = c * .25 + (r + l + u + w) * .125 + (a + b + g + h) * .0625;
+      vec2 n = vec2(way.x - way.y, 2. * way.z); float two = length(n), turn = two > 0. ? .5 * atan(n.y, n.x) : 0., on = smoothstep(.04, .3, sqrt(way.x + way.y)) * smoothstep(.3, .7, two / (way.x + way.y + 1e-5));
+      vec2 t = vec2(-sin(turn), cos(turn)) * e * uAlong; vec4 s = (texture(tCol, q + t * .33) + texture(tCol, q - t * .33)) * .27 + (texture(tCol, q + t) + texture(tCol, q - t)) * .23;
+      // nothing that is not next to the point gets in
+      vec4 low = min(min(min(a, b), min(g, h)), min(min(r, l), min(u, w))), top = max(max(max(a, b), max(g, h)), max(max(r, l), max(u, w))); c = mix(c, clamp(s, low, top), on);
+    }
+  }
   if (c.a < .985) {
     ivec2 size = textureSize(tCol, 0), p = ivec2(q * vec2(size)), lim = size - 1; float z = far(p), sum = 0., all = 0.;
+    // at the outline the ground lies behind: the shade there is that of the part, or it would come and go from texel to texel
+    if (edge) { float near = min(min(far(min(p + ivec2(1, 0), lim)), far(max(p - ivec2(1, 0), ivec2(0)))), min(far(min(p + ivec2(0, 1), lim)), far(max(p - ivec2(0, 1), ivec2(0))))); if (z - near > .35) z = near; }
     for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { ivec2 s = clamp(p + ivec2(x, y), ivec2(0), lim); float w = max(1e-3, 1. - abs(far(s) - z) / (.004 * z)); sum += w * texelFetch(tCorners, s, 0).r; all += w; }
     float k = sum / all; c.rgb *= sqrt(c.a * k + (1. - c.a) * mix(1., k, .35));
   }
