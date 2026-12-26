@@ -39,7 +39,7 @@ node tests/docs-site.mjs
 - **Components:** `Steps`, `CardGrid` and `LinkCard` from `@astrojs/starlight/components`, `Fields` and `Shot` from `apps/docs/src/components`, and the boxes `:::note`, `:::tip`, `:::caution`. The Markdown for agents knows these and no others: the build stops at any other.
 - **Words of the Studio** are written as the screen has them, in bold: **Training room**, **Phòng tập**. The Vietnamese ones are in `apps/studio/lang/vi.json`. In `<Steps>` the bold is kept for these names: `node tools/test/docs.mjs` refuses one that the Studio does not show in the language of the page.
 - **Facts come from the code.** Try a command before you write it down. Numbers that change (clips, files) belong to a script or stay out.
-- **No model files and no private characters.** Pictures show HIYUKI only. When a screen has changed, its picture is taken again by a script of Studio Demo, `capture.mjs`: it needs that project and its private model. The version that writes to `apps/docs/media` was made here before the project left, and has to be brought to its repository first: `git show 59038545:projects/studio-demo/pipelines/docs-screens/capture.mjs`. Then make the shared ones:
+- **No model files and no private characters.** Pictures show HIYUKI only. When a screen has changed, its picture is taken again by a script of Studio Demo, *pipelines/docs-screens/capture.mjs* in its private repository: it needs that project installed in *projects/studio-demo*, a build with it, and its private model, and writes to `apps/docs/media`. Then make the shared ones:
 
   ```bash
   node apps/docs/share.mjs

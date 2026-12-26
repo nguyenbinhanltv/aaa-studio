@@ -333,7 +333,7 @@ The Studio speaks of Premium at 80 % and 100 % of a limit, and when somebody pre
 - A key looks, or looks and edits, for all projects or for chosen ones. It has an end date, 90 days unless chosen otherwise.
 - The cookie of the page does not work here and a key does not work on the page, so another site cannot use a person's session.
 - Over the limit: 429, with the time to wait.
-- The routes, their descriptions and OpenAPI come from the one table that round AX2 of [agent access](agent-access.md) made ([PR 102](https://github.com/nguyenbinhanltv/aaa-studio/pull/102), merged on 2026-12-24). Each row says what an agent may do with it, and the server keeps to that.
+- The routes, their descriptions and OpenAPI come from the one table that round AX2 of [agent access](agent-access.md) made (PR 102, merged on 2026-12-24). Each row says what an agent may do with it, and the server keeps to that.
 
 **MCP**, at `/mcp`, over Streamable HTTP.
 
