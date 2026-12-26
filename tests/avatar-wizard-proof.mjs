@@ -111,6 +111,8 @@ test('a failed registration preserves the recipe and take-back point, and a job 
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'wizard-recipe-'))
   const c = characterIn(tmp.path, await createCharacter(tmp.path))
   const recipe = 'work/scripted-build/recipe.json', extra = 'work/scripted-build/out/new.txt'
+  // export.py and the workshop assign different names to the same pieces. Rig needs both files.
+  const art = 'work/scripted-build/parts.json', ids = 'work/scripted/parts.json'
   await c.write(recipe, Buffer.from('before'))
   await c.keepState(REQUEST_BASE_FILE, await c.state())
   const previous = await c.state(REQUEST_BASE_FILE)
@@ -120,6 +122,8 @@ test('a failed registration preserves the recipe and take-back point, and a job 
   await updateCharacter(job, sample.models)
   await job.write(recipe, Buffer.from('after'))
   await job.write(extra, Buffer.from('new'))
+  await job.write(art, Buffer.from('exported parts'))
+  await job.write(ids, Buffer.from('workshop ids'))
   const path = (await readProject(job)).project.production.candidates.head[0].path
   const saved = await job.read(path)
   await job.write(path, Buffer.from('truncated'))
@@ -129,6 +133,7 @@ test('a failed registration preserves the recipe and take-back point, and a job 
   assert.deepEqual(await c.state(REQUEST_BASE_FILE), previous)
   assert.equal((await c.read(recipe)).toString(), 'before')
   assert.equal(await c.read(extra), null)
+  assert.equal(await c.read(ids), null)
   await job.write(path, saved)
   const made = await publishJob(c, r, KINDS.models, keep)
   assert.equal((await c.read(recipe)).toString(), 'after')
@@ -137,6 +142,8 @@ test('a failed registration preserves the recipe and take-back point, and a job 
   r.wizard.base = (await readProject(c)).stamp
   Object.assign(r, { id: 'r_0000000002', kind: 'regenerate', input: { part: 'head' } })
   const redo = await stageJob(c, r)
+  assert.equal((await redo.read(art)).toString(), 'exported parts')
+  assert.equal((await redo.read(ids)).toString(), 'workshop ids')
   await assert.rejects(publishJob(c, r, KINDS.regenerate), { code: 'not_ready' })
   await updateCharacter(redo, sample.models)
   await assert.rejects(publishJob(c, r, KINDS.regenerate), { code: 'conflict' })

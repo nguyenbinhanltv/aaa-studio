@@ -41,6 +41,15 @@ async function clone(from, to, name) {
   await fs.copyFile(file, dest, fs.constants.COPYFILE_FICLONE)
 }
 
+// The exporter's parts.json describes local geometry. The other parts.json records the
+// workshop component IDs assigned at assembly. The spring builder needs the latter too.
+async function scriptedFiles(c) {
+  const names = (await c.list('work/scripted-build')).map(f => f.name)
+  const mapping = 'work/scripted/parts.json'
+  if ((await c.stats([mapping])).has(mapping)) names.push(mapping)
+  return names
+}
+
 /** Called once, before begin is acknowledged. Use separate inodes even on a volume without copy-on-write. */
 export async function stageJob(c, r, pictures = []) {
   const staged = jobFolder(c, r), { project, stamp } = await readProject(c)
@@ -49,9 +58,8 @@ export async function stageJob(c, r, pictures = []) {
   await fs.mkdir(staged.folder)
   try {
     for (const { path: name } of fileDescriptors(project)) await clone(c, staged, name)
-    for (const dir of ['work/marks', 'work/scripted-build']) {
-      for (const { name } of await c.list(dir)) await clone(c, staged, name)
-    }
+    for (const { name } of await c.list('work/marks')) await clone(c, staged, name)
+    if (meshSourceOf(project) === 'agent') for (const name of await scriptedFiles(c)) await clone(c, staged, name)
     const incoming = attachmentFolder(c, r)
     for (const { name } of await incoming.list('work/requests/' + r.id)) await clone(incoming, staged, name)
     for (const { name, bytes } of pictures) await staged.write('work/requests/' + r.id + '/' + name, bytes)
@@ -103,7 +111,7 @@ async function saveJob(c, staged, project, files, stamp, keep) {
   let keeping = false
   try {
     if (meshSourceOf(project) === 'agent') {
-      for (const { name } of await staged.list('work/scripted-build')) {
+      for (const name of await scriptedFiles(staged)) {
         const file = await regular(staged, name), old = await c.hashOf(name)
         if (old && old === await staged.hashOf(name)) continue
         if (old) await clone(c, backup, name)
