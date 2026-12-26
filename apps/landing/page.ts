@@ -124,7 +124,7 @@ async function begin() {
     } else {
       stage?.sleep(true)
       if (was) scrollTo({ top: y, behavior: 'instant' })
-      else if (at[0]) chapters[at[0]].scrollIntoView()
+      if (was ? place()[0] !== at[0] : at[0]) chapters[at[0]].scrollIntoView()
       draw()
     }
   }
@@ -366,7 +366,8 @@ async function begin() {
 
   const KEPT = 'aaa_front_place'
   let soon = 0,
-    at: [number, number?] | undefined
+    at: [number, number?] | undefined,
+    last = place()
   const size = () => {
     const from = at
     at = undefined
@@ -376,8 +377,10 @@ async function begin() {
     height = innerHeight
     mode(from)
   }
+  // A window that has changed has laid the page out anew before it says so: what counts is where the last scroll ended.
+  addEventListener('scroll', () => root.classList.contains('live') || (last = place()), { passive: true })
   addEventListener('resize', () => {
-    at ??= place() // before the page has another length
+    at ??= root.classList.contains('live') ? place() : last
     clearTimeout(soon)
     soon = window.setTimeout(size, 120)
   })
