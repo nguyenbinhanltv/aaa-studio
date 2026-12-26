@@ -425,8 +425,9 @@ async function inPlace() {
     report.bare = await v(() => [...document.querySelectorAll('link[rel="stylesheet"]')].filter((l) => { try { return !l.sheet?.cssRules.length } catch { return true } }).map((l) => l.href))
     assert.deepEqual(report.bare, [], 'stylesheets without a rule')
 
-    // Both rooms import the textures, trinity by trinity-stage too. That one came, and Chrome remembers for it that the
-    // textures did not: no file of the server brings trinity, and only the reload is offered.
+    // Both rooms import the textures, trinity by trinity-stage too. That one came, and a Chrome that remembers for it that
+    // the textures did not opens trinity with no file of the server: only the reload is offered. Chrome 159 asks for the
+    // textures again, and the room opens.
     await v(() => window.__studio.ui.show('ws:library'))
     const textures = await block(/\/assets\/textures-[^/]+\.js$/)
     await v(() => window.__studio.vfx.open('tempest').catch(() => {}))
@@ -435,9 +436,12 @@ async function inPlace() {
     assert.deepEqual(report.tempest, ['Thử lại', 'Tải lại trang'], 'the room whose own import is gone')
     await textures()
     await v(() => window.__studio.vfx.open('trinity').catch(() => {}))
-    const room = p.locator(TOASTS + ' [role="alert"]', { hasText: 'phòng "trinity"' })
-    report.between = { says: await room.locator('span').textContent(), buttons: await room.locator('button').allTextContents() }
-    assert.deepEqual([report.between.says.endsWith(ALONE), report.between.buttons], [true, ['Tải lại trang']], 'a room behind a file that lost an import: ' + JSON.stringify(report.between))
+    if (await v(() => window.__studio.vfx.room()?.id === 'trinity')) report.between = 'open'
+    else {
+      const room = p.locator(TOASTS + ' [role="alert"]', { hasText: 'phòng "trinity"' })
+      report.between = { says: await room.locator('span').textContent(), buttons: await room.locator('button').allTextContents() }
+      assert.deepEqual([report.between.says.endsWith(ALONE), report.between.buttons], [true, ['Tải lại trang']], 'a room behind a file that lost an import: ' + JSON.stringify(report.between))
+    }
     assert.deepEqual(errors, [], 'page errors in inPlace: ' + errors.slice(0, 3).join(' | '))
     say('fail, in place', JSON.stringify(report))
   } finally {
@@ -469,7 +473,9 @@ async function byItself() {
     report.sfx = { ...(await told(sfx)), again: await v(() => window.__studio.commands.list().find((c) => c.id === 'sfx.load')?.enabled ?? false) }
     assert.deepEqual(report.sfx, { role: 'alert', says: ['Không mở được thư viện âm.', ALONE], buttons: [['page.reload', 'Tải lại trang']], again: false }, 'the sound library of the project: ' + JSON.stringify(report.sfx))
 
-    // A sound laid on the character that stands there, as another window of this browser would do it.
+    // A sound laid on the character that stands there, as another window of this browser would do it. Cut off once more:
+    // Chrome 159 would ask for the file again, and bring it.
+    const more = await block(ALL_FILES, 'cut')
     await v(() => {
       const key = new URLSearchParams(location.search).get('project') + ':vesper_studio_sound_placements_v1'
       localStorage.setItem(key, JSON.stringify({ a1b2c3d4: { sound: 'slot:clang', item: 'keeper', clip: 'idle', frame: 1, level: 1 } }))
@@ -478,6 +484,7 @@ async function byItself() {
     const placed = TOASTS + ' [data-hook="toast"]'
     await p.locator(placed, { hasText: 'Không tải được các âm' }).waitFor({ timeout: 5000 })
     report.placed = await told(placed)
+    await more()
     assert.deepEqual([report.placed.says[0].endsWith(ALONE), report.placed.buttons.map((b) => b[1])], [true, ['Tải lại trang']], 'the sounds on a character: ' + JSON.stringify(report.placed))
 
     assert.deepEqual(errors, [], 'page errors in own: ' + errors.slice(0, 3).join(' | '))
@@ -869,7 +876,8 @@ try {
       return [(await left()).ids, await titled()]
     }
     assert.deepEqual(await changed('lib.tweak', { key: 'scale', value: 1.5 }), [['eteru-haste-amber'], 'Của dự án này: 1'], 'a changed effect')
-    // On a page that opened with it.
+    // On a page that opened with it. The address leaves the room that was closed a moment later: reloaded before, it opens again.
+    await page.waitForFunction(() => !new URLSearchParams(location.search).has('room'), null, { timeout: 20000 })
     await page.reload()
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await v(() => window.__studio.ready)
