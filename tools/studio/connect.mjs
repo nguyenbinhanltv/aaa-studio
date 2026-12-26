@@ -8,17 +8,19 @@
 //     --replace   also where something of yours would be lost: another entry of the same name, or comments Codex drops
 //     --site <address>   another hosted Studio, instead of the one of the package in plugins/
 // It asks the Studio first and connects only to one that answers. The entry names the Node.js that runs this command, by its
-// path: another "node" of the computer, too old or too new, does no harm then. AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS
-// and STUDIO, when set, go into it too: the agents' programs do not have them otherwise. Exit 1: something is left for you.
+// path: another "node" of the computer, too old or too new, does no harm then. Only in this repository an agent starts the
+// first "node" in PATH, and the end says so when the Studio does not take that one. AAA_HOME, AAA_PORT, AAA_PROJECT,
+// AAA_PROJECTS and STUDIO, when set, go into the entry too: the agents' programs do not have them otherwise. Exit 1:
+// something is left for you.
 // Plain JavaScript without packages, because a missing package is one of the things it has to say.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
-import { lasting, NEEDED } from '../../apps/mcp/node.mjs'
+import { lasting, NEEDED, refusal } from '../../apps/mcp/node.mjs'
 
 const windows = process.platform === 'win32'
 const root = fileURLToPath(new URL('../../', import.meta.url)).replaceAll('\\', '/')
@@ -66,9 +68,9 @@ function find(name) {
       if (existsSync(file) && statSync(file).isFile()) return file
     }
 }
-function run(file, args, stdio = ['ignore', 'pipe', 'pipe']) {
+function run(file, args, stdio = ['ignore', 'pipe', 'pipe'], cwd = nowhere) {
   const [program, given, how] = file.endsWith('.cmd') ? ['cmd.exe', ['/d', '/s', '/c', `"${[file, ...args].map((a) => `"${a}"`).join(' ')}"`], { windowsVerbatimArguments: true }] : [file, args, {}]
-  const { status, stdout, stderr, error } = spawnSync(program, given, { cwd: nowhere, stdio, encoding: 'utf8', windowsHide: true, ...how })
+  const { status, stdout, stderr, error } = spawnSync(program, given, { cwd, stdio, encoding: 'utf8', windowsHide: true, ...how })
   return { ok: status === 0, out: stdout ?? '', said: [stdout, stderr, error?.message].filter(Boolean).join('\n').trim() }
 }
 const plain = (entry) => (entry.url ? { url: entry.url } : { command: entry.command, args: entry.args ?? [], env: entry.env ?? {} })
@@ -249,9 +251,17 @@ if (opt.remove) {
   console.log(`
 Now start a new conversation, in any folder, and say:
   Use AAA Studio${say}: which characters are there?`)
-  if (!online && here[0].at)
-    console.log(`
-In this repository "claude mcp list" now warns that aaa-studio is defined in two scopes: here from .mcp.json, and for
-every folder from this command. Both start the same server, so there is nothing to do.`)
+  if (!online) {
+    // .mcp.json and .codex/config.toml say "node". Asked from here: a version manager answers by the folder.
+    const first = find('node'), version = first && run(first, ['-p', 'process.versions.node'], undefined, root).out.trim()
+    if (!version || refusal(version, first, root))
+      console.log(`
+In this repository an agent starts the first "node" in PATH instead, and ${version ? `that is ${version} (${first}), not ${NEEDED}` : 'there is none that runs'}.
+Put ${dirname(want.command)} first in PATH before you open one here.`)
+    else if (here[0].at)
+      console.log(`
+In this repository "claude mcp list" now warns that aaa-studio is defined in two scopes: here from .mcp.json, with the
+first "node" in PATH (${version}), and for every folder from this command. Both start the same server, so there is nothing to do.`)
+  }
 }
 process.exit(left ? 1 : 0)

@@ -13,7 +13,7 @@ In the folder of the repository, once:
 node tools/studio/connect.mjs
 ```
 
-This connects Claude Code and Codex, whichever you have, for every folder. It shows each command before it runs it. `--try` writes nothing, `--remove` takes it back. The connection starts the Node.js that ran the command, so run it again after you change to another one.
+This connects Claude Code and Codex, whichever you have, for every folder. It shows each command before it runs it. `--try` writes nothing, `--remove` takes it back. The connection starts the Node.js that ran the command, so run it again after you change to another one. In the folder of the repository an agent starts the first `node` in your PATH instead; the command says so when that one does not fit.
 
 For another MCP client, give it this command with the full path of your clone:
 
