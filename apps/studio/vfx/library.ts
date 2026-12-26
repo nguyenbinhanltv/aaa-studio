@@ -35,6 +35,7 @@ import { laidRow } from "../ui/laidrow";
 import { numberField, numbersField, searchField, selectField } from "../ui/field";
 import { emptyState } from "../ui/bits";
 import { icon } from "../ui/icons";
+import { failure } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { history } from "../ui/history";
 import { fpsOf } from "../timeline";
@@ -312,7 +313,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     filters: Partial<Record<Filter, string>> = {},
     picked: Card | null = null,
     /** U1.2: the card whose file did not load, and why. */
-    failed: { id: string; reason: string } | null = null,
+    failed: { id: string; error: unknown } | null = null,
     /** The placed effect the controls are for, one of the chosen card's; null: they are for the next one. */
     chosen: string | null = null;
   const anchor: Anchor = { kind: "pos", offset: [0, 0, 0], scale: 1 };
@@ -687,8 +688,7 @@ export function libraryPanel(ctx: LibraryCtx) {
           "div",
           { class: "st-loadfail", role: "alert", data: { fail: c.id } },
           h("p", null, t("Could not open {label}.", { label: c.label })),
-          h("code", null, failed.reason),
-          button({ variant: "outline", size: "sm", cmd: "lib.room", args: c.id }, t("Try again")),
+          failure(failed.error, button({ variant: "outline", size: "sm", cmd: "lib.room", args: c.id }, t("Try again"))),
         ),
       !viewing && h("div", null, button({ variant: "default", cmd: "lib.room", args: c.id }, t("Try it on the stage"))),
       !!e.colors && (adjusts ? tweaks.root : h("p", { class: NOTE }, t("Try it on the stage to change its colours, size and density."))),
@@ -763,7 +763,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       await ctx.shelf(id);
     } catch (e) {
       if (picked === c) {
-        failed = { id, reason: e instanceof Error ? e.message : String(e) };
+        failed = { id, error: e };
         drawProps();
       }
       return false;

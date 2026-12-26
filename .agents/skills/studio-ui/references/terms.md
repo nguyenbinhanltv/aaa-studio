@@ -77,6 +77,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Về khung, Đang giữ khung, Tiếp | `Hold`, `Resume` | "Về khung N" của chiêu do trận đấu chạy: phát lại theo bước 1/60 s rồi giữ ở bước N; chip ở thanh phát "Đang giữ khung N · Tiếp" (U1.7, lệnh `vfx.resume`). Tên riêng của việc giữ này, ngoài ra vẫn viết "frame". | Go to frame, Holding frame, Go on |
 | Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). | Cancel |
 | Thử lại | `Retry` | Mở lại phần không tải được (lưới thẻ, Hồ sơ, Thư viện SFX, phòng, thẻ tham khảo; U1.2). "Tải lại" là tải lại cả trang (màn khởi động). | Try again |
+| Tải lại trang | `Reload` | Mở lại đúng địa chỉ này để lấy tệp mới, cạnh "Thử lại" khi một phần của trang không tải về được, hoặc một mình khi thử lại không lấy được nó (HU1); trình duyệt tự hỏi nếu còn việc chưa lưu. | Reload the page |
 | Phòng thử | `Test room` | Phòng VFX của dự án, là thẻ trong lưới Thư viện VFX (UX11). | Test room |
 | Thử trên sân, Về lưới | `Try on the stage`, `Back to the grid` | Xem hiệu ứng thay chỗ lưới, và quay lại lưới (UX11). | Try it on the stage, Back to the grid |
 | Chép chi tiết | `Copy details`, `Sao chép lỗi` | Nút của thông báo lỗi (U1.1) và của màn lỗi khởi động: nơi, lỗi, địa chỉ, giờ, trình duyệt, stack. | Copy the details |

@@ -9,6 +9,7 @@ import type { ShellHost } from "../project/host";
 import type { ProjectSession } from "../project/lifecycle";
 import type { Now } from "../subject";
 import { toast } from "../toast";
+import { part } from "../ui/chunks";
 import { lazyPart } from "../ui/lazy";
 import { computed, effect, type Read } from "../ui/store";
 import { skillLayers } from "../vfx/layers";
@@ -25,6 +26,8 @@ import type { Panes } from "./panes";
 import type { placedEffects } from "./placed";
 import type { Camera, Replay, Shader, Shell, Skill, Timeline } from "./parts";
 import type { effectRuns } from "./runs";
+
+const dossierChunk = part(() => import("../vfx/dossier"));
 
 export function effectPlayer(o: {
   session: Pick<ProjectSession, "caps" | "declares" | "own">;
@@ -192,7 +195,7 @@ export function effectPlayer(o: {
       what: t("Dossier"),
       cmd: "dossier.load",
       group: t("VFX dossier"),
-      load: () => import("../vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("dossier"), {
+      load: () => dossierChunk().then((m) => m.dossier(sh.tabs.dock.pane("dossier"), {
         shown: dossierShown, item: () => cast.item.id, source: () => vfx.active, player: vfx.api, hold: () => o.tl()?.stop(true), draws: () => perf.live(1).calls, perf,
         canvas: () => vfx.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
       })),

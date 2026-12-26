@@ -6,10 +6,13 @@ import { t } from "../lang";
 import type { studioMotion } from "../motion";
 import type { studioPerf } from "../perf";
 import { toast } from "../toast";
+import { RELOAD, gone, part, why } from "../ui/chunks";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
 import type { PlacedEffects } from "./placed";
+
+const lineChunk = part(() => import("../agent/line"));
 
 /** The server that hands the calls over is this computer's own (tools/vite-studio-window.ts). */
 const HERE = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -76,10 +79,10 @@ export function agentWindow(o: {
                 if (!on) return void closeToAgents();
                 opening = true;
                 try {
-                  const { openLine } = await import("../agent/line");
+                  const { openLine } = await lineChunk();
                   await openLine({ host, hush: o.hush, lead: o.sh.lead });
                 } catch (e) {
-                  toast(e instanceof Error ? e.message : String(e), { error: true });
+                  toast(why(e), { error: true, action: gone(e) ? RELOAD : undefined });
                 } finally {
                   opening = false;
                 }

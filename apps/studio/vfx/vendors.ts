@@ -5,6 +5,7 @@ import { base } from "virtual:vfx-vendor";
 import { vendorSource, type Placed, type VendorEntry, type VendorSource } from "./adapters/vendor";
 import { eteruSource, type EteruModule, type Preset } from "./adapters/eteru";
 import { tweakOf } from "./tweaks";
+import { part } from "../ui/chunks";
 
 export type Source = VendorEntry["from"];
 /** `site`: how the link to the original page reads. `sheet`: the source's picture sheet and its index. */
@@ -21,7 +22,7 @@ async function eteru() {
   const at = base + "eteru/";
   // A load that fails is forgotten, so "Try again" asks again.
   engine ??= Promise.all([
-    import(/* @vite-ignore */ at + "effect.mjs") as Promise<EteruModule>,
+    part(() => import(/* @vite-ignore */ at + "effect.mjs") as Promise<EteruModule>)(),
     fetch(at + "presets.json").then((r) => {
       if (!r.ok) throw Error(`presets.json: ${r.status}`);
       return r.json() as Promise<Record<string, Preset>>;
@@ -39,6 +40,6 @@ export async function loadEffect(entry: VendorEntry): Promise<Build> {
     const [module, presets] = await eteru();
     return (...at) => eteruSource(entry, module, presets[entry.preset!], tweakOf(entry.id), ...at);
   }
-  const { default: make } = (await import(/* @vite-ignore */ `${base}${entry.from}/${entry.id}.js`)) as { default: (options: object) => unknown };
+  const { default: make } = await part(() => import(/* @vite-ignore */ `${base}${entry.from}/${entry.id}.js`) as Promise<{ default: (options: object) => unknown }>)();
   return (...at) => vendorSource(entry, make, ...at);
 }

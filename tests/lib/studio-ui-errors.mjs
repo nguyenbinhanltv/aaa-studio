@@ -6,6 +6,8 @@
 //   focus is in it, and go on after; a plain message never pushes out one with an action; with the Ctrl+K palette open
 //   the region is not inert and an action button can be pressed; axe-core (wcag2a/aa, 2.1, 2.2 aa) finds 0 serious or
 //   critical problems with a plain, an error and an action message showing.
+//   HU1: with two buttons a message is one with an action in each of these: held while the focus goes from one button to
+//   the other, closed by either, one of the three, pushed out by no plain one, gone once the step it is about is undone.
 // U1.1, the error channel (apps/studio/ui/errors.ts): a forced throw in a command run from a top-bar button and from
 //   its key (Ctrl+K), in an effect (the effect beside it still runs), and in a restore part each show an error message
 //   (role=alert) naming where, with "Chép chi tiết" that copies where, the message and the stack; a part restore() only
@@ -107,18 +109,55 @@ export async function errors({ open, outDir }) {
   report.focus.gone = !(await find('Dừng khi có focus.'))
   assert.deepEqual(report.focus, { held: true, gone: true }, 'focus pause: ' + JSON.stringify(report.focus))
 
-  // ---- The same words twice are one message, anew; with an action each has its own ----
-  const said = (words, action) => ev(([words, action]) => {
+  // ---- The same words twice are one message, anew; with an action each has its own, but for an error (HU1) ----
+  const said = (words, action, error) => ev(([words, action, error]) => {
     const s = window.__studio, all = () => [...document.querySelectorAll('[data-hook="toast"]')]
-    s.toast(words, { action, ms: 2500 })
+    s.toast(words, { action, error, ms: 2500 })
     const first = all().at(-1)
-    s.toast(words, { action, ms: 2500 })
+    s.toast(words, { action, error, ms: 2500 })
     return { shown: all().length, anew: !first.isConnected }
-  }, [words, action])
+  }, [words, action, error])
   report.twice = { plain: await said('Bị từ chối.') }
   await drain()
   report.twice.action = await said('Đã xóa.', 'Hoàn tác')
-  assert.deepEqual(report.twice, { plain: { shown: 1, anew: true }, action: { shown: 2, anew: false } }, 'the same words twice: ' + JSON.stringify(report.twice))
+  await drain()
+  report.twice.error = await said('Không tải được.', 'Thử lại', true)
+  assert.deepEqual(report.twice, { plain: { shown: 1, anew: true }, action: { shown: 2, anew: false }, error: { shown: 1, anew: true } }, 'the same words twice: ' + JSON.stringify(report.twice))
+  await drain()
+
+  // ---- HU1: two buttons, one message ----
+  const PAIR = ['Thử lại', 'Tải lại trang']
+  const pair = (words, o) => ev(([words, o]) => window.__studio.toast(words, o), [words, { action: PAIR, ...o }])
+  const press = (words, name) => page.locator(REGION + ' [data-hook="toast"]', { hasText: words }).getByRole('button', { name })
+  await pair('Hai nút.', { error: true })
+  report.pair = { buttons: await page.locator(REGION + ' [data-hook="toast"] button').allTextContents(), ms: (await find('Hai nút.')).ms }
+  report.pair.axe = await ev(async (tags) => (await window.axe.run(document, { runOnly: { type: 'tag', values: tags } })).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id), TAGS)
+  await press('Hai nút.', PAIR[0]).click()
+  report.pair.first = !(await find('Hai nút.'))
+  await pair('Hai nút.', { error: true, ms: 1200 })
+  await press('Hai nút.', PAIR[0]).focus()
+  await page.keyboard.press('Tab')
+  await wait(2200)
+  report.pair.focus = await ev(() => document.activeElement.textContent)
+  await page.keyboard.press('Enter')
+  report.pair.second = !(await find('Hai nút.'))
+  report.pair.paused = await ev((sel) => document.querySelector(sel).hasAttribute('data-paused'), REGION)
+  assert.deepEqual(report.pair, { buttons: PAIR, ms: 8000, axe: [], first: true, focus: PAIR[1], second: true, paused: false }, 'two buttons: ' + JSON.stringify(report.pair))
+  await page.mouse.move(683, 700)
+  await pair('Hai nút.', { ms: 3000 })
+  await ev(() => { for (let i = 1; i <= 5; i++) window.__studio.toast('Thường ' + i, { ms: 3000 }) })
+  report.pair.evict = (await toasts()).map((t) => t.text)
+  assert.deepEqual(report.pair.evict, ['Hai nút.', 'Thường 4', 'Thường 5'], 'plain messages beside one with two buttons: ' + report.pair.evict)
+  await drain()
+  // About the step just made: gone with it, as its buttons would do nothing.
+  await ev((action) => {
+    void window.__studio.commands.run('scene.bloom')
+    window.__studio.toast('Về bước vừa làm.', { action, ms: 30000 })
+  }, PAIR)
+  report.pair.step = [!!(await find('Về bước vừa làm.'))]
+  await ev(() => window.__studio.commands.run('history.undo'))
+  report.pair.step.push(!!(await find('Về bước vừa làm.')))
+  assert.deepEqual(report.pair.step, [true, false], 'a message with two buttons about a step that is undone: ' + report.pair.step)
   await drain()
 
   // ---- U1.3: a plain message never pushes out an action ----

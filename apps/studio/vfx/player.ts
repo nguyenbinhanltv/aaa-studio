@@ -18,6 +18,7 @@ import { clipSources, type ClipHost } from "./adapters/clip";
 import { takeBrowser } from "./browser";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost, type RoomHost } from "./labhost";
+import { libraryChunk } from "./library-chunk";
 import type { PlaceHost } from "./place";
 import type { SceneEffects } from "./scene";
 import { commands } from "../ui/commands";
@@ -706,7 +707,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
         what: t("the grid of effects"),
         cmd: "lib.load",
         group: t("VFX library"),
-        load: () => Promise.all([import("./library"), o.placed()]).then(([m, scene]) => {
+        load: () => Promise.all([libraryChunk(), o.placed()]).then(([m, scene]) => {
           page = m.libraryPanel({
             main: o.main,
             browser: o.browser,
@@ -767,7 +768,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
         warmed = new WeakSet();
       },
       /** The reference effects (V3; loaded on first call). The searchable list waits for the shell (L4). */
-      catalog: async () => (await import("./library")).list(),
+      catalog: async () => (await libraryChunk()).list(),
       /** Show one reference effect: opens the reference room on it, or switches the open one. */
       shelf,
       /** Studio v2 V4: the card grid's test handle, once the "Thư viện VFX" workspace has been shown (else null). */
@@ -776,7 +777,7 @@ export function studioVfx(host: PlayerHost, roomHost: RoomHost) {
        *  source, which has no root of its own. */
       cost,
       /** One reference effect put in the Studio's scene, warmed and played twice (tests/vfx-vendor-all.mjs). */
-      sceneCheck: async (id: string) => (await import("./library")).sceneCheck(id, host.stage),
+      sceneCheck: async (id: string) => (await libraryChunk()).sceneCheck(id, host.stage),
       /** For the tests, in the reference room: whether the effect's group is the app's own Object3D, and the hash of
        *  the room drawn without it. */
       vendor: () => {

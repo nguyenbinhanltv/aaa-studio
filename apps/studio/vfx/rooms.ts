@@ -3,25 +3,27 @@
 // none of this, nor packages/vfx/library/, until then. A room opens where the library does, or where the project lists it in
 // its effects capability; the rooms a project supplies itself (castRoom) come first.
 import { t } from "../lang";
+import { part } from "../ui/chunks";
 import type { LabHost } from "./labhost";
+import { libraryChunk } from "./library-chunk";
 import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
 
 /** The reference library by its own ids; each room module is its own chunk. */
 const REFERENCE: Record<string, () => Promise<() => LabHost>> = {
-  eclipse: async () => (await import("./rooms/eclipse")).eclipseRoom,
-  arts: async () => (await import("./rooms/arts")).artsRoom,
-  brush: async () => (await import("./rooms/brush")).brushRoom,
-  tempest: async () => (await import("./rooms/tempest")).tempestRoom,
-  bloom: async () => (await import("./rooms/bloom")).bloomRoom,
-  moon: async () => (await import("./rooms/moon")).moonRoom,
-  wyrm: async () => (await import("./rooms/wyrm")).wyrmRoom,
-  trinity: async () => (await import("./rooms/trinity")).trinityRoom,
-  koi: async () => (await import("./rooms/koi")).koiRoom,
-  prism: async () => (await import("./rooms/prism")).prismRoom,
+  eclipse: part(() => import("./rooms/eclipse"), (m) => m.eclipseRoom),
+  arts: part(() => import("./rooms/arts"), (m) => m.artsRoom),
+  brush: part(() => import("./rooms/brush"), (m) => m.brushRoom),
+  tempest: part(() => import("./rooms/tempest"), (m) => m.tempestRoom),
+  bloom: part(() => import("./rooms/bloom"), (m) => m.bloomRoom),
+  moon: part(() => import("./rooms/moon"), (m) => m.moonRoom),
+  wyrm: part(() => import("./rooms/wyrm"), (m) => m.wyrmRoom),
+  trinity: part(() => import("./rooms/trinity"), (m) => m.trinityRoom),
+  koi: part(() => import("./rooms/koi"), (m) => m.koiRoom),
+  prism: part(() => import("./rooms/prism"), (m) => m.prismRoom),
   // The reference effects (V3): not a library room, the reference shelf.
-  vendor: async () => (await import("./library")).vendorRoom,
+  vendor: async () => (await libraryChunk()).vendorRoom,
   // The 66 material samples (V9): reference, like the shelf.
-  materials: async () => (await import("./rooms/materials")).materialsRoom,
+  materials: part(() => import("./rooms/materials"), (m) => m.materialsRoom),
 };
 
 /** The room's factory. `rooms` and `castRoom`: the project's effects capability (its list, and the rooms it supplies
