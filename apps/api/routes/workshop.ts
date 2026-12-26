@@ -35,6 +35,19 @@ const step = z.enum(STEP)
 const Job = z
   .looseObject({ id: request, kind: z.enum(KIND), stage: z.string(), from: z.string(), to: z.string().nullable(), steps: z.array(z.string()), index: z.number().int(), line: z.string(), progress: z.number(), error: z.unknown() })
   .meta({ id: 'WorkshopJob', description: 'How far an agent is with a request.' })
+export const END = ['finished', 'stopped', 'withdrawn', 'failed', 'expired'] as const
+const same = z.array(z.string()).describe('What of it came back byte for byte as it was before: marked images (head-front …), head or body, expressions, character. Nothing is refused for it.')
+const Ended = z
+  .strictObject({
+    id: request,
+    kind: z.enum(KIND),
+    from: z.string(),
+    to: z.string().nullable(),
+    end: z.enum(END).describe('finished: the agent did it · stopped: taken back while the agent worked · withdrawn: taken back before it began · failed: the agent could not, and it was closed · expired: closed after 30 minutes without a report.'),
+    at: z.string(),
+    same: same.optional(),
+  })
+  .meta({ id: 'WorkshopEnded', description: 'How a request ended.' })
 const item = {
   id: character,
   name: z.string(),
@@ -43,6 +56,7 @@ const item = {
   level: z.number().int(),
   finished: z.boolean(),
   job: Job.nullable(),
+  last: Ended.nullable().describe('How its last request ended.'),
   thumb: z.strictObject({ kind: z.string(), url: z.string().nullable() }),
   error: z.string().optional().describe('Why the character cannot be opened.'),
 }
@@ -104,6 +118,7 @@ const Request = z
     input: z.unknown(),
     createdAt: z.string(),
     updatedAt: z.string(),
+    seenAt: z.string().optional().describe('When the agent last reported; until it begins, when the user copied the request.'),
   })
   .meta({ id: 'WorkshopRequest', description: 'What the user asked an agent to do for a character.' })
 const Versions = z
@@ -135,7 +150,7 @@ const settings = Settings.extend({ dataDir: z.string() }).strict()
 const ok = z.strictObject({ ok: z.literal(true) })
 const text = (what: string) => z.string().describe(what)
 
-const row = { id: C, name: 'Knight', updatedAt: DAY, step: 'rig', level: 0, finished: false, job: null, thumb: { kind: 'none', url: null } }
+const row = { id: C, name: 'Knight', updatedAt: DAY, step: 'rig', level: 0, finished: false, job: null, last: null, thumb: { kind: 'none', url: null } }
 const about = { name: 'Knight', author: 'Maker', version: '1.0', contact: '', avatar: 'everyone', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' }
 const HEAD = 'head_2f8e6d1a-7c35-4b90-9e14-a6d0b7c3f528', BODY = 'body_91c4a7e3-5d28-4f06-b3a9-0e7d2c6f8b15'
 const zero = { x: 0, y: 0, z: 0 }
@@ -155,7 +170,7 @@ const early = {
   placements: {},
   proportion: { bodyScale: 1, bodyOff: zero, headScale: 1, headOff: zero },
 }
-const asked = { id: R, characterId: C, kind: 'models', from: 'images', to: 'candidates', stage: 'copied', steps: ['Send the 8 images to Tripo', 'Generate the head mesh', 'Generate the body mesh', 'Receive and register the models'], index: -1, line: '', progress: 0, error: null, input: {}, createdAt: DAY, updatedAt: DAY }
+const asked = { id: R, characterId: C, kind: 'models', from: 'images', to: 'candidates', stage: 'copied', steps: ['Send the 8 images to Tripo', 'Generate the head mesh', 'Generate the body mesh', 'Receive and register the models'], index: -1, line: '', progress: 0, error: null, input: {}, createdAt: DAY, updatedAt: DAY, seenAt: DAY }
 const versions = { id: C, name: 'Knight', status: 'active', current: 1, versions: [{ version: 1, hash: VRM, bytes: 904812, created: AT, url: URL + '/versions/1.vrm' }] }
 const BROKEN = ['broken', 'broken_file', 'missing_file'] as const
 const CHANGES = [...BROKEN, 'busy', 'conflict', 'locked'] as const
@@ -472,9 +487,9 @@ export const WORKSHOP = {
     ...AGENT, ...ASKED, ...at('/requests/{request}/complete'),
     does: 'The agent is done; the character goes on to the next step when everything that step needs is there.',
     params: { request },
-    answer: ok.extend({ step: z.string().nullable() }).strict(),
+    answer: ok.extend({ step: z.string().nullable(), same }).strict(),
     errors: ['request_done', 'cancelled', 'bad_stage', 'not_ready', ...CHANGES],
-    example: { params: { request: R }, answer: { ok: true, step: 'candidates' } },
+    example: { params: { request: R }, answer: { ok: true, step: 'candidates', same: [] } },
   }),
   'requests.fail': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/fail'),

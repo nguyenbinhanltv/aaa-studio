@@ -9,7 +9,7 @@ import { ShaderPreset, SkillPreset } from '../api/presets.ts'
 import { ask } from './reach.ts'
 import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
-const test = z.boolean().default(false).describe('true: only say what it would do.')
+const test = z.boolean().default(false).describe('Saves nothing.')
 const Made = {
   project: z.string(),
   saved: z.boolean().describe('false for a try, and when everything was so already.'),
@@ -261,6 +261,7 @@ export const CHANGING: Tool[] = [
       attachments: z.array(z.string()).optional(),
       language: z.string().optional().describe('The language of the user.'),
       next: z.string().nullable().optional().describe('The step the character is at now.'),
+      same: z.array(z.string()).optional().describe('With "complete": what of it is, byte for byte, what it was before. The request is done all the same; tell the user.'),
     }),
     changes: 'adds',
     async run(a, by) {
@@ -270,7 +271,10 @@ export const CHANGING: Tool[] = [
         return { project: id, stage: r.request.stage, make: r.make, steps: r.request.steps, folder: r.character.folder, skills: ['charakit-project', ...r.skills], input: r.request.input, attachments: r.attachments, language: r.language }
       }
       if (a.do === 'progress') return { project: id, stage: (await ask('requests.progress', id, { ...o, body: { step: a.step, line: a.line } })).stage }
-      if (a.do === 'complete') return { project: id, next: (await ask('requests.complete', id, { ...o, body: {} })).step }
+      if (a.do === 'complete') {
+        const { step, same } = await ask('requests.complete', id, { ...o, body: {} })
+        return { project: id, next: step, ...(same.length && { same }) }
+      }
       return { project: id, stage: (await ask('requests.fail', id, { ...o, body: { reason: a.reason } })).stage }
     },
   }),

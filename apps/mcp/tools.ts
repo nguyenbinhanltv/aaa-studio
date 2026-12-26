@@ -504,7 +504,17 @@ export const TOOLS: Tool[] = [
       project: z.string(),
       ...paged,
       characters: z.array(z.strictObject({ id: z.string(), name: z.string(), step: z.string().describe('source, images, candidates, proportion, rig, expressions, review or finished.'), changed: z.string(), error: z.string().optional() })),
-      request: z.strictObject({ id: z.string(), character: z.string(), kind: z.string(), stage: z.string(), asked: z.string() }).nullable(),
+      request: z.strictObject({ id: z.string(), character: z.string(), kind: z.string(), stage: z.string(), asked: z.string(), reported: z.string().optional().describe('When the agent last reported.') }).nullable(),
+      last: z
+        .strictObject({
+          character: z.string(),
+          kind: z.string(),
+          end: z.string().describe('finished, stopped (while the agent worked), withdrawn (before it began), failed or expired.'),
+          at: z.string(),
+          same: z.array(z.string()).optional().describe('What came back as it was before.'),
+        })
+        .optional()
+        .meta({ description: 'How the last request ended.', sameAs: 'character, kind, end, at, same' }), // the list of tools has no room for more than the names
     }),
     async run(a) {
       const id = await chosen(a.project)
@@ -512,11 +522,14 @@ export const TOOLS: Tool[] = [
       if (!(features as string[]).includes('avatar')) throw new Refused(`${id} has no character workshop.`)
       const [all, r] = await Promise.all([ask('characters.list', id), ask('requests.current', id)])
       const { rows, ...n } = cut(all, a.page)
+      const [last] = all.flatMap((c) => (c.last ? [{ character: c.id, ...c.last }] : [])).sort((a, b) => b.at.localeCompare(a.at))
       return {
         project: id,
         ...n,
         characters: rows.map((c) => ({ id: c.id, name: c.name, step: c.step, changed: c.updatedAt, error: c.error })),
-        request: r && { id: r.id, character: r.characterId, kind: r.kind, stage: r.stage, asked: r.createdAt },
+        // Until the agent begins, the last sign is the user's own copying of the words.
+        request: r && { id: r.id, character: r.characterId, kind: r.kind, stage: r.stage, asked: r.createdAt, ...(r.stage !== 'copied' && { reported: r.seenAt as string }) },
+        ...(last && { last: { character: last.character, kind: last.kind, end: last.end, at: last.at, same: last.same } }),
       }
     },
   }),

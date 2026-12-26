@@ -19,8 +19,8 @@ import { growth, open, servers } from './kept.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
-const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }, { moveStep }] = await Promise.all(
-  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'pipelines/avatar/register-images.mjs', 'tests/lib/avatar-sample.mjs', 'packages/avatar/sample-vrm.mjs', 'tests/lib/kit-zip.mjs', 'apps/api/avatar/requests/store.mjs'].map(load),
+const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }, { moveStep, REQUEST_LIMIT_MS }, { selectCandidate }] = await Promise.all(
+  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'pipelines/avatar/register-images.mjs', 'tests/lib/avatar-sample.mjs', 'packages/avatar/sample-vrm.mjs', 'tests/lib/kit-zip.mjs', 'apps/api/avatar/requests/store.mjs', 'packages/avatar/production.mjs'].map(load),
 )
 const spec = JSON.parse(readFileSync(join(root, 'tests/fixtures/avatar-workflow.json'), 'utf8'))
 const P = 'p-one'
@@ -134,8 +134,9 @@ test('a character from its picture to a finished VRM, by every kind of request, 
     if (needsWork.includes(kind)) await w.no('not_ready', 'POST', `/requests/${request.id}/complete`, {})
     await work[kind]()
     await w.get('POST', `/requests/${request.id}/progress`, { step: 1, steps: 2, line: 'xong' })
-    await w.get('POST', `/requests/${request.id}/complete`, {})
+    const done = await w.get('POST', `/requests/${request.id}/complete`, {})
     step = row.to ?? step
+    assert.deepEqual([done, (({ at, ...last }) => last)((await w.get('GET', '/' + id)).last)], [{ ok: true, step: row.to, same: [] }, { id: request.id, kind, from: row.from, to: row.to, end: 'finished' }], 'made anew: ' + kind)
     assert.deepEqual([(await w.project(id)).app.step, await w.get('GET', '/requests/current'), await w.at(id).state('project.request.json')], [step, null, null], kind)
   }
   await w.sound()
@@ -339,6 +340,93 @@ test('a request goes from stage to stage as the kit has it, and no other way', a
   assert.equal((await w.project(a)).name, 'A')
   assert.equal(JSON.parse(String(await w.at(a).state('project.prev.json'))).name, 'by the agent')
   await w.sound()
+})
+
+test('a request that ended keeps its kind and its true end, and what came back as it was', async () => {
+  await using w = await workshop()
+  const id = await w.make('A'), KINDS: string[] = spec.kinds.map((k: { kind: string }) => k.kind)
+  // Finished, so that every kind may be asked for and may be completed without any work.
+  await images.registerImages(w.at(id), { images: pictures(EIGHT, 0x40), views: ['front', 'side', 'back'].map((view) => ({ view, filename: view + '.png', bytes: new Uint8Array(sample.png(16, 32, 0x30)) })) })
+  await early.updateCharacter(w.at(id), (p: any, f: unknown) => {
+    sample.models(p, f)
+    sample.materials(p, f)
+    sample.rig(p, f, vrm.sampleVRM({ name: 'A', expressions: false }))
+    sample.expressions(p, f, vrm.sampleVRM({ name: 'A' }))
+  })
+  const mark = (n: number, key: string, type = 'pin') => ({ id: 'n' + n, key, type, color: '#e5484d', points: type === 'whole' ? [] : [[10, 10]], note: 'x' })
+  const two = { marks: { seq: 2, items: [mark(1, 'head-front'), mark(2, 'body-back', 'whole')] } }
+  await w.get('PATCH', `/${id}/early`, two)
+  const ask = async (kind: string, input?: object) => (await w.get('POST', '/requests', { characterId: id, kind, input })).request.id as string
+  const act = (r: string, what: string) => w.get('POST', `/requests/${r}/${what}`, {})
+  const kept = async () => JSON.parse(await w.shelf.paper('request.json'))
+  /** Half an hour goes by without a word from the agent. */
+  const late = async () => {
+    const s = await kept(), then = new Date(Date.now() - REQUEST_LIMIT_MS - 60000).toISOString()
+    await w.shelf.keepPaper('request.json', JSON.stringify({ ...s, current: { ...s.current, seenAt: then, updatedAt: then } }))
+  }
+  const ENDS: Record<string, [string, (r: string) => Promise<unknown>]> = {
+    finished: ['completed', async (r) => (await act(r, 'begin'), await act(r, 'complete'))],
+    stopped: ['cancelled', async (r) => (await act(r, 'begin'), await act(r, 'progress'), await act(r, 'cancel'))],
+    withdrawn: ['cancelled', (r) => act(r, 'cancel')],
+    failed: ['dismissed', async (r) => (await act(r, 'begin'), await act(r, 'fail'), await act(r, 'dismiss'))],
+    expired: ['expired', async (r) => (await act(r, 'begin'), await late(), await act(r, 'close'))],
+  }
+  const SAME: Record<string, string[]> = { 'image-fix': ['head-front', 'body-back'], regenerate: ['head'], 'expressions-redo': ['expressions'], free: ['character'] }
+  let cases = 0
+  for (const kind of KINDS)
+    for (const [end, [reason, make]] of Object.entries(ENDS)) {
+      const r = await ask(kind), { from, to } = spec.kinds.find((k: { kind: string }) => k.kind === kind)
+      await make(r)
+      const what = { id: r, kind, from, to, end, ...(end === 'finished' && SAME[kind] ? { same: SAME[kind] } : {}) }
+      const { at, ...last } = (await w.get('GET', '')).find((c: { id: string }) => c.id === id).last
+      assert.deepEqual([last, (await kept()).ended[0]], [what, { ...what, characterId: id, reason, at }], `${kind}, ${end}`)
+      cases++
+    }
+  assert.equal(cases, 45)
+
+  // Two pictures are marked and one comes back the same: that one is named, by its key, and nothing is refused.
+  let r = await ask('image-fix')
+  await act(r, 'begin')
+  await images.registerImages(w.at(id), { images: [...pictures(['head-front'], 0x40), ...pictures(['body-back'], 0x99)] })
+  assert.deepEqual(await act(r, 'complete'), { ok: true, step: 'images', same: ['head-front'] })
+  // A mesh, the expressions and a free request: the same bytes, then others.
+  const change = (edit: unknown) => early.updateCharacter(w.at(id), edit)
+  const again = (name: string) => change((p: unknown, f: unknown) => sample.expressions(p, f, vrm.sampleVRM({ name })))
+  for (const [kind, input, name, work] of [
+    ['expressions-redo', { note: 'x' }, 'expressions', () => again('B')],
+    ['free', { text: 'x' }, 'character', () => again('C')],
+    ['regenerate', { part: 'body' }, 'body', () => change((p: unknown, f: unknown) => selectCandidate(p, 'body', sample.addCandidate(p, f, 'body')))],
+  ] as const)
+    for (const works of [false, true]) {
+      r = await ask(kind, input)
+      await act(r, 'begin')
+      if (works) await work()
+      assert.deepEqual((await act(r, 'complete')).same, works ? [] : [name], `${kind}, ${works}`)
+    }
+
+  // Nothing is claimed without a state to compare with: complete before begin, or one that cannot be read.
+  await w.get('PATCH', `/${id}/early`, two)
+  r = await ask('image-fix')
+  assert.deepEqual((await act(r, 'complete')).same, [])
+  await w.get('PATCH', `/${id}/early`, two)
+  r = await ask('image-fix')
+  await act(r, 'begin')
+  await w.at(id).keepState('project.request.json', Buffer.from('{'))
+  assert.deepEqual((await act(r, 'complete')).same, [])
+
+  // A new request in the place of one that waited, or failed; a character that goes to the bin takes its own along.
+  const ends = async () => (await kept()).ended.slice(0, 2).map((e: { id: string; end: string }) => [e.id, e.end])
+  const waited = await ask('images'), failed = await ask('images')
+  await act(failed, 'fail')
+  r = await ask('images')
+  assert.deepEqual(await ends(), [[failed, 'failed'], [waited, 'withdrawn']])
+  await w.get('DELETE', '/' + id)
+  assert.deepEqual((await ends())[0], [r, 'withdrawn'])
+  // One that ended before a Studio kept these words answers a late report as ever, and is not told as the last.
+  const b = await w.make('B')
+  await w.shelf.keepPaper('request.json', JSON.stringify({ version: 1, current: null, ended: [{ id: 'r_0123456789', characterId: b, reason: 'cancelled', at: new Date().toISOString() }] }))
+  assert.equal((await w.get('GET', '/' + b)).last, null)
+  await w.no('cancelled', 'POST', '/requests/r_0123456789/progress', {})
 })
 
 test('a save is whole or not at all, and only over the state its writer read', async () => {

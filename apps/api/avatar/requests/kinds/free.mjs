@@ -22,5 +22,6 @@ export default defineKind({
  lines(input,lang){
   return [pick(W.kind,lang)+(LATE_PHRASES[lang]?.[FREE_SKILLS[input.skill][0]]??FREE_SKILLS[input.skill][lang==='ja'?0:1]),pick(W.text,lang)+(input.text||pick(W.empty,lang)),...(input.attach?[pick(W.attached,lang)]:[]),'',pick(RULES,lang)];
  },
+ made:p=>({character:p.reviewVRM?.sha256}),
  check:p=>currentReviewVRM(p)?null:'確認用 VRM がありません。node pipelines/avatar/rig.mjs finish CHARACTER を実行してから complete してください。'
 });

@@ -20,10 +20,10 @@ function present(item){
  const {thumb,...rest}=item;
  return {...rest,thumb:{kind:thumb.kind,url:thumb.path?fileURL(item.id,thumb.path,thumb.version):null}};
 }
-// ④ requests: `job` is the summary of the request in progress for the character (or null).
+// ④ requests: `job` is the summary of the request in progress for the character (or null), `last` how the one before ended.
 async function withJob(root,items){
- const r=await requestStore(root).current();
- return items.map(c=>({...c,job:r&&r.characterId===c.id?summary(r):null}));
+ const {current:r,last}=await requestStore(root).told();
+ return items.map(c=>({...c,job:r&&r.characterId===c.id?summary(r):null,last:last(c.id)}));
 }
 async function item(root,id){const s=await summarize(root,id);if(!s)throw new StoreError('not_found','キャラクターが見つかりません。');return (await withJob(root,[present(s)]))[0];}
 export const characterItem=item;

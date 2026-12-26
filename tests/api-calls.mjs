@@ -740,6 +740,16 @@ const MORE = {
   // The Studio lends its library of effects to every project made in it.
   'studio GET /__studio/projects/<local>': { capabilities: ['vfx-library'] },
 }
+/** Without what the workshop tells since it tells how a request ended (HU8): `last` beside the `job` of each character, `same`
+ *  of a request that is done. The table below holds what they are. */
+function untold(v) {
+  if (Array.isArray(v)) return v.map(untold)
+  if (!v || typeof v !== 'object') return v
+  const { last, ...rest } = v
+  if ('job' in v && 'step' in v) return rest
+  const { same, ...done } = v
+  return 'step' in v && v.ok === true ? done : v
+}
 /** An error without what it may say on top of before: a hint, the name of what is wrong, and what to send instead. */
 function less(now, was) {
   if (!now || !was || typeof now !== 'object' || typeof was !== 'object') return now
@@ -763,7 +773,7 @@ for (const c of calls.filter((c) => !c.fresh)) {
   const status = c.server === 'studio' && old.status === 409 ? (STATUS[old.answer.code] ?? 409) : old.status
   if (c.status !== status) wrong.push(`${c.name}: ${c.status}, was ${old.status}`)
   if (c.type !== old.type) wrong.push(`${c.name}: ${c.type}, was ${old.type}`)
-  const answer = c.status >= 400 ? less(c.answer, old.answer) : c.answer,
+  const answer = c.status >= 400 ? less(c.answer, old.answer) : /[ /]avatars\b/.test(c.name) ? untold(c.answer) : c.answer,
     was = MORE[c.name] ? { ...old.answer, ...MORE[c.name] } : old.answer
   if (!isDeepStrictEqual(sorted(answer), sorted(was))) wrong.push(`${c.name}: ${differs(answer, was)}`)
 }

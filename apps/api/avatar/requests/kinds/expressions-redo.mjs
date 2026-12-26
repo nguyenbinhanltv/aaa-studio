@@ -14,5 +14,7 @@ export default defineKind({
   en:'Fixes the current expressions as the note says (input.note), puts them on the body and writes the review VRM again (pipelines/avatar/expressions.mjs init → fix them in Blender → register). Expressions the note does not mention stay as they are.'},
  input:(p,body)=>({note:str(body?.note,4000)}),
  lines:(input,lang)=>[pick({ja:'直したいところ：',en:'What to change: ',ko:'고치고 싶은 곳: ','zh-CN':'想修改的地方：'},lang)+(input.note||pick({ja:'（未入力）',en:'(empty)',ko:'(입력 없음)','zh-CN':'（未填写）'},lang))],
+ // The body with the faces on it, as the user sees it: the same bytes are the same expressions and the same gaze.
+ made:p=>({expressions:p.reviewVRM?.sha256}),
  check:p=>checkExpressions(p)
 });
