@@ -24,7 +24,7 @@ There are two Studios, each with its own projects. A change in one does not show
 node tools/studio/connect.mjs
 ```
 
-It connects Claude Code and Codex, whichever are here, for every folder. It first asks the Studio one question, to see that it answers, then shows each command before it runs it, and ends with the sentence to say. It uses the programs' own `mcp add` and writes no settings file itself.
+It connects Claude Code and Codex, whichever are here, for every folder. It first asks the Studio one question, to see that it answers, then shows each command before it runs it, and ends with the sentence to say. It uses the programs' own `mcp add` and writes no settings file itself. The entry names the Node that ran the command by its path, so another version that comes first on the computer one day does no harm; an entry of before 2026-12-26, which said only `node`, is written anew when you run the command again.
 
 | | |
 |---|---|
@@ -88,6 +88,7 @@ Sharing, publishing, approving, deleting for good and paid services stay yours. 
 
 | The agent | Do |
 |---|---|
+| Says that AAA Studio needs Node.js 24.14 or newer, below 27 | Another version starts the connection. Install version 24 or 26 from [nodejs.org](https://nodejs.org), open a new terminal and run `node tools/studio/connect.mjs` again |
 | Looks for files or opens a browser, and knows no `studio_start` | It is not connected. Run `node tools/studio/connect.mjs` again: it says what is there and what is missing. Then start a new conversation |
 | Was connected, and is not any more | The repository was moved or deleted. Run the command in its new place, with `--replace` |
 | Says that the Studio does not run | `npm run dev` in the repository; only your open window and the links need it |

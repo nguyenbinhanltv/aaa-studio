@@ -6,7 +6,7 @@ A fresh install has no project. A package with code of its own is there once its
 
 ## Running
 
-You need Node 24.14–24.x (tested with 24.22.3), Git and PowerShell. From the worktree root, install only when dependencies are missing:
+You need Node 24.14 or newer, below 27 (version 24 or 26 from [nodejs.org](https://nodejs.org); [what was tried](../development/testing.md#other-versions-of-node)), Git and PowerShell. From the worktree root, install only when dependencies are missing:
 
 ```powershell
 Set-Location -LiteralPath .\apps

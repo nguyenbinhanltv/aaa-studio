@@ -9,7 +9,7 @@ Look at the message first: the Studio says what failed and where. **Copy the det
 
 | You see | Why | Do |
 |---|---|---|
-| `Unknown file extension ".ts"`, a syntax error in a `.ts` file, or `needs Node.js 24.14 or newer, below 25` | Another version of Node runs | `node -v` must say 24.14 or a later 24. Install it, open a new terminal, run both installs again |
+| `Unknown file extension ".ts"`, a syntax error in a `.ts` file, or `needs Node.js 24.14 or newer, below 27` | Another version of Node runs | `node -v` must say 24.14 or newer, below 27. Install version 24 or 26 from [nodejs.org](https://nodejs.org), open a new terminal, run both installs again. When an agent says it, run `node tools/studio/connect.mjs` after that too |
 | `Cannot find package …` | One of the two sets of packages is missing | `npm ci`, then `npm --prefix apps ci --ignore-scripts`, both in the folder of the repository |
 | The address `http://localhost:5173` shows something else, or nothing | The port is taken, and Vite took the next free one | Open the address that Vite printed. Settings of the browser belong to one port, so sound and layout start fresh there |
 | **Left out: something in this project is broken.** | A file of the package cannot be read, or breaks a rule. The others open as always | The card names the file and the reason. Repair it, then start the Studio again ([the messages](/docs/contracts/project#errors)) |

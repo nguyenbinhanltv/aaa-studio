@@ -1,7 +1,10 @@
 // Connecting an agent once (docs/studio/ask-an-agent.md): the command tools/studio/connect.mjs and the package in plugins/, with
 // the Claude Code and the Codex of this computer. Every run has settings, a home and a store of its own; nobody signs in.
 //   node tests/connect.mjs
-//   here      this computer's Studio: written, found again, and the settings byte for byte as before when it is taken back
+//   here      this computer's Studio: written with the path of the Node that runs the command, found again, and the settings
+//             byte for byte as before when it is taken back
+//   older     an entry of before, that said only "node", is this command's own: taken back, or written anew; another `node`
+//             that comes first in PATH is not the one that is started
 //   others    another entry of the name, and comments that Codex would drop, stay until --replace; --remove leaves them too
 //   online    a site that asks for a sign-in is connected and taken back; one that does not answer is not; the store knows
 //             the site then, and forgets the account when it is another one or taken back
@@ -13,7 +16,7 @@ import { execFile } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { delimiter, isAbsolute, join, resolve } from 'node:path'
 import { agentPages } from '../tools/front-page.ts'
 
 process.chdir(resolve(import.meta.dirname, '..'))
@@ -72,8 +75,10 @@ async function here() {
   ok(await it.connect(), /Use AAA Studio: /, /two scopes/)
   const store = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT }
   const [claude, codex] = await it.entries('aaa-studio')
-  assert.deepEqual(claude, { type: 'stdio', command: 'node', args: [SERVER], env: store })
-  assert.deepEqual([codex.command, codex.args, codex.env], ['node', [SERVER], store])
+  // The Node that ran the command, by an address that is really there; not the word, which may mean another one tomorrow.
+  assert.ok(isAbsolute(claude.command) && realpathSync(claude.command) === realpathSync(process.execPath), claude.command)
+  assert.deepEqual(claude, { type: 'stdio', command: claude.command, args: [SERVER], env: store })
+  assert.deepEqual([codex.command, codex.args, codex.env], [claude.command, [SERVER], store])
   ok(await it.run('claude', ['mcp', 'get', 'aaa-studio']), /Connected|Not checked/) // it starts no server in a folder nobody trusted yet
   const after = it.settings()
   ok(await it.connect(), /Connected already[\s\S]*Connected already/)
@@ -81,6 +86,26 @@ async function here() {
   ok(await it.connect('--remove'), /Taken back[\s\S]*Taken back/)
   assert.deepEqual(it.settings(), before, 'the settings are not as they were')
   ok(await it.connect('--remove'), /Nothing to take back[\s\S]*Nothing to take back/)
+}
+/** What this command wrote until 2026-12-26: "node" alone. */
+async function older() {
+  const it = await computer('older', OTHER), before = it.settings()
+  const vars = (flag) => ['AAA_HOME', 'AAA_PORT'].flatMap((k) => [flag, `${k}=${it.env[k]}`])
+  const add = async () => {
+    ok(await it.run('claude', ['mcp', 'add', '--scope', 'user', 'aaa-studio', ...vars('-e'), '--', 'node', SERVER]))
+    ok(await it.run('codex', ['mcp', 'add', 'aaa-studio', ...vars('--env'), '--', 'node', SERVER]))
+  }
+  await add()
+  ok(await it.connect('--remove'), /Taken back[\s\S]*Taken back/)
+  assert.deepEqual(it.settings(), before)
+  await add()
+  ok(await it.connect(), /In the place of: node [\s\S]*In the place of: node /)
+  for (const e of await it.entries('aaa-studio')) assert.ok(isAbsolute(e.command), e.command)
+  if (windows) return
+  const wrong = join(it.dir, 'wrong')
+  mkdirSync(wrong)
+  writeFileSync(join(wrong, 'node'), '#!/bin/sh\necho "the wrong Node" >&2\nexit 1\n', { mode: 0o755 })
+  ok(await it.run(process.execPath, [resolve('tools/studio/connect.mjs')], { PATH: wrong + delimiter + it.env.PATH }), /it answers[\s\S]*Connected already[\s\S]*Connected already/)
 }
 
 async function others() {
@@ -190,7 +215,7 @@ async function packaged() {
   }))
 }
 
-const parts = { here, others, comments, online, lacks, packaged }
+const parts = { here, older, others, comments, online, lacks, packaged }
 const wrong = (await Promise.allSettled(Object.values(parts).map((part) => part()))).flatMap((r, i) => (r.status === 'rejected' ? [[Object.keys(parts)[i], r.reason]] : []))
 for (const [part, why] of wrong) console.error(`connect: ${part}:`, why)
 console.log(`connect: ${Object.keys(parts).length} parts with Claude Code and Codex, ${wrong.length} wrong`)

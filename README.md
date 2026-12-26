@@ -6,7 +6,7 @@ A Three.js editor for characters, motion, VFX and audio. The interface is in Eng
 
 ## Run
 
-With Node 24.14–24.x, run these commands at the root of a fresh clone to open the Studio interface (Windows shown). Nothing else has to be downloaded. A worktree made with `bash tools/studio/worktree.sh add <name>` shares `node_modules` and `apps/node_modules` through links, so skip the install step.
+With Node 24.14 or newer, below 27 (version 24 or 26 from [nodejs.org](https://nodejs.org)), run these commands at the root of a fresh clone to open the Studio interface (Windows shown). Nothing else has to be downloaded. A worktree made with `bash tools/studio/worktree.sh add <name>` shares `node_modules` and `apps/node_modules` through links, so skip the install step.
 
 ```powershell
 npm.cmd ci

@@ -7,11 +7,12 @@
 //     --try       say what would be written, and write nothing
 //     --replace   also where something of yours would be lost: another entry of the same name, or comments Codex drops
 //     --site <address>   another hosted Studio, instead of the one of the package in plugins/
-// It asks the Studio first and connects only to one that answers. AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS and STUDIO,
+// It asks the Studio first and connects only to one that answers. The entry names the Node that ran this command by its path,
+// so another `node` that comes before it in PATH one day does no harm. AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS and STUDIO,
 // when set, go into the entry: the agents' programs do not have them otherwise. Exit 1: something is left for you to do.
 // Plain JavaScript without packages, because a missing package is one of the things it has to say.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -40,9 +41,15 @@ const online = opt.online || !!opt.site
 const NAME = online ? ONLINE : 'aaa-studio'
 const OURS = ['AAA_HOME', 'AAA_PORT', 'AAA_PROJECT', 'AAA_PROJECTS', 'STUDIO']
 const env = Object.fromEntries(OURS.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])))
+const folders = (process.env.PATH ?? '').split(delimiter).filter(Boolean).map((dir) => dir.replace(/^"|"$/g, ''))
+/** The Node that runs this. Homebrew keeps each version in a folder of its own, which goes with the next update, and PATH has
+ *  the address that stays. The one fnm puts there is the other way round: it ends with this terminal. */
+const node =
+  folders.map((dir) => join(dir, windows ? 'node.exe' : 'node')).find((file) => !file.includes('fnm_multishells') && existsSync(file) && realpathSync(file) === realpathSync(process.execPath)) ?? process.execPath
 /** What an entry holds, in one form for both programs. */
-const want = online ? { url: opt.site ? new URL(opt.site).origin + '/mcp' : server.url } : { command: 'node', args: [root + 'apps/mcp/index.mjs'], env }
-const mine = (entry) => (online ? entry.url === want.url : entry.command === want.command && isDeepStrictEqual(entry.args, want.args))
+const want = online ? { url: opt.site ? new URL(opt.site).origin + '/mcp' : server.url } : { command: node, args: [root + 'apps/mcp/index.mjs'], env }
+/** Any Node with this repository's server: until 2026-12-26 the entry said only "node". */
+const mine = (entry) => (online ? entry.url === want.url : /(?:^|[\\/])node(?:\.exe)?$/i.test(entry.command) && isDeepStrictEqual(entry.args, want.args))
 /** Another's value may be a key: only its name is told. */
 const shown = (entry) => entry.url ?? [entry.command, ...entry.args].join(' ') + Object.entries(entry.env).map(([k, v]) => ` (${k}${OURS.includes(k) ? '=' + v : ''})`).join('')
 
@@ -57,9 +64,9 @@ process.on('exit', () => {
 
 /** Where a program is. npm installs a .cmd on Windows, which only cmd.exe starts. */
 function find(name) {
-  for (const dir of (process.env.PATH ?? '').split(delimiter).filter(Boolean))
+  for (const dir of folders)
     for (const end of windows ? ['.exe', '.cmd'] : ['']) {
-      const file = join(dir.replace(/^"|"$/g, ''), name + end)
+      const file = join(dir, name + end)
       if (existsSync(file) && statSync(file).isFile()) return file
     }
 }
@@ -187,7 +194,9 @@ let connected = false, another = false
 function connect(p, bin) {
   const entry = p.entry(bin)
   if (isDeepStrictEqual(entry, want)) return (connected = true), console.log('  Connected already. Nothing to write.')
-  if (entry && !opt.replace) return yours(`Nothing written: there is another "${NAME}" already: ${shown(entry)}\n  Run this again with --replace to put this one in its place: ${shown(want)}`)
+  // Its own entry, with another Node: nothing of the user's is lost.
+  const older = entry && !online && mine(entry) && isDeepStrictEqual(entry.env, want.env)
+  if (entry && !older && !opt.replace) return yours(`Nothing written: there is another "${NAME}" already: ${shown(entry)}\n  Run this again with --replace to put this one in its place: ${shown(want)}`)
   if (!mayWrite(p)) return
   if (entry) console.log(`  In the place of: ${shown(entry)}`)
   if (entry && !write(p, bin, p.remove)) return
@@ -231,7 +240,7 @@ if (online && !opt.try && (opt.remove ? !another : connected)) {
     if (opt.remove) forget(store)
     else setSite(store, new URL(want.url).origin)
   } catch (e) {
-    const why = e.code === 'ERR_UNKNOWN_FILE_EXTENSION' ? `that needs Node.js 24.14 or newer, as the Studio does, and this is ${process.versions.node}. Run this again with it` : e.message
+    const why = e.code === 'ERR_UNKNOWN_FILE_EXTENSION' ? `that needs Node.js 24.14 or newer, below 27, as the Studio does, and this is ${process.versions.node}. Run this again with it` : e.message
     console.log(`\n${opt.remove ? 'Which account is yours was not forgotten' : 'No project can be sent there from this computer yet'}: ${why}`)
     if (!(opt.remove && e.code)) left++
   }

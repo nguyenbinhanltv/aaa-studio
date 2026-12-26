@@ -11,9 +11,11 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const [major, minor] = process.versions.node.split('.').map(Number)
+// The versions the tests pass with (docs/development/testing.md, "Other versions of Node"). The same two numbers stand in
+// "engines" of package.json and apps/package.json, and in the documents; tests/mcp.mjs holds them together.
 const missing =
-  major !== 24 || minor < 14
-    ? `AAA Studio needs Node.js 24.14 or newer, below 25. This server was started with ${process.versions.node} (${process.execPath}).`
+  major < 24 || (major === 24 && minor < 14) || major > 26
+    ? `AAA Studio needs Node.js 24.14 or newer, below 27, and was started with ${process.versions.node} (${process.execPath}): install version 24 or 26 from https://nodejs.org, then connect again with "node tools/studio/connect.mjs" in ${root}.`
     : !existsSync(new URL('../node_modules/@modelcontextprotocol/server/package.json', import.meta.url))
       ? `The packages of apps/ are not installed. Run "npm --prefix apps ci --ignore-scripts" in ${root}, then start this server again.`
       : ''

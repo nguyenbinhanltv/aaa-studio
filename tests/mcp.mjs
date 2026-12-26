@@ -19,7 +19,8 @@
 //   server    starts the API when none runs; two servers share one, and the second starts its own when the first ends; a
 //             server that is killed takes its API with it
 //   refusals  an unknown project, item, clip or page, a port of another program, another store: each says what to do
-//   missing   without its packages the server still answers, in both ways of connecting, and says what to run
+//   missing   without its packages the server still answers, in both ways of connecting, and says what to run; with a Node it
+//             was not tried with it says in one sentence which to install, and the documents name the same versions
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
@@ -655,6 +656,17 @@ try {
     assert.deepEqual((await bare.client.listTools()).tools.map((t) => t.name), ['studio_start'])
     assert.match((await bare.call('studio_start')).refused, /npm --prefix apps ci/)
   }
+  // Other versions of Node, by their number alone; docs/development/testing.md says which were really run.
+  const as = (version) => ['--import', `data:text/javascript,Object.defineProperty(process,'versions',{value:{...process.versions,node:'${version}'}})`]
+  await Promise.all(['18.20.7', '22.24.0', '24.13.1', '24.14.0', '24.99.0', '25.9.0', '26.0.0', '26.15.1', '27.0.0'].map(async (version) => {
+    const { refused } = await (await connect({ args: [...as(version), join(home, 'clone/apps/mcp/index.mjs')] })).call('studio_start')
+    if (/^(18|22|24\.13|27)/.test(version)) assert.ok(refused.startsWith(`AAA Studio needs Node.js 24.14 or newer, below 27, and was started with ${version} (`) && /: install version 24 or 26 from https:\/\/nodejs\.org, then .*connect\.mjs" in [^\n]+\.$/.test(refused), refused)
+    else assert.match(refused, /npm --prefix apps ci/, version)
+  }))
+  for (const f of ['package.json', 'apps/package.json']) assert.equal(JSON.parse(readFileSync(join(repo, f), 'utf8')).engines.node, '>=24.14 <27', f)
+  const site = 'apps/docs/src/content/docs/'
+  for (const f of ['README.md', 'docs/operations/local.md', 'docs/studio/ask-an-agent.md', site + 'start/quickstart.mdx', site + 'start/troubleshooting.mdx', 'apps/landing/page.html']) assert.match(readFileSync(join(repo, f), 'utf8'), /24\.14 or newer, below 27/, f)
+  for (const f of [site + 'vi/start/quickstart.mdx', site + 'vi/start/troubleshooting.mdx', 'apps/landing/page.html']) assert.match(readFileSync(join(repo, f), 'utf8'), /từ 24\.14 trở lên, dưới 27/, f)
 
   // ---- The settings of the two programs ----
   const { command, args } = JSON.parse(readFileSync(join(repo, '.mcp.json'), 'utf8')).mcpServers['aaa-studio']

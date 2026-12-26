@@ -9,7 +9,7 @@ Hãy đọc thông báo trước: Studio nói cái gì hỏng và hỏng ở đ�
 
 | Bạn thấy | Vì sao | Cách xử lý |
 |---|---|---|
-| `Unknown file extension ".ts"`, lỗi cú pháp trong tệp `.ts`, hoặc `needs Node.js 24.14 or newer, below 25` | Máy đang chạy phiên bản Node khác | `node -v` phải ra 24.14 hoặc bản 24 mới hơn. Cài đúng bản, mở cửa sổ dòng lệnh mới, chạy lại cả hai lệnh cài |
+| `Unknown file extension ".ts"`, lỗi cú pháp trong tệp `.ts`, hoặc `needs Node.js 24.14 or newer, below 27` | Máy đang chạy phiên bản Node khác | `node -v` phải ra từ 24.14 trở lên, dưới 27. Cài bản 24 hoặc 26 từ [nodejs.org](https://nodejs.org), mở cửa sổ dòng lệnh mới, chạy lại cả hai lệnh cài. Nếu agent báo câu này, sau đó chạy thêm `node tools/studio/connect.mjs` |
 | `Cannot find package …` | Thiếu một trong hai bộ thư viện | `npm ci`, rồi `npm --prefix apps ci --ignore-scripts`, đều chạy ở thư mục gốc của kho mã |
 | Địa chỉ `http://localhost:5173` ra thứ khác, hoặc không ra gì | Cổng đang bận và Vite đã lấy cổng trống kế tiếp | Mở địa chỉ Vite in ra. Cài đặt của trình duyệt gắn với từng cổng, nên âm thanh và bố cục ở đó trở về ban đầu |
 | **Không mở được: dự án này có chỗ hỏng.** | Một tệp của gói không đọc được, hoặc sai quy định. Các dự án khác vẫn mở như thường | Thẻ đó ghi tệp và lý do. Sửa xong thì khởi động lại Studio ([các thông báo](/docs/vi/contracts/project#lỗi)) |
