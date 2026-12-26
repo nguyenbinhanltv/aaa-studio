@@ -56,7 +56,7 @@ test('a link shows the effects and the sounds placed on what it shows, and names
     await assert.rejects(async () => look.editor({ action: 'save', base: seen.revision, state: seen.state }, p, undefined), /LOOK_ONLY/)
     // The view is as saved where it stands on what is shown, and empty on a model or a character that is left out.
     const view = (item: string) => JSON.stringify({ v: 2, ws: 'animation', item, clip: 'Hidden' })
-    for (const [item, there] of [['model:' + shown, true], ['model:' + kept, false], ['avatar:mai', false], ['hiyuki', true]] as const) {
+    for (const [item, there] of [['model:' + shown, true], ['model:' + kept, false], ['avatar:mai', false], ['keeper', true]] as const) {
       await save({ view: view(item) })
       assert.equal((await doc(look)).state.view, there ? view(item) : '', item)
     }

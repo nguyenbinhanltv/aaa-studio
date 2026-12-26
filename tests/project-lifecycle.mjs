@@ -1,42 +1,48 @@
 // P6 required checks (docs/planning/studio-demo.md, "Bộ kiểm nghiệm bắt buộc") that tests/project.mjs does not reach:
-// the files a default build copies from public/, a cold launch with the models missing and the API off, a save whose
+// the public files a default build copies, a cold launch with the models missing and the API off, a save whose
 // answer is lost after the store wrote it, the API stopped and started again under a pending save, 10 rounds of
 // opening the Studio and closing it from the project menu with nothing of the closed session left (frames, workers,
 // WebGL, audio, documents, listeners, heap), closing while a model loads then opening an empty test project, and
-// restarting both the app and the API before reopening studio-demo.
-//   node tests/project-lifecycle.mjs <buildDir>
+// restarting both the app and the API before reopening the project.
+//   node tests/project-lifecycle.mjs <buildDir>      a build with harbour (tests/lib/harbour.mjs)
 // Port 14275, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
+import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { sourceFile } from '../apps/api/registry.ts'
+import { installed } from './lib/demo-url.mjs'
 import { launch, buildDir } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/project-lifecycle.mjs <buildDir>', true)
-using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-demo-life-'))
+using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-life-'))
 process.env.AAA_HOME = join(tmp.path, 'store')
 process.env.STUDIO_NOTES_DIR = join(tmp.path, 'notes')
 
-// Default build: what is copied from public/ is exactly the demo catalog's sources, byte for byte.
-const catalog = JSON.parse(readFileSync('projects/studio-demo/catalog/assets.json', 'utf8'))
+// Default build: of the public files, the repository's and the package's own, exactly those of the package's catalog are
+// copied, byte for byte.
+const list = (name) => JSON.parse(readFileSync(`projects/${installed}/catalog/${name}.json`, 'utf8'))
 const listed = new Map(
-  catalog.assets.filter((a) => a.source.startsWith('public/')).map((a) => [a.source.slice(7), a.sha256]),
+  list('assets').assets.filter((a) => a.source.startsWith('public/')).map((a) => [a.source.slice(7), a.sha256]),
 )
+const { optional = [] } = list('sources')
 const sha = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
 let copied = 0
 for (const e of readdirSync(outDir, { recursive: true, withFileTypes: true })) {
   if (!e.isFile()) continue
   const rel = join(e.parentPath, e.name).slice(outDir.length).replace(/^[\\/]+/, '').replaceAll('\\', '/')
-  if (!existsSync(join('public', rel))) continue
-  assert.ok(listed.has(rel), rel + ' is copied from public/ but is not in the demo catalog')
+  if (!existsSync(sourceFile(installed, 'public/' + rel))) continue
+  assert.ok(listed.has(rel), rel + ' is copied from public/ but is not in the catalog')
   copied++
 }
 for (const [rel, hash] of listed) {
-  if (!existsSync(join('public', rel))) continue // optional, built outside Git
+  if (optional.includes('public/' + rel) && !existsSync(sourceFile(installed, 'public/' + rel))) continue // made outside Git
   assert.equal(sha(join(outDir, rel)), hash, rel)
 }
+assert.ok(copied, 'the build has no public file at all')
 console.log('Build copies ' + copied + ' catalog files from public/ and nothing else')
 
 const { preview } = await import('vite')
@@ -60,7 +66,7 @@ try {
         leaks.push(url)
         return route.abort()
       }
-      const editor = url.endsWith('/__studio/projects/studio-demo/editor')
+      const editor = url.endsWith('/__studio/projects/' + installed + '/editor')
       if (offline && editor) return route.abort()
       if (missing && /\.(glb|gltf|vrm)(\?|$)/.test(url)) return route.fulfill({ status: 404, body: '' })
       if (lose && editor && q.method() === 'POST') {
@@ -121,7 +127,7 @@ try {
     await el('cancel').click()
   }
   const stored = () =>
-    p.evaluate(async () => (await fetch('/__studio/projects/studio-demo/editor', { headers: { 'X-Studio': '1' } })).json())
+    p.evaluate(async (id) => (await fetch(`/__studio/projects/${id}/editor`, { headers: { 'X-Studio': '1' } })).json(), installed)
   const quiet = async () => {
     await p.waitForTimeout(3000)
     assert.deepEqual(await p.evaluate(() => window.activity), [])
@@ -149,7 +155,7 @@ try {
   await el('note').fill('Vòng đời P6')
   await el('gain').press('ArrowLeft')
   await el('remove').click() // the first asset is the chosen one
-  await el('file').setInputFiles('public/assets/dummy.glb')
+  await el('file').setInputFiles('tests/fixtures/projects/minimal/content/triangle.glb')
   lose = true
   const heard = p.waitForResponse(async (r) => r.url().endsWith('/editor') && r.request().method() === 'GET' && (await r.json()).revision === 1, { timeout: 15000 })
   await el('save').click()
@@ -203,10 +209,10 @@ try {
       await el('done').click()
       await p.evaluate(async () => {
         const api = window.__studio
-        await api.choose('tacet')
+        await api.choose('crane')
         await api.ui.show('ws:vfx')
         await api.ui.show('tab:skill')
-        await api.fx('parry')
+        await api.fx('drop')
       })
       await p.waitForFunction(() => !!window.__studio.skill?.current())
       await p.evaluate(() => window.__studio.skill.save('p6-life'))
@@ -239,7 +245,7 @@ try {
 
   // Close while a model is loading, then open an empty test project: no old callback reaches the new page.
   const model = p.waitForRequest((r) => /\.(glb|vrm)(\?|$)/.test(r.url()), { timeout: 120000 })
-  await p.goto(base + '?project=studio-demo', { waitUntil: 'commit' })
+  await p.goto(base + '?project=' + installed, { waitUntil: 'commit' })
   await model
   await p.goto(base + '?project=p6-trong')
   await p.locator('#home-hint').getByText('Không tìm thấy dự án').waitFor()
@@ -247,7 +253,7 @@ try {
   assert.equal(await p.locator('[data-project]:visible').count(), 1)
   console.log('Closing during a model load, then an empty test project, passed')
 
-  // Restart the app and the API, reopen studio-demo.
+  // Restart the app and the API, reopen the project.
   await ctx.close()
   await server.close()
   server = await start()

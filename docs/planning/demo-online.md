@@ -1,6 +1,6 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD1 is written and in its pull request. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD1, the first part of SD2 (the package harbour and track SD2a) and the first part of SD3 are merged. SD2b and SD2c, the interface tests, are open. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` exist today; paths in *italics* are made by this plan.
 
@@ -97,7 +97,7 @@ The steps change first, to ones that are true with and without the demo. The sen
 
 Pictures of the docs site stay as they are: they show Studio Demo, and the text beside them says so.
 
-`docs.mjs` and `layout.mjs` join the checks of a pull request on GitHub. Today they run only on the user's computer.
+`docs.mjs` and `layout.mjs` join the checks of a pull request on GitHub. Today they run only on the user's computer; HU2 of [the plan from humanoit](humanoit.md#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) adds `layout.mjs`.
 
 **Done when** both are green without the demo, and the Quickstart is followed word for word on a fresh clone in both languages.
 

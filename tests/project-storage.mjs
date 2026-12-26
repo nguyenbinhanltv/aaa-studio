@@ -1,13 +1,14 @@
 // P6 (docs/planning/studio-demo.md): what the Studio keeps in the browser is keyed by the open project
-// (apps/studio/project/storage.ts). Data saved before projects is handed to studio-demo once: a key studio-demo has
-// already wins, the old keys stay, app-wide preferences are neither moved nor copied, and the old IndexedDB of golden
-// baselines is copied into studio-demo's on first use without leaving an empty one behind where there was none.
-//   node tests/project-storage.mjs <buildDir>
+// (apps/studio/project/storage.ts). Data saved before projects is handed once to the package that claims it ("legacy" in its
+// project.json): a key it has already wins, the old keys stay, app-wide preferences are neither moved nor copied, and the
+// old IndexedDB of golden baselines is copied into its own on first use without leaving an empty one behind where there
+// was none.
+//   node tests/project-storage.mjs <buildDir>      a build with harbour (tests/lib/harbour.mjs)
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { launch, buildDir } from './lib/studio-page.mjs'
-import { demoURL } from './lib/demo-url.mjs'
+import { demoURL, installed } from './lib/demo-url.mjs'
 
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const outDir = buildDir('node tests/project-storage.mjs <buildDir>', true)
@@ -16,9 +17,7 @@ const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', 
 const base = server.resolvedUrls.local[0]
 const errors = []
 const say = (...a) => console.log('[project-storage]', ...a)
-const P = 'studio-demo:'
-// apps/studio/project/storage.ts names the demo's id itself; it must be the project's.
-assert.equal(JSON.parse(readFileSync('projects/studio-demo/project.json', 'utf8')).id + ':', P)
+const P = installed + ':', BASELINES = P + 'studio-baselines'
 let browser
 try {
   browser = await launch()
@@ -49,11 +48,11 @@ try {
 
   // ---- A browser with data from before projects ----
   const p = await page()
-  await p.evaluate(async () => {
+  await p.evaluate(async ({ P, BASELINES }) => {
     localStorage.setItem('studio-ref-v1', '{"legacy":1}')
     localStorage.setItem('vesper_studio_tree_v1', '["legacy-group"]')
     localStorage.setItem('vesper_prism_presets_v1', '[{"old":1}]')
-    localStorage.setItem('studio-demo:vesper_prism_presets_v1', '[]')
+    localStorage.setItem(P + 'vesper_prism_presets_v1', '[]')
     localStorage.setItem('vesper_audio_mix_v1', '{"muted":true}')
     localStorage.setItem('vesper_studio_layout_v2', '{}')
     const put = (name, recs) =>
@@ -72,14 +71,14 @@ try {
       { key: 'legacy|x|r0', at: 'old', steps: [], frames: [] },
       { key: 'both|x|r0', at: 'old', steps: [], frames: [] },
     ])
-    await put('studio-demo:studio-baselines', [{ key: 'both|x|r0', at: 'new', steps: [], frames: [] }])
-  })
+    await put(BASELINES, [{ key: 'both|x|r0', at: 'new', steps: [], frames: [] }])
+  }, { P, BASELINES })
   await studio(p)
   const after = await local(p)
   say('localStorage', JSON.stringify(after))
   assert.equal(after[P + 'studio-ref-v1'], '{"legacy":1}', 'old reference-video settings adopted')
   assert.equal(after[P + 'vesper_studio_tree_v1'], '["legacy-group"]', 'old tree folds adopted')
-  assert.equal(after[P + 'vesper_prism_presets_v1'], '[]', 'a key studio-demo had already wins')
+  assert.equal(after[P + 'vesper_prism_presets_v1'], '[]', 'a key the project had already wins')
   assert.equal(after['studio-ref-v1'], '{"legacy":1}', 'old keys stay for a build that still reads them')
   assert.equal(after['vesper_prism_presets_v1'], '[{"old":1}]')
   assert.equal(after['vesper_audio_mix_v1'], '{"muted":true}', 'mute untouched')
@@ -87,9 +86,9 @@ try {
     assert.ok(!(P + g in after), `${g} is an app-wide preference, not copied into the project`)
   assert.deepEqual(JSON.parse(after[P + 'adopted_v1']), ['local'])
   await touchBaselines(p)
-  const db = await records(p, 'studio-demo:studio-baselines')
+  const db = await records(p, BASELINES)
   say('baselines', JSON.stringify(db))
-  assert.deepEqual(db, ['both|x|r0@new', 'legacy|x|r0@old'], 'old baselines copied, studio-demo keeps its own')
+  assert.deepEqual(db, ['both|x|r0@new', 'legacy|x|r0@old'], 'old baselines copied, the project keeps its own')
   assert.deepEqual(await records(p, 'studio-baselines'), ['both|x|r0@old', 'legacy|x|r0@old'], 'old database left as it was')
   assert.deepEqual(JSON.parse((await local(p))[P + 'adopted_v1']), ['local', 'studio-baselines'])
 
@@ -111,7 +110,7 @@ try {
   const again = await local(p)
   assert.equal(again[P + 'studio-ref-v1'], '{"legacy":1}', 'adopted once')
   assert.ok(!(P + 'vesper_studio_palette_v1' in again), 'a key written later under the old name is not adopted')
-  assert.ok(!(await records(p, 'studio-demo:studio-baselines')).includes('later|x|r0@later'), 'baselines adopted once')
+  assert.ok(!(await records(p, BASELINES)).includes('later|x|r0@later'), 'baselines adopted once')
   await p.context().close()
 
   // ---- A browser with nothing from before ----
@@ -119,7 +118,7 @@ try {
   await studio(q)
   await touchBaselines(q)
   assert.equal(await records(q, 'studio-baselines'), null, 'no empty old database is made')
-  assert.ok(await records(q, 'studio-demo:studio-baselines'), "studio-demo's database is there")
+  assert.ok(await records(q, BASELINES), "the project's database is there")
   assert.deepEqual(JSON.parse((await local(q))[P + 'adopted_v1']), ['local', 'studio-baselines'])
   await q.context().close()
 

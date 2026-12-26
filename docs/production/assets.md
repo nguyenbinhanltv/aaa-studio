@@ -14,7 +14,7 @@ Models of 5 MB or more are not committed (user, 2026-12-18). For each one:
 
 A clone and a new worktree do not have these files. Build them again from their pipeline, or copy them from a checkout that has them: `bash tools/studio/worktree.sh link` does that for a worktree. The Studio says "The file … is missing" when it needs one, and goes on without it. Today there is one, HIYUKI's model in Studio Demo; the steps are on her page among that project's documents.
 
-A model that only one person may use is not a file of the package at all: import it in the panel **Assets**, and it stays in the local store. The project editor accepts self-contained GLB and VRM up to 22 MiB.
+A model that only one person may use is not a file of the package at all: import it in the panel **Assets**, and it stays in the local store. The project editor accepts self-contained GLB and VRM up to 90 MB.
 
 ## A character built by scripts
 

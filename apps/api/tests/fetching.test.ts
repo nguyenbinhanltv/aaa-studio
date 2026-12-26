@@ -188,7 +188,7 @@ test('a new project: its models, characters and notes are here as they were ther
   const shelf = shelfOf(studio.avatarRoot(id, site.s.root)), lan = await characters.createCharacter(shelf, { name: 'Lan' })
   await early.updateCharacter(shelf.character(lan), sample.models)
   const notes = notesStore(id, false, site.s.root), day = '2026-12-25T08:00:00.000Z', N = 'n20261225-080000-aaa', photo = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(500)])
-  await notes.change((all) => void all.push({ id: N, created: day, updated: day, status: 'new', text: 'Tay cao', item: 'tacet', itemName: 'Tacet', history: [{ at: day, status: 'new' }] } as any))
+  await notes.change((all) => void all.push({ id: N, created: day, updated: day, status: 'new', text: 'Tay cao', item: 'crane', itemName: 'Crane', history: [{ at: day, status: 'new' }] } as any))
   await notes.keepPicture(N, photo)
 
   const pc = await computer(site), { d, ticket } = site.ticket(id, { notes: true }), begun = await pc.api({ ticket })
@@ -220,14 +220,14 @@ test('a new project: its models, characters and notes are here as they were ther
 
 test('into the project it came from: the page says what changes, asks where both did, and one Undo takes it back', async () => {
   const site = await new Site().open(), { id } = await insertProject(site.s, { name: 'Rừng' })
-  await save(site.s, id, { note: 'Sáng', labels: { tacet: 'Gác' } }, ['Kiếm', glb('Kiếm')])
+  await save(site.s, id, { note: 'Sáng', labels: { crane: 'Gác' } }, ['Kiếm', glb('Kiếm')])
   const pc = await computer(site), first = site.ticket(id)
   await pc.api({ ticket: first.ticket })
   await pc.through(first.d)
   await pc.is('done')
   const project = pc.read().project!, was = await now(pc.s, project)
   // There: the note, a new model, a name. Here: the same note, and another name.
-  await save(site.s, id, { note: 'Trưa', labels: { tacet: 'Người gác' } }, ['Cung', glb('Cung')])
+  await save(site.s, id, { note: 'Trưa', labels: { crane: 'Người gác' } }, ['Cung', glb('Cung')])
   await save(pc.s, project, { note: 'Chiều', models: was.state.models.map((m) => ({ ...m, label: 'Kiếm dài' })) })
 
   const { d, ticket } = site.ticket(id)
@@ -239,7 +239,7 @@ test('into the project it came from: the page says what changes, asks where both
   await pc.is('compare')
   assert.equal(site.asked.slice(from).filter((w) => w === 'file').length, 2) // the document and the new model
   const page = (await pc.visit(link)).text
-  assert.match(words(page), /Đưa thay đổi vào Rừng\?.*Tên của tài nguyên tacet.*Người gác.*Những gì giữ nguyên như ở đây.*Trên tài khoản online.*Kiếm.*Cả hai bên đều đã đổi.*Từ tài khoản online.*Trưa.*Như đang có ở đây.*Chiều/)
+  assert.match(words(page), /Đưa thay đổi vào Rừng\?.*Tên của tài nguyên crane.*Người gác.*Những gì giữ nguyên như ở đây.*Trên tài khoản online.*Kiếm.*Cả hai bên đều đã đổi.*Từ tài khoản online.*Trưa.*Như đang có ở đây.*Chiều/)
   assert.match(words(page), /Model Cung mới/)
   // Nobody but this browser says yes: not without its cookie, not from another page, and not to something else.
   const yes = { do: 'yes', seen: seen(page), q0: 'here' }
@@ -250,7 +250,7 @@ test('into the project it came from: the page says what changes, asks where both
   assert.deepEqual((await pc.visit(link, { form: yes })).to, link)
   await pc.is('done')
   const then = await now(pc.s, project)
-  assert.deepEqual([then.state.note, then.state.labels, then.state.models.map((m) => m.label), then.revision], ['Trưa', { tacet: 'Người gác' }, ['Kiếm dài', 'Cung'], was.revision + 2])
+  assert.deepEqual([then.state.note, then.state.labels, then.state.models.map((m) => m.label), then.revision], ['Trưa', { crane: 'Người gác' }, ['Kiếm dài', 'Cung'], was.revision + 2])
   assert.match(words((await pc.visit(link)).text), /Các thay đổi đã vào dự án của bạn/)
   const last = await lastOf(pc.s, project, site.at, 'an')
   assert.deepEqual([last?.event, last?.there, last?.document], ['brought', { project: id }, d.list!.document.hash])

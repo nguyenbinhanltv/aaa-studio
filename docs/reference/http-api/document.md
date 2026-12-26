@@ -15,25 +15,25 @@ The working document at its newest revision.
 - Refused with `CHECKSUM_FAILED`, `MISSING_ARTIFACT`, `PROFILE_CONFLICT`, `PROJECT_CONFLICT`, `BAD_MODEL`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revision": 7,
   "state": {
     "note": "Second pass on the sword",
     "removed": [],
-    "labels": {"hiyuki":"Lead"},
+    "labels": {"keeper":"Lead"},
     "cues": {},
     "presets": "",
     "shaders": "",
     "prism": "",
     "view": "",
     "models": [{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],
-    "extensions": {"cue-levels":{"version":1,"data":{"sfx_parry_clang":0.8}}}
+    "extensions": {"cue-levels":{"version":1,"data":{"clang":0.8}}}
   },
   "modelHashes": {
     "local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60": "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
@@ -56,7 +56,7 @@ Tells each save of the working document as it happens, whoever made it, until th
 - Get Server-Sent Events named `saved`; the data of each is `{project, revision, at, by}`, as in history
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/events
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/events
 Authorization: Bearer <read.key>
 ```
 
@@ -76,7 +76,7 @@ Saves the working document as a new revision; with "upload", also a new model, o
 - Refused with `MISSING_ARTIFACT`, `RIGHTS_STALE`, `STALE_BASE`, `EXTENSION_LIMIT`, `JSON_LIMIT`, `BAD_EXTENSION`, `EXTENSION_CONFLICT`, `EXTERNAL_URI`, `INVALID_GLB`, `RIGHTS_FORBIDDEN`, `RIGHTS_INCOMPLETE`, `UNKNOWN_MODEL`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -87,29 +87,29 @@ Content-Type: application/json
   "state": {
     "note": "Second pass on the sword",
     "removed": [],
-    "labels": {"hiyuki":"Lead"},
+    "labels": {"keeper":"Lead"},
     "view": "",
     "models": [{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],
-    "extensions": {"cue-levels":{"version":1,"data":{"sfx_parry_clang":0.8}}}
+    "extensions": {"cue-levels":{"version":1,"data":{"clang":0.8}}}
   }
 }
 ```
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revision": 8,
   "state": {
     "note": "Second pass on the sword",
     "removed": [],
-    "labels": {"hiyuki":"Lead"},
+    "labels": {"keeper":"Lead"},
     "cues": {},
     "presets": "",
     "shaders": "",
     "prism": "",
     "view": "",
     "models": [{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],
-    "extensions": {"cue-levels":{"version":1,"data":{"sfx_parry_clang":0.8}}}
+    "extensions": {"cue-levels":{"version":1,"data":{"clang":0.8}}}
   },
   "modelHashes": {
     "local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60": "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
@@ -135,7 +135,7 @@ Empties the working document, after keeping a copy of it.
 - Refused with `STALE_BASE`, `BACKUP_FAILED`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -144,7 +144,7 @@ Content-Type: application/json
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revision": 9,
   "state": {
     "note": "",
@@ -178,7 +178,7 @@ Brings back the copy a reset kept, as a new revision.
 - Refused with `STALE_BASE`, `NO_BACKUP`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/editor
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -187,19 +187,19 @@ Content-Type: application/json
 
 ```json
 {
-  "project": "studio-demo",
+  "project": "harbour",
   "revision": 10,
   "state": {
     "note": "Second pass on the sword",
     "removed": [],
-    "labels": {"hiyuki":"Lead"},
+    "labels": {"keeper":"Lead"},
     "cues": {},
     "presets": "",
     "shaders": "",
     "prism": "",
     "view": "",
     "models": [{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],
-    "extensions": {"cue-levels":{"version":1,"data":{"sfx_parry_clang":0.8}}}
+    "extensions": {"cue-levels":{"version":1,"data":{"clang":0.8}}}
   },
   "modelHashes": {
     "local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60": "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"

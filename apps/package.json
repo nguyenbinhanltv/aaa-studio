@@ -10,7 +10,7 @@
     "start": "node api/server.ts",
     "mcp": "node mcp/index.mjs",
     "worker": "node worker/index.ts",
-    "test": "node --test api/tests/*.test.ts",
+    "test": "node ../tools/test/harbour.mjs node --test api/tests/*.test.ts",
     "check": "tsc --noEmit",
     "backup": "node api/backup.ts"
   },

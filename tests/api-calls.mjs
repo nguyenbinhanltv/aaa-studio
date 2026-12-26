@@ -5,11 +5,14 @@
 // No browser, nothing outside a temporary folder.
 //   node tests/api-calls.mjs
 //   node tests/api-calls.mjs --examples                    only the examples
-//   node tests/api-calls.mjs --root <checkout> --write     write the answers of another checkout's code: what the API
-//                                                          answered before a change that must not be felt
+//   node tools/test/harbour.mjs --back node tests/api-calls.mjs --root <checkout> --write
+//                                                          write the answers of another checkout's code, one with harbour in
+//                                                          projects/: what the API answered before a change that must not be felt
 // The list was written down with the code before the table existed (commit 82c1d9ee), so it says what "answers as before"
-// means: the same status and the same body. An error may say more than it did (a sentence, a hint); what else is different
+// means: the same status and the same body. Then it was asked of Studio Demo; the names in it are harbour's since the test
+// runs on that package, and nothing else was written anew. An error may say more than it did (a sentence, a hint); what else is different
 // on purpose stands below, with the reason.
+import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import * as sample from './lib/avatar-sample.mjs'
 import { examples } from './lib/api-examples.mjs'
@@ -32,7 +35,7 @@ process.env.AAA_HOME = path.join(tmp, 'home')
 process.env.STUDIO_VFX_REF = path.join(tmp, 'vfx-ref')
 process.env.STUDIO_QA_DIR = path.join(tmp, 'qa')
 const from = (file) => import(pathToFileURL(path.join(ROOT, file)).href)
-const P = 'studio-demo'
+const P = 'harbour'
 
 // ---- Calling, and what an answer is reduced to: what changes from run to run (ids, times, hashes) has a name instead.
 const NEW = [
@@ -49,7 +52,7 @@ const NEW = [
 ]
 const plain = (v) => {
   if (typeof v === 'string') {
-    let s = v.replace(/(?:\.\.\/)+\S*\/api-calls-\w+\//, '<tmp>/').replaceAll(tmp, '<tmp>').replaceAll(ROOT, '<root>')
+    let s = v.replace(/(?:\.\.\/)+(?:\S*\/)?api-calls-\w+\//, '<tmp>/').replaceAll(tmp, '<tmp>').replaceAll(ROOT, '<root>')
     for (const [re, name] of NEW) s = s.replace(re, name)
     return s.length > 400 ? `${s.slice(0, 80)}… (${s.length > 2000 ? 'long' : s.length})` : s
   }
@@ -228,27 +231,27 @@ async function theStore() {
     await editorCalls(doc, 'editor')
     if (!WRITE) await sentModels(doc, '')
     const look = api.as('read', P)
-    for (const at of ['contents', 'contents?only=effects', 'contents?item=hiyuki', 'contents?item=nobody', 'contents?only=nothing', 'history', 'history?before=3', 'history?before=x']) await newCall(look, 'GET', at)
+    for (const at of ['contents', 'contents?only=effects', 'contents?item=keeper', 'contents?item=nobody', 'contents?only=nothing', 'history', 'history?before=3', 'history?before=x']) await newCall(look, 'GET', at)
     // The user's notes: one from the Studio, with a picture, and what a program writes beside it.
     const annotations = path.join(process.env.AAA_HOME, 'projects', P, 'annotations'), hers = 'n20261224-093000-k3f'
     if (!WRITE) {
       fs.mkdirSync(path.join(annotations, 'shots'), { recursive: true })
       fs.writeFileSync(path.join(annotations, 'shots', hers + '.jpg'), 'a picture')
-      fs.writeFileSync(path.join(annotations, 'notes.json'), JSON.stringify([{ id: hers, created: '2026-12-24T09:30:00.000Z', status: 'new', text: 'The wrist bends', item: 'hiyuki', itemName: 'HIYUKI', shot: `shots/${hers}.jpg` }]))
+      fs.writeFileSync(path.join(annotations, 'notes.json'), JSON.stringify([{ id: hers, created: '2026-12-24T09:30:00.000Z', status: 'new', text: 'The wrist bends', item: 'keeper', itemName: 'Harbour keeper', shot: `shots/${hers}.jpg` }]))
     }
-    const foot = { text: 'The foot slides', item: 'hiyuki', clip: 'idle', frame: 30 }
+    const foot = { text: 'The foot slides', item: 'keeper', clip: 'idle', frame: 30 }
     await newCall(doc, 'POST', 'studio-notes', writeNew({ body: foot, headers: { 'X-Studio-By': 'Helper' } }))
     for (const body of [{ ...foot, item: 'nobody' }, { ...foot, clip: 'none' }, { ...foot, text: '' }, { ...foot, status: 'done' }]) await newCall(doc, 'POST', 'studio-notes', writeNew({ body }))
     for (const body of [{ status: 'fixed', text: 'It stops at 40 degrees' }, { status: 'done' }, {}]) await newCall(doc, 'POST', `studio-notes/${hers}/entries`, writeNew({ body }))
     await newCall(doc, 'POST', 'studio-notes/n20261224-093000-zzz/entries', writeNew({ body: { text: 'x' } }))
-    for (const at of ['studio-notes', 'studio-notes?status=fixed&item=hiyuki', 'studio-notes?status=closed', `studio-notes/${hers}/picture`, 'studio-notes/n20261224-093000-zzz/picture', 'studio-notes/nothing/picture']) await newCall(look, 'GET', at)
+    for (const at of ['studio-notes', 'studio-notes?status=fixed&item=keeper', 'studio-notes?status=closed', `studio-notes/${hers}/picture`, 'studio-notes/n20261224-093000-zzz/picture', 'studio-notes/nothing/picture']) await newCall(look, 'GET', at)
     await newCall(look, 'POST', 'studio-notes', writeNew({ body: foot }))
     await newCall(read, 'GET', 'studio-notes')
     await newCall(look, 'GET', 'events', { until: 'event: saved' })
     await newCall(read, 'GET', 'events')
     for (const at of ['contents', 'history']) for (const who of [read, api.as('worker', P)]) await newCall(who, 'GET', at)
     // The workshop, on the same server.
-    await workshopCalls({ ...doc, name: 'store owner@studio-demo' }, 'avatars', path.join(process.env.AAA_HOME, 'projects', P, 'avatars'))
+    await workshopCalls({ ...doc, name: 'store owner@harbour' }, 'avatars', path.join(process.env.AAA_HOME, 'projects', P, 'avatars'))
     await call(api.as('read', P), 'GET', 'avatars')
     await call(api.as('read', P), 'POST', 'avatars', { body: {} })
     await call(api.as('worker', P), 'GET', 'avatars')
@@ -271,7 +274,7 @@ async function agentCalls(api, project, writeNew) {
   await newCall(agent, 'POST', 'changes', by({ ...note, try: true }, { as: 'try' }))
   const made = (await newCall(agent, 'POST', 'changes', by(note))).doc.revision
   await newCall(agent, 'POST', 'changes', { body: note, as: 'no key' })
-  for (const change of [{ change: 'level', sound: 'nothing', level: 1 }, { change: 'placed-effect', effect: 'nothing', item: 'hiyuki' }, { change: 'placed-sound', sound: 'nothing', item: 'hiyuki', clip: 'idle' }, { change: 'effect', effect: 'nothing', settings: null }, { change: 'name', model: 'local-nothing', name: 'X' }, { change: 'note', text: 'x', passage: 'nowhere' }, { change: 'model', file: 'none.glb', name: 'X', author: 'x', source: 'x', licence: 'x' }, { change: 'skill-preset', name: 'X', value: null }, { change: 'dance' }])
+  for (const change of [{ change: 'level', sound: 'nothing', level: 1 }, { change: 'placed-effect', effect: 'nothing', item: 'keeper' }, { change: 'placed-sound', sound: 'nothing', item: 'keeper', clip: 'idle' }, { change: 'effect', effect: 'nothing', settings: null }, { change: 'name', model: 'local-nothing', name: 'X' }, { change: 'note', text: 'x', passage: 'nowhere' }, { change: 'model', file: 'none.glb', name: 'X', author: 'x', source: 'x', licence: 'x' }, { change: 'skill-preset', name: 'X', value: null }, { change: 'dance' }])
     await newCall(agent, 'POST', 'changes', by({ changes: [change] }, { as: change.change }))
   await newCall(user, 'POST', 'editor', { as: 'the last changes', body: { action: 'agents' } })
   await newCall(agent, 'POST', 'changes/undo', by({ revision: made, try: true }, { as: 'try' }))
@@ -596,7 +599,7 @@ async function theStudio() {
     await call(off, 'GET', `/__studio/projects/${made.doc.id}/vfx/effects`)
 
     // The tools: notes, the effects' dossiers and jobs, budgets, QA files.
-    const note = { id: 'n20261223-120000-abc', created: '2026-12-23T12:00:00.000Z', status: 'new', text: 'cổ tay gập quá', item: 'hiyuki', itemName: 'HIYUKI', history: [{ at: '2026-12-23T12:00:00.000Z', status: 'new' }] }
+    const note = { id: 'n20261223-120000-abc', created: '2026-12-23T12:00:00.000Z', status: 'new', text: 'cổ tay gập quá', item: 'keeper', itemName: 'Harbour keeper', history: [{ at: '2026-12-23T12:00:00.000Z', status: 'new' }] }
     await call(bare, 'GET', at + 'notes')
     await call(off, 'GET', at + 'notes', { as: 'empty' })
     await call(bare, 'POST', at + 'notes', { body: { note, image: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' } })

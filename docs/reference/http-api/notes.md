@@ -16,7 +16,7 @@ The notes the user wrote in the Studio and what was answered on them, in the ord
 - Get `SignedNote[]`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/studio-notes?status=new
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/studio-notes?status=new
 Authorization: Bearer <read.key>
 ```
 
@@ -28,8 +28,8 @@ Authorization: Bearer <read.key>
     "updated": "2026-12-24T09:30:00.000Z",
     "status": "new",
     "text": "The wrist bends too far",
-    "item": "hiyuki",
-    "itemName": "HIYUKI",
+    "item": "keeper",
+    "itemName": "Harbour keeper",
     "history": [{"at":"2026-12-24T09:30:00.000Z","status":"new","by":"user"}],
     "shot": "shots/n20261224-093000-k3f.jpg"
   }
@@ -47,7 +47,7 @@ The picture of the moment a note was written on, with what the user drew on it.
 - Get the picture
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/studio-notes/n20261224-093000-k3f/picture
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/studio-notes/n20261224-093000-k3f/picture
 Authorization: Bearer <read.key>
 ```
 
@@ -68,13 +68,13 @@ Writes a new note on an item, a clip of it or a frame of that; the Studio shows 
 - Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`, `UNKNOWN_ITEM`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/studio-notes
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/studio-notes
 Authorization: Bearer <agent.key>
 Idempotency-Key: notes-add-1
 X-Studio-By: my-program
 Content-Type: application/json
 
-{"text":"The left foot slides here","item":"hiyuki","clip":"HYK_H1","frame":24}
+{"text":"The left foot slides here","item":"keeper","clip":"HBR_H1","frame":24}
 ```
 
 ```json
@@ -84,10 +84,10 @@ Content-Type: application/json
   "updated": "2026-12-24T09:30:00.000Z",
   "status": "new",
   "text": "The left foot slides here",
-  "item": "hiyuki",
-  "itemName": "HIYUKI",
-  "clip": "HYK_H1",
-  "clipName": "H1 · Heavy downward cut",
+  "item": "keeper",
+  "itemName": "Harbour keeper",
+  "clip": "HBR_H1",
+  "clipName": "H1 · Heavy downward hook",
   "frame": 24,
   "fps": 60,
   "t": 0.4,
@@ -109,7 +109,7 @@ Answers a note: a state, a text, or both. "fixed" waits for the user, who alone 
 - Refused with `AGENTS_LOOK_ONLY`, `KEY_CONFLICT`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/studio-notes/n20261224-093000-k3f/entries
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/studio-notes/n20261224-093000-k3f/entries
 Authorization: Bearer <agent.key>
 Idempotency-Key: notes-answer-1
 X-Studio-By: my-program
@@ -125,8 +125,8 @@ Content-Type: application/json
   "updated": "2026-12-24T09:30:00.000Z",
   "status": "fixed",
   "text": "The wrist bends too far",
-  "item": "hiyuki",
-  "itemName": "HIYUKI",
+  "item": "keeper",
+  "itemName": "Harbour keeper",
   "history": [
     {"at":"2026-12-24T09:30:00.000Z","status":"new","by":"user"},
     {
@@ -152,7 +152,7 @@ Every note of the project, in the order they were written.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/notes
+GET http://localhost:5173/__studio/projects/harbour/notes
 X-Studio: 1
 ```
 
@@ -164,8 +164,8 @@ X-Studio: 1
     "updated": "2026-12-24T09:30:00.000Z",
     "status": "new",
     "text": "The wrist bends too far",
-    "item": "hiyuki",
-    "itemName": "HIYUKI",
+    "item": "keeper",
+    "itemName": "Harbour keeper",
     "history": [{"at":"2026-12-24T09:30:00.000Z","status":"new"}],
     "shot": "shots/n20261224-093000-k3f.jpg"
   }
@@ -186,7 +186,7 @@ The Studio saves a note, new or changed, whole.
 - Refused with 403: The call did not come from the Studio's page or a program of this computer.
 
 ```http
-POST http://localhost:5173/__studio/projects/studio-demo/notes
+POST http://localhost:5173/__studio/projects/harbour/notes
 X-Studio: 1
 Content-Type: application/json
 
@@ -196,8 +196,8 @@ Content-Type: application/json
     "created": "2026-12-24T09:30:00.000Z",
     "status": "new",
     "text": "The wrist bends too far",
-    "item": "hiyuki",
-    "itemName": "HIYUKI",
+    "item": "keeper",
+    "itemName": "Harbour keeper",
     "history": [{"at":"2026-12-24T09:30:00.000Z","status":"new"}]
   },
   "image": "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
@@ -211,8 +211,8 @@ Content-Type: application/json
   "updated": "2026-12-24T09:30:00.000Z",
   "status": "new",
   "text": "The wrist bends too far",
-  "item": "hiyuki",
-  "itemName": "HIYUKI",
+  "item": "keeper",
+  "itemName": "Harbour keeper",
   "history": [{"at":"2026-12-24T09:30:00.000Z","status":"new"}],
   "shot": "shots/n20261224-093000-k3f.jpg"
 }
@@ -231,7 +231,7 @@ The picture of the moment a note was written on.
 - Refused with 404: The note has no picture.
 
 ```http
-GET http://localhost:5173/__studio/projects/studio-demo/notes/shots/n20261224-093000-k3f.jpg
+GET http://localhost:5173/__studio/projects/harbour/notes/shots/n20261224-093000-k3f.jpg
 X-Studio: 1
 ```
 

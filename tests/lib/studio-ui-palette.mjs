@@ -224,7 +224,7 @@ export async function palette({ open, outDir }) {
   small.on('pageerror', (e) => seen.push(e.message))
   await small.evaluate(async () => (await window.__studio.ready, window.__studio.ui.show('ws:character')))
   const longName = 'nhan_vat_' + 'ten_dai_'.repeat(18) + 'cuoi.glb'
-  await small.setInputFiles('#studio input[type=file][data-local]', { name: longName, mimeType: 'model/gltf-binary', buffer: fs.readFileSync('public/assets/dummy.glb') })
+  await small.setInputFiles('#studio input[type=file][data-local]', { name: longName, mimeType: 'model/gltf-binary', buffer: fs.readFileSync('tests/fixtures/projects/minimal/content/triangle.glb') })
   await small.waitForFunction(() => window.__studio.state().item.startsWith('local:'), null, { timeout: 30000 })
   await small.keyboard.press('Control+k')
   await small.keyboard.type('nhan vat ten dai')

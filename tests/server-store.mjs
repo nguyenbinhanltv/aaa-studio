@@ -1,7 +1,8 @@
 // The rules of the store on the server's kind: the unit tests of apps/api that ask nothing of this computer, and those of
 // PostgreSQL's own side (apps/api/tests/server.test.ts), on a PostgreSQL and a SeaweedFS that are thrown away afterwards.
-// Needs Docker.
+// Needs Docker. They run on harbour (tests/lib/harbour.mjs).
 //   node tests/server-store.mjs [<text a test's file name contains> ...]
+import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import { spawn } from 'node:child_process'
 import { readdirSync } from 'node:fs'

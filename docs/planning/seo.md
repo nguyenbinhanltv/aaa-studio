@@ -24,7 +24,7 @@ Checked on the live site on 2026-12-23, before S1.
 | 6 | 30 lines of the page have a picture with an empty `alt` | Right for screen readers where the name stands beside the picture, but image search learns little |
 | 7 | Cloudflare puts its own rules before ours in `robots.txt`: it asks ChatGPT-User, Claude-User and Perplexity-User to stay away, next to the training crawlers | Assistants that respect it cannot open the page when a person asks about it. The search crawlers (Googlebot, Bingbot, OAI-SearchBot, Claude-SearchBot, PerplexityBot) are let in |
 | 8 | A second page about the project, `alandev.io.vn/lab/aaa-studio/`, has a better title and is what the GitHub repository links to | Two pages compete, and neither sends people to the other as the main one |
-| 9 | The repository is public without a licence of its own | The page cannot call the project open source, and a careful reader will not use it |
+| 9 | The repository was public without a licence of its own. Since 2026-12-24 it has one, AGPL-3.0 | The page may call the project open source |
 
 Not measured yet: loading speed on a phone (Core Web Vitals), and how often anyone searches for these words.
 
@@ -72,7 +72,7 @@ S1 to S3 are one build and one deployment each, in this order. S4 can run beside
 
 1. **Cloudflare** · done 2026-12-25, `robots.txt` lets the three assistants in: Security → Settings, filter Bot traffic, "AI Crawler and Agent access policies": set **Agent** to "Allow (do not block)", leave **Training** as it is ([where](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)). It counts for the whole domain, so for `alandev.io.vn` and its other sites too.
 2. **Google Search Console and Bing Webmaster Tools:** sign in, confirm the domain, send the sitemaps, `/sitemap.xml` and `/docs/sitemap-index.xml`. The one of the docs went to Google on 2026-12-25.
-3. **A licence for the code,** if others may use it. Without one, S2 answers "may I use it" with no.
+3. **A licence for the code** · done 2026-12-24, AGPL-3.0.
 4. **Posting about it** where makers of browser games meet (the three.js forum has several such posts). Drafts can be written here; the user posts them.
 
 ## `llms.txt`

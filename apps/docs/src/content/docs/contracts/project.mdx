@@ -59,21 +59,21 @@ Name only what you use. A capability that is declared and not used costs loading
 
 ## A full one
 
-The sample project uses every field:
+`tests/fixtures/projects/harbour`, the package that the Studio's own tests run on, has every field:
 
 ```json
 {
   "$schema": "../../apps/docs/src/schemas/project.schema.json",
-  "id": "studio-demo",
-  "name": "Studio Demo",
+  "id": "harbour",
+  "name": "Harbour",
   "storage": "local",
   "catalog": "catalog/assets.json",
-  "entry": "/projects/studio-demo/index.html",
+  "entry": "/projects/harbour/index.html",
   "legacy": true,
   "integration": "studio/index.ts",
-  "lightItem": "hiyuki",
-  "capabilities": ["vfx-jobs", "asset-budgets", "practice", "avatar", "audio"],
-  "qa": { "golden": ["tacet"] }
+  "lightItem": "keeper",
+  "capabilities": ["vfx-jobs", "asset-budgets", "avatar", "audio"],
+  "qa": { "golden": ["crane"] }
 }
 ```
 
