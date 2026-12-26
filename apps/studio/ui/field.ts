@@ -115,6 +115,8 @@ function giveBack<V>(name: string, reset: Reset | undefined, home: () => HTMLEle
 
 interface NumberFieldOptions {
   label: string;
+  /** What the name's tooltip says; its words when not given. */
+  title?: string;
   min: number;
   max: number;
   step: number;
@@ -176,7 +178,7 @@ export function numberField(o: NumberFieldOptions) {
   });
   const id = uid("num");
   sl.root.id = id;
-  const name = h("label", { class: "ui-label", htmlFor: id, id: uid("lbl"), title: o.label }, o.label);
+  const name = h("label", { class: "ui-label", htmlFor: id, id: uid("lbl"), title: o.title ?? o.label }, o.label);
   const unit = o.unit ? h("span", { class: "ui-unit", "aria-hidden": "true" }, o.unit) : null;
   const box = h("input", {
     type: "number",
@@ -304,9 +306,9 @@ function colourOf(text: string) {
 /** A colour well under its label with its code beside it, to read, type or paste; `onInput` on every pick and on a code
  *  entered (Enter, or leaving the box), `onCommit` once the picker closes or the code is in. What is no code gives way to the
  *  colour that is set. */
-export function colorField(o: { label: string; value: string; class?: string; reset?: Reset; onInput(hex: string): void; onCommit?(): void }) {
+export function colorField(o: { label: string; title?: string; value: string; class?: string; reset?: Reset; onInput(hex: string): void; onCommit?(): void }) {
   const well = h("input", { type: "color", class: "ui-color", id: uid("color"), value: o.value, on: { input: () => ((code.value = well.value), o.onInput(well.value), reset.see()), change: () => o.onCommit?.() } });
-  const name = h("label", { class: "ui-label", htmlFor: well.id, title: o.label }, o.label);
+  const name = h("label", { class: "ui-label", htmlFor: well.id, title: o.title ?? o.label }, o.label);
   const code = input({ class: "ui-code", value: well.value, "aria-label": t("{label}: colour code", { label: o.label }) });
   codes.add(code);
   const commit = () => {

@@ -346,7 +346,7 @@ export function mount(session: ProjectSession) {
       own: session.own,
     });
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
-  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, model: character.roots, inCharacter });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).

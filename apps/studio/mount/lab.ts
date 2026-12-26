@@ -1,5 +1,5 @@
 // The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
-import type { Vector3 } from "three";
+import type { Object3D, Vector3 } from "three";
 import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import { studioMeasure } from "../measure";
@@ -10,6 +10,7 @@ import { studioShaderLab } from "../shaderlab";
 import type { subjects } from "../subject";
 import { commands } from "../ui/commands";
 import { offer } from "../ui/palette";
+import type { Read } from "../ui/store";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Panes } from "./panes";
@@ -52,6 +53,9 @@ export function labTools(o: {
   vfx(): Player | null;
   ref(): ReturnType<typeof studioRefVideo> | null;
   setArena(key: string): boolean;
+  /** The parts of the scene that are the item on stage, and whether Nhân vật shows. */
+  model(): readonly Object3D[];
+  inCharacter: Read<boolean>;
 }) {
   const { host, cast, stage, playback: measured, moves } = o;
   const motion = studioMotion(host.scene, o.panes.lab("motion"), {
@@ -94,6 +98,8 @@ export function labTools(o: {
     // Held: the bar is stopped, or "back to frame N" has the fight.
     held: () => !!o.tl()?.clip && (o.tl()!.stopped || o.vfx()?.api.held() !== null),
     playing: () => !!o.tl()?.clip,
+    item: o.model,
+    ofItem: o.inCharacter,
     where: () => `${cast.item.id}|${o.tl()?.clip}|${measured.now().t?.toFixed(3)}|${o.vfx()?.api.held() ?? ""}`,
   });
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).

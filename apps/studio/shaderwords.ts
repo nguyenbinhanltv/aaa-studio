@@ -1,0 +1,83 @@
+// The settings of a material that are known, in one table (docs/planning/humanoit.md, HU13): the name a person reads, its
+// group, how far its slider goes, its step and its unit. The Shader tab makes the rows of a VRM's material and of a plain
+// one from it; what is not in it keeps its name in the code, under "Other settings". The ends are the same whatever the
+// value is, and at none of them does three.js build another shader. The code's names are what presets, links and notes keep.
+import type * as T from "three";
+import { t } from "./lang";
+import { isShader } from "./shaderkeys";
+
+export interface Words {
+  label: string;
+  group: string;
+  /** Of a number: its slider's ends and its step, in `unit`. */
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+  /** So many of `unit` are one in the code: 1000 where that counts in metres and the row in millimetres. */
+  times: number;
+}
+
+const number = (group: string, label: string, max: number, step: number, more: Partial<Words> = {}): Words => ({ group, label, min: 0, max, step, times: 1, ...more });
+const colour = (group: string, label: string) => number(group, label, 1, 0.01);
+
+const COLOUR = t("Colour", "material"),
+  SHADE = t("Shade", "material"),
+  GLOW = t("Glow", "material"),
+  RIM = t("Rim light", "material"),
+  OUTLINE = t("Outline", "material"),
+  SURFACE = t("Surface", "material");
+/** The groups, in the order they are shown. */
+export const GROUPS = [COLOUR, SHADE, GLOW, RIM, OUTLINE, SURFACE] as const;
+
+/** A VRM's material (MToon), in the order of its rows. */
+const VRM: Record<string, Words> = {
+  litFactor: colour(COLOUR, t("Main colour")),
+  opacity: number(COLOUR, t("Opacity"), 1, 0.01),
+  shadeColorFactor: colour(SHADE, t("Shade colour")),
+  shadingShiftFactor: number(SHADE, t("Where the shade begins"), 1, 0.01, { min: -1 }),
+  shadingToonyFactor: number(SHADE, t("Sharpness of the edge"), 1, 0.01),
+  emissive: colour(GLOW, t("Glow colour")),
+  emissiveIntensity: number(GLOW, t("Glow strength"), 10, 0.05),
+  parametricRimColorFactor: colour(RIM, t("Rim colour")),
+  parametricRimFresnelPowerFactor: number(RIM, t("Narrowness"), 50, 0.1),
+  parametricRimLiftFactor: number(RIM, t("Lift"), 1, 0.01),
+  rimLightingMixFactor: number(RIM, t("Follows the light", "rim"), 1, 0.01),
+  outlineWidthFactor: number(OUTLINE, t("Width"), 5, 0.05, { unit: "mm", times: 1000 }),
+  outlineColorFactor: colour(OUTLINE, t("Outline colour")),
+  outlineLightingMixFactor: number(OUTLINE, t("Follows the light", "outline"), 1, 0.01),
+};
+/** A plain material. */
+const PLAIN: Record<string, Words> = {
+  color: colour(COLOUR, t("Main colour")),
+  opacity: VRM.opacity,
+  emissive: VRM.emissive,
+  emissiveIntensity: VRM.emissiveIntensity,
+  roughness: number(SURFACE, t("Roughness"), 1, 0.01),
+  metalness: number(SURFACE, t("Metal"), 1, 0.01),
+  specular: colour(SURFACE, t("Shine colour")),
+  shininess: number(SURFACE, t("Shine"), 200, 1),
+  envMapIntensity: number(SURFACE, t("Reflections"), 5, 0.05),
+};
+
+const isVrm = (m: T.Material) => !!(m as { isMToonMaterial?: boolean }).isMToonMaterial;
+
+/** What is known of the setting `name` of `m`: its words and its place among the rows; null when nothing is. */
+export function wordsOf(m: T.Material, name: string): { words: Words; at: number } | null {
+  const table = isVrm(m) ? VRM : isShader(m) ? null : PLAIN,
+    words = table && Object.hasOwn(table, name) ? table[name] : null;
+  return words && { words, at: Object.keys(table!).indexOf(name) };
+}
+/** Whether a setting does nothing on `m` as the file made it: those of an outline, where none is drawn. */
+export const idle = (m: T.Material, name: string, outlines: number) => isVrm(m) && /^outline/i.test(name) && !outlines;
+
+// ---- Colours --------------------------------------------------------------------------------------------------------
+/** The three parts of a colour, as the light is counted; over 1 where it is brighter than white. */
+export type Parts = readonly [number, number, number];
+/** How bright the brightest part is; a colour the well can show has no more than 1. */
+export const strength = (c: Parts) => Math.max(...c);
+/** The colour at another strength, its parts in the same proportion. */
+export const atStrength = (c: Parts, to: number): Parts => {
+  const now = strength(c);
+  return now ? (c.map((x) => (x / now) * to) as unknown as Parts) : [to, to, to];
+};
