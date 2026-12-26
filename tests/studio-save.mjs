@@ -717,19 +717,22 @@ try {
     // Assets has an edit and stands open while another window's comes in: what this window started from is what it was given then,
     // not what was there when the panel opened. So one deleted since stays deleted, whoever made it, over the limit or under it.
     const put = (names) => last.v(([k, names]) => localStorage.setItem(k, JSON.stringify(Object.fromEntries(names.map((n) => [n, n === 'lớn' ? { x: 'a'.repeat(480000) } : {}])))), [key, names])
-    for (const [much, over] of [['a'.repeat(30000), true], ['a', false]]) {
+    for (const [much, over, shared] of [['a'.repeat(30000), true], ['a', false], ['b'.repeat(30000), true, true]]) {
       await put([])
       same([(await last.press()).saves, await there()], [1, []])
       await put(['lớn'])
       if (!over) same((await last.press()).saves, 1)
       await last.run('project.edit')
       await last.el('note').fill('đang viết ' + over)
+      // The first tab may put the combined map in localStorage before this window
+      // hears about the same save. Exercise that ordering on every run.
+      if (shared) await last.v(([k, x]) => localStorage.setItem(k, JSON.stringify({ kia: { x }, ...JSON.parse(localStorage.getItem(k)) })), [key, much])
       await saveElsewhere((s) => (s.extensions[part].data = JSON.stringify({ ...JSON.parse(s.extensions[part].data || '{}'), kia: { x: much } })), { to })
       await last.page.waitForTimeout(1500)
       same(await here(last.page), ['kia', 'lớn'], 'another window saved while Assets was open')
       if (over) same([(await last.press()).saves, await there()], [1, ['kia']], 'left out in Assets')
       await put(['lớn'])
-      same([(await last.press()).saves, await there(), await here(last.page)], [1, ['lớn'], ['lớn']], 'deleted here since' + (over ? ', over the limit before' : ''))
+      same([(await last.press()).saves, await there(), await here(last.page)], [1, ['lớn'], ['lớn']], 'deleted here since' + (shared ? ', shared by a second tab' : over ? ', over the limit before' : ''))
       await last.el('done').click()
     }
     say('limit: ' + part)

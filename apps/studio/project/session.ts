@@ -174,8 +174,16 @@ function deliver(doc: DocumentState, from: Start | 'replace') {
       const { id } = e
       // Over the limit, so it is in no document: it stays here, and what it started from too, until it is small enough.
       if (refused.some((r) => r.id === id && r.code === 'EXTENSION_LIMIT')) {
-        parts[id] = { version: e.version, data: e.capture!() }
-        start[id] = from.extensions[id] ?? { version: e.version, data: e.empty() }
+        const local = { version: e.version, data: e.capture!() }
+        const before = from.extensions[id] ?? { version: e.version, data: e.empty() }
+        parts[id] = local
+        // Another tab can already have joined this save into the shared browser key,
+        // making it too large. In that case a later deletion starts from this save.
+        if (e.kept && e.entries && saved[id] && !same(before, saved[id])) {
+          const { part, conflicts } = rebasePart(id, before, local, saved[id])
+          if (!conflicts.length && same(part, local)) continue
+        }
+        start[id] = before
         continue
       }
       if (!Object.hasOwn(from.extensions, id) || !changedPart(e, here, saved, from.extensions)) continue
