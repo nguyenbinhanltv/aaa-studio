@@ -495,7 +495,8 @@ try {
     whole(laid.bytes, length('HBR_HALT_1') + length('HBR_BELL'), [1280, 720], true)
     const found = await places(page, laid.bytes, [{ clip: 'HBR_BELL', at: 0 }, { clip: 'HBR_HALT_1', at: length('HBR_BELL') / 60 }])
     right(found, 4, 'with sounds laid on two clips')
-    for (const [clip, t] of [['HBR_HALT_1', 0.2], ['HBR_BELL', 0]]) assert(found.some((x) => x.clip === clip && Math.abs(x.t - t) * 1000 <= STILL && x.like > 0.7), `the sound laid on ${clip} is not in the film`)
+    // The clip is played for its sounds: one laid on a frame is heard on the next one drawn, and a busy machine leaves one out.
+    for (const [clip, t] of [['HBR_HALT_1', 0.2], ['HBR_BELL', 0]]) assert(found.some((x) => x.clip === clip && Math.abs(x.t - t) * 1000 <= 2 * STILL && x.like > 0.7), `the sound laid on ${clip} is not in the film`)
     await silent(page, 'after all of them')
     await page.keyboard.press('Escape')
     // The stage has its sounds back: unmuted (the browser itself stays silent), the speakers get the track again.
