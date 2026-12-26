@@ -1,23 +1,21 @@
 // The site's front page (docs/planning/landing.md), apps/landing/. Headless and muted. It builds the page itself and puts it
 // before the Studio of <build>, as the site has them: `/` and `/vi` are the page, everything else is the Studio.
-//   node tests/landing.mjs <build> [list|dev|page|loops|links]   every part, or one
+//   node tests/landing.mjs <build> [list|dev|page|loops]   every part, or one
 //   list    page.html says the same as works.json in both languages, and every picture and loop is there
 //   dev     on its development server too (VITE_FRONT_ONLY=1, no build read) `/` has its styles, pictures and script
 //   page    an address for each language and nothing of the other there, first screen, widths, bytes, one loop at a time,
 //           the button that stops them, reduced motion, both languages and both themes with axe, English without
 //           scripts; without HIYUKI's model her pictures say so before they open an empty stage, and an effect's opens
 //   loops   no loop flashes more than three times in a second, its restart counted
-//   links   a picture opens the Studio on the frame just seen, held: a clip, a room (skipped without HIYUKI.glb), and
-//           what a visitor without the model sees
-import { temporary } from './lib/tmp.mjs'
+// That a picture opens the Studio on the frame just seen is a test of the project the pictures are of: Studio Demo's own.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import path from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { createServer } from 'vite'
+import { alone, frontPage } from './lib/front-page.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/landing.mjs <build> [list|dev|page|loops|links]', true)
+const outDir = buildDir('node tests/landing.mjs <build> [list|dev|page|loops]', true)
 const part = process.argv[3]
 const does = (name) => !part || part === name
 const folder = 'apps/landing/'
@@ -59,19 +57,6 @@ if (does('list')) {
 }
 if (part === 'list') process.exit(0)
 
-process.env.AAA_HOME = temporary('landing-home-').path
-process.env.STUDIO_NOTES_DIR = temporary('landing-notes-').path
-const { build, createServer, preview } = await import('vite')
-// The configuration reads it when a server or a build begins; the Studio's own server must not see it.
-const alone = async (begin) => {
-  process.env.VITE_FRONT_ONLY = '1'
-  try {
-    return await begin()
-  } finally {
-    delete process.env.VITE_FRONT_ONLY
-  }
-}
-
 if (does('dev')) {
   const dev = await alone(() => createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 14331 } }))
   await dev.listen()
@@ -103,38 +88,7 @@ if (does('dev')) {
 }
 if (part === 'dev') process.exit(0)
 
-const front = temporary('landing-build-').path
-await alone(() => build({ logLevel: 'error', build: { outDir: front, emptyOutDir: true } }))
-const { opensStudio } = await import('../tools/project-route.ts')
-const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', jpg: 'image/jpeg', mp4: 'video/mp4', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2' }
-/** What the site's ingress does (k8s/ingress.yaml, apps/host/server.ts): the page's own addresses come from its build. */
-const site = {
-  name: 'front-page', enforce: 'pre',
-  configurePreviewServer: (server) => void server.middlewares.use((req, res, next) => {
-    const { pathname, search } = new URL(req.originalUrl, 'http://x')
-    const file = ['/', '/index.html'].includes(pathname) && !opensStudio(search) ? 'index.html' : pathname === '/vi' ? 'vi.html' : /^\/landing\/[\w.-]+$/.test(pathname) ? pathname.slice(1) : undefined
-    if (!file || !fs.existsSync(path.join(front, file))) return next()
-    const data = fs.readFileSync(path.join(front, file)), [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '') ?? []
-    const last = to ? Math.min(+to, data.length - 1) : data.length - 1
-    res.setHeader('Content-Type', TYPES[path.extname(file).slice(1)]).setHeader('Accept-Ranges', 'bytes')
-    if (/html|js|css$/.test(file)) return void res.setHeader('Content-Encoding', 'gzip').end(gzipSync(data)) // as the site sends them
-    if (from === undefined) return void res.end(data)
-    res.writeHead(206, { 'Content-Range': `bytes ${from}-${last}/${data.length}` }).end(data.subarray(+from, last + 1))
-  }),
-}
-const server = await preview({ plugins: [site], build: { outDir }, preview: { host: '127.0.0.1', port: Number(process.env.LANDING_PORT) || 14330 } })
-const base = server.resolvedUrls.local[0]
-const browser = await launch()
-const errors = []
-async function open(url = base, { lang, ...options } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', studioLang: lang ?? null, ...options })
-  const page = await context.newPage()
-  page.on('pageerror', (e) => errors.push(e.message))
-  // A picture's file taken away on purpose is no error of the page's own.
-  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()))
-  await page.goto(url)
-  return page
-}
+const { base, browser, open, errors, close } = await frontPage(outDir)
 const playing = (page) => page.evaluate(() => [...document.querySelectorAll('video')].filter((v) => !v.paused).map((v) => v.getAttribute('src').replace(/^.*\/([\w-]+)-[\w-]{8}\.mp4$/, '$1')))
 
 try {
@@ -377,39 +331,8 @@ try {
     for (const [id, n] of Object.entries(found)) assert(n <= 3, id + ' flashes ' + n + ' times in a second')
     await page.context().close()
   }
-
-  if (does('links')) {
-    const state = (page) => page.evaluate(() => { const s = window.__studio, a = s.vfx.active(); return { clip: s.tl.clip, t: Number(document.querySelector('[data-cmd="time.goto"]').textContent.match(/[\d.]+/)[0]), stopped: s.tl.stopped, frame: a?.frame, src: a?.id } })
-    const ready = async (page) => { await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 75000 }); await page.evaluate(() => window.__studio.ready) }
-    const model = fs.existsSync(path.join(outDir, 'assets/hiyuki/HIYUKI.glb'))
-    if (!model) console.log('HIYUKI.glb is not installed: the links to its clips are not opened')
-    for (const [id, clip] of [...(model ? [['hong-nguyet', 'Hiyuki_Moon']] : []), ['long-an', 'lib:wyrm']]) {
-      const page = await open()
-      const w = works.works.find((w) => w.id === id)
-      const tile = page.locator(`.tile:has(img[src*="${id}"])`)
-      await tile.scrollIntoViewIfNeeded()
-      await tile.hover()
-      await page.waitForFunction((id) => { const v = document.querySelector(`.tile.playing video[src*="${id}"]`); return v && v.currentTime > 0.3 }, id, { timeout: 8000 })
-      await tile.click()
-      await page.waitForURL(/project=studio-demo/)
-      const asked = Number(new URL(page.url()).searchParams.get('t'))
-      assert(asked > w.from + 0.25 && asked <= w.from + w.seconds + 0.05, `${id} asks for ${asked}`)
-      await ready(page)
-      await page.waitForTimeout(1500)
-      const a = await state(page)
-      await page.waitForTimeout(700)
-      const b = await state(page)
-      assert.deepEqual(a, b, id + ' plays on')
-      assert.deepEqual([a.clip, a.stopped], [clip, true])
-      assert(Math.abs(a.t - asked) < 0.02, `${id}: asked for ${asked}, holds ${a.t}`)
-      assert.equal(await page.getByText('Không khôi phục được').count(), 0)
-      console.log('link ok:', id, 'asked', asked, 'holds', a.t)
-      await page.context().close()
-    }
-  }
   assert.deepEqual(errors, [])
   console.log('Front page passed')
 } finally {
-  await browser.close()
-  await server.close()
+  await close()
 }

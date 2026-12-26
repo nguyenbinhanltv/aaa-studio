@@ -1,7 +1,7 @@
-import { temporary } from './lib/tmp.mjs'
-import { demoURL } from './lib/demo-url.mjs'
+import { temporary } from '../../../../tests/lib/tmp.mjs'
+import { demoURL } from '../../../../tests/lib/demo-url.mjs'
 import assert from 'node:assert/strict'
-import {launch} from './lib/studio-page.mjs'
+import {launch} from '../../../../tests/lib/studio-page.mjs'
 process.env.STUDIO_NOTES_DIR = temporary('studio-casts-').path
 const {createServer} = await import('vite')
 const server = await createServer({server:{host:'127.0.0.1',port:14286,open:false,hmr:false,watch:null}})

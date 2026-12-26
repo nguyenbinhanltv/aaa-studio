@@ -142,7 +142,7 @@ One capture listener (`keymap.ts`) runs commands by their `keys` and `scope`:
 - Before taking a key, list the existing ones: `node tools/studio/keys-doc.mjs <build>` compares the guide with the
   table in `docs/studio/guide.md`; `--write` rewrites that table after you add or change a key.
   The fight's own keys (W A S D E Q F X R T) are not in it: no new command takes one, since a hand that comes from the
-  Phòng tập would press it (`tests/practice.mjs`).
+  Phòng tập would press it (*projects/studio-demo/tests/browser/practice.mjs*).
 
 ## 9. Recipes
 

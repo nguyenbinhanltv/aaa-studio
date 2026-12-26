@@ -1,15 +1,30 @@
 // The crane on the quay: no skeleton and no clip, two moves on the game's clock. Where everything stands is worked out
 // from the second of the move, so the same frame is the same picture each time.
 import * as T from 'three'
-import type { Fx, MoveLayer } from '../../../packages/project-api/effects'
+import type { EffectsCapability, Fx } from '../../../packages/project-api/effects'
 import { say } from '../../../packages/project-api/words'
 import type { SoundKey } from './sounds'
 
-export const LAYERS: readonly MoveLayer[] = [
-  { id: 'lamp', name: say('Lamp', 'Đèn'), hint: say('The cone of light under the jib', 'Nón sáng dưới cần'), objects: ['crane_lamp'] },
-  { id: 'dust', name: say('Dust', 'Bụi'), hint: say('The ring on the ground when the crate lands', 'Vòng bụi trên đất khi thùng chạm'), objects: ['crane_dust'] },
-  { id: 'sparks', name: say('Sparks', 'Tia lửa'), hint: say('What flies off the winch', 'Tia bắn ra từ tời'), objects: ['crane_sparks'] },
+const HERE = 'projects/harbour/content/crane.ts'
+/** One layer of each kind the Skill tab knows: a checked name, a shader's uniforms, a pool's geometry, the camera shake; and
+ *  the shader to tune, whose `fade` can be held. */
+const list: NonNullable<EffectsCapability['layers']>['list'] = [
+  { id: 'lamp', name: say('Lamp', 'Đèn'), hint: say('The cone of light under the jib', 'Nón sáng dưới cần'), named: [{ name: 'crane_lamp', kind: 'object', file: HERE }] },
+  { id: 'dust', name: say('Dust', 'Bụi'), hint: say('The ring on the ground when the crate lands', 'Vòng bụi trên đất khi thùng chạm'), uniforms: ['fade', 'tint', 'thick'] },
+  { id: 'sparks', name: say('Sparks', 'Tia lửa'), hint: say('What flies off the winch', 'Tia bắn ra từ tời'), pool: 'crane_sparks', named: [{ name: 'winch_sparks', kind: 'geometry', file: HERE }] },
+  { id: 'shake', name: say('Camera shake', 'Rung camera'), hint: say('How much the landing shakes the camera', 'Mức rung camera khi thùng chạm đất'), shake: true },
 ]
+export const LAYERS: EffectsCapability['layers'] = {
+  list,
+  tune: {
+    layer: 'dust', title: say('Dust', 'Bụi'), none: say('No dust in the scene.', 'Không có bụi trong cảnh.'),
+    fields: [
+      { key: 'tint', uniform: 'tint', label: 'tint (r g b)', kind: 'rgb' },
+      { key: 'thick', uniform: 'thick', label: 'thick', kind: 'number', min: 0, max: 2, step: 0.05 },
+    ],
+    hold: { uniform: 'fade', label: say('Hold the fade', 'Giữ độ mờ'), reset: say('Give it back', 'Trả lại'), title: say('Hold how far the dust has faded', 'Giữ độ mờ của bụi') },
+  },
+}
 const LONG = 1.6, LANDS = 0.9, TOP = 1.7, SPARKS = 24
 
 export function crane(scene: T.Scene) {
@@ -35,15 +50,16 @@ export function crane(scene: T.Scene) {
   lamp.name = 'crane_lamp'
   lamp.position.set(0.6, 1.12, 0)
   const dust = new T.Mesh(new T.RingGeometry(0.35, 0.5, 48), new T.ShaderMaterial({
-    name: 'crane_dust', side: T.DoubleSide, ...glow, uniforms: { fade: { value: 0 }, tint: { value: new T.Color(0.75, 0.68, 0.58) } },
-    vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform float fade;uniform vec3 tint;void main(){gl_FragColor=vec4(tint*fade,fade);}',
+    name: 'crane_dust', side: T.DoubleSide, ...glow, uniforms: { fade: { value: 0 }, tint: { value: new T.Color(0.75, 0.68, 0.58) }, thick: { value: 1 }, drift: { value: new T.Vector2() } },
+    vertexShader: 'uniform vec2 drift;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(drift,0.),1.);}',
+    fragmentShader: 'uniform float fade,thick;uniform vec3 tint;void main(){gl_FragColor=vec4(tint,1.)*fade*thick;}',
   }))
   dust.name = 'crane_dust'
   dust.rotation.x = -Math.PI / 2
   dust.position.set(0.6, 0.02, 0)
   const sparks = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(SPARKS * 3), 3)), new T.PointsMaterial({ name: 'crane_sparks', color: 0xffb35c, size: 0.05, ...glow }))
   sparks.name = 'crane_sparks'
+  sparks.geometry.name = 'winch_sparks'
   sparks.frustumCulled = false
   const shown = [lamp, dust, sparks]
   group.add(...shown)

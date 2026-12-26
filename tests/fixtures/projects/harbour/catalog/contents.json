@@ -60,7 +60,19 @@
   "arenas": [
     {"id":"neutral-grid","name":"Shared stage","nameVi":"Sân chung"}
   ],
-  "rooms": [],
+  "rooms": [
+    {"id":"room:eclipse","name":"Eclipse","nameVi":"Nhật thực","about":"duel, magic circle","aboutVi":"duel, vòng phép"},
+    {"id":"room:arts","name":"Six Arts","nameVi":"Lục thức","about":"move set, elements","aboutVi":"bộ chiêu, nguyên tố"},
+    {"id":"room:brush","name":"Slash Strokes","nameVi":"Nét chém","about":"brush, slash, impact","aboutVi":"cọ, nét chém, va chạm"},
+    {"id":"room:tempest","name":"Thiên Lôi","about":"particle flow, lightning","aboutVi":"dòng hạt, sét"},
+    {"id":"room:bloom","name":"Tứ Linh","about":"elements, aura, breaking rock","aboutVi":"nguyên tố, hào quang, vỡ đá"},
+    {"id":"room:moon","name":"Nguyệt Môn","about":"gate, smoke, grass","aboutVi":"cổng, khói, cỏ"},
+    {"id":"room:wyrm","name":"Long Ấn","about":"dragon, plasma","aboutVi":"rồng, plasma"},
+    {"id":"room:trinity","name":"Tam Ấn","about":"fire, ice, lightning","aboutVi":"lửa, băng, sét"},
+    {"id":"room:koi","name":"Cẩm Lý","about":"flow map, spirit beast","aboutVi":"flow map, linh thú"},
+    {"id":"room:prism","name":"Mixing Desk","nameVi":"Bàn phối","about":"dissolve, surroundings","aboutVi":"tan biến, môi trường"},
+    {"id":"room:materials","name":"Material Samples","nameVi":"Mẫu vật liệu","about":"shader, reference","aboutVi":"shader, tham khảo"}
+  ],
   "sounds": [
     {"id":"slot:bell","name":"Harbour bell","nameVi":"Chuông cảng","group":"Made in code · Quay","groupVi":"Dựng bằng mã · Bến cảng","level":"bell"},
     {"id":"slot:rope","name":"Rope lands","nameVi":"Dây rơi xuống","group":"Made in code · Quay","groupVi":"Dựng bằng mã · Bến cảng","level":"rope"},

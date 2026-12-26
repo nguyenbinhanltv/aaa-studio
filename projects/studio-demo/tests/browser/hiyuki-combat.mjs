@@ -1,12 +1,12 @@
 // Exercise the native Studio path with an isolated notes directory and muted Chrome.
-import { demoURL } from './lib/demo-url.mjs'
+import { demoURL } from '../../../../tests/lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createServer } from 'vite'
-import { launch, show } from './lib/studio-page.mjs'
-import { kit, sequences, score } from '../projects/studio-demo/content/effects/hiyuki-combat/kit.mjs'
+import { launch, show } from '../../../../tests/lib/studio-page.mjs'
+import { kit, sequences, score } from '../../content/effects/hiyuki-combat/kit.mjs'
 
 const notes = mkdtempSync(join(tmpdir(), 'hyk-studio-'))
 process.env.STUDIO_NOTES_DIR = notes
