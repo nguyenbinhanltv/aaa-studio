@@ -15,7 +15,9 @@
 //            between two calls on the bare stage does the same. While a long job runs, whoever began it, only the state answers,
 //            and one the user began goes on after the agent was stopped
 //   covered  a window the browser draws no frames for opens a place and gives its picture all the same, and says why it has
-//            no speed; without a call it rests
+//            no speed; a long job goes on there, an agent's and one the user began before, also when the window is looked at
+//            in between, and the next picture comes when it is done or stopped; without a call and a job it rests, and so it
+//            does once it is closed to agents in the middle of one
 //   film     a clip as an MP4 in a browser of the agent's own: as many frames as asked for, 60 a second, its moments as one
 //            picture; once round on plain green; with sound; too long for who waits is refused soon, with the command that
 //            makes it, which works; what is no film of a clip is refused, a model the user keeps to themself too
@@ -472,10 +474,37 @@ try {
     assert.match(cost.why, /in the background/)
     const drawn = () => p.evaluate(async () => { let n = 0; const go = () => (n++, requestAnimationFrame(go)); go(); await new Promise((r) => setTimeout(r, 400)); return n })
     assert.equal(await drawn(), 1, 'a covered window without a call draws nothing')
-    await p.evaluate(() => window.cover(false))
+    // A long job has the stage until it is done, so it has to go on where nobody looks: the command that began it answered at once.
+    const jobs = () => p.evaluate(() => window.__studio.tasks.list().map(({ id, done }) => ({ id, done }))), covers = (on) => p.evaluate((on) => window.cover(on), on)
+    const scans = (n, how) => until(`an agent's scan stands still ${how}`, async () => (await jobs())[0].done >= n, 30000)
+    await get('run', { command: 'motion.scanAll' })
+    await scans(1, 'in a covered window')
+    await refused('picture', {}, /has the stage until it is done/)
+    await covers(false)
+    await scans(2, 'once the window is looked at')
+    await covers(true)
+    await scans(3, 'once the window is covered again')
+    await p.evaluate(() => window.__studio.tasks.cancel(window.__studio.tasks.list()[0].id))
+    await until('a scan that was stopped in a covered window did not end', async () => !(await jobs()).length)
+    assert.ok((await get('picture', {})).picture.length > 5000, 'no picture after a long job')
+    assert.equal(await drawn(), 1, 'a covered window draws on after a long job')
+    // One the user began, and then went to the agent's window.
+    await covers(false)
+    const had = await p.evaluate(() => window.__studio.motion.results.length)
+    await run(p, 'motion.record')
+    await covers(true)
+    await until('a job of the user\'s stands still once the window is covered', async () => !(await jobs()).length, 20000)
+    assert.equal(await p.evaluate(() => window.__studio.motion.results.length), had + 1, 'it measured nothing')
+    assert.equal(await drawn(), 1, 'a covered window draws on after a job of the user\'s')
+    // Closed to agents in the middle of one: nobody works in it any more, so it rests, and the job is over when it is seen again.
+    await get('run', { command: 'motion.scanAll' })
+    await run(p, 'agent.stop')
+    assert.equal(await drawn(), 1, 'a covered window that is closed to agents draws on')
+    await covers(false)
+    await until('the job of an agent that was stopped went on', async () => !(await jobs()).length)
     assert.ok((await drawn()) > 5)
     await p.close()
-    say('a covered window works for the agent, and rests without it')
+    say('a covered window works for the agent and ends what was begun in it, and rests without it')
   }
 
   if (wants('film')) {

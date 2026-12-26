@@ -8,7 +8,7 @@ import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { effect } from "../ui/store";
-import { tasks } from "../ui/tasks";
+import { busy, tasks } from "../ui/tasks";
 import { No, act, begun, workWords, type Acted, type AgentHost, type Call } from "./act";
 import { ownFrames } from "./frames";
 import { agentWorks, lineIs, worksOn } from "./state";
@@ -62,7 +62,8 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
     source.addEventListener("window", () => {
       // Once more when the server was started again: the browser takes the line up by itself.
       if (shown) return;
-      frames = ownFrames();
+      // A long job, the user's too, has the stage until it is done: an agent would wait for ever for one that stands still.
+      frames = ownFrames(() => !!(now || busy.peek()));
       shown = mark();
       o.lead.append(shown.root);
       addEventListener("pointerdown", touched, true);
@@ -86,7 +87,7 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
         mine = (now = { call, stop });
       clearTimeout(linger);
       hush(true);
-      frames!.work(true);
+      frames!.wake();
       worksOn({ by, what: workWords(o.host, { does, args }) });
       let said: Partial<Acted> & { error?: string };
       try {
@@ -100,7 +101,6 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
       // Once more: what came on the stage has its names now.
       if (!said.error) worksOn({ by, what: workWords(o.host, { does, args }) });
       now = undefined;
-      frames!.work(false);
       if (stop.signal.aborted) return worksOn(null);
       linger = setTimeout(() => worksOn(null), LINGER);
       await fetch(`${AT}/answer`, { method: "POST", headers: { "Content-Type": "application/json", "X-Studio": "1" }, body: JSON.stringify({ call, ...said }) }).catch((e) => console.warn("agent answer", e));
