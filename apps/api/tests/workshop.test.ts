@@ -19,7 +19,7 @@ import { growth, open, servers } from './kept.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
-const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }, { moveStep }] = await Promise.all(
+const [studio, shelves, { RowShelf }, projects, characters, early, images, sample, vrm, { kitOf, zipOf }, { moveStep, RequestStore }] = await Promise.all(
   ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/rows.mjs', 'apps/api/avatar/store/project-folder.mjs', 'apps/api/avatar/store/characters.mjs', 'pipelines/avatar/early-store.mjs', 'pipelines/avatar/register-images.mjs', 'tests/lib/avatar-sample.mjs', 'packages/avatar/sample-vrm.mjs', 'tests/lib/kit-zip.mjs', 'apps/api/avatar/requests/store.mjs'].map(load),
 )
 const spec = JSON.parse(readFileSync(join(root, 'tests/fixtures/avatar-workflow.json'), 'utf8'))
@@ -308,7 +308,21 @@ test('Wizard requests use one ticket across characters, and publish only a succe
       await w.no('cancelled', 'POST', route + '/begin', {})
       continue
     }
+    const pending = await w.shelf.paper('request.json')
+    // An interrupted first begin must be retryable with the owner's original screenshot.
+    if (end === 'cancel') {
+      const interrupted = new RequestStore(w.shelf)
+      interrupted.save = async () => { throw new Error('could not write request.json') }
+      await assert.rejects(interrupted.begin(request.id), /could not write request.json/)
+      assert.equal((await w.get('GET', '/requests/current')).stage, 'copied')
+    }
+    if (end === 'fail') {
+      // A restart during copying leaves a partial folder next to the incoming files.
+      const { jobFolder } = await load('apps/api/avatar/wizard/staging.mjs')
+      await jobFolder(w.at(id), request).write('work/requests/' + request.id + '/unfinished.png', marked)
+    }
     const { character, attachments } = await post(route + '/begin')
+    assert.equal(attachments.length, 2, 'the reference and the original screenshot, without unfinished work')
     assert.notEqual(character.folder, w.at(id).folder)
     assert.ok(character.folder.endsWith('/' + request.id + '/' + id))
     assert.deepEqual(readFileSync(attachments[0]), marked)
@@ -321,8 +335,14 @@ test('Wizard requests use one ticket across characters, and publish only a succe
       assert.ok(!JSON.stringify([...held.rows]).includes('/wizard/'))
       assert.ok(![...held.files.keys()].some(name => name.endsWith(picture)))
     }
-    assert.equal((await post(route + '/begin')).resumed, true)
     await images.registerImages(character.folder, { images: pictures(EIGHT, 50) })
+    if (end === 'complete') {
+      // Another server read the ticket before begin and then waited on the character lock.
+      const late = new RequestStore(w.shelf)
+      late.load = async () => { delete late.load; return JSON.parse(pending) }
+      await assert.rejects(late.begin(request.id), { code: 'conflict' })
+    }
+    assert.equal((await post(route + '/begin')).resumed, true)
     await post(route + '/progress', { step: 1, line: 'Proof' })
     assert.deepEqual(await w.at(id).state(), before)
     if (end === 'close') {

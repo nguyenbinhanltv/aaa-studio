@@ -13,7 +13,7 @@ import { REQUEST_BASE_FILE } from '../apps/api/avatar/store/paths.mjs'
 import { KINDS } from '../apps/api/avatar/requests/registry.mjs'
 import { rewind } from '../apps/api/avatar/requests/remake.mjs'
 import { graphOf, newWizard, review, PARTS } from '../apps/api/avatar/wizard/model.mjs'
-import { stageJob, publishJob, discardJob } from '../apps/api/avatar/wizard/staging.mjs'
+import { stageJob, publishJob, discardJob, attachmentFolder } from '../apps/api/avatar/wizard/staging.mjs'
 import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
 import { registerImages } from '../pipelines/avatar/register-images.mjs'
 import { IMAGE_KEYS } from '../packages/avatar/steps/early-data.mjs'
@@ -116,6 +116,30 @@ test('two physical meshes, four decisions and the return of the same clothed bod
   assert.equal(graphOf(p, w).count, 2)
   assert.equal(graphOf(p, w, { missing: new Set(['body']) }).count, 0)
   assert.equal(JSON.parse(JSON.stringify(w)).nodes.hair.feedback[0].note, 'Shorter fringe')
+})
+
+test('a failed copy can retry with the original attachment until the ticket ends', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'wizard-retry-'))
+  const c = characterIn(tmp.path, await createCharacter(tmp.path))
+  await updateCharacter(c, sample.models)
+  const { project, stamp } = await readProject(c)
+  const r = { id: 'r_0000000009', characterId: c.id, stage: 'copied', wizard: { base: stamp } }
+  const incoming = attachmentFolder(c, r), name = 'work/requests/' + r.id + '/screen.png'
+  const picture = sample.png(20, 12)
+  await incoming.write(name, picture)
+  const model = project.production.candidates.head[0].path
+  const bytes = await c.read(model)
+  await c.remove(model)
+  await assert.rejects(stageJob(c, r), { code: 'missing_file' })
+  assert.deepEqual(await incoming.read(name), picture)
+  await c.write(model, bytes)
+  const job = await stageJob(c, r)
+  assert.deepEqual(await job.read(name), picture)
+  assert.deepEqual(await job.read(model), bytes)
+  await discardJob(c, r)
+  assert.equal(await incoming.read(name), null)
+  assert.equal(await job.state(), null)
+  assert.equal((await readProject(c)).stamp, stamp)
 })
 
 test('agent files are private until publication, which checks both the stage and the live revision', async () => {

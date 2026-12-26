@@ -50,10 +50,13 @@ async function scriptedFiles(c) {
   return names
 }
 
-/** Called once, before begin is acknowledged. Use separate inodes even on a volume without copy-on-write. */
+/** Only before begin is acknowledged. Use separate inodes even on a volume without copy-on-write. */
 export async function stageJob(c, r, pictures = []) {
   const staged = jobFolder(c, r), { project, stamp } = await readProject(c)
   requireWizard(stamp === r.wizard.base, 'conflict')
+  // A previous process may have stopped between copying the files and recording the lock.
+  // Only a still-unclaimed ticket can start over. A resumed worker keeps its working folder.
+  if (r.stage === 'copied') await discardJob(c, r, { keepIncoming: true })
   await fs.mkdir(path.dirname(staged.folder), { recursive: true })
   await fs.mkdir(staged.folder)
   try {
@@ -66,14 +69,14 @@ export async function stageJob(c, r, pictures = []) {
     await clone(c, staged, PROJECT_FILE)
     return staged
   } catch (e) {
-    await discardJob(c, r)
+    await discardJob(c, r, { keepIncoming: true })
     throw e
   }
 }
 
-export async function discardJob(c, r) {
-  const dir = path.dirname(jobFolder(c, r).folder)
-  await fs.rm(dir, { recursive: true, force: true }).catch(() => {})
+export async function discardJob(c, r, { keepIncoming = false } = {}) {
+  const folder = jobFolder(c, r).folder
+  await fs.rm(keepIncoming ? folder : path.dirname(folder), { recursive: true, force: true }).catch(() => {})
 }
 
 function withinRequest(before, after, r) {

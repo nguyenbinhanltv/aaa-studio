@@ -193,12 +193,21 @@ export class RequestStore{
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',lang));
    const resumed=RUNNING.includes(r.stage);
    if(!resumed){
+    const lock=async()=>{
+     const t=now();Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:t,seenAt:t});
+     await this.save();
+    };
     if(r.wizard){
      const c=this.character(r);
-     await c.held(()=>beginWizard(c,r));
-    }else await this.keep(r);
-    const t=now();Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:t,seenAt:t});
-    try{await this.save();}catch(e){if(r.wizard)await discardJob(this.character(r),r);throw e;}
+     await c.held(async()=>{
+      // Another server may have claimed this ticket while we waited for the character.
+      // Recheck before clearing any partial copy and record the claim under the same lock.
+      const live=(await this.load()).current;
+      requireWizard(live?.id===r.id&&live.createdAt===r.createdAt&&live.stage==='copied','conflict');
+      await beginWizard(c,r);
+      try{await lock();}catch(e){await discardJob(c,r,{keepIncoming:true});throw e;}
+     });
+    }else{await this.keep(r);await lock();}
    }else{r.seenAt=now();await this.save();}   // A7: a resumed begin is a sign of the agent (the step stays)
    return {request:r,resumed};
   });
