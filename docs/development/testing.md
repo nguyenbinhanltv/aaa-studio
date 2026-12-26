@@ -258,8 +258,8 @@ Run them by hand when you touch the related part, in the queue as above.
 
 | Test | Use when |
 |---|---|
-| `tests/vfx-materials.mjs` | The 66 material samples, one by one |
-| `tests/vfx-vendor-all.mjs` | Every reference effect in the reference room, when vendor files change |
+| `tests/vfx-materials.mjs` | The 66 material samples, one by one, on harbour's build |
+| `tests/vfx-vendor-all.mjs` | Every reference effect in the reference room, when vendor files change: `node tools/test/harbour.mjs --back node tests/vfx-vendor-all.mjs work/<name>-harbour`, which also brings back the list it writes |
 | `tools/studio/vfx-settings.mjs` | Which settings of **Adjust** change nothing in an effect of Eteru's (`fixed` in its manifest), when one is added |
 | `tools/studio/vfx-cost.mjs` | GPU time of Eteru's effects 7 m away at 1920 x 1080, with every slot to itself (`LOCK_EXCLUSIVE=1`), when one is added or its settings change; `--write` keeps it in `vendor/eteru/manifest.json` |
 | `tools/studio/vfx-size.mjs` | How wide and high every effect that can be placed is, in metres, when one is added or its shape changes (about a minute; `--only <id>` for some); `--write` keeps it in `tools/studio/vfx-size.json`, from which `tools/studio/contents.mjs --write` takes it for the agents' tools |
