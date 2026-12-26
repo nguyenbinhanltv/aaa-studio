@@ -855,6 +855,8 @@ export function avatarWorkshop(o: {
   const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameHead, frameNote);
   const start = startCards();
   o.viewport.append(nav, frame, start);
+  // What lies above the frame at any height of it (avatar.css): its words take one line or two.
+  new ResizeObserver(() => o.viewport.style.setProperty("--av-frame-high", `${frame.offsetHeight}px`)).observe(frame);
   o.stage.cover("top", nav);
   o.stage.cover("foot", frame);
   effect(() => {
@@ -942,7 +944,7 @@ export function avatarWorkshop(o: {
   );
   // Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh).
   const reference = referencePicture({ shown: o.shown, chosen, view, pictures, stage: o.stage, viewport: o.viewport });
-  frameHead.append(reference.toggle);
+  frameHead.append(reference.buttons);
   const early = steps13({ api, reference, pictures, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
   effect(() => {
     const v = view(),

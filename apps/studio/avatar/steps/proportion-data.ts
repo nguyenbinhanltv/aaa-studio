@@ -371,21 +371,28 @@ function outerBackground(data: ArrayLike<number>, width: number, height: number)
   }
   return mask;
 }
-/** Rows that hold the character: alpha 32 or more, or anything that is not the outer background. */
-export function characterRows(data: ArrayLike<number>, width: number, height: number) {
+/** Rows and columns that hold the character: alpha 32 or more, or anything that is not the outer background. */
+export function characterBox(data: ArrayLike<number>, width: number, height: number) {
   const mask = outerBackground(data, width, height);
   let top = height,
-    bottom = 0;
+    bottom = 0,
+    left = width,
+    right = 0;
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const p = y * width + x;
-      if (mask ? !mask[p] : data[p * 4 + 3] >= 32) {
-        top = Math.min(top, y);
-        bottom = Math.max(bottom, y + 1);
-        break;
-      }
+      if (mask ? mask[p] : data[p * 4 + 3] < 32) continue;
+      top = Math.min(top, y);
+      bottom = y + 1;
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
     }
-  return top < bottom ? { top, bottom } : null;
+  return top < bottom ? { top, bottom, left, right } : null;
+}
+/** The kit's function of that name: the rows alone. */
+export function characterRows(data: ArrayLike<number>, width: number, height: number) {
+  const box = characterBox(data, width, height);
+  return box && { top: box.top, bottom: box.bottom };
 }
 
 /* ---------- the ruler and the front and side frames ---------- */

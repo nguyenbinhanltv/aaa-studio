@@ -185,6 +185,7 @@ export function avatarStage(
   /** A step's own content in place of its placeholder (rounds A4-A6): a group, filled now or once its files load. */
   const builders: Partial<Record<Place, () => T.Group>> = {};
   return {
+    scene,
     holder,
     at,
     size,

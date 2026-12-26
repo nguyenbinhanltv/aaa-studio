@@ -267,7 +267,7 @@ try {
   const beside = () => v(() => {
     const fig = document.querySelector('#studio [data-hook="avatar-beside"]'), img = fig.querySelector('img')
     const room = fig.checkVisibility() ? Math.round(fig.getBoundingClientRect().left - window.__studio.avatar.figure().right) : null
-    return { ...window.__studio.avatar.beside(), src: img?.src ?? null, read: !!img?.naturalWidth, words: fig.checkVisibility() ? fig.textContent : null, room }
+    return { ...window.__studio.avatar.beside(), src: img?.src ?? null, read: !!img?.naturalWidth, words: fig.checkVisibility() ? fig.querySelector('figcaption').textContent : null, room }
   })
   const pictures = await v((id) => window.__studio.avatar.api.getEarly(id).then((e) => Object.fromEntries(Object.entries(e.images).map(([k, p]) => [k, p.url]))), c.id)
   /** The picture `key` is beside, read. */

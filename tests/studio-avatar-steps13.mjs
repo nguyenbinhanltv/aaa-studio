@@ -481,7 +481,7 @@ try {
   await run('avatar.meshSpin')
   await page.keyboard.press('Shift+S')
   await frames()
-  assert.deepEqual(await beside(), { on: false, key: null, side: 'front', shown: false }, 'a second Shift+S leaves the picture')
+  assert.deepEqual(await beside(), { on: false, key: null, side: 'front', shown: false, over: false, mix: 0.5 }, 'a second Shift+S leaves the picture')
   const g0 = (await v(() => window.__studio.avatar.stage())).geometries
   assert.equal(await run('avatar.meshWire'), true)
   await frames()

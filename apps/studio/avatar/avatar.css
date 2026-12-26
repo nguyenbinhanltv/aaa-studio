@@ -126,10 +126,46 @@
 #studio .av-beside[hidden] {
   display: none;
 }
+#studio .av-beside-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
 #studio .av-beside img {
+  position: absolute;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+/* Over the model: the canvas shows through, with the model drawn flat in this very place (reference.ts lays the picture). */
+#studio .av-beside[data-over] {
+  /* Wider, as arms held out fill it; so it ends above the step's frame too (its height: workspace.ts). */
+  bottom: calc(max(var(--st-control-md) + var(--st-space-4), var(--av-frame-high, 0px)) + 2 * var(--st-space-4));
+  width: min(560px, 46%);
+  background: none;
+}
+#studio .av-beside[data-over] img {
+  max-width: none;
+  object-fit: fill;
+  opacity: var(--av-picture);
+}
+#studio .av-over-mix {
+  position: absolute;
+  right: var(--st-space-2);
+  bottom: var(--st-space-2);
+  left: var(--st-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  padding: var(--st-space-1) var(--st-space-3);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-1);
+  color: var(--foreground);
+  font-size: var(--st-text-xs);
+  pointer-events: auto;
+}
+#studio .av-over-mix[hidden] {
+  display: none;
 }
 #studio .av-beside figcaption {
   position: absolute;

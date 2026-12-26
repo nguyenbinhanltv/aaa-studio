@@ -69,7 +69,7 @@ const LOOK: Record<string, string> = {
   "ref.mode": "side, over or off", "ref.diff": "", "ref.follow": "", "ref.step": "1 or -1",
   // The Character workshop, looked at only
   "avatar.pick": "the id of a character", "avatar.step": "the id of a step", "avatar.stepPrev": "", "avatar.stepNext": "",
-  "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "",
+  "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "", "avatar.over": "", "avatar.overMix": "a number from 0 (the picture) to 1 (the model)",
   "avatar.meshPart": "head or body", "avatar.meshSpin": "", "avatar.meshFront": "", "avatar.meshWire": "", "avatar.part": "head or body", "avatar.guides": "", "avatar.guideView": "front or side",
   "avatar.rigBones": "", "avatar.rigSprings": "", "avatar.rigJoint": "the id of a joint", "avatar.rigReset": "", "avatar.rigShake": "",
   "avatar.face": "the name of an expression", "avatar.faceStrength": "a number from 0 to 1", "avatar.faceSay": "", "avatar.faceBlink": ON, "avatar.gaze": "the id of a direction", "avatar.gazeRange": NUMBER,

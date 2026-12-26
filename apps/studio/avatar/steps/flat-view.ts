@@ -1,8 +1,9 @@
 // HU9 (docs/planning/humanoit.md): a model drawn flat, from one side, into a box of the page, with a picture of that side
-// against it. Tỉ lệ has two such boxes (proportion.ts, where this comes from). They are drawn by the Studio's one
-// renderer into the picture it has just drawn, so they go through the same post chain: no second WebGL context.
+// against it. Tỉ lệ has two such boxes (proportion.ts, where this comes from), the approved picture over the model one
+// (reference.ts). They are drawn by the Studio's one renderer into the picture it has just drawn, so they go through the
+// same post chain: no second WebGL context.
 import * as T from "three";
-import { characterRows, type Picture } from "./proportion-data";
+import { characterBox, characterRows, type Picture } from "./proportion-data";
 import { samplePicture } from "./proportion-sample";
 
 /** A picture of the character from one side: its texture and the rows the character takes (the kit reads them at 512 px at
@@ -22,16 +23,62 @@ export async function loadPicture(url: string): Promise<{ map: T.Texture; pic: P
   const map = await new T.TextureLoader().loadAsync(url);
   map.colorSpace = T.SRGBColorSpace;
   const img = map.image as HTMLImageElement;
-  const pic: Picture = { frame: { top: 0, bottom: 1 }, aspect: img.width / img.height };
-  const k = Math.min(1, 512 / Math.max(img.width, img.height)),
+  const { top, bottom } = characterIn(img);
+  return { map, pic: { frame: { top, bottom }, aspect: img.width / img.height } };
+}
+
+/** The part of a picture that its character takes, as shares of the picture; all of it where none is found. */
+export function characterIn(img: HTMLImageElement) {
+  const { naturalWidth: w, naturalHeight: h } = img,
+    k = Math.min(1, 512 / Math.max(w, h)),
     c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(img.width * k));
-  c.height = Math.max(1, Math.round(img.height * k));
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
   const g = c.getContext("2d", { willReadFrequently: true })!;
   g.drawImage(img, 0, 0, c.width, c.height);
-  const rows = characterRows(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-  if (rows) pic.frame = { top: rows.top / c.height, bottom: rows.bottom / c.height };
-  return { map, pic };
+  const b = characterBox(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  return b ? { top: b.top / c.height, bottom: b.bottom / c.height, left: b.left / c.width, right: b.right / c.width } : { top: 0, bottom: 1, left: 0, right: 1 };
+}
+
+/** How far a model reaches as it stands now, vertex by vertex, in metres from `at` and in its own axes (`turn`: how far it
+ *  is turned from facing +Z). `body` is the part of a whole figure below its `head` bone's meshes: a mesh belongs to the
+ *  head when most of it hangs on that bone or on one under it, as the hair does. Without `head` it is all of the model.
+ *  What the Studio draws on a figure (userData.aid: its bones) does not count. For the moment one asks, not for a frame. */
+export function reachOf(root: T.Object3D, at: T.Vector3, turn: number, head?: T.Object3D | null) {
+  const all = new T.Box3(),
+    body = new T.Box3(),
+    one = new T.Box3(),
+    v = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0);
+  const under = new Set<T.Object3D>();
+  head?.traverse((n) => void under.add(n));
+  const walk = (n: T.Object3D) => {
+    if (!n.visible || n.userData.aid) return;
+    const m = n as T.SkinnedMesh;
+    if (m.isMesh) {
+      const { position, skinIndex, skinWeight } = m.geometry.attributes,
+        index = m.geometry.index,
+        seen = new Uint8Array(position.count);
+      let count = 0,
+        hung = 0;
+      one.makeEmpty();
+      for (let k = 0; k < (index?.count ?? position.count); k++) {
+        const i = index ? index.getX(k) : k;
+        if (seen[i]) continue;
+        seen[i] = 1;
+        count++;
+        one.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).sub(at).applyAxisAngle(up, -turn));
+        if (!under.size) continue;
+        if (!m.isSkinnedMesh) hung += under.has(m) ? 1 : 0;
+        else for (let c = 0; c < 4; c++) if (under.has(m.skeleton.bones[skinIndex.getComponent(i, c)])) hung += skinWeight.getComponent(i, c);
+      }
+      all.union(one);
+      if (hung * 2 <= count) body.union(one);
+    }
+    for (const c of n.children) walk(c);
+  };
+  walk(root);
+  return all.isEmpty() ? null : { all, body: body.isEmpty() ? all : body };
 }
 
 /** A box of the page as shares of the canvas under it, read when sizes change, never per frame. */
