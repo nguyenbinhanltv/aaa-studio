@@ -72,6 +72,7 @@ A file that is left out does not stop the others: they are saved. More on models
 |---|---|
 | Knows no `studio_start` | It is not connected. Run `node tools/studio/connect.mjs`, then start a **new** conversation |
 | Was connected before you moved the repository | Run the command in the new place, with `--replace` |
+| Says that AAA Studio needs Node.js 24.14 or newer, below 27 | Install Node.js 26 and run `node tools/studio/connect.mjs` again with it. In the folder of the repository the agent takes the first `node` in your PATH |
 | Says that the packages of `apps/` are not installed | `npm --prefix apps ci --ignore-scripts`, then start its program again |
 | Says that it may only look | In **Assets**, **Agents**, switch on **May edit**. It counts at once, for this project |
 | Finds no open window | Switch on **Let an agent use this window** in the same place. Three windows at most |

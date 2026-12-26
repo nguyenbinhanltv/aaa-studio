@@ -12,7 +12,7 @@ import { refusal } from './node.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const missing =
-  refusal(process.versions.node, process.execPath) ||
+  refusal(process.versions.node, process.execPath, root) ||
   (existsSync(new URL('../node_modules/@modelcontextprotocol/server/package.json', import.meta.url))
     ? ''
     : `The packages of apps/ are not installed. Run "npm --prefix apps ci --ignore-scripts" in ${root}, then start this server again.`)

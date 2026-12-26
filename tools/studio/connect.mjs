@@ -7,8 +7,9 @@
 //     --try       say what would be written, and write nothing
 //     --replace   also where something of yours would be lost: another entry of the same name, or comments Codex drops
 //     --site <address>   another hosted Studio, instead of the one of the package in plugins/
-// It asks the Studio first and connects only to one that answers. AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS and STUDIO,
-// when set, go into the entry: the agents' programs do not have them otherwise. Exit 1: something is left for you to do.
+// It asks the Studio first and connects only to one that answers. The entry names the Node.js that runs this command, by its
+// path: another "node" of the computer, too old or too new, does no harm then. AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS
+// and STUDIO, when set, go into it too: the agents' programs do not have them otherwise. Exit 1: something is left for you.
 // Plain JavaScript without packages, because a missing package is one of the things it has to say.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
@@ -17,7 +18,7 @@ import { delimiter, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
-import { NEEDED } from '../../apps/mcp/node.mjs'
+import { lasting, NEEDED } from '../../apps/mcp/node.mjs'
 
 const windows = process.platform === 'win32'
 const root = fileURLToPath(new URL('../../', import.meta.url)).replaceAll('\\', '/')
@@ -42,8 +43,9 @@ const NAME = online ? ONLINE : 'aaa-studio'
 const OURS = ['AAA_HOME', 'AAA_PORT', 'AAA_PROJECT', 'AAA_PROJECTS', 'STUDIO']
 const env = Object.fromEntries(OURS.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])))
 /** What an entry holds, in one form for both programs. */
-const want = online ? { url: opt.site ? new URL(opt.site).origin + '/mcp' : server.url } : { command: 'node', args: [root + 'apps/mcp/index.mjs'], env }
-const mine = (entry) => (online ? entry.url === want.url : entry.command === want.command && isDeepStrictEqual(entry.args, want.args))
+const want = online ? { url: opt.site ? new URL(opt.site).origin + '/mcp' : server.url } : { command: lasting(process.execPath), args: [root + 'apps/mcp/index.mjs'], env }
+/** Also with another Node.js, or with the word "node": so this command wrote it at first. */
+const mine = (entry) => (online ? entry.url === want.url : /(^|[\\/])node(js)?[-\d.]*(\.exe)?$/i.test(entry.command) && isDeepStrictEqual(entry.args, want.args))
 /** Another's value may be a key: only its name is told. */
 const shown = (entry) => entry.url ?? [entry.command, ...entry.args].join(' ') + Object.entries(entry.env).map(([k, v]) => ` (${k}${OURS.includes(k) ? '=' + v : ''})`).join('')
 
@@ -188,9 +190,11 @@ let connected = false, another = false
 function connect(p, bin) {
   const entry = p.entry(bin)
   if (isDeepStrictEqual(entry, want)) return (connected = true), console.log('  Connected already. Nothing to write.')
-  if (entry && !opt.replace) return yours(`Nothing written: there is another "${NAME}" already: ${shown(entry)}\n  Run this again with --replace to put this one in its place: ${shown(want)}`)
+  const older = entry && !online && mine(entry) && isDeepStrictEqual(entry.env, env)
+  if (older) console.log(`  Connected already, with another Node.js: ${entry.command}. The one above is to take its place.`)
+  else if (entry && !opt.replace) return yours(`Nothing written: there is another "${NAME}" already: ${shown(entry)}\n  Run this again with --replace to put this one in its place: ${shown(want)}`)
   if (!mayWrite(p)) return
-  if (entry) console.log(`  In the place of: ${shown(entry)}`)
+  if (entry && !older) console.log(`  In the place of: ${shown(entry)}`)
   if (entry && !write(p, bin, p.remove)) return
   if (!write(p, bin, p.add) || opt.try) return
   if (!isDeepStrictEqual(p.entry(bin), want)) return yours(`It is not there afterwards. Look with: ${p.bin} mcp list`)
@@ -211,6 +215,7 @@ if (!here.some((p) => p.at)) stop(`Neither Claude Code nor Codex is on this comp
 
 console.log(`AAA Studio ${online ? 'online' : 'on this computer'}: ${online ? want.url : root}`)
 if (!opt.remove) {
+  if (!online) console.log(`  With Node.js ${process.versions.node}: ${want.command}`)
   try {
     console.log('  Asked: ' + (online ? await askSite() : await askHere()) + '.')
   } catch (e) {

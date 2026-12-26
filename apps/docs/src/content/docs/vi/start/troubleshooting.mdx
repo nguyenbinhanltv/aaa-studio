@@ -72,6 +72,7 @@ Tệp bị bỏ ra không cản các tệp khác: chúng vẫn được lưu. Xe
 |---|---|
 | Không biết `studio_start` | Nó chưa được kết nối. Chạy `node tools/studio/connect.mjs`, rồi mở một cuộc trò chuyện **mới** |
 | Từng kết nối, trước khi bạn chuyển chỗ kho mã | Chạy lệnh đó ở chỗ mới, thêm `--replace` |
+| Báo AAA Studio cần Node.js từ 24.14 trở lên, dưới 27 | Cài Node.js 26 rồi dùng bản đó chạy lại `node tools/studio/connect.mjs`. Trong thư mục của kho mã, agent dùng `node` đứng đầu trong PATH |
 | Báo thư viện của `apps/` chưa được cài | `npm --prefix apps ci --ignore-scripts`, rồi khởi động lại chương trình của agent |
 | Nói nó chỉ được xem | Trong **Tài nguyên**, phần **Agent**, bật **Được sửa**. Có hiệu lực ngay, cho dự án này |
 | Không thấy cửa sổ nào đang mở | Bật **Cho agent dùng cửa sổ này** ở cùng chỗ đó. Tối đa ba cửa sổ |
