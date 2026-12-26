@@ -40,7 +40,6 @@ const glb = (said, room = 0) => {
 }
 
 const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
-process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
   const env = settings(SITE, db, PEOPLE)

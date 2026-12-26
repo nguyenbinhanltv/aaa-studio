@@ -1,8 +1,8 @@
 // Look into the Studio without anyone's window: opens the address in a hidden, silent Chrome, runs a piece of script against
 // window.__studio, prints what it returns as JSON, and can save a picture (docs/studio/agents/pictures.md). When no Studio
 // runs, it starts one for this look alone, from this checkout and with this computer's store, and ends it with the browser.
-//   node tools/studio/look.mjs '?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30' --out work/look.png
-//   node tools/studio/look.mjs '?project=studio-demo' --run 'return studio.commands.list().map((c) => c.id)'
+//   node tools/studio/look.mjs '?project=harbour&ws=vfx&item=crane&fx=raise&step=30' --out work/look.png
+//   node tools/studio/look.mjs '?project=harbour' --run 'return studio.commands.list().map((c) => c.id)'
 //   --at <address>   the server (default: STUDIO, else http://127.0.0.1:5173, as npm run dev prints); this computer only
 //   --run <script>   the body of an async function given `studio` (window.__studio); what it returns is printed
 //   --out <file>     the page as a PNG; --stage saves only the stage, without the panels, buttons and messages over it.

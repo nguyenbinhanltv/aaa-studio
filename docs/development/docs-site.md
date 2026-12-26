@@ -45,7 +45,7 @@ node tests/docs-site.mjs
   node apps/docs/share.mjs
   ```
 
-- **No page needs Studio Demo.** The steps work in a project the reader makes, and a package made up for an example is called `harbour`, with the character `keeper` and its clip `walk`. Where a workspace needs a package with code, the page says so and names Studio Demo on the site as one.
+- **No page needs Studio Demo.** The steps work in a project the reader makes, and a package in an example is `harbour`, the one [the Studio's tests run on](testing.md), with the character `keeper` and its clip `walk`. The pages that build a package up from nothing begin with less of it: one model, *crane.glb*. Where a workspace needs a package with code, the page says so and names Studio Demo on the site as one.
 
 - Colours are greys. Emphasis is weight and space. The typeface is Geist and Geist Mono (SIL OFL 1.1, `LICENSES/geist.txt`), served from the site.
 

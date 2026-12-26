@@ -16,6 +16,8 @@
 //             only that, and the step stays with what it changed
 // Writes <buildDir>/studio-undo.json.
 //   node tests/studio-undo.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -82,7 +84,7 @@ try {
   assert.equal(await features(), 'Tóc bạc', 'the field is not saved')
   const row = (await v(() => window.__studio.history.rows())).undo.at(-1)
   report.field = row
-  assert.deepEqual([row.label, row.ws, row.item, row.by, row.here, row.project], ['Đặc điểm cần giữ', 'charakuru', a.id, 'item', true, 'studio-demo'], 'the workshop step\'s scope: ' + JSON.stringify(row))
+  assert.deepEqual([row.label, row.ws, row.item, row.by, row.here, row.project], ['Đặc điểm cần giữ', 'charakuru', a.id, 'item', true, 'harbour'], 'the workshop step\'s scope: ' + JSON.stringify(row))
   say('field: saved, a step of', row.ws, row.item)
 
   // ---- nhân vật ----
@@ -120,7 +122,7 @@ try {
   // ---- item ----
   await run('arena.ground')
   const other = await v(() => window.__studio.ui.workspace().items.includes('weapon') && window.__studio.snapshot().item)
-  await v(() => window.__studio.choose('w:xuyen-vu'))
+  await v(() => window.__studio.choose('w:boathook'))
   await page.waitForTimeout(1200)
   const onItem = await v(() => window.__studio.snapshot().item)
   const t4 = await key('Control+z')

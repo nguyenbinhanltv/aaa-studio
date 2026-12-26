@@ -4,7 +4,7 @@ A sound of the project's library on a frame of a clip. The Studio plays it each 
 
 ## With the tools
 
-1. `find` with a word such as `parry` gives the sounds, and `describe_item` the clip with `hits`, the frames blows land on.
+1. `find` with a word such as `clang` gives the sounds, and `describe_item` the clip with `hits`, the frames blows land on.
 2. `place_sound` with the sound, the item, the clip and the frame it begins at. It is saved with the project, so an open Studio has it at once. The answer has the link to that frame.
 3. Tell the user what you put where, and ask them to listen: **you cannot hear it.** `take_video` with `sound` gives them a film to play ([film](film.md)).
 

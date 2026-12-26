@@ -2,7 +2,7 @@
 // and a GLB's own clips list and play in Hoạt ảnh. On a build served by vite preview (headless, muted), with the project's
 // editor store on a temporary AAA_HOME (tests/lib/demo-url.mjs). Both models are made in code: a VRM 1.0
 // (packages/avatar/sample-vrm.mjs) and an animated GLB (tests/lib/clip-glb.mjs); no private model is read.
-//   save      two models saved in studio-demo's document, as Tài nguyên's Nhập does (apps/api/editor.ts)
+//   save      two models saved in harbour's document, as Tài nguyên's Nhập does (apps/api/editor.ts)
 //   tree      both are rows `model:<id>` of the tree in Nhân vật and of the picker in Hoạt ảnh, under "Model của dự án"
 //   VRM       chosen: read as a VRM (characters.saved.probe), on a VRM stand of its own with the VRM's meshes, the
 //             subject kind "stand"; in Hoạt ảnh its clip list has the walk, which plays (the clock goes on)
@@ -30,6 +30,8 @@
 //             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
 //   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list]   (stage: tree to removed; all without)
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -210,7 +212,7 @@ try {
     same(first[empty.id], 'icon', 'pictures: a file that shows nothing keeps its icon')
     ok(first[vrmModel.id] !== first[box2.id], 'pictures: each model has its own')
     await page.waitForFunction((id) => document.querySelector(`[data-detail][data-of="${id}"] [data-picture="drawn"]`), vrmModel.id, { timeout: 5000 })
-    const kept = fs.readdirSync(path.join(home, 'projects', 'studio-demo', 'pictures'))
+    const kept = fs.readdirSync(path.join(home, 'projects', 'harbour', 'pictures'))
     const held = (await localEditor()).modelHashes
     ok([vrmModel.id, box2.id].every((id) => kept.includes(held[id])) && !kept.includes(held[empty.id]), 'pictures: kept in the store by the file ' + kept.length)
     const other = await browser.newContext({ viewport: { width: 1366, height: 768 } })
@@ -339,7 +341,7 @@ try {
     await d('[data-proceed]').click()
     await says('Đã xóa hẳn')
     same((await localEditor({ action: 'deleted' })).deleted.some((m) => m.id === three.id), false, 'versions: gone for good')
-    const objects = fs.readdirSync(path.join(home, 'projects', 'studio-demo'), { recursive: true }).map(String)
+    const objects = fs.readdirSync(path.join(home, 'projects', 'harbour'), { recursive: true }).map(String)
     ok(files.every((f) => !objects.some((o) => o.endsWith(f.hash))), 'versions: its files and pictures are gone from the disk')
     same(await d(`[data-asset="${three.id}"]`).count(), 0, 'versions: no row is left')
     report.versions = files.length
@@ -352,7 +354,7 @@ try {
     }
     const pick = (id) => d(`[data-asset="${id}"]`).click()
     const card = (rest) => d('[data-rights] ' + rest)
-    await page.goto(origin + '/?project=studio-demo&manage')
+    await page.goto(origin + '/?project=harbour&manage')
     await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
     await pick(glbModel.id)
     same(await card('[data-scope]').textContent(), 'Chỉ dùng ở đây', 'rights: a new model is only for here')
@@ -413,9 +415,9 @@ try {
     const { localIndex } = await import('../apps/api/avatar/studio.mjs')
     const { addAvatarVersion } = await import('../apps/api/avatars.ts')
     const sample = await import('./lib/avatar-sample.mjs')
-    const store = path.join(home, 'projects/studio-demo/avatars')
+    const store = path.join(home, 'projects/harbour/avatars')
     const call = async (method, route, body) => {
-      const r = await fetch(`${origin}/studio-api/v1/projects/studio-demo/${route}`, { method, headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
+      const r = await fetch(`${origin}/studio-api/v1/projects/harbour/${route}`, { method, headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
       ok(r.ok, `${method} ${route}: ${r.status}`)
       return r.json()
     }
@@ -433,7 +435,7 @@ try {
     // The finish answers before the index is written; the list of versions waits for it.
     same((await call('GET', 'avatars/versions'))[0].versions.length, 1, 'list: finished in the workshop')
     // Its second version, as an agent's change to a finished character keeps one.
-    await localIndex((s) => addAvatarVersion(s, 'studio-demo', made, sampleVRM({ name: 'Đổi màu tóc' })))
+    await localIndex((s) => addAvatarVersion(s, 'harbour', made, sampleVRM({ name: 'Đổi màu tóc' })))
     const listed = async () => (await localEditor({ action: 'characters' })).characters
     same((await listed()).map((c) => [c.id, c.label, c.rev, c.versions, c.rights.scope]), [[made, 'Kiếm khách', 2, 2, 'private']], 'list: the store names the character')
 
@@ -475,7 +477,7 @@ try {
     await page.waitForFunction((id) => window.__studio.avatar.state().chosen === id, made, { timeout: 20000 })
     same(await v(() => window.__studio.ui.workspace().id), 'charakuru', 'list: opened in the workshop')
     // From the project's page, where there is no stage, each leads to the Studio.
-    await page.goto(origin + '/?project=studio-demo&manage')
+    await page.goto(origin + '/?project=harbour&manage')
     await row.waitFor({ timeout: 30000 })
     await row.click()
     await d('[data-workshop]').click()
@@ -485,9 +487,9 @@ try {
     // What uses a model: the view the project opens on, a note, a tool's data.
     const { state, revision } = await localEditor()
     await localEditor({ action: 'save', base: revision, state: { ...state, view: JSON.stringify({ ...JSON.parse(state.view || '{}'), item: GLB }) } })
-    const note = await fetch(origin + '/__studio/projects/studio-demo/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: { id: 'n20261223-080000-aaa', item: GLB, itemName: 'Hộp có clip', text: 'Sửa chân', status: 'new', created: '2026-12-23T08:00:00.000Z', updated: '2026-12-23T08:00:00.000Z', history: [] } }) })
+    const note = await fetch(origin + '/__studio/projects/harbour/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: { id: 'n20261223-080000-aaa', item: GLB, itemName: 'Hộp có clip', text: 'Sửa chân', status: 'new', created: '2026-12-23T08:00:00.000Z', updated: '2026-12-23T08:00:00.000Z', history: [] } }) })
     ok(note.ok, 'list: a note about the model: ' + note.status)
-    await page.goto(origin + '/?project=studio-demo&manage')
+    await page.goto(origin + '/?project=harbour&manage')
     await d(`[data-asset="${glbModel.id}"]`).waitFor({ timeout: 30000 })
     await d(`[data-asset="${glbModel.id}"]`).click()
     await page.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-uses]')?.textContent, null, { timeout: 10000 })

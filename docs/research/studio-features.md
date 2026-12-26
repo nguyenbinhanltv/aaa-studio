@@ -1888,7 +1888,7 @@ With `AAA_HOI_YEN_VRM` set it also covers her three hits, dash, misses and hand-
 - Placement uses `--vp-*` (`apps/studio/styles/shell.css:553-559`).
 - CSS hides the target, lock and player bars whenever the stage is not the old arena, unless Tạ Hồi Yến fights (`hud.css:413-418` keyed on `html.studio-backdrop` from `apps/studio/stage.ts:21`).
 
-**Coverage.** `practice.mjs` checks that `#hud` enters and leaves the page with the switch, that the caption names "Đấu thủ tạm", and that `#target` text says DODGE or PARRY. These are text checks, not visibility checks.
+**Coverage.** *practice.mjs* checks that `#hud` enters and leaves the page with the switch, that the caption names "Đấu thủ tạm", and that `#target` text says DODGE or PARRY. These are text checks, not visibility checks.
 
 **Logic findings**
 1. **The HUD switch shows almost nothing for the stand-in (med).** On the default backdrop (Sân chung) and on Sân thủy mặc, the CSS rule hides `#target`, `#lock` and `#player` when the fighter is the stand-in. **HUD trận đấu** then shows only notices and numbers, so the switch looks broken (`hud.css:413-418`). The test reads `textContent` and passes anyway. The runtime visibility is unconfirmed: no captured-control screenshot.
@@ -1924,7 +1924,7 @@ Only in Phòng tập, and only before taking control. Leaving Phòng tập retur
 - The stage key is remembered per workspace (`studio.ts:1078-1112`). Commands `arena.*` with keys 1/2/3 are enabled only in `ws=arena` (`:1634`).
 - `draws()` counts draw calls by patching `renderBufferDirect` (`index.ts:159-178`).
 
-**Coverage.** `practice.mjs` (the arena row picks the ink stage; 1 2 3 do nothing while captured); `tests/studio-stagekit.mjs` for the shared stage.
+**Coverage.** *practice.mjs* (the arena row picks the ink stage; 1 2 3 do nothing while captured); `tests/studio-stagekit.mjs` for the shared stage.
 
 **Logic findings**
 1. **`draws()` can leave the renderer patched (low).** It patches `renderBufferDirect` and awaits the next frame. If no frame comes (hidden tab, paused loop), the promise never resolves and the patch stays (`index.ts:164-177`).
@@ -1949,7 +1949,7 @@ Only in Phòng tập, and only before taking control. Leaving Phòng tập retur
 - `projects/studio-demo/studio/arena/qa.ts:39-64`: `__qa` with 12 frozen keys. `frame()` reads the stand-in only (`:53-61`).
 - `frame.ts:336-340` writes `canvas.dataset.team` every frame under `?teamQA`.
 
-**Coverage.** `tests/studio-workshops.mjs qa`; `practice.mjs` uses `?teamQA` when the VRM is present.
+**Coverage.** `tests/studio-workshops.mjs qa`; *practice.mjs* uses `?teamQA` when the VRM is present.
 
 **Logic findings**
 1. **The hit-stop check measures nothing today (med).** The "attack" path is a no-op with the stand-in, by its own comment (`apps/studio/qa.ts:57-59`). It could run with Tạ Hồi Yến when she is loaded, but does not pick her.
@@ -1974,14 +1974,14 @@ Only in Phòng tập, and only before taking control. Leaving Phòng tập retur
 2. **Sound data is spread across code.** A sound is defined in about five places (slot type and spec, names, synth recipe and loudness, reverb send, Foley map), and who plays it in a sixth (the uses table (gone since U4.7)). Nothing ties the project levels, the library and the engine paths together. That makes per-project mixing partial (levels reach only `play()`) and leaves "Ai dùng" unchecked.
 3. **The fight's contract is not designed for a next fighter.** The stand-in keeps Qingxiao's interface alive (`party`). Tạ Hồi Yến uses a cleaner side door (`PracticeFighter`). The HUD, the hit-stop probe and `__qa` read the stand-in. Data such as attacks, cooldowns, keys and boss stats is constants in code, repeated across files.
 4. **Practice logic sits in `studio.ts`.** Opponent, HUD key, `prepareFighter`, workspace hand-off and fight-button wiring add about 140 lines there. `practice-panel.ts` is a view that receives foreign DOM.
-5. **Tests check text, not what is shown.** `practice.mjs` asserts `#target` text and the English "Reset"; `studio-sfx.mjs` asserts determinism, not accuracy. The volume layer has no functional test.
+5. **Tests check text, not what is shown.** *practice.mjs* asserts `#target` text and the English "Reset"; `studio-sfx.mjs` asserts determinism, not accuracy. The volume layer has no functional test.
 6. **The docs drift.** "146 sounds" against 134 on screen. The `legacy-game-arena` path appears in `fightstate.ts:1`, `audio-ui.ts:5` and the glossary. The guide promises a parry ("vàng thì đỡ") that no fighter has.
 
 ### Upgrade ideas, ranked by value/effort
 
 | # | Idea | Value | Effort | Fixes |
 |---|---|---|---|---|
-| 1 | **Translate and kit-ify the leftover game strings.** Glossary text for BREAK/PARRY/DODGE, the fight notices, "Lv.", the HUD numbers and `audioMeta`; a Vietnamese `aria-label` plus `aria-pressed` on `#mute`; fix the `practice.mjs` "Reset" assertion. | High: visible on every Phòng tập visit, and an accessibility fix | S | Volume UI 1–2, HUD UI 1, Fighters UI 1, Cross 1 |
+| 1 | **Translate and kit-ify the leftover game strings.** Glossary text for BREAK/PARRY/DODGE, the fight notices, "Lv.", the HUD numbers and `audioMeta`; a Vietnamese `aria-label` plus `aria-pressed` on `#mute`; fix the *practice.mjs* "Reset" assertion. | High: visible on every Phòng tập visit, and an accessibility fix | S | Volume UI 1–2, HUD UI 1, Fighters UI 1, Cross 1 |
 | 2 | **Make the opponent the only switch for boss attacks.** Drop the separate "Cho boss đánh" toggle or make T switch the chip; save the opponent per project and in `snapshot()`; make the Tacet tooltip match the fighters' verbs. | High: removes a state bug | S | Practice Logic 1–3 |
 | 3 | **Rebuild Bảng âm lượng with the kit.** One name; `slider` with a number field; never unmute on drag; Lời thoại and Nhạc buses. | High: fits the silent-testing rule | M | Volume Logic 1–4, UI 3–5 |
 | 4 | **Turn Âm đang chọn into a real audition and mix panel.** "Nghe mẫu" (dry) and "Nghe như trong trận" (through `play()` with reverb send, spread and project level); a key for Nghe/Dừng and auto-play on pick; the project's **Mức phát** slider in place, with live audition and save through the project session; typed gain and frame fields. | High: one place to judge and set a sound | M | Âm đang chọn Logic 1–2, UI 1; Per-project Logic 1–2, 5, UI 1 |

@@ -48,7 +48,6 @@ const apps = createRequire(new URL('../apps/package.json', import.meta.url)), pg
 const glb = readFileSync('tests/fixtures/projects/minimal/content/triangle.glb')
 
 const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
-process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
   const env = settings(SITE, db, PEOPLE, PROGRAMS)
