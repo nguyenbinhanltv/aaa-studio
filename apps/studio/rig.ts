@@ -689,7 +689,10 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     wireTool,
     clayTool,
   );
+  /** Something the bar has a switch for is on. */
+  const on = signal(false);
   function drawBar() {
+    on.set(skeletonOn || socketsOn || gazeOn || mode !== "base");
     boneTool.setAttribute("aria-pressed", String(skeletonOn));
     wireTool.setAttribute("aria-pressed", String(mode === "wire"));
     clayTool.setAttribute("aria-pressed", String(mode === "clay"));
@@ -808,7 +811,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     boned(on: boolean) {
       if (boneTool.hidden === on) boneTool.hidden = !on;
     },
-    on: () => skeletonOn || socketsOn || gazeOn || mode !== "base",
+    on: on as Read<boolean>,
     info: () => (refresh(), info()),
     skeleton: (on: boolean) => (refresh(), setSkeleton(on), draw()),
     sockets: (on: boolean) => (refresh(), setSockets(on), draw(), sockets().map((b) => b.name)),

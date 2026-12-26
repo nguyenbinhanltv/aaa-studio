@@ -92,7 +92,7 @@ export function characterWorkspace(o: {
   sh.viewport.append(rig.bar);
   const rigBar = () => {
     const m = modelNow(),
-      off = !rig.on() && !(o.inCharacter.peek() && m.meshes);
+      off = !rig.on.peek() && !(o.inCharacter.peek() && m.meshes);
     rig.boned(m.bones > 0);
     if (rig.bar.hidden !== off) rig.bar.hidden = off;
   };
@@ -101,6 +101,9 @@ export function characterWorkspace(o: {
     o.onStage();
     rigBar();
   });
+  // What a link, a note or Ctrl+K turns on brings the bar. What is turned off leaves it there until the item or the workspace
+  // changes: the hand and the keyboard are still on that switch.
+  effect(() => void (rig.on() && rigBar()));
   every(o.inCharacter, rigBar);
   materialPanel(sh.tabs.inspector.pane("materials"), { stage: o.onStage, shown: o.panes.shown("materials"), model: modelNow });
   lodPanel(sh.tabs.dock.pane("lod"), { stage: o.onStage, shown: o.panes.shown("lod"), model: modelNow });

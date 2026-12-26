@@ -18,7 +18,7 @@
 //   stage    the bar on the picture and the tab Rig on a weapon and a model without bones; clay stays with the next item and
 //            the weights go back; nothing of the Studio's is left after Original; keyboard and axe in both themes
 //   place    a link, a note and a QA bundle bring the mode and the bone back; a whole state from before there was one is
-//            Original; what a link names and the model has not is said
+//            Original; what a link names and the model has not is said; in Animation the bar comes with the mode
 //   film     the window says that the film shows the clay, and says nothing without it
 // Its pictures go to <buildDir>/studio-clay/, the numbers to <buildDir>/studio-clay.json.
 import './lib/harbour.mjs'
@@ -679,6 +679,22 @@ async function place() {
   }
   // What is not there is said, and the rest applies.
   const said = async (q) => { const link = await open(q); await link.page.waitForFunction(() => document.querySelector('[data-hook="toast"]'), null, { timeout: 8000 }).catch(() => {}); const got = [await now(link), await link.toasts()]; await link.close(); return got }
+  // In Animation, which has no Rig tab, the bar comes with the mode: it is the way to turn it off.
+  for (const m of SKINNED) {
+    const q = await open(`?ws=animation&item=keeper&clip=idle&mode=${m}`), on = ['rig.skeleton false', `rig.wire ${m === 'wire'}`, `rig.clay ${m === 'clay'}`, ...(['weight', 'segment'].includes(m) ? ['rig.mode true'] : [])]
+    same_([(await now(q)).mode, await q.v(() => window.__studio.snapshot().ws), await q.bar()], [m, 'animation', on], `a link to ${m} in Animation has no switch on the picture`)
+    if (m === 'clay') {
+      // Off and on again there: by the switch, which stays, and by a command alone.
+      await q.page.focus('#studio [data-ui="rig"] [data-cmd="rig.clay"]')
+      await q.page.keyboard.press('Enter')
+      same_([(await now(q)).mode, (await q.bar())?.[2], await q.v(() => document.activeElement?.dataset.cmd)], ['', 'rig.clay false', 'rig.clay'], 'the switch turned off in Animation')
+      await q.item('w:boathook')
+      same_(await q.bar(), null, 'the bar in Animation while nothing is on')
+      await q.v(() => window.__studio.commands.run('rig.wire'))
+      same_([(await now(q)).mode, await q.bar()], ['wire', ['rig.wire true', 'rig.clay false']], 'Wireframe from Ctrl+K in Animation')
+    }
+    await q.close()
+  }
   r.said = { bone: await said('?ws=character&item=keeper&mode=weight&bone=Tail'), mode: await said('?ws=character&item=keeper&mode=gypsum'), skeleton: await said('?ws=character&item=w:boathook&mode=weight&bone=Head') }
   say('place said', JSON.stringify(r.said))
   same_([r.said.bone[0].mode, r.said.bone[0].drawn], ['weight', true])
@@ -703,6 +719,18 @@ async function place() {
   await p.page.locator('#studio [data-pane="notes"] [data-cmd="notes.go"]').first().click()
   await p.page.waitForFunction(() => window.__studio.rig.mode() === 'clay', null, { timeout: 5000 }).catch(() => {})
   same_(await now(), { mode: 'clay', bone: '', drawn: true }, 'back to a note written in clay')
+  // One written in Animation, gone back to there.
+  await p.v(() => window.__studio.ui.show('ws:animation'))
+  await p.v(() => window.__studio.commands.run('notes.open'))
+  await p.page.locator('[data-dialog="note"] textarea').fill('đất sét ở Hoạt ảnh')
+  await p.page.keyboard.press('Control+Enter')
+  await p.page.waitForFunction(() => !window.__studio.notes.writing)
+  await p.mode('base')
+  await p.item('w:boathook')
+  same_(await p.bar(), null, 'the bar in Animation while nothing is on')
+  await p.v(() => { const { notes, commands } = window.__studio; void commands.run('notes.go', notes.notes.find((n) => n.text.includes('Hoạt ảnh')).id) })
+  await p.page.waitForFunction(() => window.__studio.rig.mode() === 'clay', null, { timeout: 5000 }).catch(() => {})
+  same_([await now(), (await p.bar())?.[2], await p.v(() => window.__studio.snapshot().ws)], [{ mode: 'clay', bone: '', drawn: true }, 'rig.clay true', 'animation'], 'back to a note written in clay in Animation')
   // The bundle of the testing tools.
   const bundle = await p.v(() => ({ schema: 'vesper-studio-qa', version: 1, state: window.__studio.snapshot(), shots: [] }))
   same_(bundle.state.mode, 'clay')
