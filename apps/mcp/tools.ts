@@ -55,15 +55,19 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
 
 // ---- The project a call means -------------------------------------------------------------------------------------
 export const project = z.string().max(64).optional().describe('Left out: the one studio_start names.')
+const NONE = 'No project is here yet: the user makes the first one on the page of projects, with "New project".'
+/** The one a call means when it names none. Nothing when there is no project, or several and nothing says which. */
+function meant(projects: Awaited<ReturnType<typeof here>>['projects']) {
+  const made = reached().account ? projects.filter((p) => p.kind === 'local') : [], shipped = projects.filter((p) => p.kind === 'package')
+  const first = made.length ? made : shipped
+  return (first.length === 1 ? first[0] : projects.length === 1 ? projects[0] : undefined)?.id
+}
 export async function chosen(id?: string) {
-  const { project, account } = reached(), named = id ?? project
+  const named = id ?? reached().project
   if (named) return named
-  const { projects } = await here()
-  const made = account ? projects.filter((p) => p.kind === 'local') : [], shipped = projects.filter((p) => p.kind === 'package')
-  const meant = made.length ? made : shipped
-  const one = meant.length === 1 ? meant[0] : projects.length === 1 ? projects[0] : undefined
-  if (!one) throw new Refused(`Say which project. Open here: ${projects.map((p) => `${p.id} (${p.name})`).join(', ') || 'none'}.`)
-  return one.id
+  const { projects } = await here(), one = meant(projects)
+  if (!one) throw new Refused(projects.length ? `Say which project. Open here: ${projects.map((p) => `${p.id} (${p.name})`).join(', ')}.` : NONE)
+  return one
 }
 
 // ---- Lists --------------------------------------------------------------------------------------------------------
@@ -239,28 +243,28 @@ export const TOOLS: Tool[] = [
     output: z.strictObject({
       studio: z.string().describe('Which Studio this is: the one on this computer, or the one online.'),
       here: z.string().describe('What the windows show that the user opened to you, or that there is none.'),
-      project: z.string().describe('The project the other tools mean when none is named.'),
+      project: z.string().optional().describe('The project the other tools mean when none is named. Left out when there is none, or several: then name one in every call.'),
       projects: z.array(z.strictObject({ id: z.string(), name: z.string(), kind: z.string().describe('package: installed with this Studio, with code of its own; local: made in the Studio.') })),
       contains: z.record(z.string(), z.number().int()).describe('How many entries each list of list_contents has.'),
       notes: z.record(z.string(), z.number().int()).describe('The user\'s notes by state.'),
       saved: z.strictObject({ revision: z.number().int(), at: z.string(), by: z.string().nullable() }).nullable().describe('The last save; null for a project never saved.'),
-      open: z.string().describe(`The link that opens the project; ${OPENS}.`),
+      open: z.string().describe(`The link that opens the project, or the page of projects; ${OPENS}.`),
       agents: z.enum(['look', 'edit']).optional().describe('"edit": the user lets agents change this project. "look": the tools that change something refuse. None for a project that is not edited here.'),
       next: z.string(),
     }),
     async run(a, by) {
       const { where, shown } = reached()
-      const [{ projects }, id, seen] = await Promise.all([here(), chosen(a.project), shown(by)])
+      const [{ projects }, seen] = await Promise.all([here(), shown(by)]), id = a.project ?? reached().project ?? meant(projects)
+      const same = { studio: `AAA Studio ${where}`, here: seen, projects: projects.map((p) => ({ id: p.id, name: p.name, kind: p.kind })) }
+      if (!id) return { ...same, contains: {}, notes: {}, saved: null, open: reached().studio, next: projects.length ? 'Several projects are here. Ask the user which one they mean when they did not say, and call this again with its id.' : NONE }
       const info = await ask('capabilities', id)
       const [c, h, notes, now] = await Promise.all([ask('contents', id), ask('history', id), info.editable ? ask('notes.list', id) : [], info.editable ? ask('changes.read', id) : undefined])
       const count: Record<string, number> = {}
       for (const n of notes) count[n.status] = (count[n.status] ?? 0) + 1
       const last = h.revisions[0]
       return {
-        studio: `AAA Studio ${where}`,
-        here: seen,
+        ...same,
         project: id,
-        projects: projects.map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
         contains: Object.fromEntries(LISTS.map((l) => [l, c[API[l]]?.length ?? 0])),
         notes: count,
         saved: last ? { revision: last.revision, at: iso(last.at), by: last.by } : null,

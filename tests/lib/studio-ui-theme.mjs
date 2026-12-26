@@ -200,6 +200,13 @@ export async function theme({ open, browser, base, outDir, errors }) {
     await page.keyboard.press('Control+k')
     await page.keyboard.type('khung')
     await page.waitForSelector('[data-hook="command-match"]')
+    // The colours fade over to the new theme: read on the way, on a busy computer, words stand between two of them. What
+    // inherits its colour fades after its parent, so three frames in a row are to have no fade.
+    await ev(() => new Promise((done) => {
+      let still = 0
+      const look = () => ((still = document.getAnimations().some((a) => a instanceof CSSTransition) ? 0 : still + 1) < 3 ? requestAnimationFrame(look) : done())
+      look()
+    }))
     const got = {}
     for (const [name, sel] of Object.entries({
       workspace: '#studio [data-ui="rail"] [aria-selected="true"]',

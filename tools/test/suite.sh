@@ -12,7 +12,7 @@
 # The failed steps are listed in work/logs/<name>.failed. --failed runs only those again, --only only the steps whose
 # command contains the text (repeatable); both add to the log instead of starting it over. Pass nobuild with them to
 # test the build already in work/<name>.
-# Two builds: work/<name> with the projects this checkout has, and work/<name>-harbour with only harbour, the small
+# Two builds: work/<name> with the packages installed in projects/ (a clone has none), and work/<name>-harbour with only harbour, the small
 # package of tests/fixtures/projects that the Studio's own tests run on. A test that belongs to harbour goes to a copy
 # of the checkout by itself (tests/lib/harbour.mjs); a tool goes there with $IN_HARBOUR (tools/test/harbour.mjs).
 # When every step has passed, the builds the gate made are deleted (about 50 MB, and nothing else removes them); the
@@ -166,7 +166,6 @@ run node tools/studio/skill-pointers.mjs # every skill has its pointer for Claud
 run node tools/test/deadcode.mjs
 run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnamese text in the code
 run $IN_HARBOUR node tools/test/projects.mjs # harbour: its manifest and its catalog; no project at all fails
-run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests
 run node tests/project-server.mjs # the development server: its list of projects, its bridge to the store, a build with no project
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
@@ -204,9 +203,7 @@ run node tests/project-rebase.mjs # U4.5: two windows' edits of one project join
 q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
 q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
-q node projects/studio-demo/tests/browser/hiyuki-faults.mjs "$DIST" # MC1: HIYUKI's 47 places as a second calculation had them, none in a calm clip
 q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
-q node projects/studio-demo/tests/browser/hiyuki-versions.mjs "$DIST" # CP3: the same for a clip the fight's own rig plays, and the effects of its skill
 q node tests/project-windows.mjs "$HARBOUR" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/project-lifecycle.mjs "$HARBOUR" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
 run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library, by the hashes they were sealed with
@@ -221,26 +218,18 @@ run node tests/avatar-versions.mjs # Xưởng nhân vật A8: finished VRM versi
 run node tests/avatar-requests.mjs # Xưởng nhân vật A7: every state of an agent request on the real routes, a simulated agent (agent-session.mjs), time limit, errors
 run node tests/avatar-sources.mjs # the three mesh sources: Tripo, the agent's scripts, the user's own FBX files
 run $IN_HARBOUR node tools/studio/manifest-test.mjs # the tool that measures models, on files of its own and on harbour's
-run node tools/studio/manifest.mjs --quiet # the installed project's models inside their budgets
 q $IN_HARBOUR node tools/studio/contents.mjs "$HARBOUR" # projects/*/catalog/contents.json, the list the API gives of a project, is what the Studio shows
-q node tools/studio/contents.mjs "$DIST" # the same for the installed project's
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs "$HARBOUR"
 q node tests/landing.mjs "$HARBOUR" # The front page at `/`: works.json, first screen, widths, bytes, one loop at a time, themes and axe, flashes
-q node projects/studio-demo/tests/browser/front-page-links.mjs "$DIST" # Its pictures open the Studio on the frame just seen, held
 q node tests/docs-site.mjs # The docs at /docs, built and served as on the server: links and anchors, both languages, texts for agents, widths, themes, axe, search
 run node tests/docs-contracts.mjs # The JSON Schemas at /docs/schemas and the code that reads the same files refuse the same mistakes; the examples on the pages are valid
 q node tests/hosted.mjs # The Studio on a server: the folder of its image, the public front page and the Studio behind its login
 run node tests/host-copies.mjs # Its nightly copies brought to the user's machine, against a stand-in kubectl
 q node tests/studio-boot.mjs "$HARBOUR" # Studio v3 B1: the frame at 0.5 s, the stepped loading screen, the error screen
-q node projects/studio-demo/tests/browser/start.mjs "$DIST" # The demo's warm-up and cast on the loading screen, no trace of the old game, ?practice and ?qa
 qx node tests/studio.mjs "$HARBOUR" # frame times
-q node projects/studio-demo/tests/browser/moves.mjs "$DIST" # The construct's strikes and HIYUKI's moves: played, layered, the hit-stop probe
 qx node tests/studio-lab.mjs "$HARBOUR" # frame times
-q node projects/studio-demo/tests/browser/lab.mjs "$DIST" # The demo in the Lab: what a page loads, hidden materials, a take in So sánh, HIYUKI's walk
-q node projects/studio-demo/tests/browser/practice.mjs "$DIST"
 q $IN_HARBOUR node tools/studio/load-budget.mjs "$HARBOUR" # what the Studio itself loads
-q node tools/studio/load-budget.mjs "$DIST" # and the pages of Studio Demo, against its own budget
 q node tests/studio-ui.mjs "$HARBOUR" baseline
 q node tests/studio-ui.mjs "$HARBOUR" keys
 q node tests/studio-ui.mjs "$HARBOUR" tokens # the light theme
@@ -263,30 +252,18 @@ q node tests/studio-ui.mjs "$HARBOUR" a11y dark
 q node tests/studio-ui.mjs "$HARBOUR" keyboard # Studio v3 F2: the main tasks by keyboard only, the key count, docs key table
 q node tests/studio-ui.mjs "$HARBOUR" tasks # U1.4, U1.7: a long job locks the others and says so, the top bar's task, the hold's end
 q node tests/studio-ui.mjs "$HARBOUR" errors # U1.1, U1.3: forced throws show error messages; the messages' live region, timers and axe
-q node projects/studio-demo/tests/browser/studio-ui.mjs "$DIST" training # the Phòng tập: rail, contract, controls, HUD, live control and back
-q node projects/studio-demo/tests/browser/studio-ui.mjs "$DIST" training-axe # axe there, on its four grounds and with the controls captured
-q node projects/studio-demo/tests/browser/studio-ui.mjs "$DIST" training-axe dark
-q node tools/studio/keys-doc.mjs "$DIST" # the key table of docs/studio/guide.md is the guide's, with the Phòng tập and the stages in it
-q node projects/studio-demo/tests/browser/studio-ui.mjs "$DIST" clips # a boss's clips by the fight's clock, the agent on his and HIYUKI's, every button
-q node projects/studio-demo/tests/browser/studio-ui.mjs "$DIST" screens # the Phòng tập, HIYUKI's tools and Huyết Hoa in both languages
 q node tests/studio-notes.mjs "$HARBOUR" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB
 qx node tests/studio-vfx.mjs "$HARBOUR" # Studio v2 V1: effect sources
-qx node projects/studio-demo/tests/browser/effect-sources.mjs "$DIST" # HIYUKI's clips and the construct's strikes as sources, step 20 on a take, ?qa without room code
 q node tests/studio-sfx.mjs "$HARBOUR" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
-q node projects/studio-demo/tests/browser/sound-library.mjs "$DIST" # its registry, Foley bank and cues as rows, its four volumes, a bank that does not come
 q node tests/studio-video.mjs "$HARBOUR" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
-q node projects/studio-demo/tests/browser/hiyuki-video.mjs "$DIST" # VD1, VD3: a fight and a held move are not filmed; a move's own floor, sky and recorded track
 q node tests/timeline-effects.mjs "$HARBOUR" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
 q node tests/timeline-sounds.mjs "$HARBOUR" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
 q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent
 q node tests/vfx-library.mjs "$HARBOUR" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
-q node projects/studio-demo/tests/browser/effects-place.mjs "$DIST" # the pictures of its rooms, an effect at HIYUKI's grip and at the blade of the fight
 q node tests/vfx-prism.mjs "$HARBOUR" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$HARBOUR"
 q node tests/studio-workshops.mjs "$HARBOUR" arena # Studio v2 A1: the test arenas
-q node projects/studio-demo/tests/browser/arenas.mjs "$DIST" # Sân thủy mặc, the backdrops, the fight HUD
 q node tests/studio-stagekit.mjs "$HARBOUR" # Studio v3 N1: the shared stage, the same backdrop for every item, Sáng and Tối; N3: the VFX library's room; audit rows 11, 18: every VFX room through look
-q node projects/studio-demo/tests/browser/stagekit.mjs "$DIST" # its old arena and test backdrops, the library's room beside the main scene, Huyết Hoa
 q node tests/studio-avatar-dev.mjs # Round A9: Xưởng nhân vật on the dev server's real routes: list, pick, source saved, leave, guard, engine unchanged
 q node tests/studio-guard.mjs # Charakuru A1: the Studio endpoints refuse a foreign Origin, Host or form POST
 q node tests/studio-avatar.mjs "$HARBOUR" # Round A3: Xưởng nhân vật on the mock API: shell, steps, one WebGL context, memory, browser, requests, undo, poll
@@ -305,10 +282,19 @@ q node tests/studio-undo.mjs "$HARBOUR" # U4.4: scoped undo: Ctrl+Z in Nhân v�
 q node tests/studio-avatar-client.mjs "$HARBOUR" # U4.9: the one /avatars client: every error code in Vietnamese words (no code, status or English in a toast), single-flight polling, abort on leave
 q node tests/studio-workshops.mjs "$HARBOUR" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-character.mjs "$HARBOUR" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
-q node projects/studio-demo/tests/browser/items.mjs "$DIST" # The demo's figures on stage as their files have them, a file that is missing, the Phòng tập
 q node tests/studio-workshops.mjs "$HARBOUR" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
 q node tests/studio-workshops.mjs "$HARBOUR" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
 qx node tests/studio-workshops.mjs "$HARBOUR" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle
 q node tests/studio-sweep.mjs "$HARBOUR" strict boot ui items commands controls dev --out "work/logs/$1-sweep.json" # Studio v3 S0, blocking since F1: every target, layer, item, command and choice, the controls inside the panels, the dev server
-q node projects/studio-demo/tests/browser/sweep.mjs "$DIST" strict boot ui items commands controls dev --out "work/logs/$1-sweep-demo.json" # the same over the demo
+# What is installed in projects/, on the build that has it: its manifest, catalogue, models and budgets, then the steps the
+# package brings itself in tests/gate.sh, written like the ones above. A clone has none, and harbour stands for them.
+INSTALLED=
+for p in projects/*/project.json; do [ ! -f "$p" ] || INSTALLED=1; done
+if [ -n "$INSTALLED" ]; then
+  run node tools/test/projects.mjs
+  run node tools/studio/manifest.mjs --quiet
+  q node tools/studio/contents.mjs "$DIST"
+  q node tools/studio/load-budget.mjs "$DIST"
+  for p in projects/*/tests/gate.sh; do [ ! -f "$p" ] || . "$p"; done
+fi
 finish

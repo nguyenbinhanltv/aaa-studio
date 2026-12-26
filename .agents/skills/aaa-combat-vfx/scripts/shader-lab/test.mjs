@@ -1,6 +1,6 @@
 // Node only. The trial materials' guards, then, with the pinned upstream checkout, bundle.py's dependency closure.
 //   node .agents/skills/aaa-combat-vfx/scripts/shader-lab/test.mjs [checkout]
-// A run of the lab on a character is checked by that scene's own test (HIYUKI: projects/studio-demo/pipelines/hiyuki-shader-lab/test.mjs).
+// A run of the lab on a character is checked by that scene's own test (HIYUKI: pipelines/hiyuki-shader-lab/test.mjs of Studio Demo).
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'

@@ -149,7 +149,7 @@ function studioWords(): Plugin {
 export default defineConfig({
   // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
   cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
-  publicDir: installed.length ? 'public' : false,
+  publicDir: false, // a package's public files are in its own folder, served and copied from there (project-assets)
   define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed) },
   plugins: [
     tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css

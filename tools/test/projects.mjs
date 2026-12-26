@@ -10,7 +10,7 @@
 //   - the registry accepts its project.json (an invalid package stops a build, so it fails here first);
 //   - its catalog matches the files on disk, when project.json names one (tools/studio/project-catalog.mjs --project);
 //   - its own tests, projects/<id>/tests/*.mjs, each with node; those that need a build or a browser are in tests/browser/
-//     and have their lines in tools/test/suite.sh.
+//     and have their steps in the project's tests/gate.sh, which tools/test/suite.sh reads.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'

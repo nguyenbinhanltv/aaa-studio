@@ -1,23 +1,23 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD0 and SD1 are done. Of SD2 the package harbour, SD2a and SD2d are merged; SD2b is in its pull request, SD2c is being written. Of SD3 the first part is merged, the pages for agents are in their pull request. SD4 is written and waits for its keys. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD0 to SD5 are done; the source holds nothing of Studio Demo. SD6, the history, waits for the user's own steps.** What is settled and what only the user can do is under [Decisions](#decisions).
 
-Paths in `code` exist today; paths in *italics* are made by this plan.
+Paths in `code` are in this source; paths in *italics* were in it until SD5, or are in the private repository.
 
 ## What there is afterwards
 
-| Where | Today | Afterwards |
+| Where | Before | Afterwards |
 |---|---|---|
 | A clone of this repository | Studio, front page, docs, and Studio Demo with HIYUKI's clips, the fight, its effects and sounds | Studio, front page, docs. The project list is empty and offers **New project**. The library of 220 effects is there |
 | <https://studio3d.alandev.io.vn> | The same, and the private models on its volume | No change for anybody who signs in: Studio Demo under the same id, with the same saved work |
-| The source of Studio Demo | `projects/studio-demo` and `public/assets`, public | A private GitHub repository. Its root is the package's folder, so installing it is `git clone <it> projects/studio-demo` |
+| The source of Studio Demo | *projects/studio-demo* and *public/assets*, public | A private GitHub repository. Its root is the package's folder, so installing it is a plain `git clone` into *projects/studio-demo* |
 | The image the server runs | Public on GHCR, with the demo inside | A private image. Today's answers to anybody (its versions were listed without signing in, 2026-12-26) |
 
 Studio Demo is **code**: its fight, characters and rooms are compiled into the Studio. It cannot live only as data in an account. "Only in the cloud" therefore means that its source is private and is joined to the Studio when the server's image is built.
 
 ## What was measured
 
-In a throwaway copy without `projects/` and `public/` (2026-12-26):
+In a throwaway copy without `projects/` and *public/* (2026-12-26):
 
 - **Works:** both type checks, the project boundary, dead code, words, the interface check, and the build of the Studio (2.9 MB).
 - **Red:** `tools/test/docs.mjs` with 399 faults in 67 documents, `tools/test/layout.mjs` with 72.
@@ -25,9 +25,9 @@ In a throwaway copy without `projects/` and `public/` (2026-12-26):
 
 | Part | Files | Size |
 |---|---|---|
-| `projects/studio-demo` | 482 | 33.0 MB |
+| *projects/studio-demo* | 482 | 33.0 MB |
 | of these the front page, which stays public | 73 | 6.2 MB |
-| `public/assets`, all of it the demo's | 13 | 9.2 MB |
+| *public/assets*, all of it the demo's | 13 | 9.2 MB |
 | The whole checkout | 2,172 | 112 MB |
 
 So 36 MB leave the checkout. The first download of a clone is near 200 MB today, and about 61 MB once the history is written anew.
@@ -43,7 +43,7 @@ These come first, while the demo is still here, or they break with it.
 | 3 | **Pictures of the docs site** and its share pictures | Taken from the front page's folder; the docs build stops without them | `apps/docs/front.mjs`, `apps/docs/src/shots.ts` |
 | 4 | **The server's image and the site check** | Both list the folder `projects` and stop when it is gone | `tools/host-image.mjs`, `tools/host-check.mjs`, `tests/e-sources.mjs` |
 | 5 | **The pages of the API** | Printed with names out of the demo's `examples.json`; the tool stops without one | `tools/studio/api-doc.mjs`, `tests/api-calls.mjs` |
-| 6 | **Public files** | Served and copied from one `public/` at the root, for whichever package | `vite.config.ts`, `tools/studio/manifest.mjs`, `tools/studio/sources-check.mjs` |
+| 6 | **Public files** | Served and copied from one *public/* at the root, for whichever package | `vite.config.ts`, `tools/studio/manifest.mjs`, `tools/studio/sources-check.mjs` |
 | 7 | **99 of the 140 steps of the gate** | See [Tests](#tests) | `tools/test/suite.sh` |
 
 ## Rounds
@@ -52,21 +52,21 @@ Each round is a pull request of its own, green on its own, and the site keeps ru
 
 ### SD0 · The private home
 
-1. The private repository gets `projects/studio-demo` and `public/assets` with their history, as its own root. Proposed: `aaa-studio-demo-assets`, which exists, is private and holds the two private models in a release.
+1. The private repository gets *projects/studio-demo* and *public/assets* with their history, as its own root. Proposed: `aaa-studio-demo-assets`, which exists, is private and holds the two private models in a release.
 2. Its `main` gets the source by a pull request, so that a plain clone is the package.
 3. The user's local store holds one saved revision of Studio Demo and one model. Both are compared with the site by SHA-256. The local copy stays where it is.
 
-**Done when** a clone of the private repository into an empty `projects/studio-demo` gives the same build, file for file. Tried on 2026-12-26 with the branch `studio-demo` there: 168 files, all the same.
+**Done when** a clone of the private repository into an empty *projects/studio-demo* gives the same build, file for file. Tried on 2026-12-26 with the branch `studio-demo` there: 168 files, all the same.
 
 ### SD1 · The Studio stands alone
 
 - **Library:** the Studio's own, always on. Its list of 220 effects moves out of the demo's `contents.json` to `apps/api/library.json`. The capability `vfx-library` goes; `project.schema.json` and the contract page follow.
 - **Front page:** moves to `apps/landing`, with its pictures and fonts. The key `front` leaves the registry and the schema. Only the front-only build has the page, and stops with an error without it. On a person's own computer `/` becomes the project list; the front page is for the site.
-- **A package brings its own public files:** *projects/&lt;id&gt;/public*, at the same addresses as today (`/assets/…`) and under the same names in the catalogue, in development and in the build. The files in `public/` stay where they are until SD5: every change there is the user's to approve. In the private repository they already stand in the package's own folder.
+- **A package brings its own public files:** *projects/&lt;id&gt;/public*, at the same addresses as today (`/assets/…`) and under the same names in the catalogue, in development and in the build. The files in *public/* stay where they are until SD5: every change there is the user's to approve. In the private repository they already stand in the package's own folder.
 - **No package is a normal state:** `tools/host-image.mjs`, `tests/e-sources.mjs`, `tools/studio/contents.mjs` and the tools that fall back to the "legacy" package say what is missing instead of stopping or passing on nothing. `tools/host-check.mjs` says when it could not ask for the demo's private addresses, and does not call that `0 wrong`.
 - `/projects/` goes into `.gitignore` in SD5: from then on the folder is what is installed on this computer.
 
-**Done when** the full gate is green with the demo, and a copy without it has the library, builds the right front page and builds the image. The second half was tried on 2026-12-26: a copy without `projects/` and `public/` builds the image with the real front page (137 MB, not 170), and the Studio in it makes, saves and restores a project with the 220 effects at hand.
+**Done when** the full gate is green with the demo, and a copy without it has the library, builds the right front page and builds the image. The second half was tried on 2026-12-26: a copy without `projects/` and *public/* builds the image with the real front page (137 MB, not 170), and the Studio in it makes, saves and restores a project with the 220 effects at hand.
 
 ### SD2 · A small package for the tests
 
@@ -82,7 +82,7 @@ What only the demo can show moves into the package's own folder: tests that need
 
 A test that opens a package's file asks `sourceFile` (`apps/api/registry.ts`) where it is. Eight still open `public/assets/…` at the root: `project`, `project-lifecycle`, `studio-character`, `studio-workshops`, `studio-lab`, `combat-assets`, `hosted` and the palette's part of `studio-ui`. With the demo installed from its own repository they fail.
 
-**Done when** the gate is green in a copy without `projects/studio-demo`, and each step that moved still goes red for the fault it was written for.
+**Done when** the gate is green in a copy without *projects/studio-demo*, and each step that moved still goes red for the fault it was written for.
 
 ### SD3 · The documents
 
@@ -99,7 +99,7 @@ The steps change first, to ones that are true with and without the demo. The sen
 
 Pictures of the docs site stay as they are: they show Studio Demo, and the text beside them says so.
 
-`layout.mjs` joins the checks of a pull request on GitHub with SD4, so HU2 of [the plan from humanoit](humanoit.md#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) finds the step there. `docs.mjs` follows in SD5: on GitHub it misses `HIYUKI.glb`, which is outside Git and which the demo's pages name (17 faults in a clean clone).
+`layout.mjs` joins the checks of a pull request on GitHub with SD4, so HU2 of [the plan from humanoit](humanoit.md#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) finds the step there. `docs.mjs` follows in SD5: on GitHub it misses *HIYUKI.glb*, which is outside Git and which the demo's pages name (17 faults in a clean clone).
 
 **Done when** both are green without the demo, and the Quickstart is followed word for word on a fresh clone in both languages.
 
@@ -108,7 +108,7 @@ Pictures of the docs site stay as they are: they show Studio Demo, and the text 
 **The release runs in the private repository**, not here. A workflow of a public repository would make the image public, because [a new package takes the visibility of the repository whose workflow makes it](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions), and [public is for good](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). The log of its runs, which names the demo's files, would be open to anybody as well. This way no secret stands in the public repository at all.
 
 - **Here:** the checks of `.github/workflows/studio.yml` also run on every commit that reaches `main`. The job `release` leaves. `k8s/` names the new image.
-- **There:** *release.yml*, started by hand. It takes this repository's `main`, refuses a commit whose checks are not green, puts the package into `projects/studio-demo`, runs the types, the demo's boundary check and its catalogue, and makes the image *aaa-studio-online*, private from its first version. Its cache is in the same private registry.
+- **There:** *release.yml*, started by hand. It takes this repository's `main`, refuses a commit whose checks are not green, puts the package into *projects/studio-demo*, runs the types, the demo's boundary check and its catalogue, and makes the image *aaa-studio-online*, private from its first version. Its cache is in the same private registry.
 - **The manifest** goes to a branch `deploy` of the private repository. Argo CD follows that one. Its commit names both revisions, so a version can be built again and gone back to.
 - **The cluster** gets two things that only read: a pull secret for the image, and a deploy key for the private repository. A script puts them there, as `k8s/secrets.sh` does with the others.
 - **Cost:** none today. Private images on GHCR [are free at present](https://docs.github.com/en/billing/concepts/product-billing/github-packages), and a release takes some ten of the about 2,000 minutes a month that [a free account has for private repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Without a card on file GitHub stops and does not bill.
@@ -121,11 +121,15 @@ The site is deployed once this way **while the demo is still in both places**, a
 
 ### SD5 · The demo goes
 
-One pull request: `projects/studio-demo` and `public` leave, `/projects/` enters `.gitignore`, the demo's own tests leave with its folder, the documents say what a clone holds, `current-state.md` records it. Full gate, merge, deploy, then:
+*projects/studio-demo* and the root's *public/* left the source, with the demo's own tests, the documents about HIYUKI, the demo's figures, sounds and voices, and the rights to its models. All of it is in the private repository, with its history. `/projects/` and `/public/` are in `.gitignore`. What had to change with it:
 
-- a fresh clone: install, build, new project, a model in, an effect, save, open again;
-- the site: Studio Demo in the user's account and in a second account, front page, `/agents`, the docs, `host-check`;
-- no name of the demo's files in the public build, by the check `tests/independent.mjs` has already.
+- **Public files come only from the package.** The fallback to a *public/* of the repository is gone from the store (`sourceFile` in `apps/api/registry.ts`) and from the build.
+- **The gate asks an installed package for its own steps,** in the package's *tests/gate.sh*. A clone has none, and harbour stands for them.
+- **An installed package is a Git repository of its own,** so `tools/studio/worktree.sh` gives each new worktree a worktree of it, and stops before it removes one with work that is not committed.
+- **A Studio without a project answers its agents.** `studio_start` refused where there is no project, or several, and `tools/studio/connect.mjs` took that for a Studio that does not answer.
+- **The documents** say what a clone holds: `README.md`, [the current state](../overview/current-state.md), [the folders](../architecture/overview.md), [production assets](../production/assets.md), the Quickstart in both languages.
+
+**Done when** the full gate is green without the demo; a fresh clone installs, builds, makes a project and opens it again; the site still has Studio Demo, for the user and for a second account; `tests/independent.mjs` finds no name of the demo's files in the public build.
 
 ### SD6 · The history, and what is left behind
 
@@ -181,7 +185,7 @@ Twelve tests outside the gate (`tests/hiyuki-*.mjs` and others) and the six that
 
 About a day on the clock. The rounds are a rough guess; the gate is measured, one and a half hours when the computer is not short of memory. It runs three times: after SD1, after SD2 and SD3 together, and in SD5. More than two browser tests at once do not fit in the memory, so more sessions speed up the writing, not the gate.
 
-**The [motion library](motion-library.md) waits for SD5, or at least for SD1.** Its rounds change `projects/studio-demo/studio/avatar.ts` and the same registry. On 2026-12-26 no open pull request and no session of the app worked on it. ML4 gives HIYUKI's moves to other characters: for that round the demo has to be cloned on the computer again.
+**The [motion library](motion-library.md) waits for SD5, or at least for SD1.** Its rounds change *projects/studio-demo/studio/avatar.ts* and the same registry. On 2026-12-26 no open pull request and no session of the app worked on it. ML4 gives HIYUKI's moves to other characters: for that round the demo has to be cloned on the computer again.
 
 ## Decisions
 

@@ -165,7 +165,7 @@ assert.deepEqual(schemas.sources.properties.rights.additionalProperties.properti
 const small = temporary('docs-contracts-').path, BASE = 'projects/small', SHIPPED = 'public/assets/props/triangle.glb'
 for (const f of ['project-catalog.mjs', 'selected-package.mjs', 'sources-check.mjs', 'manifest.mjs']) cpSync(join(ROOT, 'tools/studio', f), join(small, 'tools/studio', f))
 for (const f of ['tools/project-cli.mjs', 'apps/api/registry.ts', 'apps/api/faults.ts']) cpSync(join(ROOT, f), join(small, f))
-for (const to of [SHIPPED, BASE + '/content/models/triangle.glb']) cpSync(join(ROOT, 'tests/fixtures/projects/minimal/content/triangle.glb'), join(small, to))
+for (const to of [`${BASE}/${SHIPPED}`, BASE + '/content/models/triangle.glb']) cpSync(join(ROOT, 'tests/fixtures/projects/minimal/content/triangle.glb'), join(small, to))
 write(join(small, 'package.json'), { type: 'module' })
 write(join(small, 'LICENSES/terms.md'), 'The terms.\n')
 write(join(small, BASE, 'project.json'), { id: 'small', name: 'Small', integration: 'studio/index.ts' })
