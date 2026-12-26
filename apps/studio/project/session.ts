@@ -171,9 +171,15 @@ function deliver(doc: DocumentState, from: Start | 'replace') {
     start: Parts = { ...saved }
   let { view } = doc.state
   if (from !== 'replace') {
-    const { parts: here } = captureParts(saved)
+    const { parts: here, refused } = captureParts(saved)
     for (const e of extensions()) {
       const { id } = e
+      // Over the limit, so it is in no document: it stays here, and what it started from too, until it is small enough.
+      if (refused.some((r) => r.id === id && r.code === 'EXTENSION_LIMIT')) {
+        parts[id] = { version: e.version, data: e.capture!() }
+        start[id] = from.extensions[id] ?? { version: e.version, data: e.empty() }
+        continue
+      }
       if (!Object.hasOwn(from.extensions, id) || !changedPart(e, here, saved, from.extensions)) continue
       const { part, conflicts } = rebasePart(id, from.extensions[id], here[id], saved[id])
       if (!part) continue
@@ -343,9 +349,12 @@ const viewWords = (view: string) => {
 }
 /** A project never saved has no parts, while this browser may hold presets from before: what it held when it opened. */
 let firstParts: Parts | undefined
-const changedParts = (now = captureParts(origin!.extensions).parts) => {
-  const start = origin!.extensions
-  return extensions().filter((e) => changedPart(e, now, start, firstParts ?? start))
+/** The parts whose tool holds other data than the project. One too large, or not valid, is too; a newer Studio's part is
+ *  not this window's. */
+const changedParts = () => {
+  const start = origin!.extensions,
+    { parts: now, refused } = captureParts(start)
+  return extensions().filter((e) => changedPart(e, now, start, firstParts ?? start) || refused.some((r) => r.id === e.id && r.code !== 'NEWER_EXTENSION'))
 }
 /** What this window holds that the project does not, in words, for the question before it closes: the view, each tool's
  *  part and each tool's own unsaved work. Empty before the page has opened. */
@@ -364,10 +373,7 @@ function valuesHeld() {
  *  Unlike unsaved() it leaves out where one looks from, which changes all the time, and what no save could take. */
 export function unsavedWork(): string[] {
   if (!origin || !studio()) return []
-  const { parts, refused } = captureParts(origin.extensions)
-  // Too large, or not valid: held here and not in the project. A newer Studio's part is not this window's.
-  const over = extensions().filter((e) => refused.some((r) => r.id === e.id && r.code !== 'NEWER_EXTENSION'))
-  return [...(valuesHeld() ? [t('Held shader values')] : []), ...[...changedParts(parts), ...over].map((e) => e.label), ...worksHere(false)]
+  return [...(valuesHeld() ? [t('Held shader values')] : []), ...changedParts().map((e) => e.label), ...worksHere(false)]
 }
 /** The view on screen is not the one the project opens on: an address may have asked for another, which is no move. */
 function viewDiffers() {

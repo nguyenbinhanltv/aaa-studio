@@ -1,6 +1,6 @@
 // HU7: what is not in the project yet is said on the Project button, and Ctrl+S saves it (apps/studio/project/unsaved.ts,
 // save.ts, ui/keymap.ts); and a saved model comes back out of it (model-file.ts). On harbour.
-//   node tests/studio-save.mjs <buildDir> [mark|quiet|view|keys|assets|room|windows|look|offline|download]
+//   node tests/studio-save.mjs <buildDir> [mark|quiet|view|keys|assets|room|limit|windows|look|offline|download]
 //   mark     a preset saved, an effect placed, a uniform held, a level moved: within 1.5 s the button has the dot and names
 //            that part, and that part alone, with words in the rail and with icons only; an undo takes it away again;
 //            Ctrl+S puts it out and says when the project was saved
@@ -15,6 +15,8 @@
 //   assets   with Assets open it is that panel's save: a changed name and a waiting file go together, in the Studio and on the
 //            project list; a question or a save that runs keeps the key; an undo from a message is no other window's save
 //   room     a drawing in an effect room lights no mark, as no save can take it; the key names it, on the stage and in Assets
+//   limit    presets over the limit are named, stay in this browser through a save, a reload and another window's save, and go
+//            into the project once they are small enough
 //   windows  two windows: different parts are joined and said, one part changed twice is asked about, Cancel keeps the edits
 //   look     who may only look sees no mark, and Ctrl+S says why with no request
 //   offline  a build with no store behind it: no mark, no error, Ctrl+S says that nothing answers
@@ -34,7 +36,7 @@ import { buildDir, launch } from './lib/studio-page.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { inRoom } from './lib/vfx-room.mjs'
 
-const outDir = buildDir('node tests/studio-save.mjs <buildDir> [mark|quiet|view|keys|assets|room|windows|look|offline|download]', true)
+const outDir = buildDir('node tests/studio-save.mjs <buildDir> [mark|quiet|view|keys|assets|room|limit|windows|look|offline|download]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const tmp = temporary('studio-save-').path
@@ -594,6 +596,49 @@ try {
     same(await press(), { ...ONCE, told: 'Đã lưu. ' + drawn })
     await lit('')
     say('room')
+    await ctx.close()
+  }
+
+  // A project of its own, so its first save is one that leaves the part out. A new project has the first of these parts, empty,
+  // and not the second.
+  for (const [part, kept, name] of wants('limit') ? [['shader.presets', 'studio_shader_presets_v1', SHADERS], ['motion.meant', 'vesper_studio_motion_meant_v1', 'Những chỗ soát lỗi đã đánh dấu là cố ý']] : []) {
+    const { id } = await (await fetch(base + '__studio/projects', { method: 'POST', headers, body: JSON.stringify({ name: 'Nhiều preset' }) })).json()
+    const at = `${base}editor.html?project=${id}`, to = `${base}__studio/projects/${id}/editor`
+    const { ctx, page, v, run, lit, press, mark, el, status } = await visit({ at })
+    const key = `${id}:${kept}`
+    const here = (p = page) => p.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k) ?? '{}')).sort(), key)
+    const there = async () => Object.keys(JSON.parse((await (await fetch(to, { headers })).json()).state.extensions[part]?.data || '{}')).sort()
+    same(part in (await (await fetch(to, { headers })).json()).state.extensions, part === 'shader.presets')
+    await v((k) => localStorage.setItem(k, JSON.stringify({ lớn: { x: 'a'.repeat(510000) } })), key)
+    await lit(name, 'over the limit')
+    const refused = `Đã lưu. ${name} vượt hạn mức 500 nghìn ký tự`
+    for (const what of ['the first save', 'the next one']) {
+      const { saves, told } = await press()
+      same([saves, told.startsWith(refused), await here(), await there(), await mark()], [1, true, ['lớn'], [], name], what + ': ' + told)
+    }
+    // Assets says the same as the mark, and closing the project asks about them.
+    await run('project.edit')
+    await el('note').waitFor()
+    same(await status(), 'Chưa lưu: ' + name)
+    await el('home').click()
+    same(await status(), `Bạn có thay đổi chưa lưu: ${name}.`)
+    await el('cancel').click()
+    await el('done').click()
+    // One of another window comes in later: what is here stays, and nothing of the other's is lost once this one fits.
+    await saveElsewhere((s) => (s.extensions[part] = { version: 1, data: JSON.stringify({ kia: {} }) }), { to })
+    await page.waitForTimeout(1500)
+    same([await here(), await mark()], [['lớn'], name], 'another window saved')
+    const again = await visit({ at, context: ctx })
+    same([await here(again.page), await again.lit(name, 'after a reload') < 4000], [['lớn'], true])
+    // Made small enough, and the page is opened again before a save: joined with the other's, and still to be saved.
+    await again.v((k) => localStorage.setItem(k, JSON.stringify({ lớn: { x: 'a' } })), key)
+    const last = await visit({ at, context: ctx })
+    same(await here(last.page), ['kia', 'lớn'], 'small enough')
+    await last.lit(name, 'small enough')
+    same(await last.press(), ONCE)
+    await last.lit('')
+    same(await there(), ['kia', 'lớn'])
+    say('limit: ' + part)
     await ctx.close()
   }
 
