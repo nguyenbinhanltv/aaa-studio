@@ -1,6 +1,6 @@
 // Exercise the shipping stand, animation mixer, face mesh and actual Web Audio sources.
 import assert from 'node:assert/strict'
-import './lib/vietnamese.mjs'
+import '../../../../tests/lib/vietnamese.mjs'
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import {gunzipSync} from 'node:zlib'
@@ -49,8 +49,7 @@ try{
   page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,160))})
   const results=await page.evaluate(async ({names,words})=>{
     const {connect}=await import('/projects/studio-demo/studio/services.ts')
-    const {button}=await import('/apps/studio/ui/button.ts')
-    const {commands}=await import('/apps/studio/ui/commands.ts')
+    const {button,commands}=await import('/tests/lib/page-services.mjs')
     connect({button,commands})
     const {avatarStand}=await import('/projects/studio-demo/studio/avatar.ts')
     const {combatAudio}=await import('/projects/studio-demo/runtime/audio/combatAudioEngine.ts')

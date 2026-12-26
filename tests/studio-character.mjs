@@ -1,5 +1,5 @@
 // Studio v3 W2: the Nhân vật workspace (docs/roadmap.md, round W2; rows 15 and 16 of docs/research/studio-audit.md), on a
-// build, headless and muted.
+// build, headless and muted. On harbour; the numbers of Studio Demo's own models are in the tests of that package.
 //   node tests/studio-character.mjs <buildDir>       (or DIST=<buildDir>)
 // Numbers go to <buildDir>/studio-character.json, pictures of the workspace to <buildDir>/studio-character-1366x768.png
 // and -1920x1080.png.
@@ -7,34 +7,33 @@
 // 1. Contract: in Nhân vật the browser shows the item tree and no clip list; the inspector's tabs are Sổ nhân vật, Rig,
 //    Vật liệu, Ghi chú and the dock's Hiệu năng, LOD (apps/studio/workspaces.ts).
 // 2. The book gathers the workspace: __studio.characters.list() has an entry for every item of its tree (characters,
-//    bosses, weapons); Tạ Hồi Yến's entry lists Xuyên Vũ as
-//    equipment and the weapon names her.
-// 3. Every item in turn (HIYUKI, Tạ Hồi Yến when AAA_HOI_YEN_VRM gives her file, Tacet Construct, w:xuyen-vu): the
+//    machines, weapons); the keeper's entry lists the boathook as equipment and the boathook names the keeper.
+// 3. The keeper and w:boathook in turn (the crane has no stand, and the Studio reads no model of it): the
 //    right model is on stage (a weapon on the turntable, nothing on the turntable otherwise; the model's root or mesh
-//    names) and __studio.characters.model(), read from the loaded objects, agrees with the item's files as
-//    tools/studio/manifest.mjs reads them: the triangles are the files' less the meshes the game hides (none since
-//    Qingxiao's sword went), plus at most 64 the game adds (shadow quads); the bones are the skin's joints exactly; the largest texture
+//    names) and __studio.characters.model(), read from the loaded objects, agrees with the keeper's file as
+//    tools/studio/manifest.mjs reads it: the triangles are the file's, plus at most 64
+//    the game adds (shadow quads); the bones are the skin's joints exactly; the largest texture
 //    is the files' largest image. The Sổ nhân vật, Vật liệu and LOD tabs show those numbers: triangles, bones, texture
 //    and material counts, one material card per material, one texture row per texture, one LOD row (no model here has a
-//    T.LOD) with the model's triangles. A file not on this machine (the models of 5 MB or more) is reported and skipped.
+//    T.LOD) with the model's triangles.
 // 4. Labels (audit 15): at 1366x768 and 1920x1080, no label of the sheet breaks over two lines, and no several-word cell
 //    of the asset table breaks a line a word. The four key numbers are on the picture without scrolling.
-// 5. A model from this machine (public/assets/dummy.glb through the file field): a row under "Model từ máy" and an item
-//    in the tree, and its triangles and bones as the file has them; "Bỏ" takes both away.
+// 5. A model from this machine (a figure of packages/avatar/sample-vrm.mjs with a picture on it, through the file field): a row under "Model từ máy" and an item
+//    in the tree, and its triangles, bones and texture as the file has them, in the three tabs too; "Bỏ" takes both away.
 // 6. UX7: the grid of pictures (each item shown has its own picture, kept over a reload; the list is remembered; ↑ ↓ ← →
 //    follow the cards), Khung xương and Wireframe on the stage (there for a skeleton only, following the item and the
 //    Rig tab), the item's cost in Hiệu năng in place of the moves' table, and no inert button in the workspace.
 // 7. Turned or zoomed by hand or by keys, the camera select reads Tùy chỉnh, so choosing the shot it was turned from brings it back; a
 //    view put back from a link or a note still names its shot. F6 comes to the picture, which says its keys; each turns or
 //    zooms a step, the arrows alone turn nothing, and where a page lies over the picture both are away.
-// 8. A character whose file is not on this computer (Tạ Hồi Yến, unless AAA_HOI_YEN_VRM gives it): the picture says so in
+// 8. A character whose file is not on this computer (the harbourmaster): the picture says so in
 //    Nhân vật, Hoạt ảnh and Kỹ năng VFX, with the way to Tài nguyên, and the Rig tab says it in place of zeros. The picture
-//    is the one place that says it: no message beside it when she is chosen, chosen again, opened from a link or left to
-//    after a fight; the clip list and Soi clip say where her clips are. Over the grid of Thư viện VFX, one message. An item
+//    is the one place that says it: no message beside it when chosen, chosen again or opened from a
+//    link; the clip list and Soi clip say where the clips are. Over the grid of Thư viện VFX, one message. An item
 //    or a clip that does not exist is still named.
 // 9. A .glb or .vrm dropped on the picture comes on stage as one opened from the sheet; another file is told what is taken,
-//    and the browser opens none of them itself. Over Thư viện VFX, Thư viện SFX, Phòng tập and a dialog any file is refused, the
-//    first three with words on where a model goes, and the Studio stays; Xưởng nhân vật still takes its own.
+//    and the browser opens none of them itself. Over Thư viện VFX, Thư viện SFX and a dialog any file is refused, the
+//    first two with words on where a model goes, and the Studio stays; Xưởng nhân vật still takes its own.
 // 10. In a choice box (the character's, in Hoạt ảnh) a letter or a digit goes to the option that begins with it and runs no
 //    key of the Studio's (H opens the guide, N a note); Space and the arrows are the box's; Ctrl, Alt, F6 and Esc still work.
 // 11. What a screen reader meets on the way through Hoạt ảnh and Nhân vật (the browser's accessibility tree): one picture, the
@@ -46,6 +45,7 @@
 //    on the sheet, on its card, in the grid, over its clips and in the message; in the list it is cut with "…" inside its row,
 //    whole while the row has the keyboard, and in the tooltip of the list's head; in the picker it ends in "…", whole in its hint.
 // No page error anywhere.
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -55,23 +55,14 @@ import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { readGlb } from '../tools/studio/manifest.mjs'
 import { sourceFile } from '../apps/api/registry.ts'
-import { clipGlb } from './lib/clip-glb.mjs'
+import { clipGlb, glb, tracksGlb } from './lib/clip-glb.mjs'
+import { riggedGlb } from './lib/rigged-glb.mjs'
+import { png } from './lib/avatar-sample.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
 const outDir = buildDir('node tests/studio-character.mjs <buildDir>', true)
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
-// demo-url.mjs isolates AAA_HOME. Exercise an actual private model under a different label
-// when supplied, without ever copying it into the build or writing to the user's database.
-const hoiYen = process.env.AAA_HOI_YEN_VRM
-if (hoiYen) {
-  const { localEditor } = await import('../apps/api/editor.ts')
-  const { state, revision } = await localEditor()
-  await localEditor({
-    action: 'save', base: revision, state,
-    upload: { label: 'Private avatar.vrm', base64: fs.readFileSync(hoiYen).toString('base64') },
-  })
-}
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14291, strictPort: false } })
 const base = server.resolvedUrls.local[0]
@@ -82,29 +73,26 @@ const say = (...a) => console.log(' ', ...a)
 const ev2 = (page, fn) => page.evaluate(fn)
 const digits = (s) => Number(String(s ?? '').replace(/\D/g, ''))
 
-/** Triangles of the meshes under the node called `name` in a GLB (the parts the game hides). */
-function trianglesUnder(file, name) {
-  const buf = fs.readFileSync(file)
-  const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'))
-  const acc = json.accessors ?? [], nodes = json.nodes ?? []
-  const tris = (m) => m.primitives.reduce((n, p) => n + ((p.mode ?? 4) !== 4 ? 0 : p.indices !== undefined ? acc[p.indices].count / 3 : acc[p.attributes.POSITION].count / 3), 0)
-  const sum = (i) => (nodes[i].mesh !== undefined ? tris(json.meshes[nodes[i].mesh]) : 0) + (nodes[i].children ?? []).reduce((n, c) => n + sum(c), 0)
-  const at = nodes.findIndex((n) => n.name === name)
-  return at < 0 ? 0 : sum(at)
-}
-
 // What each item is made of, and how its model is known on stage.
 const ITEMS = {
-  hiyuki: { files: ['public/assets/hiyuki/HIYUKI.glb', 'public/assets/hiyuki/katana.glb', 'public/assets/hiyuki/saya.glb'], root: 'studio_avatar' },
-  ...(hoiYen && { 'ta-hoi-yen': { files: [hoiYen], root: 'studio_ta-hoi-yen' } }),
-  tacet: { files: ['public/assets/dummy.glb'], names: /^tripo_node_/ },
-  'w:xuyen-vu': { weapon: true, names: /^XuyenVu_Steel$/ },
+  keeper: { file: 'public/assets/harbour/keeper.glb', root: 'studio_keeper' },
+  'w:boathook': { weapon: true, materials: ['hook_iron', 'hook_pole'] },
+}
+
+/** The GLB with `image`, a PNG, on every material. */
+function pictured(file, image) {
+  const bytes = Buffer.from(file), length = bytes.readUInt32LE(12), json = JSON.parse(bytes.subarray(20, 20 + length).toString()), bin = bytes.subarray(28 + length)
+  json.bufferViews.push({ buffer: 0, byteOffset: bin.length, byteLength: image.length })
+  json.buffers = [{ byteLength: bin.length + Math.ceil(image.length / 4) * 4 }]
+  Object.assign(json, { images: [{ bufferView: json.bufferViews.length - 1, mimeType: 'image/png' }], textures: [{ source: 0 }] })
+  for (const m of json.materials) m.pbrMetallicRoughness = { ...m.pbrMetallicRoughness, baseColorTexture: { index: 0 } }
+  return glb(json, Buffer.concat([bin, image], json.buffers[0].byteLength))
 }
 
 async function open(w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } })
   page.on('pageerror', (e) => errors.push(`${w}x${h} ${e.message}`))
-  await page.goto(demoURL(base + 'studio?item=hiyuki'))
+  await page.goto(demoURL(base + 'studio?item=keeper'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)
@@ -119,7 +107,7 @@ async function pick(page, id) {
   for (let i = 0; i < 60 && same < 2; i++) {
     await page.waitForTimeout(500)
     const m = await page.evaluate(() => { const m = window.__studio.characters.model(); return [m.meshes, m.triangles, m.bones, m.textures.length].join() })
-    same = m === last && !m.startsWith('0,') ? same + 1 : 0
+    same = m === last && (!m.startsWith('0,') || id === 'crane') ? same + 1 : 0 // no model of the crane is read
     last = m
   }
   return ok
@@ -152,7 +140,7 @@ try {
     top: Math.round(document.querySelector('#studio [data-hook="perf-now"]').getBoundingClientRect().top),
   })
   report.costFirst = await page.evaluate(costNow)
-  assert.deepEqual([report.costFirst.title, report.costFirst.values.length], ['Chi phí của HIYUKI', 4], 'the cost does not say whose it is, or keeps no room for its numbers: ' + JSON.stringify(report.costFirst))
+  assert.deepEqual([report.costFirst.title, report.costFirst.values.length], ['Chi phí của Người gác cảng', 4], 'the cost does not say whose it is, or keeps no room for its numbers: ' + JSON.stringify(report.costFirst))
   const ev = (fn, arg) => page.evaluate(fn, arg)
   await tab(page, 'panel:browser')
   await tab(page, 'dock:lod')
@@ -183,54 +171,14 @@ try {
   say('book', JSON.stringify(book.list))
   assert.deepEqual(book.list.map(([i]) => i).sort(), [...look.rows].sort(), 'the book does not hold exactly the tree rows of Nhân vật')
   for (const id of look.rows) assert(book.list.some(([i]) => i === id), id + ' has no entry in the book')
-  assert(book.list.some(([i, kind]) => i === 'ta-hoi-yen' && kind === 'character'))
-  assert.deepEqual(book.list.find(([i]) => i === 'ta-hoi-yen')[2], ['w:xuyen-vu'])
-  assert.equal(book.list.find(([i]) => i === 'w:xuyen-vu')[3], 'ta-hoi-yen')
+  assert(book.list.some(([i, kind]) => i === 'keeper' && kind === 'character'))
+  assert.deepEqual(book.list.find(([i]) => i === 'keeper')[2], ['w:boathook'])
+  assert.equal(book.list.find(([i]) => i === 'w:boathook')[3], 'keeper')
   for (const id of Object.keys(ITEMS)) assert(look.rows.includes(id), id + ' is not in the tree of Nhân vật')
 
   // ---- 3. every item ----
-  const weaponTris = []
-  for (const [id, want] of Object.entries(ITEMS)) {
-    const missing = (want.files ?? []).filter((f) => !fs.existsSync(f))
-    const ok = await pick(page, id)
-    const r = (report.items[id] = { ok })
-    assert(ok, id + ' could not be chosen')
-    const m = await ev(() => window.__studio.characters.model())
-    const stage = await ev(() => window.__studio.stage())
-    Object.assign(r, { roots: m.roots, meshes: m.meshes, triangles: m.triangles, bones: m.bones, materials: m.materials.length, textures: m.textures.length, largest: Math.max(0, ...m.textures.map((t) => Math.max(t.width, t.height))), lods: m.lods.length, turntable: stage.turntable })
-    if (missing.length) {
-      r.skipped = 'not on this machine: ' + missing.join(', ')
-      say(id.padEnd(9), r.skipped)
-      continue
-    }
-    assert.equal(stage.turntable, !!want.weapon, `${id}: turntable ${stage.turntable}`)
-    assert(m.meshes > 0, id + ': no model on stage')
-    if (id === 'ta-hoi-yen') {
-      assert.equal(m.morphs, 26)
-      const restored = await ev(() => window.__studio.restore(window.__studio.snapshot()))
-      assert.deepEqual(restored.skipped, [])
-      assert.equal(await ev(() => window.__studio.snapshot().item), id)
-    }
-    if (want.root) assert.deepEqual(m.roots, [want.root], `${id}: the model read is ${m.roots}`)
-    if (want.names) assert(m.names.some((n) => want.names.test(n)), `${id}: no mesh like ${want.names} on stage: ${m.names.slice(0, 12)}`)
-    if (want.weapon) {
-      assert.deepEqual(m.roots, ['studio_weapon'], id + ': not the weapon stand')
-      assert(m.triangles > 0 && m.bones === 0, `${id}: ${m.triangles} triangles, ${m.bones} bones`)
-      if (id === 'w:xuyen-vu') assert(m.names.includes('XuyenVu_Saya'))
-      weaponTris.push(m.triangles)
-    } else {
-      const files = want.files.map((f) => readGlb(sourceFile('studio-demo', f)))
-      const hidden = (want.hide ?? []).reduce((n, [f, node]) => n + trianglesUnder(f, node), 0)
-      const expect = files.reduce((n, f) => n + f.triangles, 0) - hidden
-      const joints = Math.max(0, ...files.map((f) => f.joints))
-      const largest = Math.max(0, ...files.flatMap((f) => f.images.map((i) => (i.size ? Math.max(...i.size) : 0))))
-      Object.assign(r, { expect, hidden, joints, filesLargest: largest })
-      assert(m.triangles >= expect && m.triangles <= expect + 64, `${id}: ${m.triangles} triangles on stage, the files have ${expect} drawn`)
-      assert.equal(m.bones, joints, `${id}: ${m.bones} bones on stage, the skin has ${joints}`)
-      assert.equal(r.largest, largest, `${id}: largest texture ${r.largest} px on stage, ${largest} px in the files`)
-      assert(m.materials.length > 0 && (largest === 0 || m.textures.length > 0), `${id}: materials ${m.materials.length}, textures ${m.textures.length}`)
-    }
-    // What the three tabs show.
+  /** Sổ nhân vật, Vật liệu and LOD show what `m`, the model read from the stage, has; `r` takes the numbers. */
+  const tabsAgree = async (id, m, r) => {
     await tab(page, 'tab:book')
     const book1 = await ev(() => window.__studio.characters.shown())
     await tab(page, 'tab:materials')
@@ -261,47 +209,43 @@ try {
     assert.equal(tabs.textureRows, m.textures.length, `${id}: ${tabs.textureRows} texture rows for ${m.textures.length}`)
     assert.equal(tabs.lod.length, 1, id + ': LOD rows ' + JSON.stringify(tabs.lod))
     assert.equal(digits(tabs.lod[0][2]), m.triangles, id + ': the LOD row\'s triangles ' + tabs.lod[0][2])
+  }
+  for (const [id, want] of Object.entries(ITEMS)) {
+    const ok = await pick(page, id)
+    const r = (report.items[id] = { ok })
+    assert(ok, id + ' could not be chosen')
+    const m = await ev(() => window.__studio.characters.model())
+    const stage = await ev(() => window.__studio.stage())
+    Object.assign(r, { roots: m.roots, meshes: m.meshes, triangles: m.triangles, bones: m.bones, materials: m.materials.length, textures: m.textures.length, largest: Math.max(0, ...m.textures.map((t) => Math.max(t.width, t.height))), lods: m.lods.length, turntable: stage.turntable })
+    assert.equal(stage.turntable, !!want.weapon, `${id}: turntable ${stage.turntable}`)
+    assert(m.meshes > 0, id + ': no model on stage')
+    const restored = await ev(() => window.__studio.restore(window.__studio.snapshot()))
+    assert.deepEqual(restored.skipped, [])
+    assert.equal(await ev(() => window.__studio.snapshot().item), id)
+    if (want.root) assert.deepEqual(m.roots, [want.root], `${id}: the model read is ${m.roots}`)
+    if (want.materials) assert.deepEqual(m.materials.map((x) => x.name).sort(), want.materials, `${id}: another model on stage`)
+    if (want.weapon) {
+      assert.deepEqual(m.roots, ['studio_weapon'], id + ': not the weapon stand')
+      assert(m.triangles > 0 && m.bones === 0, `${id}: ${m.triangles} triangles, ${m.bones} bones`)
+    } else {
+      const file = readGlb(sourceFile('harbour', want.file)), expect = file.triangles, joints = file.joints
+      const largest = Math.max(0, ...file.images.map((i) => (i.size ? Math.max(...i.size) : 0)))
+      Object.assign(r, { expect, joints, filesLargest: largest })
+      assert(m.triangles >= expect && m.triangles <= expect + 64, `${id}: ${m.triangles} triangles on stage, the file has ${expect}`)
+      assert.equal(m.bones, joints, `${id}: ${m.bones} bones on stage, the skin has ${joints}`)
+      assert(joints > 0 && m.morphs > 0, `${id}: ${joints} joints, ${m.morphs} blendshapes`)
+      assert.equal(r.largest, largest, `${id}: largest texture ${r.largest} px on stage, ${largest} px in the file`)
+      assert(m.materials.length > 0 && (largest === 0 || m.textures.length > 0), `${id}: materials ${m.materials.length}, textures ${m.textures.length}`)
+    }
+    await tabsAgree(id, m, r)
     say(id.padEnd(9), `${m.triangles} tam giác (${r.expect ?? '-'} trong file), ${m.bones} xương, ${m.textures.length} texture (lớn nhất ${r.largest} px), ${m.materials.length} vật liệu, bàn xoay ${stage.turntable}`)
   }
-  if (hoiYen) {
-    const fit = await browser.newPage()
-    try {
-      fit.on('pageerror', (error) => errors.push(String(error)))
-      await fit.goto(demoURL(base + 'studio?ws=character&item=ta-hoi-yen&equip=xuyen-vu'))
-      await fit.waitForFunction(() => window.__studio?.characters?.model().names.includes('XuyenVu_Steel'), null, { timeout: 60000 })
-      const equipped = await fit.evaluate(() => window.__studio.characters.model())
-      assert.equal(equipped.bones, report.items['ta-hoi-yen'].bones)
-      assert(!equipped.names.includes('XuyenVu_Saya'))
-      assert(equipped.triangles > report.items['ta-hoi-yen'].triangles)
-      await fit.evaluate(() => window.__studio.ready)
-      await tab(fit, 'ws:animation')
-      const takes = await fit.evaluate(() => {
-        const s = window.__studio
-        return s.tl.list().map(({name, dur, fps, hits}) => {
-          s.tl.pick(name)
-          s.tl.seek(dur / 2)
-          return { name, fps, dur, hits, now: s.now(), triangles: s.characters.model().triangles }
-        })
-      })
-      assert.deepEqual(takes.map(c => c.name), ['idle','run','dash','atk1','atk2','atk3','combo'])
-      for (const c of takes) {
-        assert.equal(c.fps, 60)
-        assert.equal(c.now.name, c.name)
-        assert(Math.abs(c.now.t - c.dur / 2) < 1e-5)
-        assert.equal(c.triangles, equipped.triangles, 'only one sword when playing ' + c.name)
-      }
-      assert.deepEqual(takes.at(-1).hits.map(t => Math.round(t * 60)), [17,43,82])
-      await tab(fit, 'ws:character')
-      assert.equal(await fit.evaluate(() => window.__studio.now().name), '')
-      assert.equal(await fit.evaluate(() => window.__studio.characters.model().triangles), equipped.triangles)
-    } finally {
-      await fit.close()
-    }
-  }
-  assert.equal(weaponTris.length, 1)
 
   // ---- 5. a model from this machine ----
-  const dummy = sourceFile('studio-demo', 'public/assets/dummy.glb'), file = readGlb(dummy)
+  const mine = path.join(temporary('studio-figure-').path, 'mau.glb')
+  fs.writeFileSync(mine, pictured(riggedGlb((name) => 'mixamorig:' + name), png(64, 32, 0xb0)))
+  const file = readGlb(mine)
+  assert(file.triangles > 0 && file.joints > 0 && file.images.length === 1)
   await tab(page, 'tab:book')
   // A file that does not open says why in the interface's words, never in the loader's.
   const lone = { asset: { version: '2.0' }, buffers: [{ uri: 'khac.bin', byteLength: 12 }], bufferViews: [{ buffer: 0, byteLength: 12 }], accessors: [{ bufferView: 0, componentType: 5126, count: 1, type: 'VEC3' }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 }
@@ -317,7 +261,7 @@ try {
     report.unread[name] = await ev((n) => [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].find((x) => x.textContent.includes(n)).textContent, name)
     assert.equal(report.unread[name], `Không mở được ${name}: ${why}`, 'a model file that does not open')
   }
-  await page.setInputFiles('#studio input[type=file][data-local]', dummy)
+  await page.setInputFiles('#studio input[type=file][data-local]', mine)
   await page.waitForFunction(() => window.__studio.characters.local().length === 1, null, { timeout: 30000 })
   await page.waitForTimeout(1500)
   const local = await ev(() => {
@@ -331,6 +275,10 @@ try {
   assert.equal(local.triangles, file.triangles, 'local triangles')
   assert.equal(local.bones, file.joints, 'local bones')
   assert.equal(digits(local.shown), file.triangles, 'local triangles shown')
+  const model = await ev(() => window.__studio.characters.model()), numbers = { largest: Math.max(0, ...model.textures.map((t) => Math.max(t.width, t.height))) }
+  assert.deepEqual([model.textures.length, numbers.largest], [1, 64], 'the picture of the local model')
+  await tabsAgree(local.id, model, numbers)
+  await tab(page, 'tab:book')
   await page.click(`#studio [data-hook="model-card"][data-id="${local.id}"] [data-cmd="char.drop"]`)
   await page.waitForTimeout(800)
   assert(!(await ev((id) => !!document.querySelector(`#studio [data-hook="model-card"], #studio [data-hook="tree-item"][data-item="${id}"]`), local.id)), 'the local model stays after Bỏ')
@@ -342,25 +290,25 @@ try {
   const card = (n, cmd) => `#studio [data-hook="model-card"]:nth-of-type(${n}) [data-cmd="${cmd}"]`
   const sheet = (report.sheet = {})
   sheet.said = await ev(() => [...document.querySelectorAll('[data-ui="toasts"] > *')].map((x) => x.textContent).find((x) => /^Đã bỏ/.test(x)))
-  assert.match(sheet.said ?? '', /^Đã bỏ dummy\.glb.*Hoàn tác/, 'Bỏ says nothing, or cannot be taken back')
+  assert.match(sheet.said ?? '', /^Đã bỏ mau\.glb.*Hoàn tác/, 'Bỏ says nothing, or cannot be taken back')
   await page.keyboard.press('Control+z')
   await models(1)
-  await page.setInputFiles('#studio input[type=file][data-local]', { name: 'hai.glb', mimeType: 'model/gltf-binary', buffer: fs.readFileSync(dummy) })
+  await page.setInputFiles('#studio input[type=file][data-local]', { name: 'hai.glb', mimeType: 'model/gltf-binary', buffer: fs.readFileSync(mine) })
   await models(2)
   await page.waitForTimeout(800)
   sheet.see = await press(card(1, 'item.choose'))
   sheet.last = await press(card(2, 'char.drop'))
   sheet.none = await press(card(1, 'char.drop'))
-  await pick(page, 'w:xuyen-vu')
-  sheet.owner = await press('#studio [data-pane="book"] [data-cmd="item.choose"][data-item="ta-hoi-yen"]')
+  await pick(page, 'w:boathook')
+  sheet.owner = await press('#studio [data-pane="book"] [data-cmd="item.choose"][data-item="keeper"]')
   say('sheet', JSON.stringify(sheet))
-  assert.equal(sheet.see.focus, 'Xem dummy.glb', 'Xem loses the keyboard')
-  assert.deepEqual([sheet.last.models, sheet.last.focus], [1, 'Bỏ dummy.glb'], 'Bỏ loses the keyboard')
+  assert.equal(sheet.see.focus, 'Xem mau.glb', 'Xem loses the keyboard')
+  assert.deepEqual([sheet.last.models, sheet.last.focus], [1, 'Bỏ mau.glb'], 'Bỏ loses the keyboard')
   assert.deepEqual([sheet.none.models, sheet.none.focus], [0, 'Mở model từ máy…'], 'Bỏ on the last model loses the keyboard')
-  assert.deepEqual([sheet.owner.item, sheet.owner.focus], ['ta-hoi-yen', 'Xuyên Vũ'], 'the button to the owner loses the keyboard')
+  assert.deepEqual([sheet.owner.item, sheet.owner.focus], ['keeper', 'Sào móc'], 'the button to the owner loses the keyboard')
 
   // ---- 6. the grid, the stage's switches, the cost, no inert button ----
-  await pick(page, 'hiyuki')
+  await pick(page, 'keeper')
   await page.waitForTimeout(2500) // a second unchanged in the whole-body shot, then the picture
   const cards = () => ev(() => {
     const tree = document.querySelector('#studio [data-hook="tree"]')
@@ -368,15 +316,15 @@ try {
   })
   const grid = await cards()
   assert.equal(grid.view, 'grid', 'Nhân vật opens as a grid')
-  for (const id of ['hiyuki', 'tacet', 'w:xuyen-vu']) if (!report.items[id].skipped) assert(grid.pictures[id] > 2000, `${id}: no picture in the grid ` + JSON.stringify(grid))
+  for (const id of Object.keys(ITEMS)) assert(grid.pictures[id] > 2000, `${id}: no picture in the grid ` + JSON.stringify(grid))
   assert.equal(new Set(Object.values(grid.pictures).filter(Boolean)).size, Object.values(grid.pictures).filter(Boolean).length, 'two items with one picture')
   // The line under a card's name tells two items apart, so all of it shows.
   assert.deepEqual(await ev(() => [...document.querySelectorAll('#studio [data-hook="tree-item"] em')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)).map((e) => e.textContent)), [], 'cut off in the grid')
   const focus = () => ev(() => document.activeElement?.dataset.item ?? document.activeElement?.textContent.trim())
-  await page.focus('#studio [data-hook="tree-item"][data-item="hiyuki"]')
+  await page.focus('#studio [data-hook="tree-item"][data-item="keeper"]')
   const walk = []
   for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp']) { await page.keyboard.press(k); walk.push(await focus()) }
-  assert.deepEqual(walk, ['ta-hoi-yen', 'hiyuki', 'Boss', 'tacet', 'Boss', 'hiyuki'], 'the arrows of the grid')
+  assert.deepEqual(walk, ['harbourmaster', 'keeper', 'Máy móc', 'crane', 'Máy móc', 'keeper'], 'the arrows of the grid')
   await page.click('#studio [data-cmd="tree.view"]')
   assert.equal((await cards()).view, 'list')
   await page.reload()
@@ -385,7 +333,7 @@ try {
   await tab(page, 'ws:character')
   const back = await cards()
   assert.equal(back.view, 'list', 'the list is not remembered')
-  assert(back.pictures.tacet > 2000, 'the pictures are not kept over a reload')
+  assert(back.pictures['w:boathook'] > 2000, 'the pictures are not kept over a reload')
   await tab(page, 'ws:vfx')
   assert.equal((await cards()).view, 'rows', 'Kỹ năng VFX has the plain rows')
   await tab(page, 'ws:character')
@@ -393,7 +341,7 @@ try {
 
   const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button')].map((x) => x.getAttribute('aria-pressed'))] })
   const stageBar = {}
-  await pick(page, 'w:xuyen-vu'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
+  await pick(page, 'w:boathook'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
   await tab(page, 'tab:rig')
   stageBar.weaponRig = await ev(() => [...document.querySelectorAll('#studio :is([data-hook="rig-actions"], [data-hook="rig-modes"]) button')].filter((b) => !b.disabled).map((b) => b.dataset.cmd))
   // The two rows of the tab have their names over them: switches, and modes of which one is on.
@@ -402,24 +350,24 @@ try {
     return [name?.textContent, !!name?.checkVisibility() && name.getBoundingClientRect().bottom <= row.getBoundingClientRect().top]
   }))
   assert.deepEqual(rowNames, [['Xem rig trên sân', true], ['Chế độ vật liệu', true]], 'the names of the rows of the Rig tab')
-  await pick(page, 'hiyuki'); await page.waitForTimeout(1200); stageBar.off = await bar()
+  await pick(page, 'keeper'); await page.waitForTimeout(1200); stageBar.off = await bar()
   await page.click('#studio [data-ui="rig"] [data-cmd="rig.skeleton"]'); await page.click('#studio [data-ui="rig"] [data-cmd="rig.wire"]'); stageBar.on = await bar()
   stageBar.added = await ev(() => window.__studio.rig.added())
   await tab(page, 'ws:animation'); stageBar.elsewhere = await bar()
   await tab(page, 'ws:character')
-  await pick(page, 'tacet'); stageBar.next = await bar()
+  await pick(page, 'crane'); stageBar.next = await bar()
   report.stageBar = stageBar
   say('stage bar', JSON.stringify(stageBar))
   assert.equal(stageBar.weapon[0], false, 'the rig switches show on a weapon')
   assert.deepEqual(stageBar.weaponRig, ['rig.reread'], 'the Rig tab has a switch that does nothing on a weapon')
-  assert.deepEqual([stageBar.off, stageBar.on], [[true, 'false', 'false'], [true, 'true', 'true']], 'the rig switches on HIYUKI')
+  assert.deepEqual([stageBar.off, stageBar.on], [[true, 'false', 'false'], [true, 'true', 'true']], 'the rig switches on the keeper')
   assert(stageBar.added > 0, 'Khung xương draws nothing')
   assert.equal(stageBar.elsewhere[0], true, 'an overlay left on has no switch in Hoạt ảnh')
   assert.deepEqual(stageBar.next.slice(1), ['false', 'false'], 'the switches do not follow a new item')
 
   // What else the Rig tab draws stays on the picture in Hoạt ảnh and Kỹ năng VFX, which have no Rig tab: each has a switch on
   // the picture while it is on. The ring of Hướng nhìn is part of the picture: a page over the picture covers it.
-  await pick(page, 'hiyuki')
+  await pick(page, 'keeper')
   await tab(page, 'tab:rig')
   for (const c of ['rig.sockets', 'rig.gaze']) await page.click(`#studio [data-pane="rig"] [data-cmd="${c}"]`)
   await page.click('#studio [data-pane="rig"] [data-mode="weight"]')
@@ -435,7 +383,7 @@ try {
   assert.deepEqual([left.off, left.added, left.focus], [['rig.skeleton false', 'rig.wire false'], 0, 'rig.skeleton'], 'the switches on the picture do not turn it off, or lose the keyboard')
   await tab(page, 'ws:character')
 
-  await pick(page, 'hiyuki')
+  await pick(page, 'keeper')
   await tab(page, 'dock:performance')
   await page.waitForTimeout(2600)
   const cost = await ev(() => ({
@@ -447,35 +395,35 @@ try {
   }))
   report.cost = cost
   say('cost', JSON.stringify(cost))
-  assert.equal(cost.title, 'Chi phí của HIYUKI')
-  assert(digits(cost.tiles.calls) > 0 && digits(cost.tiles.triangles) > 1000 && cost.again.calls === digits(cost.tiles.calls), 'the item cost')
+  assert.equal(cost.title, 'Chi phí của Người gác cảng')
+  assert(digits(cost.tiles.calls) > 0 && digits(cost.tiles.triangles) === report.items.keeper.triangles && cost.again.calls === digits(cost.tiles.calls), 'the item cost')
   assert.equal(cost.table, false, "the moves' table shows in Nhân vật")
   assert(!cost.buttons.some((c) => /^perf\.(measureAll|clear|save)$/.test(c)), 'a button of the moves shows in Nhân vật: ' + cost.buttons)
   // The moment another item stands there the numbers are not those of the one before.
-  await ev(() => window.__studio.choose('tacet').then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))) // The panels are written once a frame.
+  await ev(() => window.__studio.choose('w:boathook').then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))) // The panels are written once a frame.
   report.costNext = await ev(costNow)
-  assert.deepEqual([report.costNext.title, report.costNext.values], ['Chi phí của Tacet Construct', ['–', '–', '–', '–']], 'the cost of the item before stands beside this one: ' + JSON.stringify(report.costNext))
+  assert.deepEqual([report.costNext.title, report.costNext.values], ['Chi phí của Sào móc', ['–', '–', '–', '–']], 'the cost of the item before stands beside this one: ' + JSON.stringify(report.costNext))
   await page.waitForFunction(() => document.querySelector('#studio [data-cost="calls"]').textContent !== '–', null, { timeout: 15000 })
   report.costThen = await ev(costNow)
   assert.equal(report.costThen.top, report.costNext.top, 'the live numbers moved when the cost was measured')
-  await pick(page, 'hiyuki')
+  await pick(page, 'keeper')
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
   // Where no move can be pressed the live numbers stand alone: no empty table that asks for one.
-  for (const ws of ['sfx', 'library', 'arena', 'charakuru']) {
+  for (const ws of ['sfx', 'library', 'charakuru']) {
     await tab(page, 'ws:' + ws); await tab(page, 'dock:performance')
     const says = await ev(() => { const p = document.querySelector('#studio [data-pane="performance"]'); return [p.querySelector('[data-hook="perf-now"]').checkVisibility(), p.querySelector('table').checkVisibility(), [...p.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd).filter((c) => /^perf\.(measureAll|clear|save)$/.test(c)).length, /danh sách chiêu/.test(p.innerText)] })
     assert.deepEqual(says, [true, false, 0, false], 'Hiệu năng in ' + ws + ' offers the moves')
   }
   await tab(page, 'ws:vfx')
   // ---- 8. a character whose file is not on this computer ----
-  if (!hoiYen) {
+  {
     const card = () => ev(() => { const c = document.querySelector('#studio [data-ui="stage-missing"]'); return c.checkVisibility() ? [c.innerText.replace(/\s+/g, ' ').trim(), ...[...c.querySelectorAll('button')].map((b) => b.dataset.cmd)] : null })
     const rigTab = () => ev(() => { const p = document.querySelector('#studio [data-pane="rig"]'), m = p.querySelector('[data-hook="rig-missing"]'); return [m.hidden ? '' : m.textContent, p.querySelector('[data-fold="rig"]').checkVisibility(), p.querySelector('[data-cmd="rig.skeleton"]').title] })
     const toasts = (p = page) => p.evaluate(() => [...document.querySelectorAll('[data-hook="toast"] > span')].map((e) => e.textContent))
     const quiet = () => page.waitForFunction(() => !document.querySelector('[data-hook="toast"]'), null, { timeout: 20000 })
     await tab(page, 'ws:character'); await quiet()
-    const row = '#studio [data-hook="tree-item"][data-item="ta-hoi-yen"]'
+    const row = '#studio [data-hook="tree-item"][data-item="harbourmaster"]'
     await page.click(row); await page.waitForTimeout(1200)
     const once = await toasts()
     await page.click(row); await page.waitForTimeout(1200)
@@ -484,25 +432,22 @@ try {
     for (const ws of ['animation', 'vfx', 'library', 'character']) { await tab(page, 'ws:' + ws); await page.waitForTimeout(700); gone.rows[ws] = await card() }
     await tab(page, 'ws:animation'); await tab(page, 'tab:clip')
     told.clips = await ev(() => { const see = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()); return { list: see('#studio [data-part="clips"] [data-hook="clip-without"]').map((e) => e.textContent), search: see('#studio [data-part="clips"] input').length, facts: see('#studio [data-ui="clip-facts"] p').at(-1).textContent, bones: see('#studio [data-pane="clip"] :is(select, table, [data-hook="no-bones"])').length } })
-    // Leaving a fight puts her back on stage; the page of Thư viện VFX covers the picture.
+    // The page of Thư viện VFX covers the picture.
     await quiet()
-    await ev(() => window.__studio.practice.enter()); await page.waitForTimeout(600)
-    await ev(() => window.__studio.practice.leave()); await page.waitForTimeout(1500)
-    told.fight = [await ev(() => window.__studio.state().item), await toasts()]
     await tab(page, 'ws:library')
-    for (let i = 0; i < 2; i++) { await ev(() => window.__studio.commands.run('item.choose', 'ta-hoi-yen')); await page.waitForTimeout(900) }
+    for (let i = 0; i < 2; i++) { await ev(() => window.__studio.commands.run('item.choose', 'harbourmaster')); await page.waitForTimeout(900) }
     told.library = await toasts()
     await tab(page, 'ws:character'); await quiet()
-    // What is not there at all is told, with her on stage and with another.
+    // What is not there at all is told, with the harbourmaster on stage and with another.
     const skips = async (state) => { const r = await ev((s) => window.__studio.restore(s), state); const said = await toasts(); await quiet(); return [r.skipped, said] }
-    told.unknown = { item: await skips({ item: 'nobody' }), hers: await skips({ item: 'ta-hoi-yen', clip: 'idle' }), clip: await skips({ item: 'hiyuki', clip: 'nothing' }) }
-    await pick(page, 'ta-hoi-yen')
-    for (const q of ['item=ta-hoi-yen&ws=animation&clip=idle&t=0.5', 'item=ta-hoi-yen&ws=character', 'item=nobody&ws=animation']) {
+    told.unknown = { item: await skips({ item: 'nobody' }), hers: await skips({ item: 'harbourmaster', clip: 'idle' }), clip: await skips({ item: 'keeper', clip: 'nothing' }) }
+    await pick(page, 'harbourmaster')
+    for (const q of ['item=harbourmaster&ws=animation&clip=idle&t=0.5', 'item=harbourmaster&ws=character', 'item=nobody&ws=animation']) {
       const link = await browser.newPage({ viewport: { width: 1366, height: 768 } })
       // Every message from the first moment on: on a busy computer one has gone before the page is ready.
       await link.addInitScript(() => { window.__told = []; new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1 && n.matches('[data-hook="toast"]')) window.__told.push(n.querySelector('span').textContent) }).observe(document, { childList: true, subtree: true }) })
       await link.goto(demoURL(base + 'studio?' + q)); await link.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 }); await link.evaluate(() => window.__studio.ready)
-      // Either way of saying it, however long her file takes to be refused; then a beat for a second one.
+      // Either way of saying it, however long the file takes to be refused; then a beat for a second one.
       await link.waitForFunction(() => document.querySelector('[data-ui="stage-missing"]').checkVisibility() || window.__told.length, null, { timeout: 30000 }).catch(() => {}); await link.waitForTimeout(700)
       ;(told.links ??= []).push([await link.evaluate(() => window.__told), await link.evaluate(() => document.querySelector('[data-ui="stage-missing"]').checkVisibility())])
       await link.close()
@@ -510,18 +455,18 @@ try {
     await tab(page, 'ws:character')
     await tab(page, 'tab:rig'); await page.waitForTimeout(1200)
     gone.rig = await rigTab()
-    await pick(page, 'hiyuki'); await page.waitForTimeout(1200)
+    await pick(page, 'keeper'); await page.waitForTimeout(1200)
     gone.back = [await card(), await rigTab()]
     say('missing', JSON.stringify(gone))
-    const what = 'Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng Xie-Huiyan-v2.vrm, lưu rồi mở lại.'
+    const what = gone.rig[0]
+    assert.match(what, /^Không tải được (VRM của )?Trưởng cảng[.:] ./, 'the picture does not say what did not load')
     assert.deepEqual(gone.rows, { animation: [what + ' Mở Tài nguyên', 'project.edit'], vfx: [what + ' Mở Tài nguyên', 'project.edit'], library: null, character: [what + ' Mở Tài nguyên', 'project.edit'] }, 'the empty stage does not say what is missing')
     say('missing told', JSON.stringify(told))
     assert.deepEqual([told.once, told.twice], [[], []], 'a message beside the picture that says it already')
     assert.deepEqual(told.clips, { list: ['Các clip nằm trong file của mục này, mà file chưa tải được.'], search: 0, facts: 'Các clip nằm trong file của mục này, mà file chưa tải được.', bones: 0 }, 'an empty clip list with no word on it')
-    assert.deepEqual(told.fight, ['ta-hoi-yen', []], 'leaving a fight says it again')
     assert.deepEqual(told.library, [what], 'the messages stack over the grid of Thư viện VFX')
     assert.deepEqual(told.unknown, { item: [['item'], ['Không khôi phục được mục.']], hers: [['item', 'clip'], []], clip: [['clip'], ['Không khôi phục được clip.']] }, 'what a state could not bring back')
-    assert.deepEqual(told.links, [[[], true], [[], true], [['Không khôi phục được mục.'], false]], 'a link to her says it beside the picture, or one to nobody says nothing')
+    assert.deepEqual(told.links, [[[], true], [[], true], [['Không khôi phục được mục.'], false]], 'a link to the harbourmaster says it beside the picture, or one to nobody says nothing')
     assert.deepEqual(gone.rig, [what, false, what], 'the Rig tab counts zeros for a file that is not there')
     assert.deepEqual([gone.back[0], gone.back[1].slice(0, 2)], [null, ['', true]], 'the words stay with an item that is there')
   }
@@ -544,7 +489,7 @@ try {
     }
     // Where nothing takes a file.
     report.refused = {}
-    for (const [ws, name] of [['library', 'ảnh.png'], ['sfx', 'ảnh.png'], ['arena', 'Hộp.glb'], ['guide', 'ảnh.png'], ['charakuru', 'ảnh.png']]) {
+    for (const [ws, name] of [['library', 'ảnh.png'], ['sfx', 'Hộp.glb'], ['guide', 'ảnh.png'], ['charakuru', 'ảnh.png']]) {
       if (ws === 'guide') await ev(() => window.__studio.commands.run('guide.toggle'))
       else await tab(page, 'ws:' + ws)
       await page.waitForTimeout(500)
@@ -562,7 +507,7 @@ try {
     }
     say('drop refused', JSON.stringify(report.refused))
     const no = (place) => ({ over: [true, 'none'], said: place && `${place} không nhận file thả vào. Hãy thả model .glb, .gltf hoặc .vrm ở Nhân vật.`, stays: true, item: true, after: false })
-    assert.deepEqual([report.refused.library, report.refused.sfx, report.refused.arena, report.refused.guide], [no('Thư viện VFX'), no('Thư viện SFX'), no('Phòng tập'), no('')], 'a file dropped where nothing takes one')
+    assert.deepEqual([report.refused.library, report.refused.sfx, report.refused.guide], [no('Thư viện VFX'), no('Thư viện SFX'), no('')], 'a file dropped where nothing takes one')
     assert.deepEqual([report.refused.charakuru.over[0], report.refused.charakuru.over[1] !== 'none', report.refused.charakuru.said, report.refused.charakuru.stays], [true, true, '', true], 'Xưởng nhân vật no longer takes its files')
     fs.rmSync(tmp, { recursive: true, force: true })
     say('drop', JSON.stringify(report.drop))
@@ -571,29 +516,31 @@ try {
     assert.deepEqual([vrm.over, vrm.after, vrm.ws, vrm.item, vrm.kind, vrm.drawn], [true, false, 'vfx', 'Mẫu.vrm', 'local', true], 'a .vrm dropped on the picture')
     assert.deepEqual([png.item, png.said], ['Mẫu.vrm', 'Không mở được ảnh.png: chỉ nhận .glb, .gltf hoặc .vrm tự chứa'], 'another file dropped on the picture')
     assert.deepEqual([glb.tabs, vrm.tabs, png.tabs], [1, 1, 1], 'the browser opened the dropped file itself')
-    await pick(page, 'hiyuki')
+    await pick(page, 'keeper')
   }
   // ---- 10. letters in a choice box ----
   {
-    await tab(page, 'ws:animation'); await pick(page, 'tacet')
+    await tab(page, 'ws:animation'); await pick(page, 'keeper')
     await ev(() => { const s = window.__studio; s.tl.pick(s.tl.list()[0].name); s.tl.seek(0.2) })
     const box = '#studio [data-hook="picker"] select'
     const now = () => ev(() => ({ item: window.__studio.state().item, box: document.activeElement === document.querySelector('#studio [data-hook="picker"] select'), guide: !!document.querySelector('[data-dialog="guide"]')?.checkVisibility(), note: window.__studio.notes.writing, stopped: window.__studio.tl.stopped, t: +(window.__studio.now().t ?? 0).toFixed(2) }))
     const keys = (report.choiceKeys = {})
     await page.focus(box)
-    for (const k of ['1', 'n', 'hi']) { await page.keyboard.type(k); await page.waitForTimeout(300); keys[k] = await now(); if (!keys[k].box) break; await page.waitForTimeout(1000) } // letters within a second add up
+    for (const k of ['1', 'n', 'h', 'tr']) { await page.keyboard.type(k); await page.waitForTimeout(300); keys[k] = await now(); if (!keys[k].box) break; await page.waitForTimeout(1000) } // letters within a second add up
     say('choice box', JSON.stringify(keys))
-    const same = { item: 'tacet', box: true, guide: false, note: false, stopped: true, t: 0.2 }
+    const same = { item: 'keeper', box: true, guide: false, note: false, stopped: true, t: 0.2 }
     assert.deepEqual([keys['1'], keys.n], [same, same], 'a letter or a digit in a choice box runs a key of the Studio')
-    assert.deepEqual([keys.hi?.item, keys.hi?.box, keys.hi?.guide], ['hiyuki', true, false], 'HI in the choice box does not go to HIYUKI')
-    await pick(page, 'tacet'); await ev(() => { const s = window.__studio; s.tl.pick(s.tl.list()[0].name); s.tl.seek(0.2) })
+    // H, which opens the guide elsewhere, goes to the box dropped above.
+    assert.deepEqual([keys.h?.item, keys.h?.box, keys.h?.guide], ['local:1', true, false], 'H in the choice box does not go to Hộp.glb')
+    assert.deepEqual([keys.tr?.item, keys.tr?.box, keys.tr?.guide], ['harbourmaster', true, false], 'TR in the choice box does not go to Trưởng cảng')
+    await pick(page, 'keeper'); await ev(() => { const s = window.__studio; s.tl.pick(s.tl.list()[0].name); s.tl.seek(0.2) })
     // The box's own: Space opens its list and does not play; an arrow changes the choice and steps no frame.
     await page.focus(box); await page.keyboard.press('Space'); await page.waitForTimeout(300)
     keys.space = await now(); await page.keyboard.press('Escape'); await page.waitForTimeout(200)
-    await page.focus(box); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(500); keys.arrow = await now()
+    await page.focus(box); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(500); keys.arrow = await now()
     // On a Mac an arrow opens the list as Space does, the system's own menu, which a script cannot walk: nothing moves.
     const mac = await page.evaluate(() => /mac/i.test(navigator.platform))
-    assert.deepEqual([keys.space, keys.arrow], [same, mac ? same : { ...keys.arrow, item: 'ta-hoi-yen', box: true }], 'Space or an arrow is not the choice box\'s own')
+    assert.deepEqual([keys.space, keys.arrow], [same, mac ? same : { ...keys.arrow, item: 'harbourmaster', box: true }], 'Space or an arrow is not the choice box\'s own')
     // The Studio's: Ctrl+K, Alt+4, F6, and Esc for an open layer.
     await page.keyboard.press('Control+k'); await page.waitForTimeout(300); keys.ctrl = await ev(() => window.__studio.palette.shown); await page.keyboard.press('Escape'); await page.waitForTimeout(300)
     await page.focus(box); await page.keyboard.press('F6'); keys.f6 = await ev(() => document.activeElement?.closest('#studio > [data-ui]')?.dataset.ui)
@@ -602,12 +549,12 @@ try {
     await page.focus(box); await page.keyboard.press('Alt+4'); await page.waitForTimeout(300); keys.alt = await ev(() => document.documentElement.dataset.studioWs)
     say('choice box, the Studio\'s keys', JSON.stringify([keys.ctrl, keys.f6, keys.esc, keys.alt]))
     assert.deepEqual([keys.ctrl, keys.f6, keys.esc, keys.alt], [true, 'viewport', false, 'vfx'], 'Ctrl+K, F6, Esc or Alt+4 does not work from a choice box')
-    await tab(page, 'ws:animation'); await pick(page, 'hiyuki')
+    await tab(page, 'ws:animation'); await pick(page, 'keeper')
   }
   // ---- 11. what a screen reader meets ----
   report.tree = {}
   for (const ws of ['animation', 'character']) {
-    await tab(page, 'ws:' + ws); await pick(page, 'hiyuki')
+    await tab(page, 'ws:' + ws); await pick(page, 'keeper')
     if (ws === 'animation') { await ev(() => { const s = window.__studio; s.tl.pick(s.tl.list().find((c) => c.phases?.length).name); s.tl.seek(0.5) }); await page.waitForTimeout(400) }
     const cdp = await page.context().newCDPSession(page), { nodes } = await cdp.send('Accessibility.getFullAXTree'), by = new Map(nodes.map((n) => [n.nodeId, n]))
     await cdp.detach()
@@ -623,7 +570,7 @@ try {
   for (const [ws, t] of Object.entries(report.tree)) assert.deepEqual(t, { pictures: ['Hình trên sân'], nameless: [], numbers: [] }, ws + ': unnamed or doubled for a screen reader')
   // ---- 12. the keyboard's place in Hoạt ảnh ----
   {
-    await tab(page, 'ws:animation'); await pick(page, 'hiyuki'); await tab(page, 'tab:clip')
+    await tab(page, 'ws:animation'); await pick(page, 'keeper'); await tab(page, 'tab:clip')
     const place = () => ev(() => { const a = document.activeElement; return a === document.body ? 'none' : (a.dataset.clip ?? a.dataset.cmd ?? a.tagName) + (a.getAttribute('aria-label')?.match(/ (\S+)$/)?.[1] ?? '') })
     const press = async (sel, key = 'Enter') => { await page.focus(sel); await page.keyboard.press(key); await page.waitForTimeout(400); return place() }
     const at = (report.place = {})
@@ -633,28 +580,27 @@ try {
     at.clip = [second, await ev(() => window.__studio.tl.clip), await place(), await ev(() => document.activeElement.getAttribute('aria-current'))]
     await page.locator('#studio [data-clip]:not([aria-current])').filter({ visible: true }).first().click(); await page.waitForTimeout(300); at.mouse = await place()
     await ev(() => window.__studio.commands.run('clip.clearFind'))
-    await ev(() => window.__studio.inspect.markers({ bones: ['hips', 'chest', 'head'] }))
+    await ev(() => window.__studio.inspect.markers({ bones: ['Hips', 'Chest', 'Head'] }))
     const off = (n) => `#studio [data-cmd="anim.markers.remove"][aria-label$=" ${n}"]`
     await page.keyboard.press('Tab')
-    at.traces = [await press(off('chest')), await press(off('head')), await press(off('hips'))]
+    at.traces = [await press(off('Chest')), await press(off('Head')), await press(off('Hips'))]
     // Thêm: off, and says why, for a bone that is in the list already; it answered a press with nothing. Off under the
     // keyboard, it hands the place to the box of the bones.
-    const ADD = '#studio [data-cmd="anim.markers.add"]', bones = page.locator('#studio [data-pane="clip"] select').filter({ has: page.locator('option[value="hips"]') })
+    const ADD = '#studio [data-cmd="anim.markers.add"]', bones = page.locator('#studio [data-pane="clip"] select').filter({ has: page.locator('option[value="Hips"]') })
     const add = () => ev((s) => { const b = document.querySelector(s); return b.disabled ? b.title : 'on' }, ADD)
-    await bones.selectOption('hips'); at.add = [await add()]
+    await bones.selectOption('Hips'); at.add = [await add()]
     at.add.push(await press(ADD), await add())
-    await bones.selectOption('head'); at.add.push(await add())
-    await bones.selectOption('hips'); at.add.push(await press(off('hips')), await add())
+    await bones.selectOption('Head'); at.add.push(await add())
+    await bones.selectOption('Hips'); at.add.push(await press(off('Hips')), await add())
     // Every source of the list, chosen as a person does; the ones without a clip say so and show no empty box.
     const source = page.locator('#studio [data-pane="clip"] select').filter({ has: page.locator('option[value="file"]') })
+    /** Whether the box of its clips shows, what is said, and whether Gắn is off. */
+    const sourceSays = () => ev(() => { const p = document.querySelector('#studio [data-pane="clip"]'), box = [...p.querySelectorAll('select')].at(-1); return [box.checkVisibility() && box.options.length > 0, p.querySelector('p[role="status"]').textContent, p.querySelector('[data-cmd="anim.attach"]').disabled] })
     at.sources = {}
     for (const v of await source.locator('option').evaluateAll((l) => l.map((o) => o.value).filter((x) => x && x !== 'file'))) {
       await source.selectOption(v); await page.waitForFunction(() => !/Đang đọc/.test(document.querySelector('#studio [data-pane="clip"]').innerText), null, { timeout: 20000 }); await page.waitForTimeout(150)
-      at.sources[v] = await ev(() => { const p = document.querySelector('#studio [data-pane="clip"]'), box = [...p.querySelectorAll('select')].at(-1); return [box.checkVisibility() && box.options.length > 0, p.querySelector('p[role="status"]').textContent, p.querySelector('[data-cmd="anim.attach"]').disabled] })
+      at.sources[v] = await sourceSays()
     }
-    await source.selectOption('hiyuki:HIYUKI'); await page.waitForFunction(() => !document.querySelector('#studio [data-cmd="anim.attach"]').disabled, null, { timeout: 20000 })
-    await page.keyboard.press('Tab')
-    at.attach = [await press('#studio [data-cmd="anim.attach"]'), await press('#studio [data-cmd="anim.detach"]')]
     // A file of one's own: Hủy changes nothing, the file stands in the list by its name, and another can be chosen after it.
     at.files = []
     for (const name of ['', 'một.glb', 'hai.glb']) {
@@ -665,12 +611,21 @@ try {
       await page.waitForFunction((n) => !/Đang đọc/.test(document.querySelector('#studio [data-pane="clip"]').innerText) && (!n || [...document.querySelectorAll('#studio [data-pane="clip"] option')].some((o) => o.textContent === n)), name, { timeout: 20000 })
       at.files.push(await source.evaluate((s) => [s.selectedOptions[0].textContent, s.options.length]))
     }
+    // A clip for the keeper's own bones, from a file: Gắn, then Bỏ gắn, with the keyboard.
+    const nod = Buffer.from(tracksGlb('nod', ['Hips', 'Head'].map((bone) => ({ name: bone + '.quaternion', times: [0, 0.5, 1], values: [0, 0, 0, 1, 0.1, 0, 0, 0.995, 0, 0, 0, 1] }))))
+    const chosen = page.waitForEvent('filechooser', { timeout: 10000 })
+    await source.selectOption('file')
+    await (await chosen).setFiles({ name: 'gật.glb', mimeType: 'model/gltf-binary', buffer: nod })
+    await page.waitForFunction(() => !document.querySelector('#studio [data-cmd="anim.attach"]').disabled, null, { timeout: 20000 })
+    at.sources['gật.glb'] = await sourceSays()
+    await page.keyboard.press('Tab')
+    at.attach = [await press('#studio [data-cmd="anim.attach"]'), await press('#studio [data-cmd="anim.detach"]')]
     say('place', JSON.stringify(at))
     const [none, one, two] = at.files
-    assert.deepEqual([none[0], one, two], ['HIYUKI · HIYUKI.glb', ['một.glb', none[1] + 1], ['hai.glb', none[1] + 1]], 'a file of one\'s own cannot be chosen again: ' + JSON.stringify(at.files))
+    assert.deepEqual([none[0], one, two], ['Người gác cảng · keeper.glb', ['một.glb', none[1] + 1], ['hai.glb', none[1] + 1]], 'a file of one\'s own cannot be chosen again: ' + JSON.stringify(at.files))
     assert.deepEqual(at.clip, [second, second, second, 'true'], 'Enter on a clip loses the keyboard\'s place in the list')
     assert.equal(at.mouse, 'none', 'a click on a clip keeps the focus, so Space plays it again in place of holding it')
-    assert.deepEqual(at.traces, ['anim.markers.removehead', 'anim.markers.removehips', 'anim.markers.add'], 'taking a trace off loses the keyboard')
+    assert.deepEqual(at.traces, ['anim.markers.removeHead', 'anim.markers.removeHips', 'anim.markers.add'], 'taking a trace off loses the keyboard')
     assert.deepEqual(at.add, ['on', 'SELECT', 'Xương này đã có trong danh sách: chọn xương khác', 'on', 'anim.markers.add', 'on'], 'Thêm for a bone not in the list, added, another one, the first taken off')
     assert.deepEqual(Object.entries(at.sources).filter(([, [box, said, off]]) => (box ? said || off : !/ không có clip nào\.$/.test(said) || !off)).map(([v]) => v), [], 'a source with no clip shows an empty box, or says nothing')
     assert(Object.values(at.sources).some(([box]) => box) && Object.values(at.sources).some(([box]) => !box), 'the sources are all alike')
@@ -712,7 +667,7 @@ try {
   // The guide and Ctrl+K name the group of these commands in the page's language.
   report.view.groups = await ev(() => { const l = window.__studio.commands.list(); return [[...new Set(l.filter((c) => c.id.startsWith('camera.')).map((c) => c.group))], l.filter((c) => c.group === 'Camera').map((c) => c.id)] })
   assert.deepEqual(report.view.groups, [['Góc máy'], []], 'a group of commands left in English')
-  assert.deepEqual(said, ['application', 'Hình trên sân', 'HIYUKI', (await page.evaluate(() => /mac/i.test(navigator.platform))) ? '⌘⇧← → ↑ ↓ xoay góc nhìn, ⌘↑ ↓ lại gần hoặc ra xa' : 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
+  assert.deepEqual(said, ['application', 'Hình trên sân', 'Người gác cảng', (await page.evaluate(() => /mac/i.test(navigator.platform))) ? '⌘⇧← → ↑ ↓ xoay góc nhìn, ⌘↑ ↓ lại gần hoặc ra xa' : 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
   const each = {}
   for (const key of ['Control+Shift+ArrowLeft', 'Control+Shift+ArrowRight', 'Control+Shift+ArrowUp', 'Control+Shift+ArrowDown', 'Control+ArrowUp', 'Control+ArrowDown', 'ArrowLeft', 'ArrowUp']) {
     const a = (await view()).cam
@@ -800,7 +755,7 @@ try {
     assert.deepEqual(seen, [true, true, true, true], `${w}x${h}: the four key numbers need scrolling`)
     await ev2(page, () => { document.querySelector('#studio [data-fold="tech"]').open = true })
     const out = {}
-    for (const id of ['hiyuki', 'w:xuyen-vu']) {
+    for (const id of ['keeper', 'w:boathook']) {
       await pick(page, id)
       await page.waitForTimeout(400)
       out[id] = await broken(page)
@@ -808,7 +763,7 @@ try {
       assert.deepEqual(out[id].bad, [], `${w}x${h} ${id}: labels that break over lines`)
     }
     report.labels[`${w}x${h}`] = out
-    await pick(page, 'hiyuki')
+    await pick(page, 'keeper')
     await page.waitForTimeout(600)
     await page.screenshot({ path: path.join(outDir, `studio-character-${w}x${h}.png`) })
     say(`labels ${w}x${h}`, JSON.stringify(out))

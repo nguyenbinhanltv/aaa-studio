@@ -1,5 +1,5 @@
 // Studio v2 G5: the Phòng tập (apps/studio/arenas/practice.ts) on /studio, headless and muted.
-//   node tests/practice.mjs <buildDir>      (or DIST=<buildDir>)      numbers go to <buildDir>/practice.json
+//   node projects/studio-demo/tests/browser/practice.mjs <buildDir>      (or DIST=<buildDir>)      numbers go to <buildDir>/practice.json
 // Since 2026-12-21 the fighter is the stand-in (projects/studio-demo/content/practice/stand-in.ts): it walks (WASD),
 // runs (Shift) and takes hits, has no moves, and every attack or skill key but Q says "Chưa có đấu thủ: đấu thủ tạm không
 // có chiêu"; Q is the party's Echo. Qingxiao's checks (her combo, her ultimate on R, the perfect dodge, the counter and
@@ -27,22 +27,19 @@
 // it; the status bar offers only what works in the fight, Đặt lại trận đấu among it; the practice chunk is not loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's chips and
 // its "Điều khiển trực tiếp" button do the same. With HIYUKI open the room says that she cannot fight, and a portrait of
 // her shows the stand-in whole.
-import { temporary } from './lib/tmp.mjs'
-import { demoURL } from './lib/demo-url.mjs'
+import { temporary } from '../../../../tests/lib/tmp.mjs'
+import { demoURL } from '../../../../tests/lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { buildDir, launch, show } from './lib/studio-page.mjs'
+import { buildDir, launch, show } from '../../../../tests/lib/studio-page.mjs'
+import { importModel } from '../../../../tests/lib/package-files.mjs'
 
-const outDir = buildDir('node tests/practice.mjs <buildDir>      (or DIST=<buildDir>)', true)
+const outDir = buildDir('node projects/studio-demo/tests/browser/practice.mjs <buildDir>      (or DIST=<buildDir>)', true)
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const vrm = process.env.AAA_HOI_YEN_VRM
 if (vrm) {
-  // demo-url.mjs supplies an isolated project store.
-  const { localEditor } = await import('../apps/api/editor.ts')
-  const { revision, state } = await localEditor()
-  await localEditor({ action: 'save', base: revision, state,
-    upload: { label: 'Fighter.vrm', base64: fs.readFileSync(vrm).toString('base64') } })
+  await importModel(fs.readFileSync(vrm), 'Fighter.vrm') // into the store demo-url.mjs made
 }
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14211 } })
