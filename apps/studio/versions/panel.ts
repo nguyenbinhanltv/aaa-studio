@@ -452,9 +452,9 @@ export function studioVersions(pane: HTMLElement, host: VersionsHost) {
     of: (note: string) => noted.get(note),
     /** What was kept before this page is read. */
     ready,
-    /** For tests. */
+    /** What is on the stage beside the clip; `bare`: the effects are hidden meanwhile. The rest is for tests. */
     get shown() {
-      return { view, chosen: chosen && { id: chosen.id, parts: chosen.parts }, rows: rows.map((r) => r.id), ghost: ghost.shown };
+      return { view, bare: effectsHidden, chosen: chosen && { id: chosen.id, parts: chosen.parts }, rows: rows.map((r) => r.id), ghost: ghost.shown };
     },
   };
 }

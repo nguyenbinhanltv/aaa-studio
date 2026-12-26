@@ -64,8 +64,8 @@ export interface AgentHost {
    *  close to a part of the item. */
   eye(): number[];
   view(): { round: number; tilt: number; part: boolean };
-  /** Another version of the clip is drawn as well, over the item or beside it (apps/studio/versions). */
-  second(): "over" | "beside" | undefined;
+  /** Another version of the clip is drawn as well, over the item or beside it (apps/studio/versions); `bare`: and no effects. */
+  second(): { as: "over" | "beside"; bare: boolean } | undefined;
   /** The camera as an agent moves it (apps/studio/camera.ts). */
   camera: {
     /** Both give the camera back as it stands now, once what they give is called; lent, what plays and turns stands still, and
@@ -133,15 +133,20 @@ function sideWords(degrees: number) {
     side = turn > 0 ? "left" : "right";
   return far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
 }
-/** The Versions tab has two bodies on the stage: which of them is the clip. */
-const SECOND = { beside: "with another version of the clip to its left, to compare", over: "with another version of the clip over it, in one colour where the two differ" };
+/** The Versions tab has two bodies on the stage: which of them is the clip. By the sides of the picture: those of the item are
+ *  its own, and it may face any way. */
+const SECOND = { beside: "with another version of the clip on the left of the picture and the clip itself on the right", over: "with another version of the clip over it, in one colour where the two differ" };
+function secondWords(o: AgentHost) {
+  const second = o.second();
+  return second && SECOND[second.as] + (second.bare ? ", effects hidden" : "");
+}
+const joined = (...words: (string | undefined)[]) => words.filter(Boolean).join(", ");
 /** From where the stage is seen, in words: the user may have turned the camera, so a preset's name does not say it. */
 function viewWords(o: AgentHost, s: StudioState) {
   if (s.room) return "as the open effect room shows it";
   const { round, tilt, part } = o.view(),
-    zoom = s.cam?.[2] ?? 1,
-    second = o.second();
-  return [sideWords((round * 180) / Math.PI), tilt > 0.6 && "from above", tilt < -0.2 && "from below", part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual", second && SECOND[second]].filter(Boolean).join(", ");
+    zoom = s.cam?.[2] ?? 1;
+  return [sideWords((round * 180) / Math.PI), tilt > 0.6 && "from above", tilt < -0.2 && "from below", part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
 }
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };
@@ -165,7 +170,8 @@ function named(o: AgentHost, sure: boolean) {
   const s = o.snapshot(),
     look = lookOf(o, s),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
-    fps = clip?.fps ?? s.fps ?? 30;
+    fps = clip?.fps ?? s.fps ?? 30,
+    bare = !!o.second()?.bare;
   const film = s.clip ? references.of({ item: o.item().id, clip: s.clip }) : undefined;
   return {
     project: o.project,
@@ -178,11 +184,11 @@ function named(o: AgentHost, sure: boolean) {
     ...(s.src && { source: s.src }),
     ...(s.room && { room: s.room.id }),
     camera: s.shot,
-    view: viewWords(o, s),
+    view: joined(viewWords(o, s), s.room ? undefined : secondWords(o)),
     ground: groundOf(s.arena),
     ...(lookWords(look) && { drawn: lookWords(look) }),
     ...(o.dark() && { surroundings: "dark, brought by the move itself: the ground does not show here" }),
-    effects: o.placed().filter((p) => p.here).map(({ id, effect, name, shows, draws }) => ({ placed: id, effect, name, shows, meshes: draws })),
+    effects: o.placed().filter((p) => p.here).map(({ id, effect, name, shows, draws }) => ({ placed: id, effect, name, shows: shows && !bare, meshes: bare ? 0 : draws })),
     running: tasks.peek().map((x) => ({ name: jobName(x, o.item().id), done: x.done.peek(), of: x.total })),
     seen: !document.hidden,
     // Who is made in the Character workshop is private, and the state is of the item behind them.
@@ -515,6 +521,8 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
     told: { degrees: number; from: string; spot: number[] }[] = [],
     // The user's own, which the camera has again afterwards.
     view = viewWords(o, s);
+  // It may come in the middle: the tab looks for the versions of a clip once it is on the bar.
+  let second: string | undefined;
   const now = await lent(o, was, stop, false, async (shot) => {
     for (const degrees of a.round as number[]) {
       if (!o.camera.round(degrees, about)) throw without(o, about as Part);
@@ -522,12 +530,14 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
         off = Math.abs(((o.camera.degrees - degrees + 540) % 360) - 180);
       if (off > 0.5) throw No.plain(CHANGED);
       cells.push({ picture: stage, words: `${degrees}° · ${sideWords(degrees)}` });
-      told.push({ degrees, from: sideWords(degrees), spot: o.camera.spot });
+      const two = secondWords(o);
+      second ??= two;
+      told.push({ degrees, from: joined(sideWords(degrees), two), spot: o.camera.spot });
     }
     return named(o, sure);
   });
   await frames(2);
-  return { picture: jpeg(sheet(cells)), answer: { ...now, view, sides: told } };
+  return { picture: jpeg(sheet(cells)), answer: { ...now, view: joined(view, second), sides: told } };
 }
 /** The place of a note as its writer saw it, and what of it is there no more. */
 async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
@@ -606,7 +616,7 @@ async function picture(o: AgentHost, a: Call["args"], was: string, sure: boolean
     if (spot && beside(o.camera.spot, spot) > 1e-3) throw No.plain("The camera cannot stand there now: this window shows two bodies side by side. Take the picture with \"hidden\".");
     const now = named(o, sure);
     // Where it was taken from; a room has a camera of its own.
-    return { all, now: { ...now, ...(!room && { spot: o.camera.spot }), ...(spot && { view: `${now.view.split(",")[0]}, from the spot that was given` }) } };
+    return { all, now: { ...now, ...(!room && { spot: o.camera.spot }), ...(spot && { view: joined(now.view.split(",")[0], "from the spot that was given", secondWords(o)) }) } };
   });
   const scale = Math.min(1, WIDEST / all.width);
   const out = document.createElement("canvas");
@@ -632,6 +642,7 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
   const here = o.placed().filter((p) => p.here),
     one = here.find((p) => p.id === placed);
   if (placed && !one) throw new No(`No effect "${placed}" is placed on what the stage shows now. ${here.length ? `There: ${here.map((p) => `${p.id} (${p.name})`).join(", ")}.` : "There is none: name the item and the clip it is on."}`);
+  if (one && o.second()?.bare) throw No.plain('Two versions of the clip are compared in this window, and no effects are drawn meanwhile, so what one costs does not show. Run the command version.view with "off" first.');
   if (one && !one.shows) throw new No(`"${placed}" (${one.name}) does not show at this frame: name a "frame" of the clip after it begins.`);
   /** Its numbers are those of what the answer names. */
   const stands = () => (({ ws, item, room }) => [ws, item, room?.id].join())(o.snapshot()),

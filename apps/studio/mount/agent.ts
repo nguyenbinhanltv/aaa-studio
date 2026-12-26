@@ -118,8 +118,8 @@ export function agentWindow(o: {
     eye: () => o.cam.seen.eye.toArray(),
     view: () => ({ ...o.cam.seen, part: o.cam.part }),
     second() {
-      const { ghost, view } = o.versions.shown;
-      return ghost && view !== "off" ? view : undefined;
+      const { ghost, view, bare } = o.versions.shown;
+      return ghost && view !== "off" ? { as: view, bare } : undefined;
     },
     stage: () => o.sh.stage(true),
     cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),

@@ -1060,23 +1060,23 @@ try {
       }
     })
     assert.deepEqual([broken, await mode()], ['no words', own])
-    const during = async (does) => {
+    const meanwhile = async (does) => {
       const all = agent(p, 'picture', { round: [0, 90, 270, 180], show: 'clay' }).catch((e) => ({ refused: e.message }))
       await p.waitForFunction(() => window.__studio.rig.mode() === 'clay')
       await does()
       return (await all).refused ?? 'taken'
     }
-    assert.match(await during(() => p.evaluate(() => void window.__studio.rig.mode('wire'))), /The view was changed while the picture was taken/)
+    assert.match(await meanwhile(() => p.evaluate(() => void window.__studio.rig.mode('wire'))), /The view was changed while the picture was taken/)
     assert.deepEqual(await mode(), ['wire', 'wire', undefined], 'the mode the user chose in the middle')
     await set('base')
-    assert.match(await during(() => run(p, 'notes.open')), /The user is writing a note in this window/)
+    assert.match(await meanwhile(() => run(p, 'notes.open')), /The user is writing a note in this window/)
     await p.locator('[data-dialog="note"] textarea').fill('in my own look')
     await run(p, 'notes.save')
     await p.waitForFunction(() => !window.__studio.notes.writing && window.__studio.notes.notes.some((n) => n.text === 'in my own look'))
     const note = await p.evaluate(() => window.__studio.notes.notes.find((n) => n.text === 'in my own look'))
     assert.deepEqual([note.state.mode, await mode()], [undefined, ['base', undefined, undefined]], 'a note begun in the middle')
     alike(await looks(p, readFileSync(join(process.env.STUDIO_NOTES_DIR, note.shot)).toString('base64')), await looks(p, (await take(p, { note: note.id })).picture), 'the picture of a note begun in the middle')
-    assert.match(await during(() => p.evaluate(() => window.__studio.choose('w:boathook'))), /The view was changed while the picture was taken/)
+    assert.match(await meanwhile(() => p.evaluate(() => window.__studio.choose('w:boathook'))), /The view was changed while the picture was taken/)
     assert.equal((await mode())[0], 'base', 'another item in the middle')
     // A note's place in the mode it was written in, whatever is on now; and that is on again afterwards.
     await agent(p, 'open', HELD)
@@ -1147,12 +1147,35 @@ try {
     await rests(v)
     const alone = await seen()
     assert.doesNotMatch(alone, /version/)
-    for (const [as, words] of [['beside', ', with another version of the clip to its left, to compare'], ['over', ', with another version of the clip over it, in one colour where the two differ']]) {
-      await run(v, 'version.view', as)
-      await v.waitForFunction(() => window.__studio.versions.shown.ghost)
-      assert.equal((await seen()).replace(/^.*?(?=, with another|$)/, ''), words)
-      assert.match((await agent(v, 'state')).answer.view, /another version of the clip/)
+    const compares = async (as) => (await run(v, 'version.view', as), await v.waitForFunction((ghost) => !!window.__studio.versions.shown.ghost === ghost, as !== 'off'))
+    // An effect a few frames before the one that is held.
+    await run(v, 'ws.show', 'library')
+    await v.waitForFunction(() => window.__studio.commands.has('lib.pick'))
+    await run(v, 'lib.pick', 'eteru-weapon-clash')
+    await run(v, 'lib.place')
+    await v.waitForFunction(() => window.__studio.vfx.placed().length === 1)
+    await run(v, 'ws.show', 'animation')
+    const LATER = { ...HELD, frame: 28 }, effect = async () => (({ effects: [{ placed, shows, meshes }] }) => ({ placed, shows, drawn: meshes > 0 }))((await take(v, LATER)).answer)
+    const { placed, ...drawn } = await effect()
+    assert.deepEqual(drawn, { shows: true, drawn: true }, 'the effect')
+    assert.ok((await agent(v, 'cost', { placed })).answer.adds.calls > 0, 'what the effect costs')
+    const BESIDE = ', with another version of the clip on the left of the picture and the clip itself on the right', OVER = ', with another version of the clip over it, in one colour where the two differ', BARE = ', effects hidden'
+    for (const [as, words] of [['beside', BESIDE], ['over', OVER]]) {
+      await compares(as)
+      assert.equal((await seen()).replace(/^.*?(?=, with another|$)/, ''), words + BARE)
+      assert.ok((await agent(v, 'state')).answer.view.endsWith(words + BARE), 'the state')
+      assert.deepEqual(await effect(), { placed, shows: false, drawn: false }, 'an effect that is hidden: ' + as)
+      assert.match((await agent(v, 'cost', { placed })).refused ?? 'measured', /no effects are drawn meanwhile/)
     }
+    // From a spot too, and with the effects shown.
+    await run(v, 'version.effects', false)
+    const { spot } = (await take(v, HELD)).answer
+    assert.equal((await take(v, { ...HELD, spot })).answer.view, 'from the front, from the spot that was given' + OVER)
+    assert.deepEqual(await effect(), { placed, ...drawn }, 'an effect the user shows with both')
+    // The tab finds the versions of a clip a moment after it was chosen, which can be between two sides.
+    await compares('off')
+    const late = await during(v, { round: FOUR }, "(() => { const at = ({ eye, target }) => Math.atan2(eye[0] - target[0], eye[2] - target[2]), d = at(S.view()) - at(was); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > 1 })()", "() => S.commands.run('version.view', 'beside')")
+    assert.deepEqual([late.early, late.refused, late.answer.view.endsWith(BESIDE), late.answer.sides[0].from, late.answer.sides[3].from.endsWith(BESIDE)], [false, undefined, true, 'from the front', true], 'a second body that comes between two sides')
     await run(v, 'ui.show', 'dock:motion')
     await v.waitForFunction(() => !window.__studio.versions.shown.ghost)
     assert.doesNotMatch(await seen(), /version/, 'the tab is not on the screen')
