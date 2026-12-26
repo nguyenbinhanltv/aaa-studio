@@ -103,6 +103,13 @@ export function bootScreen(name?: string) {
   }
   const later = () => void (queued ||= requestAnimationFrame(paint));
 
+  // HU7: Ctrl+S saves the project once the Studio is there (ui/keymap.ts). Until then too the browser does not get it: its
+  // own window would save this page, which holds none of the work.
+  addEventListener("keydown", (e) => {
+    const key = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : e.code;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (key === "s" || key === "KeyS")) e.preventDefault();
+  });
+
   // Every fetch until the frame goes: a clone of the response is read beside the caller, for its byte count.
   const raw = window.fetch;
   window.fetch = (input, init) =>

@@ -4,6 +4,8 @@ import { t, tn } from "../lang";
 import type { avatarWorkshop } from "../avatar/workspace";
 import { toast } from "../toast";
 import type { Command } from "../ui/commands";
+import { keepFocus } from "../ui/dom";
+import { dragging } from "../ui/gesture";
 import { history } from "../ui/history";
 import { effect } from "../ui/store";
 import { workspace, workspaceOf } from "../workspaces";
@@ -40,21 +42,15 @@ export const elsewhere = (n: { skipped: number; places: string[] }) => tn("{n} s
  *  other places it left; with nothing here, where the steps are. A step that asks a server has its message once it is
  *  saved, and none when it was refused: the change says so itself. */
 function step(way: "undo" | "redo") {
+  // Before the message is worded: a drag may make its step only now.
+  history.letGo();
   const n = history.next(way),
     back = way === "undo";
   if (!n.label) {
     if (n.skipped) toast(back ? t("Nothing left to undo here: {n}", { n: elsewhere(n) }) : t("Nothing left to redo here: {n}", { n: elsewhere(n) }));
     return false;
   }
-  const at = document.activeElement,
-    name = at?.getAttribute("aria-label");
-  const ok = way === "undo" ? history.undo() : history.redo();
-  // A panel that was drawn again (a uniform's rows): the control in the place of the one that had the focus takes it.
-  if (at && name && !at.isConnected) {
-    const now = [...document.querySelectorAll<HTMLElement>(`#studio [aria-label="${CSS.escape(name)}"]`)].find((n) => n.checkVisibility());
-    now?.focus();
-    if (now instanceof HTMLInputElement) now.select();
-  }
+  const ok = keepFocus(() => (back ? history.undo() : history.redo()));
   const say = (saved: boolean) => {
     if (saved) toast((back ? t("Undone: {label}", { label: n.label! }) : t("Redone: {label}", { label: n.label! })) + (n.skipped ? t(" · {n} left as they are", { n: elsewhere(n) }) : ""));
     return saved;
@@ -71,7 +67,7 @@ export const undoCommands: Command[] = [
     group: t("Edit"),
     keys: ["Ctrl+Z"],
     untouched: true,
-    enabled: () => history.next("undo").label !== null || history.next("undo").skipped > 0,
+    enabled: () => dragging() || history.next("undo").label !== null || history.next("undo").skipped > 0,
     why: () => t("nothing to undo yet"),
     run: () => step("undo"),
   },

@@ -15,6 +15,7 @@
 // (apps/studio/mount/undo.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
 // U4.4: a text field nobody has typed in since it took the focus (a new mark's note box) lets them through (`untouched`);
 // so does a number box whose number was entered and is a step.
+// HU7: one command's key goes before all of this (`anywhere`): Ctrl+S.
 // Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
 // ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
 // vesper_studio_keys_v1; the guide (apps/studio/guide.ts) and the key table of docs/studio/guide.md are made from this table.
@@ -24,9 +25,14 @@ import { mode } from "../arenas/mode";
 import { undoesStep } from "./field";
 
 const SYMBOL: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
-/** The key's name as the specs write it: "R", "1", "[", "ArrowLeft". */
+/** The key's name as the specs write it: "R", "1", "[", "ArrowLeft". A digit of the number pad is the same digit of the row
+ *  while the pad types digits; with Alt it is not, as Windows makes characters of Alt and the pad. */
 const named = (e: KeyboardEvent) =>
-  /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : (SYMBOL[e.code] ?? e.code);
+  /^Key[A-Z]$/.test(e.code)
+    ? e.code.slice(3)
+    : /^Digit\d$/.test(e.code) || (/^Numpad\d$/.test(e.code) && e.key === e.code.slice(6) && !e.altKey)
+      ? e.code.at(-1)!
+      : (SYMBOL[e.code] ?? e.code);
 
 function matches(spec: string, e: KeyboardEvent) {
   const parts = spec.split("+"),
@@ -35,6 +41,20 @@ function matches(spec: string, e: KeyboardEvent) {
   // A symbol as typed: Shift is part of it ("?" is Shift+/ on most layouts).
   if (base.length === 1 && !/[A-Za-z0-9]/.test(base) && e.key === base) return true;
   return named(e) === base && e.shiftKey === parts.includes("Shift");
+}
+
+/** HU7: runs the command whose key works anywhere (Ctrl+S saves), whatever is open or has the keys, and says whether this was
+ *  it. The browser never gets that key, on a Mac Cmd+S as well: it would save the page, which holds none of the work. A letter
+ *  is taken as the keyboard writes it, which is what the browser goes by; where it writes no Latin letters, by its place. */
+export function anywhere(e: KeyboardEvent) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return false;
+  const spec = "Ctrl+" + (/^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : named(e)),
+    c = commands.all().find((c) => c.anywhere && c.keys?.includes(spec));
+  if (!c) return false;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (!e.repeat) void fire(c.id);
+  return true;
 }
 
 // ---- Single-character shortcuts (Studio v3 F2) ----
@@ -80,7 +100,7 @@ export function scopeLabel(s: readonly Scope[]) {
 }
 
 const TEXT = /^(text|search|number|email|url|password|tel)$/;
-const typing = (n: Element | null) =>
+export const typing = (n: Element | null): n is HTMLElement =>
   !!n && (n.tagName === "TEXTAREA" || (n as HTMLElement).isContentEditable || (n.tagName === "INPUT" && TEXT.test((n as HTMLInputElement).type)));
 /** U4.4: text fields typed in since they took the focus. One that is not (a new mark's note box, which takes the focus
  *  by itself) lets an `untouched` command's key through: Ctrl+Z there undoes the mark, not an empty field. */
@@ -135,6 +155,7 @@ export function keymap(opts: {
   addEventListener(
     "keydown",
     (e) => {
+      if (anywhere(e)) return;
       if (opts.first(e)) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -161,7 +182,7 @@ export function keymap(opts: {
         return;
       }
       for (const c of commands.all()) {
-        if (!c.keys?.some((k) => hit(k, e)) || !takes(c, here) || (open && !c.dialog)) continue;
+        if (c.anywhere || !c.keys?.some((k) => hit(k, e)) || !takes(c, here) || (open && !c.dialog)) continue;
         if (c.enabled && !c.enabled()) continue;
         e.preventDefault();
         e.stopImmediatePropagation();

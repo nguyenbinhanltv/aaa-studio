@@ -303,6 +303,8 @@ async function answer(s: Tx, project: string, revision: number) {
     backups: kept.map((b) => b.revision),
     // When each of them was made (ms), in the same order.
     backupTimes: kept.map((b) => b.at),
+    // When this revision was saved; there is none before the first save.
+    savedAt: revision ? Number((await s.one('select created from asset_versions where project=? and asset=? and rev=?', project, STATE, revision)).created) : undefined,
   }
 }
 const latest = async (s: Tx, project: string, asset: string) => Number((await s.one('select head from assets where project=? and asset=?', project, asset)).head)

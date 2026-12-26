@@ -3,7 +3,7 @@
 import * as T from "three";
 import { t } from "../lang";
 import type { EnvironmentCapability } from "../../../packages/project-api/environment";
-import { drawnSize } from "../../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
+import { drawnSize, viewSize } from "../../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 import { mode as control } from "../arenas/mode";
 import type { avatarStage } from "../avatar/stage";
 import { studioCamera, type Subject } from "../camera";
@@ -75,19 +75,32 @@ export function staging(o: {
       // With the dummy out, three-quarter on: it stands in front of her.
       return host.hero.rotation.y + (dummyOn ? 1.15 : 0);
     },
+    front: () => {
+      if (workshop.on()) return 0;
+      if (room()) return host.hero.rotation.y;
+      // A weapon as its turntable has turned it.
+      if (weaponOf()) return stand.holder.rotation.y;
+      if (apart()) return 0;
+      return (isBoss() ? host.enemy : host.hero).rotation.y;
+    },
   };
   // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (apps/studio/replay.ts).
-  const cam = studioCamera(host.canvas, subject, drawnSize),
+  const cam = studioCamera(host.canvas, subject, drawnSize, viewSize),
     stage = studioStage(host.scene, host.lights, environment);
-  // The same from the keyboard, with the focus on the picture (ui/shell.ts) or on nothing: the camera goes the arrow's way.
-  // Where the picture does not show (a page over it, an effect's room, the fight) the keys pass on.
-  for (const [id, title, key, round, up, away] of [
-    ["left", t("Turn the view to the left"), "Ctrl+Shift+ArrowLeft", -1, 0, 0],
-    ["right", t("Turn the view to the right"), "Ctrl+Shift+ArrowRight", 1, 0, 0],
-    ["up", t("Look more from above"), "Ctrl+Shift+ArrowUp", 0, 1, 0],
-    ["down", t("Look more from below"), "Ctrl+Shift+ArrowDown", 0, -1, 0],
-    ["closer", t("Move the view closer"), "Ctrl+ArrowUp", 0, 0, -1],
-    ["away", t("Move the view away"), "Ctrl+ArrowDown", 0, 0, 1],
+  // The same from the keyboard, with the focus on the picture (ui/shell.ts) or on nothing: turning, the camera goes the
+  // arrow's way; moving, the picture does, as under the mouse, by a tenth of its height. Where the picture does not show (a
+  // page over it, an effect's room, the fight) the keys pass on.
+  for (const [id, title, key, run] of [
+    ["left", t("Turn the view to the left"), "Ctrl+Shift+ArrowLeft", () => cam.step(-1, 0, 0)],
+    ["right", t("Turn the view to the right"), "Ctrl+Shift+ArrowRight", () => cam.step(1, 0, 0)],
+    ["up", t("Look more from above"), "Ctrl+Shift+ArrowUp", () => cam.step(0, 1, 0)],
+    ["down", t("Look more from below"), "Ctrl+Shift+ArrowDown", () => cam.step(0, -1, 0)],
+    ["closer", t("Move the view closer"), "Ctrl+ArrowUp", () => cam.step(0, 0, -1)],
+    ["away", t("Move the view away"), "Ctrl+ArrowDown", () => cam.step(0, 0, 1)],
+    ["move.left", t("Move the picture to the left"), "Alt+Shift+ArrowLeft", () => cam.pan(-0.1, 0)],
+    ["move.right", t("Move the picture to the right"), "Alt+Shift+ArrowRight", () => cam.pan(0.1, 0)],
+    ["move.up", t("Move the picture up"), "Alt+Shift+ArrowUp", () => cam.pan(0, -0.1)],
+    ["move.down", t("Move the picture down"), "Alt+Shift+ArrowDown", () => cam.pan(0, 0.1)],
   ] as const)
     commands.add({
       id: "camera." + id,
@@ -98,7 +111,7 @@ export function staging(o: {
       repeat: true,
       enabled: () => !!document.getElementById("st-picture")?.checkVisibility(),
       why: () => t("the stage does not show here"),
-      run: () => cam.step(round, up, away),
+      run,
     });
   // A screen reader meets the picture in the shell's cell, with its name and its keys.
   host.canvas.setAttribute("aria-hidden", "true");

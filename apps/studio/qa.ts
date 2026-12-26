@@ -14,6 +14,7 @@ import type { studioReplay } from "./replay";
 import type { StudioState } from "./state";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { saveFile } from "./ui/download";
 import { button } from "./ui/button";
 import { numberField, pressed } from "./ui/field";
 import { history } from "./ui/history";
@@ -147,11 +148,6 @@ export function studioQa(c: QaCtx) {
     (server ??= fetch(projectTool("qa"), { headers: { "X-Studio": "1" } })
       .then(async (r) => r.ok && (await r.json()).ok === true)
       .catch(() => false));
-  function download(name: string, blob: Blob) {
-    const a = h("a", { href: URL.createObjectURL(blob), download: name.split("/").pop()! });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
   /** To work/studio-demo/qa/<name> through the local server, else a download; the path or file name it went to. */
   async function put(name: string, blob: Blob, type: string) {
     if (await local()) {
@@ -159,7 +155,7 @@ export function studioQa(c: QaCtx) {
       if (r.ok) return ((await r.json()) as { file: string }).file;
       toast(t("Could not write {name}: {status}", { name, status: r.status }), { error: true });
     }
-    download(name, blob);
+    saveFile(name.split("/").pop()!, blob);
     return name.split("/").pop()!;
   }
   /** The next drawn frame as a PNG; `clip` is asked once the frame is drawn (a run names itself after what it started). */

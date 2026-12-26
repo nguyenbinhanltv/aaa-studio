@@ -35,6 +35,7 @@ export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () =>
   let chosen: string | null = null;
   const all = placedSounds.all;
   const now = () => (chosen ? all().get(chosen) : undefined);
+  const gone = () => !now();
   const nameOf = (p: SoundPlacement) => o.byId.get(p.sound)?.label ?? p.sound;
   const clipNamed = (name: string) => o.clips().find((c) => c.name === name);
   const clipWords = (name: string) => clipNamed(name)?.label ?? name;
@@ -49,7 +50,7 @@ export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () =>
   const startAt = h("div", { class: "min-w-72 flex-1" });
   /** The bar tells how long its clip is. */
   let start: { last: number; field: ReturnType<typeof numberField> } | null = null;
-  const loud = numberField({ label: t("Loudness here"), hook: "sfx-loud", min: 0, max: LOUDEST * 100, step: 5, unit: "%", value: 100, attrs: { title: t("How loud this one is on its clip; the project's level of the sound holds as well") }, onInput: (v) => void commands.run("sfx.loud", v), onCommit: () => history.seal() });
+  const loud = numberField({ label: t("Loudness here"), hook: "sfx-loud", min: 0, max: LOUDEST * 100, step: 5, unit: "%", value: 100, attrs: { title: t("How loud this one is on its clip; the project's level of the sound holds as well") }, onInput: (v) => void commands.run("sfx.loud", v), onCommit: () => history.seal(), gone });
   const which = h("h3", { class: "m-0 text-sm font-semibold text-fg" });
   const controls = h(
     "div",
@@ -79,7 +80,7 @@ export function onClips(o: ClipHost & { shown: Read<boolean>; own(cleanup: () =>
       controls.setAttribute("aria-label", which.textContent);
       const end = last ? Math.max(1, Math.round(last.dur * fpsOf(last)) - 1) : Math.max(60, frameOf(p));
       if (start?.last !== end) {
-        start = { last: end, field: numberField({ label: t("Starts at frame"), hook: "sfx-frame", min: 0, max: end, step: 1, value: frameOf(p), onInput: (frame) => void commands.run("sfx.start", frame), onCommit: () => history.seal() }) };
+        start = { last: end, field: numberField({ label: t("Starts at frame"), hook: "sfx-frame", min: 0, max: end, step: 1, value: frameOf(p), onInput: (frame) => void commands.run("sfx.start", frame), onCommit: () => history.seal(), gone }) };
         startAt.replaceChildren(start.field.root);
       }
       start.field.set(frameOf(p));

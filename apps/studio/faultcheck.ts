@@ -4,8 +4,9 @@
 // of the places since the check before, and which the user marked as meant, in faultkept.ts.
 // Nothing plays and nothing of it is seen (posed.ts).
 import type * as T from "three";
+import { armView } from "./closeup";
 import { compared, isMeant, last, mean, onMeant, type Checked, type Since } from "./faultkept";
-import { armReader, armView, faultList, WIDE, type Fault, type What } from "./faults";
+import { armReader, faultList, WIDE, type Fault, type What } from "./faults";
 import { t, tn, when } from "./lang";
 import { eachPose, framesOf, type PosedHost } from "./posed";
 import type { Arms } from "./subject";

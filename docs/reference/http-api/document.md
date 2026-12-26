@@ -42,7 +42,8 @@ Authorization: Bearer <owner.key>
     "local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60": {"scope":"private","author":"","source":"","licence":"","forbids":false}
   },
   "backups": [],
-  "backupTimes": []
+  "backupTimes": [],
+  "savedAt": 1798000000000
 }
 ```
 
@@ -118,7 +119,8 @@ Content-Type: application/json
     "local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60": {"scope":"private","author":"","source":"","licence":"","forbids":false}
   },
   "backups": [],
-  "backupTimes": []
+  "backupTimes": [],
+  "savedAt": 1798000000000
 }
 ```
 
@@ -161,7 +163,8 @@ Content-Type: application/json
   "modelHashes": {},
   "modelRights": {},
   "backups": [8],
-  "backupTimes": [1798000000000]
+  "backupTimes": [1798000000000],
+  "savedAt": 1798000000000
 }
 ```
 
@@ -208,13 +211,14 @@ Content-Type: application/json
     "local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60": {"scope":"private","author":"","source":"","licence":"","forbids":false}
   },
   "backups": [8],
-  "backupTimes": [1798000000000]
+  "backupTimes": [1798000000000],
+  "savedAt": 1798000000000
 }
 ```
 
 ## Shapes
 
-- **Document**: The working document of a project: everything the Studio saves. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[] }`
+- **Document**: The working document of a project: everything the Studio saves. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[], savedAt?: integer }`
   - `revision`: The number to send as "base" with the next save; 0 before the first.
   - `state.removed`: Items of the project's own list that are hidden.
   - `state.labels`: New names of items.
@@ -225,5 +229,6 @@ Content-Type: application/json
   - `state.models`: The saved models in use, each at one version.
   - `state.extensions`: Each tool's own part, by its id.
   - `backups`: The revisions a reset kept.
+  - `savedAt`: When this revision was saved; left out before the first save.
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).

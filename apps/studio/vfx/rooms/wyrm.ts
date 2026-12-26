@@ -16,7 +16,8 @@ import { shrine } from "../../../../packages/vfx/library/wyrm-stage.mjs";
 import { graphDefault, type Graph, type Quality } from "../../../../packages/vfx/library/wyrm-art.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
-import { download, settle, type LabHost } from "../labhost";
+import { saveFile } from "../../ui/download";
+import { settle, type LabHost } from "../labhost";
 import type { EffectSource } from "../source";
 
 const FPS = 60,
@@ -268,7 +269,7 @@ export function wyrmRoom(): LabHost {
       ctx.command(
         "room.sheet",
         t("Download the 6 frames as PNG"),
-        () => sheet.toBlob((blob) => blob && download("strike.png", blob), "image/png"),
+        () => sheet.toBlob((blob) => blob && saveFile("strike.png", blob), "image/png"),
         t("Save the whole sheet of 6 frames (768 × 128) as a PNG file"),
       );
       note(t("Each frame stays for 1/12 of a second from the hit (2,250 ms). Choose a frame to go to the moment it shows and draw on it."));
@@ -300,7 +301,7 @@ export function wyrmRoom(): LabHost {
       ctx.command(
         "room.graphSave",
         t("Download JSON"),
-        () => download("core.json", new Blob([JSON.stringify(look.graph)], { type: "application/json" })),
+        () => saveFile("core.json", new Blob([JSON.stringify(look.graph)], { type: "application/json" })),
         t("Save the graph of the core material as a JSON file"),
       );
       ctx.file(

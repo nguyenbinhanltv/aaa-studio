@@ -8,6 +8,8 @@ import { STAGE_ITEM } from '../workspaces'
 
 /** The page's frame and what plays: never part of the comparison. `pal` is kept only for old links (state.ts). */
 const FRAME = ['v', 't', 'run', 'fps', 'tab', 'dock', 'pal'] as const
+/** A number as an address keeps it (state.ts link): what was opened again from one is the same place. */
+const kept = (x: number) => Math.round(x * 1000) / 1000
 
 /** `turning`: the camera goes round by itself, so where it looks from does not count. */
 export function placeKey(view: unknown, turning = false): string {
@@ -15,19 +17,20 @@ export function placeKey(view: unknown, turning = false): string {
   const s = { ...(view as Record<string, unknown>) }
   // A clip held at a moment is a place; one that plays, or that stands at its start, is not. A view with no `v` does not
   // say whether it plays.
-  const heldAt = 'v' in s && !s.run && typeof s.t === 'number' && s.t > 0 ? s.t : undefined
+  const heldAt = 'v' in s && !s.run && typeof s.t === 'number' && kept(s.t) > 0 ? kept(s.t) : undefined
   for (const k of FRAME) delete s[k]
   if (turning) delete s.cam
   // An empty stage has nothing to look at: the workspace on screen and where the camera stands there are no place.
-  if (s.item === STAGE_ITEM) for (const k of ['ws', 'shot', 'cam']) delete s[k]
+  if (s.item === STAGE_ITEM) for (const k of ['ws', 'shot', 'cam', 'near']) delete s[k]
+  if (Array.isArray(s.near)) s.near = s.near.map(kept)
   return canonical({ ...s, heldAt })
 }
 
-/** The same place in two saved views (JSON texts; '' for none). */
-export function samePlace(a: string, b: string) {
+/** The same place in two saved views (JSON texts; '' for none); `turning` as for placeKey(). */
+export function samePlace(a: string, b: string, turning = false) {
   const key = (text: string) => {
     try {
-      return text ? placeKey(JSON.parse(text)) : ''
+      return text ? placeKey(JSON.parse(text), turning) : ''
     } catch {
       return text
     }

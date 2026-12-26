@@ -25,6 +25,7 @@ export interface LayerHost {
     keyOf(pick: (m: T.ShaderMaterial) => boolean): string | null;
     hold(key: string, name: string, value: Held | null): boolean;
     heldValues(): Record<string, Held>;
+    givenBack(key: string, name: string): Held | undefined;
   };
   /** The camera shake's gain, 0 to 1 (A5's arena.shake). */
   shake: { get(): number; set(v: number): void };
@@ -156,6 +157,11 @@ export function skillLayers(host: LayerHost) {
     const v = key ? host.shader.heldValues()[`${key}|${HOLD}`] : undefined;
     return typeof v === "number" ? v : null;
   }
+  /** What letting it go gives back; undefined while it is not held. */
+  function unheld(): Held | undefined {
+    const key = progressKey();
+    return key ? host.shader.givenBack(key, HOLD!) : undefined;
+  }
 
   // ---- The layers --------------------------------------------------------------------------------------------------
   function layers(): Layer[] {
@@ -231,6 +237,7 @@ export function skillLayers(host: LayerHost) {
     bladeFirst: () => first,
     hold,
     holding,
+    unheld,
     progressKey,
     /** Every uniform the layers know as held, those switched off included (a preset keeps them all). */
     held: (): Record<string, Held> => ({ ...host.shader.heldValues(), ...Object.fromEntries(stash) }),

@@ -35,7 +35,9 @@ const LOOK: Record<string, string> = {
   "notes.filter": "a state of the notes", "notes.go": "the id of a note",
   // The camera and the stage
   "camera.shot": "the id of a camera angle", "camera.spin": "",
+  "camera.from.front": "", "camera.from.right": "", "camera.from.left": "", "camera.from.behind": "", "camera.from.above": "", "camera.all": "",
   "camera.left": "", "camera.right": "", "camera.up": "", "camera.down": "", "camera.closer": "", "camera.away": "",
+  "camera.move.left": "", "camera.move.right": "", "camera.move.up": "", "camera.move.down": "", "camera.closeTo": "left_arm, right_arm or feet",
   "arena.neutral": "", "arena.ink": "", "arena.legacy": "", "arena.ground": "light or dark; without it, the other one", "scene.backdrop": "studio or arena",
   "scene.bloom": ON, "scene.quality": "the word of a sharpness; without it, the next one",
   "arena.hitstop": ON, "arena.shake": "a number from 0 to 1; without it, on or off",
@@ -113,7 +115,7 @@ const NEVER: [why: string, commands: string][] = [
   ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],
   ["Only the user opens this window to an agent, and the agent leaves it alone.", "agent.window agent.stop"],
   ["With it the user asks an agent for something; you are asked already.", "agent.ask agent.connect"],
-  ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit"],
+  ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit project.save"],
   ["It closes the window to you, and what the user has not saved may go with it. Ask the user to reload.", "page.reload"],
   ["Use the tools add_note and answer_note.", "notes.open notes.save notes.unmark notes.close"],
   ["The user decides on an answered note.", "notes.accept notes.reopen notes.dismiss"],
@@ -128,7 +130,7 @@ const NEVER: [why: string, commands: string][] = [
   ["It takes the user's clipboard. The answers of these tools have the link and the values.", "link.copy notes.link lib.copy lib.tweak.copy"],
   [
     "It reads or writes a file of the user's.",
-    "char.open ref.open version.file shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
+    "char.open ref.open version.file model.download shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
       "room.variantSave room.variantLoad room.field room.name room.save room.export room.import",
   ],
   ["A dossier is written by the scripts of the skill $aaa-combat-vfx.", "dossier.job dossier.perf dossier.core dossier.create dossier.saveBrief dossier.saveSpec dossier.layerAdd dossier.layerDel dossier.measure dossier.stills"],

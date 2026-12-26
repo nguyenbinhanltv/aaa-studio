@@ -29,6 +29,8 @@ export interface Command {
   /** U4.4: the key also works in a text field nobody has typed in since it took the focus (a new mark's note box),
    *  whose own undo has nothing to take back. */
   untouched?: boolean;
+  /** HU7: its key, Ctrl with a letter, is taken before every other rule of the keymap: over every dialog and card too. */
+  anywhere?: boolean;
   /** The name of a command that went, kept for scripts (docs/development/studio-hooks.md, "Changing the contract"): has()
    *  and run() know it, no list, palette or guide shows it. */
   old?: boolean;

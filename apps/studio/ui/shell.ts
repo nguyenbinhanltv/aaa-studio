@@ -15,7 +15,7 @@
 // The rail holds the seven workspaces (Studio v3 W1); each one's contract (apps/studio/workspaces.ts) decides which
 // parts of the browser and which tabs of the inspector and the dock show. Everything stays in the DOM in every
 // workspace, hidden when not used.
-import { t } from "../lang";
+import { t, when } from "../lang";
 import "../styles/shell.css";
 import "./fold";
 import { h, tabbables } from "./dom";
@@ -28,8 +28,9 @@ import { langButton } from "../lang/switch";
 import { themeButton } from "./theme-switch";
 import { splitter } from "./splitter";
 import { commands } from "./commands";
-import { signal, type Read, type Signal } from "./store";
+import { effect, signal, type Read, type Signal } from "./store";
 import { provideViewSize, windowSize } from "../../../packages/core/view-size";
+import { notSaved } from "../project/unsaved";
 import { RAIL, WORKSPACES, workspace, type BrowserPart, type MainPage, type WorkspaceId } from "../workspaces";
 import { tabName } from "../tabnames";
 
@@ -122,7 +123,7 @@ export function studioShell(o: {
     h(
       "p",
       { id: "st-picture-keys", class: "sh-camera pointer-events-none absolute right-2 bottom-14 m-0 hidden rounded-pill border border-solid border-line bg-panel px-3 py-1 text-xs text-fg shadow-float peer-focus-visible:block" },
-      keyText(t("Ctrl+Shift+← → ↑ ↓ turn the view, Ctrl+↑ ↓ move closer or away")),
+      keyText(t("Ctrl+Shift+← → ↑ ↓ turn the view, Alt+Shift+← → ↑ ↓ move the picture, Ctrl+↑ ↓ move closer or away")),
     ),
   );
 
@@ -196,7 +197,20 @@ export function studioShell(o: {
   // A workspace the project cannot use is not on the rail (its tab stays, hidden, so Alt+<n> keeps its number).
   if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
   for (const g of RAIL) if (!o.offers || g.items.some(o.offers)) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, g.label)));
-  const project = button({ variant: "bare", cmd: "project.edit", label: t("Project"), attrs: { class: "project-menu sh-rail-row", title: t("Project · {project}", { project: o.project ?? t("none chosen") }), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, t("Project")));
+  // HU7: a dot on its icon, so it shows without the words too, while something here is not in the project.
+  const dot = h("span", { data: { hook: "unsaved" }, class: "absolute -top-1 -right-1 size-2 rounded-pill bg-accent", hidden: true });
+  const project = button({ variant: "bare", cmd: "project.edit", attrs: { class: "project-menu sh-rail-row", "aria-haspopup": "dialog" } }, h("span", { class: "relative flex" }, icon("folder"), dot), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, t("Project")));
+  effect(() => {
+    const { parts, at } = notSaved(),
+      left = parts.join(", ");
+    dot.hidden = !left;
+    project.setAttribute("aria-label", left ? t("Project, not saved: {left}", { left }) : t("Project"));
+    project.title = [
+      t("Project · {project}", { project: o.project ?? t("none chosen") }),
+      left && t("Not saved: {left}", { left }),
+      at && t("Last saved: {at}", { at: when(at, { dateStyle: "short", timeStyle: "short" }) }),
+    ].filter(Boolean).join("\n");
+  });
   // The foot: the guide, the language (L1), and the interface theme (UX2).
   const foot = h("div", { class: "sh-rail-foot" });
   if (help) {

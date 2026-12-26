@@ -63,25 +63,6 @@ export async function loadVrma(url: string, loader: GLTFLoader = vrmLoader()): P
 /** A motion bound to this VRM's bones, ready for an AnimationMixer. */
 export const vrmaClip = (anim: VRMAnimation, vrm: VRM): T.AnimationClip => createVRMAnimationClip(anim, vrm);
 
-/** Whether the bytes of a glTF binary hold a VRM (0.x or 1.0), read from its JSON chunk without parsing the model.
- *  False for anything that is not a GLB. */
-export function isVrm(bytes: ArrayBuffer | Uint8Array): boolean {
-  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (b.byteLength < 20) return false;
-  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  // "glTF", then the JSON chunk's length and type ("JSON").
-  if (view.getUint32(0, true) !== 0x46546c67 || view.getUint32(16, true) !== 0x4e4f534a) return false;
-  const length = view.getUint32(12, true);
-  if (length > b.byteLength - 20) return false;
-  try {
-    const json = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + length))) as { extensionsUsed?: unknown };
-    const used = Array.isArray(json.extensionsUsed) ? json.extensionsUsed : [];
-    return used.includes("VRMC_vrm") || used.includes("VRM");
-  } catch {
-    return false;
-  }
-}
-
 // U2.7: one look for a VRM wherever the Studio draws it. MToon adds up every light, and the Studio's shared stage (sun,
 // sky, fill and the stand key, about 7.6 in all, then ACES) burns it white; half the lit and shade colours bring back the
 // look of the approved shading. The VRM stands of Nhân vật and Hoạt ảnh (apps/studio/vrm-stand.ts) and Xưởng nhân vật's

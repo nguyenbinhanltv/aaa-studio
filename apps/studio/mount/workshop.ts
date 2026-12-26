@@ -26,7 +26,7 @@ export function workshopWorkspace(o: {
   data: { api: AvatarApi; agent: ReturnType<typeof mockAvatarApi>["agent"] | null };
   /** clean(): the floor under what stands; cut(): the camera there at once; rest(): no move goes on. */
   stage: { clean(): void; cut(): void; rest(): void };
-  cam: Pick<Camera, "shot" | "setShot">;
+  cam: Pick<Camera, "shot" | "setShot" | "release">;
   /** The camera's buttons follow. */
   sync(): void;
   choose(it: Item): void;
@@ -38,7 +38,7 @@ export function workshopWorkspace(o: {
   const { name: titleName, sub: titleSub } = sh.title;
   const shown = computed(() => sh.ws() === "charakuru");
   /** Biểu cảm opens on the head and shoulders, where the faces are; the angle from before comes back with the next step,
-   *  unless another one was chosen there. */
+   *  unless another one was chosen there: an exact side of the head shows the whole figure then. */
   let before: Shot | null = null;
   function onStep(p: string | null) {
     const faces = p === "expressions";
@@ -48,6 +48,7 @@ export function workshopWorkspace(o: {
       cam.setShot("portrait");
     } else {
       if (cam.shot === "portrait") cam.setShot(before!);
+      else cam.release();
       before = null;
     }
     o.sync();
@@ -90,6 +91,8 @@ export function workshopWorkspace(o: {
       on = true;
       o.stage.rest();
       cast.show(null);
+      // A place close to the item is none on who stands here.
+      if (cam.release()) o.sync();
       // U2.7: the stand key lights the workshop's VRM as it lights the stands of Nhân vật (one look).
       host.lights.light("stand")!.intensity = 2.2;
       o.stage.clean();

@@ -115,6 +115,7 @@ const Document = z
     modelRights: z.record(id, known),
     backups: z.array(z.number().int()).describe('The revisions a reset kept.'),
     backupTimes: z.array(time),
+    savedAt: time.optional().describe('When this revision was saved; left out before the first save.'),
   })
   .meta({ id: 'Document', description: 'The working document of a project: everything the Studio saves.' })
 const version = z.strictObject({
@@ -304,7 +305,7 @@ const state = {
   models: [{ id: MODEL, label: 'Sword', rev: 1 }],
   extensions: { 'cue-levels': { version: 1, data: { clang: 0.8 } } },
 }
-const document = { project: GAME, revision: 8, state, modelHashes: { [MODEL]: MODEL_HASH }, modelRights: { [MODEL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [], backupTimes: [] }
+const document = { project: GAME, revision: 8, state, modelHashes: { [MODEL]: MODEL_HASH }, modelRights: { [MODEL]: { scope: 'private', author: '', source: '', licence: '', forbids: false } }, backups: [], backupTimes: [], savedAt: AT }
 const { cues, presets, shaders, prism, ...sent } = state
 /** Of the project that comes with the Studio: it is online too, and nothing is on its way. */
 const looked = { project: GAME, state: 'look', name: 'My game', revision: 8, saved: '2026-12-24T09:00:00.000Z', bytes: 192, models: [], characters: [], notes: { count: 0, go: false }, online: { project: GAME, link: 'https://studio3d.alandev.io.vn/studio?project=' + GAME } }
