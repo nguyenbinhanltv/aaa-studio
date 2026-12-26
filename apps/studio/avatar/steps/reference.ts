@@ -27,6 +27,7 @@ import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import { slider } from "../../ui/slider";
 import { computed, effect, signal, type Read } from "../../ui/store";
+import { tokenColour } from "../../ui/token-colour";
 import type { Character, Early } from "../api";
 import type { avatarStage } from "../stage";
 import type { Place } from "../steps";
@@ -264,6 +265,7 @@ export function referencePicture(o: {
   }
   o.stage.before((renderer) => {
     if (!shows.peek()) return;
+    if (!canvas) watch.observe((canvas = renderer.domElement));
     const m = model.peek()!,
       turn = m.turn?.() ?? 0,
       next = sideAt(o.stage.facing() - turn, side.peek());
@@ -279,7 +281,6 @@ export function referencePicture(o: {
       reach = r && { ...r, root: what.root, later: last ? last.later.slice(1) : m.sways ? LATER.map((ms) => now + ms) : [] };
     }
     if (!size) {
-      if (!canvas) watch.observe((canvas = renderer.domElement));
       const at = shareOf(box, canvas.getBoundingClientRect());
       size = box.clientHeight ? { at, aspect: box.clientWidth / box.clientHeight } : null;
     }
@@ -319,7 +320,23 @@ export function referencePicture(o: {
     }
   });
 
+  /** A picture taken of the stage, with what stands beside the model in its place: the page shows it over the canvas. What
+   *  lies over the model stands beside it here, as such a picture has no flat model. */
+  function paintInto(frame: HTMLCanvasElement) {
+    if (!held?.naturalWidth || !canvas) return frame;
+    const s = shareOf(box, canvas.getBoundingClientRect()),
+      g = frame.getContext("2d")!,
+      [x, y, wide, high] = [s.x * frame.width, s.y * frame.height, s.w * frame.width, s.h * frame.height],
+      fit = Math.min(wide / held.naturalWidth, high / held.naturalHeight),
+      [w, tall] = [held.naturalWidth * fit, held.naturalHeight * fit];
+    g.fillStyle = tokenColour("--st-surface-0");
+    g.fillRect(x, y, wide, high);
+    g.drawImage(held, x + (wide - w) / 2, y + (high - tall) / 2, w, tall);
+    return frame;
+  }
+
   return {
+    paintInto,
     /** What the step's model is, or what the step does with the key instead. */
     model: (p: Place, m: Model) => void (models[p] = m),
     own: (p: Place, x: Own) => void (own[p] = x),

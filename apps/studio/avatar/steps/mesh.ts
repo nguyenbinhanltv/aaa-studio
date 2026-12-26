@@ -9,7 +9,8 @@
 //   - standing on the floor, fitted to the spot's height (as the kit's turntable frames each candidate);
 //   - the numbers in the Bước pane: vertices, triangles, materials of the file;
 //   - Dựng lại đầu, Dựng lại thân ask for the regenerate request with that part; Tách phần, UV, texture và ghép
-//     (materials) needs both meshes. With the user's own files, Đổi tệp FBX and Xoay take the place of Dựng lại.
+//     (materials) needs both meshes. What to change, in the user's words and with a picture of the mesh as they see it,
+//     goes along (HU11). With the user's own files, Đổi tệp FBX and Xoay take the place of Dựng lại.
 // Around the agent's last job (../last-job.ts) the mesh from before takes the place of the one now, at its scale and turned
 // as far; both stay read as long as the job can be taken back.
 // The parsed meshes are kept on the CPU while the character is open; the stage frees their GPU buffers whenever
@@ -388,7 +389,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   ]);
   const remakes = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Build again") }, regen);
   const own = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("My mesh file") }, mine);
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": t("Meshes") }, title, dl, remakes, own);
+  const again = w.again("regenerate", { label: t("What to change in the mesh"), placeholder: t("For example: a rounder chin, a shorter fringe") });
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": t("Meshes") }, title, dl, again.root, remakes, own);
   w.stepTools.append(pane);
   effect(() => {
     const on = here(),
@@ -404,6 +406,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     }
     const given = from.source() === "file";
     remakes.hidden = given;
+    again.root.hidden = given || r;
     own.hidden = !given || r;
     for (const b of regen) {
       b.hidden = r;
@@ -417,7 +420,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   });
 
   // The regenerate request has its two buttons here; materials needs both meshes (the kit's ftCandidates).
-  w.askInput.regenerate = () => ({ part: part.peek() });
+  w.askInput.regenerate = () => ({ part: part.peek(), ...again.input() });
   w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
   w.askGate.materials = () => (!both() ? { why: t("both the head and body meshes are needed") } : {});
 

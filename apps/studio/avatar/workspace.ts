@@ -36,7 +36,7 @@ import { startTask, type Task } from "../ui/tasks";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Early, type Ended, type Info, type Request } from "./api";
 import { endWords, kindOf, PLACES, placeIndex, placeName, RUNNING, sameNames, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
 import { lastJob } from "./last-job";
-import { ownWords, requestFlow } from "./requests";
+import { requestFlow } from "./requests";
 import { changeScope } from "./scope";
 import { road, startCards } from "./start";
 import type { avatarStage } from "./stage";
@@ -190,7 +190,11 @@ export function avatarWorkshop(o: {
       // A row that is new here (the page just opened, a character is back from the bin) brings what ended before.
       const known = list.peek().some((x) => x.id === c.id);
       for (const e of c.ended ?? []) {
-        if (known && !said.has(e.id)) ends.push({ id: e.id, at: e.at, words: endWords(e, e.kind, c.name), characterId: c.id });
+        if (known && !said.has(e.id)) {
+          ends.push({ id: e.id, at: e.at, words: endWords(e, e.kind, c.name), characterId: c.id });
+          // What came back as it was is still to be changed.
+          if (e.end === "finished" && !e.same?.length) flow.carriedOut(e.kind, c.id);
+        }
         said.add(e.id);
       }
     }
@@ -533,9 +537,10 @@ export function avatarWorkshop(o: {
     await early.ready();
     const gate = askGate[kind]?.();
     if (gate?.why) return void o.toast(t("Not asked yet: {why}.", { why: gate.why }));
-    return flow.ask(c.id, kind, a.input ?? (await inputFor(kind)));
+    return flow.ask(c.id, kind, { ...(await inputFor(kind)), ...a.input });
   }
-  /** What a kind takes from the screen: the regenerated part, the note for the faces, the free request's words. */
+  /** What a kind takes from the screen: the regenerated part, what to change, the free request's words. A button that names
+   *  the part itself leaves the rest to the screen. */
   const askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>> = {};
   const inputFor = async (kind: KindId) => (await askInput[kind]?.()) ?? {};
   /** Whether a kind can be asked now (a step's own rule, e.g. the images need the source picture). */
@@ -544,7 +549,12 @@ export function avatarWorkshop(o: {
   const withTools = new Set<Place>();
 
   // Round A7: the request's dialog, notices, stop, take back, close past the time limit and the free request.
-  const flow = requestFlow({ api, shown: o.shown, request, chosen, place, nameOf, toast: o.toast, note, refresh, ask: (t, d, yes) => confirmDialog(t, d, yes), keepCopy, picture: o.picture });
+  const flow = requestFlow({ api, shown: o.shown, request, chosen, place, nameOf, toast: o.toast, note, refresh, ask: (t, d, yes) => confirmDialog(t, d, yes), keepCopy, picture: o.picture && seen });
+  /** The view as the user sees it: with the picture that stands beside the model, and once the figure of now is there. */
+  async function seen() {
+    for (let n = 0; o.stage.info().loading && n < 50; n++) await new Promise((r) => setTimeout(r, 100));
+    return reference.paintInto(await o.picture!());
+  }
   askInput.free = () => flow.freeInput();
   askGate.free = () => ({ why: flow.freeWhy() });
 
@@ -557,6 +567,8 @@ export function avatarWorkshop(o: {
     flush: async () => (await early.ready(), await early.flush()),
     async changed(id) {
       await refresh();
+      const kept = list.peek().find((c) => c.id === id)?.kept;
+      if (kept) flow.carriedOut(kept.kind, id, kept.side === "before");
       if (chosenId.peek() !== id) return;
       viewing.set(null);
       await loadDetail(id);
@@ -985,10 +997,8 @@ export function avatarWorkshop(o: {
     if (document.activeElement !== featuresBox && featuresBox.value !== v) featuresBox.value = v;
   });
   // Inputs some kinds take, filled here until A5-A7 bring their own controls (the part to regenerate is step 3's, A4).
-  const redoBox = textarea({ rows: 3, maxLength: 4000 });
-  const redoField = field({ label: t("What to change in the expressions"), control: redoBox });
-  askInput["expressions-redo"] = () => ({ note: redoBox.value.trim() });
-  ownWords(redoBox, chosen);
+  const redo = flow.again("expressions-redo", { label: t("What to change in the expressions"), placeholder: t("For example: smile more clearly") });
+  askInput["expressions-redo"] = redo.input;
   const agentButtons = h("div", { class: "av-actions " + WRAP, role: "group", "aria-label": t("Ask the agent") });
   const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1 " + WRAP, role: "group", "aria-label": t("Change step") });
   // It undoes the steps after: never the main button of a page one only looks back on.
@@ -1004,12 +1014,12 @@ export function avatarWorkshop(o: {
   const head = h("div", { class: "flex items-center justify-between gap-3" }, stepHead, stepState);
   const doing = h("div", { class: "av-doing sticky -bottom-3 z-1 -mb-3 flex flex-col gap-2 border-0 border-t border-solid border-line bg-panel pt-3 pb-3", hidden: true, data: { ui: "avatar-action" } }, stepNotice, flowButtons, ownAsk, remakeButton);
   o.panes.step.replaceChildren(
-    h("div", { data: { hook: "avatar-pane" }, class: "av-pane" }, head, stepSame, last.line, stepDoes, stepDone, roadmap, stepTools, featuresField.root, redoField.root, flow.freePanel, freeAsk, doing),
+    h("div", { data: { hook: "avatar-pane" }, class: "av-pane" }, head, stepSame, last.line, stepDoes, stepDone, roadmap, stepTools, featuresField.root, redo.root, flow.freePanel, freeAsk, doing),
   );
   // Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh).
   const reference = referencePicture({ shown: o.shown, chosen, view, pictures, stage: o.stage, viewport: o.viewport });
   frameHead.append(reference.buttons);
-  const early = steps13({ api, reference, pictures, last, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
+  const early = steps13({ api, reference, pictures, last, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, again: flow.again, toast: o.toast, note, refresh });
   effect(() => {
     const v = view(),
       now = place(),
@@ -1034,7 +1044,7 @@ export function avatarWorkshop(o: {
     featuresField.root.hidden = !c || v !== "source" || !early.hasSource();
     featuresBox.disabled = lock || !here;
     put(featuresField.hint!, featuresBox.disabled ? t("{n} characters at most.", { n: int(2000) }) : keyText(t("{n} characters at most. Saved when you leave the field; Ctrl+Z to undo.", { n: int(2000) })));
-    redoField.root.hidden = !here || now !== "expressions";
+    redo.root.hidden = !here || now !== "expressions";
     flow.freePanel.hidden = !here || now !== "finished";
     // One main button a step: the user's own step forward where there is one, else the first request that can be made.
     const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", t("Go on to Test run"), "Shift+C"]] : here && now === "images" && early.ownMeshes() ? [["avatar.toMeshes", t("Go on to Meshes"), "Shift+Y"]] : here && now === "review" ? [["avatar.finish", t("Finish"), "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", t("Export VRM"), "Shift+E"], ["avatar.exportKit", t("Export .charakit"), "Shift+K"]] : [];

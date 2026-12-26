@@ -45,7 +45,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 |---|---|---|---|
 | [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | done 2026-12-26 |
 | [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | done 2026-12-26 |
-| [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | [HU10](#hu10--before-and-now-and-take-a-job-back); not beside ML2 |
+| [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | done 2026-12-26 |
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
 | [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | done 2026-12-26 |
@@ -444,7 +444,15 @@ The second keeps the state from before and shows it:
 
 **Tests:** `tests/avatar-requests.mjs`, `tests/avatar-workflow.mjs` with `tests/fixtures/avatar-workflow.json`, `tests/studio-avatar-requests.mjs`, `tests/studio-avatar-steps13.mjs`, `apps/api/tests/workshop.test.ts`.
 
-**Needs the user's yes:** two rows of the approved plan change ([the workflow](charakuru.md#2-the-workflow-to-keep-exactly)): `regenerate {part}` gets a note and a picture, `expressions-redo {note}` a picture. **After** ML2, or merged before it begins. **Left out until somebody misses it:** a list of all jobs of a character with their words.
+**Done on 2026-12-26**, with these choices:
+
+- The picture is the view of the moment the button is pressed, not of the moment the text is copied: the mesh turns on behind the dialog. That holds for the free request too, and its picture has the approved picture beside the figure as well.
+- The approved picture is no part of the canvas, so it is drawn into the picture that is sent, in its place on the page. Laid over the model it is drawn beside it: a picture taken of the stage has no flat model.
+- The switch is off at first for these two kinds, so a request without a word stays as it was. For the free request it stays on.
+- The words go when the job is done and changed something. They stay after a failure, a stop, a withdrawal and a job that brought back the same, and they are there again when the job is taken back. The free request follows the same rule.
+- Not tried: a real agent with a real character, Windows, Safari, Firefox.
+
+**Needed the user's yes** (given on 2026-12-26)**:** two rows of the approved plan change ([the workflow](charakuru.md#2-the-workflow-to-keep-exactly)): `regenerate {part}` gets a note and a picture, `expressions-redo {note}` a picture. **After** ML2, or merged before it begins. **Left out until somebody misses it:** a list of all jobs of a character with their words.
 
 ### HU12 · Parts put away, and a note that names what is ringed
 

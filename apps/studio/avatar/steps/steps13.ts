@@ -17,6 +17,7 @@ import { history } from "../../ui/history";
 import { computed, effect, signal, type Read, type Signal } from "../../ui/store";
 import { errorWords, type AvatarApi, type Character, type Early, type Request } from "../api";
 import type { Around } from "../last-job";
+import type { requestFlow } from "../requests";
 import type { KindId, Place } from "../steps";
 import type { avatarStage } from "../stage";
 import { marksOf, overlayPng, IMAGE_KEYS, type ImageKey, type Marks } from "./marks";
@@ -55,6 +56,8 @@ export interface Workshop {
   askGate: Partial<Record<KindId, () => AskGate>>;
   /** The steps that have tools of their own (the frame drops its placeholder line). */
   withTools: Set<Place>;
+  /** What to change when a kind makes something again, and the picture sent with it (../requests.ts). */
+  again: ReturnType<typeof requestFlow>["again"];
   toast(text: string): void;
   note(line: string): void;
   refresh(): Promise<void>;
