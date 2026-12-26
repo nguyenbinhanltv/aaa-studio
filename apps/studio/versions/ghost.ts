@@ -1,7 +1,7 @@
 // The clip as it was, on the stage (docs/planning/studio-next.md, CP3): a second body of the model, its bones turned from the
 // kept motion on the clock of the clip that plays. Over the model it shows only where the two differ, in one colour, because
 // the model itself hides what stands in the same place: a small fix of a hand would be lost in a body tinted whole. Beside
-// it, it stands in the model's own look, on the left as the camera sees it.
+// it, it is drawn as the model is, in its own look or in a material mode, on the left as the camera sees it.
 // The shapes and the pictures are the model's own, never copied. Nothing here is the project's: rig, book and costs leave out
 // what is marked as the Studio's.
 import * as T from "three";
@@ -125,7 +125,8 @@ function tinted(of: T.Material): T.Material {
 
 const isStage = (o: T.Object3D) => o.name.startsWith("arena:");
 
-export function studioGhost(scene: T.Scene) {
+/** `paint`: what a mesh of the model is drawn with now (../rig.ts). */
+export function studioGhost(scene: T.Scene, paint: (m: T.Mesh) => T.Mesh["material"]) {
   let body: (ReturnType<typeof twinOf> & { root: T.Object3D; now: Motion; then: Motion; time(): number | undefined; turned: { a: T.Object3D; b: T.Object3D; now: number; then: number }[]; faces: [T.Mesh, T.Mesh, [shape: number, at: number][]][]; tints: Map<T.Material, T.Material> }) | null = null,
     view: View = "off",
     alone = true,
@@ -214,6 +215,7 @@ export function studioGhost(scene: T.Scene) {
       b.quaternion.copy(a.quaternion);
       b.scale.copy(a.scale);
       if (!(b.matrixAutoUpdate = a.matrixAutoUpdate)) b.matrix.copy(a.matrix);
+      if (view === "beside" && (a as T.Mesh).isMesh) (b as T.Mesh).material = paint(a as T.Mesh);
     }
     for (const { a, b, ...n } of turned) {
       nodeAt(then, n.then, t!, to);

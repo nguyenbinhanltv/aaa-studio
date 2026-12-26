@@ -9,7 +9,7 @@
 //   tab      Keep, then the clip changes: the tab says which bones, how much, on which frames, and nothing else. The old body
 //            is on the frame of the new one at 1x, 0.25x and 2x, the same in every bone that did not change, also held in
 //            place; what it tells is the same with In place off. Over it only the old body's colour, beside it its own look
-//            with both inside the picture, also close up; effects are drawn only when asked for. The clip kept twice is one.
+//            (or the material mode the model is in) with both inside the picture, also close up; effects are drawn only when asked for. The clip kept twice is one.
 //            A row holds its frame. Delete and Undo. A clip in a file, one for other bones. axe
 //   notes    a note on a clip keeps it, and once it is answered its card shows before and now
 //   vrm      a VRM's hair swings by itself: the same clip read twice is the same
@@ -245,7 +245,16 @@ try {
       return { x: out, half: 0.268 * (c.clientWidth / c.clientHeight) }
     })
     await p.locator(`${TAB} [data-view="beside"]`).click()
-    assert.ok(!(await looks()).includes('studio_then'), 'beside it: its own look')
+    const own = await looks()
+    assert.ok(!own.includes('studio_then'), 'beside it: its own look')
+    // In a material mode both are in it (the material of the weights has no name).
+    const modeOf = async (m) => {
+      await run('rig.mode', m)
+      await p.evaluate(() => window.__studio.rig.ready())
+      await p.waitForTimeout(400)
+      return looks()
+    }
+    assert.deepEqual([await modeOf('clay'), await modeOf('weight'), await modeOf('base')], [['studio_clay'], [''], own], 'beside it, in clay, in weights and as it was')
     // This clip walks out of a portrait, with one body or two.
     await run('clip.play', 'salute')
     await until(p, () => !window.__studio.versions.shown.chosen)
