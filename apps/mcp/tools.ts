@@ -499,8 +499,8 @@ export const TOOLS: Tool[] = [
     output: z.strictObject({
       project: z.string(),
       ...paged,
-      characters: z.array(z.strictObject({ id: z.string(), name: z.string(), step: z.string().describe('source, images, candidates, proportion, rig, expressions, review or finished.'), changed: z.string(), error: z.string().optional() })),
-      request: z.strictObject({ id: z.string(), character: z.string(), kind: z.string(), stage: z.string(), asked: z.string() }).nullable(),
+      characters: z.array(z.strictObject({ id: z.string(), name: z.string(), step: z.string().describe('source, images, candidates, proportion, rig, expressions, review or finished.'), changed: z.string(), error: z.string().optional(), ended: z.looseObject({ end: z.string() }).optional().describe('How its last job ended, and what came back unchanged ("same").') })),
+      request: z.strictObject({ id: z.string(), character: z.string(), kind: z.string(), stage: z.string(), asked: z.string(), reported: z.string().optional() }).nullable(),
     }),
     async run(a) {
       const id = await chosen(a.project)
@@ -511,8 +511,9 @@ export const TOOLS: Tool[] = [
       return {
         project: id,
         ...n,
-        characters: rows.map((c) => ({ id: c.id, name: c.name, step: c.step, changed: c.updatedAt, error: c.error })),
-        request: r && { id: r.id, character: r.characterId, kind: r.kind, stage: r.stage, asked: r.createdAt },
+        characters: rows.map((c) => ({ id: c.id, name: c.name, step: c.step, changed: c.updatedAt, error: c.error, ended: c.ended?.[0] })),
+        // Until an agent has begun, the last sign is the user's own.
+        request: r && { id: r.id, character: r.characterId, kind: r.kind, stage: r.stage, asked: r.createdAt, reported: ['lock', 'run'].includes(r.stage) ? (r.seenAt as string) : undefined },
       }
     },
   }),

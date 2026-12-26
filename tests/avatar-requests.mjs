@@ -13,6 +13,8 @@
 //   free request with the picture of the view (PUT attachment: PNG kept, other bytes refused; begin lists it)
 //   time limit: past REQUEST_LIMIT_MS with no sign from the agent the request is stale; take back (cancel) puts the
 //     character back, close keeps what the agent saved; a report afterwards is told to stop; a report clears stale
+//   HU8: two pictures are marked and one comes back as it was: the job completes, and the agent's answer, the saved job and
+//     the character's row name that one; the row says how the last job ended
 //   errors: a wrong request id, a malformed id, a wrong state, an unknown project, the server down, and the local
 //     API's own {code} refusal as the agent prints it
 // Node only: no browser, no paid service, nothing outside the temp folder.
@@ -55,10 +57,11 @@ const register = (...args) =>
     execFile(process.execPath, [path.join(ROOT, 'pipelines/avatar/register-images.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 60000, env: process.env }, (e, out, err) => (e ? fail(Error(err)) : done(out))),
   )
 const EIGHT = ['head', 'body'].flatMap((part) => ['front', 'left', 'right', 'back'].map((view) => `${part}-${view}`))
-/** What the images agent writes: the 8 images and the three views, as register-images.mjs reads them. */
-function imagesConfig() {
+/** What the images agent writes: the 8 images and the three views, as register-images.mjs reads them. `greys`: only these, each with its grey. */
+function imagesConfig(greys) {
   const dir = fs.mkdtempSync(path.join(tmp, 'images-'))
-  const images = EIGHT.map((key, i) => (fs.writeFileSync(path.join(dir, key + '.png'), sample.png(16, 16, 0x40 + i)), { key, file: key + '.png', prompt: 'sample ' + key }))
+  const images = EIGHT.flatMap((key, i) => (greys && !(key in greys) ? [] : (fs.writeFileSync(path.join(dir, key + '.png'), sample.png(16, 16, greys?.[key] ?? 0x40 + i)), [{ key, file: key + '.png', prompt: 'sample ' + key }])))
+  if (greys) return (fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ images })), path.join(dir, 'config.json'))
   const threeViews = ['front', 'side', 'back'].map((view) => (fs.writeFileSync(path.join(dir, view + '.png'), sample.png(16, 32, 0x30)), { view, file: view + '.png' }))
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ images, threeViews }))
   return path.join(dir, 'config.json')
@@ -143,6 +146,18 @@ try {
   ok(!fs.existsSync(path.join(folderOf(A), 'project.request.json')), 'complete: the base is dropped')
   run = await agent('progress', r.url, r.id, '--line', 'muộn')
   same([run.code, /already ended/.test(run.err)], [1, true], 'complete: a later report is refused (request_done) ' + run.err)
+
+  // ---- HU8: two pictures marked, one comes back as it was
+  const lastOf = async (id) => (await api('GET', base)).json.find((c) => c.id === id).ended?.[0]
+  same([(await lastOf(A)).id, (await lastOf(A)).kind, (await lastOf(A)).end, 'same' in (await lastOf(A))], [r.id, 'images', 'finished', false], 'the row says how the last job ended')
+  same(await lastOf(B), undefined, 'a character without a job says nothing')
+  await api('PATCH', `${base}/${A}/early`, { marks: { seq: 2, items: ['head-front', 'body-left'].map((key, i) => ({ id: 'n' + (i + 1), key, type: 'pin', color: '#ff5a5f', points: [[10, 10]], note: 'x' })) } })
+  r = await copied(A, 'image-fix')
+  await agent('begin', r.url, r.id)
+  await register(folderOf(A), imagesConfig({ 'head-front': 0x40, 'body-left': 0x99 })) // the head has the bytes it had
+  run = await agent('complete', r.url, r.id)
+  same([run.code, JSON.parse(run.out)], [0, { ok: true, step: 'images', same: ['head-front'] }], 'complete: the agent is told which one came back as it was ' + run.err)
+  same([(await lastOf(A)).same, JSON.parse(fs.readFileSync(path.join(store, 'request.json'), 'utf8')).ended[0].same], [['head-front'], ['head-front']], 'the row and the saved job name it too')
 
   // ---- fail: kept until closed; what the agent saved stays (the kit's fail does not restore)
   r = await copied(A, 'models')

@@ -2,7 +2,7 @@
 // The marks and their notes are what the 画像 step saved (project.json app.marks, apps/api/avatar/server-early.mjs); the agent reads
 // their shapes and the marked pictures with `node pipelines/avatar/early.mjs info <character>`.
 import {defineKind,pick} from '../kind.mjs';
-import {marksOf} from '../../../../../packages/avatar/steps/early-data.mjs';
+import {marksOf,slotOf} from '../../../../../packages/avatar/steps/early-data.mjs';
 
 // Words in [ja, en, ko, zh-CN].
 const I={ja:0,en:1,ko:2,'zh-CN':3},at=(row,lang)=>row[I[lang]??1];
@@ -35,6 +35,7 @@ export default defineKind({
  // Numbers run through all 8 images in the order the marks were made, as on the screen.
  input:p=>{const all=marksOf(p).items.map((m,i)=>({n:i+1,image:m.key,type:m.type,note:m.note}));
   return {marks:all.filter(m=>m.type!=='whole'),redo:all.filter(m=>m.type==='whole')};},
+ made:(p,input)=>Object.fromEntries([...input.marks,...input.redo].map(({image})=>{const l=p.imageLibrary,id=l?.slots[slotOf(image)]?.adopted;return [image,l?.versions.find(v=>v.id===id)?.sha256];})),
  lines(input,lang){
   const out=[];
   if(input.marks.length){out.push(pick(W.marks,lang));for(const m of input.marks)out.push(`  ${m.n}. ${imageName(m.image,lang)}${pick(W.type,lang)(at(TYPE[m.type],lang))}${m.note||pick(W.empty,lang)}`);}

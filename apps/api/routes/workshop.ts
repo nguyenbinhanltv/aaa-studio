@@ -35,6 +35,16 @@ const step = z.enum(STEP)
 const Job = z
   .looseObject({ id: request, kind: z.enum(KIND), stage: z.string(), from: z.string(), to: z.string().nullable(), steps: z.array(z.string()), index: z.number().int(), line: z.string(), progress: z.number(), error: z.unknown() })
   .meta({ id: 'WorkshopJob', description: 'How far an agent is with a request.' })
+const same = z.array(z.string()).optional().describe('What the job had to make again and that is as it was before: pictures by their key (head-front, body-back …), head or body, expressions, or model. Left out when there is nothing to name.')
+const Ended = z
+  .strictObject({
+    id: request,
+    kind: z.enum(KIND),
+    end: z.enum(['finished', 'stopped', 'withdrawn', 'failed', 'expired']).describe('finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. After the last two the character keeps what the agent saved.'),
+    at: z.string(),
+    same,
+  })
+  .meta({ id: 'EndedJob', description: 'How a request to an agent ended.' })
 const item = {
   id: character,
   name: z.string(),
@@ -43,6 +53,7 @@ const item = {
   level: z.number().int(),
   finished: z.boolean(),
   job: Job.nullable(),
+  ended: z.array(Ended).optional().describe('How its last requests ended, the newest first, on the user\'s own computer. A project keeps 30 in all.'),
   thumb: z.strictObject({ kind: z.string(), url: z.string().nullable() }),
   error: z.string().optional().describe('Why the character cannot be opened.'),
 }
@@ -470,9 +481,9 @@ export const WORKSHOP = {
   }),
   'requests.complete': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/complete'),
-    does: 'The agent is done; the character goes on to the next step when everything that step needs is there.',
+    does: 'The agent is done; the character goes on to the next step when everything that step needs is there. The answer names what came back as it was; nothing is refused for that.',
     params: { request },
-    answer: ok.extend({ step: z.string().nullable() }).strict(),
+    answer: ok.extend({ step: z.string().nullable(), same }).strict(),
     errors: ['request_done', 'cancelled', 'bad_stage', 'not_ready', ...CHANGES],
     example: { params: { request: R }, answer: { ok: true, step: 'candidates' } },
   }),

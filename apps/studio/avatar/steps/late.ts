@@ -9,6 +9,7 @@ import "./late.css";
 import { h } from "../../ui/dom";
 import { effect } from "../../ui/store";
 import { errorWords } from "../api";
+import { checkWarnings } from "./checks";
 import { expressionTools, faceLine } from "./expressions";
 import { fileFacts } from "./finish";
 import { rigTools } from "./rig";
@@ -70,7 +71,7 @@ export function lateSteps(c: LateContext) {
   const motion = motionTools(s, c);
   const file = fileFacts(s, c);
   const empty = h("p", { class: "avl-hint", data: { late: "no-vrm" } });
-  const tools = h("div", { class: "avl-tools", data: { ui: "avatar-late" }, hidden: true }, empty, rig, face, motion, file);
+  const tools = h("div", { class: "avl-tools", data: { ui: "avatar-late" }, hidden: true }, checkWarnings(s, c), empty, rig, face, motion, file);
   c.slots.stepTools.append(tools);
   const parts: [HTMLElement, LatePlace[]][] = [
     [rig, ["rig"]],
