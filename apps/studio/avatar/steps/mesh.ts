@@ -424,7 +424,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     const said = again.input(),
       p = given?.part === "head" || given?.part === "body" ? given.part : part.peek();
     // The picture that goes along shows the part it is about.
-    if (said.attach) part.set(p);
+    if (given?.attach ?? said.attach) part.set(p);
     return { part: p, ...said };
   };
   w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
