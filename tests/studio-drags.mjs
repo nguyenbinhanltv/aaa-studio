@@ -267,16 +267,22 @@ try {
   await page.keyboard.press('Escape')
   await drag(await thumb(), await thumb(0.55))
   same([(await now())[0], (await rows()).undo.length], [0.55, 2], 'slider: a drag after it')
-  // Off the page in a drag: the next move finds it gone.
+  // The same material chosen again leaves the row, and the drag, as they are; another one's rows come in its place, and the
+  // next move finds it gone.
   await page.mouse.move(...(await thumb()))
   await page.mouse.down()
   await page.mouse.move(...(await thumb(0.9)))
   same((await now())[0], 0.9)
-  const on = [await thumb(0.95), await thumb(0.97)]
   await pick()
+  await page.mouse.move(...(await thumb(0.8)))
+  same((await now())[0], 0.8, 'slider: its material chosen again in a drag')
+  const on = [await thumb(0.95), await thumb(0.97)]
+  const anew = async () => pick(await v((key) => window.__studio.shader.scan().find((m) => m.key !== key).key, key))
+  await anew()
   for (const at of on) await page.mouse.move(...at)
   await page.mouse.up()
   await drawn()
+  await pick()
   same([(await now())[0], (await rows()).undo.length], [0.55, 2], 'slider: taken off the page in a drag')
   // Off, before a drag and in one.
   await slider.evaluate((b) => (b.disabled = true))
@@ -288,10 +294,10 @@ try {
     await page.mouse.move(...(await thumb(0.8)))
   })
   same([(await now())[0], (await rows()).undo.length], [0.55, 2], 'slider: one that goes off in a drag')
-  // Given back and made again, the row counts to 1 as before.
+  // Made again and given back.
+  await anew()
   await pick()
   await page.click(`${ROW} button`)
-  await pick()
   // The keyboard, and a program that writes a value and says so.
   await slider.focus()
   const keys = []

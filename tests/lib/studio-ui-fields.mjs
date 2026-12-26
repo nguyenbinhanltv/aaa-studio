@@ -339,7 +339,8 @@ export async function fields({ open, outDir, errors }) {
   const undoneHere = await read()
   for (const k of NV) assert(near(undoneHere[k], first[k]), `Ctrl+Z x5 in Nhân vật: ${k} is ${undoneHere[k]}, was ${first[k]}`)
   for (const k of VFX) assert(near(undoneHere[k], edited[k]), `Ctrl+Z x5 in Nhân vật undid ${k} of Kỹ năng VFX: ${undoneHere[k]}`)
-  await ev(() => window.__studio.ui.show('tab:shader'))
+  // Nhân vật has the Shader tab too (HU13), and its own steps.
+  await ev(async () => (await window.__studio.ui.show('ws:vfx'), window.__studio.ui.show('tab:shader')))
   await ev(() => document.activeElement?.blur())
   await keys('Control+z', 2)
   const undone = await read()
