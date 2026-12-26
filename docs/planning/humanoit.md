@@ -53,7 +53,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | dropped 2026-12-26: the trial failed |
 | [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | done 2026-12-26 |
-| [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | [HU14](#hu14--go-back-to-any-save); not beside ML1b, ML2, ML3, ML7 |
+| [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | the save and **Assets** done 2026-12-27; the stage and the agent's answer wait for [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) and [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 
 ### P2 · Speed, polish, tidying
 
@@ -697,6 +697,8 @@ This round begins with a trial and ends there if the trial fails.
 **Tests:** `apps/api/tests/editor.test.ts`, `tests/studio-project-models.mjs`, `tests/mcp.mjs`, `tests/hosted-deliveries.mjs`, and a new one for the four files.
 
 **Watch out:** nothing is refused that is taken today. A file with an unknown extension is often drawn in part, so its sentence says "may look wrong" and not "cannot be opened". Not beside HU14, which changes the same panel, nor beside ML1b, ML2, ML3 or ML7, which change the same files.
+
+**The save and Assets are done, 2026-12-27**: the reading of a file, the words before and after the save, and what the store answers to a program that adds a model. What a browser shows on the stage (`apps/studio/characters/local.ts`, `apps/studio/vrm-stand.ts`, `apps/studio/mount/cast.ts`) and what an agent is told by its tools (`apps/mcp/changes.ts`, `apps/mcp/receive.ts`) wait for HU5 and HU6, which change the same files.
 
 ## P2 · Speed, polish, tidying
 
