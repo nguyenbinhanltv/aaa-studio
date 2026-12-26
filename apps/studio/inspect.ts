@@ -150,6 +150,8 @@ export interface InspectHost {
   bones(): T.Bone[];
   /** The game's clock (0 stops it). */
   rate(r?: number): number;
+  /** The clip runs or stands as the user has it, also if an agent held it for a picture. */
+  giveBack(): void;
   /** What plays on the bar (apps/studio/studio.ts nowOf). */
   now(): { name: string; t?: number; dur?: number };
   motion: ReturnType<typeof studioMotion>;
@@ -300,6 +302,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     drawReport();
     if (!got.report.ok) return got.report;
     const l = loaded.find((x) => x.ref.id === ref.id)!;
+    host.giveBack();
     const before = attached?.before ?? { clip: tl.clip, t: nowT(), stopped: tl.stopped, rate: host.rate() };
     release();
     const clip = new T.AnimationClip(l.clip.name, l.clip.duration, got.tracks!);

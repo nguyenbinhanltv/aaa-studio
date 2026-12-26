@@ -8,8 +8,8 @@ import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { effect } from "../ui/store";
-import { tasks, type Task } from "../ui/tasks";
-import { No, act, workWords, type Acted, type AgentHost, type Call } from "./act";
+import { tasks } from "../ui/tasks";
+import { No, act, begun, workWords, type Acted, type AgentHost, type Call } from "./act";
 import { ownFrames } from "./frames";
 import { agentWorks, lineIs, worksOn } from "./state";
 
@@ -41,8 +41,6 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
       now: { call: string; stop: AbortController } | undefined,
       linger: ReturnType<typeof setTimeout> | undefined,
       quiet = false;
-    /** The long jobs an agent began: they end with it, and the user's own do not. */
-    const begun = new Set<Task>();
     const hush = (on: boolean) => on !== quiet && o.hush((quiet = on));
     const touched = () => void (now || hush(false));
 
@@ -50,6 +48,7 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
       source.close();
       now?.stop.abort();
       for (const job of begun) if (tasks.peek().includes(job)) job.cancel();
+      begun.clear();
       clearTimeout(linger);
       frames?.end();
       hush(false);
@@ -84,7 +83,6 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
 
     async function take({ call, by, does, args }: Call & { call: string; by: string }) {
       const stop = new AbortController(),
-        before = new Set(tasks.peek()),
         mine = (now = { call, stop });
       clearTimeout(linger);
       hush(true);
@@ -98,7 +96,6 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
         if (!(e instanceof No)) console.error("agent", does, e);
         said = { error: e instanceof No ? e.message : `The Studio could not do it: ${e instanceof Error ? e.message : String(e)}` };
       }
-      for (const job of tasks.peek()) if (!before.has(job)) begun.add(job);
       if (now !== mine) return;
       // Once more: what came on the stage has its names now.
       if (!said.error) worksOn({ by, what: workWords(o.host, { does, args }) });

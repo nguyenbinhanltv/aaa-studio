@@ -8,6 +8,7 @@ import type { studioMotion } from "../motion";
 import type { studioPerf } from "../perf";
 import { toast } from "../toast";
 import { RELOAD, gone, part, why } from "../ui/chunks";
+import { busy } from "../ui/tasks";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
@@ -28,6 +29,7 @@ export function agentWindow(o: {
   /** The arms and the feet of the item, by the names of its bones. */
   figure: Parameters<typeof partView>[1];
   look: AgentHost["look"];
+  giveBack(): void;
   /** The camera's bar shows where it is. */
   sync(): void;
   note: AgentHost["note"];
@@ -119,13 +121,15 @@ export function agentWindow(o: {
     camera,
     parts: () => PARTS.map((p) => p.id).filter(see),
     look: o.look,
+    giveBack: o.giveBack,
     note: o.note,
-    engaged: () =>
-      o.writing()
-        ? "The user is writing a note in this window. Leave it alone and ask them when they are done."
-        : o.playing()
-          ? "The user is playing the fight in this window. Leave it alone and ask them when they are done."
-          : undefined,
+    engaged() {
+      if (o.writing()) return "The user is writing a note in this window. Leave it alone and ask them when they are done.";
+      if (o.playing()) return "The user is playing the fight in this window. Leave it alone and ask them when they are done.";
+      // The user's or an agent's: either plays clips and moves the camera, frame by frame.
+      const job = busy.peek();
+      return job ? `"${job.label}" is running in this window and has the stage until it is done. Only the window's state answers meanwhile: it says under "running" how far the job is. Try again then, or take a picture with "hidden" now.` : undefined;
+    },
   };
   let opening = false;
   return {

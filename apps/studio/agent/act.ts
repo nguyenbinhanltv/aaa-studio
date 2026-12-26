@@ -81,6 +81,8 @@ export interface AgentHost {
   /** What the item is drawn in on the stage in place of its own look; and another one for a picture, which what comes back
    *  ends (false when it had ended before), or null where the item cannot be drawn so (apps/studio/rig.ts). */
   look: { drawn(): { mode?: RigMode; bone?: string }; lend(mode: RigMode, bone?: string): Promise<(() => boolean) | null> };
+  /** The camera and the look are the user's again, also those still on their way to a picture. */
+  giveBack(): void;
   /** A note, and its place put on the stage as it was written: `gone` is what could not come back. */
   note(id: string): Promise<{ item: string; itemName: string; clip?: string; t?: number; frame?: number; ws?: string; room: boolean; look?: { mode: RigMode; bone?: string }; show(stop?: AbortSignal): Promise<{ gone: string[]; late: boolean }> } | undefined>;
   /** A move brings dark surroundings of its own just now, whatever the ground is. */
@@ -95,7 +97,7 @@ export interface AgentHost {
   cost(): { calls: number; triangles: number; programs: number; geometries: number; textures: number; gpuBytes: number; fps: number; p95: number; max: number };
   /** The motion check over every clip or those named (apps/studio/faultcheck.ts); null when it was stopped. */
   faults(clips?: readonly string[]): Promise<Checked | null>;
-  /** What the user is at that an agent must not disturb. */
+  /** What goes on that an agent must not disturb: the user's note or fight, or a long job, whoever began it. */
   engaged(): string | undefined;
 }
 export interface Call {
@@ -229,7 +231,11 @@ const COMES: Record<string, string> = {
   compare: "it comes with the panel lab:compare (ui.show)",
 };
 const PATIENCE = 20_000;
-async function run(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
+/** The long jobs agents began, which end with the line (line.ts); one the user began does not. */
+export const begun = new Set<Task>();
+/** A job that begins while this is at work is the agent's own. */
+type Own = <R>(does: () => Promise<R>) => Promise<R>;
+async function run(o: AgentHost, a: Call["args"], own: Own, stop?: AbortSignal) {
   const id = text(a.command) ?? "",
     c = commands.all().find((x) => x.id === id),
     mark = markOf(id);
@@ -244,7 +250,7 @@ async function run(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   stop?.throwIfAborted();
   let late: ReturnType<typeof setTimeout> | undefined;
   const LONG = Symbol("long");
-  const got = await Promise.race([commands.run(id, a.args), new Promise((done) => (late = setTimeout(done, PATIENCE, LONG)))]);
+  const got = await own(() => Promise.race([commands.run(id, a.args), new Promise((done) => (late = setTimeout(done, PATIENCE, LONG)))]));
   clearTimeout(late);
   await frames(2);
   return {
@@ -611,11 +617,9 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
   let without: typeof now | undefined;
   if (one) {
     const back = o.without(one.id);
-    try {
-      without = (({ frame, speed }) => ({ frame, speed }))(await measure());
-    } finally {
-      back();
-    }
+    // As soon as it is stopped: the user may be at a note or a film of this place.
+    without = await orBack(back, stop, async () => (({ frame, speed }) => ({ frame, speed }))(await measure()));
+    back();
   }
   return {
     ...now,
@@ -733,11 +737,11 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
     if (heard > within) long = heard + n / RATE;
     same(o, was);
     made = long ? null : await o.film.take(wanted, task);
-    if (made) same(o, was);
   } finally {
     waits.set(false);
     task.end();
   }
+  if (made) same(o, was);
   if (!made) {
     if (!long) throw new No("The film was stopped before its end.");
     const { within: _, ...rest } = a,
@@ -764,7 +768,7 @@ let on: { done: Promise<unknown>; goes(): boolean; out(why: Error): void } | und
 let line: Promise<unknown> = Promise.resolve();
 /** `stop` ends an answer nobody waits for any more. */
 export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted> {
-  if (call.does === "state") return once(o, call, stop);
+  if (call.does === "state") return once(o, call, (does) => does(), stop);
   const turn = line.then(async () => {
     if (on) {
       let late: ReturnType<typeof setTimeout> | undefined;
@@ -775,9 +779,23 @@ export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted
       on = undefined;
     }
     stop?.throwIfAborted();
-    const end = new AbortController();
-    callEnds(() => end.abort(new No(o.engaged() ?? ELSEWHERE)));
-    const work = once(o, call, stop ? AbortSignal.any([stop, end.signal]) : end.signal),
+    const end = new AbortController(),
+      signal = stop ? AbortSignal.any([stop, end.signal]) : end.signal;
+    let owns = false;
+    const own: Own = async (does) => {
+      owns = true;
+      try {
+        return await does();
+      } finally {
+        owns = false;
+      }
+    };
+    callEnds((job) => {
+      if (job && owns && !signal.aborted) return void begun.add(job);
+      end.abort(new No(o.engaged() ?? ELSEWHERE));
+      o.giveBack();
+    });
+    const work = once(o, call, own, signal),
       gone = new Promise<never>((_, no) => end.signal.addEventListener("abort", () => no(end.signal.reason)));
     const mine = (on = {
       done: work.then(() => {}, () => {}).then(() => void (on === mine && (on = undefined))),
@@ -790,7 +808,7 @@ export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted
   line = turn.then(() => {}, () => {});
   return turn.then((x) => x.answer);
 }
-async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Promise<Acted> {
+async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSignal): Promise<Acted> {
   if (does !== "state") {
     const at = o.engaged();
     if (at) throw new No(at);
@@ -802,7 +820,7 @@ async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Pro
       await open(o, args, stop);
       return { answer: await state(o) };
     case "run":
-      return { answer: await run(o, args, stop) };
+      return { answer: await run(o, args, own, stop) };
     case "picture": {
       const many = args.frames !== undefined || args.reference === true,
         no = clash(args);
@@ -831,9 +849,9 @@ async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Pro
       if (placeNamed(args)) await open(o, args, stop);
       return { answer: await cost(o, text(args.placed), stop) };
     case "faults":
-      return { answer: await faults(o, args, stop) };
+      return { answer: await own(() => faults(o, args, stop)) };
     case "film":
-      return film(o, args, stop);
+      return own(() => film(o, args, stop));
     default:
       throw new No(`There is nothing an agent does here called "${String(does)}".`);
   }

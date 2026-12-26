@@ -11,7 +11,9 @@
 //            lets agents edit; the user's own commands refused with what to do instead; silent, without touching the mix the
 //            user set; left alone while the user writes a note
 //   stop     Esc in the middle of a call, with a card open too: the call and the one after it hear that the user stopped them,
-//            the long job it began ends, the window is closed to agents; Esc between two calls on the bare stage does the same
+//            the long job it began ends, also in the middle of the command that began it, the window is closed to agents; Esc
+//            between two calls on the bare stage does the same. While a long job runs, whoever began it, only the state answers,
+//            and one the user began goes on after the agent was stopped
 //   covered  a window the browser draws no frames for opens a place and gives its picture all the same, and says why it has
 //            no speed; without a call it rests
 //   film     a clip as an MP4 in a browser of the agent's own: as many frames as asked for, 60 a second, its moments as one
@@ -352,9 +354,20 @@ try {
     await open(p)
     const clip = await p.evaluate(() => window.__studio.timeline.list().find((c) => c.dur > 8).name)
     await get('open', { clip })
-    // A long job, and a call that takes two seconds.
+    // A long job of its own has the stage: whatever would move it is refused, and the state answers.
     await get('run', { command: 'motion.record' })
-    assert.equal((await get('state')).answer.running.length, 1)
+    const jobs = () => p.evaluate(() => window.__studio.tasks.list().map((x) => x.label))
+    const [label] = await jobs(), RUNS = /^"(.+)" is running in this window and has the stage until it is done\. .*under "running"/
+    for (const [does, args] of [['open', { item: 'crane' }], ['picture', { round: [0, 90] }], ['cost', {}], ['run', { command: 'camera.shot', args: 'back' }]]) {
+      const r = await ask(does, args)
+      assert.deepEqual([r.status, RUNS.exec(r.error)?.[1]], [409, label], `${does} beside a long job: ${r.error}`)
+    }
+    const { item: { id }, camera, running } = (await get('state')).answer
+    assert.deepEqual([id, camera, running.map((x) => x.name)], ['keeper', 'full', [label]])
+    // Esc ends it, and a call that takes two seconds.
+    await run(p, 'agent.stop')
+    await until('its long job went on', async () => !(await jobs()).length)
+    await open(p)
     const long = ask('cost'), next = ask('state')
     await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'true')
     await run(p, 'guide.toggle') // a card over the page has Esc for itself, but not while an agent works
@@ -364,13 +377,32 @@ try {
       assert.match(r.error, /The user stopped you/)
     }
     assert.deepEqual(await windows(), [])
-    await until('its long job went on', () => p.evaluate(() => window.__studio.tasks.list().length === 0))
     assert.equal(await mark(p).count(), 0)
     assert.equal(await p.evaluate(() => /native code/.test(window.requestAnimationFrame.toString())), true, 'the browser has its frames back')
     await refused('state', {}, /Only the user opens one/, 404)
-    // Between two calls: Esc on the bare stage.
+    // Esc while the command of an agent is still at work ends the job it began.
     await run(p, 'guide.toggle')
+    await open(p)
+    await get('run', { command: 'anim.markers.feet', args: true })
+    const bakes = ask('run', { command: 'anim.markers.bake' })
+    await until('the job did not begin', async () => (await jobs()).length === 1)
     await p.keyboard.press('Escape')
+    assert.match((await bakes).error, /The user stopped you/)
+    await until('the job of a command that was stopped went on', async () => !(await jobs()).length)
+    await run(p, 'anim.markers.feet', false)
+    // A job the user begins while an agent measures ends that call, and goes on when the agent is stopped.
+    await open(p)
+    const measures = ask('cost')
+    await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'true')
+    await run(p, 'motion.scanAll')
+    const [theirs] = await jobs(), ended = await measures
+    assert.deepEqual([ended.status, RUNS.exec(ended.error)?.[1]], [409, theirs], 'a job of the user\'s, begun while an agent measures: ' + ended.error)
+    await run(p, 'agent.stop')
+    await p.waitForTimeout(1000)
+    assert.deepEqual(await jobs(), [theirs], 'the user\'s own job ended with the agent')
+    await p.evaluate(() => window.__studio.commands.run('task.cancel', window.__studio.tasks.list()[0].id))
+    await until('the user\'s own job did not end', async () => !(await jobs()).length)
+    // Between two calls: Esc on the bare stage.
     await open(p)
     await get('state')
     await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'false', null, { timeout: 8000 })

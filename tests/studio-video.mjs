@@ -19,6 +19,9 @@
 //          window stops nothing
 //   long   the 18 s of a move, upright, for a phone: every frame, drawn upright from the first one on, at most one picture
 //          and a few in the encoder at a time, and the page gives the film back when the window closes
+//   agent  a film beside an agent (docs/planning/humanoit.md, HU6): what would move the stage is refused while the film is taken
+//          and says which job runs, the state answers, and every frame is as without the agent; Record pressed in the middle of
+//          an agent's picture from four sides ends that picture, and film, clip, speed and camera are the user's again
 //   round  once round the character on black: as long as was asked, its end goes on into its first picture, seen from behind
 //          half way, and nothing of the stage behind it; several clips on green, a group by
 //          one box: each clip whole, one after another, the bar back on the clip it was on; without a clip Record is off
@@ -27,7 +30,7 @@
 //          button and what is stored stay; Stop and a covered page leave all as before; a clip that is silent
 //          gives a film without the track and says so; with a sound laid on it, it has that one, as another clip does; unmuted, the stage sounds again; off with its reason in a browser
 //          without the encoder
-//   node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long|sound]
+//   node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|agent|round|long|sound]
 import './lib/harbour.mjs'
 import './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -35,10 +38,10 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { temporary } from './lib/tmp.mjs'
-import { box, button, compare, ears, STILL, film, films, pick, places, reset, run, same, silent, start, state } from './lib/films.mjs'
+import { box, button, compare, ears, STILL, film, films, pick, places, reset, run, same, silent, start, state, taken } from './lib/films.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|round|long|sound]', true)
+const outDir = buildDir('node tests/studio-video.mjs <buildDir> [offer|film|steps|stop|agent|round|long|sound]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const say = (...a) => console.log('[studio-video]', ...a)
@@ -282,6 +285,66 @@ try {
     assert.equal(errors.filter((e) => !/could not be made/.test(e)).length, 0, errors.join('\n'))
     await close()
     say('stop: Stop, Esc and a failure leave the stage as it was')
+  }
+
+  if (wants('agent')) {
+    const { page, errors, close } = await open('ws=animation&item=keeper')
+    /** Each frame of a film, small, as light and dark. */
+    const small = (file, v) => page.evaluate(async ({ file, frames, avcC, width, height }) => {
+      const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), film = bytes(file), out = [], g = new OffscreenCanvas(160, 90).getContext('2d', { willReadFrequently: true })
+      const d = new VideoDecoder({ output(f) { g.drawImage(f, 0, 0, 160, 90); f.close(); const p = g.getImageData(0, 0, 160, 90).data; out.push(Array.from({ length: 14400 }, (_, i) => (p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2]) / 3)) }, error(e) { throw e } })
+      d.configure({ codec: 'avc1.64002A', description: bytes(avcC), codedWidth: width, codedHeight: height })
+      frames.forEach((f, i) => d.decode(new EncodedVideoChunk({ type: f.key ? 'key' : 'delta', timestamp: Math.round((i * 1e6) / 60), data: film.subarray(f.at, f.at + f.size) })))
+      await d.flush()
+      return out
+    }, { file: file.toString('base64'), frames: v.frames, avcC: v.avcC.toString('base64'), width: v.width, height: v.height })
+    /** The frame of `a` that is furthest from the same one of `b`: the mean difference of a point. */
+    const furthest = (a, b) => Math.max(...a.map((x, i) => x.reduce((sum, v, k) => sum + Math.abs(v - b[i][k]), 0) / x.length))
+    await pick(page, 'walk')
+    await page.evaluate(() => window.__studio.tl.setSpeed(0.5))
+    const before = await state(page), CHOICES = { size: '1280x720', quality: 'full' }, N = 73
+    const plain = async () => { const { bytes } = await film(page, CHOICES); await page.keyboard.press('Escape'); return small(bytes, whole(bytes, N, [1280, 720])) }
+    const clean = await plain(), noise = furthest(await plain(), clean)
+    // All an agent can ask of the window, again and again while the film is taken.
+    const asked = page.evaluate(async () => {
+      const S = window.__studio, films = () => S.tasks.list().find((x) => x.label === 'Record video')
+      const ask = (does, args = {}) => S.agent({ does, args }).then((r) => r.answer.running ?? 'done', (e) => e.message), told = []
+      while (!((films()?.done ?? 0) > 5)) await new Promise(requestAnimationFrame)
+      for (const [does, args] of [['picture'], ['picture', { round: [0, 90] }], ['state'], ['picture', { item: 'crane' }], ['open', { item: 'crane' }], ['cost'], ['run', { command: 'camera.shot', args: 'back' }]]) told.push([does, await ask(does, args), !!films()])
+      return told
+    })
+    const [{ bytes }, told] = await Promise.all([film(page, CHOICES), asked])
+    await page.keyboard.press('Escape')
+    for (const [does, said, during] of told) {
+      assert(during, `the film was over before the agent asked: ${does}`)
+      if (does === 'state') assert.deepEqual([said.length, said[0]?.name, said[0]?.of], [1, 'Record video', N], 'the state during a film')
+      else assert.match(String(said), /^"Record video" is running in this window and has the stage until it is done\. Only the window's state answers meanwhile/, does + ' during a film')
+    }
+    const beside = furthest(await small(bytes, whole(bytes, N, [1280, 720])), clean)
+    say(`agent: two films without one are ${noise.toFixed(2)} apart, one beside an agent ${beside.toFixed(2)}`)
+    assert(beside < noise + 0.1, `a film beside an agent: a frame is ${beside.toFixed(2)} beside the one without`)
+    await same(page, before, 'after a film beside an agent')
+    // Record, pressed while an agent looks from another side and the clip is held for it.
+    await run(page, 'video.open')
+    await box(page).locator('[data-hook="film-estimate"]').filter({ hasText: / MB$/ }).waitFor({ timeout: 20000 })
+    const refused = await page.evaluate(async () => {
+      const S = window.__studio, was = S.view().eye
+      let over = false
+      const call = S.agent({ does: 'picture', args: { round: [90, 180, 270, 0] } }).then(() => 'taken', (e) => e.message).finally(() => (over = true))
+      while (!over && Math.hypot(...S.view().eye.map((x, i) => x - was[i])) < 0.3) await new Promise(requestAnimationFrame)
+      void S.commands.run('video.record')
+      return call
+    })
+    assert.match(refused, /^"Record video" is running in this window/)
+    const late = await taken(page), after = furthest(await small(late.bytes, whole(late.bytes, N, [1280, 720])), clean)
+    say(`agent: a film begun during a picture is ${after.toFixed(2)} apart`)
+    assert(after < noise + 0.1, `a film begun during an agent's picture: a frame is ${after.toFixed(2)} beside the one without`)
+    await page.keyboard.press('Escape')
+    await same(page, before, 'after a film begun during an agent\'s picture')
+    const at = await page.evaluate(() => window.__studio.now().t)
+    await page.waitForFunction((at) => window.__studio.now().t !== at, at, { timeout: 5000 }).catch(() => assert.fail('the clip stands still after a film begun during an agent\'s picture'))
+    assert.deepEqual(errors, [])
+    await close()
   }
 
   if (wants('round')) {

@@ -1,5 +1,5 @@
 // The camera of an agent's pictures (docs/planning/humanoit.md, HU6), on harbour, headless and muted:
-//   node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|private|spot|note|show|parts|tools]     (or DIST=<buildDir>)
+//   node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|private|beside|spot|note|show|parts|tools]     (or DIST=<buildDir>)
 // Port 14353, a temporary AAA_HOME. The numbers of the camera itself are tests/studio-camera.mjs's.
 //   round    four sides in one picture: each cell is what the exact side of the camera's list shows, with its words over it,
 //            within half a degree of the keeper's own front, the crane's with the dummy out, the boathook's as its turntable
@@ -14,10 +14,12 @@
 //            the agent was stopped, or after the user chose another item or began a note, stays off the stage, and the address
 //            follows the user at once. A clip that plays is held for the picture, a hand is in it, a save says that it
 //            plays and Pause pauses it; the camera does not turn meanwhile. An effect room, a page over the stage and a held mouse button go on
-//            as without an agent; a clip that has run out does so too
+//            as without an agent; a clip that has run out does so too. A long job of theirs ends the picture and says its name
 //   private  a file the user keeps to themself, whose programs link slowly, chosen while a public one stands on the stage: no
 //            frame, no picture of an agent and no card of an item shows it before the Studio names it; also the other way
 //            round, from and to a VRM, the crane, the keeper and a weapon, and when the user goes on while an agent's loads
+//   beside   what is the user's while an agent looks from another side: the first card of an item, a capture (P), also with
+//            the agent's picture in clay, and the clock after a clip they attach
 //   spot     each picture says where it was taken; given back after another item stood there, eye and target are there within
 //            1 mm, also in a window of another size and with the dummy out; a clip on dark ground too, a weapon its
 //            turntable has turned since, and a move at a step
@@ -38,16 +40,17 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
-import { clipGlb, glb } from './lib/clip-glb.mjs'
+import { clipGlb, glb, tracksGlb } from './lib/clip-glb.mjs'
 import { demoURL, installed } from './lib/demo-url.mjs'
 import { riggedGlb } from './lib/rigged-glb.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { inRoom } from './lib/vfx-room.mjs'
 
-const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|private|spot|note|show|parts|tools]', true)
+const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|private|beside|spot|note|show|parts|tools]', true)
 const parts = process.argv.slice(3), wants = (part) => !parts.length || parts.includes(part)
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
+process.env.STUDIO_QA_DIR = temporary('studio-qa-').path
 const say = (...a) => console.log('[studio-agent-camera]', ...a)
 const { PI, abs, atan2, hypot, max, sin, cos, tan } = Math
 const near0 = (a) => atan2(sin(a), cos(a))
@@ -507,6 +510,7 @@ try {
       ['the agent was stopped', async () => { await run(p, 'camera.shot', 'portrait'); await p.keyboard.press('Escape') }, 'keeper', /The user stopped you/],
       ['another item was chosen', () => p.evaluate(() => window.__studio.choose('crane')), 'crane', OTHER],
       ['a note was begun', () => run(p, 'notes.open'), 'keeper', /The user is writing a note in this window/],
+      ['a long job was begun', () => run(p, 'motion.scanAll'), 'keeper', /^"[^"]+" is running in this window/],
     ])
       await part('a file that comes after ' + what, async () => {
         await fresh()
@@ -526,6 +530,7 @@ try {
         assert.match((now || (await call)).error ?? 'taken', words)
         await p.unroute(isModel)
         await run(p, 'notes.close')
+        for (const { id } of await p.evaluate(() => window.__studio.tasks.list())) await run(p, 'task.cancel', id)
         await run(p, 'agent.window', false)
       })
 
@@ -761,6 +766,49 @@ try {
     assert.ok(differs(await looks(q, picture), alone) < 1.5, `the model the user went on to is not on the stage: ${differs(await looks(q, picture), alone).toFixed(1)} beside it`)
     await q.close()
     say('private: no frame, picture or card of an item shows another model, one that is being made ready least of all')
+  }
+
+  if (wants('beside')) {
+    // The card of an item that has none yet, while an agent takes one picture from several sides after another.
+    const card = async (meanwhile) => {
+      const p = await open('ws=character&item=keeper'), src = () => document.querySelector('#studio [data-item="keeper"] img')?.src
+      if (meanwhile) await p.evaluate(async () => { for (const end = Date.now() + 8000; Date.now() < end && !document.querySelector('#studio [data-item="keeper"] img'); ) await window.__studio.agent({ does: 'picture', args: { round: [180, 90, 270, 180] } }) })
+      const taken = await (await p.waitForFunction(src)).jsonValue(), picture = await looks(p, taken.split(',')[1])
+      keep('card-' + (meanwhile ? 'meanwhile' : 'alone'), taken.split(',')[1])
+      await p.close()
+      return picture
+    }
+    const off = differs(await card(true), await card(false))
+    say(`beside: the card is ${off.toFixed(1)} beside the one without an agent`)
+    assert.ok(off < 2, `the card of an item was taken from an agent's camera: ${off.toFixed(1)} beside it`)
+
+    // The user captures the picture (P) in the middle: it is their view, in their look, and the agent asks again.
+    const p = await open(WALK), HAS = 'eye() > 0.3', OTHER = /^The view was changed while the picture was taken/
+    const shot = async () => looks(p, readFileSync(join(process.env.STUDIO_QA_DIR, (await p.evaluate(() => window.__shot)).file.split('/qa/').at(-1))).toString('base64'))
+    const P = 'async () => { window.__shot = await S.commands.run("qa.shot") }'
+    await rests(p)
+    await p.evaluate(async () => { window.__shot = await window.__studio.commands.run('qa.shot') })
+    const mine = await shot()
+    for (const args of [{ round: FOUR }, { round: FOUR, show: 'clay' }]) {
+      const r = await during(p, args, HAS, P), got = differs(await shot(), mine)
+      assert.ok(!r.early && got < 0.5, `a capture during ${JSON.stringify(args)} is ${got.toFixed(2)} beside the user's view`)
+      assert.match(r.refused ?? 'taken', OTHER)
+    }
+
+    // The user attaches a clip while the one that plays is held for a picture. Going on to another item takes it off, and the
+    // clock it stopped runs again.
+    const nod = tracksGlb('nod', ['Hips', 'Head'].map((bone) => ({ name: bone + '.quaternion', times: [0, 0.5, 1], values: [0, 0, 0, 1, 0.1, 0, 0, 0.995, 0, 0, 0, 1] })))
+    await p.evaluate(async (file) => void (window.__nod = (await window.__studio.inspect.load(new File([Uint8Array.from(file)], 'nod.glb')))[0]), [...nod])
+    await run(p, 'clip.play', 'walk')
+    await p.waitForFunction(() => window.__studio.snapshot().run)
+    await rests(p)
+    const r = await during(p, { round: FOUR }, HAS, '() => { window.__on = S.inspect.attach(window.__nod).ok }')
+    assert.deepEqual([r.early, await p.evaluate(() => window.__on), OTHER.test(r.refused)], [false, true, true], 'a clip attached in the middle: ' + (r.refused ?? 'taken'))
+    await p.evaluate(() => window.__studio.choose('crane'))
+    await p.waitForFunction(() => !window.__studio.inspect.attached())
+    assert.equal(await p.evaluate(() => window.__studio.vfx.gameRate()), 1, 'the clock stands still after a clip that was attached during a picture')
+    await p.close()
+    say('beside: the card of an item, a capture and an attached clip are the user\'s while an agent looks')
   }
 
   if (wants('spot')) {
