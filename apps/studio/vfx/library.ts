@@ -507,7 +507,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     mark();
   }
   /** What the project has of its own, by id: read again when something is placed, changed or taken back. */
-  let mine = "";
+  let mine = matching("own", "yes").map((c) => c.id).join();
   function ownAgain() {
     const now = matching("own", "yes"),
       ids = now.map((c) => c.id).join();
@@ -515,7 +515,11 @@ export function libraryPanel(ctx: LibraryCtx) {
     mine = ids;
     const b = chips.get("own:yes");
     if (b) b.title = `${b.textContent}: ${now.length}`;
-    if (filters.own) filter();
+    if (!filters.own || group === ROOMS_GROUP) return;
+    // It may come from an undo, an agent or another window: whoever reads the list stays where they are in it.
+    const top = grid.root.scrollTop;
+    filter();
+    grid.root.scrollTop = top;
   }
   onKept((name) => name === "effectTweaks" && ownAgain());
   /** Something came on the stage or left it. One that the grid does not list (Ctrl+K, a note, the next effect) brings the
@@ -935,7 +939,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     measuring = p;
     while (standing() === p && !sceneCosts.has(effect)) {
       await frames(1);
-      const cost = drawn(p.stand) ? ctx.cost(p.group) : null;
+      // Its own clock says whether it shows: under the grid the scene is not drawn, and nobody else would ask it.
+      const cost = p.seconds() !== null ? ctx.cost(p.group) : null;
       if (!cost?.calls || standing() !== p) continue;
       sceneCosts.set(effect, cost);
       drawProps();

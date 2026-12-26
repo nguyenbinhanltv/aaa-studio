@@ -180,15 +180,26 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   }
   /** Start fixed steps now, `start()` the move and hold after `n` steps: the game stands still there until `release()`.
    *  "Back to frame N" for a live effect source (apps/studio/vfx/adapters/game.ts). */
-  const holdAt = (start: () => void, n: number) =>
-    seededRun(seed, async () => {
-      left = Math.max(0, n);
-      taken = 0;
-      const done = new Promise<void>((r) => (reached = r));
-      start();
-      if (n > 0) await done;
-      reached = null;
-    });
+  let holding: Promise<void> | null = null;
+  function holdAt(start: () => void, n: number): Promise<void> {
+    // One that has not landed yet gives way, and ends before this one begins: its end would take this one's steps, and
+    // without one it would keep the stage drawn and Math.random seeded.
+    if (holding) {
+      reached?.();
+      return holding.then(() => holdAt(start, n));
+    }
+    const run = seededRun(seed, async () => {
+        left = Math.max(0, n);
+        taken = 0;
+        const done = new Promise<void>((r) => (reached = r));
+        start();
+        if (n > 0) await done;
+        reached = null;
+      }),
+      over = () => void (holding = null);
+    holding = run.then(over, over);
+    return run;
+  }
   /** Start fixed steps, `start()` the move, and call `see(n)` after each step n until it says false (or `max` steps):
    *  no pictures, real time again after. Resolves to the steps taken. */
   const scout = (start: () => void, see: (n: number) => boolean, max = 600) =>

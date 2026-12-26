@@ -78,7 +78,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     liveAt = 0;
   const recent: Sample[] = [];
   // The move being measured.
-  let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void; seen: () => void } | null = null;
+  let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void; seen: () => void; again: boolean } | null = null;
   const costs: Cost[] = [];
   const counts = () => {
     const i = (watched?.renderer ?? device!).info;
@@ -170,13 +170,15 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     r.resolve(c);
   }
 
-  /** Start measuring a move; the record closes when `done` has held for 0.4 s. */
-  function begin(label: string, done: () => boolean): Promise<Cost> {
+  /** Start measuring a move; the record closes when `done` has held for 0.4 s. `again`: one more round of a loop, which
+   *  goes on under a library that is opened meanwhile. */
+  function begin(label: string, done: () => boolean, again = false): Promise<Cost> {
     finish();
     return new Promise((resolve) => {
       const c = device ? counts() : { programs: 0, geometries: 0, textures: 0 };
-      // A library opened while the move plays does not cut its record short; a room's frames are its own.
-      run = { label, started: performance.now(), samples: [], ...c, done, quiet: 0, resolve, seen: watched ? () => {} : needPicture() };
+      // A library opened while the move plays does not cut its record short; a room's frames are its own, and a loop would
+      // keep the stage drawn for ever.
+      run = { label, started: performance.now(), samples: [], ...c, done, quiet: 0, resolve, seen: watched || again ? () => {} : needPicture(), again };
     });
   }
 
@@ -492,9 +494,11 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       draw();
     },
     memory,
-    /** The stage was not drawn now: the time to its next frame is no frame time. */
+    /** The stage was not drawn now: the time to its next frame is no frame time, and a round of a loop that was not drawn
+     *  to its end tells nothing. */
     gap() {
       if (!watched) last = 0;
+      if (run?.again) run = null;
     },
     /** Studio v2 A5: hear every sampled frame (the Perf HUD); returns the undo. */
     listen(fn: (s: Sample) => void) {

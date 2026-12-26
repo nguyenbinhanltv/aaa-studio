@@ -535,7 +535,16 @@ try {
       return [(await left()).ids, await titled()]
     }
     assert.deepEqual(await changed('lib.tweak', { key: 'scale', value: 1.5 }), [['eteru-haste-amber'], 'Của dự án này: 1'], 'a changed effect')
-    assert.deepEqual(await changed('lib.tweak.reset'), [[], 'Của dự án này: 0'], 'an effect as its author made it')
+    // On a page that opened with it.
+    await page.reload()
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+    await v(() => window.__studio.ready)
+    await v(() => window.__studio.ui.show('ws:library'))
+    await page.waitForFunction(() => window.__studio.vfx.library() && document.querySelector('#studio [data-filter="own:yes"]')?.checkVisibility(), null, { timeout: 20000 })
+    await chip('own:yes')
+    assert.deepEqual([(await left()).ids, await titled()], [['eteru-haste-amber'], 'Của dự án này: 1'], 'a changed effect after a reload')
+    await v(async () => (await window.__studio.vfx.library().view('eteru-haste-amber'), await window.__studio.commands.run('lib.tweak.reset'), await window.__studio.vfx.close()))
+    assert.deepEqual([(await left()).ids, await titled()], [[], 'Của dự án này: 0'], 'an effect as its author made it')
     await chip('own:yes')
     await v(() => window.__studio.vfx.library().group('rooms'))
     assert(await v(() => !document.querySelector('#studio [data-hook="library-filters"]').checkVisibility()), 'the filters stand over the test rooms')

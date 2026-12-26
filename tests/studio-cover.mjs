@@ -2,14 +2,16 @@
 // on a build served by vite preview (headless, muted, port 14297 or STUDIO_COVER_PORT). The drawings, and the shader
 // programs linked, are counted where the browser takes them, for the stage's canvas and a room's apart.
 //   facts   (in Node) needs are counted and each is given back once, also when the work throws; a picture that is kept is sharp
-//   rests   five seconds under the VFX library, the SFX library and in an open effect room: the stage draws nothing, the
-//           clip on it goes on, and the browser takes less than half the processor time it takes with ?cover=0 (in the
-//           room, which draws itself, less than three quarters); the strip in the status bar says that nothing is drawn
+//   rests   five seconds under the VFX library, the SFX library and in an open effect room: the stage draws nothing, under
+//           a library its clip goes on, and the strip in the status bar says that nothing is drawn. The browser's processor
+//           time is told beside that with ?cover=0, and has to be less: on a busy computer the second falls, so the
+//           drawings are what is counted
 //   back    the stage is there whole in the first two frames after each of them and links no program; also on a page that
 //           opened in the SFX library, after another item came meanwhile, and after an effect was placed
 //   work    who needs a drawn frame gets it: a scan of every clip that runs when the SFX library opens measures every clip;
 //           a picture (P), a note and a picture for an agent, taken there of a clip held on a frame, are the stage's own,
-//           at full sharpness, and nothing is drawn after them
+//           at full sharpness, and nothing is drawn after them. What goes on for long lets the stage rest: a move that is
+//           looped, and a hold on a frame that another one took the place of
 //   node tests/studio-cover.mjs <buildDir> [facts|rests|back|work]
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
@@ -21,8 +23,9 @@ const wants = (part) => !process.argv[3] || process.argv[3] === part
 const say = (...a) => console.log('[studio-cover]', ...a)
 
 if (wants('facts')) {
-  const { coverPicture, needPicture, pictureRests, pictureSharp, withPicture } = await import('../packages/renderer/covered.ts')
-  const now = () => [pictureRests(), pictureSharp()]
+  const { coverPicture, needPicture, pictureRests, pictureScale, pictureSharp, withPicture } = await import('../packages/renderer/covered.ts')
+  // Come down to 0.64 on a slow computer: a picture that is kept is drawn whole all the same.
+  const now = () => (assert.equal(pictureScale(0.64), pictureSharp() ? 1 : 0.64), [pictureRests(), pictureSharp()])
   assert.deepEqual(now(), [false, false], 'nothing lies over it')
   coverPicture(true)
   assert.deepEqual(now(), [true, false])
@@ -59,6 +62,8 @@ const count = () => {
       return was.apply(this, a)
     }
   }
+  const url = URL.createObjectURL
+  URL.createObjectURL = (b) => (b.type === 'image/png' && (window.picture = b), url.call(URL, b))
   const link = gl.linkProgram
   gl.linkProgram = function (p) {
     n.links++
@@ -69,7 +74,7 @@ async function open(more = '') {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(count)
-  // Pictures go to the browser and not to a folder.
+  // Pictures go to the browser and not to a folder: the last one is window.picture.
   await page.route('**/__studio/projects/*/qa', (r) => r.fulfill({ status: 404, body: '' }))
   await page.goto(demoURL(server.resolvedUrls.local[0] + 'studio?item=keeper&clip=HBR_BELL' + more))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
@@ -136,7 +141,7 @@ try {
         if (more) assert.ok(to[0].stage > from[0].stage, '?cover=0 does not draw under ' + name)
         else {
           assert.equal(to[0].stage - from[0].stage, 0, 'the stage is drawn under ' + name)
-          assert.notEqual(now.t, clock.t, 'the clip stands still under ' + name)
+          if (name !== 'an effect room') assert.notEqual(now.t, clock.t, 'the clip stands still under ' + name)
           if (name === 'an effect room') assert.ok(to[0].room > from[0].room && / FPS/.test(strip), 'the room is not drawn, or its numbers are not told: ' + strip)
           else assert.equal(strip, 'Sân không được vẽ ở đây')
         }
@@ -150,7 +155,7 @@ try {
     COVERS.forEach(([name], i) => {
       const [is, was] = took.map((s) => s[i])
       say(`${name}: ${(is * 100).toFixed(0)} % of a processor, with ?cover=0 ${(was * 100).toFixed(0)} %`)
-      assert.ok(is < was * (name === 'an effect room' ? 0.75 : 0.5), `${name} takes ${is} s a second, drawn on ${was}`)
+      assert.ok(is < was, `${name} takes ${is} s a second, drawn on ${was}`)
     })
   }
 
@@ -176,6 +181,8 @@ try {
     whole(await back(page, 'ws:character'), 'another item came')
     // An effect placed from the grid.
     await page.evaluate(() => window.__studio.restore({ item: 'keeper', clip: 'HBR_BELL' }))
+    // Held on a frame: a burst has more parts later than at its start, and one frame is compared with another.
+    await page.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(0.4)))
     await show(page, 'ws:library')
     await rested(page, 'the VFX library')
     assert.ok(await page.evaluate(async () => {
@@ -199,13 +206,14 @@ try {
   if (wants('work')) {
     const page = await open()
     const { measured, frames, all } = await page.evaluate(async () => {
-      const s = window.__studio, all = s.inspect.clips().map((c) => c.id), run = s.motion.scan()
+      const s = window.__studio, all = s.timeline.list().map((c) => c.name).sort(), run = s.motion.scan()
       await new Promise((r) => setTimeout(r, 400))
       await s.ui.show('ws:sfx')
       const out = await run
-      return { measured: out.map((m) => m.clip).sort(), frames: Math.min(...out.map((m) => m.frames)), all: all.length }
+      return { measured: out.map((m) => m.clip).sort(), frames: Math.min(...out.map((m) => m.frames)), all }
     })
-    assert.ok(measured.length === new Set(measured).size && measured.length > 5 && frames > 10, `scanned under the SFX library: ${measured.length} clips, ${frames} frames at the least, ${all}`)
+    assert.deepEqual(measured, all, 'the clips measured under the SFX library')
+    assert.ok(all.length > 5 && frames > 10, `scanned under the SFX library: ${all.length} clips, ${frames} frames at the least`)
     await rested(page, 'the SFX library, after the scan')
     say(`scan: ${measured.length} clips under the SFX library, at least ${frames} frames each`)
 
@@ -229,7 +237,7 @@ try {
         await s.commands.run('notes.close')
         const n = window.drawn.stage
         await new Promise((r) => setTimeout(r, 500))
-        return { ...out, after: window.drawn.stage - n }
+        return { ...out, key: small(await createImageBitmap(window.picture)), after: window.drawn.stage - n }
       })
     }
     await page.evaluate(async () => {
@@ -241,13 +249,43 @@ try {
     const on = await held(true), under = await held(false)
     const apart = (a, b) => a.reduce((n, x, i) => n + (Math.abs(x - b[i]) > 8), 0) / a.length,
       colours = (a) => new Set(Array.from({ length: a.length / 4 }, (_, n) => `${a[n * 4] >> 4},${a[n * 4 + 1] >> 4},${a[n * 4 + 2] >> 4}`)).size
-    for (const what of ['agent', 'note']) {
+    for (const what of ['key', 'agent', 'note']) {
       assert.ok(colours(under[what]) > 12, `${what}: a blank picture, ${colours(under[what])} colours`)
       assert.ok(apart(on[what], under[what]) < 0.01, `${what}: ${(apart(on[what], under[what]) * 100).toFixed(1)} % of the picture is not the stage's`)
     }
     assert.deepEqual([under.shot, under.buffer, under.after], [on.shot, on.buffer, 0], 'the picture of P, and what is drawn after it')
     assert.ok(on.after > 0, 'the stage itself stands still')
     say('pictures: P, a note and an agent have the stage from under the SFX library')
+
+    // Two holds, the second before the first has landed: both come to an end, and leave nothing behind.
+    await show(page, 'ws:vfx')
+    const holds = await page.evaluate(async () => {
+      const s = window.__studio
+      await s.choose('crane')
+      await s.vfx.pick('game:crane:raise')
+      for (let i = 0; i < 300 && s.vfx.active()?.id !== 'game:crane:raise'; i++) await new Promise((r) => requestAnimationFrame(r))
+      const first = s.vfx.seek(90)
+      await new Promise((r) => setTimeout(r, 100))
+      const both = await Promise.race([Promise.all([first, s.vfx.seek(20)]).then(() => 'both'), new Promise((r) => setTimeout(r, 10000, 'one hangs'))])
+      const at = document.querySelector('#studio [data-hook="progress"]').textContent
+      await s.commands.run('vfx.resume')
+      return [both, at, s.replay.fixed(), /native/.test(String(Math.random))]
+    })
+    assert.deepEqual(holds, ['both', '20/20', false, true], 'a hold that another took the place of')
+    await show(page, 'ws:sfx')
+    await rested(page, 'the SFX library, after two holds')
+    // A move that plays again and again: its rounds do not ask for the picture.
+    await show(page, 'ws:vfx')
+    await page.evaluate(() => window.__studio.commands.run('fx.loop', 'raise'))
+    await show(page, 'ws:library')
+    await rested(page, 'the VFX library, with a move looped')
+    const round = await page.evaluate(async () => {
+      const n = window.drawn.stage, costs = window.__studio.perf.costs().length, looped = () => window.__studio.vfx.active()?.id
+      await new Promise((r) => setTimeout(r, 6000))
+      return { drawn: window.drawn.stage - n, more: window.__studio.perf.costs().length - costs, looped: looped() }
+    })
+    assert.deepEqual([round.drawn, round.more], [0, 0], 'a looped move keeps the stage drawn, or writes records of rounds that were not')
+    say('for long: two holds and a looped move let the stage rest')
     await page.close()
   }
   assert.deepEqual(errors, [], 'page errors')

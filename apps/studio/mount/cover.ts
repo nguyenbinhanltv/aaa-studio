@@ -1,6 +1,7 @@
 // The stage is not drawn while something else lies over all of it: the page of a library, or an open effect room, which
-// draws with a renderer of its own. What stands there goes on: its clip, its clock, its sounds. The renderer keeps the two
-// facts (packages/renderer/covered.ts); whoever needs a drawn frame meanwhile says so there.
+// draws with a renderer of its own. Under a library what stands there goes on, its clip and its clock; a room holds them
+// still, drawn or not. The renderer keeps the two facts (packages/renderer/covered.ts); whoever needs a drawn frame
+// meanwhile says so there.
 import { coverPicture, pictureRests } from "../../../packages/renderer/covered";
 import type { studioPerf } from "../perf";
 import { signal, type Read } from "../ui/store";

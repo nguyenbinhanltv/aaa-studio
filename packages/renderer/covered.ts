@@ -36,3 +36,5 @@ export async function withPicture<R>(work: () => R | Promise<R>, full = false): 
 export const pictureRests = () => covered && !needed && !always;
 /** A picture is being taken: it is drawn at full sharpness. */
 export const pictureSharp = () => sharp > 0;
+/** The share of its full size the picture is drawn at, when the renderer has come down to `scale`. */
+export const pictureScale = (scale: number) => (sharp ? 1 : scale);

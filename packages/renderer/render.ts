@@ -7,7 +7,7 @@ import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { sceneLens } from "../core/sceneLens";
 import { drawnSize, fixedFrame } from "../core/view-size";
-import { needPicture, pictureRests, pictureSharp } from "./covered";
+import { pictureRests, pictureScale, pictureSharp, withPicture } from "./covered";
 export const DISTORTION_LAYER = 7;
 
 /** What a frame asks of the screen pass (render()'s arguments): a project's pass reads what it uses. */
@@ -105,7 +105,7 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
   function resize() {
     const { width: w, height: h } = drawnSize(),
       f = !!fixedFrame(),
-      s = f || pictureSharp() ? 1 : scale;
+      s = f ? 1 : pictureScale(scale);
     if (!stale && w === width && h === height && f === framed && s === drawnAt) return;
     stale = false;
     width = w;
@@ -217,13 +217,13 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
     camera.layers.enable(DISTORTION_LAYER);
     await r.compileAsync(distortion, camera);
     camera.layers.disable(DISTORTION_LAYER);
-    const done = needPicture();
-    render(1, 0.4);
-    render(0, 0);
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => resolve()),
-    );
-    done();
+    await withPicture(() => {
+      render(1, 0.4);
+      render(0, 0);
+      return new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+    });
   }
   const waves = post.uniforms.wave.value as T.Vector4[];
   return {

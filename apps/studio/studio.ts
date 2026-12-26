@@ -152,7 +152,7 @@ export function mount(session: ProjectSession) {
     // Studio v3 F1: a move asked for in Xưởng nhân vật plays in Nhân vật, as choosing an item does.
     toStage: () => inWorkshop() && setWorkspace("character"),
     fight: () => fightFirst(),
-    measure: (label, over) => perf.begin(label, over),
+    measure: (label, over, again) => perf.begin(label, over, again),
     draw: () => rows.draw(),
     cut: () => cam.cut(),
   });
