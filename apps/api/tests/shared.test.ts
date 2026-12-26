@@ -54,6 +54,13 @@ test('a link shows the effects and the sounds placed on what it shows, and names
     const every = await doc(sharedHome(own, { project: p, everyModel: true }))
     assert.deepEqual([placed, sounds, marks].map((of) => JSON.parse(of(every))), [all, heard, marked])
     await assert.rejects(async () => look.editor({ action: 'save', base: seen.revision, state: seen.state }, p, undefined), /LOOK_ONLY/)
+    // The saves before this one are the owner's alone (HU14).
+    const edit = sharedHome(own, { project: p, everyModel: true, by: 'Bình' })
+    for (const ask of [{ action: 'saves' }, { action: 'saved', revision: 1 }, { action: 'restore', base: seen.revision, revision: 1 }]) {
+      await assert.rejects(async () => look.editor(ask, p, undefined), /LOOK_ONLY/, ask.action)
+      await assert.rejects(async () => edit.editor(ask, p, undefined), /OWNER_ONLY/, ask.action)
+    }
+    assert.equal(((await own.editor({ action: 'saves' }, p, undefined)) as { revisions: unknown[] }).revisions.length, seen.revision)
     // The view is as saved where it stands on what is shown, and empty on a model or a character that is left out.
     const view = (item: string) => JSON.stringify({ v: 2, ws: 'animation', item, clip: 'Hidden' })
     for (const [item, there] of [['model:' + shown, true], ['model:' + kept, false], ['avatar:mai', false], ['keeper', true]] as const) {

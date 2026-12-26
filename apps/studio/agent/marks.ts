@@ -115,7 +115,7 @@ const NEVER: [why: string, commands: string][] = [
   ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],
   ["Only the user opens this window to an agent, and the agent leaves it alone.", "agent.window agent.stop"],
   ["With it the user asks an agent for something; you are asked already.", "agent.ask agent.connect"],
-  ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit project.save"],
+  ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit project.save project.saves"],
   ["It closes the window to you, and what the user has not saved may go with it. Ask the user to reload.", "page.reload"],
   ["Use the tools add_note and answer_note.", "notes.open notes.save notes.unmark notes.close"],
   ["The user decides on an answered note.", "notes.accept notes.reopen notes.dismiss"],

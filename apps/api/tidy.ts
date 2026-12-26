@@ -52,7 +52,7 @@ export async function emptyBin(s: Store, project: string, over: (at: number) => 
 }
 
 /** Older revisions of the working document. The one that says the name of a deleted model stays as long as the model, and
- *  one that a restore can bring back stays. One of a time with Premium has Premium's time, whatever the plan is now. */
+ *  the copy that a reset left stays. One of a time with Premium has Premium's time, whatever the plan is now. */
 export async function shorten(s: Store, project: string, history: Plan['history'], now = Date.now(), was = never) {
   const free = await s.tx(async (t) => {
     const docs = await documentsOf(t, project), backed = new Set(docs.backups)
