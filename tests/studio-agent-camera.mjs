@@ -1,5 +1,5 @@
 // The camera of an agent's pictures (docs/planning/humanoit.md, HU6), on harbour, headless and muted:
-//   node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|spot|note|show|parts|tools]     (or DIST=<buildDir>)
+//   node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|private|spot|note|show|parts|tools]     (or DIST=<buildDir>)
 // Port 14353, a temporary AAA_HOME. The numbers of the camera itself are tests/studio-camera.mjs's.
 //   round    four sides in one picture: each cell is what the exact side of the camera's list shows, with its words over it,
 //            within half a degree of the keeper's own front, the crane's with the dummy out, the boathook's as its turntable
@@ -15,6 +15,9 @@
 //            follows the user at once. A clip that plays is held for the picture, a hand is in it, a save says that it
 //            plays and Pause pauses it; the camera does not turn meanwhile. An effect room, a page over the stage and a held mouse button go on
 //            as without an agent; a clip that has run out does so too
+//   private  a file the user keeps to themself, whose programs link slowly, chosen while a public one stands on the stage: no
+//            frame, no picture of an agent and no card of an item shows it before the Studio names it; also the other way
+//            round, from and to a VRM, the crane, the keeper and a weapon, and when the user goes on while an agent's loads
 //   spot     each picture says where it was taken; given back after another item stood there, eye and target are there within
 //            1 mm, also in a window of another size and with the dummy out; a clip on dark ground too, a weapon its
 //            turntable has turned since, and a move at a step
@@ -35,14 +38,14 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
-import { clipGlb } from './lib/clip-glb.mjs'
+import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { demoURL, installed } from './lib/demo-url.mjs'
 import { riggedGlb } from './lib/rigged-glb.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { inRoom } from './lib/vfx-room.mjs'
 
-const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|spot|note|show|parts|tools]', true)
+const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|private|spot|note|show|parts|tools]', true)
 const parts = process.argv.slice(3), wants = (part) => !parts.length || parts.includes(part)
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const say = (...a) => console.log('[studio-agent-camera]', ...a)
@@ -52,10 +55,11 @@ const SHOTS = process.env.STUDIO_AGENT_SHOTS
 const keep = (name, picture) => SHOTS && writeFileSync(join(SHOTS, name + '.jpg'), Buffer.from(picture, 'base64'))
 
 const { localEditor } = await import('../apps/api/editor.ts')
-/** A model of the project, not private: an agent is told of it (tests/studio-faults.mjs). */
-async function upload(label, bytes) {
+/** A model of the project, not private unless it is `kept`: an agent is told of it (tests/studio-faults.mjs). */
+async function upload(label, bytes, kept = false) {
   let { state, revision } = await localEditor()
   const made = await localEditor({ action: 'save', base: revision, state, upload: { label, base64: Buffer.from(bytes).toString('base64') } }), { id } = made.state.models.at(-1)
+  if (kept) return 'model:' + id
   ;({ state, revision } = await localEditor())
   await localEditor({ action: 'save', base: revision, state, rights: [{ id, hash: made.modelHashes[id], scope: 'local-test', author: '', source: '', licence: '' }] })
   return 'model:' + id
@@ -66,15 +70,40 @@ const NAMED = {
   Mixamo: (name) => { const { side, part } = sided(name); return 'mixamorig:' + (side ? big(side) : '') + (MIXAMO[part] ?? big(part)) },
   VRoid: (name) => { const { side, part } = sided(name); return `J_Bip_${side ? big(side)[0] : 'C'}_${big(part).replace('Proximal', '1').replace('Toes', 'ToeBase')}` },
 }
-const FILES = !wants('parts') ? { box: (wants('back') || wants('theirs')) && (await upload('Box.glb', clipGlb())), VRM: wants('show') && (await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' }))) } : { VRM: await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)), box: await upload('Box.glb', clipGlb()) }
+/** The file with all of it in magenta, which nothing else on the stage is; a .glb as six posts beside each other, each with a
+ *  material of another kind, so that each has a program of its own. */
+function magenta(file, posts = false) {
+  const b = Buffer.from(file), length = b.readUInt32LE(12), json = JSON.parse(b.subarray(20, 20 + length).toString())
+  const colour = (m) => ({ ...m, emissiveFactor: [1, 0, 1], pbrMetallicRoughness: { ...m.pbrMetallicRoughness, baseColorFactor: [1, 0, 1, 1], metallicFactor: 0 } })
+  if (posts) {
+    const kinds = [{}, { doubleSided: true }, { alphaMode: 'MASK' }, { alphaMode: 'BLEND' }, { extensions: { KHR_materials_clearcoat: { clearcoatFactor: 1 } } }, { extensions: { KHR_materials_sheen: { sheenRoughnessFactor: 0.5 } } }], all = [...kinds.keys()]
+    delete json.animations
+    Object.assign(json, {
+      extensionsUsed: ['KHR_materials_clearcoat', 'KHR_materials_sheen'],
+      materials: kinds.map((kind, i) => ({ name: 'kind' + i, ...kind })),
+      meshes: all.map((material) => ({ primitives: [{ ...json.meshes[0].primitives[0], material }] })),
+      nodes: all.map((mesh) => ({ mesh, translation: [mesh - 2.5, 0, 0] })), scenes: [{ nodes: all }],
+    })
+  }
+  json.materials = json.materials.map(colour)
+  for (const { extensions: e } of json.materials) if (e?.VRMC_materials_mtoon) Object.assign(e.VRMC_materials_mtoon, { shadeColorFactor: [1, 0, 1] })
+  return glb(json, b.subarray(28 + length))
+}
+const FILES = {
+  VRM: (wants('show') || wants('parts')) && (await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' }))),
+  box: ['back', 'theirs', 'private', 'parts'].some(wants) && (await upload('Box.glb', clipGlb())),
+  ...(wants('parts') && { Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)) }),
+  ...(wants('private') && { secret: await upload('Secret.glb', magenta(clipGlb(), true), true), secretVRM: await upload('Secret.vrm', magenta(sampleVRM({ name: 'Secret' })), true) }),
+}
 
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14353, strictPort: false }, logLevel: 'error' })
 const base = server.resolvedUrls.local[0]
 const browser = await launch(), errors = []
-async function open(query, viewport = { width: 1366, height: 768 }) {
+async function open(query, viewport = { width: 1366, height: 768 }, before) {
   const p = await browser.newPage({ viewport })
   p.on('pageerror', (e) => errors.push(e.message))
+  if (before) await p.addInitScript(before)
   await p.addInitScript(() => {
     window.__links = 0
     const link = WebGL2RenderingContext.prototype.linkProgram
@@ -129,6 +158,18 @@ const cells = async (p, { picture, answer }) => {
 /** A program of the user's computer asks the window that is open to agents. */
 const ask = (does, args) => fetch(base + '__studio/windows/call', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify({ does, args, by: 'Codex' }) }).then((r) => r.json())
 const differs = (a, b) => a.grey.reduce((sum, x, i) => sum + abs(x - b.grey[i]), 0) / a.grey.length
+
+/** In the page, so that a frame can be hit: once `when` is true of the Studio while the picture is taken, `does`. */
+const during = (p, args, when, does, call = 'picture') => p.evaluate(`(async () => {
+  const S = window.__studio, frames = async (n = 1) => { while (n-- > 0) await new Promise(requestAnimationFrame) }
+  let over = false
+  const call = S.agent(${JSON.stringify({ does: call, args })}).then((r) => r, (e) => ({ refused: e.message })).finally(() => (over = true))
+  const was = S.view(), eye = () => Math.hypot(...S.view().eye.map((x, i) => x - was.eye[i]))
+  while (!over && !(${when})) await frames()
+  const early = over
+  await (${does})()
+  return { early, ...(await call) }
+})()`)
 
 const WALK = 'ws=animation&item=keeper&clip=walk&t=0.4', HELD = { item: 'keeper', clip: 'walk', frame: 24 }
 const FOUR = [0, 90, 180, 270]
@@ -366,17 +407,6 @@ try {
   }
 
   if (wants('theirs')) {
-    /** In the page, so that a frame can be hit: once `when` is true of the Studio while the picture is taken, `does`. */
-    const during = (p, args, when, does, call = 'picture') => p.evaluate(`(async () => {
-      const S = window.__studio, frames = async (n = 1) => { while (n-- > 0) await new Promise(requestAnimationFrame) }
-      let over = false
-      const call = S.agent(${JSON.stringify({ does: call, args })}).then((r) => r, (e) => ({ refused: e.message })).finally(() => (over = true))
-      const was = S.view(), eye = () => Math.hypot(...S.view().eye.map((x, i) => x - was.eye[i]))
-      while (!over && !(${when})) await frames()
-      const early = over
-      await (${does})()
-      return { early, ...(await call) }
-    })()`)
     // Each on its own, so that one that fails does not hide the next.
     const bad = [], part = (name, does) => does().catch((e) => bad.push(`${name}: ${e.message}`))
     const PRIVATE = /private/, OTHER = /The view was changed while|went to another place/
@@ -635,6 +665,102 @@ try {
     await p.close()
     assert.deepEqual(bad, [])
     say('theirs: another item, clip, room, page and view meanwhile; files that come too late; what plays, turns and is held goes on')
+  }
+
+  if (wants('private')) {
+    // Magenta is in the files the user keeps to themself and nowhere else. Each frame of the stage is read as it is drawn, with
+    // the item the Studio names in it. A program is linked a third of a second after it was asked for, as those of a large model
+    // are, and none while `window.links` is off.
+    const slowly = () => {
+      const gl = WebGL2RenderingContext.prototype, link = gl.linkProgram, ask = gl.getProgramParameter, since = new WeakMap(), READY = 0x91b1
+      gl.linkProgram = function (p) { since.set(p, performance.now()); return link.call(this, p) }
+      gl.getProgramParameter = function (p, what) { return what === READY && (!window.links || performance.now() - since.get(p) < 300) ? false : ask.call(this, p, what) }
+      const small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }), g = small.getContext('2d', { willReadFrequently: true })
+      const magenta = (from) => {
+        g.clearRect(0, 0, 64, 36)
+        g.drawImage(from, 0, 0, 64, 36)
+        const d = g.getImageData(0, 0, 64, 36).data
+        let n = 0
+        for (let i = 0; i < d.length; i += 4) n += d[i] > 120 && d[i + 2] > 120 && d[i + 1] < 0.6 * Math.min(d[i], d[i + 2])
+        return n
+      }
+      const inPicture = async (src) => magenta(await createImageBitmap(await (await fetch(src)).blob()))
+      Object.assign(window, { inPicture, frames: [], links: true })
+      window.__THREE_DEVTOOLS__ = new EventTarget()
+      window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: d }) => {
+        if (!d.info || !d.domElement) return
+        const draw = d.render
+        d.render = function () {
+          const out = draw.apply(this, arguments)
+          if (d.getRenderTarget() === null && d.domElement.dataset.ready !== undefined && window.__studio?.snapshot) window.frames.push([window.__studio.snapshot().item, magenta(d.domElement)])
+          return out
+        }
+      })
+      /** `asks` for an item, and once its programs are asked for does `then`; they are not linked before that is done. */
+      window.whileItLinks = async (asks, then) => {
+        const was = window.__links
+        window.links = false
+        const comes = asks().catch((e) => e.message)
+        while (window.__links === was) await new Promise(requestAnimationFrame)
+        const got = await then()
+        window.links = true
+        return [got, await comes]
+      }
+    }
+    const KEPT = [FILES.secret, FILES.secretVRM], BOX = 'ws=character&item=' + encodeURIComponent(FILES.box)
+    // The crane is drawn by the project, which gives no numbers of it and so has no card.
+    const shown = (p, id) => p.waitForFunction((id) => window.__studio.snapshot().item === id && (id === 'crane' || window.__studio.characters.model().meshes > 0), id)
+    const p = await open(BOX, undefined, slowly)
+    /** How many frames each item had, how many of them with magenta in it, and the most of it. */
+    const seen = () => p.evaluate(() => Object.entries(Object.groupBy(window.frames.splice(0), ([item]) => item)).map(([item, all]) => ({ item, frames: all.length, with: all.filter(([, n]) => n).length, most: Math.max(...all.map(([, n]) => n)) })))
+    const none = async (when) => assert.deepEqual((await seen()).filter((x) => x.with && !KEPT.includes(x.item)), [], when + ': frames of one item show a model the user keeps to themself')
+    await shown(p, FILES.box)
+    await rests(p)
+    await seen()
+    // The user chooses a .glb of theirs while a public one stands there, and an agent takes pictures until it is ready.
+    const [said] = await p.evaluate((id) => window.whileItLinks(() => window.__studio.choose(id), async () => {
+      const all = []
+      for (const args of [{}, { camera: 'full' }, { round: [0, 180] }]) {
+        const { picture, answer } = await window.__studio.agent({ does: 'picture', args })
+        all.push([answer.item.id, await window.inPicture('data:image/jpeg;base64,' + picture)])
+      }
+      return all
+    }), FILES.secret)
+    assert.deepEqual(said, Array(3).fill([FILES.box, 0]), 'an agent gets the model the user keeps to themself under the name of the public one')
+    await none('a .glb over another')
+    // Once it is the item it does show, or nothing here would be seen.
+    await shown(p, FILES.secret)
+    await rests(p)
+    assert.ok((await seen()).at(-1).most > 100, 'the model that is looked for is not seen when it is the item')
+    // From one stand to the next, there and back: the .glb files share one; a VRM, the keeper, the crane and the weapon have their own.
+    for (const id of [FILES.box, FILES.secretVRM, 'keeper', FILES.secret, 'crane', FILES.secretVRM, 'w:boathook', FILES.secret, FILES.box]) {
+      await p.evaluate((id) => window.__studio.choose(id), id)
+      await shown(p, id)
+      if (id === 'crane' || KEPT.includes(id)) await rests(p)
+      // Its card is taken once it has stood there for a second.
+      else await p.waitForFunction((id) => document.querySelector(`#studio [data-item="${id}"] img`)?.src, id)
+      await none('on the way to ' + id)
+    }
+    const cards = await p.evaluate(() => Promise.all(JSON.parse(Object.entries(localStorage).find(([k]) => k.endsWith('vesper_studio_item_pictures_v1'))[1]).map(async ([id, src]) => [id, await window.inPicture(src)])))
+    assert.deepEqual(cards.filter(([id, n]) => n && !KEPT.includes(id)), [], 'the card of an item shows a model the user keeps to themself')
+    assert.ok(cards.length > 3)
+    await p.close()
+    // An agent asks for a .glb while another item stands there, and the user goes on to one that is ready: that one stays.
+    const q = await open(BOX, undefined, slowly)
+    await shown(q, FILES.box)
+    await rests(q)
+    const alone = await looks(q, (await take(q, {})).picture)
+    await q.evaluate(() => window.__studio.choose('keeper'))
+    await shown(q, 'keeper')
+    const [, went] = await q.evaluate(([item, box]) => window.whileItLinks(() => window.__studio.agent({ does: 'open', args: { item } }), () => window.__studio.choose(box)), [FILES.secret, FILES.box])
+    assert.match(String(went), /The user went to another place/)
+    await rests(q)
+    const { picture, answer } = await take(q, {})
+    keep('private-user', picture)
+    assert.equal(answer.item.id, FILES.box)
+    assert.ok(differs(await looks(q, picture), alone) < 1.5, `the model the user went on to is not on the stage: ${differs(await looks(q, picture), alone).toFixed(1)} beside it`)
+    await q.close()
+    say('private: no frame, picture or card of an item shows another model, one that is being made ready least of all')
   }
 
   if (wants('spot')) {
