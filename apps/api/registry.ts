@@ -33,7 +33,8 @@ import { refusalOf, type Code } from './faults.ts'
 export const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)$/i
 const RESERVED = new Set(['home', 'editor', '__proto__', 'prototype', 'constructor'])
-const LOCAL = /^local-[a-f0-9-]{36}$/
+/** The id of a project made in the Studio. */
+export const LOCAL = /^local-[a-f0-9-]{36}$/
 
 /** What a package may declare. Unknown names are refused, so a typo is an error, not a silently missing service. */
 export const CAPABILITIES = {
@@ -109,11 +110,13 @@ export interface Context {
 export const validId = (id: unknown): id is string =>
   typeof id === 'string' && ID.test(id) && !DEVICE.test(id) && !RESERVED.has(id)
 
+/** One line without control signs, for a terminal: a folder's name and what a file says can hold anything. */
+export const oneLine = (text: string) => text.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()
 /** What is wrong with the package in `folder`. `file`: what to repair, inside the package; the folder itself is ''. */
 function wrongWith(folder: string, reason: string, file = 'project.json', name = folder): Problem {
-  // The reason goes to a terminal too, and what it quotes can be anything: one line of a length that is read, no control sign.
-  const line = reason.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()
-  return { id: folder, name, status: 'invalid', reason: line.length > 300 ? line.slice(0, 299) + '…' : line, file: `projects/${folder}${file && '/' + file}` }
+  // One line of a length that is read.
+  const line = oneLine(reason)
+  return { id: folder, name, status: 'invalid', reason: line.length > 300 ? line.slice(0, 299) + '…' : line, file: oneLine(`projects/${folder}${file && '/' + file}`) }
 }
 
 /** Check one project.json against the rules; `has(rel)` says whether a file of the package exists. */
@@ -215,7 +218,7 @@ export function scanPackages(root: string, catalogues = true): Scan {
 /** For a build and the hosted server: stop on any invalid package rather than ship a half-registered one. */
 export function assertValid<T extends Pick<Scan, 'problems'>>(scan: T) {
   const invalid = scan.problems.filter((p) => p.status === 'invalid')
-  if (invalid.length) throw Error('Invalid project package: ' + invalid.map((p) => `projects/${p.id}: ${p.reason}`).join('; '))
+  if (invalid.length) throw Error('Invalid project package: ' + invalid.map((p) => `projects/${oneLine(p.id)}: ${p.reason}`).join('; '))
   return scan
 }
 

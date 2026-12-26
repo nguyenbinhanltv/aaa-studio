@@ -88,7 +88,7 @@ export function projectPackages({ installed, broken }: Pick<StudioRegistry, 'ins
     configResolved(c) {
       root = c.root
       if (c.command === 'build') assertValid({ problems: broken })
-      for (const p of broken) c.logger.warn(`projects/${p.id} is left out: ${p.reason}. Repair ${p.file}, then start again.`)
+      for (const p of broken) c.logger.warn(`${p.file.split('/', 2).join('/')} is left out: ${p.reason}. Repair ${p.file}, then start again.`)
     },
     // A package without a page: the build's input at /projects/<id>/index.html, generated.
     resolveId(id) {

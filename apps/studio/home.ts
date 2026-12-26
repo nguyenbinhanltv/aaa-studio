@@ -19,8 +19,9 @@ const template = document.querySelector<HTMLTemplateElement>('#project-card')!
 const params = new URLSearchParams(location.search)
 const list = document.querySelector('#project-list')!
 const opened = lastOpened()
-/** The broken package this address means: its own page leads here too (tools/project-route.ts). */
-const asked = broken.find((p) => p.id === (params.get('project') ?? /^\/projects\/([^/]+)\//.exec(location.pathname)?.[1]))
+/** The broken package this address means: its own page leads here too (tools/project-route.ts). The address has the folder's
+ *  name encoded, and not every folder has a name that needs none. */
+const asked = broken.find((p) => (params.has('project') ? p.id === params.get('project') : location.pathname.startsWith(`/projects/${encodeURIComponent(p.id)}/`)))
 
 /** A drawn picture, the same for the same project: its first letters over two shapes. Never a picture of a model. */
 function art(p: Project) {

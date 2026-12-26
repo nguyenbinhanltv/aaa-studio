@@ -326,7 +326,7 @@ async function broken() {
       schema: good('schema', { $schema: 1 }), qa: good('qa', { qa: { silver: [] } }), golden: good('golden', { qa: { golden: 'crane' } }), old: good('old', { legacy: 'true' }), light: good('light', { lightItem: 'A B' }),
       cloud: good('cloud', { storage: 'cloud' }), away: good('away', { catalog: '../x.json' }), home: good('home'), module: good('module', { integration: 'studio/main.ts' }), empty: good('empty'),
       entry: good('entry', { entry: '/x.html' }), pageless: good('pageless', { entry: '/projects/pageless/index.html' }), budgets: good('budgets', { capabilities: ['asset-budgets'] }),
-      'Nice copy': good('nice'), first: good('first', { legacy: true }), second: good('second', { legacy: true }),
+      'Nice copy': good('nice'), 'two\nlines \u001b[31mred': good('two'), 'local-copy': good('local-copy'), first: good('first', { legacy: true }), second: good('second', { legacy: true }),
     }
     for (const [id, given] of Object.entries(cases)) {
       const [manifest, file, text] = Array.isArray(given) ? given : [given]
@@ -344,7 +344,7 @@ async function broken() {
     const terminal = (what, said) => {
       const lines = said.split('\n')
       for (const { id, reason } of problems) {
-        const own = lines.filter((l) => l.includes(`projects/${id} `))
+        const own = lines.filter((l) => l.includes(`projects/${id.replace(/[\n \u001b]+/g, ' ')} `))
         same([own.length, own[0]?.includes(reason)], [1, true], `${what}: one line for ${id}: ${reason}\n${said.slice(0, 3000)}`)
       }
       same([/^\s+at /m.test(said), said.includes('\u001b[31m')], [false, false], what + ': no stack trace, and no sign of the file that colours the terminal')
@@ -402,6 +402,12 @@ async function broken() {
         const said = await p.evaluate(() => [document.querySelector('#home-hint').textContent, document.querySelector('#project-list > *').dataset.broken])
         same([said[0].includes('Typo ' + EVIL), said[1]], [true, 'typo'], `address ${lang}: ${at}: ${said[0]}`)
       }
+      // A name that begins like the id of a project made in the Studio, and one that an address has to encode.
+      for (const [at, id] of [['?project=local-copy', 'local-copy'], ['editor.html?project=local-copy', 'local-copy'], ['projects/local-copy/', 'local-copy'], ['projects/Nice%20copy/', 'Nice copy'], ['?project=Nice%20copy', 'Nice copy']]) {
+        await p.goto(dev.at + at)
+        await p.waitForSelector('[data-broken]')
+        same(await p.evaluate(() => document.querySelector('#project-list > *').dataset.broken), id, `address ${lang}: ${at}`)
+      }
       // A new project may not take the name of one that only waits for its repair.
       await p.fill('#project-name', 'nice CLOUD')
       await p.press('#project-name', 'Enter')
@@ -427,10 +433,10 @@ async function broken() {
     const free = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)) }) })
     const api = await open(['apps/api/server.ts'], { ...env, AAA_PORT: String(free) }, /^(typo) PROJECT_INVALID .*\n/m)
     await new Promise((r) => setTimeout(r, 200))
-    // "Nice copy" and "home" can be no id at all: the API says that of them.
+    // "Nice copy", "home" and the name of two lines can be no id at all: the API says that of them.
     const told = api.said.split('\n').filter((l) => / (PROJECT_INVALID|BAD_PROJECT_ID) /.test(l))
     same([/^alpha \S/m.test(api.said), told.length], [true, problems.length], 'api: opens the right one, and has one line for each other: ' + api.said)
-    for (const { id, reason } of problems) if (!['Nice copy', 'home'].includes(id)) same(told.some((l) => l.startsWith(id + ' PROJECT_INVALID ') && l.endsWith(reason)), true, `api: ${id}: ${reason}`)
+    for (const { id, reason } of problems) if (!['Nice copy', 'home'].includes(id) && !id.includes('\n')) same(told.some((l) => l.startsWith(id + ' PROJECT_INVALID ') && l.endsWith(reason)), true, `api: ${id}: ${reason}`)
     await api.stop()
 
     // The tool that writes a catalogue opens the package whose catalogue is broken: that is the repair.
