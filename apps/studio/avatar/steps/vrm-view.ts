@@ -84,6 +84,7 @@ function buildBones(vrm: VRM) {
     const len = local.length();
     if (len < 1e-4) return;
     const g = new T.Group();
+    g.userData.aid = true;
     g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), local.normalize());
     g.scale.setScalar(len);
     const s = new T.Mesh(geo, M[kind].solid);
@@ -374,6 +375,8 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
       const head = player?.vrm?.humanoid.getNormalizedBoneNode("head");
       return head ? head.getWorldPosition(headAt).y + 0.06 : null;
     },
+    /** The figure, for the approved picture over it (./reference.ts). */
+    solid: () => (player?.vrm ? { root: player.vrm.scene, head: player.vrm.humanoid.getRawBoneNode("head") } : null),
     dispose() {
       disposed = true;
       token++;

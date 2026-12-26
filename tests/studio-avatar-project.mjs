@@ -137,6 +137,8 @@ try {
   same(await versions(), [], 'workshop: no version before Hoàn tất')
   // Thông tin VRM changed faster than it is saved: every change is kept, the last one of a field wins, none is refused.
   await v(() => window.__studio.ui.show('tab:vrm'))
+  // The list says the step before the details are read: until then the fields are empty and off.
+  await page.waitForFunction(() => !document.querySelector('#studio [data-info="avatar"]').disabled, null, { timeout: 20000 })
   const kept = async () => (await api('GET', `${base}/${A}`)).json.info
   const first = await kept()
   const refused = []

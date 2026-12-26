@@ -153,20 +153,20 @@ export function avatarStage(
   /** The Studio's camera, as it drew the last picture of the spot. */
   let camera: T.PerspectiveCamera | null = null;
   let canvas: HTMLCanvasElement | null = null;
-  /** What lies over the picture: the strip of steps at its top, the step's frame at its foot, and the two small views of
-   *  Tỉ lệ at its right. The camera frames the whole picture for the subject, so its picture is made to fit the part
-   *  they leave: what a step shows is not under a panel at the first look, at any size of the window. */
-  const over: Partial<Record<"top" | "foot" | "right", HTMLElement>> = {};
+  /** What lies over the picture: the strip of steps at its top, the step's frame at its foot, and at its right the two
+   *  small views of Tỉ lệ or the approved picture (several may stand on one side: the one that reaches in farthest
+   *  counts). The camera frames the whole picture for the subject, so its picture is made to fit the part they leave:
+   *  what a step shows is not under a panel at the first look, at any size of the window. */
+  const over: Record<"top" | "foot" | "right", HTMLElement[]> = { top: [], foot: [], right: [] };
   let moved = true;
   const watch = new ResizeObserver(() => void (moved = true));
   function fit(c: T.PerspectiveCamera) {
     const all = canvas!.getBoundingClientRect(),
-      box = (side: keyof typeof over) => (over[side]?.checkVisibility() ? over[side]!.getBoundingClientRect() : null),
-      top = box("top")?.bottom ?? all.top,
-      foot = box("foot"),
-      width = (box("right")?.left ?? all.right) - all.left,
+      boxes = (side: keyof typeof over) => over[side].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect()),
+      top = Math.max(all.top, ...boxes("top").map((b) => b.bottom)),
+      width = Math.min(all.right, ...boxes("right").map((b) => b.left)) - all.left,
       // A walking foot comes a little lower than a standing one: room for it above the frame.
-      height = (foot ? foot.top - FOOT_ROOM : all.bottom) - top,
+      height = Math.min(all.bottom, ...boxes("foot").map((b) => b.top - FOOT_ROOM)) - top,
       s = Math.min(width / all.width, height / all.height);
     // The frame of the picture steps takes the whole viewport: hardly anything is seen of the spot.
     if (!(s > 0.2)) return c.clearViewOffset();
@@ -185,6 +185,7 @@ export function avatarStage(
   /** A step's own content in place of its placeholder (rounds A4-A6): a group, filled now or once its files load. */
   const builders: Partial<Record<Place, () => T.Group>> = {};
   return {
+    scene,
     holder,
     at,
     size,
@@ -233,7 +234,7 @@ export function avatarStage(
     before: (f: (typeof before)[number]) => void before.push(f),
     /** Something that lies over the picture on one side: what the step shows is fitted beside it. */
     cover(side: keyof typeof over, el: HTMLElement) {
-      over[side] = el;
+      over[side].push(el);
       watch.observe(el);
     },
     /** The turn (rad) that shows the front of what stands on the spot to the camera. */
