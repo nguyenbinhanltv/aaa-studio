@@ -49,11 +49,15 @@ export function turnBones() {
   const bones = new Map<string, { at: number[]; to: number[] }>();
   let left = 0;
   return {
-    aim(turns: readonly Turn[], jump: boolean) {
-      left = jump ? 0 : WAY;
+    /** What to turn to: `slowly`, or as fast as the way that is still left. A slider pulled out of a pose asks anew with
+     *  every move, and none of them may cut that way short. */
+    aim(turns: readonly Turn[], slowly: boolean) {
+      if (slowly) left = WAY;
       for (const b of bones.values()) b.to = [0, 0, 0];
       for (const [name, ...to] of turns) bones.set(name, { at: bones.get(name)?.at ?? [0, 0, 0], to });
     },
+    /** Between two poses. */
+    moving: () => left > 0,
     /** `dt` seconds later. */
     step(vrm: VRM, dt: number) {
       const share = left > dt ? dt / left : 1,

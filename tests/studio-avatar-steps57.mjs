@@ -563,8 +563,8 @@ try {
     const is = mul(back(turned(PARENT[b])), turned(b)), off = mul(back(about(want[b] ?? [0, 0, 0])), is)
     return [b, (2 * Math.atan2(Math.hypot(off[0], off[1], off[2]), Math.abs(off[3])) * 180) / Math.PI]
   }).sort((a, b) => b[1] - a[1])[0]
-  report.poses = {}
-  for (const kind of ['1', '0']) {
+  /** A page of its own, with the finished character at Rig. */
+  const posing = async () => {
     const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     p.on('pageerror', (e) => errors.push(e.message))
     await p.goto(demoURL(base + '?ws=animation&avatars=mock'))
@@ -587,9 +587,15 @@ try {
       s.ui.show('tab:step')
     })
     await step('rig')
+    return { p, at, cmd, seen, wait, step }
+  }
+  report.poses = {}
+  for (const kind of ['1', '0']) {
+    const { p, at, cmd, seen, wait, step } = await posing()
     const fist = p.locator('#studio [data-stance="fist"]')
     assert(await fist.isDisabled(), 'Nắm tay can be pressed without a finger bone')
-    assert.equal(await fist.getAttribute('title'), 'VRM này không có xương ngón tay')
+    const noFist = p.locator('#studio [data-late="no-fist"]')
+    assert.equal(await noFist.innerText(), 'Nắm tay: VRM này không có xương ngón tay')
     assert.equal(await cmd('avatar.rigStance', 'fist'), false)
     await step('finished')
     await at((b64) => {
@@ -601,6 +607,7 @@ try {
     await step('rig')
     await p.waitForFunction(() => window.__studio.avatar.late.state().facts?.fingers, null, { timeout: 20000 })
     await wait(2500)
+    assert(await noFist.isHidden(), 'the reason stays when the VRM has fingers')
     const facts = (await at(() => window.__studio.avatar.late.state())).facts
     assert.deepEqual([facts.spec, facts.fingers], [kind === '1' ? 'VRM 1.0' : 'VRM 0.x', true])
     const rest = (await seen()).bones
@@ -657,6 +664,30 @@ try {
     const knee = (await seen()).bones, slid = astray(rest, knee, { ...both('UpperLeg', -30, 0, 0), ...both('LowerLeg', 50, 0, 0) })
     assert(slid[1] < 0.1, `VRM ${kind}: the slider leaves ${slid[0]} ${slid[1].toFixed(2)}° off`)
     assert.deepEqual(await at(() => { const s = window.__studio.avatar.late.state(); return [s.stance, s.joints.knee, s.joints.arm] }), ['', 50, 0])
+    // Several inputs on the way, as a drag gives them, or a second press: no bone jumps.
+    const jump = (id, inputs) => at(async ([id, inputs]) => {
+      const { commands, avatar } = window.__studio, frame = () => new Promise((r) => requestAnimationFrame(r))
+      await commands.run('avatar.rigReset')
+      for (let i = 0; i < 60; i++) await frame()
+      await commands.run('avatar.rigStance', id)
+      for (let i = 0; i < (inputs[0][0] === 'avatar.rigStance' ? 5 : 60); i++) await frame()
+      const y = () => avatar.late.probe().bones.leftHand[1]
+      const from = y()
+      let was = from, most = 0
+      for (let i = 0; i < 40; i++) {
+        if (inputs[i]) await commands.run(...inputs[i])
+        await frame()
+        const now = y()
+        most = Math.max(most, Math.abs(now - was)), (was = now)
+      }
+      return { most: +most.toFixed(3), all: +Math.abs(was - from).toFixed(3) }
+    }, [id, inputs])
+    out.jumps = {
+      slider: await jump('up', [1, 2, 3, 4, 5, 6].map((value) => ['avatar.rigJoint', { joint: 'knee', value }])),
+      twice: await jump('up', [['avatar.rigStance', 'up'], ['avatar.rigStance', 'up']]),
+      back: await jump('up', [['avatar.rigReset'], ['avatar.rigReset'], ['avatar.rigReset']]),
+    }
+    for (const [name, x] of Object.entries(out.jumps)) assert(x.all > 0.15 && x.most < x.all / 2, `VRM ${kind}, ${name}: the hand jumps ${x.most} m of ${x.all} m in one frame`)
     await cmd('avatar.rigStance', 'down')
     assert.equal(await at(() => window.__studio.avatar.late.state().joints.knee), 0, 'the slider stays where it was under a pose')
     await step('review')
@@ -664,6 +695,71 @@ try {
     await wait(300)
     assert.equal(await at(() => window.__studio.avatar.late.state().stance), '', 'the pose is there again after the step was left')
     assert(astray(rest, (await seen()).bones, {})[1] < 0.1)
+    // Đứng chờ in Chạy thử lowers the arms of both kinds.
+    await step('review')
+    await cmd('avatar.motion', 'idle')
+    await wait(500)
+    const idle = (await seen()).bones
+    out.idle = [+(idle.leftHand[1] - rest.leftHand[1]).toFixed(3), +(idle.rightHand[1] - rest.rightHand[1]).toFixed(3)]
+    assert(out.idle.every((y) => y < -0.2), `VRM ${kind}: Đứng chờ does not lower the hands: ` + out.idle)
+    await p.close()
+  }
+  // Another figure on view, or the same one again: it stands in its first pose from its first frame on.
+  {
+    const { p, at, cmd, seen, wait, step } = await posing()
+    const [one, two] = await at(async () => {
+      const { avatar } = window.__studio, id = avatar.state().characters.find((c) => c.place === 'finished').id, made = []
+      for (const name of ['Một', 'Hai']) made.push((await avatar.api.remake(id, 'rig', true, name)).id)
+      await avatar.refresh()
+      return made
+    })
+    await cmd('avatar.pick', one)
+    await wait(1500)
+    const rest = (await seen()).bones.leftHand[1]
+    /** The highest the left hand is in any frame of the 1.5 s after `go`. */
+    const highest = (go) => at(async ([kind, what]) => {
+      const { commands, ui, avatar } = window.__studio
+      if (kind === 'pick') await commands.run('avatar.pick', what)
+      else ui.show(what)
+      let y = -Infinity
+      for (const t0 = performance.now(); performance.now() - t0 < 1500; ) {
+        await new Promise((r) => requestAnimationFrame(r))
+        const now = avatar.late.probe()
+        if (now && (kind !== 'pick' || avatar.state().chosen === what)) y = Math.max(y, now.bones.leftHand[1])
+      }
+      return y
+    }, go)
+    await cmd('avatar.rigStance', 'up')
+    await wait(800)
+    assert((await seen()).bones.leftHand[1] > rest + 0.2)
+    const other = await highest(['pick', two])
+    await cmd('avatar.rigStance', 'up')
+    await wait(800)
+    await at(() => window.__studio.ui.show('ws:animation'))
+    await wait(500)
+    const again = await highest(['ws', 'ws:charakuru'])
+    report.poses.figures = { rest: +rest.toFixed(3), other: +other.toFixed(3), again: +again.toFixed(3) }
+    assert(other < rest + 0.05, 'another character comes in the pose of the one before: ' + JSON.stringify(report.poses.figures))
+    assert(again < rest + 0.05, 'the figure is in its pose when the workspace is opened again: ' + JSON.stringify(report.poses.figures))
+    // A figure from before the last job, without fingers, does not keep the fist.
+    await at(async ([id, b64]) => {
+      const { avatar } = window.__studio, { api, agent } = avatar, get = api.getCharacter, back = api.lookBack
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))])), plain = (await get.call(api, id)).files.vrm
+      api.getCharacter = async (i) => { const d = await get.call(api, i); return i === id ? { ...d, files: { ...d.files, vrm: url } } : d }
+      api.lookBack = async (i) => { const b = await back.call(api, i); return { ...b, changed: { ...b.changed, vrm: true }, files: { ...b.files, vrm: plain } } }
+      const { request } = await api.requestJob(id, 'expressions')
+      await agent.begin(request.id)
+      await agent.complete(request.id)
+      await avatar.refresh()
+    }, [two, vrmOf('1').toString('base64')])
+    await step('rig')
+    await p.waitForFunction(() => window.__studio.avatar.late.state().facts?.fingers && window.__studio.avatar.lastJob().can, null, { timeout: 20000 })
+    assert.equal(await cmd('avatar.rigStance', 'fist'), true)
+    await wait(800)
+    await cmd('avatar.before', 'other')
+    await p.waitForFunction(() => window.__studio.avatar.late.state().facts?.fingers === false, null, { timeout: 20000 })
+    await wait(300)
+    assert.deepEqual(await at(() => [window.__studio.avatar.late.state().stance, document.querySelector('#studio [data-stance="fist"]').getAttribute('aria-pressed')]), ['', 'false'], 'the fist stays pressed on a figure without fingers')
     await p.close()
   }
   say('poses:', JSON.stringify(report.poses))

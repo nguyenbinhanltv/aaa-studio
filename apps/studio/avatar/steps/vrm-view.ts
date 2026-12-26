@@ -196,7 +196,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
   let disposed = false;
   let loading = 0;
   let idleT = 0;
-  const turned = turnBones();
+  let turned = turnBones();
   let jointsSeen: unknown = null,
     stanceSeen: string | null = null;
   let shakeLeft = 0;
@@ -223,6 +223,8 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
     if (next === was) return;
     fig = next;
     if (was) root.remove(was.group);
+    // Another character stands in its own first pose from its first frame on, not in the pose of the one before.
+    else (turned = turnBones()), (stanceSeen = null);
     if (next) {
       const from = was?.player.action,
         to = next.player.action;
@@ -377,7 +379,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
       const joints = s.joints.peek(),
         stance = s.stance.peek();
       if (joints !== jointsSeen || stance !== stanceSeen) {
-        turned.aim(stanceOf(stance)?.[2] ?? jointTurns(joints), stanceSeen === null || stance === stanceSeen);
+        turned.aim(stanceOf(stance)?.[2] ?? jointTurns(joints), stanceSeen !== null && stance !== stanceSeen);
         jointsSeen = joints;
         stanceSeen = stance;
       }
@@ -447,8 +449,9 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
       const head = fig?.vrm.humanoid.getNormalizedBoneNode("head");
       return head ? head.getWorldPosition(headAt).y + 0.06 : null;
     },
-    /** The figure, for the approved picture over it (./reference.ts). */
-    solid: () => (fig ? { root: fig.vrm.scene, head: fig.vrm.humanoid.getRawBoneNode("head") } : null),
+    /** The figure, for the approved picture over it (./reference.ts): none while it is on its way out of a pose, as its
+     *  height is not the picture's then. */
+    solid: () => (fig && !(place === "rig" && turned.moving()) ? { root: fig.vrm.scene, head: fig.vrm.humanoid.getRawBoneNode("head") } : null),
     dispose() {
       disposed = true;
       stopWatch();

@@ -72,7 +72,7 @@ const LOOK: Record<string, string> = {
   "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "", "avatar.over": "", "avatar.overMix": "a number from 0 (the picture) to 1 (the model)",
   "avatar.before": "other (before the last job, or after it once it was taken back) or now",
   "avatar.meshPart": "head or body", "avatar.meshSpin": "", "avatar.meshFront": "", "avatar.meshWire": "", "avatar.part": "head or body", "avatar.guides": "", "avatar.guideView": "front or side",
-  "avatar.rigBones": "", "avatar.rigSprings": "", "avatar.rigJoint": "the id of a joint", "avatar.rigStance": "the id of a pose: down, up, forward, elbows, squat, leg, turned or fist", "avatar.rigReset": "", "avatar.rigShake": "",
+  "avatar.rigBones": "", "avatar.rigSprings": "", "avatar.rigJoint": "the id of a joint", "avatar.rigStance": "the id of a pose: down, up, forward, elbows, squat, leg, turned, or fist (only with finger bones in the VRM)", "avatar.rigReset": "", "avatar.rigShake": "",
   "avatar.face": "the name of an expression", "avatar.faceStrength": "a number from 0 to 1", "avatar.faceSay": "", "avatar.faceBlink": ON, "avatar.gaze": "the id of a direction", "avatar.gazeRange": NUMBER,
   "avatar.motion": "the id of a motion", "avatar.motionPlay": "",
   // An open effect room

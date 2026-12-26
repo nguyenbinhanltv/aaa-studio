@@ -662,7 +662,7 @@ This round begins with a trial and ends there if the trial fails.
 **Done on 2026-12-26**, with these choices:
 
 - The figure goes into a pose and out of it in 0.4 seconds. In a jump the hair would pass through the body and could come to rest on its wrong side.
-- The degrees are about the character's own axes. A VRM 0.x has two of the three the other way round in its bones, so the five sliders turned such a figure the wrong way until now, and **Idle** in **Test run** lifted its arms. Both are right with this round.
+- The degrees are about the character's own axes. A VRM 0.x has two of the three the other way round in its bones, so **Raise the arms**, **Knees** and **Tilt the head** turned such a figure the wrong way until now, and **Idle** in **Test run** lifted its arms. All are right with this round.
 - **Fists** bends the thumbs too, and is off with its reason for a VRM without bones for the fingers.
 - The squat does not bring the figure down to the floor, as the slider for the knees never did.
 - On a real finished character, hair and cloth were at rest about a second after every press, no shader was compiled, and **Back to the first pose** gave the picture from before to the pixel.

@@ -39,8 +39,11 @@ export function rigTools(s: LateState, c: LateContext) {
     s.stance.set(one[0]);
     return true;
   };
+  // A pose ends with the step, and on a figure that cannot take it (the one before a job, or a new one).
   effect(() => {
-    if (c.view() !== "rig" && s.stance.peek()) s.stance.set("");
+    const away = c.view() !== "rig",
+      now = s.stance();
+    if (now && (away || cannot(now))) s.stance.set("");
   });
   commands.add(
     { id: "avatar.rigBones", title: t("Show or hide the standard bones"), group: GROUP, keys: ["Shift+B"], ...on, run: () => (s.bones.set(!s.bones.peek()), s.bones.peek()) },
@@ -86,10 +89,15 @@ export function rigTools(s: LateState, c: LateContext) {
     }
   });
   // ---- Thử tư thế: the eight poses
+  /** Why one of them is off: a button that is off shows no title. */
+  const noFist = h("p", { class: "avl-hint", data: { late: "no-fist" } });
   const poses = STANCES.map(([id, label]) => button({ variant: "outline", size: "sm", cmd: "avatar.rigStance", args: id, attrs: { data: { stance: id }, title: label } }, label));
   effect(() => {
     const now = s.stance();
     for (const b of poses) pressed(b, b.dataset.stance === now), offWhy(b, cannot(b.dataset.stance!));
+    const why = cannot("fist");
+    noFist.hidden = !why;
+    put(noFist, why ? t("Fists: {why}", { why }) : "");
   });
   const act = h(
     "div",
@@ -97,6 +105,6 @@ export function rigTools(s: LateState, c: LateContext) {
     button({ variant: "outline", size: "sm", cmd: "avatar.rigReset", attrs: { title: t("Back to the first pose (Shift+T)") } }, t("Back to the first pose")),
     button({ variant: "outline", size: "sm", cmd: "avatar.rigShake", attrs: { title: t("Shake the swaying parts (Shift+J)") } }, t("Shake the swaying parts")),
   );
-  const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", t("Show"), std.row, spr.row), section("rig-test", t("Try the joints"), ...sliders.map((x) => x.row)), section("rig-poses", t("Try a pose"), h("div", { class: "avl-faces", role: "group", "aria-label": t("Try a pose") }, ...poses), act));
+  const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", t("Show"), std.row, spr.row), section("rig-test", t("Try the joints"), ...sliders.map((x) => x.row)), section("rig-poses", t("Try a pose"), h("div", { class: "avl-faces", role: "group", "aria-label": t("Try a pose") }, ...poses), noFist, act));
   return root;
 }
