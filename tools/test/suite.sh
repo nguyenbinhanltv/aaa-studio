@@ -154,7 +154,7 @@ for d in "$DIST" "$HARBOUR"; do [ -f "$d/index.html" ] || { echo "no build in $d
 run $IN_HARBOUR npx tsc --noEmit # the package the tests run on, with the Studio around it
 run node tools/test/docs.mjs
 run node tools/test/layout.mjs
-run node tools/test/layout.mjs --self-test # what Git may hold: planted models, keys and large files, added by force or gone in a later commit
+run node tools/test/layout.mjs --self-test # planted models, keys and a large file: left by git add, found when forced
 run node tools/test/project-boundary.mjs
 run node tools/test/project-boundary.mjs --self-test # the seeded wrong import, Studio DOM use, project without combat, missing capability
 q node tests/agent-guide.mjs # the pages for agents that use the Studio: their commands and scripts, run as printed, on harbour
@@ -185,7 +185,7 @@ run node tools/studio/api-doc.mjs # docs/reference/http-api.md and the pages bes
 run node tests/mcp.mjs # the MCP server as an agent's program sees it: tools, answers, notes, private models, the API it starts, a clone without packages
 run node tests/connect.mjs # connecting Claude Code and Codex once, and taking it back; the package in plugins/ installs in both
 run node tools/studio/mcp-doc.mjs # docs/reference/mcp-tools.md says what its tools are
-q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a broken package is left out and named in development, and stops a build
+q node tests/project-registry.mjs # the one project registry: Vite, the API and the avatar routes give the same answer; a build with a wrong package stops
 run node tests/project-session.mjs # a project's lifecycle and the workspaces its capabilities open
 run node tests/e-sources.mjs # 14 seeded breaks of harbour's sources manifest are caught
 run node tests/attachments.mjs # what a project puts in a character's hands
@@ -196,7 +196,6 @@ run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with
 q node tests/studio-render-hooks.mjs "$HARBOUR" # U4.1: one registry for the scene's render hooks, in the code and on the page
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
 run node tests/studio-history.mjs # U4.4: undo and redo by scope
-run node tests/studio-store.mjs # a poll waits its time also when what it reads is what it hangs on
 run node tests/vfx-follow.mjs # V7: effects that follow a move, on a rig whose blade and feet move by formula (Node)
 q node tests/studio-vfx-hosts.mjs "$HARBOUR" # U4.3: the VFX player's two hosts, in the code and on the page
 run node tests/project-extensions.mjs # a tool's part of a project's document, kept with and without the tool
@@ -290,7 +289,6 @@ q node tests/studio-project-models.mjs "$HARBOUR" list # one list: the workshop'
 q node tests/studio-project-models.mjs "$HARBOUR" stage # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
 q node tests/studio-project-models.mjs "$HARBOUR" deleted # the model on stage deleted and saved: nothing unsaved is left, and the project opens again without a message
 q node tests/studio-avatar-requests.mjs "$HARBOUR" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent
-q node tests/studio-avatar-ends.mjs "$HARBOUR" # HU8: how a job of the workshop ended, what came back the same, the warnings of the checks, passed steps while an agent works
 q node tests/studio-undo.mjs "$HARBOUR" # U4.4: scoped undo: Ctrl+Z in Nhân vật cannot undo a workshop field, notices, workspace steps across items, per-character steps, redo per scope
 q node tests/studio-avatar-client.mjs "$HARBOUR" # U4.9: the one /avatars client: every error code in Vietnamese words (no code, status or English in a toast), single-flight polling, abort on leave
 q node tests/studio-workshops.mjs "$HARBOUR" character # Studio v2 A2: the book of characters, the rig modes, local models

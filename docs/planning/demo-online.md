@@ -1,6 +1,6 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD0 to SD5 are done; the source holds nothing of Studio Demo. SD6, the history, waits for the user's own steps.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD0 to SD5 are done; the source holds nothing of Studio Demo. SD6, the history, waits for the user's own steps.** The user put them off the same day ("Thay repo để sau đi") until [the plan from humanoit](humanoit.md) leaves a day without an open round. Until then the demo's old files can still be read in the public commits and in the old image. What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` are in this source; paths in *italics* were in it until SD5, or are in the private repository.
 

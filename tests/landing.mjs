@@ -374,14 +374,15 @@ run.files = async () => {
     assert.deepEqual([...html.matchAll(/<nav class="ruler"[\s\S]*?<\/nav>/g)].flatMap((m) => [...m[0].matchAll(/href="#([\w-]+)"/g)].map((a) => a[1])), chapters.map((c) => c[1]), 'the ruler names other chapters')
   })
   const out = await built('https://studio3d.alandev.io.vn')
-  const files = fs.readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(out, path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
   const text = (f) => fs.readFileSync(path.join(out, f), 'utf8')
+  const files = fs.readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(out, path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
   const icons = [...text('index.html').matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]* href="\/([^"]+)"/g)].map((m) => m[1])
   // The notices of what the page is made of: no page names them, they lie beside the files they are about.
   const NOTICES = 'landing/licenses.md'
   await check('the notices of three.js and the fonts go with them', () => {
     const heads = [...text(NOTICES).matchAll(/^## (.+)$/gm)].map((m) => m[1].replace(/ - .*/, ''))
     for (const name of ['three', 'LICENSES/be-vietnam-pro.txt', 'LICENSES/phudu.txt']) assert(heads.includes(name), `${NOTICES} has no ${name}, only ${heads.join(', ')}`)
+    assert.match(text(NOTICES), /Permission is hereby granted/)
   })
   await check('the build holds no picture, video, sound or model', () => {
     assert.deepEqual(files.filter((f) => !/\.(?:js|css|html|woff2|xml|txt)$/.test(f) && f !== NOTICES && !(icons.includes(f) && /\.(?:svg|png|ico)$/.test(f))), [])

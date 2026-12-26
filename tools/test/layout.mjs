@@ -1,19 +1,16 @@
-// Verify canonical project paths without following links into local production data, and that Git holds nothing it may not.
-//   node tools/test/layout.mjs [--data <folder>]
-//   node tools/test/layout.mjs --self-test   the guard over what Git holds, on files planted in a repository of its own
-import { readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs'
+// Verify canonical project paths without following links into local production data.
+//   node tools/test/layout.mjs              the tree, its documents and links, and what Git holds
+//   node tools/test/layout.mjs --self-test  models, keys and a large file planted in a repository of their own are found
+//   node tools/test/layout.mjs --data <dir> the production sources too
+import { cpSync, mkdirSync, readdirSync, readFileSync, existsSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import ts from 'typescript'
 import { execFileSync } from 'node:child_process'
-import { selfTest, trackedFaults } from './tracked.mjs'
+import { temporary } from '../../tests/lib/tmp.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
-if (process.argv.includes('--self-test')) {
-  console.log(selfTest(root))
-  process.exit()
-}
 const errors = []
 const check = (ok, message) => {
   if (!ok) errors.push(message)
@@ -40,11 +37,122 @@ try {
   gitTop = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 } catch {}
 const isRepo = !!gitTop && resolve(gitTop) === resolve(root)
+
+// This repository is public: a model or a key that was pushed once can be read by anybody. So everything Git holds or has
+// staged is looked at, in every folder, by its name and its size. What is inside a file is not read: a picture, a film or a
+// text about a private character passes. .gitignore keeps the same endings out of a plain `git add`.
+const LARGE = 5 * 2 ** 20
+const KEPT_OUT = [
+  [/\.(?:vrma?|vroid|glb|gltf|fbx|obj|psd|usd[acz]?|stl|dae|ply|pmx|unitypackage|blend\d?|charakit|zip|7z|rar|tar|tgz)(?:\.(?:gz|br|zst|xz|bak|old|orig)|~)?$/i, 'a model, or what one is made from'],
+  [/(?:^|\/)(?:\.npmrc|\.env(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519))$|\.(?:pem|key|p8|p12|pfx)$/i, 'a key or a setting with keys'],
+]
+/** The files that are here on purpose. Each with the record of its rights: a file that names it, or what it is. */
+const ON_PURPOSE = {
+  'packages/avatar/assets/donor/weighted-body.blend': { record: 'LICENSES/charakuru.md' },
+  'packages/avatar/assets/elyth-base-walk.vrma': { record: 'LICENSES/charakuru.md' },
+  'tests/fixtures/projects/harbour/public/assets/harbour/keeper.glb': { record: 'tests/fixtures/projects/harbour/catalog/sources.json', as: 'public/assets/harbour/keeper.glb' },
+  'tests/fixtures/projects/minimal/content/triangle.glb': { made: 'one triangle, written by hand' },
+  'tests/fixtures/avatar-fbx/assembled-part.fbx': { made: "a small part out of the workshop's own export (tests/avatar-fbx.mjs)" },
+  'tests/fixtures/avatar-fbx/rigged-cube.fbx': { made: 'a cube with bones out of Blender (tests/avatar-sources.mjs)' },
+}
+const holds = (dir) =>
+  execFileSync('git', ['ls-files', '-z', '--format=%(objectsize) %(path)'], { cwd: dir, encoding: 'utf8', maxBuffer: 2 ** 26 })
+    .split('\0')
+    .filter(Boolean)
+    .map((line) => ({ size: parseInt(line) || 0, file: line.slice(line.indexOf(' ') + 1) }))
+/** What a push would publish besides: every version of a file in the commits that origin/main does not have, also of one that a
+ *  later commit deletes or makes small. `-c`: what a merge commit brings in itself too. GitHub's checkout has no origin/main. */
+const passed = (dir) => {
+  const git = (args, input) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', input, maxBuffer: 2 ** 28, stdio: ['pipe', 'pipe', 'ignore'] })
+  try {
+    git(['rev-parse', '--verify', '--quiet', 'origin/main^{commit}'])
+  } catch {
+    return []
+  }
+  const rows = git(['log', '-c', '--raw', '-z', '--no-renames', '--no-abbrev', '--format=', 'origin/main..HEAD']).split('\0'), were = []
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const id = /:(?:\d{6} )+(?:[0-9a-f]{40,} )*([0-9a-f]{40,}) [A-Z]+$/.exec(rows[i])?.[1]
+    if (id && !/^0+$/.test(id)) were.push({ id, file: rows[i + 1] })
+    if (id) i++
+  }
+  const sizes = were.length ? git(['cat-file', '--batch-check=%(objectsize)'], were.map((f) => f.id).join('\n') + '\n').split('\n') : []
+  return were.map(({ file }, i) => ({ size: parseInt(sizes[i]) || 0, file }))
+}
+const mayNot = (files) =>
+  files.flatMap(({ size, file }) => {
+    if (Object.hasOwn(ON_PURPOSE, file)) return []
+    const what = KEPT_OUT.find(([name]) => name.test(file))?.[1] ?? (size >= LARGE ? (size / 2 ** 20).toFixed(1) + ' MB, and 5 is too much' : '')
+    return what ? [`Git holds ${file}: ${what}. Take it out (git rm --cached), or list it with its rights in tools/test/layout.mjs`] : []
+  })
+/** The same for the commits of the branch: one line a file, and only for what is not said about the files of today. */
+const wasNot = (dir) => {
+  const now = new Set(mayNot(holds(dir)))
+  return [...new Set(mayNot(passed(dir)))].filter((s) => !now.has(s)).map((s) => s.replace(/^Git holds (.*)\. Take it out .*$/s, 'A commit of this branch holds $1. A push would publish it: make the branch again without that commit'))
+}
+
+if (process.argv.includes('--self-test')) {
+  // A hook or `git rebase -x` says which repository it is in, and that goes before the folder: what follows would land there.
+  for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name]
+  const dir = temporary('aaa-layout-').path, git = (...args) => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, stdio: 'pipe', encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } })
+  const names = ['ninja.vrm', 'apps/walk.vrma', 'docs/body.glb', 'tools/a/b.gltf', 'part.fbx', 'part.obj', 'face.psd', 'body.blend', 'kit.charakit', 'server.key', 'k8s/tls.pem', 'id_ed25519', '.npmrc', '.env', 'apps/.env.local', 'head.vroid', 'scene.usdz', 'pack.tar.gz']
+  const loud = 'apps/WALK2.VRMA'
+  const fine = ['keys.ts', 'docs/environment.md', 'apps/monkey.json', 'tests/fixtures/avatar-fbx/rigged-cube.fbx']
+  git('init', '-q')
+  git('config', 'core.ignorecase', 'false') // as on Linux: there .gitignore does not know an ending in capitals, and the check has to
+  cpSync(join(root, '.gitignore'), join(dir, '.gitignore'))
+  for (const f of [...names, ...fine, loud]) {
+    mkdirSync(dirname(join(dir, f)), { recursive: true })
+    writeFileSync(join(dir, f), 'x')
+  }
+  writeFileSync(join(dir, 'film.bin'), Buffer.alloc(6 * 2 ** 20))
+  const found = () => holds(dir).map((f) => f.file).sort()
+  git('add', '.')
+  assert.deepEqual(found(), ['.gitignore', 'film.bin', loud, ...fine].sort(), 'a plain "git add ." takes what it should leave, or leaves what it should take')
+  git('add', '-f', ...names)
+  const said = mayNot(holds(dir))
+  for (const f of [...names, loud, 'film.bin']) assert(said.some((s) => s.startsWith(`Git holds ${f}: `)), 'not found: ' + f)
+  assert.equal(said.length, names.length + 2, said.join('\n'))
+  // Committed, and gone or small again in the next commit: no longer among the files, but a push would publish it. The same for
+  // one that only a merge commit brought in. Without origin/main, as on GitHub, nobody can say which commits are new.
+  const commit = (...args) => git('commit', '-q', '--allow-empty', ...args)
+  assert.deepEqual(wasNot(dir), [], 'commits were looked at with nothing to compare them with')
+  git('rm', '-q', '-r', '--cached', '.')
+  git('add', '.gitignore')
+  commit('-m', 'as on GitHub')
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  git('add', '-f', '.')
+  commit('-m', 'by mistake')
+  git('rm', '-q', '--cached', ...names, loud)
+  writeFileSync(join(dir, 'film.bin'), 'x')
+  git('add', 'film.bin')
+  commit('-m', 'taken out')
+  assert.deepEqual(mayNot(holds(dir)), [])
+  const [main, side] = [git('rev-parse', 'HEAD').trim(), git('commit-tree', '-p', 'origin/main', '-m', 'side', 'origin/main^{tree}').trim()]
+  git('merge', '-q', '--no-ff', '--no-commit', side)
+  writeFileSync(join(dir, 'late.vrm'), 'x')
+  git('add', '-f', 'late.vrm')
+  commit('-m', 'merge')
+  git('rm', '-q', 'late.vrm')
+  commit('-m', 'taken out')
+  assert.equal(git('rev-parse', 'HEAD~1^1').trim(), main)
+  const late = wasNot(dir)
+  for (const f of [...names, loud, 'film.bin', 'late.vrm']) assert(late.some((s) => s.startsWith(`A commit of this branch holds ${f}: `)), 'not found in the commits: ' + f)
+  assert.equal(late.length, names.length + 3, late.join('\n'))
+  console.log(`layout self-test: ${names.length} planted models and keys stay out of "git add .", all are found when forced in, and so are one in capitals and a file of 6 MB; so are those that only a commit of the branch still holds`)
+  process.exit()
+}
+if (isRepo) {
+  const files = holds(root), there = new Set(files.map((f) => f.file))
+  errors.push(...mayNot(files), ...wasNot(root))
+  for (const [file, { record, as = file }] of Object.entries(ON_PURPOSE)) {
+    check(there.has(file), `tools/test/layout.mjs lists ${file}, which Git does not hold any more`)
+    if (record) check(existsSync(join(root, record)) && read(record).includes(as), `${record} has no record of ${as}`)
+  }
+}
 const uninstalled = (p) => {
   const top = /^projects\/[^/]+/.exec(p)?.[0] ?? /^(projects|public)(?=\/|$)/.exec(p)?.[0] ?? null
   return !isRepo && top !== null && !existsSync(join(root, top))
 }
-if (isRepo) errors.push(...trackedFaults(root, (what) => console.log('What Git may hold: ' + what)))
 const dirs = ['docs', 'apps', 'packages', 'pipelines', 'projects', 'tools', 'tests']
 const all = dirs.flatMap(walk)
 const names = new Set(all)

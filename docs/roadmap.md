@@ -45,7 +45,7 @@ Next, approved on 2026-12-25: [film, motion check, compare and timeline](plannin
 
 Approved on the same day for its stages 1 and 2: the [motion library](planning/motion-library.md), poses, base motions and movesets that any character can take. Its rounds are ML1a to ML12; none had begun on 2026-12-26.
 
-Approved on 2026-12-26 for its priority P0, which is not one of the milestones P7 to P12 above: [what the Studio takes from humanoit](planning/humanoit.md), eight rounds HU1 to HU8. They come before the motion library: repairs, a guard over what gets into Git, exact values and views, clay, better pictures for agents, saving with a key, and a workshop that says what really happened.
+Approved on 2026-12-26, first its priority P0 and then all of it; these priorities are not the milestones P7 to P12 above: [what the Studio takes from humanoit](planning/humanoit.md), 23 rounds HU1 to HU23. They come before the motion library. The first eight: repairs, a guard over what gets into Git, exact values and views, clay, better pictures for agents, saving with a key, and a workshop that says what really happened.
 
 Suggested order: debt first, then U0 and U1 of the Studio upgrade, then P7. P8 and P9 come after P7. P11 comes last. P10, packages for the game Tu Tiên, was dropped by the user on 2026-12-23.
 
