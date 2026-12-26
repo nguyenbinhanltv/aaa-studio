@@ -17,7 +17,7 @@ const px = (w: number, h: number) => (w || h ? `${int(w)} × ${int(h)}` : "-");
 
 /** The longer side of a texture's small picture, in its own pixels: twice what it shows at. */
 const SMALL = 80;
-/** How many are drawn small in one frame, so that a model of many large textures holds up none. */
+/** How many are asked for in one frame. */
 const A_FRAME = 2;
 const pictures = new WeakMap<Texture, HTMLCanvasElement | null>();
 type Source = CanvasImageSource & { width: number; height: number; data?: ArrayLike<number> };
@@ -33,20 +33,19 @@ function blank({ width, height }: Source, props = {}) {
   const k = Math.min(1, SMALL / Math.max(width, height));
   return h("canvas", { ...props, width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) });
 }
-/** A texture small, made once; null for one that cannot be drawn. */
-function small(t: Texture, image: Source): HTMLCanvasElement | null {
+/** A texture small, made once; null for one that cannot be drawn. The browser makes it small beside the page's own work: drawn
+ *  from the large one on a canvas, a few of 4096 px hold up the stage. */
+async function small(t: Texture, image: Source): Promise<HTMLCanvasElement | null> {
   const known = pictures.get(t);
   if (known !== undefined) return known;
   const to = blank(image);
   let made: HTMLCanvasElement | null = to;
   try {
-    let from: CanvasImageSource = image;
-    if (image.data) {
-      // A texture made of numbers: four bytes a pixel, or no picture.
-      from = h("canvas", { width: image.width, height: image.height });
-      from.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
-    }
-    to.getContext("2d")!.drawImage(from, 0, 0, to.width, to.height);
+    // A texture made of numbers: four bytes a pixel, or no picture.
+    const from = image.data ? new ImageData(new Uint8ClampedArray(image.data), image.width, image.height) : image,
+      of = await createImageBitmap(from, { resizeWidth: to.width, resizeHeight: to.height, resizeQuality: "medium" });
+    to.getContext("2d")!.drawImage(of, 0, 0, to.width, to.height);
+    of.close();
   } catch {
     made = null;
   }
@@ -55,14 +54,13 @@ function small(t: Texture, image: Source): HTMLCanvasElement | null {
 }
 /** The pictures of the cards that are there, while the tab shows and the item is the one they are of. */
 function painter(o: Common) {
-  let waiting: (() => void)[] = [],
+  let waiting: (() => Promise<void>)[] = [],
     frame = 0,
     item = "";
-  const next = () => {
-    frame = 0;
+  const next = async () => {
     if (!o.shown.peek() || item !== o.stage.peek()) waiting = [];
-    for (const paint of waiting.splice(0, A_FRAME)) paint();
-    if (waiting.length) frame = requestAnimationFrame(next);
+    await Promise.all(waiting.splice(0, A_FRAME).map((paint) => paint()));
+    frame = waiting.length && requestAnimationFrame(next);
   };
   return {
     /** Others take the place of the cards: what those still waited for is not drawn. */
@@ -75,14 +73,11 @@ function painter(o: Common) {
       const from = t && sourceOf(t);
       if (!from || pictures.get(t) === null) return "";
       const c = blank(from, { class: "ch-picture", role: "img", "aria-label": name, data: { hook: "texture-picture", slot } });
-      const paint = () => {
-        const of = small(t, from);
-        if (of) c.getContext("2d")!.drawImage(of, 0, 0);
-        else c.remove();
-      };
-      if (pictures.has(t)) paint();
+      const known = pictures.get(t),
+        paint = (of: HTMLCanvasElement | null) => (of ? void c.getContext("2d")!.drawImage(of, 0, 0) : c.remove());
+      if (known) paint(known);
       else {
-        waiting.push(paint);
+        waiting.push(() => small(t, from).then(paint));
         frame ||= requestAnimationFrame(next);
       }
       return c;

@@ -270,8 +270,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return markStudio(o);
   }
   const meshes = () => [...new Set([...skins.map((s) => s.mesh as T.Mesh), ...host.meshes()])];
+  const light = (m: T.Mesh) => [m.material].flat().every(noSurface);
   /** What the wireframe and the clay stand in for: every surface of the item. */
-  const surfaces = () => meshes().filter((m) => (bodies.get(m)?.layers ?? m.layers.mask) & 1 && ![m.material].flat().every(noSurface));
+  const surfaces = () => meshes().filter((m) => (bodies.get(m)?.layers ?? m.layers.mask) & 1 && !light(m));
   /** What the weights lie on: every skin on the item's bones, those of its other levels of detail too. */
   function weighed() {
     const own = new Set(skeletons());
@@ -350,7 +351,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   /** While a mode is on: a model that came since, and what it hung on itself or changed, is drawn in it too. */
   function follow() {
     refresh();
-    if (ofBones(mode) ? weighed().some((m) => !overlays.has(m)) : surfaces().some((m) => bodies.get(m)?.material !== m.material || (mode === "clay" && faded(m)))) setMode(mode);
+    if (ofBones(mode)) return weighed().some((m) => !overlays.has(m)) ? setMode(mode) : undefined;
+    // One that is drawn in it and no surface any more, as its own code made it only light, has its own look back.
+    if (surfaces().some((m) => bodies.get(m)?.material !== m.material || (mode === "clay" && faded(m))) || [...bodies.keys()].some(light)) setMode(mode);
   }
   every(worn, follow, 150);
   function setSkeleton(on: boolean) {
@@ -762,7 +765,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   /** What the item was missing when the tab was drawn, and whether it had a model. */
   let missing = "",
     solid = false;
-  function draw() {
+  /** The switches, and what goes with the mode. No row is made anew, so the user can be in one of them. */
+  function drawSwitches() {
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
     // No bones to draw on an item with no skin, and nothing on one whose file did not come: those switches are off and it has
@@ -781,6 +785,11 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     modeButtons.forEach((b, i) => offWhy(b, ofBones(MODES[i][0]) ? none : !(mode !== "base" && MODES[i][0] === "base") && same));
     if (!head) offWhy(toggleButtons[2], none || t("This skeleton has no head bone"));
     drawBar();
+    weightRow.hidden = mode !== "weight";
+    gazeRow.hidden = !gazeOn;
+  }
+  function draw() {
+    drawSwitches();
     const r = info();
     summary.replaceChildren();
     const add = (k: string, v: string | number) => summary.append(h("dt", null, k), h("dd", null, String(v)));
@@ -797,8 +806,6 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       const start = list.find((b) => /spine|chest/i.test(b.name));
       if (start) pickBone(start.name);
     }
-    weightRow.hidden = mode !== "weight";
-    gazeRow.hidden = !gazeOn;
     // What was unfolded stays unfolded when a switch redraws the list.
     const unfolded = [...shapes.querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.mesh);
     shapes.replaceChildren();
@@ -902,12 +909,12 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
           if (lent !== loan) return false;
           chosen();
           setMode(was);
-          draw();
+          drawSwitches();
           return true;
         },
       });
       setMode(m);
-      draw();
+      drawSwitches();
       await warm();
       await there;
       return loan.end;

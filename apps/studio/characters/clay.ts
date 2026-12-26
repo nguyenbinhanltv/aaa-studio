@@ -41,8 +41,8 @@ function lit() {
 let ball: T.DataTexture | undefined;
 /** One clay for all that is solid, by its sides; kept for the page's life, as its programs are. */
 const solid = new Map<string, T.Material>();
-/** One of its own for each material with holes: it goes when that one does. */
-const holed = new WeakMap<T.Material, T.Material>();
+/** Those of a material with holes, its own: they go when that one does. */
+const holed = new WeakMap<T.Material, Map<string, T.Material>>();
 const nothing = new T.MeshBasicMaterial({ name: "studio_clay", visible: false });
 
 /** The clay in place of `m`; `m` itself when it is no surface. Not drawn (`visible` false): a drawn edge, and what lets more than
@@ -53,10 +53,13 @@ export function clayOf(m: T.Material): T.Material {
   if (isOutline || !m.visible || (m.transparent && m.opacity < 0.5)) return nothing;
   // What is cut out by a picture stays cut out by it; its colours are not drawn.
   const holes = (m.transparent || m.alphaTest > 0) && !!(map || alphaMap),
-    key = [m.side, m.shadowSide, flatShading].join();
-  const known = holes ? holed.get(m) : solid.get(key);
-  // As much of it as there is of the material now.
-  if (known && holes) known.opacity = m.opacity;
+    // With holes: what of it another program is needed for.
+    key = [m.side, m.shadowSide, flatShading, ...(holes ? [map?.channel, alphaMap?.channel, m.alphaTest > 0] : [])].join();
+  if (holes && !holed.has(m)) holed.set(m, new Map());
+  const kept = holes ? holed.get(m)! : solid,
+    known = kept.get(key);
+  // Its pictures, and as much of it as there is of the material now.
+  if (known && holes) Object.assign(known, { map: map ?? null, alphaMap: alphaMap ?? null, opacity: m.opacity, alphaTest: m.alphaTest });
   if (known) return known;
   const clay = new T.MeshMatcapMaterial({
     name: "studio_clay",
@@ -68,8 +71,8 @@ export function clayOf(m: T.Material): T.Material {
     fog: false,
     ...(holes && { map: map ?? null, alphaMap: alphaMap ?? null, opacity: m.opacity, alphaTest: m.alphaTest }),
   });
-  if (!holes) solid.set(key, clay);
-  else {
+  kept.set(key, clay);
+  if (holes) {
     // Without an alphaTest of its own the shadow is drawn whole, by the program that drew it before.
     const half = !m.alphaTest;
     clay.onBeforeCompile = (s) =>
@@ -77,7 +80,6 @@ export function clayOf(m: T.Material): T.Material {
         .replace("#include <map_fragment>", "#ifdef USE_MAP\n\tdiffuseColor.a *= texture2D( map, vMapUv ).a;\n#endif")
         .replace("#include <alphatest_fragment>", half ? "if ( diffuseColor.a < 0.5 ) discard;" : "#include <alphatest_fragment>"));
     clay.customProgramCacheKey = () => "studio_clay" + (half ? "_half" : "");
-    holed.set(m, clay);
     m.addEventListener("dispose", () => clay.dispose());
   }
   return clay;

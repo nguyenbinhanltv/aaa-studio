@@ -12,17 +12,19 @@
 //   live     more and fewer instances of a mesh, and another geometry, while a mode is on: drawn as in Original
 //   look     the clay on the light and the dark ground: apart from the ground, and shaded; the same on both; the light is the
 //            camera's, so it is the same from the front and the back of a box
-//   layers   what is cut out of a picture stays cut out, what lets most of the light through (a blush) is not drawn, a drawn
-//            edge is not either, what is only light (additive) stays as it is, and the model's own materials are untouched
+//   layers   what is cut out of a picture stays cut out, by another picture too, what lets most of the light through (a
+//            blush) is not drawn, a drawn edge is not either, what is only light (additive) stays as it is, and the model's own
+//            materials are untouched
 //   levels   a character's lower levels that come while a mode is on are taken, and every mode is seen on each of them; the
 //            clay all models share outlives a character that gives way to another version, and a model whose file is replaced
-//   fade     clay goes and comes with a body that its own code fades or hides, and links nothing in a frame then
+//   fade     clay goes and comes with a body that its own code fades or hides, and links nothing in a frame then; one that
+//            its code makes only light has its own look back
 //   air      fog, and one light more: the first change to each mode after it links nothing in a frame either
 //   cards    a colour or a small picture on every card; the colours are the file's, and those on the stage, within 1 of 255;
 //            an edge gets no card; the ids are the same after a reload and after another model of the same names, and one of
 //            each; numbers that are not bytes make no picture
-//   pictures the cards of many large textures are there at once and their pictures follow, a few a frame, and no more once
-//            another tab or another item is on view
+//   pictures the cards of many large textures are there at once and their pictures follow, asked of the browser a few a
+//            frame, and no more once another tab or another item is on view
 //   stage    the bar on the picture and the tab Rig on a weapon and a model without bones; clay stays with the next item and
 //            the weights go back; nothing of the Studio's is left after Original; on an item the Studio cannot draw another way
 //            the tab says so; keyboard and axe in both themes; in Animation the bar gets Skeleton once the skeleton is there
@@ -590,6 +592,24 @@ async function layers() {
   const tint = ([a, b, c]) => [a / b, a / c]
   assert(near(clay.lash[1].rgb, clay.iris[1].rgb, 3) && near(tint(clay.lash[1].rgb), tint(clay.post[0].rgb), 0.12), 'the boards are not all of one clay: ' + JSON.stringify(clay))
   assert(near(clay.glow[1].rgb, own.glow[1].rgb, 2), 'what is only light changed')
+  // Another picture in a cut-out material, as a face changes its lashes: the holes are those of the new one. So are its sides.
+  const swapped = await p.v(() => {
+    const m = window.stage.meshes().find((m) => m.name === 'lash'), { material } = m, own = window.own = [material.map, material.side], c = document.createElement('canvas'), g = c.getContext('2d')
+    c.width = c.height = 64
+    g.fillRect(0, 0, 32, 64)
+    const map = new own[0].constructor(c)
+    Object.assign(map, { flipY: own[0].flipY, colorSpace: own[0].colorSpace, needsUpdate: true })
+    Object.assign(material, { map, side: 2, needsUpdate: true })
+    return new Promise((done) => setTimeout(() => done(window.__studio.rig.ready().then(() => window.__studio.rig.paint(m).side)), 400))
+  })
+  const other = await halves()
+  say('layers swapped', JSON.stringify([swapped, other.lash]))
+  same_([swapped, other.lash.map((x) => x.drawn)], [2, [true, false]], 'the clay of a cut-out material with another picture')
+  await p.v(() => { const { material } = window.stage.meshes().find((m) => m.name === 'lash'); material.map.dispose(); [material.map, material.side] = window.own; material.needsUpdate = true })
+  // As the page set it, and not the Studio.
+  materials.find(([name]) => name === 'lash')[2] += 2
+  await p.page.waitForTimeout(400)
+  same_(drawn(await halves()), drawn(clay), 'its own picture again')
   await p.mode('base')
   same_(await kept(), materials, "the model's own materials were touched")
   // An edge is drawn round the clothes in the VRM's own look, in its own colour; the clay has none.
@@ -692,6 +712,13 @@ async function fade() {
   r.again = await set({ opacity: 0.9 })
   r.hidden = await set({ visible: false })
   r.shown = await set({ visible: true })
+  // Its own code makes it only light, which no mode draws in another way, and a body again.
+  const LIGHT = { blending: 2, opacity: 0.03, needsUpdate: true }, BODY = { blending: 1, opacity: 1, needsUpdate: true }, light = {}
+  light.clay = await set(LIGHT), light.body = await set(BODY), light.wires = await set({}, 'wire'), light.wire = await set(LIGHT), light.own = await set({}, 'base')
+  await set(BODY, 'clay')
+  say('fade light', JSON.stringify(light))
+  assert(light.body.points > 300 && light.wires.points > 2 * light.own.points, 'the body in clay and as a wireframe: ' + JSON.stringify(light))
+  same_([light.clay.points, light.wire.points], [light.own.points, light.own.points], 'a body that is only light now is drawn in its own look: ' + JSON.stringify(light))
   say('fade', JSON.stringify(r))
   same_(Object.fromEntries(Object.entries(r).map(([k, x]) => [k, x.points > 300])), { gone: false, back: true, away: false, again: true, hidden: false, shown: true }, 'the clay of a body that fades: ' + JSON.stringify(r))
   for (const [k, x] of Object.entries(r)) same_([x.linked, x.waiting], [0, 0], `programs linked in a frame of the clay: ${k}`)
@@ -865,12 +892,17 @@ async function cards() {
 async function pictures() {
   const r = (report.pictures = {}), N = 12
   const p = await open('?ws=character&item=keeper')
-  // What is drawn small from something large, counted frame by frame.
+  // What is made small from something large, counted frame by frame: asked of the browser, which does it beside the page's work.
+  // Drawn on a canvas it holds up the frame.
   await p.v(() => {
-    const own = CanvasRenderingContext2D.prototype.drawImage
-    window.large = 0
+    const own = CanvasRenderingContext2D.prototype.drawImage, make = window.createImageBitmap
+    window.large = window.held = 0
+    window.createImageBitmap = function (from, ...rest) {
+      if (from.width >= 1024) window.large++
+      return make.call(this, from, ...rest)
+    }
     CanvasRenderingContext2D.prototype.drawImage = function (from, ...rest) {
-      if (from.width >= 1024 && this.canvas.width <= 128) window.large++
+      if (from.width >= 1024 && this.canvas.width <= 128) window.held++
       return own.call(this, from, ...rest)
     }
     /** The cards, the pictures that are painted and those drawn since the frame before, for `n` frames after `fn`. */
@@ -895,7 +927,8 @@ async function pictures() {
   Object.assign(r, { first, most: Math.max(...rows.map((x) => x[2])), last: rows.at(-1) })
   say('pictures', JSON.stringify(r))
   same_([first?.[0], rows.at(-1).slice(0, 2)], [N, [N, N]], 'the cards at once, and all their pictures in a second')
-  assert(r.most <= 3, `${r.most} pictures of large textures were drawn in one frame`)
+  assert(r.most <= 3, `${r.most} pictures of large textures were asked for in one frame`)
+  same_(await p.v(() => [window.large, window.held]), [N, 0], 'large textures made small beside the page, and drawn on a canvas')
   // Another tab, or another item, while they come: no more of them is drawn.
   for (const [what, away] of [['tab', () => window.__studio.ui.show('tab:rig')], ['item', () => void window.__studio.choose('w:boathook')]]) {
     await p.v(() => window.__studio.ui.show('tab:rig'))

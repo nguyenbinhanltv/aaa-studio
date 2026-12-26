@@ -564,6 +564,18 @@ try {
     assert.deepEqual([several.answer.moments.length, several.answer.drawn], [2, 'as a wireframe'])
     const from = await take(p, { ...HELD, camera: 'left_hand' }), again = await take(p, { ...HELD, spot: from.answer.spot, show: 'clay' })
     assert.ok(apart(again.answer.spot, from.answer.spot) < 1e-3 && again.answer.drawn === 'in clay', 'clay from the spot of an earlier picture')
+    // The user types a number on the Rig tab meanwhile: the box stays, and so does what they have typed.
+    await run(p, 'ui.show', 'tab:rig')
+    await p.evaluate(() => document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true)))
+    const row = p.locator('#studio [data-pane="rig"] details [data-mesh]:has([data-shape])').first(), box = row.locator('input[type="number"]')
+    const blink = await row.evaluate((e) => ({ mesh: e.dataset.mesh, name: e.querySelector('[data-shape]').dataset.shape }))
+    await box.fill('')
+    await box.pressSequentially('0.6')
+    await take(p, { show: 'clay' })
+    await p.keyboard.type('2')
+    await p.keyboard.press('Enter')
+    assert.equal(await box.inputValue(), '0.62', 'a number typed while an agent took a picture')
+    await run(p, 'rig.release', blink)
     // An error in the middle; a mode, a note and another item of the user's in the middle.
     await set('segment')
     const own = await mode()
