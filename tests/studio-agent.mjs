@@ -342,8 +342,9 @@ try {
     await open(p)
     const clip = await p.evaluate(() => window.__studio.timeline.list().find((c) => c.dur > 8).name)
     await get('open', { clip })
-    // A long job, and a call that takes two seconds.
-    await get('run', { command: 'motion.record' })
+    // A long job (it draws each frame of the clip), and a call that takes two seconds.
+    await get('run', { command: 'anim.markers.feet', args: true })
+    await get('run', { command: 'anim.markers.bake' })
     assert.equal((await get('state')).answer.running.length, 1)
     const long = ask('cost'), next = ask('state')
     await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'true')

@@ -62,6 +62,10 @@ export function playback(o: {
       const o = own();
       if (o && "rest" in o) o.rest();
     },
+    keep() {
+      const o = own();
+      return o && "keep" in o ? o.keep() : () => {};
+    },
   };
   const bossKind: SubjectKind = {
     kind: "boss",

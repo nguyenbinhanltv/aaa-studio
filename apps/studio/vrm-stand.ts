@@ -195,13 +195,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
 
   /** Spring tails live in world space: carry them along when the body jumps, so the hair does not swing. */
   function carrySprings(dx: number, dz: number) {
-    if (!vrm?.springBoneManager || (!dx && !dz)) return;
-    for (const j of vrm.springBoneManager.joints) {
-      const joint = j as unknown as { _currentTail?: T.Vector3; _prevTail?: T.Vector3 };
-      joint._currentTail?.add(v.set(dx, 0, dz));
-      joint._prevTail?.add(v.set(dx, 0, dz));
-    }
+    if (!dx && !dz) return;
+    for (const joint of springs()) for (const tail of [joint._currentTail, joint._prevTail]) tail?.add(v.set(dx, 0, dz));
   }
+  /** Each joint the hair and the cloth swing on, with its tail now and a step before. */
+  const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
 
   /** Pose the playing entry at the clock and place the body. */
   function pose(dt: number) {
@@ -401,6 +399,21 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
       if (!e) return;
       clock = Math.max(0, Math.min(t, e.dur));
       pose(0);
+    },
+    /** Which round of a walk it is in, and how its hair and cloth hang (apps/studio/subject.ts, keep). */
+    keep() {
+      const on = playing,
+        was = clock,
+        hung = springs().map((j) => ({ j, turn: j.bone.quaternion.clone(), tail: j._currentTail?.clone(), before: j._prevTail?.clone() }));
+      return () => {
+        if (playing !== on) return;
+        if (on && clock !== was) (clock = was), pose(0);
+        for (const { j, turn, tail, before } of hung) {
+          j.bone.quaternion.copy(turn);
+          if (tail) j._currentTail?.copy(tail);
+          if (before) j._prevTail?.copy(before);
+        }
+      };
     },
     inPlace(on: boolean) {
       if (inPlace === on) return;

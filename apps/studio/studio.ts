@@ -346,13 +346,16 @@ export function mount(session: ProjectSession) {
       own: session.own,
     });
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
-  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
+  // Silent for as long as anybody asks for it.
+  let quiet = 0;
+  const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, hush });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
   ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows }));
   // CP3: a clip as it was and as it is (apps/studio/mount/versions.ts).
-  const kept = clipVersions({ panes, host, cast, cam, playback: measured, skins: () => rig.skins(), bar: { insp, tl }, noted: () => notes.refresh() });
+  const kept = clipVersions({ panes, hush, host, cast, cam, playback: measured, skins: () => rig.skins(), bar: { insp, tl }, noted: () => notes.refresh() });
   document.body.append(shell);
   sh.layout();
   themeCommands();
@@ -557,9 +560,6 @@ export function mount(session: ProjectSession) {
   // ---- Studio v2 A5: the Perf HUD and the testing tools (apps/studio/perfhud.ts, apps/studio/qa.ts) --------------------
   const hud = perfHud(perf, sh.status, cover.rests);
   const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
-  // Silent for as long as anybody asks for it.
-  let quiet = 0;
-  const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
   // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
   const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton });
   session.own(commands.add(filmClip));
