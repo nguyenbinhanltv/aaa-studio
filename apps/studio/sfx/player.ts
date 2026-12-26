@@ -23,7 +23,7 @@ export interface SoundHost {
   fps(): number;
   /** The stage shows the clip, and time goes by itself there. */
   on(): boolean;
-  toast(text: string, o?: { action?: Actions }): void;
+  toast(text: string, o?: { error?: boolean; action?: Actions }): void;
 }
 
 export function soundPlayer(o: SoundHost, library: SoundLibrary) {

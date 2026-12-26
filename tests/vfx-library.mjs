@@ -35,16 +35,22 @@
 //            the link has the text's colour
 //   esc      Esc goes back from an effect to the grid, after a number half typed and the field; a test room stays open
 //   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
-//   fail     (U1.2, HU1, two pages of its own; alone with `fail` after the folder) gone: the grid's, the rooms' and the
+//   fail     (U1.2, HU1, five pages of its own; alone with `fail` after the folder) gone: the grid's, the rooms' and the
 //            project panel's chunks and one card's file, each answered with 404, or with the page in its place, as after an
 //            update: the grid's page shows "Không mở được …" (role=alert, data-lazy="failed"), a room and a command a
 //            message, the card's Hiệu ứng tab data-fail, each saying what helps when, with Thử lại (lib.load, lib.room; in a
 //            command's message Chép chi tiết) and Tải lại trang (page.reload) beside it, reached with Tab. With a sound level
-//            not saved the browser asks before it reloads, and staying keeps everything. Thử lại asks the server again, and
+//            not saved the browser asks before it reloads, and staying keeps everything; the command pressed again after
+//            that says it again. Thử lại asks the server again, and
 //            with the file let through it opens what failed, with its styles. Then two cards picked at once, the first one's
 //            file held back 1.5 s: the second stays the one shown.
 //            cut: every file cut off at once, as when the network goes: Thử lại brings the grid, Hồ sơ and a room with all
 //            they import. A chunk with a bug in it has Thử lại alone. Tải lại trang loads the same address again
+//            searched: the search (Ctrl+K) asks for the grid's chunk while the network is gone, then the grid opens with its
+//            styles. beside: while the grid's file is missing, and a look for it breaks off or gets no answer, a room and Hồ sơ open
+//            as ever, and the grid's Thử lại says what helps, at the latest when its time is up
+//            own: what the project loads itself (its sounds, a room of its own) has Tải lại trang alone, as asking again
+//            brings nothing in Chrome: the Thư viện SFX, with every file cut off, the sounds on a character and the room
 //   node tests/vfx-library.mjs <buildDir> [fail]
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -77,6 +83,7 @@ const say = (...a) => console.log('[vfx-library]', ...a)
 
 // ---- fail (U1.2, HU1): lazy chunks and card files that do not load, and fast picks ----
 const HELPS = 'Phần này của trang không tải về được. Nếu mạng vừa ngắt một lúc, hãy thử lại. Nếu Studio đã được cập nhật sau khi bạn mở trang này, hãy tải lại trang.'
+const ALONE = 'Phần này của trang không tải về được, và thử lại cũng không lấy được nó. Hãy tải lại trang.'
 const TOASTS = 'section[data-ui="toasts"]'
 const GRID = '#studio [data-main="library"] [data-lazy="failed"]'
 async function failPage() {
@@ -107,6 +114,8 @@ async function failPage() {
   const ready = async () => {
     await p.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await p.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
+    // With what the project loads itself at the start, which is not what is cut off here.
+    await v(async () => void (await window.__studio.ready))
   }
   await p.goto(demoURL(base + 'studio?item=hiyuki'))
   await ready()
@@ -184,9 +193,15 @@ async function failures() {
     await commandToast.waitFor({ timeout: 15000 })
     Object.assign(report.command, { says: await commandToast.locator('span').textContent(), buttons: await commandToast.locator('button').allTextContents() })
     assert.deepEqual([report.command.says, report.command.buttons], [report.command.title + ': ' + HELPS, ['Tải lại trang', 'Chép chi tiết']], 'a command whose chunk is gone: ' + JSON.stringify(report.command))
+    // Tải lại trang closes it; whoever then stays and presses the command again is told again.
+    await commandToast.getByRole('button', { name: 'Tải lại trang' }).click()
+    await p.waitForTimeout(300)
+    assert.deepEqual([leaving.length, await commandToast.count()], [3, 0])
+    await p.locator('#studio [data-cmd="project.edit"]').first().click()
+    await commandToast.waitFor({ timeout: 5000 })
     // It still reaches the console, as every failure of a command does.
     await p.waitForTimeout(200)
-    assert.equal(errors.splice(0).length, 1)
+    assert.equal(errors.splice(0).length, 2)
     await panel()
     await p.locator('#studio [data-cmd="project.edit"]').first().click()
     await p.waitForSelector('[data-dialog]', { timeout: 15000 })
@@ -298,6 +313,122 @@ async function cutOff() {
   }
 }
 
+const ALL_FILES = /\/assets\/[^/]+\.(js|css)$/
+/** The search asks for the grid's chunk before the grid does. */
+async function searched() {
+  const { p, v, errors, block, rules } = await failPage()
+  const report = {}
+  try {
+    // It wants the names of the effects, which are in the grid's chunk, while there is no network.
+    const cut = await block(ALL_FILES, 'cut')
+    await p.keyboard.press('Control+k')
+    await p.waitForFunction(() => window.__studio.palette.shown)
+    await p.keyboard.type('lua')
+    await p.waitForTimeout(1500)
+    report.cut = cut.asked
+    assert(cut.asked > 3, 'the search asked for ' + cut.asked + ' files')
+    await v(() => window.__studio.palette.close())
+    await cut()
+    await v(() => window.__studio.ui.show('ws:library'))
+    await p.waitForFunction((sel) => window.__studio.vfx.library() || document.querySelector(sel), GRID, { timeout: 15000 })
+    if (await p.locator(GRID).count()) {
+      report.failed = true
+      await p.click(GRID + ' button')
+      await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
+    }
+    report.styled = await rules('library')
+    assert(report.styled > 0, 'the grid came without its styles after the search had asked for them')
+    assert.deepEqual(errors, [], 'page errors in searched: ' + errors.slice(0, 3).join(' | '))
+    say('fail, searched', JSON.stringify(report))
+  } finally {
+    await p.close()
+  }
+}
+
+/** A file of the grid is missing while other parts open. */
+async function beside() {
+  const { p, v, errors, block, told } = await failPage()
+  const report = {}
+  try {
+    const lib = await block(/\/assets\/library-[^/]+\.js$/)
+    await v(() => window.__studio.ui.show('ws:library'))
+    await p.waitForSelector(GRID, { timeout: 15000 })
+    // From now on a look for a missing file breaks off in the middle ("cut"), or never gets an answer.
+    await v(() => {
+      const real = window.fetch
+      window.__looks = 0
+      window.fetch = (url, o) => {
+        if (!/again=/.test(url)) return real(url, o)
+        window.__looks++
+        if (window.__look !== 'cut') return new Promise((_, fail) => o?.signal?.addEventListener('abort', () => fail(o.signal.reason)))
+        const body = new ReadableStream({ start: (c) => (c.enqueue(new Uint8Array(500)), void setTimeout(() => c.error(new TypeError('network error')), 50)) })
+        return Promise.resolve(new Response(body, { headers: { 'Content-Type': 'text/javascript' } }))
+      }
+      window.__look = 'cut'
+    })
+    const opens = (id) => v((id) => Promise.race([window.__studio.vfx.open(id).then(() => 'open', (e) => e.message), new Promise((r) => setTimeout(r, 6000, 'still waiting'))]), id)
+    report.cut = { room: await opens('eclipse') }
+    assert.equal(report.cut.room, 'open', 'a room while a look for the file of the grid breaks off: ' + report.cut.room)
+    await v(() => window.__studio.vfx.close())
+    await p.click(GRID + ' button')
+    await p.waitForFunction(() => window.__looks > 0, null, { timeout: 5000 })
+    await p.waitForSelector(GRID, { timeout: 5000 })
+    assert.deepEqual(await told(GRID), { role: 'alert', says: ['Không mở được lưới hiệu ứng.', HELPS], buttons: BOTH('lib.load') }, 'the grid, with a look that broke off')
+    await v(() => (window.__look = 'none'))
+    const at = Date.now()
+    await p.click(GRID + ' button')
+    report.none = { room: await opens('bloom') }
+    assert.equal(report.none.room, 'open', 'a room while a look for the file of the grid gets no answer: ' + report.none.room)
+    await v(() => window.__studio.vfx.close())
+    await v(() => window.__studio.ui.show('dock:dossier'))
+    await p.waitForFunction(() => { const s = document.querySelector('#studio section[data-pane="dossier"]'); return !s.querySelector('[data-lazy]') && s.children.length > 0 }, null, { timeout: 6000 })
+    await p.waitForSelector(GRID, { state: 'attached', timeout: 30000 }) // Hồ sơ is in another workspace
+    report.none.seconds = Math.round((Date.now() - at) / 1000)
+    assert.deepEqual((await told(GRID)).says[1], HELPS)
+    await lib()
+    assert.deepEqual(errors, [], 'page errors in beside: ' + errors.slice(0, 3).join(' | '))
+    say('fail, beside', JSON.stringify(report))
+  } finally {
+    await p.close()
+  }
+}
+
+/** What the project loads itself: only a reload brings it. */
+async function own() {
+  const { p, v, errors, block, told } = await failPage()
+  const report = {}
+  try {
+    const sfx = '#studio section[data-pane="sounds"] [data-lazy="failed"]'
+    const cut = await block(ALL_FILES, 'cut')
+    await v(() => window.__studio.ui.show('ws:sfx'))
+    await p.waitForSelector(sfx, { timeout: 15000 })
+    await cut()
+    report.sfx = { ...(await told(sfx)), again: await v(() => window.__studio.commands.list().find((c) => c.id === 'sfx.load')?.enabled ?? false) }
+    assert.deepEqual(report.sfx, { role: 'alert', says: ['Không mở được thư viện âm.', ALONE], buttons: [['page.reload', 'Tải lại trang']], again: false }, 'the sound library of the project: ' + JSON.stringify(report.sfx))
+
+    // A sound laid on the character that stands there, as another window of this browser would do it.
+    await v(() => {
+      const key = new URLSearchParams(location.search).get('project') + ':vesper_studio_sound_placements_v1'
+      localStorage.setItem(key, JSON.stringify({ a1b2c3d4: { sound: 'slot:sfx_hit_heavy', item: 'hiyuki', clip: 'idle', frame: 1, level: 1 } }))
+      dispatchEvent(new StorageEvent('storage', { key }))
+    })
+    const placed = TOASTS + ' [data-hook="toast"]'
+    await p.locator(placed, { hasText: 'Không tải được các âm' }).waitFor({ timeout: 5000 })
+    report.placed = await told(placed)
+    assert.deepEqual([report.placed.says[0].endsWith(ALONE), report.placed.buttons.map((b) => b[1])], [true, ['Tải lại trang']], 'the sounds on a character: ' + JSON.stringify(report.placed))
+
+    await block(/\/assets\/rose-[^/]+\.js$/)
+    await v(() => window.__studio.vfx.open('huyet-hoa').catch(() => {}))
+    const room = p.locator(TOASTS + ' [role="alert"]', { hasText: 'Không mở được phòng' })
+    report.room = { says: await room.locator('span').textContent(), buttons: await room.locator('button').allTextContents() }
+    assert.deepEqual([report.room.says.endsWith(ALONE), report.room.buttons], [true, ['Tải lại trang']], 'a room of the project: ' + JSON.stringify(report.room))
+    assert.deepEqual(errors, [], 'page errors in own: ' + errors.slice(0, 3).join(' | '))
+    say('fail, own', JSON.stringify(report))
+  } finally {
+    await p.close()
+  }
+}
+
 // ---- english: an English page finds by the Vietnamese words too ----
 async function english() {
   const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, studioLang: 'en' })).newPage()
@@ -324,6 +455,9 @@ try {
   if (process.argv[3] === 'fail') {
     await failures()
     await cutOff()
+    await searched()
+    await beside()
+    await own()
     console.log('vfx-library fail passed')
     await browser.close()
     process.exit()
@@ -996,6 +1130,9 @@ try {
   page = null
   await failures()
   await cutOff()
+  await searched()
+  await beside()
+  await own()
   await english()
   console.log('vfx-library passed')
 } catch (e) {

@@ -5,7 +5,7 @@ import { onlyLook } from "../project/shared";
 import type { ClipHost } from "../sfx/onclip";
 import type { Clip } from "../timeline";
 import { button } from "../ui/button";
-import { part } from "../ui/chunks";
+import { part, withOwn } from "../ui/chunks";
 import { commands, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
@@ -221,7 +221,7 @@ export function sfxWorkspace(o: {
     group: t("SFX library"),
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
-      (o.sounds ? Promise.all([panelChunk(), o.sounds.sounds()]) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
+      (o.sounds ? withOwn(panelChunk(), o.sounds.sounds()) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
         m.sfxLibrary({ browser: sfxPane, listed: sh.seen("browser"), inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, clips, shown, own: o.own }),
       ),
   });

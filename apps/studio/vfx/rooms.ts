@@ -5,6 +5,7 @@
 import { t } from "../lang";
 import { part } from "../ui/chunks";
 import type { LabHost } from "./labhost";
+import { libraryChunk } from "./library-chunk";
 import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
 
 /** The reference library by its own ids; each room module is its own chunk. */
@@ -20,7 +21,7 @@ const REFERENCE: Record<string, () => Promise<() => LabHost>> = {
   koi: part(() => import("./rooms/koi"), (m) => m.koiRoom),
   prism: part(() => import("./rooms/prism"), (m) => m.prismRoom),
   // The reference effects (V3): not a library room, the reference shelf.
-  vendor: part(() => import("./library"), (m) => m.vendorRoom),
+  vendor: async () => (await libraryChunk()).vendorRoom,
   // The 66 material samples (V9): reference, like the shelf.
   materials: part(() => import("./rooms/materials"), (m) => m.materialsRoom),
 };

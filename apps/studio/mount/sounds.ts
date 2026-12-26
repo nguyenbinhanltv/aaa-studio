@@ -8,7 +8,7 @@ import { placedSounds as store } from "../sfx/placed";
 import type { SoundHost, SoundPlayer } from "../sfx/player";
 import { soundStart, soundStep } from "../sfx/steps";
 import type { Bar, BarHost } from "../ui/bars";
-import { part, ways, why } from "../ui/chunks";
+import { part, ways, why, withOwn } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { history } from "../ui/history";
 
@@ -22,14 +22,14 @@ export function placedSounds(o: SoundHost & { audio: AudioCapability; own(cleanu
     item = "";
   o.own(store.on(() => (changed = true)));
   const load = () =>
-    (coming ??= Promise.all([playerChunk(), o.audio.sounds()]).then(
+    (coming ??= withOwn(playerChunk(), o.audio.sounds()).then(
       ([m, library]) => {
         player = m.soundPlayer(o, library);
         o.own(player.dispose);
       },
       (e) => {
         coming = null;
-        o.toast(t("The sounds placed here could not be loaded: {why}", { why: why(e) }), { action: ways(e, () => (changed = true)) });
+        o.toast(t("The sounds placed here could not be loaded: {why}", { why: why(e) }), { error: true, action: ways(e, () => (changed = true)) });
       },
     ));
   /** They on the timeline of the clip they are on (apps/studio/ui/bars.ts). */

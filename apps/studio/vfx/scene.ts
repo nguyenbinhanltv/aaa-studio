@@ -43,7 +43,7 @@ export interface SceneHost {
   fps(): number;
   /** The cost of an object in the Studio's scene. */
   cost(root: T.Object3D): EffectCost | null;
-  toast(text: string, o?: { action?: Actions }): void;
+  toast(text: string, o?: { error?: boolean; action?: Actions }): void;
 }
 
 export function sceneEffects(o: SceneHost) {

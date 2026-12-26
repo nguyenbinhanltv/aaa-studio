@@ -109,18 +109,20 @@ export async function errors({ open, outDir }) {
   report.focus.gone = !(await find('Dừng khi có focus.'))
   assert.deepEqual(report.focus, { held: true, gone: true }, 'focus pause: ' + JSON.stringify(report.focus))
 
-  // ---- The same words twice are one message, anew; with an action each has its own ----
-  const said = (words, action) => ev(([words, action]) => {
+  // ---- The same words twice are one message, anew; with an action each has its own, but for an error (HU1) ----
+  const said = (words, action, error) => ev(([words, action, error]) => {
     const s = window.__studio, all = () => [...document.querySelectorAll('[data-hook="toast"]')]
-    s.toast(words, { action, ms: 2500 })
+    s.toast(words, { action, error, ms: 2500 })
     const first = all().at(-1)
-    s.toast(words, { action, ms: 2500 })
+    s.toast(words, { action, error, ms: 2500 })
     return { shown: all().length, anew: !first.isConnected }
-  }, [words, action])
+  }, [words, action, error])
   report.twice = { plain: await said('Bị từ chối.') }
   await drain()
   report.twice.action = await said('Đã xóa.', 'Hoàn tác')
-  assert.deepEqual(report.twice, { plain: { shown: 1, anew: true }, action: { shown: 2, anew: false } }, 'the same words twice: ' + JSON.stringify(report.twice))
+  await drain()
+  report.twice.error = await said('Không tải được.', 'Thử lại', true)
+  assert.deepEqual(report.twice, { plain: { shown: 1, anew: true }, action: { shown: 2, anew: false }, error: { shown: 1, anew: true } }, 'the same words twice: ' + JSON.stringify(report.twice))
   await drain()
 
   // ---- HU1: two buttons, one message ----

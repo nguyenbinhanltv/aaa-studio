@@ -42,7 +42,7 @@ export function placedEffects(o: SceneHost & { /** Stop with the project. */ own
       if (coming || (!changed && item === o.item())) return;
       item = o.item();
       changed = false;
-      if (here()) load().catch((e) => o.toast(t("The effects placed here could not be loaded: {why}", { why: why(e) }), { action: ways(e, () => (changed = true)) }));
+      if (here()) load().catch((e) => o.toast(t("The effects placed here could not be loaded: {why}", { why: why(e) }), { error: true, action: ways(e, () => (changed = true)) }));
     },
     /** For the tests and for programs (window.__studio.vfx): each effect placed in the project, and a promise that settles
      *  once those that belong on the stage now are there. */

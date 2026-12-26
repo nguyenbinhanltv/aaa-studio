@@ -18,6 +18,7 @@ import { clipSources, type ClipHost } from "./adapters/clip";
 import { takeBrowser } from "./browser";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost, type RoomHost } from "./labhost";
+import { libraryChunk } from "./library-chunk";
 import type { PlaceHost } from "./place";
 import type { SceneEffects } from "./scene";
 import { commands } from "../ui/commands";
@@ -25,11 +26,8 @@ import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { pressed } from "../ui/field";
 import { effect, signal, text, type Read } from "../ui/store";
-import { part } from "../ui/chunks";
 import { lazyPart } from "../ui/lazy";
 import type { EffectCost } from "../perf";
-
-const libraryChunk = part(() => import("./library"));
 
 /** The slice of the timeline the player drives (apps/studio/timeline.ts). */
 interface Timeline {
