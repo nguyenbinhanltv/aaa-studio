@@ -2,7 +2,7 @@
 //   node tests/studio-avatar-wizard.mjs <buildDir>
 import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
-import { png, models, materials, sha256 } from './lib/avatar-sample.mjs'
+import { png, models, materials, addCandidate, sha256 } from './lib/avatar-sample.mjs'
 import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
 import { IMAGE_KEYS } from '../packages/avatar/steps/early-data.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
@@ -202,7 +202,8 @@ try {
         await run('avatar.meshSource', 'agent')
         await until(() => window.__studio.avatar.early.state().meshSource === 'agent')
         const job = async (kind, edit, node) => {
-          await run('avatar.ask', kind)
+          if (kind === 'regenerate') await cmd('wizard.rebuild').click()
+          else await run('avatar.ask', kind)
           const request = page.locator('[data-dialog="request"]')
           await request.waitFor()
           const text = await request.locator('[data-field="request-text"]').inputValue()
@@ -238,6 +239,44 @@ try {
         assert.equal((await state()).count, 4)
         await shot(page, 'parts')
         await check(page, 'parts')
+        await run('wizard.node', 'hair')
+        await cmd('wizard.reject').click()
+        const fix = 'Vén tóc cho lộ mắt trái'
+        await page.locator('[data-field="wizard-note"]').fill(fix)
+        await page.locator('[data-act="wizard-mark"]').click()
+        await page.keyboard.press('ArrowRight')
+        await page.locator('[data-hook="wizard-mark"]').click({ position: { x: 44, y: 35 } })
+        await shot(page, 'mark')
+        await page.locator('[data-act="wizard-send"]').click()
+        await waitStatus('hair', 'rejected')
+        assert.equal((await state()).count, 3)
+        await page.reload()
+        await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+        await page.evaluate(() => window.__studio.ready)
+        await run('ui.show', 'tab:step')
+        await graph.waitFor()
+        const last = page.locator('[data-hook="wizard-last-feedback"]')
+        assert.ok((await last.innerText()).includes(fix))
+        assert.equal(await last.locator('img').count(), 1)
+        await card('hair').click()
+        await cmd('wizard.revise').click()
+        await page.getByRole('alertdialog').getByRole('button').nth(1).click()
+        const rebuild = await job('regenerate', (p, files) => {
+          p.production.selected.head = addCandidate(p, files, 'head')
+          const candidate = p.production.candidates.head.at(-1)
+          const changed = Buffer.concat([model, Buffer.from([1])])
+          candidate.sha256 = p.documents.find(f => f.path === candidate.path).sha256 = sha256(changed)
+          files.set(candidate.path, changed)
+        }, 'hair')
+        assert.ok(rebuild.attachments.some(name => name.endsWith('/hair-marked.png')))
+        assert.ok(JSON.stringify(rebuild.request.input.wizard.notes).includes(fix))
+        await job('materials', assemble, 'hair')
+        await until(() => window.__studio.avatar.proportion.state().status === 'ready')
+        await waitStatus('head', 'stale')
+        assert.equal((await state()).count, 2)
+        await inspect('head')
+        await inspect('hair')
+        assert.equal((await state()).count, 4)
       }
       if (lang === 'en') {
         const mem = () => page.evaluate(() => {

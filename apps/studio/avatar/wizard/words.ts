@@ -32,6 +32,8 @@ export function guide(w: Wizard, r: Review) {
   const why = need(r);
   if (why) return why;
   if (w.paused) return t("The Wizard is paused. A job already handed to the agent can still finish.");
+  if (r.status === "stale" && r.id === "head") return t("The head mesh, texture or reference has changed. Check it again before approving the hair.");
+  if (r.status === "stale" && r.id === "body") return t("The body mesh, texture or reference has changed. Check it again before approving clothing.");
   switch (r.id) {
     case "ideation": return t("Choose the source picture and describe what must stay the same.");
     case "preview": return t("Check the head with hair and the clothed body from all four sides. {images}/8 views and {guides}/3 fitting guides.", { images: w.images, guides: w.guides });

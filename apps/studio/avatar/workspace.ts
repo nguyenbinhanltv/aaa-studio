@@ -573,6 +573,7 @@ export function avatarWorkshop(o: {
     const a = (args ?? {}) as { from?: StepId; copy?: boolean };
     const to = (a.from ?? from) as Place | null;
     if (!c || !to || to === "finished" || placeIndex(to) >= placeIndex(placeOf(c))) return;
+    const revision = wizard.revision();
     let copy = a.copy;
     if (copy === undefined) {
       copy = await choice(t("Go back to {to}?", { to: placeName(to) }), t("The work after this step is gone from the character and cannot be brought back. Go back on a copy leaves this character as it is."), [
@@ -581,7 +582,7 @@ export function avatarWorkshop(o: {
       ]);
       if (copy === undefined) return;
     }
-    const done = await attempt(t("Could not go back"), () => api.remake(c.id, to as StepId, copy!, copy ? copyName(c.name) : undefined));
+    const done = await attempt(t("Could not go back"), () => api.remake(c.id, to as StepId, copy!, copy ? copyName(c.name) : undefined, revision));
     if (!done) return;
     note(copy ? t("Went back to {to} on the copy {name}", { to: placeName(to), name: done.name }) : t("Went back to {to}", { to: placeName(to) }));
     await refresh();
@@ -1178,7 +1179,7 @@ export function avatarWorkshop(o: {
 
   const wizard = characterWizard({
     api, chosenId, updatedAt: computed(() => chosen()?.updatedAt ?? null), place, view, request, shown: o.shown, viewport: o.viewport, pane: o.panes.step, nav, frame, start,
-    create, ask: confirmDialog, toast: o.toast, refresh, goStep, now: last.now, notice: flow.notice(true),
+    create, remake: from => remake({ from }), ask: confirmDialog, toast: o.toast, refresh, goStep, now: last.now, notice: flow.notice(true),
     picture: o.picture,
     displaying: (id, at, final) => !last.look.peek() && !o.stage.info().loading && (final
       ? (view.peek() === "review" || view.peek() === "finished") && late.displaying(id, at)

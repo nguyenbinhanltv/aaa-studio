@@ -222,7 +222,7 @@ export interface AvatarApi {
   lookBack(id: string, o?: Ask): Promise<Before>;
   takeBack(id: string, job: string, to: Side): Promise<Character>;
   /** `name`: the copy's. */
-  remake(id: string, from: StepId, copy: boolean, name?: string): Promise<Character>;
+  remake(id: string, from: StepId, copy: boolean, name?: string, revision?: string): Promise<Character>;
   finishCharacter(id: string): Promise<{ ok: true; id: string; finished: true }>;
   advanceToReview(id: string): Promise<{ ok: true; id: string; step: "review" }>;
   patchInfo(id: string, info: Partial<Info>): Promise<{ info: Info }>;
@@ -443,7 +443,7 @@ export function httpAvatarApi(project: string): AvatarApi {
     closeRequest: (requestId) => call("POST", `/requests/${enc(requestId)}/close`, { json: {} }),
     lookBack: (id, o) => call("GET", `/${enc(id)}/before`, o),
     takeBack: (id, job, to) => call("POST", `/${enc(id)}/take-back`, { json: { job, to } }),
-    remake: (id, from, copy, name) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name } }),
+    remake: (id, from, copy, name, revision) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name, revision } }),
     finishCharacter: (id) => call("POST", `/${enc(id)}/finish`),
     advanceToReview: (id) => call("POST", `/${enc(id)}/review`),
     patchInfo: (id, info) => call("PATCH", `/${enc(id)}/info`, { json: info }),

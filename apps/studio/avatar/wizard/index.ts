@@ -8,7 +8,8 @@ import { icon } from "../../ui/icons";
 import { offer } from "../../ui/palette";
 import { computed, effect, poll, signal, type Read } from "../../ui/store";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Early, type Request } from "../api";
-import { placeIndex, placeName, type Place, type KindId } from "../steps";
+import { placeIndex, placeName, type Place, type StepId, type KindId } from "../steps";
+import { evidence } from "./pictures";
 import { reviews } from "./reviews";
 import { wizardGraph } from "./graph";
 import { nodes, isPart, meshOf, type NodeId, type Review, type Wizard } from "./types";
@@ -38,12 +39,18 @@ type Options = {
   picture?(): Promise<HTMLCanvasElement>;
   displaying(id: string, at: string, final: boolean): boolean;
   goStep(p: Place): boolean;
+  remake(from: StepId): Promise<string | undefined>;
   now(): void;
 };
 
 function destination(id: NodeId, current: Place): Place {
   const step = id === "ideation" ? "source" : id === "preview" ? "images" : id === "result" ? current : "proportion";
   return placeIndex(step) > placeIndex(current) ? current : step;
+}
+
+function revisit(id: NodeId, place: Place) {
+  const step = isPart(id) ? "candidates" : id === "ideation" ? "source" : id === "preview" ? "images" : id === "fitting" ? "proportion" : "expressions";
+  return placeIndex(step) < placeIndex(place) ? step : null;
 }
 
 export function characterWizard(o: Options) {
@@ -219,6 +226,18 @@ export function characterWizard(o: Options) {
       const w = current.peek()!;
       if (await o.ask(t("Leave Wizard?"), t("The seven steps will work without the extra approvals. Your pictures, work and decisions will stay here."), t("Leave Wizard"))) return change(w, { action: "leave" });
     }),
+    command("revise", t("Go back to fix this part"), () => writable() && !waiting() && mode.peek() === "detail" && !!revisit(selected.peek(), o.place.peek()!), async () => {
+      const from = revisit(selected.peek(), o.place.peek()!);
+      if (!from) return;
+      await o.flush();
+      const made = await o.remake(from);
+      if (made) await auto.now();
+      return made;
+    }),
+    command("rebuild", t("Rebuild the shared mesh"), () => writable() && !waiting() && isPart(selected.peek()) && o.view.peek() === "candidates" && o.place.peek() === "candidates" && current.peek()?.source !== "file", () => {
+      const part = selected.peek();
+      if (isPart(part)) return commands.run("avatar.ask", { kind: "regenerate", input: { part: meshOf(part) } });
+    }),
     command("queue", t("Queue this stage"), () => writable() && node()?.queued === -1, () => selectedAction("queue")),
     command("unqueue", t("Remove from queue"), () => writable() && (node()?.queued ?? -1) >= 0, () => selectedAction("unqueue")),
     command("pause", t("Pause Wizard"), writable, () => stateChange("pause")),
@@ -255,10 +274,28 @@ export function characterWizard(o: Options) {
     const folds = new Map([...tools.querySelectorAll("details")].map(d => [d.querySelector("summary")?.textContent, d.open]));
     tools.replaceChildren(row);
     if (!overview) {
+      const from = revisit(r.id, place);
+      if (from && (r.status === "rejected" || isPart(r.id) && r.approved)) {
+        tools.append(h("p", { class: "text-xs text-dim" }, isPart(r.id)
+          ? t("Going back removes the assembly, rig and expressions. The same parts will keep their approvals when reassembled. You can make a copy first.")
+          : t("Later work will be removed. You can make a copy first.")),
+          action("wizard.revise", t("Go back to {name}", { name: placeName(from) }), block || mine));
+      }
+      if (isPart(r.id) && place === "candidates" && r.comparison) {
+        tools.append(h("p", { class: "text-xs text-dim" }, t("Approvals are on hold until the assembly is back. Unchanged parts keep their decisions.")));
+        if (w.source !== "file") tools.append(action("wizard.rebuild", t("Rebuild {name}", { name: names[meshOf(r.id)] }), block || mine));
+      }
       detail.fill(tools, w, r, early(), block || mine);
       for (const d of tools.querySelectorAll("details")) d.open = folds.get(d.querySelector("summary")?.textContent) ?? d.open;
     }
     if (overview) {
+      const last = r.feedback.at(-1);
+      if (last) {
+        tools.append(h("div", { class: "wz-note", data: { hook: "wizard-last-feedback" } },
+          h("strong", { class: "text-xs font-medium" }, t("Latest feedback")),
+          last.note ? h("p", { class: "text-sm" }, last.note) : null,
+          last.picture ? evidence(picture(w, last.picture), t("Marked picture")) : null));
+      }
       if (w.queue.length) {
         const list = h("ol", { class: "grid gap-1 m-0 p-0 list-none", data: { hook: "wizard-queue" }, "aria-label": t("Planned work") });
         w.queue.forEach(({ node }, i) => list.append(h("li", null, button({ cmd: "wizard.node", args: node, variant: "bare", attrs: { class: TOOL } }, (i + 1) + ". " + names[node], " · " + status[w.nodes[node].status]))));
@@ -322,6 +359,7 @@ export function characterWizard(o: Options) {
   }
   return {
     gate, prepare,
+    revision: () => active.peek() ? current.peek()?.revision : undefined,
     covered: covered.peek,
     state: () => {
       const w = current.peek();

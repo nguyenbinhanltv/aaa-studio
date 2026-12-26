@@ -448,7 +448,8 @@ Goes back to an earlier step, here or in a copy.
 - On the Studio's own server: the same address
 - An agent: never
 - Path `character`: The id of the character. `string`
-- Send `{ from: "source" | "images" | "candidates" | "proportion" | "rig" | "expressions" | "review", copy?: boolean, name?: string }`
+- Send `{ from: "source" | "images" | "candidates" | "proportion" | "rig" | "expressions" | "review", revision?: sha256, copy?: boolean, name?: string }`
+  - `revision`: Current Wizard revision when going back on the original character.
   - `name`: Of the copy.
 - Get (201, or 200) `Character`
 - Refused with `invalid_name`, `bad_stage`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`

@@ -442,7 +442,8 @@ test('Wizard keeps the approved body and clothes through a head rebuild, and onl
   assert.equal((await get()).nodes.fitting.approved, false)
   await w.no('not_ready', 'POST', '/requests', { characterId: id, kind: 'rig', input: { wizard: { revision: (await get()).revision, node: 'fitting' } } })
   await w.no('not_ready', 'POST', finish, {})
-  await post('/' + id + '/remake', { from: 'candidates' })
+  await w.no('conflict', 'POST', '/' + id + '/remake', { from: 'candidates', revision: all.revision })
+  await post('/' + id + '/remake', { from: 'candidates', revision: (await get()).revision })
   const rebuild = await work('regenerate', 'hair', (p, f) => {
     const head = sample.addCandidate(p, f, 'head')
     p.production.selected.head = head

@@ -8,6 +8,7 @@ import { h } from "../../ui/dom";
 import { field, textarea } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import type { Early } from "../api";
+import { markPicture } from "./mark";
 import { signal } from "../../ui/store";
 import { VIEW_NAMES } from "../steps/marks";
 import { byName, choosePictures, evidence, fold, png, pictureFile, pictures, referenceNote, references, slotName, slots, type Slot } from "./pictures";
@@ -33,16 +34,22 @@ type Actions = {
 };
 type Answer = { note: string; file?: Blob };
 
-function comment(r: Review, returning: boolean): Promise<Answer | undefined> {
+function comment(r: Review, returning: boolean, src?: string): Promise<Answer | undefined> {
   return new Promise(done => {
     const note = textarea({ rows: 4, maxLength: 2000, data: { field: "wizard-note" } });
     let answer: Answer | undefined, file: File | undefined;
     const words = returning ? t("Send back") : t("Save feedback");
-    const ok = button({ disabled: true, attrs: { data: { act: "wizard-send" } }, onClick: () => {
-      answer = { note: note.value.trim(), file };
+    const ok = button({ disabled: true, attrs: { data: { act: "wizard-send" } }, onClick: async () => {
+      ok.disabled = true;
+      answer = { note: note.value.trim(), file: await marker?.file() ?? file };
       d.close();
     } }, words);
-    const has = () => { ok.disabled = !note.value.trim() && !file; };
+    function has() {
+      ok.disabled = !note.value.trim() && !file && !marker?.marked();
+      attach.hidden = !!marker?.marked();
+      if (marker) marker.root.hidden = !!file;
+    }
+    const marker = src ? markPicture(src, has) : undefined;
     note.addEventListener("input", has);
     const label = h("span", { class: "text-sm text-dim" });
     const attach = button({ variant: "outline", onClick: async () => {
@@ -51,7 +58,7 @@ function comment(r: Review, returning: boolean): Promise<Answer | undefined> {
     } }, t("Attach a marked picture"));
     const d = dialog({ name: "wizard-feedback", title: words + " · " + names[r.id],
       description: t("The next request for this part will include the feedback. It stays with this character."),
-      body: [field({ label: t("What needs to change?"), control: note }).root, attach, label],
+      body: [field({ label: t("What needs to change?"), control: note }).root, ...(marker ? [marker.root] : []), attach, label],
       footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), ok],
       onClose: () => done(answer) });
     d.open();
@@ -142,7 +149,8 @@ export function reviews(o: Actions) {
   async function feedback(returning: boolean) {
     const w = o.current(), r = o.selected();
     try {
-      const answer = await comment(r, returning);
+      const snapshot = r.id !== "preview" && r.comparison?.picture;
+      const answer = await comment(r, returning, snapshot ? o.api!.picture(w.character, snapshot) : undefined);
       if (!answer) return;
       const { file, note } = answer;
       const picture = file && await upload(w, file instanceof File ? await pictureFile(file) : file);

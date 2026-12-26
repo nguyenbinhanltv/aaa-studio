@@ -459,7 +459,7 @@ export const WORKSHOP = {
     ...STEPS, ...OWN, ...at('/{character}/remake'), agent: 'never',
     does: 'Goes back to an earlier step, here or in a copy.',
     params: WHO,
-    body: z.object({ from: step, copy: z.boolean().optional(), name: z.string().optional().describe('Of the copy.') }),
+    body: z.object({ from: step, revision: digest.optional().describe('Current Wizard revision when going back on the original character.'), copy: z.boolean().optional(), name: z.string().optional().describe('Of the copy.') }),
     status: 201,
     or: 200,
     answer: Item,
