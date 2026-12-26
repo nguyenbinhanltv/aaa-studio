@@ -44,7 +44,7 @@ const uninstalled = (p) => {
   const top = /^projects\/[^/]+/.exec(p)?.[0] ?? /^(projects|public)(?=\/|$)/.exec(p)?.[0] ?? null
   return !isRepo && top !== null && !existsSync(join(root, top))
 }
-if (isRepo) errors.push(...trackedFaults(root))
+if (isRepo) errors.push(...trackedFaults(root, (what) => console.log('What Git may hold: ' + what)))
 const dirs = ['docs', 'apps', 'packages', 'pipelines', 'projects', 'tools', 'tests']
 const all = dirs.flatMap(walk)
 const names = new Set(all)

@@ -21,10 +21,10 @@ A model that only one person may use is not a file of the package at all: import
 This repository is public. What was pushed once can be read by anybody, also after it is deleted, so models and keys are kept out before the push:
 
 - **A plain `git add` leaves them out.** `.gitignore` names the endings of models, scenes, archives and key files, `.npmrc` and `.env`.
-- **`node tools/test/layout.mjs` looks through every file Git holds or has staged,** and through the commits of the branch that `origin/main` does not have: none of these endings, no key file and nothing of 5 MB or more. It runs in the gate and on every pull request. Run it before the first push of a branch: on GitHub it comes too late to keep a file private.
+- **`node tools/test/layout.mjs` looks through every file Git holds or has staged,** and through the commits of the branch that `origin/main` does not have: none of these endings, no key file, nothing of 5 MB or more and no Git LFS. It runs in the gate and on every pull request. GitHub looks at the files only, because its checkout has no `origin/main` to compare the commits with; the check says so there. Run it before the first push of a branch: on GitHub it comes too late to keep a file private.
 - **The exceptions** are in `tools/test/tracked.mjs`, each with the page that records where the file comes from, and again in `.gitignore`. The check compares the two.
 
-It sees names and sizes, not contents. A picture, a film or a text of a private character passes.
+It sees names and sizes, not contents. A picture, a film or a text of a private character passes, and so does a model under a name that hides what it is.
 
 The small models under `tests/fixtures` are made for the tests and hold nothing of anybody else: `tests/fixtures/avatar-fbx/assembled-part.fbx` and `tests/fixtures/avatar-fbx/rigged-cube.fbx` are boxes exported from Blender, `tests/fixtures/projects/harbour/public/assets/harbour/keeper.glb` and `tests/fixtures/projects/minimal/content/triangle.glb` are written by code.
 
