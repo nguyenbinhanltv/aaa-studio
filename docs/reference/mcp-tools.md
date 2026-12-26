@@ -550,7 +550,7 @@ They work in a window of the Studio on this computer that the user opened to age
 
 ### window_state
 
-Where the Studio's window that the user opened to agents is: item, clip and frame, effects, camera, long jobs. With "commands" it also lists the commands you may run there whose name holds those words. Only the user opens a window, with the switch "Let an agent use this window" (panel Assets, Agents).
+Where the Studio's window that the user opened to agents is: item, clip and frame, effects, camera, long jobs, and what is not saved yet. With "commands" it also lists the commands you may run there whose name holds those words. Only the user opens a window, with the switch "Let an agent use this window" (panel Assets, Agents).
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -560,7 +560,7 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 
 For example `{"commands":"camera"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `commands`, `more`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `unsaved`, `commands`, `more`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -577,6 +577,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, 
 - `running`: Long jobs, and how far they are.
 - `seen`: false: the window is covered or in the background. It still works for you; only its speed cannot be measured.
 - `open`: The link to this very place, for the user.
+- `unsaved`: What is not saved in it yet, in the user's words. Only they save it.
 - `commands.takes`: What "args" of window_run is; none for a command that takes nothing.
 - `commands.changes`: It changes the user's work in the window: only where the user lets agents edit the project.
 - `commands.off`: Why it cannot run now.

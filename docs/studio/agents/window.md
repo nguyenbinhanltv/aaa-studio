@@ -6,7 +6,7 @@ While it is on, the top bar says so and names what you do. **Esc** or **Stop** e
 
 | Tool | What it does there |
 |---|---|
-| `window_state` | Says where the window is: item, clip and frame, effects, camera, long jobs. With `commands` it finds the Studio's commands by a word (`camera`, `ground`, `loop`) and says what each takes |
+| `window_state` | Says where the window is: item, clip and frame, effects, camera, long jobs, and under `unsaved` what the user has not saved yet. With `commands` it finds the Studio's commands by a word (`camera`, `ground`, `loop`) and says what each takes |
 | `window_open` | Shows an item at a frame of a clip or a step of a move |
 | `window_run` | Runs one command |
 | `take_picture` | Brings the picture of a place in one call ([pictures](pictures.md)) |

@@ -11,7 +11,7 @@ import { loadOther, otherWords, t } from "../lang";
 import { isMeant, type Checked } from "../faultkept";
 import { clipTitle } from "../motion";
 import { references, type Place, type Reference } from "../project/references";
-import { agentWork } from "../project/session";
+import { agentWork, unsavedWork } from "../project/session";
 import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
 import { choicesOf } from "../ui/palette";
@@ -624,7 +624,7 @@ async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Pro
   }
   switch (does) {
     case "state":
-      return { answer: { ...await state(o), ...(text(args.commands) && (await listed(args.commands as string))) } };
+      return { answer: { ...await state(o), unsaved: unsavedWork(), ...(text(args.commands) && (await listed(args.commands as string))) } };
     case "open":
       await open(o, args, stop);
       return { answer: await state(o) };

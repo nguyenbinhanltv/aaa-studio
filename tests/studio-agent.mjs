@@ -272,6 +272,16 @@ try {
     assert.equal(turned.camera, 'back')
     await refused('open', { ground: 'red' }, /There is no ground "red"\. There are: light, dark/)
     assert.equal((await get('open', { ground: 'light', camera: 'full' })).answer.ground, 'light')
+    // HU7: what the window has and the project does not, in the user's words and at once, though no look a second later is due.
+    const unsaved = async () => (await get('state')).answer.unsaved
+    assert.deepEqual(await unsaved(), [], 'something is unsaved in a window just opened')
+    const held = await p.evaluate(() => {
+      const { shader } = window.__studio, m = shader.scan().find((e) => e.uniforms.some((u) => u.kind === 'number')), u = m.uniforms.find((x) => x.kind === 'number')
+      return shader.hold(m.key, u.name, u.value + 0.25), [m.key, u.name]
+    })
+    assert.deepEqual(await unsaved(), ['Giá trị shader đang giữ'], 'a value held')
+    await p.evaluate(() => window.__studio.commands.run('shader.releaseAll'))
+    assert.deepEqual([held.length, await unsaved()], [2, []], 'given back')
     await refused('run', { command: 'camera.shot' }, /needs "args"/)
     await refused('run', { command: 'nothing.here' }, /has no command/)
     await refused('run', { command: 'lib.place' }, /they let agents only look|is not here yet/)

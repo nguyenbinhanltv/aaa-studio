@@ -279,6 +279,14 @@ try {
   await new Promise((ok) => standIn.once('listening', ok))
   const w = await connect({ mode: 'auto', name: 'claude-code', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/` } })
   assert.equal((await w.get('window_state')).item.id, 'keeper')
+  // What is not saved in it (HU7): the tool says that it tells it, and hands it on.
+  const { description, outputSchema: tells } = tools.find((t) => t.name === 'window_state')
+  assert.match(description, /what is not saved yet/)
+  assert.ok(tells.properties.unsaved && !tells.required.includes('unsaved'), 'a window from before says nothing of it')
+  at1 = { unsaved: ['Project sound levels'] }
+  assert.deepEqual((await w.get('window_state')).unsaved, ['Project sound levels'])
+  at1 = {}
+  heard.length = 1
   assert.equal((await w.get('window_run', { command: 'camera.shot', args: 'back' })).now.project, P)
   assert.deepEqual(heard, [{ does: 'state', args: {}, by: 'Claude Code' }, { does: 'run', args: { command: 'camera.shot', args: 'back' }, by: 'Claude Code' }])
   assert.match((await w.call('window_run', { command: 'x' })).refused, /no command "x"/)

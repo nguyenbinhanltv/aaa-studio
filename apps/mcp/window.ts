@@ -242,7 +242,7 @@ export const WINDOW: Tool[] = [
     name: 'window_state',
     title: 'What the user\'s window shows',
     description:
-      'Where the Studio\'s window that the user opened to agents is: item, clip and frame, effects, camera, long jobs. With "commands" it also lists the commands you may run there whose name holds those words. Only the user opens a window, with the switch "Let an agent use this window" (panel Assets, Agents).',
+      'Where the Studio\'s window that the user opened to agents is: item, clip and frame, effects, camera, long jobs, and what is not saved yet. With "commands" it also lists the commands you may run there whose name holds those words. Only the user opens a window, with the switch "Let an agent use this window" (panel Assets, Agents).',
     input: z.object({
       commands: z.string().max(80).optional().describe('Words to look for among the commands, such as "camera" or "ground". Few and exact: with five or fewer found, each comes with its choices.'),
       window: named,
@@ -251,6 +251,7 @@ export const WINDOW: Tool[] = [
     example: { commands: 'camera' },
     output: z.object({
       ...Where,
+      unsaved: z.array(z.string()).optional().describe('What is not saved in it yet, in the user\'s words. Only they save it.'),
       commands: z
         .array(
           z.object({
