@@ -1,6 +1,6 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD1, the first part of SD2 (the package harbour and track SD2a) and the first part of SD3 are merged. SD2b and SD2c, the interface tests, are open. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD0 and SD1 are done. Of SD2 the package harbour, SD2a and SD2d are merged; SD2b is in its pull request, SD2c is being written. Of SD3 the first part is merged, the pages for agents are in their pull request. SD4 is written and waits for its keys. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` exist today; paths in *italics* are made by this plan.
 
@@ -76,7 +76,9 @@ A fixture, *tests/fixtures/projects/harbour*, under the name the docs already us
 - a humanoid with feet, a hand socket and blendshapes: clips at 60 and 30 fps, one of about 18 s, one with hits, one without marks, two with Vietnamese names, one with a sound;
 - an item without a skeleton with two moves in layers, a weapon that belongs to the character, one private item, a few sounds.
 
-Then the steps move over in three tracks that touch different files: **SD2a** server, API, agents and hosted tests with the pages of the API; **SD2b** the interface tests; **SD2c** timeline, effects, sound, workshop and undo.
+Then the steps move over in four tracks that touch different files: **SD2a** server, API, agents and hosted tests with the pages of the API; **SD2b** the interface tests, undo, notes and the character workshop's steps; **SD2c** timeline, effects, sound, video and the motion check, and the tests that read a Git tag the new history will not have; **SD2d** the workshops of the stage, the character view, the lab, and the demo's own tests.
+
+What only the demo can show moves into the package's own folder: tests that need Node alone to *tests/*, where the private repository's release runs them too, tests that need a browser or a build to *tests/browser/*. They leave with it in SD5 and still run wherever it is installed.
 
 A test that opens a package's file asks `sourceFile` (`apps/api/registry.ts`) where it is. Eight still open `public/assets/…` at the root: `project`, `project-lifecycle`, `studio-character`, `studio-workshops`, `studio-lab`, `combat-assets`, `hosted` and the palette's part of `studio-ui`. With the demo installed from its own repository they fail.
 
@@ -97,7 +99,7 @@ The steps change first, to ones that are true with and without the demo. The sen
 
 Pictures of the docs site stay as they are: they show Studio Demo, and the text beside them says so.
 
-`docs.mjs` and `layout.mjs` join the checks of a pull request on GitHub. Today they run only on the user's computer; HU2 of [the plan from humanoit](humanoit.md#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) adds `layout.mjs`.
+`layout.mjs` joins the checks of a pull request on GitHub with SD4, so HU2 of [the plan from humanoit](humanoit.md#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) finds the step there. `docs.mjs` follows in SD5: on GitHub it misses `HIYUKI.glb`, which is outside Git and which the demo's pages name (17 faults in a clean clone).
 
 **Done when** both are green without the demo, and the Quickstart is followed word for word on a fresh clone in both languages.
 
@@ -111,13 +113,15 @@ Pictures of the docs site stay as they are: they show Studio Demo, and the text 
 - **The cluster** gets two things that only read: a pull secret for the image, and a deploy key for the private repository. A script puts them there, as `k8s/secrets.sh` does with the others.
 - **Cost:** none today. Private images on GHCR [are free at present](https://docs.github.com/en/billing/concepts/product-billing/github-packages), and a release takes some ten of the about 2,000 minutes a month that [a free account has for private repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Without a card on file GitHub stops and does not bill.
 
+The order that keeps the old way open until the new one is proven: the private repository's `main` gets the source and the workflow; a first run makes only the image (`deploy` off, from the branch of this round); the two keys go to the cluster and a pod fetches the image once; then this repository's part is merged, and the first release brings it to the site.
+
 The site is deployed once this way **while the demo is still in both places**, and the two builds are compared. That proves the road before the old one is closed.
 
 **Done when** the site runs on the private image, a stranger cannot fetch that image, `host-check` says `0 wrong` with the demo's addresses asked, HIYUKI and Tạ Hồi Yến open in the user's account, and saved work is unchanged.
 
 ### SD5 · The demo goes
 
-One pull request: `projects/studio-demo` and `public` leave, `/projects/` enters `.gitignore`, the demo's own tests move into its repository, the documents say what a clone holds, `current-state.md` records it. Full gate, merge, deploy, then:
+One pull request: `projects/studio-demo` and `public` leave, `/projects/` enters `.gitignore`, the demo's own tests leave with its folder, the documents say what a clone holds, `current-state.md` records it. Full gate, merge, deploy, then:
 
 - a fresh clone: install, build, new project, a model in, an effect, save, open again;
 - the site: Studio Demo in the user's account and in a second account, front page, `/agents`, the docs, `host-check`;

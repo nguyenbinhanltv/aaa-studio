@@ -166,11 +166,11 @@ const catalog = (f) => at('app/projects/studio-demo/catalog', f), her = Buffer.f
 const assets = JSON.parse(readFileSync(catalog('assets.json'), 'utf8'))
 assets.assets.find((a) => a.source === source).sha256 = createHash('sha256').update(her).digest('hex')
 writeFileSync(catalog('assets.json'), JSON.stringify(assets))
-const base = readFileSync('Dockerfile', 'utf8').split('\n').filter((l) => l.startsWith('FROM ')).at(-1), IMAGE = 'ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE'
+const base = readFileSync('Dockerfile', 'utf8').split('\n').filter((l) => l.startsWith('FROM ')).at(-1), IMAGE = 'ghcr.io/nguyenbinhanltv/aaa-studio-online:RELEASE'
 run('docker', ['build', '-q', '-t', IMAGE, '-f', '-', at('app')], { input: `${base}\nWORKDIR /app\nCOPY . ./\nENV NODE_ENV=production\nUSER 10001:10001\nENTRYPOINT ["node", "server.mjs"]\nCMD ["studio"]\n` })
 run('sh', ['-c', `docker save ${IMAGE} | docker exec -i ${NAME} ctr -n k8s.io images import -`])
 run('docker', ['rmi', IMAGE])
-/** What the Deploy workflow would write to the branch `deploy`, at this test's address. */
+/** What a release would write to the branch `deploy`, at this test's address. */
 const release = (...components) => {
   rmSync(at('k8s'), { recursive: true, force: true })
   cpSync('k8s', at('k8s'), { recursive: true })

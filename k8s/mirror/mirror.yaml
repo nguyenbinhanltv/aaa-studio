@@ -33,7 +33,7 @@ spec:
               volumeMounts: &tmp [{ name: tmp, mountPath: /tmp }]
           containers:
             - name: mirror
-              image: ghcr.io/nguyenbinhanltv/aaa-studio:RELEASE
+              image: ghcr.io/nguyenbinhanltv/aaa-studio-online:RELEASE
               command: [node, apps/api/mirror.ts, /tmp/studio.dump]
               env:
                 - { name: AAA_S3_ENDPOINT, value: "http://seaweedfs.seaweedfs:8333" }
