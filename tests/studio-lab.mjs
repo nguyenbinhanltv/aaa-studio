@@ -973,6 +973,16 @@ try {
     assert(/^"Đo chiêu" is running in this window and has the stage/.test(beside.agent), 'an agent\'s picture while a move is measured: ' + beside.agent)
     assert.deepEqual([beside.jobs, beside.left], [['Đo chiêu'], 0], 'the job of Đo chiêu')
     assert(Math.abs(beside.game.life - res.game.life) < 0.15 && Math.abs(beside.game.cover - res.game.cover) < 0.15 * res.game.cover, 'the reading beside an agent: ' + JSON.stringify([res.game, beside.game]))
+    // Begun while an agent looks closely from several sides: the figure is measured in the user's view.
+    const after = await page.evaluate(async () => {
+      const S = window.__studio, agent = S.agent({ does: 'picture', args: { round: [0, 90, 180, 270], camera: 'portrait' } }).then(() => 'taken', (e) => e.message)
+      const own = S.measure.tall().px
+      for (let i = 0; i < 300 && S.measure.tall().px < 1.5 * own; i++) await new Promise(requestAnimationFrame)
+      return { near: S.measure.tall().px, game: (await S.measure.move())?.game, px: S.measure.tall().px, agent: await agent }
+    })
+    say('measure Bừng begun in an agent\'s picture', JSON.stringify(after))
+    assert(after.near > 1.5 * after.px, 'the agent was not close: ' + JSON.stringify(after))
+    assert(Math.abs(after.game.coverH - res.game.coverH) < 0.15 * res.game.coverH, 'coverage in H² from an agent\'s view: ' + JSON.stringify([res.game, after.game]))
     // Dừng, at once and in the middle: nothing is measured, and the numbers from before stand there.
     for (const after of [0, 400]) {
       const halted = await page.evaluate(async (after) => {

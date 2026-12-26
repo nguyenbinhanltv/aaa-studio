@@ -396,6 +396,13 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     const elapsed = performance.now() / 1000 - r.start;
     const over = n.name !== r.name || n.t === undefined || (r.game.length > 5 && n.t < r.game.at(-1)!.t - 1e-3);
     if (n.t !== undefined && n.name === r.name && !over) {
+      // Square character heights in a whole frame (the canvas): coverage in H² is the same on any framing. Measured in the first
+      // frame that is read: the one before it may be an agent's view of a hand.
+      if (!r.game.length) {
+        const hp = hPixels(),
+          frame = canvas.getBoundingClientRect();
+        r.area = hp ? (frame.width * frame.height) / (hp * hp) : null;
+      }
       r.game.push({ t: n.t, ...m });
       r.light ||= !host.dark();
       const ref = host.ref();
@@ -428,18 +435,14 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     const task = startTask(t("Measure the move"), 1);
     try {
       if (!host.again()) return null;
-      // Square character heights in a whole frame (the canvas): coverage in H² is the same on any framing.
-      const hp = hPixels(),
-        r = host.ref(),
-        frame = canvas.getBoundingClientRect();
-      const area = hp ? (frame.width * frame.height) / (hp * hp) : null,
+      const r = host.ref(),
         videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
       // The clip starts on the next frame: wait for it, then record.
       await new Promise(requestAnimationFrame);
       const n = host.now();
       status.textContent = t("Measuring…");
       return await new Promise((done) => {
-        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, stop: task.signal, start: performance.now() / 1000, area, videoArea };
+        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, stop: task.signal, start: performance.now() / 1000, area: null, videoArea };
       });
     } finally {
       task.end();
