@@ -1,19 +1,23 @@
 // What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
 // note's place; taken out of apps/studio/studio.ts (U4.2).
+import type { Camera as Eye } from "three";
 import { t } from "../lang";
 import { gist, studioNotes, type Note } from "../notes";
+import { named, picker } from "../pick";
 import type { ShellHost } from "../project/host";
+import { renderHooks } from "../renderhooks";
 import type { StudioState } from "../state";
 import { toast } from "../toast";
 import { commands } from "../ui/commands";
 import type { Versions } from "../versions/panel";
 import type { Cast } from "./cast";
+import { itemParts } from "./lab";
 import type { Panes } from "./panes";
 import type { Camera, Item, Player, Stage, Timeline } from "./parts";
 
 export function noteHost(o: {
-  host: Pick<ShellHost, "canvas" | "rate">;
-  cast: Pick<Cast, "items" | "item">;
+  host: Pick<ShellHost, "canvas" | "rate" | "scene" | "hero" | "enemy">;
+  cast: Pick<Cast, "items" | "item"> & Parameters<typeof itemParts>[0];
   stage: Pick<Stage, "key">;
   cam: Pick<Camera, "state" | "restore">;
   panes: Panes;
@@ -41,7 +45,10 @@ export function noteHost(o: {
   /** A note is about one frame, also one written while the clip played: going there, or its link, holds that frame. */
   const held = (s: StudioState): StudioState => (s.t === undefined ? s : { ...s, run: undefined });
   let frozenAt = 1,
-    roomAt = 0;
+    roomAt = 0,
+    eye: Eye | null = null;
+  // The camera of the last picture.
+  renderHooks(host.scene).after("notes.eye", (_r, _scene, camera) => void (eye = camera));
   const notes = studioNotes(
     {
       arenas: o.arenas,
@@ -71,6 +78,12 @@ export function noteHost(o: {
           vfx: vfx.state() ?? undefined,
           state: o.read(),
         };
+      },
+      under() {
+        // Not in a room's own picture, nor where somebody stands in the item's place.
+        if (!eye || vfx.canvas() || o.instead()) return;
+        const { inside } = picker(itemParts(cast, host), eye.clone());
+        return (ring) => inside(ring).map(named);
       },
       freeze(on) {
         if (on) {

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { riggedGlb, turned } from './lib/rigged-glb.mjs'
-import { picker } from '../apps/studio/pick.ts'
+import { named, picker } from '../apps/studio/pick.ts'
 
 const say = (...a) => console.log('[studio-pick]', ...a)
 const clip = [{ name: 'pose', tracks: [
@@ -91,6 +91,17 @@ stage.updateMatrixWorld(true)
 figure.getObjectByName('chest').attach(front[0])
 assert.deepEqual(picker([stage], camera).at(0, 0).map((h) => [h.material.name, h.mesh.name, h.bone]), [['glass', 'glass', 'chest'], ['coat', 'coat', ''], ['lining', 'lining', '']], 'three materials, from front to back')
 for (const s of [...front, hidden]) s.removeFromParent()
+// Wireframe hides the body and draws a copy of the Studio's own in its place: the body is what lies there. A figure that is
+// put away whole, or stands under something that is, is nowhere.
+const chest = between('chest', 'neck'), names = () => picker([figure], camera).at(chest.x, chest.y).map(named), was = names()
+assert.deepEqual([was.length > 0, was[0].bone], [true, 'chest'], 'the chest, by its names')
+const hid = meshes.filter((m) => m.visible), copies = hid.map((m) => { const c = m.clone(); c.material = new T.MeshBasicMaterial({ name: 'wire' }); c.userData = { studio: true }; m.parent.add(c); m.visible = false; m.userData.studioHidden = true; return c })
+assert.deepEqual(names(), was, 'the same names in wireframe')
+for (const c of copies) c.removeFromParent()
+for (const m of hid) { m.visible = true; delete m.userData.studioHidden }
+stage.visible = false
+assert.deepEqual(names(), [], 'nothing of a figure whose stand is put away')
+stage.visible = true
 say('the bone that moves the spot; three materials from front to back, past what does not show')
 
 // ---- A ring

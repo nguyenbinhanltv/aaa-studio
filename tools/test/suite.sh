@@ -193,6 +193,7 @@ run node tests/e-vfx-shared.mjs # packages/vfx on its own, and the skill's old p
 q node tests/project.mjs "$HARBOUR"
 run node tests/studio-effects-contract.mjs # the effects capability: a project's layers and rooms by its own names
 run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with their material
+run node tests/studio-pick.mjs # HU12: what lies under one point of the picture, as three.js finds it, and what a ring means
 q node tests/studio-render-hooks.mjs "$HARBOUR" # U4.1: one registry for the scene's render hooks, in the code and on the page
 q node tests/studio-cover.mjs "$HARBOUR" # HU20: a stage that a page covers draws nothing, is back at once, and is there for who needs it
 run node tests/studio-mount.mjs # U4.2: the parts of mount()

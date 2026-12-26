@@ -15,6 +15,13 @@ export interface Hit {
   point: T.Vector3;
   far: number;
 }
+/** What a note keeps of a spot, by the names in the model's file; a material without one by its type. */
+export interface Under {
+  material: string;
+  mesh: string;
+  bone?: string;
+}
+export const named = ({ material, mesh, bone }: Pick<Hit, "material" | "mesh" | "bone">): Under => ({ material: material.name || material.type, mesh: mesh.name, ...(bone && { bone }) });
 /** A mesh as it stands: its corners in the world, measured from `base`. */
 interface Posed {
   mesh: T.Mesh;
@@ -86,6 +93,20 @@ function boneAt(mesh: T.Mesh, corners: readonly number[], share: readonly number
 /** Whether a material shows: not one that is put away, nor the copy that draws an outline, nor a catcher of shadows. */
 const shows = (m: T.Material | undefined): m is T.Material => !!m && m.visible && m.colorWrite && !(m as { isOutline?: boolean }).isOutline && !(m as T.ShadowMaterial).isShadowMaterial;
 
+/** Whether an object is drawn with what hangs on it, or was until a mode of the Rig tab took its place (userData.studioHidden);
+ *  what the Studio itself draws on a figure (userData.studio) is no part of it. As in apps/studio/characters/model.ts. */
+const drawn = (o: T.Object3D) => (o.visible || o.userData.studioHidden === true) && o.userData.studio !== true;
+/** All that is drawn of a root, itself with it: nothing where something above it is put away. */
+function* parts(root: T.Object3D): Generator<T.Object3D> {
+  for (let up = root.parent; up; up = up.parent) if (!up.visible) return;
+  const left = [root];
+  for (let o; (o = left.pop()); ) {
+    if (!drawn(o)) continue;
+    yield o;
+    left.push(...o.children);
+  }
+}
+
 /** `roots` as they stand now, seen by `camera`: ask it for as many points as you like while nothing moves. */
 export function picker(roots: readonly T.Object3D[], camera: T.Camera) {
   camera.updateWorldMatrix(true, false);
@@ -93,14 +114,14 @@ export function picker(roots: readonly T.Object3D[], camera: T.Camera) {
     posed: Posed[] = [];
   for (const root of roots) {
     root.updateWorldMatrix(true, true);
-    root.traverseVisible((o) => {
+    for (const o of parts(root)) {
       const mesh = o as T.Mesh;
-      if (!mesh.isMesh || !mesh.layers.test(camera.layers) || !mesh.geometry.attributes.position) return;
+      if (!mesh.isMesh || !mesh.layers.test(camera.layers) || !mesh.geometry.attributes.position) continue;
       // Copies of one mesh are no part of a figure.
-      if ((mesh as T.InstancedMesh).isInstancedMesh || (mesh as T.BatchedMesh).isBatchedMesh) return;
-      if (![mesh.material].flat().some(shows)) return;
+      if ((mesh as T.InstancedMesh).isInstancedMesh || (mesh as T.BatchedMesh).isBatchedMesh) continue;
+      if (![mesh.material].flat().some(shows)) continue;
       posed.push({ mesh, at: pose(mesh, base), turned: mesh.matrixWorld.determinant() < 0 });
-    });
+    }
   }
   const ray = new T.Raycaster(),
     from = new T.Vector3();

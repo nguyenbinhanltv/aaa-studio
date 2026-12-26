@@ -46,6 +46,7 @@ export const Note = z
     history: z.array(Entry.extend({ by: z.string().optional().describe('Left out for the user, in the Studio.') })).optional(),
     shot: z.string().optional().describe('The picture of the moment, shots/<id>.jpg.'),
     reply: z.string().optional(),
+    rings: z.array(z.array(z.looseObject({ material: z.string(), mesh: z.string(), bone: z.string().optional() }))).optional().describe('What lies under each ring the user drew, from front to back, by the names in the model\'s file.'),
   })
   .meta({ id: 'Note', description: 'A note the user wrote in the Studio on an item, often on a clip and a frame of it.' })
 export const SignedNote = Note.extend({ history: z.array(Entry.extend({ by: z.string().describe('"user" for the user, in the Studio.') })) }).meta({ id: 'SignedNote', description: 'A note with who wrote each entry.' })

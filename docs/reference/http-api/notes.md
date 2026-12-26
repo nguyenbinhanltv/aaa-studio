@@ -237,7 +237,7 @@ X-Studio: 1
 
 ## Shapes
 
-- **Note**: A note the user wrote in the Studio on an item, often on a clip and a frame of it. `{ id: string, created: string, updated?: string, status: "new" | "working" | "fixed" | "done" | "reopened", text: string, item: string, itemName: string, clip?: string, frame?: number, fps?: number, history?: { at: string, status: string, text?: string, by?: string, … }[], shot?: string, reply?: string, … }`
+- **Note**: A note the user wrote in the Studio on an item, often on a clip and a frame of it. `{ id: string, created: string, updated?: string, status: "new" | "working" | "fixed" | "done" | "reopened", text: string, item: string, itemName: string, clip?: string, frame?: number, fps?: number, history?: { at: string, status: string, text?: string, by?: string, … }[], shot?: string, reply?: string, rings?: { material: string, mesh: string, bone?: string, … }[][], … }`
   - `id`: "n", the day, the time and three signs.
   - `created`: ISO 8601.
   - `updated`: Set by the server.
@@ -246,7 +246,8 @@ X-Studio: 1
   - `history[].at`: ISO 8601.
   - `history[].by`: Left out for the user, in the Studio.
   - `shot`: The picture of the moment, `shots/<id>.jpg`.
-- **SignedNote**: A note with who wrote each entry. `{ id: string, created: string, updated?: string, status: "new" | "working" | "fixed" | "done" | "reopened", text: string, item: string, itemName: string, clip?: string, frame?: number, fps?: number, history: { at: string, status: string, text?: string, by: string, … }[], shot?: string, reply?: string, … }`
+  - `rings`: What lies under each ring the user drew, from front to back, by the names in the model's file.
+- **SignedNote**: A note with who wrote each entry. `{ id: string, created: string, updated?: string, status: "new" | "working" | "fixed" | "done" | "reopened", text: string, item: string, itemName: string, clip?: string, frame?: number, fps?: number, history: { at: string, status: string, text?: string, by: string, … }[], shot?: string, reply?: string, rings?: { material: string, mesh: string, bone?: string, … }[][], … }`
   - `id`: "n", the day, the time and three signs.
   - `created`: ISO 8601.
   - `updated`: Set by the server.
@@ -255,5 +256,6 @@ X-Studio: 1
   - `history[].at`: ISO 8601.
   - `history[].by`: "user" for the user, in the Studio.
   - `shot`: The picture of the moment, `shots/<id>.jpg`.
+  - `rings`: What lies under each ring the user drew, from front to back, by the names in the model's file.
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).
