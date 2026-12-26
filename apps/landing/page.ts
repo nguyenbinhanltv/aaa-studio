@@ -1,135 +1,332 @@
-// The front page's behaviour (docs/planning/landing.md). Without it the page still has its pictures, words and links.
-//   One picture moves at a time: a calm round over those in view, or the one under the pointer, the finger or the focus.
-//   The button in the bar stops them all; with reduced motion they start stopped.
-//   A picture that was playing opens the Studio on the frame just seen.
-//   Without HIYUKI's model her pictures say so before they open an empty stage.
+// The front page's own script (docs/planning/landing.md). The words are in page.html and read without it. Here the story is
+// started once they stand: played, with one canvas behind pinned chapters, or still, with one picture a chapter, where motion
+// is not wanted or the window is too low. The rest is what the visitor's hands do.
+import { onTheme } from '../studio/ui/theme'
+import type { Place } from './scene/scroll'
+import type { Stage } from './scene/stage'
+
 const vi = document.documentElement.lang === 'vi'
-
+const root = document.documentElement
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const chapters = [...document.querySelectorAll<HTMLElement>('.chapter')]
+const words = chapters.map((c) => c.querySelector<HTMLElement>('.words')!)
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const dark = () => root.dataset.theme === 'dark'
 const hold = $<HTMLButtonElement>('hold')
-const stage = $<HTMLAnchorElement>('stage')
-const moving = (e: Element) => e.querySelector('video')
-const tiles = [...document.querySelectorAll<HTMLAnchorElement>('.tile')].filter(moving)
-const groups = [...document.querySelectorAll<HTMLButtonElement>('[data-move]')]
 
-const seen = new Set<Element>()
-let playing: HTMLElement | null = null
-let held = matchMedia('(prefers-reduced-motion: reduce)').matches
-let chosen = false // the pointer, a finger or the focus is on a picture
-let turn = 0
-
-function stop() {
-  if (!playing) return
-  playing.classList.remove('playing')
-  moving(playing)?.pause()
-  playing = null
-}
-function play(e: HTMLElement) {
-  if (playing === e) return
-  stop()
-  playing = e
-  const video = moving(e)!
-  video.currentTime = 0
-  // Shown only once it runs, so a slow or refused loop leaves the still.
-  video.play().then(
-    () => playing === e && e.classList.add('playing'),
-    () => {},
-  )
-}
-const clip = () => stage.querySelector<HTMLElement>('.clip:not([hidden])')!
-function next() {
-  if (held || chosen || document.hidden) return
-  const shown: HTMLElement[] = tiles.filter((t) => seen.has(t))
-  if (seen.has(stage)) shown.push(clip())
-  if (shown.length) play(shown[turn++ % shown.length])
-  else stop()
-}
-
-const watch = new IntersectionObserver(
-  (entries) => {
-    for (const e of entries) {
-      if (e.isIntersecting) seen.add(e.target)
-      else seen.delete(e.target)
+const TEXT = vi
+  ? {
+      pause: 'Dừng chuyển động', // words: both
+      copied: 'Đã chép', // words: both
+      fits: 'Vừa khít.', // words: both
+      effect: 'Hiệu ứng', // words: both
+      sound: 'Âm thanh', // words: both
+      late: (what: string, n: number) => `${what} trễ ${n} khung hình.`, // words: both
+      early: (what: string, n: number) => `${what} sớm ${n} khung hình.`, // words: both
+      done: { wider: 'vệt chém rộng hơn', earlier: 'bắt đầu ở khung 5', colour: 'vệt chém màu đen' }, // words: both
+      back: 'như lúc đầu', // words: both
     }
-    if (playing && !seen.has(playing.closest('.tile, .stage')!)) stop()
-  },
-  { threshold: 0.6 },
-)
-for (const t of [...tiles, stage]) {
-  watch.observe(t)
-  const enter = () => {
-    chosen = true
-    play(t === stage ? clip() : t)
-  }
-  const leave = () => {
-    chosen = false
-    if (held) stop()
-  }
-  t.addEventListener('pointerenter', enter)
-  t.addEventListener('pointerleave', leave)
-  // Only the keyboard's focus: a click that comes back to the page must not keep one picture running.
-  t.addEventListener('focus', () => t.matches(':focus-visible') && enter())
-  t.addEventListener('blur', leave)
+  : {
+      pause: 'Pause motion',
+      copied: 'Copied',
+      fits: 'That sits right.',
+      effect: 'The effect',
+      sound: 'The sound',
+      late: (what: string, n: number) => `${what} is ${n} ${n === 1 ? 'frame' : 'frames'} late.`,
+      early: (what: string, n: number) => `${what} is ${n} ${n === 1 ? 'frame' : 'frames'} early.`,
+      done: { wider: 'the sweep is wider', earlier: 'it starts on frame 5', colour: 'the sweep is black' },
+      back: 'as it was',
+    }
+
+/** WebGL 2 on a graphics card; a machine that draws in software gets the words. */
+function able() {
+  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: !new URLSearchParams(location.search).has('scene') })
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return !!gl
 }
 
-/** The time in the clip that the loop shows now, put into the link before the browser follows it. */
-function onFrame(link: HTMLAnchorElement, from: string | undefined) {
-  const e = link === stage ? clip() : link
-  if (playing !== e || !e.classList.contains('playing') || !from) return
-  const url = new URL(link.href)
-  url.searchParams.set('t', (Number(from) + moving(e)!.currentTime).toFixed(3))
-  link.href = url.href
+/** Whether every chapter's words fit into the window, so that they may stand still in it. */
+function fits(free: (words: HTMLElement) => [number, number]) {
+  root.classList.add('scene', 'story', 'live')
+  root.classList.remove('still')
+  return words.every((w) => {
+    const seen = [...w.children].filter((c) => c.getClientRects().length),
+      style = getComputedStyle(w),
+      top = Math.min(...seen.map((c) => c.getBoundingClientRect().top)),
+      foot = Math.max(...seen.map((c) => c.getBoundingClientRect().bottom))
+    if (innerWidth / innerHeight < 0.9) {
+      const [a, b] = free(w)
+      if (b - a < 0.25 * w.clientHeight) return false
+    }
+    return foot - top <= w.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom) + 1
+  })
 }
-for (const t of tiles) for (const type of ['click', 'auxclick']) t.addEventListener(type, () => onFrame(t, t.dataset.from))
-for (const type of ['click', 'auxclick']) stage.addEventListener(type, () => onFrame(stage, groups.find((g) => g.ariaPressed === 'true')?.dataset.from))
 
-// Her model is not in Git (docs/production/assets.md). It is asked for at the first click on one of her pictures, so the
-// page itself loads nothing of the Studio; a server that cannot tell lets the visitor through.
-const without = $<HTMLDialogElement>('without')
-let model: Promise<boolean> | undefined
-const hasModel = () =>
-  (model ??= fetch('/assets/hiyuki/HIYUKI.glb', { method: 'HEAD' }).then(
-    (r) => r.ok && !r.headers.get('content-type')?.includes('text/html'), // some servers answer a lost file with a page
-    () => true,
-  ))
-for (const link of document.querySelectorAll<HTMLAnchorElement>('[href*="ws=animation&item=hiyuki"]'))
-  link.addEventListener('click', async (e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return // a new tab or window is the browser's
-    e.preventDefault()
-    if (await hasModel()) return location.assign(link.href)
-    without.querySelector('a')!.href = link.href
-    without.showModal()
+async function begin() {
+  const [{ acts, free }, { Stage }, { stills }, { hands }] = await Promise.all([import('./scene/story'), import('./scene/stage'), import('./scene/still'), import('./scene/hands')])
+  const all = acts(chapters)
+  let stage: Stage | undefined,
+    turn = 0,
+    width = 0,
+    height = 0
+
+  const mode = () => {
+    const play = !calm.matches && fits(free)
+    root.classList.add('scene')
+    root.classList.toggle('story', play)
+    root.classList.toggle('live', play)
+    root.classList.toggle('still', !play)
+    $('story').querySelectorAll('.picture').forEach((p) => play && p.remove())
+    document.querySelector<HTMLElement>('.ruler')!.hidden = !play
+    hold.hidden = !play
+    if (play) {
+      turn++
+      if (stage) stage.sleep(false)
+      else stage = new Stage($<HTMLCanvasElement>('stage'), all, { dark, paused: () => hold.getAttribute('aria-pressed') === 'true', told })
+    } else {
+      stage?.sleep(true)
+      const mine = ++turn
+      void stills(all, dark(), () => mine === turn, (act) => act.section.id === 'strike' && label())
+    }
+  }
+
+  /** Puts the names of the four jobs where the picture has them. */
+  const list = document.querySelector<HTMLElement>('.layers')!,
+    names = [...list.children] as HTMLElement[]
+  function label() {
+    const w = innerWidth,
+      h = (root.classList.contains('still') ? chapters[1] : $('stage')).clientHeight
+    list.toggleAttribute('data-shown', hands.layer >= 0)
+    names.forEach((li, i) => {
+      const [x, y] = hands.layers[i] ?? [0, 0]
+      li.style.setProperty('--x', `${Math.min(w - 112, Math.max(112, ((x + 1) / 2) * w)).toFixed(1)}px`)
+      li.style.setProperty('--y', `${(((1 - y) / 2) * h).toFixed(1)}px`)
+      li.toggleAttribute('data-on', i === hands.layer)
+    })
+  }
+
+  const ticks = [...document.querySelectorAll<HTMLAnchorElement>('.ruler a')],
+    steps = [...document.querySelectorAll<HTMLElement>('.steps li')],
+    facts = [...document.querySelectorAll<HTMLElement>('#facts dl > div')]
+  let here = -1
+  /** After every picture: the page says what the picture shows. */
+  function told({ chapter, t, cut }: Place) {
+    const now = cut < 0.5 ? chapter - 1 : chapter
+    if (now !== here) {
+      here = now
+      ticks.forEach((a, i) => (i === here ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')))
+      $('get').toggleAttribute('data-draw', here === chapters.length - 1)
+    }
+    if (chapter === 1) label()
+    if (chapter === 2) steps.forEach((li, i) => li.toggleAttribute('data-on', i === hands.step))
+    if (chapter === 6) facts.forEach((div, i) => div.toggleAttribute('data-on', i === Math.min(4, Math.max(0, Math.floor((t - 0.42) * 8.8)))))
+    if (chapter === 3 && !hands.picked) show('frame', hands.frame)
+  }
+  const touch = () => stage?.touch()
+  const show = (id: string, value: number) => {
+    const input = $<HTMLInputElement>(id)
+    if (document.activeElement !== input || id !== 'frame') input.value = String(value)
+    document.querySelector(`output[for="${id}"]`)!.textContent = String(value)
+  }
+  /** Runs `step` with 0 to 1 over some seconds. */
+  const over = (seconds: number, step: (k: number) => void, end?: () => void) => {
+    const from = performance.now()
+    let stopped = false
+    const go = (now: number) => {
+      if (stopped) return
+      const k = Math.min(1, Math.max(0, (now - from) / 1000 / seconds))
+      step(k)
+      touch()
+      if (k < 1) requestAnimationFrame(go)
+      else end?.()
+    }
+    requestAnimationFrame(go)
+    return () => (stopped = true)
+  }
+  const smooth = (k: number) => k * k * (3 - 2 * k)
+
+  // the body turns
+  $('turn').addEventListener('input', (e) => {
+    hands.turn = Number((e.target as HTMLInputElement).value)
+    touch()
   })
 
-for (const g of groups)
-  g.addEventListener('click', () => {
+  // a frame is picked; scrolling lets go of it
+  let letGo = () => {}
+  $('frame').addEventListener('input', (e) => {
+    const value = Number((e.target as HTMLInputElement).value)
+    letGo()
+    hands.frame = value
+    show('frame', value)
+    const from = hands.picked,
+      y = scrollY
+    const stop = over(0.35, (k) => (hands.picked = from + (1 - from) * smooth(k)))
+    const away = () => {
+      if (Math.abs(scrollY - y) < 60) return
+      letGo()
+      const held = hands.picked
+      over(0.4, (k) => (hands.picked = held * (1 - smooth(k))))
+    }
+    addEventListener('scroll', away, { passive: true })
+    letGo = () => {
+      stop()
+      removeEventListener('scroll', away)
+    }
+  })
+
+  // the effect and the sound on the clip's timeline, and the strike played with them
+  const verdict = $('verdict'),
+    RIGHT = { effect: 7, sound: 13 }
+  const judge = () => {
+    const say = (['effect', 'sound'] as const).filter((k) => hands[k] !== RIGHT[k]).map((k) => TEXT[hands[k] > RIGHT[k] ? 'late' : 'early'](TEXT[k], Math.abs(hands[k] - RIGHT[k])))
+    verdict.textContent = say.join(' ') || TEXT.fits
+  }
+  for (const id of ['effect', 'sound'] as const)
+    $(id).addEventListener('input', (e) => {
+      hands[id] = Number((e.target as HTMLInputElement).value)
+      show(id, hands[id])
+      verdict.textContent = ''
+      touch()
+    })
+  let stop = () => {}
+  $('play').addEventListener('click', async () => {
+    const { blow } = await import('./blow')
     stop()
-    for (const other of groups) other.ariaPressed = String(other === g)
-    for (const c of stage.querySelectorAll<HTMLElement>('.clip')) c.hidden = c.dataset.clip !== g.dataset.move
-    stage.href = g.dataset.href!
-    if (!held) play(clip())
+    const RATE = 30,
+      REST = 0.12,
+      long = 36 / RATE + REST + 13 / RATE
+    // the clip runs once, holds the hit for a moment, and comes round to the hit again
+    const frame = (s: number) => (s < 13 / RATE ? s * RATE : s < 13 / RATE + REST ? 13 : ((s - REST) * RATE) % 36)
+    const at = (f: number) => f / RATE + (f > 13 ? REST : 0)
+    blow(at(hands.effect), at(hands.sound))
+    verdict.textContent = ''
+    stop = over(
+      long,
+      (k) => (hands.play = k < 1 ? frame(k * long) : -1),
+      () => judge(),
+    )
   })
 
-// The seven workspaces: the line under the pointer or the focus shows its screen.
-const lines = [...document.querySelectorAll<HTMLAnchorElement>('[data-screen]')]
-const screens = [...document.querySelectorAll<HTMLElement>('[data-shown]')]
-function show(line: HTMLAnchorElement) {
-  for (const l of lines) l.toggleAttribute('data-on', l === line)
-  for (const s of screens) s.hidden = s.dataset.shown !== line.dataset.screen
-}
-for (const l of lines) for (const type of ['pointerenter', 'focus']) l.addEventListener(type, () => show(l))
-if (lines[0]) show(lines[0])
+  // an agent is asked
+  const answer = $('answer'),
+    undo = $<HTMLButtonElement>('undo'),
+    asks = [...document.querySelectorAll<HTMLButtonElement>('[data-ask]')],
+    done: (keyof typeof hands.asks)[] = []
+  const carry = (what: keyof typeof hands.asks, to: number) => {
+    const from = hands.asks[what]
+    over(0.9, (k) => (hands.asks[what] = from + (to - from) * smooth(k)))
+  }
+  for (const b of asks)
+    b.addEventListener('click', () => {
+      const what = b.dataset.ask as keyof typeof hands.asks
+      if (done.includes(what)) return
+      done.push(what)
+      b.setAttribute('aria-pressed', 'true')
+      carry(what, 1)
+      answer.innerHTML = '<code>adjust_effect</code> '
+      answer.append(TEXT.done[what])
+      undo.hidden = false
+    })
+  undo.addEventListener('click', () => {
+    const what = done.pop()
+    if (!what) return
+    asks.find((b) => b.dataset.ask === what)!.removeAttribute('aria-pressed')
+    carry(what, 0)
+    answer.innerHTML = '<code>undo_changes</code> '
+    answer.append(done.length ? TEXT.done[done[done.length - 1]] : TEXT.back)
+    if (!done.length) {
+      asks.find((b) => b.dataset.ask === what)!.focus()
+      undo.hidden = true
+    }
+  })
 
-function say() {
-  hold.textContent = held ? (vi ? 'Cho chạy' : 'Play pictures') : vi ? 'Dừng hình' : 'Stop pictures' // words: both
+  // the visitor's own strokes on the paper
+  const paper = $('get'),
+    keep = (line: [number, number][]) => {
+      hands.drawn.push(line)
+      if (hands.drawn.length > 5) hands.drawn.shift()
+    }
+  let line: [number, number][] | undefined
+  const spot = (e: PointerEvent): [number, number] => {
+    const box = $('stage').getBoundingClientRect()
+    return [((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2]
+  }
+  paper.addEventListener('pointerdown', (e) => {
+    if (!paper.hasAttribute('data-draw') || (e.target as Element).closest('a, button, pre') || e.button) return
+    hands.wet = 1
+    keep((line = [spot(e)]))
+    if (e.pointerType === 'mouse') e.preventDefault()
+  })
+  addEventListener('pointermove', (e) => {
+    if (!line) return
+    const p = spot(e),
+      q = line[line.length - 1]
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.03) return
+    line.push(p)
+    touch()
+  })
+  for (const name of ['pointerup', 'pointercancel'] as const)
+    addEventListener(name, () => {
+      if (line && line.length < 3) hands.drawn.splice(hands.drawn.indexOf(line), 1)
+      line = undefined
+      touch()
+    })
+  let count = 0
+  $('draw').addEventListener('click', () => {
+    const n = count++,
+      tall = innerWidth < innerHeight,
+      mid = tall ? [0, 0.42] : [0.42, 0.05]
+    keep(
+      Array.from({ length: 12 }, (_, i): [number, number] => {
+        const s = i / 11 - 0.5,
+          lean = [0.5, -0.35, 0.15][n % 3],
+          bow = [0.3, 0.42, -0.34][n % 3]
+        return [mid[0] + s * (tall ? 1.5 : 0.95), mid[1] + s * lean + bow * (0.25 - s * s) * 2]
+      }),
+    )
+    hands.wet = 0
+    over(0.45, (k) => (hands.wet = smooth(k)))
+  })
+
+  // a chapter that is reached by keyboard comes on the stage
+  words.forEach((w, i) =>
+    w.addEventListener('focusin', () => {
+      if (stage && root.classList.contains('story') && stage.scroll.place.chapter !== i) scrollTo(0, stage.scroll.rest(i))
+    }),
+  )
+  hold.lastElementChild!.textContent = TEXT.pause
+  hold.setAttribute('aria-pressed', 'false')
+  hold.addEventListener('click', () => {
+    hold.setAttribute('aria-pressed', String(hold.getAttribute('aria-pressed') !== 'true'))
+    touch()
+  })
+
+  const size = () => {
+    // a phone's bars come and go: the height alone changes a little and nothing is moved
+    if (innerWidth === width && Math.abs(innerHeight - height) < 130 && matchMedia('(pointer: coarse)').matches) return
+    width = innerWidth
+    height = innerHeight
+    mode()
+  }
+  let soon = 0
+  addEventListener('resize', () => {
+    clearTimeout(soon)
+    soon = window.setTimeout(size, 120)
+  })
+  calm.addEventListener('change', mode)
+  onTheme(() => (root.classList.contains('still') ? mode() : touch()))
+  // what fits is measured in the page's own letters, unless they are long in coming
+  await Promise.race([document.fonts.ready, new Promise((late) => setTimeout(late, 1200))])
+  size()
 }
-hold.addEventListener('click', () => {
-  held = !held
-  say()
-  if (held) stop()
-  else next()
+
+$('copy').addEventListener('click', async (e) => {
+  const label = (e.currentTarget as HTMLElement).querySelector('span')!,
+    before = label.textContent
+  await navigator.clipboard.writeText(document.querySelector('#get pre')!.textContent!)
+  label.textContent = TEXT.copied
+  setTimeout(() => (label.textContent = before), 2000)
 })
-hold.hidden = false
-say()
-setTimeout(next, 700)
-setInterval(next, 4200)
+
+// the words are painted first
+if (able()) requestAnimationFrame(() => setTimeout(() => void begin(), 0))
