@@ -35,7 +35,7 @@ export function lateSteps(c: LateContext, reference: Reference, last: Around) {
           : !s.facts()
             ? t("there is no preview VRM yet")
             : p === "rig"
-              ? Object.values(s.joints()).some(Boolean)
+              ? s.stance() || Object.values(s.joints()).some(Boolean)
                 ? t("a joint is turned: press Back to the first pose")
                 : undefined
               : s.motion() === "pose"
@@ -72,6 +72,7 @@ export function lateSteps(c: LateContext, reference: Reference, last: Around) {
       s.face.set("");
       s.look.set("");
       s.joints.set(restJoints());
+      s.stance.set("");
       s.gaze.set("front");
       s.motion.set("walk");
       s.playing.set(true);
@@ -132,7 +133,7 @@ export function lateSteps(c: LateContext, reference: Reference, last: Around) {
             ? t("No preview VRM yet.")
             : t("Loading the preview VRM…")
           : v === "rig"
-            ? t("{bones} standard bones, {springs} swaying bones. Drag the joints in Step to try them.", { bones: f.bones, springs: f.springs })
+            ? t("{bones} standard bones, {springs} swaying bones. Drag the joints or press a pose in Step to try them.", { bones: f.bones, springs: f.springs })
             : v === "expressions"
               ? faceLine(s)
               : motionLine(s),
@@ -146,6 +147,7 @@ export function lateSteps(c: LateContext, reference: Reference, last: Around) {
       bones: s.bones.peek(),
       springs: s.springs.peek(),
       joints: { ...s.joints.peek() },
+      stance: s.stance.peek(),
       face: s.face.peek(),
       strength: s.strength.peek(),
       blink: s.blink.peek(),

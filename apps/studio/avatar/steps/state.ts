@@ -102,6 +102,8 @@ export interface VrmFacts {
   chains: number;
   expressions: string[];
   gaze: boolean;
+  /** It has bones for the fingers. */
+  fingers: boolean;
   /** The lookAt's outer range as the file has it, in degrees. */
   outer: number;
   name: string;
@@ -117,6 +119,8 @@ export function lateState() {
     bones: signal(true),
     springs: signal(true),
     joints: signal(restJoints(), () => false),
+    /** The test pose it stands in (./stances.ts), and none ("") when the sliders turn it. */
+    stance: signal(""),
     /** Bumped to shake the figure once (the swaying parts follow). */
     shake: signal(0),
     /** Biểu cảm: the expression on view, its strength, the automatic blink, the mouth shapes read in turn. */

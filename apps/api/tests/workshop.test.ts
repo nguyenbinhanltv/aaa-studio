@@ -112,7 +112,7 @@ test('a character from its picture to a finished VRM, by every kind of request, 
     'expressions-redo': () => change((p: unknown, f: unknown) => sample.expressions(p, f, vrm.sampleVRM({ name: 'Mẫu 2' }))),
     free: () => change((p: unknown, f: unknown) => sample.expressions(p, f, vrm.sampleVRM({ name: 'Mẫu 3' }))),
   }
-  const input: Record<string, object> = { regenerate: { part: 'body' }, 'expressions-redo': { note: 'Cười rõ hơn' }, free: { skill: 'color', text: 'Đổi màu tóc' } }
+  const input: Record<string, object> = { regenerate: { part: 'body', note: 'Vai hẹp hơn', attach: true }, 'expressions-redo': { note: 'Cười rõ hơn', attach: true }, free: { skill: 'color', text: 'Đổi màu tóc' } }
   const needsWork = ['images', 'models', 'materials', 'rig', 'expressions']
   let step = 'source'
   for (const kind of Object.keys(work)) {

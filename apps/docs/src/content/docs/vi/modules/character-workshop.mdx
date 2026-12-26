@@ -24,9 +24,9 @@ import Shot from '../../../../components/Shot.astro'
 |---|---|---|
 | 1 · **Nguồn** | Đưa hình vào, ghi **Đặc điểm cần giữ** | Vẽ 8 ảnh (đầu và thân từ bốn phía) và 3 ảnh ba mặt |
 | 2 · **Ảnh** | Đánh dấu chỗ sai, chọn nguồn mesh | Vẽ lại ảnh đã đánh dấu, rồi dựng đầu và thân |
-| 3 · **Kiểm mesh** | Xoay xem cả hai, nhờ dựng lại một phần nếu cần | Tách phần, trải UV, vẽ texture, ghép lại |
+| 3 · **Kiểm mesh** | Xoay xem cả hai, nhờ dựng lại một phần và ghi chỗ cần sửa | Tách phần, trải UV, vẽ texture, ghép lại |
 | 4 · **Tỉ lệ** | Chỉnh cỡ và vị trí đầu, thân theo ảnh ba mặt | Thêm xương, trọng số và lò xo |
-| 5 · **Rig** | Thử khớp, lắc thử tóc và áo | Dựng biểu cảm và hướng nhìn |
+| 5 · **Rig** | Thử khớp và tám tư thế, lắc thử tóc và áo | Dựng biểu cảm và hướng nhìn |
 | 6 · **Biểu cảm** | Xem từng biểu cảm, chỉnh độ xoay mắt | Sửa những biểu cảm bạn nêu |
 | 7 · **Chạy thử** | Cho nhân vật đi, điền **Thông tin VRM**, bấm **Hoàn tất** | Không làm gì |
 
@@ -51,6 +51,12 @@ Từ bước **Kiểm mesh** trở đi, bấm **Ảnh đã duyệt** (Shift+S) �
 Mỗi lúc chỉ một nhân vật làm việc với agent. Trong lúc đó bạn vẫn mở được các bước đã qua để xem; chưa sửa được gì trên nhân vật ấy cho tới khi agent xong. Bước ghi rõ agent báo lần cuối khi nào. **Dừng việc của agent** đưa nhân vật về như trước khi agent bắt đầu. Sau 30 phút không có tín hiệu, lời nhờ được ghi là **Quá hạn, agent chưa báo**: **Rút lại** đưa nhân vật về như cũ, **Đóng việc** giữ những gì đã lưu.
 
 Việc kết thúc thế nào thì nhật ký ở **Tiến trình** ghi đúng như thế, kể cả khi việc kết thúc lúc thẻ trình duyệt của Studio đang ẩn. Bạn nhờ làm lại mà kết quả vẫn y như trước? Việc vẫn được tính là xong, nhưng bước sẽ nêu tên phần đó: **phần này vẫn y như trước: Thân · sau**. Hãy nhờ lại với ghi chú rõ hơn.
+
+### Ghi chỗ cần sửa
+
+Ở bước **Kiểm mesh**, ghi vào ô **Cần sửa gì ở mesh** rồi mới bấm **Dựng lại đầu** hoặc **Dựng lại thân**. Ở bước **Biểu cảm**, ô đó là **Cần sửa gì ở biểu cảm**. Bật **Gửi kèm ảnh tôi đang nhìn** thì agent nhận đúng góc nhìn lúc bạn bấm nhờ, kèm ảnh đã duyệt bên cạnh model nếu bạn đang mở. Vì vậy hãy xoay model tới khi thấy rõ chỗ sai rồi mới nhờ.
+
+Lời ghi nằm lại trong ô cho tới khi việc xong, miễn là bạn không đóng hay tải lại trang. Việc bị lỗi, bị dừng hoặc không đổi gì thì lời vẫn còn đó để nhờ lại.
 
 Từ bước **Rig**, mục **Cảnh báo khi kiểm tra** liệt kê những gì phần kiểm tra thấy trên VRM xem thử, ví dụ một lọn tóc không đung đưa. Chúng không chặn việc gì: bạn tự xem các chỗ đó.
 

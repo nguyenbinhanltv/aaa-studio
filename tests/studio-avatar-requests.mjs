@@ -19,6 +19,8 @@
 //   remake     from a step already passed, on the real store
 //   free       Đã xong: the kind of change, the words (needed), the switch; the copy sends the picture of the view
 //              (PNG, at most 1280 px wide) kept with the character and listed by begin; complete keeps it finished
+//   redo       (HU11) Làm lại biểu cảm with what to change and a picture: the text, begin's one picture, the words still there
+//              after a failure and gone once the agent made new expressions
 //   last job   (HU10) Giữ một bản sao trước puts a copy in the project before the request, which goes to the character
 //              itself; after the job Trước khi làm shows the VRM of before; Trả lại như trước puts project.json back as it
 //              was, byte for byte, and Ctrl+Z the agent's; the lists of the project have both
@@ -404,6 +406,36 @@ try {
   // Two different VRMs (each is a document of its own, as in tests/avatar-export.mjs).
   await updateCharacter(folderOf(F), (p, f) => sample.rig(p, f, sampleVRM({ name: 'Đã xong F', expressions: false })))
   await updateCharacter(folderOf(F), (p, f) => void sample.expressions(p, f, sampleVRM({ name: 'Đã xong F' })))
+  // HU11: the expressions made again, with what to change and a picture of the figure.
+  {
+    await updateCharacter(folderOf(F), (p) => void (p.app = { ...(p.app || {}), step: 'expressions' }))
+    await refresh()
+    assert(await run('avatar.pick', F))
+    await refresh()
+    await page.waitForFunction(() => window.__studio.avatar.late.probe() && !window.__studio.avatar.stage().loading, null, { timeout: 20000 })
+    const WORDS = '#studio [data-again="expressions-redo"] textarea', words = 'Cười rõ hơn.\nMắt khép ít hơn'
+    const typed = () => v((sel) => document.querySelector(sel).value, WORDS)
+    await page.fill(WORDS, words)
+    await page.click('#studio [data-again="expressions-redo"] [data-cmd="avatar.redoAttach"]')
+    await axe('what to change in the expressions')
+    for (const how of ['fail', 'complete']) {
+      const q = await ask('expressions-redo')
+      assert(q.text.includes('What to change: ' + words + '\nA picture of the current screen is attached'), 'the text of the redo: ' + q.text)
+      const file = path.join(folderOf(F), 'work', 'requests', q.id, 'screen.png')
+      for (let i = 0; i < 50 && !fs.existsSync(file); i++) await page.waitForTimeout(100)
+      const begun = JSON.parse((await agent('begin', q.url, q.id)).out)
+      assert.deepEqual([begun.input, begun.attachments.map((f) => path.resolve(f).toLowerCase())], [{ note: words, attach: true }, [file.toLowerCase()]], 'begin does not give the agent the words and the picture')
+      if (how === 'complete') await updateCharacter(folderOf(F), (p, f) => void sample.expressions(p, f, sampleVRM({ name: 'Đã xong F, lần hai' })))
+      const r = await agent(how, q.url, q.id, ...(how === 'fail' ? ['--reason', 'hết lượt'] : []))
+      assert.equal(r.code, 0, `the redo: ${how} ` + r.err)
+      await refresh()
+      if (how === 'fail') assert(await run('avatar.stop', true))
+      await refresh()
+      assert.equal(await typed(), how === 'fail' ? words : '', `the words after ${how}`)
+    }
+    assert.equal((await st()).place, 'expressions', 'the redo approved something')
+    await run('avatar.redoAttach', false)
+  }
   await updateCharacter(folderOf(F), (p) => void (p.app = { ...(p.app || {}), step: 'review', finished: true }))
   await refresh()
   assert(await run('avatar.pick', F))

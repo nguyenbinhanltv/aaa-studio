@@ -170,12 +170,14 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
   const text = (r: Request) => {
     const c = row(r.characterId);
     // The input the agent reads (round A4): the marks and notes to fix, the part to make again.
-    const input = r.input as { marks?: { n: number; image: string; note: string }[]; redo?: { n: number; image: string }[]; part?: string; features?: string };
+    const input = r.input as { marks?: { n: number; image: string; note: string }[]; redo?: { n: number; image: string }[]; part?: string; features?: string; note?: string; attach?: boolean };
     const lines = [
       ...(input.features ? [`Đặc điểm cần giữ: ${input.features}`] : []),
       ...(input.marks ?? []).map((m) => `${m.n}. ${m.image}: ${m.note || "(chưa ghi)"}`),
       ...(input.redo ?? []).map((m) => `${m.n}. ${m.image}: làm lại cả ảnh`),
       ...(input.part ? [`Phần dựng lại: ${input.part === "body" ? "thân" : "đầu"}`] : []),
+      ...(input.note ? [`Chỗ cần sửa: ${input.note}`] : []),
+      ...(input.attach ? ["Có kèm ảnh màn hình lúc này."] : []),
     ];
     return [`Việc nhờ agent: ${kindOf(r.kind).title}`, `Nhân vật: ${c.name} (${c.id})`, `Mã việc: ${r.id}`, ...lines, "", "Đây là dữ liệu giả lập của Studio: không có agent nào nhận việc này."].join("\n");
   };
