@@ -53,7 +53,7 @@ const item = {
   level: z.number().int(),
   finished: z.boolean(),
   job: Job.nullable(),
-  ended: Ended.optional().describe('How its last request ended, on the user\'s own computer.'),
+  ended: z.array(Ended).optional().describe('How its last requests ended, the newest first, on the user\'s own computer. A project keeps 30 in all.'),
   thumb: z.strictObject({ kind: z.string(), url: z.string().nullable() }),
   error: z.string().optional().describe('Why the character cannot be opened.'),
 }

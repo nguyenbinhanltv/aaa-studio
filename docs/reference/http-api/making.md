@@ -392,10 +392,10 @@ Content-Type: application/json
 
 ## Shapes
 
-- **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob, thumb: { kind: string, url: string | null }, error?: string }`
+- **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], thumb: { kind: string, url: string | null }, error?: string }`
   - `id`: The id of the character.
   - `step`: Where the character is: source, images, candidates, proportion, rig, expressions, review, or finished.
-  - `ended`: How its last request ended, on the user's own computer.
+  - `ended`: How its last requests ended, the newest first, on the user's own computer. A project keeps 30 in all.
   - `error`: Why the character cannot be opened.
 - **EarlySteps**: Everything the first four steps of a character show and save. `{ id: string, updatedAt: string | null, source: { url: string, width: number | null, height: number | null, … } | null, features: string, meshSource: "tripo" | "agent" | "file", images: { <string>: { url: string, width: number | null, height: number | null, … } | null }, marks: { items: any[], … }, threeView: object, production: { phase: string, … } | null, candidates: object | null, assembled: { role: string, … }[], placements: object, proportion: { bodyScale: number, bodyOff: { x: number, y: number, z: number }, headScale: number, headOff: { x: number, y: number, z: number } }, … }`
   - `id`: The id of the character.

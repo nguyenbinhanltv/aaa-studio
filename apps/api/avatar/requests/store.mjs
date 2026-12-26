@@ -97,12 +97,12 @@ export class RequestStore{
   if(!this.kept||stamp!==this.stamp){const s=await this.load();this.kept=s;this.stamp=stamp;}
   return this.kept.current;
  }
- /** The last request of each character that ended, as its row shows it (one kept before it had a kind says nothing). */
- async lastEnded(){
+ /** The requests of each character that ended, the newest first, as its row shows them (one kept before it had a kind says nothing). */
+ async endedJobs(){
   await this.current();
-  const last=new Map();
-  for(const {characterId,reason,...e} of this.kept.ended)if(!last.has(characterId))last.set(characterId,e.kind?e:null);
-  return last;
+  const of=new Map();
+  for(const {characterId,reason,...e} of this.kept.ended)if(e.kind)of.set(characterId,[...(of.get(characterId)??[]),e]);
+  return of;
  }
  async jobFor(characterId){const c=await this.current();return c?.characterId===characterId?summary(c):null;}
  async isLocked(characterId){const c=await this.current();return !!c&&c.characterId===characterId&&RUNNING.includes(c.stage);}

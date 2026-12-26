@@ -148,7 +148,7 @@ try {
   same([run.code, /already ended/.test(run.err)], [1, true], 'complete: a later report is refused (request_done) ' + run.err)
 
   // ---- HU8: two pictures marked, one comes back as it was
-  const lastOf = async (id) => (await api('GET', base)).json.find((c) => c.id === id).ended
+  const lastOf = async (id) => (await api('GET', base)).json.find((c) => c.id === id).ended?.[0]
   same([(await lastOf(A)).id, (await lastOf(A)).kind, (await lastOf(A)).end, 'same' in (await lastOf(A))], [r.id, 'images', 'finished', false], 'the row says how the last job ended')
   same(await lastOf(B), undefined, 'a character without a job says nothing')
   await api('PATCH', `${base}/${A}/early`, { marks: { seq: 2, items: ['head-front', 'body-left'].map((key, i) => ({ id: 'n' + (i + 1), key, type: 'pin', color: '#ff5a5f', points: [[10, 10]], note: 'x' })) } })

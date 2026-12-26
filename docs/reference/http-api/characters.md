@@ -448,15 +448,15 @@ Authorization: Bearer <read.key>
 
 ## Shapes
 
-- **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob, thumb: { kind: string, url: string | null }, error?: string }`
+- **Character**: A character as the workshop's list shows it. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], thumb: { kind: string, url: string | null }, error?: string }`
   - `id`: The id of the character.
   - `step`: Where the character is: source, images, candidates, proportion, rig, expressions, review, or finished.
-  - `ended`: How its last request ended, on the user's own computer.
+  - `ended`: How its last requests ended, the newest first, on the user's own computer. A project keeps 30 in all.
   - `error`: Why the character cannot be opened.
-- **CharacterDetail**: One character with its model information and the addresses of its files. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob, thumb: { kind: string, url: string | null }, error?: string, info: { name: string, author: string, version: string, contact: string, avatar: "onlyAuthor" | "onlySeparatelyLicensedPerson" | "everyone", commercial: "personalNonProfit" | "personalProfit" | "corporation", modify: "prohibited" | "allowModification" | "allowModificationRedistribution", credit: "required" | "unnecessary" }, vrmSize: integer, gazeScale: number, integrated: boolean, files: { source: string | null, vrm: string | null, … }, … }`
+- **CharacterDetail**: One character with its model information and the addresses of its files. `{ id: string, name: string, updatedAt: string, step: string, level: integer, finished: boolean, job: WorkshopJob | null, ended?: EndedJob[], thumb: { kind: string, url: string | null }, error?: string, info: { name: string, author: string, version: string, contact: string, avatar: "onlyAuthor" | "onlySeparatelyLicensedPerson" | "everyone", commercial: "personalNonProfit" | "personalProfit" | "corporation", modify: "prohibited" | "allowModification" | "allowModificationRedistribution", credit: "required" | "unnecessary" }, vrmSize: integer, gazeScale: number, integrated: boolean, files: { source: string | null, vrm: string | null, … }, … }`
   - `id`: The id of the character.
   - `step`: Where the character is: source, images, candidates, proportion, rig, expressions, review, or finished.
-  - `ended`: How its last request ended, on the user's own computer.
+  - `ended`: How its last requests ended, the newest first, on the user's own computer. A project keeps 30 in all.
   - `error`: Why the character cannot be opened.
   - `integrated`: The expressions are on the body.
 - **EndedJob**: How a request to an agent ended. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "stopped" | "withdrawn" | "failed" | "expired", at: string, same?: string[] }`

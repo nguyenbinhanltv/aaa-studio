@@ -346,6 +346,8 @@ test('a job that ended keeps its kind and how it really ended, and names what ca
   const id = await w.make('Đã làm'), change = (edit: unknown) => early.updateCharacter(w.at(id), edit)
   const last = async () => JSON.parse(await w.shelf.paper('request.json')).ended[0]
   const row = async () => (await w.get('GET', '')).find((c: { id: string }) => c.id === id)
+  /** What is kept of the character's jobs, as its row says it: newest first. The server has no agent, so its list says nothing of one. */
+  const rowOf = async () => (servers ? undefined : JSON.parse(await w.shelf.paper('request.json')).ended.map(({ characterId: _, reason: __, ...told }: Record<string, unknown>) => told))
   // Everything a kind asks for is there, so each of them can be handed over from here.
   const vrmOf = (name: string) => vrm.sampleVRM({ name })
   await images.registerImages(w.at(id), { images: pictures(EIGHT, 0x40) })
@@ -372,10 +374,8 @@ test('a job that ended keeps its kind and how it really ended, and names what ca
       await go(r)
       const kept = await last(), what = `${kind}, ${end}`
       assert.deepEqual([kept.id, kept.characterId, kept.kind, kept.end, kept.reason], [r, id, kind, end, reason], what)
-      // The server has no agent, so its list says nothing of one.
-      const { characterId, reason: _, ...told } = kept
-      assert.deepEqual((await row()).ended, servers ? undefined : told, what)
-      assert.deepEqual((await w.get('GET', '/' + id)).ended, servers ? undefined : told, what)
+      assert.deepEqual((await row()).ended, await rowOf(), what)
+      assert.deepEqual((await w.get('GET', '/' + id)).ended, await rowOf(), what)
     }
   // Another request in its place, and a character thrown away, end the one before.
   const first = await ask('images')
@@ -411,7 +411,7 @@ test('a job that ended keeps its kind and how it really ended, and names what ca
     await does(r, 'begin')
     await work()
     const told = await does(r, 'complete')
-    assert.deepEqual([told.ok, told.same, (await last()).same, (await row()).ended?.same], [true, same, same, servers ? undefined : same], what)
+    assert.deepEqual([told.ok, told.same, (await last()).same, (await row()).ended?.[0].same], [true, same, same, servers ? undefined : same], what)
   }
 
   // A job that ended before this was kept is still read; there is just nothing to say about it.
@@ -422,6 +422,7 @@ test('a job that ended keeps its kind and how it really ended, and names what ca
   await w.no('request_done', 'POST', '/requests/r_0123456789/progress', {})
   await does(await ask('images'), 'cancel')
   assert.deepEqual([(await w.ended()).slice(0, 2), (await last()).end], [['cancelled', 'completed'], 'withdrawn'])
+  assert.deepEqual((await row()).ended?.map((e: { end: string }) => e.end), servers ? undefined : ['withdrawn'])
 })
 
 test('a save is whole or not at all, and only over the state its writer read', async () => {

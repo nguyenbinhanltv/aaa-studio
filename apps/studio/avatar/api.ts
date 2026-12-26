@@ -74,7 +74,7 @@ export interface Job {
   staleAt?: string | null;
   stale?: boolean;
 }
-/** How the last request of a character ended (HU8). */
+/** How a request of a character ended (HU8). */
 export interface Ended {
   id: string;
   kind: KindId;
@@ -94,7 +94,8 @@ export interface Character {
   finished: boolean;
   thumb: Thumb;
   job: Job | null;
-  ended?: Ended;
+  /** Its last requests that ended, the newest first. */
+  ended?: Ended[];
   /** The folder is there but its project.json cannot be read. */
   error?: string;
 }

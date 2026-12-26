@@ -84,8 +84,9 @@ export const RUNNING: readonly Stage[] = ["lock", "run"];
 export type End = "finished" | "stopped" | "withdrawn" | "failed" | "expired";
 /** The names of what a job left as it was (the kinds' `made` on the server). */
 export const sameNames = (same: readonly string[]) => same.map((k) => (IMAGE_NAMES as Record<string, string>)[k] ?? ({ head: t("Head"), body: t("Body"), expressions: t("Expressions"), model: t("Model") } as Record<string, string>)[k] ?? k).join(", ");
-/** The end of a job in words, the same in the log and in a message; without `e` nobody knows how (its character is gone). */
-export function endWords(e: Ended | undefined, kind: KindId, name: string) {
+/** The end of a job in words, the same in the log and in a message; without `e` nobody knows how (its character was
+ *  deleted in another window). */
+export function endWords(e: Pick<Ended, "end" | "same"> | undefined, kind: KindId, name: string) {
   const { title, from, to } = kindOf(kind);
   const v = { title, name };
   if (!e) return t("The job has ended: {title} ({name}).", v);

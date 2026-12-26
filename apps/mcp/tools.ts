@@ -511,7 +511,7 @@ export const TOOLS: Tool[] = [
       return {
         project: id,
         ...n,
-        characters: rows.map((c) => ({ id: c.id, name: c.name, step: c.step, changed: c.updatedAt, error: c.error, ended: c.ended })),
+        characters: rows.map((c) => ({ id: c.id, name: c.name, step: c.step, changed: c.updatedAt, error: c.error, ended: c.ended?.[0] })),
         // Until an agent has begun, the last sign is the user's own.
         request: r && { id: r.id, character: r.characterId, kind: r.kind, stage: r.stage, asked: r.createdAt, reported: ['lock', 'run'].includes(r.stage) ? (r.seenAt as string) : undefined },
       }

@@ -33,7 +33,7 @@ import { icon, type IconName } from "../ui/icons";
 import { offer } from "../ui/palette";
 import { computed, effect, poll, signal, text, type Read } from "../ui/store";
 import { startTask, type Task } from "../ui/tasks";
-import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Info, type Request } from "./api";
+import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Ended, type Info, type Request } from "./api";
 import { endWords, kindOf, PLACES, placeIndex, placeName, RUNNING, sameNames, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
 import { ownWords, requestFlow } from "./requests";
 import { changeScope } from "./scope";
@@ -123,7 +123,7 @@ export function avatarWorkshop(o: {
   const request = signal<Request | null>(null);
   const loaded = signal(false);
   const failure = signal<string | null>(null);
-  const log = signal<{ at: string; text: string }[]>([]);
+  const log = signal<{ n: number; at: string; text: string }[]>([]);
   const info = signal<Info | null>(null);
   const features = signal("");
 
@@ -146,7 +146,9 @@ export function avatarWorkshop(o: {
   /** Thông tin VRM names an author: Xuất VRM needs one (U0.5). */
   const hasAuthor = computed(() => !!info()?.author?.trim());
 
-  const note = (line: string) => log.set([{ at: when(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }), text: line }, ...log.peek()].slice(0, LOG_KEEP));
+  /** Two lines may say the same at the same second: each has its number. */
+  let lines = 0;
+  const note = (line: string) => log.set([{ n: ++lines, at: when(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }), text: line }, ...log.peek()].slice(0, LOG_KEEP));
   const nameOf = (id: string) => list.peek().find((c) => c.id === id)?.name ?? id;
   const namesakes = (id: string, name: string) => list.peek().filter((c) => c.id !== id && plain(c.name) === plain(name));
   /** What tells a character from the others of its name (an import, or a name given outside this page, may take one in
@@ -172,6 +174,34 @@ export function avatarWorkshop(o: {
 
   // ---- data -----------------------------------------------------------------------------------------------------
   let lastStage = "";
+  /** The ended jobs of the rows read so far: each is said once. */
+  const said = new Set<string>();
+  /** The request of the character this page deletes: no row says how that one ended. */
+  let gone: { id: string; end: Ended["end"] } | null = null;
+  /** Say how each job ended since the last read (`list` still holds it), the oldest first: several can end while the page
+   *  does not read, its tab hidden. */
+  function sayEnds(last: Request | null, now: Request | null, items: Character[]) {
+    const ends: { id: string; at: string; words: string; characterId: string }[] = [];
+    for (const c of items) {
+      // A row that is new here (the page just opened, a character is back from the bin) brings what ended before.
+      const known = list.peek().some((x) => x.id === c.id);
+      for (const e of c.ended ?? []) {
+        if (known && !said.has(e.id)) ends.push({ id: e.id, at: e.at, words: endWords(e, e.kind, c.name), characterId: c.id });
+        said.add(e.id);
+      }
+    }
+    ends.sort((a, b) => a.at.localeCompare(b.at));
+    if (last && last.id !== now?.id && !said.has(last.id)) {
+      said.add(last.id);
+      ends.unshift({ id: last.id, at: "", words: endWords(gone?.id === last.id ? gone : undefined, last.kind, nameOf(last.characterId)), characterId: last.characterId });
+    }
+    for (const { id, words, characterId } of ends) {
+      note(words);
+      // In the workshop the step says it, but not to who ended the job there or looks back at another step.
+      if (!o.shown.peek()) tell(words, characterId);
+      else if (flow.endedHere(id) || (viewing.peek() && characterId === chosenId.peek())) o.toast(words);
+    }
+  }
   /** One read of the list and the request; false when it failed (the poll then waits longer). Single-flight: the poll
    *  never starts one while another runs, so answers apply in the order they were asked. */
   async function read(signal: AbortSignal): Promise<boolean> {
@@ -180,9 +210,10 @@ export function avatarWorkshop(o: {
       // How a request that is gone ended stands in its character's row. The two reads can straddle the end: once more then.
       const last = request.peek(),
         rowOf = (id?: string) => items.find((c) => c.id === id);
-      if (last && last.id !== now?.id && rowOf(last.characterId) && rowOf(last.characterId)!.ended?.id !== last.id) items = await api.listCharacters({ signal });
+      if (last && last.id !== now?.id && rowOf(last.characterId) && !rowOf(last.characterId)!.ended?.some((e) => e.id === last.id)) items = await api.listCharacters({ signal });
       if (signal.aborted) return true;
       failure.set(null);
+      sayEnds(last, now, items);
       // A project has one live request. The two reads can straddle a heartbeat or a timeout.
       // Use the same snapshot for the browser rows, the lock and the request controls.
       list.set(items.map((c) => ({ ...c, job: now?.characterId === c.id ? now : null })));
@@ -190,14 +221,6 @@ export function avatarWorkshop(o: {
       const key = now ? `${now.id}|${now.stage}|${now.index}|${now.stale ? 1 : 0}` : "";
       if (key !== lastStage) {
         const before = request.peek();
-        if (before && before.id !== now?.id) {
-          const c = rowOf(before.characterId),
-            words = endWords(c?.ended?.id === before.id ? c.ended : undefined, before.kind, c?.name ?? before.characterId);
-          note(words);
-          // In the workshop the step says it, but not to who ended the job there or looks back at another step.
-          if (!o.shown.peek()) tell(words, before.characterId);
-          else if (flow.endedHere(before.id) || (viewing.peek() && before.characterId === chosenId.peek())) o.toast(words);
-        }
         if (now && (!before || before.id !== now.id)) note(t("Copied the request: {title} ({characterId})", { title: kindOf(now.kind).title, characterId: nameOf(now.characterId) }));
         if (now && now.stage !== before?.stage && now.stage !== "copied") note(now.stage === "failed" ? t("Error: {error}", { error: now.error?.message ?? "" }) : STAGE_WORDS[now.stage]);
         if (now?.stage === "failed" && before?.stage !== "failed") tell(t("The agent stopped: {title} ({characterId}). {error}", { title: kindOf(now.kind).title, characterId: nameOf(now.characterId), error: now.error?.message ?? "" }), now.characterId, true);
@@ -348,6 +371,9 @@ export function avatarWorkshop(o: {
     return true;
   }
   async function trash(c: Character) {
+    // The server deletes no character an agent works on: its request was not begun, or it had failed.
+    const r = request.peek();
+    if (r?.characterId === c.id) gone = { id: r.id, end: r.stage === "failed" ? "failed" : "withdrawn" };
     const done = await attempt(t("Could not delete it"), () => api.deleteCharacter(c.id));
     if (!done) return false;
     note(t("Deleted {name}", { name: c.name }));
@@ -924,7 +950,7 @@ export function avatarWorkshop(o: {
       put(stepState, v !== now ? t("Looking back") : lock ? t("The agent is working") : t("The step now"));
       stepState.dataset.state = v === now ? "current" : "review";
       // What the last job had to make again and left as it was, at the step it led to, until the next job.
-      const e = c.job ? undefined : c.ended;
+      const e = c.job ? undefined : c.ended?.[0];
       put(stepSame, e?.same?.length && v === now && v === (kindOf(e.kind).to ?? kindOf(e.kind).from) ? t("The agent's last job is done, but this came back as it was before: {names}.", { names: sameNames(e.same) }) : "");
       put(stepDoes, s.does);
       put(stepDone, s.n && s.done ? t("To go on: {done}", { done: s.done }) : "");
@@ -1059,7 +1085,7 @@ export function avatarWorkshop(o: {
   });
   effect(() => {
     noLog.hidden = log().length > 0;
-    keyed(logList, log(), (l) => l.at + l.text, (l) => h("li", null, h("time", null, l.at), " ", l.text));
+    keyed(logList, log(), (l) => String(l.n), (l) => h("li", null, h("time", null, l.at), " ", l.text));
   });
   // Round A5: step 4 Tỉ lệ.
   const proportion = proportionStep({ api, chosen, place, view, locked, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });

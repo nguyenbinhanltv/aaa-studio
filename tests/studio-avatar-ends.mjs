@@ -5,6 +5,9 @@
 //              closed, closed after 30 minutes without a report): the line in the log, the message in another workspace and
 //              the job the server keeps say the same, 45 cases; in Vietnamese one kind that moves on and one that stays;
 //              ended by the user in the workshop, it is one message with the same words
+//   gaps       a character deleted with a request the agent has not begun, or one that failed: the log names it and says how
+//              the request ended, once, also after Ctrl+Z; four jobs that end while the page does not read (its tab is
+//              hidden), three of them never seen, are each told in the order they ended; a page just opened tells none
 //   same       two pictures are marked and one comes back as it was: the job completes, and the step, the log and the
 //              agent's answer name that one; the line in the step goes with the next job
 //   report     while the agent works the notice says when it last reported
@@ -131,6 +134,15 @@ async function open(studioLang, query = '') {
     await frames()
   }
   const toasts = () => v(() => window.__toasts)
+  /** The tab of the page is put behind another one, or comes back: as in a browser it draws no frame meanwhile. */
+  const hidden = (on) =>
+    v((on) => {
+      const kept = (window.__frames ??= { ask: window.requestAnimationFrame, wait: [] })
+      window.requestAnimationFrame = on ? (f) => kept.wait.push(f) : kept.ask
+      if (!on) for (const f of kept.wait.splice(0)) requestAnimationFrame(f)
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, on)
   const alert = async () => {
     await page.waitForSelector('[role="alertdialog"]', { timeout: 5000 })
     return v(() => {
@@ -153,7 +165,7 @@ async function open(studioLang, query = '') {
     ;(report.axe ??= {})[label] = found
     assert.deepEqual(found, [], `axe on ${label}: ` + JSON.stringify(found))
   }
-  return { page, v, run, st, frames, refresh, go, toasts, alert, press, axe, close: () => context.close() }
+  return { page, v, run, st, frames, refresh, go, toasts, hidden, alert, press, axe, close: () => context.close() }
 }
 /** The step's line about what the last job left as it was, or null. */
 const sameLine = (w) => w.v(() => [...document.querySelectorAll('#studio [data-hook="avatar-same"]')].find((n) => n.checkVisibility())?.textContent ?? null)
@@ -188,6 +200,69 @@ try {
     report[`ends ${lang}`] = { cases, differ: differ.slice(0, 6) }
     assert.deepEqual(differ, [], `${differ.length} of ${cases} ends are told otherwise (${lang}), such as ${JSON.stringify(differ[0])}`)
     say(`ends (${lang}): ${cases} cases, the log, the message and the saved job say the same`)
+    await w.close()
+  }
+
+  // ---- gaps: a page just opened tells nothing; four jobs end while it does not read
+  for (const lang of ['en', 'vi']) {
+    const w = await open(lang)
+    await w.go()
+    assert.deepEqual((await w.st()).log, [], 'a page just opened tells what ended before it')
+    await w.run('ui.show', 'ws:animation')
+    await w.frames()
+    const saved = () => JSON.parse(fs.readFileSync(REQUEST, 'utf8')).ended
+    let r = await asked(A, 'images')
+    await act(r, 'begin'), await w.refresh()
+    const was = { log: (await w.st()).log.length, said: (await w.toasts()).length }
+    await w.hidden(true)
+    // A read that was under way.
+    await w.page.waitForTimeout(500)
+    await act(r, 'complete')
+    await act((r = await asked(A, 'models')), 'begin'), await act(r, 'cancel')
+    for (const _ of [1, 2]) await act(await asked(A, 'models'), 'cancel')
+    await w.hidden(false)
+    await w.refresh()
+    const lines = (await w.st()).log.slice(0, -was.log).reverse(), messages = (await w.toasts()).slice(was.said), four = saved().slice(0, 4).reverse().map((e) => e.end)
+    report[`gap ${lang}`] = { four, lines }
+    assert.deepEqual(four, ['finished', 'stopped', 'withdrawn', 'withdrawn'])
+    assert.ok(lines.length === 4 && four.every((end, i) => SAYS[lang][end].test(lines[i])), `jobs that ended unread (${lang}): ` + JSON.stringify(lines))
+    assert.deepEqual(messages, lines, `the messages of jobs that ended unread (${lang})`)
+    // Two lines with the same words at the same second are two lines, also after the next one.
+    await act(await asked(A, 'models'), 'cancel'), await w.refresh()
+    await asked(A, 'models'), await w.refresh()
+    await w.run('ui.show', 'ws:charakuru')
+    assert.equal(await w.run('avatar.stop'), true)
+    await w.frames()
+    assert.deepEqual(await w.v(() => [...document.querySelectorAll('#studio [data-hook="log-none"] ~ ol li')].map((li) => li.textContent.slice(li.querySelector('time').textContent.length + 1))), (await w.st()).log, `the log on the page (${lang})`)
+
+    // ---- gaps: the character is deleted with its request
+    for (const [end, before] of [['withdrawn', async () => {}], ['failed', async (r) => (await act(r, 'begin'), await act(r, 'fail'))]]) {
+      const D = await made('Dill', 'images')
+      await w.go(D)
+      await before(await asked(D, 'models'))
+      await w.refresh()
+      const from = (await w.st()).log.length
+      assert.equal(await w.run('avatar.delete', true), true)
+      const told = async () => (await w.st()).log.slice(0, -from).filter((l) => !/^(Deleted|Brought|Đã xóa|Đã lấy lại) /.test(l))
+      const log = await told()
+      report[`deleted ${lang} ${end}`] = log
+      assert.deepEqual([saved()[0].characterId, saved()[0].end], [D, end])
+      assert.ok(log.length === 1 && SAYS[lang][end].test(log[0]) && log[0].includes(' (Dill)') && !log[0].includes(D), `deleted with a request that ${end} (${lang}): ` + JSON.stringify(log))
+      await w.v(() => document.activeElement?.blur())
+      await w.page.keyboard.press('ControlOrMeta+z')
+      await w.page.waitForFunction((id) => window.__studio.avatar.state().characters.some((c) => c.id === id), D, { timeout: 10000 })
+      await w.refresh()
+      assert.deepEqual(await told(), log, 'told again when the character is back')
+      assert.equal(await w.run('avatar.delete', true), true)
+      assert.deepEqual(await told(), log, 'told again when it goes once more')
+    }
+    // Deleted in another window: this page cannot know how the request ended, and says no more than it knows.
+    const E = await made('Dill', 'images')
+    await w.go(E)
+    await asked(E, 'models'), await w.refresh()
+    await does('DELETE', '/' + E), await w.refresh()
+    assert.match((await w.st()).log[0], lang === 'en' ? /^The job has ended: .+ \(Dill\)\.$/ : /^Việc đã kết thúc: .+ \(Dill\)\.$/)
+    say(`gaps (${lang}): ` + JSON.stringify(report[`gap ${lang}`].lines))
     await w.close()
   }
   await updateCharacter(folderOf(A), (p) => void (p.app = { ...p.app, step: 'images', finished: false }))
@@ -397,7 +472,7 @@ try {
     await m.refresh()
     await how(r)
     await m.refresh()
-    const kept = (await api('listCharacters')).find((c) => c.id === first).ended, log = (await m.st()).log[0]
+    const kept = (await api('listCharacters')).find((c) => c.id === first).ended[0], log = (await m.st()).log[0]
     mocked[end] = log
     assert.ok(kept.id === r && kept.kind === 'images' && kept.end === end && SAYS.en[end].test(log), `the stand-in, ${end}: ${JSON.stringify({ kept, log })}`)
   }

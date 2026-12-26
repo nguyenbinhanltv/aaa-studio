@@ -8,7 +8,7 @@
 //   - cancel while locked puts the character back as it was at begin;
 //   - remake goes back to an earlier step (optionally on a copy), finished goes off;
 //   - round A7: a request the agent left (agent.idle) is stale; closeRequest ends it and keeps what is there;
-//   - HU8: a character's row says how its last request ended, and what came back as it was (agent.complete's `keep`).
+//   - HU8: a character's row says how its last requests ended, and what came back as it was (agent.complete's `keep`).
 // `agent` plays the agent's side (pipelines/avatar/agent-session.mjs: begin, progress, complete, fail) for the tests.
 // Round A4: the data of steps 1-3 (source picture, images and marks, meshes) is ./steps/mock-early.ts.
 import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Ended, type Info, type Job, type Motion, type Request } from "./api";
@@ -49,7 +49,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
   const rows = new Map<string, Row>(),
     bin = new Map<string, Row>();
   let current: Live | null = null;
-  const last = new Map<string, Ended>();
+  const ended = new Map<string, Ended[]>();
   let clock = Date.parse("2026-12-21T09:00:00Z");
   const now = () => new Date((clock += 1000)).toISOString();
   const fail = (code: string): never => {
@@ -97,7 +97,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
   };
   function finish(r: Live, end?: End, same: string[] = []) {
     end ??= r.stage === "failed" ? "failed" : RUNNING.includes(r.stage) ? "stopped" : "withdrawn";
-    last.set(r.characterId, { id: r.id, kind: r.kind, end, at: now(), ...(same.length ? { same } : {}) });
+    ended.set(r.characterId, [{ id: r.id, kind: r.kind, end, at: now(), ...(same.length ? { same } : {}) }, ...(ended.get(r.characterId) ?? [])]);
     current = null;
   }
   const publicRequest = (r: Live | null): Request | null => {
@@ -114,7 +114,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     finished: r.finished,
     thumb: { kind: "none", url: null },
     job: current && current.characterId === r.id ? job(current) : null,
-    ...(last.has(r.id) ? { ended: clone(last.get(r.id)!) } : {}),
+    ...(ended.has(r.id) ? { ended: clone(ended.get(r.id)!) } : {}),
   });
   const detail = (r: Row): Detail => ({ ...item(r), files: { source: null, vrm: null }, info: { name: r.name, ...r.info }, vrmSize: 0, gazeScale: r.gazeScale, integrated: LEVEL[r.step] >= 4, ...(r.warnings?.length ? { warnings: [...r.warnings] } : {}) });
   // Steps 1-3 (A4) come from the early data, step 4 (A5) from the proportion data; three views the agent made win.
