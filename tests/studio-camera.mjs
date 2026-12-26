@@ -19,8 +19,8 @@
 //   close   "Close to" goes to a point from the side the picture is seen from; a narrow picture shows as much as a square
 //   room    The Training room puts the item away and shows its stand-in: a portrait, or a place close to the item (moved
 //           by hand, "Close to", an exact side of the portrait), shows all of the stand-in from the same side, and comes
-//           back with the item unless another angle was chosen there. A place on the stand-in, or on the item before,
-//           is not taken to another figure
+//           back with the item unless another angle was chosen there, also from a fight left straight for another
+//           workspace. A place on the stand-in, or on the item before, is not taken to another figure
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { CAST, rig } from './lib/studio-camera.mjs'
@@ -400,14 +400,24 @@ say('close: from the side it was seen from')
       r.leave()
       assert.deepEqual(r.cam.state(), was, say + ': the view does not come back')
       assert(r.draw().every((x, i) => abs(x - seen[i]) < 0.01), say + ': it comes back elsewhere')
+      // The same with a fight in between, left straight for another workspace; the stand-in was moved before it.
+      const fought = open()
+      fought.enter()
+      fought.drag([[40, 80]], SHIFT)
+      await fought.fight('animation')
+      assert.deepEqual(fought.cam.state(), was, say + ', a fight, and another workspace: the view does not come back')
+      assert(fought.draw().every((x, i) => abs(x - seen[i]) < 0.01), say + ', a fight, and another workspace: it comes back elsewhere')
       // Another angle was chosen there.
-      const other = open()
-      other.enter()
-      other.cam.side('behind')
-      other.leave()
-      other.draw()
-      assert.equal(other.cam.shot, 'behind', say + ': the angle chosen there goes')
-      whole(other, who, false, say + ', left from another angle')
+      for (const left of ['without a fight', 'after one']) {
+        const other = open()
+        other.enter()
+        other.cam.side('behind')
+        if (left === 'after one') await other.fight('animation')
+        else other.leave()
+        other.draw()
+        assert.equal(other.cam.shot, 'behind', `${say}, left ${left}: the angle chosen there goes`)
+        whole(other, who, false, `${say}, left ${left} from another angle`)
+      }
       // Another item, chosen there.
       const next = open()
       next.enter()

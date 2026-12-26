@@ -111,8 +111,10 @@ export function practice(c: PracticeCtx) {
     saved = null;
     practice.leave();
     mode.set(false);
-    // The workspace of before, or the one just picked on the rail (apps/studio/mount/router.ts).
-    const to = c.snapshot().ws;
+    // The workspace of before, or the one just picked on the rail (apps/studio/mount/router.ts), where the item is back
+    // with its view (apps/studio/mount/room.ts dress()).
+    const to = c.snapshot().ws,
+      back = cam.state();
     practice.capture(false);
     root.classList.remove("studio-practice");
     bar.hidden = true;
@@ -123,9 +125,11 @@ export function practice(c: PracticeCtx) {
     const { still, ws, arena, tab, dock, ...rest } = s.state;
     // Another workspace keeps its own stage and tabs, and opens once more: choosing the item leaves Xưởng nhân vật.
     await c.restore({ ...rest, ...(to === ws && { ws, arena, tab, dock }), still: false });
-    if (to !== ws) await c.restore({ ws: to });
-    // A place the picture was held at in the room is one on the stand-in, who is gone there.
-    if (to !== ws && ws === "arena") cam.release();
+    if (to !== ws) {
+      // The view the fight began with is the stand-in's, who is gone there.
+      if (ws === "arena") cam.restore(back);
+      await c.restore({ ws: to });
+    }
     if (s.looped) c.loop(s.looped);
     host.pos.fromArray(s.pos);
     tl.setStill(still);
