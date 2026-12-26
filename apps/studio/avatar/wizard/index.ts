@@ -9,6 +9,7 @@ import { offer } from "../../ui/palette";
 import { computed, effect, poll, signal, type Read } from "../../ui/store";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Early, type Request } from "../api";
 import { placeIndex, placeName, type Place, type KindId } from "../steps";
+import { reviews } from "./reviews";
 import { wizardGraph } from "./graph";
 import { nodes, isPart, meshOf, type NodeId, type Review, type Wizard } from "./types";
 import { guide, names, status } from "./words";
@@ -18,6 +19,7 @@ type Mode = "steps" | "graph" | "detail";
 type Options = {
   api: AvatarApi;
   chosenId: Read<string | null>;
+  updatedAt: Read<string | null>;
   place: Read<Place | null>;
   view: Read<Place | null>;
   request: Read<Request | null>;
@@ -32,6 +34,7 @@ type Options = {
   ask(title: string, description: string, yes: string): Promise<boolean>;
   toast(text: string, options?: { error?: boolean }): void;
   refresh(): Promise<void>;
+  flush(): Promise<void>;
   goStep(p: Place): boolean;
   now(): void;
 };
@@ -121,6 +124,17 @@ export function characterWizard(o: Options) {
     }
   });
 
+  // A change made by an existing step (including a source upload) need not wait
+  // for the next regular poll before the user can review it.
+  let lastRead = "";
+  effect(() => {
+    const stamp = o.updatedAt(), id = o.chosenId();
+    if (active() && stamp && id + stamp !== lastRead) {
+      lastRead = id + stamp;
+      if (current.peek()?.updatedAt !== stamp) void auto.now();
+    }
+  });
+
   async function change(w: Wizard, body: Record<string, unknown>) {
     if (!api || busy.peek() || o.chosenId.peek() !== w.character) return false;
     busy.set(true);
@@ -183,9 +197,16 @@ export function characterWizard(o: Options) {
     id: "wizard." + id, title, group, enabled, run,
     why: () => !o.shown.peek() ? t("only in the Character workshop") : !api ? t("Use the local Studio for the Wizard.") : busy.peek() ? t("Saving…") : t("Open the Wizard and select a stage first."),
   });
+  const detail = reviews({
+    api, command, current: () => current.peek()!, selected: () => node()!,
+    editing: () => writable() && !waiting() && mode.peek() === "detail",
+    feedback: () => writable() && mode.peek() === "detail",
+    ask: o.ask, toast: o.toast, flush: o.flush, refresh: o.refresh, reread: auto.now, change, fail,
+  });
   const selectedAction = (action: string) => change(current.peek()!, { action, node: selected.peek() });
   const stateChange = (action: string) => change(current.peek()!, { action });
   commands.add(
+    ...detail.commands,
     command("open", t("Open Wizard"), () => o.shown.peek() && !!o.chosenId.peek() && !busy.peek(), () => show()),
     command("new", t("New Wizard"), () => o.shown.peek() && !busy.peek(), () => show(true)),
     command("steps", t("Show the seven steps"), () => active.peek() && mode.peek() !== "steps", () => {
@@ -229,7 +250,12 @@ export function characterWizard(o: Options) {
     const row = h("div", { class: "wz-actions" }, links);
     if (overview && !r.needs.length) row.append(button({ cmd: "wizard.node", args: r.id, size: "sm" }, t("Open {name}", { name: placeName(destination(r.id, place)) })));
     if (!overview) row.prepend(action("wizard.open", t("Back to graph")), action("wizard.steps", t("Steps")));
+    const folds = new Map([...tools.querySelectorAll("details")].map(d => [d.querySelector("summary")?.textContent, d.open]));
     tools.replaceChildren(row);
+    if (!overview) {
+      detail.fill(tools, w, r, early(), block || mine);
+      for (const d of tools.querySelectorAll("details")) d.open = folds.get(d.querySelector("summary")?.textContent) ?? d.open;
+    }
     if (overview) {
       if (w.queue.length) {
         const list = h("ol", { class: "grid gap-1 m-0 p-0 list-none", data: { hook: "wizard-queue" }, "aria-label": t("Planned work") });

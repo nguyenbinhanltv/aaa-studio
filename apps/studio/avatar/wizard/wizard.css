@@ -95,6 +95,56 @@
   #studio .wz-pane { display: flex; flex-direction: column; gap: var(--st-space-4); }
   #studio .wz-pane[hidden], #studio .wz-card [hidden] { display: none; }
   #studio .wz-pane p { margin: 0; overflow-wrap: anywhere; }
+  #studio .wz-fold {
+    border-radius: var(--st-radius-md);
+    padding: var(--st-space-2) var(--st-space-3);
+    background: var(--st-surface-2);
+  }
+  #studio .wz-fold[open] > summary { margin-bottom: var(--st-space-3); }
+  #studio :is(.wz-slots, .wz-ref-list) {
+    display: grid;
+    gap: var(--st-space-3);
+  }
+  #studio .wz-slots {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    margin-block: var(--st-space-2);
+  }
+  #studio .wz-ref {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--st-space-3);
+  }
+  #studio .wz-note { display: grid; gap: var(--st-space-1); margin-block: var(--st-space-2); }
+  #studio .wz-note .wz-evidence { max-width: 112px; }
+  #studio .wz-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--st-space-1);
+  }
+  #studio :is(.wz-evidence, .wz-empty) {
+    display: grid;
+    place-items: center;
+    background: var(--st-surface-3);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--st-radius-sm);
+    width: 100%;
+    height: 66px;
+    overflow: hidden;
+    padding: 0;
+  }
+  #studio .wz-evidence { cursor: zoom-in; }
+  #studio .wz-evidence:hover { border-color: var(--st-accent); }
+  #studio .wz-evidence:focus-visible { outline: var(--st-focus-width) solid var(--st-focus); }
+  #studio .wz-image { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  #studio .wz-slot[data-changed="true"] .wz-evidence { border-color: var(--st-accent); }
+  #studio .wz-lightbox { width: min(90vw, 1040px); max-width: 90vw; }
+  #studio .wz-pair { display: flex; gap: var(--st-space-4); }
+  #studio .wz-pair figure { flex: 1; min-width: 0; margin: 0; text-align: center; }
+  #studio .wz-pair img { height: min(60vh, 720px); }
+  #studio [data-dialog="wizard-reference"] img { height: 26vh; }
   #studio .wz-detail { display: grid; gap: var(--st-space-3); }
   #studio .wz-actions { display: flex; flex-wrap: wrap; gap: var(--st-space-2); }
   #studio .wz-actions > button { flex: 1 1 auto; }

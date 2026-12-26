@@ -327,11 +327,12 @@ export const WORKSHOP = {
   'wizard.change': route({
     ...STEPS, ...OWN, ...at('/{character}/wizard'), agent: 'never',
     does: 'Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision.',
-    more: 'A picture is the hash returned by wizard.upload. Approve and reject require the comparison id. Confirm the checks for fitting and the final result. Leaving keeps the review history and turns off its gates.',
+    more: 'A picture is the hash returned by wizard.upload. The images action assigns uploaded PNGs to head and body views or fitting guides in a single save. Approve and reject require the comparison id. Confirm the checks for fitting and the final result. Leaving keeps the review history and turns off its gates.',
     params: WHO,
     body: z.strictObject({
-      action: z.enum(['start', 'pause', 'resume', 'leave', 'reference', 'remove-reference', 'queue', 'unqueue', 'feedback', 'submit', 'approve', 'reject']),
+      action: z.enum(['start', 'pause', 'resume', 'leave', 'reference', 'remove-reference', 'images', 'queue', 'unqueue', 'feedback', 'submit', 'approve', 'reject']),
       revision: digest.optional(), picture: digest.optional(), comparison: z.uuid().optional(),
+      slots: z.array(z.strictObject({ slot: z.string().regex(/^(?:(?:head|body)-(?:front|left|right|back)|guide-(?:front|side|back))$/), picture: digest })).min(1).max(11).optional(),
       node: z.enum(['ideation', 'preview', 'body', 'head', 'hair', 'clothing', 'fitting', 'result']).optional(),
       note: z.string().max(2000).optional(), checks: z.boolean().optional(),
     }),

@@ -4,11 +4,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { atomicWrite, digest, hashFile } from '../store/atomic.mjs'
-import { readProject, checkFiles } from '../store/project-folder.mjs'
+import { readProject, checkFiles, saveLocked } from '../store/project-folder.mjs'
 import { StoreError } from '../store/paths.mjs'
 import { imageInfo } from '../../../../packages/avatar/image-info.mjs'
 import { decodePng } from '../../../../pipelines/avatar/early-place.mjs'
-import { IMAGE_KEYS } from '../../../../packages/avatar/steps/early-data.mjs'
+import { importImagePackage } from '../../../../packages/avatar/image-package.mjs'
+import { THREE_VIEWS } from '../../../../packages/avatar/three-view-data.mjs'
+import { IMAGE_KEYS, dropMarks } from '../../../../packages/avatar/steps/early-data.mjs'
 import { NODES, graphOf, requireWizard, review, viewsOf, newWizard } from './model.mjs'
 import { wizardFolder } from './staging.mjs'
 
@@ -125,6 +127,36 @@ async function sheet(c, project, prior) {
   return { picture: pictures['head-front'].picture, pictures, changes }
 }
 
+/** One or several of the eight production slots, plus the three guides. Replacing an
+ *  image before Meshes is safe. Later on the owner first goes back using the usual
+ *  warning and optional copy. Late guides change only the fit. */
+async function importPictures(c, project, stamp, state, slots) {
+  requireWizard(slots?.length && new Set(slots.map(s => s.slot)).size === slots.length, 'bad_request')
+  const graph = await liveGraph(c, project, state, null, true)
+  requireWizard(graph.nodes.ideation.approved && !graph.finished)
+  const images = [], entries = {}
+  for (const { slot, picture } of slots) {
+    const { bytes, mime } = await loadPicture(c, picture)
+    requireWizard(mime === 'image/png' && decodePng(bytes), 'invalid_image')
+    if (IMAGE_KEYS.includes(slot)) {
+      requireWizard(['source', 'images'].includes(graph.step), 'bad_stage')
+      entries[slot.replace('-', '/') + '.png'] = bytes
+      images.push(slot)
+    } else {
+      const view = slot.slice('guide-'.length)
+      requireWizard(slot.startsWith('guide-') && THREE_VIEWS.includes(view), 'bad_request')
+      requireWizard(['source', 'images', 'candidates', 'proportion'].includes(graph.step), 'bad_stage')
+      entries['three-view/' + view + '.png'] = bytes
+    }
+  }
+  const files = c.files()
+  await importImagePackage(project, files, entries)
+  dropMarks(project, images)
+  if (images.length) project.app = { ...project.app, step: 'images' }
+  // The changed project stamp is the new revision. No second state write is needed.
+  await saveLocked(c, project, files, { expected: stamp })
+}
+
 /** The caller holds the project request queue and then the character, in that order. */
 export async function changeWizard(c, body, request) {
   const { project, stamp } = await readProject(c)
@@ -144,6 +176,10 @@ export async function changeWizard(c, body, request) {
     current.paused = action === 'pause'
   } else {
     requireWizard(!current.paused, 'bad_stage')
+    if (action === 'images') {
+      requireWizard(!request, 'locked')
+      return importPictures(c, project, stamp, current, body.slots)
+    }
     if (picture && action !== 'remove-reference') await loadPicture(c, picture)
     if (action === 'queue' || action === 'unqueue') {
       requireWizard(NODES.includes(id), 'bad_request')
@@ -169,6 +205,7 @@ export async function changeWizard(c, body, request) {
         else if (id === 'preview') Object.assign(input, await sheet(c, project, node.comparison))
       }
       review(current, node, input)
+      if (action === 'approve') current.queue = current.queue.filter(q => q.node !== id)
     }
   }
   return writeWizard(c, current)

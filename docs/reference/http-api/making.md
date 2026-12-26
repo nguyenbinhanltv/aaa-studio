@@ -27,13 +27,13 @@ Authorization: Bearer <owner.key>
 
 ## wizard.change
 
-Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision. A picture is the hash returned by wizard.upload. Approve and reject require the comparison id. Confirm the checks for fitting and the final result. Leaving keeps the review history and turns off its gates.
+Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision. A picture is the hash returned by wizard.upload. The images action assigns uploaded PNGs to head and body views or fitting guides in a single save. Approve and reject require the comparison id. Confirm the checks for fitting and the final result. Leaving keeps the review history and turns off its gates.
 
 - `POST /studio-api/v1/projects/{project}/avatars/{character}/wizard`, with the key `owner`
 - On the Studio's own server: the same address
 - An agent: never
 - Path `character`: The id of the character. `string`
-- Send `{ action: "start" | "pause" | "resume" | "leave" | "reference" | "remove-reference" | "queue" | "unqueue" | "feedback" | "submit" | "approve" | "reject", revision?: sha256, picture?: sha256, comparison?: uuid, node?: "ideation" | "preview" | "body" | "head" | "hair" | "clothing" | "fitting" | "result", note?: string, checks?: boolean }`
+- Send `{ action: "start" | "pause" | "resume" | "leave" | "reference" | "remove-reference" | "images" | "queue" | "unqueue" | "feedback" | "submit" | "approve" | "reject", revision?: sha256, picture?: sha256, comparison?: uuid, slots?: { slot: string, picture: sha256 }[], node?: "ideation" | "preview" | "body" | "head" | "hair" | "clothing" | "fitting" | "result", note?: string, checks?: boolean }`
 - Get `{ ok: true }`
 - Refused with `invalid_image`, `hosted`, `bad_stage`, `conflict`, `locked`, `missing_file`, `not_ready`, `broken`, `broken_file`
 

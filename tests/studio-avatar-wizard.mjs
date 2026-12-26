@@ -2,6 +2,8 @@
 //   node tests/studio-avatar-wizard.mjs <buildDir>
 import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
+import { png } from './lib/avatar-sample.mjs'
+import { IMAGE_KEYS } from '../packages/avatar/steps/early-data.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import assert from 'node:assert/strict'
@@ -113,6 +115,63 @@ try {
         if (now !== last?.n) window.lastDraw = { n: now, t: performance.now() }
         return now > 0 && now === last?.n && performance.now() - last.t > 500
       })
+      if (lang === 'vi') {
+        const file = (slot, value = 108) => ({ name: slot + '.png', mimeType: 'image/png', buffer: png(64, 96, value) })
+        const upload = async (el, files) => {
+          const picked = page.waitForEvent('filechooser')
+          await el.click()
+          await (await picked).setFiles(files)
+        }
+        const waitStatus = (id, expected) => until(([id, s]) => window.__studio.avatar.wizard.state().statuses[id] === s, [id, expected])
+        const yes = async () => page.getByRole('alertdialog').getByRole('button').last().click()
+        const approve = async id => {
+          await cmd('wizard.submit').click()
+          await waitStatus(id, 'review')
+          await cmd('wizard.approve').click()
+          await yes()
+          await waitStatus(id, 'approved')
+        }
+        await card('ideation').click()
+        await upload(cmd('avatar.sourcePick'), file('source'))
+        await until(() => !!window.__studio.avatar.early.state().source)
+        await upload(cmd('wizard.reference'), file('pose', 180))
+        await page.locator('[data-field="wizard-reference"]').fill('Tai trái')
+        await page.locator('[data-dialog="wizard-reference"] [data-hook="dialog-footer"] button').last().click()
+        await page.getByText('Tai trái', { exact: true }).waitFor()
+        await approve('ideation')
+        await cmd('wizard.next').click()
+        await upload(cmd('wizard.import'), IMAGE_KEYS.concat(['guide-front', 'guide-side', 'guide-back']).map((key, i) => file(key, 35 + i * 16)))
+        await until(() => window.__studio.avatar.early.state().images.length === 8)
+        await cmd('wizard.submit').click()
+        await waitStatus('preview', 'review')
+        await cmd('wizard.reject').click()
+        await page.locator('[data-field="wizard-note"]').fill('Sửa tai trái')
+        await page.locator('[data-act="wizard-send"]').click()
+        await waitStatus('preview', 'rejected')
+        if (!await page.locator('[data-wizard-slot="head-left"]').isVisible()) await page.locator('[data-hook="wizard-slots"] summary').first().click()
+        const item = page.locator('[data-wizard-slot="head-left"]')
+        await upload(item.locator('button[data-cmd="wizard.image"]'), file('new', 222))
+        await yes()
+        await waitStatus('preview', 'stale')
+        await cmd('wizard.submit').click()
+        await waitStatus('preview', 'review')
+        assert.equal(await page.locator('[data-wizard-slot][data-changed="true"]').count(), 1)
+        assert.equal(await item.getAttribute('data-changed'), 'true')
+        await item.locator('[data-act="wizard-picture"]').click()
+        assert.equal(await page.locator('[data-dialog="wizard-picture"] img').count(), 2)
+        await page.keyboard.press('Escape')
+        await shot(page, 'changes')
+        await cmd('wizard.approve').click()
+        await yes()
+        await waitStatus('preview', 'approved')
+        await cmd('wizard.open').click()
+        await card('hair').click()
+        await cmd('wizard.queue').click()
+        await waitStatus('hair', 'queued')
+        await cmd('wizard.open').click()
+        await graph.waitFor()
+        await shot(page, 'preview')
+      }
       if (lang === 'en') {
         const mem = () => page.evaluate(() => {
           const { programs, geometries, textures } = window.__studio.perf.memory()

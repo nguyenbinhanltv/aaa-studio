@@ -981,7 +981,8 @@ export function avatarWorkshop(o: {
   const stepSame = h("p", { class: "m-0 rounded-md bg-inset px-3 py-2 text-sm", data: { hook: "avatar-same" } });
   const featuresBox = textarea({ rows: 4, maxLength: 2000, class: "av-features", data: { field: "features" } });
   const featuresField = field({ label: t("Features to keep"), control: featuresBox, hint: t("{n} characters at most.", { n: int(2000) }) });
-  featuresBox.addEventListener("change", () => void saveFeatures(featuresBox.value));
+  let featuresSaved: Promise<boolean> = Promise.resolve(true);
+  featuresBox.addEventListener("change", () => { featuresSaved = saveFeatures(featuresBox.value); });
   effect(() => {
     const v = features();
     if (document.activeElement !== featuresBox && featuresBox.value !== v) featuresBox.value = v;
@@ -1176,8 +1177,9 @@ export function avatarWorkshop(o: {
   const late = lateSteps({ api, shown: o.shown, chosen, view, place, locked, reviewing: past, info, stage: o.stage, slots: { frame, stepTools }, toast: o.toast, note }, reference, last);
 
   const wizard = characterWizard({
-    api, chosenId, place, view, request, shown: o.shown, viewport: o.viewport, pane: o.panes.step, nav, frame, start,
+    api, chosenId, updatedAt: computed(() => chosen()?.updatedAt ?? null), place, view, request, shown: o.shown, viewport: o.viewport, pane: o.panes.step, nav, frame, start,
     create, ask: confirmDialog, toast: o.toast, refresh, goStep, now: last.now, notice: flow.notice(true),
+    flush: async () => { await early.ready(); await early.flush(); await featuresSaved; await infoSaves; await proportion.settled(); },
   });
 
   // ---- __studio.avatar ---------------------------------------------------------------------------------------------

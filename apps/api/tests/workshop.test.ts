@@ -337,6 +337,48 @@ test('Wizard requests use one ticket across characters, and publish only a succe
   await w.sound()
 })
 
+test('Wizard preview requires changed pixels, keeps the rejected sheet and treats guides separately', async () => {
+  await using w = await workshop()
+  if (!(w.s instanceof LocalStore)) return
+  const id = await w.make('Eight angles'), url = '/' + id + '/wizard'
+  const get = () => w.get('GET', url)
+  const doIt = async (action: string, args = {}) => w.get('POST', url, { action, revision: (await get()).revision, ...args })
+  const slot = async (slot: string, bytes: Buffer) => ({ slot, ...await w.get('PUT', url + '/pictures', bytes) })
+  const put = async (slots: unknown[]) => doIt('images', { slots })
+  await doIt('start')
+  await w.get('PUT', '/' + id + '/early/source', sample.png(32, 64))
+  const all = await Promise.all(EIGHT.map(key => slot(key, sample.png(32, 32, 20))))
+  await w.no('not_ready', 'POST', url, { action: 'images', revision: (await get()).revision, slots: all })
+  await doIt('submit', { node: 'ideation' })
+  await doIt('approve', { node: 'ideation', comparison: (await get()).nodes.ideation.comparison.id })
+  await w.no('bad_request', 'POST', url, { action: 'images', revision: (await get()).revision, slots: [all[0], all[0]] })
+  await put(all.slice(0, 7))
+  assert.equal((await get()).step, 'images')
+  assert.equal((await get()).images, 7)
+  await w.no('not_ready', 'POST', url, { action: 'submit', revision: (await get()).revision, node: 'preview' })
+  await put(all.slice(7))
+  await doIt('submit', { node: 'preview' })
+  const comparison = (await get()).nodes.preview.comparison.id
+  await doIt('reject', { node: 'preview', comparison, note: 'Ear' })
+  const metadata = await load('packages/avatar/image-metadata.mjs')
+  const renamed = metadata.withImagePrompt(new Uint8Array(sample.png(32, 32, 20)), 'The other prompt')
+  await put([await slot('head-right', Buffer.from(renamed))])
+  await w.no('not_ready', 'POST', url, { action: 'submit', revision: (await get()).revision, node: 'preview' })
+  await put([await slot('head-right', sample.png(32, 32, 30))])
+  await doIt('submit', { node: 'preview' })
+  const next = (await get()).nodes.preview
+  assert.deepEqual(next.comparison.changes, ['head-right'])
+  assert.equal(next.previous.id, comparison)
+  await w.no('conflict', 'POST', url, { action: 'approve', revision: (await get()).revision, node: 'preview', comparison })
+  await doIt('approve', { node: 'preview', comparison: next.comparison.id })
+  await put(await Promise.all(['front', 'side', 'back'].map(view => slot('guide-' + view, sample.png(32, 80)))))
+  const last = await get()
+  assert.equal(last.guides, 3)
+  assert.equal(last.nodes.preview.approved, true)
+  assert.equal(last.nodes.hair.bind, 'head')
+  await w.sound()
+})
+
 // A temporary folder of its own: other tests that run now have theirs.
 const own = mkdtempDisposableSync(join(tmpdir(), 'aaa-workshop-test-'))
 process.env.TMPDIR = process.env.TEMP = own.path
