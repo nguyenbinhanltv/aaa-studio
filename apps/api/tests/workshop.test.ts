@@ -284,6 +284,8 @@ test('Wizard requests use one ticket across characters, and publish only a succe
     const { request } = await post('/requests', { ...input, id: draft.request.id, text: draft.text })
     assert.equal(request.id, draft.request.id)
     const route = '/requests/' + request.id
+    await w.get('PUT', route + '/attachment', sample.png(100, 90))
+    assert.equal(await w.at(id).read('work/requests/' + request.id + '/screen.png'), null)
     await w.no('request_busy', 'POST', '/requests', { characterId: other, kind: 'images' })
     await w.no('bad_stage', 'POST', route + '/progress', {})
     await w.no('bad_stage', 'POST', route + '/complete', {})
@@ -300,6 +302,15 @@ test('Wizard requests use one ticket across characters, and publish only a succe
     assert.notEqual(character.folder, w.at(id).folder)
     assert.ok(character.folder.endsWith('/' + request.id + '/' + id))
     assert.deepEqual(readFileSync(attachments[0]), marked)
+    assert.deepEqual(readFileSync(attachments[1]), sample.png(100, 90))
+    if (end === 'complete') {
+      const { heldInFolder } = await import('../move.ts')
+      const held = await heldInFolder(w.s)
+      assert.ok(!JSON.stringify([...held.rows]).includes('View from the side'))
+      assert.ok(!JSON.stringify([...held.rows]).includes('screen.png'))
+      assert.ok(!JSON.stringify([...held.rows]).includes('/wizard/'))
+      assert.ok(![...held.files.keys()].some(name => name.endsWith(picture)))
+    }
     assert.equal((await post(route + '/begin')).resumed, true)
     await images.registerImages(character.folder, { images: pictures(EIGHT, 50) })
     await post(route + '/progress', { step: 1, line: 'Proof' })

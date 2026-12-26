@@ -13,7 +13,7 @@ import {sniffThumbnail} from './store/characters.mjs';
 import {dataRoot,validId} from './store/paths.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {requestStore,publicRequest,moveStep,validRequestId} from './requests/store.mjs';
-import {jobFolder,publishJob} from './wizard/staging.mjs';
+import {jobFolder,attachmentFolder,publishJob} from './wizard/staging.mjs';
 import {buildRequestText} from './requests/text.mjs';
 import {kindFor,pick} from './requests/kind.mjs';
 import {remakeCharacter} from './requests/remake.mjs';
@@ -84,7 +84,13 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
     const bytes=await readBody(req,ATTACH_LIMIT),type=sniffThumbnail(bytes);
     if(!type||type.kind!=='image'||type.ext==='gif')throw new ApiError('bad_request','添える画像は PNG・JPEG・WebP にしてください。');
     const name=`screen.${type.ext}`;
-    await characterIn(root,r.characterId).write(`${attachmentDir(r.id)}/${name}`,bytes);
+    const c=characterIn(root,r.characterId),file=`${attachmentDir(r.id)}/${name}`;
+    if(r.wizard)await store.serial(async()=>{
+     const live=await store.find(id);
+     if(live.stage==='failed')throw new StoreError('bad_stage','Wizard');
+     await attachmentFolder(c,live).write(file,bytes);
+    });
+    else await c.write(file,bytes);
     return sendJSON(res,200,{ok:true,name}),true;
    }
    if(method!=='POST')throw new ApiError('method_not_allowed');

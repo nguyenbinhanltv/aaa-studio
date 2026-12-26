@@ -20,6 +20,14 @@ export function jobFolder(c, r) {
   return characterOf(path.join(wizardFolder(c), 'jobs', r.id, c.id))
 }
 
+// A screenshot can arrive while the request waits for begin. Keep it next to that job
+// from the start, even when a copy or a project transfer is made before the worker replies.
+export function attachmentFolder(c, r) {
+  if (!r.wizard) return c
+  const job = jobFolder(c, r)
+  return r.stage === 'copied' ? characterOf(path.join(path.dirname(job.folder), 'incoming', c.id)) : job
+}
+
 const regular = async (c, name) => {
   const file = fileIn(c.folder, name)
   const real = await fs.realpath(file).catch(() => '')
@@ -41,9 +49,11 @@ export async function stageJob(c, r, pictures = []) {
   await fs.mkdir(staged.folder)
   try {
     for (const { path: name } of fileDescriptors(project)) await clone(c, staged, name)
-    for (const dir of ['work/marks', 'work/scripted-build', 'work/requests/' + r.id]) {
+    for (const dir of ['work/marks', 'work/scripted-build']) {
       for (const { name } of await c.list(dir)) await clone(c, staged, name)
     }
+    const incoming = attachmentFolder(c, r)
+    for (const { name } of await incoming.list('work/requests/' + r.id)) await clone(incoming, staged, name)
     for (const { name, bytes } of pictures) await staged.write('work/requests/' + r.id + '/' + name, bytes)
     await clone(c, staged, PROJECT_FILE)
     return staged

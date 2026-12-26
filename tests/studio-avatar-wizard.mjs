@@ -262,6 +262,9 @@ try {
         await card('hair').click()
         await cmd('wizard.revise').click()
         await page.getByRole('alertdialog').getByRole('button').nth(1).click()
+        const requestNote = 'Keep the ear shape'
+        await page.locator('[data-again="regenerate"] textarea').fill(requestNote)
+        await run('avatar.redoAttach', true)
         const rebuild = await job('regenerate', (p, files) => {
           p.production.selected.head = addCandidate(p, files, 'head')
           const candidate = p.production.candidates.head.at(-1)
@@ -270,6 +273,8 @@ try {
           files.set(candidate.path, changed)
         }, 'hair')
         assert.ok(rebuild.attachments.some(name => name.endsWith('/hair-marked.png')))
+        assert.ok(rebuild.attachments.some(name => name.endsWith('/screen.png')))
+        assert.equal(rebuild.request.input.note, requestNote)
         assert.ok(JSON.stringify(rebuild.request.input.wizard.notes).includes(fix))
         await job('materials', assemble, 'hair')
         await until(() => window.__studio.avatar.proportion.state().status === 'ready')
@@ -303,6 +308,8 @@ try {
         await cmd('wizard.next').click()
         await job('rig', (p, f) => rig(p, f, sampleVRM({ name: 'Rig', expressions: false })), 'fitting')
         await until(() => window.__studio.avatar.state().place === 'rig' && window.__studio.avatar.late.state().facts)
+        await page.locator('[data-stance="squat"]').click()
+        await until(() => window.__studio.avatar.late.state().stance === 'squat')
         await job('expressions', (p, f) => expressions(p, f, sampleVRM({ name: 'Review' })), 'result')
         await until(() => window.__studio.avatar.state().place === 'expressions' && window.__studio.avatar.late.state().facts)
         await cmd('avatar.review').click()
