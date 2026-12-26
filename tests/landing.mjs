@@ -374,8 +374,11 @@ run.files = async () => {
     assert.deepEqual([...html.matchAll(/<nav class="ruler"[\s\S]*?<\/nav>/g)].flatMap((m) => [...m[0].matchAll(/href="#([\w-]+)"/g)].map((a) => a[1])), chapters.map((c) => c[1]), 'the ruler names other chapters')
   })
   const out = await built('https://studio3d.alandev.io.vn')
-  const files = fs.readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(out, path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
   const text = (f) => fs.readFileSync(path.join(out, f), 'utf8')
+  // The notices of the npm packages in the build: no page asks for them, their licences do.
+  const notices = 'landing/licenses.md'
+  await check('the notice of three.js goes out with it', () => assert.match(text(notices), /\n## three - [\s\S]*Permission is hereby granted/))
+  const files = fs.readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(out, path.join(e.parentPath, e.name)).replaceAll('\\', '/')).filter((f) => f !== notices)
   const icons = [...text('index.html').matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]* href="\/([^"]+)"/g)].map((m) => m[1])
   await check('the build holds no picture, video, sound or model', () => {
     assert.deepEqual(files.filter((f) => !/\.(?:js|css|html|woff2|xml|txt)$/.test(f) && !(icons.includes(f) && /\.(?:svg|png|ico)$/.test(f))), [])
