@@ -6,6 +6,7 @@
 // until it is done. Nothing here navigates. If the load fails the item is refused as in G9b, with a message whose
 // button opens the page on it.
 import { t } from "../lang";
+import { needPicture } from "../../../packages/renderer/covered";
 import type { ShellHost } from "../project/host";
 import { projectLink } from "../project/links";
 import { toast } from "../toast";
@@ -64,6 +65,8 @@ export function pageLoader(o: {
       cover.textContent = t("Loading {label}… 0%", { label });
       showCover(true);
       for (const el of o.waits()) el.inert = true, el.setAttribute("aria-busy", "true");
+      // What loads is compiled by being drawn once behind the cover.
+      const drawn = needPicture();
       try {
         for (const [i, id] of left.entries())
           await host.load(id, (done, total) => {
@@ -71,6 +74,7 @@ export function pageLoader(o: {
           });
         await under?.();
       } finally {
+        drawn();
         showCover(false);
         for (const el of o.waits()) el.inert = false, el.removeAttribute("aria-busy");
       }

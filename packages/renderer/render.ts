@@ -7,6 +7,7 @@ import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { sceneLens } from "../core/sceneLens";
 import { drawnSize, fixedFrame } from "../core/view-size";
+import { needPicture, pictureRests, pictureSharp } from "./covered";
 export const DISTORTION_LAYER = 7;
 
 /** What a frame asks of the screen pass (render()'s arguments): a project's pass reads what it uses. */
@@ -99,16 +100,19 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
   let width = 0,
     height = 0,
     framed = false,
+    drawnAt = 1,
     stale = true;
   function resize() {
     const { width: w, height: h } = drawnSize(),
-      f = !!fixedFrame();
-    if (!stale && w === width && h === height && f === framed) return;
+      f = !!fixedFrame(),
+      s = f || pictureSharp() ? 1 : scale;
+    if (!stale && w === width && h === height && f === framed && s === drawnAt) return;
     stale = false;
     width = w;
     height = h;
     framed = f;
-    const ratio = f ? 1 : Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))) * scale;
+    drawnAt = s;
+    const ratio = f ? 1 : Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))) * s;
     r.setDrawingBufferSize(w, h, ratio);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -137,7 +141,8 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
   };
   function quality(fps: number) {
     // The fixed frame has a size of its own: how fast it is drawn says nothing about the canvas's.
-    if(preset||fixedFrame())return;
+    // So does a picture that is not drawn, and one that is drawn sharp to be kept.
+    if(preset||fixedFrame()||pictureRests()||pictureSharp())return;
     const next =
       fps < 49
         ? Math.max(0.64, scale - 0.12)
@@ -152,6 +157,12 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
   // What pulse, ult, flash, kind and stage mean is the screen pass's (the project's); the neutral pass ignores them.
   const asked: ScreenFrame = { pulse: 0, ult: 0, flash: 0, kind: 0 };
   function render(pulse: number, ult: number, flash = 0, kind = 0, exposure = 1, stage?: ScreenFrame["stage"]) {
+    // Something lies over all of it (./covered.ts): no drawing. Where things stand is still worked out, as a drawing would:
+    // the camera and the tools read it.
+    if (pictureRests()) {
+      scene.updateMatrixWorld();
+      return camera.updateMatrixWorld();
+    }
     resize();
     r.toneMappingExposure = exposure;
     if (screen?.frame) {
@@ -206,11 +217,13 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
     camera.layers.enable(DISTORTION_LAYER);
     await r.compileAsync(distortion, camera);
     camera.layers.disable(DISTORTION_LAYER);
+    const done = needPicture();
     render(1, 0.4);
     render(0, 0);
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => resolve()),
     );
+    done();
   }
   const waves = post.uniforms.wave.value as T.Vector4[];
   return {

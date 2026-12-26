@@ -25,8 +25,9 @@ import { placeStep, startStep } from "./steps";
 import { drawn, type SceneEffects } from "./scene";
 import type { EffectCost } from "../perf";
 import type { Cast, RoomInfo } from "../../../packages/project-api/effects";
+import { needPicture } from "../../../packages/renderer/covered";
 import { STAGE_ITEM } from "../workspaces";
-import { projectKey } from "../project/storage";
+import { onKept, projectKey } from "../project/storage";
 import { finds, fold, written, type Written } from "../ui/find";
 import { thumbGrid } from "../ui/thumbgrid";
 import { h } from "../ui/dom";
@@ -196,8 +197,13 @@ const FILTERS = {
   element: { label: t("Element"), of: (e: Entry): string[] => elementsOf(e), values: Object.entries(ELEMENTS) as [Element, string][] },
   plays: { label: t("How it plays"), of: (e: Entry): string[] => [goesOn(e) ? "on" : "once"], values: Object.entries(PLAYS) },
   source: { label: t("Source"), of: (e: Entry): string[] => [e.from], values: Object.entries(SOURCES).map(([id, s]) => [id, s.name]) },
+  // Two that go together, so each is a kind of its own, in one group (HU20).
+  own: { label: t("Show only"), of: (e: Entry): string[] => (isOwn(e) ? ["yes"] : []), values: [["yes", t("In this project")]] },
+  move: { label: t("Show only"), of: (e: Entry): string[] => (followOf(e) ? ["yes"] : []), values: [["yes", t("Follows the move")]] },
 };
 type Filter = keyof typeof FILTERS;
+/** The project has something of its own in it: it is placed on a character, or its settings are changed. */
+const isOwn = (e: Entry) => isTweaked(e.id) || [...placements().values()].some((p) => p.effect === e.id);
 /** A number stays on the line of its unit. */
 const gpuLine = ([middle, most]: [number, number]) => t("{middle} ms, {most} ms at most", { middle, most }).replaceAll(" ms", "\u00a0ms");
 /** Over 2 ms of GPU time seen close, and no lighter version of it that is under (tools/studio/vfx-cost.mjs). */
@@ -376,6 +382,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   });
   // An English page has the Vietnamese words from the first look at the search on.
   search.addEventListener("focus", () => void loadOther().then((came) => came && (index(), filter())), { once: true });
+  const matching = (kind: Filter, value: string) => effects.filter((c) => "fx" in c && FILTERS[kind].of(c.fx).includes(value));
   const title = h("h2", { class: "m-0 truncate font-sans text-lg font-semibold text-fg" }),
     count = h("output", { data: { hook: "count" }, class: "vx-count text-sm text-dim tabular-nums" }),
     chips = new Map<string, HTMLButtonElement>(),
@@ -384,17 +391,18 @@ export function libraryPanel(ctx: LibraryCtx) {
     filterRow = h(
       "div",
       { class: "vx-filters flex flex-wrap items-center gap-x-1 gap-y-1.5", data: { hook: "library-filters" } },
-      ...(Object.keys(FILTERS) as Filter[]).map((kind) =>
+      ...[...new Set(Object.values(FILTERS).map((f) => f.label))].map((name) =>
         h(
           "div",
-          { class: "contents", role: "group", "aria-label": FILTERS[kind].label },
-          ...FILTERS[kind].values.flatMap(([value, label]) => {
-            const n = effects.filter((c) => "fx" in c && FILTERS[kind].of(c.fx).includes(value)).length;
-            if (!n) return [];
+          { class: "contents", role: "group", "aria-label": name },
+          ...(Object.keys(FILTERS) as Filter[]).filter((kind) => FILTERS[kind].label === name).flatMap((kind) => FILTERS[kind].values.flatMap(([value, label]) => {
+            const n = matching(kind, value).length;
+            // What the project has comes and goes while the page is open.
+            if (!n && (kind !== "own" || !effects.length)) return [];
             const b = button({ variant: "bare", cmd: "lib.filter", args: { kind, value }, attrs: { class: CHIP, data: { filter: `${kind}:${value}` }, "aria-pressed": "false", title: `${label}: ${n}` } }, label);
             chips.set(`${kind}:${value}`, b);
             return [b];
-          }),
+          })),
         ),
       ),
       clear,
@@ -499,6 +507,18 @@ export function libraryPanel(ctx: LibraryCtx) {
     }
     mark();
   }
+  /** What the project has of its own, by id: read again when something is placed, changed or taken back. */
+  let mine = "";
+  function ownAgain() {
+    const now = matching("own", "yes"),
+      ids = now.map((c) => c.id).join();
+    if (ids === mine) return;
+    mine = ids;
+    const b = chips.get("own:yes");
+    if (b) b.title = `${b.textContent}: ${now.length}`;
+    if (filters.own) filter();
+  }
+  onKept((name) => name === "effectTweaks" && ownAgain());
   /** Something came on the stage or left it. One that the grid does not list (Ctrl+K, a note, the next effect) brings the
    *  grid to its group, so its card is there on the way back. */
   function follow() {
@@ -806,6 +826,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     settled(e) {
       const c = cardOf(e.id);
       if (!c) return;
+      ownAgain();
       grid.redraw(c.key);
       const line = picked === c && "fx" in c && props.querySelector('[data-fact="length"]');
       if (line) line.textContent = `${lengthOf(c.fx)} · ${c.fx.group}`;
@@ -838,6 +859,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   let told: { id: string; close(): void } | null = null;
   function changed() {
     if (told && !placements().has(told.id)) told.close(), (told = null);
+    ownAgain();
     if (own) return;
     take(pickPlaced());
     drawProps();
@@ -988,7 +1010,7 @@ export function libraryPanel(ctx: LibraryCtx) {
     { id: "lib.group", title: t("Filter the library by group"), group: g, run: (id) => ((group = String(id ?? "")), filter(), keep(), ctx.main.hidden ? commands.run("lib.grid") : undefined) },
     {
       id: "lib.filter",
-      title: t("Show only effects of an element, a way of playing or a source"),
+      title: t("Show only some of the effects: an element, a way of playing, a source, this project's own, those that follow the move"),
       group: g,
       enabled: () => effects.length > 0,
       run: (a) => {
@@ -1133,9 +1155,12 @@ export async function sceneCheck(id: string, host: PlaceHost) {
   const programs = () => d.gl.info.programs?.length ?? 0,
     lights0 = lightCount(host.scene);
   let p: Placed;
+  // It counts what the drawing of the scene links.
+  const seen = needPicture();
   try {
     p = placeEffect(entry, await loadEffect(entry), host, { kind: "pos", offset: [0, 0, 0], scale: 1 });
   } catch (e) {
+    seen();
     return { id, ok: false, reason: (e as Error).message };
   }
   try {
@@ -1157,6 +1182,7 @@ export async function sceneCheck(id: string, host: PlaceHost) {
     const ok = second === 0 && lights === lights0;
     return { id, ok, warmed, first, second, lights0, lights, reason: ok ? "" : [second && t("{second} programs on the second play", { second }), lights !== lights0 && t("lights {lights0} → {lights}", { lights0, lights })].filter(Boolean).join(", ") };
   } finally {
+    seen();
     p.dispose();
   }
 }

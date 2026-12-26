@@ -64,6 +64,7 @@ import { stageChecks } from "./mount/checks";
 import { clipBar, type ClipBar } from "./mount/clipbar";
 import { pageCommands, shellCommands } from "./mount/commands";
 import { moveCosts } from "./mount/costs";
+import { stageCover } from "./mount/cover";
 import { effectPlayer } from "./mount/effects";
 import { emptyStage } from "./mount/emptystage";
 import { filming } from "./mount/film";
@@ -175,6 +176,8 @@ export function mount(session: ProjectSession) {
   let shownSpeed = 1;
   // Fixed steps for the replay check (apps/studio/replay.ts): set up before the shell, used from the first frame.
   const replay = studioReplay(() => vfx?.canvas() ?? host.canvas);
+  // Whether the stage is drawn at all (apps/studio/mount/cover.ts): asked once a frame, when the shell knows what shows.
+  const cover = stageCover({ sh: { get mainNow() { return sh.mainNow; } }, vfx: () => vfx, stage, cast, perf: () => perf });
   function each(raw: number) {
     raw = replay.step(raw);
     // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts). A film has the clip at its own speed.
@@ -182,6 +185,7 @@ export function mount(session: ProjectSession) {
     vfx?.tick(raw, replay.fixed);
     placed?.tick(raw);
     sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !room.on()), !!vfx?.arriving(), sh.ws.peek() === "library" && measured.clips().length > 0);
+    cover.tick();
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.
@@ -322,7 +326,7 @@ export function mount(session: ProjectSession) {
   const refPane = sh.tabs.inspector.pane("reference");
   // Long jobs of the Lab (Studio v2 L3b): a bar each, n of N, with "Dừng" (apps/studio/ui/progress.ts), over the dock's tabs.
   sh.tabs.dock.list.after(taskPanel());
-  const perf = studioPerf(host.scene, panes.lab("performance"), panes.shown("performance"));
+  const perf = studioPerf(host.scene, panes.lab("performance"), panes.shown("performance"), cover.rests);
   // Nhân vật: the rig, what the item draws, its book (apps/studio/mount/character.ts).
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), shot: () => cam.shot, hasMoves: access.has("vfx") });
   const { rig } = character;
@@ -499,6 +503,7 @@ export function mount(session: ProjectSession) {
     enterFight: () => room.api.enter(),
     skill: (id) => skills?.show(id),
   });
+  void ready.then(cover.begin, cover.begin);
   // For tests and tools: version 1 as before but `safe` (tests/contracts/studio-api.json), plus versions 2 and 3 (apps/studio/api.ts).
   Object.assign(window, {
     __studio: studioApi({
@@ -545,7 +550,7 @@ export function mount(session: ProjectSession) {
   });
 
   // ---- Studio v2 A5: the Perf HUD and the testing tools (apps/studio/perfhud.ts, apps/studio/qa.ts) --------------------
-  const hud = perfHud(perf, sh.status);
+  const hud = perfHud(perf, sh.status, cover.rests);
   const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
   // Silent for as long as anybody asks for it.
   let quiet = 0;

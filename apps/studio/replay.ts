@@ -15,6 +15,7 @@
 // `film()` is the clock of a recording (apps/studio/video/record.ts): the picture at a size of its own, and the game moves
 // only by the steps asked for.
 import { fixFrame, type Size } from "../../packages/core/view-size";
+import { needPicture, withPicture } from "../../packages/renderer/covered";
 
 const STEP = 1 / 60;
 // The camera's time a frame while a run is held: its exponential ease is then at rest within a frame or two.
@@ -37,14 +38,17 @@ function seeded(seed: number) {
   };
 }
 /** `run` with Math.random seeded from `seed`; the game's own is back after, even if the run fails. */
-async function seededRun<R>(seed: number, run: () => Promise<R>): Promise<R> {
-  const random = Math.random;
-  Math.random = seeded(seed);
-  try {
-    return await run();
-  } finally {
-    Math.random = random;
-  }
+function seededRun<R>(seed: number, run: () => Promise<R>): Promise<R> {
+  // Drawn also where a page covers the stage: a run counts drawn frames, and its pictures are of them.
+  return withPicture(async () => {
+    const random = Math.random;
+    Math.random = seeded(seed);
+    try {
+      return await run();
+    } finally {
+      Math.random = random;
+    }
+  });
 }
 const W = 320,
   H = 180;
@@ -128,7 +132,9 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   });
   /** The picture on the canvas now: its 16:9 frame at 320x180. */
   async function grab(): Promise<Frame> {
+    const done = needPicture();
     await frames(2);
+    done();
     const c = source(),
       f = frame169(c.width, c.height);
     g.drawImage(c, f.x, f.y, f.w, f.h, 0, 0, W, H);
@@ -219,7 +225,7 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   const heard = async <R>(hear: () => Promise<R>) => {
     hearing = true;
     try {
-      return await hear();
+      return await withPicture(hear);
     } finally {
       hearing = false;
     }

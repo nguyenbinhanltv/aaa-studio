@@ -174,7 +174,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `item-facts`, `item-figures`, `item-hint`, `item-cost`, `model-card`, `skeleton-table`, `spine-note` | Sổ nhân vật and Hiệu năng: name and value rows, the large numbers, a line of explanation, the item's cost, a model opened from this computer (`data-id`), the skeletons, the Spine note. |
 | `gaze-ring` | The ring of **Hướng nhìn** on the picture (`apps/studio/rig.ts`), dragged to move the point the eyes look at. |
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |
-| `perf-now`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the strip of numbers over the stage and its row. |
+| `perf-now`, `perf-rests`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the line in their place while the stage is not drawn (HU20); the strip of numbers over the stage and its row. |
 | `measure-overlay` | The canvas Đo trên màn draws on. |
 | `film-clips`, `film-sound`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; **With the clip's sound**; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
@@ -186,7 +186,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `takes-panel`, `takes`, `take`, `move-parts`, `move-versions` | The takes of an item: the panel, the list, a take (`data-src`), a move's folded parts, its other versions. |
 | `source-panel`, `source`, `source-live`, `scrub-note`, `hold-text`, `progress`, `layer-row`, `resim` | Hiệu ứng (`apps/studio/vfx/player.ts`): the panel, the source's head, the controls of a live source, what its scrub can do, the frame being held, how far a replay has come (a room has one too), a layer, the badge of a layer that is simulated again. |
 | `skill-pane`, `skill-source`, `skill-section`, `skill-fight-note`, `skill-presets` | Kỹ năng: the pane, the source's name, a section, the line that says layers and shake belong to the fight, the presets of one move (its first line says which). |
-| `library-filters` | Thư viện VFX (V3): the row of chips over the grid; each is `[data-filter="<kind>:<value>"]` (`element:water`, `plays:on`, `source:eteru`) with `aria-pressed`, command `lib.filter`; `lib.filter.clear` shows while one is pressed. |
+| `library-filters` | Thư viện VFX (V3): the row of chips over the grid; each is `[data-filter="<kind>:<value>"]` (`element:water`, `plays:on`, `source:eteru`; HU20: `own:yes`, what the project has placed or changed, always there, and `move:yes`, what follows the move) with `aria-pressed`, command `lib.filter`; `lib.filter.clear` shows while one is pressed. |
 | `tweaks`, `tweak` | Thư viện VFX (V3): the **Tinh chỉnh** controls of an Eteru effect on the stage or in the scene, and its number rows, each with `data-setting` (`scale`, `density`, `turbulence`, `rate`, `seed`); commands `lib.tweak` (`{ key, value, at }`, no value for the original's), `lib.tweak.reset`, `lib.tweak.copy`. |
 | `placed-list`, `placed-clip`, `placed-frame` | Thư viện VFX (AX5): the effects placed on the item, a row each with `data-placed` (its id); of the chosen one, the clip it plays on and the frame it starts at |
 | `ask-examples`, `ask-hints` | **Ask an agent** (AX9): the examples that fit the place, and what the person should know of it before copying |
