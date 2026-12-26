@@ -1,8 +1,9 @@
 // The two presses that lay the reference video over the figure (HU16, apps/studio/refvideo.ts): the crown of whoever performs
-// in it, then the heel, on the video as it fills the stage. With the mouse, or with the arrows (Shift: ten times as far) and
-// Enter; Esc gives up. Nothing is here before the first press on "Fit to the figure".
+// in it, then the heel, on the video as it fills the stage. With the mouse or a finger, which marks where it is let go, or with
+// the arrows (Shift: ten times as far) and Enter; Esc gives up. Nothing is here before the first press on "Fit to the figure".
 import { t } from "./lang";
 import { h } from "./ui/dom";
+import { typing } from "./ui/keymap";
 
 /** A point in the video's own pixels. */
 export interface Point {
@@ -20,14 +21,18 @@ export function twoMarks(shell: HTMLElement, o: {
   box(): Box;
   /** The video's own size. */
   size(): Size;
+  /** The first of the two is there. */
+  crowned(): void;
   done(crown: Point, heel: Point): void;
   /** It begins or ends, with or without both marks. */
   turned(): void;
+  /** Who marks gave up: Esc, or the button pressed once more. */
+  left(): void;
 }) {
   const cross = h("div", { class: "st-ref-cross", data: { hook: "ref-cross" } }),
     first = h("div", { class: "st-ref-mark", hidden: true }),
-    said = h("p", { class: "st-ref-said", role: "status" });
-  const el = h("div", { class: "st-ref-marks", role: "application", tabIndex: 0, hidden: true, "aria-label": t("The reference video, to be marked"), data: { hook: "ref-marks" } }, cross, first, said);
+    said = h("p", { id: "st-ref-said", class: "st-ref-said", role: "status" });
+  const el = h("div", { class: "st-ref-marks", role: "application", tabIndex: 0, hidden: true, "aria-label": t("The reference video, to be marked"), "aria-describedby": said.id, data: { hook: "ref-marks" } }, cross, first, said);
   // Over what is drawn on the picture, under the panels.
   shell.insertBefore(el, shell.querySelector(":scope > [data-ui]"));
 
@@ -63,6 +68,7 @@ export function twoMarks(shell: HTMLElement, o: {
     const { height } = o.size();
     if (!crown) {
       crown = at;
+      o.crowned();
       ask(t("Now press the heel. Arrow keys and Enter work too, Esc stops."));
       return to(at.x, Math.max(at.y, height * 0.9));
     }
@@ -75,6 +81,7 @@ export function twoMarks(shell: HTMLElement, o: {
   function stop() {
     if (!on()) return;
     const had = el.contains(document.activeElement);
+    if (had) el.blur();
     el.hidden = true;
     crown = null;
     drawn = "";
@@ -82,30 +89,46 @@ export function twoMarks(shell: HTMLElement, o: {
     if (had && back instanceof HTMLElement && back.checkVisibility()) back.focus();
   }
   el.addEventListener("pointermove", under);
-  el.addEventListener("click", (e) => {
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    el.setPointerCapture(e.pointerId);
+    under(e);
+  });
+  el.addEventListener("pointerup", (e) => {
+    if (!el.hasPointerCapture(e.pointerId)) return;
+    // The focus goes where a click leaves it everywhere in the Studio: to the stage (ui/keymap.ts).
+    back = null;
     under(e);
     press();
   });
+  function leave() {
+    stop();
+    o.left();
+  }
   return {
     on,
     start() {
       const { width, height } = o.size();
-      back = document.activeElement;
+      back = document.activeElement?.matches(":focus-visible") ? document.activeElement : null;
       crown = null;
       at = { x: width / 2, y: height * 0.15 };
       el.hidden = false;
-      ask(t("Press the crown of the head, on a frame where the performer stands upright. Arrow keys and Enter work too, Esc stops."));
+      ask(t("Press the crown of the head. Arrow keys and Enter work too, Esc stops."));
       o.turned();
       place();
       el.focus({ preventScroll: true });
     },
     stop,
+    leave,
     place,
     /** Asked before the commands: true when the key was one of its own. */
     key(e: KeyboardEvent) {
       if (!on()) return false;
-      if (e.key === "Escape") return stop(), true;
-      if (document.activeElement !== el || e.ctrlKey || e.metaKey || e.altKey) return false;
+      const has = document.activeElement;
+      // What is open over it, or a number half typed, is what Esc leaves first.
+      if (e.key === "Escape") return !has?.closest(".ui-portal") && !typing(has) && (leave(), true);
+      // Also with the focus on nothing, where a click in the panel leaves it.
+      if ((has && has !== el && has !== document.body) || e.ctrlKey || e.metaKey || e.altKey) return false;
       const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (way) {
         // A pixel of the screen, whatever the video's own are.

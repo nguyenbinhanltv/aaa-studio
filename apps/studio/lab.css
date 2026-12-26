@@ -169,7 +169,8 @@ video.st-ref.over {
 }
 #studio .st-ref-said {
   position: absolute;
-  bottom: var(--st-space-4);
+  /* Over the camera's bar, as the line of its keys (ui/shell.ts). */
+  bottom: 56px;
   left: 50%;
   width: max-content;
   max-width: calc(100% - 2 * var(--st-space-4));

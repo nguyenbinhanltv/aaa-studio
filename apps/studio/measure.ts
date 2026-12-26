@@ -150,8 +150,9 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   // ---- Character height ----
   const box = new T.Box3(),
     part = new T.Box3();
-  /** How high the skin of the subject reaches over its ground as it is posed now (m), on the CPU; 0 without a skin. */
-  function reach() {
+  /** How high the skin of the subject reaches over its ground as it is posed now (m), on the CPU; 0 without a skin. `crown`:
+   *  only what hangs on its head, where it has one: an arm held up is no part of how tall somebody is. */
+  function reach(crown = false) {
     const at = host.at(),
       p = new T.Vector3(),
       skins: { m: T.SkinnedMesh; d: number }[] = [];
@@ -164,13 +165,36 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     if (!skins.length) return 0;
     const best = Math.min(...skins.map((s) => s.d));
     box.makeEmpty();
-    for (const { m, d } of skins) {
-      if (d > best + 1) continue;
+    const near = skins.filter((s) => s.d <= best + 1);
+    if (crown) {
+      let top = -Infinity;
+      for (const { m } of near) top = Math.max(top, headTop(m));
+      if (top > at.y) return top - at.y;
+    }
+    for (const { m } of near) {
       m.computeBoundingBox();
       part.copy(m.boundingBox!).applyMatrix4(m.matrixWorld);
       box.union(part);
     }
     return box.isEmpty() ? 0 : box.max.y - at.y;
+  }
+  /** The highest point of a skin that hangs on the head or on what the head carries (its hair, a hat); -Infinity without one. */
+  function headTop(m: T.SkinnedMesh) {
+    const { bones } = m.skeleton,
+      head = bones.find((b) => /head$/i.test(b.name)),
+      { skinIndex, skinWeight, position } = m.geometry.attributes;
+    if (!head || !skinIndex || !skinWeight) return -Infinity;
+    const on = bones.map((b) => {
+      for (let o: T.Object3D | null = b; o; o = o.parent) if (o === head) return true;
+      return false;
+    });
+    let top = -Infinity;
+    for (let i = 0; i < position.count; i++) {
+      let held = 0;
+      for (let k = 0; k < 4; k++) if (on[skinIndex.getComponent(i, k)]) held += skinWeight.getComponent(i, k);
+      if (held > 0.5) top = Math.max(top, m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).y);
+    }
+    return top;
   }
   function tallNow() {
     const k = host.key();
@@ -197,13 +221,14 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       b = toScreen(v.set(at.x, at.y + m, at.z).clone());
     return Math.hypot(a[0] - b[0], a[1] - b[1]);
   }
-  /** Where the figure stands on the picture as last drawn, and how high it is there as it is posed now (window px); or
-   *  something else of `m` metres. Behind the camera it has no height. Null where there is no figure. */
-  function figure(m = reach() || host.solid()) {
+  /** The figure on the picture as last drawn (window px): the ground under it, how far across its crown is (seen from above
+   *  and beside the middle that is not over the ground), and how high it is there as it is posed now; or something else of
+   *  `m` metres. Behind the camera it has no height. Null where nothing stands whose height is known. */
+  function figure(m = reach(true) || host.solid()) {
     if (!camera || !m) return null;
     const at = host.at(),
-      [x, y, near] = toScreen(at),
-      [, top, high] = toScreen(crown.set(at.x, at.y + m, at.z));
+      [, y, near] = toScreen(at),
+      [x, top, high] = toScreen(crown.set(at.x, at.y + m, at.z));
     return { m, x, y, px: near < 1 && high < 1 ? Math.max(0, y - top) : 0 };
   }
 

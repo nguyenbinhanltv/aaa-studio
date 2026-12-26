@@ -358,12 +358,13 @@ export function mount(session: ProjectSession) {
   themeCommands();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: (e) => dragKey(e) || !!ref?.key(e) || agentKey(e), shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: (e) => dragKey(e) || agentKey(e) || !!ref?.key(e), shell });
   // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
   ref = studioRefVideo(refPane, shell, {
     now: () => nowOf(),
     place: () => (nowOf().name ? { item: cast.item.id, clip: nowOf().name } : null),
+    item: () => cast.item.id,
     stopped: () => tl?.stopped ?? true,
     speed: () => tl?.speed ?? 1,
     fps: () => tl?.fps ?? 30,

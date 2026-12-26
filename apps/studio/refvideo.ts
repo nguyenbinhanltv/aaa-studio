@@ -36,8 +36,10 @@ interface RefHost {
   fps(): number;
   /** The canvas's box in window px (Studio v2 L9: the viewport cell, between the panels). */
   safe(): { left: number; top: number; right: number; bottom: number };
-  /** Where the figure stands on the picture as last drawn, in window px, and how high it is there as it is posed now; or
-   *  something else of `m` metres. Null where no figure shows. */
+  /** Whose figure stands on the stage: marks lie over that one alone. */
+  item(): string;
+  /** The figure on the picture as last drawn, in window px: the ground under it, how far across its crown is, and how high
+   *  it is there as it is posed now; or something else of `m` metres. Null where nothing stands whose height is known. */
   figure(m?: number): { m: number; x: number; y: number; px: number } | null;
   /** After each draw of the stage. */
   drawn(then: () => void): void;
@@ -55,8 +57,8 @@ interface Saved {
   opacity: number;
   size: number;
   diff: boolean;
-  /** Per file name: how it was matched. */
-  files: Record<string, Pick<Match, "offset" | "fps"> & Partial<Match>>;
+  /** Per file name: how it was matched; and over whom it lies, item by item. */
+  files: Record<string, Pick<Match, "offset" | "fps"> & { tall?: number; over?: Record<string, Match["laid"]> }>;
 }
 /** A video of this page: a file, or the address of one that is kept, which is then known by its content. */
 interface Video {
@@ -118,7 +120,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   modes.append(diffB);
   // Over the stage: the whole of it, or over the figure alone.
   const fillB = button({ variant: "bare", cmd: "ref.fill", attrs: { title: t("The video over the whole stage, as it was filmed") } }, t("Fill the stage")),
-    fitB = button({ variant: "bare", cmd: "ref.fit", attrs: { title: t("Press the crown and the heel on the video: it then stands over the figure in its size, and goes with the camera") } }, t("Fit to the figure"));
+    fitB = button({ variant: "bare", cmd: "ref.fit", attrs: { title: t("Hold a frame where both stand upright, then press the crown and the heel on the video: it then stands over the figure in its size, and goes with the camera") } }, t("Fit to the figure"));
   const lies = h("div", { class: "chips", data: { hook: "ref-lies" } }, fillB, fitB);
 
   // Kept with the clip: a switch, and what that means in one line under it.
@@ -232,10 +234,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       enabled: () => loaded && here,
       why: () => (loaded ? t("the video does not show here") : some.why()),
       run() {
-        if (marks.on()) return marks.stop();
-        const f = host.figure();
-        if (!f) return void toast(t("No figure shows on the stage to fit the video to."), { error: true });
-        high = f.m;
+        if (marks.on()) return marks.leave();
+        if (!host.figure()) return unknown();
+        came = saved.mode;
         saved.mode = "over";
         keep();
         marks.start();
@@ -248,7 +249,10 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       ...some,
       run() {
         marks.stop();
+        saved.mode = "over";
+        keep();
         if (laid) change({ laid: undefined }, t("Fill the stage"));
+        else draw();
       },
     },
     { id: "ref.follow", title: t("The video follows the clip"), group, ...some, run: () => setFollow(!follow) },
@@ -299,14 +303,22 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   /** Opened here and kept with no clip: it shows with every clip that has none of its own. */
   let loose: Video | null = null,
     keeping = false;
+  /** Whose figure is on the stage. */
+  let standing = host.item();
   const spot = () => host.place();
   const at = (a: Place, b: Place | null) => a.item === b?.item && a.clip === b.clip;
   /** How it is matched, as it is kept: what was not measured is left out. */
   const matched = () => ({ offset, fps, ...(tall && { tall }), ...(laid && { laid }) });
+  /** What a file is matched with, in this browser; its marks belong to the figure they were made over. */
+  function note(name: string, item: string, v: Partial<Match>) {
+    const was = saved.files[name] ?? { offset, fps },
+      { laid: lies, ...rest } = v;
+    saved.files[name] = { ...was, ...rest, ...("laid" in v && { over: { ...was.over, [item]: lies } }) };
+    keep();
+  }
   function remember() {
     if (!fileName) return;
-    saved.files[fileName] = matched();
-    keep();
+    note(fileName, standing, { offset, fps, tall: tall || undefined, laid });
     const now = mine && references.of(mine);
     if (now) mine = references.set(now, { ...now, tall: undefined, laid: undefined, ...matched() }, true) ?? null;
   }
@@ -339,6 +351,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     if (kept !== it) return;
     give({ ...place }, { ...place, ...it.file, name: it.label.slice(0, 200), ...matched() }, t("Keep the reference video with this clip"));
   }
+  const unknown = () => void toast(t("The Studio does not know how tall this is. Fit to the figure works with a character, and with a model you added."), { error: true });
   /** Off the stage, and off the clip that has it. */
   function remove() {
     const was = mine;
@@ -396,11 +409,12 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     url = typeof src === "string" ? "" : URL.createObjectURL(src);
     fileName = label;
     mine = ref ?? null;
-    const was = ref ?? saved.files[label];
+    const own = saved.files[label],
+      was = ref ?? own;
     offset = was?.offset ?? 0;
     fps = was?.fps ?? 30;
     tall = was?.tall ?? 0;
-    laid = was?.laid;
+    laid = ref ? ref.laid : own?.over?.[standing];
     loaded = failed = false;
     // The new file stands at its first frame, whatever the one before showed.
     shown = -1;
@@ -481,17 +495,21 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       keys = Object.keys(now) as (keyof Match)[],
       was = Object.fromEntries(keys.map((k) => [k, is[k]])) as Partial<Match>,
       of = fileName,
+      over = standing,
       own = mine && { item: mine.item, clip: mine.clip };
     const put = (v: Partial<Match>) => {
-      if (of !== fileName || (own && mine && !at(mine, own))) {
+      // The one in hand is that one: kept with the clip it was kept with then, or with no clip as it was.
+      const here = of === fileName && (own ? (mine ? at(mine, own) : !references.of(own)) : !mine);
+      if (!here || ("laid" in v && over !== standing)) {
         const kept = "tall" in v ? { ...v, tall: v.tall || undefined } : v;
-        saved.files[of] = { ...saved.files[of], ...kept };
-        keep();
+        note(of, over, kept);
         const there = own && references.of(own);
         if (there) references.set(there, { ...there, ...kept });
-        return;
+        if (!here) return;
       }
-      ({ offset, fps, tall, laid } = { offset, fps, tall, laid, ...v });
+      const { laid: lies, ...rest } = v;
+      ({ offset, fps, tall } = { offset, fps, tall, ...rest });
+      if ("laid" in v && over === standing) laid = lies;
       shown = -1;
       remember();
       draw();
@@ -501,8 +519,10 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
 
   // ---- Laid over the figure (HU16) ----
-  /** How tall the figure was (m) on the frame that is marked: crown goes to crown, whatever the clip does meanwhile. */
+  /** How tall the figure was (m) as the crown was marked: crown goes to crown, whatever the clip does afterwards. */
   let high = 0;
+  /** The view the marks were asked for from: it comes back when they are given up. */
+  let came: RefMode = "over";
   const marks = twoMarks(shell, {
     size: () => ({ width: video.videoWidth, height: video.videoHeight }),
     /** The video fills the stage as `object-fit: contain` has it. */
@@ -513,8 +533,15 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
         height = video.videoHeight * k;
       return { left: (s.left + s.right - width) / 2, top: (s.top + s.bottom - height) / 2, width, height };
     },
+    crowned: () => (high = host.figure()?.m ?? 0),
+    left() {
+      saved.mode = came;
+      keep();
+      draw();
+    },
     /** It stands under the crown: whoever stands upright has it over the middle of the feet, whichever heel was pressed. */
     done(crown, heel) {
+      if (!high) return unknown();
       const r = (v: number, parts = 10) => Math.round(v * parts) / parts;
       change({ tall: r(heel.y - crown.y), laid: { x: r(crown.x), y: r(heel.y), m: r(high, 1000) } }, t("Fit to the figure"));
     },
@@ -627,6 +654,16 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       here = !!ws && workspace(ws as WorkspaceId).inspector.includes("reference");
       if (here) void references.load();
       draw();
+    }
+    const item = host.item();
+    if (item !== standing) {
+      standing = item;
+      marks.stop();
+      // The same file over somebody else: as it was laid over them, or not yet.
+      if (loaded && !mine) {
+        laid = saved.files[fileName]?.over?.[item];
+        draw();
+      }
     }
     if (here) turn();
     if (!loaded) return;

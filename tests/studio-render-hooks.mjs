@@ -120,6 +120,7 @@ const draw = (scene) => {
   const LATER = ['after:perf.room', 'after:reference.lay', 'before:film.hide', 'after:film.show', 'after:film.hear', 'before:versions.draw', 'after:versions.back', 'after:reference.over']
   const declared = [...ids('before').map((id) => 'before:' + id), ...ids('after').map((id) => 'after:' + id)].filter((s) => !LATER.includes(s))
   assert.deepEqual(ran, declared, 'the declared order is the old chains’ order')
+  assert.ok(ids('after').indexOf('reference.lay') > ids('after').indexOf('measure.read'), 'the reference video is laid with the camera Số đo has just seen')
   console.log('order: declared order = the old chains’ order (' + ran.length + ' hooks); registered shuffled, run declared')
 }
 

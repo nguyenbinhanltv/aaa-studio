@@ -17,7 +17,7 @@
 // No page error, no request off this machine.
 //   node tests/studio-reference.mjs <buildDir> [user | lay | agent]   "lay" and "agent" are the parts of those names, "user" all the others
 import './lib/harbour.mjs'
-import './lib/demo-url.mjs' // AAA_HOME on a temporary folder
+import { installed } from './lib/demo-url.mjs' // and AAA_HOME on a temporary folder
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
@@ -57,7 +57,7 @@ const files = () => (fs.existsSync(folder) ? fs.readdirSync(folder) : []).map((f
 const browser = await launch()
 const errors = []
 try {
-  async function visit(clip, { of = item, english = false } = {}) {
+  async function visit(clip, { of = item, english = false, at = `project=${project}` } = {}) {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', serviceWorkers: 'block' })
     const page = await context.newPage()
     page.setDefaultTimeout(20000)
@@ -66,7 +66,7 @@ try {
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()))
     page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(base) && errors.push('asked for ' + r.url()))
-    await page.goto(`${base}editor.html?project=${project}&ws=animation&item=${of}&clip=${encodeURIComponent(clip)}`)
+    await page.goto(`${base}editor.html?${at}&ws=animation&item=${of}&clip=${encodeURIComponent(clip)}`)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await page.evaluate(async () => {
       await window.__studio.ready
@@ -222,7 +222,8 @@ try {
       g.drawImage(from, 0, 0)
       const d = g.getImageData(0, 0, w, h).data, x = [], y = []
       for (let j = Math.ceil(cell.top); j < cell.bottom; j++) for (let i = Math.ceil(cell.left); i < cell.right; i++) { const k = (j * w + i) * 4; if (d[k] - d[k + 2] > 18 && d[k] > d[k + 1] + 5) x.push(i), y.push(j) }
-      return { crown: y[0], heel: y.at(-1) + 1, middle: (x.reduce((a, b) => Math.min(a, b)) + x.reduce((a, b) => Math.max(a, b)) + 1) / 2 }
+      const top = x.filter((_, i) => y[i] < y[0] + 4)
+      return { crown: y[0], heel: y.at(-1) + 1, at: (Math.min(...top) + Math.max(...top) + 1) / 2, middle: (x.reduce((a, b) => Math.min(a, b)) + x.reduce((a, b) => Math.max(a, b)) + 1) / 2 }
     }, picture)
     const frames = (n = 2) => v(async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)) }, n)
     const look = async (css) => {
@@ -232,18 +233,27 @@ try {
       return seen
     }
     /** The film's pole against the stage's, in px of the window. */
-    const lies = async (when, zoom, turned = 0) => {
-      await v(([zoom, turned]) => { const { yaw, pitch } = window.__studio.state().cam; return window.__studio.restore({ cam: [yaw + turned, pitch, zoom] }) }, [zoom, turned])
+    const lies = async (when, zoom, turned = 0, { up = 0, aside = 0, crown = false } = {}) => {
+      await v(([zoom, turned, up]) => { const { yaw, pitch } = window.__studio.state().cam; return window.__studio.restore({ cam: [yaw + turned, pitch + up, zoom] }) }, [zoom, turned, up])
+      for (let i = 0; i < aside; i++) await v(() => void window.__studio.commands.run('camera.move.right'))
       await frames(3)
       const [its, own] = [await look('opacity: 1 !important; mix-blend-mode: normal !important'), await look('visibility: hidden !important')]
-      const off = Object.keys(own).map((k) => its[k] - own[k])
-      say(`lay: ${when}: crown, heel and middle ${off.map((x) => x.toFixed(1)).join(', ')} px off, ${own.heel - own.crown} px high`)
+      const off = (crown ? ['crown', 'at'] : ['crown', 'heel', 'middle']).map((k) => its[k] - own[k])
+      say(`lay: ${when}: ${crown ? 'crown, down and across,' : 'crown, heel and middle'} ${off.map((x) => x.toFixed(1)).join(', ')} px off, ${own.heel - own.crown} px high`)
       assert.ok(off.every((x) => Math.abs(x) <= 3), `lay: ${when}: ` + JSON.stringify([its, own]))
       return own.heel - own.crown
     }
-    const lay = page.locator('[data-hook="ref-marks"]'), said = lay.getByRole('status')
+    let lay, said, over, fit, fill
+    /** The parts of the page that is open now. */
+    const parts = () => {
+      lay = page.locator('[data-hook="ref-marks"]')
+      said = lay.getByRole('status')
+      over = page.locator('#studio [data-hook="ref-lies"]')
+      fit = over.locator('[data-cmd="ref.fit"]')
+      fill = over.locator('[data-cmd="ref.fill"]')
+    }
+    parts()
     const laid = () => v(() => { const { laid, tall, marking } = window.__studio.ref.state(); return { laid, tall, marking } })
-    const over = page.locator('#studio [data-hook="ref-lies"]'), fit = over.locator('[data-cmd="ref.fit"]'), fill = over.locator('[data-cmd="ref.fill"]')
     const on = () => Promise.all([fill, fit].map((b) => b.getAttribute('aria-pressed')))
     const none = { laid: null, tall: 0, marking: false }
 
@@ -259,8 +269,33 @@ try {
     await press(mark.middle, mark.heel)
     await press(mark.middle, mark.crown)
     assert.match(await said.innerText(), /Gót chân nằm dưới đỉnh đầu/, 'lay: the wrong way round')
+    // What is open over it goes first, and a number half typed.
+    const focus = () => v(() => document.activeElement?.dataset.cmd ?? document.activeElement?.tagName)
+    const marking = async () => (await laid()).marking
+    await v(() => void window.__studio.commands.run('palette.open'))
+    await page.locator('[data-ui="palette"] [data-hook="command-input"]').waitFor()
     await page.keyboard.press('Escape')
-    same([await laid(), await fit.evaluate((e) => e === document.activeElement), await v(() => window.__studio.tl.stopped)], [none, true, true], 'lay: Esc stops, and does nothing else')
+    await page.locator('[data-ui="palette"] [data-hook="command-input"]').waitFor({ state: 'detached' })
+    same(await marking(), true, 'lay: Esc closes the list of commands first')
+    await page.keyboard.press('Escape')
+    same([await laid(), await focus(), await v(() => window.__studio.tl.stopped)], [none, 'BODY', true], 'lay: Esc stops, and does nothing else; begun with the mouse, the stage has the keys')
+    await page.keyboard.press('Space')
+    same([await marking(), await v(() => window.__studio.tl.stopped)], [false, false], 'lay: Space plays')
+    await page.keyboard.press('Space')
+    await v(() => window.__studio.tl.seek(0))
+    await fit.focus()
+    await page.keyboard.press('Enter')
+    same(await marking(), true)
+    await page.keyboard.press('Escape')
+    same(await focus(), 'ref.fit', 'lay: begun with the keys, the button has them again')
+    // From Beside, by its name: given up, the video is beside again.
+    await v(() => window.__studio.commands.run('ref.mode', 'side'))
+    await v(() => void window.__studio.commands.run('ref.fit'))
+    same(await v(() => window.__studio.ref.state().mode), 'over')
+    await page.keyboard.press('Escape')
+    same([await v(() => window.__studio.ref.state().mode), await marking()], ['side', false], 'lay: as it was before')
+    await v(() => void window.__studio.commands.run('ref.fill'))
+    same(await v(() => window.__studio.ref.state().mode), 'over', 'lay: Fill the stage means over it')
     await fit.click()
     await press(mark.middle, mark.crown)
     assert.match(await said.innerText(), /gót chân/)
@@ -271,6 +306,26 @@ try {
     const far = await lies('from 2.2 times as far', 2.2), near = await lies('twice as close', 1.1)
     assert.ok(near / far > 1.8, `lay: the camera did not go twice as close: ${far} and ${near}`)
     await lies('half round', 1.4, 2.4)
+    const level = await v(() => { const { yaw, pitch, zoom } = window.__studio.state().cam; return [yaw, pitch, zoom] })
+    await lies('from above and beside the middle', 1.4, 0, { up: 0.5, aside: 3, crown: true })
+    const straight = () => v((cam) => (window.__studio.commands.run('camera.shot', 'full'), window.__studio.restore({ cam })), level)
+    await straight()
+    // Drawn with the camera of the very frame, and nothing of it outside the stage.
+    const turned = await v(async () => {
+      const { ref, measure, ui } = window.__studio, { laid, tall } = ref.state(), { yaw, pitch } = window.__studio.state().cam, seen = new Set()
+      let worst = 0
+      for (let i = 1; i < 25; i++) {
+        window.__studio.restore({ cam: [yaw + i * 0.06, pitch + 0.2, 1.2 - i * 0.03] })
+        await new Promise((r) => requestAnimationFrame(r))
+        const f = measure.figure(laid.m), b = ref.video.getBoundingClientRect(), k = f.px / tall
+        seen.add(Math.round(f.px))
+        worst = Math.max(worst, Math.abs(b.left + laid.x * k - f.x), Math.abs(b.top + laid.y * k - f.y))
+      }
+      const cut = getComputedStyle(ref.video).clipPath.match(/[\d.]+px/g).map(parseFloat), b = ref.video.getBoundingClientRect(), cell = ui.viewport()
+      return { worst, seen: seen.size, inside: b.top + cut[0] >= cell.top - 1 && b.right - cut[1] <= cell.right + 1 && b.bottom - cut[2] <= cell.bottom + 1 && b.left + cut[3] >= cell.left - 1, large: b.height > cell.bottom - cell.top }
+    })
+    assert.ok(turned.worst < 0.1 && turned.seen > 10 && turned.inside && turned.large, 'lay: in the very frame, within the stage: ' + JSON.stringify(turned))
+    await straight()
 
     // A step of the history, and back to the whole picture.
     const undo = (id) => v((id) => void window.__studio.commands.run(id), id)
@@ -290,7 +345,7 @@ try {
     await page.click('#studio [data-cmd="ref.diff"]')
     same(await v(() => getComputedStyle(window.__studio.ref.video).opacity), '0.5', 'lay: Opacity')
 
-    // Nothing is written while the camera and the clip stand still; the video goes with the camera in the very frame.
+    // Nothing is written while the camera and the clip stand still.
     const written = () => v(async () => {
       let n = 0
       const w = new MutationObserver((all) => (n += all.length))
@@ -325,6 +380,7 @@ try {
     same((await kept()).filter((r) => r.item === pole).map((r) => [r.laid, r.tall]), [[second.laid, second.tall]], 'lay: kept')
     await page.context().close()
     page = await visit('Đi', { of: pole })
+    parts()
     await until({ loaded: true, kept: true })
     await v(() => window.__studio.tl.seek(0))
     await page.click('#studio [data-ref-mode="over"]')
@@ -336,11 +392,72 @@ try {
       await frames(5)
       same(await written(), 0, 'lay: something is written with ' + mode)
     }
+    await page.click('#studio [data-ref-mode="over"]')
+    // On another clip the same file, kept with none: what is done and undone there leaves this clip's marks alone.
+    await v(() => window.__studio.commands.run('clip.play', 'Xoay'))
+    await v(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(0)))
+    await until({ loaded: false })
+    await page.setInputFiles('#studio [data-act="ref-file"]', { name: 'quay.mp4', mimeType: 'video/mp4', buffer: bytes })
+    await until({ loaded: true, kept: false })
+    await fill.click()
+    await fit.click()
+    await press(mark.middle + 60, mark.crown + 40)
+    await press(mark.middle + 60, mark.heel)
+    const other = await laid()
+    assert.ok(other.laid.x !== second.laid.x && other.tall !== second.tall)
+    await v(() => window.__studio.commands.run('clip.play', 'Đi'))
+    await until({ kept: true })
+    await undo('history.undo')
+    await undo('history.redo')
+    await settled()
+    same([await laid(), (await kept()).find((r) => r.item === pole).laid], [second, second.laid], 'lay: another clip took the marks of this one')
+
+    // Whoever comes on the stage starts without them, and marking ends; and marking ends.
+    await v(() => window.__studio.commands.run('clip.play', 'Xoay'))
+    await until({ kept: false })
+    same(await laid(), other)
+    await fit.click()
+    await press(mark.middle, mark.crown)
+    await v((id) => window.__studio.choose(id), item)
+    await page.waitForFunction((id) => window.__studio.state().item === id, item)
+    await frames(3)
+    same([(await laid()).laid, await marking()], [null, false], 'lay: over somebody else')
+    await page.context().close()
+
+    // On somebody with bones, an arm held up is not how tall she is.
+    page = await visit('idle', { of: 'keeper', at: 'project=' + installed })
+    parts()
+    await page.setInputFiles('#studio [data-act="ref-file"]', { name: 'quay.mp4', mimeType: 'video/mp4', buffer: bytes })
+    await until({ loaded: true })
+    const high = []
+    for (const [clip, t] of [['idle', 0], ['HBR_FLAG_D', 0.3]]) {
+      await v(([clip, t]) => { window.__studio.tl.pick(clip); window.__studio.tl.stop(true); window.__studio.tl.seek(t) }, [clip, t])
+      await frames(3)
+      await v(() => void window.__studio.commands.run('ref.fit'))
+      await frames(2)
+      // Pressed beside it and slid there, as a finger does: it counts where it is let go. The line stays clear of the camera's bar.
+      const b = await lay.boundingBox()
+      await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.4)
+      await page.mouse.down()
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.2, { steps: 4 })
+      same(await marking(), true)
+      await page.mouse.up()
+      const [line, bar] = await Promise.all([said.boundingBox(), page.locator('#studio [data-ui="camera"]').boundingBox()])
+      assert.ok(line.y + line.height <= bar.y || line.x + line.width <= bar.x, 'lay: the camera bar covers the line')
+      await press(size[0] / 2, size[1] * 0.9)
+      const one = await laid()
+      assert.ok(Math.abs(one.laid.x - size[0] / 2) < 3 && Math.abs(one.tall - size[1] * 0.7) < 3, 'lay: where it is let go: ' + JSON.stringify(one))
+      high.push(one.laid.m)
+    }
+    assert.ok(high[0] > 1.5 && Math.abs(high[0] - high[1]) < 0.05, 'lay: an arm held up counts: ' + high)
+    say('lay: ' + high.map((m) => m.toFixed(3)).join(' and ') + ' m, arms down and one held up')
     say('lay')
   }
 
   if (does('agent')) {
     // ---- agent ----
+    /** Those of the item of this part: the part before left one with its own. */
+    const keptHere = async () => (await kept()).filter((r) => r.item === item)
     const agent = (does, args = {}) => v((call) => window.__studio.agent(call).then((r) => r, (e) => ({ refused: e.message })), { does, args })
     /** What the picture shows of the video, moment by moment: the bars of the right part of each cell, whose sizes `sheet` chose. */
     const numbers = (picture, cells, across) => v(async ([data, cells, across]) => {
@@ -400,10 +517,10 @@ try {
     await other.waitForFunction(() => window.__studio?.ready && window.__studio.ref.state().kept, null, { timeout: 60000 })
     await other.locator('#studio [data-hook="ref-agents"]').click()
     await other.evaluate(() => window.__studio.ref.saved())
-    same([(await state()).agents, (await kept()).map((r) => r.agents)], [true, [false]], 'agent: taken back in another window')
+    same([(await state()).agents, (await keptHere()).map((r) => r.agents)], [true, [false]], 'agent: taken back in another window')
     await v(() => window.__studio.ref.nudge(1))
     await settled()
-    same((await kept()).map((r) => [Math.round(r.offset * 30), r.agents]), [[6, false]], 'agent: matching it here does not open it again')
+    same((await keptHere()).map((r) => [Math.round(r.offset * 30), r.agents]), [[6, false]], 'agent: matching it here does not open it again')
     same((await agent('state')).answer.reference, { open: false }, 'agent: told so')
     assert.match((await agent('picture', { item, clip: 'Xoay', frame: 3, reference: true })).refused ?? '', /does not let agents see it/, 'agent: no picture any more')
     await until({ agents: false })
@@ -415,13 +532,13 @@ try {
     await page.route('**/__studio/projects/*/references', cut)
     await allow.click()
     await settled()
-    same([(await agent('state')).answer.reference, (await kept()).map((r) => r.agents)], [{ open: false }, [true]], 'agent: the store still has the old yes')
+    same([(await agent('state')).answer.reference, (await keptHere()).map((r) => r.agents)], [{ open: false }, [true]], 'agent: the store still has the old yes')
     assert.match((await agent('picture', { item, clip: 'Xoay', frame: 3, reference: true })).refused ?? '', /did not answer/, 'agent: no picture meanwhile')
     // A yes that does not arrive either takes nothing from the no before it.
     await allow.click()
     await settled()
     await page.unroute('**/__studio/projects/*/references', cut)
-    same([(await agent('state')).answer.reference, (await kept()).map((r) => r.agents)], [{ open: false }, [false]], 'agent: said again, and it arrived')
+    same([(await agent('state')).answer.reference, (await keptHere()).map((r) => r.agents)], [{ open: false }, [false]], 'agent: said again, and it arrived')
     told = await agent('picture', { item, clip: 'Đi', frames: [0, 30] })
     same(told.answer?.moments, [{ frame: 0 }, { frame: 30 }], 'agent: moments without a video ' + told.refused)
     for (const [args, why] of [[{ frames: [] }, /1 to 8/], [{ frames: [1, 2, 3, 4, 5, 6, 7, 8, 9] }, /1 to 8/], [{ frames: [999] }, /frames 0 to/], [{ frames: [1], frame: 1 }, /not both/], [{ frames: '3' }, /1 to 8/]])
