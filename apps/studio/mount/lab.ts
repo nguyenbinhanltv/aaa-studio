@@ -17,7 +17,7 @@ import type { Camera, Player, Stage, Timeline } from "./parts";
 import { surroundedByDark } from "../../../packages/project-api/environment";
 
 /** The bar for what reads clips frame by frame (apps/studio/posed.ts): it stands still meanwhile, and holds a clip at a time. */
-export const heldBar = (measured: Pick<ReturnType<typeof subjects>, "now">, bar: () => Timeline) => ({
+export const heldBar = (measured: Pick<ReturnType<typeof subjects>, "now">, bar: () => Timeline, hush: (on: boolean) => void) => ({
   still: () => bar().still,
   hold() {
     const tl = bar(),
@@ -27,8 +27,12 @@ export const heldBar = (measured: Pick<ReturnType<typeof subjects>, "now">, bar:
     // One that ran out stands on its last frame meanwhile, and runs out again.
     if (tl.current && measured.now().name !== tl.clip) tl.seek(tl.current.dur);
     const was = here();
+    hush(true);
     // Another clip chosen meanwhile, or another frame of this one, stays as it was asked for.
-    return () => void (ran && here() === was && tl.stop(false));
+    return () => {
+      hush(false);
+      if (ran && here() === was) tl.stop(false);
+    };
   },
   go(clip: string, t: number) {
     const tl = bar();
@@ -52,23 +56,24 @@ export function labTools(o: {
   vfx(): Player | null;
   ref(): ReturnType<typeof studioRefVideo> | null;
   setArena(key: string): boolean;
+  /** The project makes no sound as long as anybody asks for that. */
+  hush(on: boolean): void;
 }) {
   const { host, cast, stage, playback: measured, moves } = o;
   const motion = studioMotion(host.scene, o.panes.lab("motion"), {
     root: (out) => measured.root(out),
     feet: () => measured.feet(),
     now: () => measured.now(),
-    play: (name) => !!o.tl()?.pick(name),
-    inPlace: (on) => measured.inPlace(on),
+    effect: () => !!o.vfx()?.now(),
     clips: () => measured.clips(),
     clip: () => o.tl()?.current ?? null,
     shown: o.panes.shown("motion"),
-    settle: () => measured.settle(),
     item: () => cast.item.id,
     borrowed: () => measured.borrowed(),
     arms: () => measured.arms(),
     subject: () => measured.current(),
-    ...heldBar(measured, () => o.tl()!),
+    lender: () => measured,
+    ...heldBar(measured, () => o.tl()!, o.hush),
     near: (v) => o.cam.close(v),
   });
   // "Close to" in the camera's list and Ctrl+K: an arm, a hand or the feet of the item on stage as it stands now. The Phòng tập and

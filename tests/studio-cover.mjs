@@ -8,7 +8,8 @@
 //           drawings are what is counted
 //   back    the stage is there whole in the first two frames after each of them and links no program; also on a page that
 //           opened in the SFX library, after another item came meanwhile, and after an effect was placed
-//   work    who needs a drawn frame gets it: a scan of every clip that runs when the SFX library opens measures every clip;
+//   work    who needs a drawn frame gets it: a scan of every clip started under the SFX library measures every clip, and taking every
+//           frame of a clip, which reads what is drawn, goes on when the library opens;
 //           a picture (P), a note and a picture for an agent, taken there of a clip held on a frame, are the stage's own,
 //           at full sharpness, and nothing is drawn after them. What goes on for long lets the stage rest: a move that is
 //           looped, and a hold on a frame that another one took the place of
@@ -206,16 +207,33 @@ try {
   if (wants('work')) {
     const page = await open()
     const { measured, frames, all } = await page.evaluate(async () => {
-      const s = window.__studio, all = s.timeline.list().map((c) => c.name).sort(), run = s.motion.scan()
-      await new Promise((r) => setTimeout(r, 400))
+      const s = window.__studio, all = s.timeline.list().map((c) => c.name).sort()
       await s.ui.show('ws:sfx')
-      const out = await run
+      await new Promise((r) => setTimeout(r, 400))
+      const out = await s.motion.scan()
       return { measured: out.map((m) => m.clip).sort(), frames: Math.min(...out.map((m) => m.frames)), all }
     })
     assert.deepEqual(measured, all, 'the clips measured under the SFX library')
     assert.ok(all.length > 5 && frames > 10, `scanned under the SFX library: ${all.length} clips, ${frames} frames at the least`)
     await rested(page, 'the SFX library, after the scan')
     say(`scan: ${measured.length} clips under the SFX library, at least ${frames} frames each`)
+
+    // What reads the frames as they are drawn has them all, though the page opens over it.
+    await show(page, 'ws:animation')
+    const taken = await page.evaluate(async () => {
+      const s = window.__studio, i = s.inspect
+      i.play('keeper:HBR_H2')
+      i.markers({ feet: true })
+      const run = i.bake()
+      await new Promise((r) => setTimeout(r, 300))
+      const going = s.tasks.list().length
+      await s.ui.show('ws:sfx')
+      const n = (await run)?.length
+      i.markers({ feet: false })
+      return { going, n, frames: Math.round(s.tl.current.dur * s.tl.fps) }
+    })
+    assert.ok(taken.going === 1 && taken.n >= taken.frames, 'the frames taken under the SFX library: ' + JSON.stringify(taken))
+    await rested(page, 'the SFX library, after the frames were taken')
 
     // A clip held on a frame, as the stage shows it and from under the page.
     await show(page, 'ws:sfx')

@@ -117,6 +117,8 @@ try {
     await p.evaluate(() => window.__studio.ready)
   }
   const run = (p, id, args) => p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
+  /** A command that ends with the long job it begins: begun, not waited for. */
+  const begin = (p, id) => p.evaluate((id) => void window.__studio.commands.run(id), id)
   /** The user's press, from the palette or the panel; here by its command. */
   const open = async (p) => assert.equal(await run(p, 'agent.window', true), true, 'the window did not open')
   const mark = (p) => p.locator('[data-ui="agent"]')
@@ -362,7 +364,8 @@ try {
     const clip = await p.evaluate(() => window.__studio.timeline.list().find((c) => c.dur > 8).name)
     await get('open', { clip })
     // A long job of its own has the stage: whatever would move it is refused, and the state answers.
-    await get('run', { command: 'motion.record' })
+    await get('run', { command: 'anim.markers.feet', args: true })
+    await get('run', { command: 'anim.markers.bake' })
     const jobs = () => p.evaluate(() => window.__studio.tasks.list().map((x) => x.label))
     const [label] = await jobs(), RUNS = /^"(.+)" is running in this window and has the stage until it is done\. .*under "running"/
     for (const [does, args] of [['open', { item: 'crane' }], ['picture', { round: [0, 90] }], ['cost', {}], ['run', { command: 'camera.shot', args: 'back' }]]) {
@@ -401,7 +404,8 @@ try {
     await open(p)
     const measures = ask('cost')
     await p.waitForFunction(() => document.querySelector('[data-ui="agent"]')?.dataset.works === 'true')
-    await run(p, 'motion.scanAll')
+    await run(p, 'anim.markers.feet', true)
+    await begin(p, 'anim.markers.bake')
     const [theirs] = await jobs(), ended = await measures
     assert.deepEqual([ended.status, RUNS.exec(ended.error)?.[1]], [409, theirs], 'a job of the user\'s, begun while an agent measures: ' + ended.error)
     await run(p, 'agent.stop')
@@ -409,6 +413,7 @@ try {
     assert.deepEqual(await jobs(), [theirs], 'the user\'s own job ended with the agent')
     await p.evaluate(() => window.__studio.commands.run('task.cancel', window.__studio.tasks.list()[0].id))
     await until('the user\'s own job did not end', async () => !(await jobs()).length)
+    await run(p, 'anim.markers.feet', false)
     // Between two calls: Esc on the bare stage.
     await open(p)
     await get('state')
@@ -481,25 +486,36 @@ try {
     assert.equal(await drawn(), 1, 'a covered window without a call draws nothing')
     // A long job has the stage until it is done, so it has to go on where nobody looks: the command that began it answered at once.
     const jobs = () => p.evaluate(() => window.__studio.tasks.list().map(({ id, done }) => ({ id, done }))), covers = (on) => p.evaluate((on) => window.cover(on), on)
-    const scans = (n, how) => until(`an agent's scan stands still ${how}`, async () => (await jobs())[0].done >= n, 30000)
-    await get('run', { command: 'motion.scanAll' })
-    await scans(1, 'in a covered window')
+    // One that takes every frame of a clip as it is drawn.
+    const goes = async (how) => {
+      const [{ done }] = await jobs()
+      await until(`an agent's job stands still ${how}`, async () => (await jobs())[0].done > done + 5, 30000)
+    }
+    const long = await p.evaluate(() => window.__studio.timeline.list().find((c) => c.dur > 8).name)
+    await get('open', { clip: long })
+    await get('run', { command: 'anim.markers.feet', args: true })
+    await get('run', { command: 'anim.markers.bake' })
+    await goes('in a covered window')
     await refused('picture', {}, /has the stage until it is done/)
     await covers(false)
-    await scans(2, 'once the window is looked at')
+    await goes('once the window is looked at')
     await covers(true)
-    await scans(3, 'once the window is covered again')
+    await goes('once the window is covered again')
     await p.evaluate(() => window.__studio.tasks.cancel(window.__studio.tasks.list()[0].id))
-    await until('a scan that was stopped in a covered window did not end', async () => !(await jobs()).length)
+    await until('a job that was stopped in a covered window did not end', async () => !(await jobs()).length)
     assert.ok((await get('picture', {})).picture.length > 5000, 'no picture after a long job')
     assert.equal(await drawn(), 1, 'a covered window draws on after a long job')
     // One the user began, and then went to the agent's window.
     await covers(false)
-    const had = await p.evaluate(() => window.__studio.motion.results.length)
-    await run(p, 'motion.record')
+    await run(p, 'clip.play', clip)
+    await p.evaluate(() => {
+      window.taken = 0
+      void window.__studio.inspect.bake().then((all) => (window.taken = all.length))
+    })
+    assert.equal((await jobs()).length, 1)
     await covers(true)
-    await until('a job of the user\'s stands still once the window is covered', async () => !(await jobs()).length, 20000)
-    assert.equal(await p.evaluate(() => window.__studio.motion.results.length), had + 1, 'it measured nothing')
+    await until('a job of the user\'s stands still once the window is covered', async () => !(await jobs()).length, 30000)
+    assert.ok(await p.evaluate(() => window.taken >= Math.round(window.__studio.tl.current.dur * window.__studio.tl.fps)), 'it has not every frame')
     assert.equal(await drawn(), 1, 'a covered window draws on after a job of the user\'s')
     // Its frames are the window's own then, as slow as they come: what a move costs is told, and no time between two frames.
     await covers(false)
@@ -516,10 +532,12 @@ try {
     assert.deepEqual([rows[0].ms, rows[0].slow, rows[0].calls.max > 0], [null, 0, true], JSON.stringify(rows))
     await covers(false)
     await p.evaluate((item) => (window.__studio.ui.show('ws:animation'), window.__studio.choose(item)), before)
-    await until('the item is not back', () => p.evaluate((item) => window.__studio.state().item === item && window.__studio.commands.list().some((c) => c.id === 'motion.scanAll' && c.enabled), before))
+    await until('the item is not back', () => p.evaluate((item) => window.__studio.state().item === item && window.__studio.commands.list().some((c) => c.id === 'anim.markers.feet' && c.enabled), before))
+    await run(p, 'clip.play', long)
+    await run(p, 'anim.markers.feet', true)
     await covers(true)
     // Closed to agents in the middle of one: nobody works in it any more, so it rests, and the job is over when it is seen again.
-    await get('run', { command: 'motion.scanAll' })
+    await get('run', { command: 'anim.markers.bake' })
     await run(p, 'agent.stop')
     assert.equal(await drawn(), 1, 'a covered window that is closed to agents draws on')
     await covers(false)
@@ -643,7 +661,7 @@ try {
       for (const list of ['nodes', 'meshes', 'materials', 'scenes']) for (const x of json[list] ?? []) x.name = `${word}_${x.name ?? ''}`
       return glb(json, b.subarray(28 + length, 28 + length + b.readUInt32LE(20 + length)))
     }
-    const mine = await upload('Mine.vrm', figure('SECRET')), moves = await upload('Moves.glb', riggedGlb((n) => n, [{ name: 'SECRET_wave', tracks: [{ name: 'leftHand.quaternion', times: [0, 3], values: [...turned(2, 170), ...turned(2, 170)] }] }]))
+    const mine = await upload('Mine.vrm', figure('SECRET')), moves = await upload('Moves.glb', riggedGlb((n) => n, [{ name: 'SECRET_wave', tracks: [{ name: 'leftHand.quaternion', times: [0, 600], values: [...turned(2, 170), ...turned(2, 170)] }] }]))
     const shown = await upload('Open.vrm', figure('OPEN'), true)
     const p = await page(`?project=${id}&ws=animation`)
     await open(p)
@@ -659,15 +677,24 @@ try {
     await run(p, 'clip.play', 'SECRET_wave')
     await run(p, 'motion.faults')
     await p.waitForFunction(() => !window.__studio.tasks.list().length)
+    // It is read within a moment: the job waits for its next frame here until it is told to go on.
+    const measures = (then) => p.evaluate((then) => {
+      const draws = window.requestAnimationFrame, held = []
+      window.requestAnimationFrame = (f) => held.push(f)
+      void window.__studio.commands.run('motion.record')
+      window.requestAnimationFrame = draws
+      window.goOn = () => held.splice(0).forEach((f) => draws(f))
+      return then && window.__studio.choose(then)
+    }, then)
     const jobEnds = async () => {
-      await p.evaluate(() => window.__studio.commands.run('task.cancel', window.__studio.tasks.list()[0].id))
+      await p.evaluate(() => window.goOn())
       await p.waitForFunction(() => !window.__studio.tasks.list().length)
     }
-    await run(p, 'motion.record')
+    await measures()
     assert.match((await get('state')).answer.running[0].name, /SECRET.wave/, 'the name of a job of the one that stands there')
     await jobEnds()
-    // The user goes on before it has begun to read.
-    await p.evaluate((id) => (void window.__studio.commands.run('motion.record'), window.__studio.choose(id)), shown)
+    // The user goes on in the middle of it.
+    await measures(shown)
     const { answer: during } = await get('state')
     assert.deepEqual([during.item.id, during.running.length], [shown, 1], 'the job went on')
     clean(during, 'a job')

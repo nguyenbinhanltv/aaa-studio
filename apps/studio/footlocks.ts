@@ -26,12 +26,15 @@ export interface FootLock {
   at: [number, number, number];
 }
 
+/** The lowest height of one foot. Ten minutes of a clip are more frames than a call takes arguments. */
+export const lowest = (s: readonly Sample[], f: number) => s.reduce((y, x) => Math.min(y, x.feet[f][1]), Infinity);
+
 /** Each planted step of each foot (between two samples: its horizontal velocity and length of time), the speed the
  *  planted feet share (`mx`, `mz`: the travel a clip drawn in place leaves out) and the planted stretches the steps make,
  *  by the game's rule, each with its skate (cm: the slide with that shared speed taken out). The one code the motion
  *  table and the foot-lock markers of apps/studio/inspect.ts both count with (Studio v2 A3). */
 export function footLocks(s: Sample[]) {
-  const lows = [0, 1].map((f) => Math.min(...s.map((x) => x.feet[f][1])));
+  const lows = [0, 1].map((f) => lowest(s, f));
   const steps = ([0, 1] as const).map((f) => {
     const out: { i: number; vx: number; vz: number; dt: number }[] = [];
     // Near its lowest and near the floor: a clip spent in the air (a fall, a flight) has a lowest point too.
