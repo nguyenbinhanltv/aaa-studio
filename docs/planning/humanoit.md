@@ -31,7 +31,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | | What changes | Size | Waits for |
 |---|---|---|---|
 | [HU1](#hu1--five-repairs-the-studio-opens-agents-start-no-answer-is-lost) | Five repairs: one broken project no longer stops the Studio, the agents' tools start again, no answer is lost, an answer is told wherever you are, a part of the page that is gone offers to reload | L | nothing |
-| [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) | A model file, a key file or a file of 5 MB or more that is not on a short list makes the check fail, also on GitHub. The licence notices go with the build | S | [HU1](#hu1--five-repairs-the-studio-opens-agents-start-no-answer-is-lost), same file; not beside SD4 |
+| [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) | A model file, a key file or a file of 5 MB or more that is not on a short list makes the check fail, also on GitHub. The licence notices go with the build | S | done 2026-12-26 |
 | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag) | A slider ten times finer with `Shift`, `Esc` out of any drag, the code of a colour typed | M | nothing |
 | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) | Five exact sides with a key each, moving the picture, close to arms and feet | L | nothing; before ML1a or after it |
 | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) | Clay on every item, and the colours and pictures of each material | L | nothing; not beside ML5 |
@@ -135,6 +135,8 @@ humanoit has little to teach about motion, effects and sound, because it makes b
 |---|---|
 | **Learnt from** | Every file Git holds is compared with forbidden paths, endings and one size, on each pull request ([the rules](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/scripts/package-audit.mjs#L49-L58), [the check](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/scripts/package-audit.mjs#L129-L144)). The notices of the packages are written by a program, and compared again on GitHub ([the notices](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/scripts/licenses.mjs#L10-L37)) |
 | **Problem here** | A private character gets into Git with one `git add`: only `.blend`, `.zip` and one model by name are held back. This repository is public, so what was pushed once can be read by anybody. The check of the folders runs by hand and in the gate only, walks seven folders on the disk and not what Git holds, and GitHub does not run it. The online Studio hands out three.js and three-vrm, and both licences ask for a notice that the build does not carry |
+
+**Done on 2026-12-26**, before HU1, because SD6 waits for it. Two things came out differently: six files are on the list and not ten, since SD5 took `public/` away, and the check plants its files itself with `--self-test`, which GitHub runs too. The notices lie at `assets/licenses.md` in the Studio's build and at `landing/licenses.md` in the front page's.
 
 **How.** Two commits.
 
