@@ -17,7 +17,8 @@
 //   room     a drawing in an effect room lights no mark, as no save can take it; the key names it, on the stage and in Assets
 //   limit    presets over the limit are named, stay in this browser through a save, a reload and another window's save, and go
 //            into the project once they are small enough, beside what the other window made: no save that leaves them out,
-//            by the key or in Assets, gives that up or brings an older copy of it back
+//            by the key or in Assets, gives that up or brings an older copy of it back. One that is small and
+//            not saved yet stays through another save and a reload, also when the project has no such part yet
 //   windows  two windows: different parts are joined and said, one part changed twice is asked about, Cancel keeps the edits
 //   look     who may only look sees no mark, and Ctrl+S says why with no request
 //   offline  a build with no store behind it: no mark, no error, Ctrl+S says that nothing answers
@@ -618,6 +619,15 @@ try {
     const here = (p = page) => p.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k) ?? '{}')).sort(), key)
     const there = async () => Object.keys(JSON.parse((await (await fetch(to, { headers })).json()).state.extensions[part]?.data || '{}')).sort()
     same(part in (await (await fetch(to, { headers })).json()).state.extensions, part === 'shader.presets')
+    // Not saved yet: a save elsewhere that has nothing of it leaves it here, and so does a reload.
+    await v((k) => localStorage.setItem(k, JSON.stringify({ mới: {} })), key)
+    await lit(name, 'not saved yet')
+    await saveElsewhere((s) => (s.note = 'từ nơi khác'), { to })
+    await page.waitForTimeout(1500)
+    same([await here(), await mark()], [['mới'], name], 'another window saved something else')
+    const opened = await visit({ at, context: ctx })
+    same(await here(opened.page), ['mới'], 'and the page was opened again')
+    await opened.page.close()
     const big = () => v((k) => localStorage.setItem(k, JSON.stringify({ lớn: { x: 'a'.repeat(510000) } })), key)
     await big()
     await lit(name, 'over the limit')
