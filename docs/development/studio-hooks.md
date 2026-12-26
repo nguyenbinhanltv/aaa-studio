@@ -98,7 +98,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-hook="layer-row"][data-layer="<id>"]`, `[data-cmd="skill.layer"][data-layer]` | A layer of the effect in Hiệu ứng, and of the move in Kỹ năng. |
 | `[data-cmd="vfx.outcome"][data-outcome]` | An outcome of the effect (`hit`, `miss`, `cancel`, `block`); `aria-pressed` on the one it plays. |
 | `[data-material="<name>"][data-type]` | A material's card in **Vật liệu**, with its three.js type. |
-| `[data-cmd="rig.mode"][data-mode="<mode>"]` | A material mode in the tab **Rig**: `base`, `wire`, `weight`, `segment`. |
+| `[data-cmd="rig.mode"][data-mode="<mode>"]` | A material mode in the tab **Rig**: `base`, `wire`, `clay`, `weight`, `segment`. |
 | `[data-hook="skeleton-table"][data-from]` | The skeletons in Sổ nhân vật, read from the `scene` or from the `manifest`. |
 | `input[data-local]` | The file input in Sổ nhân vật that opens a model of this computer (`char.open`). |
 | `[data-shape="<blendshape>"]` | A blendshape's slider in **Rig**, inside its mesh's `[data-mesh]`. |
@@ -221,7 +221,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 - `canvas[data-scene]` stays empty: the old game named its scene there, and tests check that no page starts one. `?teamQA` writes the fight to `canvas[data-team]` as JSON.
 - `#mute` (top bar) and `localStorage.vesper_audio_mix_v1.muted`: tests mute before playing anything.
 - `avatar.finish` asks first; `__studio.commands.run('avatar.finish', true)` skips the question, as `avatar.delete` does.
-- Scene objects: what the Studio draws on a model (the Rig tab's overlays, skeleton, socket and gaze helpers) carries `userData.studio = true` (`markStudio` in `apps/studio/characters/model.ts`), and a body hidden in an overlay's place carries `userData.studioHidden`. `__studio.characters.model()`, the rig's skins and `__studio.perf.memory()` leave the first out, with all it holds, and still count the second; mark any new helper put on a model the same way.
+- Scene objects: what the Studio draws on a model (the Rig tab's overlays, skeleton, socket and gaze helpers) carries `userData.studio = true` (`markStudio` in `apps/studio/characters/model.ts`), and a body an overlay stands in for is off every layer and carries `userData.studioHidden`. `__studio.characters.model()`, the rig's skins and `__studio.perf.memory()` leave the first out, with all it holds, and still count the second; mark any new helper put on a model the same way.
 
 ## `window.__studio`
 

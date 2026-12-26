@@ -5,7 +5,7 @@ import type * as T from "three";
 import type { Subject } from "../camera";
 import { modelDrop } from "../characters/drop";
 import { lodPanel, materialPanel } from "../characters/materials";
-import { readModel } from "../characters/model";
+import { meshesOf, readModel } from "../characters/model";
 import { characterPanel } from "../characters/panel";
 import type { CharacterBook } from "../characters/registry";
 import type { studioPerf } from "../perf";
@@ -74,6 +74,7 @@ export function characterWorkspace(o: {
     facing: () => subject.facing(),
     entry: () => book.characterOf(cast.item.id) ?? local.entry(cast.item.id),
     cell: sh.viewport,
+    meshes: () => meshesOf(modelRoots(), isDisc),
     missing,
     shot: o.shot,
   });
@@ -86,11 +87,13 @@ export function characterWorkspace(o: {
   };
   const isDisc = (o: T.Object3D) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry";
   const modelNow = () => readModel(modelRoots(), isDisc);
-  // UX7: Khung xương and Wireframe on the picture in Nhân vật, while the item there has a skeleton; in another workspace
-  // too when one was left on, so there is always a way to turn it off.
+  // UX7: Khung xương, Wireframe and Đất sét on the picture in Nhân vật, while the item there has a model; in another workspace,
+  // and on an item without one, when something was left on, so there is always a way to turn it off.
   sh.viewport.append(rig.bar);
   const rigBar = () => {
-    const off = !(o.inCharacter.peek() || rig.on()) || !modelNow().bones;
+    const m = modelNow(),
+      off = !rig.on() && !(o.inCharacter.peek() && m.meshes);
+    rig.boned(m.bones > 0);
     if (rig.bar.hidden !== off) rig.bar.hidden = off;
   };
   effect(() => {

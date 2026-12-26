@@ -294,6 +294,7 @@ q node tests/studio-undo.mjs "$HARBOUR" # U4.4: scoped undo: Ctrl+Z in Nhân v�
 q node tests/studio-avatar-client.mjs "$HARBOUR" # U4.9: the one /avatars client: every error code in Vietnamese words (no code, status or English in a toast), single-flight polling, abort on leave
 q node tests/studio-workshops.mjs "$HARBOUR" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-character.mjs "$HARBOUR" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
+q node tests/studio-clay.mjs "$HARBOUR" # HU5: clay and the other material modes, on every kind of model
 q node tests/studio-workshops.mjs "$HARBOUR" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
 q node tests/studio-workshops.mjs "$HARBOUR" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
 qx node tests/studio-workshops.mjs "$HARBOUR" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle

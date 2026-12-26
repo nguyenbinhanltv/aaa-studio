@@ -44,6 +44,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). | Inspector |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". | Tools |
 | Lớp nổi | `Popover`, `Ngăn kéo` | Cảnh, Âm thanh: đè lên viewport, Esc đóng. | Floating panel |
+| Đất sét | `Clay`, `Đất nặn` | Chế độ vật liệu của tab Rig và nút trên hình (HU5): model một màu không bóng, để xem hình khối. | Clay |
 | Góc nhìn | `View`, `State`, `Trạng thái` | Chỗ đang xem của dự án: mục, workspace, clip hoặc chiêu, sân, máy quay (U4.5). Lưu cùng dự án. | View |
 | Cửa sổ này, Cửa sổ kia, cửa sổ khác | `Mine`, `Theirs` | Hai cửa sổ trình duyệt cùng mở một dự án (U4.5). | This window, The other window, another window |
 | Ghi chú | `Notes`, `Note` | | Notes, Note |

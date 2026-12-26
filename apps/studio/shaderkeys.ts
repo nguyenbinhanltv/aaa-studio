@@ -51,8 +51,9 @@ function number(list: MaterialEntry[], base: (e: MaterialEntry) => string, put: 
   }
 }
 
-/** Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (a swarm at rest). */
-const draws = (o: T.Object3D) => o.layers.mask !== 0 && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
+/** Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (a swarm at rest). A body the Rig tab draws
+ *  another way is off every layer and counts as drawn. */
+const draws = (o: T.Object3D) => (o.layers.mask !== 0 || o.userData.studioHidden === true) && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
 
 /** Every shader material with uniforms under the scene, in scene order (`hidden` false: only those that draw). */
 export function scanMaterials(scene: T.Object3D, hidden = true): MaterialEntry[] {

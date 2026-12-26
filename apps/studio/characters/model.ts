@@ -5,8 +5,8 @@
 // (./panel.ts, ./materials.ts); __studio.characters.model() hands it to tests.
 // Only what is drawn counts: an object hidden by .visible, or a mesh on no layer (a rig that runs hidden to drive another
 // body), is left out, and so is what the caller's `skip` names (a stand's floor disc).
-// U0.1: what the Studio itself puts on a model (the Rig tab's Wireframe and Trọng số overlays, its skeleton, socket and
-// gaze helpers) carries userData.studio and is left out with all it holds; a body the Studio hid in an overlay's place
+// U0.1: what the Studio itself puts on a model (the Rig tab's overlays, its skeleton, socket and gaze helpers) carries
+// userData.studio and is left out with all it holds; a body the Studio took off every layer, for an overlay in its place,
 // carries userData.studioHidden and still counts. So a Rig mode never changes the numbers.
 import { t } from "../lang";
 import * as T from "three";
@@ -18,6 +18,23 @@ export function markStudio<O extends T.Object3D>(o: O): O {
 }
 /** The Studio's own object (markStudio), which the readers of a model, the rig and the GPU memory leave out. */
 export const isStudio = (o: T.Object3D) => o.userData.studio === true;
+/** The layers a mesh is on by itself: the Studio takes a body off them all while it draws in its place. */
+export const layersOf = (o: T.Object3D) => (o.userData.studioHidden === true ? 1 : o.layers.mask);
+/** A mesh the model draws. */
+const drawsMesh = (o: T.Object3D): o is T.Mesh => (o as T.Mesh).isMesh === true && layersOf(o) !== 0;
+/** Every mesh of the item under `roots`, also one the item hides for now (another LOD level, a weapon put away): what is to
+ *  look another way does so from the frame it shows. A root, or what stands right under it, is left out while it is hidden:
+ *  that is another item, put away. */
+export function meshesOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean = () => false): T.Mesh[] {
+  const out: T.Mesh[] = [];
+  const visit = (o: T.Object3D, deep: number) => {
+    if ((deep < 2 && !o.visible) || isStudio(o) || skip(o)) return;
+    if (drawsMesh(o)) out.push(o);
+    for (const c of o.children) visit(c, deep + 1);
+  };
+  for (const r of roots) visit(r, 0);
+  return out;
+}
 
 export interface TextureRow {
   /** The texture's name in its file, else the image's, else "Texture n". */
@@ -104,8 +121,7 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
   const skeletons = new Set<T.Skeleton>();
   const materials = new Map<T.Material, MaterialRow>();
   const textures = new Map<T.Texture, TextureRow>();
-  const drawn = (o: T.Object3D) => (o.visible || o.userData.studioHidden === true) && !isStudio(o) && !skip(o);
-  const meshOn = (o: T.Object3D): o is T.Mesh => (o as T.Mesh).isMesh === true && o.layers.mask !== 0;
+  const drawn = (o: T.Object3D) => o.visible && !isStudio(o) && !skip(o);
 
   function textureRow(tex: T.Texture) {
     let row = textures.get(tex);
@@ -135,7 +151,7 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
           let triangles = 0,
             meshes = 0;
           l.object.traverse((m) => {
-            if (!meshOn(m) || isStudio(m) || skip(m)) return;
+            if (!drawsMesh(m) || isStudio(m) || skip(m)) return;
             meshes++;
             triangles += trianglesOf(m);
           });
@@ -143,7 +159,7 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
         }),
       });
     }
-    if (meshOn(o)) {
+    if (drawsMesh(o)) {
       const tris = trianglesOf(o);
       out.meshes++;
       out.triangles += tris;

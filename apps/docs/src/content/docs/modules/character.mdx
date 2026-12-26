@@ -16,6 +16,7 @@ The picture shows Studio Demo, the project in the Studio of this site. HIYUKI is
 | You want to know | Open | Look for |
 |---|---|---|
 | Is it too heavy? | **Character book** | **Triangles**, **Bones**, **Textures**, **Materials** |
+| Is the form good without its textures? | **Clay**, bottom left on the stage | Flat or lumpy places, a clear outline |
 | Does the skeleton sit in the body? | **Skeleton**, bottom left on the stage | Bones inside the limbs, none left behind |
 | Which bone moves this part? | **Rig**, **Leading bone** | One colour for each bone |
 | How far does one bone reach? | **Rig**, **Weights** | The skin that bone pulls, for the bone you choose |
@@ -23,6 +24,8 @@ The picture shows Studio Demo, the project in the Studio of this site. HIYUKI is
 | Where do weapons attach? | **Rig**, **Attachment points** | Axes at the hands and grips |
 | What fills the texture memory? | **Materials** | The table of textures; click **GPU** to sort it |
 | What does it cost to draw? | **Performance**, **Cost of** the item | Draw calls, triangles, shaders, texture memory |
+
+**Clay** draws every model in the same colour under the same light, and it stays on when you choose another item, so you can compare two.
 
 A held blendshape is a trial that no save keeps. It goes back when you press its reset arrow, choose another item, or press Ctrl+Z.
 
@@ -85,7 +88,8 @@ npm run studio:assets -- --project <id>
 |---|---|---|
 | "packed with Draco or KTX2" | The Studio does not read these | Export without them. Meshopt is fine |
 | "needs other files beside it" | A `.gltf` with separate textures or buffers | Export one `.glb` |
-| The switches of **Rig** are off | The item has no skeleton, as a weapon | Nothing to fix |
+| The switches for bones in **Rig** are off | The item has no skeleton, as a weapon | Nothing to fix. **Wireframe** and **Clay** work on it |
+| A blush or a drawn edge is gone | **Clay** is on, and leaves both out | Choose **Original** |
 | The numbers do not come | The file is not on this computer, or still loading | Add it in **Assets** |
 | The model is gone after a reload | It was opened for a quick look | Add it in **Assets** and save |
 
