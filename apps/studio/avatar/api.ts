@@ -194,6 +194,8 @@ export interface Ask {
 }
 
 export interface AvatarApi {
+  /** Local review data, kept separately from exported characters. */
+  wizard?: import("./wizard/types").WizardApi;
   /** "http": the project's routes (the default); "mock": the in-browser mock (`?avatars=mock`, for the tests). */
   readonly kind: "mock" | "http";
   /** The reads the workspace repeats (the poll, the chosen character) take a signal: leaving or choosing again aborts them. */
@@ -415,6 +417,12 @@ export function httpAvatarApi(project: string): AvatarApi {
   const bytes = (file: Blob) => ({ body: file, type: file.type || "application/octet-stream" });
   return {
     kind: "http",
+    wizard: {
+      read: (id, o) => call("GET", `/${enc(id)}/wizard`, o),
+      change: (id, json) => call("POST", `/${enc(id)}/wizard`, { json }),
+      upload: (id, file) => call("PUT", `/${enc(id)}/wizard/pictures`, bytes(file)),
+      picture: (id, picture) => `${base}/${enc(id)}/wizard/pictures/${enc(picture)}`,
+    },
     listCharacters: (o) => call("GET", "", o),
     getCharacter: (id, o) => call("GET", `/${enc(id)}`, o),
     createCharacter: (name) => call("POST", "", { json: name ? { name } : {} }),

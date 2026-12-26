@@ -1,0 +1,267 @@
+// The graph is a view of the chosen character. The inspector and every production tool
+// continue to belong to the workshop, including its single stage and its request flow.
+import { t } from "../../lang";
+import { button, TOOL } from "../../ui/button";
+import { commands, type Command } from "../../ui/commands";
+import { h } from "../../ui/dom";
+import { icon } from "../../ui/icons";
+import { offer } from "../../ui/palette";
+import { computed, effect, poll, signal, type Read } from "../../ui/store";
+import { AvatarError, errorWords, isAbort, type AvatarApi, type Early, type Request } from "../api";
+import { placeIndex, placeName, type Place } from "../steps";
+import { wizardGraph } from "./graph";
+import { nodes, isPart, type NodeId, type Review, type Wizard } from "./types";
+import { guide, names, status } from "./words";
+import "./wizard.css";
+
+type Mode = "steps" | "graph" | "detail";
+type Options = {
+  api: AvatarApi;
+  chosenId: Read<string | null>;
+  place: Read<Place | null>;
+  view: Read<Place | null>;
+  request: Read<Request | null>;
+  shown: Read<boolean>;
+  viewport: HTMLElement;
+  pane: HTMLElement;
+  nav: HTMLElement;
+  frame: HTMLElement;
+  start: HTMLElement;
+  notice: HTMLElement;
+  create(): Promise<unknown>;
+  ask(title: string, description: string, yes: string): Promise<boolean>;
+  toast(text: string, options?: { error?: boolean }): void;
+  refresh(): Promise<void>;
+  goStep(p: Place): boolean;
+  now(): void;
+};
+
+function destination(id: NodeId, current: Place): Place {
+  const step = id === "ideation" ? "source" : id === "preview" ? "images" : id === "result" ? current : "proportion";
+  return placeIndex(step) > placeIndex(current) ? current : step;
+}
+
+export function characterWizard(o: Options) {
+  const api = document.documentElement.dataset.hosted === undefined ? o.api.wizard : undefined;
+  const graph = wizardGraph();
+  const title = h("h3", { class: "av-pane-title", tabIndex: -1 });
+  const state = h("span", { class: "text-xs text-dim", "aria-live": "polite" });
+  const explain = h("p", { class: "text-sm text-dim" });
+  const tools = h("div", { class: "wz-detail" });
+  const actions = h("div", { class: "wz-actions" });
+  const review = h("section", { class: "wz-pane border-b border-line pb-3 mb-3", data: { hook: "wizard-review" }, hidden: true },
+    h("div", { class: "flex items-center justify-between gap-2" }, title, state), explain, tools, actions);
+  const classic = o.pane.firstElementChild as HTMLElement;
+  const openLabel = h("span", null, t("Wizard"));
+  const open = button({ variant: "bare", cmd: "wizard.open", attrs: { class: TOOL, title: t("Open Wizard") } }, icon("grid"), openLabel);
+  const start = button({ variant: "outline", cmd: "wizard.new" }, icon("grid"), t("New Wizard"));
+  o.nav.firstElementChild!.append(open);
+  o.start.firstElementChild!.append(start);
+  o.viewport.append(graph.root);
+  o.pane.prepend(review);
+
+  const placeOnScreen = signal<Place | null>(null);
+  effect(() => placeOnScreen.set(o.place()));
+  const mode = signal<Mode>("steps"), selected = signal<NodeId>("ideation");
+  const current = signal<Wizard | null>(null, (a, b) => JSON.stringify(a) === JSON.stringify(b));
+  const early = signal<Early | null>(null);
+  const busy = signal(false);
+  const active = computed(() => !!current()?.active && o.shown() && current()?.character === o.chosenId());
+  const covered = computed(() => active() && mode() === "graph");
+  const node = () => current.peek()?.nodes[selected.peek()];
+  const local = () => !!api && o.shown.peek();
+  const ownRequest = signal(false);
+  effect(() => ownRequest.set(o.request()?.characterId === o.chosenId()));
+  const waiting = () => o.request.peek()?.characterId === o.chosenId.peek();
+  const writable = () => active.peek() && !busy.peek() && !current.peek()?.paused;
+  const picture = (w: Wizard, hash: string) => api!.picture(w.character, hash);
+  const fail = (e: unknown) => {
+    if (!isAbort(e)) o.toast(errorWords(e), { error: true });
+  };
+  // One outstanding read. Changing characters discards an old answer even if the
+  // user switches back again before the server replies.
+  let owner: string | null = null, turn = 0, earlyAt = "";
+  async function read(signal: AbortSignal) {
+    const id = o.chosenId.peek(), at = turn;
+    if (!api || !id || !o.shown.peek()) return;
+    try {
+      const w = await api.read(id, { signal });
+      if (signal.aborted || at !== turn || id !== o.chosenId.peek()) return;
+      const first = owner !== id;
+      owner = id;
+      current.set(w.exists ? w : null);
+      if (!w.active) return void mode.set("steps");
+      if (first) {
+        selected.set(w.next);
+        mode.set("graph");
+        graph.fit();
+      }
+      if (w.updatedAt !== earlyAt || !early.peek()) {
+        const data = await o.api.getEarly(id, { signal });
+        if (signal.aborted || at !== turn || id !== o.chosenId.peek()) return;
+        earlyAt = w.updatedAt;
+        early.set(data);
+      }
+    } catch (e) {
+      if (!signal.aborted && at === turn && owner !== id) fail(e);
+      return false;
+    }
+  }
+  const auto = poll(computed(() => active()), read, { ms: 2000, max: 16000, timeout: 10000, reason: () => new AvatarError("timeout") });
+  effect(() => {
+    const id = o.chosenId();
+    if (!o.shown() || !api) return;
+    if (id !== owner) {
+      turn++;
+      owner = null;
+      mode.set("steps");
+      current.set(null);
+      early.set(null);
+      if (id) void auto.now();
+    }
+  });
+
+  async function change(w: Wizard, body: Record<string, unknown>) {
+    if (!api || busy.peek() || o.chosenId.peek() !== w.character) return false;
+    busy.set(true);
+    try {
+      await api.change(w.character, { revision: w.revision, ...body });
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    } finally {
+      await auto.now();
+      busy.set(false);
+    }
+  }
+  function focus(id: NodeId) {
+    requestAnimationFrame(() => {
+      if (covered.peek()) graph.focus(id);
+      else if (mode.peek() === "detail") title.focus();
+    });
+  }
+  async function show(make = false) {
+    if (!api) return fail(new AvatarError("hosted"));
+    if (busy.peek()) return;
+    busy.set(true);
+    try {
+      const id = make ? await o.create() : o.chosenId.peek();
+      if (typeof id !== "string" || id !== o.chosenId.peek()) return;
+      const w = await api.read(id);
+      if (!w.active) {
+        if (!make && !await o.ask(t("Use the Wizard for this character?"), t("The Wizard adds review steps to the current work. You can leave it and keep all production files."), t("Open Wizard"))) return;
+        if (id !== o.chosenId.peek()) return;
+        await api.change(id, w.exists ? { action: "resume", revision: w.revision } : { action: "start" });
+      }
+      await auto.now();
+      if (id !== o.chosenId.peek() || !active.peek()) return;
+      if (!w.active) selected.set(current.peek()!.next);
+      mode.set("graph");
+      focus(selected.peek());
+      return true;
+    } catch (e) { fail(e); }
+    finally { busy.set(false); }
+  }
+  async function visit(key: unknown) {
+    const id = key as NodeId, place = o.place.peek();
+    if (!nodes.includes(id) || !active.peek() || !place) return;
+    selected.set(id);
+    const r = node()!;
+    if (!r.needs.length) {
+      o.now();
+      o.goStep(destination(id, place));
+      mode.set("detail");
+    } else mode.set("graph");
+    await commands.run("ui.show", "tab:step");
+    if (r.needs.length) title.focus();
+    else focus(id);
+    return true;
+  }
+  const group = t("Character Wizard");
+  const command = (id: string, title: string, enabled: () => boolean, run: Command["run"]): Command => ({
+    id: "wizard." + id, title, group, enabled, run,
+    why: () => !o.shown.peek() ? t("only in the Character workshop") : !api ? t("Use the local Studio for the Wizard.") : busy.peek() ? t("Saving…") : t("Open the Wizard and select a stage first."),
+  });
+  const stateChange = (action: string) => change(current.peek()!, { action });
+  commands.add(
+    command("open", t("Open Wizard"), () => o.shown.peek() && !!o.chosenId.peek() && !busy.peek(), () => show()),
+    command("new", t("New Wizard"), () => o.shown.peek() && !busy.peek(), () => show(true)),
+    command("steps", t("Show the seven steps"), () => active.peek() && mode.peek() !== "steps", () => {
+      mode.set("steps");
+      requestAnimationFrame(() => open.focus());
+    }),
+    command("leave", t("Leave Wizard"), () => active.peek() && !waiting() && !busy.peek(), async () => {
+      const w = current.peek()!;
+      if (await o.ask(t("Leave Wizard?"), t("The seven steps will work without the extra approvals. Your pictures, work and decisions will stay here."), t("Leave Wizard"))) return change(w, { action: "leave" });
+    }),
+    command("pause", t("Pause Wizard"), writable, () => stateChange("pause")),
+    command("resume", t("Resume Wizard"), () => active.peek() && !!current.peek()?.paused && !busy.peek(), () => stateChange("resume")),
+    command("node", t("Open a Wizard stage"), active.peek, visit),
+    command("next", t("Next review"), active.peek, () => visit(current.peek()!.next)),
+    command("fit", t("Fit all"), covered.peek, graph.fit),
+    command("in", t("Zoom in"), covered.peek, () => graph.zoom(1.2)),
+    command("out", t("Zoom out"), covered.peek, () => graph.zoom(1 / 1.2)),
+  );
+  offer("wizard.node", () => nodes.map(id => ({ label: names[id], args: id })));
+
+  function thumb(w: Wizard, data: Early | null, id: NodeId) {
+    const hash = w.nodes[id].comparison?.picture;
+    if (hash) return picture(w, hash);
+    if (id === "ideation") return data?.source?.url;
+    if (id === "preview" || isPart(id)) return data?.images[id === "body" || id === "clothing" ? "body-front" : "head-front"]?.url;
+  }
+  const action = (cmd: string, label: string, disabled = false, primary = false) =>
+    button({ cmd, size: "sm", variant: primary ? "default" : "outline", disabled }, label);
+  function fill(w: Wizard, r: Review, overview: boolean) {
+    title.textContent = names[r.id];
+    state.textContent = status[r.status];
+    state.dataset.state = r.status;
+    explain.textContent = guide(w, r);
+    const block = busy() || w.paused;
+    const mine = ownRequest();
+    const place = placeOnScreen()!;
+    const steps = r.needs.length ? r.needs : r.bind ? [r.bind] : [];
+    const links = steps.map(id => button({ cmd: "wizard.node", args: id, variant: "outline", size: "sm" }, names[id]));
+    const row = h("div", { class: "wz-actions" }, links);
+    if (overview && !r.needs.length) row.append(button({ cmd: "wizard.node", args: r.id, size: "sm" }, t("Open {name}", { name: placeName(destination(r.id, place)) })));
+    if (!overview) row.prepend(action("wizard.open", t("Back to graph")), action("wizard.steps", t("Steps")));
+    tools.replaceChildren(row);
+    if (overview) {
+      tools.append(h("p", { class: "text-xs text-dim" }, t("The agent runs on your computer. Review and copy each request yourself. No service is called automatically.")));
+      tools.append(o.notice);
+    }
+    actions.replaceChildren();
+    if (w.paused) actions.append(action("wizard.resume", t("Resume Wizard"), busy(), true));
+    else if (overview) actions.append(action("wizard.pause", t("Pause Wizard"), block));
+    if (overview) actions.append(action("wizard.leave", t("Leave Wizard"), mine || busy()));
+    if (!overview && !block && w.nodes[w.next].id !== r.id) actions.append(action("wizard.next", t("Next · {name}", { name: names[w.next] })));
+  }
+  effect(() => {
+    const over = covered(), on = active() && mode() !== "steps";
+    graph.root.hidden = !over;
+    review.hidden = !on;
+    classic.hidden = over;
+    o.nav.inert = o.frame.inert = over;
+    open.disabled = start.disabled = busy();
+    open.title = start.title = !api ? t("Use the local Studio for the Wizard.") : t("Open Wizard");
+    const label = active() && mode() === "detail" ? t("Graph") : t("Wizard");
+    if (openLabel.textContent !== label) openLabel.textContent = label;
+  });
+  effect(() => {
+    const w = current(), id = selected(), data = early();
+    if (w && covered()) graph.fill(w, id, (k) => thumb(w, data, k));
+  });
+  effect(() => {
+    const w = current();
+    if (active() && w && mode() !== "steps" && placeOnScreen()) fill(w, w.nodes[selected()], covered());
+  });
+  return {
+    covered: covered.peek,
+    state: () => {
+      const w = current.peek();
+      return { available: local(), active: active.peek(), mode: mode.peek(), selected: selected.peek(), paused: !!w?.paused,
+        count: w?.count, next: w?.next, statuses: w && Object.fromEntries(nodes.map(id => [id, w.nodes[id].status])), camera: graph.camera() };
+    },
+  };
+}

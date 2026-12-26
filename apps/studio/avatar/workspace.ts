@@ -35,6 +35,7 @@ import { computed, effect, poll, signal, text, type Read } from "../ui/store";
 import { startTask, type Task } from "../ui/tasks";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Early, type Ended, type Info, type Request } from "./api";
 import { endWords, kindOf, PLACES, placeIndex, placeName, RUNNING, sameNames, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
+import { characterWizard } from "./wizard";
 import { lastJob } from "./last-job";
 import { ownWords, requestFlow } from "./requests";
 import { changeScope } from "./scope";
@@ -1170,12 +1171,18 @@ export function avatarWorkshop(o: {
   const past = computed(() => reviewing() || !!last.look());
   const late = lateSteps({ api, shown: o.shown, chosen, view, place, locked, reviewing: past, info, stage: o.stage, slots: { frame, stepTools }, toast: o.toast, note }, reference, last);
 
+  const wizard = characterWizard({
+    api, chosenId, place, view, request, shown: o.shown, viewport: o.viewport, pane: o.panes.step, nav, frame, start,
+    create, ask: confirmDialog, toast: o.toast, refresh, goStep, now: last.now, notice: flow.notice(true),
+  });
+
   // ---- __studio.avatar ---------------------------------------------------------------------------------------------
   return {
     get shown() {
       return o.shown.peek();
     },
     api,
+    wizard,
     refresh,
     /** Choose a character on the list; false for one that is not there. */
     choose: (id: string) => list.peek().some((c) => c.id === id) && (choose(id), true),

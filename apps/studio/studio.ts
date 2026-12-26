@@ -178,7 +178,7 @@ export function mount(session: ProjectSession) {
   // Fixed steps for the replay check (apps/studio/replay.ts): set up before the shell, used from the first frame.
   const replay = studioReplay(() => vfx?.canvas() ?? host.canvas);
   // Whether the stage is drawn at all (apps/studio/mount/cover.ts): asked once a frame, when the shell knows what shows.
-  const cover = stageCover({ sh: { get mainNow() { return sh.mainNow; } }, vfx: () => vfx, stage, cast, perf: () => perf });
+  const cover = stageCover({ wizard: (): boolean => workshop.api.wizard.covered(), sh: { get mainNow() { return sh.mainNow; } }, vfx: () => vfx, stage, cast, perf: () => perf });
   function each(raw: number) {
     raw = replay.step(raw);
     // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts). A film has the clip at its own speed.
