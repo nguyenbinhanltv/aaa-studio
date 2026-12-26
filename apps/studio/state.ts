@@ -98,7 +98,8 @@ const FIELDS: Record<Part, (keyof StudioState)[]> = {
 /** What apps/studio/mount/statehost.ts gives: the state now, and how to apply each part (false: it could not). */
 export interface StateHost {
   read(): StudioState;
-  apply: Record<Part, (s: Partial<StudioState>) => unknown>;
+  /** `stop` is that of restore(); "late": whoever asked for the part wants it no more, or the user went elsewhere meanwhile. */
+  apply: Record<Part, (s: Partial<StudioState>, stop?: AbortSignal) => unknown>;
   /** The URL follows the Studio only while this is true (not in the Phòng tập, not before the first restore). */
   follow(): boolean;
   /** U1.1: the parts a restore could not apply (not those left for another page to open), and what they threw. */
@@ -122,12 +123,15 @@ export function studioState(host: StateHost) {
 
   const snapshot = (): StudioState => host.read();
 
-  /** `stop`: whoever asked wants it no more, so the parts still to come are left as they are. */
+  /** `stop`, for an agent: once it wants this no more nothing that still loads is waited for, and the parts still to come are
+   *  left as they are. So they are when the user went elsewhere while its item loaded (`late`). */
   async function restore(s: Partial<StudioState>, stop?: AbortSignal) {
     const applied: Part[] = [],
       skipped: Part[] = [],
-      errors: unknown[] = [];
-    let moving = false;
+      errors: unknown[] = [],
+      stopped = stop && new Promise<void>((done) => stop.addEventListener("abort", () => done(), { once: true }));
+    let moving = false,
+      late = false;
     // A whole state that names no material mode was taken in Original.
     if (s.v && s.mode === undefined) s = { ...s, mode: "base", bone: undefined };
     restoring++;
@@ -137,11 +141,15 @@ export function studioState(host: StateHost) {
         if (!FIELDS[part].some((k) => s[k] !== undefined)) continue;
         let ok: unknown;
         try {
-          ok = await host.apply[part](s);
+          ok = await (stopped ? Promise.race([host.apply[part](s, stop), stopped]) : host.apply[part](s));
         } catch (e) {
           console.warn("studio state: " + part, e);
           errors.push(e);
           ok = false;
+        }
+        if (ok === "late" || stop?.aborted) {
+          late = true;
+          break;
         }
         // The page is going to another address that holds the rest (an item this page could not load).
         if (ok === "reload") {
@@ -156,7 +164,7 @@ export function studioState(host: StateHost) {
     }
     // Named to the person (U1.1), unless the page is going to the address that holds them.
     if (skipped.length && !moving) host.skipped(skipped, errors);
-    return { applied, skipped };
+    return { applied, skipped, late };
   }
 
   /** The address of `s` (now by default), leaving out what a fresh page shows anyway. */

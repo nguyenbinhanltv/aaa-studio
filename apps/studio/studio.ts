@@ -471,10 +471,10 @@ export function mount(session: ProjectSession) {
     captured: () => control.captured,
     moves: {
       find: moves.find,
-      async start(f) {
+      async start(f, late) {
         moves.once();
         await fightFirst(); // Studio v3 B2
-        void moves.run(f);
+        return !late() && (void moves.run(f), true);
       },
       wantDummy: rows.wantDummy,
     },
