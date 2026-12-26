@@ -36,7 +36,7 @@ export function effectPlayer(o: {
   sh: Pick<Shell, "ws" | "tabs" | "transport" | "viewport" | "playing">;
   host: Pick<ShellHost, "scene" | "canvas" | "tuning" | "tip" | "hilt" | "clips" | "playClip" | "seek" | "rate" | "pos" | "target">;
   cast: Pick<Cast, "item" | "isBoss" | "apart" | "avatarOn" | "avatar" | "showcase" | "own" | "localOn">;
-  cam: Pick<Camera, "state" | "restore" | "cut">;
+  cam: Pick<Camera, "state" | "restore" | "cut" | "giveBack">;
   subject: Subject;
   panes: Panes;
   moves: Moves;
@@ -150,7 +150,8 @@ export function effectPlayer(o: {
       rooms: o.rooms,
       castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
       library: o.reference,
-      rate: host.rate,
+      // As the user has it: a room puts it back when it closes, and an agent's picture may hold it just now.
+      rate: (r) => (cam.giveBack(), host.rate(r)),
       toast,
       watch: (s) => perf.watch(s),
       toRoom() {

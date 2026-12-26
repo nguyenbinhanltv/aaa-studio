@@ -87,8 +87,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     apart = 0,
     ca = 0,
     ready = false,
-    // The user's view while an agent has the camera, and the end of that (lend()).
-    lent: { view: View; spin: boolean; end(): void } | null = null,
+    // The user's view while an agent has the camera, unless they see the same, and the end of that (lend()).
+    lent: { view?: View; spin: boolean; end(stays?: boolean): void } | null = null,
     dragging: { x: number; y: number; id: number; moves: boolean } | null = null;
   const look = new T.Vector3(),
     seen = { eye: new T.Vector3(), target: new T.Vector3(), round: 0, tilt: 0 };
@@ -209,7 +209,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   }
   /** Turned, zoomed or put back: is it still the shot? A note or a link keeps three decimals of the view. */
   function tell() {
-    if (lent) return;
+    if (lent?.view) return;
     const to = shotOf(shot),
       turned = max(Math.abs(yaw - to.yaw), Math.abs(pitch - to.pitch));
     moved.set(exact ? turned > 1e-3 : !!near || max(turned, Math.abs(zoom - 1)) > 1e-3);
@@ -241,9 +241,13 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
 
   /** Hold the picture close to a point of the stage, `far` metres away: cut there, `round` from +z and `up`; or, without
    *  these, go there from the side it is seen from. In a picture narrower than tall as far as shows as much across. */
-  function close({ point, round, up, far }: { point: T.Vector3; round?: number; up?: number; far: number }) {
-    const r3 = (x: number) => +x.toFixed(3);
+  function close(to: { point: T.Vector3; round?: number; up?: number; far: number }) {
     giveBack();
+    closeTo(to);
+  }
+  /** The same for whoever has the camera, lent or not. */
+  function closeTo({ point, round, up, far }: Parameters<typeof close>[0]) {
+    const r3 = (x: number) => +x.toFixed(3);
     if (round === undefined) absorb();
     far *= narrow();
     near = [r3(point.x - subject.at.x), r3(point.y - subject.at.y), r3(point.z - subject.at.z), r3(far)];
@@ -268,24 +272,26 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       moved.set(by);
     };
   }
-  /** The same for a moment nobody may notice: until it is put back a note, a link and a save have the user's view, and the
-   *  mouse leaves the camera alone. A view asked for meanwhile puts it back first; `ended` hears of it either way. */
-  function lend(ended?: () => void) {
+  /** The same for a moment: until it is put back it does not turn by itself, and the mouse leaves it alone. A view asked for
+   *  meanwhile puts it back first; `ended` hears of it either way. Nobody may notice where it stands: a note, a link and a
+   *  save have the user's view, unless this is `here`, about the place they see too; what this gives can leave the camera
+   *  there then. */
+  function lend(ended?: () => void, here = false) {
     giveBack();
     const back = keep(),
       loan = (lent = {
-        view: state(),
+        view: here ? undefined : state(),
         spin,
-        end() {
+        end(stays = false) {
           lent = null;
-          back();
+          if (stays) spin = loan.spin;
+          else back();
           ended?.();
         },
       });
     spin = false;
-    dragging = null;
-    return () => {
-      if (lent === loan) loan.end();
+    return (stays = false) => {
+      if (lent === loan) loan.end(stays);
     };
   }
   /** Lent or not, the camera is the user's from here on. */
@@ -312,6 +318,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       { x, y, z } = new T.Vector3().fromArray(spot).sub(target),
       flat = Math.hypot(x, z);
     spin = false;
+    if (lent) lent.spin = false;
     around(Math.atan2(x, z), { point: target.applyAxisAngle(UP, subject.front()).add(subject.foot), far: Math.hypot(flat, y) / narrow() }, Math.atan2(y, flat));
   }
 
@@ -321,7 +328,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   const down = (e: PointerEvent) => {
     if (!own(e)) return;
     e.stopPropagation();
-    if (e.button > 2 || lent) return;
+    if (e.button > 2) return;
     dragging = { x: e.clientX, y: e.clientY, id: e.pointerId, moves: e.button === 1 || (e.button === 0 && e.shiftKey) };
     canvas.setPointerCapture(e.pointerId);
   };
@@ -331,12 +338,13 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     if (!dragging || dragging.id !== e.pointerId) return;
     const dx = e.clientX - dragging.x,
       dy = e.clientY - dragging.y;
-    if (dragging.moves) {
+    // While it is lent only the hand is followed, which goes on from the user's view afterwards.
+    if (!lent && dragging.moves) {
       const { width, height } = cell(),
         drawn = view(),
         tall = max(1, min(height, (width * drawn.height) / drawn.width));
       pan(dx / tall, dy / tall, true);
-    } else aim(yaw - dx * 0.008, pitch + dy * 0.005, zoom);
+    } else if (!lent) aim(yaw - dx * 0.008, pitch + dy * 0.005, zoom);
     dragging.x = e.clientX;
     dragging.y = e.clientY;
   };
@@ -383,7 +391,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
 
   return {
     get shot() {
-      return lent?.view.shot ?? shot;
+      return lent?.view?.shot ?? shot;
     },
     get spin() {
       return lent?.spin ?? spin;
@@ -409,6 +417,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       return held;
     },
     close,
+    closeTo,
     beside(metres: number) {
       apart = metres;
     },
