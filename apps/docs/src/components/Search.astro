@@ -115,7 +115,8 @@ const words = vi
         else if (e.key === 'Enter') e.preventDefault(), rows()[at]?.click()
       }
       addEventListener('keydown', (e) => {
-        const typing = (e.target as Element).closest?.('input, textarea, select, [contenteditable]')
+        // For a moment after Escape the focus is still in the box of the closed search: nobody types there.
+        const typing = !dialog.contains(e.target as Node) && (e.target as Element).closest?.('input, textarea, select, [contenteditable]')
         if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') e.preventDefault(), dialog.open ? dialog.close() : open()
         else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !dialog.open) e.preventDefault(), open()
       })
