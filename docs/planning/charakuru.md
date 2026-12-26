@@ -39,7 +39,7 @@ The order of the steps is fixed. Only two things change the current step: the ag
 - draft (`preview`) → copied (`copied`) → locked (`lock`) → running (`run`);
 - it ends in one of three ways: completed, cancelled or dismissed; on an error the request stays failed (`failed`) until the user closes it.
 
-While a request is locked or running, every write to that character is refused. Pressing stop puts the character back to the save from before the agent started.
+While a request is locked or running, every write to that character is refused. The passed steps may be opened to look at (user, 2026-12-26, [HU8](humanoit.md#hu8--the-workshop-says-what-really-happened)). Pressing stop puts the character back to the save from before the agent started.
 
 **Remake from step N.** Undoes the requests that come after step N, latest first; a copy can be made first. The previous state is kept in `project.prev.json`.
 
@@ -77,7 +77,7 @@ The workshop uses the Studio's shared layout and does not cover the whole window
 | Area | Contents |
 |---|---|
 | Browser cell | The project's characters: thumbnail, step, request state; create, duplicate, rename, delete, import `.charakit` |
-| Step bar (top of the viewport) | The seven steps and Đã xong; a past step can be clicked to look back; locked while the agent works |
+| Step bar (top of the viewport) | The seven steps and Đã xong; a past step can be clicked to look back, also while the agent works; then nothing in it can be changed (HU8, not built yet: today the bar is locked) |
 | Viewport | The main renderer on the shared stage (the second renderer goes). By step: source picture, grid of 8 images, turning mesh, proportion gizmo with three frames, VRM with bones, expressions and motions |
 | Properties | The panel of the current step: values, note box, the **Nhờ agent** (ask the agent) button, remake; tabs Thông tin VRM, Ghi chú |
 | Dock | **Tiến trình** (Progress): the running request, the steps the agent reports, the log; **Hiệu năng** (Performance) |
