@@ -15,6 +15,7 @@ import { keyText } from "../../ui/keymap";
 import { button } from "../../ui/button";
 import { bind, commands } from "../../ui/commands";
 import { pressed } from "../../ui/field";
+import { dragging } from "../../ui/gesture";
 import { history } from "../../ui/history";
 import { offer } from "../../ui/palette";
 import { slider } from "../../ui/slider";
@@ -37,7 +38,8 @@ export function expressionTools(s: LateState, c: LateContext) {
   const target = () => (c.view.peek() === "finished" ? s.look : s.face);
 
   // ---- the gaze range: on screen at once, saved a moment after the last change, one undo entry per drag
-  let timer = 0;
+  let timer = 0,
+    sending = 0;
   let saving: Promise<boolean> = Promise.resolve(true);
   /** Who waits for the save on its way: every change since the last one goes with it. */
   let waiting: ((saved: boolean) => void)[] = [];
@@ -60,10 +62,16 @@ export function expressionTools(s: LateState, c: LateContext) {
     window.clearTimeout(timer);
     saving = new Promise((done) => {
       waiting.push(done);
-      timer = window.setTimeout(async () => {
+      const save = async () => {
+        // Still in the hand: a drag that is given up saves nothing.
+        if (dragging()) return void (timer = window.setTimeout(save, 300));
         const all = waiting;
         waiting = [];
         const answer = (saved: boolean) => all.forEach((d) => d(saved));
+        // Back to what is saved already.
+        const kept = s.detail.peek();
+        if (!sending && kept?.id === id && (kept.gazeScale ?? 1) === next) return answer(true);
+        sending++;
         try {
           // The value of this change: the slider may show another character's by now, or the saved one read again.
           const r = await c.api.patchGaze(id, next);
@@ -75,7 +83,9 @@ export function expressionTools(s: LateState, c: LateContext) {
           if (c.chosen.peek()?.id === id) s.gazeScale.set(s.detail.peek()?.gazeScale ?? 1);
           answer(false);
         }
-      }, 300);
+        sending--;
+      };
+      timer = window.setTimeout(save, 300);
     });
     return saving;
   }

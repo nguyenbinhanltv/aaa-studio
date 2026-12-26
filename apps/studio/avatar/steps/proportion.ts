@@ -24,6 +24,7 @@ import { keyText } from "../../ui/keymap";
 import { button } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
 import { numberField, pressed } from "../../ui/field";
+import { drag, dragging, giveUp } from "../../ui/gesture";
 import { history } from "../../ui/history";
 import { tokenColour } from "../../ui/token-colour";
 import { offer } from "../../ui/palette";
@@ -37,7 +38,6 @@ import {
   AXES,
   baseOf,
   bodyPoints,
-  characterRows,
   defaultThreeView,
   dimsOf,
   dragMove,
@@ -76,7 +76,8 @@ import {
   type ThreeView,
   type Triple,
 } from "./proportion-data";
-import { sampleGeometry, samplePicture, type SampleRole } from "./proportion-sample";
+import { drawFlat, loadPicture, shareOf, type Share } from "./flat-view";
+import { sampleGeometry, type SampleRole } from "./proportion-sample";
 
 const GROUP = t("Character workshop");
 /** What the step's frame says under its title. */
@@ -200,34 +201,6 @@ async function loadPart(a: Assembled): Promise<T.Object3D> {
   normal.add(orient(model, a.orientation));
   return normal;
 }
-/** A three-view picture: its texture and the rows its character takes (the kit reads them at 512 px at most). */
-async function loadPicture(url: string): Promise<{ map: T.Texture; pic: Picture }> {
-  if (url.startsWith("mock:")) {
-    const p = samplePicture(url.slice(5) as "front" | "side" | "back");
-    const c = document.createElement("canvas");
-    c.width = p.width;
-    c.height = p.height;
-    c.getContext("2d")!.putImageData(new ImageData(p.data, p.width, p.height), 0, 0);
-    const rows = characterRows(p.data, p.width, p.height);
-    const map = new T.CanvasTexture(c);
-    map.colorSpace = T.SRGBColorSpace;
-    return { map, pic: { frame: rows ? { top: rows.top / p.height, bottom: rows.bottom / p.height } : { top: 0, bottom: 1 }, aspect: p.width / p.height } };
-  }
-  const map = await new T.TextureLoader().loadAsync(url);
-  map.colorSpace = T.SRGBColorSpace;
-  const img = map.image as HTMLImageElement;
-  const pic: Picture = { frame: { top: 0, bottom: 1 }, aspect: img.width / img.height };
-  const k = Math.min(1, 512 / Math.max(img.width, img.height)),
-    c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(img.width * k));
-  c.height = Math.max(1, Math.round(img.height * k));
-  const g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0, c.width, c.height);
-  const rows = characterRows(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-  if (rows) pic.frame = { top: rows.top / c.height, bottom: rows.bottom / c.height };
-  return { map, pic };
-}
-
 /* ---------- the ruler (stage-plus.mjs) ---------- */
 function buildRuler(g: T.Group, height: number, layer: number) {
   for (const c of g.children.slice()) free(c);
@@ -358,6 +331,7 @@ export function proportionStep(o: {
   const local = (b: T.Box3) => (b.isEmpty() ? b : b.translate(spot().clone().negate()));
 
   function teardown() {
+    if (gesture || guideGesture) giveUp();
     token++;
     if (own) free(own);
     own = null;
@@ -367,7 +341,6 @@ export function proportionStep(o: {
     gizmo = null;
     loadedId = null;
     stamp = null;
-    drag = null;
     setHot(null);
     dims.set(null);
     status.set("idle");
@@ -522,12 +495,13 @@ export function proportionStep(o: {
   const saveGuides = (id: string, v: ThreeView) => send(id, { threeView: v });
   /** An undo or a redo: on screen when the character is open, saved in any case. */
   function restoreProp(id: string, v: Proportion) {
-    if (id === loadedId && prop.peek()) {
-      prop.set(v);
-      placeNow();
-      measure();
-    }
+    if (id === loadedId && prop.peek()) show(v);
     return saveProp(id, v);
+  }
+  function show(v: Proportion) {
+    prop.set(v);
+    placeNow();
+    measure();
   }
   function restoreGuides(id: string, v: ThreeView) {
     if (id === loadedId) tv.set(v);
@@ -538,13 +512,21 @@ export function proportionStep(o: {
     const p = prop.peek();
     if (!gesture && p && loadedId) gesture = { id: loadedId, before: p, label };
   }
+  /** The change is made: saved, and a step to undo; false when nothing is another. */
   function end() {
     const g = gesture;
     gesture = null;
     const after = prop.peek();
-    if (!g || !after || same(g.before, after)) return;
+    if (!g || !after || same(g.before, after)) return false;
     void saveProp(g.id, after);
     history.push({ label: g.label, scope: changeScope(o, "proportion"), undo: () => restoreProp(g.id, g.before), redo: () => restoreProp(g.id, after) });
+    return true;
+  }
+  /** The drag was given up: back to what was, and nothing is sent. */
+  function cancel() {
+    const g = gesture;
+    gesture = null;
+    if (g) show(g.before);
   }
   /** setPart: the part's values, kept only when they can be stored. */
   function setPart(which: Part, v: { scale: number; off: { x: number; y: number; z: number } }) {
@@ -565,6 +547,11 @@ export function proportionStep(o: {
     if (!g || same(g.before, after)) return;
     void saveGuides(g.id, after);
     history.push({ label: g.label, scope: changeScope(o, "proportion"), undo: () => restoreGuides(g.id, g.before), redo: () => restoreGuides(g.id, after) });
+  }
+  function guideCancel() {
+    const g = guideGesture;
+    guideGesture = null;
+    if (g) tv.set(g.before);
   }
 
   /* ---------- actions ---------- */
@@ -598,6 +585,7 @@ export function proportionStep(o: {
     return true;
   }
   function choosePart(a: unknown) {
+    if (dragging()) return false; // the number in the hand is this part's
     part.set(a === "head" || a === "body" ? a : part.peek() === "head" ? "body" : "head");
     return part.peek();
   }
@@ -639,7 +627,7 @@ export function proportionStep(o: {
     { id: "avatar.propSet", title: t("Set a proportion number"), group: GROUP, enabled: () => editable(), why: whyEdit, run: setNumber },
     { id: "avatar.propReset", title: t("Put the part being set back to default"), group: GROUP, enabled: () => editable(), why: whyEdit, run: reset },
     { id: "avatar.guides", title: t("Show or hide the three-view image"), group: GROUP, keys: ["Shift+H"], enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: toggleGuides },
-    { id: "avatar.guideView", title: t("Choose the three-view image to match"), group: GROUP, enabled: () => inStep() && hasGuides(), why: () => why() ?? t("the character has no three-view images yet"), run: (v) => (v === "front" || v === "side" ? (fitting.set(v), v) : false) },
+    { id: "avatar.guideView", title: t("Choose the three-view image to match"), group: GROUP, enabled: () => inStep() && hasGuides(), why: () => why() ?? t("the character has no three-view images yet"), run: (v) => (!dragging() && (v === "front" || v === "side") ? (fitting.set(v), v) : false) },
     { id: "avatar.guideSet", title: t("Set a three-view number"), group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: setGuide },
     { id: "avatar.guideReset", title: t("Put the three-view image back to default"), group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: resetGuides },
   ];
@@ -670,7 +658,7 @@ export function proportionStep(o: {
   const RANGE: Record<NumKey, [number, number, number, string]> = { h: [50, 250, 0.5, "cm"], s: [1, 300, 1, "%"], x: [-50, 50, 0.1, "cm"], z: [-50, 50, 0.1, "cm"], y: [-50, 50, 0.1, "cm"] };
   const numbers = (["h", "s", "x", "z", "y"] as const).map((key) => {
     const [min, max, step, unit] = RANGE[key];
-    const f = numberField({ label: NUM_WORDS[key], min, max, step, unit, value: 0, clamp: false, attrs: { data: { num: key } }, onInput: (v) => void numberLive(key, v), onCommit: end });
+    const f = numberField({ label: NUM_WORDS[key], min, max, step, unit, value: 0, clamp: false, attrs: { data: { num: key } }, onInput: (v) => void numberLive(key, v), onCommit: end, onCancel: cancel });
     f.root.dataset.num = key;
     return { key, f };
   });
@@ -678,7 +666,7 @@ export function proportionStep(o: {
   const guideToggle = button({ variant: "outline", size: "sm", cmd: "avatar.guides", attrs: { title: t("Show or hide the three-view image (Shift+H)"), data: { guides: "" } } }, t("Show the three-view image"));
   const viewButtons = (["front", "side"] as const).map((v) => button({ variant: "outline", size: "sm", cmd: "avatar.guideView", args: v, attrs: { data: { fit: v } } }, VIEW_WORDS[v]));
   const guideField = (key: GuideKey, label: string, min: number, max: number, step: number, unit: string) => {
-    const f = numberField({ label, min, max, step, unit, value: 0, attrs: { data: { guide: key } }, onInput: (v) => void guideLive(key, v), onCommit: guideEnd });
+    const f = numberField({ label, min, max, step, unit, value: 0, attrs: { data: { guide: key } }, onInput: (v) => void guideLive(key, v), onCommit: guideEnd, onCancel: guideCancel });
     f.root.dataset.guide = key;
     return { key, f };
   };
@@ -782,18 +770,13 @@ export function proportionStep(o: {
   /** The frames' boxes as shares of the canvas, read when sizes change, never per frame. */
   let canvas: HTMLCanvasElement | null = null;
   let canvasRect: Rect | null = null;
-  let shares: Record<GuideView, { x: number; y: number; w: number; h: number }> | null = null;
+  let shares: Record<GuideView, Share> | null = null;
   function measureViews() {
     if (!canvas) return;
     const c = canvas.getBoundingClientRect();
     canvasRect = { x: c.left, y: c.top, w: c.width, h: c.height };
     if (views.hidden || !c.width || !c.height) return void (shares = null);
-    const s = {} as NonNullable<typeof shares>;
-    figs.forEach((f, i) => {
-      const r = f.getBoundingClientRect();
-      s[i ? "side" : "front"] = { x: (r.left - c.left) / c.width, y: (r.top - c.top) / c.height, w: r.width / c.width, h: r.height / c.height };
-    });
-    shares = s;
+    shares = { front: shareOf(figs[0], c), side: shareOf(figs[1], c) };
   }
   const watch = new ResizeObserver(measureViews);
   for (const f of figs) watch.observe(f);
@@ -855,7 +838,7 @@ export function proportionStep(o: {
     gizmo.group.position.copy(w).sub(spot());
     gizmo.group.scale.setScalar(worldPerPixel(w, camera, canvasRect!) * 260);
     gizmo.ring.quaternion.copy(camera.quaternion);
-    const hotKey = drag?.key ?? hot;
+    const hotKey = pulled?.key ?? hot;
     for (const hd of gizmo.handles)
       for (const m of hd.vis) {
         m.material.opacity = !hotKey || hotKey === hd.key ? 0.95 : 0.45;
@@ -863,50 +846,26 @@ export function proportionStep(o: {
       }
     gizmo.group.updateMatrixWorld(true);
   });
-  const saved = { viewport: new T.Vector4(), scissor: new T.Vector4() };
   hooks.after("proportion.views", (renderer) => {
     if (!own || !fit || drawing || !shares || status.peek() !== "ready") return;
+    const at = shares;
     drawing = true;
-    const rt = renderer.getRenderTarget();
     const parent = holder.parent,
       was = holder.position.clone(),
-      gizmoWas = gizmo?.group.visible ?? false,
-      clear = renderer.autoClear;
-    const size = rt ? { w: rt.width, h: rt.height } : renderer.getSize(new T.Vector2()).toArray();
-    const W = Array.isArray(size) ? size[0] : size.w,
-      H = Array.isArray(size) ? size[1] : size.h;
-    if (rt) {
-      saved.viewport.copy(rt.viewport);
-      saved.scissor.copy(rt.scissor);
-    }
-    const test = rt ? rt.scissorTest : renderer.getScissorTest();
+      gizmoWas = gizmo?.group.visible ?? false;
     try {
       viewScene.add(holder);
       holder.position.set(0, 0, 0);
       if (gizmo) gizmo.group.visible = false;
-      renderer.autoClear = true;
       const foot = prop.peek()?.bodyOff.y ?? 0;
-      for (const v of ["front", "side"] as const) {
-        const s = shares[v],
-          x = Math.round(s.x * W),
-          w = Math.round(s.w * W),
-          hgt = Math.round(s.h * H),
-          y = Math.round((1 - s.y - s.h) * H);
-        if (w < 2 || hgt < 2) continue;
-        const cam = flatCamera(flats[v], v === "side", dims.peek(), w / hgt, foot);
-        showGuide(cam);
-        if (rt) {
-          rt.viewport.set(x, y, w, hgt);
-          rt.scissor.set(x, y, w, hgt);
-          rt.scissorTest = true;
-          renderer.setRenderTarget(rt);
-        } else {
-          renderer.setViewport(x, y, w, hgt);
-          renderer.setScissor(x, y, w, hgt);
-          renderer.setScissorTest(true);
-        }
-        renderer.render(viewScene, cam);
-      }
+      drawFlat(renderer, (into) => {
+        for (const v of ["front", "side"] as const)
+          into(at[v], viewScene, (aspect) => {
+            const cam = flatCamera(flats[v], v === "side", dims.peek(), aspect, foot);
+            showGuide(cam);
+            return cam;
+          });
+      });
       drawn++;
     } finally {
       hideGuides();
@@ -915,17 +874,6 @@ export function proportionStep(o: {
       // The frames left the spot's matrices at the origin: back on its spot for picking until the next frame.
       holder.updateWorldMatrix(true, true);
       if (gizmo) gizmo.group.visible = gizmoWas;
-      renderer.autoClear = clear;
-      if (rt) {
-        rt.viewport.copy(saved.viewport);
-        rt.scissor.copy(saved.scissor);
-        rt.scissorTest = test;
-        renderer.setRenderTarget(rt);
-      } else {
-        renderer.setViewport(0, 0, W, H);
-        renderer.setScissor(0, 0, W, H);
-        renderer.setScissorTest(test);
-      }
       drawing = false;
     }
   });
@@ -933,7 +881,8 @@ export function proportionStep(o: {
   /* ---------- pointer: the gizmo's handles, a click on a part ---------- */
   const ray = new T.Raycaster();
   let hot: HandleKey | null = null;
-  let drag: (Drag & { pointer: number }) | null = null;
+  /** The handle that is dragged. */
+  let pulled: Drag | null = null;
   function setHot(k: HandleKey | null, e?: PointerEvent) {
     if (k === hot) return;
     hot = k;
@@ -963,12 +912,7 @@ export function proportionStep(o: {
   addEventListener(
     "pointermove",
     (e) => {
-      if (drag) {
-        if (e.pointerId !== drag.pointer || !mainCam || !canvasRect) return;
-        const v = dragMove(drag, e.clientX, e.clientY, mainCam, canvasRect);
-        setPart(part.peek(), v);
-        return;
-      }
+      if (pulled) return;
       if (!own || (e.target !== canvas && e.target !== catcher)) return void setHot(null);
       setHot(gizmoOn() ? (pick(e)?.key ?? null) : null, e);
     },
@@ -976,25 +920,27 @@ export function proportionStep(o: {
     { capture: true, passive: true },
   );
   catcher.addEventListener("pointerdown", (e) => {
-    const hd = e.button === 0 && gizmoOn() ? pick(e) : null;
+    const hd = e.button === 0 && !dragging() && gizmoOn() ? pick(e) : null;
     if (!hd || !mainCam || !canvasRect) return void setHot(null);
     e.preventDefault();
     const p = prop.peek()!,
       which = part.peek();
-    begin(t("Proportions: {PART_WORDS}, {name}", { PART_WORDS: PART_WORDS[which], name: hd.name.toLowerCase() }));
-    drag = { ...dragStart(hd.key, hd.dir, e.clientX, e.clientY, anchor(), which === "head" ? { scale: p.headScale, off: p.headOff } : { scale: p.bodyScale, off: p.bodyOff }, mainCam, canvasRect), pointer: e.pointerId };
-    catcher.setPointerCapture(e.pointerId);
+    const label = t("Proportions: {PART_WORDS}, {name}", { PART_WORDS: PART_WORDS[which], name: hd.name.toLowerCase() });
+    begin(label);
+    pulled = dragStart(hd.key, hd.dir, e.clientX, e.clientY, anchor(), which === "head" ? { scale: p.headScale, off: p.headOff } : { scale: p.bodyScale, off: p.bodyOff }, mainCam, canvasRect);
     catcher.dataset.drag = "";
     tip.hidden = true;
+    const loose = () => {
+      pulled = null;
+      delete catcher.dataset.drag;
+    };
+    drag(catcher, e, {
+      // Begun anew when an agent set the proportions meanwhile, which ends what was begun. The hand keeps its part, whichever is shown.
+      move: (e) => pulled && mainCam && canvasRect && (begin(label), setPart(which, dragMove(pulled, e.clientX, e.clientY, mainCam, canvasRect))),
+      end: () => (loose(), end()),
+      cancel: () => (loose(), cancel()),
+    });
   });
-  const stopDrag = (e: PointerEvent) => {
-    if (!drag || e.pointerId !== drag.pointer) return;
-    drag = null;
-    delete catcher.dataset.drag;
-    end();
-  };
-  catcher.addEventListener("pointerup", stopDrag);
-  catcher.addEventListener("pointercancel", stopDrag);
   addEventListener(
     "pointerdown",
     (e) => {
@@ -1035,7 +981,7 @@ export function proportionStep(o: {
       saving,
       guides: Object.keys(guides),
       views: { drawn, shares: shares && structuredClone(shares) },
-      gizmo: { on: gizmoOn(), hot, dragging: !!drag },
+      gizmo: { on: gizmoOn(), hot, dragging: !!pulled },
     }),
     /** Every save sent so far has its answer. */
     settled: () => queue.then(() => saving),

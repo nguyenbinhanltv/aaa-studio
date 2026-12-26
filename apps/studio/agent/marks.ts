@@ -35,7 +35,9 @@ const LOOK: Record<string, string> = {
   "notes.filter": "a state of the notes", "notes.go": "the id of a note",
   // The camera and the stage
   "camera.shot": "the id of a camera angle", "camera.spin": "",
+  "camera.from.front": "", "camera.from.right": "", "camera.from.left": "", "camera.from.behind": "", "camera.from.above": "", "camera.all": "",
   "camera.left": "", "camera.right": "", "camera.up": "", "camera.down": "", "camera.closer": "", "camera.away": "",
+  "camera.move.left": "", "camera.move.right": "", "camera.move.up": "", "camera.move.down": "", "camera.closeTo": "left_arm, right_arm or feet",
   "arena.neutral": "", "arena.ink": "", "arena.legacy": "", "arena.ground": "light or dark; without it, the other one", "scene.backdrop": "studio or arena",
   "scene.bloom": ON, "scene.quality": "the word of a sharpness; without it, the next one",
   "arena.hitstop": ON, "arena.shake": "a number from 0 to 1; without it, on or off",
@@ -67,7 +69,7 @@ const LOOK: Record<string, string> = {
   "ref.mode": "side, over or off", "ref.diff": "", "ref.follow": "", "ref.step": "1 or -1",
   // The Character workshop, looked at only
   "avatar.pick": "the id of a character", "avatar.step": "the id of a step", "avatar.stepPrev": "", "avatar.stepNext": "",
-  "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "",
+  "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "", "avatar.over": "", "avatar.overMix": "a number from 0 (the picture) to 1 (the model)",
   "avatar.meshPart": "head or body", "avatar.meshSpin": "", "avatar.meshFront": "", "avatar.meshWire": "", "avatar.part": "head or body", "avatar.guides": "", "avatar.guideView": "front or side",
   "avatar.rigBones": "", "avatar.rigSprings": "", "avatar.rigJoint": "the id of a joint", "avatar.rigReset": "", "avatar.rigShake": "",
   "avatar.face": "the name of an expression", "avatar.faceStrength": "a number from 0 to 1", "avatar.faceSay": "", "avatar.faceBlink": ON, "avatar.gaze": "the id of a direction", "avatar.gazeRange": NUMBER,

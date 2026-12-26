@@ -32,18 +32,18 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 |---|---|---|---|
 | [HU1](#hu1--five-repairs-the-studio-opens-agents-start-no-answer-is-lost) | Five repairs: one broken project no longer stops the Studio, the agents' tools start again, no answer is lost, an answer is told wherever you are, a part of the page that is gone offers to reload | L | done 2026-12-26 |
 | [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) | A model file, a key file or a file of 5 MB or more that is not on a short list makes the check fail, also on GitHub. The licence notices go with the build | S | done 2026-12-26 |
-| [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag) | A slider ten times finer with `Shift`, `Esc` out of any drag, the code of a colour typed | M | nothing |
-| [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) | Five exact sides with a key each, moving the picture, close to arms and feet | L | nothing; before ML1a or after it |
+| [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag) | A slider ten times finer with `Shift`, `Esc` out of any drag, the code of a colour typed | M | done 2026-12-26 |
+| [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) | Five exact sides with a key each, moving the picture, close to arms and feet | L | done 2026-12-26 |
 | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) | Clay on every item, and the colours and pictures of each material | L | nothing; not beside ML5 |
 | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) | For agents: any side, hands and feet, the same camera again, the place of a note | M | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
-| [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) | A dot with words for what is not saved, `Ctrl+S`, and a model downloaded again | M | nothing; not beside ML2 |
+| [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) | A dot with words for what is not saved, `Ctrl+S`, and a model downloaded again | M | done 2026-12-26; its words to agents come with HU6 |
 | [HU8](#hu8--the-workshop-says-what-really-happened) | True words for the end of a job, the warnings of the checks, passed steps to look at while an agent works | M | done 2026-12-26 |
 
 ### P1 · New abilities
 
 | | What changes | Size | Waits for |
 |---|---|---|---|
-| [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | SD2 |
+| [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | done 2026-12-26 |
 | [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | [HU8](#hu8--the-workshop-says-what-really-happened), [HU9](#hu9--the-approved-picture-beside-and-over-the-model) |
 | [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | [HU10](#hu10--before-and-now-and-take-a-job-back); not beside ML2 |
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
@@ -59,7 +59,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 
 | | What changes | Size | Waits for |
 |---|---|---|---|
-| [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | nothing |
+| [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | done 2026-12-26 |
 | [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) | Find a setting by a word or by a right click on the model | M | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed), [HU13](#hu13--try-the-look-of-a-material-in-every-project); not beside ML3, ML8 |
 | [HU22](#hu22--a-view-without-perspective) | The figure without perspective, to hold it against a drawing and to measure right | S | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
 | [HU23](#hu23--small-things-and-pages-that-fell-behind) | Two chips over the VFX library, dead code, and the pages that fell behind the code | S | nothing; goes along with others |
@@ -372,13 +372,15 @@ humanoit has little to teach about motion, effects and sound, because it makes b
 
 - `Shift+S` shows the approved picture beside the model in all five steps, and a second press puts it away. In Images it does what it does today.
 - **Over** is off, with the reason, while a joint is turned or a motion plays. **Beside** always works: Test run and Finished open with the walk playing.
-- Without a mark by the user, crown and soles of the four body pictures lie within 1 % of the figure's height, and in Meshes both ends of the four head pictures within 1 % of the head's.
+- Without a mark by the user, both ends of the four body pictures lie within 1 % of the figure's height, and in Meshes both ends of the four head pictures within 1 % of the head's. The ends of a body picture are the top of the neck and the soles, not the crown: the agent draws the body without its head ([the contract](../../.agents/skills/character-images/references/part-contract.md)).
 - One slow turn changes the picture exactly four times, and writes nothing to the page in between.
 - A press compiles no shader program. After the step is left, geometries and textures are back at their number.
 
-**Tests:** `tests/studio-avatar-steps13.mjs`, `tests/studio-avatar-steps57.mjs`, `tests/studio-render-hooks.mjs`, whose list `LATER` takes the new row. `tests/studio-avatar-step4.mjs` and `tests/avatar-proportion.mjs` stay green without a change after the second commit. The test draws the sample VRM from its four sides itself, so that the right answer is known.
+**Tests:** `tests/studio-avatar-over.mjs` for **Over**; `tests/studio-avatar-steps13.mjs` and `tests/studio-avatar-steps57.mjs` for **Beside**; `tests/studio-render-hooks.mjs`, whose list `LATER` takes the new row. `tests/studio-avatar-step4.mjs` and `tests/avatar-proportion.mjs` stay green without a change after the second commit. The test draws the sample VRM from its four sides itself, so that the right answer is known.
 
 **After** the part of [SD2](demo-online.md#sd2--a-small-package-for-the-tests) that moves the tests of the workshop. **Watch out:** "left" in the eight pictures is the character's own left; a sample with a mark on one side proves it. The approved picture is a drawing, so what does not fit may be the picture. That is why no score is shown ([what the pilot found](character-sources.md)).
+
+**Done on 2026-12-26.** Measured on the sample figure from its four sides: at most 0.7 % of its height off. The picture stays an image of the page over the canvas, so it costs no memory of the graphics card.
 
 ### HU10 · Before and now, and take a job back
 
@@ -672,6 +674,14 @@ This round begins with a trial and ends there if the trial fails.
 
 ### HU20 · A covered stage rests
 
+**Done on 2026-12-26**, with the two chips of [HU23](#hu23--small-things-and-pages-that-fell-behind). On harbour the browser takes 12 % of a processor core under the VFX library and 11 % under the SFX library, against 49 % and 45 % with `?cover=0`. Three things came out differently:
+
+- An open effect room takes 27 % against 71 %, not less than half in every run: it draws itself, and that stays. The test counts the drawings, and only tells the processor time, which depends on what else the computer does.
+- The stage rests only after 30 drawn frames in which no item, no ground and no shader program came new, so that nothing is left to compile when somebody comes back.
+- The tests stand in a file of their own, `tests/studio-cover.mjs`.
+
+Nobody has tried it on Windows.
+
 | | |
 |---|---|
 | **Learnt from** | At most one drawing is waiting, and it is asked for by what changed ([the stage](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/studio/stage.js#L409-L429)). The panel says "Idle" when nothing was drawn, and not a frame rate ([the panel](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/app/preview-diagnostics.js#L28-L35)). A still picture is never drawn at the lower sharpness ([the rule](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/studio/quality-pipeline.js#L89-L95)) |
@@ -691,10 +701,10 @@ This round begins with a trial and ends there if the trial fails.
 
 - Under both libraries and in an open effect room the main renderer draws nothing for five seconds, and the browser takes less than half of the processor time it takes with *?cover=0* in the same run.
 - Back on the stage the picture is there within two frames and compiles nothing, also on a page that was opened in the SFX library.
-- Sounds and the time of the clip go on under the page as before, and a scan of every clip that runs when the SFX library is opened still measures every clip.
+- The time of the clip goes on under a library as before, and a scan of every clip that runs when the SFX library is opened still measures every clip.
 - `P`, a note and an agent's picture work from the SFX library too. Films are the same, pixel for pixel.
 
-**Tests:** `tests/studio-render-hooks.mjs`, which counts the drawings of a covered stage from then on, `tests/studio-agent.mjs`, `tests/studio-notes.mjs`, `tests/studio-vfx.mjs`, `tests/vfx-library.mjs`, `tests/studio-sfx.mjs`.
+**Tests:** `tests/studio-cover.mjs`, which counts the drawings of a covered stage, `tests/studio-render-hooks.mjs`, `tests/studio-agent.mjs`, `tests/studio-notes.mjs`, `tests/studio-vfx.mjs`, `tests/vfx-library.mjs`, `tests/studio-sfx.mjs`.
 
 **Watch out:** work that waits for a drawing while the stage is covered would wait for ever. That is why the need is a count, and why the round goes once through every entry of `apps/studio/renderhooks.ts`. The steps of the workshop leave a strip of the stage free, so they do not count as covering it. The page of the motion library covers the stage in the same way: ML8 adds it to *cover.ts*. **Not part of it:** the open stage goes on being drawn 60 times a second, also with a still figure, because hair, cloth, breath and effects move without anybody touching anything.
 
@@ -763,7 +773,7 @@ Only the first row comes from humanoit. The others were found while the Studio w
 
 | What | Where | Done when |
 |---|---|---|
-| Two more chips over the VFX library: **In this project** and **Follows the move**. humanoit keeps apart what belongs to this project and what to all ([the lists](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L61-L66), [their order](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L111-L112)). Today one sees it only on the open card or in a list apart | `apps/studio/vfx/library.ts`, with HU20 | The first leaves the placed and the changed effects, up to date without a reload. The second leaves the 23 of 220 that follow a move |
+| **Done on 2026-12-26, with HU20.** Two more chips over the VFX library: **In this project** and **Follows the move**. humanoit keeps apart what belongs to this project and what to all ([the lists](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L61-L66), [their order](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L111-L112)). Today one sees it only on the open card or in a list apart | `apps/studio/vfx/library.ts`, with HU20 | The first leaves the placed and the changed effects, up to date without a reload. The second leaves the 23 of 220 that follow a move |
 | Code that nothing uses: `RATE_SOURCE`, and the baseline from before the last one. That one is written and never opened, and the dialog promises the user that it is kept | `apps/studio/inspect.ts` with HU15. `apps/studio/compare.ts` with its sentence in `apps/studio/lang/vi.json`, `docs/studio/guide.md` and `tests/lib/studio-ui-fields.mjs` | Gone, and the check for dead code and the tests stay green |
 | Comments that name files which no longer exist, and one that gives two keys without the project's id before them | `apps/studio/studio.ts`, `apps/studio/mount/panes.ts`, `apps/studio/replay.ts`, `packages/core/lights.ts`, `apps/studio/vfx/preset.ts`, and the head of `tools/test/suite.sh`, with HU3 | They say what is there |
 
@@ -869,7 +879,6 @@ These checks hold today's behaviour. The round that changes it changes them on p
 | `tests/studio-character.mjs` | A weapon has no bar with modes on the picture | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) |
 | `apps/api/tests/editor.test.ts`, `tests/api-calls.mjs` with `tests/fixtures/api-calls.json` | A save without a reset cannot be restored | [HU14](#hu14--go-back-to-any-save) |
 | `tests/studio-agent.mjs`, `tests/studio-avatar-requests.mjs`, `tests/lib/studio-ui-tasks.mjs` | Measuring a clip takes as long as the clip, and serves as the long job | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) |
-| `tests/studio-render-hooks.mjs` | The stage is drawn on every frame | [HU20](#hu20--a-covered-stage-rests) |
 
 ## Risks
 

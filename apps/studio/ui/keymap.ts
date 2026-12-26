@@ -25,9 +25,14 @@ import { mode } from "../arenas/mode";
 import { undoesStep } from "./field";
 
 const SYMBOL: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
-/** The key's name as the specs write it: "R", "1", "[", "ArrowLeft". */
+/** The key's name as the specs write it: "R", "1", "[", "ArrowLeft". A digit of the number pad is the same digit of the row
+ *  while the pad types digits; with Alt it is not, as Windows makes characters of Alt and the pad. */
 const named = (e: KeyboardEvent) =>
-  /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : (SYMBOL[e.code] ?? e.code);
+  /^Key[A-Z]$/.test(e.code)
+    ? e.code.slice(3)
+    : /^Digit\d$/.test(e.code) || (/^Numpad\d$/.test(e.code) && e.key === e.code.slice(6) && !e.altKey)
+      ? e.code.at(-1)!
+      : (SYMBOL[e.code] ?? e.code);
 
 function matches(spec: string, e: KeyboardEvent) {
   const parts = spec.split("+"),

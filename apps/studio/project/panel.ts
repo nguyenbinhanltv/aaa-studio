@@ -182,7 +182,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     value: 100,
     say: (v) => v + '%',
     attrs: data('gain'),
-    onInput: (v) => {
+    onInput: (v) => void (level.textContent = v + '%'),
+    // Let go: a drag that is given up leaves the project saved as it was.
+    onChange: (v) => {
       const refused = writePart(state.extensions, cueLevels, { ...levels(), [slot.select.value]: v / 100 })
       showLevel()
       if (refused) status.textContent = refused.message

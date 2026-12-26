@@ -7,7 +7,7 @@
 //   quiet    the camera turned, a clip chosen and ten seconds of playing light nothing; one look takes under 1 ms, and nothing
 //            is written to the page while nothing changes; a hidden page is not looked at
 //   view     opened from an address on another view than the project's, the key saves that view, on the stage and in Assets;
-//            opened on the project's own there is nothing to save
+//            opened on the project's own, or again with F5, there is nothing to save
 //   keys     Ctrl+S and Cmd+S on the stage, in a text box, with a number half typed, in the middle of a drag, with the guide,
 //            a note and Ctrl+K open save once, and the browser never gets the key; held down it saves once; with nothing to
 //            save no request goes out; two presses while the store is slow save once; a note half written is said to be not
@@ -16,7 +16,9 @@
 //            project list; a question or a save that runs keeps the key; an undo from a message is no other window's save
 //   room     a drawing in an effect room lights no mark, as no save can take it; the key names it, on the stage and in Assets
 //   limit    presets over the limit are named, stay in this browser through a save, a reload and another window's save, and go
-//            into the project once they are small enough
+//            into the project once they are small enough, beside what the other window made: no save that leaves them out,
+//            by the key or in Assets, gives that up or brings an older copy of it back. One that is small and
+//            not saved yet stays through another save and a reload, also when the project has no such part yet
 //   windows  two windows: different parts are joined and said, one part changed twice is asked about, Cancel keeps the edits
 //   look     who may only look sees no mark, and Ctrl+S says why with no request
 //   offline  a build with no store behind it: no mark, no error, Ctrl+S says that nothing answers
@@ -311,9 +313,18 @@ try {
           await ui.show('ws:animation')
           await tl.pick(tl.list()[1].name)
           tl.stop(true)
-          tl.seek(0.4)
+          tl.seek(0.4167)
         })
         await assets.run('arena.ground')
+      }],
+      ['a picture moved by hand', async () => {
+        const { page } = assets, b = await page.locator('canvas[data-ready]').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2
+        await page.mouse.move(x, y)
+        await page.keyboard.down('Shift')
+        await page.mouse.down()
+        await page.mouse.move(x + 77, y + 31, { steps: 3 })
+        await page.mouse.up()
+        await page.keyboard.up('Shift')
       }],
       ['an effect room', async () => {
         await assets.v(() => window.__studio.ui.show('ws:library'))
@@ -327,6 +338,13 @@ try {
       const again = await visit({ query: '' })
       same(await again.press(), NOTHING, 'opened again on ' + what)
       await again.ctx.close()
+      // F5: from the address, which keeps three decimals of a number.
+      await assets.page.reload()
+      await assets.v(async () => {
+        while (!window.__studio?.ready) await new Promise((r) => setTimeout(r, 50))
+        await window.__studio.ready
+      })
+      same(await assets.press(), NOTHING, 'after F5 on ' + what)
     }
     say('view')
     await assets.ctx.close()
@@ -418,6 +436,34 @@ try {
     await number.blur()
     await run('history.undo')
     same(await number.inputValue(), '77', 'the whole drag is one step')
+    same(await press(), ONCE)
+    // So too in the drag of a bar of the timeline: the key that comes up again ends no step.
+    await v(() => {
+      window.__studio.tl.pick('HBR_ROUND')
+      window.__studio.tl.stop(true)
+      window.__studio.tl.seek(5)
+    })
+    await run('sfx.place')
+    await run('ws.show', 'animation')
+    await v(() => window.__studio.ui.show('dock:timeline'))
+    const bar = page.locator('#studio [data-kind="sound"] [data-hook="bar"]')
+    await bar.waitFor()
+    /** The frame it begins at, once it is drawn. */
+    const begins = async () => (await page.waitForTimeout(100), Number(await bar.getAttribute('aria-valuenow')))
+    const from = await begins(), grip = await bar.boundingBox()
+    const pull = (by) => page.mouse.move(grip.x + 5 + by, grip.y + grip.height / 2)
+    await pull(0)
+    await page.mouse.down()
+    await pull(20)
+    await pull(40)
+    same(await press(), ONCE, "in the middle of a bar's drag")
+    await pull(90)
+    await page.mouse.up()
+    assert.ok((await begins()) > from + 10)
+    await run('history.undo')
+    same(await begins(), from, "a bar's whole drag is one step")
+    await run('sfx.unplace', await bar.getAttribute('data-bar'))
+    await run('ws.show', 'sfx')
     same(await press(), ONCE)
     // Held down, the browser asks again and again: saved once, and it gets none of them.
     await more()
@@ -623,13 +669,35 @@ try {
   for (const [part, kept, name] of wants('limit') ? [['shader.presets', 'studio_shader_presets_v1', SHADERS], ['motion.meant', 'vesper_studio_motion_meant_v1', 'Những chỗ soát lỗi đã đánh dấu là cố ý']] : []) {
     const { id } = await (await fetch(base + '__studio/projects', { method: 'POST', headers, body: JSON.stringify({ name: 'Nhiều preset' }) })).json()
     const at = `${base}editor.html?project=${id}`, to = `${base}__studio/projects/${id}/editor`
-    const { ctx, page, v, run, lit, press, mark, el, status } = await visit({ at })
+    let meanwhile
+    const { ctx, page, v, run, lit, press, mark, el, status } = await visit({
+      at,
+      before: (p) => p.route('**/editor', async (route) => {
+        if (route.request().postData()?.includes('"save"')) await meanwhile?.()
+        meanwhile = undefined
+        return route.continue()
+      }),
+    })
     const key = `${id}:${kept}`
     const here = (p = page) => p.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k) ?? '{}')).sort(), key)
     const there = async () => Object.keys(JSON.parse((await (await fetch(to, { headers })).json()).state.extensions[part]?.data || '{}')).sort()
     same(part in (await (await fetch(to, { headers })).json()).state.extensions, part === 'shader.presets')
-    await v((k) => localStorage.setItem(k, JSON.stringify({ lớn: { x: 'a'.repeat(510000) } })), key)
+    // Not saved yet: a save elsewhere that has nothing of it leaves it here, and so does a reload.
+    await v((k) => localStorage.setItem(k, JSON.stringify({ mới: {} })), key)
+    await lit(name, 'not saved yet')
+    await saveElsewhere((s) => (s.note = 'từ nơi khác'), { to })
+    await page.waitForTimeout(1500)
+    same([await here(), await mark()], [['mới'], name], 'another window saved something else')
+    const opened = await visit({ at, context: ctx })
+    same(await here(opened.page), ['mới'], 'and the page was opened again')
+    await opened.page.close()
+    const big = () => v((k) => localStorage.setItem(k, JSON.stringify({ lớn: { x: 'a'.repeat(510000) } })), key)
+    await big()
     await lit(name, 'over the limit')
+    // Made small enough while a save that leaves it out is on its way: it is here, and still to be saved.
+    meanwhile = () => v((k) => localStorage.setItem(k, JSON.stringify({ nhỏ: {} })), key)
+    same([(await press()).saves, await here(), await mark()], [1, ['nhỏ'], name], 'small enough during a save')
+    await big()
     const refused = `Đã lưu. ${name} vượt hạn mức 500 nghìn ký tự`
     for (const what of ['the first save', 'the next one']) {
       const { saves, told } = await press()
@@ -644,9 +712,17 @@ try {
     await el('cancel').click()
     await el('done').click()
     // One of another window comes in later: what is here stays, and nothing of the other's is lost once this one fits.
-    await saveElsewhere((s) => (s.extensions[part] = { version: 1, data: JSON.stringify({ kia: {} }) }), { to })
+    await saveElsewhere((s) => (s.extensions[part] = { version: 1, data: JSON.stringify({ kia: {}, cũ: {} }) }), { to })
     await page.waitForTimeout(1500)
     same([await here(), await mark()], [['lớn'], name], 'another window saved')
+    // Left out of the next saves too, of the key and of Assets: the other's stays the other's, also when it changes meanwhile.
+    same([(await press()).saves, await there()], [1, ['cũ', 'kia']], 'left out once more')
+    await run('project.edit')
+    await el('note').fill('bên cạnh')
+    await saveElsewhere((s) => (s.extensions[part].data = JSON.stringify({ kia: { n: 2 } })), { to })
+    await page.waitForTimeout(1500)
+    same([(await press()).saves, await there(), await here()], [1, ['kia'], ['lớn']], 'left out in Assets: ' + (await status()))
+    await el('done').click()
     const again = await visit({ at, context: ctx })
     same([await here(again.page), await again.lit(name, 'after a reload') < 4000], [['lớn'], true])
     // Made small enough, and the page is opened again before a save: joined with the other's, and still to be saved.
@@ -657,6 +733,24 @@ try {
     same(await last.press(), ONCE)
     await last.lit('')
     same(await there(), ['kia', 'lớn'])
+    // Assets has an edit and stands open while another window's comes in: what this window started from is what it was given then,
+    // not what was there when the panel opened. So one deleted since stays deleted, whoever made it, over the limit or under it.
+    const put = (names) => last.v(([k, names]) => localStorage.setItem(k, JSON.stringify(Object.fromEntries(names.map((n) => [n, n === 'lớn' ? { x: 'a'.repeat(480000) } : {}])))), [key, names])
+    for (const [much, over] of [['a'.repeat(30000), true], ['a', false]]) {
+      await put([])
+      same([(await last.press()).saves, await there()], [1, []])
+      await put(['lớn'])
+      if (!over) same((await last.press()).saves, 1)
+      await last.run('project.edit')
+      await last.el('note').fill('đang viết ' + over)
+      await saveElsewhere((s) => (s.extensions[part].data = JSON.stringify({ ...JSON.parse(s.extensions[part].data || '{}'), kia: { x: much } })), { to })
+      await last.page.waitForTimeout(1500)
+      same(await here(last.page), ['kia', 'lớn'], 'another window saved while Assets was open')
+      if (over) same([(await last.press()).saves, await there()], [1, ['kia']], 'left out in Assets')
+      await put(['lớn'])
+      same([(await last.press()).saves, await there(), await here(last.page)], [1, ['lớn'], ['lớn']], 'deleted here since' + (over ? ', over the limit before' : ''))
+      await last.el('done').click()
+    }
     say('limit: ' + part)
     await ctx.close()
   }

@@ -27,6 +27,8 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Cho agent dùng cửa sổ này | `Điều khiển từ xa`, `Remote control` | Công tắc ở Tài nguyên, phần Agent (AX6); đang bật thì thanh trên ghi "Đang mở cho agent", nút "Dừng" hoặc Esc để tắt. | Let an agent use this window |
 | Tiến trình | `Progress`, `Tiến độ` | Tab dock của Xưởng nhân vật: việc đang nhờ và Nhật ký. | Progress |
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). | Go back to this step |
+| Ảnh đã duyệt | `Ảnh tham chiếu`, `Reference` | Một trong 8 ảnh của bước Ảnh, đặt cạnh model từ bước Kiểm mesh trở đi (HU9, lệnh `avatar.compare`, Shift+S). | Approved picture |
+| Chồng lên model | `Overlay`, `Đè lên` | Ảnh đã duyệt nằm trên model vẽ phẳng, có thanh trượt Ảnh – Model (HU9, lệnh `avatar.over`). | Over the model |
 | Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. | Proportions |
 | Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau model ở khung Chính diện và Bên phải của bước Tỉ lệ. | Three-view image |
 | Quay video | `Ghi hình`, `Quay phim` | Clip trên thanh phát thành tệp MP4 (lệnh `video.open`, nút trên thanh camera). "Chụp ảnh" là một PNG, "Chuỗi frame" là nhiều PNG. | Record video |
@@ -46,6 +48,9 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Lớp nổi | `Popover`, `Ngăn kéo` | Cảnh, Âm thanh: đè lên viewport, Esc đóng. | Floating panel |
 | Đất sét | `Clay`, `Đất nặn` | Chế độ vật liệu của tab Rig và nút trên hình (HU5): model một màu không bóng, để xem hình khối. | Clay |
 | Góc nhìn | `View`, `State`, `Trạng thái` | Chỗ đang xem của dự án: mục, workspace, clip hoặc chiêu, sân, máy quay (U4.5). Lưu cùng dự án. | View |
+| Góc chính xác | `Exact view`, `Góc chuẩn` | Nhóm thứ hai của ô Góc máy (HU4): Chính diện, Bên phải, Bên trái, Sau lưng, Từ trên, tính từ chính diện của chính nhân vật (lệnh `camera.from.*`, phím 5 4 6 7 8). | Exact view |
+| Lại gần | `Zoom vào`, `Close to` | Nhóm thứ ba của ô Góc máy (HU4): Tay trái, Tay phải, Bàn chân, Toàn bộ (lệnh `camera.closeTo`, `camera.all`). | Close to |
+| Dời hình | `Pan`, `Di chuyển camera` | Giữ Shift và kéo, hoặc Alt+Shift+mũi tên: hình đi theo tay (HU4). Khác **Xoay**. | Move the picture |
 | Cửa sổ này, Cửa sổ kia, cửa sổ khác | `Mine`, `Theirs` | Hai cửa sổ trình duyệt cùng mở một dự án (U4.5). | This window, The other window, another window |
 | Ghi chú | `Notes`, `Note` | | Notes, Note |
 | Về chỗ ghi chú | `Go to note`, `Mở ghi chú` | Nút đầu của mỗi thẻ ghi chú (lệnh `notes.go`, U1.5): về đúng mục, clip, frame, camera lúc ghi. | Go to a note's place |
@@ -63,6 +68,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Âm lượng, Tổng, Hiệu ứng, Lời thoại | `Volume`, `Master`, `Voice` | Lớp nổi của nút Bảng âm lượng. | Volume, Master, Effects, Voice |
 | Nghe, Nghe như trong trận | `Play`, `Nghe mẫu` | Thư viện SFX (UX12): mẫu gốc; qua bộ trộn của trận đấu với Mức phát của dự án. | Listen, Listen as in the fight |
 | Mức phát | `Gain`, `Level` | Mức của một âm trong dự án, 0 đến 200 %. | Level |
+| Mã màu | `Mã hex` | Ô gõ hoặc dán mã của một màu, cạnh ô chọn màu: `#ff8800`, `ff8800`, `#f80` (`colorField`). | Colour code |
 | Hiển thị | `Display` | | Display |
 | Giảm chớp | `Reduce flash` | `#reduceFlash`, lệnh `scene.reduceFlash`. | Reduce flashes |
 | Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`apps/studio/stagekit/`). | Shared stage, Light, Dark |

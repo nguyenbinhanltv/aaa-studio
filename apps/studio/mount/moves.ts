@@ -25,8 +25,8 @@ export function moveRunner(o: {
   toStage(): void;
   /** The fight loaded, when the item's moves run on it. */
   fight(): Promise<void>;
-  /** Measure until `over()`, under `label` (apps/studio/perf.ts begin). */
-  measure(label: string, over: () => boolean): Promise<unknown>;
+  /** Measure until `over()`, under `label` (apps/studio/perf.ts begin). `again`: one more round of a loop. */
+  measure(label: string, over: () => boolean, again: boolean): Promise<unknown>;
   /** The rows of the list follow. */
   draw(): void;
   /** The camera at the subject at once. */
@@ -59,7 +59,7 @@ export function moveRunner(o: {
     // Again once the move is over and a short rest has passed.
     ran += raw;
     rest = over() ? rest + raw : 0;
-    if (ran > (looped.lasts ?? 1.6) && rest > 0.6) runFx(looped);
+    if (ran > (looped.lasts ?? 1.6) && rest > 0.6) runFx(looped, true);
   }
   // What an entry may do (packages/project-api/effects.ts FxHost): start one of the item's clips.
   const fxHost: FxHost = {
@@ -70,12 +70,12 @@ export function moveRunner(o: {
       looped = keep;
     },
   };
-  function runFx(f: Fx): Promise<unknown> {
+  function runFx(f: Fx, round = false): Promise<unknown> {
     // Studio v3 F1: the stage rests in Xưởng nhân vật, so a move asked for there (R, the palette) never ended and its
     // measure ran into the 15 s cap: back to the stage in Nhân vật first, as choosing an item does.
     o.toStage();
     // Studio v3 B2: on a page without the fight, it loads first (behind the cover) and the move plays then.
-    if (!apart() && !host.items.fight) return o.fight().then(() => (host.items.fight ? runFx(f) : undefined));
+    if (!apart() && !host.items.fight) return o.fight().then(() => (host.items.fight ? runFx(f, round) : undefined));
     if (o.vfx()?.api.room()) void o.vfx()!.api.close();
     const again = looped === f;
     drop();
@@ -99,7 +99,7 @@ export function moveRunner(o: {
     document.documentElement.dataset.studioFx = f.id;
     o.draw();
     // Measured until the move is over: nothing queued, no clip of its own.
-    return o.measure(`${cast.item.name} · ${f.name}`, over);
+    return o.measure(`${cast.item.name} · ${f.name}`, over, round);
   }
   /** A run for the replay check and the baselines: the camera cuts to its framing, so no run inherits the last one's. */
   function fresh(f: Fx) {

@@ -660,6 +660,19 @@ try {
     assert(after.length > 0 && after.every((d) => d.changed > 0.002), 'the curve does not change the move: ' + JSON.stringify(curve))
     assert(back.every((d) => d.changed < 0.002), 'the move does not go back after the curve: ' + JSON.stringify(back))
     report.compare.curve = curve.map((d) => [d.step, d.changed])
+    // The divider goes where the hand is, with Shift too, and Esc leaves it there: it sets no value (apps/studio/ui/slider.ts).
+    const divider = page.locator('#studio [data-hook="compare-view"] [data-act="split"]')
+    await divider.scrollIntoViewIfNeeded()
+    const over = await divider.boundingBox()
+    await page.keyboard.down('Shift')
+    await page.mouse.move(over.x + over.width * 0.5, over.y + over.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(over.x + over.width * 0.8, over.y + over.height / 2, { steps: 3 })
+    await page.keyboard.up('Shift')
+    await page.keyboard.press('Escape')
+    const parted = +(await divider.inputValue())
+    await page.mouse.up()
+    assert(Math.abs(parted - 80) <= 2, 'the divider dragged to eight tenths with Shift: ' + parted)
     await show(page, 'ws:' + was.ws)
     if ((await page.evaluate(() => document.querySelector('#studio [data-ui="dock"]')?.checkVisibility() ?? false)) !== was.dock) await toggle(page, 'panel:dock')
     await wait(300)
@@ -712,12 +725,15 @@ try {
     const matched = await at(10)
     assert(matched.follow && matched.offsetFrames === 8 && matched.shown === 18, 'match: ' + JSON.stringify(matched))
     // The bar between the steps, dragged with the mouse while the video follows: the video goes along and stays, off the
-    // clip as the steps leave it. It was put back on the next drawn frame.
+    // clip as the steps leave it. It was put back on the next drawn frame. Shift and Esc are nothing to a bar that only goes to a place.
     await show(page, 'tab:reference')
     const bar = await page.locator('#studio [data-pane="reference"] input[type="range"][aria-label="Tua video"]').boundingBox()
+    await page.keyboard.down('Shift')
     await page.mouse.move(bar.x + bar.width * 0.2, bar.y + bar.height / 2)
     await page.mouse.down()
     await page.mouse.move(bar.x + bar.width * 0.6, bar.y + bar.height / 2, { steps: 5 })
+    await page.keyboard.up('Shift')
+    await page.keyboard.press('Escape')
     await page.mouse.up()
     await wait(300)
     const dragged = { ...(await code()), of: await page.evaluate(() => { const r = window.__studio.ref; return Math.round(r.video.duration * r.state().fps) }) }

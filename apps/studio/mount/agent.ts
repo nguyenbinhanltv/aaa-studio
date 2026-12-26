@@ -23,7 +23,7 @@ export function agentWindow(o: {
   /** The clips on the timeline's list. */
   tl: Pick<Timeline, "list">;
   cast: Pick<Cast, "item" | "find">;
-  cam: Pick<Camera, "seen">;
+  cam: Pick<Camera, "seen" | "part">;
   moves: Pick<Moves, "of">;
   placed: Pick<PlacedEffects, "api"> | null;
   perf: Pick<ReturnType<typeof studioPerf>, "live" | "memory">;
@@ -53,7 +53,7 @@ export function agentWindow(o: {
     without: (id) => o.placed?.api.without(id) ?? (() => {}),
     settled: async () => void (await o.placed?.api.settled()),
     eye: () => o.cam.seen.eye.toArray(),
-    view: () => o.cam.seen,
+    view: () => ({ ...o.cam.seen, part: o.cam.part }),
     stage: () => o.sh.stage(true),
     cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),
     faults: o.motion.faults.check,

@@ -135,17 +135,20 @@ export async function skillPart({ open, base, report }) {
   r.tuned = await ev(async () => {
     const s = window.__studio, k = s.skill, held = () => Object.entries(s.shader.heldValues())
     const fields = ['thick: số', 'tint (r g b) x'].map((l) => document.querySelector(`#studio [data-ui="inspector"] [data-hook="skill-pane"] [aria-label="${l}"]`)?.disabled)
-    const { tint, thick } = k.blade(), key = k.progressKey()
+    const { tint, thick, fade: was } = k.blade(), key = k.progressKey()
+    const back = () => document.querySelector('#studio [data-ui="inspector"] [data-hook="skill-pane"] [data-cmd="skill.hold"]')?.title.replace(/[\d.]+$/, (n) => (Math.abs(n - was) < 0.001 ? 'its own' : n))
     await k.hold(0.5)
     const on = held()
     await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
     const fade = k.blade().fade
+    await new Promise((f) => setTimeout(f, 300))
+    const says = back()
     await k.hold(null)
-    return { tint, thick, key, on, fade, off: held(), fields }
+    return { tint, thick, key, on, fade, says, off: held(), fields }
   })
   console.log('tuned', JSON.stringify(r.tuned))
   assert(r.tuned.key, 'the Shader tab has no key for the tuned shader')
-  assert.deepEqual(r.tuned, { tint: [0.75, 0.68, 0.58], thick: 1, key: r.tuned.key, on: [[r.tuned.key + '|fade', 0.5]], fade: 0.5, off: [], fields: [false, false] }, 'the tuned shader')
+  assert.deepEqual(r.tuned, { tint: [0.75, 0.68, 0.58], thick: 1, key: r.tuned.key, on: [[r.tuned.key + '|fade', 0.5]], fade: 0.5, says: 'Trả lại: its own', off: [], fields: [false, false] }, 'the tuned shader')
   r.sections = await ev(() => [...document.querySelectorAll('#studio [data-ui="inspector"] [data-hook="skill-pane"] [data-hook="skill-section"]')].map((x) => [x.querySelector('h3').textContent, x.checkVisibility()]))
   assert.deepEqual(r.sections.filter(([n]) => n === 'Lớp' || n === 'Bụi'), [['Lớp', true], ['Bụi', true]], 'sections on the crane: ' + JSON.stringify(r.sections))
   // A part of one box has the box's label for its heading, and no other over it that says the same.

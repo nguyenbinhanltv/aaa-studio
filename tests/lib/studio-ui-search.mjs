@@ -207,7 +207,7 @@ export async function search({ browser, base, errors }) {
     const box = page.locator('[data-dialog="guide"] input[type=search]'), on = page.locator('[data-dialog="guide"] [data-act="further"]')
     await box.waitFor({ timeout: 10000 })
     assert.equal(await on.isVisible(), false, 'the guide offers Ctrl+K with every key on show')
-    await box.fill('lưu dự án')
+    await box.fill('đóng dự án')
     await on.waitFor({ timeout: 5000 })
     if (by === 'Enter') await box.press('Enter')
     else await on.click()
@@ -218,7 +218,7 @@ export async function search({ browser, base, errors }) {
     await page.keyboard.press('Escape')
     await page.locator('[data-dialog="palette"]').waitFor({ state: 'hidden', timeout: 5000 })
   }
-  assert.deepEqual(report.further, Array(2).fill(['lưu dự án', true, false, 'project.edit']), 'from the guide to Ctrl+K: [the words, the focus, the guide still open, the first row]')
+  assert.deepEqual(report.further, Array(2).fill(['đóng dự án', true, false, 'project.edit']), 'from the guide to Ctrl+K: [the words, the focus, the guide still open, the first row]')
   // harbour's two files have names without marks: the keeper's gets one with them, as the user gives it in Tài nguyên.
   await page.evaluate(() => window.__studio.commands.run('project.edit'))
   await page.locator(PROJECT + ' [data-asset="harbour-keeper-glb"]').click()

@@ -410,11 +410,13 @@ try {
   await pick(page, 'keeper')
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
-  // Where no move can be pressed the live numbers stand alone: no empty table that asks for one.
-  for (const ws of ['sfx', 'library', 'charakuru']) {
+  // Where no move can be pressed the live numbers stand alone: no empty table that asks for one. A library covers the
+  // stage, which rests (HU20): words say so in their place.
+  for (const [ws, live] of [['sfx', false], ['library', false], ['charakuru', true]]) {
     await tab(page, 'ws:' + ws); await tab(page, 'dock:performance')
+    await page.waitForFunction((live) => document.querySelector('#studio [data-hook="perf-rests"]').checkVisibility() !== live, live, { timeout: 15000 })
     const says = await ev(() => { const p = document.querySelector('#studio [data-pane="performance"]'); return [p.querySelector('[data-hook="perf-now"]').checkVisibility(), p.querySelector('table').checkVisibility(), [...p.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd).filter((c) => /^perf\.(measureAll|clear|save)$/.test(c)).length, /danh sách chiêu/.test(p.innerText)] })
-    assert.deepEqual(says, [true, false, 0, false], 'Hiệu năng in ' + ws + ' offers the moves')
+    assert.deepEqual(says, [live, false, 0, false], 'Hiệu năng in ' + ws + ' offers the moves, or numbers of a stage that is not drawn')
   }
   await tab(page, 'ws:vfx')
   // ---- 8. a character whose file is not on this computer ----
@@ -656,7 +658,7 @@ try {
     report.view[how] = { was, turned, back }
     assert.equal(was.value, 'full')
     assert.deepEqual([turned.value, turned.text, turned.shot], ['', 'Tùy chỉnh', 'full'], `${how}: the camera select still names the shot: ` + JSON.stringify(turned))
-    assert.deepEqual(turned.listed, ['full', 'portrait', 'back'], how + ': the list of shots')
+    assert.deepEqual(turned.listed, ['full', 'portrait', 'back', 'front', 'right', 'left', 'behind', 'above', 'left_arm', 'right_arm', 'feet', 'all'], how + ': the list of the camera')
     assert.deepEqual(back, was, how + ': choosing the shot does not bring the view back')
   }
   // By keyboard: F6 comes to the picture, which says what it is and its keys; an arrow alone stays the timeline's.
@@ -668,7 +670,7 @@ try {
   // The guide and Ctrl+K name the group of these commands in the page's language.
   report.view.groups = await ev(() => { const l = window.__studio.commands.list(); return [[...new Set(l.filter((c) => c.id.startsWith('camera.')).map((c) => c.group))], l.filter((c) => c.group === 'Camera').map((c) => c.id)] })
   assert.deepEqual(report.view.groups, [['Góc máy'], []], 'a group of commands left in English')
-  assert.deepEqual(said, ['application', 'Hình trên sân', 'Người gác cảng', (await page.evaluate(() => /mac/i.test(navigator.platform))) ? '⌘⇧← → ↑ ↓ xoay góc nhìn, ⌘↑ ↓ lại gần hoặc ra xa' : 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Ctrl+↑ ↓ lại gần hoặc ra xa'])
+  assert.deepEqual(said, ['application', 'Hình trên sân', 'Người gác cảng', (await page.evaluate(() => /mac/i.test(navigator.platform))) ? '⌘⇧← → ↑ ↓ xoay góc nhìn, ⌥⇧← → ↑ ↓ dời hình, ⌘↑ ↓ lại gần hoặc ra xa' : 'Ctrl+Shift+← → ↑ ↓ xoay góc nhìn, Alt+Shift+← → ↑ ↓ dời hình, Ctrl+↑ ↓ lại gần hoặc ra xa'])
   const each = {}
   for (const key of ['Control+Shift+ArrowLeft', 'Control+Shift+ArrowRight', 'Control+Shift+ArrowUp', 'Control+Shift+ArrowDown', 'Control+ArrowUp', 'Control+ArrowDown', 'ArrowLeft', 'ArrowUp']) {
     const a = (await view()).cam

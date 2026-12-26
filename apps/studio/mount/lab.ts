@@ -1,5 +1,6 @@
 // The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
 import type { Subject } from "../camera";
+import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import { studioMeasure } from "../measure";
 import { clipTitle, studioMotion } from "../motion";
@@ -8,6 +9,7 @@ import type { studioRefVideo } from "../refvideo";
 import { studioShaderLab } from "../shaderlab";
 import type { subjects } from "../subject";
 import { commands } from "../ui/commands";
+import { offer } from "../ui/palette";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Panes } from "./panes";
@@ -67,6 +69,24 @@ export function labTools(o: {
     subject: () => measured.current(),
     ...heldBar(measured, () => o.tl()!),
     near: (v) => o.cam.close(v),
+  });
+  // "Close to" in the camera's list and Ctrl+K: an arm or the feet of the item on stage as it stands now. The Phòng tập and
+  // the workshop show someone else, and the item's bones wait behind the scene.
+  const away = () => ["arena", "charakuru"].includes(o.shell.dataset.ws ?? "") || !document.getElementById("st-picture")?.checkVisibility(),
+    partOf = (id: Part) => (away() ? null : partView(id, measured)),
+    parts = () => PARTS.filter((p) => partOf(p.id));
+  offer("camera.closeTo", () => parts().map((p) => ({ args: p.id, label: p.label })));
+  commands.add({
+    id: "camera.closeTo",
+    title: t("Close to"),
+    group: t("Camera"),
+    enabled: () => parts().length > 0,
+    why: () => (away() ? t("the stage does not show here") : t("this item has no arms or feet that are known by name")),
+    run(id) {
+      const at = partOf(id as Part);
+      if (at) o.cam.close(at);
+      return !!at;
+    },
   });
   const shader = studioShaderLab(host.scene, o.panes.lab("shader"), {
     shown: o.panes.shown("shader"),

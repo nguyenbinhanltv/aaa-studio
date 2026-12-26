@@ -29,6 +29,7 @@ import { offer } from "./ui/palette";
 import { computed, effect, every, poll, signal, type Read } from "./ui/store";
 import { tokenColour } from "./ui/token-colour";
 import { modeLabel } from "./stagekit";
+import { withPicture } from "../../packages/renderer/covered";
 import type { StudioState } from "./state";
 import { trackUnsaved } from "./project/session";
 import { onlyLook } from "./project/shared";
@@ -211,8 +212,8 @@ export function whereText(n: Partial<Note>, arenas: Record<string, string> = {})
  *  whole canvas is the picture (L4 cut it to the cell while the canvas lay under the panels). */
 function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
   // Read the WebGL canvas inside a frame callback: the game has drawn this
-  // frame already and the browser has not yet cleared it.
-  return new Promise((done) =>
+  // frame already and the browser has not yet cleared it. It is drawn for this also where a page covers it, and sharp.
+  return withPicture(() => new Promise((done) =>
     requestAnimationFrame(() => {
       const scale = Math.min(1, 1280 / canvas.width),
         c = h("canvas");
@@ -221,7 +222,7 @@ function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
       c.getContext("2d")!.drawImage(canvas, 0, 0, c.width, c.height);
       done(c);
     }),
-  );
+  ), true);
 }
 
 /** `shown`: the Ghi chú tab is on screen (apps/studio/mount/panes.ts). */

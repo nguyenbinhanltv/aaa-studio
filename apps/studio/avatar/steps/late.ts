@@ -12,15 +12,35 @@ import { errorWords } from "../api";
 import { checkWarnings } from "./checks";
 import { expressionTools, faceLine } from "./expressions";
 import { fileFacts } from "./finish";
+import type { Reference } from "./reference";
 import { rigTools } from "./rig";
 import { isLate, LATE, lateState, put, restJoints, type LateContext, type LatePlace } from "./state";
 import { motionLine, motionTools } from "./testrun";
 import { vrmStepView } from "./vrm-view";
 
-export function lateSteps(c: LateContext) {
+export function lateSteps(c: LateContext, reference: Reference) {
   const s = lateState();
   let view: ReturnType<typeof vrmStepView> | null = null;
-  for (const p of LATE)
+  for (const p of LATE) {
+    // The head is on view in Biểu cảm, the whole figure in the others; the VRM faces +Z. A picture lies over it only while
+    // it stands as it was drawn, arms out.
+    reference.model(p, {
+      kind: () => (p === "expressions" ? "head" : "body"),
+      solid: () => view?.solid() ?? null,
+      sways: true,
+      off: () =>
+        p === "expressions"
+          ? t("a picture of the head can only stand beside the whole figure")
+          : !s.facts()
+            ? t("there is no preview VRM yet")
+            : p === "rig"
+              ? Object.values(s.joints()).some(Boolean)
+                ? t("a joint is turned: press Back to the first pose")
+                : undefined
+              : s.motion() === "pose"
+                ? undefined
+                : t("a motion plays: choose Stand still"),
+    });
     c.stage.use(p, () => {
       const v = vrmStepView(p, s, c);
       view = v;
@@ -33,6 +53,7 @@ export function lateSteps(c: LateContext) {
         },
       };
     });
+  }
 
   // ---- the chosen character's detail: fetched again when it changes (a new VRM, a new step, finished)
   let key = "";

@@ -152,12 +152,13 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement, from: M
     { id: "avatar.imageNext", title: t("Next image"), group: GROUP, keys: ["Shift+PageDown"], enabled: () => !whyBig(), why: whyBig, run: () => nav(1) },
     { id: "avatar.markTool", title: t("Marking tools"), group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (t) => (TOOLS.some(([id]) => id === t) ? (tool.set(t as Tool), t) : false) },
     { id: "avatar.markColor", title: t("Mark colour"), group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (c) => (COLORS.some(([v]) => v === c) ? (color.set(c as string), c) : false) },
-    { id: "avatar.compare", title: t("Put it beside the source"), group: GROUP, keys: ["Shift+S"], enabled: () => !whyBig() && big() !== "source", why: () => whyBig() ?? t("the source picture is on show"), run: () => (cmp.set(!cmp.peek()), cmp.peek()) },
     { id: "avatar.whole", title: t("Draw the whole open image again"), group: GROUP, keys: ["Shift+W"], enabled: () => !whyMark(), why: whyMark, run: () => toggleWhole(big.peek() as Key) },
     { id: "avatar.markDelete", title: t("Delete a mark"), group: GROUP, enabled: () => !whyMarks(), why: whyMarks, run: (id) => (typeof id === "string" ? removeMark(id) : false) },
     { id: "avatar.marksClear", title: t("Delete every mark"), group: GROUP, enabled: () => !whyMarks(), why: whyMarks, run: () => edit(t("Delete every mark"), (l) => void (l.items = [])) },
   ];
   commands.add(...list);
+  // Shift+S is one key for every step (./reference.ts): here it puts the source picture beside the open image.
+  w.reference.own("images", { why: () => whyBig() ?? (big() === "source" ? t("the source picture is on show") : undefined), run: () => (cmp.set(!cmp.peek()), cmp.peek()) });
   offer("avatar.image", () => (here.peek() ? available().map((k) => ({ args: k, label: IMAGE_NAMES[k] })) : []));
   offer("avatar.markTool", () => TOOLS.map(([args, label]) => ({ args, label })));
   offer("avatar.markColor", () => COLORS.map(([args, label]) => ({ args, label })));

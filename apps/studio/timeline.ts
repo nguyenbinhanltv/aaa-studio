@@ -139,6 +139,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     scrub = slider({
       label: t("Time in the clip"),
       look: "native",
+      seeks: true,
       min: 0,
       max: 1,
       step: 1 / FPS,

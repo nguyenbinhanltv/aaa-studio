@@ -266,6 +266,14 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     front();
   });
 
+  w.reference.model("candidates", {
+    kind: part,
+    turn: () => angle,
+    // What lies on the turntable: another mesh is another object, and is measured anew.
+    solid: () => (onStage() && table!.children.length ? { root: table!.children[0] } : null),
+    off: () => (status()[part()].state === "ready" ? undefined : t("there is no mesh yet")),
+  });
+
   // ---- commands -----------------------------------------------------------------------------------------------------
   const why = () => (!here() ? t("only in the Meshes step") : !files() ? t("there is no mesh yet") : undefined);
   const list: Command[] = [

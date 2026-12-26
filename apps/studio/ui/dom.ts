@@ -5,6 +5,7 @@
 //   uid(prefix)                  an id unique in the page, for aria-labelledby, aria-controls and label[for]
 //   layer({ el, dismiss })       put a popup on the layer stack: Esc and a press outside close only the top one
 //   tabbables(root)              the elements Tab reaches inside root, in order
+//   keepFocus(f)                 run f, and give the focus to what took the place of the control that had it
 // No framework: the look is ui.css in Tailwind; the keyboard behaviour follows Radix (MIT, LICENSES/shadcn-ui.txt).
 
 import {h} from "../../../packages/project-api/elements"
@@ -42,6 +43,19 @@ const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([ty
 export const tabbables = (root: Element) =>
   [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter((e) => !e.closest("[inert]") && e.getClientRects().length > 0 && e.checkVisibility() && e.tabIndex >= 0);
 
+/** Run `f`. When it drew the part that has the focus again (a uniform's rows), the control of that name there takes it. */
+export function keepFocus<T>(f: () => T): T {
+  const at = document.activeElement,
+    name = at?.getAttribute("aria-label"),
+    out = f();
+  if (at && name && !at.isConnected) {
+    const now = [...document.querySelectorAll<HTMLElement>(`#studio [aria-label="${CSS.escape(name)}"]`)].find((n) => n.checkVisibility());
+    now?.focus();
+    if (now instanceof HTMLInputElement) now.select();
+  }
+  return out;
+}
+
 interface Layer {
   el: Element;
   /** The control that opened it: a press on it is not "outside". */
@@ -51,12 +65,15 @@ interface Layer {
   outside?: boolean;
 }
 const stack: Layer[] = [];
-let listening = false;
+let listening = false,
+  first: (e: KeyboardEvent) => boolean = () => false;
+/** Who hears Esc before the layers do (a drag, gesture.ts); true: it took the key. */
+export const escFirst = (f: typeof first) => void (first = f);
 function onKey(e: KeyboardEvent) {
   if (e.key !== "Escape" || !stack.length) return;
   e.preventDefault();
   e.stopPropagation();
-  stack[stack.length - 1].dismiss("escape");
+  if (!first(e)) stack[stack.length - 1].dismiss("escape");
 }
 function onPress(e: PointerEvent) {
   const top = stack[stack.length - 1];

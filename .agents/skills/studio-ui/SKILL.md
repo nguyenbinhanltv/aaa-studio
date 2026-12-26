@@ -86,7 +86,8 @@ copy its patterns if you need a new one, and add the new one there.
 | A button | `button({ cmd, label?, icon?, variant?, size? })` (`button.ts`) | sets `data-cmd`; icon-only needs `label` and a title. `default` is the main button: one a region; the rest `outline`, `secondary` or `ghost` |
 | Nothing to show yet | `emptyState({ icon, say, actions })` (`bits.ts`) | one sentence that says what to do, at most two buttons; `compact` in a list or a table |
 | On/off | `toggle`, `toggleGroup`, `switchControl`, `checkbox` (`toggle.ts`), `pressed(btn, on)` (`field.ts`) | `aria-pressed` / `role=switch` |
-| Text, a number, a colour | `field`, `searchField`, `numberField`, `numbersField`, `colorField` (`field.ts`), `slider` (`slider.ts`) | Enter commits, arrows step, the edit goes into the history |
+| Text, a number, a colour | `field`, `searchField`, `numberField`, `numbersField`, `colorField` (`field.ts`), `slider` (`slider.ts`) | Enter commits, arrows step, the edit goes into the history. A slider that only goes to a place (a scrub bar) says `seeks` |
+| Something else to drag to a value | `drag(el, e, { move, end, cancel })` (`gesture.ts`) | Esc, a drag that is broken off and a locked control give the first value back; it is one step or none. `gone` (also of `slider` and `numberField`) says that what it moves was taken out meanwhile |
 | A choice | `select` (`select.ts`), `selectField` (`field.ts`), `dropdown`, `contextMenu` (`menu.ts`) | the Radix keyboard model |
 | Tabs | `tabs` (`tabs.ts`) | one Tab stop, arrows move, `data-value` is the id |
 | A table | `dataTable({ id, columns })` (`table.ts`) | sortable headers, flags carry an icon and a reason |
