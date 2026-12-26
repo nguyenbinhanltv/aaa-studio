@@ -50,7 +50,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
 | [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | done 2026-12-26 |
 | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
-| [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | nothing; not beside ML9 |
+| [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | your yes; [HU10](#hu10--before-and-now-and-take-a-job-back) |
 | [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. Numbers only after a trial | S | your yes for the trial; [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) |
 | [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | [HU14](#hu14--go-back-to-any-save); not beside ML1b, ML2, ML3, ML7 |
@@ -589,6 +589,8 @@ Values are tried and held here, as in the Shader tab today. Nothing is written i
 **Tests:** `tests/studio-reference.mjs`, `tests/studio-lab.mjs`, `apps/api/tests/references.test.ts`.
 
 **Watch out:** a video whose camera moves fits only where it was marked. ML9 changes the same files for the picture an agent gets beside its own: not beside it.
+
+**Done on 2026-12-26.** Measured on a film the Studio made of a clip: crown and heel at most 1 px off, from far, twice as close, from behind and in a new browser. Two things differ from the plan. The performer stands under the crown, not at the heel that was pressed: whoever stands upright has the crown over the middle of the feet, and a single heel is up to a third of the shoulders' width beside it. And the figure's height is taken on the frame that is marked, not from the ruler, which measures a character once, in whatever pose it has then; so crown goes to crown, and a model without bones can be used too.
 
 ### HU17 · Skin that turns over, found in every expression at every strength
 

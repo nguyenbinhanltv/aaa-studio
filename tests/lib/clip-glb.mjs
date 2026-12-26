@@ -5,6 +5,7 @@
 // `fps`: Body bobs in "Đi" by a key on each frame of that rate, as an exporter writes them, and not by five keys.
 // `boxes`: that many of them in the one mesh, one on another, 12 triangles each: files a test can tell apart on stage.
 // `turns`: another name for the clip "Xoay".
+// `size`: the box's own, [wide, high, deep] in metres.
 // Pure JS. clipGlb() -> Uint8Array (a .glb of about 1.5 KB). tracksGlb(name, tracks): a clip alone, for the bones it names.
 
 const f32 = (a) => new Uint8Array(new Float32Array(a).buffer)
@@ -30,12 +31,12 @@ function boxMesh(w, h, d) {
   return { p, n, idx }
 }
 
-export function clipGlb({ boxes = 1, fps = 0, turns = 'Xoay' } = {}) {
-  const { p, n, idx } = boxMesh(0.6, 1.6, 0.4)
+export function clipGlb({ boxes = 1, fps = 0, turns = 'Xoay', size: [wide, high, deep] = [0.6, 1.6, 0.4] } = {}) {
+  const { p, n, idx } = boxMesh(wide, high, deep)
   const one = { p: [...p], n: [...n], idx: [...idx] }
   for (let i = 1; i < boxes; i++) {
     idx.push(...one.idx.map((v) => v + (one.p.length / 3) * i))
-    p.push(...one.p.map((v, at) => (at % 3 === 1 ? v + 1.6 * i : v)))
+    p.push(...one.p.map((v, at) => (at % 3 === 1 ? v + high * i : v)))
     n.push(...one.n)
   }
   const turnT = [0, 0.25, 0.5, 0.75, 1]
@@ -67,7 +68,7 @@ export function clipGlb({ boxes = 1, fps = 0, turns = 'Xoay' } = {}) {
     meshes: [{ name: 'Box', primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
     materials: [{ name: 'Clay', pbrMetallicRoughness: { baseColorFactor: [0.85, 0.42, 0.2, 1], metallicFactor: 0, roughnessFactor: 0.8 } }],
     accessors: [
-      acc(0, 'VEC3', p.length / 3, 5126, { min: [-0.3, 0, -0.2], max: [0.3, 1.6 * boxes, 0.2] }),
+      acc(0, 'VEC3', p.length / 3, 5126, { min: [-wide / 2, 0, -deep / 2], max: [wide / 2, high * boxes, deep / 2] }),
       acc(1, 'VEC3', n.length / 3),
       acc(2, 'SCALAR', idx.length, 5123),
       acc(3, 'SCALAR', turnT.length, 5126, { min: [0], max: [1] }),

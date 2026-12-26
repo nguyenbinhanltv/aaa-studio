@@ -180,6 +180,8 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `film-clips`, `film-sound`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; **With the clip's sound**; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
 | `ref-kept`, `ref-keep`, `ref-agents` | Tham khảo: the box of what is kept with the clip; its two switches, **Giữ cùng clip này** and **Cho agent xem**. |
+| `ref-video` | The reference video on the stage. |
+| `ref-lies`, `ref-marks`, `ref-cross` | Tham khảo with **Chồng**: the row **Phủ kín sân** and **Khớp vào nhân vật** (`ref.fill`, `ref.fit`; `aria-pressed` on the one in use); the layer over the video where the crown and the heel are marked, with its line in `role="status"`, and the crosshair in it. `ref.state()` has the marks as `tall` and `laid`, and `marking`. |
 | `clip-filmed` | The camera in the clip list on a clip that has a reference video. |
 | `qa` | Kiểm thử's part. |
 | `compare`, `compare-view`, `compare-steps` | So sánh: the whole, the picture shown, the steps. |
