@@ -7,7 +7,7 @@
 //   quiet    the camera turned, a clip chosen and ten seconds of playing light nothing; one look takes under 1 ms, and nothing
 //            is written to the page while nothing changes; a hidden page is not looked at
 //   view     opened from an address on another view than the project's, the key saves that view, on the stage and in Assets;
-//            opened on the project's own there is nothing to save
+//            opened on the project's own, or again with F5, there is nothing to save
 //   keys     Ctrl+S and Cmd+S on the stage, in a text box, with a number half typed, in the middle of a drag, with the guide,
 //            a note and Ctrl+K open save once, and the browser never gets the key; held down it saves once; with nothing to
 //            save no request goes out; two presses while the store is slow save once; a note half written is said to be not
@@ -294,9 +294,18 @@ try {
           await ui.show('ws:animation')
           await tl.pick(tl.list()[1].name)
           tl.stop(true)
-          tl.seek(0.4)
+          tl.seek(0.4167)
         })
         await assets.run('arena.ground')
+      }],
+      ['a picture moved by hand', async () => {
+        const { page } = assets, b = await page.locator('canvas[data-ready]').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2
+        await page.mouse.move(x, y)
+        await page.keyboard.down('Shift')
+        await page.mouse.down()
+        await page.mouse.move(x + 77, y + 31, { steps: 3 })
+        await page.mouse.up()
+        await page.keyboard.up('Shift')
       }],
       ['an effect room', async () => {
         await assets.v(() => window.__studio.ui.show('ws:library'))
@@ -310,6 +319,13 @@ try {
       const again = await visit({ query: '' })
       same(await again.press(), NOTHING, 'opened again on ' + what)
       await again.ctx.close()
+      // F5: from the address, which keeps three decimals of a number.
+      await assets.page.reload()
+      await assets.v(async () => {
+        while (!window.__studio?.ready) await new Promise((r) => setTimeout(r, 50))
+        await window.__studio.ready
+      })
+      same(await assets.press(), NOTHING, 'after F5 on ' + what)
     }
     say('view')
     await assets.ctx.close()
