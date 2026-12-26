@@ -265,6 +265,6 @@ Content-Type: application/json
 
 ## Shapes
 
-- **ModelFact**: Something in a model that the Studio cannot read: packed with a method it has no decoder for, a VRM without a needed bone, a needed extension it does not know, or more than four weights a point. `{ is: "packed", with: string[] } | { is: "bones", bones: string[] } | { is: "unknown", extensions: string[] } | { is: "weights" }`
+- **ModelFact**: Something in a model that the Studio cannot read: packed with a method it has no decoder for, a VRM whose own part is damaged or of another version, a VRM without a needed bone, needed extensions it does not know (five by name, `more` counts the others), or room for more than four bones a point. `{ is: "packed", with: string[] } | { is: "vrm" } | { is: "bones", bones: string[] } | { is: "unknown", extensions: string[], more?: integer } | { is: "weights" }`
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).

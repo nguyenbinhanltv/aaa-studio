@@ -253,12 +253,13 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       if (it.state !== 'agreed') throw Error('DELIVERY_OVER')
       try {
         await addSent(store, it.project, it.one!, file, it.program, endOfOne(it))
-        return unreadIn(await store.look((t) => gltfHead(t, it.project, file.hash)))
       } catch (e) {
         // The model it was the next version of is gone: no other try ends in another way.
         if (failureOf(e)?.code === 'UNKNOWN_MODEL') await deliveries.fail(it.id)
         throw e
       }
+      // It is saved: what is said of it now may be missing, but it makes no error of it.
+      return unreadIn(await store.look((t) => gltfHead(t, it.project, file.hash)).catch(() => null))
     })
   }
   /** One at a time for an account: each has the whole document in memory while it waits for the store. */

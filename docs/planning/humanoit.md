@@ -657,8 +657,8 @@ This round begins with a trial and ends there if the trial fails.
 
 | File | Change |
 |---|---|
-| *packages/core/model-facts.ts* | From the JSON of a GLB alone: what the Studio cannot read in it (packed, a needed bone is missing, a needed extension) and what it leaves out (further weights) |
-| *apps/studio/characters/unread.ts*, `apps/studio/project/panel.ts` | The words in one place. In **Assets** the chip of a chosen file says at once what is missing. The page reads the first 20 bytes and the JSON for that, not the file |
+| `packages/core/model-facts.ts` | From the JSON of a GLB alone: what the Studio cannot read in it (packed, a needed bone is missing, a needed extension) and what it leaves out (further weights) |
+| `apps/studio/project/unread.ts`, `apps/studio/project/panel.ts` | The words in one place. In **Assets** the chip of a chosen file says at once what is missing. The page reads the first 20 bytes and the JSON for that, not the file |
 | `apps/studio/characters/local.ts`, `apps/studio/vrm-stand.ts`, `apps/studio/mount/cast.ts` | The same words on the stage in place of the library's |
 | `apps/api/editor.ts`, `apps/mcp/changes.ts`, `apps/mcp/receive.ts`, `apps/host/deliveries.ts` | An agent that adds a model hears the sentence once, in the answer to the call that brings the file, which it has itself. It is not written into the history, and the lists go on telling id and name only |
 

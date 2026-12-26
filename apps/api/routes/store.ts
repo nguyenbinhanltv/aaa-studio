@@ -121,11 +121,12 @@ const Document = z
 const ModelFact = z
   .discriminatedUnion('is', [
     z.strictObject({ is: z.literal('packed'), with: z.array(z.string()) }),
+    z.strictObject({ is: z.literal('vrm') }),
     z.strictObject({ is: z.literal('bones'), bones: z.array(z.string()) }),
-    z.strictObject({ is: z.literal('unknown'), extensions: z.array(z.string()) }),
+    z.strictObject({ is: z.literal('unknown'), extensions: z.array(z.string()), more: z.number().int().optional() }),
     z.strictObject({ is: z.literal('weights') }),
   ])
-  .meta({ id: 'ModelFact', description: 'Something in a model that the Studio cannot read: packed with a method it has no decoder for, a VRM without a needed bone, a needed extension it does not know, or more than four weights a point.' })
+  .meta({ id: 'ModelFact', description: 'Something in a model that the Studio cannot read: packed with a method it has no decoder for, a VRM whose own part is damaged or of another version, a VRM without a needed bone, needed extensions it does not know (five by name, `more` counts the others), or room for more than four bones a point.' })
 const version = z.strictObject({
   rev: z.number().int(),
   created: time,

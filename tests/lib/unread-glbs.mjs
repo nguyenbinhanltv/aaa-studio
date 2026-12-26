@@ -14,7 +14,8 @@ function close({ doc, rest }) {
   ;[0x46546c67, 2, 20 + json.length + fill + rest.length, json.length + fill, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
   return Buffer.concat([head, json, Buffer.alloc(fill, ' '), rest])
 }
-const changed = (bytes, how) => {
+/** The GLB with its description changed. */
+export const changed = (bytes, how) => {
   const it = open(bytes)
   how(it.doc)
   return close(it)
