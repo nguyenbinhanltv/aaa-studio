@@ -135,8 +135,9 @@ footer .brand { margin-right: auto; }
 .story .chapter { z-index: 1; height: calc(var(--len) / 100 * var(--pin) + 4 * var(--pin)); margin-top: calc(-4 * var(--pin)); scroll-margin-top: calc(-1 * var(--pin) - var(--rest) / 100 * var(--pin)); pointer-events: none; }
 .story .chapter:first-of-type { height: calc(var(--len) / 100 * var(--pin) + 3 * var(--pin)); margin-top: 0; scroll-margin-top: 0; }
 .story .chapter:last-of-type { height: calc(var(--len) / 100 * var(--pin) + 2 * var(--pin)); }
-/* a chapter's box shows nothing itself, and a browser would count its new place as a jump of the page */
-.story .chapter { visibility: hidden; }
+/* a chapter's box shows nothing itself, and a browser would count its new place as a jump of the page; the last one takes the
+   pointer that draws */
+.story .chapter:not([data-draw]) { visibility: hidden; }
 .story .words { visibility: visible; }
 .story .words { position: sticky; top: 0; height: var(--pin); overflow: clip; }
 .story .words[data-away] { position: relative; top: calc(var(--pin) + var(--rest) / 100 * var(--pin)); }
