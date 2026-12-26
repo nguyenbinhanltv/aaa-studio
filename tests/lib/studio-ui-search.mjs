@@ -130,6 +130,14 @@ export async function moveList(page, report) {
   await take(end)
   await page.evaluate(() => window.__studio.ui.show('ws:vfx'))
   report.moves.away = await inView(TAKE)
+  // Away and back before the page draws once: a busy computer, or an agent's commands one after another.
+  await take(move)
+  await page.evaluate((id) => {
+    window.__studio.ui.show('ws:sfx')
+    window.__studio.commands.run('vfx.pick', id)
+    window.__studio.ui.show('ws:vfx')
+  }, end)
+  report.moves.atOnce = await inView(TAKE)
   await take(move)
   await page.evaluate((i) => document.querySelector(`[data-hook="take"][data-src="${i}"]`).scrollIntoView({ block: 'center' }), end)
   await page.evaluate(() => (document.activeElement?.blur(), window.__studio.commands.run('fx.again')))
@@ -141,7 +149,7 @@ export async function moveList(page, report) {
   await page.evaluate(() => window.__studio.ready)
   await page.waitForFunction((s) => document.querySelector(s + '[aria-current="true"]'), TAKE, { timeout: 20000 })
   report.moves.link = await inView(TAKE)
-  assert.deepEqual(report.moves, { start: true, command: true, part: true, folded: true, away: true, scrolledAway: false, link: true }, 'the move on the bar in the move list: ' + JSON.stringify(report.moves))
+  assert.deepEqual(report.moves, { start: true, command: true, part: true, folded: true, away: true, atOnce: true, scrolledAway: false, link: true }, 'the move on the bar in the move list: ' + JSON.stringify(report.moves))
 }
 
 /** Words left in a box, then something chosen from Ctrl+K: [workspace, words that leave it out, what is asked for, words that find it]. */
