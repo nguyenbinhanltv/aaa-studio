@@ -40,6 +40,7 @@ jobs:
       - run: node tools/test/deadcode.mjs
       - run: node tools/test/words.mjs
       - run: node tools/test/layout.mjs
+      - run: node tools/test/layout.mjs --self-test
       - run: node tools/test/docs.mjs
       - run: npm --prefix apps/docs run check
       - run: node tests/docs-site.mjs links

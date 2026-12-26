@@ -7,12 +7,38 @@ work/
 /exports/
 /assets/
 tools/blender/out/
-*.zip
-*.blend
-*.blend1
 .claude/settings.local.json
 __pycache__/
 *.pyc
+
+# Models, what they are made from, and keys: this repository is public, and what was pushed once can be read by anybody.
+# tools/test/layout.mjs finds one that was added by force, and lists those that are here on purpose.
+*.vrm
+*.vrma
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.psd
+*.blend
+*.blend[0-9]
+*.charakit
+*.zip
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+.npmrc
+.env
+.env.*
+!/tests/fixtures/**/*.glb
+!/tests/fixtures/**/*.fbx
+!/packages/avatar/assets/elyth-base-walk.vrma
 
 # What is installed on this computer: packages with code of their own, each from a repository of its own
 # (docs/planning/demo-online.md). A package lists its own large models in the .gitignore of its folder.

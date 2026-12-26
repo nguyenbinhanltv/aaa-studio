@@ -1,11 +1,15 @@
 // Verify canonical project paths without following links into local production data.
-import { readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs'
+//   node tools/test/layout.mjs              the tree, its documents and links, and what Git holds
+//   node tools/test/layout.mjs --self-test  models, keys and a large file planted in a repository of their own are found
+//   node tools/test/layout.mjs --data <dir> the production sources too
+import { cpSync, mkdirSync, readdirSync, readFileSync, existsSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import ts from 'typescript'
 import { execFileSync } from 'node:child_process'
+import { temporary } from '../../tests/lib/tmp.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const errors = []
 const check = (ok, message) => {
@@ -33,6 +37,65 @@ try {
   gitTop = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 } catch {}
 const isRepo = !!gitTop && resolve(gitTop) === resolve(root)
+
+// This repository is public: a model or a key that was pushed once can be read by anybody. So everything Git holds or has
+// staged is looked at, in every folder, by its name and its size. What is inside a file is not read: a picture, a film or a
+// text about a private character passes. .gitignore keeps the same endings out of a plain `git add`.
+const LARGE = 5 * 2 ** 20
+const KEPT_OUT = [
+  [/\.(?:vrma?|glb|gltf|fbx|obj|psd|blend\d?|charakit|zip)$/i, 'a model, or what one is made from'],
+  [/(?:^|\/)(?:\.npmrc|\.env(?:\.[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519))$|\.(?:pem|key|p8|p12|pfx)$/i, 'a key or a setting with keys'],
+]
+/** The files that are here on purpose. Each with the record of its rights: a file that names it, or what it is. */
+const ON_PURPOSE = {
+  'packages/avatar/assets/donor/weighted-body.blend': { record: 'LICENSES/charakuru.md' },
+  'packages/avatar/assets/elyth-base-walk.vrma': { record: 'LICENSES/charakuru.md' },
+  'tests/fixtures/projects/harbour/public/assets/harbour/keeper.glb': { record: 'tests/fixtures/projects/harbour/catalog/sources.json', as: 'public/assets/harbour/keeper.glb' },
+  'tests/fixtures/projects/minimal/content/triangle.glb': { made: 'one triangle, written by hand' },
+  'tests/fixtures/avatar-fbx/assembled-part.fbx': { made: "a small part out of the workshop's own export (tests/avatar-fbx.mjs)" },
+  'tests/fixtures/avatar-fbx/rigged-cube.fbx': { made: 'a cube with bones out of Blender (tests/avatar-sources.mjs)' },
+}
+const holds = (dir) =>
+  execFileSync('git', ['ls-files', '-z', '--format=%(objectsize) %(path)'], { cwd: dir, encoding: 'utf8', maxBuffer: 2 ** 26 })
+    .split('\0')
+    .filter(Boolean)
+    .map((line) => ({ size: parseInt(line) || 0, file: line.slice(line.indexOf(' ') + 1) }))
+const mayNot = (files) =>
+  files.flatMap(({ size, file }) => {
+    if (Object.hasOwn(ON_PURPOSE, file)) return []
+    const what = KEPT_OUT.find(([name]) => name.test(file))?.[1] ?? (size >= LARGE ? (size / 2 ** 20).toFixed(1) + ' MB, and 5 is too much' : '')
+    return what ? [`Git holds ${file}: ${what}. Take it out (git rm --cached), or list it with its rights in tools/test/layout.mjs`] : []
+  })
+
+if (process.argv.includes('--self-test')) {
+  const dir = temporary('aaa-layout-').path, git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } })
+  const names = ['ninja.vrm', 'apps/walk.VRMA', 'docs/body.glb', 'tools/a/b.gltf', 'part.fbx', 'part.obj', 'face.psd', 'body.blend', 'kit.charakit', 'server.key', 'k8s/tls.pem', 'id_ed25519', '.npmrc', '.env', 'apps/.env.local']
+  const fine = ['keys.ts', 'docs/environment.md', 'apps/monkey.json', 'tests/fixtures/avatar-fbx/rigged-cube.fbx']
+  git('init', '-q')
+  cpSync(join(root, '.gitignore'), join(dir, '.gitignore'))
+  for (const f of [...names, ...fine]) {
+    mkdirSync(dirname(join(dir, f)), { recursive: true })
+    writeFileSync(join(dir, f), 'x')
+  }
+  writeFileSync(join(dir, 'film.bin'), Buffer.alloc(6 * 2 ** 20))
+  const found = () => holds(dir).map((f) => f.file).sort()
+  git('add', '.')
+  assert.deepEqual(found(), ['.gitignore', 'film.bin', ...fine].sort(), 'a plain "git add ." takes what it should leave, or leaves what it should take')
+  git('add', '-f', ...names)
+  const said = mayNot(holds(dir))
+  for (const f of [...names, 'film.bin']) assert(said.some((s) => s.startsWith(`Git holds ${f}: `)), 'not found: ' + f)
+  assert.equal(said.length, names.length + 1, said.join('\n'))
+  console.log(`layout self-test: ${names.length} planted models and keys stay out of "git add .", all are found when forced in, and so is a file of 6 MB`)
+  process.exit()
+}
+if (isRepo) {
+  const files = holds(root), there = new Set(files.map((f) => f.file))
+  errors.push(...mayNot(files))
+  for (const [file, { record, as = file }] of Object.entries(ON_PURPOSE)) {
+    check(there.has(file), `tools/test/layout.mjs lists ${file}, which Git does not hold any more`)
+    if (record) check(existsSync(join(root, record)) && read(record).includes(as), `${record} has no record of ${as}`)
+  }
+}
 const uninstalled = (p) => {
   const top = /^projects\/[^/]+/.exec(p)?.[0] ?? /^(projects|public)(?=\/|$)/.exec(p)?.[0] ?? null
   return !isRepo && top !== null && !existsSync(join(root, top))
