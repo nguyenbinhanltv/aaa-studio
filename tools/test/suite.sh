@@ -202,8 +202,10 @@ q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project,
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/studio-agent.mjs "$DIST" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
 q node tests/studio-ask.mjs "$DIST" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
-q node tests/studio-faults.mjs "$DIST" # MC1, MC2: the motion check: HIYUKI's places as a second calculation had them, the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, the agents' tool
-q node tests/clip-versions.mjs "$DIST" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
+q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
+q node projects/studio-demo/tests/browser/hiyuki-faults.mjs "$DIST" # MC1: HIYUKI's 47 places as a second calculation had them, none in a calm clip
+q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
+q node projects/studio-demo/tests/browser/hiyuki-versions.mjs "$DIST" # CP3: the same for a clip the fight's own rig plays, and the effects of its skill
 q node tests/project-windows.mjs "$DIST" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/project-lifecycle.mjs "$HARBOUR" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
 run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library, by the hashes they were sealed with
@@ -260,7 +262,8 @@ q node tests/studio-ui.mjs "$DIST" errors # U1.1, U1.3: forced throws show error
 q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
-q node tests/studio-video.mjs "$DIST" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
+q node tests/studio-video.mjs "$HARBOUR" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
+q node projects/studio-demo/tests/browser/hiyuki-video.mjs "$DIST" # VD1, VD3: a fight and a held move are not filmed; a move's own floor, sky and recorded track
 q node tests/timeline-effects.mjs "$HARBOUR" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
 q node tests/timeline-sounds.mjs "$HARBOUR" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
 q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent

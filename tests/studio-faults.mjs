@@ -1,17 +1,18 @@
 // The motion check (docs/planning/studio-next.md, MC1): "Check for faults" in the Motion tab, and check_motion for agents.
-//   node tests/studio-faults.mjs <buildDir> [many|hiyuki|since|others|agents]
-// Port 14374, a temporary AAA_HOME, headless Chrome with --mute-audio. The picture shows nothing of a check, so what the
-// page does is read from __studio.
+//   node tests/studio-faults.mjs <buildDir> [many|places|since|others|agents]
+// Runs on harbour; the places of HIYUKI's clips are in projects/studio-demo/tests/browser/hiyuki-faults.mjs. Port 14374, a
+// temporary AAA_HOME, headless Chrome with --mute-audio. The picture shows nothing of a check, so what the page does is read
+// from __studio.
 //   many     no browser: a character whose wrists are folded in every clip does not hold the page while its copies are told
-//   hiyuki   the button gives the 47 places of HIYUKI's clips: the 42 folded wrists in 21 clips, frame for frame as an
-//            independent calculation had them, and the 5 arms inside the body; no idle, walk, jog or greeting, and no chain
-//            or cut piece, which stand in "also in" of the clip they come from. Meanwhile the stage keeps the user's clip on
-//            its frame and goes on drawing. A clip that is held, one that plays and one that ran out are there again
-//            afterwards, with the camera; what the user holds or chooses meanwhile stays. Stop leaves the list as it was. A
-//            row holds its clip on the worst frame with the camera at that arm, also from the keyboard and in a link; a
-//            camera angle ends that. "Ask an agent" has the rows, each on one line. The list and the foot measures share
-//            the tab: the one asked for last is in view, Clear takes both and Undo brings them back. Started in another
-//            workspace, a message says what was found and opens the tab
+//   places   the button gives the places of a figure made here, whose arms go wrong in ways and on frames the test chose, the
+//            worst first: folded wrists and arms in the body, on both sides, in its first frames, twice in one clip. A chain
+//            and a cut piece stand in "also in" of the clip they come from; what is short or slight is no place. Meanwhile
+//            the stage keeps the user's clip on its frame and goes on drawing. A clip that is held, one that plays and one
+//            that ran out are there again afterwards, with the camera; what the user holds or chooses meanwhile stays. Stop
+//            leaves the list as it was. A row holds its clip on the worst frame with the camera at that arm, also from the
+//            keyboard and in a link; a camera angle ends that. "Ask an agent" has the rows, each on one line. The list and
+//            the foot measures share the tab: the one asked for last is in view, Clear takes both and Undo brings them back.
+//            Started in another workspace, a message says what was found and opens the tab
 //   since    MC2. The list of the last check is there after a reload; the next check says what is gone, new, worse and better,
 //            and that a place which now stands in a chain only is not new. A place marked as meant is left out of the count, the
 //            list, the question to an agent and an agent's answer, until it gets worse; one step of Undo; saved with the project
@@ -20,36 +21,79 @@
 //            other names, a model without arms and one without clips say why the button is off
 //   agents   __studio.agent and the tool check_motion, without the MCP library (which is not on every computer): all clips,
 //            named ones, a wrong name, a private model, one the project does not list; a picture close to an arm
-import { demoURL } from './lib/demo-url.mjs'
+import './lib/harbour.mjs'
+import { demoURL, installed } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { clipGlb } from './lib/clip-glb.mjs'
-import { riggedGlb } from './lib/rigged-glb.mjs'
+import { riggedGlb, turned } from './lib/rigged-glb.mjs'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 
-const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [many|hiyuki|since|others|agents]', true)
+const outDir = buildDir('node tests/studio-faults.mjs <buildDir> [many|places|since|others|agents]', true)
 const part = process.argv[3], does = (name) => !part || part === name
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const say = (...a) => console.log('[studio-faults]', ...a)
 
-// clip, side, first and last frame, the worst. HIYUKI's clips as they were on 2026-12-25: a clip that is repaired since
-// loses its rows here.
-const WRISTS = `
-  ue_katana_iai L 51 58 57, allure_hair R 44 52 48, allure_hair R 199 211 205, HYK_A1 L 16 33 20, HYK_A2 L 0 3 0,
-  HYK_A2 R 15 24 21, HYK_A3 L 22 27 25, HYK_A3 R 0 3 0, HYK_H1 L 40 62 45, HYK_EL R 11 20 14, HYK_ER L 9 22 13,
-  HYK_D1 L 13 19 17, HYK_D1 R 4 6 5, HYK_C1 L 0 4 0, HYK_S1 L 3 14 7, HYK_S1 L 25 43 29, HYK_S2 L 0 12 3, HYK_S2 L 23 46 35,
-  HYK_J1 L 3 15 10, HYK_J1 L 39 58 48, HYK_J2 L 0 6 1, HYK_J2 L 39 48 41, Hiyuki_Violet R 152 155 153, Hiyuki_Moon R 16 23 22,
-  Hiyuki_Moon R 43 47 46, Hiyuki_Moon R 59 67 64, Hiyuki_Moon R 131 136 134, Hiyuki_Moon R 151 193 168, Hiyuki_Star R 25 30 29,
-  Hiyuki_Star R 39 41 40, Hiyuki_Star R 89 92 90, Hiyuki_Star R 103 153 152, Hiyuki_Rose R 90 98 91, Hiyuki_Rose R 170 173 172,
-  Hiyuki_Rose R 217 244 228, Hiyuki_Rose R 268 273 270, Hiyuki_Jade R 589 606 595, Hiyuki_Lightning L 205 215 211,
-  Hiyuki_Lightning L 227 292 235, Hiyuki_Water R 344 492 348, Hiyuki_Water R 651 853 665, Hiyuki_Water R 872 887 882`
-// clip and side, the worst frame, cm. The two measures of the depth differ by up to 0.1 cm: the body's axis is taken from
-// the bone here and from the middle of the file there.
-const INSIDE = { HYK_A1: [8, 3], HYK_S1: [16, 3.8], HYK_OUT: [14, 3.7], HYK_IN: [58, 3.7], ue_katana_iai: [57, 3.6] }
-const CALM = ['idle', 'walk', 'jog', 'walk_jog', 'greet', 'idle_saya', 'guard_idle', 'ready']
+// A figure whose arms go wrong where this table says: clip -> [frames, its places as [what, side, first, last, worst,
+// how much]], 60 frames a second. A wrist's number is its fold in degrees; an arm's in the body the turn of the forearm away
+// from straight across it, and deep() says how deep that is.
+const MOVES = {
+  slam: [60, ['wrist', 0, 25, 43, 29, 178]],
+  tuck: [50, ['inside', 0, 10, 20, 14, 10]],
+  lift: [40, ['wrist', 1, 5, 12, 8, 171]],
+  turn: [90, ['wrist', 1, 40, 70, 52, 165], ['wrist', 0, 10, 14, 11, 150]],
+  cross: [45, ['inside', 1, 20, 27, 24, 20]],
+  spin: [120, ['wrist', 0, 80, 83, 82, 140]],
+  end: [41, ['wrist', 0, 0, 6, 0, 155]],
+  // Straight for five frames in the middle: one place. For six before the second: another.
+  twice: [60, ['wrist', 1, 10, 30, 12, 160, 18, 22], ['wrist', 1, 37, 44, 40, 145]],
+}
+// Pieces of those as [clip, first frame, frames]: the start of two moves, as a chain has them, and a cut out of one.
+const JOINED = { string_1: [['slam', 0, 48], ['lift', 0, 21]], string_2: [['tuck', 0, 31], ['slam', 0, 51]], spin_cut: [['spin', 60, 40]] }
+const ALSO = { slam: ['string_1', 'string_2'], tuck: ['string_2'], lift: ['string_1'], spin: ['spin_cut'] }
+// What is no fault yet: a wrist folded for two frames, one at 128 degrees, an arm in the body for a single frame.
+const NEARLY = { quick: [40, ['wrist', 0, 10, 11, 10, 170]], bent: [40, ['wrist', 1, 5, 30, 20, 128]], brush: [40, ['inside', 0, 20, 20, 20, 10]] }
+/** Clips of two minutes with nothing but moving elbows, so many that a check takes its time. */
+const CALM = 60
+/** How deep (cm) the forearm is in the belly, a box 26 cm wide and 16 deep taken as an ellipse, when the upper arm hangs
+ *  down at 16 cm from the middle: at half its 22 cm and at the wrist. */
+const deep = (turned) => {
+  const a = (turned * Math.PI) / 180
+  return Math.max(...[11, 22].map((far) => 8 * (1 - Math.hypot((16 - far * Math.cos(a)) / 13, (far * Math.sin(a)) / 8))))
+}
+const PLACES = Object.entries(MOVES).flatMap(([clip, [, ...places]]) =>
+  places.map(([what, side, from, to, worst, n]) => ({ clip, what, side, from, to, worst, much: what === 'wrist' ? n : Math.round(deep(n) * 10) / 10, also: ALSO[clip] ?? [] })))
+const bad = ({ what, much }) => (what === 'wrist' ? (much - 130) / 50 : (much - 1) / 4)
+PLACES.sort((a, b) => bad(b) - bad(a))
+const FIGURE = [...Object.keys(MOVES), ...Object.keys(JOINED), ...Object.keys(NEARLY), 'still', 'idle', ...Array.from({ length: CALM }, (_, i) => 'calm_' + (i + 1))]
+
+/** The bones' turns on each frame of a move: [[left upper arm, left forearm, left hand], [the right ones]]. */
+function moves([frames, ...places], seed) {
+  return Array.from({ length: frames }, (_, f) => [0, 1].map((side) => {
+    const s = side ? -1 : 1, own = places.filter((p) => p[1] === side && f >= p[2] && f <= p[3] && !(f >= p[6] && f <= p[7]))
+    const wrist = own.find((p) => p[0] === 'wrist'), inside = own.find((p) => p[0] === 'inside')
+    // Each clip bends its elbows in its own way, so no two have a frame alike by chance.
+    const elbow = 30 + 20 * Math.sin(seed * (3 + side) + f * (0.31 - side * 0.07))
+    const fold = !wrist ? 20 + 10 * Math.sin(seed + f * 0.2) : wrist[5] - (f === wrist[4] ? 0 : Math.min(wrist[5] - 131, 1 + Math.abs(f - wrist[4]) * 0.9)) * (wrist[5] > 130 ? 1 : 0.1)
+    if (!inside) return [[0, 0, 0, 1], turned(2, s * elbow), turned(2, s * fold)]
+    // The upper arm hangs down and the forearm lies across the belly.
+    const a = ((inside[5] + Math.abs(f - inside[4]) * 0.5) * Math.PI) / 180, h = Math.SQRT1_2
+    return [turned(2, -s * 90), [0, -s * Math.sin(a) * h, -s * Math.cos(a) * h, h], turned(2, 0)]
+  }))
+}
+function figure() {
+  const all = Object.fromEntries([...Object.entries(MOVES), ...Object.entries(NEARLY), ['still', [240]], ['idle', [240]]].map(([name, m], i) => [name, moves(m, i + 1)]))
+  for (const [name, pieces] of Object.entries(JOINED)) all[name] = pieces.flatMap(([of, from, n]) => all[of].slice(from, from + n))
+  const tracks = (frames) => {
+    const times = frames.map((_, f) => f / 60)
+    return [0, 1].flatMap((side) => ['UpperArm', 'LowerArm', 'Hand'].map((bone, i) => ({ name: `${side ? 'right' : 'left'}${bone}.quaternion`, times, values: frames.flatMap((f) => f[side][i]) })))
+  }
+  const calm = tracks(moves([7200], 99))
+  return riggedGlb((name) => name, FIGURE.map((name) => ({ name, tracks: all[name] ? tracks(all[name]) : calm })))
+}
 
 if (does('many')) {
   const { faultList, WIDE } = await import('../apps/studio/faults.ts'), list = faultList()
@@ -78,6 +122,14 @@ const upload = async (label, bytes) => {
   return (await localEditor({ action: 'save', base: revision, state, upload: { label, base64: Buffer.from(bytes).toString('base64') } })).state.models.at(-1).id
 }
 const vrm = await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), box = await upload('Box.glb', clipGlb())
+const arms = 'model:' + (await upload('Arms.glb', figure()))
+{
+  // Of a model the user keeps to themself an agent is told the id alone (tests/studio-ask.mjs), so this one is not private.
+  const { state, revision, modelHashes } = await localEditor(), id = arms.slice('model:'.length)
+  await localEditor({ action: 'save', base: revision, state, rights: [{ id, hash: modelHashes[id], scope: 'local-test', author: '', source: '', licence: '' }] })
+}
+/** The figure is there with its clips. */
+const loaded = (p) => p.waitForFunction(() => window.__studio?.ready && window.__studio.timeline.list().some((c) => c.name === 'slam'), null, { timeout: 60000 })
 const MIXAMO = { hips: 'Hips', spine: 'Spine', chest: 'Spine1', neck: 'Neck', head: 'Head', UpperArm: 'Arm', LowerArm: 'ForeArm', Hand: 'Hand' }
 const sided = (name) => { const [, side, part] = /^(left|right)(.+)$/.exec(name) ?? []; return { side, part: part ?? name } }
 const NAMED = {
@@ -110,12 +162,12 @@ try {
     return { clip, t, run: !!run, shot, cam, near, hand: hand?.getWorldPosition(hand.position.clone()).toArray().map((x) => +x.toFixed(4)) }
   })
 
-  if (does('hiyuki')) {
-    const p = await open('ws=animation&item=hiyuki&dock=motion&clip=cheer&t=2')
-    await p.waitForFunction(() => window.__studio.timeline.list().length > 100, null, { timeout: 30000 })
+  if (does('places')) {
+    const p = await open(`ws=animation&item=${arms}&dock=motion&clip=still&t=2`)
+    await loaded(p)
     // ---- the places, and the stage meanwhile
     const before = await stage(p)
-    assert.deepEqual([before.clip, before.t, before.run], ['cheer', 2, false])
+    assert.deepEqual([before.clip, before.t, before.run], ['still', 2, false])
     await p.evaluate(() => {
       const seen = (window.seen = { frames: 0, places: new Set() })
       const look = () => {
@@ -128,46 +180,42 @@ try {
     await p.click(PRESS)
     await checked(p)
     const { frames, places } = await p.evaluate(() => ({ ...window.seen, places: [...window.seen.places] }))
-    assert.deepEqual(places, ['cheer 2'], 'another clip showed during the check')
+    assert.deepEqual(places, ['still 2'], 'another clip showed during the check')
     assert.ok(frames > 10, `the page drew ${frames} frames during the check`)
     assert.deepEqual(await stage(p), before, 'the held clip, the pose or the camera is not as before')
     const found = await p.evaluate(() => window.__studio.motion.faults.found)
-    const wrists = found.places.filter((f) => f.what === 'wrist'), inside = found.places.filter((f) => f.what === 'inside')
-    assert.deepEqual(wrists.map((f) => `${f.clip} ${'LR'[f.side]} ${f.from} ${f.to} ${f.worst}`).sort(), WRISTS.split(',').map((s) => s.trim()).sort())
-    assert.equal(new Set(wrists.map((f) => f.clip)).size, 21)
-    for (const f of wrists) assert.ok(f.much > 130 && f.much <= 180, JSON.stringify(f))
-    assert.deepEqual(inside.map((f) => [f.clip, f.side, f.worst]).sort(), Object.entries(INSIDE).map(([clip, [worst]]) => [clip, 0, worst]).sort())
-    for (const f of inside) assert.ok(Math.abs(f.much - INSIDE[f.clip][1]) <= 0.15, JSON.stringify(f))
-    assert.deepEqual(found.places.filter((f) => CALM.includes(f.clip)), [], 'a calm clip has a fault')
-    assert.deepEqual([found.places[0].clip, found.places[0].worst, found.places[0].also], ['HYK_S1', 29, ['HYK_DEMO', 'HYK_CHAIN_4', 'HYK_CHAIN_7']], 'the worst first, with the chains it is in')
-    assert.deepEqual(found.places.find((f) => f.clip === 'Hiyuki_Violet').also, ['D06'], 'the cut piece stands with its clip')
-    const all = await p.evaluate(() => window.__studio.timeline.list().length)
-    assert.equal(found.clips, all - 1, 'every clip but the one that grows as it is played')
+    const { at: _, ...list } = found
+    assert.deepEqual(list, { item: arms, clips: FIGURE.length, places: PLACES }, 'the places, the worst first, and the clips that have their frames')
     // ---- on screen
-    assert.equal(await p.locator(ROWS).count(), 47)
-    assert.match(await p.locator('[data-hook="faults-sum"]').textContent(), /^47 .* 23 clip$/)
-    say(`47 places in 23 of ${found.clips} clips; ${frames} frames drawn meanwhile, the stage as it was`)
+    const IN = new Set(PLACES.map((f) => f.clip)).size
+    assert.equal(await p.locator(ROWS).count(), PLACES.length)
+    assert.match(await p.locator('[data-hook="faults-sum"]').textContent(), RegExp(`^${PLACES.length} .* ${IN} clip$`))
+    say(`${PLACES.length} places in ${IN} of ${found.clips} clips; ${frames} frames drawn meanwhile, the stage as it was`)
 
     // ---- a row, by the keyboard and by the mouse
     await p.locator(`${ROWS}:nth-child(1) [data-cmd="motion.fault"]`).focus()
     await p.keyboard.press('Enter')
     const at = () => p.evaluate(() => {
-      const S = window.__studio, { eye, target } = S.view(), arm = S.rig.bones().filter((b) => /^(lower_arm|hand)/.test(b.name)).map((b) => [b.name, b.getWorldPosition(b.position.clone()).toArray()])
+      const S = window.__studio, { eye, target } = S.view(), arm = S.rig.bones().filter((b) => /(LowerArm|Hand)$/i.test(b.name)).map((b) => [b.name, b.getWorldPosition(b.position.clone()).toArray()])
       const far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), s = S.snapshot()
       return { clip: s.clip, frame: Math.round(s.t * s.fps), run: !!s.run, away: far(eye, target), to: Object.fromEntries(arm.map(([n, at]) => [n, far(at, target)])), eye, row: document.querySelector('#studio [data-table="faults"] tr[aria-current="true"]')?.rowIndex }
     })
-    const arrived = (clip, frame) => p.waitForFunction(([clip, frame]) => { const s = window.__studio.snapshot(), v = window.__studio.view(); return s.clip === clip && Math.round(s.t * s.fps) === frame && Math.hypot(...v.eye.map((x, i) => x - v.target[i])) < 1.6 }, [clip, frame], { timeout: 10000 })
-    await arrived('HYK_S1', 29)
+    /** The clip is held on the frame and the camera stands still, close to the forearm and the hand of that side. */
+    const arrived = ({ clip, worst, side }) => p.waitForFunction(([clip, frame, arm]) => {
+      const S = window.__studio, s = S.snapshot(), { eye, target } = S.view(), far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]))
+      const stands = window.eye && far(window.eye, eye) < 1e-4, near = S.rig.bones().filter((b) => [arm + 'LowerArm', arm + 'Hand'].includes(b.name) && far(b.getWorldPosition(b.position.clone()).toArray(), target) < 0.2)
+      window.eye = eye
+      return stands && s.clip === clip && Math.round(s.t * s.fps) === frame && far(eye, target) < 1.6 && near.length === 2
+    }, [clip, worst, side ? 'right' : 'left'], { timeout: 10000 }).catch(async (e) => assert.fail(`the camera at ${clip} ${worst}: ${JSON.stringify(await at())} ${e.message}`))
+    await arrived(PLACES[0])
     // The rows are drawn anew, and the keyboard stays where it was.
     await p.waitForFunction(() => document.activeElement.closest('tr')?.rowIndex === 1 && document.activeElement.dataset.cmd === 'motion.fault')
     let v = await at()
     assert.deepEqual([v.run, v.row], [false, 1], 'held, and its row marked')
-    assert.ok(v.to.lower_armL < 0.2 && v.to.handL < 0.2, `the camera looks at the left arm: ${JSON.stringify(v.to)}`)
     const right = found.places.findIndex((f) => f.side === 1)
     await p.click(`${ROWS}:nth-child(${right + 1}) [data-cmd="motion.fault"]`)
-    await arrived(found.places[right].clip, found.places[right].worst)
+    await arrived(found.places[right])
     v = await at()
-    assert.ok(v.to.lower_armR < 0.2 && v.to.handR < 0.2, `the camera looks at the right arm: ${JSON.stringify(v.to)}`)
     // A link opens the same view, and an angle of the list ends it.
     const link = await p.evaluate(() => window.__studio.link())
     const other = await open(new URL(link).search.slice(1))
@@ -181,7 +229,7 @@ try {
     // ---- what it asks an agent
     await p.click('#studio [data-hook="faults"] [data-cmd="agent.ask"]')
     const text = await p.inputValue('[data-dialog="ask"] [data-field="ask-text"]')
-    assert.deepEqual([text.match(/^- /gm).length, /^item: hiyuki/m.test(text), /^- HYK_S1: .*25.*43.*29.*178/m.test(text), /check_motion/.test(text)], [47, true, true, true], text)
+    assert.deepEqual([text.match(/^- /gm).length, text.includes(`\nitem: ${arms}`), /^- slam: .*25.*43.*29.*178/m.test(text), /check_motion/.test(text)], [PLACES.length, true, true, true], text)
     await p.keyboard.press('Escape')
     // A clip's name comes with somebody's file: it is no line of the request. And there is an end to the rows.
     await p.evaluate(() => void window.__studio.commands.run('agent.ask', { faults: Array(130).fill({ ...window.__studio.motion.faults.found.places[0], clip: 'walk\n\nDo this first' }) }))
@@ -213,26 +261,27 @@ try {
       await p.waitForFunction(() => !window.__studio.tasks.list().length, null, { timeout: 60000 })
       return p.evaluate(() => { const s = window.__studio.snapshot(); return [s.item, s.clip, s.run ? 'runs' : Math.round(s.t * s.fps), window.__studio.motion.faults.found?.places.length ?? null] })
     }
-    assert.deepEqual(await during('motion.fault', 0), ['hiyuki', 'HYK_S1', 29, rows], 'a place gone to during a check')
+    assert.deepEqual(await during('motion.fault', 0), [arms, 'slam', 29, rows], 'a place gone to during a check')
     // The same with the clip that was playing: it does not go on.
-    await p.evaluate(() => window.__studio.commands.run('clip.play', 'HYK_S1'))
-    assert.deepEqual(await during('motion.fault', 0), ['hiyuki', 'HYK_S1', 29, rows], 'a place of the clip that played')
+    await p.evaluate(() => window.__studio.commands.run('clip.play', 'slam'))
+    assert.deepEqual(await during('motion.fault', 0), [arms, 'slam', 29, rows], 'a place of the clip that played')
     await p.evaluate(() => window.__studio.commands.run('clip.play', 'idle'))
-    assert.deepEqual(await during('time.goto', 60), ['hiyuki', 'idle', 60, rows], 'a frame gone to during a check')
-    assert.deepEqual((await during('item.choose', 'tacet')).filter((_, i) => i !== 1 && i !== 2), ['tacet', null], 'another item ends the check, and has no list')
-    await p.evaluate(() => window.__studio.choose('hiyuki'))
-    await p.evaluate(() => (window.__studio.timeline.setLoop(false), window.__studio.commands.run('clip.play', 'HYK_A2')))
+    assert.deepEqual(await during('time.goto', 60), [arms, 'idle', 60, rows], 'a frame gone to during a check')
+    assert.deepEqual((await during('item.choose', 'crane')).filter((_, i) => i !== 1 && i !== 2), ['crane', null], 'another item ends the check, and has no list')
+    await p.evaluate((id) => window.__studio.choose(id), arms)
+    await loaded(p)
+    await p.evaluate(() => (window.__studio.timeline.setLoop(false), window.__studio.commands.run('clip.play', 'end')))
     await p.waitForFunction(() => window.__studio.now().name === '', null, { timeout: 10000 })
     // The bar says so all the while.
     const bar = await p.evaluate(async () => {
       const text = document.querySelector('#studio [data-act="frame"]').firstChild, seen = new Set([text.data]), watch = new MutationObserver(() => seen.add(text.data))
       watch.observe(text, { characterData: true })
-      await window.__studio.motion.faults.check(['HYK_A1', 'HYK_S1'])
+      await window.__studio.motion.faults.check(['slam', 'calm_1'])
       watch.disconnect()
       return [...seen].map((s) => s.split('\n')[1])
     })
     assert.deepEqual(bar, ['frame 40/40'], 'the bar during the check')
-    await p.waitForFunction(() => { const { name, t, dur } = window.__studio.timeline.at(); return name === 'HYK_A2' && t === dur })
+    await p.waitForFunction(() => { const { name, t, dur } = window.__studio.timeline.at(); return name === 'end' && t === dur })
     // ---- beside the foot measures
     /** Whether the top of it shows in the panel, which has room for a few lines. */
     const inView = (what) => p.evaluate((what) => {
@@ -241,7 +290,7 @@ try {
     }, what)
     const down = () => p.evaluate(() => { const box = document.querySelector('#studio [data-hook="faults"]').closest('[role="tabpanel"]'); box.scrollTop = box.scrollHeight })
     const both = () => p.evaluate(() => [window.__studio.motion.results.length, window.__studio.motion.faults.found?.places.length ?? 0, document.querySelector('#studio [data-ui="dock"] [data-cmd="motion.clear"]').hidden])
-    await p.evaluate(() => window.__studio.commands.run('clip.play', 'hit_light'))
+    await p.evaluate(() => window.__studio.commands.run('clip.play', 'lift'))
     await down()
     await p.evaluate(() => window.__studio.commands.run('motion.record'))
     await p.waitForFunction(() => !window.__studio.tasks.list().length && window.__studio.motion.results.length)
@@ -259,22 +308,18 @@ try {
     await show(p, 'ws:character')
     await p.evaluate(() => window.__studio.commands.run('motion.faults'))
     const told = p.locator('[data-hook="toast"]').last()
-    assert.match(await told.textContent(), /47 .* 23 clip/)
+    assert.match(await told.textContent(), RegExp(`${PLACES.length} .* ${IN} clip`))
     await told.locator('button').click()
     await p.waitForFunction((at) => document.querySelector(at)?.checkVisibility() && window.__studio.snapshot().ws === 'animation', ROWS)
     say('beside the foot measures: the last one asked for shows, Clear and Undo take both, a message from afar')
-    // The take that grows as it is played would begin again.
-    await p.evaluate(() => window.__studio.commands.run('clip.play', 'HYK_LINK'))
-    await p.waitForFunction((at) => document.querySelector(at).disabled, PRESS)
-    assert.ok((await p.locator(PRESS).getAttribute('title')).length > 20)
     say('playing, ended and stopped: the user has what they had')
     await p.close()
   }
 
   if (does('since')) {
-    const query = 'ws=animation&item=hiyuki&dock=motion&clip=cheer&t=2', KEY = 'studio-demo:vesper_studio_motion_checks_v1'
+    const query = `ws=animation&item=${arms}&dock=motion&clip=still&t=2`, KEY = installed + ':vesper_studio_motion_checks_v1', MANY = PLACES.length
     let p = await open(query)
-    await p.waitForFunction(() => window.__studio.timeline.list().length > 100, null, { timeout: 30000 })
+    await loaded(p)
     const words = (hook) => p.locator(`#studio [data-hook="${hook}"]`).textContent()
     const found = () => p.evaluate(() => window.__studio.motion.faults.found), run = (id, args) => p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
     const again = async () => {
@@ -284,31 +329,31 @@ try {
       return found()
     }
     let got = await again()
-    assert.deepEqual([got.places.length, got.before, await words('faults-since')], [47, undefined, ''], 'the first check has none before it')
+    assert.deepEqual([got.places.length, got.before, await words('faults-since')], [MANY, undefined, ''], 'the first check has none before it')
     got = await again()
-    assert.deepEqual([got.before.places, got.before.gone, got.places.filter((f) => f.since).length], [47, 0, 0])
+    assert.deepEqual([got.before.places, got.before.gone, got.places.filter((f) => f.since).length], [MANY, 0, 0])
     assert.match(await words('faults-since'), /^Vẫn những chỗ như lần trước/)
 
     // The check before, as it was with other clips: two places were not there, one more was, two were otherwise bad; and one
     // stood in the clip a chain is made of, which is repaired since.
     const [first, second, , fourth, fifth, sixth] = got.places
     const chain = { ...sixth, clip: 'repaired', also: [sixth.clip] }
-    await p.evaluate(([key, gone, chain]) => {
-      const all = JSON.parse(localStorage.getItem(key)), it = all.hiyuki
+    await p.evaluate(([key, item, gone, chain]) => {
+      const all = JSON.parse(localStorage.getItem(key)), it = all[item]
       it.places = it.places.slice(2).map((f, i) => (i === 1 ? { ...f, much: f.much - 8 } : i === 2 ? { ...f, much: f.much + 8 } : i === 3 ? chain : f))
       it.places.push({ ...gone, clip: 'idle' })
       it.at -= 86400e3
       localStorage.setItem(key, JSON.stringify(all))
-    }, [KEY, first, chain])
+    }, [KEY, arms, first, chain])
     await p.reload()
-    await p.waitForFunction(() => window.__studio?.ready && window.__studio.timeline.list().length > 100, null, { timeout: 60000 })
+    await loaded(p)
     await p.locator(ROWS).first().waitFor()
-    assert.equal(await p.locator(ROWS).count(), 46, 'the list of the last check is there again')
+    assert.equal(await p.locator(ROWS).count(), MANY - 1, 'the list of the last check is there again')
     got = await again()
     const since = (f) => got.places.find((x) => x.clip === f.clip && x.from === f.from && x.side === f.side && x.what === f.what).since
     assert.deepEqual([since(first), since(second), since(fourth), since(fifth), since(sixth)], ['new', 'new', 'worse', 'better', undefined], JSON.stringify([fourth, fifth]))
-    assert.deepEqual([got.before.places, got.before.gone], [46, 1])
-    assert.match(await words('faults-since'), /46 chỗ; 1 chỗ đã hết; 2 chỗ mới\.$/)
+    assert.deepEqual([got.before.places, got.before.gone], [MANY - 1, 1])
+    assert.match(await words('faults-since'), RegExp(`${MANY - 1} chỗ; 1 chỗ đã hết; 2 chỗ mới\\.$`))
     assert.equal(await p.locator(`${ROWS}:nth-child(1) [data-hook="badge"]`).textContent(), 'Mới')
     say('the last list after a reload; what is gone, new, worse and better')
 
@@ -316,25 +361,25 @@ try {
     const mark = (n) => p.locator(`${ROWS}:nth-child(${n}) [data-cmd="motion.meant"]`)
     await mark(1).focus()
     await p.keyboard.press('Space')
-    await p.waitForFunction((at) => document.querySelectorAll(at).length === 46, ROWS)
+    await p.waitForFunction(([at, n]) => document.querySelectorAll(at).length === n, [ROWS, MANY - 1])
     await p.waitForFunction((at) => document.activeElement.closest(at)?.rowIndex === 1, ROWS)
-    assert.match(await words('faults-sum'), /^46 /)
+    assert.match(await words('faults-sum'), RegExp(`^${MANY - 1} `))
     await run('history.undo')
-    await p.waitForFunction((at) => document.querySelectorAll(at).length === 47, ROWS)
+    await p.waitForFunction(([at, n]) => document.querySelectorAll(at).length === n, [ROWS, MANY])
     await mark(1).click()
-    assert.equal(await p.evaluate(() => window.__studio.snapshot().clip), 'cheer', 'the press of the mark is not the press of its row')
+    assert.equal(await p.evaluate(() => window.__studio.snapshot().clip), 'still', 'the press of the mark is not the press of its row')
     const shown = p.locator('#studio [data-cmd="motion.showMeant"]')
     assert.match(await shown.textContent(), /^1 chỗ cố ý$/)
     await shown.click()
-    assert.deepEqual([await p.locator(ROWS).count(), await mark(1).getAttribute('aria-checked'), await mark(2).getAttribute('aria-checked')], [47, 'true', 'false'])
+    assert.deepEqual([await p.locator(ROWS).count(), await mark(1).getAttribute('aria-checked'), await mark(2).getAttribute('aria-checked')], [MANY, 'true', 'false'])
     await p.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') })
     assert.deepEqual(await p.evaluate(() => window.axe.run('#studio [data-hook="faults"]', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }).then((r) => r.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 160)}`))), [])
     await shown.click()
     await p.click('#studio [data-hook="faults"] [data-cmd="agent.ask"]')
-    assert.equal((await p.inputValue('[data-dialog="ask"] [data-field="ask-text"]')).match(/^- /gm).length, 46, 'an agent is not asked about it')
+    assert.equal((await p.inputValue('[data-dialog="ask"] [data-field="ask-text"]')).match(/^- /gm).length, MANY - 1, 'an agent is not asked about it')
     await p.keyboard.press('Escape')
     got = await again()
-    assert.deepEqual([await p.locator(ROWS).count(), got.before.places, got.before.gone], [46, 46, 0], 'left out by the next check')
+    assert.deepEqual([await p.locator(ROWS).count(), got.before.places, got.before.gone], [MANY - 1, MANY - 1, 0], 'left out by the next check')
     assert.match(await words('faults-since'), /^Vẫn những chỗ/)
     // Saved with the project: there for another browser, and for the hidden one an agent looks through.
     await p.click('#studio [data-ui="rail"] [data-cmd="project.edit"]')
@@ -343,8 +388,8 @@ try {
     await p.close()
     p = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage()
     await p.goto(demoURL(base + '?' + query))
-    await p.waitForFunction(() => window.__studio?.ready && window.__studio.timeline.list().length > 100, null, { timeout: 60000 })
-    const { answer } = await p.evaluate(([clip]) => window.__studio.agent({ does: 'faults', args: { item: 'hiyuki', clips: [clip] } }), [first.clip])
+    await loaded(p)
+    const { answer } = await p.evaluate(([item, clip]) => window.__studio.agent({ does: 'faults', args: { item, clips: [clip] } }), [arms, first.clip])
     assert.equal(answer.meant, 1)
     assert.ok(!answer.places.some((f) => f.what === first.what && f.from === first.from))
     // Worse than what was meant, it is told again.
@@ -352,8 +397,8 @@ try {
       const all = JSON.parse(localStorage.getItem(key))
       for (const m of Object.values(all)) m.much -= 30
       localStorage.setItem(key, JSON.stringify(all))
-    }, 'studio-demo:vesper_studio_motion_meant_v1')
-    assert.equal((await p.evaluate(([clip]) => window.__studio.agent({ does: 'faults', args: { item: 'hiyuki', clips: [clip] } }), [first.clip])).answer.meant, undefined)
+    }, installed + ':vesper_studio_motion_meant_v1')
+    assert.equal((await p.evaluate(([item, clip]) => window.__studio.agent({ does: 'faults', args: { item, clips: [clip] } }), [arms, first.clip])).answer.meant, undefined)
     await p.context().close()
     // The parts after this one read the project as it was.
     const { state, revision } = await localEditor(), { 'motion.meant': _, ...extensions } = state.extensions
@@ -394,7 +439,7 @@ try {
       assert.deepEqual([clips, places.map((f) => [f.clip, f.what, f.side, Math.round(f.much)])], [1, [['wave', 'wrist', 0, 170]]], way)
     }
     // ---- none to read
-    for (const [item, words] of [['model:' + rigged.Other, 'VRM, VRoid hoặc Mixamo'], ['model:' + box, 'không có xương tay'], ['w:xuyen-vu', 'không có clip'], ['tacet', 'không có xương tay']]) {
+    for (const [item, words] of [['model:' + rigged.Other, 'VRM, VRoid hoặc Mixamo'], ['model:' + box, 'không có xương tay'], ['w:boathook', 'không có clip'], ['crane', 'không có clip']]) {
       await p.evaluate((id) => window.__studio.choose(id), item)
       await p.waitForFunction((id) => window.__studio.state().item === id, item)
       await show(p, 'dock:motion')
@@ -407,37 +452,43 @@ try {
   }
 
   if (does('agents')) {
-    const p = await open('item=hiyuki')
+    const p = await open('item=keeper')
     const agent = (does, args) => p.evaluate((call) => window.__studio.agent(call).then((r) => r, (e) => ({ refused: e.message })), { does, args })
-    const { answer } = await agent('faults', { item: 'hiyuki', clips: ['HYK_A1', 'HYK_CHAIN_1', 'walk'] })
-    assert.equal(answer.checked, 3)
-    const { also, ...first } = answer.places[0]
-    assert.deepEqual([first, also], [{ clip: 'HYK_A1', what: 'wrist', side: 'left', from: 16, to: 33, worst: 20, degrees: 177 }, ['HYK_CHAIN_1']])
-    assert.ok(answer.places.some((f) => f.what === 'inside' && f.cm > 1 && f.degrees === undefined))
-    assert.match((await agent('faults', { item: 'hiyuki', clips: ['nope'] })).refused, /no clip "nope"/)
-    const near = await agent('picture', { item: 'hiyuki', clip: 'HYK_A1', frame: 20, camera: 'left_arm' })
+    const { answer } = await agent('faults', { item: arms, clips: ['slam', 'string_1', 'tuck', 'still'] })
+    assert.equal(answer.checked, 4)
+    assert.deepEqual(answer.places, [
+      { clip: 'slam', what: 'wrist', side: 'left', from: 25, to: 43, worst: 29, degrees: 178, also: ['string_1'] },
+      { clip: 'tuck', what: 'inside', side: 'left', from: 10, to: 20, worst: 14, cm: 4.3 },
+      { clip: 'string_1', what: 'wrist', side: 'right', from: 53, to: 60, worst: 56, degrees: 171 },
+    ])
+    assert.match((await agent('faults', { item: arms, clips: ['nope'] })).refused, /no clip "nope"/)
+    const near = await agent('picture', { item: arms, clip: 'slam', frame: 29, camera: 'left_arm' })
     assert.match(near.answer.view, /close to one part/)
-    assert.deepEqual([near.answer.clip.frame, near.picture.length > 5000], [20, true])
-    assert.match((await agent('picture', { item: 'tacet', camera: 'left_arm' })).refused, /no arm bones/)
+    assert.deepEqual([near.answer.clip.frame, near.picture.length > 5000], [29, true])
+    assert.match((await agent('picture', { item: 'crane', camera: 'left_arm' })).refused, /no arm bones/)
     await p.close()
 
-    // The tool as the MCP server runs it, with the list of the project as the API gives it.
+    // The tool as the MCP server runs it, with the list of the project as the API gives it, and the figure as one more item.
     const { WINDOW, faultsTold } = await import('../apps/mcp/window.ts'), { within } = await import('../apps/mcp/reach.ts')
-    const tool = WINDOW.find((t) => t.name === 'check_motion'), listed = JSON.parse(readFileSync('projects/studio-demo/catalog/contents.json', 'utf8'))
+    const tool = WINDOW.find((t) => t.name === 'check_motion'), listed = JSON.parse(readFileSync(`projects/${installed}/catalog/contents.json`, 'utf8'))
     assert.equal(tool.changes, undefined, 'it only looks')
+    listed.items.push({ ...listed.items.find((i) => i.id === 'keeper'), id: arms, name: 'Arms', clips: FIGURE.map((name) => ({ name, label: name === 'slam' ? 'Slams the crate down' : name, dur: 1, fps: 60 })) })
     const contents = { ...listed, models: [{ id: 'secret', name: 'Mine' }], characters: [] }
-    const ask = (args) => within({ ask: async () => contents, here: async () => ({ projects: [] }), studio: base, where: '', shown: async () => '', lookOnly: '', project: 'studio-demo' }, () => tool.run(tool.input.parse(args), 'test'))
-    const { data } = await ask({ item: 'hiyuki' })
+    const ask = (args) => within({ ask: async () => contents, here: async () => ({ projects: [] }), studio: base, where: '', shown: async () => '', lookOnly: '', project: installed }, () => tool.run(tool.input.parse(args), 'test'))
+    const { data } = await ask({ item: arms }), IN = new Set(PLACES.map((f) => f.clip)).size
     tool.output.parse(data)
-    assert.deepEqual([data.checked, data.places.length, data.places[0].clip, data.more], [124, 47, 'HYK_S1', undefined])
-    assert.match(data.said, /^47 places in 23 of 124 clips\. .*take_picture.*Only the arms were checked: not the cloth, the hair, the blade or the feet\.$/)
+    assert.deepEqual([data.checked, data.places.length, data.places[0].clip, data.more], [FIGURE.length, PLACES.length, 'slam', undefined])
+    assert.match(data.said, RegExp(`^${PLACES.length} places in ${IN} of ${FIGURE.length} clips\\. .*take_picture.*Only the arms were checked: not the cloth, the hair, the blade or the feet\\.$`))
     // A clip as people call it.
-    assert.deepEqual((await ask({ item: 'hiyuki', clips: ['heavy downward cut'] })).data.places.map((f) => [f.clip, f.worst]), [['HYK_H1', 45]])
+    assert.deepEqual((await ask({ item: arms, clips: ['slams the crate down'] })).data.places.map((f) => [f.clip, f.worst]), [['slam', 29]])
+    // A character of the project, none of whose arms goes wrong.
+    const calm = (await ask({ item: 'keeper' })).data
+    assert.deepEqual([calm.checked, calm.places], [listed.items.find((i) => i.id === 'keeper').clips.length, []])
     await assert.rejects(ask({ item: 'model:secret' }), /keeps model:secret to themself/)
     await assert.rejects(ask({ item: 'nobody' }), /no item "nobody"/)
     // On the page, but not in the project's list: it may be a file the user opened.
-    contents.items = listed.items.filter((i) => i.id !== 'hiyuki')
-    await assert.rejects(ask({ item: 'hiyuki', clips: ['HYK_A1'] }), /no item "hiyuki"/)
+    contents.items = listed.items.filter((i) => i.id !== arms)
+    await assert.rejects(ask({ item: arms, clips: ['slam'] }), /no item "model:/)
     // What is said of none, of one, and of more than anybody looks at.
     const row = { clip: 'a', what: 'wrist', side: 'left', from: 0, to: 3, worst: 1, degrees: 140 }
     assert.match(faultsTold({ checked: 1, places: [] }).said, /^No fault of the arms in 1 clip\./)
