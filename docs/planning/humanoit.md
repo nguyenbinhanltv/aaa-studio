@@ -8,6 +8,8 @@
 
 **Short names.** A round is one piece of work with its own tests that the user can merge. **HU** are the rounds of this page, **SD** those of [Studio Demo leaves the source](demo-online.md), **ML** those of the [motion library](motion-library.md). SD2 gives the tests a small project of their own, with SD5 Studio Demo leaves this repository, with SD6 the repository gets a new history. ML1b lets every character stand, walk and run, ML2 makes the shelf for motion files safe, ML7 brings a grey figure and 40 poses. The **gate** is the full run of the tests, about one and a half hours. A value is **held** when it is tried in the Shader tab and not written into the model.
 
+The separately approved [Character Wizard](character-wizard.md) revisits the graph in the workshop. It uses the Studio's own controls and the existing stage. The exclusions for the other editor's rendering system, model topology and services stand.
+
 ## What the user gets
 
 - **A Studio that opens, and agents that start.** One broken project no longer keeps the others shut, the tools for agents run on the Node of today, and no answer of an agent is lost. A model or key file is left out by a plain `git add`, and found before it is merged.
