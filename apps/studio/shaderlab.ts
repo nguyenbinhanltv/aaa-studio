@@ -461,7 +461,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       m = find(key);
     if (!m) return;
     const h0 = held.get(m);
-    const reset = (name: string) => ({ label: t("Give this uniform back to the game"), cmd: "shader.release", args: { key, name }, changed: () => !!held.get(m)?.has(name) });
+    const reset = (name: string) => ({ label: t("Give this uniform back to the game"), cmd: "shader.release", args: { key, name }, changed: () => !!held.get(m)?.has(name), to: () => orig.get(m)?.get(name) });
     const all = uniforms(key).map((u) => ({ u, at: rank(u) })).sort((a, b) => a.at - b.at);
     // With none of the common ones, the rest is all there is: it shows open, in the list itself.
     const some = all.some((x) => x.at < FIRST.length);

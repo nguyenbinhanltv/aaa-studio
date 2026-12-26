@@ -65,6 +65,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Âm lượng, Tổng, Hiệu ứng, Lời thoại | `Volume`, `Master`, `Voice` | Lớp nổi của nút Bảng âm lượng. | Volume, Master, Effects, Voice |
 | Nghe, Nghe như trong trận | `Play`, `Nghe mẫu` | Thư viện SFX (UX12): mẫu gốc; qua bộ trộn của trận đấu với Mức phát của dự án. | Listen, Listen as in the fight |
 | Mức phát | `Gain`, `Level` | Mức của một âm trong dự án, 0 đến 200 %. | Level |
+| Mã màu | `Mã hex` | Ô gõ hoặc dán mã của một màu, cạnh ô chọn màu: `#ff8800`, `ff8800`, `#f80` (`colorField`). | Colour code |
 | Hiển thị | `Display` | | Display |
 | Giảm chớp | `Reduce flash` | `#reduceFlash`, lệnh `scene.reduceFlash`. | Reduce flashes |
 | Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`apps/studio/stagekit/`). | Shared stage, Light, Dark |
