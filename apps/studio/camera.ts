@@ -1,11 +1,12 @@
 // Studio camera: framed shots of whoever is on the turntable (Toàn thân /
 // Chân dung / Phía sau), drag to turn, wheel to zoom, the same from the keyboard (mount/staging.ts), optional auto-rotate.
-// Studio v3 N1: the shots and the turning rate are the shared stage's (apps/studio/stagekit/shots.ts).
+// Studio v3 N1: the shots and the turning rate are the shared stage's (apps/studio/stagekit/shots.ts), and so are the
+// exact sides. A shot is an angle and a framing; an exact side is an angle only, from the subject's own front.
 // It writes the game's own camera rig (eye, look, fov) once a frame, after the
 // game has worked out its view, so cutscenes and the rest of the engine stay
 // as they are.
 import * as T from "three";
-import { SPIN, shotOf, type Shot } from "./stagekit/shots";
+import { isSide, SPIN, shotOf, TOP, type Shot, type Side } from "./stagekit/shots";
 import { signal } from "./ui/store";
 
 export type { Shot } from "./stagekit/shots";
@@ -20,8 +21,10 @@ export interface Subject {
   box(): { low: number; high: number; wide: number };
   /** How far back the portrait stands (m). */
   near(): number;
-  /** The way it faces (radians about y, 0 = +z). */
+  /** The way it faces for the three shots (radians about y, 0 = +z): beside its front where that shows more. */
   facing(): number;
+  /** Where its own front is, for the exact sides. */
+  front(): number;
   /** Additional elevation of the full shot for wide ground effects. */
   elevation?(): number;
   closeUp?(): { point: T.Vector3; angle: number; fullDistance?: boolean; tilt?: number; distance32?: number } | undefined;
@@ -47,7 +50,7 @@ export interface View {
 }
 
 /** The view is no longer its shot's: turned or zoomed by hand, or by "Xoay". The camera's bar says so
- *  (apps/studio/mount/topbar.ts), and choosing the shot again brings it back. */
+ *  (apps/studio/mount/topbar.ts), and choosing the shot again brings it back. An exact side is one until it is turned. */
 export const moved = signal(false);
 
 const { sin, cos, exp, min, max } = Math;
@@ -61,6 +64,8 @@ const ease = (from: number, to: number, rate: number, dt: number) =>
  *  longer slides sideways. */
 export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: () => Size) {
   let shot: Shot = "full",
+    // The shot is an exact side: it counts from the subject's own front, and nothing of what a clip adds to the view.
+    exact = false,
     // Orbit around the subject, relative to the way it faces.
     yaw = 0.35,
     pitch = 0.06,
@@ -108,23 +113,92 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     };
   }
 
-  function setShot(next: Shot) {
+  /** Where 0 is for the view's angle. */
+  const zero = () => (exact ? subject.front() : subject.facing());
+  /** The camera a clip brings, and how far it lifts the Studio's: on the whole body only. */
+  const authored = () => (shot === "full" && !near ? subject.closeUp?.() : undefined);
+  const lift = () => (shot === "full" && !near ? (subject.elevation?.() ?? 0) : 0);
+  /** How high the picture is seen from: a clip adds to the view up to a height of its own. */
+  const tiltOf = (cut: ReturnType<typeof authored>) => (cut ? min(max(1.32, pitch), pitch + (cut.tilt ?? 0)) : min(max(1.25, pitch), pitch + lift()));
+  /** How far a clip's camera stands; undefined: as far as the shot. */
+  function farOf(cut: NonNullable<ReturnType<typeof authored>>, fit = 1) {
+    // Preserve the 32° camera track inside the free part of the 30° Studio viewport.
+    if (cut.distance32 !== undefined) return cut.distance32 * (2 * Math.tan(16 * Math.PI / 180) / LENS) * fit * zoom;
+    return cut.fullDistance ? undefined : 1.94 * zoom;
+  }
+
+  /** From now on the view is `next`, turned by `y` and `p`. An exact side counts from a front of its own, so the way there
+   *  and away starts at what the picture shows, and goes the shorter way round. */
+  function face(next: Shot, y: number, p: number) {
+    const was = cy + zero(),
+      either = exact || isSide(next);
     shot = next;
+    exact = isSide(next);
+    yaw = y;
+    pitch = p;
+    if (!either) return;
+    const off = was - zero() - y;
+    cy = y + Math.atan2(sin(off), cos(off));
+  }
+  /** What a clip adds to the view becomes the view's own, and the picture goes on from it. */
+  function absorb() {
+    const cut = authored();
+    pitch = tiltOf(cut);
+    if (!cut) return;
+    yaw += cut.angle;
+    cy += cut.angle;
+    cp = pitch;
+    cd = farOf(cut, framing().fit) ?? cd;
+    cx = cut.point.x - subject.at.x;
+    ch = cut.point.y;
+    cz = cut.point.z - subject.at.z;
+  }
+  function setShot(next: Shot) {
+    const to = shotOf(next);
+    if (isSide(next)) absorb();
+    face(next, to.yaw, to.pitch);
     zoom = 1;
     near = undefined;
-    ({ yaw, pitch } = shotOf(next));
     moved.set(false);
+  }
+  /** An exact side of what the picture shows: as close as it was, and about the same point; from the portrait, the head. */
+  function side(next: Side) {
+    const to = shotOf(next);
+    if (shot === "portrait" && !near) {
+      const { d, h } = framing();
+      near = [0, h - subject.at.y, 0, d];
+    }
+    absorb();
+    face(next, to.yaw, to.pitch);
+    // Held until the user turns it.
+    spin = false;
+    tell();
+  }
+  /** All of the subject, from the side the picture shows: no longer close to a point, and with nothing a clip adds. */
+  function all() {
+    const adds = subject.closeUp?.() || subject.elevation?.();
+    if (shot === "full" || shot === "portrait") {
+      absorb();
+      if (adds) {
+        const turn = zero() + yaw - subject.front();
+        face("front", Math.atan2(sin(turn), cos(turn)), pitch);
+      } else shot = "full";
+    }
+    zoom = 1;
+    near = undefined;
+    tell();
   }
   /** Turned, zoomed or put back: is it still the shot? A note or a link keeps three decimals of the view. */
   function tell() {
-    const to = shotOf(shot);
-    moved.set(!!near || max(Math.abs(yaw - to.yaw), Math.abs(pitch - to.pitch), Math.abs(zoom - 1)) > 1e-3);
+    const to = shotOf(shot),
+      turned = max(Math.abs(yaw - to.yaw), Math.abs(pitch - to.pitch));
+    moved.set(exact ? turned > 1e-3 : !!near || max(turned, Math.abs(zoom - 1)) > 1e-3);
   }
 
   /** Look from there, inside the limits; the picture eases to it. */
   function aim(y: number, p: number, z: number) {
     yaw = y;
-    pitch = min(1.25, max(-0.35, p));
+    pitch = min(TOP, max(-0.35, p));
     zoom = min(4, max(0.3, z));
     tell();
   }
@@ -134,7 +208,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     const r3 = (x: number) => +x.toFixed(3);
     near = [r3(point.x - subject.at.x), r3(point.y - subject.at.y), r3(point.z - subject.at.z), r3(far)];
     // The short way round, for the shot chosen after it.
-    const turn = round - subject.facing();
+    const turn = round - zero();
     aim(Math.atan2(sin(turn), cos(turn)), up, 1);
     ready = false;
   }
@@ -205,6 +279,12 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       spin = on;
     },
     setShot,
+    side,
+    all,
+    /** Another item: an exact side stays, any other view goes back to its shot; one turned from an exact side has none. */
+    again() {
+      setShot(exact && moved.peek() ? "full" : shot);
+    },
     close,
     beside(metres: number) {
       apart = metres;
@@ -224,39 +304,37 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       return { shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3), ...(near && { near }) };
     },
     restore(s: View) {
-      shot = s.shot;
+      face(s.shot, s.yaw, s.pitch);
       near = s.near;
-      yaw = s.yaw;
-      pitch = s.pitch;
       zoom = s.zoom;
       tell();
     },
     /** Called by the game once a frame with its camera rig. */
     frame(dt: number, eye: T.Vector3, target: T.Vector3, view: { fov: number }): boolean {
-      if (spin && !dragging && !subject.turn?.(dt)) {
-        yaw += dt * SPIN.rate;
-        tell();
+      if (spin && !dragging) {
+        // A prop turns under a still camera: its own front goes away from the exact side.
+        const by = !subject.turn?.(dt) ? dt * SPIN.rate : exact ? -dt * SPIN.rate : 0;
+        yaw += by;
+        if (by < 0) cy += by;
+        if (by) tell();
       }
       const f = framing(),
         cutting = !ready,
         rate = ready ? 9 : 1e3;
       ready = true;
       cy = ease(cy, yaw, rate, dt);
-      const rise = min(1.25, pitch + (shot === "full" && !near ? subject.elevation?.() ?? 0 : 0));
+      // Use the authored cut only on the full shot. The eased orbit continues behind it.
+      const cut = authored();
+      const rise = tiltOf(undefined);
       cp = ease(cp, rise, rate, dt);
       cd = ease(cd, f.d * zoom, rate, dt);
       ch = ease(ch, f.h, rate, dt);
       cx = ease(cx, near?.[0] ?? 0, rate, dt);
       cz = ease(cz, near?.[2] ?? 0, rate, dt);
       ca = ease(ca, apart / 2, rate, dt);
-      // Use the authored cut only on the full shot. The eased orbit continues behind it.
-      const cut = shot === "full" && !near ? subject.closeUp?.() : undefined;
-      const a = subject.facing() + cy + (cut?.angle ?? 0);
-      // Preserve the 32° camera track inside the free part of the 30° Studio viewport.
-      const distance = cut?.distance32 !== undefined
-        ? cut.distance32 * (2 * Math.tan(16 * Math.PI / 180) / LENS) * (f.fit ?? 1) * zoom
-        : cut && !cut.fullDistance ? 1.94 * zoom : cd;
-      const tilt = cut ? Math.min(1.32, pitch + (cut.tilt ?? 0)) : cp;
+      const a = zero() + cy + (cut?.angle ?? 0);
+      const distance = (cut && farOf(cut, f.fit)) ?? cd;
+      const tilt = cut ? tiltOf(cut) : cp;
       if (cut) look.copy(cut.point);
       else look.set(subject.at.x + cx, ch, subject.at.z + cz);
       // The middle between the two.

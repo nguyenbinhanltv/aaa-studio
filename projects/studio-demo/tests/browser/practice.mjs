@@ -6,7 +6,7 @@
 // the parry against the Tacet chip) went with her. With AAA_HOI_YEN_VRM set, Tạ Hồi Yến fights as herself (her three
 // hits, dash travel, misses, cancels, the return to a paused clip; ?teamQA writes her fight to canvas.dataset.team), and
 // choosing another item hands the controls back to the stand-in.
-// Checks: outside captured control T X B 4 I V Tab W A S D E Q F Shift (and 3 2 1, which switch the arenas of Studio v2
+// Checks: outside captured control T X B I V Tab W A S D E Q F Shift (and 3 2 1, which switch the arenas of Studio v2
 // A1 and come back to the first) and a click change neither canvas.dataset.scene, __studio.now().name nor
 // __studio.state() (item, position under 0.001 m); R plays the chosen VFX row or clip again (Studio v2 L1);
 // M flips vesper_audio_mix_v1.muted, #mute stays shown and right; C is nobody's key (Studio v3 W7: "Bảng màu" went,
@@ -117,7 +117,8 @@ try {
   await wait(1500)
   const scene = () => ev(() => document.querySelector('canvas').dataset.scene || '')
   const state0 = await state(), scene0 = await scene(), name0 = (await now()).name
-  for (const k of ['t', 'x', 'b', '4', 'i', 'v', 'Tab', 'w', 'a', 's', 'd', 'e', 'q', 'f', 'Shift', '3', '2', '1']) { await page.keyboard.press(k); await wait(150) }
+  // Not 4: no fighter reads it, and outside the fight it looks at the figure from its right side (tests/studio-views.mjs).
+  for (const k of ['t', 'x', 'b', 'i', 'v', 'Tab', 'w', 'a', 's', 'd', 'e', 'q', 'f', 'Shift', '3', '2', '1']) { await page.keyboard.press(k); await wait(150) }
   for (const k of ['w', 'a']) { await page.keyboard.down(k); await wait(400); await page.keyboard.up(k) }
   await page.mouse.click(800, 450); await wait(700)
   const state1 = await state(), scene1 = await scene(), name1 = (await now()).name

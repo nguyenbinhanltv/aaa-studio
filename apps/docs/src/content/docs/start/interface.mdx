@@ -35,7 +35,7 @@ You need a project with a model that has a clip: [your first project](/docs/star
 
 1. Press Alt+3 for **Animation**. In **Browser** choose your model under **Character**, then a clip below it. The clip plays. Space stops it; each press of → is then one frame.
 
-2. Drag on the picture to turn the view, scroll to come closer. **Camera angle** goes back to **Whole body**.
+2. Drag on the picture to turn the view, scroll to come closer. Press 5 to look exactly from the front. **Camera angle** goes back to **Whole body**.
 
 3. Press R. The clip plays again from its start.
 
@@ -69,6 +69,8 @@ Ctrl+K finds everything by name: moves, clips, sounds, effects, items and every 
 | ← → | One frame back or on. `[` and `]` are ten |
 | Ctrl+← Ctrl+→ | The last or next mark: a hit, a swing, a note |
 | R | Plays the clip or move from the start |
+| 5 4 6 7 8 | Looks exactly from the front, from the figure's right or left side, from behind, from above. They lie as on a number pad and work there too |
+| 0 | Shows all of the figure, from the side you look from |
 | N | Writes a note on this frame |
 | J | Writes a request to an [agent](/docs/start/connect-agent) about what is on view |
 | M | Sound off or on |
@@ -96,7 +98,7 @@ The address follows you: item, clip, frame, camera and open tab. **Copy the link
 | `item=keeper` | The item. A model you added is `model:…` |
 | `clip=walk&t=0.4` | A clip, held at a second |
 | `fx=slash&step=30` | A move of a package, held at a step of 1/60 second. Without `step` it plays |
-| `shot=portrait` | The camera angle: `full`, `portrait`, `back` |
+| `shot=portrait` | The camera angle: `full`, `portrait`, `back`, or an exact view: `front`, `right`, `left`, `behind`, `above` |
 
 A link carries the place, not the content. Somebody without the model sees which file is missing. If a part cannot be restored, the Studio opens the rest and names what it left out.
 

@@ -44,7 +44,7 @@ const OTHER: [string, [string, string, boolean?][]][] = [
   ],
 ];
 
-/** One row per command with keys; the numbered ones of a group (Alt+1 … Alt+7, 1 2 3) in one row. */
+/** One row per command with keys; the ones a group numbers from 1 (Alt+1 … Alt+7, 1 2 3) in one row. */
 type Row = [key: string, what: string, single?: boolean, here?: boolean, where?: string];
 function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
   const rows: Row[] = [];
@@ -54,7 +54,7 @@ function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
     let run = [c];
-    while (numbered(c) && list[i + 1] && numbered(list[i + 1]) && list[i + 1].id.split(".")[0] === c.id.split(".")[0]) run.push(list[++i]);
+    while (numbered(c) && c.keys[0].endsWith("1") && list[i + 1] && numbered(list[i + 1]) && list[i + 1].id.split(".")[0] === c.id.split(".")[0]) run.push(list[++i]);
     const where = scopeLabel(c.scope);
     const tail = where !== t("everywhere except while typing") ? where : "";
     // A numbered row names what the project has: a workspace it does not offer is left out.

@@ -655,7 +655,7 @@ try {
     report.view[how] = { was, turned, back }
     assert.equal(was.value, 'full')
     assert.deepEqual([turned.value, turned.text, turned.shot], ['', 'Tùy chỉnh', 'full'], `${how}: the camera select still names the shot: ` + JSON.stringify(turned))
-    assert.deepEqual(turned.listed, ['full', 'portrait', 'back'], how + ': the list of shots')
+    assert.deepEqual(turned.listed, ['full', 'portrait', 'back', 'front', 'right', 'left', 'behind', 'above'], how + ': the list of shots and exact sides')
     assert.deepEqual(back, was, how + ': choosing the shot does not bring the view back')
   }
   // By keyboard: F6 comes to the picture, which says what it is and its keys; an arrow alone stays the timeline's.

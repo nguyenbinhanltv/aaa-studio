@@ -10,6 +10,7 @@ A picture of an item at a frame, and questions to the page itself. The Studio ne
 - The user may not see the picture that you see. `file` is the same picture on their computer: give them that path.
 - The first picture without a running Studio takes longest. If the answer says that it was not ready in time, ask once more.
 - Some moves bring a dark sky of their own. `shown` says so, and `ground` changes nothing there.
+- To see a figure squarely from one side in an open window, run `camera.from.front`, `camera.from.right`, `camera.from.left`, `camera.from.behind` or `camera.from.above` there first ([window](window.md)), then take the picture without `camera`. Right and left are the figure's own.
 - A picture of a private model does not come. Give the user the link.
 - To see how a clip moves, take a picture of [several moments](#several-moments); for a film of it, see [films](film.md).
 - An effect only begins at the frame it was placed on: take the picture some frames later.

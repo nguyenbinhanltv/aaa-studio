@@ -75,6 +75,14 @@ export function staging(o: {
       // With the dummy out, three-quarter on: it stands in front of her.
       return host.hero.rotation.y + (dummyOn ? 1.15 : 0);
     },
+    front: () => {
+      if (workshop.on()) return 0;
+      if (room()) return host.hero.rotation.y;
+      // A weapon as its turntable has turned it.
+      if (weaponOf()) return stand.holder.rotation.y;
+      if (apart()) return 0;
+      return (isBoss() ? host.enemy : host.hero).rotation.y;
+    },
   };
   // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (apps/studio/replay.ts).
   const cam = studioCamera(host.canvas, subject, drawnSize),

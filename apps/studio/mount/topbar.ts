@@ -2,7 +2,7 @@
 // out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
 import { moved } from "../camera";
-import { SHOTS, SPIN } from "../stagekit/shots";
+import { isSide, SHOTS, SIDES, SPIN, type Shot } from "../stagekit/shots";
 import { button, TOOL } from "../ui/button";
 import { fire } from "../ui/commands";
 import { h } from "../ui/dom";
@@ -17,9 +17,20 @@ import type { Camera, Shell } from "./parts";
 import { elsewhere } from "./undo";
 
 export function cameraBar() {
-  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts), one select (camera.shot) whose options
-  // carry [data-shot]. UX5: they lie on the picture they move, at its foot, with Xoay and Cảnh; the transport row is the clip's.
-  const shots = select({ size: "sm", label: t("Camera angle"), look: "min-w-0 rounded-pill pr-7 pl-3", yields: true, options: SHOTS.map((s) => ({ value: s.id, label: s.label })), onChange: (s) => void fire("camera.shot", s) });
+  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts) and its exact sides, one select
+  // (camera.shot, camera.from.*) whose options carry [data-shot]. UX5: they lie on the picture they move, at its foot, with
+  // Xoay and Cảnh; the transport row is the clip's.
+  const shots = select({
+    size: "sm",
+    label: t("Camera angle"),
+    look: "min-w-0 rounded-pill pr-7 pl-3",
+    yields: true,
+    options: [
+      { group: t("Angle", "camera"), options: SHOTS.map((s) => ({ value: s.id, label: s.label })) },
+      { group: t("Exact view"), options: SIDES.map((s) => ({ value: s.id, label: `${s.label} · ${s.key}` })) },
+    ],
+    onChange: (s) => void (isSide(s as Shot) ? fire("camera.from." + s) : fire("camera.shot", s)),
+  });
   const shotSelect = shots.select;
   shotSelect.dataset.act = "shot";
   for (const o of shotSelect.options) o.dataset.shot = o.value;

@@ -17,7 +17,7 @@ export function itemStage(o: {
   sh: Pick<Shell, "ws" | "title">;
   host: Pick<ShellHost, "boss" | "stance" | "settle">;
   cast: Cast;
-  cam: Pick<Camera, "shot" | "spin" | "setShot">;
+  cam: Pick<Camera, "shot" | "spin" | "again">;
   /** The camera's bar, the tree, the stage's modes and the move rows follow. */
   camera: { draw(cam: Pick<Camera, "shot" | "spin">): void };
   tree: { select(id: string): void };
@@ -123,7 +123,7 @@ export function itemStage(o: {
       retried = it === cast.item && !!cast.missing() && !playable.has(it.id);
     modes.sharedStage();
     cast.show(it);
-    cam.setShot(cam.shot);
+    cam.again();
     cast.put(it);
     history.moved();
     room.dress();
@@ -174,7 +174,7 @@ export function itemStage(o: {
     dummy.follow();
     o.clean();
     rows.draw();
-    cam.setShot(cam.shot === "back" ? "back" : cam.shot);
+    cam.again();
     sync();
   }
   return { choose, pick, sync, marks };

@@ -209,7 +209,7 @@ export async function dock({ open, browser, outDir, errors }) {
   say('transport', JSON.stringify(report.transport))
   const tp = report.transport
   assert(tp.scrub >= 314 && tp.scrub >= 0.4 * tp.row, `the scrub is ${tp.scrub} px of a ${tp.row} px row (314 px and 40% at least)`)
-  assert.deepEqual(tp.shots, ['full', 'portrait', 'back'], 'the shots are not one select')
+  assert.deepEqual(tp.shots, ['full', 'portrait', 'back', 'front', 'right', 'left', 'behind', 'above'], 'the shots and the exact sides are not one select')
   assert.equal(tp.shotButtons, 0, 'shot buttons are left in the row')
   assert.deepEqual([tp.onPicture, tp.cameraInRow], [3, 0], 'the shots, Xoay and Cảnh do not lie on the picture')
   assert.deepEqual(tp.group, ['speed', 'loop', 'still'], 'speed, Lặp and Tại chỗ are not one group')

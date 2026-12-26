@@ -81,7 +81,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 - **The guide card** opens on the keys that do something in the open workspace (**In …**; in a fight, where its button in the rail opens it, the fight's own keys and the few others that work there) with the focus in its search box (**?** closes it again while the box is empty; words it has no key for go on to Ctrl+K with **Enter** or **Look in Ctrl+K**); **Every key** shows every one. The search looks through all of them, by key or by what it does, with or without diacritics. Key names are the computer's own: on a Mac **Ctrl** is ⌘, **Alt** is ⌥ and **Shift** is ⇧, in the guide, the tooltips and Ctrl+K. This document writes them the Windows way. **Open the documentation**, at the foot of the card and in Ctrl+K, opens the docs site in a tab of its own.
 - **Scope:** "everywhere except while typing" is when focus is not in a text field; "on the picture and the transport bar" is when focus is on the view, on the play bar or on no button (clicking a button returns focus to the view; when you **Tab** to a button, **Space** presses it; in a choice box the letters and digits jump to the option that begins with them, so **H**, **N**, **R**, **M** and **P** do nothing else there); "in trees, lists and tab rows" (in the tree, lists, tab rows) is when focus is there. In a text field, **Ctrl+Z** belongs to that field.
 - **Esc** closes the last thing opened (a note, the guide, a floating layer, Browser when floating), not a fixed panel; when nothing is left, it returns focus to the view, and from there it takes an effect tried on the stage in **VFX library** back to the grid (a test room stays open), and an image open large in **Character workshop** back to all images (while you draw a mark it drops that mark only). In a number box with a value half typed it gives back the number before and sets nothing; the next Esc does the rest.
-- **Turn off single-key shortcuts** (the switch under the guide card's search, command `keys.single`): when off, single letter, digit or symbol keys without Ctrl or Alt (R, N, M, ?, H, P, 1 2 3, [ ] , .) do nothing; keys with Ctrl or Alt, F6, Esc, the arrows, Space and the command palette still work. Remembered in the browser (`vesper_studio_keys_v1`).
+- **Turn off single-key shortcuts** (the switch under the guide card's search, command `keys.single`): when off, single letter, digit or symbol keys without Ctrl or Alt (R, N, M, ?, H, P, 0 to 8, [ ] , .) do nothing; keys with Ctrl or Alt, F6, Esc, the arrows, Space and the command palette still work. Remembered in the browser (`vesper_studio_keys_v1`).
 
 <!-- keys:start -->
 | Key | What it does | Group |
@@ -104,6 +104,12 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Ctrl+Shift+↓ | Look more from below (on the picture and the transport bar) | Camera |
 | Ctrl+↑ | Move the view closer (on the picture and the transport bar) | Camera |
 | Ctrl+↓ | Move the view away (on the picture and the transport bar) | Camera |
+| 5 | Look exactly from the front (on the picture and the transport bar) | Camera |
+| 4 | Look exactly from its right side (on the picture and the transport bar) | Camera |
+| 6 | Look exactly from its left side (on the picture and the transport bar) | Camera |
+| 7 | Look exactly from behind (on the picture and the transport bar) | Camera |
+| 8 | Look exactly from above (on the picture and the transport bar) | Camera |
+| 0 | Show all of it, from the side you look from (on the picture and the transport bar) | Camera |
 | N | Note on this frame | Notes |
 | Ctrl+Enter | Save the note (everywhere, even while typing) | Notes |
 | Ctrl+Z | Undo | Edit |
@@ -160,7 +166,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 - **In the item tree** (the whole tree is one **Tab** stop): **↑ ↓** move between rows; **→** opens a collapsed group or goes to the group's first row; **←** collapses the group or goes back to the group name; **Home End** first row, last row; type the first few letters of a name to jump to it (letters typed within one second add up); **Enter** or **Space** selects. **M** still mutes when focus is in the tree.
 - **In a tab row** (rail, Inspector, bottom panel): arrows move to the next tab and open it right away; **Home End** go to the first and last tab; the whole row is one **Tab** stop.
 - **1 2 3** change the backdrop only in **Training room**, when the view is selected and **Training room** does not hold control yet.
-- Fight keys (**E Q F Shift**, **R** ultimate, **WASD**, **X B 4 V I Tab**, left mouse button) work only when **Training room** holds control; then **Esc**, **M** and **T** (the other opponent) belong to the Studio. What the fight keys do is the chosen fighter's own, and the room lists them. The stand-in, who fights where a project has no fighter on stage, has no moves: WASD walks and Shift runs.
+- Fight keys (**E Q F Shift**, **R** ultimate, **WASD**, **X B V I Tab**, left mouse button) work only when **Training room** holds control; then **Esc**, **M** and **T** (the other opponent) belong to the Studio. What the fight keys do is the chosen fighter's own, and the room lists them. The stand-in, who fights where a project has no fighter on stage, has no moves: WASD walks and Shift runs.
 
 ## Search and commands
 
@@ -189,7 +195,7 @@ Example: `?project=harbour&ws=animation&item=keeper&clip=walk&t=0.4` opens the c
 | `fx=E&step=30` | move, stopped at 1/60-second step number `step`; without `step` the move plays |
 | `src=lib:eclipse&room=eclipse` | effect source and test room; with `outcome`, `cancelAt`, `layers` (layers turned off, comma-separated), `rs` (room state, JSON) |
 | `speed=0.5&loop=0&still=1` | speed (1, 0.5, 0.25), **Loop**, **In place** |
-| `shot=portrait&cam=0.28,0.02,1` | camera angle (`full`, `portrait`, `back`) and camera: orbit angle, pitch, zoom |
+| `shot=portrait&cam=0.28,0.02,1` | camera angle (`full`, `portrait`, `back`, or an exact view: `front`, `right`, `left`, `behind`, `above`) and camera: orbit angle, pitch, zoom. An exact view needs no `cam` until it is turned or zoomed |
 | `near=0.31,1.12,0.2,0.9` | with `cam`: held close to a point of the character (a place of **Check for faults**), as far from its ground point, and metres away |
 | `bloom=0&q=75` | Bloom, sharpness (`auto`, `full`, `75`); `pal` remains only to read old links and changes nothing |
 | `dummy=1` | the dummy in front of the character |
@@ -226,7 +232,8 @@ Of a package with a fight, the page loads only what `?item=` needs. When you sel
 
 The camera's bar lies on the picture, bottom right; the transport row under it is the clip's.
 
-- **Camera angle**, one select: **Whole body**, **Portrait**, **Behind**. For a boss the framing follows the boss's size; for a weapon "Portrait" is a close-up of the hilt. Once you turn or zoom the view by hand it reads **Custom**: choose any angle, the one you were on too, to go back to it.
+- **Camera angle**, one select with two groups. **Angle** has **Whole body**, **Portrait** and **Behind**, each a little to the side. For a boss the framing follows the boss's size; for a weapon "Portrait" is a close-up of the hilt. Once you turn or zoom the view by hand it reads **Custom**: choose any angle, the one you were on too, to go back to it.
+- **Exact view**, the second group, looks squarely at the figure: **Front** (5), **Right side** (4), **Left side** (6), **Behind** (7) and **Above** (8). The keys lie as on a number pad and work on both rows of digits; right and left are the figure's own. The angle counts from the figure's own front, also beside the dummy and in a clip that brings a camera of its own. What you look at and how close stay as they were, so after **Portrait** you see the face from that side. The view stays exact until you turn it, also when you choose another item, which makes two characters easy to compare; it turns **Turn** off. **0** shows all of the figure again, from the side you look from.
 - Drag the mouse on the view to orbit, scroll to zoom. **Turn** spins automatically (for a weapon the turntable turns and the camera stays still). The character always stays in the middle of the viewport box, even when panels change size.
 - The 1-frame step buttons round the play/stop button, then the scrub bar, which takes the rest of the row (at 1366x768 more than 314 px, 40% of the row), then the readout, the seconds over the frame. Click the readout (or run **Go to frame…** from Ctrl+K) to type a frame number; **Enter** holds the clip on that frame, **Esc** or a click elsewhere puts the readout back. Last, the speed (**1x**, **0.5x**, **0.25x**), **Loop** and **In place** (turn it off to see the character travel with the clip). In a row narrower than 720 px, **Loop** and **In place** show only icons. With no clip chosen yet, **Space** or the play button starts the first of the list. With **Loop** off, a clip that runs out leaves the bar at its last frame; **Space** or the button plays it again from the start, **←** steps back from the end.
 - Marks under the bar: orange is a hit, a blue band is a weapon swing, a red band is hit-stop, a green column is a cancel window; click a mark to jump to it. A clip without hit data has no marks.

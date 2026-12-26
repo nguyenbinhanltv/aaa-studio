@@ -13,6 +13,7 @@
 // only the parameters of project/links.ts KEPT and always names its project; `item` is applied before `ws`.
 import { workspaceOf, type WorkspaceId } from "./workspaces";
 import type { Shot, View } from "./camera";
+import { isSide, shotOf } from "./stagekit/shots";
 import { KEPT, projectLink } from "./project/links";
 import { tabId } from "./tabnames";
 import { every, signal } from "./ui/store";
@@ -44,6 +45,7 @@ export interface StudioState {
   loop: boolean;
   /** "Tại chỗ". */
   still: boolean;
+  /** One of the three shots, or an exact side: "front", "right", "left", "behind", "above". */
   shot: Shot;
   cam: [yaw: number, pitch: number, zoom: number];
   /** The point the camera is held close to (apps/studio/camera.ts View); it goes with `cam`. */
@@ -174,8 +176,11 @@ export function studioState(host: StateHost) {
     put("loop", s.loop ? 1 : 0, (d?.loop ?? true) === s.loop);
     put("still", s.still ? 1 : 0, (d?.still ?? false) === s.still);
     put("shot", s.shot, (d?.shot ?? "full") === s.shot);
-    const cam = s.cam.map(r3);
-    put("cam", cam.join(","), !s.near && !!d && d.shot === s.shot && d.cam.every((x, i) => r3(x) === cam[i]));
+    const cam = s.cam.map(r3),
+      // An exact view not turned says it all with its name.
+      { yaw, pitch } = shotOf(s.shot),
+      own = isSide(s.shot) ? [yaw, pitch, 1] : d?.shot === s.shot ? d.cam : undefined;
+    put("cam", cam.join(","), !s.near && !!own?.every((x, i) => r3(x) === cam[i]));
     put("near", s.near?.map(r3).join(","));
     put("pal", s.pal, d?.pal === s.pal);
     put("bloom", s.bloom ? 1 : 0, (d?.bloom ?? true) === s.bloom);
@@ -223,8 +228,8 @@ export function studioState(host: StateHost) {
     s.speed = num(p.get("speed"));
     s.loop = flag(p.get("loop"));
     s.still = flag(p.get("still"));
-    const shot = p.get("shot");
-    if (shot === "full" || shot === "portrait" || shot === "back") s.shot = shot;
+    const shot = p.get("shot") as Shot;
+    if (shotOf(shot)) s.shot = shot;
     const list = (k: string, n: number) => {
       const v = (p.get(k) ?? "").split(",").map(Number);
       return v.length === n && v.every(Number.isFinite) ? v : undefined;
