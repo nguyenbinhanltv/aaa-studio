@@ -655,7 +655,12 @@ try {
     assert.match((await an.visit('/arriving/' + next.delivery)).text, /phiên bản tiếp theo của <bdi>Kiếm &#60;i&#62; dài<\/bdi>/)
     words.push(/Bearer (aaat_[\w-]{43})"/.exec(next.send)[1])
     await yes(an, next)
-    assert.equal((await sends(next.send))[1].state, 'done')
+    // What the Studio cannot read in it is in the answer to the command that sent it (HU19); the sound one above said nothing.
+    assert.equal(sent.unread, undefined)
+    writeFileSync(file, glbOf(JSON.stringify({ asset: { version: '2.0' }, scenes: [], extensionsUsed: ['KHR_draco_mesh_compression'] })))
+    const [, second] = await sends(next.send)
+    assert.deepEqual([second.state, second.unread], ['done', ['it is packed with Draco, which the Studio does not read, so it cannot be shown; export it without that']])
+    assert.equal((await claude2.done({ delivery: next.delivery })).unread, undefined)
     assert.deepEqual((await editorOf()).state.models.at(-1), { id: added.id, label: named.name, rev: 2 })
     for (const revision of [sent.revision + 1, sent.revision]) assert.equal((await claude2.call('undo_changes', { project: p, revision })).data.saved, true)
     assert.equal((await editorOf()).state.models.some((m) => m.id === added.id), false)

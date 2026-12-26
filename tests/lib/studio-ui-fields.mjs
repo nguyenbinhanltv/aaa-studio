@@ -494,13 +494,13 @@ export async function fields({ open, outDir, errors }) {
     const db = await new Promise((ok, no) => { const r = indexedDB.open('harbour:studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
     const all = await new Promise((ok) => { const r = db.transaction('frames').objectStore('frames').getAll(); r.onsuccess = () => ok(r.result) })
     db.close()
-    const b = all.find((x) => x.key.startsWith('crane|raise|') && !x.key.includes('|trước'))
+    const b = all.find((x) => x.key.startsWith('crane|raise|'))
     if (!b) return null
     const bytes = new Uint8Array(b.frames.reduce((n, f) => n + f.data.byteLength, 0))
     let at = 0
     for (const f of b.frames) { bytes.set(new Uint8Array(f.data), at); at += f.data.byteLength }
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((x) => x.toString(16).padStart(2, '0')).join('')
-    return { key: b.key, at: b.at, date: new Date(b.at).toLocaleString('vi-VN'), steps: b.steps.join(), hash, kept: all.some((x) => x.key.includes('|trước')) }
+    return { key: b.key, at: b.at, date: new Date(b.at).toLocaleString('vi-VN'), steps: b.steps.join(), hash, kept: all.length }
   })
   await ev(() => window.__studio.compare.save('raise'))
   const old = await base()
@@ -517,11 +517,21 @@ export async function fields({ open, outDir, errors }) {
   say('baseline', JSON.stringify({ date: old?.date, same: old?.hash === after?.hash }))
   assert(old && text.includes(old.date), 'the dialog does not give the old date: ' + text)
   assert.deepEqual(after, old, 'Hủy changed the baseline')
+  await page.click('#studio [data-cmd="compare.save"]')
+  await dlg.getByRole('button', { name: 'Ghi đè' }).click()
+  await page.waitForFunction((at) => window.__studio.compare.info('raise').then((b) => b && b.at !== at), old.at, { timeout: 60000 })
+  assert.equal((await base()).kept, old.kept, 'Ghi đè keeps the old baseline, which nothing opens')
+  // The picture is kept before the job is over, and it has the stage until then.
+  await page.waitForFunction(() => !window.__studio.tasks.list().length, null, { timeout: 60000 })
 
   // ---- The wheel over a box with the focus -------------------------------------------------------------------------
   await ev((id) => window.__studio.choose(id), morphItem)
   await ev(() => (window.__studio.ui.show('ws:character'), window.__studio.ui.show('tab:rig')))
-  await ev(() => document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true)))
+  // The folds are those of this item once its rows are there.
+  await page.waitForFunction(() => {
+    document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true))
+    return [...document.querySelectorAll('#studio [data-pane="rig"] input[type="number"]')].filter((e) => e.checkVisibility()).length > 4
+  }, null, { timeout: 15000 })
   const wheelBox = page.locator('#studio [data-pane="rig"] input[type="number"]').filter({ visible: true }).nth(4)
   await wheelBox.click()
   const wheelNow = () => wheelBox.evaluate((n) => {
