@@ -148,7 +148,7 @@ The site is deployed once this way **while the demo is still in both places**, a
 
    It takes a few seconds. *history/write.sh* in the private repository does it: it makes the history, compares it, and leaves a repository that is ready to be pushed, or stops and says what is wrong.
    Before this step no test may need an old commit: `tests/lib/frozen.mjs` and the three tests of the vendored effects compare with the tags `vfx-library-frozen` and `game-final`, which are not carried over. They get the hashes they compare with as a file (SD2).
-2. **The user** renames this repository to *aaa-studio-archive* and makes it private. It keeps all commits, pull requests and their talk. It had no fork, no star and no issue on 2026-12-26.
+2. **The user** renames this repository to *aaa-studio-archive* and makes it private. It keeps all commits, pull requests and their talk. On 2026-12-26 it had no fork and no issue, and two stars, which stay with it.
 3. **The user** makes a new, empty, public repository with the old name and pushes `main` to it. That is a first push, not a forced one. All links to files keep working, because the address is the same.
 4. The new repository gets the rule that `main` changes only by pull request. It needs no key.
 5. The clone on the user's computer gets the new `main`. Work that has not landed by then is carried over as patches, so no other session works on the repository that day.
