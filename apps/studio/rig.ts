@@ -246,24 +246,23 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   }
   /** A mesh on the body's own geometry, skeleton and blendshapes, in another material. */
   function overlay(mesh: T.Mesh, material: T.Mesh["material"], name: string) {
-    const skin = mesh as T.SkinnedMesh,
-      many = mesh as T.InstancedMesh;
+    const skin = mesh as T.SkinnedMesh;
     // The Studio's own (U0.1): the Sổ nhân vật, Vật liệu, LOD, find() and the GPU memory leave it out.
     let o: T.Mesh;
     if (skin.isSkinnedMesh) {
       const s = new T.SkinnedMesh(mesh.geometry, material);
       s.bindMode = skin.bindMode;
       s.bind(skin.skeleton, skin.bindMatrix);
-      // three measures a skin by every vertex of it: once is enough.
-      s.boundingSphere = skin.boundingSphere;
       o = s;
-    } else if (many.isInstancedMesh) o = Object.assign(new T.InstancedMesh(mesh.geometry, material, 0), { count: many.count, instanceMatrix: many.instanceMatrix });
+    } else if ((mesh as T.InstancedMesh).isInstancedMesh) o = new T.InstancedMesh(mesh.geometry, material, 0);
     else o = new T.Mesh(mesh.geometry, material);
     o.name = `${mesh.name} (${name})`;
     o.frustumCulled = mesh.frustumCulled;
-    // The same blendshapes as the body, so the face lines up.
-    o.morphTargetInfluences = mesh.morphTargetInfluences;
-    o.morphTargetDictionary = mesh.morphTargetDictionary;
+    // Read from the body each time, as the game may change them while this is drawn: its shape, how many there are and how far
+    // they reach (measured once for both), and its blendshapes, so the face lines up.
+    const body = mesh as unknown as Record<string, unknown>;
+    for (const k of ["geometry", "count", "instanceMatrix", "boundingSphere", "morphTargetInfluences", "morphTargetDictionary"])
+      if (k in body) Object.defineProperty(o, k, { get: () => body[k], set: (v) => (body[k] = v) });
     o.renderOrder = mesh.renderOrder + 1;
     return markStudio(o);
   }

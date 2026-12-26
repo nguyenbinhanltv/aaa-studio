@@ -2,13 +2,14 @@
 // to, and the materials as the file has them (apps/studio/characters/model.ts, materials.ts). On a build, headless and muted,
 // on harbour: the keeper, the boathook, and models made here (a VRM with a drawn edge, crates without a skeleton, layers one
 // sees through).
-//   node tests/studio-clay.mjs <buildDir> [first|gone|same|look|layers|cards|stage|place|film]
+//   node tests/studio-clay.mjs <buildDir> [first|gone|same|live|look|layers|cards|stage|place|film]
 //   first    the first change to each mode on a page where no tab was opened: no program is linked in a frame that has the mode
 //            or after it, and in no frame is the body missing
 //   gone     a model taken away while its clay is compiled, a program that is never said to be linked and a compile that fails:
 //            the next item is in clay all the same
 //   same     in every mode of a skinned model, a VRM, a weapon and a model without bones: the numbers of the model, its
 //            materials and the lights stay, something is drawn, and after Original the picture is the same pixel for pixel
+//   live     more and fewer instances of a mesh, and another geometry, while a mode is on: drawn as in Original
 //   look     the clay on the light and the dark ground: apart from the ground, and shaded; the same on both; the light is the
 //            camera's, so it is the same from the front and the back of a box
 //   layers   what is cut out of a picture stays cut out, what lets most of the light through (a blush) is not drawn, a drawn
@@ -34,7 +35,7 @@ import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 import { sourceFile } from '../apps/api/registry.ts'
 
-const PARTS = { first, gone, same, look, layers, cards, stage, place, film }
+const PARTS = { first, gone, same, live, look, layers, cards, stage, place, film }
 const outDir = buildDir('node tests/studio-clay.mjs <buildDir> [' + Object.keys(PARTS).join('|') + ']', true)
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p); process.exit(2) }
@@ -104,6 +105,17 @@ async function layersGlb(page) {
     asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: meshes.map((_, i) => i) }], nodes: meshes.map((m, i) => ({ name: m.name, mesh: i })), meshes, materials,
     textures: pictures.map((_, source) => ({ source })), images: pictures, accessors, bufferViews: views, buffers: [{ byteLength: length }],
   }, Buffer.concat(chunks))
+}
+
+/** Five posts of one mesh side by side, as instances. */
+function crowdGlb() {
+  const { json, bin } = parts2(clipGlb()), at = Buffer.from(new Float32Array([-1.6, 0, 0, -0.8, 0, 0, 0, 0, 0, 0.8, 0, 0, 1.6, 0, 0]).buffer)
+  json.bufferViews.push({ buffer: 0, byteOffset: bin.length, byteLength: at.length })
+  json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: 5126, count: 5, type: 'VEC3' })
+  json.nodes[1].extensions = { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: json.accessors.length - 1 } } }
+  json.buffers[0].byteLength = bin.length + at.length
+  delete json.animations
+  return glb({ ...json, extensionsUsed: ['EXT_mesh_gpu_instancing'] }, Buffer.concat([bin, at]))
 }
 
 // ---- The page --------------------------------------------------------------------------------------------------------
@@ -373,6 +385,43 @@ async function same() {
     same_([await differs(), await now()], [0, before], `${id}: after all of them in a row`)
     say('same', id, JSON.stringify(rows))
   }
+  await p.close()
+}
+
+// ---- live -----------------------------------------------------------------------------------------------------------
+async function live() {
+  const r = (report.live = {})
+  const p = await open('?ws=character&item=keeper')
+  await p.local('crowd.glb', crowdGlb())
+  // As a game has it: left out of the picture when what it reaches is out of it.
+  const kind = await p.v(() => { const [m] = window.stage.meshes(); m.frustumCulled = true; window.body = m; window.shapes = [m.geometry, m.geometry.clone().scale(1, 0.5, 1)]; return [m.isInstancedMesh, m.count] })
+  same_(kind, [true, 5], 'the model of the test')
+  /** So many of them, in this shape; the points of the picture they take two frames later. */
+  const show = (count, shape) => p.v(async ([count, shape]) => {
+    const { body, shapes, stage } = window, W = 640, H = 360, empty = (await stage.empty(W, H)).slice()
+    Object.assign(body, { count, geometry: shapes[shape] })
+    body.computeBoundingSphere()
+    await stage.frames(2)
+    const d = await stage.picture(W, H)
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - empty[i]) + Math.abs(d[i + 1] - empty[i + 1]) + Math.abs(d[i + 2] - empty[i + 2]) > 24) n++
+    return n
+  }, [count, shape])
+  const steps = [[5, 0], [0, 0], [2, 0], [5, 1], [0, 1]]
+  for (const m of ['base', 'clay', 'wire']) {
+    // The mode comes while there is none of them.
+    await show(0, 0)
+    same_(await p.mode(m), m)
+    r[m] = []
+    for (const s of steps) r[m].push(await show(...s))
+    await p.mode('base')
+  }
+  say('live', JSON.stringify(r))
+  assert(r.base[0] > 2000 && !r.base[1] && r.base[2] < r.base[0] * 0.6 && r.base[3] < r.base[0] * 0.8 && !r.base[4], 'the crowd in its own look: ' + r.base)
+  // The shadow on the floor is a little lighter or darker beside it: a few points more or less.
+  r.clay.forEach((n, i) => assert(Math.abs(n - r.base[i]) <= r.base[0] * 0.06, `in clay ${steps[i]} takes ${n} points, in Original ${r.base[i]}`))
+  same_(r.wire.map((n) => n > 0), r.base.map((n) => n > 0), 'the wireframe of what is there')
+  assert(r.wire[2] < r.wire[0] * 0.7 && r.wire[3] < r.wire[0], 'the wireframe keeps what it began with: ' + r.wire)
   await p.close()
 }
 
