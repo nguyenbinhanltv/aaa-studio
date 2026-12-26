@@ -3,7 +3,7 @@ import { WORKSHOP } from '../routes/workshop.ts'
 import { characterIn, shelfOf } from './store/folders.mjs'
 import { readProject } from './store/project-folder.mjs'
 import { requestStore, publicRequest } from './requests/store.mjs'
-import { readBody, readJSON, sendJSON, sendError } from './server-api.mjs'
+import { readBody, readJSON, sendJSON, sendError, reviewedVersion } from './server-api.mjs'
 import { wizardView, changeWizard, loadPicture, savePicture, readWizard } from './wizard/store.mjs'
 import { requireWizard } from './wizard/model.mjs'
 
@@ -34,7 +34,13 @@ export function createWizardHandler({ root }) {
           sendJSON(res, 200, { picture })
         }
       } else if (req.method === 'GET') {
-        sendJSON(res, 200, await wizardView(c, await current()))
+        const view = await wizardView(c, await current())
+        const result = view.nodes?.result
+        if (view.finished && result?.status === 'approved') {
+          view.reviewedVersion = await reviewedVersion(id, result.comparison.output)
+          if (view.reviewedVersion) result.status = 'done'
+        }
+        sendJSON(res, 200, view)
       } else {
         requireWizard(req.method === 'POST', 'method_not_allowed')
         const body = WORKSHOP['wizard.change'].body.safeParse(await readJSON(req))

@@ -318,9 +318,9 @@ export const WORKSHOP = {
   'wizard.read': route({
     ...STEPS, ...OWN, ...at('/{character}/wizard'), method: 'GET', agent: 'never',
     does: 'The local review graph for this character. A character without one keeps the original steps.',
-    more: 'Each node says what it needs, what can be done now and which comparison the owner has reviewed. Send the revision back on every change after start.',
+    more: 'Each node says what it needs, what can be done now and which comparison the owner has reviewed. Send the revision back on every change after start. The reviewed version is the number of the saved VRM matching the approved output, even if a different version is in use.',
     params: WHO,
-    answer: z.looseObject({ character, active: z.boolean(), exists: z.boolean(), revision: digest.optional(), nodes: z.record(z.string(), z.unknown()).optional() }),
+    answer: z.looseObject({ character, active: z.boolean(), exists: z.boolean(), revision: digest.optional(), reviewedVersion: z.number().int().positive().optional(), nodes: z.record(z.string(), z.unknown()).optional() }),
     errors: ['hosted', ...BROKEN],
     example: { params: { character: C }, answer: { character: C, active: false, exists: false } },
   }),

@@ -61,7 +61,7 @@ const pending = r => r.stale ? 'overdue' : r.stage === 'failed' ? 'error' : r.st
  *  comparisons count. Dropping the assembly temporarily suspends all four without erasing them. */
 export function graphOf(p, state, { request, missing = new Set(), damaged = false } = {}) {
   const { step, finished } = progressOf(p)
-  const views = viewsOf(p), refs = state.references.map(r => r.picture)
+  const views = viewsOf(p), refs = state.references.map(r => [r.picture, r.note])
   const images = IMAGE_KEYS.filter(k => views[k]).length
   const guides = guidesOf(p)
   const concept = hash(sourceStamp(p), p.app?.features ?? '', refs)
@@ -95,7 +95,7 @@ export function graphOf(p, state, { request, missing = new Set(), damaged = fals
     const job = request && touched(request, id)
     const queued = state.queue.findIndex(q => q.node === id)
     const status = job ? pending(request)
-      : valid ? id === 'result' && finished ? 'done' : 'approved'
+      : valid ? 'approved'
       : state.paused ? 'paused'
       : needs.length ? 'locked'
       : lost ? 'error'

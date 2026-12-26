@@ -40,7 +40,7 @@ import {requestStore} from './requests/store.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {Fault,id as projectId,objectOf} from '../db.ts';
 import {guardPath,home,withStore} from '../local.ts';
-import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion,versionInUse} from '../avatars.ts';
+import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionByHash,avatarVersionFile,pickAvatarVersion,versionInUse} from '../avatars.ts';
 import {sendKept} from '../ranges.ts';
 import { listProjects } from '../projects.ts';
 import { repoPackages, resolveProject } from '../registry.ts';
@@ -185,7 +185,15 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root,row,
  }
  // Keep the approved bytes from inside the character lock even if another edit arrives before indexing.
  let reviewed=null;
- await withMount({characters:base,api:base,callback,row,keepReviewed:bytes=>{reviewed=bytes;}},async()=>{
+ // The Wizard can be opened on a finished character and its author can change. Only
+ // the indexed bytes tell whether this comparison already has a project version.
+ const reviewedVersion=async(id,hash)=>{
+  if(write||!index||!hash)return;
+  await writing.get(root);
+  const file=await index(s=>avatarVersionByHash(s,project,id,hash));
+  if(file)return Number(file.version);
+ };
+ await withMount({characters:base,api:base,callback,row,reviewedVersion,keepReviewed:bytes=>{reviewed=bytes;}},async()=>{
   for(const handle of engine(root))if(await handle(req,res,pathname))return;
   refuse(res,'not_found');
  });

@@ -6,13 +6,13 @@ A part of [the API](../http-api.md), which says where the keys are and how to ca
 
 ## wizard.read
 
-The local review graph for this character. A character without one keeps the original steps. Each node says what it needs, what can be done now and which comparison the owner has reviewed. Send the revision back on every change after start.
+The local review graph for this character. A character without one keeps the original steps. Each node says what it needs, what can be done now and which comparison the owner has reviewed. Send the revision back on every change after start. The reviewed version is the number of the saved VRM matching the approved output, even if a different version is in use.
 
 - `GET /studio-api/v1/projects/{project}/avatars/{character}/wizard`, with the key `owner`
 - On the Studio's own server: the same address
 - An agent: never
 - Path `character`: The id of the character. `string`
-- Get `{ character: string, active: boolean, exists: boolean, revision?: sha256, nodes?: object, … }`
+- Get `{ character: string, active: boolean, exists: boolean, revision?: sha256, reviewedVersion?: integer, nodes?: object, … }`
   - `character`: The id of the character.
 - Refused with `hosted`, `missing_file`, `broken`, `broken_file`
 
