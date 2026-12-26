@@ -16,7 +16,8 @@
 //                  the data-only ids it names, plus local projects (the owner made them through the create capability).
 //                  Nothing is ever authorized because a folder appeared somewhere.
 //   unsupported    projects/<id>/project.json without integration: a manifest alone opens nothing (unless listed).
-//   invalid        a manifest that claims an integration but breaks a rule; a build stops on it.
+//   invalid        a manifest that claims an integration but breaks a rule, or a catalogue that is no JSON; a build and the
+//                  hosted server stop on it, `npm run dev` leaves it out and names it (tools/project-packages.ts).
 //   missing        no such project.
 //   capability     what a package declares in project.json "capabilities" (default none). Optional Studio services
 //                  (the VFX jobs, the asset budgets) start only for a project that declares them; nothing is assumed
@@ -67,7 +68,10 @@ export interface Package {
 export interface Problem {
   id: string
   status: 'unsupported' | 'invalid'
+  /** In one line. */
   reason: string
+  /** The file of the package to repair, when it is not project.json. */
+  file?: string
 }
 export interface Scan {
   root: string
@@ -117,8 +121,9 @@ export function parseManifest(
   if (extra.length) return bad('unknown field ' + extra.map((k) => `"${k}"`).join(', '))
   if (m.$schema !== undefined && typeof m.$schema !== 'string') return bad('"$schema" must be the address of a JSON Schema')
   const caps = m.capabilities ?? []
-  if (!Array.isArray(caps) || caps.some((c) => typeof c !== 'string' || !Object.hasOwn(CAPABILITIES, c)))
-    return bad('"capabilities" must list only ' + Object.keys(CAPABILITIES).join(', '))
+  const strange = [caps].flat().filter((c) => typeof c !== 'string' || !Object.hasOwn(CAPABILITIES, c))
+  if (!Array.isArray(caps) || strange.length)
+    return bad(`"capabilities" may list only ${Object.keys(CAPABILITIES).join(', ')}` + (strange.length ? ', not ' + strange.map((c) => JSON.stringify(c)).join(', ') : ', in [ ]'))
   if (new Set(caps).size !== caps.length) return bad('"capabilities" repeats a name')
   const qa = m.qa ?? {}
   if (typeof qa !== 'object' || Array.isArray(qa) || Object.keys(qa as object).some((k) => k !== 'golden'))
@@ -167,11 +172,17 @@ export function scanPackages(root: string): Scan {
         problems.push({ id: dir.name, status: 'invalid', reason: 'the folder name is not a project id' })
         continue
       }
+      // A list of assets that is no JSON would stop whoever reads the package next (the project list counts it).
+      let file = 'project.json'
       let data: unknown
       try {
-        data = JSON.parse(readFileSync(join(base, 'project.json'), 'utf8'))
+        data = JSON.parse(readFileSync(join(base, file), 'utf8'))
+        file = 'catalog/assets.json'
+        if (existsSync(join(base, file))) JSON.parse(readFileSync(join(base, file), 'utf8'))
       } catch (e) {
-        problems.push({ id: dir.name, status: 'invalid', reason: 'project.json does not parse: ' + (e as Error).message })
+        // JSON.parse quotes what it found there, line breaks and all.
+        const reason = `${file} does not parse: ` + (e as Error).message.replace(/\s+/g, ' ')
+        problems.push({ id: dir.name, status: 'invalid', reason, ...(file !== 'project.json' && { file }) })
         continue
       }
       const r = parseManifest(dir.name, data, (rel) => existsSync(join(base, rel)))

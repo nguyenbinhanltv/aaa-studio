@@ -1,4 +1,4 @@
-import { studioRegistry, projectPackages } from './tools/project-packages'
+import { studioRegistry, projectPackages, type StudioRegistry } from './tools/project-packages'
 import { projectScope } from './tools/project-scope'
 import { opensStudio, pageFor } from './tools/project-route'
 import { agentPages, frontPage, robots, sitemap, siteOf } from './tools/front-page'
@@ -32,17 +32,9 @@ const frontOnly = process.env.VITE_FRONT_ONLY === '1'
 const site = frontOnly ? siteOf(process.env.AAA_SITE) : undefined
 const isFront = (file: string) => file.replaceAll('\\', '/').endsWith('/' + FRONT)
 
-// The one project registry (apps/api/registry.ts): which packages are installed and what each declares. Optional
-// services start only for a declared capability, never because some package is installed.
-const registry = studioRegistry(editorOnly || frontOnly)
-const installed = registry.installed
-const entries = Object.fromEntries(installed.map((p) => ['project-' + p.id, p.entry.slice(1)]))
-// The dependency scan reads files: a page the Studio supplies (no "entry" in project.json) has none on disk.
-const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
-
 const DOCS_SITE = 'https://studio3d.alandev.io.vn'
 
-function studioRoute(): Plugin {
+function studioRoute({ installed }: StudioRegistry): Plugin {
   let outDir = ''
   // The docs are a site of their own (apps/docs): a server here has none, so their address leads to the published ones.
   // `front`: the file of the front page in each language, where this server shows it.
@@ -146,92 +138,102 @@ function studioWords(): Plugin {
   }
 }
 
-export default defineConfig({
-  // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
-  cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
-  publicDir: false, // a package's public files are in its own folder, served and copied from there (project-assets)
-  define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed) },
-  plugins: [
-    tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
-    studioRoute(),
-    studioTheme(),
-    studioWords(),
-    projectPackages(installed),
-    projectEditor(registry), // studio-1
-    studioReferences(registry), // the videos kept with clips; not in a hosted Studio
-    projectScope(registry),
-    studioNotes(), // studio-3
-    studioAvatars(registry), // Xưởng nhân vật's routes, dev and preview
-    !frontOnly && [vfxVendor(), vfxThumbs()], // the library of effects
-    registry.uses('vfx-jobs') && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
-    registry.uses('asset-budgets') && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
-    studioWindow(), // AX6: /__studio/windows, an agent's calls to a window the user opened to it
-    studioQa(), // Studio v2 A5: /__studio/qa, the testing tools' PNGs and bundles (installed and local projects)
-    {
-      name: 'project-assets',
-      apply: 'build',
-      writeBundle({ dir }) {
-        if (frontOnly) return
-        const copied = new Map<string, string>()
-        for (const { id } of installed) {
-          const path = 'projects/' + id + '/catalog/'
-          if (!existsSync(path + 'assets.json')) continue
-          const catalog = JSON.parse(readFileSync(path + 'assets.json', 'utf8'))
-          const sources = JSON.parse(readFileSync(path + 'sources.json', 'utf8'))
-          if (catalog.project !== id || catalog.scope !== 'private')
-            throw Error('Invalid project catalog ' + id)
-          for (const entry of catalog.assets) {
-            if (!entry.source.startsWith('public/')) continue
-            if (
-              !/^public\/assets\/[a-z0-9_./-]+$/i.test(entry.source) ||
-              entry.source.includes('..') ||
-              !sources.public.includes(entry.source)
-            )
-              throw Error('Invalid project source ' + entry.source)
-            const file = sourceFile(id, entry.source, resolve('projects'))
-            if (!existsSync(file) && sources.optional?.includes(entry.source)) continue
-            const data = readFileSync(file)
-            if (createHash('sha256').update(data).digest('hex') !== entry.sha256)
-              throw Error('Asset changed: ' + entry.id)
-            const target = resolve(dir!, entry.source.slice('public/'.length))
-            const key = target.toLowerCase()
-            if (copied.has(key) && copied.get(key) !== entry.sha256)
-              throw Error('Conflicting asset ' + target)
-            copied.set(key, entry.sha256)
-            mkdirSync(dirname(target), { recursive: true })
-            copyFileSync(file, target)
+export default defineConfig(({ command }) => {
+  // The one project registry (apps/api/registry.ts): which packages are installed and what each declares. Optional
+  // services start only for a declared capability, never because some package is installed. A broken package stops a build;
+  // `npm run dev` and a preview go on without it.
+  const registry = studioRegistry(editorOnly || frontOnly, { leaveOut: command === 'serve' })
+  const { installed } = registry
+  const entries = Object.fromEntries(installed.map((p) => ['project-' + p.id, p.entry.slice(1)]))
+  // The dependency scan reads files: a page the Studio supplies (no "entry" in project.json) has none on disk.
+  const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
+  return {
+    // Worktrees share node_modules through a link: each checkout keeps a cache of its own, or their servers rebuild each other's.
+    cacheDir: 'node_modules/.vite/' + basename(process.cwd()),
+    publicDir: false, // a package's public files are in its own folder, served and copied from there (project-assets)
+    define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed), 'import.meta.env.STUDIO_BROKEN': JSON.stringify(registry.broken) },
+    plugins: [
+      tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
+      studioRoute(registry),
+      studioTheme(),
+      studioWords(),
+      projectPackages(installed),
+      projectEditor(registry), // studio-1
+      studioReferences(registry), // the videos kept with clips; not in a hosted Studio
+      projectScope(registry),
+      studioNotes(), // studio-3
+      studioAvatars(registry), // Xưởng nhân vật's routes, dev and preview
+      !frontOnly && [vfxVendor(), vfxThumbs()], // the library of effects
+      registry.uses('vfx-jobs') && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
+      registry.uses('asset-budgets') && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
+      studioWindow(), // AX6: /__studio/windows, an agent's calls to a window the user opened to it
+      studioQa(), // Studio v2 A5: /__studio/qa, the testing tools' PNGs and bundles (installed and local projects)
+      {
+        name: 'project-assets',
+        apply: 'build',
+        writeBundle({ dir }) {
+          if (frontOnly) return
+          const copied = new Map<string, string>()
+          for (const { id } of installed) {
+            const path = 'projects/' + id + '/catalog/'
+            if (!existsSync(path + 'assets.json')) continue
+            const catalog = JSON.parse(readFileSync(path + 'assets.json', 'utf8'))
+            const sources = JSON.parse(readFileSync(path + 'sources.json', 'utf8'))
+            if (catalog.project !== id || catalog.scope !== 'private')
+              throw Error('Invalid project catalog ' + id)
+            for (const entry of catalog.assets) {
+              if (!entry.source.startsWith('public/')) continue
+              if (
+                !/^public\/assets\/[a-z0-9_./-]+$/i.test(entry.source) ||
+                entry.source.includes('..') ||
+                !sources.public.includes(entry.source)
+              )
+                throw Error('Invalid project source ' + entry.source)
+              const file = sourceFile(id, entry.source, resolve('projects'))
+              if (!existsSync(file) && sources.optional?.includes(entry.source)) continue
+              const data = readFileSync(file)
+              if (createHash('sha256').update(data).digest('hex') !== entry.sha256)
+                throw Error('Asset changed: ' + entry.id)
+              const target = resolve(dir!, entry.source.slice('public/'.length))
+              const key = target.toLowerCase()
+              if (copied.has(key) && copied.get(key) !== entry.sha256)
+                throw Error('Conflicting asset ' + target)
+              copied.set(key, entry.sha256)
+              mkdirSync(dirname(target), { recursive: true })
+              copyFileSync(file, target)
+            }
           }
-        }
+        },
       },
+    ],
+    // vite-watch: side builds and renders land in these folders; watching them crashed the dev server (EBUSY).
+    server: {
+      watch: { ignored: ['**/work/**', '**/dist/**', '**/exports/**'] },
     },
-  ],
-  // vite-watch: side builds and renders land in these folders; watching them crashed the dev server (EBUSY).
-  server: {
-    watch: { ignored: ['**/work/**', '**/dist/**', '**/exports/**'] },
-  },
-  // The reference effects import Pass from three's addons: prebundle it with three, or the first one loaded reloads the page.
-  optimizeDeps: {
-    // The project packages load through a generated import the scan cannot follow, so their code is named here. A library
-    // found only once the page is open rebuilds the cache under it: 504, and the Studio does not open.
-    entries: frontOnly ? [FRONT] : ['index.html', 'editor.html', ...pages, ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
-    include: ['three/addons/postprocessing/Pass.js'],
-  }, // scan only the app, not worktrees or work/
-  build: {
-    copyPublicDir: false,
-    license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' }, // the notices that three and three-vrm ask for
-    assetsDir: frontOnly ? 'landing' : 'assets',
-    rollupOptions: {
-      input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
-      output: {
-        manualChunks(id) {
-          if (id.endsWith('/three/build/three.core.js')) return 'three-core'
-          if (id.endsWith('/three/build/three.module.js')) return 'webgl'
-          // Studio v2 V3: the reference effects' import map points at Pass; kept with three so the first files stay the same.
-          if (id.endsWith('/three/examples/jsm/postprocessing/Pass.js')) return 'webgl'
-          // Every page asks for the language first; its file is named after what it is, and holds Vite's own first lines too.
-          if (/\/apps\/studio\/lang\/(index|setting)\.ts$|vite\/modulepreload-polyfill/.test(id)) return 'lang'
+    // The reference effects import Pass from three's addons: prebundle it with three, or the first one loaded reloads the page.
+    optimizeDeps: {
+      // The project packages load through a generated import the scan cannot follow, so their code is named here. A library
+      // found only once the page is open rebuilds the cache under it: 504, and the Studio does not open.
+      entries: frontOnly ? [FRONT] : ['index.html', 'editor.html', ...pages, ...Object.values(entries), ...installed.map((p) => 'projects/' + p.id + '/studio/index.ts')],
+      include: ['three/addons/postprocessing/Pass.js'],
+    }, // scan only the app, not worktrees or work/
+    build: {
+      copyPublicDir: false,
+      license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' }, // the notices that three and three-vrm ask for
+      assetsDir: frontOnly ? 'landing' : 'assets',
+      rollupOptions: {
+        input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
+        output: {
+          manualChunks(id) {
+            if (id.endsWith('/three/build/three.core.js')) return 'three-core'
+            if (id.endsWith('/three/build/three.module.js')) return 'webgl'
+            // Studio v2 V3: the reference effects' import map points at Pass; kept with three so the first files stay the same.
+            if (id.endsWith('/three/examples/jsm/postprocessing/Pass.js')) return 'webgl'
+            // Every page asks for the language first; its file is named after what it is, and holds Vite's own first lines too.
+            if (/\/apps\/studio\/lang\/(index|setting)\.ts$|vite\/modulepreload-polyfill/.test(id)) return 'lang'
+          },
         },
       },
     },
-  },
+  }
 })

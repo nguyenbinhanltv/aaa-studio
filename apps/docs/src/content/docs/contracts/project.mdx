@@ -79,7 +79,7 @@ Name only what you use. A capability that is declared and not used costs loading
 
 ## Errors
 
-A broken manifest stops a build and `npm run dev` at their start, with the package and the reason. The local API starts all the same and refuses only that project:
+`npm run dev` goes on without a broken package: the terminal names the folder and the reason in one line, and the project list has a card with the same words and the file to repair. Repair it, then start the Studio again. A build and the hosted server still stop at their start. The local API starts too and refuses only that project:
 
 | Code | Status | Meaning | Do |
 |---|---|---|---|
@@ -95,6 +95,8 @@ Frequent messages of `PROJECT_INVALID`:
 |---|---|
 | `"id" must be "harbour", the folder's name` | The folder was renamed and the file was not |
 | `unknown field "…"` | A typing mistake, or a field of another file |
+| `"capabilities" may list only …, not "…"` | A typing mistake, or a capability that has left the Studio |
+| `project.json does not parse: …` | The file is no JSON, often for a comma. `catalog/assets.json` is read too and named the same way |
 | `studio/index.ts is missing` | `integration` is there, the module is not |
 | `"entry" must be …, or left out for the Studio's page` | `entry` names another address |
 | `more than one package says "legacy": true` | Two packages claim the old links; both are refused |

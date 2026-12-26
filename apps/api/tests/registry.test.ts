@@ -50,7 +50,8 @@ test('manifest rules: required fields, unknown fields and capabilities, data-onl
   }
   const base = { id: 'a', name: 'A', entry: '/projects/a/index.html', integration: 'studio/index.ts' }
   assert.equal(problem({ ...base, id: 'b' }).status, 'invalid')
-  assert.match(problem({ ...base, capabilities: ['vfx'] }).reason, /capabilities/)
+  assert.match(problem({ ...base, capabilities: ['practice', 'vfx'] }).reason, /"capabilities" may list only .*, not "vfx"$/)
+  assert.match(problem({ ...base, capabilities: 'practice' }).reason, /"capabilities" may list only/)
   assert.match(problem({ ...base, capabilites: ['practice'] }).reason, /unknown field "capabilites"/)
   assert.ok('package' in parseManifest('a', { $schema: 'https://studio.example/docs/schemas/project.schema.json', ...base }, has), 'an editor finds its schema by $schema')
   assert.match(problem({ $schema: 1, ...base }).reason, /schema/)
@@ -108,6 +109,14 @@ test('statuses: installed, local, listed, unsupported, invalid, missing, bad id,
   const broken = ctx(tmp.path)
   assert.deepEqual(status('beta', broken), ['invalid', 422, 'PROJECT_INVALID', null, false])
   assert.throws(() => assertValid(broken.scan), /projects\/beta: "entry"/)
+  // What is no JSON is named in one line, with the file it is in; the others are read all the same.
+  writeFileSync(join(tmp.path, 'beta', 'project.json'), '{\n  "id": beta\n}\n')
+  mkdirSync(join(tmp.path, 'alpha', 'catalog'))
+  writeFileSync(join(tmp.path, 'alpha', 'catalog', 'assets.json'), '')
+  const two = scanPackages(tmp.path)
+  assert.deepEqual(two.problems.map((p) => [p.id, p.status, p.file ?? 'project.json']).sort(), [['alpha', 'invalid', 'catalog/assets.json'], ['beta', 'invalid', 'project.json'], ['plain', 'unsupported', 'project.json']])
+  for (const p of two.problems) assert.doesNotMatch(p.reason, /\n/)
+  assert.throws(() => assertValid(two), /projects\/alpha: catalog\/assets\.json does not parse: .*projects\/beta: project\.json does not parse: /)
 })
 
 test('the API opens the same projects the editor routes accept', () => {

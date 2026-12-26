@@ -55,6 +55,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-stat="<tên>"]` | A number in the **Sổ nhân vật** (character sheet) (`triangles`, `bones`, `meshes`…), exactly as shown. |
 | `[data-sfx="<id>"]` | A row of the **Thư viện SFX** (SFX library). |
 | `[data-project="<id>"]`, `[data-about]`, `[data-twin]` | A card of the project page, its line of counts and times, and the start of its id, shown only when another project has the same name (`apps/studio/home.ts`). |
+| `[data-broken="<id>"]`, `[data-reason]`, `[data-repair]` | The card of a package that is left out because it is broken, why, and the file to repair. Never in a build. |
 | `[data-page-theme]` | The theme button of a page outside the editor (`apps/studio/ui/page-theme.ts`): the project list and the landing page, which has one in its bar and one in its foot for narrow windows. |
 | `[data-page-lang]` | The language button beside it (`apps/studio/lang/`): a press changes between English and Vietnamese and opens the page again. On the landing page it is a link to the page in the other language. |
 | `[data-l="en"]`, `[data-l="vi"]` | A text of `apps/landing/page.html` in one language. `tools/front-page.ts` makes a page of each, so a served page has neither mark. |

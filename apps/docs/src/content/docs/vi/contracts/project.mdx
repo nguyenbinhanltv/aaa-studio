@@ -79,7 +79,7 @@ Chỉ khai những gì bạn dùng. Năng lực đã khai mà không dùng vẫn
 
 ## Lỗi
 
-Manifest hỏng làm bản build và `npm run dev` dừng ngay lúc khởi động, kèm tên gói và lý do. API trên máy vẫn khởi động và chỉ từ chối riêng dự án đó:
+Gặp gói hỏng, `npm run dev` bỏ riêng gói đó ra và vẫn chạy: cửa sổ dòng lệnh ghi thư mục và lý do trong một dòng, còn danh sách dự án có một thẻ ghi cùng lý do và tệp cần sửa. Sửa xong thì khởi động lại Studio. Bản build và server trên mạng vẫn dừng ngay lúc khởi động. API trên máy cũng khởi động và chỉ từ chối riêng dự án đó:
 
 | Mã | Trạng thái | Ý nghĩa | Cách xử lý |
 |---|---|---|---|
@@ -95,6 +95,8 @@ Các thông báo hay gặp của `PROJECT_INVALID`:
 |---|---|
 | `"id" must be "harbour", the folder's name` | Đổi tên thư mục mà chưa sửa tệp |
 | `unknown field "…"` | Gõ sai, hoặc là trường của tệp khác |
+| `"capabilities" may list only …, not "…"` | Gõ sai, hoặc năng lực đó không còn trong Studio |
+| `project.json does not parse: …` | Tệp không phải JSON hợp lệ, thường do dấu phẩy. `catalog/assets.json` cũng được đọc và báo theo cách này |
 | `studio/index.ts is missing` | Có `integration` nhưng thiếu module |
 | `"entry" must be …, or left out for the Studio's page` | `entry` trỏ tới địa chỉ khác |
 | `more than one package says "legacy": true` | Hai gói cùng nhận liên kết cũ; cả hai bị từ chối |

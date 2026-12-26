@@ -11,6 +11,8 @@ import type { SharedRow } from './project/shared'
 
 type Row = Project & SharedRow & { models?: number }
 const installed: Project[] = import.meta.env.STUDIO_PACKAGES
+/** The packages this Studio left out, each with why and the file to repair; none in a build (tools/project-packages.ts). */
+const broken: { id: string; reason: string; file?: string }[] = import.meta.env.STUDIO_BROKEN
 const message = document.querySelector<HTMLElement>('#home-hint')!
 const template = document.querySelector<HTMLTemplateElement>('#project-card')!
 const params = new URLSearchParams(location.search)
@@ -83,17 +85,27 @@ function row(p: Row) {
   }
   return card
 }
+function brokenCard({ id, reason, file = 'project.json' }: (typeof broken)[number]) {
+  const card = (document.querySelector<HTMLTemplateElement>('#broken-card')!.content.cloneNode(true) as DocumentFragment).querySelector<HTMLElement>('article')!
+  card.dataset.broken = id
+  const name = card.querySelector('h2')!
+  name.textContent = name.title = id
+  card.querySelector('[data-reason]')!.textContent = reason
+  card.querySelector('[data-repair]')!.textContent = t('Repair {file}, then start the Studio again.', { file: `projects/${id}/${file}` })
+  return card
+}
 /** The names on the page: a new project may not take one, or its card could not be told from the other's. */
 let names: string[] = []
 const plain = (name: string) => name.trim().normalize('NFC').toLocaleLowerCase('vi')
-/** All cards, the last opened first; one main button on the page: open that project, or make the first one. */
+/** All cards, the last opened first, then those that cannot be opened; one main button on the page: open that project, or
+ *  make the first one. */
 function show(projects: Row[]) {
   names = projects.filter((p) => !p.of).map((p) => plain(p.name))
   const cards = projects
     .map((p, i) => ({ p, i }))
     .sort((a, b) => (opened[b.p.id] ?? 0) - (opened[a.p.id] ?? 0) || a.i - b.i)
     .map(({ p }) => row(p))
-  list.replaceChildren(...cards)
+  list.replaceChildren(...cards, ...broken.map(brokenCard))
   const open = cards[0]?.querySelector('a')
   if (open) open.dataset.main = 'true'
   submit.dataset.main = String(!open)
@@ -121,7 +133,8 @@ if (account) {
   document.querySelector('header')!.append(link)
 }
 show(installed)
-if (params.has('project')) message.textContent = t('That project is not here. Choose one from the list.')
+if (broken.some((p) => p.id === params.get('project'))) message.textContent = t('That project is broken. Its card says what to repair.')
+else if (params.has('project')) message.textContent = t('That project is not here. Choose one from the list.')
 else if (!installed.length) message.textContent = t('Create an empty project to start.')
 const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
 async function directory(name?: string) {
