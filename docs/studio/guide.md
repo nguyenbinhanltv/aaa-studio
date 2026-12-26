@@ -461,7 +461,7 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 
 ### Reviewing a character with the Wizard
 
-In the local Studio, choose **New Wizard** for a new character or **Wizard** on the step strip for the character on view. A Wizard belongs to that character. Open the character again to pick up the next review. The graph and the seven steps share the artwork, the Step panel and one 3D stage.
+In the local Studio, choose **New Wizard** for a new character or **Wizard** on the step strip for the character on view. The hosted Studio and the in-browser sample keep the original seven steps. A Wizard belongs to that character. Open the character again to pick up the next review. The graph and the seven steps share the artwork, the Step panel and one 3D stage.
 
 - Choose a card or its name above the graph. A locked card lists the approvals still needed. Use Tab and Enter to follow the same path by keyboard. Drag the background to pan, scroll to zoom or use the buttons and **Fit all**.
 - **Ideation** starts with the source picture and **Features to keep**. Add optional references with notes. **Submit for review** keeps a comparison. Approve what you see or use **Send back** to explain the change.

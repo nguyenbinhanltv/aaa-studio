@@ -68,10 +68,12 @@ export function characterWizard(o: Options) {
   const openLabel = h("span", null, t("Wizard"));
   const open = button({ variant: "bare", cmd: "wizard.open", attrs: { class: TOOL, title: t("Open Wizard") } }, icon("grid"), openLabel);
   const start = button({ variant: "outline", cmd: "wizard.new" }, icon("grid"), t("New Wizard"));
-  o.nav.firstElementChild!.append(open);
-  o.start.firstElementChild!.append(start);
-  o.viewport.append(graph.root);
-  o.pane.prepend(review);
+  if (api) {
+    o.nav.firstElementChild!.append(open);
+    o.start.firstElementChild!.append(start);
+    o.viewport.append(graph.root);
+    o.pane.prepend(review);
+  }
 
   const placeOnScreen = signal<Place | null>(null);
   effect(() => placeOnScreen.set(o.place()));
@@ -215,7 +217,7 @@ export function characterWizard(o: Options) {
   }
   const group = t("Character Wizard");
   const command = (id: string, title: string, enabled: () => boolean, run: Command["run"]): Command => ({
-    id: "wizard." + id, title, group, enabled, run,
+    id: "wizard." + id, title, group, enabled: () => !!api && enabled(), run,
     why: () => !o.shown.peek() ? t("only in the Character workshop") : !api ? t("Use the local Studio for the Wizard.") : busy.peek() ? t("Saving…") : t("Open the Wizard and select a stage first."),
   });
   const detail = reviews({
@@ -353,7 +355,6 @@ export function characterWizard(o: Options) {
     classic.hidden = over;
     o.nav.inert = o.frame.inert = over;
     open.disabled = start.disabled = busy();
-    open.title = start.title = !api ? t("Use the local Studio for the Wizard.") : t("Open Wizard");
     const label = active() && mode() === "detail" ? t("Graph") : t("Wizard");
     if (openLabel.textContent !== label) openLabel.textContent = label;
   });
