@@ -3,7 +3,7 @@
 | Kind | Primary source | Rule |
 |---|---|---|
 | Code, configuration, docs and contracts | Git | Edit in place. Use Git to look up old versions |
-| Distributed files | `projects/<id>/public/assets/` of a package; Studio Demo's still stand in the repository's `public/` | Change only on a release decision; keep the GLB limits and licenses. Models of 5 MB or more are not in Git (`.gitignore`); rebuild them from their pipeline ([assets](../production/assets.md#models-not-in-git)). Each file belongs to the project whose sources manifest declares it ([public sources](#public-sources)) |
+| Distributed files | `projects/<id>/public/assets/` of a package | Change only on a release decision; keep the GLB limits and licenses. Models of 5 MB or more are not in Git (the package's `.gitignore`); rebuild them from their pipeline ([assets](../production/assets.md#models-not-in-git)). Each file belongs to the project whose sources manifest declares it ([public sources](#public-sources)) |
 | Production sources | `D:\METAGRIT\AAAStudio-Data\production`, outside the repo | Preserve raw sources, motion and recovery points. Do not collect files by extension |
 | Project list | `projects/<id>/project.json` (installed), `editor_projects` in AAA_HOME (local), `AAA_PROJECTS` (the owner's allow list) | One registry decides for every server and tool ([projects](../architecture/local.md#projects)). A folder copied into `projects/` or AAA_HOME grants nothing by itself; AAA_HOME never supplies code |
 | Studio store | AAA_HOME | DB, objects and releases per project. See [backup and restore](local.md) |
@@ -21,7 +21,7 @@ A project owns its sources manifest, `projects/<id>/catalog/sources.json`, and i
 
 | Key of sources.json | What it says |
 |---|---|
-| `public` | The files the project ships, as `public/assets/…`: in its own folder, `projects/<id>/public/assets/`. Studio Demo's still stand in the repository's `public/assets/` ([plan](../planning/demo-online.md)). The build copies only these, and only when the catalog's size and SHA-256 match |
+| `public` | The files the project ships, as `public/assets/…`: in its own folder, `projects/<id>/public/assets/`. The build copies only these, and only when the catalog's size and SHA-256 match |
 | `optional` | Those of them that are outside Git (5 MB or more) and may be missing on a fresh clone |
 | `urls` | The URLs the build serves for them, pinned: `/assets/...` for `public/assets/...`. Old links keep working because a file cannot be renamed or removed without editing its pin |
 | `local` | URL folders the dev server answers from the repository's own `assets/` (local media outside Git and every build), e.g. `/assets/studio-skills/` |

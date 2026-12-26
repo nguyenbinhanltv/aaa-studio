@@ -38,7 +38,7 @@ With demo modules blocked in Vite, the old standalone build emitted HTML and CSS
 
 ## Remaining limits
 
-The 14 public sources of Studio Demo keep the existing URLs, and until they leave the physical paths, under the standing rule for changes to `public/`. Large models remain external. Annotations and their screenshots stay in the selected project's private folder. Full editable workshop folders still need their own backup. A project closes by navigation, which releases the page. Process-wide GPU memory remains outside the browser checks. The asset library's thumbnails, dependency editing and rights UI remain on the [roadmap](../roadmap.md).
+The 14 public sources of Studio Demo keep the addresses they had. Large models remain external. Annotations and their screenshots stay in the selected project's private folder. Full editable workshop folders still need their own backup. A project closes by navigation, which releases the page. Process-wide GPU memory remains outside the browser checks. The asset library's thumbnails, dependency editing and rights UI remain on the [roadmap](../roadmap.md).
 
 ## Required test suite
 

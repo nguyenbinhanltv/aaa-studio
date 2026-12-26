@@ -27,7 +27,7 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 | `tools` | Vite plugins (`tools/vite-*.ts`), Studio tools in `tools/studio` (manifest, load budgets, golden images), checkers in `tools/test` (docs, layout, deadcode, suite, GPU queue), `tools/audit` and the GLB scripts |
 | `tests` | Node and Playwright tests. `tests/lib` holds shared helpers, `tests/contracts` and `tests/fixtures` hold reference data. How to run: [Studio testing](../development/testing.md) |
 
-Besides the folders above: A package's prebuilt models and data are served at the URL `/assets/...`: from `projects/<id>/public/assets` if the file is there, else from the repository's `public/assets` (`sourceFile` in `apps/api/registry.ts`). `vendor/` and `LICENSES/` keep third-party inputs and their credits. `.agents/skills` holds the agent workflows, among them the 8 avatar skills. `.agents/avatar` holds the agent instructions the avatar engine gives a coding agent (`AGENTS.md`, the character folder's `project-AGENTS.md`).
+`projects/` is what is installed on this computer, each package from a repository of its own; Git leaves the folder out, and a clone has none. A package's prebuilt models and data are served at the URL `/assets/...`, from its `projects/<id>/public/assets` (`sourceFile` in `apps/api/registry.ts`). `vendor/` and `LICENSES/` keep third-party inputs and their credits. `.agents/skills` holds the agent workflows, among them the 8 avatar skills. `.agents/avatar` holds the agent instructions the avatar engine gives a coding agent (`AGENTS.md`, the character folder's `project-AGENTS.md`).
 
 ## Dependency direction
 
