@@ -30,7 +30,7 @@ const say = (...a) => console.log('[studio-drags]', ...a)
 const same = assert.deepEqual
 
 const { preview } = await import('vite')
-const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14391, strictPort: true }, logLevel: 'error' })
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14361, strictPort: true }, logLevel: 'error' })
 const base = server.resolvedUrls.local[0]
 const browser = await launch()
 const errors = []
