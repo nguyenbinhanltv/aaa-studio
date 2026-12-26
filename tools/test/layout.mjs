@@ -1,4 +1,6 @@
-// Verify canonical project paths without following links into local production data.
+// Verify canonical project paths without following links into local production data, and that Git holds nothing it may not.
+//   node tools/test/layout.mjs [--data <folder>]
+//   node tools/test/layout.mjs --self-test   the guard over what Git holds, on files planted in a repository of its own
 import { readdirSync, readFileSync, existsSync, realpathSync, statSync } from 'node:fs'
 import { join, relative, resolve, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,7 +8,12 @@ import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import ts from 'typescript'
 import { execFileSync } from 'node:child_process'
+import { selfTest, trackedFaults } from './tracked.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
+if (process.argv.includes('--self-test')) {
+  console.log(selfTest(root))
+  process.exit()
+}
 const errors = []
 const check = (ok, message) => {
   if (!ok) errors.push(message)
@@ -37,6 +44,7 @@ const uninstalled = (p) => {
   const top = /^projects\/[^/]+/.exec(p)?.[0] ?? /^(projects|public)(?=\/|$)/.exec(p)?.[0] ?? null
   return !isRepo && top !== null && !existsSync(join(root, top))
 }
+if (isRepo) errors.push(...trackedFaults(root))
 const dirs = ['docs', 'apps', 'packages', 'pipelines', 'projects', 'tools', 'tests']
 const all = dirs.flatMap(walk)
 const names = new Set(all)

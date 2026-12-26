@@ -29,6 +29,9 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix apps/docs ci --ignore-scripts --no-audit --no-fund
+      # First of all: no model, key or large file in Git (tools/test/tracked.mjs).
+      - run: node tools/test/layout.mjs
+      - run: node tools/test/layout.mjs --self-test
       - run: npx tsc --noEmit
       - run: npx tsc -p apps/host
       - run: npm --prefix apps run check

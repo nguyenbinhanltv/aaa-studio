@@ -16,6 +16,18 @@ A clone and a new worktree do not have these files. Build them again from their 
 
 A model that only one person may use is not a file of the package at all: import it in the panel **Assets**, and it stays in the local store. The project editor accepts self-contained GLB and VRM up to 22 MiB.
 
+## What Git may hold
+
+This repository is public. What was pushed once can be read by anybody, also after it is deleted, so models and keys are kept out before the push:
+
+- **A plain `git add` leaves them out.** `.gitignore` names the endings of models, scenes, archives and key files, `.npmrc` and `.env`.
+- **`node tools/test/layout.mjs` looks through every file Git holds or has staged,** and through the commits of the branch that `origin/main` does not have: none of these endings, no key file and nothing of 5 MB or more. It runs in the gate and on every pull request. Run it before the first push of a branch: on GitHub it comes too late to keep a file private.
+- **The exceptions** are in `tools/test/tracked.mjs`, each with the page that records where the file comes from, and again in `.gitignore`. The check compares the two.
+
+It sees names and sizes, not contents. A picture, a film or a text of a private character passes.
+
+The small models under `tests/fixtures` are made for the tests and hold nothing of anybody else: `tests/fixtures/avatar-fbx/assembled-part.fbx` and `tests/fixtures/avatar-fbx/rigged-cube.fbx` are boxes exported from Blender, `tests/fixtures/projects/harbour/public/assets/harbour/keeper.glb` and `tests/fixtures/projects/minimal/content/triangle.glb` are written by code.
+
 ## A character built by scripts
 
 `node pipelines/avatar/scripted/run.mjs <step> …` builds a workshop character from its pictures without a mesh service: head and body out of a recipe (JSON), compared with the pictures, exported, then parts, bones, springs and expressions up to the review VRM. The steps are listed at the top of that file; the skill `agent-built-character` tells an agent how to use them and what the recipe holds; `pipelines/avatar/scripted/example.json` is a whole recipe. It needs Blender 5.2 or newer; comparing the pictures also needs Python with Pillow and NumPy.
