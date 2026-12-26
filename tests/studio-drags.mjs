@@ -10,7 +10,7 @@
 //              the eyes turn, which is not saved while the slider is in the hand. A bar taken out in its drag, with Delete or by
 //              a program, stays out, and comes back where it was
 //   keys       in a drag the arrow keys, Page Up, Page Down, Home and End set nothing, in the slider, the bar or the box that has
-//              the keyboard
+//              the keyboard, and no key ends the step of a bar
 //   slider     a value typed between two steps comes back as typed; another button and a second finger change nothing; one that
 //              is off, or goes off or off the page in a drag; a finger that scrolls, taps and slides; the arrow keys, Home and End;
 //              events of a program; a project's volume, a level in a dialog (which stays open, on the project page too, also when
@@ -549,6 +549,20 @@ try {
     same((await rows()).undo.length, kept.undo.length + 1, 'a bar: one step for a drag')
     await page.keyboard.press('ControlOrMeta+z')
     same(await at(), start)
+    // A key in the drag ends no step: Shift tapped, an arrow.
+    await page.mouse.move(gx, gy)
+    await page.mouse.down()
+    for (const key of ['Shift', 'ArrowRight', 'Shift+ArrowRight']) {
+      await page.mouse.move(gx + (await at()) + 20, gy)
+      const frame = await at()
+      await page.keyboard.press(key)
+      same(await at(), frame, 'a bar: a key in its drag moves it: ' + key)
+    }
+    await page.mouse.move(gx + 90, gy)
+    await page.mouse.up()
+    same([await at(), (await rows()).undo.length], [far, kept.undo.length + 1], 'a bar: keys in its drag')
+    await page.keyboard.press('ControlOrMeta+z')
+    same(await at(), start, 'a bar: keys in its drag, undone')
     // Taken out with the button still down. With Delete the drag is given up first: the bar comes back where it was.
     const bars = () => page.locator('#studio [data-kind="sound"] [data-hook="bar"]').count(), label = async () => (await rows()).undo.at(-1).label, count = kept.undo.length
     await hold(grip(0), grip(90))

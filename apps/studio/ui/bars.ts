@@ -111,7 +111,8 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
           } else return;
           e.preventDefault();
         },
-        keyup: () => (flush(), host.settled()),
+        // In a drag the step ends with it, whatever key comes up (Shift, Ctrl+S).
+        keyup: () => (flush(), dragging() || host.settled()),
       },
     });
     const row = h("div", { class: "ui-lane", data: { hook: "bar-lane" } }, h("span", { class: "ui-lane-label" }, h("i", { class: "ui-lane-key", data: { kind: host.kind } }), h("span", { class: "truncate" })), h("div", { class: "ui-lane-track" }, el));
