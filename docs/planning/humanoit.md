@@ -782,7 +782,7 @@ Only the first row comes from humanoit. The others were found while the Studio w
 | `docs/studio/guide.md`, on closing the tab | A half-written note or changes in **Assets** are asked about | Sound levels and a drawing in an effect room too |
 | `docs/development/testing.md`, on the gate | More than ten minutes | About one and a half hours |
 
-**Done when** each sentence is corrected or gone in one pull request that changes no code, and both document checks report no error. Dated records stay as they are.
+**Done on 2026-12-26.** Most of these sentences went as Studio Demo left the source; the rest, with the comment in *follow.ts*, came with the pull request that records the approval of P1 and P2. Dated records stay as they are.
 
 ## Room in the agents' list of tools
 

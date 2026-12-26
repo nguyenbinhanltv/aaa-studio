@@ -2,9 +2,10 @@
 //   blade   a weapon effect's trail runs along the real blade, from the grip to the point, through each swing
 //   shots   a volley leaves the hand at each blow and lands on the target
 //   steps   prints and dust come where and when a foot lands
-// The clip is read ahead: moved through once between two frames and put back where it was, so the effect is a function of
-// the clip's time like any other and every frame can be scrubbed to. Nothing is saved with the project, and no vendor
-// file is changed: the engine takes a blade's path as a setting (`bladePaths`), a volley's two ends through its own calls
+// The clip is read ahead: moved through once between two frames and put back where it was, so the effect is a function
+// of the clip's time like any other and every frame can be scrubbed to. A trial is not saved; an effect that is placed
+// is part of the project's document, and what is read ahead here is worked out again each time. No vendor file is
+// changed: the engine takes a blade's path as a setting (`bladePaths`), a volley's two ends through its own calls
 // (setVolleyOrigins, setVolleyTargets), and keeps each print in two attributes (`stamp`, `phase`), written here as feet
 // land. The two sweeps of 00GameDevs that follow a weapon are given the blade as theirs (adapters/vendor.ts).
 import * as T from "three";
