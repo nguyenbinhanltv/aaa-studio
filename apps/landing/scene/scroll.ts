@@ -70,6 +70,12 @@ export class Scroll {
     return { chapter: i, t: Math.min(1, on / this.long[i]), cut: i ? Math.min(1, on / this.pin) : 1 }
   }
 
+  /** The same to come back to with `go`: past 1 below the last chapter, where the page's foot is. */
+  get moment(): [number, number] {
+    const { chapter } = this.place
+    return [chapter, (this.x - this.from[chapter]) / this.long[chapter]]
+  }
+
   /** Goes to a chapter at once: to the moment `t` of it, or where it rests. */
   go(i: number, t?: number) {
     scrollTo({ top: Math.round(t === undefined ? this.rest(i) : this.from[i] + t * this.long[i]), behavior: 'instant' })

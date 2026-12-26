@@ -65,6 +65,9 @@ function fits(free: (words: HTMLElement) => [number, number]) {
   })
 }
 
+/** A chapter, and the moment of it, 0 to 1. */
+type Spot = [number, number?]
+
 async function begin() {
   const [{ acts, free }, { Stage }, { stills }, { hands }] = await Promise.all([import('./scene/story'), import('./scene/stage'), import('./scene/still'), import('./scene/hands')])
   const all = acts(chapters)
@@ -72,22 +75,37 @@ async function begin() {
     turn = 0,
     width = 0,
     height = 0,
-    plain = false
+    plain = false,
+    missing = false
 
   /** Where the visitor is: the chapter, and in the played page the moment of it. */
-  const place = (): [number, number?] => {
-    if (stage && root.classList.contains('live')) return [stage.scroll.place.chapter, stage.scroll.place.t]
-    const seen = chapters.map((c) => c.getBoundingClientRect()),
-      asked = chapters.findIndex((c, i) => '#' + c.id === location.hash && seen[i].top < innerHeight && seen[i].bottom > 0)
-    return [asked < 0 ? Math.max(0, seen.filter((r) => r.top < innerHeight / 4).length - 1) : asked]
+  const place = (): Spot => {
+    if (stage && root.classList.contains('live')) return stage.scroll.moment
+    const seen = chapters.map((c) => c.getBoundingClientRect())
+    // the last ones never come to the top of the window: at the end it is the one that was asked for, or the last
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) {
+      const asked = chapters.findIndex((c, i) => '#' + c.id === location.hash && seen[i].bottom > 0)
+      return [asked < 0 ? chapters.length - 1 : asked]
+    }
+    return [Math.max(0, seen.filter((r) => r.top < innerHeight / 4).length - 1)]
   }
+  /** The place in the page that does not play, where the last scroll of the visitor's own ended. */
+  let last = place(),
+    put = -1
+  /** After the page has another length: goes back to the chapter, unless it is still the one in view. */
+  const stay = (at: Spot, anyway = false) => {
+    if (anyway || place()[0] !== at[0]) chapters[at[0]].scrollIntoView({ behavior: 'instant' })
+    last = [at[0]]
+    put = scrollY
+  }
+  addEventListener('scroll', () => root.classList.contains('live') || scrollY === put || (last = place()), { passive: true })
   const draw = () => {
     const mine = ++turn
     stills(all, dark(), () => mine === turn, (act) => act.section.id === 'strike' && label()).catch(bare)
   }
   /** The words alone, as without a scene. */
   const bare = () => {
-    const [i] = place()
+    const at = place()
     plain = true
     turn++
     stage?.sleep(true)
@@ -95,12 +113,13 @@ async function begin() {
     $('top').classList.remove('first')
     $('story').querySelectorAll('.picture').forEach((p) => p.remove())
     document.querySelector<HTMLElement>('.ruler')!.hidden = hold.hidden = true
-    if (i) chapters[i].scrollIntoView()
+    unhand()
+    stay(at, at[0] > 0)
   }
 
   /** Plays the story, or shows it still. The two differ in length, and with the window: the visitor stays where they are. */
   const mode = (at = place()) => {
-    if (plain) return
+    if (plain) return stay(at)
     const was = root.classList.contains('still'),
       y = scrollY,
       play = !calm.matches && fits(free)
@@ -117,19 +136,25 @@ async function begin() {
       try {
         if (stage) stage.sleep(false)
         else stage = new Stage($<HTMLCanvasElement>('stage'), all, { dark, paused: () => hold.getAttribute('aria-pressed') === 'true', told, lost }, at)
-        stage.go(...at)
+        // whoever has only begun to scroll goes on from there
+        if (at[0] || at[1] !== undefined) stage.go(...at)
+        else stage.scroll.settle()
       } catch {
         bare()
       }
+      if (missing) bare()
     } else {
       stage?.sleep(true)
+      unhand()
       if (was) scrollTo({ top: y, behavior: 'instant' })
-      if (was ? place()[0] !== at[0] : at[0]) chapters[at[0]].scrollIntoView()
+      stay(at, !was && at[0] > 0)
       draw()
     }
   }
-  /** Without a graphics card the words go on by themselves; when it is back, so does the scene. */
+  /** Without a graphics card the words go on by themselves; when it is back, so does the scene. Still pictures stay. */
   const lost = (gone: boolean) => {
+    missing = gone
+    if (root.classList.contains('still')) return
     if (gone) bare()
     else if (plain) {
       plain = false
@@ -156,6 +181,11 @@ async function begin() {
     steps = [...document.querySelectorAll<HTMLElement>('.steps li')],
     facts = [...document.querySelectorAll<HTMLElement>('#facts dl > div')]
   let here = -1
+  /** Without motion nobody draws on the last page. */
+  function unhand() {
+    here = -1
+    $('get').removeAttribute('data-draw')
+  }
   /** After every picture: the page says what the picture shows. */
   function told({ chapter, t, cut }: Place) {
     const now = cut < 0.5 ? chapter - 1 : chapter
@@ -364,10 +394,8 @@ async function begin() {
   // the footer pushes the last words up: the bar makes room for them
   new IntersectionObserver(([foot]) => root.toggleAttribute('data-end', foot.isIntersecting)).observe(document.querySelector('footer')!)
 
-  const KEPT = 'aaa_front_place'
   let soon = 0,
-    at: [number, number?] | undefined,
-    last = place()
+    at: Spot | undefined
   const size = () => {
     const from = at
     at = undefined
@@ -378,7 +406,6 @@ async function begin() {
     mode(from)
   }
   // A window that has changed has laid the page out anew before it says so: what counts is where the last scroll ended.
-  addEventListener('scroll', () => root.classList.contains('live') || (last = place()), { passive: true })
   addEventListener('resize', () => {
     at ??= root.classList.contains('live') ? place() : last
     clearTimeout(soon)
@@ -388,14 +415,26 @@ async function begin() {
   onTheme(() => (root.classList.contains('still') ? draw() : touch()))
   // A browser brings a visitor back to a height in the page, which is another one until the story is there: this page does it
   // itself, by chapter, when it is loaded again.
+  const note = 'aaa_front_place ' + location.pathname
+  const keepPlace = () => {
+    if (!width) return // not there itself yet
+    try {
+      sessionStorage.setItem(note, JSON.stringify(place()))
+    } catch {} // no storage: it begins at its top again
+  }
+  document.addEventListener('visibilitychange', () => document.hidden && keepPlace())
   addEventListener('pagehide', () => {
     history.scrollRestoration = 'manual'
-    sessionStorage.setItem(KEPT, JSON.stringify(place()))
+    keepPlace()
   })
   addEventListener('pageshow', (e) => e.persisted && (history.scrollRestoration = 'auto'))
   // what fits is measured in the page's own letters, unless they are long in coming
   await Promise.race([document.fonts.ready, new Promise((late) => setTimeout(late, 1200))])
-  if (['reload', 'back_forward'].includes((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? '')) at = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') ?? undefined
+  try {
+    const [come] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+    if (come && ['reload', 'back_forward'].includes(come.type)) at = JSON.parse(sessionStorage.getItem(note) ?? 'null') ?? undefined
+    else sessionStorage.removeItem(note)
+  } catch {}
   size()
   history.scrollRestoration = 'auto'
 }
@@ -414,6 +453,7 @@ $('copy').addEventListener('click', async () => {
     back = window.setTimeout(() => (copy.textContent = offer), 2000)
   } catch {
     // not allowed: they are marked, ready for the visitor's own copying
+    copy.textContent = offer
     getSelection()?.selectAllChildren(commands)
     $('copied').textContent = TEXT.marked
   }
