@@ -520,11 +520,17 @@ export async function fields({ open, outDir, errors }) {
   await dlg.getByRole('button', { name: 'Ghi đè' }).click()
   await page.waitForFunction((at) => window.__studio.compare.info('raise').then((b) => b && b.at !== at), old.at, { timeout: 60000 })
   assert.equal((await base()).kept, old.kept, 'Ghi đè keeps the old baseline, which nothing opens')
+  // The picture is kept before the job is over, and it has the stage until then.
+  await page.waitForFunction(() => !window.__studio.tasks.list().length, null, { timeout: 60000 })
 
   // ---- The wheel over a box with the focus -------------------------------------------------------------------------
   await ev((id) => window.__studio.choose(id), morphItem)
   await ev(() => (window.__studio.ui.show('ws:character'), window.__studio.ui.show('tab:rig')))
-  await ev(() => document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true)))
+  // The folds are those of this item once its rows are there.
+  await page.waitForFunction(() => {
+    document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true))
+    return [...document.querySelectorAll('#studio [data-pane="rig"] input[type="number"]')].filter((e) => e.checkVisibility()).length > 4
+  }, null, { timeout: 15000 })
   const wheelBox = page.locator('#studio [data-pane="rig"] input[type="number"]').filter({ visible: true }).nth(4)
   await wheelBox.click()
   const wheelNow = () => wheelBox.evaluate((n) => {
