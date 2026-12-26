@@ -560,10 +560,11 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 
 For example `{"commands":"camera"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`, `unsaved`, `commands`, `more`.
+Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`, `unsaved`, `commands`, `more`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
+- `kept`: Why no more is told: the user keeps this model to themself.
 - `clip`: The clip on the timeline.
 - `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `move`: The move that plays or is held.
@@ -603,10 +604,11 @@ Shows an item in a window the user has opened to you, at a frame of a clip or a 
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`.
+Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
+- `kept`: Why no more is told: the user keeps this model to themself.
 - `clip`: The clip on the timeline.
 - `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `move`: The move that plays or is held.
@@ -642,6 +644,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 - `now`: Where the window is after it.
 - `now.window`: The window that answered; none for the hidden browser.
 - `now.item`: What stands on the stage.
+- `now.kept`: Why no more is told: the user keeps this model to themself.
 - `now.clip`: The clip on the timeline.
 - `now.reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `now.move`: The move that plays or is held.
@@ -682,10 +685,11 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `sides`, `spot`, `note`, `gone`, `shown`, `file`, and the picture.
+Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `sides`, `spot`, `note`, `gone`, `shown`, `file`, and the picture.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
+- `kept`: Why no more is told: the user keeps this model to themself.
 - `clip`: The clip on the timeline.
 - `reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `move`: The move that plays or is held.
@@ -793,6 +797,7 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `
 - `now`: Where the window is.
 - `now.window`: The window that answered; none for the hidden browser.
 - `now.item`: What stands on the stage.
+- `now.kept`: Why no more is told: the user keeps this model to themself.
 - `now.clip`: The clip on the timeline.
 - `now.reference`: The user keeps a reference video with this clip. "open": they let you see it, with take_picture and "reference".
 - `now.move`: The move that plays or is held.

@@ -12,6 +12,9 @@
 //             of a private model, or of one the project does not know, is dropped here (tests/studio-agent.mjs has a real window);
 //             several sides, a spot and a note's place (HU6): what does not go together, a Studio that is too old for them, and
 //             nothing of a private model by any of the three
+//   kept      of a private model in the window its id, its name and what is the window's own, by no answer and no refusal more;
+//             the commands still run there; and nothing of one whose rights are taken back, or that gets another file, while a
+//             window or a hidden browser (a stand-in here) is at work: no picture, no film on the disk, no fault, no cost
 //   changes   refused until the user opens the project; then each kind is tried, made, told in the history with the
 //             program's name and undone, also while the user saves; a model comes from the inbox and stays private; a new
 //             project; a request of the workshop from its first step to its last
@@ -226,6 +229,13 @@ try {
     assert.ok(r.ok, path + ' ' + JSON.stringify(said))
     return said
   }
+  /** The user saves in the Studio; `more` goes with it, by the document as it is. */
+  const user = async (change, more = () => ({})) => {
+    const doc = await (await fetch(`http://127.0.0.1:${PORT}/studio-api/v1/projects/${P}/editor`, { headers: { authorization: 'Bearer ' + owner } })).json()
+    const { cues, presets, shaders, prism, ...state } = doc.state
+    change(state)
+    return post('editor', { action: 'save', base: doc.revision, state, ...more(doc) })
+  }
   const glb = readFileSync(join(repo, 'tests/fixtures/projects/minimal/content/triangle.glb')).toString('base64')
   const saved = await post('editor', { action: 'save', base: 0, state: { note: '', removed: [], labels: {}, view: '', models: [], extensions: {} }, upload: { label: 'Secret crate', base64: glb } })
   const secret = 'model:' + saved.state.models[0].id
@@ -260,21 +270,23 @@ try {
   assert.match(away.refused, /The Studio does not run at .*npm run dev/)
   assert.deepEqual([start.studio, /^The Studio's page does not run at .*npm run dev/.test(start.here)], ['AAA Studio on this computer', true], start.here)
   const heard = []
-  let no1, turn1, shown = 'keeper', at1 = {}, open1 = [{ window: 'w1', project: P, busy: false }]
+  let no1, turn1 = {}, more1 = {}, shown = 'keeper', at1 = {}, open1 = [{ window: 'w1', project: P, busy: false }]
   const standIn = createServer(async (req, res) => {
     const body = []
     for await (const part of req) body.push(part)
     const send = (status, doc) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(doc))
     if (req.url === '/__studio/windows') return send(200, open1)
+    if (req.url.startsWith('/__studio/projects/')) return send(200, { status: 'available' })
     const call = JSON.parse(Buffer.concat(body).toString())
     heard.push(call)
     if (call.window === 'w2') return // one at work, that does not answer
-    if (no1) return send(409, { error: no1 })
-    if (call.does === 'picture') turn1?.()
+    await turn1[call.does]?.()
+    if (no1 && call.does !== 'state') return req.url === '/look' ? send(200, { refused: no1 }) : send(409, { error: no1 })
     if (call.args.command === 'x') return send(409, { error: 'The Studio has no command "x".' })
     const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window', ...at1 }
     if (call.does !== 'picture') delete at.spot, delete at.sides
-    send(200, { window: 'w1', answer: call.does === 'run' ? { ran: call.args.command, window: at } : at, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
+    const answer = { run: { ran: call.args.command, window: at }, cost: { frame: { calls: 15, triangles: 1010, programs: 1, geometries: 1, textures: 1 }, gpuMegabytes: 3, speed: null, window: at } }[call.does] ?? at
+    send(200, { window: 'w1', answer: { ...answer, ...more1[call.does] }, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
   }).listen(0, '127.0.0.1')
   await new Promise((ok) => standIn.once('listening', ok))
   const w = await connect({ mode: 'auto', name: 'claude-code', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/` } })
@@ -364,10 +376,10 @@ try {
   // It came on the stage after it was asked what stands there.
   shown = 'keeper'
   at1.sides = [{ degrees: 0, from: 'from the front', spot: SPOT }]
-  turn1 = () => (shown = secret)
+  turn1.picture = () => (shown = secret)
   const after = await w.call('take_picture', { round: [0, 90] })
   assert.deepEqual([after.pictures.length, after.data.spot, after.data.sides, after.data.item.id], [0, undefined, undefined, secret])
-  turn1 = undefined
+  turn1 = {}
   // What "here" means: each open window, also one of another project, and one that does not answer now.
   shown = 'keeper'
   at1 = { clip: { name: 'idle', frame: 40, fps: 60, playing: false }, view: 'from behind, all of it', ground: 'dark' }
@@ -376,9 +388,179 @@ try {
   open1 = []
   assert.match((await w.get('studio_start')).here, /^No window of the Studio is open to you\. When the user says "here", ask/)
   assert.match((await w.call('take_picture')).refused, /Name the "item".* There: keeper, /)
+  say('the open window: ok')
+
+  // ---- A model the user keeps to themself ----
+  // In the window: its id, its name and what is the window's own. Whatever else the page says of it stops here, in every answer
+  // and every refusal: the clip, the bone whose weights show, the job that names a clip, the clips near a wrong name.
+  open1 = [{ window: 'w1', project: P, busy: false }]
+  const TOLD = /SECRET|leftHand|1010|"frame"|"clip"|"sides"|"spot"/
+  const STAGE = {
+    clip: { name: 'SECRET_ultimate', frame: 15, frames: 96, fps: 60, playing: false }, move: { id: 'SECRET_move', step: 3 }, source: 'spec:SECRET', camera: 'left_arm', view: 'from behind, close to one part', ground: 'dark',
+    drawn: 'in the weights of the bone leftHand', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
+    running: [{ name: 'Measure SECRET_ultimate', done: 3, of: 12 }], open: `http://x/?project=${P}&item=${secret}&clip=SECRET_ultimate&mode=weight&bone=leftHand`, spot: SPOT, sides: [{ degrees: 0, from: 'x', spot: SPOT }], newer: 'SECRET',
+  }
+  const LISTED = [
+    { command: 'camera.shot', does: 'Camera angle', takes: 'the id of a camera angle', choices: [{ takes: 'back', is: 'Back' }] },
+    { command: 'clip.play', does: 'Play the clip', takes: 'the name of a clip', choices: [{ takes: 'SECRET_ultimate', is: 'SECRET ultimate' }], more: 3 },
+    { command: 'rig.skeleton', does: 'Skeleton', off: 'SECRET has no skeleton' },
+    { command: 'motion.fault', does: 'Go to a place', takes: 'the number of a row', choices: [{ takes: 0, is: 'SECRET ultimate, frame 0: hand folded back' }] },
+  ]
+  const nothing = (r, what) => (assert.doesNotMatch(r.refused ?? JSON.stringify(r.data), TOLD, what), assert.equal(r.pictures.length, 0, what), r)
+  shown = secret
+  at1 = STAGE
+  more1 = { state: { unsaved: ['Project sound levels'] }, run: { gave: 'SECRET_ultimate', note: 'SECRET has no such clip' } }
+  const keptState = nothing(await w.call('window_state'), 'window_state').data
+  assert.deepEqual({ ...keptState, kept: undefined }, {
+    project: P, workspace: 'animation', item: { id: secret, name: 'X' }, ground: 'dark', running: [{ name: 'a long job', done: 25, of: 100 }], seen: true,
+    unsaved: ['Project sound levels'], open: `http://127.0.0.1:${standIn.address().port}/?${new URLSearchParams({ project: P, item: secret })}`, window: 'w1', kept: undefined,
+  })
+  assert.match(keptState.kept, /^The user keeps this model to themself, so .* its id and its name.*Ask them/)
+  more1.state = { commands: LISTED, more: 2 }
+  const keptList = nothing(await w.call('window_state', { commands: 'x' }), 'the commands').data
+  assert.deepEqual(keptList.commands.map((c) => [c.command, c.takes, c.choices?.length]), LISTED.map((c) => [c.command, c.takes, c.command === 'camera.shot' ? 1 : undefined]))
+  assert.match(keptList.commands[3].off, /to themself/)
+  assert.equal(nothing(await w.call('studio_start'), 'studio_start').data.here, `Window w1, project harbour: X (${secret}), in the workspace animation. The user keeps this model to themself, so of it you are told no more: ask them which clip and frame they mean.`)
+  nothing(await w.call('take_picture'), 'take_picture')
+  // What an agent may do with it: show it from the sides of all of it, on either ground, in each workspace; and run commands.
+  assert.equal(nothing(await w.call('window_open', { item: secret, workspace: 'animation', camera: 'back', ground: 'dark' }), 'window_open').data.item.id, secret)
+  for (const args of [{ clip: 'SECRET' }, { frame: 3 }, { move: 'x' }, { step: 1 }, { camera: 'left_hand' }]) for (const named of [{}, { item: secret }]) {
+    const from = heard.length, { refused } = await w.call('window_open', { ...named, ...args })
+    assert.match(refused ?? 'opened', /^Not opened: the user keeps model:.* to themself, so nothing of its clips, moves or bones is told, .*clip\.play.*time\.goto/, JSON.stringify(args))
+    assert.ok(heard.slice(from).every((c) => c.does === 'state'), 'the window was moved')
+  }
+  more1.run = { gave: 'SECRET_ultimate', note: 'SECRET has no such clip', still: 'It is still running.', saved: 'Not saved.' }
+  const ranOne = nothing(await w.call('window_run', { command: 'clip.play', args: 'x' }), 'clip.play').data
+  assert.deepEqual([ranOne.ran, ranOne.gave, ranOne.still, ranOne.saved, ranOne.now.item.id], ['clip.play', undefined, 'It is still running.', 'Not saved.', secret])
+  assert.match(ranOne.note, /is not told/)
+  more1.run = { gave: true }
+  assert.equal((await w.get('window_run', { command: 'arena.ground', args: 'dark' })).gave, true)
+  for (const [tool, args, words] of [
+    ['window_cost', {}, /^Not measured: the user keeps model:.* to themself, so nothing it costs is told\. They see it in the Studio: /],
+    ['window_cost', { item: secret }, /^Not measured: the user keeps/],
+    ['window_run', { command: 'motion.faults' }, /^"motion\.faults" did not run: the user keeps model:.* to themself, so nothing of its clips .* is told\. They .* in the Studio: .*Motion/],
+    ['window_run', { command: 'motion.fault', args: 0 }, /did not run: the user keeps/],
+    ['window_run', { command: 'perf.measureAll' }, /did not run: the user keeps/],
+  ]) {
+    const from = heard.length, r = nothing(await w.call(tool, args), tool)
+    assert.match(r.refused ?? 'done', words)
+    assert.ok(heard.slice(from).every((c) => c.does === 'state'), tool + ' was done all the same')
+  }
+  // A refusal is an answer too. What the window says of itself, of the user or of a command is handed on.
+  for (const [said, handed] of [
+    ['"clip.play" (Play the clip) is off now: SECRET has no clip.', false], ['The Studio could not do it: SECRET', false], ['3 clips of x fit "S": SECRET_1, SECRET_2', false], ['"Measure SECRET_ultimate" is running in this window and needs the stage.', false],
+    ['The user is writing a note in this window. Leave it alone and ask them when they are done.', true], ['The user stopped you, or closed this window to agents. Stop here.', true], ['"clip.drop" (Take (it) away) is not for an agent. It is the user\'s.', true],
+  ]) {
+    no1 = said
+    const { refused } = nothing(await w.call('window_run', { command: 'clip.play', args: 'S' }), said)
+    if (handed) assert.equal(refused, said)
+    else assert.match(refused, /^The window did not do it, and a long job runs in it: .*What it said is not told, .*to themself/)
+  }
+  // Also when the user went to it while the call was on its way: the words are of what stands there then.
+  shown = 'keeper'
+  turn1.run = () => (shown = secret)
+  no1 = '3 clips of x fit "S": SECRET_1, SECRET_2'
+  nothing(await w.call('window_run', { command: 'clip.play', args: 'S' }), 'a refusal of the one that came')
+  shown = 'keeper'
+  turn1 = {}
+  assert.equal((await w.call('window_run', { command: 'clip.play', args: 'S' })).refused, no1, 'the words about a model that is not kept')
+  no1 = undefined
+  // What a command gave back is of whom it ran on, also when somebody else stands there afterwards.
+  shown = secret
+  turn1.run = () => ((shown = 'keeper'), (at1 = {}))
+  more1.run = { gave: 'SECRET_ultimate' }
+  nothing(await w.call('window_run', { command: 'clip.play', args: 'S' }), 'what it gave back of the one before')
+  // The Character workshop: whoever is made there is private too, and the item behind it is not.
+  turn1 = {}
+  shown = 'keeper'
+  at1 = { workspace: 'charakuru', clip: { name: 'idle', frame: 3, fps: 60, playing: false } }
+  more1 = { state: { commands: [{ command: 'avatar.face', does: 'See an expression', choices: [{ takes: 'SECRET', is: 'SECRET' }] }] }, run: { gave: 'SECRET' } }
+  const inShop = await w.get('window_state', { commands: 'face' })
+  assert.deepEqual([inShop.clip.name, inShop.commands, inShop.kept], ['idle', [{ command: 'avatar.face', does: 'See an expression' }], undefined])
+  assert.equal((await w.get('window_run', { command: 'avatar.face', args: 'joy' })).gave, undefined)
+  assert.match((await w.call('window_run', { command: 'motion.faults' })).refused, /Character workshop.*private/)
+
+  // Rights belong to the file. The user takes them back, or puts another file in its place under the same id, while the call waits.
+  const may = (scope) => user(() => {}, (doc) => ({ rights: [{ id: secret.slice(6), hash: doc.modelHashes[secret.slice(6)], scope, author: 'An', source: 'own', licence: 'CC0' }] }))
+  const replaced = () => user(() => {}, () => ({ upload: { label: 'Secret crate', base64: glb, replace: secret.slice(6) } }))
+  shown = secret
+  at1 = { ...STAGE, sides: undefined, open: 'http://x/' }
+  more1 = {}
+  for (const back of [() => may('private'), replaced]) {
+    await may('local-test')
+    turn1 = {}
+    const given = await w.call('take_picture', { item: secret })
+    assert.deepEqual([given.pictures.length, given.data.clip.name], [1, 'SECRET_ultimate'], 'a model that may be shown')
+    turn1.picture = back
+    assert.match(nothing(await w.call('take_picture', { item: secret }), 'a picture of one that is private by now').data.shown, /^Not here: the user keeps this model/)
+    await may('local-test')
+    turn1 = { cost: back }
+    assert.match(nothing(await w.call('window_cost', { item: secret }), 'its cost').refused, /^Not measured/)
+    await may('local-test')
+    turn1 = { state: back }
+    nothing(await w.call('window_state'), 'where it stands')
+  }
+  // The same in a hidden browser, which starts first and loads the file as it is by then. Here a stand-in for it, put in the
+  // place of tools/studio/look.mjs: it asks this program and writes the film.
+  open1 = []
+  const stand = join(home, 'look.mjs')
+  writeFileSync(stand, `import { writeFileSync } from 'node:fs'
+if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
+  const of = (k) => process.argv[process.argv.indexOf(k) + 1], out = process.argv.includes('--out') && of('--out')
+  const said = await (await fetch(of('--at') + 'look', { method: 'POST', body: /studio\\.agent\\((.*)\\)\\.catch/.exec(of('--run'))[1] })).json()
+  if (out && !said.refused) for (const f of [out, out.replace('.mp4', '.jpg')]) writeFileSync(f, 'SECRET')
+  console.log(JSON.stringify(said))
+  process.exit(0)
+}`)
+  const h = await connect({ mode: 'auto', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/`, NODE_OPTIONS: `--import ${pathToFileURL(stand)}`, TMPDIR: home, TEMP: home } })
+  const films = () => readdirSync(home, { recursive: true }).filter((f) => /aaa-studio-pictures/.test(f) && /\.(mp4|jpg)$/.test(f))
+  more1 = { faults: { checked: 1, places: [{ clip: 'SECRET_ultimate', what: 'wrist', side: 'left', from: 1, to: 9, worst: 3, degrees: 150 }] }, film: { film: { from: 0, to: 59, seconds: 1, frames: 60, width: 1280, height: 720, megabytes: 1 }, moments: [{ second: 0, frame: 0 }] } }
+  const APART = [
+    ['take_picture', { item: secret, camera: 'back' }, /^No picture: the user keeps this model to themself/],
+    ['take_video', { item: secret, clip: 'S' }, /^No film: the user keeps model:.* to themself/],
+    ['check_motion', { item: secret }, /^Not checked: the user keeps model:.* to themself, so nothing of its clips is told/],
+    ['window_cost', { item: secret }, /^Not measured: the user keeps model:.* to themself/],
+  ]
+  const DOES = { take_picture: 'picture', take_video: 'film', check_motion: 'faults', window_cost: 'cost' }
+  for (const [tool, args, words] of APART) {
+    await may('local-test')
+    turn1 = {}
+    const given = await h.call(tool, args), had = films().length
+    assert.match(given.refused ?? JSON.stringify(given.data), /SECRET|1010|\.mp4/, `${tool}: ${given.refused}`)
+    turn1 = { [DOES[tool]]: () => may('private') }
+    assert.match(nothing(await h.call(tool, args), tool).refused, words)
+    // The clips a refusal names are of the file as it is by then.
+    await may('local-test')
+    no1 = 'model:x has no clip "S". Near it: SECRET_ultimate.'
+    assert.match(nothing(await h.call(tool, args), tool).refused, words)
+    await may('local-test')
+    turn1 = {}
+    assert.equal((await h.call(tool, args)).refused, no1, tool)
+    no1 = undefined
+    assert.equal(films().length, had, tool + ' left a file')
+  }
+  assert.equal(films().length, 3, 'the picture and the film that were given')
+  // A note's place: whatever private model it names.
+  const beside = await post('studio-notes', { item: 'keeper', text: 'Beside the crate' })
+  await store.change((all) => (all.find((n) => n.id === beside.id).state = { item: 'keeper', src: secret }))
+  shown = 'keeper'
+  at1 = { note: beside.id }
+  assert.equal((await h.call('take_picture', { note: beside.id })).pictures.length, 1)
+  turn1.picture = () => may('private')
+  assert.match(nothing(await h.call('take_picture', { note: beside.id }), 'a note').refused, /^No picture: the user keeps/)
+  // Without a window the cost of one is not measured either, nor of a file the project does not know.
+  for (const item of [secret, 'harbourmaster', 'local:1']) assert.match((await h.call('window_cost', { item })).refused, /^Not measured: the user keeps/)
+  // The picture of a note is judged once it is here.
+  {
+    const { within } = await at2('apps/mcp/reach.ts'), models = [{ id: 'crate', name: 'Crate', scope: 'local-test' }]
+    const answers = { contents: () => ({ project: P, models }), 'notes.list': () => [{ ...written[1], item: 'model:crate', shot: 'x' }], 'notes.picture': () => (delete models[0].scope, jpeg) }
+    const r = await within({ ask: async (name) => answers[name](), here: async () => ({ projects: [] }), studio: 'http://x/', project: P }, () => TOOLS.find((t) => t.name === 'read_note').run({ note: written[1].id }, 'test'))
+    assert.deepEqual([r.picture, /keeps a model in it to themself/.test(r.data.shown)], [undefined, true])
+  }
+  await h.client.close()
   standIn.closeAllConnections()
   await new Promise((ok) => standIn.close(ok))
-  say('the open window: ok')
+  say('a model the user keeps to themself: ok')
 
   // ---- What an agent changes ----
   const agent = await connect({ mode: 'auto', name: 'claude-code' })
@@ -409,12 +591,6 @@ try {
   assert.equal((await agent.get('studio_start')).agents, 'edit')
 
   // T4: one sound, while the user saves something else.
-  const user = async (change) => {
-    const doc = await (await fetch(`http://127.0.0.1:${PORT}/studio-api/v1/projects/${P}/editor`, { headers: { authorization: 'Bearer ' + owner } })).json()
-    const { cues, presets, shaders, prism, ...state } = doc.state
-    change(state)
-    return post('editor', { action: 'save', base: doc.revision, state })
-  }
   await user((state) => (state.note = 'The parry is right. The dodge is slow.'))
   const tried = await agent.get('set_sound_levels', { levels: [{ sound: sound.id, level: 0.4 }], try: true })
   assert.deepEqual([tried.saved, (await settings()).levels], [false, {}])

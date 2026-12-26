@@ -16,5 +16,6 @@ While it is on, the top bar says so and names what you do. **Esc** or **Stop** e
 - **A command** is for looking, for changing, or not for you. One that changes something needs **May edit** as well, is not saved, and is undone by the user with Ctrl+Z. To change what the project keeps, use the tools for [effects](effects.md), [settings](settings.md) and [notes](notes.md).
 - **What a placed effect costs** is the difference between a frame where it shows and one before it begins. Do not take it out of the project to measure.
 - **One call after another.** A call waits for the one before it. If that one is not done after 20 seconds, because a file it needs does not load say, it is stopped and yours goes on.
+- **A model the user keeps to themself** is told by its id and its name; `kept` says why there is no more: no picture, clip, frame, bone, effect, fault or cost. You can still show it from the front and from behind on either ground, turn the camera, and play the clip the user names (`window_run` with `clip.play`, then `time.goto`). What a command found there is not told: ask the user what they see.
 - The window is silent while you work in it.
 - **No window open?** Say where the switch is and go on without it: a picture needs none.
