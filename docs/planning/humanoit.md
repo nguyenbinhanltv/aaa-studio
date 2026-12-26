@@ -771,7 +771,7 @@ Nobody has tried it on Windows.
 
 **Tests:** `tests/studio-lab.mjs`, `tests/studio-one-shell.mjs`, `tests/lib/studio-ui-links.mjs`, `tests/avatar-proportion.mjs`.
 
-**After** HU4. **Tried first:** the trial of 2026-12-26 was made from 40 m, about ten times as far, and drew right on both grounds. The first criterion needs 24 times, about 94 m, and that has not been tried. If it flickers there, 40 m stays and the criterion becomes 4 px. The arena of Studio Demo has a camera of its own; it gets its lines in its own repository, or the key stays off there.
+**After** HU4. **Tried first:** the trial of 2026-12-26 was made from 40 m, about ten times as far, and drew right on both grounds. The first criterion needs 24 times. That was tried on 2026-12-26 with the crane of the sample project, seen from 5.3 m and then from 128 m: two points 30 cm apart in depth lie 2.5 px apart in the very corner of a page of 1920 × 1080, where they lay 61 px apart before; the backdrop and the lines of the floor drew right, and no pixel changed in 60 frames of a held picture. The cutting planes went along: near at 24 times the distance less 4 m or less the distance itself, whichever is more, far at 60 m behind. Not tried: a character with outlines, and a turning camera. The arena of Studio Demo has a camera of its own; it gets its lines in its own repository, or the key stays off there.
 
 ### HU23 · Small things, and pages that fell behind
 
