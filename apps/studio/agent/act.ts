@@ -11,7 +11,7 @@ import { loadOther, otherWords, t } from "../lang";
 import { isMeant, type Checked } from "../faultkept";
 import { clipTitle } from "../motion";
 import { references, type Place, type Reference } from "../project/references";
-import { agentWork, unsavedWork } from "../project/session";
+import { agentWork, outsideWork, unsavedWork } from "../project/session";
 import type { StudioState } from "../state";
 import { commands, type Command } from "../ui/commands";
 import { choicesOf } from "../ui/palette";
@@ -33,7 +33,7 @@ export class No extends Error {}
 export interface AgentHost {
   project: string;
   snapshot(): StudioState;
-  restore(s: Partial<StudioState>): Promise<{ applied: string[]; skipped: string[] }>;
+  restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ applied: string[]; skipped: string[] }>;
   link(): string;
   /** The item on the stage, and the name of the item of an id, where there is one. */
   item(): { id: string; name: string };
@@ -66,7 +66,7 @@ export interface AgentHost {
   /** The parts of the item the camera can go close to. */
   parts(): Part[];
   /** A note, and its place put on the stage as it was written: `gone` is what could not come back. */
-  note(id: string): Promise<{ item: string; itemName: string; clip?: string; t?: number; frame?: number; ws?: string; show(): Promise<{ gone: string[] }> } | undefined>;
+  note(id: string): Promise<{ item: string; itemName: string; clip?: string; t?: number; frame?: number; ws?: string; room: boolean; show(stop?: AbortSignal): Promise<{ gone: string[] }> } | undefined>;
   /** A move brings dark surroundings of its own just now, whatever the ground is. */
   dark(): boolean;
   /** A copy of the next frame drawn: the stage, without the panels and buttons over it. */
@@ -405,16 +405,20 @@ async function stands(o: AgentHost, spot: number[]) {
   throw new No("The camera cannot stand there now: this window shows two bodies side by side. Take the picture with \"hidden\".");
 }
 /** The place of a note as its writer saw it, and what of it is there no more. */
-async function noted(o: AgentHost, id: string) {
+async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
   const n = await o.note(id);
   if (!n) throw new No(`There is no note "${id}" in ${o.project}. list_notes gives the ids.`);
   if (!o.nameOf(n.item)) throw new No(`The note "${id}" is about "${n.itemName}" (${n.item}), which is not in the project any more, so there is no picture of its place.`);
   if (n.ws === "charakuru" || n.ws === "arena") throw new No(`The note "${id}" was written in ${n.ws === "arena" ? "the Training room, where only the user plays" : "the Character workshop, where what is made is private"}. read_note has the picture they drew on.`);
+  // The room opens as the note has it, and a drawing in it would be lost with what was there.
+  const only = n.room ? outsideWork() : [];
+  if (only.length) throw new No(`The note "${id}" was written in an effect room, and going there would throw away what only this window has: ${only.join(", ")}. Take the picture with "hidden".`);
+  stop?.throwIfAborted();
   const back = o.camera.keep(),
     was = o.item().id;
   let gone: string[];
   try {
-    ({ gone } = await n.show());
+    ({ gone } = await n.show(stop));
     if (o.item().id !== n.item) throw new No(`"${n.item}", which the note is about, could not be put on the stage; its file may be missing on this computer.`);
   } catch (e) {
     // The camera of an item that is gone from the stage says nothing.
@@ -638,7 +642,7 @@ async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Pro
       if (args.frames !== undefined && args.frame !== undefined) throw new No('Name one "frame", or several as "frames", not both.');
       // Round it the camera is lent, so what it goes round is not its view.
       const at = args.round === undefined ? args : { ...args, camera: undefined },
-        note = text(args.note) && (await noted(o, args.note as string));
+        note = text(args.note) && (await noted(o, args.note as string, stop));
       if (placeNamed(at)) await open(o, args.frames === undefined ? at : { ...at, frame: (args.frames as unknown[])?.[0] }, stop);
       if (args.round !== undefined) {
         const { picture: all, sides: of } = await sides(o, args, stop);

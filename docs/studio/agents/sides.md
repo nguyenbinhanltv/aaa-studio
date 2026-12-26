@@ -28,4 +28,4 @@ Without it an arm or a hand is seen from another side as soon as its pose is ano
 
 ## The place of a note
 
-`note` with the id of a note, and nothing else, shows its place as the user saw it: their clip, frame, camera and ground, with the project as it is now. Put it beside the picture that `read_note` gives. `gone` names what they saw and is not there any more. Of a note with a private model there is no picture.
+`note` with the id of a note, and nothing else, shows its place as the user saw it: their clip, frame, camera and ground, with the project as it is now. How they had it play, their settings and their panels do not come with it. Put it beside the picture that `read_note` gives. `gone` names what they saw and is not there any more. Shader values held in the note come back only in the hidden browser (`hidden: true`): the user's window keeps the ones it holds now, and `gone` says so. A note from an effect room is refused there while a drawing in such a room is not saved. Of a note with a private model there is no picture.

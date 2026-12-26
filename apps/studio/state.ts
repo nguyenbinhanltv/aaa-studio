@@ -116,7 +116,8 @@ export function studioState(host: StateHost) {
 
   const snapshot = (): StudioState => host.read();
 
-  async function restore(s: Partial<StudioState>) {
+  /** `stop`: whoever asked wants it no more, so the parts still to come are left as they are. */
+  async function restore(s: Partial<StudioState>, stop?: AbortSignal) {
     const applied: Part[] = [],
       skipped: Part[] = [],
       errors: unknown[] = [];
@@ -124,6 +125,7 @@ export function studioState(host: StateHost) {
     restoring++;
     try {
       for (const part of ORDER) {
+        if (stop?.aborted) break;
         if (!FIELDS[part].some((k) => s[k] !== undefined)) continue;
         let ok: unknown;
         try {

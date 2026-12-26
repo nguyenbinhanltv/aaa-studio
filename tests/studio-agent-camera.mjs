@@ -11,7 +11,8 @@
 //            1 mm, also in a window of another size and with the dummy out; a clip on dark ground too, a weapon its
 //            turntable has turned since, and a move at a step
 //   note     the item, the clip, the frame, the ground and the camera of the note; a note of an agent has only the frame; what
-//            is gone is named, a removed item and a note from the Training room are refused
+//            is gone is named, a removed item and a note from the Training room are refused. In the user's window the shader
+//            values they hold, a drawing in an effect room, the speed, the settings and the panels stay as they are
 //   parts    hands and feet of a VRM, a VRoid and a Mixamo file, on boxes made here, whole in the picture, also a hand that is
 //            folded back; in several moments the camera goes with a hand or an arm and stands still at the feet; the crane, the
 //            boathook and a box are refused with the words that work
@@ -27,6 +28,7 @@ import { demoURL, installed } from './lib/demo-url.mjs'
 import { riggedGlb } from './lib/rigged-glb.mjs'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
+import { inRoom } from './lib/vfx-room.mjs'
 
 const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|parts|tools]', true)
 const parts = process.argv.slice(3), wants = (part) => !parts.length || parts.includes(part)
@@ -107,6 +109,13 @@ const looks = (p, picture, cell) => p.evaluate(async ([src, cell]) => {
   const d = g.getImageData(0, 0, 48, 32).data
   return { width: i.width, height: i.height, grey: Array.from({ length: 48 * 32 }, (_, n) => (d[n * 4] + d[n * 4 + 1] + d[n * 4 + 2]) / 3) }
 }, [picture, cell])
+/** The cells of several sides, without the words over them. */
+const cells = async (p, { picture, answer }) => {
+  const { width, height } = await looks(p, picture), n = answer.sides.length, across = n > 1 ? 2 : 1, down = Math.ceil(n / across), w = (width - 8 * (across - 1)) / across, h = (height - 8 * (down - 1)) / down
+  return Promise.all(answer.sides.map((_, i) => looks(p, picture, [(i % across) * (w + 8), Math.floor(i / across) * (h + 8) + 24, w, h - 24])))
+}
+/** A program of the user's computer asks the window that is open to agents. */
+const ask = (does, args) => fetch(base + '__studio/windows/call', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify({ does, args, by: 'Codex' }) }).then((r) => r.json())
 const differs = (a, b) => a.grey.reduce((sum, x, i) => sum + abs(x - b.grey[i]), 0) / a.grey.length
 
 const WALK = 'ws=animation&item=keeper&clip=walk&t=0.4', HELD = { item: 'keeper', clip: 'walk', frame: 24 }
@@ -216,7 +225,6 @@ try {
     await run(p, 'camera.shot', 'back')
     const behind = await rests(p)
     assert.equal(await run(p, 'agent.window', true), true)
-    const ask = (does, args) => fetch(base + '__studio/windows/call', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify({ does, args, by: 'Codex' }) }).then((r) => r.json())
     const long = ask('picture', { round: FOUR })
     await p.waitForFunction((x) => Math.abs(window.__studio.view().eye[0] - x) > 0.5, behind[0])
     await p.keyboard.press('Escape')
@@ -356,9 +364,51 @@ try {
     await refused(p, { note: await add({ id: 'n20260101-000000-aaf', state: { ...n.state, ws: 'charakuru' } }) }, /written in the Character workshop/)
     await refused(p, { note: id, clip: 'idle' }, /"note" does not go with "clip"/)
     assert.ok(apart(await rests(p), here) < 1e-5, 'a refused note moved the camera')
+    // How they played, their settings and their panels then are no part of the place.
+    const LIKED = { speed: 0.25, loop: false, still: false, bloom: false, q: '75', seed: 7, tab: 'rig', dock: 'performance' }, liked = (w) => w.evaluate((keys) => { const s = window.__studio.snapshot(); return keys.map((k) => [k, s[k]]) }, Object.keys(LIKED))
+    const set = await add({ id: 'n20260101-000000-aag', state: { ...n.state, ...LIKED } }), large = await looks(other, (await take(other, HELD)).picture)
+    for (const w of [p, other]) {
+      const had = await liked(w), r = await take(w, { note: set })
+      assert.deepEqual([await liked(w), r.answer.gone], [had, undefined], 'the picture of a note changed how the window is set')
+      if (w === other) assert.deepEqual((({ width, height }) => [width, height])(await looks(w, r.picture)), [large.width, large.height], 'the picture of a note is of another size')
+    }
+    // Values held in the Shader tab: a browser of the agent's own shows those of the note. In the user's window theirs stay, held
+    // or not, and the answer says so; also while agents may only look at the project.
+    const value = (w) => w.evaluate(() => window.__studio.snapshot().held ?? null), hold = (w, v) => w.evaluate((v) => {
+      const { shader } = window.__studio, m = shader.scan().find((e) => e.uniforms.some((u) => u.kind === 'number'))
+      shader.hold(m.key, m.uniforms.find((u) => u.kind === 'number').name, v)
+      return window.__studio.snapshot().held
+    }, v)
+    const then = await hold(p, 0.25), withHeld = await add({ id: 'n20260101-000000-aah', state: { ...n.state, held: then } })
+    assert.deepEqual([(await take(other, { note: withHeld })).answer.gone, await value(other)], [undefined, then], 'the held values of a note in a hidden browser')
+    assert.equal(await run(p, 'agent.window', true), true)
+    assert.equal((await ask('picture', { note: withHeld })).answer.gone, undefined, 'the user holds the values of the note')
+    const now = await hold(p, 0.75), unsaved = (await ask('state', {})).answer.unsaved
+    assert.match((await ask('run', { command: 'shader.releaseAll' })).error ?? 'done', /they let agents only look at this project/)
+    const OWN = /^the held shader values \(this window keeps its own/
+    let r = await ask('picture', { note: withHeld })
+    assert.deepEqual([await value(p), (await ask('state', {})).answer.unsaved], [now, unsaved], 'the picture of a note took the place of the values the user holds')
+    assert.ok(r.answer.gone.length === 1 && OWN.test(r.answer.gone[0]), JSON.stringify(r.answer.gone))
+    await run(p, 'shader.releaseAll')
+    r = await ask('picture', { note: withHeld })
+    assert.deepEqual([await value(p), (await ask('state', {})).answer.unsaved, r.answer.gone.length], [null, [], 1], 'the picture of a note left values held in the user\'s window')
+    // A drawing in an effect room, which only this window has: a note from that room would open it without it.
+    const inBrush = await add({ id: 'n20260101-000000-aai', clip: undefined, state: { v: 2, ws: 'library', item: 'keeper', room: { id: 'brush', state: null } } }), painted = () => p.evaluate(() => window.__studio.vfx.pad())
+    await run(p, 'ui.show', 'ws:library')
+    await p.evaluate(() => window.__studio.vfx.open('brush'))
+    await p.evaluate(() => document.querySelectorAll('#studio [data-hook="room-panel"] details').forEach((d) => (d.open = true)))
+    await inRoom(p).stroke(0.3, 0.12, 0.9, 0.12)
+    await p.waitForFunction(() => window.__studio.vfx.pad().changes > 0)
+    const { hash } = await painted()
+    assert.match((await ask('picture', { note: inBrush })).error ?? 'taken', /written in an effect room.*only this window has.*"hidden"/)
+    assert.equal((await painted()).hash, hash, 'the drawing is gone from the room')
+    await ask('picture', HELD)
+    assert.match((await ask('picture', { note: inBrush })).error ?? 'taken', /only this window has/)
+    await p.evaluate(() => window.__studio.vfx.open('brush'))
+    assert.equal((await painted()).hash, hash, 'the drawing is gone from a room that was left')
     await p.close()
     await other.close()
-    say('note: its place in two windows, what is gone by name, one from an agent')
+    say('note: its place in two windows, what is gone by name, one from an agent; what the user holds, drew and set stays')
   }
 
   if (wants('parts')) {

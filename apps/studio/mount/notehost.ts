@@ -1,5 +1,6 @@
 // What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
 // note's place; taken out of apps/studio/studio.ts (U4.2).
+import { openToAgents } from "../agent/state";
 import { t } from "../lang";
 import { gist, studioNotes, type Note } from "../notes";
 import type { ShellHost } from "../project/host";
@@ -13,6 +14,10 @@ import type { Camera, Item, Player, Stage, Timeline } from "./parts";
 
 /** The parts of a state that a picture shows, as an agent is told that they could not come back. */
 const GONE: Record<string, string> = { arena: "the ground", dummy: "the target dummy", src: "the effect", clip: "the clip", fx: "the move", shot: "the camera", cam: "the camera", held: "the held shader values" };
+/** What of a state is the place. How it plays, the settings and the panels are the user's as they are now. */
+const PLACE = ["item", "ws", "arena", "dummy", "src", "room", "outcome", "cancelAt", "layers", "clip", "t", "fx", "step", "shot", "cam", "near"] as const;
+/** Shader values held, as text to compare. */
+const heldText = (v: StudioState["held"]) => JSON.stringify(Object.entries(v ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 export function noteHost(o: {
   host: Pick<ShellHost, "canvas" | "rate">;
@@ -27,7 +32,7 @@ export function noteHost(o: {
   /** The project's one palette, by name. */
   palette(): string | undefined;
   read(): StudioState;
-  restore(s: Partial<StudioState>): Promise<{ skipped: string[] }>;
+  restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ skipped: string[] }>;
   copyLink(s?: StudioState): Promise<unknown>;
   choose(it: Item): void;
   setArena(key: string): boolean;
@@ -135,10 +140,15 @@ export function noteHost(o: {
       if (!n) return;
       const s = stateOf(n);
       return {
-        item: n.item, itemName: n.itemName, clip: s.clip, t: s.clip ? s.t : undefined, frame: n.frame, ws: s.ws,
-        async show() {
-          const { skipped } = await o.restore(s);
-          return { gone: skipped.flatMap((part) => GONE[part] ?? []).map((what) => (what === GONE.clip ? `${what} "${n.clip}"` : what)) };
+        item: n.item, itemName: n.itemName, clip: s.clip, t: s.clip ? s.t : undefined, frame: n.frame, ws: s.ws, room: !!s.room,
+        async show(stop?: AbortSignal) {
+          const place: Partial<StudioState> = Object.fromEntries(PLACE.flatMap((k) => (s[k] === undefined ? [] : [[k, s[k]]]))),
+            // Values held are the user's work, which only a browser of the agent's own may change.
+            theirs = openToAgents.peek(),
+            { skipped } = await o.restore(theirs ? place : { ...place, held: s.held }, stop),
+            gone = skipped.flatMap((part) => GONE[part] ?? []).map((what) => (what === GONE.clip ? `${what} "${n.clip}"` : what));
+          if (theirs && n.state && heldText(s.held) !== heldText(o.read().held)) gone.push(`${GONE.held} (this window keeps its own; "hidden" shows the note's)`);
+          return { gone };
         },
       };
     },
