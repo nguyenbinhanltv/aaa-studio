@@ -7,7 +7,7 @@ import { say } from '../../../packages/project-api/words'
 import { keeperMotion } from '../content/keeper'
 import type { SoundKey } from '../content/sounds'
 
-const KEEPER = { id: 'keeper', name: say('Harbour keeper', 'Người gác cảng'), url: '/assets/harbour/keeper.glb' }
+export const KEEPER = { id: 'keeper', name: say('Harbour keeper', 'Người gác cảng'), url: '/assets/harbour/keeper.glb' }
 /** pipelines/keeper.mjs --private makes the file; catalog/sources.json lists it as optional. */
 export const MASTER = { id: 'harbourmaster', name: say('Harbourmaster', 'Trưởng cảng'), url: '/assets/harbour/harbourmaster.glb' }
 const HOOK = { id: 'boathook', name: say('Boathook', 'Sào móc') }
