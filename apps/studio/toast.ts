@@ -1,6 +1,7 @@
 // The studio's own short messages, in place of the game's banner (#notice is hidden by studio.css).
 // Studio v2 L3b, after shadcn/ui's Toast (Sonner, MIT, LICENSES/shadcn-ui.txt): a stack at the top of the viewport,
-// newest last; a message may carry one action button, such as "Hoàn tác" after a delete that can be taken back.
+// newest last; a message may carry an action button, such as "Hoàn tác" after a delete that can be taken back, or two ways
+// on (HU1: "Thử lại" and "Tải lại trang"). Two are one message with an action in every rule below.
 // U1.3 (docs/planning/studio-upgrade.md, Toasts L1-L2):
 //   - one live region, `section[data-ui="toasts"]` (aria-live polite), made once and kept: a screen reader hears each
 //     message added to it. An error is role=alert, read at once;
@@ -12,18 +13,26 @@
 //     action (three actions and a plain message make four for a while);
 //   - the same words again (a button that is refused, pressed twice) take the place of the message that shows them: it comes
 //     in anew, last, with its whole time. One with an action stays, each has its own step to take back.
-// U1.1: showFaults() turns the error channel (apps/studio/ui/errors.ts) into error messages with "Chép chi tiết".
+// U1.1: showFaults() turns the error channel (apps/studio/ui/errors.ts) into error messages with "Chép chi tiết"; one about
+// a part of the page that did not come says what helps, with "Tải lại trang" before it (HU1, apps/studio/ui/chunks.ts).
 import { t } from "./lang";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
+import { RELOAD, gone, why } from "./ui/chunks";
 import { onFault, report } from "./ui/errors";
 import { history } from "./ui/history";
 
+interface Action {
+  label: string;
+  run(): void;
+}
+/** One button, or two. */
+export type Actions = Action | readonly [Action, Action];
 interface ToastOptions {
   /** An error is read out at once (role=alert). */
   error?: boolean;
-  /** One button; pressing it runs `run` and closes the message. */
-  action?: { label: string; run(): void };
+  /** Its button or buttons; pressing one runs its `run` and closes the message. */
+  action?: Actions;
   /** How long it stays, ms (by default from its length). */
   ms?: number;
 }
@@ -107,18 +116,19 @@ export function toast(text: string, o: ToastOptions = {}) {
     "div",
     { class: "st-flash", role: o.error ? "alert" : undefined, data: { hook: "toast", kind: o.error ? "error" : undefined, ms } },
     h("span", null, text),
-    o.action &&
+    [o.action ?? []].flat().map((a: Action) =>
       button(
         {
           variant: "outline",
           size: "sm",
           onClick: () => {
             drop(t);
-            o.action!.run();
+            a.run();
           },
         },
-        o.action.label,
+        a.label,
       ),
+    ),
   );
   t = { el, text, error: !!o.error, action: !!o.action, timer: 0, left: ms, since: 0 };
   const step = o.action && !o.error ? history.made : null;
@@ -145,7 +155,7 @@ export function showFaults() {
   onFault(({ title, error }) => {
     const e = error instanceof Error ? error : new Error(String(error));
     const message = e.message || t("Unknown error"),
-      text = `${title}: ${message}`,
+      text = `${title}: ${gone(e) ? why(e) : message}`,
       now = performance.now();
     if (now - (last.get(text) ?? -Infinity) < 10000) return;
     last.set(text, now);
@@ -153,7 +163,8 @@ export function showFaults() {
     log.push({ title, message, at });
     if (log.length > 20) log.shift();
     const details = [t("AAA Studio: error"), t("At: {title}", { title }), t("Error: {message}", { message }), t("Address: {href}", { href: location.href }), t("Time: {at}", { at }), t("Browser: {userAgent}", { userAgent: navigator.userAgent }), "Stack:", e.stack ?? t("(none)")].join("\n");
-    toast(text, { error: true, action: { label: t("Copy the details"), run: () => void copy(details) } });
+    const copying = { label: t("Copy the details"), run: () => void copy(details) };
+    toast(text, { error: true, action: gone(e) ? [RELOAD, copying] : copying });
   });
   const booting = () => !!document.getElementById("st-boot");
   addEventListener("unhandledrejection", (ev) => void (booting() || report(t("Something went wrong"), ev.reason)));

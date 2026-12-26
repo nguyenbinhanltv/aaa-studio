@@ -109,6 +109,8 @@ export function shellCommands(o: {
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
     // Its title says what is done there: Ctrl+K finds a command by these words ("save project" found nothing).
     { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async (...[at]: unknown[]) => (await projectChunk()).openProject(true, at === "agents" ? at : undefined) },
+    // The browser asks about unsaved work itself.
+    { id: "page.reload", title: t("Reload the page"), group: t("Navigation"), run: () => location.reload() },
     { id: "ui.show", title: t("Open"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
     {
       id: "ui.toggle",

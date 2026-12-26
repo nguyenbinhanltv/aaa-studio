@@ -17,7 +17,7 @@ import type { EffectSource, Outcome } from "./source";
 import type { RoomView } from "./viewport";
 import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
 import type { PadInfo } from "./paintpad";
-import { part } from "../ui/chunks";
+import { part, ways, why } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { reported } from "../ui/errors";
 import { button } from "../ui/button";
@@ -27,6 +27,7 @@ import { input as textBox, searchField } from "../ui/field";
 import { h } from "../ui/dom";
 import { int } from "../ui/table";
 import { trackUnsaved } from "../project/session";
+import type { Actions } from "../toast";
 
 const roomsChunk = part(() => import("./rooms")),
   viewportChunk = part(() => import("./viewport"));
@@ -189,8 +190,8 @@ export interface RoomHost {
   /** The game's playback rate (without an argument, just read it): 0 while a room is open, back after. */
   rate(r?: number): number;
   /** A short message; `error` for a room that could not open or close cleanly, with **Thử lại** for one that could
-   *  not open (apps/studio/toast.ts). */
-  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): () => void;
+   *  not open, and **Tải lại trang** beside it when a file of the page did not come (apps/studio/toast.ts). */
+  toast(text: string, o?: { error?: boolean; action?: Actions }): () => void;
   /** Sample the room's frames in the Lab's cost meter (apps/studio/perf.ts watch); returns the undo. */
   watch(scene: T.Scene): () => void;
   /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
@@ -228,9 +229,6 @@ let roomMode: StageMode = (() => {
     return "dark";
   }
 })();
-
-/** Why something failed, in words for a toast. */
-const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** What opening a room has done so far: each part is filled in as it is made, so a throw at any step undoes exactly
  *  what was done (U0.4, docs/research/studio-features.md, Rooms L1-L2). */
@@ -306,7 +304,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
       teardown(job);
       // U1.2: the message offers the same open again (a chunk or a file that did not load may load now). The command
       // that asked for the room rejects with the same error, already shown (apps/studio/ui/errors.ts).
-      host.toast(t("Could not open the room {x}: {e}", { x: job.room ? job.room.title : `"${id}"`, e: reason(e) }), { error: true, action: { label: t("Try again"), run: () => void openQueued(id, state).catch(() => {}) } });
+      host.toast(t("Could not open the room {x}: {e}", { x: job.room ? job.room.title : `"${id}"`, e: why(e) }), { error: true, action: ways(e, () => void openQueued(id, state).catch(() => {})) });
       throw reported(e);
     }
   }
@@ -634,7 +632,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
     player.changed?.(null);
     if (e === null) return;
     console.error(e);
-    host.toast(t("The room {title} did not close cleanly: {e}", { title: o.room.title, e: reason(e) }), { error: true });
+    host.toast(t("The room {title} did not close cleanly: {e}", { title: o.room.title, e: why(e) }), { error: true });
   }
   // One open or close at a time.
   const queued = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => (...a: A) => {

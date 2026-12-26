@@ -8,6 +8,8 @@
 //   settings   Enter opens the effect in the library; one that plays on every clip stays where it is and says why
 //   remove     Delete takes it out, the keyboard goes on to the next row, Ctrl+Z brings it back
 //   kept       saved, another browser has the same frames; who only looks can move nothing
+//   gone       (HU1) the file that shows them answers 404: the message has Thử lại and Tải lại trang, and with the file
+//              there again Thử lại puts them on the stage and in the tab
 //   axe        wcag 2.2 aa on the tab, in both themes: 0 serious or critical
 // No page error, no request off this machine.
 //   node tests/timeline-effects.mjs <buildDir>
@@ -202,6 +204,19 @@ try {
   for (const key of ['ArrowRight', 'Delete']) await looks.keyboard.press(key)
   same([(await bars(looks)).map(([n]) => n).sort(), await looks.locator('#studio [data-cmd="time.effect"]').count()], [[24, 60], 0], 'kept: who only looks changed something, or is offered to')
   say('kept')
+
+  // ---- gone ----
+  const scene = (u) => /\/assets\/scene-[^/]+\.js$/.test(u.pathname), before = errors.length
+  const late = await visit((p) => p.route(scene, (r) => r.fulfill({ status: 404, contentType: 'text/html', body: 'Not found' })))
+  const message = late.locator('[data-hook="toast"]', { hasText: 'Không tải được các hiệu ứng đặt ở đây' })
+  await message.waitFor()
+  same(await message.locator('button').allTextContents(), ['Thử lại', 'Tải lại trang'], 'gone: ' + (await message.textContent()))
+  await late.unroute(scene)
+  assert.ok(errors.splice(before).every((e) => /^404 .*\/assets\/scene-/.test(e)), 'gone: ' + errors)
+  await message.getByRole('button', { name: 'Thử lại' }).click()
+  await late.waitForFunction(() => document.querySelectorAll('#studio [data-hook="bar"]').length === 2)
+  same((await late.evaluate(() => window.__studio.vfx.settled())).length, 2, 'gone: they are not on the stage after Thử lại')
+  say('gone')
 
   same(errors, [], 'no page error, nothing asked off this machine')
   console.log('timeline-effects: passed')

@@ -6,6 +6,7 @@ import type { AudioVoiceHandle, SoundLibrary } from "../../../packages/project-a
 import { t } from "../lang";
 import { startOf } from "../project/laid";
 import type { Now } from "../subject";
+import type { Actions } from "../toast";
 import type { Bar } from "../ui/bars";
 import { placedSounds, type SoundPlacement } from "./placed";
 import { takeOf } from "./takes";
@@ -22,7 +23,7 @@ export interface SoundHost {
   fps(): number;
   /** The stage shows the clip, and time goes by itself there. */
   on(): boolean;
-  toast(text: string): void;
+  toast(text: string, o?: { action?: Actions }): void;
 }
 
 export function soundPlayer(o: SoundHost, library: SoundLibrary) {

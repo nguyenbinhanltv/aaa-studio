@@ -46,6 +46,7 @@
 // Round A2 serves these routes on the Vite server (dev and preview) and the local API; since A7 the workspace uses this
 // client by default, and `?avatars=mock` picks the in-browser mock (apps/studio/avatar/mock.ts) for the tests.
 import { SaidError, t } from "../lang";
+import { gone, why } from "../ui/chunks";
 import type { KindId, MeshSource, Place, Stage, StepId } from "./steps";
 
 export interface Thumb {
@@ -299,6 +300,7 @@ export function errorWords(e: unknown): string {
   if (e instanceof AvatarError) return wordsOf(e.code) ?? (e.status ? statusWords(e.status) : ERROR_WORDS.internal);
   if (e instanceof SaidError) return e.message;
   if (e instanceof DOMException && e.name === "AbortError") return ERROR_WORDS.aborted;
+  if (gone(e)) return why(e);
   // fetch() itself refuses with a TypeError when the server cannot be reached.
   if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return ERROR_WORDS.network;
   console.warn(t("[Character workshop]"), e);

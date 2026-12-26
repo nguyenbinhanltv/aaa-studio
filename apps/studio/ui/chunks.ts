@@ -7,6 +7,14 @@
 //   - fetch() looks whether a file is there now, as it leaves nothing behind when it is not;
 //   - one that is goes into an import map, so that every module that imports it gets the new address, once for the page;
 //   - the part's own file, whose address import() has used up, is imported by the new one.
+//
+// After an update of the online Studio the files of a page opened before it are not there any more: only a new page has the
+// new ones. The error is the same as in a break of the network, so whoever shows it says what helps when, and offers both
+// ways: Try again, and Reload the page (command page.reload). Nothing reloads by itself, and the browser asks about unsaved
+// work as always. An error in a part that did come (a bug) is not that: a reload would bring the same one.
+import { t } from "../lang";
+import { button } from "./button";
+import { fire } from "./commands";
 import { h } from "./dom";
 
 /** The files that did not come, by address, and the address under which one came since. */
@@ -43,6 +51,31 @@ async function look() {
 }
 
 const NO_STYLE = "Unable to preload CSS for ";
+/** What import() says of a file that did not come (404, a page in its place, no network), after the browsers: Chrome,
+ *  Firefox, Safari twice; and Vite of a stylesheet. Vite's event vite:preloadError comes for a bug in the part too. */
+const GONE = new RegExp(`^(Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|'.*' is not a valid JavaScript MIME type|${NO_STYLE})`);
+/** Whether `e` says that a file of the page did not come. */
+export const gone = (e: unknown) => e instanceof Error && GONE.test(e.message);
+/** Why something failed, in words for a message. */
+export const why = (e: unknown) =>
+  gone(e)
+    ? t("This part of the page did not arrive. If the network was cut for a moment, try again. If the Studio was updated since you opened this page, reload the page.")
+    : e instanceof Error
+      ? e.message
+      : String(e);
+/** The button of a message (apps/studio/toast.ts) that reloads the page. */
+export const RELOAD = { label: t("Reload the page"), run: () => void fire("page.reload") };
+/** The ways on in a message about `e`: Try again, which runs `run`, and beside it Reload the page where that can help. */
+export const ways = (e: unknown, run: () => void) => {
+  const again = { label: t("Try again"), run };
+  return gone(e) ? ([again, RELOAD] as const) : again;
+};
+/** The same under "… did not open." in a panel; `again` is its Try again button. */
+export const failure = (e: unknown, again: HTMLElement) =>
+  gone(e)
+    ? [h("p", null, why(e)), h("code", null, (e as Error).message), h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, again, button({ variant: "outline", size: "sm", cmd: "page.reload" }, t("Reload the page")))]
+    : [h("code", null, why(e)), again];
+
 /** A stylesheet that did not come, once more; with Vite's own words when it still does not. */
 const style = (href: string) =>
   new Promise<void>((done, fail) => {
