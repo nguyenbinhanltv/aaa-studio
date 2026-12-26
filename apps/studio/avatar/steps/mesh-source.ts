@@ -38,7 +38,7 @@ export function meshSource(w: Workshop, E: EarlyState) {
   const busy = signal(false);
   /** The part whose file is on its way: a large one takes seconds, and its row says so. */
   const reading = signal<Part | null>(null);
-  const why = () => (!here() ? t("only in the Images and Meshes steps") : E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : busy() ? t("a file is being saved") : undefined);
+  const why = () => (!here() ? t("only in the Images and Meshes steps") : E.ro() ? E.whyRo() : busy() ? t("a file is being saved") : undefined);
   /** Why a button of these is off. The one pressed stays on while its save runs, or the keyboard would lose its place. */
   const off = (b: HTMLButtonElement) => (busy() && b === document.activeElement ? undefined : why());
   const fileWhy = () => why() ?? (source() !== "file" ? t("only when the meshes come from your own files") : undefined);

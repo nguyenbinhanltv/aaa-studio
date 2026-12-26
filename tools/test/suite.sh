@@ -275,7 +275,7 @@ q node tests/studio-video.mjs "$HARBOUR" # VD1: a clip as an MP4: every frame, t
 q node tests/studio-drags.mjs "$HARBOUR" # HU3: exact values with the mouse, Esc and a broken-off drag give the first value back, the code of a colour
 q node tests/timeline-effects.mjs "$HARBOUR" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
 q node tests/timeline-sounds.mjs "$HARBOUR" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
-q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent
+q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2, HU16: a reference video kept with a clip, laid over the figure by two marks, and beside the stage for an agent
 q node tests/vfx-library.mjs "$HARBOUR" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
 q node tests/vfx-prism.mjs "$HARBOUR" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$HARBOUR"
@@ -287,6 +287,7 @@ q node tests/studio-avatar.mjs "$HARBOUR" # Round A3: Xưởng nhân vật on th
 q node tests/studio-avatar-step4.mjs "$HARBOUR" # Round A5: step 4 Tỉ lệ on the mock: gizmo by mouse, numbers, guides, undo, read-only, a11y, one WebGL context, memory
 q node tests/studio-avatar-steps13.mjs "$HARBOUR" # Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh) on the mock API and its sample data: upload, marks, requests, meshes, GPU, idle, axe
 q node tests/studio-avatar-steps57.mjs "$HARBOUR" # Round A6: steps 5-7 and Đã xong on the mock: VRM on stage, rig test, expressions, gaze range saved and undone, motions, memory
+q node tests/studio-avatar-last-job.mjs "$HARBOUR" # HU10: before and now of the agent's last job (pictures, meshes, VRM, no compile in ten changes), taken back and brought again, a copy made first
 q node tests/studio-avatar-over.mjs "$HARBOUR" # HU9: the approved picture over the model: pictures drawn by the test lie on the model within 1 % from four sides; the slider, why not, one slow turn, cost
 q node tests/studio-avatar-project.mjs "$HARBOUR" # Round A8: a character finished in the workshop opens in Nhân vật and Hoạt ảnh; versions 1 and 2, going back to 1; U2.7 one VRM look
 q node tests/studio-project-models.mjs "$HARBOUR" pictures # the models' pictures, drawn once and shown by every browser

@@ -44,15 +44,15 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | | What changes | Size | Waits for |
 |---|---|---|---|
 | [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | done 2026-12-26 |
-| [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | [HU8](#hu8--the-workshop-says-what-really-happened), [HU9](#hu9--the-approved-picture-beside-and-over-the-model) |
+| [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | done 2026-12-26 |
 | [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | [HU10](#hu10--before-and-now-and-take-a-job-back); not beside ML2 |
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
 | [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | done 2026-12-26 |
 | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
-| [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | nothing; not beside ML9 |
-| [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | your yes; [HU10](#hu10--before-and-now-and-take-a-job-back) |
-| [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. Numbers only after a trial | S | your yes for the trial; [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) |
+| [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
+| [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | dropped 2026-12-26: the trial failed |
+| [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | [HU10](#hu10--before-and-now-and-take-a-job-back), which changes the same file |
 | [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | [HU14](#hu14--go-back-to-any-save); not beside ML1b, ML2, ML3, ML7 |
 
 ### P2 · Speed, polish, tidying
@@ -72,7 +72,7 @@ P2 is short on purpose. The small interactions that humanoit does well help ever
 
 **Answered later that day ("Thay repo để sau đi, tiếp tục làm toàn bộ nâng cấp studio dựa trên humanoit"):** all rounds, one row after the other, without a stop after P0. The replacement of the repository ([SD6](demo-online.md#sd6--the-history-and-what-is-left-behind)) waits. "All of it" is read as the yes to the advice of point 3 too, for [HU10](#hu10--before-and-now-and-take-a-job-back) and [HU11](#hu11--say-what-to-change-when-something-is-built-again); nobody asked for those two one by one, so both are named to the user before they are merged.
 
-**Still open: point 4**, the user's finished characters. It is asked before [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) begins.
+**Point 4**, the user's finished characters: answered with yes on the same day, for these two trials and with numbers only. Both trials were made and both failed ([HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength), [HU18](#hu18--eight-test-poses-in-rig)).
 
 1. **How far?** Advice: P0, and then look again. P1 does not begin before that. Each round is useful alone, so the work can stop after any of them.
 2. **When?** Advice: P0 as soon as [SD2](demo-online.md#sd2--a-small-package-for-the-tests) is merged, because it moves the tests that every round here extends, and the [motion library](motion-library.md) after P0. The motion library could begin now, since SD1 is merged, so P0 first puts it back by about a day. If it shall not wait, [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet), [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) and [HU8](#hu8--the-workshop-says-what-really-happened) go first, because ML1a and ML2 change the same files, and the rest of P0 runs beside it, two rounds at a time.
@@ -419,6 +419,8 @@ The second keeps the state from before and shows it:
 
 **Needs the user's yes** for the second commit: the approved plan knows only [two ways to change the step](charakuru.md#2-the-workflow-to-keep-exactly), and this is a third. **After** HU8 and HU9, and not beside ML2. **If it has to be smaller:** **Before** for pictures and meshes only, and taking back for all.
 
+**Done on 2026-12-26**, both commits; the user agreed to the second beforehand. Four things came out differently. The state from before is also kept when a job was closed as overdue, and it stands in a module of its own, *apps/studio/avatar/last-job.ts*. After the job was taken back the pair reads **Now** and **After the job**, so a result that the character's step shows (redrawn pictures, a rebuilt mesh, a finished character) can be looked at before it is brought back; after a job that led to a later step the character stands before that step again, and there is nothing to compare. A finished character takes its version along in both directions, also after a job that failed. On a computer the two states change places by way of *project.aside.json*, so that a stop at any point loses neither (*apps/api/avatar/store/folders.mjs*). And in Meshes only the head and the body that the step shows count as changed, so painting the materials offers nothing to compare there. Not tried: a real finished character, Windows, Safari, Firefox.
+
 ### HU11 · Say what to change when something is built again
 
 | | |
@@ -590,9 +592,13 @@ Values are tried and held here, as in the Shader tab today. Nothing is written i
 
 **Watch out:** a video whose camera moves fits only where it was marked. ML9 changes the same files for the picture an agent gets beside its own: not beside it.
 
+**Done on 2026-12-26.** Measured on a film the Studio made of a clip: crown and heel at most 1 px off, from far, twice as close, from behind and in a new browser. Two things differ from the plan. The performer stands under the crown, not at the heel that was pressed: whoever stands upright has the crown over the middle of the feet, and a single heel is up to a third of the shoulders' width beside it. And the figure's height is taken on the frame that is marked, not from the ruler, which measures a character once, in whatever pose it has then; so crown goes to crown, and a model without bones can be used too.
+
 ### HU17 · Skin that turns over, found in every expression at every strength
 
 This round begins with a trial and ends there if the trial fails.
+
+**Dropped on 2026-12-26, after the trial.** The store of this computer holds no finished character of the workshop, so the one finished VRM of the user's humanoit project was measured: 18 expressions, 41 saved versions of the same face. The ten worst rows of the finished face were drawn from three sides. One shows a gap of 0.9 mm², three show 0.1 mm² beside a closed lid, and six show nothing, because the skin that turns over lies folded inside closed lips. That is fewer than half. Over all versions 76 of 410 rows show more than 0.3 mm². The case the round was built for, right at both ends and turned over between them, came up in no triangle of the skin; it came up in 118 triangles of the lashes, in one face, where nothing of it can be seen. What would have to change before anybody tries again: rows ranked by what can be seen from outside, not by area, and more than one character to try it on.
 
 | | |
 |---|---|
@@ -644,7 +650,7 @@ This round begins with a trial and ends there if the trial fails.
 
 **Tests:** `tests/studio-avatar-steps57.mjs`.
 
-**Numbers only after a trial.** humanoit can also say how large the largest distance is and at which point ([the measure](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/rig/pose-review.js#L14-L34)). Here that would be how much each edge of the skin grew, the longest first, with the two bones that pull there; one pose of a body of 100,000 triangles took 24 ms in Node. Whether such rows point at real faults is not known. So a script first measures finished characters and the worst three places of each are looked at. If at least half show something wrong, the rows follow, each with a press that goes there. If not, they stay out. Skirts and hair stay with the eye: the one low mark for bending was for a skirt.
+**The numbers stay out, after a trial on 2026-12-26.** The same finished character stood in the eight poses, and the edges that grew most were drawn. They point at three places: a cloth that stretches into a web between the legs when one leg goes forward (53 to 156 mm), which is a fault; the hip in a squat and the shoulders with the arms down, which are sound. One of three is fewer than half, and the web is plain to see in the pose itself. What the trial was for: humanoit can also say how large the largest distance is and at which point ([the measure](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/rig/pose-review.js#L14-L34)). Here that would be how much each edge of the skin grew, the longest first, with the two bones that pull there; one pose of a body of 100,000 triangles took 24 ms in Node. Whether such rows point at real faults is not known. So a script first measures finished characters and the worst three places of each are looked at. If at least half show something wrong, the rows follow, each with a press that goes there. If not, they stay out. Skirts and hair stay with the eye: the one low mark for bending was for a skirt.
 
 ### HU19 · A file says what the Studio cannot read in it
 
@@ -823,7 +829,7 @@ An agent reads the whole list of tools before its first call, so the list has a 
 | Second | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) · [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) · [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) | All three change `apps/studio/agent/act.ts` and `apps/mcp/window.ts`. These parts are merged one after the other: [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours), [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) |
 | Third | [HU9](#hu9--the-approved-picture-beside-and-over-the-model) · [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture), then [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) · [HU14](#hu14--go-back-to-any-save), then [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it), then [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) and [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) share the files for agents, [HU14](#hu14--go-back-to-any-save) and [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) the Assets panel |
 | Fourth | [HU10](#hu10--before-and-now-and-take-a-job-back) · [HU13](#hu13--try-the-look-of-a-material-in-every-project) | [HU10](#hu10--before-and-now-and-take-a-job-back) changes the files that [HU9](#hu9--the-approved-picture-beside-and-over-the-model) has just changed |
-| Fifth | [HU11](#hu11--say-what-to-change-when-something-is-built-again), then [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength), then [HU18](#hu18--eight-test-poses-in-rig) | All three change the page of the workshop |
+| Fifth | [HU11](#hu11--say-what-to-change-when-something-is-built-again), then [HU18](#hu18--eight-test-poses-in-rig) | Both change the page of the workshop |
 | Sixth | [HU20](#hu20--a-covered-stage-rests) · [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model), then [HU22](#hu22--a-view-without-perspective) | [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) and [HU22](#hu22--a-view-without-perspective) change the camera and the words of a link, [HU20](#hu20--a-covered-stage-rests) and [HU22](#hu22--a-view-without-perspective) a file for agents, so [HU22](#hu22--a-view-without-perspective) is last |
 
 - **P0 begins as [SD2](demo-online.md#sd2--a-small-package-for-the-tests) is merged**, because it moves the tests that the rounds here extend; a round begun earlier would write its tests twice. Its first part (SD2a: server, API, agents, hosted) is in main since 2026-12-26, so [HU1](#hu1--five-repairs-the-studio-opens-agents-start-no-answer-is-lost) and [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) begin. [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) and [HU8](#hu8--the-workshop-says-what-really-happened) extend tests of SD2b and SD2c and wait for those.

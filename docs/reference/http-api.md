@@ -232,6 +232,8 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 | steps.review | never | The user goes on from the expressions to trying the character out. |
 | steps.finish | never | The user calls the character finished: its VRM is kept as a new version, ready for the project. |
 | steps.remake | never | Goes back to an earlier step, here or in a copy. |
+| steps.before | never | The state of a character from before the last job of an agent, to look at beside the one it has now. It is kept until the next job begins. |
+| steps.back | never | Takes the last job of an agent back, or brings its result back: the two states change places, with what the user changed in each. The project uses the finished version again that it had with that state. |
 
 ### [Requests to an agent](http-api/requests.md)
 

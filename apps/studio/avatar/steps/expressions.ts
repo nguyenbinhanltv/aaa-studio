@@ -22,18 +22,19 @@ import { slider } from "../../ui/slider";
 import { effect } from "../../ui/store";
 import { switchControl } from "../../ui/toggle";
 import { errorWords } from "../api";
+import type { Around } from "../last-job";
 import { changeScope } from "../scope";
 import { BLINKS, faceOrder, faceWords, GAZE, GAZE_RANGE, GAZE_WORDS, GROUP, put, putValue, section, VOWELS, when, type Gaze, type LateContext, type LateState } from "./state";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-export function expressionTools(s: LateState, c: LateContext) {
+export function expressionTools(s: LateState, c: LateContext, last: Around) {
   const names = () => s.facts.peek()?.expressions ?? [];
   const faced = () => (names().length ? undefined : t("this VRM has no expressions yet"));
   const anyFace = when(s, c, ["expressions", "finished"], faced);
   const here = when(s, c, ["expressions"], faced);
   const writable = when(s, c, ["expressions"], () =>
-    c.locked.peek() ? t("the agent is working on this character") : c.reviewing.peek() ? t("this is a past step") : !s.facts.peek()!.gaze ? t("this VRM does not turn its eyes with bones") : undefined,
+    c.locked.peek() ? t("the agent is working on this character") : last.look.peek() ? t("this is not how the character is now") : c.reviewing.peek() ? t("this is a past step") : !s.facts.peek()!.gaze ? t("this VRM does not turn its eyes with bones") : undefined,
   );
   const target = () => (c.view.peek() === "finished" ? s.look : s.face);
 

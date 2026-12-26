@@ -195,6 +195,16 @@
   color: var(--foreground);
   font-size: var(--st-text-xs);
 }
+#studio .av-changed {
+  position: absolute;
+  right: var(--st-space-1);
+  bottom: var(--st-space-1);
+  padding: 0 var(--st-space-1);
+  border-radius: var(--st-radius-sm);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: var(--st-text-xs);
+}
 #studio .av-ghost {
   border-style: dashed;
   background: var(--st-surface-1);

@@ -5,7 +5,8 @@
 //   <base>                        /api/characters             GET list, POST {name?} create
 //   <base>/import                 /api/characters/import      POST .charakit bytes
 //   <base>/<c_id>[/...]           /api/characters/<c_id>/...  detail, rename, delete, restore, duplicate, thumbnail, files,
-//                                                             export.vrm|charakit, remake, early, info, gaze, review, finish
+//                                                             export.vrm|charakit, remake, early, info, gaze, review, finish,
+//                                                             before and take-back (the last job of the agent, HU10)
 //   <base>/requests[/...]         /api/requests/...           the agent request flow (the screen's side and the agent's)
 //   <base>/motions[/...]          /api/motions/...            VRMA motions of the project
 //   <base>/settings[/open-folder] /api/settings/...           agent and image settings of the project
@@ -38,7 +39,7 @@ import {requestStore} from './requests/store.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {Fault,id as projectId,objectOf} from '../db.ts';
 import {guardPath,home,withStore} from '../local.ts';
-import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion} from '../avatars.ts';
+import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion,versionInUse} from '../avatars.ts';
 import {sendKept} from '../ranges.ts';
 import { listProjects } from '../projects.ts';
 import { repoPackages, resolveProject } from '../registry.ts';
@@ -160,29 +161,38 @@ export async function serveAvatars(req,res,{project,rest='',search='',callback,i
  if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root,only}));
  const write=!['GET','HEAD'].includes(req.method);
  if(!write)return serveEngine(req,res,{project,rest,search,callback,index,root,row});
- const job=serveEngine(req,res,{project,rest,search,callback,index,root,row});
- const all=Promise.all([writing.get(root),job]).catch(()=>{});
+ const earlier=writing.get(root),job=serveEngine(req,res,{project,rest,search,callback,index,root,row,earlier});
+ const all=Promise.all([earlier,job]).catch(()=>{});
  writing.set(root,all);
  try{return await job;}finally{if(writing.get(root)===all)writing.delete(root);}
 }
 /** The writes of each store still being served or indexed. */
 const writing=new WeakMap();
-async function serveEngine(req,res,{project,rest,search,callback,index,root,row}){
+async function serveEngine(req,res,{project,rest,search,callback,index,root,row,earlier}){
  const base=baseOf(project),pathname=enginePath(rest);
  req.url=pathname+search;
  const write=!['GET','HEAD'].includes(req.method);
  // Hoàn tất, and an agent's complete on a finished character (a change in Đã xong), keep the VRM as a version.
- let finished=null;
+ // Taking a job back, or its result, puts the version in use again that the project had with that state (HU10). It is noted when
+ // a job ends, however it ends, and at each change; a taking back itself never makes a version.
+ let of=null,what='',job=null;
  if(write){
-  const m=/^\/api\/characters\/(c_[0-9a-z]{8})\/finish$/.exec(pathname);
-  if(m)finished=m[1];
-  else if(/^\/api\/requests\/r_[0-9a-z]{10}\/complete$/.test(pathname))finished=(await requestStore(root).current())?.characterId??null;
+  const m=/^\/api\/characters\/(c_[0-9a-z]{8})\/(finish|take-back)$/.exec(pathname);
+  if(m)[,of,what]=m;
+  else if((what=/^\/api\/requests\/r_[0-9a-z]{10}\/(complete|fail|close)$/.exec(pathname)?.[1]??''))of=(await requestStore(root).current())?.characterId??null;
+  if(of&&what!=='finish'&&index)await earlier,job={was:(await requestStore(root).keptJobs()).get(of)?.side,used:await index(s=>versionInUse(s,project,of))};
  }
  await withMount({characters:base,api:base,callback,row},async()=>{
   for(const handle of engine(root))if(await handle(req,res,pathname))return;
   refuse(res,'not_found');
  });
- if(write&&index&&res.statusCode<400)await syncIndex(index,project,root,finished).catch(e=>console.warn('avatar index: '+e.message));
+ // One that answers with an error may have changed the two all the same (a paper that could not be written).
+ if(write&&index&&(res.statusCode<400||what==='take-back'))await (async()=>{
+  const now=job&&(await requestStore(root).keptJobs()).get(of)?.side;
+  const back=now&&now!==job.was&&job.used!==null?await requestStore(root).noteUsed(of,now==='before'?'after':'before',job.used):null;
+  await syncIndex(index,project,root,what==='finish'||what==='complete'?of:null);
+  if(back)await index(s=>pickAvatarVersion(s,project,of,back));
+ })().catch(e=>console.warn('avatar index: '+e.message));
 }
 
 /** Run fn with the Store opened in this process; skipped while another process holds it. */

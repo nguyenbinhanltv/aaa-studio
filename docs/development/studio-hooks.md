@@ -180,6 +180,8 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `film-clips`, `film-sound`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; **With the clip's sound**; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
 | `ref-kept`, `ref-keep`, `ref-agents` | Tham khảo: the box of what is kept with the clip; its two switches, **Giữ cùng clip này** and **Cho agent xem**. |
+| `ref-video` | The reference video on the stage. |
+| `ref-lies`, `ref-marks`, `ref-cross` | Tham khảo with **Chồng**: the row **Phủ kín sân** and **Khớp vào nhân vật** (`ref.fill`, `ref.fit`; `aria-pressed` on the one in use); the layer over the video where the crown and the heel are marked, with its line in `role="status"`, and the crosshair in it. `ref.state()` has the marks as `tall` and `laid`, and `marking`. |
 | `clip-filmed` | The camera in the clip list on a clip that has a reference video. |
 | `qa` | Kiểm thử's part. |
 | `compare`, `compare-view`, `compare-steps` | So sánh: the whole, the picture shown, the steps. |
@@ -206,8 +208,12 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `avatar-beside` | The approved picture beside the model (HU9), or over it, in the five steps that show one. `__studio.avatar.beside()` gives `{ on, key, side, shown, over, mix }`: `key` is the picture's (`body-left`), `over` whether it lies on the model now, `mix` 0 for the picture alone to 1 for the model alone (`avatar.over`, `avatar.overMix`). |
 | `avatar-over-mix` | The slider in that frame, from the picture to the model; it shows only while the picture lies over the model. |
 | `avatar-over-why` | In its place while the picture stands beside: why it cannot lie over the model now. |
+| `avatar-states`, `avatar-other`, `avatar-now` | The character around the agent's last job (HU10, `apps/studio/avatar/last-job.ts`): in the step's frame, the pair **Trước khi làm** and **Bây giờ**, or **Bây giờ** and **Sau khi làm** once the job was taken back; there only while the step shows something that differs. `__studio.avatar.lastJob()` gives `{ kept, looking, can, pictures, since }`: `kept` is the job with `side`, the state the character has now (`before` or `after`), or null. |
+| `avatar-last-job` | In the Bước tab, which job that was and **Trả lại như trước**, or **Lấy lại kết quả**. |
+| `avatar-changed` | Step Ảnh: **Đã đổi** on a picture that the last job drew again. |
 | `avatar-images`, `avatar-image-count`, `avatar-redo`, `avatar-reference`, `avatar-art`, `avatar-ink`, `avatar-mark`, `avatar-note`, `avatar-note-image` | Step Ảnh: the sheet, an image's number of marks and its **Làm lại cả ảnh**, the source beside the open image, the open image, the drawing layer, a mark, its note and the note's image. |
 | `mesh-source`, `mesh-change`, `mesh-turn` | **Nguồn mesh**: what the choice means. Step Kiểm mesh with the user's own files: **Đổi FBX** and **Xoay 90°**, with `data-part`. |
+| `request-keep` | In the request's dialog: the switch **Giữ một bản sao trước** (HU10), off each time the dialog opens. |
 | `request-route`, `request-skills`, `request-error`, `request-fault`, `notice-text`, `notice-seen` | The request to the agent: the step it is for, the kinds of free request, why it was refused, the agent's reason when it failed, the notice's line, the agent's last report. |
 | `request-now`, `request-head`, `request-stage`, `request-steps`, `request-line`, `log-none` | The request in Tiến trình: the block, its head and state, the steps of the work, the agent's last line; the line that stands in for an empty log. |
 | `hiyuki-tools` | Studio Demo's tools for HIYUKI (*projects/studio-demo/studio/hiyuki*), there only with that package. |

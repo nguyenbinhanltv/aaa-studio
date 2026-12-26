@@ -33,7 +33,7 @@ export function sourceStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const has = computed(() => !!E.data()?.source);
   const zoom = signal(1);
   const busy = signal(false);
-  const why = () => (!here() ? t("only in the Source step") : E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : busy() ? t("the picture is uploading") : undefined);
+  const why = () => (!here() ? t("only in the Source step") : E.ro() ? E.whyRo() : busy() ? t("the picture is uploading") : undefined);
 
   // ---- upload ----
   const picker = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true, tabIndex: -1, "aria-hidden": "true" });
