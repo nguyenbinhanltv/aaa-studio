@@ -48,4 +48,4 @@ The licence does not cover:
 |---|---|
 | Characters, models, pictures, clips, sound and voices: `public`, the content data of the projects in `projects`, and the pictures in `docs` | All rights reserved unless a file's own record says otherwise: in the project's `catalog/sources.json` ([how](docs/operations/data.md#public-sources)) or in `LICENSES` |
 | Third-party code, effects, fonts and icons: `vendor`, `LICENSES` | Each under the licence that lies beside it |
-| The packages from npm in a build: three.js, three-vrm | Each under its own; the build writes their notices to `assets/licenses.md` |
+| The packages from npm in a build (three.js, three-vrm), and the code and icons of others in it | Each under its own; the build writes their notices to `assets/licenses.md` |

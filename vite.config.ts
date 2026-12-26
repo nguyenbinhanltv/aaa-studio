@@ -43,6 +43,22 @@ const pages = installed.filter((p) => p.ownPage).map((p) => p.entry.slice(1))
 
 const DOCS_SITE = 'https://studio3d.alandev.io.vn'
 
+/** Adds files of LICENSES to the build's page of notices, or makes the page: the fonts of the front page, and in the Studio the
+ *  icons and the code of others inside three. Vite writes that page by package (build.license). */
+const notices = (page: string, names: string[]): Plugin => ({
+  name: 'studio-notices',
+  generateBundle: {
+    order: 'post',
+    handler(_, bundle) {
+      const own = bundle[page]
+      const parts = names.map((name) => '## LICENSES/' + name + '.txt\n\n' + readFileSync('LICENSES/' + name + '.txt', 'utf8').trim() + '\n')
+      const source = [own?.type === 'asset' ? String(own.source).trimEnd() + '\n' : '# Licenses\n', ...parts].join('\n')
+      if (own?.type === 'asset') own.source = source
+      else this.emitFile({ type: 'asset', fileName: page, source })
+    },
+  },
+})
+
 function studioRoute(): Plugin {
   let outDir = ''
   // The docs are a site of their own (apps/docs): a server here has none, so their address leads to the published ones.
@@ -155,6 +171,7 @@ export default defineConfig({
   plugins: [
     tailwindcss(), // the Studio's own look: apps/studio/styles/tailwind.css
     studioRoute(),
+    frontOnly ? notices('landing/licenses.md', ['be-vietnam-pro', 'phudu']) : notices('assets/licenses.md', ['in-three', 'lucide']),
     studioTheme(),
     studioWords(),
     projectPackages(registry),
@@ -220,8 +237,8 @@ export default defineConfig({
   build: {
     copyPublicDir: false,
     assetsDir: frontOnly ? 'landing' : 'assets',
-    // The notices that three.js, three-vrm and the others ask for go wherever their code goes.
-    license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' },
+    // The notices that three.js and three-vrm ask for go wherever their code goes; notices() adds what no package names.
+    license: frontOnly ? false : { fileName: 'assets/licenses.md' },
     rollupOptions: {
       input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
       output: {

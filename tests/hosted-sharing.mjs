@@ -138,7 +138,7 @@ try {
   const files = JSON.parse(readFileSync(at('app/projects', DEMO, 'catalog/assets.json'), 'utf8')).assets.filter((a) => a.source.startsWith('public/')).map((a) => a.source.replace(/^public/, ''))
   const script = /\/assets\/[\w.-]+\.js/.exec((await passer.visit('/studio?project=' + P)).text)[0]
   // The Studio's own program, with the library that the effects placed in the project are drawn with.
-  for (const file of [script, '/vfx-vendor/00gamedevs/fireball.js', '/vfx-vendor/eteru/effect.mjs', '/vfx-vendor/eteru/presets.json']) assert.deepEqual([(await passer.get(file)).status, (await browser().get(file)).status], [200, 401], file)
+  for (const file of [script, '/assets/licenses.md', '/vfx-vendor/00gamedevs/fireball.js', '/vfx-vendor/eteru/effect.mjs', '/vfx-vendor/eteru/presets.json']) assert.deepEqual([(await passer.get(file)).status, (await browser().get(file)).status], [200, 401], file)
   assert.equal((await passer.get(files[0])).status, 401)
   for (const path of ['/account', '/sharing', '/programs', '/studio', '/people', `/studio?project=${Q}`, `/studio?project=${DEMO}`]) assert.equal((await passer.visit(path)).status, 302, path)
 
