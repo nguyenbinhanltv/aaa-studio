@@ -12,6 +12,7 @@ const OBJECT_HOOKS = {
   'projects/studio-demo/content/effects/hiyuki-water/water.mjs': ['mist'], // mist that reads the renderer's size
   'projects/studio-demo/pipelines/hiyuki-student10/review-r1.mjs': ['shoe'], // an offline review script
   'projects/studio-demo/studio/avatar.ts': ['floor'], // a one-shot hook on the VRM disc
+  'projects/studio-demo/tests/browser/hiyuki-versions.mjs': ['o'], // counts how often the meshes of her skill are drawn
 }
 const { found, seen } = scan(root, ['projects/studio-demo'], { allowed: OBJECT_HOOKS, except: ['projects/studio-demo/tests/boundary-render-hooks.mjs'] })
 assert.deepEqual(found, [], 'render callbacks set by an object that is not listed')

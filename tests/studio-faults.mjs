@@ -27,6 +27,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { checkMotion } from './lib/check-motion.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { riggedGlb, turned } from './lib/rigged-glb.mjs'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
@@ -469,12 +470,11 @@ try {
     await p.close()
 
     // The tool as the MCP server runs it, with the list of the project as the API gives it, and the figure as one more item.
-    const { WINDOW, faultsTold } = await import('../apps/mcp/window.ts'), { within } = await import('../apps/mcp/reach.ts')
-    const tool = WINDOW.find((t) => t.name === 'check_motion'), listed = JSON.parse(readFileSync(`projects/${installed}/catalog/contents.json`, 'utf8'))
-    assert.equal(tool.changes, undefined, 'it only looks')
+    const listed = JSON.parse(readFileSync(`projects/${installed}/catalog/contents.json`, 'utf8'))
     listed.items.push({ ...listed.items.find((i) => i.id === 'keeper'), id: arms, name: 'Arms', clips: FIGURE.map((name) => ({ name, label: name === 'slam' ? 'Slams the crate down' : name, dur: 1, fps: 60 })) })
     const contents = { ...listed, models: [{ id: 'secret', name: 'Mine' }], characters: [] }
-    const ask = (args) => within({ ask: async () => contents, here: async () => ({ projects: [] }), studio: base, where: '', shown: async () => '', lookOnly: '', project: installed }, () => tool.run(tool.input.parse(args), 'test'))
+    const { tool, ask, faultsTold } = await checkMotion({ project: installed, studio: base, contents })
+    assert.equal(tool.changes, undefined, 'it only looks')
     const { data } = await ask({ item: arms }), IN = new Set(PLACES.map((f) => f.clip)).size
     tool.output.parse(data)
     assert.deepEqual([data.checked, data.places.length, data.places[0].clip, data.more], [FIGURE.length, PLACES.length, 'slam', undefined])

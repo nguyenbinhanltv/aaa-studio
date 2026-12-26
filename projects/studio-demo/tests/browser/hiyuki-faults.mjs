@@ -8,6 +8,7 @@
 import { demoURL } from '../../../../tests/lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { checkMotion } from '../../../../tests/lib/check-motion.mjs'
 import { buildDir, launch } from '../../../../tests/lib/studio-page.mjs'
 
 const outDir = buildDir('node projects/studio-demo/tests/browser/hiyuki-faults.mjs <buildDir>', true)
@@ -61,10 +62,8 @@ try {
   await p.close()
 
   // What an agent is told, with the list of the project as the API gives it.
-  const { WINDOW } = await import('../../../../apps/mcp/window.ts'), { within } = await import('../../../../apps/mcp/reach.ts')
-  const tool = WINDOW.find((t) => t.name === 'check_motion'), listed = JSON.parse(readFileSync(new URL('../../catalog/contents.json', import.meta.url), 'utf8'))
-  const contents = { ...listed, models: [], characters: [] }
-  const ask = (args) => within({ ask: async () => contents, here: async () => ({ projects: [] }), studio: base, where: '', shown: async () => '', lookOnly: '', project: 'studio-demo' }, () => tool.run(tool.input.parse(args), 'test'))
+  const listed = JSON.parse(readFileSync(new URL('../../catalog/contents.json', import.meta.url), 'utf8'))
+  const { ask } = await checkMotion({ project: 'studio-demo', studio: base, contents: { ...listed, models: [], characters: [] } })
   const { data } = await ask({ item: 'hiyuki' })
   assert.deepEqual([data.checked, data.places.length, data.places[0].clip, data.more], [124, 47, 'HYK_S1', undefined])
   const { also, ...first } = (await ask({ item: 'hiyuki', clips: ['HYK_A1', 'HYK_CHAIN_1', 'walk'] })).data.places[0]
