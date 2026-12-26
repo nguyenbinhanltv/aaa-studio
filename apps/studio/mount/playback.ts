@@ -2,7 +2,6 @@
 // One kind per item kind, first match wins: a prop on its spot (a weapon, a local model), a VRM stand (HIYUKI, Tạ Hồi
 // Yến, avatar:*), the boss, the fighter. An attached clip (Soi clip) and an effect's own clip borrow the bar in front.
 import type * as T from "three";
-import type { Clip } from "../timeline";
 import { subjects, type ArmBone, type Now, type SubjectClock, type SubjectKind } from "../subject";
 import type { ShellHost } from "../project/host";
 import type { Cast } from "./cast";
@@ -10,8 +9,6 @@ import type { Cast } from "./cast";
 export function playback(o: {
   host: Pick<ShellHost, "boss" | "target" | "pos" | "clips" | "clip" | "playClip" | "seek" | "inPlace" | "stance" | "settle" | "rate">;
   cast: Pick<Cast, "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "stand" | "avatar" | "vrmStands" | "local">;
-  /** The fighter's clips with the rate of their keys (apps/studio/inspect.ts), once the inspector is there. */
-  rated(item: string, clips: Clip[]): Clip[];
   /** A clip picked on the bar ends the move playing again and again. */
   unloop(): void;
   clocks: readonly (() => SubjectClock | null)[];
@@ -88,7 +85,7 @@ export function playback(o: {
     root: (out) => out.copy(host.pos),
     // The fighters stand in the middle of the stage, which keeps its floor.
     travels: false,
-    clips: () => o.rated(cast.item.id, host.clips()),
+    clips: () => host.clips(),
     now: () => host.clip(),
     play(name) {
       o.unloop();

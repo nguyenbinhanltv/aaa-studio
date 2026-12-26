@@ -73,6 +73,22 @@ const glb = (name: string, n: number, clips = 0) =>
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }], accessors: [{ count: 4 }, { count: n * 3 }],
     skins: [{ joints: [1] }], animations: Array.from({ length: clips }, () => ({})),
   })
+test('model versions say what the Studio cannot read in the file, and the file is taken all the same', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-unread-'))
+  const s = await open(join(tmp.path, 'home'))
+  try {
+    const contract = await init(s, demoId), ask = async (input?: unknown) => editor(s, contract, input) as any
+    const packed = glbOf({ asset: { version: '2.0' }, scenes: [], extensionsUsed: ['KHR_draco_mesh_compression'], extensionsRequired: ['KHR_draco_mesh_compression'] })
+    let doc = await ask({ action: 'save', base: 0, state: (await ask()).state, upload: { label: 'Hộp', base64: glb('một', 2) } })
+    const { id } = doc.state.models[0]
+    doc = await ask({ action: 'save', base: doc.revision, state: doc.state, upload: { label: 'Hộp', replace: id, base64: packed } })
+    assert.deepEqual((await ask({ action: 'versions', id })).versions.map((v: any) => v.unread), [[{ is: 'packed', with: ['Draco'] }], undefined])
+    // The document tells no more of it than before.
+    assert.deepEqual(doc.state.models, [{ id, label: 'Hộp', rev: 2 }])
+  } finally {
+    await s.close()
+  }
+})
 test('model versions: listed with their numbers, gone back to, put back after a delete, deleted for good', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-versions-'))
   const s = await open(join(tmp.path, 'home'))

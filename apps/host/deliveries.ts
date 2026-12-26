@@ -162,14 +162,15 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
       // How large it is has to be said, and it comes as it is: what grows when it is unpacked could not be counted.
       if (req.headers['transfer-encoding'] || req.headers['content-encoding']) return no(res, 'BODY_LIMIT')
       if (!!d.one !== (last === 'model') && d.state !== 'ended') return no(res, 'DELIVERY_KIND')
-      if (last === 'model') await takeOne(d, person, req, res, now)
+      let unread: string[] | undefined
+      if (last === 'model') unread = await takeOne(d, person, req, res, now)
       else if (file) await take(d, person, file, req, res)
       else if (last) await end(d.account, now)
       else await list(d, person, req)
       const then = await now()
       if (!then) return no(res, 'TICKET_REFUSED', { 'WWW-Authenticate': 'Bearer' })
       if (then.d.state === 'ended') return no(res, 'DELIVERY_OVER')
-      json(res, 200, await told(then.d, then.person))
+      json(res, 200, { ...(await told(then.d, then.person)), ...(unread?.length && { unread }) })
     } catch (e) {
       failed(res, e)
     }
@@ -232,7 +233,7 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     }
   }
   /** The one file of a delivery that brings a model. It is refused like any other, and can come again: only the person's yes
-   *  and the time they gave decide how long. */
+   *  and the time they gave decide how long. It answers with what the Studio cannot read in the file, once. */
   async function takeOne(d: Delivery, person: Person, req: IncomingMessage, res: ServerResponse, now: () => Promise<{ d: Delivery } | undefined>) {
     if (d.state === 'ended') throw Error('DELIVERY_OVER')
     if (d.state === 'done') return
@@ -245,7 +246,8 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
     if (full) throw Error(full)
     const { store } = home(d.account), file = await takeModel(store.files, d.project, req, req.headers['content-length'])
     const { addSent } = (await api('editor.ts')) as typeof import('../api/editor.ts'), { endOfOne } = await states()
-    await inTurn(d.account, async () => {
+    const { gltfHead } = (await api('rights.ts')) as typeof import('../api/rights.ts'), { unreadIn } = (await api('unread.ts')) as typeof import('../api/unread.ts')
+    return inTurn(d.account, async () => {
       const it = (await now())?.d
       if (!it || it.state === 'done') return
       if (it.state !== 'agreed') throw Error('DELIVERY_OVER')
@@ -256,6 +258,8 @@ export function deliveryDoors({ sign, home, origin, page, go, form, arrive, toda
         if (failureOf(e)?.code === 'UNKNOWN_MODEL') await deliveries.fail(it.id)
         throw e
       }
+      // It is saved: what is said of it now may be missing, but it makes no error of it.
+      return unreadIn(await store.look((t) => gltfHead(t, it.project, file.hash)).catch(() => null))
     })
   }
   /** One at a time for an account: each has the whole document in memory while it waits for the store. */

@@ -1,3 +1,4 @@
+import type { ModelFact } from '../../../packages/core/model-facts'
 import { t } from '../lang'
 import { resources } from './installed'
 import { activeProject, projectKey } from './storage'
@@ -579,6 +580,8 @@ export interface ModelVersion {
   triangles?: number
   bones?: number
   clips?: number
+  /** What the Studio cannot read in it; left out when there is nothing. */
+  unread?: ModelFact[]
   rights: Rights
   forbids: boolean
 }

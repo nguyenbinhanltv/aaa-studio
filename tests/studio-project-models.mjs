@@ -26,10 +26,14 @@
 //             it opens on the stage and in the workshop, and is renamed and deleted only there. The list can be narrowed
 //             by rights. A model says what uses it (the view the project opens on, a note, a tool's data), and is
 //             deleted only after those are named
+//   unread    (HU19) four files chosen in Assets: the sound one says nothing, one without a hand bone, one packed with Draco and
+//             one with a second set of weights each say their sentence before the save, and beside the version after it; all
+//             four are saved. Of a file of 90 MB twenty bytes and the description are read, and the words stand within 300 ms;
+//             a file left out takes its line along
 //   deleted   the model on stage deleted in Tài nguyên and saved: the panel says saved, now and opened again, the saved
 //             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
-//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list]   (stage: tree to removed; all without)
+//   node tests/studio-project-models.mjs <buildDir> [stage | pictures | versions | rights | list | unread | deleted]   (stage: tree to removed; all without)
 // On harbour (tests/lib/harbour.mjs).
 import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
@@ -39,6 +43,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
+import { unreadGlbs } from './lib/unread-glbs.mjs'
 
 const outDir = buildDir('node tests/studio-project-models.mjs <buildDir>', true)
 const part = process.argv[3]
@@ -504,6 +509,55 @@ try {
     await d('[data-remove]').click()
     same(await d(`[data-asset="${vrmModel.id}"]`).count(), 0, 'list: and it goes without a question')
     report.list = 1
+  }
+  if (does('unread')) {
+    // ---- unread
+    const made = unreadGlbs(), WORDS = { 'without a hand': /thiếu xương.*leftHand/, packed: /nén bằng Draco/, 'more weights': /hơn bốn xương/ }
+    const four = ['sound', 'without a hand', 'packed', 'more weights'].map((k) => ({ k, ...made[k] }))
+    const lines = () => d('[data-upload-unread] p').allTextContents()
+    await open()
+    await assets()
+    ok(await d('[data-upload-unread]').evaluate((e) => getComputedStyle(e).display !== 'none' && !e.textContent), 'unread: the place of the lines is there before the first one')
+    await d('[data-file]').setInputFiles(four.map(({ name, bytes }) => ({ name, mimeType: 'model/gltf-binary', buffer: Buffer.from(bytes) })))
+    await page.waitForFunction(() => document.querySelectorAll('[data-upload-unread] p').length === 3, null, { timeout: 5000 })
+    const before = await lines()
+    for (const { k, name } of four.slice(1)) ok(before.some((l) => l.startsWith(name + ': ') && WORDS[k].test(l)), `unread: ${k}, before the save: ${before.join(' | ')}`)
+    ok(!before.some((l) => l.startsWith('sound.glb')), 'unread: the sound one says nothing')
+    same(await d('[data-upload-unread]').evaluate((e) => [e.role, e.ariaAtomic]), ['status', 'false'], 'unread: said to a screen reader, each line alone')
+    await page.screenshot({ path: path.join(outDir, 'studio-project-models-unread.png') })
+    await save()
+    same(await lines(), [], 'unread: no line without a file that waits')
+    const saved = (await localEditor()).state.models
+    for (const { k, name } of four) {
+      const model = saved.find((m) => m.label === name)
+      ok(model, `unread: ${name} is saved`)
+      await d(`[data-asset="${model.id}"]`).click()
+      await page.waitForFunction((id) => document.querySelector(`[data-detail][data-of="${id}"] [data-compare]`), model.id, { timeout: 10000 })
+      const said = await d('[data-detail] [data-unread]').allTextContents()
+      if (WORDS[k]) ok(said.length === 1 && WORDS[k].test(said[0]), `unread: ${k}, after the save: ${said}`)
+      else same(said, [], 'unread: nothing beside the sound one')
+    }
+    // A file of 90 MB: what is read of it, and how soon the words stand there.
+    const took = await v(async (head) => {
+      const bytes = Uint8Array.from(atob(head), (c) => c.charCodeAt(0)), read = [], slice = Blob.prototype.slice
+      const file = new File([bytes, new Uint8Array(90e6 - bytes.length)], 'large.glb')
+      for (const whole of ['arrayBuffer', 'text', 'stream']) {
+        const own = Blob.prototype[whole]
+        Blob.prototype[whole] = function () { return this === file && read.push('whole'), own.call(this) }
+      }
+      Blob.prototype.slice = function (a, b) { return this === file && read.push([a, b]), slice.call(this, a, b) }
+      const box = document.querySelector('[data-upload-unread]'), t0 = performance.now(), data = new DataTransfer()
+      const there = new Promise((done) => new MutationObserver(() => box.textContent && done(performance.now() - t0)).observe(box, { childList: true }))
+      data.items.add(file)
+      document.querySelector('[data-dialog="project"]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }))
+      return { ms: await Promise.race([there, new Promise((r) => setTimeout(r, 5000, 'never'))]), read }
+    }, Buffer.from(made.packed.bytes).toString('base64'))
+    const json = Buffer.from(made.packed.bytes).readUInt32LE(12)
+    same(took.read, [[0, 20], [20, 20 + json]], 'unread: twenty bytes and the description of a large file')
+    ok(took.ms < 300, `unread: the words within 300 ms (${took.ms})`)
+    report.unread = took.ms
+    await d('[data-upload] button').click()
+    same(await lines(), [], 'unread: a file left out takes its line along')
   }
   if (does('deleted')) {
     // ---- deleted on stage: the stage goes to another item by itself, which is nothing to save, and the project keeps no

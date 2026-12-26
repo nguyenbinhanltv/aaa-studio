@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // The character studio at /studio: the game's engine with a viewer's shell.
-// Loaded on demand from src/main.ts (studio-2), so the game itself carries
+// Loaded on demand from apps/studio/boot.ts (studio-2), so the game itself carries
 // none of it. Plan: work/studio/PLAN.md.
 import { t } from "./lang";
 import * as T from "three";
@@ -332,7 +332,7 @@ export function mount(session: ProjectSession) {
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), shot: () => cam.shot, hasMoves: access.has("vfx") });
   const { rig } = character;
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
-  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones(), skins: () => rig.skins() });
+  const measured = playback({ host, cast, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones(), skins: () => rig.skins() });
   const nowOf = (): Now => measured.now();
   if (session.caps.audio)
     laidSounds = placedSounds({
@@ -356,8 +356,8 @@ export function mount(session: ProjectSession) {
   document.body.append(shell);
   sh.layout();
   themeCommands();
-  // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
-  // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
+  // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button.
+  // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) do nothing (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: (e) => dragKey(e) || agentKey(e) || !!ref?.key(e), shell });
   // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
