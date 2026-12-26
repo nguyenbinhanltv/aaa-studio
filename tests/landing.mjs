@@ -7,15 +7,19 @@
 //   dev      on its development server too (VITE_FRONT_ONLY=1) `/` and `/vi` get every file, the scene's among them
 //   page     an address for each language and nothing of the other there, the theme before the first paint, what loads
 //            before scrolling and in which order, nothing moves when the story starts, axe, the language that is kept
-//   plain    without scripts, without WebGL and with WebGL in software only: every word, no scene, nothing in the console
-//   widths   320 to 2560 px in both languages, played and still: nothing sideways, nothing cut off, nothing on top of another
+//   plain    without scripts, without WebGL and with WebGL in software only: every word, no scene, axe, nothing in the console
+//   widths   320 to 2560 px, English light and Vietnamese dark, played and still: nothing sideways, nothing cut off, nothing on
+//            top of another, words that can be read on the picture
 //   story    each chapter at its resting place, on a desktop and on a phone: its picture, its words and no others, words
-//            that can be read on the picture, the ruler, the budget of a frame
+//            that can be read on the picture, the ruler, what a frame costs there
 //   cuts     both sides of every cut: two pictures, the line between them, two sets of words
 //   hands    by keyboard: every control on the stage, the pause, the ranges, the strike and what is said of it, the three
 //            requests and Undo, the commands copied, a stroke drawn, a lost WebGL context
+//   places   the chapter somebody reads stays: a link to it, a reload, the way back, a turned phone, another window, motion
+//            switched off, a lost graphics card; a search in the page and a screen reader find words that are cut away
 //   still    reduced motion: one picture a chapter and not one frame after them, a new theme, the setting changed
-//   flashes  no more than three flashes in a second, dark and light or red, while the page is scrolled and the strike played
+//   flashes  no more than three flashes in a second, dark and light or red, while the page is scrolled and the strike played,
+//            on a desktop and on a phone, and what the dearest frame of all these costs
 // `story` and `cuts` have the scene drawn by software (?scene in the address allows it), so every machine gets the same
 // picture; the other parts take the graphics card where there is one. No colour, no text and no place in the page is written
 // here: they are read from the page.
@@ -28,7 +32,7 @@ import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright-core'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const PARTS = ['files', 'dev', 'page', 'plain', 'widths', 'story', 'cuts', 'hands', 'still', 'flashes']
+const PARTS = ['files', 'dev', 'page', 'plain', 'widths', 'story', 'cuts', 'hands', 'places', 'still', 'flashes']
 const USAGE = `node tests/landing.mjs <build> [${PARTS.join('|')}]`
 const outDir = buildDir(USAGE, true)
 const part = process.argv[3]
@@ -79,6 +83,16 @@ async function check(what, run) {
   }
 }
 
+/** A part, or a page of it, that cannot go on. */
+const stopped = (what, e) => {
+  wrong.push(`${what} stopped: ${String(e?.message ?? e).split('\n')[0]}`)
+  console.error(`  FAIL ${what} stopped:`, e)
+}
+/** Side by side; where one stops the others go on. */
+async function together(what, runs) {
+  for (const r of await Promise.allSettled(runs)) if (r.status === 'rejected') stopped(what, r.reason)
+}
+
 // ---- the page's eyes: put into each page before its own scripts ----
 function eyes() {
   const seen = { frames: 0, waiting: new Set(), ears: 0, calls: 0, triangles: 0, most: { calls: 0, triangles: 0 } }
@@ -122,10 +136,10 @@ function eyes() {
     const clip = getComputedStyle(w).clipPath
     return clip === 'none' ? null : [...clip.matchAll(/(-?[\d.]+)px (-?[\d.]+)px/g)].map((m) => [+m[1], +m[2]])
   }
-  /** A canvas as it looks on the page's paper, `w` by `h` points. */
-  const read = (canvas, w, h) => {
+  /** A canvas as it looks on the page's paper, `w` by `h` points; `bare`, what is drawn on it alone. */
+  const read = (canvas, w, h, bare) => {
     const c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })
-    c.fillStyle = getComputedStyle(document.body).backgroundColor
+    c.fillStyle = bare ? 'transparent' : getComputedStyle(document.body).backgroundColor
     c.fillRect(0, 0, w, h)
     c.drawImage(canvas, 0, 0, w, h)
     return c.getImageData(0, 0, w, h).data
@@ -177,12 +191,13 @@ function eyes() {
       for (let i = 0; i < d.length; i += 4) n += far(d, i, from) > 40
       return n / (d.length / 4)
     },
-    keep(name, canvas = stage()) {
-      kept[name] = read(canvas, canvas.width, canvas.height)
+    keep(name, canvas = stage(), bare = false) {
+      kept[name] = read(canvas, canvas.width, canvas.height, bare)
     },
     /** The share of pixels that two kept pictures have apart, by more than `by` of 255. */
     apart(a, b, by = 0) {
       const [p, q] = [kept[a], kept[b]]
+      if (!p || !q) throw Error('no picture was taken of ' + (p ? b : a))
       if (p.length !== q.length) return 1
       let n = 0
       for (let i = 0; i < p.length; i += 4) n += Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])) > by
@@ -209,29 +224,32 @@ function eyes() {
     },
     /** The words of chapter `i` that the picture makes hard to read: under 4.5 : 1, or 3 : 1 where they are large, on more
      *  than a twentieth of the place they take. */
-    unread(i) {
-      const box = stage().getBoundingClientRect(), w = Math.round(box.width), h = Math.round(box.height), d = read(stage(), w, h)
+    unread(i, canvas = stage()) {
+      const box = canvas.getBoundingClientRect(), w = Math.round(box.width), h = Math.round(box.height), d = read(canvas, w, h)
       const dot = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
       const found = []
-      const front = document.querySelector('.back').hasAttribute('data-front')
+      const front = canvas === stage() && document.querySelector('.back').hasAttribute('data-front')
       const walk = document.createTreeWalker(words(chapters()[i]), NodeFilter.SHOW_TEXT)
       for (let t = walk.nextNode(); t; t = walk.nextNode()) {
         const e = t.parentElement
         // A stroke before the headline is meant there; what has a ground of its own is axe's to judge.
         if (!t.data.trim() || (front && e.closest('h1')) || e.closest('.go, pre') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
         const style = getComputedStyle(e), size = Number.parseFloat(style.fontSize)
+        let there = 1 // how much of the letters is there
+        for (let up = e; up; up = up.parentElement) there *= getComputedStyle(up).opacity
+        dot.clearRect(0, 0, 1, 1)
         dot.fillStyle = style.color
         dot.fillRect(0, 0, 1, 1)
-        const own = light(dot.getImageData(0, 0, 1, 1).data, 0), need = size >= 24 || (size >= 18.66 && style.fontWeight >= 700) ? 3 : 4.5
+        const own = dot.getImageData(0, 0, 1, 1).data, full = light(own, 0), a = (there * own[3]) / 255, need = size >= 24 || (size >= 18.66 && style.fontWeight >= 700) ? 3 : 4.5
         const range = document.createRange()
         range.selectNodeContents(t)
         let all = 0, bad = 0
         for (const r of range.getClientRects())
           for (let y = Math.max(0, Math.round(r.top - box.top)); y < Math.min(h, r.bottom - box.top); y++)
             for (let x = Math.max(0, Math.round(r.left - box.left)); x < Math.min(w, r.right - box.left); x++) {
-              const there = light(d, (y * w + x) * 4)
+              const k = (y * w + x) * 4, ground = light(d, k), letter = a === 1 ? full : light([0, 1, 2].map((n) => own[n] * a + d[k + n] * (1 - a)), 0)
               all++
-              bad += (Math.max(own, there) + 0.05) / (Math.min(own, there) + 0.05) < need
+              bad += (Math.max(letter, ground) + 0.05) / (Math.min(letter, ground) + 0.05) < need
             }
         if (all && bad / all > 0.05) found.push(`${t.data.trim().slice(0, 40)} (${Math.round((bad / all) * 100)} %)`)
       }
@@ -286,7 +304,9 @@ async function open(browser, address = '', { what = address || 'en', ...options 
 // busy machine the first picture of a chapter alone can take half a minute.
 async function until(page, what, ask, arg, timeout = 60000) {
   await page.waitForFunction(ask, arg, { polling: 60, timeout }).catch(async (e) => {
-    throw e.name === 'TimeoutError' ? Error(`${what}: not after ${timeout / 1000} s; the page is "${await page.evaluate(() => window.eyes?.mode())}", ${JSON.stringify(await page.evaluate(() => window.eyes?.told()))}`) : e
+    if (e.name !== 'TimeoutError') throw e
+    const [as, told, drawn] = await page.evaluate(() => [window.eyes.mode(), window.eyes.told(), window.eyes.drawn()])
+    throw Error(`${what}: not after ${timeout / 1000} s; the page is "${as}", ${JSON.stringify(told)}, ${percent(drawn)} of the stage drawn on`)
   })
 }
 const mode = (page, want) => until(page, `the page as "${want}"`, (want) => window.eyes.mode() === want, want)
@@ -307,6 +327,12 @@ const pause = async (page) => {
   await page.click('#hold')
   assert.equal(await page.getAttribute('#hold', 'aria-pressed'), 'true')
   await settled(page)
+}
+/** The story behind its first strike, in which the fighter passes before the words for a second. A pause takes it to its end. */
+async function struck(page) {
+  await story(page)
+  await pause(page)
+  await page.click('#hold')
 }
 const count = (html.match(/<section class="chapter\b/g) ?? []).length
 const only = (i) => Array.from({ length: count }, (_, k) => (k === i ? 'all' : 'none'))
@@ -511,22 +537,24 @@ run.page = async () => {
       await context.close()
     }
 
-    // Both themes and languages, played and still: no finding of axe.
+    await check('a graphics card plays it unasked', async () => {
+      // Every other page of these tests asks for the scene by its address.
+      const page = await open(browser)
+      const card = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }))
+      if (card) await story(page)
+      await page.context().close()
+      return card ? 'played' : 'not asked, this machine has none'
+    })
+
+    // Both themes and languages, played and still: no finding of axe. It cannot tell what a picture puts behind the words:
+    // `widths`, `story` and `still` read that, and `plain` has axe judge the colours where there is no picture.
     for (const [lang, address] of [['en', '?scene'], ['vi', 'vi?scene']])
       for (const reducedMotion of ['no-preference', 'reduce']) {
         const still = reducedMotion === 'reduce', page = await open(browser, address, { reducedMotion, what: `axe ${lang} ${reducedMotion}` })
         await check(`axe finds nothing, ${lang}, ${still ? 'still' : 'played'}`, async () => {
           if (still) await mode(page, 'scene still')
           else await story(page).then(() => pause(page))
-          await page.addScriptTag({ path: axe })
-          const bad = []
-          for (const theme of ['light', 'dark']) {
-            for (let i = 0; i < 3 && (await page.evaluate(() => document.documentElement.dataset.theme)) !== theme; i++) await page.locator('.bar [data-page-theme]').click()
-            assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme, 'the theme button')
-            await page.waitForTimeout(300)
-            bad.push(...(await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target} ${n.any[0]?.message ?? ''}`)))).map((b) => `${theme}: ${b}`))
-          }
-          assert.deepEqual(bad, [])
+          await judged(page)
         })
         await page.context().close()
       }
@@ -565,6 +593,19 @@ run.page = async () => {
   } finally {
     await browser.close()
   }
+}
+
+/** No finding of axe, in either theme. */
+async function judged(page) {
+  await page.addScriptTag({ path: axe })
+  const bad = []
+  for (const theme of ['light', 'dark']) {
+    for (let i = 0; i < 3 && (await page.evaluate(() => document.documentElement.dataset.theme)) !== theme; i++) await page.locator('.bar [data-page-theme]').click()
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme, 'the theme button')
+    await page.waitForTimeout(300)
+    bad.push(...(await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target} ${n.any[0]?.message ?? ''}`)))).map((b) => `${theme}: ${b}`))
+  }
+  assert.deepEqual(bad, [])
 }
 
 /** Every word of the page in its order, and nothing that only the scene can do. */
@@ -614,6 +655,7 @@ run.plain = async () => {
           const asked = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname).filter((p) => p.endsWith('.js')))
           const text = await (await fetch(base + (lang === 'vi' ? 'vi' : ''))).text()
           assert.deepEqual(asked.filter((p) => !text.includes(p)), [], 'scripts of the scene')
+          await judged(page)
           await page.context().close()
         }
       })
@@ -629,10 +671,11 @@ run.widths = async () => {
   const browser = await launch(), modes = {}
   try {
     for (const reducedMotion of ['no-preference', 'reduce'])
-      await Promise.all(['en', 'vi'].map(async (lang) => {
+      await together('widths', ['en', 'vi'].map(async (lang) => {
         for (const [width, height] of sizes) {
           const at = `${width} x ${height}, ${lang}, ${reducedMotion === 'reduce' ? 'reduced motion' : 'motion'}`
-          const page = await open(browser, (lang === 'vi' ? 'vi' : '') + '?scene', { viewport: { width, height }, reducedMotion, what: at })
+          // Each language in one theme, so that both are seen at every width.
+          const page = await open(browser, (lang === 'vi' ? 'vi' : '') + '?scene', { viewport: { width, height }, colorScheme: lang === 'vi' ? 'dark' : 'light', reducedMotion, what: at })
           await check(at, async () => {
             await until(page, 'the scene', () => /story|still/.test(window.eyes.mode()))
             const still = (await page.evaluate(() => window.eyes.mode())) === 'scene still'
@@ -643,6 +686,7 @@ run.widths = async () => {
             // Where the names of the four jobs stand is said by their picture.
             if (still) await until(page, 'its pictures', (n) => document.querySelectorAll('.picture').length === n, count)
             await page.waitForLoadState('networkidle')
+            if (!still) await struck(page)
             for (let i = 0; i < (still ? 1 : count); i++) {
               if (!still) {
                 await go(page, i)
@@ -673,9 +717,11 @@ run.widths = async () => {
                     if (!a.contains(b) && !b.contains(a) && mine.some((r) => other.some((s) => meet(r, s)))) over.push(`"${short(a)}" and "${short(b)}"`)
                   }))
                 }
-                return { side: document.documentElement.scrollWidth - innerWidth, out, over, under }
+                const pictures = document.querySelectorAll('.picture')
+                const lost = still ? chapters.flatMap((_, k) => window.eyes.unread(k, pictures[k])) : window.eyes.unread(i)
+                return { side: document.documentElement.scrollWidth - innerWidth, out, over, under, lost }
               }, [i, still])
-              const bad = Object.entries({ 'sideways by': got.side || [], 'cut off': got.out, 'on top of another': got.over, 'not in the window': got.under }).filter(([, list]) => String(list)).map(([what, list]) => `${what}: ${list}`)
+              const bad = Object.entries({ 'sideways by': got.side || [], 'cut off': got.out, 'on top of another': got.over, 'not in the window': got.under, 'hard to read on the picture': got.lost }).filter(([, list]) => String(list)).map(([what, list]) => `${what}: ${list}`)
               assert(!bad.length, `${still ? '' : `chapter ${i}, `}${bad.join('; ')}`)
             }
             const top = await page.evaluate(() => {
@@ -703,17 +749,17 @@ run.widths = async () => {
 run.story = async () => {
   const browser = await software()
   try {
-    await Promise.all([['desktop', DESKTOP, 'light'], ['phone', PHONE, 'dark']].map(async ([size, viewport, colorScheme]) => {
+    await together('story', [['desktop', DESKTOP, 'light'], ['phone', PHONE, 'dark']].map(async ([size, viewport, colorScheme]) => {
       const page = await open(browser, '?scene', { viewport, colorScheme, what: size })
       try {
-        await check(`the story starts, ${size}, ${colorScheme}`, () => story(page))
+        await check(`the story starts, ${size}, ${colorScheme}`, () => struck(page))
         const costs = []
         for (let i = 0; i < count; i++)
           await check(`chapter ${i} at its resting place, ${size}, ${colorScheme}`, async () => {
             if (size === 'desktop' && i) {
               // The ruler's own link brings it there.
               await page.locator('.ruler a').nth(i).click()
-              await until(page, 'the place its link leads to', (i) => Math.abs(scrollY - window.eyes.at(i)) < 3, i, 5000)
+              await until(page, 'the place its link leads to', (i) => Math.abs(scrollY - window.eyes.at(i)) < 3, i, 20000)
             }
             await go(page, i)
             const { here, words } = await page.evaluate(() => window.eyes.told())
@@ -753,7 +799,7 @@ run.cuts = async () => {
   const browser = await software()
   try {
     const both = []
-    await Promise.all([[1, 3, 5, 7], [2, 4, 6]].map(async (cuts) => {
+    await together('cuts', [[1, 3, 5, 7], [2, 4, 6]].map(async (cuts) => {
       const page = await open(browser, '?scene', { viewport: { width: 1024, height: 700 }, what: 'cuts' })
       await story(page)
       for (const i of cuts) await check(`the cut from chapter ${i - 1} to ${i}`, async () => {
@@ -1034,10 +1080,170 @@ run.hands = async () => {
     },
   ]
   try {
-    await Promise.all(groups.map((g) => g()))
+    await together('hands', groups.map((g) => g()))
     // What the browser itself says of the loss that was asked for.
     for (let i = errors.length; i--; ) if (/CONTEXT_LOST_WEBGL: loseContext/.test(errors[i])) errors.splice(i, 1)
     await quiet('while the page is used')
+  } finally {
+    await browser.close()
+  }
+}
+
+run.places = async () => {
+  const browser = await launch()
+  const ids = [...html.matchAll(/<section class="chapter[^"]*" id="(\w+)"/g)].map((m) => m[1])
+  /** The chapter somebody looks at, however the page is laid out: the one with the most of the window. */
+  const looks = (page) => page.evaluate(() => {
+    const all = [...document.querySelectorAll('.chapter')], { words } = window.eyes.told()
+    if (window.eyes.mode().includes('live')) return all.filter((_, i) => words[i] === 'all').map((c) => c.id).join()
+    const seen = (c) => {
+      const r = c.getBoundingClientRect()
+      return Math.min(innerHeight, r.bottom) - Math.max(0, r.top)
+    }
+    return all.sort((a, b) => seen(b) - seen(a))[0].id
+  })
+  const comes = (page, id, how) => until(page, `${id} ${how}`, (id) => {
+    const c = document.getElementById(id), r = c.getBoundingClientRect()
+    if (!window.eyes.mode().includes('live')) return r.top < innerHeight / 4 && r.bottom > innerHeight / 4
+    return window.eyes.told().words[[...document.querySelectorAll('.chapter')].indexOf(c)] === 'all'
+  }, id, 20000)
+  const groups = [
+    async () => {
+      for (const [reducedMotion, want] of [['no-preference', 'scene story live'], ['reduce', 'scene still']])
+        await check(`a link to a chapter, ${want}`, async () => {
+          for (const id of ['strike', 'agents', ids.at(-1)]) {
+            const page = await open(browser, '?scene#' + id, { reducedMotion, what: '#' + id })
+            await mode(page, want)
+            await comes(page, id, 'after a link to it')
+            await page.context().close()
+          }
+        })
+    },
+    async () => {
+      const page = await open(browser, '?scene', { what: 'loaded again' })
+      await story(page)
+      await go(page, 5, 2.2)
+      const y = await page.evaluate(() => scrollY)
+      for (const [how, act] of [['a reload', () => page.reload()], ['the way back', async () => (await page.goto('about:blank'), await page.goBack())]])
+        await check(`${how} keeps the place`, async () => {
+          await act()
+          await story(page)
+          await comes(page, ids[5], 'after ' + how)
+          const now = await page.evaluate(() => scrollY)
+          assert(Math.abs(now - y) < 40, `the page stood at ${y} px and stands at ${now}`)
+        })
+      await check('each language keeps its own', async () => {
+        await page.goto(base + 'vi?scene')
+        await story(page)
+        await go(page, 4)
+        // By the link: an address typed for the other language leads back to the one that is kept.
+        await page.locator('.bar [data-page-lang]').click()
+        await page.waitForURL((u) => u.pathname === '/')
+        await page.waitForTimeout(800)
+        await page.evaluate(() => scrollTo(0, innerHeight * 6))
+        await page.waitForTimeout(400)
+        await page.goBack()
+        await story(page)
+        assert.equal(await page.evaluate(() => location.pathname), '/vi')
+        await comes(page, ids[4], 'after the way back from the other language')
+      })
+      await check('without a place to keep it, the page still plays', async () => {
+        const other = await open(browser, '?scene', { what: 'no storage' })
+        await other.context().addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get: () => { throw new DOMException('refused', 'SecurityError') } }))
+        await other.reload()
+        await story(other)
+        await other.context().close()
+      })
+      await check('a new visit begins at the top', async () => {
+        await page.goto('about:blank')
+        await page.goto(base + '?scene')
+        await story(page)
+        assert.equal(await page.evaluate(() => scrollY), 0)
+      })
+    },
+    async () => {
+      const page = await open(browser, '?scene', { viewport: PHONE, what: 'turned' })
+      await story(page)
+      await go(page, 4)
+      await check('a phone that is turned, and turned back', async () => {
+        await page.setViewportSize({ width: PHONE.height, height: PHONE.width })
+        await mode(page, 'scene still')
+        await comes(page, ids[4], 'on the turned phone')
+        await page.setViewportSize(PHONE)
+        await mode(page, 'scene story live')
+        await comes(page, ids[4], 'on the phone turned back')
+      })
+      await check('a phone that is turned at the top, after another chapter', async () => {
+        await page.setViewportSize({ width: PHONE.height, height: PHONE.width })
+        await mode(page, 'scene still')
+        await page.setViewportSize(PHONE)
+        await mode(page, 'scene story live')
+        await page.evaluate(() => scrollTo(0, innerHeight * 1.1))
+        await until(page, 'the first chapter', () => window.eyes.told().words[0] !== 'none')
+        for (const [viewport, want] of [[{ width: PHONE.height, height: PHONE.width }, 'scene still'], [PHONE, 'scene story live']]) {
+          await page.setViewportSize(viewport)
+          await mode(page, want)
+          await comes(page, ids[0], 'after ' + want)
+        }
+      })
+      await check('a window made smaller', async () => {
+        await page.setViewportSize(DESKTOP)
+        await page.waitForTimeout(300)
+        await go(page, 6)
+        await page.setViewportSize({ width: DESKTOP.width, height: 720 })
+        await page.waitForTimeout(300)
+        await comes(page, ids[6], 'in the smaller window')
+      })
+      await check('motion switched off in the system, and on again', async () => {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await mode(page, 'scene still')
+        await comes(page, ids[6], 'without motion')
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        await mode(page, 'scene story live')
+        await comes(page, ids[6], 'with motion again')
+      })
+      await check('a graphics card that is lost: the words alone, and the scene again', async () => {
+        await page.evaluate(() => (window.lost = document.querySelector('#stage').getContext('webgl2').getExtension('WEBGL_lose_context')).loseContext())
+        await until(page, 'the words alone', () => window.eyes.mode() === '', null, 5000)
+        assert.equal(await looks(page), ids[6])
+        await page.evaluate((id) => document.getElementById(id).scrollIntoView(), ids[3])
+        await page.evaluate(() => window.lost.restoreContext())
+        await mode(page, 'scene story live')
+        await comes(page, ids[3], 'after reading on without a picture')
+      })
+    },
+    async () => {
+      const page = await open(browser, '?scene', { what: 'reading' })
+      await story(page)
+      await check('the four jobs are headings before the scroll reaches them', async () => {
+        assert.equal(await page.getByRole('heading', { level: 3 }).count(), 4)
+      })
+      await check('words that are looked for are found where they are shown', async () => {
+        const bad = []
+        for (const i of [2, 3, 4, 5, 6]) {
+          await page.evaluate(() => (getSelection().removeAllRanges(), scrollTo(0, 0)))
+          await until(page, 'the top', () => window.eyes.told().words[0] === 'all')
+          const word = await page.evaluate((i) => document.querySelectorAll('.chapter')[i].querySelector('.say, dt').innerText.slice(0, 24), i)
+          assert(await page.evaluate((w) => window.find(w), word), `"${word}" is not found`)
+          await comes(page, ids[i], `after a search for "${word}"`).catch((e) => bad.push(e.message))
+        }
+        assert(!bad.length, bad.join('; '))
+      })
+      await check('one click picks a frame while everything moves', async () => {
+        await go(page, 3)
+        const r = await page.locator('#frame').boundingBox()
+        await page.mouse.click(r.x + r.width * 0.6, r.y + r.height / 2)
+        await page.waitForTimeout(500)
+        const [value, says] = await page.evaluate(() => [document.getElementById('frame').value, document.querySelector('output[for="frame"]').textContent])
+        assert(Number(value) > 10, 'it stands on ' + value)
+        assert.equal(says, value)
+      })
+    },
+  ]
+  try {
+    await together('places', groups.map((g) => g()))
+    for (let i = errors.length; i--; ) if (/CONTEXT_LOST_WEBGL: loseContext/.test(errors[i])) errors.splice(i, 1)
+    await quiet('while the place is kept')
   } finally {
     await browser.close()
   }
@@ -1049,13 +1255,16 @@ run.still = async () => {
     for (const [size, viewport] of [['desktop', DESKTOP], ['phone', PHONE]]) {
       const page = await open(browser, '?scene', { viewport, reducedMotion: 'reduce', what: 'still, ' + size })
       const pictures = (n) => until(page, n + ' pictures', (n) => document.querySelectorAll('.chapter > .picture').length === n && !window.eyes.seen.waiting.size, n)
-      const kept = (name) => page.evaluate((name) => [...document.querySelectorAll('.picture')].map((c, i) => (window.eyes.keep(name + i, c), window.eyes.drawn(c))), name)
+      // Without the paper, which is the page's own and changes with the theme by itself.
+      const kept = (name) => page.evaluate((name) => [...document.querySelectorAll('.picture')].map((c, i) => (window.eyes.keep(name + i, c, true), window.eyes.drawn(c))), name)
+      const unread = () => page.evaluate(() => [...document.querySelectorAll('.picture')].flatMap((c, i) => window.eyes.unread(i, c)))
       await check(`reduced motion: one picture a chapter, ${size}`, async () => {
         await mode(page, 'scene still')
         await pictures(count)
         await page.waitForTimeout(800) // the last one is drawn into its place
         const shares = await kept('first')
         shares.forEach((s, i) => assert(s > 0.02, `the picture of chapter ${i} is empty (${percent(s)})`))
+        assert.deepEqual(await unread(), [], 'words that cannot be read on the picture')
         const got = await page.evaluate(() => {
           const boxes = [...document.querySelectorAll('.chapter')].map((c) => c.getBoundingClientRect())
           return {
@@ -1080,9 +1289,10 @@ run.still = async () => {
         const theme = () => page.evaluate(() => document.documentElement.dataset.theme), was = await theme()
         for (let i = 0; i < 3 && (await theme()) === was; i++) await page.locator('footer [data-page-theme]').click()
         await page.waitForTimeout(300)
-        await until(page, 'the last picture in the new theme', (n) => (window.eyes.keep('now', document.querySelectorAll('.picture')[n]), window.eyes.apart('first' + n, 'now', 24) > 0.1), count - 1)
+        await until(page, 'the last picture in the new theme', (n) => (window.eyes.keep('now', document.querySelectorAll('.picture')[n], true), window.eyes.apart('first' + n, 'now', 24) > 0.02), count - 1)
         await kept('second')
-        for (let i = 0; i < count; i++) assert((await page.evaluate((i) => window.eyes.apart('first' + i, 'second' + i, 24), i)) > 0.1, `chapter ${i} keeps the picture of the other theme`)
+        for (let i = 0; i < count; i++) assert((await page.evaluate((i) => window.eyes.apart('first' + i, 'second' + i, 24), i)) > 0.02, `chapter ${i} keeps the picture of the other theme`)
+        assert.deepEqual(await unread(), [], 'words that cannot be read on the picture')
       })
       await check(`the setting is followed while the page is open, ${size}`, async () => {
         await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -1104,11 +1314,11 @@ run.still = async () => {
 
 /** Put into the page that is filmed. Its clock is set from here, a thirtieth of a second a frame, so that a slow machine sees
  *  each frame too; what moves goes by that clock. */
-function camera() {
+function camera({ width, height }) {
   let now = 1000
   const ask = window.requestAnimationFrame, SECOND = 30
   /** Points of 20 pixels, and the field of 341 x 256 pixels in which a flash is measured, laid every four points. */
-  const W = 64, H = 40, WIDE = 17, HIGH = 13, QUARTER = (WIDE * HIGH) / 4
+  const W = Math.round(width / 20), H = Math.round(height / 20), WIDE = 17, HIGH = 13, QUARTER = (WIDE * HIGH) / 4
   const fields = []
   for (let y = 0; y + HIGH <= H; y += 4) for (let x = 0; x + WIDE <= W; x += 4) fields.push(Array.from({ length: WIDE * HIGH }, (_, n) => (y + Math.floor(n / WIDE)) * W + x + (n % WIDE)))
   performance.now = () => now
@@ -1203,34 +1413,44 @@ run.flashes = async () => {
   // from a saturated red and back, at once in a quarter of any field of 341 x 256 pixels.
   const browser = await launch()
   try {
-    await Promise.all(['light', 'dark'].map(async (colorScheme) => {
-      const context = await browser.newContext({ viewport: DESKTOP, colorScheme, studioLang: null })
+    await together('flashes', [['desktop', DESKTOP, 'light'], ['desktop', DESKTOP, 'dark'], ['phone', PHONE, 'light']].map(async ([size, viewport, colorScheme]) => {
+      const at = `${size}, ${colorScheme}`, context = await browser.newContext({ viewport, colorScheme, hasTouch: size === 'phone', studioLang: null })
       await context.addInitScript(eyes)
-      await context.addInitScript(camera)
+      await context.addInitScript(camera, viewport)
       const page = await context.newPage()
-      listen(page, 'flashes, ' + colorScheme)
+      listen(page, 'flashes, ' + at)
       await page.goto(base + '?scene')
       // Its clock stands until a film is taken: files and pictures are waited for by ours.
       await story(page)
       const film = (what, frames, before) =>
-        check(`${what}, ${colorScheme}`, async () => {
+        check(`${what}, ${at}`, async () => {
           const { found, moved } = await page.evaluate(`window.film(${frames}, ${before ?? 'undefined'})`)
           assert(moved, 'nothing was seen to move')
           const said = 'in the worst second ' + found.map(({ n, place }, k) => `${n}${k ? ' red' : ''}${n ? ` (to ${place})` : ''}`).join(', ')
           assert(found.every(({ n }) => n <= 3), said)
           return said
         })
-      if (colorScheme === 'light') await check('the measure knows a flash from what only moves', async () => {
+      if (at === 'desktop, light') await check('the measure knows a flash from what only moves', async () => {
         const off = (await page.evaluate(() => window.known())).filter(({ should, says }) => says !== should)
         assert(!off.length, off.map(({ name, should, says }) => `${name}: ${says}, not ${should}`).join('; '))
       })
       await film('the first strokes', 130)
-      const end = await page.evaluate((n) => window.eyes.at(n - 1), count), screens = end / DESKTOP.height
-      for (const speed of [1, 2, 4, 8, 16]) await film(`scrolled through at ${speed} screens a second`, Math.ceil((screens / speed) * 30), `(i) => scrollTo(0, (i / 30) * ${speed} * innerHeight)`)
+      const end = await page.evaluate((n) => window.eyes.at(n - 1), count), screens = end / viewport.height
+      for (const speed of [1, 2, 4, 8, 16]) {
+        await film(`scrolled through at ${speed} screens a second`, Math.ceil((screens / speed) * 30), `(i) => scrollTo(0, (i / 30) * ${speed} * innerHeight)`)
+        if (speed === 1) await page.evaluate(() => (window.eyes.seen.most = { calls: 0, triangles: 0 }))
+      }
       await film('and back at 8', Math.ceil((screens / 8) * 30), `(i) => scrollTo(0, ${end} - (i / 30) * 8 * innerHeight)`)
       await page.evaluate(() => scrollTo(0, window.eyes.at([...document.querySelectorAll('.chapter')].findIndex((c) => c.querySelector('#play')))))
       await page.evaluate('window.film(8)')
       await film('the strike played', 60, `(i) => i || document.getElementById('play').click()`)
+      // Every frame of the ways above but the first way, on which each chapter makes what it needs once.
+      await check(`the budget of a frame on the way, ${at}`, async () => {
+        const { calls, triangles } = BUDGET[size], most = await page.evaluate(() => window.eyes.seen.most)
+        const said = `at most ${most.calls} of ${calls} draw calls and ${Math.round(most.triangles / 1000)} of ${triangles / 1000} thousand triangles`
+        assert(most.calls > 0 && most.calls <= calls && most.triangles <= triangles, said)
+        return said
+      })
       await context.close()
     }))
     await quiet('while it is filmed')
@@ -1244,7 +1464,7 @@ try {
     const from = Date.now()
     console.log(name)
     if (!['files', 'dev'].includes(name)) await site()
-    await run[name]()
+    await run[name]().catch((e) => stopped(name, e))
     console.log(`${name}: ${((Date.now() - from) / 1000).toFixed(0)} s`)
   }
 } finally {

@@ -232,6 +232,7 @@ q node tests/landing.mjs "$HARBOUR" widths # 320 to 2560 px in both languages, p
 q node tests/landing.mjs "$HARBOUR" story # every chapter's picture and words on a desktop and a phone, the budget of a frame
 q node tests/landing.mjs "$HARBOUR" cuts # both sides of every cut
 q node tests/landing.mjs "$HARBOUR" hands # the keyboard, the pause, every control, a lost WebGL context
+q node tests/landing.mjs "$HARBOUR" places # the chapter somebody reads stays: links, reload, back, a turned phone, a lost card; words that are searched
 q node tests/landing.mjs "$HARBOUR" still # reduced motion: one picture a chapter and no frame after them
 q node tests/landing.mjs "$HARBOUR" flashes # no more than three flashes a second at any speed
 q node tests/docs-site.mjs # The docs at /docs, built and served as on the server: links and anchors, both languages, texts for agents, widths, themes, axe, search

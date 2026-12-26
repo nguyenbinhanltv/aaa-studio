@@ -114,7 +114,8 @@ Run from the root of the repository, headless and muted. To look at it while you
 | A shot, a pose, a material | `story` (each chapter at its rest, words that can be read on the picture, draw calls and triangles), `cuts` (both sides of every cut), `flashes` |
 | Words, or where they stand | `files`, `widths` (320 to 2560 px, played and still), `story`, `plain` |
 | What hands do | `hands` (by keyboard; also the pause and a lost WebGL context) |
-| `apps/landing/scene/still.ts`, `--rest`, the modes | `still`, `plain`, `widths` |
+| The modes, the length of a chapter, `apps/landing/scene/scroll.ts` | `places` (links, reload, back, a turned phone, a lost card, a search in the page) |
+| `apps/landing/scene/still.ts`, `--rest` | `still`, `plain`, `widths` |
 | Imports, a new world, weight | `page` (what loads before scrolling, axe), `dev` |
 
 Say what you looked at and what you could not measure. A frame time from a software renderer says nothing about a graphics card.

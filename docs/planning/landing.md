@@ -207,13 +207,13 @@ Nothing is heard before **Play it, with sound** is pressed, and the two sounds a
 
 ## Accepted when
 
-- [ ] The build of the page holds no `.jpg`, `.png`, `.webp`, `.mp4`, `.glb` or the like, apart from the Studio's icon
-- [ ] Both languages, both themes, 320 to 2560 px: no sideways scroll, no word under the picture
-- [ ] Without JavaScript, without WebGL, with reduced motion and after a lost context the whole story can be read
-- [ ] Every chapter can be reached and used by keyboard; axe finds nothing serious; motion can be paused; no sound before a button
-- [ ] The headline is the largest contentful paint; no layout shift; budgets hold
-- [ ] At most three flashes a second at any scroll speed
-- [ ] The frames of all chapters were looked at in both themes on desktop and phone
+- [x] The build of the page holds no `.jpg`, `.png`, `.webp`, `.mp4`, `.glb` or the like, apart from the Studio's icon
+- [x] Both languages, both themes, 320 to 2560 px: no sideways scroll, no word under the picture
+- [x] Without JavaScript, without WebGL, with reduced motion and after a lost context the whole story can be read
+- [x] Every chapter can be reached and used by keyboard; axe finds nothing serious; motion can be paused; no sound before a button
+- [x] The headline is the largest contentful paint; no layout shift; budgets hold
+- [x] At most three flashes a second at any scroll speed
+- [x] The frames of all chapters were looked at in both themes on desktop and phone
 - [ ] The full gate is green
 
 ## What may be shown
