@@ -2,7 +2,7 @@
 // group, how far its slider goes, its step and its unit. The Shader tab makes the rows of a VRM's material and of a plain
 // one from it; what is not in it keeps its name in the code, under "Other settings". The ends are the same whatever the
 // value is, and at none of them does three.js build another shader. The code's names are what presets, links and notes keep.
-import type * as T from "three";
+import * as T from "three";
 import { t } from "./lang";
 import { isShader } from "./shaderkeys";
 
@@ -82,3 +82,35 @@ export const atStrength = (c: Parts, to: number): Parts => {
   const now = strength(c);
   return now ? (c.map((x) => (x / now) * to) as unknown as Parts) : [to, to, to];
 };
+
+// ---- For the model's file -------------------------------------------------------------------------------------------
+/** A value tried on a material, as its file would hold it: an agent that is to change the file reads it in a note. */
+export interface Tried {
+  material: string;
+  /** The name in glTF, and in the MToon of a VRM 1. */
+  setting: string;
+  /** A colour as "#rrggbb". */
+  value: number | string;
+  /** The colour as the file counts it, by the light: red, green, blue from 0 to 1. */
+  linear?: number[];
+  /** False for a colour brighter than the file can hold; `value` is then the brightest of that colour. */
+  reached: boolean;
+}
+const IN_FILE: Record<string, string> = {
+  litFactor: "baseColorFactor", color: "baseColorFactor", opacity: "baseColorFactor[3]", emissive: "emissiveFactor", emissiveIntensity: "emissiveStrength",
+  roughness: "roughnessFactor", metalness: "metallicFactor",
+};
+/** `drawn`: how much of the file's own colours the Studio shows of this material, 1 for all. Null for what is not known here. */
+export function inFile(m: T.Material, name: string, held: number | string | readonly number[], drawn = 1): Tried | null {
+  if (!wordsOf(m, name)) return null;
+  const at = { material: m.name, setting: IN_FILE[name] ?? name };
+  if (typeof held === "number") return { ...at, value: held, reached: true };
+  // Only these two are drawn darker than the file has them (apps/studio/characters/vrm.ts studioLook).
+  const share = name === "litFactor" || name === "shadeColorFactor" ? drawn : 1,
+    live = typeof held === "string" ? new T.Color(held).toArray() : held,
+    asked = live.map((x) => x / share) as unknown as Parts,
+    // A code rounds each part, so one at the end of the scale may come out a hair over it.
+    reached = strength(asked) <= 1.002,
+    [r, g, b] = strength(asked) > 1 ? atStrength(asked, 1) : asked;
+  return { ...at, value: "#" + new T.Color(r, g, b).getHexString(), linear: [r, g, b].map((x) => +x.toFixed(4)), reached };
+}

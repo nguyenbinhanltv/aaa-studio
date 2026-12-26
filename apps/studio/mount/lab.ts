@@ -111,6 +111,8 @@ export function labTools(o: {
     playing: () => !!o.tl()?.clip,
     item: () => itemParts(cast, host),
     ofItem: o.inCharacter,
+    // HU13, once HU5 is in main: apps/studio/characters/vrm.ts tells its LOOK for the materials it made darker.
+    drawn: () => 1,
     where: () => `${cast.item.id}|${o.tl()?.clip}|${measured.now().t?.toFixed(3)}|${o.vfx()?.api.held() ?? ""}`,
   });
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).

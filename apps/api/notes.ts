@@ -23,6 +23,8 @@ export interface Note {
   itemName: string
   shot?: string
   reply?: string
+  /** Values tried on the item's materials in the Studio, as its file would hold them. */
+  tried?: { material: string; setting: string; value: number | string; linear?: number[]; reached: boolean }[]
   /** `by`: who wrote the entry; none for the user, in the Studio. */
   history?: { at: string; status: string; text?: string; by?: string }[]
   [key: string]: unknown
@@ -64,6 +66,7 @@ function markdown(notes: Note[]) {
       lines.push(`### ${n.id} · ${STATUS[n.status] ?? n.status}`, '')
       lines.push(String(n.text).trim(), '')
       if (where) lines.push('- Where: ' + where)
+      for (const v of n.tried ?? []) lines.push(`- Tried: material \`${v.material}\`, \`${v.setting}\` ${v.value}${v.linear ? ` (linear ${v.linear.join(', ')})` : ''}${v.reached ? '' : ', the brightest the file can hold: what was tried is brighter'}`)
       if (n.shot) lines.push(`- Picture: [${n.shot}](${n.shot})`)
       lines.push('- Written: ' + String(n.created).replace('T', ' ').slice(0, 19))
       if (n.reply) lines.push('- Answer: ' + n.reply)
