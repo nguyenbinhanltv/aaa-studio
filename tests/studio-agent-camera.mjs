@@ -1,5 +1,5 @@
 // The camera of an agent's pictures (docs/planning/humanoit.md, HU6), on harbour, headless and muted:
-//   node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|show|parts|tools]     (or DIST=<buildDir>)
+//   node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|spot|note|show|parts|tools]     (or DIST=<buildDir>)
 // Port 14353, a temporary AAA_HOME. The numbers of the camera itself are tests/studio-camera.mjs's.
 //   round    four sides in one picture: each cell is what the exact side of the camera's list shows, with its words over it,
 //            within half a degree of the keeper's own front, the crane's with the dummy out, the boathook's as its turntable
@@ -9,6 +9,12 @@
 //            two calls at once; meanwhile a note, a link and a closed window have the user's view; a clip that played plays
 //            on, and no shader program is linked for it. What the user does meanwhile stays: another item, another side, a
 //            note, which has their own view in its picture. A call that never ends is out after 20 s, and the next one runs
+//   theirs   the user goes elsewhere while a picture is taken: into the Character workshop, at any frame, or to another item and
+//            back between the cells of several moments; no picture shows what the answer does not name. A file that comes after
+//            the agent was stopped, or after the user chose another item or began a note, stays off the stage, and the address
+//            follows the user at once. A clip that plays is held for the picture, a hand is in it, a save says that it
+//            plays and Pause pauses it; the camera does not turn meanwhile. An effect room, a page over the stage and a held mouse button go on
+//            as without an agent; a clip that has run out does so too
 //   spot     each picture says where it was taken; given back after another item stood there, eye and target are there within
 //            1 mm, also in a window of another size and with the dummy out; a clip on dark ground too, a weapon its
 //            turntable has turned since, and a move at a step
@@ -36,7 +42,7 @@ import { buildDir, launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { inRoom } from './lib/vfx-room.mjs'
 
-const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|show|parts|tools]', true)
+const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|theirs|spot|note|show|parts|tools]', true)
 const parts = process.argv.slice(3), wants = (part) => !parts.length || parts.includes(part)
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const say = (...a) => console.log('[studio-agent-camera]', ...a)
@@ -60,7 +66,7 @@ const NAMED = {
   Mixamo: (name) => { const { side, part } = sided(name); return 'mixamorig:' + (side ? big(side) : '') + (MIXAMO[part] ?? big(part)) },
   VRoid: (name) => { const { side, part } = sided(name); return `J_Bip_${side ? big(side)[0] : 'C'}_${big(part).replace('Proximal', '1').replace('Toes', 'ToeBase')}` },
 }
-const FILES = !wants('parts') ? { box: wants('back') && (await upload('Box.glb', clipGlb())) } : { VRM: await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)), box: await upload('Box.glb', clipGlb()) }
+const FILES = !wants('parts') ? { box: (wants('back') || wants('theirs')) && (await upload('Box.glb', clipGlb())) } : { VRM: await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)), box: await upload('Box.glb', clipGlb()) }
 
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14353, strictPort: false }, logLevel: 'error' })
@@ -357,6 +363,278 @@ try {
     assert.deepEqual([JSON.parse(kept ?? '{}').shot, JSON.parse(kept ?? '{}').cam], ['full', saved], 'the page that was closed kept ' + kept)
     await p.close()
     say(`back: after a picture (four sides in ${(took / 1000).toFixed(1)} s), a refusal, an error, a stop, two at once; nobody is told meanwhile`)
+  }
+
+  if (wants('theirs')) {
+    /** In the page, so that a frame can be hit: once `when` is true of the Studio while the picture is taken, `does`. */
+    const during = (p, args, when, does, call = 'picture') => p.evaluate(`(async () => {
+      const S = window.__studio, frames = async (n = 1) => { while (n-- > 0) await new Promise(requestAnimationFrame) }
+      let over = false
+      const call = S.agent(${JSON.stringify({ does: call, args })}).then((r) => r, (e) => ({ refused: e.message })).finally(() => (over = true))
+      const was = S.view(), eye = () => Math.hypot(...S.view().eye.map((x, i) => x - was.eye[i]))
+      while (!over && !(${when})) await frames()
+      const early = over
+      await (${does})()
+      return { early, ...(await call) }
+    })()`)
+    // Each on its own, so that one that fails does not hide the next.
+    const bad = [], part = (name, does) => does().catch((e) => bad.push(`${name}: ${e.message}`))
+    const PRIVATE = /private/, OTHER = /The view was changed while|went to another place/
+    const snap = (p, ...keys) => p.evaluate((keys) => { const s = window.__studio.snapshot(); return keys.map((k) => s[k]) }, keys)
+
+    // The Character workshop, entered while a public item is asked for: at each frame of the call the answer is no picture of
+    // who stands there. A finished character of the stand-in for the tests is what is private here.
+    await part('the workshop', async () => {
+      const p = await open('ws=character&item=keeper&avatars=mock')
+      const HOOK = { item: 'w:boathook', camera: 'back' }
+      const mine = async () => {
+        await run(p, 'ws.show', 'charakuru')
+        await p.waitForFunction(() => window.__studio.avatar.state().loaded)
+        await p.evaluate(() => window.__studio.commands.run('avatar.pick', window.__studio.avatar.state().characters.find((x) => x.name === 'Nhân vật mẫu C').id))
+        await p.waitForFunction(() => { const s = window.__studio.avatar.stage(); return s.place === 'finished' && !s.loading })
+        await rests(p)
+      }
+      await mine()
+      await run(p, 'ws.show', 'character')
+      const hook = await looks(p, (await take(p, HOOK)).picture)
+      // Open to agents, the window has frames of its own (apps/studio/agent/frames.ts).
+      for (const shared of [false, true]) {
+        const ends = []
+        if (shared) assert.equal(await run(p, 'agent.window', true), true)
+        for (let n = 0; n < 16; n++) {
+          await agent(p, 'open', { item: 'keeper', workspace: 'character', camera: 'full' })
+          const r = await during(p, HOOK, "S.snapshot().item === 'w:boathook'", `async () => { await frames(${n}); await S.commands.run('ws.show', 'charakuru') }`)
+          if (r.refused) assert.match(r.refused, n ? /private|went to another place/ : /./, `the workshop entered after ${n} frames`)
+          else {
+            keep('workshop-' + n, r.picture)
+            assert.ok(differs(await looks(p, r.picture), hook) < 1.5, `the workshop entered ${n} frames after the boathook came: the picture of ${r.answer.item.id} is ${differs(await looks(p, r.picture), hook).toFixed(1)} beside it`)
+          }
+          ends.push(r.refused ? (PRIVATE.test(r.refused) ? 'private' : 'refused') : 'taken')
+          await p.waitForFunction(() => window.__studio.avatar.stage().place === 'finished')
+        }
+        assert.ok(ends.includes('private'), 'never entered in the middle: ' + ends)
+        say(`theirs: the workshop entered at each of 16 frames${shared ? ', open to agents' : ''}: ` + ends.join(' '))
+      }
+      // On the way out of it, and what a frame there costs.
+      for (const n of [0, 1, 2, 3]) {
+        const r = await p.evaluate(async (n) => {
+          const S = window.__studio
+          await S.commands.run('ws.show', 'charakuru')
+          for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame)
+          await S.commands.run('ws.show', 'character')
+          for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame)
+          return S.agent({ does: 'picture', args: {} }).then((r) => r, (e) => ({ refused: e.message }))
+        }, n)
+        if (r.refused) assert.match(r.refused, /private|The view was changed/)
+        else assert.ok(differs(await looks(p, r.picture), await looks(p, (await take(p, {})).picture)) < 1.5, `${n} frames after the workshop was left`)
+      }
+      await run(p, 'ws.show', 'charakuru')
+      await p.waitForFunction(() => window.__studio.avatar.stage().place === 'finished')
+      for (const does of ['picture', 'cost']) assert.match((await agent(p, does)).refused ?? 'done', PRIVATE, does)
+      // A place asked for from there: as from anywhere else.
+      const held = await take(p, { ...HELD, camera: 'back' })
+      assert.deepEqual([held.answer.item.id, held.answer.clip?.name, held.answer.clip?.frame, held.answer.camera], ['keeper', 'walk', 24, 'back'], 'a place from the workshop')
+      await run(p, 'notes.open')
+      await p.locator('[data-dialog="note"] textarea').fill('from the workshop')
+      await run(p, 'notes.save')
+      await p.waitForFunction(() => !window.__studio.notes.writing && window.__studio.notes.notes.some((n) => n.text === 'from the workshop'))
+      const id = await p.evaluate(() => window.__studio.notes.notes.find((n) => n.text === 'from the workshop').id)
+      await run(p, 'ws.show', 'charakuru')
+      await p.waitForFunction(() => window.__studio.avatar.stage().place === 'finished')
+      const noted = (await take(p, { note: id })).answer
+      assert.deepEqual([noted.clip.name, noted.clip.frame, noted.clip.playing, noted.gone], ['walk', 24, false, undefined], 'the place of a note from the workshop')
+      await p.close()
+    })
+
+    const p = await open(WALK)
+    const fresh = async () => {
+      await p.goto(demoURL(base + '?' + WALK))
+      await p.waitForFunction(() => window.__studio?.ready && document.querySelector('canvas[data-ready]'))
+      await p.evaluate(() => window.__studio.ready)
+    }
+    const EIGHT = { item: 'keeper', clip: 'walk', frames: [0, 6, 12, 18, 24, 30, 36, 42], camera: 'full' }
+    // Another item between two moments, and back again before the end; and another clip, which stays.
+    await part('moments', async () => {
+      const there = await during(p, EIGHT, "Math.round(S.snapshot().t * 60) === 12", "async () => { await S.choose('crane'); await frames(10); await S.choose('keeper') }")
+      assert.deepEqual([there.early, OTHER.test(there.refused)], [false, true], 'another item and back in the middle of eight moments: ' + (there.refused ?? 'taken'))
+      const other = await during(p, EIGHT, "Math.round(S.snapshot().t * 60) === 12", "() => S.commands.run('clip.play', 'idle')")
+      assert.deepEqual([OTHER.test(other.refused), ...(await snap(p, 'clip', 'run'))], [true, 'idle', true], 'another clip in the middle of eight moments: ' + (other.refused ?? 'taken'))
+    })
+
+    // Another item while the picture of one is taken, and while its place is opened.
+    await part('another item', async () => {
+      for (const [when, call] of [["S.snapshot().shot === 'back'", 'picture'], ["S.snapshot().shot === 'back'", 'open']]) {
+        const r = await during(p, { ...HELD, camera: 'back' }, when, "() => S.choose('crane')", call)
+        assert.ok(r.early || OTHER.test(r.refused), `another item during ${call}: ${r.refused ?? r.answer.item.id}`)
+        assert.deepEqual(await snap(p, 'item'), ['crane'])
+        await run(p, 'camera.shot', 'full')
+      }
+    })
+
+    // A file that does not come yet: what the user does meanwhile stays.
+    const isModel = (u) => /\/models\//.test(u.pathname)
+    for (const [what, does, stands, words] of [
+      ['the agent was stopped', async () => { await run(p, 'camera.shot', 'portrait'); await p.keyboard.press('Escape') }, 'keeper', /The user stopped you/],
+      ['another item was chosen', () => p.evaluate(() => window.__studio.choose('crane')), 'crane', OTHER],
+      ['a note was begun', () => run(p, 'notes.open'), 'keeper', /The user is writing a note in this window/],
+    ])
+      await part('a file that comes after ' + what, async () => {
+        await fresh()
+        assert.equal(await run(p, 'agent.window', true), true)
+        const asked = Promise.withResolvers(), comes = Promise.withResolvers()
+        await p.route(isModel, async (route) => (asked.resolve(), await comes.promise, route.continue()))
+        const call = ask('picture', { item: FILES.box })
+        await asked.promise
+        await does()
+        // Whoever was stopped hears of it now, and the address is the user's again.
+        const now = stands === 'keeper' && (await call)
+        if (what.includes('stopped')) await p.waitForFunction(() => new URLSearchParams(location.search).get('shot') === 'portrait', null, { timeout: 5000 }).catch(() => assert.fail('the address does not follow the user'))
+        comes.resolve()
+        await p.waitForFunction((id) => window.__studio.characters.saved.probe(id)?.loaded, FILES.box)
+        await p.evaluate(async () => { for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame) })
+        assert.deepEqual(await snap(p, 'item'), [stands])
+        assert.match((now || (await call)).error ?? 'taken', words)
+        await p.unroute(isModel)
+        await run(p, 'notes.close')
+        await run(p, 'agent.window', false)
+      })
+
+    // A clip that plays: the hand is in the picture, which says its frame, and the clip plays on. Meanwhile a save says so.
+    await part('a clip that plays', async () => {
+      await fresh()
+      await agent(p, 'open', { item: 'keeper', workspace: 'animation', camera: 'full' })
+      const off = []
+      for (const wait of [80, 210, 340]) {
+        await run(p, 'clip.play', 'HBR_H1')
+        await p.waitForFunction(() => window.__studio.snapshot().run)
+        await p.waitForTimeout(wait)
+        const { answer } = await take(p, { camera: 'right_hand' })
+        assert.deepEqual([answer.clip.playing, ...(await snap(p, 'run'))], [true, true], 'the clip does not play on')
+        const want = (await take(p, { item: 'keeper', clip: 'HBR_H1', frame: answer.clip.frame, camera: 'right_hand' })).answer.spot
+        off.push(hypot(...[3, 4, 5].map((i) => answer.spot[i] - want[i])))
+      }
+      assert.ok(max(...off) < 0.06, 'a hand of a clip that plays: the camera looks ' + off.map((x) => (x * 100).toFixed(0) + ' cm') + ' beside it')
+      say('theirs: a hand of a clip that plays, at most ' + (max(...off) * 100).toFixed(1) + ' cm beside it')
+    })
+    // Paused by the user in the middle: it stays paused.
+    await part('Pause meanwhile', async () => {
+      await fresh()
+      await run(p, 'clip.play', 'walk')
+      await p.waitForFunction(() => window.__studio.snapshot().run)
+      await rests(p)
+      const paused = await during(p, { round: FOUR }, 'eye() > 0.3', "() => S.commands.run('play.toggle')")
+      assert.deepEqual([paused.early, ...(await snap(p, 'clip', 'run'))], [false, 'walk', undefined], 'the clip plays on though the user paused it')
+    })
+    await part('a save meanwhile', async () => {
+      await fresh()
+      await run(p, 'clip.play', 'walk')
+      await p.waitForFunction(() => window.__studio.snapshot().run)
+      await rests(p)
+      const runs = await during(p, { round: FOUR }, 'eye() > 0.3', "async () => { window.runs = new Set(); while (!over) window.runs.add(!!S.snapshot().run), await frames() }")
+      assert.deepEqual([runs.refused, await p.evaluate(() => [...window.runs])], [undefined, [true]], 'a save, meanwhile, holds a clip that plays')
+    })
+
+    // While the camera turns by itself: a view that is asked for is taken from where it is, at once, and stays.
+    await part('it turns', async () => {
+      await fresh()
+      const turns = () => p.evaluate(() => document.querySelector('#studio [data-cmd="camera.spin"]').getAttribute('aria-pressed'))
+      for (const camera of ['back', 'left_hand', 'feet']) {
+        await agent(p, 'open', { ...HELD, camera: 'full' })
+        const still = (await take(p, { ...HELD, camera })).answer
+        await agent(p, 'open', { ...HELD, camera: 'full' })
+        await run(p, 'camera.spin')
+        await p.waitForTimeout(400)
+        const now = await take(p, { ...HELD, camera })
+        assert.ok(apart(now.answer.spot, still.spot) < 0.01, `${camera} while it turns: ${apart(now.answer.spot, still.spot).toFixed(2)} m beside it`)
+        assert.equal(await turns(), 'false', camera)
+        assert.ok(apart(await rests(p), await view(p)) < 1e-5)
+      }
+      await run(p, 'camera.shot', 'full')
+      await run(p, 'camera.spin')
+      await take(p, {})
+      assert.equal(await turns(), 'true', 'it turns on after a picture of no view in particular')
+      await refused(p, { spot: [0, 0, 0, 0, 0, 0], camera: 'full' }, /./)
+      assert.equal(await turns(), 'true', 'it turns on after a refusal')
+      await run(p, 'camera.spin')
+    })
+
+    // An effect room opened in the middle: the clip plays on when the room is closed.
+    await part('an effect room', async () => {
+      await fresh()
+      await agent(p, 'open', { ...HELD, camera: 'full' })
+      await run(p, 'clip.play', 'walk')
+      await p.waitForFunction(() => window.__studio.snapshot().run)
+      await rests(p)
+      const room = await during(p, { round: FOUR }, 'eye() > 0.3', "() => S.vfx.open('brush')")
+      assert.deepEqual([room.early, OTHER.test(room.refused)], [false, true], 'an effect room in the middle: ' + (room.refused ?? 'taken'))
+      await p.waitForFunction(() => window.__studio.vfx.room()?.id === 'brush')
+      await run(p, 'ws.show', 'animation')
+      await p.waitForFunction(() => !window.__studio.vfx.room())
+      const clock = () => p.evaluate(() => window.__studio.now().t), then = await clock()
+      await p.waitForFunction((t) => window.__studio.now().t !== t, then, { timeout: 5000 }).catch(() => assert.fail('the clip stands still after a room that was opened during a picture'))
+    })
+
+    // The page of the VFX library over the stage: opened in the middle, it stays.
+    await part('the page of the library', async () => {
+      await fresh()
+      const over = () => p.evaluate(() => document.querySelector('#studio').dataset.main)
+      await run(p, 'ws.show', 'library')
+      await p.waitForFunction(() => document.querySelector('#studio').dataset.main === 'library')
+      await rests(p)
+      const page = await during(p, { round: FOUR }, "!document.querySelector('#studio').dataset.main && eye() > 0.3", "() => S.commands.run('lib.grid')")
+      assert.deepEqual([page.early, await over()], [false, 'library'], 'the page of the library went away again')
+      await run(p, 'ws.show', 'animation')
+      const away = await during(p, { round: FOUR }, 'eye() > 0.3', "() => S.commands.run('ws.show', 'library')")
+      assert.match(away.refused ?? 'taken', OTHER, 'another workspace in the middle')
+      await p.waitForFunction(() => document.querySelector('#studio').dataset.main === 'library', null, { timeout: 5000 }).catch(() => assert.fail('the page of another workspace went away again'))
+    })
+
+    // A clip that has run out with Loop off, for a picture and after it.
+    await part('a clip that has run out', async () => {
+      await fresh()
+      const ended = () => p.waitForFunction(() => { const { timeline: t } = window.__studio, n = t.at(); return !t.stopped && n.name === 'HBR_H1' && n.t === n.dur && window.__studio.now().name !== n.name })
+      await run(p, 'play.loop')
+      await run(p, 'clip.play', 'HBR_H1')
+      await ended()
+      const last = await agent(p, 'picture', { round: [0, 90] })
+      assert.equal(last.refused, undefined, 'a clip that has run out')
+      await take(p, {})
+      await ended()
+      await run(p, 'play.toggle')
+      await p.waitForFunction(() => window.__studio.now().name === 'HBR_H1', null, { timeout: 3000 }).catch(() => assert.fail('Play does nothing after a picture of a clip that had run out'))
+      await run(p, 'play.loop')
+    })
+
+    // A mouse button held since before the picture: the camera follows the hand afterwards, from the user's view.
+    await part('a held button', async () => {
+      await fresh()
+      await agent(p, 'open', { ...HELD, camera: 'full' })
+      await rests(p)
+      const [x, y] = await p.evaluate(() => { const r = document.querySelector('canvas[data-ready]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }), turned = () => p.evaluate(() => window.__studio.snapshot().cam[0]), yaw = await turned()
+      await p.mouse.move(x, y)
+      await p.mouse.down()
+      const drag = during(p, { round: FOUR }, 'eye() > 0.3', '() => 0')
+      await p.waitForFunction((x) => Math.abs(window.__studio.view().eye[0] - x) > 0.3, (await view(p))[0]).catch(() => {})
+      assert.equal((await drag).refused, undefined)
+      await p.mouse.move(x + 50, y)
+      assert.ok(abs(near0(yaw - 50 * 0.008 - (await turned()))) < 0.01, `a button held over a picture: the camera turned ${near0((await turned()) - yaw).toFixed(2)} rad`)
+      await p.mouse.up()
+    })
+
+    // The camera moved during a picture from a spot: that is no picture from there.
+    await part('a spot', async () => {
+      await fresh()
+      await agent(p, 'open', { ...HELD, camera: 'back' })
+      const { spot } = (await take(p, { ...HELD, camera: 'back' })).answer
+      await agent(p, 'open', { ...HELD, camera: 'full' })
+      await rests(p)
+      const moved = await during(p, { spot }, 'eye() > 0.3', "() => S.commands.run('camera.left')")
+      assert.deepEqual([moved.early, moved.refused], [false, 'The view was changed while the picture was taken. Take it again.'], 'moved away from the spot: ' + moved.answer?.view)
+    })
+
+    await p.close()
+    assert.deepEqual(bad, [])
+    say('theirs: another item, clip, room, page and view meanwhile; files that come too late; what plays, turns and is held goes on')
   }
 
   if (wants('spot')) {

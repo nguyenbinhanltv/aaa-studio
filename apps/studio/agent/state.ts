@@ -29,6 +29,13 @@ export function lineIs(now: Line | null) {
 }
 export const worksOn = (now: Work | null) => work.set(now);
 
+/** What ends an agent's call that is at work on the stage (act.ts), also one that reached this page without the line. */
+let ends = () => {};
+export const callEnds = (by: () => void) => void (ends = by);
+/** The user is at something on the stage that an agent must not disturb, a note or the fight: what it still loads does not
+ *  come there any more, and what it had lent for a picture is theirs again. */
+export const takeStage = () => ends();
+
 export const closeToAgents = (why?: string) => (line ? (line.close(why), true) : false);
 /** A key was pressed anywhere (ui/keymap.ts asks first): while an agent works, Esc stops it, whatever is open. */
 export function agentKey(e: Pick<KeyboardEvent, "key">) {

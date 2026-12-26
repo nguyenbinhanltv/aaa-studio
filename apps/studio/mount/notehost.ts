@@ -1,6 +1,6 @@
 // What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
 // note's place; taken out of apps/studio/studio.ts (U4.2).
-import { openToAgents } from "../agent/state";
+import { openToAgents, takeStage } from "../agent/state";
 import { t } from "../lang";
 import { gist, studioNotes, type Note } from "../notes";
 import type { ShellHost } from "../project/host";
@@ -34,7 +34,7 @@ export function noteHost(o: {
   /** The project's one palette, by name. */
   palette(): string | undefined;
   read(): StudioState;
-  restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ skipped: string[] }>;
+  restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ skipped: string[]; late: boolean }>;
   copyLink(s?: StudioState): Promise<unknown>;
   choose(it: Item): void;
   setArena(key: string): boolean;
@@ -85,6 +85,7 @@ export function noteHost(o: {
       freeze(on) {
         if (on) {
           // The note is about the user's view and moment, not about those of an agent's picture.
+          takeStage();
           cam.giveBack();
           o.unlend();
           frozenAt = host.rate();
@@ -152,10 +153,10 @@ export function noteHost(o: {
           const place: Partial<StudioState> = Object.fromEntries(PLACE.flatMap((k) => (s[k] === undefined ? [] : [[k, s[k]]]))),
             // Values held are the user's work, which only a browser of the agent's own may change.
             theirs = openToAgents.peek(),
-            { skipped } = await o.restore(theirs ? place : { ...place, held: s.held }, stop),
+            { skipped, late } = await o.restore(theirs ? place : { ...place, held: s.held }, stop),
             gone = skipped.flatMap((part) => GONE[part] ?? []).map((what) => (what === GONE.clip ? `${what} "${n.clip}"` : what));
           if (theirs && n.state && heldText(s.held) !== heldText(o.read().held)) gone.push(`${GONE.held} (this window keeps its own; "hidden" shows the note's)`);
-          return { gone };
+          return { gone, late };
         },
       };
     },

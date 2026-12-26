@@ -20,11 +20,11 @@ const HERE = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 
 export function agentWindow(o: {
   project: string;
-  sh: Pick<Shell, "lead" | "stage">;
-  /** The clips on its list; what plays, to stand still for a picture from several sides. */
-  tl: Pick<Timeline, "list" | "at" | "stop" | "stopped">;
+  sh: Pick<Shell, "lead" | "stage" | "ws">;
+  /** The clips on its list; what plays, to stand still for a picture. */
+  tl: Pick<Timeline, "list" | "at" | "hold" | "stopped">;
   cast: Pick<Cast, "item" | "find">;
-  cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "close" | "around" | "stand" | "degrees" | "spot">;
+  cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "closeTo" | "around" | "stand" | "degrees" | "spot" | "spin">;
   /** The arms and the feet of the item, by the names of its bones. */
   figure: Parameters<typeof partView>[1];
   look: AgentHost["look"];
@@ -40,6 +40,9 @@ export function agentWindow(o: {
   frame: AgentHost["frame"];
   film: AgentHost["film"];
   dark: AgentHost["dark"];
+  /** The Character workshop's character stands on the stage, or somebody of the Training room, by name. */
+  workshop(): boolean;
+  instead(): string;
   /** Nothing of the project sounds. */
   hush(on: boolean): void;
   /** The user is writing a note; the user has the fight. */
@@ -48,30 +51,35 @@ export function agentWindow(o: {
 }) {
   const { cam } = o,
     see = (id: Part) => partView(id, o.figure);
+  /** The moment is still the one the camera was lent at. */
+  let holds = () => true;
   const camera: AgentHost["camera"] = {
     keep() {
       const back = cam.keep();
       return () => (back(), o.sync());
     },
-    lend() {
-      const at = () => JSON.stringify(o.tl.at()),
-        plays = !o.tl.stopped;
-      let held = "";
-      // It plays on, unless the user went to another moment meanwhile.
-      const back = cam.lend(() => void (plays && o.tl.stopped && at() === held && o.tl.stop(false)));
-      if (plays) o.tl.stop(true);
-      held = at();
+    lend(here) {
+      const back = cam.lend(() => {
+        o.tl.hold(false);
+        if (here) o.sync();
+      }, here);
+      // A room has a clock of its own, and stopped the clip's.
+      const at = o.state.snapshot().room ? () => "" : () => JSON.stringify([o.tl.at(), o.tl.stopped]);
+      o.tl.hold(true);
+      const held = at();
+      holds = () => at() === held;
       return back;
     },
     get lent() {
-      return cam.lent;
+      return cam.lent && holds();
     },
+    rest: () => ((cam.spin = false), o.sync()),
     part(id) {
       const at = see(id);
       if (!at) return false;
       // The feet from where the whole body is seen, a little from above.
       if (at.round === undefined) cam.around(0.35, at, 0.12);
-      else cam.close(at);
+      else cam.closeTo(at);
       o.sync();
       return true;
     },
@@ -97,6 +105,8 @@ export function agentWindow(o: {
     dark: o.dark,
     item: () => ({ id: o.cast.item.id, name: o.cast.item.name }),
     nameOf: (id) => o.cast.find(id)?.name,
+    workshop: () => o.workshop() || o.sh.ws.peek() === "charakuru",
+    instead: o.instead,
     moves: () => o.moves.of().map(({ id, name }) => ({ id, name })),
     placed: () => o.placed?.api.placed() ?? [],
     without: (id) => o.placed?.api.without(id) ?? (() => {}),
