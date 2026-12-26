@@ -48,7 +48,7 @@ export const GUIDE = {
   vi: 'Từng nút của Studio',
   pages: [
     { slug: 'reference/studio/projects', about: 'Projects, their assets and rights, saving, backups, and what a project lets an agent do.', title: 'Projects and assets', parts: ['Opening a project'] },
-    { slug: 'reference/studio/screen', about: 'The regions of the screen, the seven workspaces and how an item is chosen.', title: 'The screen', parts: ['The screen', 'The seven workspaces', 'Selecting an item'] },
+    { slug: 'reference/studio/screen', about: 'The regions of the screen, the seven workspaces, how an item is chosen and how a value is set.', title: 'The screen', parts: ['The screen', 'The seven workspaces', 'Selecting an item', 'Set a value'] },
     { slug: 'reference/studio/shortcuts', about: 'Every key of the Studio, by workspace.', title: 'Keyboard shortcuts', parts: ['Keyboard shortcuts'] },
     { slug: 'reference/studio/commands-and-links', about: 'The command palette on Ctrl+K, and links that open the Studio at one frame.', title: 'Commands and links', parts: ['Search and commands', 'Deep links'] },
     { slug: 'reference/studio/stage-and-timeline', about: 'The camera, the transport row, the scene and the sound volume.', title: 'Stage and timeline', parts: ['Camera and timeline', 'Scene, volume and stage'] },
