@@ -350,8 +350,11 @@ export function skillWorkshop(host: SkillHost) {
       i = ramp.findIndex(([u]) => u > t);
       ramp.splice(i, 0, [t, toRate(y)]);
     }
+    // Another curve set meanwhile (an agent) stands: the point in the hand is not on it.
+    const held = ramp;
     drag(plot, e, {
       move(e) {
+        if (ramp !== held) return;
         const [x, y] = local(e),
           t = i === 0 ? 0 : i === ramp.length - 1 ? 1 : Math.min(ramp[i + 1][0] - 0.01, Math.max(ramp[i - 1][0] + 0.01, toT(x)));
         ramp[i] = [+t.toFixed(4), +toRate(y).toFixed(4)];
@@ -359,11 +362,11 @@ export function skillWorkshop(host: SkillHost) {
       },
       end() {
         const now = copyRamp(ramp);
-        if (rampText(was) === rampText(now)) return false;
+        if (ramp !== held || rampText(was) === rampText(now)) return false;
         history.push({ label: t("Speed curve"), undo: () => setRamp(was), redo: () => setRamp(now) });
         return true;
       },
-      cancel: () => setRamp(was),
+      cancel: () => ramp === held && setRamp(was),
     });
     drawRamp();
   });

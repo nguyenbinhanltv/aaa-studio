@@ -403,6 +403,20 @@ try {
 
   while (await v(() => window.__studio.history.undo()));
   await undoIn('a point of the speed curve', shader, () => spot(0.5), () => spot(0.7, 20), async () => [await curve(), await curve()])
+  // Another curve, set by an agent meanwhile, stands: the point in the hand is not on it.
+  const ours = await curve(), theirs = [[0, 1], [1, 0.5]]
+  for (const key of ['Escape', null]) {
+    const count = (await rows()).undo.length
+    await hold(() => spot(0.5), () => spot(0.7, 20))
+    assert.notDeepEqual(await curve(), ours)
+    await run('skill.ramp', theirs)
+    await page.mouse.move(...(await spot(0.6, 10)))
+    if (key) await page.keyboard.press(key)
+    await page.mouse.up()
+    await drawn()
+    same([await curve(), (await rows()).undo.length], [theirs, count + 1], 'the curve: set by an agent in the drag of a point, then ' + (key ?? 'let go'))
+    await run('skill.ramp', ours)
+  }
 
   // ---- a row that stays while the value goes back: the factor of the shake ----
   const shake = page.locator('#studio input[data-skill="gain"]'), typing = shake.locator('xpath=../input[@type="number"]')
