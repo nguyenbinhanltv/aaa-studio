@@ -31,7 +31,7 @@ export function projectArg(args = process.argv.slice(2)) {
 export function cliProject(o = {}) {
   const { tool = 'tool', env = process.env, needs = [], fallback = 'none', local = false, quiet = false } = o
   for (const c of needs) if (!Object.hasOwn(CAPABILITIES, c)) throw Error('unknown capability ' + c)
-  const scan = repoPackages()
+  const scan = repoPackages(false) // a broken catalogue is what some of these tools repair
   const { id: given, rest } = projectArg(o.args ?? process.argv.slice(2))
   let id = given ?? env.AAA_PROJECT
   let source = given ? '--project' : 'AAA_PROJECT'

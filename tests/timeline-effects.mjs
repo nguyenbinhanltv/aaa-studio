@@ -8,6 +8,9 @@
 //   settings   Enter opens the effect in the library; one that plays on every clip stays where it is and says why
 //   remove     Delete takes it out, the keyboard goes on to the next row, Ctrl+Z brings it back
 //   kept       saved, another browser has the same frames; who only looks can move nothing
+//   gone       (HU1) the file that shows them answers 404: the message has Thử lại and Tải lại trang and stands once, also
+//              when the next character has an effect too; with the file there again Thử lại puts them on the stage and in
+//              the tab, and the library, which needs that file as well, opens at the first try
 //   axe        wcag 2.2 aa on the tab, in both themes: 0 serious or critical
 // No page error, no request off this machine.
 //   node tests/timeline-effects.mjs <buildDir>
@@ -48,8 +51,8 @@ await store((s) => { s.extensions = { ...s.extensions, 'vfx.placed': { version: 
 const browser = await launch()
 const errors = []
 try {
-  /** The clip on the timeline, in a browser of its own. */
-  async function visit(more) {
+  /** The clip on the timeline, in a browser of its own; `gone`: its effects do not come, so nobody waits for them. */
+  async function visit(more, gone = false) {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', serviceWorkers: 'block' })
     const page = await context.newPage()
     page.setDefaultTimeout(20000)
@@ -59,12 +62,12 @@ try {
     await more?.(page)
     await page.goto(`${base}editor.html?project=${project}&ws=animation&item=${item}&clip=${encodeURIComponent('Đi')}`)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
-    await page.evaluate(async () => {
+    await page.evaluate(async (gone) => {
       await window.__studio.ready
       await window.__studio.ui.show('dock:timeline')
       window.__studio.tl.stop(true)
-      await window.__studio.vfx.settled()
-    })
+      if (!gone) await window.__studio.vfx.settled()
+    }, gone)
     return page
   }
   const page = await visit()
@@ -203,6 +206,38 @@ try {
   for (const key of ['ArrowRight', 'Delete']) await looks.keyboard.press(key)
   same([(await bars(looks)).map(([n]) => n).sort(), await looks.locator('#studio [data-cmd="time.effect"]').count()], [[24, 60], 0], 'kept: who only looks changed something, or is offered to')
   say('kept')
+
+  // ---- gone ----
+  const more = []
+  for (const label of ['hop-2.glb', 'hop-3.glb']) {
+    await store(() => {}, { label, base64: Buffer.from(clipGlb({ fps: 30 })).toString('base64') })
+    more.push('model:' + (await stored()).state.models.at(-1).id)
+  }
+  await store((s) => {
+    const { version, data } = s.extensions['vfx.placed']
+    s.extensions = { ...s.extensions, 'vfx.placed': { version, data: JSON.stringify({ ...JSON.parse(data), ...Object.fromEntries(more.map((item, i) => ['c1b2c3d' + i, { ...old, item }])) }) } }
+  })
+  const scene = (u) => /\/assets\/scene-[^/]+\.js$/.test(u.pathname), before = errors.length
+  const late = await visit((p) => p.route(scene, (r) => r.fulfill({ status: 404, contentType: 'text/html', body: 'Not found' })), true)
+  const message = late.locator('[data-hook="toast"]', { hasText: 'Không tải được các hiệu ứng đặt ở đây' })
+  await message.waitFor()
+  same(await message.locator('button').allTextContents(), ['Thử lại', 'Tải lại trang'], 'gone: ' + (await message.textContent()))
+  for (const id of [...more, item]) {
+    await late.evaluate((id) => window.__studio.choose(id), id)
+    await drawn(late)
+    await late.waitForTimeout(500)
+    same(await message.count(), 1, 'gone: the same message after going to ' + id)
+  }
+  await late.evaluate(() => window.__studio.commands.run('clip.play', 'Đi'))
+  await late.unroute(scene)
+  assert.ok(errors.splice(before).every((e) => /^404 .*\/assets\/scene-/.test(e)), 'gone: ' + errors)
+  await message.getByRole('button', { name: 'Thử lại' }).click()
+  await late.waitForFunction(() => document.querySelectorAll('#studio [data-hook="bar"]').length === 2)
+  same((await late.evaluate(() => window.__studio.vfx.settled())).length, 4, 'gone: they are not there after Thử lại')
+  await late.evaluate(() => window.__studio.ui.show('ws:library'))
+  await late.waitForFunction(() => window.__studio.vfx.library() || document.querySelector('#studio [data-main="library"] [data-lazy="failed"]'))
+  same(await late.locator('#studio [data-main="library"] [data-lazy="failed"]').allTextContents(), [], 'gone: the library after Thử lại')
+  say('gone')
 
   same(errors, [], 'no page error, nothing asked off this machine')
   console.log('timeline-effects: passed')

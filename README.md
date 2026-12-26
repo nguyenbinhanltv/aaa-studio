@@ -6,7 +6,7 @@ A Three.js editor for characters, motion, VFX and audio. The interface is in Eng
 
 ## Run
 
-With Node 24.14–24.x, run these commands at the root of a fresh clone to open the Studio interface (Windows shown). Nothing else has to be downloaded. A worktree made with `bash tools/studio/worktree.sh add <name>` shares `node_modules` and `apps/node_modules` through links, so skip the install step.
+With Node 24.14–26.x, run these commands at the root of a fresh clone to open the Studio interface (Windows shown). Nothing else has to be downloaded. A worktree made with `bash tools/studio/worktree.sh add <name>` shares `node_modules` and `apps/node_modules` through links, so skip the install step.
 
 ```powershell
 npm.cmd ci
@@ -48,4 +48,4 @@ The licence does not cover:
 |---|---|
 | Pictures, clips and characters: the ones of the docs site in `apps/docs/media`, which show the user's own character HIYUKI, and the pictures in `docs` | All rights reserved unless a file's own record in `LICENSES` says otherwise |
 | A package in `projects` | Its own terms, in its `catalog/sources.json` ([how](docs/operations/data.md#public-sources)) |
-| Third-party code, effects, fonts and icons: `vendor`, `LICENSES` | Each under the licence that lies beside it. A build writes the notices of the npm packages in it to `assets/licenses.md` |
+| Third-party code, effects, fonts and icons: `vendor`, `LICENSES` | Each under the licence that lies beside it. A build writes the notices of the npm packages in it, and of the code and icons of others, to `assets/licenses.md` |

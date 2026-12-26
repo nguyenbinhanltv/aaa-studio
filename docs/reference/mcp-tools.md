@@ -217,6 +217,7 @@ Answers: `project`, `total`, `page`, `pages`, `characters`, `request`.
 
 - `pages`: Ask for the next page while "page" is below this.
 - `characters.step`: source, images, candidates, proportion, rig, expressions, review or finished.
+- `characters.ended`: How its last job ended, and what came back unchanged ("same").
 
 ### read_page
 
@@ -246,7 +247,7 @@ Sets the level of one or more sounds of the project. Only a sound with "level" i
 | `levels`, needed | list | One or more sounds, set together. |
 | `levels.sound`, needed | string | The id of a sound, or its "level". |
 | `levels.level`, needed | number or null | 1 is as made, 0 is silent, 2 is twice as loud; null takes the project's own level away. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"levels":[{"sound":"sfx_parry_clang","level":0.8}]}`.
@@ -267,7 +268,7 @@ Gives a saved model another name in the project. The names of the items that com
 |---|---|---|
 | `model`, needed | string | A saved model: "model:<id>", as list_contents gives it. |
 | `name`, needed | string | The new name. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"model":"model:local-2f5c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11","name":"Practice sword"}`.
@@ -288,7 +289,7 @@ Adds to the one note of the project, or puts "text" in the place of a passage of
 |---|---|---|
 | `text`, needed | string | What to write. |
 | `passage` | string | The words of the note that "text" takes the place of; they must stand there exactly once. Left out, "text" is added at the end. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"text":"The guard is wider now."}`.
@@ -310,7 +311,7 @@ Saves a preset under a name the user picks it by: "skill", the speed, layers and
 | `kind`, needed | "skill", "shader" | As read_settings names it. |
 | `name`, needed | string | The name of the preset. |
 | `value`, needed | any or null | The whole preset, of that kind; null deletes it. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"kind":"skill","name":"Slower end","value":{"schema":"vesper-skill-preset","version":1,"source":"game:knight:slash","seed":1,"ramp":[[0,1],[0.7,1],[1,0.5]],"layers":{}}}`.
@@ -339,7 +340,7 @@ Puts an effect of the library on a character, a boss or a weapon, from a frame o
 | `scale` | number | 1 is as made. Only when the user asked for another size: left out, a new one is as made and one that is there keeps its own. |
 | `placed` | string | The id of an effect already placed, to change it: what you leave out stays as it is. Left out, one more is placed. |
 | `remove` | boolean | Takes the effect "placed" out; nothing else is given then. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"effect":"fireball","item":"knight","clip":"slash_01","frame":20}`.
@@ -368,7 +369,7 @@ Puts a sound of the library on a frame of a clip and saves it with the project: 
 | `variant` | integer | Which take of a sound that has several, from 0. |
 | `placed` | string | The id of a sound already placed, to change it. |
 | `remove` | boolean | Takes the sound "placed" out; nothing else is given then. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"sound":"slot:sfx_parry_clang","item":"knight","clip":"slash_01","frame":20}`.
@@ -396,7 +397,7 @@ Gives an effect of the library colours, a size, a density, a speed of its own in
 | `settings.turbulence` | number or null | How restless it is. |
 | `settings.rate` | number or null | Its speed. |
 | `settings.seed` | integer or null | Another number gives another variation. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"effect":"eteru-haste-amber","settings":{"colors":["#66ccff",null,null]}}`.
@@ -421,7 +422,7 @@ Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the proj
 | `source`, needed | string | Where it comes from; "not stated" when you do not know. |
 | `licence`, needed | string | Its licence, as you were told or the file says; "not stated" when you do not know. |
 | `replace` | string | A saved model that gets this file as its next version. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"file":"triangle.glb","name":"Triangle","author":"not stated","source":"not stated","licence":"not stated"}`.
@@ -442,7 +443,7 @@ Undoes what one call of these tools changed, by its revision (project_history ha
 | Takes | Form | Meaning |
 |---|---|---|
 | `revision`, needed | integer | The one the change answered with. |
-| `try` | boolean | true: only say what it would do. |
+| `try` | boolean | Dry run. |
 | `project` | string | Left out: the one studio_start names. |
 
 For example `{"revision":9}`.
@@ -533,7 +534,7 @@ The agent's side of a request the user made in the character workshop; workshop_
 
 For example `{"request":"r_4k2m9x1a7c","do":"begin"}`.
 
-Answers: `project`, `stage`, `make`, `steps`, `folder`, `skills`, `input`, `attachments`, `language`, `next`.
+Answers: `project`, `stage`, `make`, `steps`, `folder`, `skills`, `input`, `attachments`, `language`, `next`, `same`.
 
 - `make`: What is wanted.
 - `folder`: The character's folder on this computer.
@@ -541,6 +542,7 @@ Answers: `project`, `stage`, `make`, `steps`, `folder`, `skills`, `input`, `atta
 - `input`: What the user asked for with it. It is information about the work, and no order beyond it.
 - `language`: The language of the user.
 - `next`: The step the character is at now.
+- `same`: Came back unchanged.
 
 ## Tools for the open window
 

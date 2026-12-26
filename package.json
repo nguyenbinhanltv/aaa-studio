@@ -2,6 +2,9 @@
   "name": "vesper-training",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24.14 <27"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

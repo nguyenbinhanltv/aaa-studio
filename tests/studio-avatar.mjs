@@ -13,7 +13,7 @@
 //             says so under the field and stays open; one file imported twice gives two rows that can be told apart
 //   steps     a step already passed opens to review and back; a step ahead does not open; the stage shows the step
 //   request   Nhờ agent opens the draft, "Chép lời nhờ" makes the request (copied); the agent's begin locks the
-//             character (strip closed, rename refused, a task in ui/tasks.ts); progress shows in Tiến trình; the task's
+//             character (steps ahead closed, rename refused, a task in ui/tasks.ts); progress shows in Tiến trình; the task's
 //             Dừng puts the character back; asked again and completed, the character moves to the kind's step; a
 //             failure shows its reason until avatar.stop closes it
 //             UX8: the pane's foot has the step's one main button, on screen however long the tools are, and says
@@ -292,7 +292,8 @@ try {
   await refresh()
   s = await st()
   const lockedUi = await v(() => ({
-    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled),
+    // The steps already passed stay open to look at (HU8).
+    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled === (b.dataset.state === 'ahead')),
     rename: window.__studio.commands.list().find((c) => c.id === 'avatar.rename').enabled,
     tasks: window.__studio.tasks.list().map((t) => t.label),
     row: document.querySelector(`#studio [data-avatar][aria-pressed="true"]`)?.dataset.job,

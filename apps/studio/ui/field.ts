@@ -40,7 +40,7 @@ export function field(o: { label: string; control: Control; hint?: string; error
   };
   error(o.error ?? null);
   c.addEventListener("input", () => msg.hidden || error(null));
-  return { root, control: c, error };
+  return { root, control: c, hint, error };
 }
 
 // ---- Studio v2 L6: the inspector's controls ----------------------------------------------------------------------

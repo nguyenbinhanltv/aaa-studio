@@ -11,6 +11,7 @@ import { SHOTS } from "../stagekit/shots";
 import { offer, palette } from "../ui/palette";
 import { taskInfo } from "../ui/tasks";
 import { THEME_NAMES } from "../ui/theme";
+import { libraryChunk } from "../vfx/library-chunk";
 import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
@@ -64,7 +65,7 @@ export function paletteRows(o: {
     rooms: o.rooms.filter((r) => r.ready).map((r) => ({ id: r.id, name: r.title })),
     // A project without the audio capability or the VFX library lists none of them.
     sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
-    effects: async () => (has("library") ? (await import("../vfx/library")).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
+    effects: async () => (has("library") ? (await libraryChunk()).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
     async item(id) {
       if (cast.item.id !== id) await o.pick(cast.find(id));
     },

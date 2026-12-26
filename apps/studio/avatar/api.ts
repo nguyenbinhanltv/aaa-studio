@@ -46,7 +46,8 @@
 // Round A2 serves these routes on the Vite server (dev and preview) and the local API; since A7 the workspace uses this
 // client by default, and `?avatars=mock` picks the in-browser mock (apps/studio/avatar/mock.ts) for the tests.
 import { SaidError, t } from "../lang";
-import type { KindId, MeshSource, Place, Stage, StepId } from "./steps";
+import { gone, why } from "../ui/chunks";
+import type { End, KindId, MeshSource, Place, Stage, StepId } from "./steps";
 
 export interface Thumb {
   /** "image", "video", "snapshot" or "none". */
@@ -74,6 +75,15 @@ export interface Job {
   staleAt?: string | null;
   stale?: boolean;
 }
+/** How a request of a character ended (HU8). */
+export interface Ended {
+  id: string;
+  kind: KindId;
+  end: End;
+  at: string;
+  /** What the job had to make again and that is as it was before: pictures by their key, head or body, expressions, model. */
+  same?: string[];
+}
 export interface Character {
   id: string;
   name: string;
@@ -85,6 +95,8 @@ export interface Character {
   finished: boolean;
   thumb: Thumb;
   job: Job | null;
+  /** Its last requests that ended, the newest first. */
+  ended?: Ended[];
   /** The folder is there but its project.json cannot be read. */
   error?: string;
 }
@@ -299,6 +311,7 @@ export function errorWords(e: unknown): string {
   if (e instanceof AvatarError) return wordsOf(e.code) ?? (e.status ? statusWords(e.status) : ERROR_WORDS.internal);
   if (e instanceof SaidError) return e.message;
   if (e instanceof DOMException && e.name === "AbortError") return ERROR_WORDS.aborted;
+  if (gone(e)) return why(e);
   // fetch() itself refuses with a TypeError when the server cannot be reached.
   if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message)) return ERROR_WORDS.network;
   console.warn(t("[Character workshop]"), e);

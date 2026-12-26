@@ -9,11 +9,11 @@ import {projectTool} from "./project/storage"
 // Studio v2 L7: a note also keeps the Studio's whole state (`state`, apps/studio/state.ts) beside the old fields (the
 // notes server keeps keys it does not know); a click on it goes back through restore(), a note written before goes
 // the old way. Each card has "Sao chép liên kết": the address that opens the Studio where the note was written.
-// U1.5 (docs/planning/studio-upgrade.md): while the Ghi chú tab shows, the list is read again every 5 s (and at once
-// when it comes into view), redrawn only when the server's answer changed, and a note an agent moved to "fixed" or
-// "done" is told in a message. Each card is a row: its first button (notes.go) goes back to the note's place, the
-// arrows step from row to row (apps/studio/ui/keymap.ts, data-rows). Offline, the pictures live in IndexedDB per
-// project, not in localStorage. A typed note is not thrown away without asking.
+// U1.5 (docs/planning/studio-upgrade.md): while the Ghi chú tab shows, the list is read again every 4 s (and at once
+// when it comes into view), redrawn only when the server's answer changed. So it is in every other tab and workspace
+// while a note waits for an agent (HU1), and an agent's answer is told in a message, once. Each card is a row: its first
+// button (notes.go) goes back to the note's place, the arrows step from row to row (apps/studio/ui/keymap.ts, data-rows).
+// Offline, the pictures live in IndexedDB per project, not in localStorage. A typed note is not thrown away without asking.
 
 import { toast } from "./toast";
 import { commands } from "./ui/commands";
@@ -25,7 +25,7 @@ import { dialog } from "./ui/dialog";
 import { field, pressed, textarea } from "./ui/field";
 import { keyText } from "./ui/keymap";
 import { offer } from "./ui/palette";
-import { effect, every, type Read } from "./ui/store";
+import { computed, effect, every, poll, signal, type Read } from "./ui/store";
 import { tokenColour } from "./ui/token-colour";
 import { modeLabel } from "./stagekit";
 import { withPicture } from "../../packages/renderer/covered";
@@ -97,9 +97,14 @@ const LABEL: Record<Status, string> = {
 type Filter = "open" | "item" | "all" | Status;
 const API = projectTool("notes");
 const LOCAL = projectKey("notes");
-/** How often the list is read again while the Ghi chú tab shows (U1.5: a change on disk shows within 5 s). */
+/** How many answers of each note this browser has told (tell()). */
+const TOLD = LOCAL + ":told";
+/** What a window wrote there reaches the others some milliseconds later: they wait this long for their turn (tell()). */
+const TOLD_MS = 100;
+/** How often the list is read again while the Ghi chú tab shows or a note waits for an agent (U1.5: a change on disk shows
+ *  within 5 s); twice as long while the server does not answer. */
 const POLL_MS = 4000;
-/** A save without an answer for this long has failed: its card holds the words, and gives them back. */
+/** A save without an answer for this long has failed: its card holds the words, and gives them back. So has a later read. */
 const SAVE_MS = 10_000;
 /** A message the user can show: the first line of a note, cut short. */
 export const gist = (n: Note) => {
@@ -181,6 +186,9 @@ const about = (n: Partial<Note>) => {
   const room = roomIn(n);
   return room ? `room:${room.id}:${(room.state as { id?: string } | null | undefined)?.id ?? ""}` : n.item;
 };
+/** What an agent said on a note, or somebody the project is shared with: words, or that it is done. The user's own entries
+ *  carry no name. A member who opens the note again asks for more, and answers nothing. */
+const answers = (history: Note["history"] = []) => history.filter((e) => e.by && e.status !== "reopened" && (e.text || e.status === "fixed" || e.status === "done"));
 /** `arenas`: what the project calls its own arena keys (its environment capability). */
 export function whereText(n: Partial<Note>, arenas: Record<string, string> = {}) {
   const shared = (m: "light" | "dark") => t("Shared stage: {m}", { m: modeLabel(m) });
@@ -215,7 +223,7 @@ function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
   ), true);
 }
 
-/** `shown`: the Ghi chú tab is on screen (apps/studio/mount/panes.ts); the list is read again only then. */
+/** `shown`: the Ghi chú tab is on screen (apps/studio/mount/panes.ts). */
 export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLElement | null, shown: Read<boolean>) {
   let notes: Note[] = [],
     online = false,
@@ -227,40 +235,45 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   let seen = "";
   /** Saves under way or done since a read began: that read's answer may be older than the save, and is dropped. */
   let writes = 0;
-  let reading: Promise<void> | null = null;
+  let reading: Promise<boolean> | null = null;
+  /** A note waits for an agent. */
+  const waits = signal(false);
+  let told: Record<string, number> | null = null;
   /** Offline pictures read from IndexedDB, by note id. */
   let pictures = new Map<string, string>();
 
-  /** Read the list; a changed list is drawn again, and a note someone else moved to fixed or done is told. */
-  function load(): Promise<void> {
+  /** Read the list; a changed list is drawn again, and an answer in it is told. False when the server did not answer. */
+  function load(): Promise<boolean> {
     return (reading ??= read().finally(() => (reading = null)));
   }
   async function read() {
     const w = writes;
     try {
-      const r = await fetch(API, { cache: "no-store" });
+      const r = await fetch(API, { cache: "no-store", signal: online ? AbortSignal.timeout(SAVE_MS) : undefined });
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw 0;
       const body = await r.text(),
         list: unknown = JSON.parse(body);
       if (!Array.isArray(list)) throw 0;
-      if (w !== writes) return;
-      if (online && body === seen) return;
-      const before = loaded && online ? notes : null;
+      if (w !== writes || (online && body === seen)) return true;
       online = loaded = true;
       seen = body;
       notes = list as Note[];
-      rev++;
-      if (before) tell(before);
-      draw();
+      tell(notes);
+      changed();
     } catch {
       // The server went away after it answered once: keep the list, try again on the next round.
-      if (loaded && online) return;
+      if (loaded && online) return false;
       online = false;
       await offline();
       loaded = true;
-      rev++;
-      draw();
+      changed();
     }
+    return true;
+  }
+  function changed() {
+    rev++;
+    waits.set(online && notes.some((n) => n.status !== "fixed" && n.status !== "done"));
+    draw();
   }
   /** Without the server: the notes in localStorage, their pictures in IndexedDB. Pictures an older Studio kept
    *  inline move to IndexedDB once; if that fails they stay where they were. */
@@ -284,24 +297,61 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       console.warn(t("Note pictures in the browser:"), e);
     }
   }
-  /** Notes that changed state on disk (an agent's `node tools/studio-note.mjs set`), told in one message. */
-  function tell(before: Note[]) {
-    const was = new Map(before.map((n) => [n.id, n.status]));
-    const moved = notes.filter((n) => was.has(n.id) && was.get(n.id) !== n.status && (n.status === "fixed" || n.status === "done"));
-    if (!moved.length) return;
-    const fixed = moved.filter((n) => n.status === "fixed");
-    if (moved.length === 1) {
-      const n = moved[0];
-      toast(n.status === "fixed" ? t("Fixed, waiting for you: “{n}”", { n: gist(n) }) : t("Note done: “{n}”", { n: gist(n) }), host.known(n.item) ? { action: { label: t("See"), run: () => void commands.run("notes.go", n.id) } } : {});
-    } else if (fixed.length) {
-      toast(t("{n} notes fixed, waiting for you{x}", { n: fixed.length, x: moved.length > fixed.length ? t(", {n} done", { n: moved.length - fixed.length }) : "" }), { action: { label: t("See"), run: () => void commands.run("notes.filter", "fixed") } });
-    } else toast(t("{n} notes done", { n: moved.length }));
+  /** Say in one message what was answered on the notes of `list` since this browser last looked. What it told is kept there:
+   *  an answer is told once, not again in another window or after a reload, and one that came during a reload is not missed.
+   *  A note seen for the first time is news of its own, and its answers are not told. `mine`: the user has just written on
+   *  them here, and the last entry is theirs. One window after the other: two that read at the same moment would both tell.
+   *  Where the browser has no locks (http from another computer) that can still happen. */
+  function tell(list: Note[], mine = false) {
+    if (!navigator.locks) return void say(list, mine);
+    navigator.locks.request(TOLD, () => say(list, mine) && new Promise((next) => setTimeout(next, TOLD_MS))).catch(() => say(list, mine));
+  }
+  /** Whether there was something to say. */
+  function say(list: Note[], mine: boolean) {
+    try {
+      told = JSON.parse(localStorage.getItem(TOLD) ?? "null") ?? told;
+    } catch {
+      // Not to be read: what this page told is what it knows.
+    }
+    const was = told ?? {},
+      news = list.flatMap((n) => {
+        const said = answers(mine ? n.history?.slice(0, -1) : n.history);
+        return said.length > (was[n.id] ?? Infinity) ? [{ n, as: said.at(-1)!.status === n.status ? n.status : undefined }] : [];
+      });
+    // Never fewer than before: another window may have told an answer that came after this list was read.
+    told = { ...was, ...Object.fromEntries(list.map((n) => [n.id, Math.max(was[n.id] ?? 0, answers(n.history).length)])) };
+    try {
+      localStorage.setItem(TOLD, JSON.stringify(told));
+    } catch {
+      // No room, or none allowed: this page alone remembers it.
+    }
+    if (!news.length) return false;
+    const fixed = news.filter((x) => x.as === "fixed").length,
+      done = news.filter((x) => x.as === "done").length,
+      [{ n, as }] = news,
+      lead = (f: Filter, to?: Note) => ({ action: { label: t("See"), run: () => void see(f, to) } });
+    if (news.length === 1) {
+      const words = { n: gist(n) };
+      toast(as === "fixed" ? t("Fixed, waiting for you: “{n}”", words) : as === "done" ? t("Note done: “{n}”", words) : t("Answered: “{n}”", words), lead("all", n));
+    } else if (fixed + done < news.length) toast(t("{n} notes answered", { n: news.length }), lead("open"));
+    else if (fixed) toast(t("{n} notes fixed, waiting for you{x}", { n: fixed, x: done ? t(", {n} done", { n: done }) : "" }), lead("fixed"));
+    else toast(t("{n} notes done", { n: done }), lead("done"));
+    return true;
+  }
+  /** Go to the place of a note, where there still is one, and open the list on it; or on those of `f`. */
+  async function see(f: Filter, n?: Note) {
+    if (n && host.known(n.item)) await commands.run("notes.go", n.id);
+    await commands.run("ui.show", "tab:notes");
+    const row = () => n && list.querySelector(`[data-note="${CSS.escape(n.id)}"]`);
+    if (!row()) await commands.run("notes.filter", f);
+    row()?.scrollIntoView({ block: "nearest" });
   }
   /** The browser's own words ("Failed to fetch") say neither what is gone nor what to look at. */
   function noAnswer(): never {
     throw new Error(t("The project server does not answer. Check that the Studio is still running."));
   }
   async function put(n: Note, image?: string) {
+    let saved: Note | undefined;
     n.updated = new Date().toISOString();
     writes++;
     try {
@@ -313,7 +363,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
           signal: AbortSignal.timeout(SAVE_MS),
         }).catch(noAnswer);
         if (!r.ok) throw new Error(t("Could not save (the server answered {status}).", { status: r.status }));
-        const saved = (await r.json().catch(noAnswer)) as Note;
+        saved = (await r.json().catch(noAnswer)) as Note;
         const at = notes.findIndex((x) => x.id === n.id);
         if (at >= 0) notes[at] = saved;
         else notes.push(saved);
@@ -336,13 +386,14 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         localStorage.setItem(LOCAL, JSON.stringify(next));
         notes = next;
       }
-      rev++;
     } finally {
       writes++;
     }
-    draw();
+    // An answer this page did not know came back with it.
+    if (saved) tell([saved], true);
+    changed();
   }
-  // U1.5: read again while the tab shows, at once when it comes into view. Nothing runs while it is hidden.
+  // U1.5: read again when the tab comes into view.
   effect(() => {
     if (!shown() || !loaded) return;
     queueMicrotask(draw); // what is on view may be another by now
@@ -350,7 +401,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   });
   // A test room that opens or closes tells no one: Mục đang xem follows it here.
   every(shown, draw);
-  every(shown, () => online && void load(), POLL_MS);
+  // And from time to time while it shows, or while a note waits for an agent. A hidden page asks nothing.
+  poll(computed(() => shown() || waits()), async () => !online || load(), { ms: POLL_MS, max: 2 * POLL_MS });
 
   // ---- Writing a note ---------------------------------------------------------
   // Studio v2 L3b: the card is a dialog of the kit (apps/studio/ui/dialog.ts): focus kept inside, Esc closes it, focus
@@ -471,11 +523,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     });
     modal.open();
     addEventListener("beforeunload", keep);
-    // One card is one note: its id is made once, a save on its way is not started again (Ctrl+Enter pressed twice wrote
-    // the note twice), and a save that comes back closes its own card, not one opened since.
+    // One card is one note: its id and its first entry are made once (a save whose answer was lost may be stored), a save on
+    // its way is not started again (Ctrl+Enter pressed twice wrote the note twice), and a save that comes back closes its
+    // own card, not one opened since.
     const card = modal,
       id = newId();
-    let saving = false;
+    let saving = false,
+      born = "";
     // Nothing more is taken while the save is on its way: words typed and rings drawn then would not be in the note, and
     // would go with the card.
     const lock = (on: boolean) => {
@@ -505,7 +559,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       const o = out.getContext("2d")!;
       o.drawImage(frame, 0, 0);
       o.drawImage(ink, 0, 0);
-      const now = new Date().toISOString(),
+      const now = (born ||= new Date().toISOString()),
         n: Note = {
           id,
           created: now,
@@ -640,7 +694,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       hadNote = had?.closest<HTMLElement>("[data-note]")?.dataset.note,
       hadCmd = had?.dataset.cmd,
       hadAt = had ? [...list.querySelectorAll(".st-notecard-go")].indexOf(had.closest("[data-note]")?.querySelector(".st-notecard-go") as Element) : -1;
-    // Rows by key (apps/studio/ui/dom.ts keyed): a card whose note did not change is kept as it is, picture and all.
+    // Rows by key (apps/studio/ui/dom.ts keyed): a card whose note did not change is kept as it is, picture and all. What
+    // comes from an older copy (a delivery) is one more entry, while the time of the last change stays.
     type Row = { key: string; make: () => HTMLElement };
     const items: Row[] = [];
     if (!rows.length) {
@@ -653,7 +708,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         gone = true;
         items.push({ key: "gone", make: () => h("h4", { data: { hook: "note-group" }, class: "st-notegroup" }, t("Item no longer in the Studio")) });
       }
-      items.push({ key: [n.id, n.updated, n.status, rank(n), pictures.has(n.id), host.before(n)].join("|"), make: () => card(n) });
+      items.push({ key: [n.id, n.updated, n.status, n.history?.length, rank(n), pictures.has(n.id), host.before(n)].join("|"), make: () => card(n) });
     }
     keyed(list, items, (r) => r.key, (r) => r.make());
     if (had && !list.contains(document.activeElement)) {
@@ -688,6 +743,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     });
     d.open();
   }
+  /** `n` may be older than what is stored (an agent answers, another window is used): the server joins the two (saveNote() in
+   *  apps/api/notes.ts), and what it answers is what shows. */
   async function setStatus(n: Note, status: Status, text = "") {
     const now = new Date().toISOString();
     const next: Note = {

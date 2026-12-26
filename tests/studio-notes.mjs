@@ -4,7 +4,8 @@
 // Notes go to a temporary folder (STUDIO_NOTES_DIR, AAA_HOME by tests/lib/demo-url.mjs): the user's own are never opened.
 // Checks:
 //   freshness  while the Ghi chú tab shows, the list is read again (2 reads or more in 9 s) and an unchanged answer
-//              writes nothing to the pane (0 mutations, the same rev); hidden, nothing is read (0 in 9 s); a note the
+//              writes nothing to the pane (0 mutations, the same rev); with another tab in front it is read too while a note
+//              waits for an agent; a note the
 //              command line (tools/studio-note.mjs set) moves to fixed shows within 5 s with a message "Đã sửa, chờ
 //              bạn xem" and its Xem button; one moved to done is told too; a change made while hidden shows at once
 //              when the tab comes back (under 2 s)
@@ -40,6 +41,16 @@
 //              with it; a server that never answers is told within 10 s, and the card takes words again
 //   told       going to a note says so in the note's own words, cut to 48 letters, not by its id
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
+//   older      an agent answers while two windows hold the older copy of a note, one with its clock an hour late: "Chưa được" in
+//              both keeps every entry, once and in order, and the words of both; each window then shows what is stored, and
+//              the first one tells the answer it did not know; words that come in while the note's time of change stays are on
+//              the card too; a state that comes without an entry is kept, but not from an older copy
+//   away       with the Ghi chú tab closed, in another workspace, an agent's answer is told within 10 s, and Xem leads to the
+//              note and its card; while no note waits, and while the page is hidden, nothing is asked (0 reads in 9 s); an
+//              answer in words alone is told; each is told once: with the tab open, in one of two windows, also when both
+//              read at the same moment (8 of 8), after a reload, and also when it came during one; two at once are one
+//              message; "Chưa được" of a member is no answer; a server that is away for 9 s says nothing, and the next answer
+//              is told
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
 //              its picture there too; localStorage holds no picture
@@ -81,8 +92,8 @@ const base = server.resolvedUrls.local[0]
 const errors = []
 const report = {}
 
-async function open(init) {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+async function open(init, at = browser) {
+  const page = await at.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(e.message))
   if (init) await init(page)
   await page.goto(demoURL(base + 'studio'))
@@ -148,11 +159,11 @@ try {
 
   await show(page, 'tab:reference')
   await wait(300)
-  const hiddenStart = reads.length
   agent(D, 'working')
-  await wait(9000)
-  report.freshness.hiddenReads = reads.length - hiddenStart
-  assert.equal(report.freshness.hiddenReads, 0, 'the list was read while its tab was hidden')
+  // B and D wait for an agent: the page asks for news with another tab in front.
+  report.freshness.behindReads = await readsIn(9000)
+  assert(report.freshness.behindReads >= 2, `with its tab closed the list was read ${report.freshness.behindReads} times in 9 s while notes wait`)
+  assert(!(await flashes()).some((f) => /bóng chân trễ/.test(f.text)), 'an agent that is at it, without a word, is told')
   t0 = Date.now()
   await show(page, 'tab:notes')
   await page.waitForSelector(`${PANE} [data-note="${D}"][data-status="working"]`, { timeout: 2000 })
@@ -266,6 +277,210 @@ try {
   }, [TAGS, PANE])
   assert.deepEqual(report.axe, [], 'axe on the Ghi chú pane: ' + JSON.stringify(report.axe))
   await page.close()
+
+  // ---- "Chưa được" on a copy that is older than what is stored ----
+  const kept = fs.readFileSync(FILE, 'utf-8')
+  {
+    const E = 'n20261222-080400-eee', entry = (status, text) => ({ at, status, text, by: 'agent' })
+    fs.writeFileSync(FILE, JSON.stringify([...saved(), { ...seed(E, 'keeper', 'Người gác cảng · thử', 'khớp cứng', 'fixed'), reply: 'đã nới', history: [{ at, status: 'new' }, entry('fixed', 'đã nới')] }], null, 2))
+    const windows = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+    const late = (p) => p.addInitScript(() => { const D = Date, off = 3600_000; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() - off) } static now() { return D.now() - off } } })
+    const one = await open(null, windows), two = await open(late, windows)
+    const held = new Set([one, two])
+    for (const p of held) {
+      await show(p, 'tab:notes')
+      await p.waitForSelector(`${PANE} [data-note="${E}"][data-status="fixed"]`)
+      await p.route(/\/notes$/, (r) => (held.has(p) && r.request().method() === 'GET' ? r.abort() : r.continue()))
+      await p.waitForTimeout(300)
+    }
+    agent(E, 'fixed', 'đã nới thêm')
+    const stored = () => saved().find((n) => n.id === E), said = (n) => n.history.map((h) => h.text ?? h.status)
+    const notYet = async (p, words) => {
+      await p.click(`${PANE} [data-note="${E}"] [data-cmd="notes.reopen"]`)
+      const card = p.locator('[role="dialog"]', { hasText: 'Còn gì chưa được?' })
+      await card.locator('textarea').fill(words)
+      await card.locator('[data-hook="dialog-footer"] button').last().click()
+      await p.waitForSelector(`${PANE} [data-note="${E}"][data-status="reopened"]`, { timeout: 5000 })
+      await p.waitForTimeout(300)
+      return p.evaluate((id) => {
+        const n = window.__studio.notes.notes.find((n) => n.id === id), card = document.querySelector(`[data-note="${id}"]`)
+        const told = [...document.querySelectorAll('section[data-ui="toasts"] [data-hook="toast"] span')].filter((e) => e.textContent === 'Đã trả lời: “khớp cứng”').length
+        return { told, entries: n.history.map((h) => h.text ?? h.status), reply: card.querySelector('[data-hook="note-reply"]').textContent, words: card.querySelector('[data-hook="note-words"]').textContent.replace(/\(\d{4}-\d\d-\d\d\) /g, '').split(/\n+/) }
+      }, E)
+    }
+    // The answer it did not know is told, in the first of them.
+    const first = { told: 1, entries: ['new', 'đã nới', 'đã nới thêm', 'còn cứng'], reply: 'Đã sửa: đã nới thêm', words: ['khớp cứng', 'còn cứng'] }
+    report.older = { one: await notYet(one, 'còn cứng') }
+    assert.deepEqual([report.older.one, said(stored()), stored().status], [first, first.entries, 'reopened'], '"Chưa được" on an older copy: ' + JSON.stringify([report.older, stored()]))
+    const both = { told: 0, entries: [...first.entries, 'cả bên trái'], reply: first.reply, words: [...first.words, 'cả bên trái'] }
+    report.older.two = await notYet(two, 'cả bên trái')
+    assert.deepEqual([report.older.two, said(stored()), stored().status], [both, both.entries, 'reopened'], '"Chưa được" in a second window: ' + JSON.stringify([report.older, stored()]))
+    held.clear()
+    // Words of another window that came with a delivery: the time of the note's last change stays, and the card shows them.
+    const shows = (words) => one.waitForFunction(([id, w]) => document.querySelector(`[data-note="${id}"] [data-hook="note-words"]`).textContent.includes(w), [E, words], { timeout: 8000 }).then(() => true, () => false)
+    assert(await shows('cả bên trái'), 'the first window does not read on')
+    const list = saved(), n = list.find((x) => x.id === E)
+    Object.assign(n, { text: n.text + '\n\n(2026-12-22) cả cổ tay', history: [...n.history, { at: new Date(Date.parse(n.updated) + 1).toISOString(), status: 'reopened', text: 'cả cổ tay' }] })
+    fs.writeFileSync(FILE, JSON.stringify(list, null, 2))
+    report.older.card = await shows('cả cổ tay')
+    assert(report.older.card, 'the words of another window are in the list and not on the card: ' + JSON.stringify(await one.evaluate((id) => [window.__studio.notes.notes.find((x) => x.id === id).text, document.querySelector(`[data-note="${id}"] [data-hook="note-words"]`).textContent], E)))
+    // A program sends a state without an entry (POST, as tools/studio-note.mjs --at does): kept from the stored copy, not from an older one.
+    const post = async (note) => {
+      const r = await fetch(new URL('/__studio/projects/harbour/notes', base), { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) })
+      return r.ok ? (await r.json()).status : r.status
+    }
+    const { history: _, ...before } = stored()
+    report.older.states = [await post({ ...before, status: 'working' }), await post({ ...before, status: 'fixed' }), await post({ ...before, updated: undefined, status: 'done' })]
+    assert.deepEqual(report.older.states, ['working', 'working', 'done'], 'a state without an entry, from the stored copy, an older one, and one that does not say')
+    await windows.close()
+  }
+
+  // ---- an agent's answer is told wherever the user is ----
+  {
+    const W = 'n20261222-080500-www', FIXED = 'Đã sửa, chờ bạn xem: “lưng cong quá”', WORDS = 'Đã trả lời: “lưng cong quá”'
+    fs.writeFileSync(FILE, JSON.stringify([{ ...seed(C, 'keeper', 'Người gác cảng · thử', 'tóc xuyên vai', 'fixed') }, seed(W, 'crane', 'Cần cẩu bến · thử', 'lưng cong quá')], null, 2))
+    const windows = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+    let asked = 0, cut = false
+    await windows.route(/\/__studio\/projects\/[^/]+\/notes$/, (r) => {
+      if (r.request().method() === 'GET') asked++
+      return cut ? r.abort() : r.continue()
+    })
+    // Every message the page showed, also one that is gone.
+    const watch = (p) => p.addInitScript(() => {
+      window.__told = []
+      new MutationObserver((list) => {
+        for (const m of list) for (const e of m.addedNodes) if (e.dataset?.hook === 'toast') window.__told.push(e.querySelector('span').textContent)
+      }).observe(document, { subtree: true, childList: true })
+    })
+    const page = await open(watch, windows)
+    const toldOf = (p, words) => p.evaluate((w) => window.__told.filter((t) => t === w).length, words)
+    const askedIn = async (ms) => {
+      const n = asked
+      await page.waitForTimeout(ms)
+      return asked - n
+    }
+    /** How long until the page says it, in ms. */
+    const says = async (words, more = 0, p = page) => {
+      const t0 = Date.now()
+      await p.waitForFunction(([w, n]) => window.__told.filter((t) => t === w).length > n, [words, more], { timeout: 12000 }).catch(() => {})
+      return (await toldOf(p, words)) > more ? Date.now() - t0 : Infinity
+    }
+    const notesShow = (p) => p.evaluate((sel) => document.querySelector(sel).checkVisibility(), PANE)
+    const lookAt = (p, state) => p.evaluate((v) => (Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }), document.dispatchEvent(new Event('visibilitychange'))), state)
+
+    await page.evaluate(() => window.__studio.commands.run('ws.library'))
+    await page.waitForFunction(() => window.__studio.snapshot().ws === 'library', null, { timeout: 20000 })
+    await show(page, 'tab:effect')
+    assert.equal(await notesShow(page), false, 'the Ghi chú tab is open')
+    const away = (report.away = { atFirst: await page.evaluate(() => window.__told.length) })
+    agent(W, 'fixed', 'đã thẳng lưng')
+    away.ms = await says(FIXED)
+    assert(away.ms < 10000, 'an answer was not told within 10 s: ' + JSON.stringify([away, await page.evaluate(() => window.__told)]))
+    await page.locator('section[data-ui="toasts"] [data-hook="toast"]', { hasText: FIXED }).locator('button', { hasText: 'Xem' }).click({ timeout: 3000 })
+    await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 20000 })
+    await page.waitForFunction(([sel, id]) => document.querySelector(`${sel} [data-note="${id}"] [data-cmd="notes.accept"]`)?.checkVisibility(), [PANE, W], { timeout: 5000 })
+    // Nobody waits any more: nothing is asked, and nothing told again.
+    await show(page, 'tab:reference')
+    await page.waitForTimeout(500)
+    away.none = await askedIn(9000)
+    away.once = await toldOf(page, FIXED)
+    assert.deepEqual([away.atFirst, away.none, away.once], [0, 0, 1], 'an answer, and then nothing more: ' + JSON.stringify(away))
+
+    // After a reload it is not told again. One that comes while the page is on its way is.
+    const reopen = (text) => page.evaluate(([id, text]) => window.__studio.commands.run('notes.reopen', { id, text }), [W, text])
+    const again = async (meanwhile = () => {}) => {
+      await page.goto('about:blank')
+      meanwhile()
+      await page.goto(demoURL(base + 'studio'))
+      await page.waitForFunction(() => window.__studio?.notes.notes.length, null, { timeout: 60000 })
+      await page.evaluate(() => window.__studio.ready)
+      await page.waitForTimeout(1500)
+      // What is said of the note, and whether it can still be read once the Studio is there.
+      return page.evaluate(() => ({ told: window.__told.filter((t) => t.includes('lưng cong quá')), shows: [...document.querySelectorAll('[data-hook="toast"] span')].filter((e) => e.textContent.includes('lưng cong quá')).length }))
+    }
+    away.reload = await again()
+    await reopen('còn cong')
+    away.during = await again(() => agent(W, 'fixed', 'đã thẳng hẳn'))
+    assert.deepEqual([away.reload, away.during], [{ told: [], shows: 0 }, { told: [FIXED], shows: 1 }], 'after a reload: ' + JSON.stringify(away))
+
+    // Two windows, one with the tab open: an answer in words alone is told once, in one of them.
+    await reopen('')
+    const other = await open(watch, windows)
+    await show(other, 'tab:notes')
+    await other.waitForSelector(`${PANE} [data-note="${W}"][data-status="reopened"]`)
+    agent(W, 'working', 'lưng trên hay lưng dưới?')
+    await Promise.race([says(WORDS), says(WORDS, 0, other)])
+    await page.waitForTimeout(9000)
+    away.windows = (await toldOf(page, WORDS)) + (await toldOf(other, WORDS))
+    assert.equal(away.windows, 1, 'an answer in words, told in two windows: ' + away.windows)
+    // The same when both read at the same moment, as two that come into view together do.
+    // Each takes 40 ms to read what was told, so neither is done before the other begins.
+    const toldBoth = async () => (await toldOf(page, WORDS)) + (await toldOf(other, WORDS))
+    for (const p of [page, other]) await p.evaluate(() => {
+      const get = Storage.prototype.getItem
+      Storage.prototype.getItem = function (key) {
+        const value = get.call(this, key)
+        if (key.endsWith(':told')) for (const t = performance.now(); performance.now() - t < 40; );
+        return value
+      }
+    })
+    away.atOnce = []
+    for (let i = 0; i < 8; i++) {
+      const before = await toldBoth()
+      agent(W, 'working', 'câu hỏi ' + i)
+      await Promise.all([page, other].map((p) => p.evaluate(() => window.__studio.notes.reload())))
+      await page.waitForTimeout(400)
+      away.atOnce.push((await toldBoth()) - before)
+    }
+    assert.deepEqual(away.atOnce, Array(8).fill(1), 'answers read by two windows at the same moment, each told once: ' + away.atOnce)
+    await other.close()
+    // Somebody the project is shared with opens the note again, with words under their own name (apps/api/shared.ts): no answer.
+    const all = saved(), note = all.find((n) => n.id === W), when = new Date().toISOString(), quietly = await page.evaluate(() => window.__told.length)
+    Object.assign(note, { status: 'reopened', updated: when, history: [...note.history, { at: when, status: 'reopened', text: 'vẫn cong', by: 'Bình' }] })
+    fs.writeFileSync(FILE, JSON.stringify(all, null, 2))
+    await page.waitForFunction((id) => window.__studio.notes.notes.find((n) => n.id === id).history.at(-1).by === 'Bình', W, { timeout: 10000 })
+    await page.waitForTimeout(300)
+    away.member = await page.evaluate((n) => window.__told.slice(n), quietly)
+    assert.deepEqual(away.member, [], '"Chưa được" of a member is told as an answer')
+
+    // Hidden, the page asks nothing, whichever tab is open; seen again, it asks at once.
+    await show(page, 'tab:notes')
+    await page.waitForTimeout(500)
+    await lookAt(page, 'hidden')
+    away.hidden = await askedIn(9000)
+    agent(W, 'fixed', 'cả hai')
+    const n = await toldOf(page, FIXED)
+    await lookAt(page, 'visible')
+    away.seen = await says(FIXED, n)
+    assert.deepEqual([away.hidden, away.seen < 2000], [0, true], 'a hidden page: ' + JSON.stringify(away))
+
+    // The server goes away and comes back: not a word, and the answer given meanwhile is told.
+    await reopen('')
+    await show(page, 'tab:book')
+    cut = true
+    const quiet = await page.evaluate(() => window.__told.length)
+    away.cut = { asked: await askedIn(9000), said: (await page.evaluate(() => window.__told.length)) - quiet }
+    agent(W, 'fixed', 'lần cuối')
+    cut = false
+    away.back = await says(FIXED, n + 1)
+    assert(away.cut.asked >= 1 && away.cut.asked <= 2 && away.cut.said === 0 && away.back < 10000, 'the server was away: ' + JSON.stringify(away))
+
+    // Two answers in one read are one message, and Xem opens the list on them.
+    await reopen('')
+    await page.evaluate((id) => window.__studio.commands.run('notes.reopen', { id, text: '' }), C)
+    await page.evaluate(() => window.__studio.commands.run('notes.filter', 'done'))
+    await show(page, 'tab:book')
+    await lookAt(page, 'hidden')
+    agent(W, 'fixed', 'xong')
+    agent(C, 'working', 'tóc bên nào?')
+    await lookAt(page, 'visible')
+    const TWO = '2 ghi chú có câu trả lời'
+    away.two = await says(TWO)
+    await page.locator('section[data-ui="toasts"] [data-hook="toast"]', { hasText: TWO }).locator('button', { hasText: 'Xem' }).click({ timeout: 3000 })
+    await page.waitForFunction(([sel, ids]) => ids.every((id) => document.querySelector(`${sel} [data-note="${id}"]`)?.checkVisibility()), [PANE, [W, C]], { timeout: 5000 })
+    await windows.close()
+    fs.writeFileSync(FILE, kept)
+  }
 
   // ---- offline: pictures in IndexedDB ----
   const KEY = 'harbour:vesper_studio_notes_v1', DB = KEY + ':pictures'
@@ -679,7 +894,8 @@ try {
   answer = 'now'
   await done()
   report.oneNote.lost = many('ghi chú viết sau')
-  assert.deepEqual(report.oneNote, { posts: 1, late: 1, next: 'ghi chú viết sau', lost: 1 }, 'one card wrote more than one note, or closed another card')
+  report.oneNote.entries = saved().at(-1).history.length
+  assert.deepEqual(report.oneNote, { posts: 1, late: 1, next: 'ghi chú viết sau', lost: 1, entries: 1 }, 'one card wrote more than one note, or closed another card')
   assert.deepEqual(report.noAnswer, { shown: true, role: 'alert', says: 'Máy chủ dự án không trả lời. Xem Studio còn chạy không. Ghi chú vẫn còn ở đây: bấm Lưu để thử lại.', kept: 'ghi chú viết sau', whileAgain: false }, 'a save without an answer: ' + JSON.stringify(report.noAnswer))
   // OK on a note without the server says the same, not the browser's "Failed to fetch". A command that fails is an error of
   // the page too (ui/commands.ts fire()): these are ours.

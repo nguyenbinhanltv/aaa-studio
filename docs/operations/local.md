@@ -6,7 +6,7 @@ A fresh install has no project. A package with code of its own is there once its
 
 ## Running
 
-You need Node 24.14–24.x (tested with 24.22.3), Git and PowerShell. From the worktree root, install only when dependencies are missing:
+You need Node 24.14–26.x (tested with 24.22.3, 25.9.0 and 26.0.0), Git and PowerShell. From the worktree root, install only when dependencies are missing:
 
 ```powershell
 Set-Location -LiteralPath .\apps
@@ -63,7 +63,7 @@ node pipelines/avatar/import-legacy.mjs --project <project> c_6omuh0o7 c_qels1j7
 
 An agent opened in the repository has the Studio's tools at once: `.mcp.json` tells Claude Code and `.codex/config.toml` tells Codex to start the server `aaa-studio`. Both ask you once: Claude Code for the server, Codex whether the folder is trusted. Nothing else has to run; the server starts the API itself. What the tools are: [MCP tools](../reference/mcp-tools.md).
 
-For every other folder of this computer, run `node tools/studio/connect.mjs` once: it connects Claude Code and Codex with their own `mcp add`, and `--remove` takes that back ([what it does](../studio/ask-an-agent.md#connect-once)). AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS and STUDIO, when they are set as it runs, go into the entry.
+For every other folder of this computer, run `node tools/studio/connect.mjs` once: it connects Claude Code and Codex with their own `mcp add`, and `--remove` takes that back ([what it does](../studio/ask-an-agent.md#connect-once)). The connection names the Node.js that ran the command by its path; the ones of the repository say `node`, the first in PATH. AAA_HOME, AAA_PORT, AAA_PROJECT, AAA_PROJECTS and STUDIO, when they are set as it runs, go into the entry.
 
 For another program, give it this command, with the full path of the repository in place of `<repository>` (forward slashes on Windows too):
 

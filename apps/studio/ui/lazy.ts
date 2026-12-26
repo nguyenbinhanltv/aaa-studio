@@ -2,9 +2,12 @@
 // that comes in its own chunk, built the first time it shows. While the chunk loads the pane says "Đang mở …"; if it
 // does not load (or building it throws), the pane says "Không mở được …" with the reason and **Thử lại**, where it
 // used to stay empty for the rest of the session. Thử lại is a command (`cmd`), added the first time the part fails and
-// enabled only while it has failed. Hooks: `[data-lazy="loading|failed"]` in the pane (docs/development/studio-hooks.md).
+// enabled only while it has failed. HU1: a chunk that did not come offers Tải lại trang beside it (./chunks.ts, through
+// which `load` asks for it), or alone, with the command off, where asking again brings nothing.
+// Hooks: `[data-lazy="loading|failed"]` in the pane (docs/development/studio-hooks.md).
 import { t } from "../lang";
 import { button } from "./button";
+import { again, failure } from "./chunks";
 import { commands } from "./commands";
 import { h } from "./dom";
 import { effect, signal, type Read } from "./store";
@@ -23,7 +26,9 @@ export function lazyPart(o: {
   load(): Promise<unknown>;
 }) {
   const state = signal<"idle" | "loading" | "ready" | "failed">("idle");
-  let line: HTMLElement | null = null;
+  let line: HTMLElement | null = null,
+    /** Asking again can bring what failed. */
+    askable = false;
   const say = (el: HTMLElement | null) => {
     line?.remove();
     line = el;
@@ -43,16 +48,16 @@ export function lazyPart(o: {
         stop();
       },
       (e: unknown) => {
+        askable = again(e);
         console.warn(t("Could not open {what}", { what: o.what }), e);
         if (!commands.has(o.cmd))
-          commands.add({ id: o.cmd, title: t("Open {what} again", { what: o.what }), group: o.group, enabled: () => state.peek() === "failed", why: () => t("only after it failed to open"), run: go });
+          commands.add({ id: o.cmd, title: t("Open {what} again", { what: o.what }), group: o.group, enabled: () => state.peek() === "failed" && askable, why: () => (state.peek() === "failed" ? t("only reloading the page brings it") : t("only after it failed to open")), run: go });
         say(
           h(
             "div",
             { class: "st-loadfail", role: "alert", data: { lazy: "failed" } },
             h("p", null, t("{what} did not open.", { what: o.what })),
-            h("code", null, e instanceof Error ? e.message : String(e)),
-            button({ variant: "outline", size: "sm", cmd: o.cmd }, t("Try again")),
+            failure(e, button({ variant: "outline", size: "sm", cmd: o.cmd }, t("Try again"))),
           ),
         );
         state.set("failed");

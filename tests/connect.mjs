@@ -1,19 +1,27 @@
 // Connecting an agent once (docs/studio/ask-an-agent.md): the command tools/studio/connect.mjs and the package in plugins/, with
 // the Claude Code and the Codex of this computer. Every run has settings, a home and a store of its own; nobody signs in.
 //   node tests/connect.mjs
-//   here      this computer's Studio: written, found again, and the settings byte for byte as before when it is taken back
+//   here      this computer's Studio: written with the path of the Node.js that ran the command, so that it starts without a
+//             "node" in the PATH; found again, and the settings byte for byte as before when it is taken back
+//   older     a connection with the word "node", as this command wrote it before, or with another Node.js, is known as ours:
+//             taken back, and renewed without --replace
+//   inside    an agent opened in the repository starts the first "node" in PATH: the end says which one that is, and where the
+//             Studio does not take it, what to put first instead
+//   fails     where the new entry does not go in after the old one is out, the old one is back; where that fails too, the
+//             command that is told brings it back; another's value is not shown
 //   others    another entry of the name, and comments that Codex would drop, stay until --replace; --remove leaves them too
 //   online    a site that asks for a sign-in is connected and taken back; one that does not answer is not; the store knows
 //             the site then, and forgets the account when it is another one or taken back
-//   lacks     without the packages of apps/, or without a program, it says so and writes nothing
+//   lacks     without the packages of apps/, a Node.js it takes or a program, it says so and writes nothing
 //   package   one name and one address in every file; what /agents says installs it from only the folders named there
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { lasting } from '../apps/mcp/node.mjs'
 import { agentPages } from '../tools/front-page.ts'
 
 process.chdir(resolve(import.meta.dirname, '..'))
@@ -29,7 +37,13 @@ if (!has.claude || !has.codex) {
 }
 const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(AAA_|CLAUDE|CODEX|ANTHROPIC|STUDIO)/.test(k)))
 const SERVER = resolve('apps/mcp/index.mjs').replaceAll('\\', '/')
+const NODE = lasting(process.execPath)
 const OTHER = '[mcp_servers.other]\ncommand = "node"\nargs = ["other.mjs"]\n\n[projects."/somewhere"]\ntrust_level = "trusted"\n'
+
+/** For Node.js: pretend to be a version the Studio does not take. */
+const OLD = `--import=data:text/javascript,Object.defineProperty(process,'versions',{value:{...process.versions,node:'22.22.3'}})`
+
+const ASK = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } }) + '\n'
 
 /** A computer of its own: settings with something in them, and what a program or the command does there. */
 let port = 14401
@@ -37,12 +51,20 @@ async function computer(name, toml = '# mine\nmodel = "x" # small\n\n' + OTHER) 
   const dir = join(tmp.path, name)
   for (const d of ['claude', 'codex', 'empty', 'home']) mkdirSync(join(dir, d), { recursive: true })
   const files = { claude: join(dir, 'claude', '.claude.json'), codex: join(dir, 'codex', 'config.toml') }
-  const env = { ...clean, HOME: join(dir, 'home'), USERPROFILE: join(dir, 'home'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), CODEX_HOME: join(dir, 'codex'), DISABLE_AUTOUPDATER: '1', AAA_HOME: join(dir, 'store'), AAA_PORT: String(port++) }
+  const PATH = dirname(process.execPath) + delimiter + process.env.PATH // the first "node" is the one under test
+  const env = { ...clean, PATH, HOME: join(dir, 'home'), USERPROFILE: join(dir, 'home'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), CODEX_HOME: join(dir, 'codex'), DISABLE_AUTOUPDATER: '1', AAA_HOME: join(dir, 'store'), AAA_PORT: String(port++) }
   const run = (file, args, more = {}) =>
     new Promise((done) => execFile(file, args, { cwd: join(dir, 'empty'), env: { ...env, ...more }, shell: windows && file !== process.execPath, timeout: 120_000 }, (e, out, err) => done({ code: e ? (e.code ?? 1) : 0, out, said: out + err })))
   const it = {
     dir, env, run,
     connect: (...args) => run(process.execPath, [resolve('tools/studio/connect.mjs'), ...args]),
+    /** A PATH in which this script (sh) comes before the program of that name. */
+    before(name, script) {
+      const bin = join(dir, 'before-' + name)
+      mkdirSync(bin, { recursive: true })
+      writeFileSync(join(bin, name), '#!/bin/sh\n' + script, { mode: 0o755 })
+      return bin + delimiter
+    },
     settings: () => [read(files.claude), read(files.codex)],
     entries: async (name) => {
       const codex = await run('codex', ['mcp', 'get', name, '--json'])
@@ -67,13 +89,17 @@ const refused = async (it, before, r, ...words) => {
 
 async function here() {
   const it = await computer('here'), before = it.settings()
-  ok(await it.connect('--try'), existsSync('projects') ? /it answers, with \d+ project/ : /it answers, and no project is here yet/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /)
+  ok(await it.connect('--try'), existsSync('projects') ? /it answers, with \d+ project/ : /it answers, and no project is here yet/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /, new RegExp(`With Node\\.js ${process.versions.node}: `))
   assert.deepEqual(it.settings(), before, '--try wrote something')
-  ok(await it.connect(), /Use AAA Studio: /, /two scopes/)
+  const said = await it.connect()
+  ok(said, /Use AAA Studio: /, /two scopes/)
+  assert(said.out.includes(`With Node.js ${process.versions.node}: ${NODE}\n`), said.out)
   const store = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT }
   const [claude, codex] = await it.entries('aaa-studio')
-  assert.deepEqual(claude, { type: 'stdio', command: 'node', args: [SERVER], env: store })
-  assert.deepEqual([codex.command, codex.args, codex.env], ['node', [SERVER], store])
+  assert.deepEqual(claude, { type: 'stdio', command: NODE, args: [SERVER], env: store })
+  assert.deepEqual([codex.command, codex.args, codex.env], [NODE, [SERVER], store])
+  const started = spawnSync(claude.command, claude.args, { cwd: join(it.dir, 'empty'), env: { ...it.env, ...claude.env, PATH: join(it.dir, 'empty') }, input: ASK, encoding: 'utf8', timeout: 60_000 })
+  assert.match(started.stdout, /"title":"AAA Studio"/, started.stderr)
   ok(await it.run('claude', ['mcp', 'get', 'aaa-studio']), /Connected|Not checked/) // it starts no server in a folder nobody trusted yet
   const after = it.settings()
   ok(await it.connect(), /Connected already[\s\S]*Connected already/)
@@ -81,6 +107,69 @@ async function here() {
   ok(await it.connect('--remove'), /Taken back[\s\S]*Taken back/)
   assert.deepEqual(it.settings(), before, 'the settings are not as they were')
   ok(await it.connect('--remove'), /Nothing to take back[\s\S]*Nothing to take back/)
+}
+
+async function older() {
+  const it = await computer('older'), before = it.settings()
+  const write = async (node) => {
+    const env = (flag) => ['AAA_HOME', 'AAA_PORT'].flatMap((k) => [flag, `${k}=${it.env[k]}`])
+    ok(await it.run('claude', ['mcp', 'add', '--scope', 'user', 'aaa-studio', ...env('-e'), '--', node, SERVER]))
+    ok(await it.run('codex', ['mcp', 'add', 'aaa-studio', ...env('--env'), '--', node, SERVER]))
+  }
+  for (const node of ['node', '/opt/homebrew/Cellar/node/24.1.0/bin/node', 'C:\\Program Files\\nodejs\\node.exe']) {
+    await write(node)
+    const old = it.settings()
+    ok(await it.connect('--try'), /Connected already, with another Node\.js[\s\S]*Connected already, with another Node\.js/, /Would run/)
+    assert.deepEqual(it.settings(), old, '--try wrote something')
+    ok(await it.connect('--remove'), /Taken back[\s\S]*Taken back/)
+    assert.deepEqual(it.settings(), before, node)
+    await write(node)
+    ok(await it.connect(), /Connected already, with another Node\.js/, /Use AAA Studio: /)
+    assert.deepEqual((await it.entries('aaa-studio')).map((e) => [e.command, e.args]), [[NODE, [SERVER]], [NODE, [SERVER]]])
+    ok(await it.connect('--remove'))
+    assert.deepEqual(it.settings(), before, node)
+  }
+}
+
+async function inside() {
+  const it = await computer('inside')
+  ok(await it.connect(), new RegExp(`two scopes[\\s\\S]*first "node" in PATH[^.]*${process.versions.node.replaceAll('.', '\\.')}`))
+  if (windows) return
+  const PATH = it.before('node', `exec "${process.execPath}" "${OLD}" "$@"\n`) + it.env.PATH
+  const start = (PATH) => spawnSync('node', ['apps/mcp/index.mjs'], { env: { ...it.env, PATH }, input: ASK, encoding: 'utf8', timeout: 60_000 }).stdout
+  assert.match(start(PATH), /AAA Studio needs/)
+  const r = await it.run(process.execPath, [resolve('tools/studio/connect.mjs')], { PATH })
+  ok(r, /Connected already/, /first "node" in PATH[\s\S]*22\.22\.3 \(/)
+  assert.doesNotMatch(r.said, /nothing to do/)
+  assert.match(start(/Put (\S+) first/.exec(r.said)[1] + delimiter + PATH), /"title":"AAA Studio"/, 'what it says to do does not help')
+}
+
+async function fails() {
+  if (windows) return
+  const it = await computer('fails')
+  // Both programs refuse to add what has $NOT in it: the new entry, or with nothing in it every one.
+  let PATH = it.env.PATH
+  for (const name of ['claude', 'codex']) PATH = it.before(name, `case "$*" in "mcp add "*"$NOT"*) echo "disk full" >&2; exit 1;; esac\nexec "${(await it.run('which', [name])).said.trim()}" "$@"\n`) + PATH
+  const env = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT }
+  for (const [args, vars, flags] of [[[SERVER], env, []], [['theirs.mjs'], { KEY: 'hidden' }, ['--replace']]]) {
+    const add = (program, flag) => it.run(program, ['mcp', 'add', ...(program === 'claude' ? ['--scope', 'user'] : []), 'aaa-studio', ...Object.entries(vars).flatMap(([k, v]) => [flag, `${k}=${v}`]), '--', 'node', ...args])
+    ok(await add('claude', '-e'))
+    ok(await add('codex', '--env'))
+    const old = await it.entries('aaa-studio'), connect = (NOT) => it.run(process.execPath, [resolve('tools/studio/connect.mjs'), ...flags], { PATH, NOT })
+    const back = await connect(NODE)
+    assert.equal(back.code, 1, back.said)
+    assert.deepEqual(await it.entries('aaa-studio'), old, 'the old one is not back: ' + back.said)
+    assert.match(back.said, /is back[\s\S]*is back/)
+    const gone = await connect('')
+    assert.equal(gone.code, 1, gone.said)
+    assert.deepEqual(await it.entries('aaa-studio'), [undefined, undefined])
+    const told = [...gone.said.matchAll(/is gone[^\n]*?: ((?:claude|codex) mcp add .*)/g)].map((m) => m[1])
+    assert.equal(told.length, 2, gone.said)
+    assert.doesNotMatch(back.said + gone.said, /hidden/)
+    for (const command of told) ok(await it.run('/bin/sh', ['-c', command.replace('KEY=...', 'KEY=hidden')]))
+    assert.deepEqual(await it.entries('aaa-studio'), old, 'the command does not bring it back')
+    for (const [program, ...scope] of [['claude', '--scope', 'user'], ['codex']]) ok(await it.run(program, ['mcp', 'remove', ...scope, 'aaa-studio']))
+  }
 }
 
 async function others() {
@@ -101,6 +190,10 @@ async function comments() {
   assert.equal(r.code, 1)
   assert.match(r.said, /config\.toml has some in line 4, 6\./)
   assert.equal(it.settings()[1], codex)
+  // Also where the connection is ours, from before: it stays and is told.
+  const ours = codex + `\n[mcp_servers.aaa-studio]\ncommand = "node"\nargs = ["${SERVER}"]\n[mcp_servers.aaa-studio.env]\nAAA_HOME = ${JSON.stringify(it.env.AAA_HOME)}\nAAA_PORT = "${it.env.AAA_PORT}"\n`
+  writeFileSync(join(it.dir, 'codex/config.toml'), ours)
+  await refused(it, [it.settings()[0], ours], await it.connect(), /Connected already, with another Node\.js: node\.[\s\S]*Nothing written[\s\S]*line 4, 6\./)
   ok(await it.connect('--replace'), /Connected already[\s\S]*Connected, in every folder/)
 }
 
@@ -141,9 +234,11 @@ async function online() {
 async function lacks() {
   const it = await computer('lacks'), before = it.settings()
   // A clone whose packages nobody installed.
-  for (const f of ['tools/studio/connect.mjs', 'plugins/aaa-studio-online/.mcp.json', 'apps/mcp/index.mjs']) cpSync(f, join(it.dir, 'clone', f))
+  for (const f of ['tools/studio/connect.mjs', 'plugins/aaa-studio-online/.mcp.json', 'apps/mcp/index.mjs', 'apps/mcp/node.mjs']) cpSync(f, join(it.dir, 'clone', f))
   const clone = join(it.dir, 'clone/tools/studio/connect.mjs')
   await refused(it, before, await it.run(process.execPath, [clone]), /Nothing was written[\s\S]*npm --prefix apps ci --ignore-scripts/)
+  // A Node.js the Studio does not take: the connection would name it.
+  await refused(it, before, await it.run(process.execPath, [resolve('tools/studio/connect.mjs')], { NODE_OPTIONS: OLD }), /Nothing was written[\s\S]*22\.22\.3[\s\S]*install Node\.js 26 from /)
   // Nobody there but Node; then Codex alone.
   if (windows) return
   const bin = join(it.dir, 'bin')
@@ -190,7 +285,7 @@ async function packaged() {
   }))
 }
 
-const parts = { here, others, comments, online, lacks, packaged }
+const parts = { here, older, inside, fails, others, comments, online, lacks, packaged }
 const wrong = (await Promise.allSettled(Object.values(parts).map((part) => part()))).flatMap((r, i) => (r.status === 'rejected' ? [[Object.keys(parts)[i], r.reason]] : []))
 for (const [part, why] of wrong) console.error(`connect: ${part}:`, why)
 console.log(`connect: ${Object.keys(parts).length} parts with Claude Code and Codex, ${wrong.length} wrong`)

@@ -14,5 +14,7 @@ export default defineKind({
   en:'Fixes the current expressions as the note says (input.note), puts them on the body and writes the review VRM again (pipelines/avatar/expressions.mjs init → fix them in Blender → register). Expressions the note does not mention stay as they are.'},
  input:(p,body)=>({note:str(body?.note,4000)}),
  lines:(input,lang)=>[pick({ja:'直したいところ：',en:'What to change: ',ko:'고치고 싶은 곳: ','zh-CN':'想修改的地方：'},lang)+(input.note||pick({ja:'（未入力）',en:'(empty)',ko:'(입력 없음)','zh-CN':'（未填写）'},lang))],
+ // The head with its expressions, and how the eyes turn: a redo may change only one of the two.
+ made:p=>{const e=p.expressionAuthoring,sha=name=>e?.files.find(f=>f.path===name)?.sha256;return {expressions:e&&[sha(e.glb),sha(e.gaze)].join()};},
  check:p=>checkExpressions(p)
 });

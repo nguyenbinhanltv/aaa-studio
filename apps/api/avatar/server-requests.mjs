@@ -102,7 +102,7 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
    }
    if(action==='complete'){
     const r=await store.complete(id,(r,kind)=>moveStep(characterIn(root,r.characterId),kind.to,{check:p=>kind.check(p,r.input||{})}));
-    return sendJSON(res,200,{ok:true,step:r.to}),true;
+    return sendJSON(res,200,{ok:true,step:r.to,...(r.same.length?{same:r.same}:{})}),true;
    }
    if(action==='fail'){const r=await store.fail(id,body.reason);return sendJSON(res,200,{ok:true,stage:r.stage}),true;}
    if(action==='cancel')return sendJSON(res,200,await store.cancel(id)),true;
