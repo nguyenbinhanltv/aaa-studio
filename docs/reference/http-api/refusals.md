@@ -74,7 +74,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `MODEL_IN_USE` | 409 | The project still uses this model, or a package, a review or a job does. | Take it out of the list first. Nothing was deleted. |
 | `NAME_TAKEN` | 409 | A project of this name is here already. | Use that one, or choose another name. |
 | `NEWER_PART` | 409 | This part of the document was saved by a newer version of the Studio. | Update the program. |
-| `NO_BACKUP` | 422 | There is no copy of that revision. | Use one of the revisions in "backups" of the document. |
+| `NO_BACKUP` | 422 | That save is not kept any more. | The history of the project lists the saves that are. |
 | `NO_SUCH_FRAME` | 422 | The clip has no such frame, or the effect has no clip to begin in: it plays on every clip, or goes with the move. | Name the clip with the frame. A clip has the frames 0 to "frames" less one; the contents of the project list them. |
 | `NO_SUCH_PASSAGE` | 409 | The note does not hold these words exactly once. | Read the settings of the project again and copy the passage as it stands, long enough to be the only one. |
 | `no_vrm` | 409 | There is no VRM to export yet. | The character needs its last step, and an author in its information. |

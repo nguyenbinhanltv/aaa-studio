@@ -1,4 +1,4 @@
-// What a program that only looks is told: which projects are open here, what one contains, and when it was saved.
+// What a program that only looks is told: which projects are open here, and what one contains.
 import { execFileSync } from 'node:child_process'
 import { ensure, type Tx } from './db.ts'
 import { inspect } from './catalog.ts'
@@ -6,7 +6,7 @@ import { headOf, savedAt } from './editor.ts'
 import { facts, finished, modelHash } from './models.ts'
 import { placeOf, type Listed } from './notes.ts'
 import { projectInfo } from './packages.ts'
-import { STATE, shippedContents } from './registry.ts'
+import { shippedContents } from './registry.ts'
 import { characterRights, gltfHead, rightsOf, type Rights } from './rights.ts'
 
 /** The commit this server was started from; null for a copy without its Git history. */
@@ -67,15 +67,4 @@ export async function noteOn(s: Tx, p: string, at: Parameters<typeof placeOf>[1]
   const place = placeOf([...items, ...[...models.map((m) => ['model:', m] as const), ...characters.map((c) => ['avatar:', c] as const)].map(([kind, { id, name }]) => ({ id: kind + id, name }))], at)
   ensure(place, 'UNKNOWN_ITEM')
   return place
-}
-
-const PAGE = 50
-/** When the working document was saved and by whom, newest first; what it held then stays the store's. */
-export async function history(s: Tx, p: string, before?: number) {
-  const rows = await s.all(
-    "select rev, created, metadata->>'by' by_whom, metadata->>'action' action, metadata->>'changes' changes, metadata->>'undoes' undoes from asset_versions where project=? and asset=? and rev<? order by rev desc limit ?",
-    p, STATE, before ?? Number.MAX_SAFE_INTEGER, PAGE + 1,
-  )
-  const revisions = rows.slice(0, PAGE).map((r) => ({ revision: Number(r.rev), at: Number(r.created), by: (r.by_whom as string) ?? null, action: (r.action as string) ?? null, ...(r.changes && { changes: JSON.parse(String(r.changes)) }), ...(r.undoes && { undoes: Number(r.undoes) }) }))
-  return { project: p, revisions, next: rows.length > PAGE ? revisions[PAGE - 1].revision : null }
 }

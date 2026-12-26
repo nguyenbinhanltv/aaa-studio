@@ -30,7 +30,7 @@ const WORDS: Record<string, string> = {
   DISK_FULL: t("The disk is full."),
   BODY_LIMIT: t("The data is over the limit for one save."),
   BACKUP_FAILED: t("The backup failed. The project is unchanged."),
-  NO_BACKUP: t("The backup was not found."),
+  NO_BACKUP: t("This save is not kept any more. Choose another one."),
   BAD_INPUT: t("The store refused the data because a part of it has the wrong form. The project keeps the copy saved before."),
   EXTENSION_LIMIT: t("A tool's data is over its limit. The project keeps the copy saved before."),
   BAD_EXTENSION: t("A tool's data is not valid. The project keeps the copy saved before."),

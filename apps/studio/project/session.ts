@@ -37,8 +37,6 @@ export type DocumentState = {
   modelHashes?: Record<string, string>
   modelRights?: Record<string, ModelRights>
   backups: number[]
-  /** When each backup was made (ms), in the same order; an older local API leaves it out. */
-  backupTimes?: number[]
   /** When this revision was saved (ms): none before the first save, or from an older local API. */
   savedAt?: number
 }
@@ -469,7 +467,7 @@ export function saveDocument(o: {
   saving = done.catch(() => {})
   return done
 }
-/** Reset the project, or bring a backup back: every tool takes the document's data. */
+/** Reset the project, or bring an earlier save back: every tool takes the document's data. */
 export function replaceDocument(action: 'reset' | 'restore', id: string, revision?: number) {
   const done = request({ action, base: current!.revision, request: id, revision }).then((doc) => {
     announceSave(doc.revision)
@@ -601,6 +599,20 @@ export interface Character extends Model {
 export const finishedCharacters = () => request<{ characters: Character[] }>({ action: 'characters' }).then((r) => r.characters)
 export const modelVersions = (id: string) => request<{ versions: ModelVersion[] }>({ action: 'versions', id }).then((r) => r.versions)
 export const deletedModels = () => request<{ deleted: DeletedModel[] }>({ action: 'deleted' }).then((r) => r.deleted)
+/** A save of the project that is still kept. `action` is null for one from before the store wrote that down. */
+export interface ProjectSave {
+  revision: number
+  at: number
+  /** "Studio" for its own page, else the name a program or a member of the project goes by. */
+  by: string | null
+  action: 'save' | 'reset' | 'restore' | 'change' | 'undo' | 'deliver' | null
+  changes?: AgentChange[]
+}
+/** Newest first, 50 at a time; `next` begins the page after. */
+export const projectSaves = (before?: number) => request<{ revisions: ProjectSave[]; next: number | null }>({ action: 'saves', before })
+/** The project as one save left it. `gone`: its models that were deleted for good since, which are left out. */
+export const savedDocument = (revision: number) =>
+  request<DocumentState & { gone: { id: string; label: string }[] }>({ action: 'saved', revision }).then((doc) => ({ ...doc, state: fromServer(doc.state) }))
 /** Delete a deleted model for good; the bytes that came free. */
 export const purgeModel = (id: string) => request<{ freed: number }>({ action: 'purge', id }).then((r) => r.freed)
 /** The pictures the store has of these model files, by SHA-256 (./pictures.ts). */

@@ -23,7 +23,7 @@ export interface Named {
   rev: number
 }
 /** The working document's models at a revision of it, its revisions from the newest on (an account's plan may let the old
- *  ones go), and those a restore can bring back. */
+ *  ones go), and the copies that a reset left, whose models are not deleted for good. */
 export interface Documents {
   models(revision: number): Promise<Named[]>
   head: number
@@ -85,7 +85,7 @@ const files = (s: Tx, project: string, asset: string) =>
     project,
     asset,
   )
-/** The models a restore of the document would bring back. */
+/** The models of the copies that a reset left. */
 const inBackup = async (docs: Documents) => new Set((await Promise.all(docs.backups.map((r) => docs.models(r)))).flat().map((m) => m.id))
 
 /** Where the file of a saved model or of a finished character stands: the version in use, or the one asked for. */
