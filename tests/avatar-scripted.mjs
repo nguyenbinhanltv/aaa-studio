@@ -106,7 +106,13 @@ print('COUNT', json.dumps(dict(head=o and [len(o.data.vertices), len(o.data.poly
   step('export', F, '--size', '1024')
   const parts = read(F, 'parts.json').parts
   same([...new Set(parts.map((p) => p.group))].sort(), ['hair', 'head', 'lower_body', 'upper_body'], 'four texture groups')
-  for (const s of ['models', 'materials', 'rig', 'face']) step(s, C, F)
+  step('models', C, F)
+  const before = read(C, 'project.json').production
+  step('models', C, F, 'head')
+  const after = read(C, 'project.json').production
+  same(after.candidates.body, before.candidates.body, 'remaking just the head leaves the chosen body untouched')
+  ok(after.selected.head !== before.selected.head, 'the head was registered again')
+  for (const s of ['materials', 'rig', 'face']) step(s, C, F)
   const p = read(C, 'project.json')
   same(Object.keys(p.expressionAuthoring.keys).length, 26, '26 expressions')
   same(fs.readFileSync(path.join(C, p.reviewVRM.path)).subarray(0, 4).toString(), 'glTF', 'a review VRM')

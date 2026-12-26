@@ -3,10 +3,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { characterOf, fileIn } from '../store/folders.mjs'
-import { validId, PROJECT_FILE } from '../store/paths.mjs'
+import { validId, PROJECT_FILE, REQUEST_BASE_FILE } from '../store/paths.mjs'
 import { fileDescriptors } from '../store/prune.mjs'
 import { readProject, saveLocked } from '../store/project-folder.mjs'
-import { meshStamp, requireWizard } from './model.mjs'
+import { fittingStamp, guidesOf, meshStamp, requireWizard } from './model.mjs'
 import { sourceStamp, imageStamp } from '../../../../packages/avatar/journey.mjs'
 import { meshSourceOf } from '../../../../packages/avatar/steps/early-data.mjs'
 
@@ -61,11 +61,57 @@ export async function discardJob(c, r) {
 function withinRequest(before, after, r) {
   requireWizard(before.id === after.id && sourceStamp(before) === sourceStamp(after)
     && before.app?.features === after.app?.features && meshSourceOf(before) === meshSourceOf(after)
-    && before.name === after.name, 'conflict')
-  if (!['images', 'image-fix'].includes(r.kind)) requireWizard(imageStamp(before) === imageStamp(after), 'conflict')
+    && before.name === after.name && before.gazeScale === after.gazeScale
+    && JSON.stringify(before.vrmMetadata) === JSON.stringify(after.vrmMetadata), 'conflict')
+  if (!['images', 'image-fix'].includes(r.kind)) {
+    requireWizard(imageStamp(before) === imageStamp(after) && JSON.stringify(guidesOf(before)) === JSON.stringify(guidesOf(after)), 'conflict')
+  }
+  if (r.kind === 'materials') {
+    for (const part of ['head', 'body']) {
+      const chosen = before.production.candidates[part].find(item => item.id === r.input[part])
+      const returned = after.production?.candidates[part].find(item => item.id === after.production.selected[part])
+      requireWizard(chosen && JSON.stringify(chosen) === JSON.stringify(returned), 'conflict')
+    }
+  }
+  if (['rig', 'expressions', 'expressions-redo'].includes(r.kind)) {
+    requireWizard(fittingStamp(before) === fittingStamp(after), 'conflict')
+  }
   if (r.kind === 'regenerate') {
+    const target = r.input.part
+    requireWizard(after.production?.candidates[target].some(item => !before.production.candidates[target].some(old => old.id === item.id && old.sha256 === item.sha256)))
     const other = r.input.part === 'head' ? 'body' : 'head'
     requireWizard(meshStamp(before, other) === meshStamp(after, other), 'conflict')
+  }
+}
+
+// The recipe is working material outside project.json. Retain the replaced files and the previous
+// take-back point until the live project has been saved. No fallible copy follows that commit.
+async function saveJob(c, staged, project, files, stamp, keep) {
+  const backup = characterOf(path.join(path.dirname(staged.folder), 'backup', c.id))
+  const previous = keep && await c.state(REQUEST_BASE_FILE)
+  const copied = []
+  let keeping = false
+  try {
+    if (meshSourceOf(project) === 'agent') {
+      for (const { name } of await staged.list('work/scripted-build')) {
+        const file = await regular(staged, name), old = await c.hashOf(name)
+        if (old && old === await staged.hashOf(name)) continue
+        if (old) await clone(c, backup, name)
+        await c.take(name, file)
+        copied.push({ name, old })
+      }
+    }
+    keeping = !!keep
+    await keep?.()
+    const saved = await saveLocked(c, project, files, { expected: stamp })
+    return saved.project
+  } catch (e) {
+    if (keeping) await c.keepState(REQUEST_BASE_FILE, previous)
+    for (const { name, old } of copied.reverse()) {
+      if (old) await c.take(name, await regular(backup, name))
+      else await c.remove(name)
+    }
+    throw e
   }
 }
 
@@ -77,8 +123,8 @@ export async function publishJob(c, r, kind, keep) {
     const before = await readProject(c)
     requireWizard(before.stamp === r.wizard.base, 'conflict')
     const { project } = await readProject(staged)
-    withinRequest(before.project, project, r)
     requireWizard(!kind.check(project, r.input))
+    withinRequest(before.project, project, r)
     const files = c.files()
     for (const d of fileDescriptors(project)) {
       const file = await regular(staged, d.path)
@@ -87,12 +133,6 @@ export async function publishJob(c, r, kind, keep) {
       if (!existing) files.setFile(d.path, file)
     }
     project.app = { ...project.app, step: kind.to || 'review', finished: false }
-    await keep?.()
-    const saved = await saveLocked(c, project, files, { expected: before.stamp })
-    // The scripted builder uses the recipe, painted views and pass files again for rigging and expressions.
-    for (const { name } of await staged.list('work/scripted-build')) {
-      await c.take(name, await regular(staged, name))
-    }
-    return saved.project
+    return saveJob(c, staged, project, files, before.stamp, keep)
   }))
 }

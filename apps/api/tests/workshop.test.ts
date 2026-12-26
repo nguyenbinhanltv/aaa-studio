@@ -449,6 +449,7 @@ test('Wizard keeps the approved body and clothes through a head rebuild, and onl
     p.production.selected.head = head
   }, { part: 'head' })
   assert.equal(rebuild.request.input.wizard.node, 'hair')
+  assert.match(rebuild.request.input.wizard.instruction, /models CHAR F head/)
   assert.ok(JSON.stringify(rebuild.request.input.wizard.notes).includes(note))
   assert.ok(rebuild.attachments.some((name: string) => name.endsWith('/hair-marked.png')))
   await joinParts()

@@ -9,6 +9,7 @@ import * as sample from './lib/avatar-sample.mjs'
 import { createCharacter } from '../apps/api/avatar/store/characters.mjs'
 import { characterIn } from '../apps/api/avatar/store/folders.mjs'
 import { readProject, checkFiles } from '../apps/api/avatar/store/project-folder.mjs'
+import { REQUEST_BASE_FILE } from '../apps/api/avatar/store/paths.mjs'
 import { KINDS } from '../apps/api/avatar/requests/registry.mjs'
 import { rewind } from '../apps/api/avatar/requests/remake.mjs'
 import { graphOf, newWizard, review, PARTS } from '../apps/api/avatar/wizard/model.mjs'
@@ -50,6 +51,13 @@ test('two physical meshes, four decisions and the return of the same clothed bod
   for (const id of PARTS) accept(id)
   assert.equal(graphOf(p, w).count, 4)
   accept('fitting')
+  p.placements.assembled = { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }
+  assert.ok(see('fitting').approved, 'registering the rig does not change a fitting')
+  p.placements.head.scale += 0.05
+  assert.equal(see('fitting').approved, false)
+  assert.equal(graphOf(p, w).count, 4, 'a fit change leaves the parts untouched')
+  p.placements.head.scale -= 0.05
+  assert.ok(see('fitting').approved)
   const previousHair = see('hair').comparison.id
   const original = structuredClone(p)
   review(w, see('hair'), { action: 'reject', comparison: previousHair, note: 'Shorter fringe', picture: 'marked' })
@@ -97,4 +105,50 @@ test('agent files are private until publication, which checks both the stage and
   await updateCharacter(job, p => { p.name = 'Late writer' })
   assert.equal((await readProject(c)).project.name, 'A new name')
   await checkFiles(c, published, { verify: true })
+})
+
+test('a failed registration preserves the recipe and take-back point, and a job cannot replace a different part', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'wizard-recipe-'))
+  const c = characterIn(tmp.path, await createCharacter(tmp.path))
+  const recipe = 'work/scripted-build/recipe.json', extra = 'work/scripted-build/out/new.txt'
+  await c.write(recipe, Buffer.from('before'))
+  await c.keepState(REQUEST_BASE_FILE, await c.state())
+  const previous = await c.state(REQUEST_BASE_FILE)
+  await updateCharacter(c, p => { p.app = { ...p.app, meshSource: 'agent' } })
+  const r = { id: 'r_0000000001', characterId: c.id, kind: 'models', input: {}, wizard: { base: (await readProject(c)).stamp } }
+  const job = await stageJob(c, r)
+  await updateCharacter(job, sample.models)
+  await job.write(recipe, Buffer.from('after'))
+  await job.write(extra, Buffer.from('new'))
+  const path = (await readProject(job)).project.production.candidates.head[0].path
+  const saved = await job.read(path)
+  await job.write(path, Buffer.from('truncated'))
+  const keep = async () => c.keepState(REQUEST_BASE_FILE, await c.state())
+  await assert.rejects(publishJob(c, r, KINDS.models, keep), { code: 'broken_file' })
+  assert.equal((await readProject(c)).stamp, r.wizard.base)
+  assert.deepEqual(await c.state(REQUEST_BASE_FILE), previous)
+  assert.equal((await c.read(recipe)).toString(), 'before')
+  assert.equal(await c.read(extra), null)
+  await job.write(path, saved)
+  const made = await publishJob(c, r, KINDS.models, keep)
+  assert.equal((await c.read(recipe)).toString(), 'after')
+  assert.equal((await c.read(extra)).toString(), 'new')
+  await discardJob(c, r)
+  r.wizard.base = (await readProject(c)).stamp
+  Object.assign(r, { id: 'r_0000000002', kind: 'regenerate', input: { part: 'head' } })
+  const redo = await stageJob(c, r)
+  await assert.rejects(publishJob(c, r, KINDS.regenerate), { code: 'not_ready' })
+  await updateCharacter(redo, sample.models)
+  await assert.rejects(publishJob(c, r, KINDS.regenerate), { code: 'conflict' })
+  await discardJob(c, r)
+  const input = Object.fromEntries(['head', 'body'].map(k => [k, made.production.candidates[k][0].id]))
+  Object.assign(r, { id: 'r_0000000003', kind: 'materials', input })
+  const wrong = await stageJob(c, r)
+  await updateCharacter(wrong, (p, f) => {
+    sample.addCandidate(p, f, 'body')
+    sample.materials(p, f)
+  })
+  await assert.rejects(publishJob(c, r, KINDS.materials), { code: 'conflict' })
+  assert.equal((await readProject(c)).stamp, r.wizard.base)
+  await discardJob(c, r)
 })

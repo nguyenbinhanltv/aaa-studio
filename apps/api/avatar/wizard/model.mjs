@@ -40,6 +40,13 @@ function partsOf(p, views, concept) {
   return { head, hair: hash(head, asset('hair')), body, clothing: hash(body, 'clothing') }
 }
 
+export const guidesOf = p => THREE_VIEWS.map(v => p.assets.find(a => a.path === p.threeViews?.views[v]?.path)?.sha256)
+
+// A rig adds its own assembled transform. Only the placements the user fitted count here.
+export function fittingStamp(p, parts = partsOf(p, viewsOf(p), sourceStamp(p)), guides = guidesOf(p)) {
+  return hash(parts, ['body', 'head', 'hair'].map(role => p.placements?.[role]), guides)
+}
+
 const touched = (request, id) => {
   const { kind, input } = request
   if (kind === 'regenerate') return MESH[id] === input.part
@@ -56,13 +63,13 @@ export function graphOf(p, state, { request, missing = new Set(), damaged = fals
   const { step, finished } = progressOf(p)
   const views = viewsOf(p), refs = state.references.map(r => r.picture)
   const images = IMAGE_KEYS.filter(k => views[k]).length
-  const guides = THREE_VIEWS.map(v => p.assets.find(a => a.path === p.threeViews?.views[v]?.path)?.sha256)
+  const guides = guidesOf(p)
   const concept = hash(sourceStamp(p), p.app?.features ?? '', refs)
   const preview = hash(concept, IMAGE_KEYS.map(k => views[k]?.sha256))
   const parts = partsOf(p, views, concept), assembled = hasAssembly(p), vrm = currentReviewVRM(p)
   const hasAuthor = !!p.vrmMetadata?.authors?.[0]?.trim()
   const integrated = !!(vrm && isWeighted(p) && currentExpressionIntegration(p))
-  const fitting = hash(parts, p.placements, guides)
+  const fitting = fittingStamp(p, parts, guides)
   const result = hash(fitting, vrm?.sha256, p.gazeScale ?? 1, p.name, p.vrmMetadata, p.expressionAuthoring?.integration)
   const keys = { ideation: concept, preview, ...parts, fitting, result }
   const nodes = {}
