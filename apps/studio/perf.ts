@@ -8,6 +8,7 @@ import "./lab.css";
 import { commands } from "./ui/commands";
 import { asks, job } from "./ui/tasks";
 import { h } from "./ui/dom";
+import { saveJson } from "./ui/download";
 import { computed, effect, every, signal, text, type Read } from "./ui/store";
 import { button, offWhy } from "./ui/button";
 import { dataTable, int, measure } from "./ui/table";
@@ -510,10 +511,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     },
     /** The records as a JSON file. */
     save() {
-      const blob = new Blob([JSON.stringify({ written: new Date().toISOString(), costs }, null, 1)], { type: "application/json" });
-      const a = h("a", { href: URL.createObjectURL(blob), download: "studio-cost.json" });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      saveJson("studio-cost.json", { written: new Date().toISOString(), costs }, 1);
     },
   };
 }

@@ -7,6 +7,7 @@ import { finder } from "../finder";
 import type { ShellHost } from "../project/host";
 import { workspaceAccess } from "../project/capabilities";
 import type { ProjectSession } from "../project/lifecycle";
+import { modelFiles } from "../project/model-file";
 import { SHOTS } from "../stagekit/shots";
 import { offer, palette } from "../ui/palette";
 import { taskInfo } from "../ui/tasks";
@@ -46,6 +47,7 @@ export function paletteRows(o: {
   // Studio v3 F2: the two commands the keyboard could not reach from Ctrl+K, choosing an item and stopping a long job
   // ("Đo tất cả"), with a row per choice.
   offer("item.choose", () => ITEMS.map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
+  offer("model.download", modelFiles);
   offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
   offer("ui.show", () => o.opens.uiChoices(has));
   offer("panel.toggle", choicesOf([["browser", t("Browser")], ["inspector", t("Inspector")], ["dock", t("Bottom panel")]]));

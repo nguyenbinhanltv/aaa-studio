@@ -16,6 +16,7 @@ import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { saveJson } from "./ui/download";
 import { button, offWhy, TOOL } from "./ui/button";
 import { dialog } from "./ui/dialog";
 import { colorField, field, input, numberField, numbersField, selectField } from "./ui/field";
@@ -362,11 +363,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       id: "shader.download",
       title: t("Download every preset as JSON"),
       group,
-      run() {
-        const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(store(), null, 1)], { type: "application/json" })), download: "studio-shader-presets.json" });
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      },
+      run: () => saveJson("studio-shader-presets.json", store(), 1),
     },
     { id: "shader.preset", title: t("Apply a preset"), group, run: (name) => load(String(name)) },
     {

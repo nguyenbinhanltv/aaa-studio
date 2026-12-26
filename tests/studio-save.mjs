@@ -1,6 +1,6 @@
 // HU7: what is not in the project yet is said on the Project button, and Ctrl+S saves it (apps/studio/project/unsaved.ts,
-// save.ts, ui/keymap.ts). On harbour.
-//   node tests/studio-save.mjs <buildDir> [mark|quiet|keys|assets|windows|look|offline]
+// save.ts, ui/keymap.ts); and a saved model comes back out of it (model-file.ts). On harbour.
+//   node tests/studio-save.mjs <buildDir> [mark|quiet|keys|assets|windows|look|offline|download]
 //   mark     a preset saved, an effect placed, a uniform held, a level moved: within 1.5 s the button has the dot and names
 //            that part, and that part alone, with words in the rail and with icons only; an undo takes it away again;
 //            Ctrl+S puts it out and says when the project was saved
@@ -14,18 +14,22 @@
 //   windows  two windows: different parts are joined and said, one part changed twice is asked about, Cancel keeps the edits
 //   look     who may only look sees no mark, and Ctrl+S says why with no request
 //   offline  a build with no store behind it: no mark, no error, Ctrl+S says that nothing answers
+//   download the file of a saved model comes out byte for byte, the newest version and an older one, from Assets in the Studio
+//            and on the project list and from Ctrl+K, named as it is called with the ending of what it holds, once; a guest
+//            and a finished character have no such button; a file that is gone is said
 // No page error anywhere.
 import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL, installed } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 
-const outDir = buildDir('node tests/studio-save.mjs <buildDir> [mark|quiet|keys|assets|windows|look|offline]', true)
+const outDir = buildDir('node tests/studio-save.mjs <buildDir> [mark|quiet|keys|assets|windows|look|offline|download]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const tmp = temporary('studio-save-').path
@@ -528,6 +532,98 @@ try {
       files.close()
     }
     say('offline')
+  }
+
+  if (wants('download')) {
+    const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+    const crane = [clipGlb({ fps: 30 }), clipGlb({ fps: 24 })].map((b) => Buffer.from(b)), keeper = readFileSync('projects/harbour/public/assets/harbour/keeper.glb')
+    // Called as people call them: an ending twice, one that is not true, one that is part of the name.
+    await saveElsewhere(() => {}, { upload: { label: 'Cần cẩu 1.5.glb.GLB', base64: crane[0].toString('base64') } })
+    const { id } = (await stored()).state.models.find((m) => m.label.startsWith('Cần'))
+    await saveElsewhere(() => {}, { upload: { label: 'Cần cẩu 1.5.glb.GLB', replace: id, base64: crane[1].toString('base64') } })
+    await saveElsewhere(() => {}, { upload: { label: 'Người gác.glb', base64: keeper.toString('base64') } })
+    const { modelHashes, state } = await stored(), guard = state.models.find((m) => m.label.startsWith('Người')).id
+    same([modelHashes[id], modelHashes[guard]], [sha256(crane[1]), sha256(keeper)])
+    /** The name and the SHA-256 of what `press` brings out. */
+    const out = async (page, press) => {
+      const [d] = await Promise.all([page.waitForEvent('download'), press()])
+      return [d.suggestedFilename(), sha256(readFileSync(await d.path()))]
+    }
+    const button = '[data-dialog="project"] [data-download]'
+    const { ctx, page, v, el, check, toasts } = await visit()
+    await v(() => window.__studio.ui.show('ws:animation'))
+    await v(() => window.__studio.commands.run('project.edit'))
+    await page.locator(`[data-asset="${id}"]`).click()
+    await page.locator('[data-dialog="project"] [data-version="1"]').waitFor()
+    const size = async () => (await page.locator(button).textContent()).trim()
+    const kb = (b) => `Tải về (${Math.round(b.length / 1024)} KB)`
+    same([await size(), await out(page, () => page.click(button))], [kb(crane[1]), ['Cần cẩu 1.5.glb', sha256(crane[1])]], 'the newest version')
+    await page.locator('[data-dialog="project"] [data-version="1"]').click()
+    same([await size(), await out(page, () => page.click(button))], [kb(crane[0]), ['Cần cẩu 1.5.glb', sha256(crane[0])]], 'an older one')
+    // By the keyboard, under the name just typed; and a VRM called .glb gets its own ending.
+    await el('name').fill('Cẩu')
+    await page.locator(button).focus()
+    same(await out(page, () => page.keyboard.press('Enter')), ['Cẩu.glb', sha256(crane[0])])
+    await page.locator(`[data-asset="${guard}"]`).click()
+    same(await out(page, () => page.click(button)), ['Người gác.vrm', sha256(keeper)], 'a VRM')
+    // Nothing of this is an item of the package: those have no file in the project's store.
+    await page.locator('[data-asset]:not([data-kind="local"])').first().click()
+    same(await page.locator(button).count(), 0, 'an item of the package')
+    await page.locator(`[data-asset="${id}"]`).click()
+    // Its file is gone: said, and nothing comes.
+    await page.route('**/models/**', (route) => route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } }))
+    let came = 0
+    page.on('download', () => came++)
+    await page.click(button)
+    await page.waitForFunction(() => /Không tìm thấy model này trong kho/.test(document.querySelector('[data-ui="toasts"]')?.textContent), null, { timeout: 5000 }).catch(async () => assert.fail('a file that is gone: ' + (await toasts())))
+    same(came, 0)
+    await page.unroute('**/models/**')
+    // Ctrl+K has a row for each saved model, the version in use. (The name typed above is given up.)
+    await page.keyboard.press('Escape')
+    await el('discard').click()
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('tai model ve')
+    await page.waitForTimeout(200)
+    same((await v(() => window.__studio.palette.find('tai model ve').map((r) => [r.label, !!r.disabled]))).filter(([l]) => l.startsWith('Tải model về')), state.models.map((m) => ['Tải model về: ' + m.label, false]))
+    await page.keyboard.type(' nguoi')
+    await page.waitForTimeout(200)
+    same(await out(page, () => page.keyboard.press('Enter')), ['Người gác.vrm', sha256(keeper)], 'from Ctrl+K')
+    await ctx.close()
+
+    // On the project list, where no command of the Studio is.
+    const list = await browser.newContext({ viewport: { width: 1366, height: 768 } }), at = await list.newPage()
+    at.on('pageerror', (e) => errors.push(e.message))
+    await at.goto(base + 'studio')
+    await at.click('#manage-project')
+    await at.locator(`[data-asset="${id}"]`).click()
+    await at.locator('[data-dialog="project"] [data-version="1"]').click()
+    same(await out(at, () => at.click(button)), ['Cần cẩu 1.5.glb', sha256(crane[0])], 'on the list of projects')
+    await list.close()
+
+    // A guest who may edit opens Assets without the way out. A finished character has its own, in the workshop.
+    const shared = await (await fetch(base + '__studio/projects', { method: 'POST', headers, body: JSON.stringify({ name: 'Của Bình' }) })).json(), its = `${base}__studio/projects/${shared.id}/editor`
+    await saveElsewhere(() => {}, { to: its, upload: { label: 'Phao.glb', base64: crane[0].toString('base64') } })
+    const [phao] = (await (await fetch(its, { headers })).json()).state.models
+    const finished = { id: 'c_12345678', label: 'Tuyết', rev: 1, hash: 'a'.repeat(64), versions: 1, rights: { scope: 'private', author: '', source: '', licence: '', forbids: false } }
+    for (const may of ['edit', undefined]) {
+      const who = await visit({
+        at: `${base}editor.html?project=${shared.id}`,
+        before: async (p) => {
+          if (may) await p.route('**/__studio/projects', async (route) => route.fulfill({ json: (await (await route.fetch()).json()).filter((r) => r.id === shared.id).map((r) => ({ ...r, of: 'Bình', may })) }))
+          await p.route('**/editor', (route) => (route.request().postData()?.includes('"characters"') ? route.fulfill({ json: { characters: [finished] } }) : route.continue()))
+        },
+      })
+      await who.v(() => window.__studio.commands.run('project.edit'))
+      await who.page.locator(`[data-asset="${phao.id}"]`).click()
+      await who.page.locator('[data-dialog="project"] [data-replace]').waitFor()
+      const has = await who.page.locator(button).count(), on = await who.v(() => window.__studio.commands.list().find((c) => c.id === 'model.download').enabled)
+      same([has, on], may ? [0, false] : [1, true], may ? 'a guest' : 'its owner')
+      await who.page.locator(`[data-asset="${finished.id}"]`).click()
+      await who.page.locator('[data-dialog="project"] [data-workshop]').waitFor()
+      same(await who.page.locator(button).count(), 0, 'a finished character')
+      await who.ctx.close()
+    }
+    say('download')
   }
 } finally {
   await browser.close()

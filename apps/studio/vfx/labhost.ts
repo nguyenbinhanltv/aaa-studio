@@ -56,13 +56,6 @@ const roomCommand = (cmd: string, title: string) => {
 /** What a room's command takes now: the words on its buttons, or nothing listed for a field (apps/studio/agent/act.ts). */
 export const roomChoices = (cmd: string) => [...(roomRuns.get(cmd)?.keys() ?? [])].map((takes) => ({ takes, is: takes }));
 
-/** Save `data` as a file called `name` (a room's JSON or PNG export). */
-export function download(name: string, data: Blob) {
-  const a = h("a", { download: name, href: URL.createObjectURL(data) });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-}
-
 /** Put the room's scene in the frame its lab opened on (`pose`), then fix what three.js sorts transparent parts by.
  *  three.js computes a bounding sphere the first time an object is drawn and keeps it: an InstancedMesh's or a
  *  SkinnedMesh's own, or the geometry's (a trail whose vertices move every frame keeps the first frame's). Its centre

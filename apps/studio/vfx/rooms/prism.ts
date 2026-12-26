@@ -15,7 +15,8 @@ import { recipes, validate, adaptPalette, budget, caster, horizon, element, type
 import { paintBrush } from "../../../../packages/vfx/library/brushes.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
-import { download, settle, type LabHost } from "../labhost";
+import { saveFile } from "../../ui/download";
+import { settle, type LabHost } from "../labhost";
 import { offWhy } from "../../ui/button";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
@@ -317,7 +318,7 @@ export function prismRoom(): LabHost {
         t("Download the picture"),
         () => {
           redraw();
-          view.canvas.toBlob((b) => b && download("scene.png", b), "image/png");
+          view.canvas.toBlob((b) => b && saveFile("scene.png", b), "image/png");
         },
         t("Save the picture on show as a PNG file (in colour, even while you see it in greyscale)"),
       );
@@ -393,7 +394,7 @@ export function prismRoom(): LabHost {
         },
         t("Change the pattern's seed (1 to 255)"),
       );
-      ctx.command("room.field", t("Download the pattern"), () => (field.image as HTMLCanvasElement).toBlob((b) => b && download("element.png", b), "image/png"), t("Save the element pattern as a PNG file"));
+      ctx.command("room.field", t("Download the pattern"), () => (field.image as HTMLCanvasElement).toBlob((b) => b && saveFile("element.png", b), "image/png"), t("Save the element pattern as a PNG file"));
 
       // ---- 70: snapshots in this browser, out and in as JSON.
       ctx.fold("copies", t("Collection"));
@@ -487,7 +488,7 @@ export function prismRoom(): LabHost {
       ctx.command(
         "room.export",
         t("Export the set"),
-        () => download("vesper-presets.json", new Blob([JSON.stringify({ version: 1, items: items.length ? items : [snapshot()] })], { type: "application/json" })),
+        () => saveFile("vesper-presets.json", new Blob([JSON.stringify({ version: 1, items: items.length ? items : [snapshot()] })], { type: "application/json" })),
         t("Save every kept copy as JSON, or the one on show when none is kept"),
       );
       ctx.file(

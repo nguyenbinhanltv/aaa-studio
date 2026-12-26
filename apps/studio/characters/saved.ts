@@ -10,7 +10,7 @@ import { t } from "../lang";
 import { MODEL_ITEM, type Model } from "../project/session";
 import { signal } from "../ui/store";
 import { errorWords } from "../avatar/api";
-import { isVrm } from "./vrm";
+import { isVrm } from "./is-vrm";
 import { WALK, WALK_ROWS } from "./project";
 import type { CharacterEntry } from "./registry";
 import type { VrmCharacter, vrmStand } from "../vrm-stand";

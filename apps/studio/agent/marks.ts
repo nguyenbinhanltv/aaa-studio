@@ -128,7 +128,7 @@ const NEVER: [why: string, commands: string][] = [
   ["It takes the user's clipboard. The answers of these tools have the link and the values.", "link.copy notes.link lib.copy lib.tweak.copy"],
   [
     "It reads or writes a file of the user's.",
-    "char.open ref.open version.file shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
+    "char.open ref.open version.file model.download shader.download skill.download skill.open perf.save notes.export qa.export qa.import pad.export pad.import room.vat room.track room.graphSave room.graphLoad room.presetSave room.presetLoad room.report " +
       "room.variantSave room.variantLoad room.field room.name room.save room.export room.import",
   ],
   ["A dossier is written by the scripts of the skill $aaa-combat-vfx.", "dossier.job dossier.perf dossier.core dossier.create dossier.saveBrief dossier.saveSpec dossier.layerAdd dossier.layerDel dossier.measure dossier.stills"],

@@ -15,6 +15,7 @@ import { button, TOOL } from "../ui/button";
 import { commands } from "../ui/commands";
 import { dialog } from "../ui/dialog";
 import { h } from "../ui/dom";
+import { saveJson } from "../ui/download";
 import { field, input, numberField, numbersField, pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
@@ -470,9 +471,7 @@ export function skillWorkshop(host: SkillHost) {
   }
   function download() {
     const p = current();
-    const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(p, null, 2)], { type: "application/json" })), download: `skill-${(p.source || "preset").replace(/[^a-z0-9_-]+/gi, "-")}.json` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    saveJson(`skill-${(p.source || "preset").replace(/[^a-z0-9_-]+/gi, "-")}.json`, p, 2);
     return p;
   }
   function setLayer(id: string, on: boolean) {

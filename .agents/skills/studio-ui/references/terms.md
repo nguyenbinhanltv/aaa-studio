@@ -76,6 +76,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Dừng | `Stop` | Nút của việc dài (lệnh `task.cancel`). | Stop |
 | Về khung, Đang giữ khung, Tiếp | `Hold`, `Resume` | "Về khung N" của chiêu do trận đấu chạy: phát lại theo bước 1/60 s rồi giữ ở bước N; chip ở thanh phát "Đang giữ khung N · Tiếp" (U1.7, lệnh `vfx.resume`). Tên riêng của việc giữ này, ngoài ra vẫn viết "frame". | Go to frame, Holding frame, Go on |
 | Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). | Cancel |
+| Tải về | `Download`, `Xuất` | Tệp của một model đã lưu, đúng bản đang xem, ra khỏi dự án (lệnh `model.download`, HU7). "Tải" một mình là tải tệp JSON, PNG của một công cụ; "Xuất" là của Xưởng nhân vật. | Download |
 | Thử lại | `Retry` | Mở lại phần không tải được (lưới thẻ, Hồ sơ, Thư viện SFX, phòng, thẻ tham khảo; U1.2). "Tải lại" là tải lại cả trang (màn khởi động). | Try again |
 | Tải lại trang | `Reload` | Mở lại đúng địa chỉ này để lấy tệp mới, cạnh "Thử lại" khi một phần của trang không tải về được, hoặc một mình khi thử lại không lấy được nó (HU1); trình duyệt tự hỏi nếu còn việc chưa lưu. | Reload the page |
 | Phòng thử | `Test room` | Phòng VFX của dự án, là thẻ trong lưới Thư viện VFX (UX11). | Test room |

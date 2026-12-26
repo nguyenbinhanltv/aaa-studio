@@ -18,6 +18,7 @@ import {projectTool} from "./project/storage"
 import { toast } from "./toast";
 import { commands } from "./ui/commands";
 import { h, keyed } from "./ui/dom";
+import { saveJson } from "./ui/download";
 import { button, offWhy } from "./ui/button";
 import { emptyState } from "./ui/bits";
 import { icon } from "./ui/icons";
@@ -810,12 +811,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       run() {
         // The pictures go with the notes, inline as before U1.5, so an export reads the same.
         const out = notes.map((n) => (n.thumb || !pictures.has(n.id) ? n : { ...n, thumb: pictures.get(n.id) }));
-        const a = h("a"),
-          url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
-        a.href = url;
-        a.download = "studio-notes.json";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        saveJson("studio-notes.json", out, 2);
       },
     },
   );

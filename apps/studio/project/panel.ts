@@ -25,6 +25,7 @@ import { extensions, readPart, writePart } from './extensions'
 import { cueLevels } from './parts'
 import { projectErrorWords as message } from './errors'
 import { askConflicts } from './conflicts'
+import { downloadCommand } from './model-file'
 import { saveCommand, saveWith } from './save'
 import { differences } from './rebase'
 import { samePlace } from './place'
@@ -298,9 +299,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
       else if (!closing) status.textContent = t('Everything is saved')
     }),
   )
-  // The list of projects has no keymap of its own.
+  // The list of projects has no commands and no keymap of its own.
   if (!inStudio) {
-    stops.push(commands.add(saveCommand))
+    stops.push(commands.add(saveCommand, downloadCommand))
     addEventListener('keydown', anywhere, true)
     stops.push(() => removeEventListener('keydown', anywhere, true))
   }
@@ -586,6 +587,8 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
         character && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void open(character, 'stage') }, t('View in 3D')),
         character && button({ variant: 'outline', size: 'sm', attrs: data('workshop'), onClick: () => void open(character, 'workshop') }, t('Open in the workshop')),
         model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model, looked.rev) }, t('View in 3D')),
+        // The version looked at, as it is called when pressed; showVersions() says its size.
+        model && !shared() && button({ variant: 'outline', size: 'sm', cmd: downloadCommand.id, args: { id: model.id, get rev() { return looked.rev }, get label() { return model.label } }, attrs: data('download') }, t('Download')),
         model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, t('Replace the file')),
         !character && button(
           {
@@ -857,6 +860,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     }
     const look = detail.querySelector('[data-look]')
     look?.replaceChildren(picture({ hash: seen.hash, kind: 'local' }, 'h-48 bg-panel'))
+    detail.querySelector('[data-download]')?.replaceChildren(t('Download ({size})', { size: size(seen.bytes) }))
     const columns = seen === used ? [used] : [used, seen]
     const figure = (name: string, of: (v: ModelVersion) => string) =>
       h(
