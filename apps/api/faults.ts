@@ -222,6 +222,8 @@ const WORKSHOP = {
   request_done: [409, 'This request has already ended.', 'Stop working on it.'],
   not_ready: [409, 'The result is not complete yet. Register what the next step needs, then complete again.', 'See the text of the request.'],
   bad_stage: [409, 'This request cannot do that now.', 'Read the character, or requests/current, to see the step it is at.'],
+  nothing_kept: [409, 'The state from before this job is not kept any more.', 'Only the last job of a character can be taken back, until the next one begins.'],
+  request_waiting: [409, 'A request for this character waits for the agent. Take that request back first.', 'Read requests/current to see it.'],
   too_large: [413, 'The file is too large.', 'Send a smaller file.'],
   broken: [422, 'The character data cannot be read.', 'Restore the character from an export or a backup.'],
   broken_file: [422, 'A file of this character is damaged.', 'Make the step again that made the file.'],

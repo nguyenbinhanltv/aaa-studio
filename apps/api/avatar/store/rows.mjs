@@ -45,6 +45,11 @@ class RowCharacter{
  async keepState(which,bytes){
   if(!await this.shelf.change(({t})=>t.run(`update characters set ${COLUMNS[which]}=?,updated=? where project=? and id=? and trashed is null`,bytes?bytes.toString('utf8'):null,Date.now(),this.shelf.project,this.id)))throw new StoreError('not_found','キャラクターが見つかりません。');
  }
+ /** project.json and the state from before a job change places, each byte as it was. */
+ async exchange(){
+  const [one,two]=[PROJECT_FILE,REQUEST_BASE_FILE].map(which=>COLUMNS[which]);
+  await this.shelf.change(({t})=>t.run(`update characters set ${one}=${two},${two}=${one},updated=? where project=? and id=? and trashed is null and ${two} is not null`,Date.now(),this.shelf.project,this.id));
+ }
  async writtenAt(){return new Date((await this.#get('select updated from characters where project=? and id=?')).updated);}
  held(work){return this.shelf.change(work);}
 

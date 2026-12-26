@@ -8,7 +8,7 @@
 //               alone(work): one change of these at a time, on this shelf
 //               indexed(index,read,write): the project's index (../../avatars.ts) from what the shelf says
 //               dir: the folder, for a person to open; the server has none
-//   character   state(which)  keepState(which,bytes): project.json, the one before it, and the one before a request
+//   character   state(which)  keepState(which,bytes)  exchange(): project.json, the one before it, and the one before a request (the last changes places with the first)
 //               held(work): one writer at a time
 //               stats(names)  read(name)  hashOf(name)  file(name)  list(dir)  write  take  unpack  copy  remove: its files, by their relative names
 //               (take: a file of this computer, by its path; unpack: one out of a .charakit, kit.mjs)
@@ -21,7 +21,7 @@ import fss from 'node:fs';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {safePath} from '../../../../packages/avatar/archive.mjs';
-import {dataRoot,charactersDir,trashDir,isProjectStore,newId,validId,StoreError,PROJECT_FILE,MANAGED} from './paths.mjs';
+import {dataRoot,charactersDir,trashDir,isProjectStore,newId,validId,StoreError,PROJECT_FILE,REQUEST_BASE_FILE,ASIDE_FILE,MANAGED} from './paths.mjs';
 import {exists,atomicWrite,atomicCopy,atomicMake,hashFile,rename,retry,TEMP_PATTERN} from './atomic.mjs';
 
 export const LOCK_FILE='project.json.lock';
@@ -65,10 +65,23 @@ class FolderCharacter{
  same(other){return other instanceof FolderCharacter&&other.folder===this.folder;}
  files(){return new FolderFiles(this);}
 
- async state(which=PROJECT_FILE){try{return await fs.readFile(path.join(this.folder,which));}catch(e){if(missing(e))return null;throw e;}}
+ async state(which=PROJECT_FILE){
+  const read=async name=>{try{return await fs.readFile(path.join(this.folder,name));}catch(e){if(missing(e))return null;throw e;}};
+  return await read(which)??(which===REQUEST_BASE_FILE?await read(ASIDE_FILE):null);
+ }
  async keepState(which,bytes){
   const file=path.join(this.folder,which);
   if(bytes)await atomicWrite(file,bytes);else await retry(()=>fs.rm(file,{force:true}));
+  if(which===REQUEST_BASE_FILE)await retry(()=>fs.rm(path.join(this.folder,ASIDE_FILE),{force:true}));
+ }
+ /** project.json and the state from before a job change places, each byte as it was. The one that goes is kept aside first and is
+  *  read there until it has its place, so a stop or a refused rename at any point loses neither. */
+ async exchange(){
+  const [one,two,aside]=[PROJECT_FILE,REQUEST_BASE_FILE,ASIDE_FILE].map(name=>path.join(this.folder,name));
+  if(!await exists(two))await rename(aside,two);   // the end of one that was stopped
+  try{await atomicWrite(aside,await fs.readFile(one));await rename(two,one);}
+  catch(e){await fs.rm(aside,{force:true}).catch(()=>{});throw e;}
+  await rename(aside,two).catch(()=>{});
  }
  async writtenAt(){return (await fs.stat(path.join(this.folder,PROJECT_FILE))).mtime;}
 

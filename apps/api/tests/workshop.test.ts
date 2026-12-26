@@ -126,6 +126,7 @@ test('a character from its picture to a finished VRM, by every kind of request, 
       step = 'review'
     } else assert.equal(step, row.from)
     assert.equal((await w.get('GET', '/' + id)).step, step, kind)
+    const before = hash(await w.at(id).state())
     const { request, text } = await w.get('POST', '/requests', { characterId: id, kind, input: input[kind] })
     assert.deepEqual([request.from, request.to], [row.from, row.to], kind)
     assert.ok(text.includes(`begin ${w.base} ${request.id}`), 'the agent is told to come back here')
@@ -136,7 +137,14 @@ test('a character from its picture to a finished VRM, by every kind of request, 
     await w.get('POST', `/requests/${request.id}/progress`, { step: 1, steps: 2, line: 'xong' })
     await w.get('POST', `/requests/${request.id}/complete`, {})
     step = row.to ?? step
-    assert.deepEqual([(await w.project(id)).app.step, await w.get('GET', '/requests/current'), await w.at(id).state('project.request.json')], [step, null, null], kind)
+    assert.deepEqual([(await w.project(id)).app.step, await w.get('GET', '/requests/current')], [step, null], kind)
+    // HU10: the job is taken back and its result comes again, every file with it.
+    const after = hash(await w.at(id).state()), back = { job: request.id }
+    await w.get('POST', `/${id}/take-back`, { ...back, to: 'before' })
+    assert.equal(hash(await w.at(id).state()), before, kind)
+    await w.sound()
+    await w.get('POST', `/${id}/take-back`, { ...back, to: 'after' })
+    assert.equal(hash(await w.at(id).state()), after, kind)
   }
   await w.sound()
 
