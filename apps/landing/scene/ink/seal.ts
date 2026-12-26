@@ -48,7 +48,7 @@ export function seal(pot: () => Ink): Chapter {
         way = WAY[form],
         // the line runs in below the words: in a low window they reach further down
         full = Math.min(view.height, view.width / 1.6),
-        low = view.tall || !view.words ? 0 : clamp(((view.words[3] - (view.height - full) / 2) / full) * 900 + 74 - way.y[2], 0, 110),
+        low = view.tall || !view.words ? 0 : clamp(((view.words[3] - (view.height - full) / 2) / full) * 900 + 74 - way.y[2], 0, 260),
         x = scalar(way.x, KNOTS),
         y = scalar(way.y.map((v, i) => v + low * [1.4, 1.2, 1, 0.55, 0.2, 0][i]), KNOTS),
         pressed = ease(0.1, 0.62, t),
