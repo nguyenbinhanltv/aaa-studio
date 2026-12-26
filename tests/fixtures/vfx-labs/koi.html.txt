@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Vesper · Cẩm Lý</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1420px;
+      background: #071019;
+      color: #e6f2f3;
+      padding: 2.4vw;
+      font: 14px system-ui;
+      --cyan: #70e6dd;
+      --sun: #ffbc73;
+    }
+    header,
+    nav,
+    .row,
+    footer {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+    h1 {
+      font-weight: 500;
+      font-size: 36px;
+      margin: 3px 0;
+    }
+    b,
+    small {
+      font: 600 12px monospace;
+      color: var(--sun);
+      letter-spacing: 1.8px;
+    }
+    button,
+    select,
+    input[type="search"] {
+      padding: 9px 12px;
+      color: inherit;
+      font: inherit;
+      border: 1px solid #344657;
+      background: #152739;
+      border-radius: 6px;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      color: var(--cyan);
+      border-color: #499791;
+      background: #103638;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 282px;
+      gap: 14px;
+    }
+    aside,
+    section {
+      background: #0e1c29;
+      min-width: 0;
+      border: 1px solid #243849;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    aside,
+    nav {
+      padding: 15px;
+    }
+    #view {
+      width: 100%;
+      display: block;
+      height: clamp(284px, 38vw, 510px);
+    }
+    #seek {
+      flex: 1;
+      min-width: 95px;
+    }
+    input {
+      accent-color: var(--cyan);
+    }
+    #play {
+      width: 78px;
+      background: var(--cyan);
+      color: #0d1d21;
+    }
+    label,
+    output,
+    p {
+      color: #b4c7d5;
+      line-height: 1.55;
+    }
+    #marks,
+    #layers {
+      padding: 0 15px;
+      margin: 0 0 12px;
+    }
+    #marks button,
+    #layers button,
+    aside button {
+      padding: 7px 9px;
+      font-size: 13px;
+    }
+    aside label {
+      display: block;
+      margin: 7px 0;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #294053;
+      margin: 14px 0;
+    }
+    #find {
+      margin: 10px 0;
+      width: 100%;
+    }
+    #list button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 13px;
+      margin-bottom: 5px;
+      text-align: left;
+    }
+    #list button[hidden] {
+      display: none;
+    }
+    #list canvas {
+      width: 65px;
+      height: 31px;
+    }
+    #map {
+      width: 100%;
+      display: block;
+      margin: 12px 0;
+      touch-action: none;
+      cursor: crosshair;
+      border-radius: 6px;
+    }
+    footer {
+      margin-top: 12px;
+    }
+    #hint {
+      margin: 14px 15px;
+    }
+    #stat {
+      font: 13px monospace;
+      color: var(--cyan);
+    }
+    input[type="color"] {
+      width: 48px;
+      cursor: pointer;
+    }
+    @media (max-width: 860px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      #map {
+        max-width: 480px;
+      }
+      header {
+        gap: 6px;
+      }
+      nav {
+        padding: 9px;
+        gap: 5px;
+      }
+      button,
+      select {
+        padding: 7px;
+      }
+      output {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <small>VESPER　/　VFX STUDIO　　 51 — 60</small>
+      <h1>Cẩm Lý</h1>
+    </div>
+    <div class="row" id="modes"></div>
+  </header>
+  <main>
+    <section>
+      <canvas id="view"></canvas>
+      <nav>
+        <button id="play">Phát</button
+        ><select id="speed" aria-label="Tốc độ">
+          <option value=".25">0.25×</option>
+          <option value=".5" selected>0.5×</option>
+          <option value="1">1×</option></select
+        ><input
+          id="seek"
+          type="range"
+          aria-label="Thời gian"
+          min="0"
+          max="2400"
+          value="1130"
+        /><output id="time"></output>
+      </nav>
+      <div class="row" id="marks"></div>
+      <div class="row" id="layers"></div>
+      <p id="hint">
+        Dừng ở 1.060 ms để xem mũi kiếm chạm đích. Chuyển sang Trượt hoặc Hủy để
+        kiểm tra các lớp phản hồi.
+      </p>
+    </section>
+    <aside>
+      <b>60　THƯ VIỆN CHIÊU</b
+      ><input
+        type="search"
+        id="find"
+        placeholder="Tìm theo tên…"
+        aria-label="Tìm chiêu"
+      />
+      <div id="list"></div>
+      <div class="row">
+        <label>Thân <input type="color" id="tint" /></label
+        ><label>Viền <input type="color" id="edge" /></label>
+      </div>
+      <label
+        >Độ dài　<input
+          id="history"
+          type="range"
+          min=".15"
+          max=".65"
+          step=".01" /></label
+      ><label
+        >Dòng chảy　<input
+          id="flow"
+          type="range"
+          min="0"
+          max="1"
+          step=".01" /></label
+      ><label
+        >Khúc xạ　<input id="force" type="range" min="0" max=".08" step=".001"
+      /></label>
+      <div class="row">
+        <button id="save">Tải JSON</button><button id="load">Nạp JSON</button
+        ><button id="reset">Đặt lại</button>
+      </div>
+      <hr />
+      <b>51　BẢN ĐỒ DÒNG CHẢY</b
+      ><canvas id="map" width="512" height="128"></canvas>
+      <label
+        >Cỡ cọ　<input type="range" id="size" min="4" max="78" value="29"
+      /></label>
+      <div class="row">
+        <button id="png">Tải PNG</button><button id="upload">Nạp PNG</button
+        ><button id="undo">Hoàn tác</button>
+      </div>
+      <input type="file" id="file" hidden />
+      <p id="note">
+        Kéo cọ để đổi hướng dòng. PNG dùng chung cho ba chiêu, lưu riêng với
+        JSON.
+      </p>
+    </aside>
+  </main>
+  <footer><small>THREE.JS　×　GLSL</small><output id="stat"></output></footer>
+  <script>
+    /*BUNDLE*/
+  </script>
+</html>

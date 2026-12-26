@@ -1,13 +1,14 @@
 // The third-party reference effects (Studio v2 V3: the 100 of 00GameDevs, and Eteru's engine with its presets) and the
 // 66 material samples (V9): byte for byte, licensed, moved unchanged, and kept out of the build. No browser. In the gate after the build:
 //   node tests/vfx-vendor.mjs [buildDir]      (default DIST; without a build only the files are checked)
+import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LIBRARY, since } from './lib/frozen.mjs'
+import { installed } from './lib/demo-url.mjs'
+import { against } from './lib/frozen.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = join(root, 'vendor/00gamedevs')
@@ -79,20 +80,19 @@ console.log('66 material samples and shared.js as in their manifest.json')
   console.log(`Eteru ${list.version}: module, licence, notice and 120 presets as in manifest.json; ${assets.length} shown`)
 }
 
-// ---- Moved unchanged from the sealed library, but for the files 00GameDevs changed or added since (lib/frozen.mjs)
-// Both sides in the pathspec, or git cannot pair the renames (it would show every file as A).
-const moved = execFileSync('git', ['diff', '-M100%', '--name-status', 'vfx-library-frozen', 'HEAD', '--', 'vendor', LIBRARY + '/00gamedevs', LIBRARY + '/materials/exports', LIBRARY + '/materials/manifest.json', LIBRARY + '/materials/three-r180.json'], { cwd: root, encoding: 'utf8' })
-  .trim()
-  .split('\n')
-  .filter(Boolean)
-const odd = moved.filter((l) => !/^R100\t/.test(l) && !/^A\tvendor\/README\.md$/.test(l) && !/^A\tvendor\/thumbs\//.test(l) && !/^A\tvendor\/eteru\//.test(l) && !since(l)) // V4's thumbnail atlas and Eteru are new, not moved
-assert(moved.length >= 171, 'vendor/ is not committed yet: ' + moved.length + ' lines')
-assert.deepEqual(odd, [], 'git diff -M100% vfx-library-frozen HEAD -- vendor <old folder> shows more than R100 and the files changed since')
-console.log(`git: ${moved.filter((l) => l.startsWith('R100')).length} files R100 from vfx-library-frozen`)
+// ---- As the library was sealed, but for the files 00GameDevs changed or added since (tests/fixtures/vfx-sealed.json): the
+// manifests above are in vendor/ themselves, so a file and its line there changed together show only here. V4's card atlas
+// and Eteru, with a manifest of its own, are not of that library.
+{
+  const { sealed, later, wrong } = against('vendor', /^vendor\/(README\.md$|thumbs\/|eteru\/)/)
+  assert.deepEqual(wrong, [], 'vendor/ is not what was sealed, and what 00GameDevs changed since')
+  assert.deepEqual([sealed, later], [168, 4], 'the 97 effects, 66 samples and what lies with them; the four files since')
+  console.log(`${sealed} files as they were sealed, ${later} of 00GameDevs' later versions`)
+}
 
 // ---- Out of the build
 const out = process.argv[2] || process.env.DIST
-if (out && existsSync(join(out, 'projects/studio-demo/index.html'))) {
+if (out) {
   assert(!existsSync(join(out, 'studio/00gamedevs.html')), 'the build still has studio/00gamedevs.html')
   assert(!existsSync(join(out, 'vendor')) && !existsSync(join(out, 'vfx-vendor')), 'vendor files were copied into the build')
   const assets = readdirSync(join(out, 'assets'))
@@ -101,7 +101,7 @@ if (out && existsSync(join(out, 'projects/studio-demo/index.html'))) {
   // No material sample's code either: their files open with shared.js's import or carry 00GameDevs' notice.
   const samples = assets.filter((f) => /\.js$/.test(f) && /createShaderDemo|createGameObject\(/.test(readFileSync(join(out, 'assets', f), 'utf8')))
   assert.deepEqual(samples, [], 'a chunk carries a material sample')
-  const html = readFileSync(join(out, 'projects/studio-demo/index.html'), 'utf8')
+  const html = readFileSync(join(out, 'projects', installed, 'index.html'), 'utf8')
   const map = /<script type="importmap">([^<]+)<\/script>/.exec(html)
   assert(map, 'no import map in index.html')
   assert(html.indexOf('type="importmap"') < html.indexOf('type="module"'), 'the import map is not before the first module script')

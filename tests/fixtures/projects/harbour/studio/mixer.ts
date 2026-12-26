@@ -22,6 +22,8 @@ export function mixer() {
   let muted = !!stored().muted, hushed = false, listening = false, levels: Record<string, number> = {}
   const volumes = { master: stored().master ?? 1, sfx: stored().sfx ?? 1 }
   let out: { context: AudioContext; mix: GainNode; speakers: GainNode } | undefined
+  /** What began while a film listened: it ends with it, or its last sound would ring on from the speakers of a muted page. */
+  const filmed = new Set<AudioBufferSourceNode>()
   const heard = new Set<(mix: { muted: boolean }) => void>(), buffers = new Map<string, AudioBuffer>()
   const silent = () => !listening && (muted || hushed)
   /** Made the first time something sounds, never with the page. */
@@ -51,6 +53,7 @@ export function mixer() {
     level.gain.value = gain
     source.connect(level).connect(mix)
     source.start(when)
+    if (listening) filmed.add(source)
     return {
       stop(fade = 0.02) {
         level.gain.setTargetAtTime(0, context.currentTime, fade / 3)
@@ -122,6 +125,8 @@ export function mixer() {
         },
         end() {
           listening = false
+          for (const source of filmed) source.stop()
+          filmed.clear()
           speakers.gain.value = 1
         },
       }

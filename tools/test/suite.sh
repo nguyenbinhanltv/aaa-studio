@@ -203,12 +203,14 @@ q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project,
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
 q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
-q node tests/studio-faults.mjs "$DIST" # MC1, MC2: the motion check: HIYUKI's places as a second calculation had them, the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, the agents' tool
-q node tests/clip-versions.mjs "$DIST" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
+q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
+q node projects/studio-demo/tests/browser/hiyuki-faults.mjs "$DIST" # MC1: HIYUKI's 47 places as a second calculation had them, none in a calm clip
+q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
+q node projects/studio-demo/tests/browser/hiyuki-versions.mjs "$DIST" # CP3: the same for a clip the fight's own rig plays, and the effects of its skill
 q node tests/project-windows.mjs "$HARBOUR" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
 q node tests/project-lifecycle.mjs "$HARBOUR" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
-run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library
-run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 100 reference effects, byte for byte, none in the build
+run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library, by the hashes they were sealed with
+run node tests/vfx-vendor.mjs "$HARBOUR" # Studio v2 V3: the 100 reference effects, byte for byte, none in the build
 run node tests/avatar-fbx.mjs # an FBX keeps its size: the unit the assemble step writes, no pictures in Node, 64-bit records
 run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
 run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
@@ -277,14 +279,18 @@ q node tools/studio/keys-doc.mjs "$DIST" # the key table of docs/studio/guide.md
 q node projects/studio-demo/tests/browser/studio-ui.mjs "$DIST" clips # a boss's clips by the fight's clock, the agent on his and HIYUKI's, every button
 q node projects/studio-demo/tests/browser/studio-ui.mjs "$DIST" screens # the Phòng tập, HIYUKI's tools and Huyết Hoa in both languages
 q node tests/studio-notes.mjs "$HARBOUR" # U1.5: notes read again while shown, agent fixes told, cards by keyboard, discard asks, offline pictures in IndexedDB
-qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
-q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
-q node tests/studio-video.mjs "$DIST" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
-q node tests/timeline-effects.mjs "$DIST" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
-q node tests/timeline-sounds.mjs "$DIST" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
-q node tests/studio-reference.mjs "$DIST" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent
-q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
-q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
+qx node tests/studio-vfx.mjs "$HARBOUR" # Studio v2 V1: effect sources
+qx node projects/studio-demo/tests/browser/effect-sources.mjs "$DIST" # HIYUKI's clips and the construct's strikes as sources, step 20 on a take, ?qa without room code
+q node tests/studio-sfx.mjs "$HARBOUR" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
+q node projects/studio-demo/tests/browser/sound-library.mjs "$DIST" # its registry, Foley bank and cues as rows, its four volumes, a bank that does not come
+q node tests/studio-video.mjs "$HARBOUR" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
+q node projects/studio-demo/tests/browser/hiyuki-video.mjs "$DIST" # VD1, VD3: a fight and a held move are not filmed; a move's own floor, sky and recorded track
+q node tests/timeline-effects.mjs "$HARBOUR" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
+q node tests/timeline-sounds.mjs "$HARBOUR" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
+q node tests/studio-reference.mjs "$HARBOUR" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent
+q node tests/vfx-library.mjs "$HARBOUR" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost; U1.2: blocked chunks, fast picks
+q node projects/studio-demo/tests/browser/effects-place.mjs "$DIST" # the pictures of its rooms, an effect at HIYUKI's grip and at the blade of the fight
+q node tests/vfx-prism.mjs "$HARBOUR" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$HARBOUR"
 q node tests/studio-workshops.mjs "$HARBOUR" arena # Studio v2 A1: the test arenas
 q node projects/studio-demo/tests/browser/arenas.mjs "$DIST" # Sân thủy mặc, the backdrops, the fight HUD
