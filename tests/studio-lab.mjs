@@ -962,6 +962,28 @@ try {
     assert(res && res.game && res.game.samples > 20 && res.game.cover > 0.3 && res.game.life > 0, 'game reading ' + JSON.stringify(res))
     assert(res.game.coverH > 0, 'coverage in H² ' + JSON.stringify(res.game))
     assert(res.video && res.video.samples > 20 && res.video.white > 50 && res.checks.length === 5, 'video reading ' + JSON.stringify(res))
+    // It has the stage while it reads: an agent's picture from four sides would turn the camera and hold the clip under it.
+    const beside = await page.evaluate(async () => {
+      const S = window.__studio, reads = S.measure.move(), jobs = S.tasks.list().map((x) => x.label)
+      await new Promise((r) => setTimeout(r, 300))
+      const agent = await S.agent({ does: 'picture', args: { round: [0, 90, 180, 270] } }).then(() => 'taken', (e) => e.message)
+      return { jobs, agent, game: (await reads)?.game, left: S.tasks.list().length }
+    })
+    say('measure Bừng beside an agent', JSON.stringify(beside))
+    assert(/^"Đo chiêu" is running in this window and has the stage/.test(beside.agent), 'an agent\'s picture while a move is measured: ' + beside.agent)
+    assert.deepEqual([beside.jobs, beside.left], [['Đo chiêu'], 0], 'the job of Đo chiêu')
+    assert(Math.abs(beside.game.life - res.game.life) < 0.15 && Math.abs(beside.game.cover - res.game.cover) < 0.15 * res.game.cover, 'the reading beside an agent: ' + JSON.stringify([res.game, beside.game]))
+    // Dừng, at once and in the middle: nothing is measured, and the numbers from before stand there.
+    for (const after of [0, 400]) {
+      const halted = await page.evaluate(async (after) => {
+        const S = window.__studio, says = () => document.querySelector('#studio [data-pane="measure"]').textContent, was = says(), reads = S.measure.move()
+        if (after) await new Promise((r) => setTimeout(r, after))
+        const at = performance.now()
+        S.tasks.cancel(S.tasks.list()[0].id)
+        return { got: await reads, soon: performance.now() - at < 500, left: S.tasks.list().length, same: says() === was, off: S.commands.list().find((c) => c.id === 'measure.run').enabled === false }
+      }, after)
+      assert.deepEqual(halted, { got: null, soon: true, left: 0, same: true, off: false }, `Đo chiêu stopped after ${after} ms`)
+    }
     // A line drawn on the reference video measures its pixels; set as 1 H it reads 1 H.
     const r = await page.evaluate(() => { window.__studio.ref.mode('side'); return window.__studio.ref.info().rect })
     const x = r.left + r.width / 2, y0 = r.top + r.height * 0.1, y1 = r.top + r.height * 0.9

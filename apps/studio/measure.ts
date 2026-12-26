@@ -4,7 +4,6 @@
 // side, with the 1:1 tolerances of that script. Plan: docs/roadmap.md, part C2.
 import { num, t } from "./lang";
 import * as T from "three";
-import { needPicture } from "../../packages/renderer/covered";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
@@ -13,7 +12,7 @@ import { button, offWhy } from "./ui/button";
 import { icon } from "./ui/icons";
 import { lockWhileBusy } from "./ui/progress";
 import { effect, every, type Read } from "./ui/store";
-import { busyWhy, job } from "./ui/tasks";
+import { busy, busyWhy, job, startTask } from "./ui/tasks";
 import { tokenColour } from "./ui/token-colour";
 import { windowSize } from "../../packages/core/view-size";
 
@@ -340,7 +339,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
   const live: Sample[] = [];
   // A recording of one move: the stage and, when it follows, the reference video.
-  let rec: { game: Sample[]; video: Sample[]; name: string; title: string; light: boolean; t0: number; done: (r: Result) => void; seen: () => void; start: number; area: number | null; videoArea: number | null } | null = null;
+  let rec: { game: Sample[]; video: Sample[]; name: string; title: string; light: boolean; t0: number; done: (r: Result | null) => void; stop: AbortSignal; start: number; area: number | null; videoArea: number | null } | null = null;
   interface Result {
     name: string;
     /** The clip's name on the clip list. */
@@ -393,6 +392,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
   function record(n: { name: string; t?: number }, m: { f: number; w: number; g: number }) {
     const r = rec!;
+    if (r.stop.aborted) return finish();
     const elapsed = performance.now() / 1000 - r.start;
     const over = n.name !== r.name || n.t === undefined || (r.game.length > 5 && n.t < r.game.at(-1)!.t - 1e-3);
     if (n.t !== undefined && n.name === r.name && !over) {
@@ -406,7 +406,8 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   function finish() {
     const r = rec!;
     rec = null;
-    r.seen();
+    // Stopped: the numbers from before stand there again.
+    if (r.stop.aborted) return drawResult(), r.done(null);
     const game = read(r.game, r.area),
       video = read(r.video, r.videoArea);
     const checks = game && video
@@ -421,25 +422,29 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     r.done(lastResult);
   }
   /** Play the move on stage again and read it, with the reference video when it follows. */
-  function measureMove(): Promise<Result | null> {
-    if (rec) return Promise.resolve(null);
-    if (!host.again()) return Promise.resolve(null);
-    // Square character heights in a whole frame (the canvas): coverage in H² is the same on any framing.
-    const hp = hPixels(),
-      r = host.ref(),
-      frame = canvas.getBoundingClientRect();
-    const area = hp ? (frame.width * frame.height) / (hp * hp) : null,
-      videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
-    // Drawn to the end of the move, whatever page is opened over it meanwhile.
-    const seen = needPicture();
-    return new Promise((done) => {
+  async function measureMove(): Promise<Result | null> {
+    if (busy.peek()) return null;
+    // A job: drawn to the end of the move, whatever page is opened over it meanwhile, and no agent turns the camera under it.
+    const task = startTask(t("Measure the move"), 1);
+    try {
+      if (!host.again()) return null;
+      // Square character heights in a whole frame (the canvas): coverage in H² is the same on any framing.
+      const hp = hPixels(),
+        r = host.ref(),
+        frame = canvas.getBoundingClientRect();
+      const area = hp ? (frame.width * frame.height) / (hp * hp) : null,
+        videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
       // The clip starts on the next frame: wait for it, then record.
-      requestAnimationFrame(() => {
-        const n = host.now();
-        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, seen, start: performance.now() / 1000, area, videoArea };
-        status.textContent = t("Measuring…");
+      await new Promise(requestAnimationFrame);
+      const n = host.now();
+      status.textContent = t("Measuring…");
+      return await new Promise((done) => {
+        rec = { game: [], video: [], name: n.name, title: host.title(n.name), light: false, t0: n.t ?? 0, done, stop: task.signal, start: performance.now() / 1000, area, videoArea };
       });
-    });
+    } finally {
+      task.end();
+      offs();
+    }
   }
 
   // ---- Line by drag ----

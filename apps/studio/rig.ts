@@ -874,6 +874,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   };
   /** The user's mode and bone while an agent has others for a picture, and the end of that (lend()). */
   let lent: { user: ReturnType<typeof drawn>; was: RigMode; at: number; end(): boolean } | null = null;
+  /** The mode the user has, whatever an agent has just now. */
+  const look = () => lent?.user ?? drawn();
   /** Somebody chose a mode or a bone: it stays, also where it is what an agent has just now. */
   function chosen() {
     if (lent) boneSelect.selectedIndex = weight.uniforms.uBone.value = lent.at;
@@ -902,7 +904,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     },
     /** The material mode as a state keeps it (./state.ts), with the bone the weights are of; nothing in Gốc, or while it waits
      *  for the next item on one it is not seen on. */
-    look: () => lent?.user ?? drawn(),
+    look,
     /** What a picture shows it in: nothing too while the item is put away and another figure stands there. */
     drawn: () => (host.waits() ? {} : drawn()),
     /** Another mode for an agent's picture, once it is drawn: what comes back ends it, and is false when it had ended before,
@@ -935,7 +937,10 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     /** The user is at something that is about their own view, as a note: an agent's picture has to be taken again. */
     giveBack: () => lent?.end(),
     /** Its name on the page; nothing where look() has nothing. */
-    label: () => (mode === "base" || unseen(mode) ? "" : nameOf(mode)),
+    label() {
+      const { mode: m } = look();
+      return m ? nameOf(m) : "";
+    },
     /** Back to a mode a state names, once it is drawn. False when it is not one, or when the item has not what it is about:
      *  the mode is Gốc then, or the bone another one, and lost() names it. */
     async show(m: string, bone?: string) {

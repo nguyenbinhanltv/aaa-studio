@@ -21,7 +21,8 @@
 //          and a few in the encoder at a time, and the page gives the film back when the window closes
 //   agent  a film beside an agent (docs/planning/humanoit.md, HU6): what would move the stage is refused while the film is taken
 //          and says which job runs, the state answers, and every frame is as without the agent; Record pressed in the middle of
-//          an agent's picture from four sides ends that picture, and film, clip, speed and camera are the user's again
+//          an agent's picture from four sides ends that picture, and film, clip, speed and camera are the user's again; the
+//          window opened while an agent has the model in clay names the user's own mode, or none
 //   round  once round the character on black: as long as was asked, its end goes on into its first picture, seen from behind
 //          half way, and nothing of the stage behind it; several clips on green, a group by
 //          one box: each clip whole, one after another, the bar back on the clip it was on; without a clip Record is off
@@ -324,6 +325,24 @@ try {
     say(`agent: two films without one are ${noise.toFixed(2)} apart, one beside an agent ${beside.toFixed(2)}`)
     assert(beside < noise + 0.1, `a film beside an agent: a frame is ${beside.toFixed(2)} beside the one without`)
     await same(page, before, 'after a film beside an agent')
+    // The window, opened while an agent has the model in clay: it gives that back, so the film is in the mode the user has.
+    for (const [mode, says] of [['wire', ['The film shows the model as it stands now: Wireframe. For its own materials, turn that button on the picture off first.']], ['base', []]]) {
+      await run(page, 'rig.mode', mode)
+      await page.evaluate(() => window.__studio.rig.ready())
+      const ended = await page.evaluate(async () => {
+        const S = window.__studio
+        let over = false
+        const call = S.agent({ does: 'picture', args: { show: 'clay', round: [90, 180, 270, 0] } }).then(() => 'taken', (e) => e.message).finally(() => (over = true))
+        while (!over && S.rig.mode() !== 'clay') await new Promise(requestAnimationFrame)
+        void S.commands.run('video.open')
+        return call
+      })
+      assert.match(ended, /^"Measure the film's size" is running in this window/)
+      assert.deepEqual([await box(page).locator('[data-hook="film-mode"]').allTextContents(), await page.evaluate(() => window.__studio.rig.mode())], [says, mode], `the window opened while an agent had clay, for a user in ${mode}`)
+      await page.keyboard.press('Escape')
+      // The window opens again once the size is no longer being told.
+      await page.waitForFunction(() => !window.__studio.tasks.list().length, null, { timeout: 5000 })
+    }
     // Record, pressed while an agent looks from another side and the clip is held for it.
     await run(page, 'video.open')
     await box(page).locator('[data-hook="film-estimate"]').filter({ hasText: / MB$/ }).waitFor({ timeout: 20000 })
