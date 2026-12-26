@@ -493,8 +493,9 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   }
   const ITEM = t("Values tried here are held on the stage. The model's file stays as it is.");
   every(host.shown, follow, 150);
+  // Into Nhân vật or out of it: the item is looked through at once, so the list never says for a moment that it has nothing.
   effect(() => {
-    host.ofItem();
+    if (host.ofItem() && host.shown.peek()) followItem();
     if (entries.length) draw();
   });
 

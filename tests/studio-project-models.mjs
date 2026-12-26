@@ -520,7 +520,7 @@ try {
       await onStage(item, kind)
       await v(() => window.__studio.ui.show('tab:shader'))
       same(await v(() => document.querySelector('#studio [data-ws]')?.dataset.ws ?? document.getElementById('studio').dataset.ws), 'character', 'look: the tab opens beside the model')
-      await page.waitForFunction((n) => document.querySelectorAll('#studio [data-pane="shader"] select option[title]').length >= n, want.length, { timeout: 20000 })
+      await page.waitForFunction((want) => { const has = [...document.querySelectorAll('#studio [data-pane="shader"] select option')].map((o) => o.value); return want.every((n) => has.some((k) => k.endsWith('/' + n))) }, want, { timeout: 20000 })
       const materials = await v(() => [...document.querySelectorAll('#studio [data-pane="shader"] select option')].map((o) => ({ key: o.value, name: o.value.slice(o.value.lastIndexOf('/') + 1) })))
       same(materials.map((m) => m.name).sort(), [...want].sort(), 'look: one entry for each material, none for its outline')
       const rows = await v(async (keys) => {
