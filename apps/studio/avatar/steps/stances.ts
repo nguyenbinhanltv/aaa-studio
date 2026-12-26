@@ -28,7 +28,6 @@ export const STANCES = [
   ["turned", t("Turned to the left"), [["spine", 0, 15, 0], ["chest", 0, 15, 0], ["neck", 0, 25, 0], ["head", 0, 25, 0]]],
   ["fist", t("Fists"), [...FINGERS.flatMap((f) => both(f, 0, 0, -80)), ...both("ThumbProximal", 0, 30, 0), ...both("ThumbDistal", 0, 45, 0)]],
 ] as const satisfies readonly (readonly [string, string, readonly Turn[]])[];
-export type Stance = (typeof STANCES)[number][0];
 export const stanceOf = (id: unknown) => STANCES.find((x) => x[0] === id);
 
 /** What the five sliders do with the bones. */
