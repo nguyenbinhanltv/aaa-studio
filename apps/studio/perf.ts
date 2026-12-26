@@ -18,6 +18,8 @@ import { isStudio } from "./characters/model";
 /** One frame of the main scene pass. */
 interface Sample {
   ms: number;
+  /** The window showed, at this frame and at the one before. */
+  seen: boolean;
   calls: number;
   triangles: number;
   /** renderer.info.render.frame of that pass (Studio v2 A5: the Perf HUD shows which frame its numbers are from). */
@@ -39,9 +41,9 @@ export interface Cost {
   label: string;
   frames: number;
   seconds: number;
-  /** Frame interval, ms. */
-  ms: { p50: number; p95: number; max: number };
-  /** Frames over 17 ms (the game's own limit). */
+  /** Frame interval, ms. Null when nobody saw the window: it gives itself its frames then (./agent/frames.ts), as slow as they come. */
+  ms: { p50: number; p95: number; max: number } | null;
+  /** Frames over 17 ms (the game's own limit), of those that were seen. */
   slow: number;
   calls: { mean: number; max: number };
   triangles: { max: number };
@@ -75,6 +77,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   let watched: { renderer: T.WebGLRenderer | null; scene: T.Scene; camera: T.Camera | null } | null = null;
   // Frames drawn by cost() are not the game's frames: the samplers skip them.
   let measuring = false;
+  let sawLast = false;
   let last = 0,
     liveAt = 0;
   const recent: Sample[] = [];
@@ -101,7 +104,9 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     // A gap of half a second is a hidden tab or a stall in loading, not a frame.
     if (!ms || ms > 500) return;
     const r = renderer.info.render;
-    const s = { ms, calls: r.calls, triangles: r.triangles, frame: r.frame };
+    const seen = !document.hidden,
+      s = { ms, seen: seen && sawLast, calls: r.calls, triangles: r.triangles, frame: r.frame };
+    sawLast = seen;
     for (const fn of listeners) fn(s);
     recent.push(s);
     if (recent.length > 240) recent.shift();
@@ -151,13 +156,13 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     run = null;
     r.seen();
     const end = device ? counts() : { programs: r.programs, geometries: r.geometries, textures: r.textures };
-    const ms = r.samples.map((s) => s.ms).sort((a, b) => a - b);
+    const ms = r.samples.filter((s) => s.seen).map((s) => s.ms).sort((a, b) => a - b);
     const calls = r.samples.map((s) => s.calls);
     const c: Cost = {
       label: r.label,
       frames: r.samples.length,
       seconds: round((performance.now() - r.started) / 1000),
-      ms: { p50: round(pct(ms, 0.5)), p95: round(pct(ms, 0.95)), max: round(ms[ms.length - 1] ?? 0) },
+      ms: ms.length ? { p50: round(pct(ms, 0.5)), p95: round(pct(ms, 0.95)), max: round(ms[ms.length - 1]) } : null,
       slow: ms.filter((m) => m > 17).length,
       calls: { mean: Math.round(calls.reduce((a, b) => a + b, 0) / Math.max(1, calls.length)), max: Math.max(0, ...calls) },
       triangles: { max: Math.max(0, ...r.samples.map((s) => s.triangles)) },
@@ -370,15 +375,18 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     columns: [
       // The item is in the row's tooltip: the name column stays short.
       { id: "move", label: t("Move"), value: (c) => c.label.split(" · ").slice(1).join(" · ") || c.label },
-      { id: "p95", label: "p95", title: t("Time between two frames, 95th percentile"), num: true, value: (c) => c.ms.p95, cell: (c) => measure(c.ms.p95, 1, "ms") },
-      { id: "max", label: "max", title: t("Longest time between two frames"), num: true, value: (c) => c.ms.max, cell: (c) => measure(c.ms.max, 1, "ms") },
-      { id: "slow", label: ">17 ms", title: t("Frames longer than 17 ms"), num: true, value: (c) => c.slow, cell: (c) => int(c.slow) },
+      { id: "p95", label: "p95", title: t("Time between two frames, 95th percentile"), num: true, value: (c) => c.ms?.p95 ?? 0, cell: (c) => (c.ms ? measure(c.ms.p95, 1, "ms") : "–") },
+      { id: "max", label: "max", title: t("Longest time between two frames"), num: true, value: (c) => c.ms?.max ?? 0, cell: (c) => (c.ms ? measure(c.ms.max, 1, "ms") : "–") },
+      { id: "slow", label: ">17 ms", title: t("Frames longer than 17 ms"), num: true, value: (c) => c.slow, cell: (c) => (c.ms ? int(c.slow) : "–") },
       { id: "calls", label: t("Draw calls"), title: t("Most draw calls in one frame"), num: true, value: (c) => c.calls.max, cell: (c) => int(c.calls.max) },
       { id: "triangles", label: t("Triangles"), title: t("Most triangles in one frame"), num: true, value: (c) => c.triangles.max, cell: (c) => int(c.triangles.max) },
       { id: "programs", label: "Shader", title: t("New shader programs while the move plays; must be 0"), num: true, value: (c) => c.programs, cell: (c) => int(c.programs) },
     ],
     flag: (c) => [c.programs > 0 && tn("{n} new shader", "{n} new shaders", c.programs), c.slow > 0 && tn("{n} frame over 17 ms", "{n} frames over 17 ms", c.slow)].filter(Boolean).join(", ") || null,
-    title: (c) => t("{label}: {frames} frames, {seconds} s, p50 {p50} ms, {mean} draw calls on average", { label: c.label, frames: c.frames, seconds: c.seconds, p50: c.ms.p50, mean: int(c.calls.mean) }),
+    title: (c) =>
+      c.ms
+        ? t("{label}: {frames} frames, {seconds} s, p50 {p50} ms, {mean} draw calls on average", { label: c.label, frames: c.frames, seconds: c.seconds, p50: c.ms.p50, mean: int(c.calls.mean) })
+        : t("{label}: {frames} frames, {seconds} s, {mean} draw calls on average. Another window lay over this one, so there are no frame times", { label: c.label, frames: c.frames, seconds: c.seconds, mean: int(c.calls.mean) }),
   });
   const foot = h("p", { class: "st-soon" }, t("Press a move in the move list (the Skill VFX workspace) or Measure all: the numbers show here when the move ends. New shader programs during a fight must be 0."));
   const moves = h("div", null, table.root, foot);

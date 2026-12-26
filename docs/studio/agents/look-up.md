@@ -7,7 +7,7 @@ Characters, clips, frames, effects and sounds, and a link for the user. Nothing 
 - `find` looks for a word of a name, in English or Vietnamese: the quickest way to one thing.
 - `list_contents` gives a whole list: `items`, `effects`, `sounds` and more.
 - `describe_item` gives an item's clips with frame rate, length and the frames its blows land on; of an item with many clips first their groups. Name a `group` for its clips, or the `clip` for all about that one: its name, or what people call it, such as "H1".
-- `read_settings` shows what the project has changed, and `project_history` who saved when. Both know what was saved, not what the user still has unsaved in an open window: a dot on **Project** marks that there, and only the user saves it, with **Ctrl+S**.
+- `read_settings` shows what the project has changed, and `project_history` who saved when. Both know what was saved, not what the user still has unsaved in an open window. `window_state` names that under `unsaved` when the window is open to you; a dot on **Project** marks it there, and only the user saves it, with **Ctrl+S**.
 
 Use the ids they give; do not guess one. `skill:<name>` is a reference video of a move, not a model. Of a private model only the id and the name are told.
 
@@ -38,5 +38,6 @@ node tools/studio/look.mjs '?project=harbour&item=keeper' --run 'return { items:
 - `ws` is the workspace: `character`, `animation`, `vfx`, `library`.
 - `t` is in seconds: the frame divided by the clip's frame rate. A move has `fx=raise&step=30` instead of clip and time.
 - `shot=back` looks from behind (`full`, `portrait`), `arena=neutral-grid:dark` puts it on dark ground.
+- `mode=clay` shows the form alone, in one matt colour without textures; `mode=wire` shows the triangles, `mode=weight&bone=Head` what one bone pulls. Leave it out for the model's own look.
 
 All parameters are in the [guide](../guide.md#deep-links), a very long page: read only that heading.

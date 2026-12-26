@@ -230,6 +230,8 @@
     "state.dummy": "Hình nộm đang đứng đó.",
     "state.tab": "Thẻ đang mở của bảng thuộc tính.",
     "state.dock": "Thẻ đang mở của bảng phía dưới.",
+    "state.mode": "Chế độ vật liệu của thẻ Rig, khi không phải là Gốc (`base`).",
+    "state.bone": "Xương đang xem trọng số, trong chế độ `weight`.",
     "state.held": "Các giá trị đang giữ trong thẻ Shader, theo `<material>|<uniform>`.",
     "tuning": "Hit-stop và rung camera.",
     "tuning.stop": "**Hit-stop** đang bật.",

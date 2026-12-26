@@ -5,7 +5,7 @@
 //       open(query, init)    a page of its own that counts what the recorder makes, and what it asked the server for
 //       whole(file, n, size, heard)   what must hold of every film of n frames
 //       right(found, least, when)     the sounds of places() lie within a frame of their places
-//   film(page, choices), start(page, choices)   the window: choose, press Record, take the file
+//   film(page, choices), start(page, choices), taken(page)   the window: choose, press Record, take the file
 //   state(page), same(page, before, when)       all that a film must leave as it was
 //   read(file), compare(page, file, read, pairs)   the boxes of a file; its frames against pictures or each other
 //   ears, reset(page), places(page, bytes, takes), silent(page, when)   the sounds that start, looked for in the film
@@ -59,6 +59,10 @@ export async function start(page, { range, clips, camera, ground, size, quality,
 }
 export async function film(page, o) {
   const said = await start(page, o)
+  return { said, ...(await taken(page)) }
+}
+/** The film that is being taken, once it is there. */
+export async function taken(page) {
   // The film, or the choices again with what went wrong.
   await page.waitForFunction(() => ['video.save', 'video.record'].some((cmd) => document.querySelector(`[data-dialog="film"] [data-cmd="${cmd}"]`)?.checkVisibility()), null, { timeout: 90000 })
   assert(await button(page, 'Save').isVisible(), 'no film: ' + (await page.locator('[data-hook="toast"]').allTextContents()).join(' / '))
@@ -68,7 +72,7 @@ export async function film(page, o) {
     for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000))
     return btoa(s)
   }), 'base64')
-  return { bytes, said, facts: await box(page).locator('[data-hook="film-facts"]').textContent() }
+  return { bytes, facts: await box(page).locator('[data-hook="film-facts"]').textContent() }
 }
 
 

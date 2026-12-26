@@ -27,11 +27,11 @@ export interface MaterialEntry {
 /** The first uniform that is not a clock. */
 const first = (m: T.ShaderMaterial) => Object.keys(m.uniforms).find((u) => u !== "time" && u !== "uTime") ?? "";
 /** The material's own label: its name, else its type and first uniform. */
-const label = (m: T.ShaderMaterial) => m.name || m.type + ":" + first(m);
+export const labelOf = (m: T.Material) => m.name || m.type + ((m as T.ShaderMaterial).uniforms ? ":" + first(m as T.ShaderMaterial) : "");
 /** What a list calls it: "hue #13 · Hiyuki_Violet_fx". What tells two apart comes first, because a closed select shows
  *  some 20 letters; a type every row shares and an id no one reads are left out. The key itself stays as it is. */
 export function titleOf(e: MaterialEntry): string {
-  const n = /#(\d+)$/.exec(e.key.slice(e.key.lastIndexOf("/") + 1 + (e.material.name || label(e.material)).length));
+  const n = /#(\d+)$/.exec(e.key.slice(e.key.lastIndexOf("/") + 1 + (e.material.name || labelOf(e.material)).length));
   const what = (e.material.name || first(e.material) || Object.keys(e.material.uniforms)[0]) + (n ? " #" + n[1] : "");
   const where = e.owner.replace(/[-_ ]?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "");
   return where && where !== e.material.name ? `${what} · ${where}` : what;
@@ -51,8 +51,9 @@ function number(list: MaterialEntry[], base: (e: MaterialEntry) => string, put: 
   }
 }
 
-/** Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (a swarm at rest). */
-const draws = (o: T.Object3D) => o.layers.mask !== 0 && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
+/** Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (a swarm at rest). A body the Rig tab draws
+ *  another way is off every layer and counts as drawn. */
+const draws = (o: T.Object3D) => (o.layers.mask !== 0 || o.userData.studioHidden === true) && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
 
 /** Every shader material with uniforms under the scene, in scene order (`hidden` false: only those that draw). */
 export function scanMaterials(scene: T.Object3D, hidden = true): MaterialEntry[] {
@@ -84,7 +85,7 @@ export function scanMaterials(scene: T.Object3D, hidden = true): MaterialEntry[]
       }
       const names = above.map((p) => p.name);
       seen.set(sm, { key: "", legacy: "", owner: names[0] ?? "", material: sm, objects: 1, visible: vis, onStage });
-      paths.set(sm, "/" + names.reverse().concat(label(sm)).join("/"));
+      paths.set(sm, "/" + names.reverse().concat(labelOf(sm)).join("/"));
     }
   });
   const list = [...seen.values()];
@@ -92,7 +93,7 @@ export function scanMaterials(scene: T.Object3D, hidden = true): MaterialEntry[]
   // The old lab's keys: visible ones first, then in scene order (the sort is stable).
   number(
     list.slice().sort((a, b) => +b.visible - +a.visible),
-    (e) => e.material.name || e.owner || label(e.material),
+    (e) => e.material.name || e.owner || labelOf(e.material),
     (e, k) => (e.legacy = k),
   );
   return list;

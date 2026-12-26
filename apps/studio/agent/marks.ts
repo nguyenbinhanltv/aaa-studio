@@ -37,7 +37,7 @@ const LOOK: Record<string, string> = {
   "camera.shot": "the id of a camera angle", "camera.spin": "",
   "camera.from.front": "", "camera.from.right": "", "camera.from.left": "", "camera.from.behind": "", "camera.from.above": "", "camera.all": "",
   "camera.left": "", "camera.right": "", "camera.up": "", "camera.down": "", "camera.closer": "", "camera.away": "",
-  "camera.move.left": "", "camera.move.right": "", "camera.move.up": "", "camera.move.down": "", "camera.closeTo": "left_arm, right_arm or feet",
+  "camera.move.left": "", "camera.move.right": "", "camera.move.up": "", "camera.move.down": "", "camera.closeTo": "left_arm, right_arm, left_hand, right_hand or feet",
   "arena.neutral": "", "arena.ink": "", "arena.legacy": "", "arena.ground": "light or dark; without it, the other one", "scene.backdrop": "studio or arena",
   "scene.bloom": ON, "scene.quality": "the word of a sharpness; without it, the next one",
   "arena.hitstop": ON, "arena.shake": "a number from 0 to 1; without it, on or off",
@@ -59,7 +59,7 @@ const LOOK: Record<string, string> = {
   // A part of the Studio that did not open, once more
   "lib.load": "", "sfx.load": "", "dossier.load": "",
   // Looking closer
-  "rig.skeleton": "", "rig.sockets": "", "rig.gaze": "", "rig.mode": "the id of a mode", "rig.weights": "", "rig.reread": "", "rig.wire": "", "rig.face": "",
+  "rig.skeleton": "", "rig.sockets": "", "rig.gaze": "", "rig.mode": "the id of a mode", "rig.weights": "", "rig.reread": "", "rig.wire": "", "rig.clay": "", "rig.face": "",
   "measure.ruler": "", "measure.live": "", "measure.dark": "", "measure.run": "",
   "motion.record": "", "motion.scanAll": "", "motion.trail": "", "shader.scan": "",
   "motion.faults": "", "motion.fault": "the number of a row of the last check, from 0, the worst first", "motion.showMeant": ON,

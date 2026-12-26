@@ -106,6 +106,14 @@ function measure(clip: string, title: string, s: Sample[]): Motion {
 
 export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost) {
   let lastSamples: Sample[] = [];
+  /** The item they are of, by its id and a foot of it. Their path is drawn while it stands there, and neither beside another
+   *  nor beside another model that came in its place under the same id. */
+  let lastOf: { item: string; foot: WeakRef<T.Object3D> } | null = null;
+  const standsHere = (o?: T.Object3D) => {
+    while (o?.parent) o = o.parent;
+    return o === scene;
+  };
+  const path = () => (lastOf?.item === host.item() && standsHere(lastOf.foot.deref()) ? lastSamples : []);
   const results: Motion[] = [];
   const p = new T.Vector3(),
     q = new T.Vector3();
@@ -121,6 +129,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   // Studio v2 A3: the inspector's markers watch the clip on the bar every drawn frame, root, feet and up to six bones.
   let watching: { bones: T.Bone[]; feet: Feet | null; sink(name: string, s: Sample): void } | null = null;
   renderHooks(scene).before("motion.sample", () => {
+    // Another item came, or the one of the path is back.
+    if (line.visible !== (trailOn && path().length > 1)) trail();
     const w = watching;
     if (!w) return;
     const n = host.now();
@@ -144,6 +154,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   async function read(clips: readonly Clip[], by: PosedHost, task: (frames: number) => Task, each: (m: Motion | null) => void) {
     const feet = host.feet();
     if (!feet) return;
+    const of = { item: host.item(), foot: new WeakRef<T.Object3D>(feet[0][0]) };
     let samples: Sample[] = [],
       seen = performance.now(),
       unseen = false;
@@ -157,7 +168,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       },
       (c) => {
         if (samples.length < 3) return each(null);
-        lastSamples = samples;
+        [lastSamples, lastOf] = [samples, of];
         const m = measure(c.name, clipTitle(c), samples);
         results.unshift(m);
         if (results.length > ROWS) results.pop();
@@ -235,7 +246,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   scene.add(markStudio(line), markStudio(prints));
   let trailOn = false;
   function trail() {
-    const s = lastSamples.slice(0, MAX);
+    const s = path().slice(0, MAX);
     const a = line.geometry.attributes.position as T.BufferAttribute,
       b = prints.geometry.attributes.position as T.BufferAttribute;
     s.forEach((x, i) => a.setXYZ(i, x.root[0], x.root[1] + 0.01, x.root[2]));
@@ -327,7 +338,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   for (const b of [record1, scanAll]) lockWhileBusy(b);
   head.append(faults.button);
   /** Why there is no path to draw. */
-  const noTrail = () => (lastSamples.length > 1 ? undefined : (nothing() ?? t("Measure a clip first: there is no path to draw yet")));
+  const noTrail = () => (path().length > 1 ? undefined : (nothing() ?? t("Measure a clip first: there is no path to draw yet")));
   const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
     trailOn = !trailOn;
     trail();
@@ -337,10 +348,11 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   const clearButton = add("motion.clear", "trash", "ghost", t("Clear"), t("Clear the Motion results"), () => {
     if (!results.length && !lastSamples.length && !faults.found) return;
     const was = [results.slice(), lastSamples, faults.found] as const,
-      item = host.item();
+      item = host.item(),
+      of = lastOf;
     const put = (r: readonly Motion[], s: Sample[], f: typeof faults.found) => {
       results.splice(0, results.length, ...r);
-      lastSamples = s;
+      [lastSamples, lastOf] = [s, of];
       faults.put(item, f);
       trail();
       draw();

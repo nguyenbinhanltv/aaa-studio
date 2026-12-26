@@ -65,6 +65,8 @@ export interface QaCtx {
   attack(): void;
   /** The studio camera's eye this frame, before the fight's shake (camera.ts `seen`). */
   eye(): number[];
+  /** The view and the look are the user's again, if an agent has them for a picture. */
+  giveBack(): void;
   /** Hit-stop of each hit of a clip of the item (the clip's own `stops`), [seconds into the clip, seconds]. */
   stops(clip: string): [number, number][];
   /** The inspector pane of the Phòng tập, and the VFX list's head where the target dummy's button is. */
@@ -171,6 +173,7 @@ export function studioQa(c: QaCtx) {
   }
   /** "P": the picture on screen now, named after the item, the clip and its frame. */
   async function shot() {
+    c.giveBack();
     const n = c.now(),
       fps = c.fps(),
       frame = n.t !== undefined ? Math.round(n.t * fps) : 0;

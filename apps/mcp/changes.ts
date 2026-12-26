@@ -7,7 +7,7 @@ import { STATUS } from '../api/notes.ts'
 import { PLACING, SETTINGS, SOUNDING } from '../api/placing.ts'
 import { ShaderPreset, SkillPreset } from '../api/presets.ts'
 import { ask } from './reach.ts'
-import { CLIP, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
+import { CLIP, CLIPS, Change, Told, chosen, clipIn, inWords, link, project, seconds, told, tool, type Tool } from './tools.ts'
 
 const test = z.boolean().default(false).describe('Dry run.')
 const Made = {
@@ -140,7 +140,7 @@ export const CHANGING: Tool[] = [
     name: 'place_sound',
     title: 'Put a sound on a clip',
     description: 'Puts a sound of the library on a frame of a clip and saves it with the project: it is heard each time the clip plays there, and in a film of it. With "placed" it changes one that is there (read_settings lists them), and with "remove" takes it out. find gives the ids of sounds; describe_item the clips, their frames and where blows land.' + ONLY,
-    input: z.object({ ...SOUNDING, clip: SOUNDING.clip.describe(CLIP), placed: SOUNDING.placed.describe('The id of a sound already placed, to change it.'), try: test, project }),
+    input: z.object({ ...SOUNDING, clip: SOUNDING.clip.describe(CLIP).meta(CLIPS), frame: SOUNDING.frame.meta({ sameAs: 'See place_effect.' }), placed: SOUNDING.placed.describe('The id of a sound already placed, to change it.'), try: test, project }),
     example: { sound: 'slot:sfx_parry_clang', item: 'knight', clip: 'slash_01', frame: 20 },
     output: z.strictObject({ ...Again, open: OPEN }),
     changes: 'sets',
@@ -198,7 +198,7 @@ export const CHANGING: Tool[] = [
     input: z.object({
       text: z.string().trim().min(1).max(16000).describe('What you want to say, for the user to read.'),
       item: z.string().max(200).describe('An id of list_contents.'),
-      clip: z.string().max(200).optional().describe(CLIP),
+      clip: z.string().max(200).optional().describe(CLIP).meta(CLIPS),
       frame: z.number().int().nonnegative().optional().describe('A frame of the clip.'),
       project,
     }),

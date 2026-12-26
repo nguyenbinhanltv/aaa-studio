@@ -339,7 +339,7 @@ try {
   await tab(page, 'ws:character')
   await page.click('#studio [data-cmd="tree.view"]')
 
-  const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button')].map((x) => x.getAttribute('aria-pressed'))] })
+  const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button:not([hidden])')].map((x) => x.getAttribute('aria-pressed'))] })
   const stageBar = {}
   await pick(page, 'w:boathook'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
   await tab(page, 'tab:rig')
@@ -358,9 +358,10 @@ try {
   await pick(page, 'crane'); stageBar.next = await bar()
   report.stageBar = stageBar
   say('stage bar', JSON.stringify(stageBar))
-  assert.equal(stageBar.weapon[0], false, 'the rig switches show on a weapon')
-  assert.deepEqual(stageBar.weaponRig, ['rig.reread'], 'the Rig tab has a switch that does nothing on a weapon')
-  assert.deepEqual([stageBar.off, stageBar.on], [[true, 'false', 'false'], [true, 'true', 'true']], 'the rig switches on the keeper')
+  // HU5: Wireframe and Clay are for a weapon too; it has no skeleton, so no switch for one (more in tests/studio-clay.mjs).
+  assert.deepEqual(stageBar.weapon, [true, 'false', 'false'], 'the switches on a weapon')
+  assert.deepEqual(stageBar.weaponRig, ['rig.reread', 'rig.mode', 'rig.mode', 'rig.mode'], 'the Rig tab has a switch that does nothing on a weapon')
+  assert.deepEqual([stageBar.off, stageBar.on], [[true, 'false', 'false', 'false'], [true, 'true', 'true', 'false']], 'the rig switches on the keeper')
   assert(stageBar.added > 0, 'Khung xương draws nothing')
   assert.equal(stageBar.elsewhere[0], true, 'an overlay left on has no switch in Hoạt ảnh')
   assert.deepEqual(stageBar.next.slice(1), ['false', 'false'], 'the switches do not follow a new item')
@@ -375,12 +376,12 @@ try {
   const ring = () => ev(() => { const r = document.querySelector('[data-hook="gaze-ring"]')?.getBoundingClientRect(); return r ? !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-hook="gaze-ring"]') : null })
   await tab(page, 'ws:library'); const left = (report.rigLeft = { library: await ring() })
   await tab(page, 'ws:animation'); Object.assign(left, { animation: await ring(), switches: await switches() })
-  for (const n of [2, 2, 2]) { const b = page.locator('#studio [data-ui="rig"] button').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }
+  for (const n of [3, 3, 3]) { const b = page.locator('#studio [data-ui="rig"] button').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }
   Object.assign(left, { off: await switches(), added: await ev(() => window.__studio.rig.added()), focus: await ev(() => document.activeElement?.dataset.cmd) })
   say('rig left on', JSON.stringify(left))
   assert.deepEqual([left.library, left.animation], [false, true], 'the ring of Hướng nhìn over the page of Thư viện VFX, or not on the picture of Hoạt ảnh')
-  assert.deepEqual(left.switches, ['rig.skeleton false', 'rig.wire false', 'rig.sockets true', 'rig.gaze true', 'rig.mode true'], 'the Rig tab drew on the picture of Hoạt ảnh with no switch there')
-  assert.deepEqual([left.off, left.added, left.focus], [['rig.skeleton false', 'rig.wire false'], 0, 'rig.skeleton'], 'the switches on the picture do not turn it off, or lose the keyboard')
+  assert.deepEqual(left.switches, ['rig.skeleton false', 'rig.wire false', 'rig.clay false', 'rig.sockets true', 'rig.gaze true', 'rig.mode true'], 'the Rig tab drew on the picture of Hoạt ảnh with no switch there')
+  assert.deepEqual([left.off, left.added, left.focus], [['rig.skeleton false', 'rig.wire false', 'rig.clay false'], 0, 'rig.skeleton'], 'the switches on the picture do not turn it off, or lose the keyboard')
   await tab(page, 'ws:character')
 
   await pick(page, 'keeper')
@@ -657,7 +658,7 @@ try {
     report.view[how] = { was, turned, back }
     assert.equal(was.value, 'full')
     assert.deepEqual([turned.value, turned.text, turned.shot], ['', 'Tùy chỉnh', 'full'], `${how}: the camera select still names the shot: ` + JSON.stringify(turned))
-    assert.deepEqual(turned.listed, ['full', 'portrait', 'back', 'front', 'right', 'left', 'behind', 'above', 'left_arm', 'right_arm', 'feet', 'all'], how + ': the list of the camera')
+    assert.deepEqual(turned.listed, ['full', 'portrait', 'back', 'front', 'right', 'left', 'behind', 'above', 'left_arm', 'right_arm', 'left_hand', 'right_hand', 'feet', 'all'], how + ': the list of the camera')
     assert.deepEqual(back, was, how + ': choosing the shot does not bring the view back')
   }
   // By keyboard: F6 comes to the picture, which says what it is and its keys; an arrow alone stays the timeline's.

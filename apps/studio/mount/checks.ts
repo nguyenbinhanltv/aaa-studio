@@ -27,6 +27,7 @@ export function stageChecks(o: {
   now(): Now;
   read(): StudioState;
   restore(s: Partial<StudioState>): Promise<unknown>;
+  giveBack(): void;
   /** The fight loaded, when the item's moves run on it. */
   fight(): Promise<void>;
   /** The move head, where Hit-stop and Rung go. */
@@ -57,6 +58,7 @@ export function stageChecks(o: {
       cam.cut();
     }),
     eye: () => cam.seen.eye.toArray(),
+    giveBack: o.giveBack,
     stops: (clip) => host.clips().find((c) => c.name === clip)?.stops ?? [],
     pane: sh.tabs.inspector.pane("checks"),
     beside: o.beside,
