@@ -212,7 +212,7 @@ export function skillWorkshop(host: SkillHost) {
         step: 0.005,
         value: 0,
         attrs: { data: { skill: "hold" } },
-        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null, changed: () => L.holding() !== null },
+        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null, changed: () => L.holding() !== null, to: () => L.unheld() },
         onInput: (v) => L.hold(v),
         onCommit: history.seal,
       })
