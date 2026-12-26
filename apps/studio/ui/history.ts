@@ -7,6 +7,7 @@
 //   undo(), redo() Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields (the commands are apps/studio/mount/undo.ts's)
 //   begin(), during(f), end(), cancel()   a drag (gesture.ts): the entries pushed inside during() are its own, and one that is
 //                 given up, or ends where it began, takes them back and leaves both stacks as they were
+//   letGo()       an undo or a redo in a drag: the drag is let go first, as it stands, and is a step like any other
 //   take(entry)   the "Hoàn tác" of a message: undoes that entry even when newer ones lie on top of it
 //   made, holds() the message's side of it (apps/studio/toast.ts): the entry pushed just now, and whether it is still done
 // While an entry is undone or redone, push() is ignored, so the code it calls may record as it always does.
@@ -48,9 +49,9 @@ const done: Open[] = [],
 let replaying = false,
   soon = false,
   made: Entry | null = null;
-/** The drag that runs: its entries, what they took from the redo stack (and from where) and what they pushed out at the
- *  bottom; `ours` while its own code runs, so a job that ends meanwhile keeps its step. */
-let drag: { own: Open[]; redo: [number, Open][]; dropped: Open[] } | null = null,
+/** The drag that runs: its entries, what they took from the redo stack (and from where), what they pushed out at the
+ *  bottom, and how to let it go; `ours` while its own code runs, so a job that ends meanwhile keeps its step. */
+let drag: { own: Open[]; redo: [number, Open][]; dropped: Open[]; letGo(): void } | null = null,
   ours = false;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
@@ -111,6 +112,7 @@ function replay(from: Open[], i: number, to: Open[] | null, way: "undo" | "redo"
 /** Move the newest entry of the scope now from one stack to the other, running its undo or redo; an entry that
  *  throws stays where it was. */
 function move(from: Open[], to: Open[], way: "undo" | "redo"): Moved {
+  history.letGo();
   const i = newest(from, where());
   if (i < 0) return false;
   from[i].sealed = true;
@@ -147,10 +149,11 @@ export const history = {
     return just(entry);
   },
   /** A drag begins: what it does is a step of its own. */
-  begin() {
+  begin(letGo: () => void) {
     history.seal();
-    drag = { own: [], redo: [], dropped: [] };
+    drag = { own: [], redo: [], dropped: [], letGo };
   },
+  letGo: () => drag?.letGo(),
   /** Run a part of the drag: the entries pushed here are its own. With no drag it only runs. */
   during<T>(f: () => T): T {
     const was = ours;
@@ -167,21 +170,17 @@ export const history = {
     drag = null;
   },
   /** The drag is given up, or ended where it began: its entries are undone and gone, and what could be redone still can.
-   *  True when it had one. Ctrl+Z may have taken them, with the button still down: then that stands, and can be redone. */
+   *  True when it had one. */
   cancel(): boolean {
     const d = drag;
     drag = null;
     if (!d?.own.length) return false;
-    if (!d.own.some((e) => done.includes(e))) return true;
     for (const e of d.own.reverse()) {
-      const at = done.indexOf(e),
-        back = undone.indexOf(e);
+      const at = done.indexOf(e);
       if (at >= 0) void replay(done, at, null, "undo");
-      // Ctrl+Z took it with the button still down.
-      else if (back >= 0) undone.splice(back, 1);
     }
     while (d.dropped.length && done.length < DEPTH) done.unshift(d.dropped.pop()!);
-    for (const [i, e] of d.redo.reverse()) if (!d.own.includes(e)) undone.splice(i, 0, e);
+    for (const [i, e] of d.redo.reverse()) undone.splice(i, 0, e);
     changed();
     return true;
   },
@@ -197,6 +196,7 @@ export const history = {
   /** Undo this one entry (a message's "Hoàn tác"), wherever it was made: on top it leaves for the redo stack; deeper,
    *  it is undone and dropped. */
   take(e: Entry): Moved {
+    history.letGo();
     const i = done.indexOf(e as Open);
     if (i < 0) return false;
     return replay(done, i, i === done.length - 1 ? undone : null, "undo");

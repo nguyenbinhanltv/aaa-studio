@@ -9,12 +9,15 @@
 //              goes on with the button down changes nothing. A drag that ends where it began is no step either. So too how far
 //              the eyes turn, which is not saved while the slider is in the hand. A bar taken out in its drag, with Delete or by
 //              a program, stays out, and comes back where it was
+//   undo       Ctrl+Z in a drag takes that drag back, also one that makes its step only at its end (the curve, the handle in Tỉ
+//              lệ, its numbers, the three-view image): what is on the screen is what the server has, nothing of it comes again
+//              however the hand goes on, and it can be redone. A value set by an agent meanwhile stands
 //   keys       in a drag the arrow keys, Page Up, Page Down, Home and End set nothing, in the slider, the bar or the box that has
 //              the keyboard, and no key ends the step of a bar
 //   slider     a value typed between two steps comes back as typed; another button and a second finger change nothing; one that
 //              is off, or goes off or off the page in a drag; a finger that scrolls, taps and slides; the arrow keys, Home and End;
 //              events of a program; a project's volume, a level in a dialog (which stays open, on the project page too, also when
-//              Esc is held down) and a slider of a test room. Ctrl+Z in a drag stands when it is let go, and can be redone
+//              Esc is held down) and a slider of a test room
 //   seek       the two scrub bars go where they are pressed, with Shift too, and Esc leaves them there
 //   fields     the arrow keys in a number box go by the row's step, with Shift by ten, and it has no small arrows; #f80, ff8800
 //              and a pasted #FF8800 are one colour, what is no colour gives way to the one that is set, Esc to what was there;
@@ -101,6 +104,31 @@ async function wayBack(name, { page, drawn, rows }, at, to, read, rest = () => {
     await rest()
   }
   say('way back:', name)
+}
+
+/** Ctrl+Z with the button down takes the drag back, as if it had been let go before: nothing of it comes again however the hand
+ *  goes on, it is no step, and it can be redone. `read` gives what is on the screen and what is kept: the same once it is over. */
+async function undoIn(name, { page, drawn, rows, run, hold }, at, to, read) {
+  const steps = async () => { const { undo, redo } = await rows(); return [undo.length, redo.length] }
+  for (const [way, act] of Object.entries({ ...WAYS, 'let go': () => {} })) {
+    const [first] = await read(), [count] = await steps()
+    await hold(at, to)
+    const [far] = await read()
+    assert.notDeepEqual(far, first, `${name}, Ctrl+Z, ${way}: the drag changed nothing`)
+    await page.keyboard.press('ControlOrMeta+z')
+    await act(page)
+    const [x, y] = await to()
+    await page.mouse.move(x + 7, y - 4)
+    await page.mouse.up()
+    await drawn()
+    same([await read(), await steps()], [[first, first], [count, 1]], `${name}: Ctrl+Z in a drag, then ${way}`)
+    await run('history.redo')
+    await drawn()
+    same([await read(), await steps()], [[far, far], [count + 1, 0]], `${name}: Ctrl+Z in a drag, then ${way}, redone`)
+    await run('history.undo')
+    await drawn()
+  }
+  say('Ctrl+Z in a drag:', name)
 }
 
 /** The level of a sound in the dialog Tài nguyên, which the Studio and the project page open: no way out of a drag closes it. */
@@ -372,6 +400,9 @@ try {
   await page.mouse.down()
   await page.mouse.up()
   same([await curve(), await rows()], [[[0, 1], [0.5, 1], [1, 1]], stood], 'the curve: a press that moves nothing')
+
+  while (await v(() => window.__studio.history.undo()));
+  await undoIn('a point of the speed curve', shader, () => spot(0.5), () => spot(0.7, 20), async () => [await curve(), await curve()])
 
   // ---- a row that stays while the value goes back: the factor of the shake ----
   const shake = page.locator('#studio input[data-skill="gain"]'), typing = shake.locator('xpath=../input[@type="number"]')
@@ -658,6 +689,21 @@ try {
     await wayBack('a number in Tỉ lệ', work, across(num, 0.51234), across(num, 0.9), state)
     const guide = page.locator('#studio [data-guide="opacity"] input[type="range"]')
     await wayBack('a number of the three-view image', work, across(guide, 0.4), across(guide, 0.8), () => v(() => [window.__studio.avatar.proportion.state().threeView, window.__sent.length]))
+    // What is on the screen, and what the server has, which keeps the places of the parts: to a tenth of a millimetre. A number's
+    // own row says the same.
+    const kept = (key, what) => () => v(async ([key, what]) => {
+      const { proportion, state, api } = window.__studio.avatar
+      await proportion.settled()
+      const server = await api.getEarly(state().chosen), row = document.querySelector(`#studio ${what} input[type="number"]`)
+      const near = (_, v) => (typeof v === 'number' ? +v.toFixed(4) + 0 : v)
+      return [proportion.state(), server].map((s) => [JSON.parse(JSON.stringify(s[key], near)), row.value])
+    }, [key, what])
+    // The messages of Ctrl+Z lie over the handle.
+    await page.addStyleTag({ content: '[data-ui="toasts"] { display: none }' })
+    const guided = '[data-guide="opacity"]', numbered = '[data-num="y"]'
+    await undoIn('the handle in Tỉ lệ', work, hand(0, 0), hand(0, -40), kept('proportion', numbered))
+    await undoIn('a number in Tỉ lệ', work, across(num, 0.51234), across(num, 0.9), kept('proportion', numbered))
+    await undoIn('a number of the three-view image', work, across(guide, 0.4), across(guide, 0.8), kept('threeView', guided))
     const take = async (at, to) => {
       const [was] = await state()
       await hold(at, to)
@@ -667,6 +713,24 @@ try {
       await v(async (n) => { for (let i = 0; i < n; i++) window.__studio.history.undo(); await window.__studio.avatar.proportion.settled() }, n)
       await drawn()
     }
+    // Set by an agent meanwhile: that is what giving the drag up leaves or goes back to, and where the hand goes on and lets go it
+    // is the hand's again, on the screen and on the server.
+    for (const [name, at, to] of [['the handle', hand(0, 0), hand(0, -40)], ['its number', across(num, 0.51234), across(num, 0.9)]])
+      for (const [on, up] of [[false, 'Esc'], [true, 'Esc'], [true, 'let go']]) {
+        const count = (await rows()).undo.length
+        await take(at, to)
+        await run('avatar.propSet', { part: 'head', key: 'y', value: 7.5 })
+        await drawn()
+        const [x, y] = await to()
+        if (on) await page.mouse.move(x + 5, y - 5)
+        await drawn()
+        if (up === 'Esc') await page.keyboard.press('Escape')
+        await page.mouse.up()
+        await drawn()
+        const [there, server] = await kept('proportion', numbered)(), more = (await rows()).undo.length - count
+        same([there, there[1] === '7.5', more], [server, up === 'Esc', up === 'Esc' ? 1 : 2], `${name}: set by an agent in its drag, ${on ? 'gone on with, ' : ''}${up}`)
+        await undo(more)
+      }
     // The keyboard stays where it was, in a row of numbers: its arrows do nothing meanwhile. Shift+P goes to the other part, and the
     // hand keeps the one it took.
     const inRow = [await state(), await rows()]

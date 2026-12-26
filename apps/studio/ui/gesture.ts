@@ -1,7 +1,8 @@
 // The one drag that runs on the page (a slider, a bar of the timeline, a point of the speed curve, the handle in Proportions)
 // and the way back out of it. Esc, a drag that the system breaks off, a window that loses the focus and a control that is
 // taken off the page or locked give the first value back: nothing is changed, nothing sent, no step made. One that ends
-// where it began is the same. A second finger, a pen beside the mouse or another button starts none meanwhile.
+// where it began is the same. A second finger, a pen beside the mouse or another button starts none meanwhile. Ctrl+Z lets it
+// go first, so it is that drag which is taken back, whether it makes its step on the way or only at the end.
 import { escFirst, keepFocus } from "./dom";
 import { history } from "./history";
 
@@ -10,7 +11,7 @@ export interface Drag {
   move(e: PointerEvent): void;
   /** Let go: false when it ended where it began. */
   end(): boolean;
-  /** Put the first value back. `undone`: the history has taken the drag's step back already. */
+  /** Put the first value back. `undone`: the history took the drag's step back, and with it what that had set. */
   cancel(undone: boolean): void;
   /** What it moves was taken out meanwhile, by a program or another window: nothing is put back, and what was done is a step. */
   gone?(): boolean;
@@ -25,7 +26,7 @@ export function drag(el: Element, { pointerId }: PointerEvent, d: Drag) {
   const heard = new AbortController(),
     on = { capture: true, signal: heard.signal };
   el.setPointerCapture(pointerId);
-  history.begin();
+  history.begin(() => stop?.(there()));
   stop = (kept) => {
     stop = null;
     heard.abort();
