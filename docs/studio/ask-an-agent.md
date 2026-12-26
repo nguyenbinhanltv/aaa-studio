@@ -26,7 +26,7 @@ node tools/studio/connect.mjs
 
 It connects Claude Code and Codex, whichever are here, for every folder. It first asks the Studio one question, to see that it answers, then shows each command before it runs it, and ends with the sentence to say. It uses the programs' own `mcp add` and writes no settings file itself.
 
-The connection starts the Node.js that ran the command, by its path, so another `node` on this computer does no harm. The command says which one it is. Run it again after you change to another Node.js: it renews its own connection without `--replace`.
+The connection starts the Node.js that ran the command, by its path, and the command says which one it is. Another `node` on this computer does no harm then, except to an agent opened in this repository (below). Run the command again after you change to another Node.js: it renews its own connection without `--replace`. When the new connection cannot be written, the old one is put back.
 
 | | |
 |---|---|
@@ -34,7 +34,7 @@ The connection starts the Node.js that ran the command, by its path, so another 
 | `--remove` | Takes back what it added; an entry of another kind stays |
 | `--replace` | Also where something of yours would be lost: another entry named `aaa-studio`, or comments in the list of servers in Codex's settings file, which Codex drops whenever it writes that list. Without it the command stops there and says so |
 
-Opened in this repository, both programs find the connection by themselves as well; allow it when they ask. Claude Code's `mcp list` then warns there that the name is defined in two scopes: both start the same server, and there is nothing to do.
+Opened in this repository, both programs find the connection by themselves as well; allow it when they ask. That one starts the first `node` in your PATH, which has to be Node.js 24.14 or newer, below 27, as well: when it is not, the command says so, and which folder to put first in PATH. Claude Code's `mcp list` warns there that the name is defined in two scopes. With the right `node` both start the same server, and there is nothing to do.
 
 **The server.** A friend needs no repository: https://studio3d.alandev.io.vn/agents (in Vietnamese at `/vi/agents`) has the commands and what to say. They install a small package from this repository, with the connection and a page for the agent on how to use it, and download only its folders. With the repository there is a shorter way:
 
