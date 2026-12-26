@@ -4,6 +4,8 @@
 // `app.step`, the request kinds of charakuru/scripts/requests/kinds), so the data stays readable by the kit; the words
 // are the Studio's. Only two things change the step: a request's `complete`, or "Làm lại từ bước N" (remake).
 import { t } from "../lang";
+import type { Ended } from "./api";
+import { IMAGE_NAMES } from "./steps/marks";
 
 /** The kit's step ids, in order. */
 export const STEP_IDS = ["source", "images", "candidates", "proportion", "rig", "expressions", "review"] as const;
@@ -72,13 +74,28 @@ export const placeName = (p: Place) => {
 };
 
 /** The request's stages (charakuru/scripts/requests/store.mjs): draft (`preview`, not kept), copied, locked, running,
- *  failed; the request then ends as done, cancelled or dismissed (the kit's `ended` reasons). */
+ *  failed. */
 export type Stage = "preview" | "copied" | "lock" | "run" | "failed";
 export const STAGE_WORDS: Record<Stage, string> = { preview: t("Draft"), copied: t("Copied, waiting for the agent"), lock: t("The agent took it, locking"), run: t("The agent is running"), failed: t("Error") };
 /** Stages in which the character is locked: every write is refused (409 locked). */
 export const RUNNING: readonly Stage[] = ["lock", "run"];
-export type Ended = "done" | "cancelled" | "dismissed";
-export const ENDED_WORDS: Record<Ended, string> = { done: t("Done"), cancelled: t("Cancelled"), dismissed: t("Closed") };
+/** How a request ended (HU8, apps/api/avatar/requests/store.mjs): stopped is while the agent worked, withdrawn before it began,
+ *  failed once the user closed the error, expired when it was closed past its time limit. */
+export type End = "finished" | "stopped" | "withdrawn" | "failed" | "expired";
+/** The names of what a job left as it was (the kinds' `made` on the server). */
+export const sameNames = (same: readonly string[]) => same.map((k) => (IMAGE_NAMES as Record<string, string>)[k] ?? ({ head: t("Head"), body: t("Body"), expressions: t("Expressions"), model: t("Model") } as Record<string, string>)[k] ?? k).join(", ");
+/** The end of a job in words, the same in the log and in a message; without `e` nobody knows how (its character is gone). */
+export function endWords(e: Ended | undefined, kind: KindId, name: string) {
+  const { title, from, to } = kindOf(kind);
+  const v = { title, name };
+  if (!e) return t("The job has ended: {title} ({name}).", v);
+  if (e.end === "stopped") return t("Stopped: {title} ({name}). The character is as it was before the agent started; stop the agent in its chat session too.", v);
+  if (e.end === "withdrawn") return t("The request is withdrawn: {title} ({name}). The agent had not begun; the character stays as it is.", v);
+  if (e.end === "failed") return t("The job ended with an error: {title} ({name}). The character keeps what the agent has saved.", v);
+  if (e.end === "expired") return t("Closed as overdue: {title} ({name}). The character keeps what the agent has saved.", v);
+  const said = to && to !== from ? t("The agent is done: {title} ({name}). The character goes on to {place}.", { ...v, place: placeName(to) }) : t("The agent is done: {title} ({name}).", v);
+  return e.same?.length ? t("{said} Came back as before: {names}.", { said, names: sameNames(e.same) }) : said;
+}
 
 /** Where the head and body meshes come from (packages/avatar/steps/early-data.mjs MESH_SOURCES; ./steps/mesh-source.ts). */
 export const MESH_SOURCES = ["tripo", "agent", "file"] as const;

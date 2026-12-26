@@ -46,7 +46,7 @@
 // Round A2 serves these routes on the Vite server (dev and preview) and the local API; since A7 the workspace uses this
 // client by default, and `?avatars=mock` picks the in-browser mock (apps/studio/avatar/mock.ts) for the tests.
 import { SaidError, t } from "../lang";
-import type { KindId, MeshSource, Place, Stage, StepId } from "./steps";
+import type { End, KindId, MeshSource, Place, Stage, StepId } from "./steps";
 
 export interface Thumb {
   /** "image", "video", "snapshot" or "none". */
@@ -74,6 +74,15 @@ export interface Job {
   staleAt?: string | null;
   stale?: boolean;
 }
+/** How the last request of a character ended (HU8). */
+export interface Ended {
+  id: string;
+  kind: KindId;
+  end: End;
+  at: string;
+  /** What the job had to make again and that is as it was before: pictures by their key, head or body, expressions, model. */
+  same?: string[];
+}
 export interface Character {
   id: string;
   name: string;
@@ -85,6 +94,7 @@ export interface Character {
   finished: boolean;
   thumb: Thumb;
   job: Job | null;
+  ended?: Ended;
   /** The folder is there but its project.json cannot be read. */
   error?: string;
 }

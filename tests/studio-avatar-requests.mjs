@@ -248,7 +248,8 @@ try {
   await refresh()
   s = await st()
   const lockUi = await v(() => ({
-    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled),
+    // The steps already passed stay open to look at (HU8).
+    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled === (b.dataset.state === 'ahead')),
     rename: window.__studio.commands.list().find((c) => c.id === 'avatar.rename').enabled,
     tasks: window.__studio.tasks.list().map((t) => t.label),
     kinds: window.__studio.tasks.list().map((t) => t.kind),
@@ -300,7 +301,7 @@ try {
   await run('ui.show', 'ws:charakuru')
   await refresh()
   s = await st()
-  assert(!s.request && s.place === 'images' && s.log.includes('Xong: sang Bước 2 · Ảnh'), 'complete: ' + JSON.stringify({ place: s.place, log: s.log.slice(0, 4) }))
+  assert(!s.request && s.place === 'images' && s.log.some((l) => /^Agent đã xong: .+ sang Bước 2 · Ảnh\.$/.test(l)), 'complete: ' + JSON.stringify({ place: s.place, log: s.log.slice(0, 4) }))
   say('complete: the dialog closed at begin, the character moved to Ảnh')
 
   // ---- fail
@@ -339,7 +340,7 @@ try {
   await refresh()
   await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
   r = await agent('begin', q.url, q.id)
-  assert(r.code === 2 && (await toasts()).includes('Đã rút lời nhờ.'), 'take back: ' + r.code + ' ' + JSON.stringify(await toasts()))
+  assert(r.code === 2 && (await toasts()).some((t) => t.startsWith('Đã rút lời nhờ: ')), 'take back: ' + r.code + ' ' + JSON.stringify(await toasts()))
   say('take back: Rút lại in the dialog, begin is told to stop')
 
   // ---- time limit: close keeps what the agent saved

@@ -288,6 +288,7 @@ q node tests/studio-project-models.mjs "$DIST" list # one list: the workshop's f
 q node tests/studio-project-models.mjs "$DIST" stage # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
 q node tests/studio-project-models.mjs "$DIST" deleted # the model on stage deleted and saved: nothing unsaved is left, and the project opens again without a message
 q node tests/studio-avatar-requests.mjs "$DIST" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent
+q node tests/studio-avatar-ends.mjs "$HARBOUR" # HU8: how a job of the workshop ended, what came back the same, the warnings of the checks, passed steps while an agent works
 q node tests/studio-undo.mjs "$DIST" # U4.4: scoped undo: Ctrl+Z in Nhân vật cannot undo a workshop field, notices, workspace steps across items, per-character steps, redo per scope
 q node tests/studio-avatar-client.mjs "$DIST" # U4.9: the one /avatars client: every error code in Vietnamese words (no code, status or English in a toast), single-flight polling, abort on leave
 q node tests/studio-workshops.mjs "$HARBOUR" character # Studio v2 A2: the book of characters, the rig modes, local models
