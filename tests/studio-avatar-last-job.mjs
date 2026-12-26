@@ -171,7 +171,8 @@ try {
   await run('avatar.before', 'other')
   const models = await ask('models')
   assert.equal(await looking(), false)
-  assert.match((await notice()).title, /rút lại trước/, 'a job can be taken back while a request waits')
+  // The button is drawn anew a frame after the request is there; more on a slow computer.
+  await until(() => /rút lại trước/.test(document.querySelector('#studio [data-hook="avatar-last-job"]').lastChild.title), null, 'the button says that a request waits')
   assert.equal((await notice()).off, true)
   await run('avatar.stop', true)
   await until(() => !window.__studio.avatar.state().request, null, 'the request withdrawn')

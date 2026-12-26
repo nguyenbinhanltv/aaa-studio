@@ -53,7 +53,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | dropped 2026-12-26: the trial failed |
 | [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | done 2026-12-26 |
-| [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | [HU14](#hu14--go-back-to-any-save); not beside ML1b, ML2, ML3, ML7 |
+| [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | the save and **Assets** done 2026-12-27; the stage and the agent's answer wait for [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) and [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 
 ### P2 · Speed, polish, tidying
 
@@ -683,8 +683,8 @@ This round begins with a trial and ends there if the trial fails.
 
 | File | Change |
 |---|---|
-| *packages/project-api/model-facts.ts* | From the JSON of a GLB alone: what the Studio cannot read in it (packed, a needed bone is missing, a needed extension) and what it leaves out (further weights) |
-| *apps/studio/characters/unread.ts*, `apps/studio/project/panel.ts` | The words in one place. In **Assets** the chip of a chosen file says at once what is missing. The page reads the first 20 bytes and the JSON for that, not the file |
+| `packages/core/model-facts.ts` | From the JSON of a GLB alone: what the Studio cannot read in it (packed, a needed bone is missing, a needed extension) and what it leaves out (further weights) |
+| `apps/studio/project/unread.ts`, `apps/studio/project/panel.ts` | The words in one place. In **Assets** the chip of a chosen file says at once what is missing. The page reads the first 20 bytes and the JSON for that, not the file |
 | `apps/studio/characters/local.ts`, `apps/studio/vrm-stand.ts`, `apps/studio/mount/cast.ts` | The same words on the stage in place of the library's |
 | `apps/api/editor.ts`, `apps/mcp/changes.ts`, `apps/mcp/receive.ts`, `apps/host/deliveries.ts` | An agent that adds a model hears the sentence once, in the answer to the call that brings the file, which it has itself. It is not written into the history, and the lists go on telling id and name only |
 
@@ -697,6 +697,8 @@ This round begins with a trial and ends there if the trial fails.
 **Tests:** `apps/api/tests/editor.test.ts`, `tests/studio-project-models.mjs`, `tests/mcp.mjs`, `tests/hosted-deliveries.mjs`, and a new one for the four files.
 
 **Watch out:** nothing is refused that is taken today. A file with an unknown extension is often drawn in part, so its sentence says "may look wrong" and not "cannot be opened". Not beside HU14, which changes the same panel, nor beside ML1b, ML2, ML3 or ML7, which change the same files.
+
+**The save and Assets are done, 2026-12-27**: the reading of a file, the words before and after the save, and what the store answers to a program that adds a model. What a browser shows on the stage (`apps/studio/characters/local.ts`, `apps/studio/vrm-stand.ts`, `apps/studio/mount/cast.ts`) and what an agent is told by its tools (`apps/mcp/changes.ts`, `apps/mcp/receive.ts`) wait for HU5 and HU6, which change the same files.
 
 ## P2 · Speed, polish, tidying
 
@@ -791,7 +793,7 @@ Nobody has tried it on Windows.
 
 **Tests:** `tests/studio-lab.mjs`, `tests/studio-one-shell.mjs`, `tests/lib/studio-ui-links.mjs`, `tests/avatar-proportion.mjs`.
 
-**After** HU4. **Tried first:** the trial of 2026-12-26 was made from 40 m, about ten times as far, and drew right on both grounds. The first criterion needs 24 times, about 94 m, and that has not been tried. If it flickers there, 40 m stays and the criterion becomes 4 px. The arena of Studio Demo has a camera of its own; it gets its lines in its own repository, or the key stays off there.
+**After** HU4. **Tried first:** the trial of 2026-12-26 was made from 40 m, about ten times as far, and drew right on both grounds. The first criterion needs 24 times. That was tried on 2026-12-26 with the crane of the sample project, seen from 5.3 m and then from 128 m: two points 30 cm apart in depth lie 2.5 px apart in the very corner of a page of 1920 × 1080, where they lay 61 px apart before; the backdrop and the lines of the floor drew right, and no pixel changed in 60 frames of a held picture. The cutting planes went along: near at 24 times the distance less 4 m or less the distance itself, whichever is more, far at 60 m behind. Not tried: a character with outlines, and a turning camera. The arena of Studio Demo has a camera of its own; it gets its lines in its own repository, or the key stays off there.
 
 ### HU23 · Small things, and pages that fell behind
 
@@ -802,8 +804,8 @@ Only the first row comes from humanoit. The others were found while the Studio w
 | What | Where | Done when |
 |---|---|---|
 | **Done on 2026-12-26, with HU20.** Two more chips over the VFX library: **In this project** and **Follows the move**. humanoit keeps apart what belongs to this project and what to all ([the lists](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L61-L66), [their order](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L111-L112)). Today one sees it only on the open card or in a list apart | `apps/studio/vfx/library.ts`, with HU20 | The first leaves the placed and the changed effects, up to date without a reload. The second leaves the 23 of 220 that follow a move |
-| Code that nothing uses: `RATE_SOURCE`, and the baseline from before the last one. That one is written and never opened, and the dialog promises the user that it is kept | `apps/studio/inspect.ts` with HU15. `apps/studio/compare.ts` with its sentence in `apps/studio/lang/vi.json`, `docs/studio/guide.md` and `tests/lib/studio-ui-fields.mjs` | Gone, and the check for dead code and the tests stay green |
-| Comments that name files which no longer exist, and one that gives two keys without the project's id before them | `apps/studio/studio.ts`, `apps/studio/mount/panes.ts`, `apps/studio/replay.ts`, `packages/core/lights.ts`, `apps/studio/vfx/preset.ts`, and the head of `tools/test/suite.sh`, with HU3 | They say what is there |
+| **Done on 2026-12-26, with HU19.** Code that nothing uses: `RATE_SOURCE`, and the baseline from before the last one. That one is written and never opened, and the dialog promises the user that it is kept | `apps/studio/inspect.ts` with HU15. `apps/studio/compare.ts` with its sentence in `apps/studio/lang/vi.json`, `docs/studio/guide.md` and `tests/lib/studio-ui-fields.mjs` | Gone, and the check for dead code and the tests stay green |
+| **Done on 2026-12-26, with HU19.** Comments that name files which no longer exist, and one that gives two keys without the project's id before them | `apps/studio/studio.ts`, `apps/studio/mount/panes.ts`, `apps/studio/replay.ts`, `packages/core/lights.ts`, `apps/studio/vfx/preset.ts`, and the head of `tools/test/suite.sh`, with HU3 | They say what is there |
 
 **One pull request of documents**, half an hour, without the long gate. Agents read these pages before they work, and these sentences are not true on 2026-12-26:
 

@@ -1,5 +1,5 @@
-// Studio v2 A1: the Studio's one fixed set of lights. Every light it needs is in the scene before the game's warm-up
-// (src/main.ts, studio-10) and stays there: switching arenas or showing a weapon only fades one. The number of lights
+// Studio v2 A1: the Studio's one fixed set of lights. Every light it needs is in the scene before the first
+// warm-up of the shaders and stays there: switching arenas or showing a weapon only fades one. The number of lights
 // of each type is part of every lit shader program, so a light added, removed or hidden later links new programs.
 // The rig adds two directional lights at 0: "fill" (the backdrop's front fill, apps/studio/stage.ts) and "stand" (the
 // weapon stand's key, apps/studio/weapons.ts), and names the game's own lights it finds. Those are driven by the
