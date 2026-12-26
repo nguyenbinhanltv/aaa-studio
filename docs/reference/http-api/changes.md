@@ -218,10 +218,12 @@ Content-Type: application/json
   - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; the asset; the part of a tool; "note" for the project's note.
   - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
   - `from`: What it was: a level, a name, a version, or the words of the note.
-- **Changed**: What single changes did to the working document. `{ project: string, revision: integer, saved: boolean, changes: Change[], left?: Change[] }`
+- **Changed**: What single changes did to the working document. `{ project: string, revision: integer, saved: boolean, changes: Change[], left?: Change[], unread?: { model: string, says: string }[] }`
   - `revision`: The revision the document has now.
   - `saved`: false for a try, and when everything was so already.
   - `left`: Of an undoing: what was not put back, because it was changed again since.
+  - `unread`: What the Studio cannot read in a model that came with this call. It is saved all the same, and this is said only here.
+  - `unread[].model`: Its name.
 - **EffectSettings**: The colours and numbers an effect has in this project, where they differ from how it was made. `{ colors?: string[], scale?: number, density?: number, turbulence?: number, rate?: number, seed?: integer }`
   - `colors`: Its three colours.
 - **PlacedEffect**: An effect of the library on an item of the project. `{ effect: string, item: string, clip?: string, frame: integer, rated?: true, anchor?: "clip" | "pos" | "tip" | "hilt" | "socket", bone?: string, offset: number[], scale: number }`

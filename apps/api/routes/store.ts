@@ -118,6 +118,14 @@ const Document = z
     savedAt: time.optional().describe('When this revision was saved; left out before the first save.'),
   })
   .meta({ id: 'Document', description: 'The working document of a project: everything the Studio saves.' })
+const ModelFact = z
+  .discriminatedUnion('is', [
+    z.strictObject({ is: z.literal('packed'), with: z.array(z.string()) }),
+    z.strictObject({ is: z.literal('bones'), bones: z.array(z.string()) }),
+    z.strictObject({ is: z.literal('unknown'), extensions: z.array(z.string()) }),
+    z.strictObject({ is: z.literal('weights') }),
+  ])
+  .meta({ id: 'ModelFact', description: 'Something in a model that the Studio cannot read: packed with a method it has no decoder for, a VRM without a needed bone, a needed extension it does not know, or more than four weights a point.' })
 const version = z.strictObject({
   rev: z.number().int(),
   created: time,
@@ -127,6 +135,7 @@ const version = z.strictObject({
   triangles: z.number().int().optional(),
   bones: z.number().int().optional(),
   clips: z.number().int().optional(),
+  unread: z.array(ModelFact).optional().describe('What the Studio cannot read in the file; left out when there is nothing.'),
   forbids: z.boolean(),
 })
 // Both languages where they differ: a person may call a thing by either.
@@ -194,6 +203,7 @@ const Changed = z
     saved: z.boolean().describe('false for a try, and when everything was so already.'),
     changes: z.array(Told),
     left: z.array(Told).optional().describe('Of an undoing: what was not put back, because it was changed again since.'),
+    unread: z.array(z.strictObject({ model: z.string().describe('Its name.'), says: z.string() })).optional().describe('What the Studio cannot read in a model that came with this call. It is saved all the same, and this is said only here.'),
   })
   .meta({ id: 'Changed', description: 'What single changes did to the working document.' })
 const Sending = z

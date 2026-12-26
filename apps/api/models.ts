@@ -8,6 +8,7 @@ import { ensure, id, type Store, type Tx } from './db.ts'
 import { forget, inspect } from './catalog.ts'
 import { avatarIndex, avatarVersionFile } from './avatars.ts'
 import { characterRights, fileTerms, gltfHead, rightsOf } from './rights.ts'
+import { modelFacts } from '../../packages/core/model-facts.ts'
 
 const rev = z.number().int().positive()
 export const modelCommand = z.discriminatedUnion('action', [
@@ -147,7 +148,14 @@ export async function models(s: Tx, project: string, cmd: Exclude<z.infer<typeof
           rights: await rightsOf(s, project, await inspect(s, project, cmd.id, Number(v.rev))),
         })),
       )
-  return { versions: await Promise.all(all.map(async (v) => ({ ...v, ...facts(await gltfHead(s, project, v.hash)), forbids: (await fileTerms(s, project, v.hash)).forbids }))) }
+  return {
+    versions: await Promise.all(
+      all.map(async (v) => {
+        const doc = await gltfHead(s, project, v.hash), unread = doc ? modelFacts(doc) : []
+        return { ...v, ...facts(doc), ...(unread.length && { unread }), forbids: (await fileTerms(s, project, v.hash)).forbids }
+      }),
+    ),
+  }
 }
 /** Delete for good: the model's versions, and each file nothing else uses. */
 export function purge(s: Store, project: string, asset: string, documents: (t: Tx) => Promise<Documents>) {

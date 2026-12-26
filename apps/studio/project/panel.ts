@@ -1,6 +1,7 @@
 import { connectFold } from '../agent/connect'
 import { int, num, t, tn } from '../lang'
 import type { Project } from '../../../packages/project-api'
+import type { ModelFact } from '../../../packages/core/model-facts'
 import { badge, emptyState } from '../ui/bits'
 import { button } from '../ui/button'
 import { commands } from '../ui/commands'
@@ -31,6 +32,7 @@ import { differences } from './rebase'
 import { samePlace } from './place'
 import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures'
 import { dated, earlierSaves } from './saves'
+import { factsOfFile, unreadWords } from './unread'
 import {
   MADE_ITEM,
   MODEL_ITEM,
@@ -151,6 +153,8 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
   }
   const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 90 MB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
   const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
+  /** What the Studio cannot read in those files, said as soon as they are chosen. */
+  const uploadUnread = h('div', { class: 'flex flex-col gap-1 text-xs text-fg empty:hidden', role: 'status', ...data('uploadUnread') })
   const kinds = tabs({
     label: t('Kinds of asset'),
     class: 'min-w-0',
@@ -237,7 +241,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
   const work = h(
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
-    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, h('div', { class: '-m-0.5 min-h-0 flex-1 overflow-auto p-0.5 max-[760px]:max-h-80' }, list, none, first)),
+    h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap items-center gap-2' }, filter, byRights.root, add, file), kinds.root, upload, uploadUnread, h('div', { class: '-m-0.5 min-h-0 flex-1 overflow-auto p-0.5 max-[760px]:max-h-80' }, list, none, first)),
     h('div', { class: '-m-0.5 flex min-h-0 flex-col gap-5 overflow-auto p-1' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, agentPart, sharing, backups),
   )
   const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
@@ -270,7 +274,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
     busy = false,
     closing: 'panel' | 'project' | null = null
   /** Files to add at the next save, in order; `replace` is the model whose file it takes the place of. */
-  let queue: { file: File; replace?: string }[] = []
+  /** A file that waits for the save. `facts`: what the Studio cannot read in it, once it was looked at. */
+  type Waiting = { file: File; replace?: string; facts?: ModelFact[] }
+  let queue: Waiting[] = []
   let replacing: string | undefined
   let chosen = ''
   /** The versions read since the last save, by model; the one looked at, of the chosen model. */
@@ -913,6 +919,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
           figure(t('Rights'), (v) => SCOPES[v.rights.scope].name),
         ),
       ),
+      ...(seen.unread ?? []).map((f) => h('p', { class: 'm-0 text-xs text-fg', ...data('unread') }, t('{name}: {reason}', { name: model.label, reason: unreadWords(f) }))),
       seen === used
         ? ''
         : made.some((c) => c.id === model.id)
@@ -956,6 +963,13 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
         )
       }),
     )
+    showUnread()
+  }
+  /** Only a line that came or went is written, so that a screen reader hears that one and not all of them again. */
+  function showUnread() {
+    const lines = queue.flatMap((u) => (u.facts ?? []).map((f) => t('{name}: {reason}', { name: u.file.name, reason: unreadWords(f) })))
+    for (const p of [...uploadUnread.children]) if (!lines.includes(p.textContent!)) p.remove()
+    for (const line of lines) if (![...uploadUnread.children].some((p) => p.textContent === line)) uploadUnread.append(h('p', { class: 'm-0' }, line))
   }
   function take(files: Iterable<File>, replace?: string) {
     const bad: string[] = []
@@ -964,8 +978,13 @@ export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') 
       if (f.size > MAX_BYTES || !/\.(glb|vrm)$/i.test(f.name)) bad.push(f.name)
       else {
         if (replace) queue = queue.filter((u) => u.replace !== replace)
-        queue.push({ file: f, replace })
+        const waiting: Waiting = { file: f, replace }
+        queue.push(waiting)
         taken++
+        void factsOfFile(f).then((facts) => {
+          waiting.facts = facts
+          if (facts.length) showUnread()
+        }, (e) => console.warn('facts of a file', e))
       }
     }
     if (taken) change()

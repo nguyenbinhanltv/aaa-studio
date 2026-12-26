@@ -53,8 +53,9 @@ Every version of a saved model, or of a finished character, newest first, with w
 - An agent: never
 - Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
 - Send `{ action: "versions", id: id }`
-- Get `{ versions: ({ rev: integer, created: integer, hash: sha256, bytes: integer, rights: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string }, triangles?: integer, bones?: integer, clips?: integer, forbids: boolean })[] }`
+- Get `{ versions: ({ rev: integer, created: integer, hash: sha256, bytes: integer, rights: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string }, triangles?: integer, bones?: integer, clips?: integer, unread?: ModelFact[], forbids: boolean })[] }`
   - `versions[].created`: Milliseconds since 1970.
+  - `versions[].unread`: What the Studio cannot read in the file; left out when there is nothing.
 
 ```http
 POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
@@ -262,5 +263,8 @@ Content-Type: application/json
 {"saved":"9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"}
 ```
 
+## Shapes
+
+- **ModelFact**: Something in a model that the Studio cannot read: packed with a method it has no decoder for, a VRM without a needed bone, a needed extension it does not know, or more than four weights a point. `{ is: "packed", with: string[] } | { is: "bones", bones: string[] } | { is: "unknown", extensions: string[] } | { is: "weights" }`
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).
