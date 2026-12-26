@@ -47,7 +47,7 @@ Also found: dates and numbers are fixed to Vietnamese formats in about 20 places
 | What the user wrote | Notes, project names, presets and characters are never translated | |
 | Requests to an agent | In the interface's language. The kit's own setting follows it | The user reads them before copying |
 
-**Names that stay as they are in both languages:** HIYUKI, Tạ Hồi Yến, Tacet Construct, Charakuru, clip codes, and the names of moves (Hồng Nguyệt, Ngọc Liệt). In English a move's name carries its meaning under it, on the landing page and in the move list ("Crimson Moon").
+**Names that stay as they are in both languages:** HIYUKI, Tạ Hồi Yến, Tacet Construct, Charakuru, clip codes, and the names of moves (Hồng Nguyệt, Ngọc Liệt). In English a move's name carries its meaning under it in the move list ("Crimson Moon").
 
 ### Main terms
 
@@ -83,7 +83,7 @@ The interface stayed Vietnamese by default until L8, so `main` never showed half
 | L5 | **Xưởng nhân vật.** Seven steps, marks, requests to an agent, error words | An agent request is complete in each language |
 | L6 | **Sounds, practice, Studio Demo.** Thư viện SFX, Phòng tập, fight HUD, the project's labels through `Text` | A package with plain strings still passes `projects-matrix.mjs` |
 | L7 | **Landing page.** An address for each language, `/` and `/vi`, both made from one file, English without a choice. Done | `tests/landing.mjs` passes in both; the headline fits from 320 px |
-| L8 | **English by default.** API messages, the guide, README, `$studio-ui`, the landing page's pictures of the Studio; the default flips; the full gate and the whole-Studio sweep in both languages | No Vietnamese on an English screen outside names and what the user wrote |
+| L8 | **English by default.** API messages, the guide, README, `$studio-ui`, the pictures of the Studio's screens; the default flips; the full gate and the whole-Studio sweep in both languages | No Vietnamese on an English screen outside names and what the user wrote |
 
 L2 to L7 each end with the same check in both languages: no text cut off at 1024x700, 1366x768 and 1920x1080, axe clean, light and dark. English is often longer on buttons and shorter in sentences, so widths are measured, not assumed.
 

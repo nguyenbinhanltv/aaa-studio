@@ -1,13 +1,13 @@
 # Landing page: one stroke
 
-The site's front page as a story in space, drawn live with Three.js. **Status: asked for by the user on 2026-12-26, in work.** It replaces the wall of pictures and loops of 2026-12-22. The page is `apps/landing/`; a Studio on your own computer opens the project list at `/`.
+The site's front page as a story in space, drawn live with Three.js. **Status: asked for by the user on 2026-12-26; P0 and P1 are built, P2 is in work.** It replaces the wall of pictures and loops of 2026-12-22. The page is `apps/landing/`; a Studio on your own computer opens the project list at `/`.
 
 What the user asked for, and what each point means here:
 
 | Asked | Means |
 |---|---|
 | A Three.js page that tells a story by scrolling, with real depth and animation of its own | One scene behind the words, a camera on a written path, one move of one fighter from the first screen to the last |
-| No screenshot, no video capture, no still taken from the Studio or an editor | Every picture is computed on the page: strokes, plates, sheets and light. The build holds no photo, video or model file, and a test says so |
+| No screenshot, no video capture, no still taken from the Studio or an editor | Every picture is computed on the page: strokes, parts, sheets and light. The build holds no photo, video or model file, and a test says so |
 | Unique, new, completely different from alandev.io.vn, and fit for the Studio | No night, no blue wire lines, no clouds of particles, no lamps, no thin white capitals on black, no control strip along the bottom |
 | Research, then skills, then a plan in P0 to P2, then code | The four parts of this page |
 
@@ -26,7 +26,7 @@ What the user asked for, and what each point means here:
 Two rules hold it together:
 
 1. **The cut is the only transition.** A thin vermilion line, tilted like the strokes of the mark, crosses the screen; behind it the same pose goes on in the next material, and the words are cut along the same line. No fades, no fly-throughs from place to place.
-2. **Flat, then deep.** Each chapter opens like a print, seen through a long lens from the side, and turns out to be a space as the camera comes near and goes round.
+2. **Flat, then deep.** At a cut the picture is a print: the fighter straight from the side, through a long lens, in the same place on both sides. Then the camera comes near and goes round, and the print turns out to be a space. The last two cuts, to the box and to the empty sheet, change the picture too.
 
 Paper white, ink black, one vermilion. Three styles were built as real frames before this was chosen: a model kit, one brush stroke, and time cut through paper. Each is the strongest at one thing, so each became the material of its chapter.
 
@@ -47,12 +47,12 @@ Read and checked at the source on 2026-12-26 by one reader and one sceptic for e
 | [Wet surfaces](https://seblagarde.wordpress.com/2013/04/14/water-drop-3b-physically-based-wet-surfaces/), Lagarde | One value darkens and glosses a wet surface | Two blends | Ink is black and shiny where the brush pressed, dry and streaked where it ran |
 | [Translucency](https://colinbarrebrisebois.com/2011/03/07/gdc-2011-approximating-translucency-for-a-fast-cheap-and-convincing-subsurface-scattering-look/), DICE | Light through thin parts from one thickness value | One read | The cut edges of the paper and the clear parts carry light |
 | [Banding](https://loopit.dk/banding_in_games.pdf), Gjøl | Noise of one step before the 8-bit write | Two random values a pixel | One dither at the end of every shader; white gradients need it most |
-| [Globe of GitHub](https://github.blog/engineering/engineering-principles/how-we-built-the-github-globe/) | Steps quality down when frames are missed | A phone in Low Power Mode holds 30 on purpose and looks slow | A governor that lowers resolution first, knows a steady 30, and stops after two changes of mind |
-| [Vietnamese Typography](https://www.vietnamesetypography.com/design-challenges/) | Marks need room; stacked capitals reach 1.01 em | Clipped lines | Headline lines at 1.12, both languages composed on their own |
+| [Globe of GitHub](https://github.blog/engineering/engineering-principles/how-we-built-the-github-globe/) | Steps quality down when frames are missed | A phone in Low Power Mode holds 30 on purpose and looks slow | A governor that lowers the resolution in three steps, and goes back to full size for good when a smaller picture is not faster |
+| [Vietnamese Typography](https://www.vietnamesetypography.com/design-challenges/) | Marks need room; stacked capitals reach 1.01 em | Clipped lines | Headline lines at 1.02 in English and 1.16 in Vietnamese; every width is tested in both |
 | [Your House](https://olafureliasson.net/artwork/your-house-2006/), Eliasson | A room cut out of 454 sheets | Hundreds of layers of overdraw | 36 sheets, met one after the other by each pixel's ray in one draw, and it stops at the first full one |
-| [Spatial Calligraphy](https://www.teamlab.art/w/spatialcalligraphy-forest/), teamLab | A brush stroke with depth and force | One ribbon | Not the idea of a stroke, but what it turns into: a fighter with 36 poses, then a kit, then paper |
+| [Spatial Calligraphy](https://www.teamlab.art/w/spatialcalligraphy-forest/), teamLab | A brush stroke with depth and force | One ribbon | Not the idea of a stroke, but what it turns into: a fighter with 36 poses, then a kit of parts, then paper |
 | [three.js showcase](https://threejs.org/), [Der Baukasten](https://www.der-baukasten.com/), [Cascadeur](https://cascadeur.com/) | What this field looks like today: places to walk through, toys on black, editor videos | 12 video tags on one front page | White, few and large shapes, nothing pre-recorded |
-| [Picture tests of three.js](https://github.com/mrdoob/three.js/blob/dev/test/e2e/puppeteer.js) | Frozen clock, seeded chance, software renderer | A developer's graphics card differs in a third of the pixels | The same hook: chapter, time and seed are set from outside |
+| [Picture tests of three.js](https://github.com/mrdoob/three.js/blob/dev/test/e2e/puppeteer.js) | Frozen clock, seeded chance, software renderer | A developer's graphics card differs in a third of the pixels | Chance is a formula, so a place in the story always gives the same picture; `/?scene` lets a software renderer draw it for the tests |
 
 What the research decided:
 
@@ -61,14 +61,14 @@ What the research decided:
 | Renderer | `WebGLRenderer` of three 0.180, shaders of our own in GLSL | WebGPU with TSL: 85 KB more, still experimental by three's own [manual](https://threejs.org/manual/pages/webgpurenderer.html), no gain here |
 | Scroll | Native, `position: sticky`, own driver | ScrollControls, GSAP, Lenis, Theatre.js (no release since May 2024) |
 | Colour | No tone mapping. Paper, ink and vermilion leave the shader as the page's own tokens | ACES and AgX grey the paper and bend the red |
-| Depth of field | Inside the ink's own shader, by distance. Never on what the words speak of | A blur pass over the picture: 41 reads a pixel |
+| Depth of field | Inside the shaders of the ink and of the open sheets, by distance. Never on what the words speak of | A blur pass over the picture: 41 reads a pixel |
 | Shadows and occlusion | Plastic: one shadow map and one occlusion pass. Paper and ink: by formula | Screen-space passes for everything |
 | Type | Words are HTML, always. Phudu 700 and Be Vietnam Pro, as before | Words only in WebGL; new fonts |
 | Models | None. Shapes are computed in the browser, part by part, between frames | GLB with a decoder; the workshop's characters |
 
 ## Skills
 
-What is in `.agents/skills` and the environment, and who does what. No skill there covers a story camera, shaders for a web page or their tests, so one is proposed.
+Who does what. No skill covered a story camera, shaders for a web page or their tests, so this page got one of its own.
 
 | Phase | Work | Skill |
 |---|---|---|
@@ -78,65 +78,57 @@ What is in `.agents/skills` and the environment, and who does what. No skill the
 | P1 | Parts, bevels, panel lines, levels of detail | `aaa-character-3d` (its hard-surface part) |
 | P0 to P2 | Tokens, buttons, focus, wording rules | `studio-ui` (tokens and accessibility; the page is not the Studio's interface) |
 | P2 | Bugs, repetition, safety | `code-review`, `simplify`, `security-review` |
-| P2 on | Everything after this round | **New: `landing-3d`** |
-
-**`landing-3d`**, to be written in P2 beside the others:
-
-| | |
-|---|---|
-| Trigger | A change to the front page's scene: chapter, camera, material, cut, sound, its budgets or its pictures. Not the Studio's interface, not a character, not an effect of the library |
-| Input | The chapter and what it should say; the frames as they are now |
-| Output | Frames of every chapter it touched (both themes, desktop and phone), the budget table, the changed words in both languages |
-| References | `story.md` (table, camera, cut), `materials.md` (the five materials and their rules), `checks.md` (pictures, budgets, accessibility) |
-| Checklist | Pose and lens agree on both sides of a cut · nothing important under the words · both languages, both themes, 320 px to 2560 px · still pose for reduced motion · budgets hold · no picture file in the build |
+| After this round | Every change to the scene | [`landing-3d`](../../.agents/skills/landing-3d/SKILL.md): the idea, the files, the contract of a chapter, the rules, how to check |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   scroll[Page scroll] --> driver
-  pointer[Pointer, keys, buttons] --> state
+  hand[Pointer, keys, buttons] --> hands[hands.ts: what the visitor did]
   subgraph page["HTML and CSS: every word, works alone"]
-    chapters[Chapters, pinned by CSS]
-    drawing[Line drawings, SVG]
+    chapters[Eight chapters, pinned by CSS]
   end
-  chapters -- "tops, cached" --> driver[Driver: one read a frame, spring]
-  driver -- "chapter, 0 to 1" --> story[Story table: pose, camera, words]
-  state[State: paused, theme, choices] --> story
-  story --> rig[Camera rig: long lens, near lens, portrait]
-  story --> cut[The cut]
-  rig --> ink & plastic & paper
-  strike["strike(f): 36 poses"] --> ink & plastic & paper
-  cut -- "stencil: this side, that side" --> ink & plastic & paper
-  cut -- "clip-path" --> chapters
+  chapters -- "tops, cached" --> driver[scroll.ts: one read a frame, spring]
+  driver -- "chapter, 0 to 1, cut" --> stage[stage.ts: one canvas]
+  story[story.ts: which world draws a chapter, where the words leave room] --> stage
+  stage -- "View: size, theme, time, side of the cut" --> ink & plastic & paper
+  strike["strike.ts: pose(f), 36 frames"] --> ink & plastic & paper
+  hands --> ink & plastic & paper
   ink[Ink] --> canvas
   plastic[Plastic] --> canvas
   paper[Paper] --> canvas
-  canvas[One canvas] --> governor[Governor: frame times]
-  governor -- "resolution, detail" --> canvas
-  canvas -. "no WebGL, context lost twice" .-> drawing
+  stage -- "clip-path, the same line" --> chapters
+  canvas[Canvas] --> governor[Governor: frame times]
+  governor -- "resolution" --> stage
+  story --> still[still.ts: one picture a chapter, no motion]
+  still --> ink & plastic & paper
 ```
 
-- **The page comes first.** Headline, words, links and install commands are HTML and are painted before any of this loads. Three arrives when the page is idle. Nobody waits: the paper is empty for a moment, then the fighter is painted on it, stroke by stroke.
-- **One source of motion.** `strike(f)` gives the joints at any frame, from the original move made for this page. Ink, plastic and paper are three ways to draw it, so a cut always finds the same pose on both sides.
-- **Two sides of one screen.** During a cut both materials are drawn, each through its half of the stencil. The words are clipped by the same line.
+- **The page comes first.** Headline, words, links and install commands are HTML and are painted before any of this loads. Nobody waits: the paper is empty for a moment, then the fighter is painted on it, stroke by stroke. Ink comes with the scene; plastic and paper are fetched after it, the nearest chapter first, and made ready in small pieces while nothing moves.
+- **One source of motion.** `pose(f)` gives the joints at any frame, from the original move made for this page. Ink, plastic and paper are three ways to draw it, so the cuts into chapters 2, 3 and 4 find the same pose on both sides.
+- **Two sides of one screen.** During a cut both materials are drawn. Each gets its half-plane as a uniform (`uSide`), which the last shader of every world multiplies in (`SIDE` in `world.ts`), so the edge is smooth. A scissor box round that half keeps the rest of the screen from being computed. The words are clipped by the same line.
+- **A place for the words.** A wide window has them on one side, and the composition leaves that side empty. A tall one has them below: there the picture is moved and scaled into the room they leave (`fit()` in `apps/landing/scene/story.ts`, `View.fit`), and in a cut it goes from the room of one chapter to that of the next.
+- **Words that do not fit are not squeezed.** When the words of one chapter are higher than the window, or a tall window leaves less than a quarter of its height for the picture, the whole page is the still one.
 
 ### Story
 
-A chapter is pinned while it plays and overlaps the next by one screen, in which the cut passes. *t* runs 0 to 1 inside a chapter.
+A chapter is pinned while it plays and overlaps the next by one screen, in which the cut passes. *t* runs 0 to 1 inside a chapter. The lens is given in degrees from top to bottom.
 
-| # | Chapter | Arc | What happens | Camera | Eye rests on | Sound, if on |
-|---|---|---|---|---|---|---|
-| 0 | **Make characters. Build moves. Fight.** | Hook | The fighter is painted in twelve strokes; the strike runs once and freezes on the hit. The headline is cut by it: its halves stand a few pixels apart, and part as you scroll | Side, lens 9°, 11 m away: a print | The vermilion stroke, then the headline | Brush, blade |
-| 1 | **One strike is four jobs.** | Problem, depth | The print turns: strokes are solids with metres between them. Body, motion, effect and sound come apart in depth; the line that is read is the layer that is inked | Goes round by 60°, lens 9° to 34° | The layer named | – |
-| 2 | **A drawing becomes a body.** | Core craft | Cut: ink to plastic. The frame of parts stands behind; parts snap off, fly in and click together | Side, then near and low; drag or arrow keys turn the figure | Hat, blade, joints | Clicks |
-| 3 | **Thirty-six frames. Stand in any of them.** | Core craft | Cut: plastic to paper. One sheet for each frame, the figures cut out of them opposite. Scroll or the ruler picks the frame; then the camera goes through the hole of the hit | Flat on the first sheet, along the row, through frame 13 | The sheet of the frame picked | Paper |
-| 4 | **Frame 13. The hit.** | Core craft, stage | Cut: paper to ink. Vermilion floods the picture, drops fly, the stroke thins into a line and the line sounds. A button plays the whole strike in its own time | Close, low, the stroke passes the lens | Tip of the blade | The strike, its hit on frame 13 |
-| 5 | **Do it yourself, or ask.** | Proof | A second hand draws in grey what it would change: a wider cut, two frames later. Allowed, it turns to ink; **Undo** runs the stroke backwards | Still, long lens | The change | – |
-| 6 | **What you get.** | Proof, architecture | Numbers, files, licence, where the work is kept. The kit laid out as a drawing | Slow, along the parts | The table | – |
-| 7 | **Your move.** | Way in | An empty sheet. Draw a stroke: it becomes a strike. Install commands, docs, GitHub | Flat | The visitor's own stroke | Theirs |
+| # | Chapter | Arc | What happens | Camera | Hands |
+|---|---|---|---|---|---|
+| 0 | **Make characters. Build moves. Fight.** | Hook | The fighter is painted stroke by stroke, draws back, strikes once and stays on the hit. One great vermilion stroke comes from close to the eye, below the headline, and sweeps round the figure | Near the side, a little from below, 23° | – |
+| 1 | **One strike is four jobs.** | Problem, depth | The same picture goes on, only the words are cut. Body, motion, effect and sound come apart in depth, each with its name; the one that is told is inked, the others are pale. Then they close again on frame 13 | Goes round towards the front, 26°, and back to the side | – |
+| 2 | **A drawing becomes a body.** | Core craft | Cut: ink to plastic. The figure stands up, comes apart into its 34 parts, is numbered and measured, goes together in the order of a building sheet and takes its guard. The seven steps of the workshop are named beside it | Side, 14°, then round it at 20° to 22°, back to the side | A slider turns the figure |
+| 3 | **Thirty-six frames. Stand in any of them.** | Core craft | Cut: plastic to paper. A closed stack of sheets, one for each frame, opens into a row; then it comes apart into thin plies the eye flies through, and closes on frame 13 | Side, along the row, through the plies, side | A slider picks a frame; scrolling lets go of it |
+| 4 | **Frame 13. The hit.** | Core craft, stage | Cut: paper to ink. The clip's timeline is painted at the fighter's feet: the bar of the effect, the line of the sound, the tick of frame 13 | Side, then near with a wider lens, 28°, a little from above | Two sliders move effect and sound; a button plays the strike with its two sounds, and the page says what comes too late or too early |
+| 5 | **Do it yourself, or ask.** | Proof | The same picture goes on. A request changes the sweep: wider, two frames earlier, black | A little behind the side, 30°: the fighter stands on the left, the words on the right | Three requests; **Undo** takes the last one back |
+| 6 | **What you get.** | Proof | Cut: ink to plastic. The open box of a model kit: the frame of parts lies down in its tray, the lid with the mark closes over it, the finished fighter stands beside it. The words are five facts | From the front, rising, 22° | – |
+| 7 | **Your move.** | Way in | Cut: plastic to ink. The line of the sound runs over the ground and the mark is pressed on the paper, stroke after stroke. Install commands, docs, GitHub | Front, 23° | Draws on the paper, or a button paints a stroke |
 
-Transition curve: the camera holds for about 40 % of a chapter and travels on a plain smoothstep; the spring rounds its corners. A jump of more than one chapter cuts, it never flies. Roll stays under 3°.
+On a phone the four jobs stand as a row of names and the five facts as a list, and the text of the one that is told stands below them. The facts do so in a window lower than 840 px too.
+
+The camera rests on a shot that its path names twice, and goes from shot to shot on a plain smoothstep; the spring rounds its corners. A jump of more than 1.6 screens is taken at once, it never flies. The camera never rolls.
 
 ### Assets without a screenshot
 
@@ -144,54 +136,62 @@ Transition curve: the camera holds for about 40 % of a chapter and travels on a 
 |---|---|
 | Scale, origin | 1 unit = 1 metre. The fighter is 1.75 m tall, stands on y = 0 at the origin, faces +z; their left is +x. Sword about 1 m. The page's camera looks from −x, so the fighter faces right |
 | Clock | 30 frames a second, 36 frames, the hit on 13. Everything is a function of *f*; no simulation, so any frame can be drawn at any time, forward and back |
-| Ink | Strokes swept along curves on the joints; one buffer, one draw, sorted by depth. Bristles are one tile computed once |
-| Plastic | 32 parts from planes, lathes and shells, made one at a time while the page is idle, in two levels of detail. One mesh, moved by a matrix for each part |
-| Paper | 36 silhouettes as distances in one texture array, drawn from polygons at the start |
-| Textures | Computed, never downloaded, so there is nothing to compress: 8-bit where 8 bits do, half size on phones |
-| Letting go | A world that is more than one chapter away gives back its targets; `dispose()` for each on leaving; everything can be made again after a lost context |
-| Fallback | Line drawings in SVG, made from the same strokes, for no JavaScript, no WebGL, a software renderer or a second lost context |
+| Ink | Strokes swept along curves on the joints; one buffer, one draw, sorted by depth, and a second draw for their shade on the ground. Bristles are one tile computed once |
+| Plastic | 34 parts from planes, lathes and shells, made one at a time while the page is idle, in two levels of detail. One mesh, moved by a matrix for each part |
+| Paper | 36 outlines, and the moments round the hit, as distances in two texture arrays, computed from polygons. The whole stack is one draw; when it is open, a small one before it finds how far each ray is free |
+| Textures | Computed, never downloaded, so there is nothing to compress: 8-bit where 8 bits do, smaller on phones |
+| Letting go | Every world has `dispose()`. After a lost context all of them are given back and made again; the still page gives its canvas back when its pictures are drawn |
+| Fallback | Without JavaScript, without WebGL 2 or with WebGL in software only: the words, in the order of the page, without a picture |
 
 | Budget | Desktop, 1440 × 900 | Phone, 390 × 844 |
 |---|---|---|
-| Before scrolling, everything | 400 KB compressed (868 KB before) | 400 KB |
+| Before scrolling, everything | 400 KB compressed | 400 KB |
 | Of it before the scene | 130 KB | 130 KB |
 | Draw calls a frame | 60 | 40 |
 | Triangles a frame | 150,000 | 60,000 |
 | Textures and targets | 110 MB | 50 MB |
-| Pixel ratio | up to 2 | up to 1.5 |
-| Frame | median 8 ms on an M1 | measured in P2, or said to be unmeasured |
+| Pixel ratio | up to 2 | up to 1.75; 1.5 for still pictures |
+| Frame | median 8 ms on an M1 | to be measured on a real one, or said to be unmeasured |
+| Flashes | at most 3 a second, at any scroll speed | the same |
 
 ### Modes
 
-| | Moving | Paused (button in the bar) | Still (reduced motion) | Page only |
-|---|---|---|---|---|
-| Scroll | Drives the story | Drives the story | Chapters in normal flow | Normal flow |
-| By itself | Tails in the wind, the first strike | Nothing | Nothing | – |
-| Picture | Every frame | On change | One key pose a chapter, no cut | Line drawings |
+The mode is a set of classes on `<html>`, chosen by `page.ts` and again when the window or the setting of the system changes.
 
-Sound is off until a button is pressed, and is made in the browser: no files. The page sends no measurements anywhere; what it measures stays in the visitor's browser and shows only when `perf` stands in the address. A counter on the server would need the user's decision.
+| | Moving: `scene story live` | Paused (button in the bar) | Still: `scene still` | Words only: no class |
+|---|---|---|---|---|
+| When | WebGL 2 on a graphics card, and the words fit | The visitor's choice | Reduced motion, or a window too low or too narrow for the words | No JavaScript, no WebGL 2, or only in software |
+| Scroll | Drives the story | Drives the story | Normal flow | Normal flow |
+| By itself | Cloth in the wind, the first strike | Nothing | Nothing | – |
+| Picture | Every frame | On change | One a chapter, drawn by the same worlds where the story would rest (`scene/still.ts`), no cut | None |
+| Hands | All | All | Links | Links |
+
+`/?scene` in the address lets a software renderer draw too: the tests need it.
+
+Nothing is heard before **Play it, with sound** is pressed, and the two sounds are made in the browser (`apps/landing/blow.ts`): no files. The page sends no measurements anywhere. A counter on the server would need the user's decision.
 
 ## Steps
 
 | | Work | Done when |
 |---|---|---|
-| **P0** | Page in both languages with every word, working without a script · stage, driver, story table, camera rig, cut, governor, lost context · ink and the first two chapters · the docs' pictures move to `apps/docs`, the folder of pictures and loops goes with its list · test that the build holds no picture, video or model | The page reads from top to bottom in both languages without JavaScript; the first chapters run; the gate for pictures is green |
-| **P1** | Plastic, paper, vermilion, the line that sounds · choreography of all eight chapters · turning the figure, the frame ruler, playing the strike, ask and undo, the visitor's stroke | Every chapter has its frames in both themes, on desktop and phone, and one thing to do with your hands |
-| **P2** | Grain, blur, small motion · measuring in an overlay of the page's own, budgets in the test · share picture from the scene, structured data ([S3](seo.md#rounds)) · accessibility, speed, reviews · the skill, documents | The checklist below |
+| **P0** · done | Page in both languages with every word, working without a script · stage, scroll, story table, camera, cut, governor, lost context · ink and the first two chapters · the docs' pictures move to `apps/docs`, the folder of pictures and loops goes with its list | The page reads from top to bottom in both languages without JavaScript; the first chapters run |
+| **P1** · done | Plastic, paper, vermilion, the line that sounds · choreography of all eight chapters · turning the figure, picking a frame, playing the strike, ask and undo, the visitor's stroke · the still page | Every chapter has its picture in both themes, on desktop and phone |
+| **P2** · in work | Tests: no picture, video or model in the build, budgets, flashes, both sides of each cut · accessibility, speed, reviews · the skill, documents | The checklist below |
+| Later | A share picture drawn by the scene, structured data ([S3](seo.md#rounds)) | With round S3 of that plan |
 
 ## Risks
 
 | Risk | Way out |
 |---|---|
-| A weak phone cannot fill the screen with ink | Governor: resolution to 1, then the half-size bristle tile, then no second look into a stroke. Under 24 frames a second for three seconds: still mode |
-| Android compiles shaders on the main thread | Six programs in all, made one at a time behind the finished page; a chapter's programs before it is reached |
-| Two materials during a cut cost double | Each draws only its half: the stencil stops the rest before the shader runs |
+| A weak phone cannot fill the screen with ink | The governor lowers the resolution in steps: 0.8, 0.64, 0.5 of its full size. A phone or a machine with little memory also gets smaller tiles, fewer sides on the parts and fewer samples (`slim()` in `world.ts`) |
+| Android compiles shaders on the main thread | Programs are made one at a time behind the finished page, a chapter's own before it is reached (`warm()`) |
+| Two materials during a cut cost double | Each is computed only inside the scissor box of its half |
 | A picture behind words is hard to read | Words have a side of their own in every composition; contrast is tested on the rendered page, 4.5 : 1 |
-| Scrolling makes someone ill | The page's own scroll, no roll, no lens kicks, a pause button, still mode that follows the system's setting live |
-| Red flashes | One flood in the whole page, slower than a flash; tested against three a second |
-| Safari's bars move the layout | The canvas box is 100lvh, words sit inside 100svh, height-only changes are ignored |
+| Scrolling makes someone ill | The page's own scroll, no roll, no lens kicks, a pause button, still pictures that follow the system's setting live |
+| Red flashes | No flood of red; every scroll speed is tested against three flashes a second |
+| Safari's bars move the layout | The canvas box is 100lvh, words sit inside 100svh, small changes of the height alone are ignored on touch screens |
 | The look of a known painter or game | Own move, own figure without a face, no crane, mountain, bamboo or red sun |
-| The docs show the Studio's screens out of this page's folder | They move to `apps/docs` before the folder is emptied |
+| The docs show the Studio's screens out of this page's folder | They have a folder of their own, `apps/docs/media` |
 | Search engines and assistants see less | They see more: every word is HTML, one language an address ([seo.md](seo.md)) |
 
 ## Before the first line of code
@@ -204,7 +204,7 @@ Sound is off until a button is pressed, and is made in the browser: no files. Th
 
 ## Accepted when
 
-- [ ] The build of the page holds no `.jpg`, `.png`, `.webp`, `.mp4`, `.glb` or the like, apart from the Studio's icon and the share picture, which is drawn by this scene
+- [ ] The build of the page holds no `.jpg`, `.png`, `.webp`, `.mp4`, `.glb` or the like, apart from the Studio's icon
 - [ ] Both languages, both themes, 320 to 2560 px: no sideways scroll, no word under the picture
 - [ ] Without JavaScript, without WebGL, with reduced motion and after a lost context the whole story can be read
 - [ ] Every chapter can be reached and used by keyboard; axe finds nothing serious; motion can be paused; no sound before a button

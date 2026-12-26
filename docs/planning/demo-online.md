@@ -40,7 +40,7 @@ These come first, while the demo is still here, or they break with it.
 |---|---|---|---|
 | 1 | **The library of effects** in every project, also the user's own | It is on only when an installed package declares `vfx-library`, and the list of its 220 effects is read from the demo's catalogue | `apps/api/registry.ts`, `apps/studio/project/installed.ts`, `vite.config.ts`, `apps/host/server.ts` |
 | 2 | **The public front page**, `/vi`, `/agents`, `robots.txt`, the sitemap | They are made from the `front` page of a package | `vite.config.ts`, `tools/front-page.ts`, the demo's folder *landing* |
-| 3 | **Pictures of the docs site** and its share pictures | Taken from the front page's folder; the docs build stops without them | `apps/docs/front.mjs`, `apps/docs/src/shots.ts` |
+| 3 | **Pictures of the docs site** and its share pictures | They show the demo's screens and were kept with the front page; the docs build stops without them. They have a folder of their own now | `apps/docs/media`, `apps/docs/src/shots.ts` |
 | 4 | **The server's image and the site check** | Both list the folder `projects` and stop when it is gone | `tools/host-image.mjs`, `tools/host-check.mjs`, `tests/e-sources.mjs` |
 | 5 | **The pages of the API** | Printed with names out of the demo's `examples.json`; the tool stops without one | `tools/studio/api-doc.mjs`, `tests/api-calls.mjs` |
 | 6 | **Public files** | Served and copied from one `public/` at the root, for whichever package | `vite.config.ts`, `tools/studio/manifest.mjs`, `tools/studio/sources-check.mjs` |
@@ -61,7 +61,7 @@ Each round is a pull request of its own, green on its own, and the site keeps ru
 ### SD1 · The Studio stands alone
 
 - **Library:** the Studio's own, always on. Its list of 220 effects moves out of the demo's `contents.json` to `apps/api/library.json`. The capability `vfx-library` goes; `project.schema.json` and the contract page follow.
-- **Front page:** moves to `apps/landing`, with its pictures and fonts. The key `front` leaves the registry and the schema. Only the front-only build has the page, and stops with an error without it. On a person's own computer `/` becomes the project list; the front page is for the site.
+- **Front page:** moves to `apps/landing`, with its fonts. It has no picture files any more: [its own code draws what it shows](landing.md), and no character of the demo is in it. The key `front` leaves the registry and the schema. Only the front-only build has the page, and stops with an error without it. On a person's own computer `/` becomes the project list; the front page is for the site.
 - **A package brings its own public files:** *projects/&lt;id&gt;/public*, at the same addresses as today (`/assets/…`) and under the same names in the catalogue, in development and in the build. The files in `public/` stay where they are until SD5: every change there is the user's to approve. In the private repository they already stand in the package's own folder.
 - **No package is a normal state:** `tools/host-image.mjs`, `tests/e-sources.mjs`, `tools/studio/contents.mjs` and the tools that fall back to the "legacy" package say what is missing instead of stopping or passing on nothing. `tools/host-check.mjs` says when it could not ask for the demo's private addresses, and does not call that `0 wrong`.
 - `/projects/` goes into `.gitignore` in SD5: from then on the folder is what is installed on this computer.
@@ -158,7 +158,7 @@ By reading, not yet by running. 140 steps:
 | Do not need the demo | 41 | Nothing |
 | Need some project, not this one | 62 | Move to the fixture (SD2) |
 | Both | 33 | Split: the Studio's half to the fixture, the demo's half to its repository |
-| The demo's own: practice, fighter contract, sound registry, front page | 4 | Three go with the demo; the front page's test goes to *apps/landing* |
+| The demo's own: practice, fighter contract, sound registry, front page | 4 | Three go with the demo; the front page's test, `tests/landing.mjs`, stays and needs nothing of the demo |
 
 Twelve tests outside the gate (`tests/hiyuki-*.mjs` and others) and the six that `tools/test/projects.mjs` lists for the demo are sorted the same way.
 
@@ -187,7 +187,7 @@ About a day on the clock. The rounds are a rough guess; the gate is measured, on
 | How the history goes | The repository is replaced (SD6); a forced push would leave it readable | Proposed after reading GitHub's pages; the user does steps 2 and 3, so nothing happens without them |
 | The private repository | `aaa-studio-demo-assets`, which exists | Told to the user, no objection |
 | Where the release runs | In the private repository (SD4). First planned here with a key to the private one; GitHub's pages say that image would have been public | Proposed on 2026-12-26 |
-| The front page | Keeps its pictures of HIYUKI in the public source: everybody sees them on the site | Told to the user, no objection |
+| The docs' pictures of the Studio's screens | Keep HIYUKI in the public source (`apps/docs/media`): everybody sees them on the site. The front page shows no character since it is drawn by code | Told to the user, no objection |
 
 **Only the user can do:** make the GHCR token (classic, `read:packages`), say yes to Argo CD's read-only key on the private repository, rename and close the old repository, make the new one and push to it, delete the old images.
 
