@@ -13,6 +13,7 @@ import {sniffThumbnail} from './store/characters.mjs';
 import {dataRoot,validId} from './store/paths.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {requestStore,publicRequest,moveStep,validRequestId} from './requests/store.mjs';
+import {jobFolder,publishJob} from './wizard/staging.mjs';
 import {buildRequestText} from './requests/text.mjs';
 import {kindFor,pick} from './requests/kind.mjs';
 import {remakeCharacter} from './requests/remake.mjs';
@@ -90,7 +91,8 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
    const body=await readJSON(req);
    if(action==='begin'){
     const {request:r,resumed}=await store.begin(id,typeof body.kind==='string'?body.kind:undefined);
-    const {c,project}=await character(r.characterId),folder=c.folder?.replaceAll('\\','/')??null,kind=kindFor(store.kinds[r.kind],r.input),lang=r.lang;
+    const {c:live,project}=await character(r.characterId);
+    const c=r.wizard?jobFolder(live,r):live,folder=c.folder?.replaceAll('\\','/')??null,kind=kindFor(store.kinds[r.kind],r.input),lang=r.lang;
     await entry(c);
     return sendJSON(res,200,{request:publicRequest(r),resumed,
      character:{id:r.characterId,name:project.name,folder,project:folder&&folder+'/project.json'},
@@ -101,7 +103,7 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
     return sendJSON(res,200,{ok:true,stage:r.stage,index:r.index,progress:r.progress}),true;
    }
    if(action==='complete'){
-    const r=await store.complete(id,(r,kind)=>moveStep(characterIn(root,r.characterId),kind.to,{check:p=>kind.check(p,r.input||{})}));
+    const r=await store.complete(id,(r,kind,keep)=>r.wizard?publishJob(characterIn(root,r.characterId),r,kind,keep):moveStep(characterIn(root,r.characterId),kind.to,{check:p=>kind.check(p,r.input||{})}));
     return sendJSON(res,200,{ok:true,step:r.to,...(r.same.length?{same:r.same}:{})}),true;
    }
    if(action==='fail'){const r=await store.fail(id,body.reason);return sendJSON(res,200,{ok:true,stage:r.stage}),true;}

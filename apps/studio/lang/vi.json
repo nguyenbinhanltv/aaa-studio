@@ -58,7 +58,17 @@
     "Add the front, right and back guides before approving the fit.": "Thêm ảnh căn tỉ lệ từ trước, bên phải và sau trước khi duyệt bản ghép.",
     "Check proportions, joins, materials and clipping before rigging.": "Kiểm tra tỉ lệ, mối nối, vật liệu và các chỗ xuyên hình trước khi gắn xương.",
     "Try the rig, expressions, gaze and motion. Check the author and rights before finishing.": "Thử xương, biểu cảm, hướng nhìn và chuyển động. Kiểm tra tác giả và quyền sử dụng trước khi hoàn tất.",
-    "Seven steps": "Bảy bước"
+    "Seven steps": "Bảy bước",
+    "Queue this stage": "Xếp công đoạn này vào hàng",
+    "Remove from queue": "Bỏ khỏi hàng",
+    "Planned work": "Việc đã xếp",
+    "Resume the Wizard first.": "Tiếp tục Wizard trước.",
+    "Finish or close the current request first.": "Hoàn thành hoặc đóng yêu cầu hiện tại trước.",
+    "Prepare this Tripo request?": "Soạn yêu cầu dùng Tripo?",
+    "Tripo can use paid credits. Check the price with the agent before each run. Copying the request sends no files to Tripo.": "Tripo có thể trừ điểm tính phí. Hãy kiểm tra giá với agent trước mỗi lần chạy. Chép yêu cầu sẽ không gửi tệp nào đến Tripo.",
+    "Prepare request": "Soạn yêu cầu",
+    "The Wizard will discard the unfinished job. The live character stays as it is.": "Wizard sẽ bỏ phần việc làm dở. Nhân vật hiện tại được giữ nguyên.",
+    "The agent has not reported since {seenAt}{who}. Closing discards the unfinished job.": "Agent chưa báo lại từ {seenAt}{who}. Đóng việc sẽ bỏ phần làm dở."
   },
   "language": {
     "Choose the language": "Chọn ngôn ngữ",

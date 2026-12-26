@@ -220,7 +220,7 @@ export function requestFlow(c: RequestContext) {
   async function closeStale(sure = false) {
     const r = c.request.peek();
     if (!r?.stale) return false;
-    if (RUNNING.includes(r.stage) && !sure && !(await c.ask(t("Close the overdue job?"), t("The job ends; the character keeps what the agent has saved and does not go to the next step. If the agent reports later, it is told to stop."), t("Close the job")))) return false;
+    if (RUNNING.includes(r.stage) && !sure && !(await c.ask(t("Close the overdue job?"), r.input.wizard ? t("The Wizard will discard the unfinished job. The live character stays as it is.") : t("The job ends; the character keeps what the agent has saved and does not go to the next step. If the agent reports later, it is told to stop."), t("Close the job")))) return false;
     try {
       ended.add(r.id);
       await api.closeRequest(r.id);
@@ -274,7 +274,7 @@ export function requestFlow(c: RequestContext) {
           : state === "working"
             ? t("The agent is working{who}: nothing can be changed on this character for now.", { who })
             : state === "stale"
-              ? t("The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.", { seenAt: clock(r.seenAt), who, r: limitOf(r) })
+              ? r.input.wizard ? t("The agent has not reported since {seenAt}{who}. Closing discards the unfinished job.", { seenAt: clock(r.seenAt), who }) : t("The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.", { seenAt: clock(r.seenAt), who, r: limitOf(r) })
               : t("The job did not finish{who}.", { who }),
       );
       // Said again with every read of the poll.

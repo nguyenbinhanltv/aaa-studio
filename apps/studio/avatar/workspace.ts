@@ -534,7 +534,8 @@ export function avatarWorkshop(o: {
     await early.ready();
     const gate = askGate[kind]?.();
     if (gate?.why) return void o.toast(t("Not asked yet: {why}.", { why: gate.why }));
-    return flow.ask(c.id, kind, a.input ?? (await inputFor(kind)));
+    const input = await wizard.prepare(c.id, kind, a.input ?? (await inputFor(kind)));
+    if (input && c.id === chosenId.peek()) return flow.ask(c.id, kind, input);
   }
   /** What a kind takes from the screen: the regenerated part, the note for the faces, the free request's words. */
   const askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>> = {};
@@ -1044,7 +1045,7 @@ export function avatarWorkshop(o: {
     keyed(agentButtons, kinds, (k) => k + (k === main), (k) => button({ variant: k === main ? "default" : "outline", cmd: "avatar.ask", args: k, attrs: { data: { ask: k }, title: kindOf(k).makes } }, t("Ask the agent: {title}", { title: kindOf(k).title })));
     for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) {
       const k = b.dataset.ask as KindId,
-        g = askGate[k]?.();
+        g = { ...askGate[k]?.(), why: askGate[k]?.().why || wizard.gate(k) };
       b.disabled = busy || !!g?.why;
       const words = g?.label ?? t("Ask the agent: {title}", { title: kindOf(k).title }),
         title = g?.why ? t("{makes} Not possible yet: {why}.", { makes: kindOf(k).makes, why: g.why }) : kindOf(k).makes;
@@ -1060,8 +1061,9 @@ export function avatarWorkshop(o: {
       const own = b.dataset.cmd === "avatar.toMeshes" && early.ownMeshes();
       const noFiles = !!own && !own.ready;
       const title = noAuthor && !lock ? t("{words}: fill in Author in VRM details first", { words }) : noFiles ? t("{words}: choose the head and body files first", { words }) : `${words} (${key})`;
-      b.disabled = lock || noAuthor || noFiles;
-      if (b.title !== title) b.title = title;
+      const wait = b.dataset.cmd === "avatar.finish" ? wizard.gate("finish") : b.dataset.cmd === "avatar.review" ? wizard.gate("review") : own ? wizard.gate("toMeshes") : "";
+      b.disabled = lock || noAuthor || noFiles || !!wait;
+      if (b.title !== (wait || title)) b.title = wait || title;
     }
     remakeButton.hidden = !c || v === now || v === "finished";
     remakeButton.disabled = lock;
@@ -1069,8 +1071,10 @@ export function avatarWorkshop(o: {
     if (remakeButton.title !== back) remakeButton.title = back;
     // The note speaks for the first request on offer; while the agent works here, its progress is there instead.
     const first = kinds[0],
-      off = first && askGate[first]?.().why;
-    put(doNote, lock ? "" : !remakeButton.hidden ? t("The work after this step goes for good. It can also be done on a copy.") : !first ? "" : busy ? t("The agent is working on {characterId}: one job at a time.", { characterId: nameOf(request()!.characterId) }) : off ? t("Not possible yet: {off}.", { off }) : kindOf(first).makes);
+      off = first && (askGate[first]?.().why || wizard.gate(first)),
+      wait = here && (now === "review" ? wizard.gate("finish") : now === "expressions" ? wizard.gate("review") : now === "images" && early.ownMeshes() ? wizard.gate("toMeshes") : "");
+
+    put(doNote, wait || (lock ? "" : !remakeButton.hidden ? t("The work after this step goes for good. It can also be done on a copy.") : !first ? "" : busy ? t("The agent is working on {characterId}: one job at a time.", { characterId: nameOf(request()!.characterId) }) : off ? t("Not possible yet: {off}.", { off }) : kindOf(first).makes));
     doNote.hidden = !doNote.textContent;
     // On Đã xong the request belongs to the free request's own fields above; the foot keeps the two exports.
     const free = here && now === "finished",

@@ -71,7 +71,7 @@ function withinRequest(before, after, r) {
 
 /** The request store still holds the ticket. Recheck its input under the same lock as the one live write.
  *  In particular a file from the old generation may not be replaced in place: HU10 still needs those bytes. */
-export async function publishJob(c, r, kind) {
+export async function publishJob(c, r, kind, keep) {
   const staged = jobFolder(c, r)
   return staged.held(() => c.held(async () => {
     const before = await readProject(c)
@@ -87,6 +87,7 @@ export async function publishJob(c, r, kind) {
       if (!existing) files.setFile(d.path, file)
     }
     project.app = { ...project.app, step: kind.to || 'review', finished: false }
+    await keep?.()
     const saved = await saveLocked(c, project, files, { expected: before.stamp })
     // The scripted builder uses the recipe, painted views and pass files again for rigging and expressions.
     for (const { name } of await staged.list('work/scripted-build')) {

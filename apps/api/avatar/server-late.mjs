@@ -23,6 +23,7 @@ import {currentExpressions,currentExpressionIntegration} from '../../../packages
 // 動作確認 shows the avatar with its faces on the body and the review VRM of it.
 export const reviewReady=p=>progressOf(p).step!=='expressions'?'表情の工程から進めます。':currentExpressionIntegration(p)&&currentReviewVRM(p)?null:'表情を体に付けた確認用 VRM がまだありません。';
 import {sendJSON,sendError,bodyFile,readJSON,ApiError,charactersBase,apiBase} from './server-api.mjs';
+import {requireDecision} from './wizard/handoff.mjs';
 import {requestStore,moveStep} from './requests/store.mjs';
 import {progressOf} from './store/progress.mjs';
 
@@ -53,7 +54,7 @@ export function metadataOf(info){
 // A small save from a screen. The writers of a character take turns, each on what the one before it wrote: two fields
 // changed at once are both kept. An edit that answers false saves nothing.
 const change=(c,edit)=>c.held(async()=>{
- const {project,stamp}=await readProject(c),out=edit(project);
+ const {project,stamp}=await readProject(c),out=await edit(project);
  if(out!==false)await saveLocked(c,project,null,{expected:stamp,snapshot:false});
  return out;
 });
@@ -137,12 +138,13 @@ export function createLateHandler({root=dataRoot()}={}){
    }
    if(action==='review'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
-    await moveStep(c,'review',{check:reviewReady});
+    await moveStep(c,'review',{check:async p=>{await requireDecision(c,p,'fitting');return reviewReady(p);}});
     return sendJSON(res,200,{ok:true,id,step:'review'}),true;
    }
    if(action==='finish'){
     if(req.method!=='POST')throw new ApiError('method_not_allowed');
-    await change(c,p=>{
+    await change(c,async p=>{
+     await requireDecision(c,p,'result');
      if(!currentReviewVRM(p))throw new ApiError('no_vrm','動作確認できる VRM がまだありません。');
      if(isFinished(p))return false;
      p.app={...(p.app||{}),finished:true};

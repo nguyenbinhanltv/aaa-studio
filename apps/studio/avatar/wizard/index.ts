@@ -8,9 +8,9 @@ import { icon } from "../../ui/icons";
 import { offer } from "../../ui/palette";
 import { computed, effect, poll, signal, type Read } from "../../ui/store";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Early, type Request } from "../api";
-import { placeIndex, placeName, type Place } from "../steps";
+import { placeIndex, placeName, type Place, type KindId } from "../steps";
 import { wizardGraph } from "./graph";
-import { nodes, isPart, type NodeId, type Review, type Wizard } from "./types";
+import { nodes, isPart, meshOf, type NodeId, type Review, type Wizard } from "./types";
 import { guide, names, status } from "./words";
 import "./wizard.css";
 
@@ -183,6 +183,7 @@ export function characterWizard(o: Options) {
     id: "wizard." + id, title, group, enabled, run,
     why: () => !o.shown.peek() ? t("only in the Character workshop") : !api ? t("Use the local Studio for the Wizard.") : busy.peek() ? t("Saving…") : t("Open the Wizard and select a stage first."),
   });
+  const selectedAction = (action: string) => change(current.peek()!, { action, node: selected.peek() });
   const stateChange = (action: string) => change(current.peek()!, { action });
   commands.add(
     command("open", t("Open Wizard"), () => o.shown.peek() && !!o.chosenId.peek() && !busy.peek(), () => show()),
@@ -195,6 +196,8 @@ export function characterWizard(o: Options) {
       const w = current.peek()!;
       if (await o.ask(t("Leave Wizard?"), t("The seven steps will work without the extra approvals. Your pictures, work and decisions will stay here."), t("Leave Wizard"))) return change(w, { action: "leave" });
     }),
+    command("queue", t("Queue this stage"), () => writable() && node()?.queued === -1, () => selectedAction("queue")),
+    command("unqueue", t("Remove from queue"), () => writable() && (node()?.queued ?? -1) >= 0, () => selectedAction("unqueue")),
     command("pause", t("Pause Wizard"), writable, () => stateChange("pause")),
     command("resume", t("Resume Wizard"), () => active.peek() && !!current.peek()?.paused && !busy.peek(), () => stateChange("resume")),
     command("node", t("Open a Wizard stage"), active.peek, visit),
@@ -228,10 +231,18 @@ export function characterWizard(o: Options) {
     if (!overview) row.prepend(action("wizard.open", t("Back to graph")), action("wizard.steps", t("Steps")));
     tools.replaceChildren(row);
     if (overview) {
+      if (w.queue.length) {
+        const list = h("ol", { class: "grid gap-1 m-0 p-0 list-none", data: { hook: "wizard-queue" }, "aria-label": t("Planned work") });
+        w.queue.forEach(({ node }, i) => list.append(h("li", null, button({ cmd: "wizard.node", args: node, variant: "bare", attrs: { class: TOOL } }, (i + 1) + ". " + names[node], " · " + status[w.nodes[node].status]))));
+        tools.append(h("strong", { class: "text-sm font-semibold" }, t("Planned work")), list);
+      }
       tools.append(h("p", { class: "text-xs text-dim" }, t("The agent runs on your computer. Review and copy each request yourself. No service is called automatically.")));
       tools.append(o.notice);
     }
     actions.replaceChildren();
+    if (!w.paused && (!r.approved || r.queued >= 0)) actions.append(r.queued < 0
+      ? action("wizard.queue", t("Queue this stage"), block)
+      : action("wizard.unqueue", t("Remove from queue"), block));
     if (w.paused) actions.append(action("wizard.resume", t("Resume Wizard"), busy(), true));
     else if (overview) actions.append(action("wizard.pause", t("Pause Wizard"), block));
     if (overview) actions.append(action("wizard.leave", t("Leave Wizard"), mine || busy()));
@@ -256,7 +267,33 @@ export function characterWizard(o: Options) {
     const w = current();
     if (active() && w && mode() !== "steps" && placeOnScreen()) fill(w, w.nodes[selected()], covered());
   });
+  /** The same rule is used by the classic buttons and by the palette. The server
+   *  rechecks the real data at copy, begin, publication and the user's last click. */
+  function gate(kind: KindId | "finish" | "review" | "toMeshes") {
+    const w = current();
+    if (!w || !active()) return;
+    if (w.paused) return t("Resume the Wizard first.");
+    if (o.request()) return t("Finish or close the current request first.");
+    const key = kind === "images" || kind === "image-fix" ? "ideation"
+      : ["models", "regenerate", "materials", "toMeshes"].includes(kind) ? "preview"
+      : kind === "finish" ? "result" : "fitting";
+    if (!w.nodes[key].approved) return t("Approve {parts} first.", { parts: names[key] });
+  }
+  async function prepare(id: string, kind: KindId, input: Record<string, unknown>) {
+    if (!active.peek()) return input;
+    await auto.now();
+    const w = current.peek(), off = gate(kind);
+    if (!w || !w.active || w.character !== id || o.chosenId.peek() !== id) return;
+    if (off) { o.toast(off); return; }
+    const tripo = (["models", "regenerate", "materials"].includes(kind) && w.source === "tripo")
+      || (kind === "rig" && w.source !== "agent");
+    if (tripo && !await o.ask(t("Prepare this Tripo request?"), t("Tripo can use paid credits. Check the price with the agent before each run. Copying the request sends no files to Tripo."), t("Prepare request"))) return;
+    let idOf = selected.peek();
+    if (kind === "regenerate" && (!isPart(idOf) || meshOf(idOf) !== input.part)) idOf = input.part === "body" ? "body" : "head";
+    return { ...input, wizard: { revision: w.revision, node: idOf, confirm: tripo } };
+  }
   return {
+    gate, prepare,
     covered: covered.peek,
     state: () => {
       const w = current.peek();

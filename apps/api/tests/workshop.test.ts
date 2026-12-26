@@ -251,6 +251,92 @@ test('local Wizard decisions belong to one character, one revision and one compa
   assert.ok(!(await get()).nodes.ideation.approved)
 })
 
+test('Wizard requests use one ticket across characters, and publish only a successful, current job', async () => {
+  await using w = await workshop()
+  if (!(w.s instanceof LocalStore)) return
+  const id = await w.make('Workshop'), other = await w.make('Busy')
+  const url = '/' + id + '/wizard'
+  const get = () => w.get('GET', url)
+  const post = (path: string, args = {}) => w.get('POST', path, args)
+  const doIt = async (action: string, args = {}) => post(url, { action, revision: (await get()).revision, ...args })
+  const job = async (kind = 'images', node = 'preview', confirm = false) => ({ characterId: id, kind, input: { wizard: { node, confirm, revision: (await get()).revision } } })
+  await post(url, { action: 'start' })
+  await w.get('PUT', '/' + id + '/early/source', sample.png(64, 64))
+  await w.no('conflict', 'POST', '/requests', { characterId: id, kind: 'images' })
+  await w.no('not_ready', 'POST', '/requests', await job())
+  await w.no('not_ready', 'POST', '/' + id + '/finish', {})
+  const marked = sample.png(22, 23)
+  const { picture } = await w.get('PUT', url + '/pictures', marked)
+  await doIt('reference', { picture, note: 'View from the side' })
+  await doIt('submit', { node: 'ideation' })
+  await doIt('approve', { node: 'ideation', comparison: (await get()).nodes.ideation.comparison.id })
+  await doIt('queue', { node: 'preview' })
+  const old = await job()
+  const first = await post('/requests', { ...old, preview: true })
+  assert.ok(first.text.includes('Wizard · preview') && first.text.includes('View from the side'))
+  assert.equal(await w.get('GET', '/requests/current'), null)
+  await doIt('feedback', { node: 'preview', note: 'Both ears' })
+  await w.no('conflict', 'POST', '/requests', { ...old, id: first.request.id })
+  const before = await w.at(id).state()
+  for (const end of ['withdraw', 'cancel', 'fail', 'close', 'complete']) {
+    const input = await job()
+    const draft = await post('/requests', { ...input, preview: true })
+    const { request } = await post('/requests', { ...input, id: draft.request.id, text: draft.text })
+    assert.equal(request.id, draft.request.id)
+    const route = '/requests/' + request.id
+    await w.no('request_busy', 'POST', '/requests', { characterId: other, kind: 'images' })
+    await w.no('bad_stage', 'POST', route + '/progress', {})
+    await w.no('bad_stage', 'POST', route + '/complete', {})
+    await w.no('not_found', 'POST', '/requests/' + id + '/begin', {})
+    await doIt('pause')
+    await w.no('bad_stage', 'POST', route + '/begin', {})
+    await doIt('resume')
+    if (end === 'withdraw') {
+      await post(route + '/cancel')
+      await w.no('cancelled', 'POST', route + '/begin', {})
+      continue
+    }
+    const { character, attachments } = await post(route + '/begin')
+    assert.notEqual(character.folder, w.at(id).folder)
+    assert.ok(character.folder.endsWith('/' + request.id + '/' + id))
+    assert.deepEqual(readFileSync(attachments[0]), marked)
+    assert.equal((await post(route + '/begin')).resumed, true)
+    await images.registerImages(character.folder, { images: pictures(EIGHT, 50) })
+    await post(route + '/progress', { step: 1, line: 'Proof' })
+    assert.deepEqual(await w.at(id).state(), before)
+    if (end === 'close') {
+      const paper = JSON.parse(await w.shelf.paper('request.json'))
+      paper.current.seenAt = new Date(Date.now() - 31 * 60 * 1000).toISOString()
+      await w.shelf.keepPaper('request.json', JSON.stringify(paper))
+      assert.equal((await get()).nodes.preview.status, 'overdue')
+    }
+    await post(route + '/' + end)
+    assert.throws(() => readFileSync(character.project), { code: 'ENOENT' })
+    if (end === 'complete') {
+      assert.equal((await get()).images, 8)
+      assert.equal((await get()).queue.length, 0)
+      await post('/' + id + '/take-back', { job: request.id, to: 'before' })
+      assert.deepEqual(await w.at(id).state(), before)
+      await post('/' + id + '/take-back', { job: request.id, to: 'after' })
+    } else {
+      if (end === 'fail') {
+        assert.equal((await get()).nodes.preview.status, 'error')
+        await post(route + '/dismiss')
+      }
+      await w.no(end === 'fail' ? 'request_done' : 'cancelled', 'POST', route + '/complete', {})
+      assert.deepEqual(await w.at(id).state(), before)
+      assert.equal((await get()).queue[0].node, 'preview')
+    }
+  }
+  await w.no('not_ready', 'POST', '/requests', await job('models', 'hair', true))
+  await doIt('submit', { node: 'preview' })
+  await doIt('approve', { node: 'preview', comparison: (await get()).nodes.preview.comparison.id })
+  await w.no('not_ready', 'POST', '/requests', await job('models', 'hair'))
+  const { text } = await post('/requests', { ...await job('models', 'hair', true), preview: true })
+  assert.ok(text.includes('Shared mesh with head') && text.includes('Tripo may use credits'))
+  await w.sound()
+})
+
 // A temporary folder of its own: other tests that run now have theirs.
 const own = mkdtempDisposableSync(join(tmpdir(), 'aaa-workshop-test-'))
 process.env.TMPDIR = process.env.TEMP = own.path
