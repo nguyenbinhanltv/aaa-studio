@@ -1001,7 +1001,8 @@ export function proportionStep(o: {
       delete catcher.dataset.drag;
     };
     drag(catcher, e, {
-      move: (e) => pulled && mainCam && canvasRect && setPart(part.peek(), dragMove(pulled, e.clientX, e.clientY, mainCam, canvasRect)),
+      // The hand keeps its part, whichever is shown (Shift+P).
+      move: (e) => pulled && mainCam && canvasRect && setPart(which, dragMove(pulled, e.clientX, e.clientY, mainCam, canvasRect)),
       end: () => (loose(), end()),
       cancel: () => (loose(), cancel()),
     });

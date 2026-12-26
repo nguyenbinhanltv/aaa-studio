@@ -46,6 +46,8 @@ export function drag(el: Element, { pointerId }: PointerEvent, d: Drag) {
     on,
   );
   addEventListener("pointerup", mine(() => stop!(there())), on);
+  // A slider, a number box or a bar may have the keyboard: what a key of its own set would be a step beside the drag's.
+  addEventListener("keydown", (e) => /^(Arrow|Page|Home|End)/.test(e.key) && (e.preventDefault(), e.stopImmediatePropagation()), on);
   for (const gone of ["pointercancel", "lostpointercapture"] as const) addEventListener(gone, mine(() => stop!(false)), on);
   // Not in the capture phase, where the window hears every field that loses the focus.
   addEventListener("blur", () => stop!(false), { signal: heard.signal });

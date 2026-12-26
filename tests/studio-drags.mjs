@@ -9,6 +9,8 @@
 //              goes on with the button down changes nothing. A drag that ends where it began is no step either. So too how far
 //              the eyes turn, which is not saved while the slider is in the hand. A bar taken out in its drag, with Delete or by
 //              a program, stays out, and comes back where it was
+//   keys       in a drag the arrow keys, Page Up, Page Down, Home and End set nothing, in the slider, the bar or the box that has
+//              the keyboard
 //   slider     a value typed between two steps comes back as typed; another button and a second finger change nothing; one that
 //              is off, or goes off or off the page in a drag; a finger that scrolls, taps and slides; the arrow keys, Home and End;
 //              events of a program; a project's volume, a level in a dialog (which stays open, on the project page too, also when
@@ -111,6 +113,7 @@ async function level(name, on) {
   await wayBack(name, on, across(gain, 0.5), across(gain, 0.8), said, stays)
   // Held down, Esc says itself again: that is still the drag's.
   await hold(across(gain, 0.5), across(gain, 0.8))
+  await page.keyboard.press('ArrowRight')
   for (let i = 0; i < 3; i++) await page.keyboard.down('Escape')
   await page.keyboard.up('Escape')
   await drawn()
@@ -212,6 +215,14 @@ try {
   same([(await now())[0], await rows()], [0.3512, typed], 'a drag that ends where it began')
   await page.mouse.click(...(await thumb()))
   same([(await now())[0], await rows()], [0.3512, typed], 'a press that moves nothing')
+  // The slider has the keyboard in its drag. A key that set it then was a step of its own, which stayed when the drag was given up.
+  await hold(() => thumb(), () => thumb(0.6))
+  const inHand = await now()
+  for (const k of ['ArrowRight', 'ArrowDown', 'Shift+ArrowRight', 'Alt+Shift+ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']) await page.keyboard.press(k), same(await now(), inHand, 'a key in a drag: ' + k)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await drawn()
+  same([(await now())[0], await rows()], [0.3512, typed], 'keys in a drag that is given up')
 
   // ---- slider ----
   const [rx, ry] = await thumb(0.8)
@@ -633,6 +644,40 @@ try {
     await wayBack('a number in Tỉ lệ', work, across(num, 0.51234), across(num, 0.9), state)
     const guide = page.locator('#studio [data-guide="opacity"] input[type="range"]')
     await wayBack('a number of the three-view image', work, across(guide, 0.4), across(guide, 0.8), () => v(() => [window.__studio.avatar.proportion.state().threeView, window.__sent.length]))
+    const take = async (at, to) => {
+      const [was] = await state()
+      await hold(at, to)
+      assert.notDeepEqual((await state())[0], was, 'the drag changed nothing')
+    }
+    const undo = async (n = 1) => {
+      await v(async (n) => { for (let i = 0; i < n; i++) window.__studio.history.undo(); await window.__studio.avatar.proportion.settled() }, n)
+      await drawn()
+    }
+    // The keyboard stays where it was, in a row of numbers: its arrows do nothing meanwhile. Shift+P goes to the other part, and the
+    // hand keeps the one it took.
+    const inRow = [await state(), await rows()]
+    for (const box of [num, page.locator('#studio [data-num="y"] input[type="number"]')]) {
+      await box.focus()
+      await take(hand(0, 0), hand(0, -40))
+      for (const k of ['ArrowUp', 'ArrowDown']) await page.keyboard.press(k)
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      await drawn()
+      same([await state(), await rows()], inRow, 'the handle: an arrow key in its drag')
+    }
+    await page.evaluate(() => document.activeElement.blur())
+    const { bodyScale, bodyOff } = (await state())[0]
+    await take(hand(0, 0), hand(0, -40))
+    await page.keyboard.press('Shift+P')
+    const [px, py] = await hand(0, 0)()
+    await page.mouse.move(px, py - 50)
+    await page.mouse.up()
+    await drawn()
+    const [moved] = await state()
+    same([moved.bodyScale, moved.bodyOff], [bodyScale, bodyOff], 'the handle: Shift+P in its drag moves the other part')
+    assert.notDeepEqual(moved.headOff, inRow[0][0].headOff)
+    await run('avatar.part', 'head')
+    await undo()
     // Another character in a drag: nothing of the one is written on the other.
     const c = await v(() => window.__studio.avatar.state().characters.find((c) => c.name === 'Nhân vật mẫu C').id), before = await state()
     const [hx, hy] = await hand(0, 0)()
