@@ -1,10 +1,10 @@
-// Run with node tests/studio-vfx-catalog.mjs. Exercise the directory through the actual Studio controls.
-import { demoURL } from './lib/demo-url.mjs'
+// Run with node projects/studio-demo/tests/browser/studio-vfx-catalog.mjs. Exercise the directory through the actual Studio controls.
+import { demoURL } from '../../../../tests/lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import './lib/vietnamese.mjs'
+import '../../../../tests/lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 

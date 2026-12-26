@@ -1,7 +1,7 @@
 // Local Studio only. Import the media with node tools/studio/import-skills.mjs first.
-import { demoURL } from './lib/demo-url.mjs'
+import { demoURL } from '../../../../tests/lib/demo-url.mjs'
 import assert from "node:assert/strict";
-import './lib/vietnamese.mjs';
+import '../../../../tests/lib/vietnamese.mjs';
 import { chromium } from "playwright-core";
 import { existsSync } from "node:fs";
 import { createServer } from "vite";

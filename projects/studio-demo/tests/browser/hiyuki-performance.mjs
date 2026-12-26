@@ -1,6 +1,6 @@
 // Exercise the shipping stand, animation mixer, face mesh and actual Web Audio sources.
 import assert from 'node:assert/strict'
-import './lib/vietnamese.mjs'
+import '../../../../tests/lib/vietnamese.mjs'
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import {gunzipSync} from 'node:zlib'

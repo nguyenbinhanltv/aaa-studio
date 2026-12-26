@@ -166,7 +166,8 @@ run node tools/studio/skill-pointers.mjs # every skill has its pointer for Claud
 run node tools/test/deadcode.mjs
 run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnamese text in the code
 run $IN_HARBOUR node tools/test/projects.mjs # harbour: its manifest and its catalog; no project at all fails
-run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests, its integration tests (project-server, combat-assets, huyet-hoa for studio-demo)
+run node tools/test/projects.mjs # per installed project: manifest, catalog, projects/<id>/tests
+run node tests/project-server.mjs # the development server: its list of projects, its bridge to the store, a build with no project
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
@@ -231,9 +232,7 @@ run node tests/host-copies.mjs # Its nightly copies brought to the user's machin
 q node tests/studio-boot.mjs "$DIST" # Studio v3 B1: the frame at 0.5 s, the stepped loading screen, the error screen
 qx node tests/studio.mjs # frame times
 qx node tests/studio-lab.mjs # frame times
-run node tests/fighter-contract.mjs # U4.6: one fighter contract; keys, moves and sounds from data; a new fighter is one data file and one module
-run node tests/sound-registry.mjs # U4.7: one row per sound, its levels on every play path
-q node tests/practice.mjs
+q node projects/studio-demo/tests/browser/practice.mjs "$DIST"
 q node tools/studio/load-budget.mjs "$DIST"
 q node tests/studio-ui.mjs "$DIST" baseline
 q node tests/studio-ui.mjs "$DIST" keys

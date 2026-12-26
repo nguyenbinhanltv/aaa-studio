@@ -1,4 +1,4 @@
-// A fixture fighter for tests/fighter-contract.mjs, which installs this folder in a copy of Studio Demo as
+// A fixture fighter for ../../../fighter-contract.mjs, which installs this folder in a copy of Studio Demo as
 // projects/studio-demo/content/practice/fighters/ban-thu/ and changes nothing else there. It has an action no other
 // fighter has ("surge", on G and on the Q that is the stand-in's Echo) and one it holds ("guard", on V).
 import type { FighterData } from "../../../../../../packages/project-api/practice";

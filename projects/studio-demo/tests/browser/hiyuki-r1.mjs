@@ -1,12 +1,12 @@
-// Run with node tests/hiyuki-r1.mjs. Use the real Studio controls in an isolated, silent Chrome.
-import { demoURL } from './lib/demo-url.mjs'
+// Run with node projects/studio-demo/tests/browser/hiyuki-r1.mjs. Use the real Studio controls in an isolated, silent Chrome.
+import { demoURL } from '../../../../tests/lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer, preview } from 'vite'
-import { show } from './lib/studio-page.mjs'
+import { show } from '../../../../tests/lib/studio-page.mjs'
 
 const notes = mkdtempSync(join(tmpdir(), 'studio-r1-'))
 process.env.STUDIO_NOTES_DIR = notes
