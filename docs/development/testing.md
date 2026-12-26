@@ -2,6 +2,10 @@
 
 The tests open a build in headless Chrome, muted (`--mute-audio`). They neither need nor write `dist/`: build into `work/<name>` and point the test at it. The tests open the project the checkout has installed as its own through `tests/lib/demo-url.mjs`; that function also sets a temporary `AAA_HOME`, so the real store is not touched.
 
+## Character workshop Wizard
+
+`node tests/avatar-wizard-proof.mjs` checks the four decisions on the two production meshes and the isolation of an agent’s working folder, using temporary files only.
+
 ## The full gate
 
 ```sh

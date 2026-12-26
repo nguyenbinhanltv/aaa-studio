@@ -169,6 +169,7 @@ run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnam
 run $IN_HARBOUR node tools/test/projects.mjs # harbour: its manifest and its catalog; no project at all fails
 run node tests/project-server.mjs # the development server: its list of projects, its bridge to the store, a build with no project
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
+run node tests/avatar-wizard-proof.mjs # Four reviews on two meshes, and a private working folder for each agent job
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
 run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes); then every example of the API's pages
