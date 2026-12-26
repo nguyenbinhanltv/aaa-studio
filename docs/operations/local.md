@@ -2,7 +2,7 @@
 
 Every project saves directly to SQLite and a per-project file store. When the Vite interface runs, the handler on the machine opens the store while it serves a request. If the standalone API is already open on the same store, the interface uses that API. Read and write tasks accept only same-origin requests over loopback. The owner key lives on the server side. MCP, over stdio, only looks until the user lets agents edit a project. The worker verifies bytes and SHA-256.
 
-A fresh install has the packages that lie in `projects/`, today Studio Demo, and no project of your own yet. Start the interface as the [README](../../README.md) says; an agent that uses the Studio starts at [its own page](../studio/agents.md). This page covers the admin page, MCP, the worker and backup. The commands are for PowerShell on Windows; [on macOS](#on-macos) says what differs.
+A fresh install has no project. A package with code of its own is there once its folder lies in `projects/`, which Git leaves out. Start the interface as the [README](../../README.md) says; an agent that uses the Studio starts at [its own page](../studio/agents.md). This page covers the admin page, MCP, the worker and backup. The commands are for PowerShell on Windows; [on macOS](#on-macos) says what differs.
 
 ## Running
 

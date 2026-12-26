@@ -107,7 +107,7 @@ flowchart LR
 
 - **The page comes first.** Headline, words, links and install commands are HTML and are painted before any of this loads. Nobody waits: the paper is empty for a moment, then the fighter is painted on it, stroke by stroke. Ink comes with the scene; plastic and paper are fetched after it, the nearest chapter first, and made ready in small pieces while nothing moves.
 - **One source of motion.** `pose(f)` gives the joints at any frame, from the original move made for this page. Ink, plastic and paper are three ways to draw it, so the cuts into chapters 2, 3 and 4 find the same pose on both sides.
-- **Two sides of one screen.** During a cut both materials are drawn. Each gets its half-plane as a uniform (`uSide`), which the last shader of every world multiplies in (`SIDE` in `world.ts`), so the edge is smooth. A scissor box round that half keeps the rest of the screen from being computed. The words are clipped by the same line.
+- **Two sides of one screen.** During a cut both materials are drawn. Each gets its half-plane as a uniform (`uSide`), which the last shader of every world multiplies in (`SIDE` in `apps/landing/scene/world.ts`), so the edge is smooth. A scissor box round that half keeps the rest of the screen from being computed. The words are clipped by the same line.
 - **A place for the words.** A wide window has them on one side, and the composition leaves that side empty. A tall one has them below: there the picture is moved and scaled into the room they leave (`fit()` in `apps/landing/scene/story.ts`, `View.fit`), and in a cut it goes from the room of one chapter to that of the next.
 - **Words that do not fit are not squeezed.** When the words of one chapter are higher than the window, or a tall window leaves less than a quarter of its height for the picture, the whole page is the still one.
 
@@ -185,7 +185,7 @@ Nothing is heard before **Play it, with sound** is pressed, and the two sounds a
 
 | Risk | Way out |
 |---|---|
-| A weak phone cannot fill the screen with ink | The governor lowers the resolution in steps: 0.8, 0.64, 0.5 of its full size. A phone or a machine with little memory also gets smaller tiles, fewer sides on the parts and fewer samples (`slim()` in `world.ts`) |
+| A weak phone cannot fill the screen with ink | The governor lowers the resolution in steps: 0.8, 0.64, 0.5 of its full size. A phone or a machine with little memory also gets smaller tiles, fewer sides on the parts and fewer samples (`slim()` in `apps/landing/scene/world.ts`) |
 | Android compiles shaders on the main thread | Programs are made one at a time behind the finished page, a chapter's own before it is reached (`warm()`) |
 | Two materials during a cut cost double | Each is computed only inside the scissor box of its half |
 | A picture behind words is hard to read | Words have a side of their own in every composition; contrast is tested on the rendered page, 4.5 : 1 |

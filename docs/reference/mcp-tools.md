@@ -20,12 +20,12 @@ Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, 
 
 - `studio`: Which Studio this is: the one on this computer, or the one online.
 - `here`: What the windows show that the user opened to you, or that there is none.
-- `project`: The project the other tools mean when none is named.
+- `project`: The project the other tools mean when none is named. Left out when there is none, or several: then name one in every call.
 - `projects.kind`: package: installed with this Studio, with code of its own; local: made in the Studio.
 - `contains`: How many entries each list of list_contents has.
 - `notes`: The user's notes by state.
 - `saved`: The last save; null for a project never saved.
-- `open`: The link that opens the project; on the user's own computer once the Studio runs (npm run dev), on a hosted Studio where they are signed in.
+- `open`: The link that opens the project, or the page of projects; on the user's own computer once the Studio runs (npm run dev), on a hosted Studio where they are signed in.
 - `agents`: "edit": the user lets agents change this project. "look": the tools that change something refuse. None for a project that is not edited here.
 
 ### list_contents

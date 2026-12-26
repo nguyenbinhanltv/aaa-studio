@@ -64,7 +64,7 @@ function documented(page, installed = () => true) {
   for (const list of ['data-hook', 'data-dialog', 'data-tick']) {
     const at = page.search(new RegExp(`^##+ .*\`${list}\``, 'm'))
     const part = at < 0 ? '' : page.slice(at + 3).split(/^##/m)[0]
-    values[list] = new Set(part.split(/\r?\n/).filter((l) => l.startsWith('| `') && installed(/`projects\/([\w-]+)\//.exec(l)?.[1])).flatMap((l) => [...l.split('|')[1].matchAll(/`([^`]+)`/g)].map((m) => m[1])))
+    values[list] = new Set(part.split(/\r?\n/).filter((l) => l.startsWith('| `') && installed(/[`*]projects\/([\w-]+)\//.exec(l)?.[1])).flatMap((l) => [...l.split('|')[1].matchAll(/`([^`]+)`/g)].map((m) => m[1])))
   }
   return { names, values }
 }
@@ -82,7 +82,7 @@ function check({ page, tests, source, projects = [] }) {
       }
     for (const c of RETIRED) if (new RegExp(`(?<![\\w-])${c}(?![\\w-])`).test(text)) faults.push(`${file}: the class ${c} is back; take it off RETIRED`)
   }
-  // A row that names a project (`projects/<id>/`) is that project's: nothing to look for where it is not installed.
+  // A row that names a project (*projects/<id>/*) is that project's: nothing to look for where it is not installed.
   const here = documented(page, (id) => !id || projects.includes(id))
   for (const list in have) for (const v of here.values[list]) if (!have[list].has(v)) faults.push(`${PAGE}: ${list}="${v}" is on no element of the Studio`)
   for (const [file, text] of tests) {

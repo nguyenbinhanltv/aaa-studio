@@ -15,9 +15,8 @@
 // so it counts as there only with the pipeline data in it: work/hiyuki-katana.
 // A physical copy of the Studio without projects/ or public/ (tests/projects-matrix.mjs) skips the facts
 // only an absent package can prove: its paths and links, file names and ?switches nothing left in the tree reads.
-// Outside a git checkout the tracked .md files are the ones on disk. In the git checkout nothing is skipped, but for one
-// block of docs/README.md: the list of a package's own documents, between <!-- <id> --> and <!-- /<id> -->, where
-// projects/<id> is not there. Those pages leave with the package; any other page that names one of them is still wrong.
+// Outside a git checkout the tracked .md files are the ones on disk. In the git checkout nothing is skipped: a package that
+// is installed in projects/ is outside this repository (.gitignore), and so are its documents.
 //   node tools/test/docs.mjs
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -62,7 +61,7 @@ const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects')
 const scripts = JSON.parse(read('package.json')).scripts
 const UNTRACKED = { work: 'work/hiyuki-katana', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
-const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out|projects\/studio-demo\/pipelines\/blender\/out)/
+const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out)/
 
 const names = new Set(['apps/studio', 'apps/api', 'apps/mcp', 'apps/worker', 'packages', 'pipelines', 'projects', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
 
@@ -83,9 +82,6 @@ const written = source + front + walk('projects').filter((f) => /^projects\/[^/]
 const onScreen = (lang, name) => ['', '…', '.'].some((end) => words[lang].has(name + end)) || forms[lang].some((form) => form.test(name))
   || ["'", '"', '`'].some((q) => written.includes(q + name + q)) || written.includes(`>${name}<`)
 
-// The lines of docs/README.md that list the documents of a package this checkout does not have.
-const elsewhere = (doc, text) => doc !== 'docs/README.md' ? text : text.replace(/^<!-- ([a-z][a-z0-9-]*) -->\r?\n[\s\S]*?^<!-- \/\1 -->\r?$/gm, (block, id) => existsSync(at('projects/' + id)) ? block : block.replace(/[^\n]/g, ''))
-
 const problems = []
 let checked = 0
 const expect = (ok, doc, line, what) => { checked++; if (!ok) problems.push(`${doc}:${line}  ${what}`) }
@@ -99,7 +95,7 @@ function glb(path) {
 
 for (const doc of docs) {
   let fenced = false, steps = false
-  elsewhere(doc, read(doc)).split(/\r?\n/).forEach((text, i) => {
+  read(doc).split(/\r?\n/).forEach((text, i) => {
     const line = i + 1
     if (text.startsWith('```') || text.trim().startsWith('```')) { fenced = !fenced; return }
     if (doc.endsWith('.mdx') && /<\/?Steps>/.test(text)) steps = text.includes('<Steps>')

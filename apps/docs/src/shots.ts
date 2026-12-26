@@ -1,5 +1,5 @@
-// The pictures of the Studio's screens, apps/docs/media: HIYUKI only, in both languages and both themes. The script of
-// Studio Demo takes them again (projects/studio-demo/pipelines/docs-screens/capture.mjs).
+// The pictures of the Studio's screens, apps/docs/media: HIYUKI only, in both languages and both themes. A script of
+// Studio Demo takes them again: docs/development/docs-site.md.
 const files = import.meta.glob<string>('../media/man-*.jpg', { query: '?url', import: 'default', eager: true })
 
 /** The screens by the name a page calls them, and the name of their files. */

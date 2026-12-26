@@ -1,6 +1,6 @@
 // Every reference effect (00GameDevs and Eteru) in the Studio's reference room, from a build served by vite preview (Studio v2 V3). Not in
 // the gate: run once before the skill's old gallery files are deleted, and when the vendor files change.
-//   node tests/vfx-vendor-all.mjs <buildDir>        headless, muted, port 14242
+//   node tools/test/harbour.mjs --back node tests/vfx-vendor-all.mjs <harbour's build>        headless, muted, port 14242
 // Each effect: loaded by import() from /vfx-vendor/, its fx.group the app's own three, five moments drawn with no GL
 // error and no page error, and at least one moment that differs from the empty room. One drawn from the time alone
 // (scrub "pure": Eteru's) is also left and sought back to, and must be the same picture again (lib/studio-page.mjs).
@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { buildDir, launch, twice } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-vendor-all.mjs <buildDir>'
+const USAGE = "node tools/test/harbour.mjs --back node tests/vfx-vendor-all.mjs <harbour's build>"
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null
 const outDir = buildDir(USAGE, true)
 const { preview } = await import('vite')
@@ -29,7 +29,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
-  await page.goto(demoURL(base + 'studio?item=hiyuki'))
+  await page.goto(demoURL(base + 'studio?item=keeper'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   const v = (fn, arg) => page.evaluate(fn, arg)

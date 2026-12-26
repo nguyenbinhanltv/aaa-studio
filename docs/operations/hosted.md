@@ -8,13 +8,22 @@ The server has a store of its own. It does not sync with the store on your machi
 
 ## A new version
 
-On GitHub: **Actions > Studio > Run workflow**, branch `main`. It builds the image and moves the branch `deploy`; Argo CD then restarts the Studio, which is away for less than a minute. Save open work first. Afterwards:
+The site has Studio Demo in it, and its source is private ([why](../planning/demo-online.md)). So a version is made in the private repository [aaa-studio-demo-assets](https://github.com/nguyenbinhanltv/aaa-studio-demo-assets): **Actions > Release > Run workflow**. It takes `main` of this repository when its checks are green, puts the demo in, makes the private image `aaa-studio-online` and moves the branch `deploy` there. Argo CD then restarts the Studio, which is away for less than a minute. Save open work first. Afterwards:
 
 ```bash
 node tools/host-check.mjs https://studio3d.alandev.io.vn
 ```
 
 It asks as a stranger. It must end with `0 wrong`.
+
+### The keys the cluster reads with
+
+`sh k8s/image.sh` gives the cluster two keys, and both only read. The user runs it:
+
+1. On GitHub, **Settings > Developer settings > Personal access tokens (classic)**: a new token with `read:packages` and nothing else. The script asks for it. When it runs out, new versions no longer arrive, and the Studio cannot start again on another machine of the cluster: make a new one and run the script again.
+2. The script makes a key for Argo CD and prints its public half. Add that under [Deploy keys](https://github.com/nguyenbinhanltv/aaa-studio-demo-assets/settings/keys) of the private repository, without **Allow write access**.
+
+`sh k8s/image.sh try <image>` fetches an image once in a pod of its own, before the Studio needs it.
 
 ## Copies of the store
 
@@ -44,7 +53,7 @@ node tools/host-copies.mjs
 
 brings what is missing now. `--install` sets the daily job up, also after a change to the tool; `--uninstall` takes it away and leaves the copies.
 
-Not in a copy: `HIYUKI.glb` in `/data/private`. It comes from the private release, see [assets](../production/assets.md).
+Not in a copy: *HIYUKI.glb* in `/data/private`. It comes from the [release](https://github.com/nguyenbinhanltv/aaa-studio-demo-assets/releases) of the private repository.
 
 ## Going back to a copy
 
@@ -80,10 +89,11 @@ With an empty volume the Studio starts with an empty store. Send a copy from the
 COPYFILE_DISABLE=1 tar --no-xattrs -C ~/AAAStudio/server-backups -cf - <time> | kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- tar -C /data/backups -xf -
 ```
 
-HIYUKI's model goes back from the project folder, before the restart in step 3:
+HIYUKI's model goes back from the release of the private repository, before the restart in step 3:
 
 ```bash
-kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c 'mkdir -p /data/private/assets/hiyuki && cat > /data/private/assets/hiyuki/HIYUKI.glb' < public/assets/hiyuki/HIYUKI.glb
+gh release download --repo nguyenbinhanltv/aaa-studio-demo-assets --pattern HIYUKI.glb --pattern SHA256SUMS
+kubectl --context alandev -n aaa-studio exec -i deploy/studio -c studio -- sh -c 'mkdir -p /data/private/assets/hiyuki && cat > /data/private/assets/hiyuki/HIYUKI.glb' < HIYUKI.glb
 ```
 
 ## The store on PostgreSQL and SeaweedFS
@@ -227,20 +237,20 @@ From the folder store and the login for one to PostgreSQL, SeaweedFS and account
 2. Give them to the cluster: `sh k8s/accounts/secrets.sh`
 3. Let Argo CD look away: `sh k8s/accounts/move.sh pause`
 4. Turn the accounts on: the line `components: [accounts]` at the end of `k8s/kustomization.yaml`, in a pull request. Merge it.
-5. On GitHub: **Actions > Studio > Run workflow**. The new version is made and waits; the site stays as it is.
+5. Make [a new version](#a-new-version). It waits; the site stays as it is. Fetch the file `aaa-studio.yaml` from the branch `deploy`.
 6. Close the Studio in your browser.
-7. `sh k8s/accounts/move.sh`. It looks whether everything is there, closes the Studio, copies its store once more, moves that copy to your account, and compares every row, every file and every answer. Then Argo CD brings the new version. If anything is not the same it says so, opens the old Studio again and changes nothing in its store.
+7. `MANIFEST=<that file> sh k8s/accounts/move.sh`. It looks whether everything is there, closes the Studio, copies its store once more, moves that copy to your account, and compares every row, every file and every answer. Then Argo CD brings the new version. If anything is not the same it says so, opens the old Studio again and changes nothing in its store.
 8. The script ends with a command and the number of your account. When the new Studio runs, the command prints your invitation. Open it and sign in. Until you have, the same command makes another one, and the one before stops working.
 9. Look: `node tools/host-check.mjs https://studio3d.alandev.io.vn` ends with `0 wrong`. Open both characters, save, reload, bring back an earlier version.
 10. Copies on the Mac: `node tools/data-copies.mjs key <new file>`, the key into your password manager, then `node tools/data-copies.mjs --install <account>`, and `node tools/host-copies.mjs --uninstall`.
 
 Before the first friend: [the copy of everything on R2](hosted-data.md#the-copy-of-everything-on-r2).
 
-**Going back.** The volume with the old store stays for 30 days, here until 2027-01-23. Put the file of the last version without accounts back on the branch `deploy` (right after the switch, revert its last commit; here it is the one of `Deploy e3a81268`): Argo CD brings the old version, with its store as it was in step 7 and its login. What was saved since the switch is not in it, so do step 9 before anybody else works there. After 30 days the volume `studio-data`, the Secret `studio-login` and the old app at GitHub can go.
+**Going back.** The volume with the old store stays for 30 days, here until 2027-01-23. Put the file of the last version without accounts back on the branch `deploy` (right after the switch, revert its last commit; here it is the one of `Deploy e3a81268`, which is on the branch `deploy` of this repository, where versions went until the image became private): Argo CD brings the old version, with its store as it was in step 7 and its login. What was saved since the switch is not in it, so do step 9 before anybody else works there. After 30 days the volume `studio-data`, the Secret `studio-login` and the old app at GitHub can go.
 
 ## Going back to an earlier version
 
-Revert the last commit on the branch `deploy`. Argo CD puts the earlier image back.
+Revert the last commit on the branch `deploy` of the private repository. Argo CD puts the earlier image back.
 
 If the newer version changed the database, the earlier one refuses the store (`NEWER_SCHEMA` in the log). Then go back to the last copy from before that version, as above; work saved since is not in it. The update itself also leaves the old database beside the new one, as `/data/home/before-v<number>-<id>.sqlite`.
 
