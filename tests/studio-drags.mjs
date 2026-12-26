@@ -14,7 +14,7 @@
 //              events of a program; a project's volume, a level in a dialog (which stays open, on the project page too, also when
 //              Esc is held down) and a slider of a test room. Ctrl+Z in a drag stands when it is let go, and can be redone
 //   seek       the two scrub bars go where they are pressed, with Shift too, and Esc leaves them there
-//   fields     the arrow keys in a number box go by the row's step, with Shift by ten; #f80, ff8800
+//   fields     the arrow keys in a number box go by the row's step, with Shift by ten, and it has no small arrows; #f80, ff8800
 //              and a pasted #FF8800 are one colour, what is no colour gives way to the one that is set, Esc to what was there;
 //              the button that gives a value back names it
 //   axe        wcag 2.2 aa on the Shader tab in both themes: 0 serious or critical
@@ -278,6 +278,15 @@ try {
   // ---- fields ----
   await box.fill('0.3512')
   await box.press('Enter')
+  // The browser's own small arrows went by 1, whatever the row's step: there are none.
+  const edge = await box.boundingBox()
+  for (const dy of [-3, 4]) {
+    await page.mouse.move(edge.x + edge.width - 9, edge.y + edge.height / 2 + dy)
+    await drawn()
+    await page.mouse.down()
+    await page.mouse.up()
+    same([(await now())[0], await box.inputValue()], [0.3512, '0.3512'], 'fields: a press at the edge of a number box')
+  }
   const boxed = []
   for (const k of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'Shift+ArrowUp', 'Shift+ArrowDown']) await page.keyboard.press(k), boxed.push((await now())[0])
   same(boxed, [0.3562, 0.3612, 0.3562, 0.4062, 0.3562], 'fields: the arrows in a number box')

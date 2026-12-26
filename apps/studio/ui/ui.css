@@ -75,6 +75,10 @@
 .ui-number {
   @apply h-6 w-16 flex-none rounded-md px-1 text-right text-xs tabular-nums;
 }
+/* The browser's small arrows in a number box go by 1, whatever its row's step: ↑ and ↓ go by that (field.ts). */
+.ui-numfield > .ui-number::-webkit-inner-spin-button {
+  @apply appearance-none;
+}
 .ui-numbers {
   @apply flex min-w-0 flex-1 gap-1;
 }
