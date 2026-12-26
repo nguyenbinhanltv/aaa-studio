@@ -45,14 +45,14 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 |---|---|---|---|
 | [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | done 2026-12-26 |
 | [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | done 2026-12-26 |
-| [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | [HU10](#hu10--before-and-now-and-take-a-job-back); not beside ML2 |
+| [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | done 2026-12-26 |
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
 | [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | done 2026-12-26 |
 | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | dropped 2026-12-26: the trial failed |
-| [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | [HU10](#hu10--before-and-now-and-take-a-job-back), which changes the same file |
+| [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | done 2026-12-26 |
 | [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | [HU14](#hu14--go-back-to-any-save); not beside ML1b, ML2, ML3, ML7 |
 
 ### P2 · Speed, polish, tidying
@@ -444,7 +444,16 @@ The second keeps the state from before and shows it:
 
 **Tests:** `tests/avatar-requests.mjs`, `tests/avatar-workflow.mjs` with `tests/fixtures/avatar-workflow.json`, `tests/studio-avatar-requests.mjs`, `tests/studio-avatar-steps13.mjs`, `apps/api/tests/workshop.test.ts`.
 
-**Needs the user's yes:** two rows of the approved plan change ([the workflow](charakuru.md#2-the-workflow-to-keep-exactly)): `regenerate {part}` gets a note and a picture, `expressions-redo {note}` a picture. **After** ML2, or merged before it begins. **Left out until somebody misses it:** a list of all jobs of a character with their words.
+**Done on 2026-12-26**, with these choices:
+
+- With the picture on, the part that is asked for comes on view first, so the picture never shows the head when the body is to be built again.
+- The picture is the view of the moment the button is pressed, not of the moment the text is copied: the mesh turns on behind the dialog. That holds for the free request too, and its picture has the approved picture beside the figure as well.
+- The approved picture is no part of the canvas, so it is drawn into the picture that is sent, in its place on the page. Laid over the model it is drawn beside it: a picture taken of the stage has no flat model.
+- The switch is off at first for these two kinds, so a request without a word stays as it was. For the free request it stays on.
+- The words go when the job is done and changed something. They stay after a failure, a stop, a withdrawal and a job that brought back the same, and they are there again when the job is taken back. Each goes with the request that took it, so another request of the same kind, from another tab, takes none away. They live in the page: a reload loses them. The free request follows the same rule.
+- Not tried: a real agent with a real character, Windows, Safari, Firefox.
+
+**Needed the user's yes** (given on 2026-12-26)**:** two rows of the approved plan change ([the workflow](charakuru.md#2-the-workflow-to-keep-exactly)): `regenerate {part}` gets a note and a picture, `expressions-redo {note}` a picture. **After** ML2, or merged before it begins. **Left out until somebody misses it:** a list of all jobs of a character with their words.
 
 ### HU12 · Parts put away, and a note that names what is ringed
 
@@ -649,6 +658,15 @@ This round begins with a trial and ends there if the trial fails.
 - A press compiles no shader program, and hair and cloth come to rest within two seconds.
 
 **Tests:** `tests/studio-avatar-steps57.mjs`.
+
+**Done on 2026-12-26**, with these choices:
+
+- The figure goes into a pose and out of it in 0.4 seconds. In a jump the hair would pass through the body and could come to rest on its wrong side.
+- The degrees are about the character's own axes. A VRM 0.x has two of the three the other way round in its bones, so **Raise the arms**, **Knees** and **Tilt the head** turned such a figure the wrong way until now, and **Idle** in **Test run** lifted its arms. All are right with this round.
+- **Fists** bends the thumbs too, and is off with its reason for a VRM without bones for the fingers.
+- The squat does not bring the figure down to the floor, as the slider for the knees never did.
+- On a real finished character, hair and cloth were at rest about a second after every press, no shader was compiled, and **Back to the first pose** gave the picture from before to the pixel.
+- Not tried: Windows, Safari, Firefox.
 
 **The numbers stay out, after a trial on 2026-12-26.** The same finished character stood in the eight poses, and the edges that grew most were drawn. They point at three places: a cloth that stretches into a web between the legs when one leg goes forward (53 to 156 mm), which is a fault; the hip in a squat and the shoulders with the arms down, which are sound. One of three is fewer than half, and the web is plain to see in the pose itself. What the trial was for: humanoit can also say how large the largest distance is and at which point ([the measure](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/rig/pose-review.js#L14-L34)). Here that would be how much each edge of the skin grew, the longest first, with the two bones that pull there; one pose of a body of 100,000 triangles took 24 ms in Node. Whether such rows point at real faults is not known. So a script first measures finished characters and the worst three places of each are looked at. If at least half show something wrong, the rows follow, each with a press that goes there. If not, they stay out. Skirts and hair stay with the eye: the one low mark for bending was for a skirt.
 

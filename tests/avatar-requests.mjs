@@ -322,6 +322,24 @@ try {
   same((await agent('complete', r.url, r.id)).code, 1, 'free: complete needs a review VRM')
   await api('POST', `${base}/requests/${r.id}/cancel`, {})
 
+  // ---- HU11: the head built again, with what to change and the picture of the view
+  {
+    const id = (await api('POST', base, { name: 'Dựng lại' })).json.id, words = 'Cằm tròn hơn.\nMái ngắn hơn "một chút"'
+    await updateCharacter(folderOf(id), sample.models)
+    const plain = await copied(id, 'regenerate', { part: 'head', note: '', attach: false })
+    same([plain.request.input, /What to change|attachments/.test(plain.text)], [{ part: 'head' }, false], 'build again: nothing of it without words or a picture')
+    same(JSON.parse((await agent('begin', plain.url, plain.id)).out).attachments, undefined, 'build again: no picture')
+    await api('POST', `${base}/requests/${plain.id}/cancel`, {})
+    r = await copied(id, 'regenerate', { part: 'head', note: words, attach: true })
+    same(r.request.input, { part: 'head', note: words, attach: true }, 'build again: its input')
+    ok(r.text.includes('Part to remake: the head\nWhat to change: ' + words + '\nA picture of the current screen is attached'), 'build again: the words as they were written: ' + r.text)
+    same((await api('PUT', `${base}/requests/${r.id}/attachment`, new Uint8Array(shot), { 'Content-Type': 'image/png' })).status, 200, 'build again: the picture is taken')
+    const plan = JSON.parse((await agent('begin', r.url, r.id)).out)
+    same([plan.input.note, plan.attachments.length, sha(fs.readFileSync(plan.attachments[0]))], [words, 1, sha(shot)], 'build again: begin gives the agent the words and the one picture')
+    await updateCharacter(folderOf(id), (p, f) => void sample.addCandidate(p, f, 'head'))
+    same([(await agent('complete', r.url, r.id)).code, project(id).app.step], [0, 'candidates'], 'build again: done, and nothing is approved by it')
+  }
+
   // ---- the time limit: take back
   r = await copied(A, 'images')
   await agent('begin', r.url, r.id)

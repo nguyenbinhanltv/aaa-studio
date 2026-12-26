@@ -72,7 +72,7 @@ const LOOK: Record<string, string> = {
   "avatar.sourceZoom": "fit, + or -", "avatar.image": "the key of an image", "avatar.imageBack": "", "avatar.imagePrev": "", "avatar.imageNext": "", "avatar.compare": "", "avatar.over": "", "avatar.overMix": "a number from 0 (the picture) to 1 (the model)",
   "avatar.before": "other (before the last job, or after it once it was taken back) or now",
   "avatar.meshPart": "head or body", "avatar.meshSpin": "", "avatar.meshFront": "", "avatar.meshWire": "", "avatar.part": "head or body", "avatar.guides": "", "avatar.guideView": "front or side",
-  "avatar.rigBones": "", "avatar.rigSprings": "", "avatar.rigJoint": "the id of a joint", "avatar.rigReset": "", "avatar.rigShake": "",
+  "avatar.rigBones": "", "avatar.rigSprings": "", "avatar.rigJoint": "the id of a joint", "avatar.rigStance": "the id of a pose: down, up, forward, elbows, squat, leg, turned, or fist (only with finger bones in the VRM)", "avatar.rigReset": "", "avatar.rigShake": "",
   "avatar.face": "the name of an expression", "avatar.faceStrength": "a number from 0 to 1", "avatar.faceSay": "", "avatar.faceBlink": ON, "avatar.gaze": "the id of a direction", "avatar.gazeRange": NUMBER,
   "avatar.motion": "the id of a motion", "avatar.motionPlay": "",
   // An open effect room
@@ -137,7 +137,7 @@ const NEVER: [why: string, commands: string][] = [
   ["A dossier is written by the scripts of the skill $aaa-combat-vfx.", "dossier.job dossier.perf dossier.core dossier.create dossier.saveBrief dossier.saveSpec dossier.layerAdd dossier.layerDel dossier.measure dossier.stills"],
   [
     "In the Character workshop the user changes a character, or hands a step to an agent (workshop_status).",
-    "avatar.stop avatar.recopy avatar.closeRequest avatar.freeSkill avatar.freeAttach avatar.create avatar.duplicate avatar.rename avatar.delete avatar.import avatar.ask avatar.remake avatar.review avatar.finish avatar.takeBack avatar.exportVrm " +
+    "avatar.stop avatar.recopy avatar.closeRequest avatar.freeSkill avatar.freeAttach avatar.redoAttach avatar.create avatar.duplicate avatar.rename avatar.delete avatar.import avatar.ask avatar.remake avatar.review avatar.finish avatar.takeBack avatar.exportVrm " +
       "avatar.exportKit avatar.sourcePick avatar.meshSource avatar.meshFile avatar.meshTurn avatar.toMeshes avatar.markTool avatar.markColor avatar.whole avatar.markDelete avatar.marksClear avatar.propSet avatar.propReset " +
       "avatar.guideSet avatar.guideReset avatar.motionAdd",
   ],

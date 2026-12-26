@@ -5,7 +5,7 @@
 //   - the marks: checked by the engine's own cleanMarks (packages/avatar/steps/early-data.mjs);
 //   - the marked pictures for the agent: one PNG per image key, an empty body removes it;
 //   - the request inputs the server computes: images {features}, image-fix {marks, redo} numbered over all 8 images in
-//     the order the marks were made, regenerate {part} (anything but body is head);
+//     the order the marks were made, regenerate {part} (anything but body is head) with the user's words and picture;
 //   - what the agent registers when it completes: 8 images and 3 views (images; the marks end), new versions of the
 //     marked images (image-fix; their marks end), a head and a body mesh (models), one part again (regenerate);
 //   - remake from step N undoes the kinds after N: images (images, views and marks go), models (the meshes go).
@@ -148,7 +148,11 @@ export function serverInput(kind: KindId, e: EarlyData, features: string, body: 
     const all = e.marks.items.map((m, i) => ({ n: i + 1, image: m.key, type: m.type, note: m.note }));
     return { marks: all.filter((m) => m.type !== "whole"), redo: all.filter((m) => m.type === "whole") };
   }
-  if (kind === "regenerate") return { part: body.part === "body" ? "body" : "head", ...from };
+  // HU11: neither the words nor the picture stand in a request without them.
+  const said = typeof body.note === "string" ? body.note.trim().slice(0, 4000) : "",
+    picture = body.attach === true ? { attach: true } : {};
+  if (kind === "regenerate") return { part: body.part === "body" ? "body" : "head", ...(said ? { note: said } : {}), ...picture, ...from };
+  if (kind === "expressions-redo") return { note: said, ...picture };
   if (kind === "models") return from;
   if (kind === "materials") return { ...body, ...from };
   return body;
