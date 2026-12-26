@@ -11,6 +11,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
+import { fileColours } from "./model";
 
 /** A glTF loader that reads VRM files (packed ones too: the levels of pipelines/avatar/lod.mjs) and VRMA motions. */
 export function vrmLoader() {
@@ -69,16 +70,16 @@ export const vrmaClip = (anim: VRMAnimation, vrm: VRM): T.AnimationClip => creat
 // steps 5-7 on the same stage (apps/studio/avatar/steps/vrm-view.ts, through avatarStage's `look`) take it, so what is
 // approved in Đã xong is what Nhân vật shows.
 const LOOK = 0.55;
-const looked = new WeakSet<T.Material>();
-/** Fit every MToon material under `root` to the Studio's light rig, once per material. */
+/** Fit every MToon material under `root` to the Studio's light rig, once per material; what the file had stays known
+ *  (./model.ts), for Vật liệu. */
 export function studioLook(root: T.Object3D) {
   root.traverse((o) => {
     const mesh = o as T.Mesh;
     if (!mesh.isMesh) return;
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       const mt = m as T.Material & { color?: T.Color; shadeColorFactor?: T.Color };
-      if (looked.has(m) || !mt.color || !mt.shadeColorFactor) continue;
-      looked.add(m);
+      if (fileColours.has(m) || !mt.color || !mt.shadeColorFactor) continue;
+      fileColours.set(m, { color: mt.color.clone(), shadeColorFactor: mt.shadeColorFactor.clone() });
       mt.color.multiplyScalar(LOOK);
       mt.shadeColorFactor.multiplyScalar(LOOK);
     }

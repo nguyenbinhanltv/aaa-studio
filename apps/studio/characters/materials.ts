@@ -1,17 +1,66 @@
 // Studio v3 W2: the Nhân vật workspace's Vật liệu tab (inspector) and LOD tab (dock), read-only. Both show the model on
-// stage as ./model.ts reads it from the loaded objects: the materials with their type, meshes and texture slots, and the
-// textures with their size, colour space and GPU estimate; the LOD levels with the distance each starts at and what it
-// draws (a model without three's T.LOD draws one level everywhere, and the tab says so). Like the Sổ nhân vật they read
-// again when the item changes and each second while shown, and write rows only when a number changed.
+// stage as ./model.ts reads it from the loaded objects: the materials with their type, meshes, colours (as in the file, and
+// as on the stage where that is another one) and texture slots, each with a small picture, and the textures with their size,
+// colour space and GPU estimate; the LOD levels with the distance each starts at and what it draws (a model without three's
+// T.LOD draws one level everywhere, and the tab says so). Like the Sổ nhân vật they read again when the item changes and each
+// second while shown, and write rows only when a number changed.
 import { t } from "../lang";
 import { h } from "../ui/dom";
 import { badge } from "../ui/bits";
 import { dataTable, int, measure } from "../ui/table";
 import { effect, every, type Read } from "../ui/store";
-import { lodLevels, type ModelStats, type MaterialRow, type TextureRow, type LodLevel } from "./model";
+import { lodLevels, pictureOf, type ColourRow, type ModelStats, type MaterialRow, type TextureRow, type LodLevel } from "./model";
+import type { Texture } from "three";
 
 const MB = (b: number) => measure(b / 1048576, 1, "MB");
 const px = (w: number, h: number) => (w || h ? `${int(w)} × ${int(h)}` : "-");
+
+/** The longer side of a texture's small picture, in its own pixels: twice what it shows at. */
+const SMALL = 80;
+const pictures = new WeakMap<Texture, HTMLCanvasElement | null>();
+/** A texture small, made once; null for one the page cannot draw (compressed for the GPU, or not read yet). */
+function small(t: Texture): HTMLCanvasElement | null {
+  const known = pictures.get(t);
+  if (known !== undefined) return known;
+  const image = t.image as (CanvasImageSource & { width: number; height: number; data?: ArrayLike<number> }) | null;
+  if (!image?.width || !image.height) return null;
+  const k = Math.min(1, SMALL / Math.max(image.width, image.height)),
+    to = h("canvas", { width: Math.max(1, Math.round(image.width * k)), height: Math.max(1, Math.round(image.height * k)) });
+  let made: HTMLCanvasElement | null = to;
+  try {
+    let from: CanvasImageSource = image;
+    if (image.data) {
+      // A texture made of numbers: four bytes a pixel, or no picture.
+      from = h("canvas", { width: image.width, height: image.height });
+      from.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
+    }
+    to.getContext("2d")!.drawImage(from, 0, 0, to.width, to.height);
+  } catch {
+    made = null;
+  }
+  pictures.set(t, made);
+  return made;
+}
+/** A copy for each slot: one element stands in one place. */
+function picture(t: Texture | undefined, slot: string, name: string) {
+  const of = t && small(t);
+  if (!of) return "";
+  const c = h("canvas", { class: "ch-picture", role: "img", "aria-label": name, width: of.width, height: of.height, data: { hook: "texture-picture", slot } });
+  c.getContext("2d")!.drawImage(of, 0, 0);
+  return c;
+}
+/** A colour with its code, on one line with what it is. */
+const swatch = (hex: string, what = "", title?: string) =>
+  h("span", { class: "ch-colour", title }, what, h("span", { class: "ch-swatch", style: { backgroundColor: hex }, "aria-hidden": "true", data: { swatch: "" } }), h("code", null, hex));
+const colour = (c: ColourRow) => [
+  h("dt", null, c.slot),
+  h(
+    "dd",
+    { data: { colour: c.file, slot: c.slot, ...(c.stage !== c.file && { onStage: c.stage }) } },
+    swatch(c.file),
+    c.stage !== c.file && swatch(c.stage, t("on the stage"), t("The Studio draws this colour darker, to fit the light of its stage; the file keeps its own")),
+  ),
+];
 
 interface Common {
   /** The item on stage changed (apps/studio/studio.ts's onStage). */
@@ -60,17 +109,17 @@ export function materialPanel(pane: HTMLElement, o: Common) {
   const card = (m: MaterialRow) =>
     h(
       "div",
-      { class: "ch-material", data: { material: m.name, type: m.type } },
+      { class: "ch-material", data: { material: m.name, materialId: m.id, type: m.type } },
       h("div", { class: "ch-material-head" }, h("strong", null, m.name), badge(m.type, "secondary")),
       h("small", null, [m.meshes === 1 ? t("1 mesh · {triangles} triangles", { triangles: int(m.triangles) }) : t("{meshes} meshes · {triangles} triangles", { meshes: int(m.meshes), triangles: int(m.triangles) }), ...(m.transparent ? [t("transparent")] : []), ...(m.doubleSided ? [t("double-sided")] : [])].join(" · ")),
-      m.textures.length
-        ? h("dl", { class: "ch-slots" }, ...m.textures.flatMap((t) => [h("dt", null, t.slot), h("dd", null, `${t.texture} · ${px(t.width, t.height)}`)]))
-        : h("small", { class: "ch-none" }, t("No textures")),
+      (m.colours.length > 0 || m.textures.length > 0) &&
+        h("dl", { class: "ch-slots" }, ...m.colours.flatMap(colour), ...m.textures.flatMap((t) => [h("dt", null, t.slot), h("dd", null, picture(pictureOf.get(t), t.slot, t.texture), `${t.texture} · ${px(t.width, t.height)}`)])),
+      !m.textures.length && h("small", { class: "ch-none" }, t("No textures")),
     );
 
   follow(
     o,
-    (m) => [m.meshes, m.materials.length, m.textures.length, m.textureBytes].join("|"),
+    (m) => [m.meshes, m.textures.length, m.textureBytes, ...m.materials.map((x) => [x.id, ...x.colours.map((c) => c.file + c.stage)])].join("|"),
     (m) => {
       head.replaceChildren(
         m.meshes

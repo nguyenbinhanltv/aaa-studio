@@ -1,7 +1,8 @@
 // HU5: Clay, the fifth way to look at a model (apps/studio/rig.ts, apps/studio/characters/clay.ts), what every mode must keep
-// to. On a build, headless and muted, on harbour: the keeper, the boathook, and models made here (a VRM with a drawn edge, crates without a skeleton, layers one
+// to, and the materials as the file has them (apps/studio/characters/model.ts, materials.ts). On a build, headless and muted,
+// on harbour: the keeper, the boathook, and models made here (a VRM with a drawn edge, crates without a skeleton, layers one
 // sees through).
-//   node tests/studio-clay.mjs <buildDir> [first|same|look|layers|stage|place|film]
+//   node tests/studio-clay.mjs <buildDir> [first|same|look|layers|cards|stage|place|film]
 //   first    the first change to each mode on a page where no tab was opened: no program is linked in a frame that has the mode
 //            or after it, and in no frame is the body missing
 //   same     in every mode of a skinned model, a VRM, a weapon and a model without bones: the numbers of the model, its
@@ -10,6 +11,8 @@
 //            camera's, so it is the same from the front and the back of a box
 //   layers   what is cut out of a picture stays cut out, what lets most of the light through (a blush) is not drawn, a drawn
 //            edge is not either, what is only light (additive) stays as it is, and the model's own materials are untouched
+//   cards    a colour or a small picture on every card; the colours are the file's, and those on the stage, within 1 of 255;
+//            an edge gets no card; the ids are the same after a reload, and one of each
 //   stage    the bar on the picture and the tab Rig on a weapon and a model without bones; clay stays with the next item and
 //            the weights go back; nothing of the Studio's is left after Original; keyboard and axe in both themes
 //   place    a link, a note and a QA bundle bring the mode and the bone back; a whole state from before there was one is
@@ -26,8 +29,9 @@ import { buildDir, launch, still } from './lib/studio-page.mjs'
 import { axe, loadAxe } from './lib/studio-ui-a11y.mjs'
 import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
+import { sourceFile } from '../apps/api/registry.ts'
 
-const PARTS = { first, same, look, layers, stage, place, film }
+const PARTS = { first, same, look, layers, cards, stage, place, film }
 const outDir = buildDir('node tests/studio-clay.mjs <buildDir> [' + Object.keys(PARTS).join('|') + ']', true)
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p); process.exit(2) }
@@ -418,6 +422,89 @@ async function layers() {
   r.edges = edges
   say('layers edge', JSON.stringify(edges))
   assert(edges[0] > 60 && edges[1] === 0, 'pixels of the drawn edge, in Original and in clay: ' + edges)
+  await p.close()
+}
+
+// ---- cards ----------------------------------------------------------------------------------------------------------
+const srgb = (c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055))
+const bytes = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+/** Within 1 of 255 of the file's colour, times how much of it the stage draws. */
+const right = (hex, linear, times = 1) => /^#[0-9a-f]{6}$/.test(hex ?? '') && bytes(hex).every((v, i) => Math.abs(v - srgb(linear[i] * times)) <= 1)
+async function cards() {
+  const r = (report.cards = {})
+  const p = await open('?ws=character&item=keeper')
+  await p.v(() => window.__studio.ui.show('tab:materials'))
+  const read = async () => {
+    await p.page.waitForTimeout(1300)
+    return p.v(() => [...document.querySelectorAll('#studio [data-pane="materials"] [data-material]')].map((c) => ({
+      name: c.dataset.material, id: c.dataset.materialId,
+      colours: [...c.querySelectorAll('[data-colour]')].map((x) => ({ slot: x.dataset.slot, file: x.dataset.colour, stage: x.dataset.onStage ?? '', text: x.innerText.replace(/\s+/g, ' ').trim(), paint: [...x.querySelectorAll('[data-swatch]')].map((s) => getComputedStyle(s).backgroundColor) })),
+      pictures: [...c.querySelectorAll('[data-hook="texture-picture"]')].map((x) => { const g = x.getContext?.('2d'), m = g && g.getImageData(x.width >> 1, x.height >> 1, 1, 1).data; return { of: x.dataset.slot, name: x.getAttribute('aria-label'), size: [x.width, x.height], middle: m && [...m] } }),
+    })))
+  }
+  /** Every card has a colour or a picture, each has its own id, and what the page's paint is is what it writes. */
+  const whole = (list, id) => {
+    assert(list.length > 0, id + ': no cards')
+    for (const c of list) {
+      assert(c.colours.length || c.pictures.length, `${id}: the card of ${c.name} has neither a colour nor a picture`)
+      for (const x of c.colours) {
+        assert(x.text.includes(x.file) && (!x.stage || x.text.includes(x.stage)), `${id} ${c.name}: the code is not written: ${JSON.stringify(x)}`)
+        same_(x.paint, [x.file, x.stage].filter(Boolean).map((h) => `rgb(${bytes(h).join(', ')})`), `${id} ${c.name}: the swatch has another colour than its code`)
+      }
+    }
+    same_(new Set(list.map((c) => c.id)).size, list.length, id + ': two cards of one id')
+  }
+  // The keeper: MToon colours of her file, drawn at 0.55 of it on the Studio's stage.
+  const keeper = await read()
+  whole(keeper, 'keeper')
+  const file = parts2(fs.readFileSync(sourceFile('harbour', 'public/assets/harbour/keeper.glb'))).json.materials
+  same_(keeper.map((c) => c.name).sort(), file.map((m) => m.name).sort())
+  for (const m of file) {
+    const c = keeper.find((x) => x.name === m.name), [main, shade] = ['color', 'shadeColorFactor'].map((s) => c.colours.find((x) => x.slot === s))
+    assert(right(main?.file, m.pbrMetallicRoughness.baseColorFactor), `${m.name}: ${main?.file} is not the file's colour`)
+    assert(right(main?.stage, m.pbrMetallicRoughness.baseColorFactor, 0.55), `${m.name}: ${main?.stage} is not what the stage draws`)
+    const toon = m.extensions.VRMC_materials_mtoon.shadeColorFactor
+    assert(right(shade?.file, toon) && right(shade?.stage, toon, 0.55), `${m.name}: the shade ${JSON.stringify(shade)}`)
+  }
+  r.keeper = keeper
+  say('cards', JSON.stringify(keeper.map((c) => [c.id, c.colours.map((x) => x.text)])))
+  // Clay changes none of it.
+  await p.mode('clay')
+  same_(await read(), keeper, 'the cards in clay')
+  await p.mode('base')
+  // The ids after a reload, in the model's own answer too.
+  const ids = () => p.v(() => window.__studio.characters.model().materials.map((m) => m.id))
+  const before = await ids()
+  same_(before, keeper.map((c) => c.id))
+  // The address follows a third of a second behind, and holds the mode too.
+  await p.page.waitForFunction(() => !location.search.includes('mode='))
+  await p.page.reload()
+  await p.page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await p.v(() => window.__studio.ready)
+  await p.page.waitForFunction(() => window.__studio.characters.model().meshes > 0, null, { timeout: 60000 })
+  same_(await ids(), before, 'the ids after a reload')
+  await p.v(() => window.__studio.ui.show('tab:materials'))
+  // A weapon: the file and the stage are one, so one colour each.
+  await p.item('w:boathook')
+  const hook = await read()
+  whole(hook, 'w:boathook')
+  same_(hook.map((c) => [c.name, c.colours.map((x) => [x.slot, x.file, x.stage])]), [['hook_pole', [['color', '#9b7748', '']]], ['hook_iron', [['color', '#5d6670', '']]]])
+  // A drawn edge is a copy of its material: no card of its own, its colour stands with the material's.
+  await p.local('edged.vrm', edgedVrm())
+  const vrm = await read()
+  whole(vrm, 'edged.vrm')
+  same_(vrm.map((c) => c.name).sort(), ['Cloth', 'Face', 'Hair', 'Skin'], 'the cards of a VRM with a drawn edge')
+  assert(right(vrm.find((c) => c.name === 'Cloth').colours.find((x) => x.slot === 'outlineColorFactor')?.file, [0.4, 0.05, 0.1]), 'the colour of the edge')
+  // Pictures: small, of their own colour, once per slot.
+  await p.local('boards.glb', await layersGlb(p.page))
+  const boards = await read()
+  whole(boards, 'boards.glb')
+  const lash = boards.find((c) => c.name === 'lash')
+  same_([lash.pictures.length, lash.pictures[0]?.of], [1, 'map'], 'the small picture of a texture')
+  assert(lash.pictures[0].size.every((n) => n > 0 && n <= 128) && lash.pictures[0].name, 'its size and its name: ' + JSON.stringify(lash.pictures))
+  const [red, green] = lash.pictures[0].middle
+  assert(Math.abs(red - 200) < 12 && Math.abs(green - 40) < 12, 'the colour of the small picture: ' + lash.pictures[0].middle)
+  await p.page.screenshot({ path: path.join(shots, 'cards.png') })
   await p.close()
 }
 
