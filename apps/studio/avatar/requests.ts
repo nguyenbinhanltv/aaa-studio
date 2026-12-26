@@ -65,8 +65,8 @@ const limitOf = (r: Request) => (r.seenAt && r.staleAt ? Math.round((Date.parse(
  *  open, and never those of the one before. */
 function ownWords(box: HTMLTextAreaElement, chosen: Read<Character | null>) {
   const kept = new Map<string, string>(),
-    /** What went out with a character's last request. */
-    sent = new Map<string, string>();
+    /** The words that went out, by the request that took them, and whether it carried them out. */
+    sent = new Map<string, { who: string; words: string; done?: boolean }>();
   let id = "";
   const of = (who: string) => (who === id ? box.value : (kept.get(who) ?? ""));
   function put(who: string, words: string) {
@@ -82,11 +82,20 @@ function ownWords(box: HTMLTextAreaElement, chosen: Read<Character | null>) {
     put(now, kept.get(now) ?? "");
   });
   return {
-    sent: (who: string) => void sent.set(who, of(who)),
+    /** The request took these words; not when it was asked with others than the box has. */
+    sent: (request: string, who: string, words: unknown) => void (words && of(who).trim() === words && sent.set(request, { who, words: of(who) })),
     /** They are carried out: gone, unless others were written meanwhile. */
-    done: (who: string) => void (sent.has(who) && of(who) === sent.get(who) && put(who, "")),
-    /** What they made is taken back: there again, unless others were written meanwhile. */
-    again: (who: string) => void (sent.has(who) && !of(who) && put(who, sent.get(who)!)),
+    done(request: string) {
+      const one = sent.get(request);
+      if (!one) return;
+      one.done = true;
+      if (of(one.who) === one.words) put(one.who, "");
+    },
+    /** What they made is taken back: there again, unless others were written meanwhile. Or it is brought back. */
+    moved(request: string, back: boolean) {
+      const one = sent.get(request);
+      if (one?.done && of(one.who) === (back ? "" : one.words)) put(one.who, back ? one.words : "");
+    },
   };
 }
 
@@ -184,7 +193,7 @@ export function requestFlow(c: RequestContext) {
         }
       },
       async copied() {
-        words[kind]?.sent(characterId);
+        words[kind]?.sent(made!, characterId, input.note ?? input.text);
         if (view) await sendPicture(made!, view);
         await c.refresh();
       },
@@ -434,8 +443,10 @@ export function requestFlow(c: RequestContext) {
     freePanel,
     freeInput,
     again,
-    /** A job of the agent made what was asked for; `back`: that was taken back. */
-    carriedOut: (kind: KindId, characterId: string, back = false) => words[kind]?.[back ? "again" : "done"](characterId),
+    /** A job of the agent made what was asked for. */
+    carriedOut: (kind: KindId, request: string) => words[kind]?.done(request),
+    /** A job was taken back, or its result was brought back. */
+    moved: (kind: KindId, request: string, back: boolean) => words[kind]?.moved(request, back),
     /** The free request needs words (the kit's button is off without them). */
     freeWhy: () => (freeText().trim() ? undefined : t("what to do is not written yet")),
     /** The free request's state, for the tests. */

@@ -52,7 +52,8 @@ export interface Workshop {
   pictures: Signal<Early["images"] | null>;
   /** The state before the agent's last job, or after it. */
   last: Around;
-  askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>>;
+  /** What a kind takes from the screen, beside what its button or an agent has `given`. */
+  askInput: Partial<Record<KindId, (given?: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>>>;
   askGate: Partial<Record<KindId, () => AskGate>>;
   /** The steps that have tools of their own (the frame drops its placeholder line). */
   withTools: Set<Place>;
@@ -264,6 +265,8 @@ export function steps13(w: Workshop) {
       };
     },
     flush: E.flush,
+    /** The mesh on view is still being read. */
+    loading: mesh.loading,
     /** Resolves once the data of the character on view is read. */
     ready: E.ready,
     /** The user's own mesh files take the place of the agent in Ảnh: the way on, and whether both are there. */

@@ -420,9 +420,15 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   });
 
   // The regenerate request has its two buttons here; materials needs both meshes (the kit's ftCandidates).
-  w.askInput.regenerate = () => ({ part: part.peek(), ...again.input() });
+  w.askInput.regenerate = (given) => {
+    const said = again.input(),
+      p = given?.part === "head" || given?.part === "body" ? given.part : part.peek();
+    // The picture that goes along shows the part it is about.
+    if (said.attach) part.set(p);
+    return { part: p, ...said };
+  };
   w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
   w.askGate.materials = () => (!both() ? { why: t("both the head and body meshes are needed") } : {});
 
-  return { state: () => ({ part: part.peek(), /** What lies on the turntable. */ stands: (table?.children[0]?.userData.key as string) ?? null, spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
+  return { loading: () => here.peek() && status.peek()[part.peek()].state === "loading", state: () => ({ part: part.peek(), /** What lies on the turntable. */ stands: (table?.children[0]?.userData.key as string) ?? null, spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
 }

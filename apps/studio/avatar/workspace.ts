@@ -19,7 +19,7 @@
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
 // `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
-import { int, when, t, tn } from "../lang";
+import { int, SaidError, when, t, tn } from "../lang";
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -41,7 +41,7 @@ import { changeScope } from "./scope";
 import { road, startCards } from "./start";
 import type { avatarStage } from "./stage";
 import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
-import { steps13, type AskGate } from "./steps/steps13";
+import { steps13, type AskGate, type Workshop } from "./steps/steps13";
 import { lateSteps } from "./steps/late";
 import { referencePicture } from "./steps/reference";
 
@@ -193,7 +193,7 @@ export function avatarWorkshop(o: {
         if (known && !said.has(e.id)) {
           ends.push({ id: e.id, at: e.at, words: endWords(e, e.kind, c.name), characterId: c.id });
           // What came back as it was is still to be changed.
-          if (e.end === "finished" && !e.same?.length) flow.carriedOut(e.kind, c.id);
+          if (e.end === "finished" && !e.same?.length) flow.carriedOut(e.kind, e.id);
         }
         said.add(e.id);
       }
@@ -537,12 +537,12 @@ export function avatarWorkshop(o: {
     await early.ready();
     const gate = askGate[kind]?.();
     if (gate?.why) return void o.toast(t("Not asked yet: {why}.", { why: gate.why }));
-    return flow.ask(c.id, kind, { ...(await inputFor(kind)), ...a.input });
+    return flow.ask(c.id, kind, { ...(await inputFor(kind, a.input)), ...a.input });
   }
   /** What a kind takes from the screen: the regenerated part, what to change, the free request's words. A button that names
    *  the part itself leaves the rest to the screen. */
-  const askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>> = {};
-  const inputFor = async (kind: KindId) => (await askInput[kind]?.()) ?? {};
+  const askInput: Workshop["askInput"] = {};
+  const inputFor = async (kind: KindId, given?: Record<string, unknown>) => (await askInput[kind]?.(given)) ?? {};
   /** Whether a kind can be asked now (a step's own rule, e.g. the images need the source picture). */
   const askGate: Partial<Record<KindId, () => AskGate>> = {};
   /** The steps with tools of their own: their frame has no placeholder line. */
@@ -552,7 +552,12 @@ export function avatarWorkshop(o: {
   const flow = requestFlow({ api, shown: o.shown, request, chosen, place, nameOf, toast: o.toast, note, refresh, ask: (t, d, yes) => confirmDialog(t, d, yes), keepCopy, picture: o.picture && seen });
   /** The view as the user sees it: with the picture that stands beside the model, and once the figure of now is there. */
   async function seen() {
-    for (let n = 0; o.stage.info().loading && n < 50; n++) await new Promise((r) => setTimeout(r, 100));
+    // What this very press changes on the stage (Before goes back to Now) is done in the next frame; a hidden tab has none.
+    await new Promise<void>((r) => (requestAnimationFrame(() => r()), setTimeout(r, 200)));
+    for (let n = 0; o.stage.info().loading || early.loading(); n++) {
+      if (n === 100) throw new SaidError(t("The model is not read yet"));
+      await new Promise((r) => setTimeout(r, 100));
+    }
     return reference.paintInto(await o.picture!());
   }
   askInput.free = () => flow.freeInput();
@@ -568,7 +573,7 @@ export function avatarWorkshop(o: {
     async changed(id) {
       await refresh();
       const kept = list.peek().find((c) => c.id === id)?.kept;
-      if (kept) flow.carriedOut(kept.kind, id, kept.side === "before");
+      if (kept) flow.moved(kept.kind, kept.id, kept.side === "before");
       if (chosenId.peek() !== id) return;
       viewing.set(null);
       await loadDetail(id);

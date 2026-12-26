@@ -538,6 +538,13 @@ try {
     const api = window.__studio.avatar.api, send = api.attachRequest
     window.__sent = []
     api.attachRequest = (id, png) => (window.__sent.push({ id, png }), send.call(api, id, png))
+    // What lies on the turntable whenever the stage is read for a picture.
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    window.__read = []
+    CanvasRenderingContext2D.prototype.drawImage = function (from, ...a) {
+      if (from.dataset?.ready !== undefined) window.__read.push(window.__studio.avatar.early.state().stands)
+      return draw.call(this, from, ...a)
+    }
   })
   await page.fill(WORDS, say11)
   await page.click('#studio [data-again="regenerate"] [data-cmd="avatar.redoAttach"]')
@@ -626,6 +633,45 @@ try {
   assert.equal(await run('avatar.takeBack', true), true)
   await frames()
   assert.equal(await typed(), say11, 'taken back, the words are not there again')
+  assert.equal(await run('avatar.takeBack', true), true)
+  await frames()
+  assert.equal(await typed(), '', 'brought back, the words they carried out are still there')
+  // Asked while the state from before is looked at: the picture is of the character as it is.
+  await page.fill(WORDS, say11)
+  await page.waitForFunction(() => window.__studio.avatar.lastJob().can, null, { timeout: 10000 })
+  await run('avatar.before', 'other')
+  await frames()
+  const stands = () => v(() => window.__studio.avatar.early.state().stands), old = await stands()
+  await v(() => (window.__read = []))
+  await askAgain()
+  await page.waitForFunction(() => window.__read.length, null, { timeout: 10000 })
+  const read = await v(() => window.__read)
+  assert(read.length === 1 && read[0] !== old && read[0] === (await stands()), 'the picture of the state from before went out: ' + JSON.stringify([read, old]))
+  job = await copyIt()
+  // A failure leaves the words, and so do taking that job back and bringing it back. Another request of the kind, asked from
+  // another tab with other words, takes none of them.
+  await agent('begin', job.id)
+  await agent('fail', job.id, 'hết lượt')
+  await v(() => window.__studio.avatar.api.dismissFailure(window.__studio.avatar.state().request?.id ?? ''))
+  await refresh()
+  for (const what of ['taken back', 'brought back']) {
+    assert.equal(await run('avatar.takeBack', true), true)
+    await frames()
+    assert.equal(await typed(), say11, `a job that failed, ${what}, took the words`)
+  }
+  const elsewhere = await v(async () => { const a = window.__studio.avatar, { request } = await a.api.requestJob(a.state().chosen, 'regenerate', { input: { part: 'head', note: 'từ thẻ khác' } }); await a.agent.begin(request.id); await a.agent.complete(request.id); return request.id })
+  await refresh()
+  assert(elsewhere && (await typed()) === say11, 'a request from another tab took the words')
+  // The body, asked with the head on view: the picture is of the body.
+  assert.equal(await run('avatar.meshPart', 'head'), 'head')
+  await frames()
+  await v(() => (window.__read = []))
+  await page.click('#studio [data-ask="regenerate"][data-part="body"]')
+  await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })
+  await page.waitForFunction(() => window.__read.length, null, { timeout: 10000 })
+  assert.match((await v(() => window.__read))[0], /\/body\//, 'the picture shows the head, and the body was asked for')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
   await page.fill(WORDS, '')
   await run('avatar.redoAttach', false)
   await run('avatar.compare')

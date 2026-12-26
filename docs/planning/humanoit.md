@@ -446,10 +446,11 @@ The second keeps the state from before and shows it:
 
 **Done on 2026-12-26**, with these choices:
 
+- With the picture on, the part that is asked for comes on view first, so the picture never shows the head when the body is to be built again.
 - The picture is the view of the moment the button is pressed, not of the moment the text is copied: the mesh turns on behind the dialog. That holds for the free request too, and its picture has the approved picture beside the figure as well.
 - The approved picture is no part of the canvas, so it is drawn into the picture that is sent, in its place on the page. Laid over the model it is drawn beside it: a picture taken of the stage has no flat model.
 - The switch is off at first for these two kinds, so a request without a word stays as it was. For the free request it stays on.
-- The words go when the job is done and changed something. They stay after a failure, a stop, a withdrawal and a job that brought back the same, and they are there again when the job is taken back. The free request follows the same rule.
+- The words go when the job is done and changed something. They stay after a failure, a stop, a withdrawal and a job that brought back the same, and they are there again when the job is taken back. Each goes with the request that took it, so another request of the same kind, from another tab, takes none away. They live in the page: a reload loses them. The free request follows the same rule.
 - Not tried: a real agent with a real character, Windows, Safari, Firefox.
 
 **Needed the user's yes** (given on 2026-12-26)**:** two rows of the approved plan change ([the workflow](charakuru.md#2-the-workflow-to-keep-exactly)): `regenerate {part}` gets a note and a picture, `expressions-redo {note}` a picture. **After** ML2, or merged before it begins. **Left out until somebody misses it:** a list of all jobs of a character with their words.

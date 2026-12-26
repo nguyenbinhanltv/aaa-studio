@@ -322,16 +322,20 @@ export function referencePicture(o: {
 
   /** A picture taken of the stage, with what stands beside the model in its place: the page shows it over the canvas. What
    *  lies over the model stands beside it here, as such a picture has no flat model. */
-  function paintInto(frame: HTMLCanvasElement) {
-    if (!held?.naturalWidth || !canvas) return frame;
-    const s = shareOf(box, canvas.getBoundingClientRect()),
-      g = frame.getContext("2d")!,
+  async function paintInto(frame: HTMLCanvasElement) {
+    const img = held;
+    if (!img || !canvas) return frame;
+    const s = shareOf(box, canvas.getBoundingClientRect());
+    // A side seen for the first time may still be on its way.
+    await img.decode().catch(() => {});
+    if (!img.naturalWidth) return frame;
+    const g = frame.getContext("2d")!,
       [x, y, wide, high] = [s.x * frame.width, s.y * frame.height, s.w * frame.width, s.h * frame.height],
-      fit = Math.min(wide / held.naturalWidth, high / held.naturalHeight),
-      [w, tall] = [held.naturalWidth * fit, held.naturalHeight * fit];
+      fit = Math.min(wide / img.naturalWidth, high / img.naturalHeight),
+      [w, tall] = [img.naturalWidth * fit, img.naturalHeight * fit];
     g.fillStyle = tokenColour("--st-surface-0");
     g.fillRect(x, y, wide, high);
-    g.drawImage(held, x + (wide - w) / 2, y + (high - tall) / 2, w, tall);
+    g.drawImage(img, x + (wide - w) / 2, y + (high - tall) / 2, w, tall);
     return frame;
   }
 
