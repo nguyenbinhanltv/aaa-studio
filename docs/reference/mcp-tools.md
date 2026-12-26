@@ -14,7 +14,7 @@ Call this first. It says which Studio this is, which projects are open to you an
 
 | Takes | Form | Meaning |
 |---|---|---|
-| `project` | string | Left out: the one studio_start names. |
+| `project` | string | An id of "projects". Left out, here and in every tool: the one this answers as "project". |
 
 Answers: `studio`, `here`, `project`, `projects`, `contains`, `notes`, `saved`, `open`, `agents`, `next`.
 
@@ -584,7 +584,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, 
 
 ### window_open
 
-Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. It saves nothing.
+Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. It saves nothing. The place is named as in take_picture.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -753,7 +753,7 @@ Answers: `checked`, `places`, `more`, `meant`, `said`.
 
 ### window_cost
 
-Draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also its frames a second; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the frame with that effect and without it, and says what the effect adds; the effect stays in the project.
+Draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also its frames a second; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the frame with that effect and without it, and says what the effect adds; the effect stays in the project. The place is named as in take_picture.
 
 | Takes | Form | Meaning |
 |---|---|---|

@@ -89,6 +89,17 @@ try {
   // The list is read before the first call. The forms of the answers name every field, down to those of a list's entries.
   const listBytes = Buffer.byteLength(JSON.stringify({ tools }))
   assert.ok(listBytes <= 53_000, `the list of tools has ${listBytes} bytes`)
+  // HU6: what several tools take is said in full by one of them, and the others point to it or say it in a few words.
+  const saidBy = {}, takes = (name) => tools.find((t) => t.name === name).inputSchema.properties
+  for (const t of tools) for (const { description } of Object.values(t.inputSchema.properties ?? {})) (saidBy[description] ??= []).push(t.name)
+  assert.deepEqual(Object.entries(saidBy).filter(([words, by]) => by.length > 1 && words.length > 36).map(([words, by]) => `${by.length} tools: ${words}`), [], 'said again and again')
+  for (const t of tools)
+    for (const [k, { description }] of Object.entries(t.inputSchema.properties ?? {})) {
+      const there = /^See (\w+)\.$/.exec(description)?.[1]
+      if (there) assert.ok(takes(there)[k]?.description.length > 36, `${t.name}: "${k}" points to ${there}, which does not say it`)
+    }
+  assert.match(takes('studio_start').project.description, /Left out, here and in every tool: /)
+  assert.deepEqual(takes('window_open').camera.enum, takes('take_picture').camera.enum)
   const words = a.client.getInstructions()
   // Codex keeps 512 characters in front and Claude Code cuts at 4,096: the first part stands alone and ends there.
   const [first] = words.split('\n')

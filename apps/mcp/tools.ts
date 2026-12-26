@@ -54,7 +54,7 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
 })
 
 // ---- The project a call means -------------------------------------------------------------------------------------
-export const project = z.string().max(64).optional().describe('Left out: the one studio_start names.')
+export const project = z.string().max(64).optional().describe('Left out: the one studio_start names.').meta({ sameAs: 'See studio_start.' })
 const NONE = 'No project is here yet: the user makes the first one on the page of projects, with "New project".'
 /** The one a call means when it names none. Nothing when there is no project, or several and nothing says which. */
 function meant(projects: Awaited<ReturnType<typeof here>>['projects']) {
@@ -174,6 +174,8 @@ function byWeight(clips: z.input<typeof Shown>[], room: number) {
 }
 /** What a tool says of the clip it takes. */
 export const CLIP = 'One of its clips, by its name or as people call it: "slash_01", "level slash".'
+/** Said once in the list, by describe_item. */
+export const CLIPS = { sameAs: 'See describe_item.' }
 /** The clip that is meant by its name or by what people call it; refused with those that fit when it is not one. */
 export function clipOf<C extends { name: string }>(item: string, clips: C[], said: string) {
   const r = clipNamed(clips, said)
@@ -238,7 +240,7 @@ export const TOOLS: Tool[] = [
     name: 'studio_start',
     title: 'What is here',
     description: 'Call this first. It says which Studio this is, which projects are open to you and whether you may change them, how much the chosen one contains, when it was last saved, how many notes wait, and what the user\'s open window shows: that is what "here" and "this" mean.',
-    input: z.object({ project }),
+    input: z.object({ project: z.string().max(64).optional().describe('An id of "projects". Left out, here and in every tool: the one this answers as "project".') }),
     example: {},
     output: z.strictObject({
       studio: z.string().describe('Which Studio this is: the one on this computer, or the one online.'),

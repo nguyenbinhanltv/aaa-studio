@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { Refused, ask, reached } from './reach.ts'
 import { ownStudio } from './studio.ts'
-import { CLIP, chosen, clipIn, link, onStage, project, privately, seconds, tool, type Tool } from './tools.ts'
+import { CLIP, CLIPS, chosen, clipIn, link, onStage, project, privately, seconds, tool, type Tool } from './tools.ts'
 
 /** Codex waits a minute for a tool; the server in between gives up after 50 s. */
 const PATIENCE = 55_000
@@ -130,7 +130,9 @@ function unnamed(contents: Parameters<typeof onStage>[0]) {
 }
 
 // ---- What they take and answer --------------------------------------------------------------------------------------
-const window = z.string().max(12).optional().describe('Such as "w1", where the user opened several.')
+/** Said in full by window_state. */
+const named = z.string().max(12).optional().describe('Such as "w1", where the user opened several.')
+const window = named.meta({ sameAs: 'See window_state.' })
 const which = z.string().max(64).optional().describe('Only a window with this project.')
 const place = {
   item: z.string().max(120).optional().describe('Its id. Left out: the one on the stage.'),
@@ -141,6 +143,17 @@ const place = {
   camera: z.enum(['full', 'portrait', 'back', 'left_arm', 'right_arm']).optional().describe('"full": all of it from the front; "portrait": the head; "back": from behind; an arm: close to it. Left out: as the window has it.'),
   ground: z.enum(['light', 'dark']).optional().describe('The stage and its light.'),
 }
+/** The same for the tools beside take_picture: the list says the whole of it once, there. */
+const there = {
+  item: place.item.meta({ sameAs: 'Its id.' }),
+  clip: place.clip.meta({ sameAs: 'By its name.' }),
+  frame: place.frame.meta({ sameAs: 'Of the clip.' }),
+  move: place.move.meta({ sameAs: 'In place of a clip.' }),
+  step: place.step.meta({ sameAs: 'Of the move.' }),
+  camera: place.camera.meta({ sameAs: 'From where.' }),
+  ground: place.ground.meta({ sameAs: 'Its light.' }),
+}
+const THERE = ' The place is named as in take_picture.'
 const workspace = z.enum(['character', 'animation', 'vfx', 'sfx', 'library', 'arena', 'charakuru']).optional().describe('The workspace to show; left out, one that fits the place.')
 const Where = {
   window: z.string().optional().describe('The window that answered; none for the hidden browser.'),
@@ -217,7 +230,7 @@ export const WINDOW: Tool[] = [
       'Where the Studio\'s window that the user opened to agents is: item, clip and frame, effects, camera, long jobs. With "commands" it also lists the commands you may run there whose name holds those words. Only the user opens a window, with the switch "Let an agent use this window" (panel Assets, Agents).',
     input: z.object({
       commands: z.string().max(80).optional().describe('Words to look for among the commands, such as "camera" or "ground". Few and exact: with five or fewer found, each comes with its choices.'),
-      window,
+      window: named,
       project: which,
     }),
     example: { commands: 'camera' },
@@ -243,8 +256,8 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_open',
     title: 'Open a place in the user\'s window',
-    description: 'Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. It saves nothing.',
-    input: z.object({ ...place, workspace, window, project: which }),
+    description: 'Shows an item in a window the user has opened to you, at a frame of a clip or a step of a move, so that the user sees what you talk about; without such a window, take_picture. It saves nothing.' + THERE,
+    input: z.object({ ...there, workspace, window, project: which }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
     output: z.object(Shown),
     run: async ({ window, project, ...args }, by) => at(await inWindow('open', args, { window, project }, by)),
@@ -325,7 +338,7 @@ export const WINDOW: Tool[] = [
       'An MP4 of a clip of an item at its real speed, with its effects: a file on this computer, so give the user its path, or the file where your program can. You see 8 moments of it in one picture: look at them before you say what the film shows. It is made in a hidden browser with the project as it was last saved. 10 seconds take about 20; a film too long for the minute a program waits is refused with the command that makes it. For one frame, take_picture.',
     input: z.object({
       item: z.string().max(120).describe('Its id, as list_contents gives it.'),
-      clip: z.string().max(120).describe(CLIP),
+      clip: z.string().max(120).describe(CLIP).meta(CLIPS),
       from: z.number().int().nonnegative().optional().describe('The first frame, at the clip\'s own rate. Left out: 0.'),
       to: z.number().int().positive().optional().describe('Left out: the clip\'s last.'),
       camera: place.camera.describe('As take_picture takes it. Left out: all of it from the front.'),
@@ -426,8 +439,8 @@ export const WINDOW: Tool[] = [
   tool({
     name: 'window_cost',
     title: 'What a frame costs',
-    description: 'Draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also its frames a second; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the frame with that effect and without it, and says what the effect adds; the effect stays in the project.',
-    input: z.object({ ...place, placed: z.string().max(80).optional().describe('The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows.'), window, project: which }),
+    description: 'Draw calls, triangles, programs, textures and graphics memory of a frame. In a window the user opened to you also its frames a second; without one it measures in a hidden browser, where a speed would mean nothing: name the item then. With "placed" it measures the frame with that effect and without it, and says what the effect adds; the effect stays in the project.' + THERE,
+    input: z.object({ ...there, placed: z.string().max(80).optional().describe('The id of an effect placed there, as window_state and read_settings give it. Name a frame at which it shows.'), window, project: which }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, placed: 'a1b2c3d4' },
     output: z.object({
       window: z.string().optional(),
