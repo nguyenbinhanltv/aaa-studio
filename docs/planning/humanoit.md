@@ -32,11 +32,11 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 |---|---|---|---|
 | [HU1](#hu1--five-repairs-the-studio-opens-agents-start-no-answer-is-lost) | Five repairs: one broken project no longer stops the Studio, the agents' tools start again, no answer is lost, an answer is told wherever you are, a part of the page that is gone offers to reload | L | done 2026-12-26 |
 | [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) | A model file, a key file or a file of 5 MB or more that is not on a short list makes the check fail, also on GitHub. The licence notices go with the build | S | done 2026-12-26 |
-| [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag) | A slider ten times finer with `Shift`, `Esc` out of any drag, the code of a colour typed | M | nothing |
-| [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) | Five exact sides with a key each, moving the picture, close to arms and feet | L | nothing; before ML1a or after it |
+| [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag) | A slider ten times finer with `Shift`, `Esc` out of any drag, the code of a colour typed | M | done 2026-12-26 |
+| [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) | Five exact sides with a key each, moving the picture, close to arms and feet | L | done 2026-12-26 |
 | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) | Clay on every item, and the colours and pictures of each material | L | nothing; not beside ML5 |
 | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) | For agents: any side, hands and feet, the same camera again, the place of a note | M | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
-| [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) | A dot with words for what is not saved, `Ctrl+S`, and a model downloaded again | M | nothing; not beside ML2 |
+| [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) | A dot with words for what is not saved, `Ctrl+S`, and a model downloaded again | M | done 2026-12-26; its words to agents come with HU6 |
 | [HU8](#hu8--the-workshop-says-what-really-happened) | True words for the end of a job, the warnings of the checks, passed steps to look at while an agent works | M | done 2026-12-26 |
 
 ### P1 · New abilities
