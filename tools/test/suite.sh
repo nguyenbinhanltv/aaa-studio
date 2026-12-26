@@ -286,6 +286,7 @@ q node tests/studio-avatar.mjs "$HARBOUR" # Round A3: Xưởng nhân vật on th
 q node tests/studio-avatar-step4.mjs "$HARBOUR" # Round A5: step 4 Tỉ lệ on the mock: gizmo by mouse, numbers, guides, undo, read-only, a11y, one WebGL context, memory
 q node tests/studio-avatar-steps13.mjs "$HARBOUR" # Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh) on the mock API and its sample data: upload, marks, requests, meshes, GPU, idle, axe
 q node tests/studio-avatar-steps57.mjs "$HARBOUR" # Round A6: steps 5-7 and Đã xong on the mock: VRM on stage, rig test, expressions, gaze range saved and undone, motions, memory
+q node tests/studio-avatar-last-job.mjs "$HARBOUR" # HU10: before and now of the agent's last job (pictures, meshes, VRM, no compile in ten changes), taken back and brought again, a copy made first
 q node tests/studio-avatar-over.mjs "$HARBOUR" # HU9: the approved picture over the model: pictures drawn by the test lie on the model within 1 % from four sides; the slider, why not, one slow turn, cost
 q node tests/studio-avatar-project.mjs "$HARBOUR" # Round A8: a character finished in the workshop opens in Nhân vật and Hoạt ảnh; versions 1 and 2, going back to 1; U2.7 one VRM look
 q node tests/studio-project-models.mjs "$HARBOUR" pictures # the models' pictures, drawn once and shown by every browser

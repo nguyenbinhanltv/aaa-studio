@@ -44,7 +44,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | | What changes | Size | Waits for |
 |---|---|---|---|
 | [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | done 2026-12-26 |
-| [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | [HU8](#hu8--the-workshop-says-what-really-happened), [HU9](#hu9--the-approved-picture-beside-and-over-the-model) |
+| [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | done 2026-12-26 |
 | [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | [HU10](#hu10--before-and-now-and-take-a-job-back); not beside ML2 |
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
@@ -418,6 +418,8 @@ The second keeps the state from before and shows it:
 **Tests:** `tests/avatar-requests.mjs`, `tests/avatar-engine.mjs`, `apps/api/tests/workshop.test.ts`, `apps/api/tests/server.test.ts`, `tests/studio-avatar-requests.mjs`, `tests/studio-avatar-client.mjs`, `tests/studio-avatar-steps13.mjs`, `tests/studio-avatar-steps57.mjs`, `tests/avatar-versions.mjs`, `tests/avatar-sources.mjs`, `tests/api-calls.mjs` with its scenes in `tests/lib/api-examples.mjs`.
 
 **Needs the user's yes** for the second commit: the approved plan knows only [two ways to change the step](charakuru.md#2-the-workflow-to-keep-exactly), and this is a third. **After** HU8 and HU9, and not beside ML2. **If it has to be smaller:** **Before** for pictures and meshes only, and taking back for all.
+
+**Done on 2026-12-26**, both commits; the user agreed to the second beforehand. Four things came out differently. The state from before is also kept when a job was closed as overdue, and it stands in a module of its own, *apps/studio/avatar/last-job.ts*. After the job was taken back the pair reads **Now** and **After the job**, so the result can be looked at before it is brought back. A finished character takes its version along in both directions. And in Meshes only the head and the body that the step shows count as changed, so painting the materials offers nothing to compare there. Not tried: a real finished character, Windows, Safari, Firefox.
 
 ### HU11 · Say what to change when something is built again
 

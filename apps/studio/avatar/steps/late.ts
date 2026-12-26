@@ -9,6 +9,7 @@ import "./late.css";
 import { h } from "../../ui/dom";
 import { effect } from "../../ui/store";
 import { errorWords } from "../api";
+import type { Around } from "../last-job";
 import { checkWarnings } from "./checks";
 import { expressionTools, faceLine } from "./expressions";
 import { fileFacts } from "./finish";
@@ -18,7 +19,7 @@ import { isLate, LATE, lateState, put, restJoints, type LateContext, type LatePl
 import { motionLine, motionTools } from "./testrun";
 import { vrmStepView } from "./vrm-view";
 
-export function lateSteps(c: LateContext, reference: Reference) {
+export function lateSteps(c: LateContext, reference: Reference, last: Around) {
   const s = lateState();
   let view: ReturnType<typeof vrmStepView> | null = null;
   for (const p of LATE) {
@@ -42,7 +43,7 @@ export function lateSteps(c: LateContext, reference: Reference) {
                 : t("a motion plays: choose Stand still"),
     });
     c.stage.use(p, () => {
-      const v = vrmStepView(p, s, c);
+      const v = vrmStepView(p, s, c, last);
       view = v;
       const dispose = v.dispose;
       return {

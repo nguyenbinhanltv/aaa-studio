@@ -10,6 +10,7 @@
 //   Nhân vật  the item avatar:<id> is in the item tree and in Sổ nhân vật's "Trong sổ"; on stage it shows version 2 (the
 //             VRM's meta name), its model numbers come from the VRM; "Phiên bản" has Bản 2 (pressed) and Bản 1
 //   Hoạt ảnh  the same item lists the walk; clip.play runs it: the clip time goes on and the legs move
+//   take back (HU10) the job taken back in the workshop: version 1 in use, on stage in Hoạt ảnh and Nhân vật; Ctrl+Z, 2
 //   back     a click on Bản 1 picks version 1: the index says 1, the stage shows "Mẫu một" (the VRM of version 2 given
 //             back, the renderer's geometries back where they were); Hoạt ảnh shows version 1 and plays the walk on it
 //   look      (U2.7) the same VRM, version 1, in Nhân vật and in the workshop's Đã xong: the same MToon colours, and the
@@ -195,6 +196,31 @@ try {
   same([b.inBook, b.versions], [true, [['2', 'true'], ['1', 'false']]], 'Sổ nhân vật: in the list, Bản 2 pressed, Bản 1')
   ok(b.model.meshes > 0 && b.model.bones > 0 && b.model.morphs > 0, 'Sổ nhân vật: the model numbers come from the VRM ' + JSON.stringify({ meshes: b.model.meshes, bones: b.model.bones, morphs: b.model.morphs }))
   report.character = { version2: p, model: { meshes: b.model.meshes, triangles: b.model.triangles, bones: b.model.bones } }
+
+  // ---- take back (HU10): the free request taken back in the workshop puts version 1 in use, in Hoạt ảnh and Nhân vật too;
+  // Ctrl+Z there, version 2 again. The list keeps both.
+  const lastJobOf = async (side) => {
+    await ws('charakuru')
+    await v(() => window.__studio.avatar.refresh())
+    await run('avatar.pick', A)
+    await page.waitForFunction((s) => window.__studio.avatar.lastJob().kept?.side === s, side, { timeout: 15000 })
+  }
+  await lastJobOf('after')
+  same(await run('avatar.takeBack', true), true, 'take back: done')
+  same((await versions()).map((c) => [c.current, c.versions.map((x) => x.version)]), [[1, [2, 1]]], 'take back: version 1 in use, both kept')
+  for (const where of ['animation', 'character']) {
+    await ws(where)
+    await v((i) => window.__studio.choose(i), ITEM)
+    same((await showing(1)).current, 1, `take back: version 1 on stage in ${where}`)
+  }
+  await lastJobOf('before')
+  await v(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+z')
+  await page.waitForFunction(() => window.__studio.avatar.lastJob().kept?.side === 'after', null, { timeout: 15000 })
+  same((await versions())[0].current, 2, 'take back: Ctrl+Z puts version 2 in use')
+  await ws('character')
+  await v((i) => window.__studio.choose(i), ITEM)
+  await showing(2)
 
   // ---- Hoạt ảnh: the walk on version 2.
   report.animation2 = await walks('Hoạt ảnh, version 2')

@@ -33,8 +33,8 @@ export const sealOf=p=>Object.fromEntries(Object.entries(PARTS).map(([k,of])=>[k
 /** The parts that are not as they were. */
 export const changedSince=(seal,p)=>{const now=sealOf(p);return SINCE.filter(k=>seal?.[k]&&seal[k]!==now[k]);};
 
-/** What the job made that a step shows: the pictures by their key, head or body, and the model with its bones. */
+/** What the job made that a step shows: the pictures by their key, the head or the body in Meshes, and the model with its bones. */
 export function differs(a,b){
  const other=of=>JSON.stringify(of(a))!==JSON.stringify(of(b));
- return {images:IMAGE_KEYS.filter(k=>other(p=>imageOf(p,k))),meshes:['head','body'].filter(part=>other(p=>meshOf(p,part))),vrm:other(vrmOf)||other(p=>p.expressionAuthoring??null)};
+ return {images:IMAGE_KEYS.filter(k=>other(p=>imageOf(p,k))),meshes:['head','body'].filter(part=>other(p=>meshOf(p,part)[0])),vrm:other(vrmOf)||other(p=>p.expressionAuthoring??null)};
 }

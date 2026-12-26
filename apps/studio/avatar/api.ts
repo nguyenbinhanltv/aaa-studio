@@ -14,6 +14,8 @@
 //   GET    …/avatars/<id>/files/<rel>                                 a file the character lists
 //   GET    …/avatars/<id>/export.vrm | export.charakit                downloads (a finished character for the VRM)
 //   POST   …/avatars/<id>/remake        {from, copy, name?}           make again from a step (Character; 201 with copy)
+//   GET    …/avatars/<id>/before                                      the character around its last job, the other state (Before)
+//   POST   …/avatars/<id>/take-back     {job, to}                     take that job back, or bring its result back (Character)
 //   GET    …/avatars/<id>/early                                       the data of steps 1-4 (Early)
 //   PATCH  …/avatars/<id>/early         {features?, marks?, proportion?, threeView?, meshSource?, turn?}   autosave (Early)
 //   PUT    …/avatars/<id>/early/source  image bytes, X-Filename       the source picture (Early)
@@ -84,6 +86,30 @@ export interface Ended {
   /** What the job had to make again and that is as it was before: pictures by their key, head or body, expressions, model. */
   same?: string[];
 }
+/** The two states of a character around its last job (HU10): as it was when the job began, and as the job left it. */
+export type Side = "before" | "after";
+/** The last job of a character while both states are kept, and the one it has now. */
+export interface Kept {
+  id: string;
+  kind: KindId;
+  end: "finished" | "failed" | "expired";
+  at: string;
+  side: Side;
+}
+/** The state that it does not have now, and everything about that one but `side`. */
+export interface Before {
+  job: Omit<Kept, "side">;
+  /** The state it has now. */
+  side: Side;
+  /** What the user changed since the job ended, or since it was taken back. */
+  since: string[];
+  step: StepId;
+  finished: boolean;
+  /** What is not the same in the two: pictures by their key, head or body, the VRM. */
+  changed: { images: string[]; meshes: string[]; vrm: boolean };
+  early: Early;
+  files: Detail["files"];
+}
 export interface Character {
   id: string;
   name: string;
@@ -97,6 +123,8 @@ export interface Character {
   job: Job | null;
   /** Its last requests that ended, the newest first. */
   ended?: Ended[];
+  /** Its last job, while it can be taken back. */
+  kept?: Kept;
   /** The folder is there but its project.json cannot be read. */
   error?: string;
 }
@@ -188,6 +216,8 @@ export interface AvatarApi {
   dismissFailure(requestId: string): Promise<null>;
   /** Round A7: end a request past its time limit, keeping what the agent saved. */
   closeRequest(requestId: string): Promise<null>;
+  lookBack(id: string, o?: Ask): Promise<Before>;
+  takeBack(id: string, job: string, to: Side): Promise<Character>;
   /** `name`: the copy's. */
   remake(id: string, from: StepId, copy: boolean, name?: string): Promise<Character>;
   finishCharacter(id: string): Promise<{ ok: true; id: string; finished: true }>;
@@ -240,6 +270,8 @@ const ERROR_WORDS: Record<string, string> = {
   request_busy: t("The agent is working on another character. Wait for that task to finish."),
   cancelled: t("The task was stopped."),
   request_done: t("This task has ended."),
+  nothing_kept: t("This job can no longer be taken back: only the last job of a character can, until the next one begins."),
+  request_waiting: t("A request for this character waits for the agent. Withdraw it first."),
   not_ready: t("The result is not enough for the next step yet."),
   bad_stage: t("This task cannot do that now."),
   too_large: t("The file is too large."),
@@ -400,6 +432,8 @@ export function httpAvatarApi(project: string): AvatarApi {
     cancelJob: (requestId) => call("POST", `/requests/${enc(requestId)}/cancel`, { json: {} }),
     dismissFailure: (requestId) => call("POST", `/requests/${enc(requestId)}/dismiss`, { json: {} }),
     closeRequest: (requestId) => call("POST", `/requests/${enc(requestId)}/close`, { json: {} }),
+    lookBack: (id, o) => call("GET", `/${enc(id)}/before`, o),
+    takeBack: (id, job, to) => call("POST", `/${enc(id)}/take-back`, { json: { job, to } }),
     remake: (id, from, copy, name) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name } }),
     finishCharacter: (id) => call("POST", `/${enc(id)}/finish`),
     advanceToReview: (id) => call("POST", `/${enc(id)}/review`),

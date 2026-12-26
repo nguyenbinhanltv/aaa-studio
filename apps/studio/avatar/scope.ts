@@ -38,3 +38,19 @@ export function changeScope(w: Standing, step: Place | null, gone: () => string 
     },
   };
 }
+
+/** The scope of taking a job of the agent back, or bringing its result back: undone while it is the last job on its
+ *  character and no agent works there. */
+export function jobScope(w: Standing, job: string): Scope {
+  const { project, ws, item } = history.here();
+  return {
+    project,
+    item,
+    get ws() {
+      const c = w.chosen.peek();
+      if (!w.shown.peek() || c?.id !== item) return ws;
+      if (w.locked.peek()) return t("the locked character");
+      return c.kept?.id === job ? ws : t("a job before the last one");
+    },
+  };
+}

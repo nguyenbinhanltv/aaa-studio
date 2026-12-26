@@ -35,6 +35,7 @@ import { computed, effect, poll, signal, text, type Read } from "../ui/store";
 import { startTask, type Task } from "../ui/tasks";
 import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Early, type Ended, type Info, type Request } from "./api";
 import { endWords, kindOf, PLACES, placeIndex, placeName, RUNNING, sameNames, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
+import { lastJob } from "./last-job";
 import { ownWords, requestFlow } from "./requests";
 import { changeScope } from "./scope";
 import { road, startCards } from "./start";
@@ -143,7 +144,7 @@ export function avatarWorkshop(o: {
   const standing = { shown: o.shown, chosen, place, view, locked };
   // Ctrl+Z takes back what was changed at the step on view (./scope.ts): the top bar's undo reads it again.
   effect(() => {
-    void place(), view(), locked();
+    void place(), view(), locked(), chosen()?.kept?.id;
     history.moved();
   });
   /** Thông tin VRM names an author: Xuất VRM needs one (U0.5). */
@@ -369,6 +370,18 @@ export function avatarWorkshop(o: {
     for (let n = 2; namesakes("", made).length; n++) made = t("{name} (copy {n})", { name, n });
     return made;
   }
+  /** A copy of a character as it stands before a job of the agent, named with its step and the time: in the list, while
+   *  the character itself stays the one chosen. */
+  async function keepCopy(id: string) {
+    const c = list.peek().find((x) => x.id === id)!,
+      said = t("{name}, before the job: {step}, {at}", { name: c.name.slice(0, 120), step: stepOf(placeOf(c)).label, at: when(new Date(), { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) });
+    let name = said;
+    for (let n = 2; namesakes("", name).length; n++) name = `${said} (${n})`;
+    await early.flush();
+    const copy = await api.duplicateCharacter(id, name);
+    note(t("Copied {name} as {name2}", { name: c.name, name2: copy.name }));
+    await refresh();
+  }
   async function duplicate() {
     const c = chosen();
     if (!c) return;
@@ -515,6 +528,8 @@ export function avatarWorkshop(o: {
     const p = placeOf(c);
     const kind = a.kind ?? stepOf(p).kinds.find((k) => !askGate[k]?.().hidden);
     if (!kind || kindOf(kind).from !== p || view.peek() !== p) return;
+    // What is asked for, and the picture sent with it, is of the character as it is.
+    last.now();
     await early.ready();
     const gate = askGate[kind]?.();
     if (gate?.why) return void o.toast(t("Not asked yet: {why}.", { why: gate.why }));
@@ -529,9 +544,26 @@ export function avatarWorkshop(o: {
   const withTools = new Set<Place>();
 
   // Round A7: the request's dialog, notices, stop, take back, close past the time limit and the free request.
-  const flow = requestFlow({ api, shown: o.shown, request, chosen, place, nameOf, toast: o.toast, note, refresh, ask: (t, d, yes) => confirmDialog(t, d, yes), picture: o.picture });
+  const flow = requestFlow({ api, shown: o.shown, request, chosen, place, nameOf, toast: o.toast, note, refresh, ask: (t, d, yes) => confirmDialog(t, d, yes), keepCopy, picture: o.picture });
   askInput.free = () => flow.freeInput();
   askGate.free = () => ({ why: flow.freeWhy() });
+
+  // HU10: the state from before the agent's last job, beside the one now, and the way back to it.
+  const last = lastJob({
+    api,
+    standing,
+    ask: (title, description, yes) => confirmDialog(title, description, yes),
+    attempt,
+    flush: async () => (await early.ready(), await early.flush()),
+    async changed(id) {
+      await refresh();
+      if (chosenId.peek() !== id) return;
+      viewing.set(null);
+      await loadDetail(id);
+    },
+    toast: o.toast,
+    note,
+  });
 
   async function remake(args?: unknown) {
     const c = chosen(),
@@ -878,7 +910,7 @@ export function avatarWorkshop(o: {
   const frameTitle = h("strong", { class: "av-frame-title" });
   const frameHead = h("div", { class: "flex items-center justify-between gap-3" }, frameTitle);
   const frameNote = h("p", { data: { hook: "avatar-frame-note" }, class: "av-frame-note" });
-  const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameHead, frameNote);
+  const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameHead, last.states, frameNote);
   const start = startCards();
   o.viewport.append(nav, frame, start);
   // What lies above the frame at any height of it (avatar.css): its words take one line or two.
@@ -930,7 +962,8 @@ export function avatarWorkshop(o: {
       return;
     }
     put(frameTitle, placeName(v));
-    put(frameNote, reviewing() ? t("You are looking back at a past step.") : locked() ? t("The agent is working on this character.") : v === "proportion" ? PROPORTION_NOTE : withTools.has(v) || o.stage.has(v) ? "" : t("This step's tools are still being made; the stage shows a placeholder."));
+    const other = last.look();
+    put(frameNote, other ? (other.side === "after" ? t("As it was before the agent's last job. Look only.") : t("As the agent's last job left it. Look only.")) : reviewing() ? t("You are looking back at a past step.") : locked() ? t("The agent is working on this character.") : v === "proportion" ? PROPORTION_NOTE : withTools.has(v) || o.stage.has(v) ? "" : t("This step's tools are still being made; the stage shows a placeholder."));
   });
 
   // ---- inspector: Bước --------------------------------------------------------------------------------------------
@@ -966,12 +999,12 @@ export function avatarWorkshop(o: {
   const head = h("div", { class: "flex items-center justify-between gap-3" }, stepHead, stepState);
   const doing = h("div", { class: "av-doing sticky -bottom-3 z-1 -mb-3 flex flex-col gap-2 border-0 border-t border-solid border-line bg-panel pt-3 pb-3", hidden: true, data: { ui: "avatar-action" } }, stepNotice, flowButtons, ownAsk, remakeButton);
   o.panes.step.replaceChildren(
-    h("div", { data: { hook: "avatar-pane" }, class: "av-pane" }, head, stepSame, stepDoes, stepDone, roadmap, stepTools, featuresField.root, redoField.root, flow.freePanel, freeAsk, doing),
+    h("div", { data: { hook: "avatar-pane" }, class: "av-pane" }, head, stepSame, last.line, stepDoes, stepDone, roadmap, stepTools, featuresField.root, redoField.root, flow.freePanel, freeAsk, doing),
   );
   // Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh).
   const reference = referencePicture({ shown: o.shown, chosen, view, pictures, stage: o.stage, viewport: o.viewport });
   frameHead.append(reference.buttons);
-  const early = steps13({ api, reference, pictures, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
+  const early = steps13({ api, reference, pictures, last, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
   effect(() => {
     const v = view(),
       now = place(),
@@ -1128,7 +1161,9 @@ export function avatarWorkshop(o: {
   const proportion = proportionStep({ api, chosen, place, view, locked, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
 
   // Steps 5-7 and Đã xong (round A6): the VRM on the stage and its tools.
-  const late = lateSteps({ api, shown: o.shown, chosen, view, place, locked, reviewing, info, stage: o.stage, slots: { frame, stepTools }, toast: o.toast, note }, reference);
+  // The gaze is not set on a figure that is only looked at.
+  const past = computed(() => reviewing() || !!last.look());
+  const late = lateSteps({ api, shown: o.shown, chosen, view, place, locked, reviewing: past, info, stage: o.stage, slots: { frame, stepTools }, toast: o.toast, note }, reference, last);
 
   // ---- __studio.avatar ---------------------------------------------------------------------------------------------
   return {
@@ -1167,6 +1202,8 @@ export function avatarWorkshop(o: {
     late,
     /** The approved picture beside the model: whether it is on, the picture, and the side it is of. */
     beside: reference.state,
+    /** The agent's last job: whether it can be taken back, and which state is on view. */
+    lastJob: last.state,
     /** Round A7: the free request's inputs (kind of change, words, picture). */
     free: flow.freeState,
   };

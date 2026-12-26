@@ -173,7 +173,7 @@ try {
     { kind: 'image-fix', changed: [1, [], false], from: 'images', to: 'images', ready: true, work: () => cli('register-images.mjs', A, writeImages(['head-front'], 0x90)) },
     { kind: 'models', changed: [0, ['head', 'body'], false], from: 'images', to: 'candidates', work: () => updateCharacter(folderOf(A), sample.models) },
     { kind: 'regenerate', changed: [0, ['body'], false], input: { part: 'body' }, from: 'candidates', to: 'candidates', ready: true, work: () => updateCharacter(folderOf(A), (p, f) => void sample.addCandidate(p, f, 'body')) },
-    { kind: 'materials', changed: [0, ['head', 'body'], false], from: 'candidates', to: 'proportion', work: () => updateCharacter(folderOf(A), sample.materials) },
+    { kind: 'materials', changed: [0, [], false], from: 'candidates', to: 'proportion', work: () => updateCharacter(folderOf(A), sample.materials) },
     { kind: 'rig', changed: [0, [], true], from: 'proportion', to: 'rig', work: () => updateCharacter(folderOf(A), sample.rig) },
     { kind: 'expressions', changed: [0, [], true], from: 'rig', to: 'expressions', work: () => updateCharacter(folderOf(A), sample.expressions) },
     { kind: 'expressions-redo', changed: [0, [], true], input: { note: 'Cười rõ hơn' }, from: 'expressions', to: 'expressions', ready: true, work: () => updateCharacter(folderOf(A), sample.expressions) },

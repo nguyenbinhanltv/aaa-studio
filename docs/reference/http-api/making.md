@@ -403,7 +403,7 @@ The state of a character from before the last job of an agent, to look at beside
   - `side`: before: as the character was when the job began; after: with what the job made.
   - `since`: What a person changed since the job ended, or since it was taken back.
   - `step`: Of the other state, as everything below.
-  - `changed`: What is not the same in the two: pictures by their key, head or body, and the model with its bones and expressions.
+  - `changed`: What is not the same in the two: pictures by their key, the mesh of the head or the body, and the model with its bones and expressions.
 - Refused with `nothing_kept`, `broken`
 
 ```http

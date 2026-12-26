@@ -431,7 +431,7 @@ export const WORKSHOP = {
       since: z.array(z.enum(SINCE)).describe('What a person changed since the job ended, or since it was taken back.'),
       step: z.string().describe('Of the other state, as everything below.'),
       finished: z.boolean(),
-      changed: z.strictObject({ images: z.array(z.string()), meshes: z.array(z.string()), vrm: z.boolean() }).describe('What is not the same in the two: pictures by their key, head or body, and the model with its bones and expressions.'),
+      changed: z.strictObject({ images: z.array(z.string()), meshes: z.array(z.string()), vrm: z.boolean() }).describe('What is not the same in the two: pictures by their key, the mesh of the head or the body, and the model with its bones and expressions.'),
       early: Early,
       files: z.looseObject({ source: z.string().nullable(), vrm: z.string().nullable(), expressions: z.string().nullable() }),
     }),
