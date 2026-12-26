@@ -98,6 +98,13 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     return was && ![...current.values()].includes(was) ? was : undefined;
   }
   const currentKeys = () => new Map(entries.map((e) => [e.material, e.key]));
+  /** Whether a material is drawn now by what its key names. All an agent is told of: the rest may be of a model that stood there
+   *  before, which the user keeps to themself, and one that two models share goes by the name of the first. */
+  function showing() {
+    const path = (key: string) => key.replace(/#\d+$/, ""),
+      now = new Map(scanMaterials(scene, false).map((e) => [e.material, path(e.key)]));
+    return (m: T.ShaderMaterial | undefined, key: string) => !!m && now.get(m) === path(key);
+  }
   /** U2.4 (audit Shader L2): a disposed material leaves the held maps, the list and the links at once. */
   function gone(ev: { target: unknown }) {
     const m = ev.target as T.ShaderMaterial;
@@ -320,12 +327,13 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       id: "shader.scan",
       title: t("Scan the shader materials"),
       group,
-      // It says what it found: the list is most often as it was.
+      // It says what it found: the list is most often as it was. An agent gets what this gives back.
       run() {
         const found = scan(),
-          on = found.filter((e) => e.visible).length;
+          on = found.filter((e) => e.visible).length,
+          shows = showing();
         toast(t("Scanned. Shader materials showing: {on}, hidden: {off}.", { on: int(on), off: int(found.length - on) }));
-        return found;
+        return found.filter((e) => shows(find(e.key), e.key));
       },
     },
     {
@@ -521,13 +529,15 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     /** U2.4: the material a key names (a stable key, a uuid or an old key), for scripts and tests. */
     material: (key: string) => find(key) ?? null,
     /** Studio v2 L7: every held value as "<material key>|<uniform>", for the Studio's state (apps/studio/state.ts).
-     *  U2.4: keyed by the stable key, a held material out of the scene by the key it had when last seen. */
-    heldValues() {
+     *  U2.4: keyed by the stable key, a held material out of the scene by the key it had when last seen. `here`: only
+     *  those of what shows now. */
+    heldValues(here = false) {
       const out: Record<string, Value> = {},
-        current = currentKeys();
+        current = currentKeys(),
+        shows = here && held.size ? showing() : () => true;
       for (const [m, h] of held) {
         const key = keyFor(m, current);
-        if (key) for (const [name, v] of h) out[`${key}|${name}`] = Array.isArray(v) ? v.slice() : v;
+        if (key && shows(m, key)) for (const [name, v] of h) out[`${key}|${name}`] = Array.isArray(v) ? v.slice() : v;
       }
       return out;
     },

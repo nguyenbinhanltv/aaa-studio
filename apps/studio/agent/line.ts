@@ -95,7 +95,7 @@ export function openLine(o: { host: AgentHost; hush(on: boolean): void; lead: HT
         said = await Promise.race([frames!.own.then(() => act(o.host, { does, args }, stop.signal)), gone]);
       } catch (e) {
         if (!(e instanceof No)) console.error("agent", does, e);
-        said = { error: e instanceof No ? e.message : `The Studio could not do it: ${e instanceof Error ? e.message : String(e)}` };
+        said = { error: e instanceof No ? e.message : `The Studio could not do it: ${e instanceof Error ? e.message : String(e)}`, ...(e instanceof No && { plain: e.plain }) };
       }
       if (now !== mine) return;
       // Once more: what came on the stage has its names now.

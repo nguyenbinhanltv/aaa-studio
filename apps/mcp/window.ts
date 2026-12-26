@@ -26,9 +26,9 @@ const INSTEAD = 'To show the user something now, use take_picture: it takes the 
 const OLDER = 'The Studio that runs is an older one. Ask the user to start it again (npm run dev).'
 const older = (what: string) => new Refused(`The Studio that runs is an older one and does not know ${what}. Ask the user to start it again (npm run dev), or leave it out.`)
 /** A refusal of the page; one from before HU6 takes a part it does not know for an angle. */
-const refusal = (words: string) => {
+const refusal = (words: string, plain?: unknown) => {
   const [, part] = /^There is no camera angle "(\w+_hand|feet)"/.exec(words) ?? []
-  return part ? older(`the camera "${part}"`) : new Words(words)
+  return part ? older(`the camera "${part}"`) : new Words(words, plain)
 }
 
 interface Asked {
@@ -49,7 +49,7 @@ async function studio(path: string, body?: unknown, patience = PATIENCE) {
   if (!said) throw res.status === 404 ? new NoWindows(OLDER) : off()
   // No window is open to agents: only the user opens one (tools/vite-studio-window.ts).
   if (res.status === 404 && said.error) throw new Refused(`${said.error} ${INSTEAD}`)
-  if (!res.ok) throw refusal(said.error ?? `The Studio answered ${res.status}.`)
+  if (!res.ok) throw said.error ? refusal(said.error, said.plain) : new Refused(`The Studio answered ${res.status}.`)
   return said
 }
 /** The project a call is about; none where windows of several are open and none is named. */

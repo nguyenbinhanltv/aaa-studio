@@ -213,6 +213,8 @@ export const told = (project: string, n: Note): z.input<typeof Told> => ({
   open: link(project, { item: n.item, clip: n.clip, t: n.clip && n.frame !== undefined ? seconds(n.frame, n.fps ?? 30) : undefined }),
 })
 
+/** The stage of a project without an item, which nobody stands on (apps/studio/workspaces.ts STAGE_ITEM). */
+export const NOBODY = 'stage'
 /** What can stand on the stage, by the ids the tools take. */
 export const onStage = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items ?? []).map((i) => i.id), ...(c.models ?? []).map((m) => 'model:' + m.id), ...(c.characters ?? []).map((m) => 'avatar:' + m.id)]
 /** The ids of what the user keeps to themself, a saved model's and a character's without the word before it. */
@@ -221,8 +223,29 @@ const keptIds = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items
  *  as a file they opened. */
 export function privately(c: Awaited<ReturnType<typeof ask<'contents'>>>) {
   const kept = new Set(keptIds(c))
-  const known = new Set(onStage(c))
+  const known = new Set([...onStage(c), NOBODY])
   return (id: string) => !known.has(id) || kept.has(id) || kept.has(id.replace(/^(model|avatar):/, ''))
+}
+
+/** A preset without the values held on a model the user keeps to themself, and how many those are. The key of a value says whom it
+ *  is held on: "/studio_model:<id>/<material>|<uniform>" (apps/studio/shaderkeys.ts); of a file they opened it does not say which. */
+function openPreset(c: Awaited<ReturnType<typeof ask<'contents'>>>, kind: 'skill' | 'shader', value: unknown) {
+  const mine = privately(c), kept = keptIds(c), out = new Set<string>()
+  const theirs = (key: string) => {
+    const who = /^\/studio_([^/]+)\//.exec(key)?.[1]
+    // A layer of the project's own has a plain name.
+    return (!!who && mine(who)) || (/[/|]/.test(key) && kept.some((id) => key.includes(id)))
+  }
+  /** `held`: the values an entry stands for. */
+  const open = (all: object | undefined, held: (key: string) => string[]) =>
+    all && Object.fromEntries(Object.entries(all).filter(([key]) => {
+      const values = held(key), no = theirs(values[0] ?? key)
+      if (no) for (const v of values) out.add(v)
+      return !no
+    }))
+  const v = value as Record<string, object | undefined>
+  const told = kind === 'shader' ? open(v, (key) => Object.keys(v[key] ?? {}).map((name) => `${key}|${name}`)) : { ...v, layers: open(v.layers, (key) => [key.replace(/^shader:/, '')]), uniforms: open(v.uniforms, (key) => [key]) }
+  return { kind, value: told, ...(out.size && { leftOut: out.size }) }
 }
 
 /** Whether a note has to do with one of these anywhere: then nothing it shows leaves this computer. */
@@ -487,7 +510,7 @@ export const TOOLS: Tool[] = [
       placed: z.array(z.looseObject({ id: z.string() })).describe('The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".'),
       sounds: z.array(z.looseObject({ id: z.string() })).describe('The sounds placed on clips, so for place_sound.'),
       effects: z.record(z.string(), z.unknown()).describe('The effects that have colours or numbers of their own here: adjust_effect.'),
-      preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown() })).optional(),
+      preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown(), leftOut: z.number().int().optional().describe('So many values are held on a model the user keeps to themself. Save this under another name: under its own they are lost.') })).optional(),
       inbox: z.strictObject({
         folder: z.string().describe('Put a .glb or .vrm file here for add_model. A hosted Studio has none.'),
         files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('Above 90 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),
@@ -496,7 +519,9 @@ export const TOOLS: Tool[] = [
     async run(a) {
       const id = await chosen(a.project)
       const s = await ask('changes.read', id)
-      const held = ([['skill', s.skillPresets], ['shader', s.shaderPresets]] as const).flatMap(([kind, all]) => (a.preset !== undefined && Object.hasOwn(all, a.preset) ? [{ kind, value: all[a.preset] }] : []))
+      // Asked after the values: the user may take a model back at any moment.
+      const c = a.preset === undefined ? undefined : await ask('contents', id)
+      const held = ([['skill', s.skillPresets], ['shader', s.shaderPresets]] as const).flatMap(([kind, all]) => (a.preset !== undefined && Object.hasOwn(all, a.preset) ? [openPreset(c!, kind, all[a.preset])] : []))
       if (a.preset !== undefined && !held.length) throw new Refused(`No preset "${a.preset}" in ${id}. Call this without a name for the list.`)
       return {
         project: id, agents: s.agents, note: s.note, levels: s.levels, skillPresets: Object.keys(s.skillPresets), shaderPresets: Object.keys(s.shaderPresets), ...(held.length && { preset: held }),

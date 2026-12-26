@@ -1,5 +1,5 @@
 // An agent in a window of the Studio (docs/planning/agent-access.md, AX6): the switch, the calls, the end of them.
-//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|tools|own]     on harbour (tests/lib/harbour.mjs)
+//   node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|tools|own]     on harbour (tests/lib/harbour.mjs)
 // Port 14292 (or STUDIO_AGENT_PORT, to run parts beside each other), a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused.
 //   marks    each command the Studio has, in every workspace and effect room, says in apps/studio/agent/marks.ts whether an
 //            agent may look with it, change with it or not use it, and no mark is left of a command that went
@@ -21,6 +21,9 @@
 //   film     a clip as an MP4 in a browser of the agent's own: as many frames as asked for, 60 a second, its moments as one
 //            picture; once round on plain green; with sound; too long for who waits is refused soon, with the command that
 //            makes it, which works; what is no film of a clip is refused, a model the user keeps to themself too
+//   told     after a model the user keeps to themself another one stands on the stage: nothing an agent hears has a material, a
+//            held value, a clip or a job of the one before, in the state, its link, a scan, the choices of every command and
+//            the refusals, while the user's own link and list keep them; a refusal says whether it is about who stands there
 //   tools    the task T2 of the plan through the MCP server: an effect placed at frame 20 of a clip, saved, seen in the
 //            user's window, and in a hidden browser when none is open
 //   own      no Studio runs (AX12): the picture comes from one the tools start themselves, its link names the user's, and
@@ -38,10 +41,12 @@ import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { markOf } from '../apps/studio/agent/marks.ts'
-import { clipGlb } from './lib/clip-glb.mjs'
+import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
+import { clipGlb, glb } from './lib/clip-glb.mjs'
+import { riggedGlb, turned } from './lib/rigged-glb.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|tools|own]', true)
+const outDir = buildDir('node tests/studio-agent.mjs <buildDir> [marks|switch|calls|stop|covered|film|told|tools|own]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
@@ -601,6 +606,105 @@ try {
       if (files.length) rmSync(dirname(files[0]), { recursive: true })
     }
     say('film: a part of a clip, once round on green, with its sound; too long is told in time, with the command')
+  }
+
+  if (wants('told')) {
+    // A project made in the Studio, whose own stage is empty: nothing of it stands before the models in a list that is cut.
+    const { id } = await post('projects', { name: 'Told' }), editor = (body) => post(`projects/${id}/editor`, body)
+    const upload = async (label, bytes, open) => {
+      const now = async () => (await fetch(`${base}__studio/projects/${id}/editor`, { headers: { 'X-Studio': '1' } })).json()
+      const { revision, state } = await now()
+      const made = await editor({ action: 'save', base: revision, state, upload: { label, base64: Buffer.from(bytes).toString('base64') } })
+      assert.equal(made.status, 200, JSON.stringify(made).slice(0, 300))
+      const { id: model } = made.state.models.at(-1)
+      if (open) assert.equal((await editor({ action: 'save', base: made.revision, state: made.state, rights: [{ id: model, hash: made.modelHashes[model], scope: 'local-test', author: '', source: '', licence: '' }] })).status, 200)
+      return 'model:' + model
+    }
+    /** The sample figure, all whose own names begin with a word. */
+    const figure = (word) => {
+      const b = Buffer.from(sampleVRM({ name: word })), length = b.readUInt32LE(12), json = JSON.parse(b.subarray(20, 20 + length).toString())
+      for (const list of ['nodes', 'meshes', 'materials', 'scenes']) for (const x of json[list] ?? []) x.name = `${word}_${x.name ?? ''}`
+      return glb(json, b.subarray(28 + length, 28 + length + b.readUInt32LE(20 + length)))
+    }
+    const mine = await upload('Mine.vrm', figure('SECRET')), moves = await upload('Moves.glb', riggedGlb((n) => n, [{ name: 'SECRET_wave', tracks: [{ name: 'leftHand.quaternion', times: [0, 3], values: [...turned(2, 170), ...turned(2, 170)] }] }]))
+    const shown = await upload('Open.vrm', figure('OPEN'), true)
+    const p = await page(`?project=${id}&ws=animation`)
+    await open(p)
+    const choose = async (item) => {
+      await p.evaluate((id) => window.__studio.choose(id), item)
+      await p.waitForFunction((id) => window.__studio.state().item === id, item)
+    }
+    /** Nothing an agent hears has a name of the model that stood there. */
+    const clean = (r, what) => (assert.doesNotMatch(JSON.stringify(r), /SECRET/, what), r)
+
+    // A clip of the one before: the job that measures it has its name, the check found places in it, and it is no clip of the next.
+    await choose(moves)
+    await run(p, 'clip.play', 'SECRET_wave')
+    await run(p, 'motion.faults')
+    await p.waitForFunction(() => !window.__studio.tasks.list().length)
+    const jobEnds = async () => {
+      await p.evaluate(() => window.__studio.commands.run('task.cancel', window.__studio.tasks.list()[0].id))
+      await p.waitForFunction(() => !window.__studio.tasks.list().length)
+    }
+    await run(p, 'motion.record')
+    assert.match((await get('state')).answer.running[0].name, /SECRET.wave/, 'the name of a job of the one that stands there')
+    await jobEnds()
+    // The user goes on before it has begun to read.
+    await p.evaluate((id) => (void window.__studio.commands.run('motion.record'), window.__studio.choose(id)), shown)
+    const { answer: during } = await get('state')
+    assert.deepEqual([during.item.id, during.running.length], [shown, 1], 'the job went on')
+    clean(during, 'a job')
+    const inWay = clean(await ask('run', { command: 'camera.shot', args: 'full' }), 'a job in the way')
+    assert.match(inWay.error, /^A long job is running in this window and has the stage until it is done\. /)
+    assert.equal(inWay.plain, true)
+    await jobEnds()
+    await choose(moves)
+    await run(p, 'clip.play', 'SECRET_wave')
+    const other = clean(await ask('open', { item: shown, frame: 3 }), 'the clip of the one before')
+    assert.deepEqual([other.status, other.error, other.plain], [409, 'Name the "clip" the frame is of.', true])
+
+    // Values the user holds on a material of each.
+    const hold = async (word) => {
+      const key = await (await p.waitForFunction((word) => window.__studio.shader.scan().find((e) => e.visible && e.key.includes(word))?.key, word)).jsonValue()
+      assert.ok(await p.evaluate((key) => window.__studio.shader.hold(key, 'opacity', 0.5), key), key)
+      return key
+    }
+    await choose(mine)
+    const theirs = await hold('SECRET')
+    await run(p, 'rig.mode', 'weight')
+    await choose(shown)
+    const key = await hold('OPEN')
+    // The Studio's own material for the weights is on both; it goes by where it was first.
+    await run(p, 'rig.mode', 'weight')
+    const { answer: scanned } = await get('run', { command: 'shader.scan' })
+    clean(scanned, 'the scan')
+    const list = JSON.stringify(scanned.gave)
+    assert.ok(list.includes(key.slice(0, 60)) && !/"visible\\*":false/.test(list), list.slice(0, 300))
+    const { answer: now } = await get('state')
+    clean(now, 'where the window is')
+    assert.deepEqual(JSON.parse(new URL(now.open).searchParams.get('held')), { [`${key}|opacity`]: 0.5 })
+    // The user's own link and list have both.
+    const own = await p.evaluate(() => [window.__studio.snapshot().held, new URL(window.__studio.link(), location.href).searchParams.get('held'), window.__studio.shader.scan().map((e) => e.key)])
+    for (const all of [own[0], JSON.parse(own[1])]) assert.deepEqual(Object.keys(all).sort(), [`${key}|opacity`, `${theirs}|opacity`].sort())
+    assert.ok(own[2].includes(theirs))
+    // Every command an agent may run, with its choices and why it is off.
+    const ids = (await p.evaluate(() => window.__studio.commands.list().map((c) => c.id))).filter((id) => ['look', 'edit'].includes(markOf(id)?.use))
+    for (const id of ids) clean(await get('state', { commands: id }), id)
+    clean(await get('picture', { camera: 'full' }).then(({ picture: _, ...r }) => r), 'a picture')
+    clean(await get('cost'), 'a cost')
+
+    // What a refusal is about is marked by the page: nothing of who stands there, what a command says of itself, or neither.
+    for (const [does, args, plain] of [
+      ['open', { item: shown, clip: 'x', move: 'y' }, true], ['open', { camera: 'sideways' }, true], ['open', { item: 'nobody' }, true], ['open', { clip: 'x' }, false], ['open', { move: 'x' }, false],
+      ['picture', { item: shown, frame: 1, frames: [1, 2] }, true], ['picture', { move: 'x', frames: [1] }, true], ['picture', { note: 'n-none' }, true],
+      ['run', { command: 'arena.neutral' }, 'arena.neutral'], ['run', { command: 'nothing' }, true], ['run', { command: 'page.reload' }, true], ['run', { command: 'clip.play' }, true],
+    ]) {
+      const r = await ask(does, args)
+      assert.deepEqual([r.status, r.plain], [409, plain], `${does} ${JSON.stringify(args)}: ${r.error}`)
+    }
+    assert.equal((await ask('state', {}, { window: 'w1000' })).plain, true, "the server's own words")
+    await p.close()
+    say(`what an agent is told is of who stands there: ${ids.length} commands with their choices`)
   }
 
   if (wants('tools')) {
