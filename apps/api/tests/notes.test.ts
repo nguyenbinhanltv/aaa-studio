@@ -137,6 +137,9 @@ test('two copies of a note are joined in the order of time, equal times in one f
     assert.deepEqual([said(joined), said(joinNotes(b, a)), joined.reply], [both, both, both.split(' ').at(-1)])
     for (const again of [a, b, joined]) assert.equal(JSON.stringify(joinNotes(joined, again).history), JSON.stringify(joined.history))
   }
+  // Three copies changed at one time: the words are the same ones wherever they meet.
+  const [a, b, c] = ['at home', 'on the way', 'online'].map((text) => ({ ...copy(9, [8, 'new']), text }))
+  assert.deepEqual([joinNotes(joinNotes(a, b), c).text, joinNotes(c, joinNotes(b, a)).text, joinNotes(b, joinNotes(a, c)).text], Array(3).fill('online'))
 })
 
 // ---- What a page sends is its own copy, which may be older than the stored one ----
@@ -198,6 +201,26 @@ test('an agent answers while a page holds the older copy, and the user presses "
       await it.s.close()
     }
   })
+  await t.test('one save that arrives twice, as a browser does it when the connection breaks: one entry, and the words once', async () => {
+    using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
+    const it = await noted(tmp.path, HOUR)
+    try {
+      const page = await it.page(), save = press(page, 'reopened', 'still too far')
+      const first = await it.send(structuredClone(save))
+      assert.deepEqual(await it.send(structuredClone(save)), first)
+      await it.answer('held')
+      const after = await it.send(structuredClone(save))
+      assert.deepEqual([told(after).slice(2), after.status, after.reply, after.text], [['reopened "still too far"', 'Helper: fixed "held"'], 'fixed', 'held', first.text])
+      // The same words again by somebody who has seen the answer are new ones, and so is a press that another one was undone with.
+      const more = await it.send(press(after, 'reopened', 'still too far')), window = structuredClone(more)
+      assert.deepEqual([told(more).at(-1), more.history!.length], ['reopened "still too far"', 5])
+      const again = await it.send(press(await it.send(press(structuredClone(more), 'done')), 'reopened', 'no'))
+      const done = await it.send(press(window, 'done'))
+      assert.deepEqual([again.history!.length, done.history!.length, done.status], [7, 8, 'done'])
+    } finally {
+      await it.s.close()
+    }
+  })
   await t.test('the same card sent again, its first answer lost: one entry, the newer words', async () => {
     using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
     const it = await noted(tmp.path)
@@ -230,6 +253,10 @@ test('an agent answers while a page holds the older copy, and the user presses "
       const ok = await it.send(press(await it.page(), 'done'))
       assert.equal(ok.reply, 'softer', 'what a member wrote became the answer')
       assert.equal(joinNotes(n, structuredClone(ok)).reply, 'softer', 'what a member wrote became the answer in a delivery')
+      // A note that another program wrote without a history: its beginning is nobody's.
+      await it.notes.change((all) => void delete all[0].history)
+      const bare = await it.page()
+      assert.deepEqual(told(await it.send(press({ ...bare, history: [{ at: bare.created, status: 'new' }] }, 'reopened', 'still'), guest)), ['new', 'Bình: reopened "still"'])
     } finally {
       await it.s.close()
     }
@@ -241,7 +268,9 @@ test('an agent answers while a page holds the older copy, and the user presses "
       const { updated, ...page } = await it.page(), set = { status: 'working', reply: 'at it' } as const
       const state = async (from: object) => ((n) => [n.status, n.reply, n.history!.length])(await it.send(from as Note))
       assert.deepEqual(await state({ ...page, ...set }), ['working', 'at it', 2], 'a copy that does not say when it was changed')
+      const longer = await it.notes.change((all) => (all[0].text += '\n\n(2026-12-24) the left one too'))
       assert.deepEqual(await state({ ...page, updated, status: 'new', reply: 'no' }), ['working', 'at it', 2], 'a copy from before that')
+      assert.equal((await it.page()).text, longer, 'a copy from before that took the words away that came since')
       assert.deepEqual(await state({ ...(await it.page()), status: 'fixed', reply: 'held' }), ['fixed', 'held', 2], 'the copy that is stored')
       await it.answer('held better')
       assert.deepEqual(await state({ ...page, updated: new Date(Date.now() + HOUR).toISOString(), ...set }), ['fixed', 'held better', 3], 'a copy without the last answer, by a clock that is ahead')
@@ -302,6 +331,7 @@ test('two Studios write on one note, and end the same after a delivery each way,
       here(side)
       kept[side] = copy(saveNote(was, page))
       assert.deepEqual([entries(kept[side]).slice(0, -1), kept[side].status, kept[side].updated > was.updated], [entries(was), status, true], which + ': a save')
+      if (one(2)) assert.deepEqual({ ...copy(saveNote(copy(kept[side]), copy(page))), updated: kept[side].updated }, kept[side], which + ': the same save again')
       return status
     }
     const deliver = (from: number, to: number) => {

@@ -317,7 +317,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         const said = answers(mine ? n.history?.slice(0, -1) : n.history);
         return said.length > (was[n.id] ?? Infinity) ? [{ n, as: said.at(-1)!.status === n.status ? n.status : undefined }] : [];
       });
-    told = { ...was, ...Object.fromEntries(list.map((n) => [n.id, answers(n.history).length])) };
+    // Never fewer than before: another window may have told an answer that came after this list was read.
+    told = { ...was, ...Object.fromEntries(list.map((n) => [n.id, Math.max(was[n.id] ?? 0, answers(n.history).length)])) };
     try {
       localStorage.setItem(TOLD, JSON.stringify(told));
     } catch {
