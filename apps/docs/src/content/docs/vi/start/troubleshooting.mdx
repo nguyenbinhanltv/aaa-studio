@@ -9,7 +9,7 @@ Hãy đọc thông báo trước: Studio nói cái gì hỏng và hỏng ở đ�
 
 | Bạn thấy | Vì sao | Cách xử lý |
 |---|---|---|
-| `Unknown file extension ".ts"`, lỗi cú pháp trong tệp `.ts`, hoặc `needs Node.js 24.14 or newer, below 25` | Máy đang chạy phiên bản Node khác | `node -v` phải ra 24.14 hoặc bản 24 mới hơn. Cài đúng bản, mở cửa sổ dòng lệnh mới, chạy lại cả hai lệnh cài |
+| `Unknown file extension ".ts"`, lỗi cú pháp trong tệp `.ts`, hoặc `needs Node.js 24.14 or newer, below 27` | Máy đang chạy phiên bản Node khác | `node -v` phải ra 24.14 trở lên, dưới 27. Cài Node.js 26, mở cửa sổ dòng lệnh mới, chạy lại cả hai lệnh cài |
 | `Cannot find package …` | Thiếu một trong hai bộ thư viện | `npm ci`, rồi `npm --prefix apps ci --ignore-scripts`, đều chạy ở thư mục gốc của kho mã |
 | Địa chỉ `http://localhost:5173` ra thứ khác, hoặc không ra gì | Cổng đang bận và Vite đã lấy cổng trống kế tiếp | Mở địa chỉ Vite in ra. Cài đặt của trình duyệt gắn với từng cổng, nên âm thanh và bố cục ở đó trở về ban đầu |
 | Một thẻ ghi **Dự án này không mở được** | Một tệp của gói đó trong `projects/` sai quy định. Các dự án khác vẫn mở được | Thẻ ghi chỗ sai và tên tệp, cửa sổ dòng lệnh cũng ghi như vậy. Sửa tệp, dừng `npm run dev` rồi chạy lại. [Ý nghĩa các thông báo](/docs/vi/contracts/project#lỗi) |
@@ -73,6 +73,7 @@ Tệp bị bỏ ra không cản các tệp khác: chúng vẫn được lưu. Xe
 |---|---|
 | Không biết `studio_start` | Nó chưa được kết nối. Chạy `node tools/studio/connect.mjs`, rồi mở một cuộc trò chuyện **mới** |
 | Từng kết nối, trước khi bạn chuyển chỗ kho mã | Chạy lệnh đó ở chỗ mới, thêm `--replace` |
+| Báo AAA Studio cần Node.js từ 24.14 trở lên, dưới 27 | Cài Node.js 26 rồi dùng bản đó chạy lại `node tools/studio/connect.mjs`. Trong thư mục của kho mã, agent dùng `node` đứng đầu trong PATH |
 | Báo thư viện của `apps/` chưa được cài | `npm --prefix apps ci --ignore-scripts`, rồi khởi động lại chương trình của agent |
 | Nói nó chỉ được xem | Trong **Tài nguyên**, phần **Agent**, bật **Được sửa**. Có hiệu lực ngay, cho dự án này |
 | Không thấy cửa sổ nào đang mở | Bật **Cho agent dùng cửa sổ này** ở cùng chỗ đó. Tối đa ba cửa sổ |

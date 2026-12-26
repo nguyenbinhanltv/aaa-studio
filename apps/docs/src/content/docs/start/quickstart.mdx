@@ -5,7 +5,7 @@ description: Install the Studio from a fresh clone, make a project of your own a
 
 import { Steps } from '@astrojs/starlight/components'
 
-You need Git, a computer with a graphics card that runs WebGL 2, and Node 24 (24.14 or a later 24). The Studio needs a wide screen: use a computer, not a phone.
+You need Git, a computer with a graphics card that runs WebGL 2, and Node.js 24.14 or newer, below 27. The Studio needs a wide screen: use a computer, not a phone.
 
 <Steps>
 
@@ -62,7 +62,7 @@ Set the variable `AAA_HOME` before starting to use another folder. No folder on 
 
 | You see | Do |
 |---|---|
-| A message about the Node version, or a syntax error in a `.ts` file | `node -v` must say 24.14 or a later 24 |
+| A message about the Node version, or a syntax error in a `.ts` file | `node -v` must say 24.14 or newer, below 27 |
 | Port 5173 is in use | Vite takes the next free port: open the address it prints |
 | “The project store answers but cannot open its data” | Run the second install again: `npm --prefix apps ci --ignore-scripts` |
 

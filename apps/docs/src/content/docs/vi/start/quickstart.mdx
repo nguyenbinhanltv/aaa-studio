@@ -5,7 +5,7 @@ description: Cài Studio từ một bản clone mới, tạo dự án của riê
 
 import { Steps } from '@astrojs/starlight/components'
 
-Bạn cần Git, một máy tính có card đồ họa chạy được WebGL 2, và Node 24 (từ 24.14 trở lên, vẫn thuộc bản 24). Studio cần màn hình rộng: hãy dùng máy tính, không dùng điện thoại.
+Bạn cần Git, một máy tính có card đồ họa chạy được WebGL 2, và Node.js từ 24.14 trở lên, dưới 27. Studio cần màn hình rộng: hãy dùng máy tính, không dùng điện thoại.
 
 <Steps>
 
@@ -62,7 +62,7 @@ Muốn dùng thư mục khác, đặt biến `AAA_HOME` trước khi khởi đ�
 
 | Bạn thấy | Cách xử lý |
 |---|---|
-| Thông báo về phiên bản Node, hoặc lỗi cú pháp trong tệp `.ts` | `node -v` phải ra 24.14 hoặc bản 24 mới hơn |
+| Thông báo về phiên bản Node, hoặc lỗi cú pháp trong tệp `.ts` | `node -v` phải ra 24.14 trở lên, dưới 27 |
 | Cổng 5173 đang bận | Vite tự lấy cổng trống kế tiếp: mở địa chỉ nó in ra |
 | “Kho dự án có trả lời nhưng không mở được dữ liệu” | Chạy lại lệnh cài thứ hai: `npm --prefix apps ci --ignore-scripts` |
 

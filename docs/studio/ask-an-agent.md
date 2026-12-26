@@ -26,6 +26,8 @@ node tools/studio/connect.mjs
 
 It connects Claude Code and Codex, whichever are here, for every folder. It first asks the Studio one question, to see that it answers, then shows each command before it runs it, and ends with the sentence to say. It uses the programs' own `mcp add` and writes no settings file itself.
 
+The connection starts the Node.js that ran the command, by its path, so another `node` on this computer does no harm. The command says which one it is. Run it again after you change to another Node.js: it renews its own connection without `--replace`.
+
 | | |
 |---|---|
 | `--try` | Shows what it would write, and writes nothing |
@@ -90,6 +92,7 @@ Sharing, publishing, approving, deleting for good and paid services stay yours. 
 |---|---|
 | Looks for files or opens a browser, and knows no `studio_start` | It is not connected. Run `node tools/studio/connect.mjs` again: it says what is there and what is missing. Then start a new conversation |
 | Was connected, and is not any more | The repository was moved or deleted. Run the command in its new place, with `--replace` |
+| Says that AAA Studio needs Node.js 24.14 or newer, below 27 | Install Node.js 26 and run `node tools/studio/connect.mjs` again with it. Opened in the repository itself, an agent takes the first `node` in your PATH instead: that one has to be right too |
 | Says that the Studio does not run | `npm run dev` in the repository; only your open window and the links need it |
 | Says that it may only look | Switch on **Agents may edit this project** |
 | Speaks of a picture you do not see | Ask for its file: every picture is also a file on this computer |

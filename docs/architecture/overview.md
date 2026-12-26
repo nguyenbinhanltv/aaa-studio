@@ -13,7 +13,7 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 | `apps/landing` | The site's front page, built alone (`VITE_FRONT_ONLY=1`); see [its plan](../planning/landing.md) |
 | `apps/mcp` | The MCP server: what an agent sees of a project, reading only. See [MCP](local.md#mcp) |
 | `apps/worker` | Worker that takes file-check jobs over HTTP |
-| `apps/package.json` | The separate Node package for the three processes above (Node 24, `zod`, MCP SDK; `pg` and `aws4fetch` for the server's store). How to run: [AAA Studio local](../operations/local.md) |
+| `apps/package.json` | The separate Node package for the three processes above (Node 24.14–26.x, `zod`, MCP SDK; `pg` and `aws4fetch` for the server's store). How to run: [AAA Studio local](../operations/local.md) |
 | `packages/project-api` | Project registration, services, scene, audio and effect types shared by the editor and integrations |
 | `packages/renderer` | Shared WebGL renderer: composer, bloom, the refraction field and screen waves, a neutral screen pass a project may replace (`ScreenPass`), the quality preset and bloom switch (`look`), free camera |
 | `packages/animation` | `motion.ts` |

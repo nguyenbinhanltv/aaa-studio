@@ -20,6 +20,8 @@
 //             server that is killed takes its API with it
 //   refusals  an unknown project, item, clip or page, a port of another program, another store: each says what to do
 //   missing   without its packages the server still answers, in both ways of connecting, and says what to run
+//   node      which versions of Node.js it takes (apps/mcp/node.mjs), asked about versions that are not here; another one is
+//             refused in one sentence that says what to install; the address of Homebrew's that survives an update
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
@@ -64,7 +66,8 @@ const alive = () => fetch(`http://127.0.0.1:${PORT}/health`, { signal: AbortSign
 const until = async (what, is) => {
   for (const end = Date.now() + 8000; !(await is()); await new Promise((ok) => setTimeout(ok, 100))) assert.ok(Date.now() < end, what)
 }
-const shipped = Object.assign({}, ...['projects/harbour/catalog/contents.json', 'apps/api/library.json'].map((f) => JSON.parse(readFileSync(join(repo, f), 'utf8'))))
+const read = (file) => JSON.parse(readFileSync(join(repo, file), 'utf8'))
+const shipped = Object.assign({}, ...['projects/harbour/catalog/contents.json', 'apps/api/library.json'].map(read))
 const P = 'harbour'
 
 try {
@@ -658,15 +661,39 @@ try {
 
   // ---- A clone without its packages ----
   mkdirSync(join(home, 'clone/apps/mcp'), { recursive: true })
-  cpSync(join(repo, 'apps/mcp/index.mjs'), join(home, 'clone/apps/mcp/index.mjs'))
+  for (const f of ['index.mjs', 'node.mjs']) cpSync(join(repo, 'apps/mcp', f), join(home, 'clone/apps/mcp', f))
   for (const mode of ['legacy', 'auto']) {
     const bare = await connect({ mode, args: [join(home, 'clone/apps/mcp/index.mjs')] })
     assert.deepEqual((await bare.client.listTools()).tools.map((t) => t.name), ['studio_start'])
     assert.match((await bare.call('studio_start')).refused, /npm --prefix apps ci/)
   }
 
+  // ---- Another Node.js ----
+  const { refusal, lasting } = await at2('apps/mcp/node.mjs')
+  for (const v of ['24.14.0', '24.24.0', '25.0.0', '25.9.0', '26.0.0', '26.11.1']) assert.equal(refusal(v, 'node', repo), '', v)
+  for (const v of ['18.20.8', '22.22.3', '23.14.0', '24.0.0', '24.13.1', '27.0.0', '27.14.0', '30.1.0']) assert.match(refusal(v, 'node', repo), /^AAA Studio needs Node\.js 24\.14 or newer, below 27\b/, v)
+  // What npm is told is the same.
+  for (const f of ['apps', 'apps/docs']) for (const { engines } of [read(f + '/package.json'), read(f + '/package-lock.json').packages['']]) assert.equal(engines.node, '>=24.14 <27', f)
+  for (const v of ['22.22.3', '27.0.0']) {
+    const other = `data:text/javascript,Object.defineProperty(process,'versions',{value:{...process.versions,node:'${v}'}})`
+    const { refused } = await (await connect({ args: ['--import', other, join(repo, 'apps/mcp/index.mjs')] })).call('studio_start')
+    assert.match(refused, /^AAA Studio needs Node\.js 24\.14 or newer, below 27, and .* install Node\.js 26 from https:\/\/nodejs\.org, then run "node tools\/studio\/connect\.mjs"/)
+    assert.ok(refused.includes(`${v} (${process.execPath})`) && !/\.\s/.test(refused), 'not one sentence with the version: ' + refused)
+  }
+  if (process.platform !== 'win32') {
+    const brew = join(home, 'brew'), node = (dir) => join(brew, dir, 'bin/node')
+    for (const v of ['node/26.0.0', 'node@24/24.24.0', 'node@25/25.9.0']) mkdirSync(join(brew, 'Cellar', v, 'bin'), { recursive: true }), writeFileSync(node('Cellar/' + v), '')
+    mkdirSync(join(brew, 'opt'))
+    symlinkSync('../Cellar/node/26.0.0', join(brew, 'opt/node'))
+    symlinkSync('../Cellar/node/26.0.0', join(brew, 'opt/node@25'))
+    assert.equal(lasting(node('Cellar/node/26.0.0')), node('opt/node'))
+    // No link, one that leads to another version, and addresses no update takes away: as they are.
+    for (const path of [node('Cellar/node@24/24.24.0'), node('Cellar/node@25/25.9.0'), node('opt/node'), '/usr/local/bin/node', '/home/an/.nvm/versions/node/v24.14.0/bin/node']) assert.equal(lasting(path), path)
+  }
+  say('another Node.js: ok')
+
   // ---- The settings of the two programs ----
-  const { command, args } = JSON.parse(readFileSync(join(repo, '.mcp.json'), 'utf8')).mcpServers['aaa-studio']
+  const { command, args } = read('.mcp.json').mcpServers['aaa-studio']
   const toml = readFileSync(join(repo, '.codex/config.toml'), 'utf8')
   const theirs = [args.map((x) => x.replace('${CLAUDE_PROJECT_DIR:-.}', '.')), JSON.parse(/^args = (.+)$/m.exec(toml)[1])]
   assert.match(toml, /^\[mcp_servers\.aaa-studio\]$/m)
