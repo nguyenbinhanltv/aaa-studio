@@ -42,12 +42,14 @@
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
 //   older      an agent answers while two windows hold the older copy of a note, one with its clock an hour late: "Chưa được" in
 //              both keeps every entry, once and in order, and the words of both; each window then shows what is stored, and
-//              the first one tells the answer it did not know; a state that comes without an entry is kept, but not from
-//              an older copy
+//              the first one tells the answer it did not know; words that come in while the note's time of change stays are on
+//              the card too; a state that comes without an entry is kept, but not from an older copy
 //   away       with the Ghi chú tab closed, in another workspace, an agent's answer is told within 10 s, and Xem leads to the
 //              note and its card; while no note waits, and while the page is hidden, nothing is asked (0 reads in 9 s); an
-//              answer in words alone is told; each is told once: with the tab open, in one of two windows, after a reload,
-//              and also when it came during one; two at once are one message; a server that is away for 9 s says nothing, and the next answer is told
+//              answer in words alone is told; each is told once: with the tab open, in one of two windows, also when both
+//              read at the same moment (8 of 8), after a reload, and also when it came during one; two at once are one
+//              message; "Chưa được" of a member is no answer; a server that is away for 9 s says nothing, and the next answer
+//              is told
 //   offline    without the notes server, a note an older Studio kept with its picture in localStorage has its picture
 //              moved to IndexedDB (<project>:vesper_studio_notes_v1:pictures) and shown from there; a new note keeps
 //              its picture there too; localStorage holds no picture
@@ -297,6 +299,7 @@ try {
       await card.locator('textarea').fill(words)
       await card.locator('[data-hook="dialog-footer"] button').last().click()
       await p.waitForSelector(`${PANE} [data-note="${E}"][data-status="reopened"]`, { timeout: 5000 })
+      await p.waitForTimeout(300)
       return p.evaluate((id) => {
         const n = window.__studio.notes.notes.find((n) => n.id === id), card = document.querySelector(`[data-note="${id}"]`)
         const told = [...document.querySelectorAll('section[data-ui="toasts"] [data-hook="toast"] span')].filter((e) => e.textContent === 'Đã trả lời: “khớp cứng”').length
@@ -311,6 +314,14 @@ try {
     report.older.two = await notYet(two, 'cả bên trái')
     assert.deepEqual([report.older.two, said(stored()), stored().status], [both, both.entries, 'reopened'], '"Chưa được" in a second window: ' + JSON.stringify([report.older, stored()]))
     held.clear()
+    // Words of another window that came with a delivery: the time of the note's last change stays, and the card shows them.
+    const shows = (words) => one.waitForFunction(([id, w]) => document.querySelector(`[data-note="${id}"] [data-hook="note-words"]`).textContent.includes(w), [E, words], { timeout: 8000 }).then(() => true, () => false)
+    assert(await shows('cả bên trái'), 'the first window does not read on')
+    const list = saved(), n = list.find((x) => x.id === E)
+    Object.assign(n, { text: n.text + '\n\n(2026-12-22) cả cổ tay', history: [...n.history, { at: new Date(Date.parse(n.updated) + 1).toISOString(), status: 'reopened', text: 'cả cổ tay' }] })
+    fs.writeFileSync(FILE, JSON.stringify(list, null, 2))
+    report.older.card = await shows('cả cổ tay')
+    assert(report.older.card, 'the words of another window are in the list and not on the card: ' + JSON.stringify(await one.evaluate((id) => [window.__studio.notes.notes.find((x) => x.id === id).text, document.querySelector(`[data-note="${id}"] [data-hook="note-words"]`).textContent], E)))
     // A program sends a state without an entry (POST, as tools/studio-note.mjs --at does): kept from the stored copy, not from an older one.
     const post = async (note) => {
       const r = await fetch(new URL('/__studio/projects/studio-demo/notes', base), { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) })
@@ -400,7 +411,35 @@ try {
     await page.waitForTimeout(9000)
     away.windows = (await toldOf(page, WORDS)) + (await toldOf(other, WORDS))
     assert.equal(away.windows, 1, 'an answer in words, told in two windows: ' + away.windows)
+    // The same when both read at the same moment, as two that come into view together do.
+    // Each takes 40 ms to read what was told, so neither is done before the other begins.
+    const toldBoth = async () => (await toldOf(page, WORDS)) + (await toldOf(other, WORDS))
+    for (const p of [page, other]) await p.evaluate(() => {
+      const get = Storage.prototype.getItem
+      Storage.prototype.getItem = function (key) {
+        const value = get.call(this, key)
+        if (key.endsWith(':told')) for (const t = performance.now(); performance.now() - t < 40; );
+        return value
+      }
+    })
+    away.atOnce = []
+    for (let i = 0; i < 8; i++) {
+      const before = await toldBoth()
+      agent(W, 'working', 'câu hỏi ' + i)
+      await Promise.all([page, other].map((p) => p.evaluate(() => window.__studio.notes.reload())))
+      await page.waitForTimeout(400)
+      away.atOnce.push((await toldBoth()) - before)
+    }
+    assert.deepEqual(away.atOnce, Array(8).fill(1), 'answers read by two windows at the same moment, each told once: ' + away.atOnce)
     await other.close()
+    // Somebody the project is shared with opens the note again, with words under their own name (apps/api/shared.ts): no answer.
+    const all = saved(), note = all.find((n) => n.id === W), when = new Date().toISOString(), quietly = await page.evaluate(() => window.__told.length)
+    Object.assign(note, { status: 'reopened', updated: when, history: [...note.history, { at: when, status: 'reopened', text: 'vẫn cong', by: 'Bình' }] })
+    fs.writeFileSync(FILE, JSON.stringify(all, null, 2))
+    await page.waitForFunction((id) => window.__studio.notes.notes.find((n) => n.id === id).history.at(-1).by === 'Bình', W, { timeout: 10000 })
+    await page.waitForTimeout(300)
+    away.member = await page.evaluate((n) => window.__told.slice(n), quietly)
+    assert.deepEqual(away.member, [], '"Chưa được" of a member is told as an answer')
 
     // Hidden, the page asks nothing, whichever tab is open; seen again, it asks at once.
     await show(page, 'tab:notes')

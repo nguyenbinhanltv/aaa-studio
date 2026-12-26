@@ -98,6 +98,8 @@ const API = projectTool("notes");
 const LOCAL = projectKey("notes");
 /** How many answers of each note this browser has told (tell()). */
 const TOLD = LOCAL + ":told";
+/** What a window wrote there reaches the others some milliseconds later: they wait this long for their turn (tell()). */
+const TOLD_MS = 100;
 /** How often the list is read again while the Ghi chú tab shows or a note waits for an agent (U1.5: a change on disk shows
  *  within 5 s); twice as long while the server does not answer. */
 const POLL_MS = 4000;
@@ -184,8 +186,8 @@ const about = (n: Partial<Note>) => {
   return room ? `room:${room.id}:${(room.state as { id?: string } | null | undefined)?.id ?? ""}` : n.item;
 };
 /** What an agent said on a note, or somebody the project is shared with: words, or that it is done. The user's own entries
- *  carry no name. */
-const answers = (history: Note["history"] = []) => history.filter((e) => e.by && (e.text || e.status === "fixed" || e.status === "done"));
+ *  carry no name. A member who opens the note again asks for more, and answers nothing. */
+const answers = (history: Note["history"] = []) => history.filter((e) => e.by && e.status !== "reopened" && (e.text || e.status === "fixed" || e.status === "done"));
 /** `arenas`: what the project calls its own arena keys (its environment capability). */
 export function whereText(n: Partial<Note>, arenas: Record<string, string> = {}) {
   const shared = (m: "light" | "dark") => t("Shared stage: {m}", { m: modeLabel(m) });
@@ -297,8 +299,14 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   /** Say in one message what was answered on the notes of `list` since this browser last looked. What it told is kept there:
    *  an answer is told once, not again in another window or after a reload, and one that came during a reload is not missed.
    *  A note seen for the first time is news of its own, and its answers are not told. `mine`: the user has just written on
-   *  them here, and the last entry is theirs. */
+   *  them here, and the last entry is theirs. One window after the other: two that read at the same moment would both tell.
+   *  Where the browser has no locks (http from another computer) that can still happen. */
   function tell(list: Note[], mine = false) {
+    if (!navigator.locks) return void say(list, mine);
+    navigator.locks.request(TOLD, () => say(list, mine) && new Promise((next) => setTimeout(next, TOLD_MS))).catch(() => say(list, mine));
+  }
+  /** Whether there was something to say. */
+  function say(list: Note[], mine: boolean) {
     try {
       told = JSON.parse(localStorage.getItem(TOLD) ?? "null") ?? told;
     } catch {
@@ -315,7 +323,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     } catch {
       // No room, or none allowed: this page alone remembers it.
     }
-    if (!news.length) return;
+    if (!news.length) return false;
     const fixed = news.filter((x) => x.as === "fixed").length,
       done = news.filter((x) => x.as === "done").length,
       [{ n, as }] = news,
@@ -326,6 +334,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     } else if (fixed + done < news.length) toast(t("{n} notes answered", { n: news.length }), lead("open"));
     else if (fixed) toast(t("{n} notes fixed, waiting for you{x}", { n: fixed, x: done ? t(", {n} done", { n: done }) : "" }), lead("fixed"));
     else toast(t("{n} notes done", { n: done }), lead("done"));
+    return true;
   }
   /** Go to the place of a note, where there still is one, and open the list on it; or on those of `f`. */
   async function see(f: Filter, n?: Note) {
@@ -683,7 +692,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       hadNote = had?.closest<HTMLElement>("[data-note]")?.dataset.note,
       hadCmd = had?.dataset.cmd,
       hadAt = had ? [...list.querySelectorAll(".st-notecard-go")].indexOf(had.closest("[data-note]")?.querySelector(".st-notecard-go") as Element) : -1;
-    // Rows by key (apps/studio/ui/dom.ts keyed): a card whose note did not change is kept as it is, picture and all.
+    // Rows by key (apps/studio/ui/dom.ts keyed): a card whose note did not change is kept as it is, picture and all. What
+    // comes from an older copy (a delivery) is one more entry, while the time of the last change stays.
     type Row = { key: string; make: () => HTMLElement };
     const items: Row[] = [];
     if (!rows.length) {
@@ -696,7 +706,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         gone = true;
         items.push({ key: "gone", make: () => h("h4", { data: { hook: "note-group" }, class: "st-notegroup" }, t("Item no longer in the Studio")) });
       }
-      items.push({ key: [n.id, n.updated, n.status, rank(n), pictures.has(n.id), host.before(n)].join("|"), make: () => card(n) });
+      items.push({ key: [n.id, n.updated, n.status, n.history?.length, rank(n), pictures.has(n.id), host.before(n)].join("|"), make: () => card(n) });
     }
     keyed(list, items, (r) => r.key, (r) => r.make());
     if (had && !list.contains(document.activeElement)) {
