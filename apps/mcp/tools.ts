@@ -225,6 +225,18 @@ export function privately(c: Awaited<ReturnType<typeof ask<'contents'>>>) {
   return (id: string) => !known.has(id) || kept.has(id) || kept.has(id.replace(/^(model|avatar):/, ''))
 }
 
+/** Whether a note has to do with one of these anywhere: then nothing it shows leaves this computer. */
+export const keptIn = (c: Awaited<ReturnType<typeof ask<'contents'>>>, n: unknown) => {
+  const all = JSON.stringify(n)
+  return keptIds(c).some((m) => all.includes(m))
+}
+/** The note of an id. */
+export async function noteOf(project: string, note: string) {
+  const n = (await ask('notes.list', project)).find((x) => x.id === note)
+  if (!n) throw new Refused(`No note "${note}" in ${project}. list_notes gives the ids.`)
+  return n
+}
+
 // ---- Changes ------------------------------------------------------------------------------------------------------
 export const Change = z.strictObject({
   ...ApiChange.shape,
@@ -416,13 +428,9 @@ export const TOOLS: Tool[] = [
     }),
     async run(a) {
       const id = await chosen(a.project)
-      const n = (await ask('notes.list', id)).find((x) => x.id === a.note)
-      if (!n) throw new Refused(`No note "${a.note}" in ${id}. list_notes gives the ids.`)
+      const n = await noteOf(id, a.note)
       // A picture goes to whoever runs the agent's model, so one with a model the user keeps to themself stays here.
-      const c = await ask('contents', id)
-      const mine = keptIds(c)
-      const all = JSON.stringify(n)
-      const kept = mine.some((m) => all.includes(m))
+      const kept = keptIn(await ask('contents', id), n)
       const picture = n.shot && !kept ? await ask('notes.picture', id, { params: { note: n.id } }) : undefined
       const history = n.history.map((h) => ({ at: h.at, by: h.by, status: h.status, text: h.text }))
       return {

@@ -1,0 +1,433 @@
+// The camera of an agent's pictures (docs/planning/humanoit.md, HU6), on harbour, headless and muted:
+//   node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|parts|tools]     (or DIST=<buildDir>)
+// Port 14353, a temporary AAA_HOME. The numbers of the camera itself are tests/studio-camera.mjs's.
+//   round    four sides in one picture: each cell is what the exact side of the camera's list shows, with its words over it,
+//            within half a degree of the keeper's own front, the crane's with the dummy out, the boathook's as its turntable
+//            has turned it; round the head, a hand and the feet too
+//   back     afterwards the camera stands where it was: after a picture, a refusal, an error in the middle, a stop, and with
+//            two calls at once; meanwhile a note, a link and a closed window have the user's view; a clip that played plays
+//            on, and no shader program is linked for it
+//   spot     each picture says where it was taken; given back after another item stood there, eye and target are there within
+//            1 mm, also in a window of another size and with the dummy out; a clip on dark ground too
+//   note     the item, the clip, the frame, the ground and the camera of the note; a note of an agent has only the frame; what
+//            is gone is named, a removed item and a note from the Training room are refused
+//   parts    hands and feet of a VRM, a VRoid and a Mixamo file, on boxes made here, whole in the picture, also a hand that is
+//            folded back; in several moments the camera goes with a hand or an arm and stands still at the feet; the crane, the
+//            boathook and a box are refused with the words that work
+//   tools    take_picture as the MCP server runs it, in hidden browsers: a spot from one to the next, the four sides, a note,
+//            how large the picture is and that the side bar and the panel at the foot are folded
+import './lib/harbour.mjs'
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
+import { clipGlb } from './lib/clip-glb.mjs'
+import { demoURL, installed } from './lib/demo-url.mjs'
+import { riggedGlb } from './lib/rigged-glb.mjs'
+import { buildDir, launch } from './lib/studio-page.mjs'
+import { temporary } from './lib/tmp.mjs'
+
+const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|parts|tools]', true)
+const parts = process.argv.slice(3), wants = (part) => !parts.length || parts.includes(part)
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
+const say = (...a) => console.log('[studio-agent-camera]', ...a)
+const { PI, abs, atan2, hypot, max, sin, cos, tan } = Math
+const near0 = (a) => atan2(sin(a), cos(a))
+const SHOTS = process.env.STUDIO_AGENT_SHOTS
+const keep = (name, picture) => SHOTS && writeFileSync(join(SHOTS, name + '.jpg'), Buffer.from(picture, 'base64'))
+
+const { localEditor } = await import('../apps/api/editor.ts')
+/** A model of the project, not private: an agent is told of it (tests/studio-faults.mjs). */
+async function upload(label, bytes) {
+  let { state, revision } = await localEditor()
+  const made = await localEditor({ action: 'save', base: revision, state, upload: { label, base64: Buffer.from(bytes).toString('base64') } }), { id } = made.state.models.at(-1)
+  ;({ state, revision } = await localEditor())
+  await localEditor({ action: 'save', base: revision, state, rights: [{ id, hash: made.modelHashes[id], scope: 'local-test', author: '', source: '', licence: '' }] })
+  return 'model:' + id
+}
+const big = (s) => s[0].toUpperCase() + s.slice(1), sided = (name) => { const [, side, part] = /^(left|right)(.+)$/.exec(name) ?? []; return { side, part: part ?? name } }
+const MIXAMO = { UpperArm: 'Arm', LowerArm: 'ForeArm', chest: 'Spine1', UpperLeg: 'UpLeg', LowerLeg: 'Leg', Toes: 'ToeBase', IndexProximal: 'HandIndex1', MiddleProximal: 'HandMiddle1', LittleProximal: 'HandPinky1' }
+const NAMED = {
+  Mixamo: (name) => { const { side, part } = sided(name); return 'mixamorig:' + (side ? big(side) : '') + (MIXAMO[part] ?? big(part)) },
+  VRoid: (name) => { const { side, part } = sided(name); return `J_Bip_${side ? big(side)[0] : 'C'}_${big(part).replace('Proximal', '1').replace('Toes', 'ToeBase')}` },
+}
+const FILES = wants('parts') ? { VRM: await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)), box: await upload('Box.glb', clipGlb()) } : {}
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14353, strictPort: false }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const browser = await launch(), errors = []
+async function open(query, viewport = { width: 1366, height: 768 }) {
+  const p = await browser.newPage({ viewport })
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.addInitScript(() => {
+    window.__links = 0
+    const link = WebGL2RenderingContext.prototype.linkProgram
+    WebGL2RenderingContext.prototype.linkProgram = function (...a) {
+      window.__links++
+      return link.apply(this, a)
+    }
+  })
+  await p.goto(demoURL(base + '?' + query))
+  await p.waitForFunction(() => window.__studio?.ready && document.querySelector('canvas[data-ready]'), null, { timeout: 60000 })
+  await p.evaluate(() => window.__studio.ready)
+  return p
+}
+const agent = (p, does, args = {}) => p.evaluate((call) => window.__studio.agent(call).then((r) => r, (e) => ({ refused: e.message })), { does, args })
+/** A picture that has to be there. */
+async function take(p, args) {
+  const r = await agent(p, 'picture', args)
+  assert.equal(r.refused, undefined, JSON.stringify(args))
+  assert.ok(r.picture.length > 5000, 'an empty picture for ' + JSON.stringify(args))
+  return r
+}
+const refused = async (p, args, words) => assert.match((await agent(p, 'picture', args)).refused ?? 'taken', words, JSON.stringify(args))
+const run = (p, id, args) => p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
+const view = (p) => p.evaluate(() => { const v = window.__studio.view(); return [...v.eye, ...v.target] })
+/** The view once the camera stands still. */
+async function rests(p) {
+  let was = ''
+  for (let i = 0; i < 80; i++) {
+    const v = await view(p), now = v.map((x) => x.toFixed(6)).join()
+    if (now === was) return v
+    was = now
+    await p.waitForTimeout(120)
+  }
+  throw Error('the camera does not come to rest')
+}
+const apart = (a, b) => max(hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), hypot(a[3] - b[3], a[4] - b[4], a[5] - b[5]))
+const round = ([x, , z, tx, , tz]) => (atan2(x - tx, z - tz) * 180) / PI
+const beside = (degrees, want) => abs(near0(((degrees - want) * PI) / 180)) * (180 / PI)
+/** Of pictures in the page: their size, each as light and dark on a grid, of the whole or a cell of it. */
+const looks = (p, picture, cell) => p.evaluate(async ([src, cell]) => {
+  const i = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + src)).blob()), [x, y, w, h] = cell ?? [0, 0, i.width, i.height]
+  const g = new OffscreenCanvas(48, 32).getContext('2d')
+  g.drawImage(i, x, y, w, h, 0, 0, 48, 32)
+  const d = g.getImageData(0, 0, 48, 32).data
+  return { width: i.width, height: i.height, grey: Array.from({ length: 48 * 32 }, (_, n) => (d[n * 4] + d[n * 4 + 1] + d[n * 4 + 2]) / 3) }
+}, [picture, cell])
+const differs = (a, b) => a.grey.reduce((sum, x, i) => sum + abs(x - b.grey[i]), 0) / a.grey.length
+
+const WALK = 'ws=animation&item=keeper&clip=walk&t=0.4', HELD = { item: 'keeper', clip: 'walk', frame: 24 }
+const FOUR = [0, 90, 180, 270]
+try {
+  if (wants('round')) {
+    const p = await open(WALK)
+    // The exact sides of the camera's list, one by one, and the four of them in one.
+    const single = {}
+    for (const side of ['front', 'left', 'behind', 'right']) {
+      await run(p, 'camera.from.' + side)
+      await rests(p)
+      single[side] = await looks(p, (await take(p, {})).picture)
+    }
+    await run(p, 'camera.shot', 'full')
+    const { answer, picture } = await take(p, { ...HELD, round: FOUR })
+    keep('round', picture)
+    assert.deepEqual(answer.sides.map((s) => [s.degrees, s.from]), [[0, 'from the front'], [90, 'from its left side'], [180, 'from behind'], [270, 'from its right side']])
+    for (const s of answer.sides) assert.ok(beside(round(s.spot), s.degrees) < 0.5, `${s.degrees}: ${round(s.spot)}`)
+    const all = await looks(p, picture), LINE = 24, GAP = 8
+    const w = (all.width - GAP) / 2, h = (all.height - GAP) / 2
+    for (const [i, side] of ['front', 'left', 'behind', 'right'].entries()) {
+      const [x, y] = [(i % 2) * (w + GAP), Math.floor(i / 2) * (h + GAP)], cell = await looks(p, picture, [x, y + LINE, w, h - LINE])
+      const off = Object.entries(single).map(([name, of]) => [name, differs(cell, of)]).sort((a, b) => a[1] - b[1])
+      assert.ok(off[0][0] === side && off[0][1] < 6, `the cell of ${side} looks like ${JSON.stringify(off)}`)
+      const words = await looks(p, picture, [x, y, w / 2, LINE])
+      assert.ok(max(...words.grey) > 90 && words.grey.reduce((a, b) => a + b) / words.grey.length < 60, `no words over the cell of ${side}`)
+    }
+    // With the dummy out, a weapon that was turned, another height, and an angle between.
+    await agent(p, 'open', { item: 'crane' })
+    await run(p, 'fx.dummy', true)
+    await p.waitForTimeout(400)
+    const front = await p.evaluate(() => window.__studio.snapshot().dummy)
+    assert.equal(front, true, 'the dummy is not out')
+    for (const s of (await take(p, { round: FOUR })).answer.sides) assert.ok(beside(round(s.spot), s.degrees) < 0.5, `the crane beside the dummy, ${s.degrees}: ${round(s.spot)}`)
+    assert.deepEqual((await take(p, { item: 'keeper', round: [45, 200.5] })).answer.sides.map((s) => [s.degrees, s.from, beside(round(s.spot), s.degrees) < 0.5]), [[45, 'from the front and its left', true], [200.5, 'from behind', true]])
+    // Round a part: near it, on each side.
+    const whole = hypot(...answer.sides[0].spot.slice(0, 3).map((x, i) => x - answer.sides[0].spot[i + 3]))
+    for (const camera of ['portrait', 'left_arm', 'right_hand', 'feet', 'full']) {
+      const r = await take(p, { ...HELD, camera, round: [0, 90] })
+      keep('round-' + camera, r.picture)
+      for (const { spot, degrees } of r.answer.sides) {
+        const far = hypot(...spot.slice(0, 3).map((x, i) => x - spot[i + 3]))
+        assert.ok(beside(round(spot), degrees) < 0.5 && (camera === 'full' ? abs(far - whole) < 1e-3 : far < whole * 0.8), `${camera} from ${degrees}: ${far} m of ${whole}`)
+      }
+    }
+    await refused(p, { ...HELD, camera: 'back', round: [0] }, /a side itself: 180/)
+    await refused(p, { ...HELD, camera: 'above', round: [0] }, /nothing to go round called "above"\. Take "full", "portrait", "left_arm"/)
+    await refused(p, { item: 'crane', camera: 'left_hand', round: [0] }, /^crane has no hand bones the Studio can read, so there is no "left_hand"\. Take "full", "portrait", "back"\.$/)
+    await p.close()
+    say('round: four sides, each what the exact side shows, with its words')
+  }
+
+  if (wants('back')) {
+    const p = await open(WALK + '&cam=0.31,0.15,1&near=0.31,1.12,0.2,0.9')
+    const was = await rests(p), state = () => p.evaluate(() => JSON.stringify([window.__studio.snapshot(), window.__studio.link(), document.querySelector('#studio [data-act="shot"]').value]))
+    const before = await state()
+    const same = async (what) => {
+      await p.waitForTimeout(150)
+      assert.ok(apart(await view(p), was) < 1e-5, `${what}: the camera is ${apart(await view(p), was)} m away from where it was`)
+      assert.equal(await state(), before, what)
+    }
+    // Meanwhile the user's view is told to whoever asks: a note, a link, a save, the page that is closed.
+    await p.evaluate(() => {
+      window.told = new Set()
+      window.stood = new Set()
+      const look = () => {
+        const S = window.__studio, { cam, near, shot } = S.snapshot()
+        window.told.add(JSON.stringify([cam, near, shot, S.link()]))
+        window.stood.add(S.view().eye.map((x) => x.toFixed(2)).join())
+        window.on = requestAnimationFrame(look)
+      }
+      look()
+    })
+    const begun = Date.now()
+    await take(p, { round: FOUR })
+    const took = Date.now() - begun, seen = await p.evaluate(() => (cancelAnimationFrame(window.on), { told: window.told.size, stood: window.stood.size }))
+    assert.equal(seen.told, 1, 'the turned camera was told as the user\'s view')
+    assert.ok(seen.stood >= 4, 'it did not go round')
+    await same('after four sides')
+    await take(p, { camera: 'left_hand', round: [0, 90] })
+    await same('after a hand from two sides')
+    // Refused, before and in the middle.
+    for (const args of [{ round: [0, 90], frames: [1] }, { camera: 'nothing', round: [0] }, { camera: 'nothing' }, { spot: [0, 0, 0, 0, 0, 0] }, { camera: 'portrait', clip: 'nope' }, { camera: 'back', clip: 'walk', frame: 9999 }, { note: 'n-none' }]) {
+      await refused(p, args, /./)
+      await same('refused: ' + JSON.stringify(args))
+    }
+    const broken = await p.evaluate(async () => {
+      const own = CanvasRenderingContext2D.prototype.fillText
+      CanvasRenderingContext2D.prototype.fillText = () => { throw Error('no words') }
+      try {
+        return await window.__studio.agent({ does: 'picture', args: { round: [0, 90, 180] } }).then(() => 'taken', (e) => e.message)
+      } finally {
+        CanvasRenderingContext2D.prototype.fillText = own
+      }
+    })
+    assert.equal(broken, 'no words')
+    await same('an error as the picture is put together')
+    // Two at once, in the one order and in the other: each picture is its own, and the last one's view stays.
+    const two = await p.evaluate(() => Promise.all([{ round: [180, 270] }, { round: [0] }].map((args) => window.__studio.agent({ does: 'picture', args }).then((r) => r.answer.sides.map((s) => s.spot)))))
+    assert.deepEqual(two.map((sides) => sides.map((s) => Math.round((round(s) + 360) % 360))), [[180, 270], [0]])
+    await same('two at once')
+    const [one, other] = await p.evaluate(() => Promise.all([{ camera: 'portrait' }, { round: [90] }].map((args) => window.__studio.agent({ does: 'picture', args }).then((r) => r.answer))))
+    assert.ok(beside(round(one.spot), 16) < 1 && beside(round(other.sides[0].spot), 90) < 0.5, 'a portrait and a round at once: ' + JSON.stringify([one.spot, other.sides]))
+    assert.equal(await p.evaluate(() => window.__studio.snapshot().shot), 'portrait', 'the view of the portrait does not stay')
+    // Stopped by the user in the middle, and the next call begins from their view.
+    await run(p, 'camera.shot', 'back')
+    const behind = await rests(p)
+    assert.equal(await run(p, 'agent.window', true), true)
+    const ask = (does, args) => fetch(base + '__studio/windows/call', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify({ does, args, by: 'Codex' }) }).then((r) => r.json())
+    const long = ask('picture', { round: FOUR })
+    await p.waitForFunction((x) => Math.abs(window.__studio.view().eye[0] - x) > 0.5, behind[0])
+    await p.keyboard.press('Escape')
+    assert.match((await long).error, /The user stopped you/)
+    const stopped = await rests(p)
+    assert.ok(apart(stopped, behind) < 1e-5, `stopped, the camera is ${apart(stopped, behind)} m away from where it was`)
+    // A clip that plays is held for the four and plays on.
+    await run(p, 'camera.shot', 'full')
+    await run(p, 'clip.play', 'walk')
+    await p.waitForFunction(() => window.__studio.snapshot().run)
+    await rests(p)
+    const links = await p.evaluate(() => window.__links)
+    const played = await take(p, { round: [0, 90, 180] })
+    await take(p, { spot: played.answer.sides[1].spot })
+    assert.ok(links > 0 && (await p.evaluate(() => window.__links)) === links, 'a shader program was linked for the pictures while a clip plays')
+    await run(p, 'camera.shot', 'full')
+    assert.equal(played.answer.clip.playing, true)
+    const t = await p.evaluate(() => window.__studio.snapshot().t)
+    await p.waitForFunction((t) => window.__studio.snapshot().t !== t, t)
+    // The page is closed in the middle: what it keeps for the next one is the user's view.
+    await run(p, 'play.toggle')
+    await run(p, 'camera.shot', 'full')
+    await run(p, 'camera.up')
+    const [stood] = await rests(p), saved = await p.evaluate(() => window.__studio.snapshot().cam)
+    await p.evaluate(() => void window.__studio.agent({ does: 'picture', args: { round: [180, 90, 270, 180] } }).catch(() => 0))
+    await p.waitForFunction((x) => Math.abs(window.__studio.view().eye[0] - x) > 0.5, stood)
+    await p.route('**/nothing', (r) => r.fulfill({ body: '<p>', contentType: 'text/html' }))
+    await p.goto(base + 'nothing')
+    const kept = await p.evaluate(() => Object.entries(localStorage).find(([k]) => k.endsWith('vesper_studio_left_v1'))?.[1])
+    assert.deepEqual([JSON.parse(kept ?? '{}').shot, JSON.parse(kept ?? '{}').cam], ['full', saved], 'the page that was closed kept ' + kept)
+    await p.close()
+    say(`back: after a picture (four sides in ${(took / 1000).toFixed(1)} s), a refusal, an error, a stop, two at once; nobody is told meanwhile`)
+  }
+
+  if (wants('spot')) {
+    const p = await open(WALK), small = await open('ws=character&item=crane', { width: 900, height: 900 })
+    for (const [how, go, more] of [
+      ['the whole body', () => run(p, 'camera.shot', 'full'), {}],
+      ['a hand', () => {}, { camera: 'left_hand' }],
+      ['from above', () => run(p, 'camera.from.above'), {}],
+      ['moved and turned', async () => { await run(p, 'camera.shot', 'full'); for (const id of ['camera.left', 'camera.up', 'camera.closer', 'camera.move.left', 'camera.move.up']) await run(p, id) }, { ground: 'dark' }],
+    ]) {
+      await go()
+      await rests(p)
+      const first = await take(p, { ...HELD, ...more }), { spot } = first.answer, was = await view(p), picture = await looks(p, first.picture)
+      assert.equal(spot.length, 6)
+      await take(p, { item: 'crane' })
+      await take(p, { item: 'keeper', clip: 'idle', camera: 'back' })
+      const again = await take(p, { ...HELD, spot, ...(more.ground && { ground: more.ground }) })
+      assert.ok(apart(await view(p), was) < 1e-3, `${how}: ${apart(await view(p), was) * 1000} mm beside it`)
+      assert.ok(apart(again.answer.spot, spot) < 1e-3)
+      assert.match(again.answer.view, /, from the spot that was given$/)
+      assert.ok(differs(await looks(p, again.picture), picture) < 1.5, `${how}: another picture, ${differs(await looks(p, again.picture), picture)}`)
+      // A window of another size that shows something else.
+      await take(small, { item: 'crane', camera: 'portrait' })
+      await take(small, { ...HELD, spot })
+      assert.ok(apart(await view(small), was) < 1e-3, `${how}, in another window: ${apart(await view(small), was) * 1000} mm beside it`)
+    }
+    // A fighter whose dummy is out in one of them.
+    await run(small, 'camera.shot', 'full')
+    const { spot } = (await take(small, { item: 'crane', camera: 'portrait' })).answer, was = await view(small)
+    await agent(p, 'open', { item: 'crane' })
+    await run(p, 'fx.dummy', true)
+    await p.waitForTimeout(300)
+    await take(p, { item: 'crane', spot })
+    assert.ok(apart(await view(p), was) < 1e-3, `beside the dummy: ${apart(await view(p), was) * 1000} mm`)
+    // Several moments from one place say it once.
+    const many = (await take(p, { item: 'keeper', clip: 'walk', frames: [0, 10, 20], camera: 'full' })).answer
+    assert.deepEqual([many.spot.length, many.moments], [6, [{ frame: 0 }, { frame: 10 }, { frame: 20 }]])
+    await refused(p, { ...HELD, spot, camera: 'full' }, /"spot" does not go with "camera"/)
+    await p.close()
+    await small.close()
+    say('spot: the same eye and target after other items, in a window of another size, beside the dummy')
+  }
+
+  if (wants('note')) {
+    const p = await open(WALK + '&arena=neutral-grid:dark')
+    for (const id of ['camera.left', 'camera.up', 'camera.closer']) await run(p, id)
+    const was = await rests(p), before = await p.evaluate(() => window.__studio.snapshot())
+    const write = async (words) => {
+      await run(p, 'notes.open')
+      await p.locator('[data-dialog="note"] textarea').fill(words)
+      await run(p, 'notes.save')
+      await p.waitForFunction((words) => !window.__studio.notes.writing && window.__studio.notes.notes.some((n) => n.text === words), words)
+      return p.evaluate((words) => window.__studio.notes.notes.find((n) => n.text === words).id, words)
+    }
+    const id = await write('the hand here')
+    await agent(p, 'open', { item: 'crane', camera: 'portrait', ground: 'light' })
+    const other = await open('ws=character&item=crane', { width: 1590, height: 990 })
+    for (const w of [p, other]) {
+      const { answer, picture } = await take(w, { note: id }), now = await w.evaluate(() => window.__studio.snapshot())
+      keep('note', picture)
+      assert.deepEqual([answer.note, answer.gone, answer.item.id, answer.clip.name, answer.clip.frame, answer.clip.playing, answer.ground], [id, undefined, 'keeper', 'walk', Math.round(before.t * before.fps), false, 'dark'])
+      assert.deepEqual([now.shot, now.cam, now.near], [before.shot, before.cam, before.near], 'the camera of the note')
+      if (w === p) assert.ok(apart(await view(w), was) < 0.01, `the camera is ${apart(await view(w), was)} m beside the note's`)
+    }
+    // What it was written on and is no more; and one of a clip that is shorter now.
+    const store = (change) => p.evaluate(async ([id, change]) => { const all = window.__studio.notes.notes, n = structuredClone(all.find((x) => x.id === id)); return { n, ...change } }, [id, change])
+    const { notesStore } = await import('../apps/api/notes.ts'), { n } = await store({})
+    const notes = notesStore(installed, true, process.env.AAA_HOME), add = async (more) => { const it = { ...n, shot: undefined, ...more }; await notes.change((all) => void all.push(it)); return it.id }
+    const gone = await take(p, { note: await add({ id: 'n20260101-000000-aaa', clip: 'waltz', state: { ...n.state, clip: 'waltz', held: { 'none|uNone': 1 } } }) })
+    assert.deepEqual(gone.answer.gone, ['the clip "waltz"', 'the held shader values'])
+    const short = await take(p, { note: await add({ id: 'n20260101-000000-aab', frame: 900, t: 15, state: { ...n.state, t: 15 } }) })
+    assert.deepEqual(short.answer.gone, ['frame 900 of the clip'])
+    // One an agent wrote has the item and the frame alone.
+    const { state: _, camera: __, vfx: ___, backdrop: ____, ...bare } = n
+    await run(p, 'camera.shot', 'portrait')
+    const plain = await take(p, { note: await add({ ...bare, state: undefined, camera: undefined, vfx: undefined, backdrop: undefined, t: undefined, id: 'n20260101-000000-aac', frame: 12, fps: 60 }) })
+    assert.deepEqual([plain.answer.clip.frame, plain.answer.camera, plain.answer.gone], [12, 'full', undefined])
+    const here = await rests(p)
+    await refused(p, { note: await add({ id: 'n20260101-000000-aad', item: 'gone', itemName: 'Old crate', state: { ...n.state, item: 'gone' } }) }, /about "Old crate" \(gone\), which is not in the project any more/)
+    await refused(p, { note: await add({ id: 'n20260101-000000-aae', state: { ...n.state, ws: 'arena' } }) }, /written in the Training room, where only the user plays/)
+    await refused(p, { note: await add({ id: 'n20260101-000000-aaf', state: { ...n.state, ws: 'charakuru' } }) }, /written in the Character workshop/)
+    await refused(p, { note: id, clip: 'idle' }, /"note" does not go with "clip"/)
+    assert.ok(apart(await rests(p), here) < 1e-5, 'a refused note moved the camera')
+    await p.close()
+    await other.close()
+    say('note: its place in two windows, what is gone by name, one from an agent')
+  }
+
+  if (wants('parts')) {
+    const p = await open('ws=animation&item=keeper')
+    // What hangs on a hand and on a foot, in the bone's own space (packages/avatar/sample-vrm.mjs): the hand 10 cm long, and
+    // the foot with its toes.
+    const corners = ([cx, cy, cz], [w, h, d]) => [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [cx + (x * w) / 2, cy + (y * h) / 2, cz + (z * d) / 2])))
+    const BOX = { left_hand: [['lefthand', corners([0.06, 0, 0], [0.1, 0.05, 0.08])]], right_hand: [['righthand', corners([-0.06, 0, 0], [0.1, 0.05, 0.08])]], feet: ['left', 'right'].map((s) => [s + 'foot', corners([0, -0.04, 0.04], [0.1, 0.08, 0.2])]) }
+    const plain = (name) => name.replace(/^mixamorig\d*:?/i, '').replace(/^J_Bip_(\w)_/, (_, s) => ({ L: 'left', R: 'right', C: '' })[s]).toLowerCase()
+    for (const [kind, item, clips] of [['harbour', 'keeper', ['HBR_H1', 'walk']], ['VRM', FILES.VRM, ['walk']], ['Mixamo', FILES.Mixamo, ['wave']], ['VRoid', FILES.VRoid, ['wave']]]) {
+      const tall = []
+      for (const clip of clips)
+        for (const frame of clip === 'wave' ? [0] : [0, 13, 30])
+          for (const camera of ['left_hand', 'right_hand', 'feet']) {
+            const { answer, picture } = await take(p, { item, clip, frame, camera }), what = `${camera} of ${kind}, frame ${frame} of ${clip}`
+            keep(`${kind}-${camera}-${clip}-${frame}`, picture)
+            assert.match(answer.view, /close to one part/, what)
+            const { width, height } = await looks(p, picture), v = await view(p), bones = await p.evaluate(() => window.__studio.rig.bones().map((b) => [b.name, b.matrixWorld.elements.slice()]))
+            const by = [0, 1, 2].map((i) => v[i] - v[i + 3]), far = hypot(...by), [dx, dy, dz] = by.map((x) => x / far), a = atan2(dx, dz), right = [cos(a), 0, -sin(a)], up = [-sin(a) * dy, hypot(dx, dz), -cos(a) * dy]
+            const out = BOX[camera].flatMap(([bone, points]) => {
+              const m = bones.find(([name]) => plain(name) === bone)?.[1] ?? assert.fail(`${what}: no bone ${bone} in ${bones.map((b) => b[0])}`)
+              return points.map(([x, y, z]) => {
+                const q = [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i] - v[3 + i]), dot = (k) => q[0] * k[0] + q[1] * k[1] + q[2] * k[2], deep = far - dot([dx, dy, dz])
+                return max(abs(dot(up)), abs(dot(right)) / (width / height)) / deep / tan(PI / 12)
+              })
+            })
+            assert.ok(max(...out) < 1, `${what}: a corner at ${max(...out).toFixed(2)} of the way to the edge`)
+            tall.push(max(...out))
+          }
+      say(`parts: ${kind}, whole, at most ${max(...tall).toFixed(2)} of the way to the edge`)
+    }
+    // In several moments the camera goes with a hand and an arm, and stands still at the feet: there a foot that slides shows.
+    for (const camera of ['right_hand', 'left_arm', 'feet']) {
+      const frames = [0, 13, 30], { answer, picture } = await take(p, { item: 'keeper', clip: 'HBR_H1', frames, camera }), one = await take(p, { item: 'keeper', clip: 'HBR_H1', frame: 0, camera })
+      keep('moments-' + camera, picture)
+      if (camera === 'feet') assert.ok(answer.spot && apart(answer.spot, one.answer.spot) < 1e-3, 'the feet: ' + JSON.stringify(answer.moments))
+      else for (const { frame, spot } of answer.moments) assert.ok(spot && apart(spot, (await take(p, { item: 'keeper', clip: 'HBR_H1', frame, camera })).answer.spot) < 1e-3, `${camera}, frame ${frame} of several: ${spot}`)
+    }
+    // An agent's view of the feet is between two exact sides, and the list says so.
+    assert.equal(await p.evaluate(() => document.querySelector('#studio [data-act="shot"]').value), '')
+    for (const [item, part, words] of [
+      ['crane', 'left_hand', /^crane has no hand bones .*so there is no "left_hand"\. Take "full", "portrait", "back"\.$/],
+      ['w:boathook', 'feet', /^w:boathook has no foot bones .*Take "full", "portrait", "back"\.$/],
+      [FILES.box, 'right_arm', /has no arm bones .*Take "full", "portrait", "back"\.$/],
+    ]) for (const does of ['picture', 'open', 'cost']) assert.match((await agent(p, does, { item, camera: part })).refused ?? 'done', words)
+    // The user's list has the hands, from the side they look from.
+    await agent(p, 'open', { ...HELD, camera: 'full' })
+    await run(p, 'camera.from.left')
+    await rests(p)
+    await p.selectOption('#studio [data-act="shot"]', 'left_hand')
+    const hand = await rests(p)
+    assert.ok(beside(round(hand), 90) < 0.1 && hypot(...[0, 1, 2].map((i) => hand[i] - hand[i + 3])) < 0.8, 'the list does not go close to the hand from the left')
+    await p.close()
+    say('parts: refused by name with what works; the hands in the list')
+  }
+
+  if (wants('tools')) {
+    const { WINDOW } = await import('../apps/mcp/window.ts'), { within } = await import('../apps/mcp/reach.ts'), { notesStore } = await import('../apps/api/notes.ts')
+    const tool = WINDOW.find((t) => t.name === 'take_picture'), contents = { ...JSON.parse(readFileSync(`projects/${installed}/catalog/contents.json`, 'utf8')), models: [{ id: 'secret', name: 'Mine' }], characters: [] }
+    const note = { id: 'n20260101-000000-abc', created: '', updated: '', status: 'new', text: 'here', item: 'keeper', itemName: 'Harbour keeper', clip: 'walk', frame: 24, fps: 60, t: 0.4 }
+    await notesStore(installed, true, process.env.AAA_HOME).change((all) => void all.push({ ...note, state: { v: 2, ws: 'animation', item: 'keeper', arena: 'neutral-grid:dark', clip: 'walk', t: 0.4, shot: 'back', cam: [2.9, 0.4, 0.8] } }))
+    const answers = { contents, 'notes.list': [note, { ...note, id: 'n-mine', state: { item: 'keeper', src: 'model:secret' } }, { ...note, id: 'n-old', item: 'old', itemName: 'Old crate' }] }
+    const call = async (args) => {
+      const begun = Date.now(), r = await within({ ask: async (name) => answers[name] ?? assert.fail(name), here: async () => ({ projects: [] }), studio: base, where: '', shown: async () => '', lookOnly: '', project: installed }, () => tool.run(tool.input.parse(args), 'test'))
+      tool.output.parse(r.data)
+      return { ...r, took: Date.now() - begun, picture: r.picture?.toString('base64') }
+    }
+    const p = await open('ws=character&item=crane')
+    const first = await call({ ...HELD, camera: 'back' }), size = await looks(p, first.picture)
+    keep('hidden', first.picture)
+    say(`tools: a picture of ${size.width}x${size.height} in ${(first.took / 1000).toFixed(1)} s`)
+    // The side bar and the panel at the foot are folded: most of 1590x990 is the stage.
+    assert.ok(size.width >= 900 && size.height >= 800, `the picture has ${size.width}x${size.height}`)
+    const { spot } = first.data
+    const second = await call({ ...HELD, spot })
+    assert.ok(apart(second.data.spot, spot) < 1e-3 && differs(await looks(p, second.picture), size) < 1.5, 'a spot from one hidden browser to the next')
+    assert.match(second.data.shown, /from behind, from the spot that was given, on the light ground/)
+    const sides = await call({ ...HELD, round: FOUR, camera: 'left_hand' })
+    assert.match(sides.data.shown, /^Below: Harbour keeper at frame 24 of walk, from 4 sides in one picture \(0°: from the front; 90°: from its left side; 180°: from behind; 270°: from its right side\), on the light ground\./)
+    assert.equal(sides.data.sides.length, 4)
+    say(`tools: four sides in ${(sides.took / 1000).toFixed(1)} s`)
+    const noted = await call({ note: note.id })
+    assert.match(noted.data.shown, /^Below: Harbour keeper, as the note n20260101-000000-abc has it at frame 24 of walk, from behind, .* on the dark ground\. Taken in a hidden browser/)
+    await assert.rejects(call({ note: 'n-mine' }), /^Error: No picture: the user keeps this model to themself|No picture: the user keeps/)
+    await assert.rejects(call({ note: 'n-old' }), /No picture: the note is about Old crate, which is not in the project any more/)
+    await assert.rejects(call({ item: 'model:secret', round: FOUR }), /No picture: the user keeps/)
+    await assert.rejects(call({ item: 'model:secret', spot }), /No picture: the user keeps/)
+    await p.close()
+    say('tools: a spot, four sides and a note in hidden browsers; nothing of a private model')
+  }
+  assert.deepEqual(errors, [], 'page errors')
+  say('ok')
+} finally {
+  await browser.close()
+  await server.close()
+}
+process.exit(0)

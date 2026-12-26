@@ -556,7 +556,9 @@ export function mount(session: ProjectSession) {
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,
-    sh, tl, cast, cam, moves, placed, perf, motion,
+    sh, tl, cast, cam, moves, placed, perf, motion, sync,
+    figure: measured,
+    note: notes.place,
     state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
     frame: () => qa.frame(true),
     film,

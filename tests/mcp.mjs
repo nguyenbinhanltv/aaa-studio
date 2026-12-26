@@ -9,7 +9,9 @@
 //   notes     what waits for an answer, with its link and its picture; a picture with a private model stays here
 //   private   of a private model the id and the name, nothing else
 //   window    without a Studio, without an open window and with one: what the tools say, whom they ask, and that a picture
-//             of a private model, or of one the project does not know, is dropped here (tests/studio-agent.mjs has a real window)
+//             of a private model, or of one the project does not know, is dropped here (tests/studio-agent.mjs has a real window);
+//             several sides, a spot and a note's place (HU6): what does not go together, a Studio that is too old for them, and
+//             nothing of a private model by any of the three
 //   changes   refused until the user opens the project; then each kind is tried, made, told in the history with the
 //             program's name and undone, also while the user saves; a model comes from the inbox and stays private; a new
 //             project; a request of the workshop from its first step to its last
@@ -133,7 +135,7 @@ try {
     ['set_sound_levels', { levels: 0.8 }, /"levels" is 0\.8: it has to be a list\. Example: \{"levels":\[/],
     ['set_sound_levels', { levels: { clang: '80%' } }, /"levels\.0\.level" is the text "80%": it has to be a number or null\./],
     ['adjust_effect', { effect: 'eteru-haste-amber', settings: { colors: ['#0000ff'] } }, /"settings\.colors" has 1: it takes 3\./],
-    ['take_picture', { item: 'keeper', view: 'behind' }, /"camera" is the text "behind": it has to be full, portrait, back, left_arm or right_arm\./],
+    ['take_picture', { item: 'keeper', view: 'behind' }, /"camera" is the text "behind": it has to be full, portrait, back, left_arm, right_arm, left_hand, right_hand or feet\./],
     ['take_picture', { item: 'keeper', clip: 'idle', time: 1 }, /There is no "time": the name is "frame"/],
     ['place_effect', { effect: 'fireball', character: 'keeper', clip: 'idle', frame: 1 }, /There is no "character": the name is "item"/],
     ['save_preset', { kind: 'shader', name: 'Wet', value: { blade: 0.6 } }, /"value\.blade".*Example: \{"kind":"shader"/],
@@ -258,7 +260,7 @@ try {
   assert.match(away.refused, /The Studio does not run at .*npm run dev/)
   assert.deepEqual([start.studio, /^The Studio's page does not run at .*npm run dev/.test(start.here)], ['AAA Studio on this computer', true], start.here)
   const heard = []
-  let shown = 'keeper', at1 = {}, open1 = [{ window: 'w1', project: P, busy: false }]
+  let no1, turn1, shown = 'keeper', at1 = {}, open1 = [{ window: 'w1', project: P, busy: false }]
   const standIn = createServer(async (req, res) => {
     const body = []
     for await (const part of req) body.push(part)
@@ -267,8 +269,11 @@ try {
     const call = JSON.parse(Buffer.concat(body).toString())
     heard.push(call)
     if (call.window === 'w2') return // one at work, that does not answer
+    if (no1) return send(409, { error: no1 })
+    if (call.does === 'picture') turn1?.()
     if (call.args.command === 'x') return send(409, { error: 'The Studio has no command "x".' })
     const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window', ...at1 }
+    if (call.does !== 'picture') delete at.spot, delete at.sides
     send(200, { window: 'w1', answer: call.does === 'run' ? { ran: call.args.command, window: at } : at, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
   }).listen(0, '127.0.0.1')
   await new Promise((ok) => standIn.once('listening', ok))
@@ -292,6 +297,57 @@ try {
     const r = await w.call('take_picture')
     assert.deepEqual([r.pictures.length, /^Not here: the user keeps/.test(r.data.shown)], [0, true], shown)
   }
+  // HU6: several sides, an earlier picture's spot, a note's place. What does not go together is refused with the reason, and
+  // the window hears nothing of it.
+  shown = 'keeper'
+  const SPOT = [1.2, 1.1, 3.4, 0, 0.9, 0], unasked = heard.length
+  for (const [args, words] of [
+    [{ item: 'keeper', clip: 'idle', round: [0, 90], frames: [1, 2] }, /^"round" does not go with "frames"\. It shows one moment/],
+    [{ item: 'keeper', camera: 'back', round: [0] }, /"back", which is a side itself: 180/],
+    [{ item: 'keeper', camera: 'portrait', spot: SPOT }, /^"spot" does not go with "camera"\. It is the camera of one picture/],
+    [{ item: 'keeper', clip: 'idle', frames: [1, 2], reference: true, spot: SPOT }, /^"spot" does not go with "frames" and "reference"/],
+    [{ item: 'keeper', spot: [0, 0, 0, 0, 0, 0] }, /six numbers that an earlier picture gave/],
+    [{ note: written[0].id, item: 'keeper', frame: 3 }, /^"note" does not go with "item" and "frame"\. The note brings its own/],
+    [{ note: written[0].id, round: [0] }, /^"round" does not go|^"note" does not go with "round"/],
+    [{ item: 'keeper', round: [0, 90, 180, 270, 45] }, /"round"/],
+    [{ item: 'keeper', round: [-90] }, /"round/],
+    [{ item: 'keeper', spot: [1, 2, 3] }, /"spot"/],
+    [{ note: 'n-nothing' }, /No note "n-nothing" in harbour\. list_notes gives the ids/],
+    [{ note: written[1].id }, /^No picture: the user keeps this model to themself/],
+  ]) {
+    const { refused } = await w.call('take_picture', args)
+    assert.match(refused ?? 'taken', words, JSON.stringify(args))
+  }
+  assert.equal(heard.length, unasked, 'a refused picture reached the window')
+  // A Studio from before says nothing of them, and its picture is not the one asked for; a camera it takes for an angle too.
+  for (const [args, word] of [[{ item: 'keeper', round: [0, 90] }, 'round'], [{ item: 'keeper', spot: SPOT }, 'spot'], [{ note: written[0].id }, 'note']])
+    assert.match((await w.call('take_picture', args)).refused, new RegExp(`older one and does not know "${word}"\\. Ask the user to start it again`))
+  no1 = 'There is no camera angle "left_hand". Its choices: full, portrait, back, left_arm, right_arm.'
+  for (const tool of ['take_picture', 'window_open', 'window_cost']) assert.match((await w.call(tool, { item: 'keeper', camera: 'left_hand' })).refused, /older one and does not know the camera "left_hand"/, tool)
+  no1 = undefined
+  // One of today: handed on as asked, and told.
+  at1 = { clip: { name: 'idle', frame: 30, fps: 60, playing: false }, view: 'from behind, all of it', ground: 'light', spot: SPOT, sides: [{ degrees: 0, from: 'from the front', spot: SPOT }, { degrees: 90, from: 'from its left side', spot: SPOT }] }
+  const sided = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], camera: 'left_hand' })
+  assert.deepEqual([heard.at(-1).args.round, heard.at(-1).args.camera, sided.data.sides.length, sided.pictures.length], [[0, 90], 'left_hand', 2, 1])
+  assert.match(sided.data.shown, /^Below: X at frame 30 of idle, from 2 sides in one picture \(0°: from the front; 90°: from its left side\), on the light ground\./)
+  at1 = { ...at1, sides: undefined, note: written[0].id, gone: ['the clip "wave"'] }
+  assert.match((await w.call('take_picture', { note: written[0].id })).data.shown, new RegExp(`^Below: X, as the note ${written[0].id} has it at frame 30 of idle, .*\\. Not there any more, so not as the user saw it: the clip "wave"\\.`))
+  assert.deepEqual(heard.at(-1).args, { note: written[0].id })
+  // Of a model the user keeps to themself: its name, no picture, and not where the camera stood, which says where its hand is.
+  for (shown of [secret, 'harbourmaster', 'local:1'])
+    for (const args of [{ camera: 'left_hand' }, { round: [0, 90] }, { spot: SPOT }]) {
+      const from = heard.length, r = await w.call('take_picture', args)
+      assert.deepEqual([r.pictures.length, r.data.item.id, r.data.spot, r.data.sides, r.data.file], [0, shown, undefined, undefined, undefined], shown)
+      assert.match(r.data.shown, /^Not here: the user keeps/)
+      assert.deepEqual(heard.slice(from).map((c) => c.does), ['state'], 'its picture was asked for')
+    }
+  // It came on the stage after it was asked what stands there.
+  shown = 'keeper'
+  at1.sides = [{ degrees: 0, from: 'from the front', spot: SPOT }]
+  turn1 = () => (shown = secret)
+  const after = await w.call('take_picture', { round: [0, 90] })
+  assert.deepEqual([after.pictures.length, after.data.spot, after.data.sides, after.data.item.id], [0, undefined, undefined, secret])
+  turn1 = undefined
   // What "here" means: each open window, also one of another project, and one that does not answer now.
   shown = 'keeper'
   at1 = { clip: { name: 'idle', frame: 40, fps: 60, playing: false }, view: 'from behind, all of it', ground: 'dark' }

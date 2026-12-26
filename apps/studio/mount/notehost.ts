@@ -11,6 +11,9 @@ import type { Cast } from "./cast";
 import type { Panes } from "./panes";
 import type { Camera, Item, Player, Stage, Timeline } from "./parts";
 
+/** The parts of a state that a picture shows, as an agent is told that they could not come back. */
+const GONE: Record<string, string> = { arena: "the ground", dummy: "the target dummy", src: "the effect", clip: "the clip", fx: "the move", shot: "the camera", cam: "the camera", held: "the held shader values" };
+
 export function noteHost(o: {
   host: Pick<ShellHost, "canvas" | "rate">;
   cast: Pick<Cast, "items" | "item">;
@@ -24,7 +27,7 @@ export function noteHost(o: {
   /** The project's one palette, by name. */
   palette(): string | undefined;
   read(): StudioState;
-  restore(s: StudioState): Promise<unknown>;
+  restore(s: Partial<StudioState>): Promise<{ skipped: string[] }>;
   copyLink(s?: StudioState): Promise<unknown>;
   choose(it: Item): void;
   setArena(key: string): boolean;
@@ -117,5 +120,27 @@ export function noteHost(o: {
     o.panes.shown("notes"),
   );
   frozenAt = 0;
-  return notes;
+  /** What a note has of a state; one from before it kept the whole of it, or an agent's, has the item and the frame. */
+  function stateOf(n: Note): Partial<StudioState> {
+    if (n.state) return held(n.state);
+    const c = n.camera as ReturnType<typeof cam.state> | undefined,
+      t = n.t ?? (n.frame === undefined ? undefined : n.frame / (n.fps ?? 30));
+    return { item: n.item, ws: n.clip ? "animation" : "character", ...(n.backdrop && { arena: n.backdrop }), ...(n.clip && { clip: n.clip, t: t ?? 0 }), shot: c?.shot ?? "full", ...(c && { cam: [c.yaw, c.pitch, c.zoom], near: c.near }) };
+  }
+  return Object.assign(notes, {
+    /** A note for an agent (apps/studio/agent/act.ts), read again first, and its place without a word to the user. */
+    async place(id: string) {
+      await notes.reload();
+      const n = notes.notes.find((x) => x.id === id);
+      if (!n) return;
+      const s = stateOf(n);
+      return {
+        item: n.item, itemName: n.itemName, clip: s.clip, t: s.clip ? s.t : undefined, frame: n.frame, ws: s.ws,
+        async show() {
+          const { skipped } = await o.restore(s);
+          return { gone: skipped.flatMap((part) => GONE[part] ?? []).map((what) => (what === GONE.clip ? `${what} "${n.clip}"` : what)) };
+        },
+      };
+    },
+  });
 }

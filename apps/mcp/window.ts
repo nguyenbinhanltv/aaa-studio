@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
+import { clash } from '../api/picture.ts'
 import { Refused, ask, reached } from './reach.ts'
 import { ownStudio } from './studio.ts'
-import { CLIP, CLIPS, chosen, clipIn, link, onStage, project, privately, seconds, tool, type Tool } from './tools.ts'
+import { CLIP, CLIPS, chosen, clipIn, keptIn, link, noteOf, onStage, project, privately, seconds, tool, type Tool } from './tools.ts'
 
 /** Codex waits a minute for a tool; the server in between gives up after 50 s. */
 const PATIENCE = 55_000
@@ -22,6 +23,12 @@ const off = () => new NoWindows(`The Studio does not run at ${reached().studio}.
 /** What an agent that was asked to show something can do without a window. */
 const INSTEAD = 'To show the user something now, use take_picture: it takes the same item, clip, frame, camera and ground, and needs no window and no running Studio.'
 const OLDER = 'The Studio that runs is an older one. Ask the user to start it again (npm run dev).'
+const older = (what: string) => new Refused(`The Studio that runs is an older one and does not know ${what}. Ask the user to start it again (npm run dev), or leave it out.`)
+/** A refusal of the page; one from before HU6 takes a part it does not know for an angle. */
+const refusal = (words: string) => {
+  const [, part] = /^There is no camera angle "(\w+_hand|feet)"/.exec(words) ?? []
+  return part ? older(`the camera "${part}"`) : new Refused(words)
+}
 
 interface Said {
   window?: string
@@ -46,7 +53,7 @@ async function studio(path: string, body?: unknown, patience = PATIENCE) {
   if (!said) throw res.status === 404 ? new NoWindows(OLDER) : off()
   // No window is open to agents: only the user opens one (tools/vite-studio-window.ts).
   if (res.status === 404 && said.error) throw new Refused(`${said.error} ${INSTEAD}`)
-  if (!res.ok) throw new Refused(said.error ?? `The Studio answered ${res.status}.`)
+  if (!res.ok) throw refusal(said.error ?? `The Studio answered ${res.status}.`)
   return said
 }
 async function inWindow(does: string, said: Record<string, unknown>, a: Asked, by: string) {
@@ -61,6 +68,7 @@ async function inWindow(does: string, said: Record<string, unknown>, a: Asked, b
 /** A Studio started before it knew the grounds leaves the word out, and the picture would not be the one asked for. */
 function heeded(args: Record<string, unknown>, r: Said) {
   if (args.ground && (r.answer.window ?? r.answer).ground !== args.ground) throw new Refused(`The Studio that runs is an older one and did not take "ground". Ask the user to start it again (npm run dev), or leave "ground" out.`)
+  for (const [asked, told] of [['round', 'sides'], ['spot', 'spot'], ['note', 'note']]) if (args[asked] !== undefined && r.answer[told] === undefined) throw older(`"${asked}"`)
   if ((args.frames || args.reference) && !r.answer.moments) throw new Refused('The Studio that runs is an older one and does not know "frames" and "reference". Ask the user to start it again (npm run dev), or leave them out.')
   return r
 }
@@ -79,16 +87,20 @@ async function anyStudio(id: string) {
 }
 /** So long the hidden browser needs at most before it opens its page, and to save a film and to end after it (seconds). */
 const AROUND = 9
-/** The same call in a browser nobody sees, with the project as it was saved last. `film`: the file its film goes to. */
-async function hidden(does: string, args: Record<string, unknown>, id: string, film?: string): Promise<Said & { own: boolean }> {
+/** The hidden browser opens as large as leaves most of it to the stage: the side bar folds under 1600 px across, the panel at
+ *  the foot under 1000 px. */
+const SIZE = '1590x990'
+/** The same call in a browser nobody sees, with the project as it was saved last. `film`: the file its film goes to; `item`:
+ *  what it begins with. */
+async function hidden(does: string, args: Record<string, unknown>, id: string, film?: string, item = args.item): Promise<Said & { own: boolean }> {
   const begun = performance.now()
   const { studio, own } = await anyStudio(id)
   // The whole of it within the minute Codex waits.
   const limit = Math.max(15, Math.floor(52 - (performance.now() - begun) / 1000))
-  const at = '?' + new URLSearchParams({ project: id, ...(typeof args.item === 'string' && { item: args.item }) })
+  const at = '?' + new URLSearchParams({ project: id, ...(typeof item === 'string' && { item }) })
   const run = `return !studio.agent ? { refused: ${JSON.stringify(OLDER)} } : studio.agent(${JSON.stringify({ does, args: film ? { ...args, within: limit - AROUND } : args })}).catch((e) => ({ refused: e.message }))`
   return new Promise((done, fail) => {
-    const look = spawn(process.execPath, [LOOK, at, '--at', studio, '--size', '1600x1000', '--limit', String(limit), '--run', run, ...(film ? ['--out', film] : [])], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const look = spawn(process.execPath, [LOOK, at, '--at', studio, '--size', SIZE, '--limit', String(limit), '--run', run, ...(film ? ['--out', film] : [])], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     const out: Buffer[] = []
     let err = ''
     look.stdout.on('data', (d) => out.push(d))
@@ -99,7 +111,7 @@ async function hidden(does: string, args: Record<string, unknown>, id: string, f
       if (code !== 0) return fail(new Unseen(/no end after/.test(err) ? `${does === 'picture' ? 'The picture' : 'The answer'} was not ready in time: the computer is busy. Try once more, it comes sooner now.` : `The hidden browser did not ${does === 'picture' ? 'take the picture' : 'answer'}. ${err.trim()}.`))
       // A link to our own Studio leads nowhere once it has ended.
       const said = JSON.parse(Buffer.concat(out).toString().replaceAll(studio, reached().studio))
-      if (said.refused) return fail(new Refused(said.refused))
+      if (said.refused) return fail(refusal(said.refused))
       done({ ...said, own })
     })
   })
@@ -112,8 +124,8 @@ async function fileFor(name: unknown[], type: 'jpg' | 'mp4') {
   const at = await (folder ??= mkdtemp(join(tmpdir(), 'aaa-studio-pictures-')))
   return join(at, [...name, new Date().toISOString().slice(11, 23)].filter((x) => x !== undefined).join('-').replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 150) + '.' + type)
 }
-async function kept(picture: Buffer, r: Record<string, any>) {
-  const file = await fileFor([r.item.id, ...(r.clip ? [r.clip.name, r.clip.frame] : r.move ? [r.move.id, r.move.step ?? 0] : []), r.camera], 'jpg')
+async function kept(picture: Buffer, r: Record<string, any>, from = r.camera) {
+  const file = await fileFor([r.item.id, ...(r.clip ? [r.clip.name, r.clip.frame] : r.move ? [r.move.id, r.move.step ?? 0] : []), from], 'jpg')
   return writeFile(file, picture).then(() => file, () => undefined)
 }
 
@@ -140,7 +152,7 @@ const place = {
   frame: z.number().int().nonnegative().optional().describe('Of the clip, at its own rate. Left out: 0.'),
   move: z.string().max(120).optional().describe('The id of a move, in place of a clip.'),
   step: z.number().int().nonnegative().optional().describe('Into the move, in steps of 1/60 s.'),
-  camera: z.enum(['full', 'portrait', 'back', 'left_arm', 'right_arm']).optional().describe('"full": all of it from the front; "portrait": the head; "back": from behind; an arm: close to it. Left out: as the window has it.'),
+  camera: z.enum(['full', 'portrait', 'back', 'left_arm', 'right_arm', 'left_hand', 'right_hand', 'feet']).optional().describe('"full": all of it, 20° round from the front; "portrait": the head; "back": from behind; else close to that part. Left out: as the window has it.'),
   ground: z.enum(['light', 'dark']).optional().describe('The stage and its light.'),
 }
 /** The same for the tools beside take_picture: the list says the whole of it once, there. */
@@ -186,7 +198,10 @@ function momentsTold(all: { frame: number; video?: number | null }[], name?: str
   return { frames, beside: all[0].video === undefined ? '' : `, and beside ${all.length > 1 ? 'each' : 'it'} the frame of the reference video${name ? ` "${name}"` : ''} that goes with it (${list(all.map((m) => m.video ?? 'none'))})` }
 }
 /** What a picture shows, for one that cannot be told by looking at it. */
-const shows = ({ item, clip, move, view, ground, surroundings, moments, reference }: Said['answer'], name = item.name) => `${name}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}`
+const shows = ({ item, clip, move, view: seen, ground, surroundings, moments, reference, sides, note, gone }: Said['answer'], name = item.name) => {
+  const view = sides ? `from ${sides.length} side${sides.length > 1 ? 's' : ''} in one picture (${sides.map((s: { degrees: number; from: string }) => `${s.degrees}°: ${s.from}`).join('; ')})` : seen
+  return `${name}${note ? `, as the note ${note} has it` : ''}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}${gone ? `. Not there any more, so not as the user saw it: ${gone.join(', ')}` : ''}`
+}
 /** Places told in one answer: more than anybody looks at in one go. */
 const MOST_PLACES = 100
 /** The rows of the motion check with what they come to. */
@@ -295,28 +310,58 @@ export const WINDOW: Tool[] = [
     pictures: true,
     title: 'Take a picture of the stage',
     description:
-      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close or from behind, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare a clip you made or changed with the user\'s own video of it: "reference".',
-    input: z.object({ ...place, frames: z.array(z.number().int().nonnegative()).min(1).max(8).optional().describe('In place of "frame": up to 8 frames of the clip in one picture, each with its number over it.'), reference: z.boolean().optional().describe('true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see.'), hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'), window, project }),
+      'A picture of an item on the stage, at a frame of a clip or a step of a move, without panels or buttons, from the front, close, from behind or from up to four sides at once, on light or dark ground. "shown" says what you got: tell the user that, not what you asked for. It is taken in the user\'s window when one is open to you, which then shows that place, and else in a hidden browser with the project as it was last saved. Look at it before you say how something looks. "frames" gives several moments in one picture. Compare a clip you made or changed with the user\'s own video of it: "reference".',
+    input: z.object({
+      ...place,
+      frames: z.array(z.number().int().nonnegative()).min(1).max(8).optional().describe('In place of "frame": up to 8 frames of the clip in one picture, each with its number over it.'),
+      reference: z.boolean().optional().describe('true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see.'),
+      round: z.array(z.number().min(0).max(360)).min(1).max(4).optional().describe('Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part.'),
+      spot: z.array(z.number()).length(6).optional().describe('The "spot" of an earlier picture: from exactly there again, to compare. With item, clip, frame, ground only.'),
+      note: z.string().max(40).optional().describe('The id of a note, alone: its place as the user saw it.'),
+      hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'),
+      window,
+      project,
+    }),
     example: { item: 'knight', clip: 'slash_01', frame: 40, camera: 'back', ground: 'dark' },
-    output: z.object({ ...Where, moments: z.array(z.object({ frame: z.number().int(), video: z.number().int().nullable().optional() })).optional().describe('With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.'), shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'), file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.') }),
+    output: z.object({
+      ...Where,
+      moments: z.array(z.object({ frame: z.number().int(), video: z.number().int().nullable().optional(), spot: z.array(z.number()).optional() })).optional().describe('With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.'),
+      sides: z.array(z.object({ degrees: z.number(), from: z.string(), spot: z.array(z.number()) })).optional().describe('With "round": the sides in the picture, row by row, each with its "spot".'),
+      spot: z.array(z.number()).optional().describe('Where the camera stood and what it looked at, in metres from the item: give it back as "spot" for a picture to compare with this one. With "round" each side has its own, and with "frames" each moment where the camera went with an arm, a hand or the clip.'),
+      note: z.string().optional().describe('The note whose place this is.'),
+      gone: z.array(z.string()).optional().describe('What the user saw when they wrote the note and is not there any more.'),
+      shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'),
+      file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.'),
+    }),
     async run({ window, project, hidden: apart, ...args }, by) {
+      const no = clash(args)
+      if (no) throw new Refused(no)
       const id = await chosen(project)
       const open = (apart ? [] : await windows()).filter((w) => w.project === id && (!window || w.window === window))
       const own = !open.length
       const contents = await ask('contents', id)
-      if (own && !args.item) throw unnamed(contents)
+      if (own && !args.item && !args.note) throw unnamed(contents)
       // A picture goes to whoever runs the agent's model, so a model the user keeps to themself is in none.
       const mine = privately(contents)
       const KEPT = 'the user keeps this model to themself, so no picture of it leaves this computer. Give the user the link and ask what they see.'
       if (args.item && mine(args.item)) throw new Refused(`No picture: ${KEPT}`)
+      const note = args.note ? await noteOf(id, args.note) : undefined
+      if (note && keptIn(contents, note)) throw new Refused(`No picture: ${KEPT}`)
+      if (note && !onStage(contents).includes(note.item)) throw new Refused(`No picture: the note is about ${note.itemName}, which is not in the project any more. read_note has the picture they drew on, if there is one.`)
+      // Nor where its hands are: what stands in the window now is known first.
+      if (!own && !args.item && !note) {
+        const now = await inWindow('state', {}, { window, project: id }, by)
+        if (mine(now.answer.item.id)) return { data: { ...at(now), shown: `Not here: ${KEPT}` } }
+      }
       if (own && args.clip) args.clip = await clipIn(id, args.item, args.clip)
       // Without a picture the user can still look: a sandbox may keep the browser from starting.
       const place = async () => {
+        if (note) return link(id, { item: note.item, clip: note.clip, t: note.t?.toString() })
         const fps = (await ask('contents', id, { query: { only: 'items' } })).items?.find((i) => i.id === args.item)?.clips.find((k) => k.name === args.clip)?.fps
         return link(id, { item: args.item, clip: args.clip, t: fps && args.frame !== undefined ? seconds(args.frame, fps) : undefined, fx: args.move, step: args.step?.toString() })
       }
       const alone = () =>
-        hidden('picture', args, id).then(
+        hidden('picture', args, id, undefined, note?.item).then(
           (said) => heeded(args, said),
           async (e) => {
             throw e instanceof Unseen ? new Refused(`${e.message} The link to that place, for the user: ${await place()}`) : e
@@ -324,8 +369,13 @@ export const WINDOW: Tool[] = [
         )
       const r = await (own ? alone() : inWindow('picture', args, { window, project: id }, by))
       const secret = mine(r.answer.item.id), ours = 'own' in r && r.own, picture = secret || !r.picture ? undefined : Buffer.from(r.picture, 'base64')
+      if (secret) {
+        delete r.answer.spot
+        delete r.answer.sides
+        for (const m of r.answer.moments ?? []) delete m.spot
+      }
       return {
-        data: { ...at(r), shown: secret ? `Not here: ${KEPT}` : `Below: ${shows(r.answer)}. Taken in ${own ? 'a hidden browser, with the project as it was last saved' : 'the user\'s window'}.${ours ? ' The user\'s Studio does not run: for the link they start it first (npm run dev).' : ''}`, file: picture && (await kept(picture, r.answer)) },
+        data: { ...at(r), shown: secret ? `Not here: ${KEPT}` : `Below: ${shows(r.answer)}. Taken in ${own ? 'a hidden browser, with the project as it was last saved' : 'the user\'s window'}.${ours ? ' The user\'s Studio does not run: for the link they start it first (npm run dev).' : ''}`, file: picture && (await kept(picture, r.answer, args.round ? 'round' : args.spot ? 'spot' : args.note)) },
         picture,
       }
     },

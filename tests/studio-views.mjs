@@ -13,7 +13,7 @@
 //           link has the place to a millimetre; no words of the page are marked; while a line is measured every drag is the
 //           line's, and it says so; the picture of the item in the grid is not taken from a moved view. What the mouse does
 //           stands whole in the status bar down to 820 px, in both languages
-//   close   "Close to" in the list and in Ctrl+K: the arms and the feet of the keeper, from the side one looks from; the crane
+//   close   "Close to" in the list and in Ctrl+K: the arms, the hands and the feet of the keeper, from the side one looks from; the crane
 //           and the boathook have none, and the list does not offer them. Close to the feet no frame of the walk on the spot
 //           has an ankle or a toe outside the picture, from any side, whichever frame it was asked on, in a narrow window too.
 //           An agent sees an arm from where it did before, is told what it sees, and that a part which is none moved nothing
@@ -113,7 +113,7 @@ try {
   assert.deepEqual(list, [
     ['Góc máy', [['full', 'Toàn thân'], ['portrait', 'Chân dung'], ['back', 'Phía sau']]],
     ['Góc chính xác', [['front', 'Chính diện · 5'], ['right', 'Bên phải · 4'], ['left', 'Bên trái · 6'], ['behind', 'Sau lưng · 7'], ['above', 'Từ trên · 8']]],
-    ['Lại gần', [['left_arm', 'Tay trái'], ['right_arm', 'Tay phải'], ['feet', 'Bàn chân'], ['all', 'Toàn bộ · 0']]],
+    ['Lại gần', [['left_arm', 'Tay trái'], ['right_arm', 'Tay phải'], ['left_hand', 'Bàn tay trái'], ['right_hand', 'Bàn tay phải'], ['feet', 'Bàn chân'], ['all', 'Toàn bộ · 0']]],
   ], 'the list of the camera')
   /** The camera stands on that side of a figure whose own front is `front`, and the bar says its name. */
   async function stands(side, front, how) {
@@ -321,8 +321,8 @@ try {
   await ev(() => window.__studio.tl.stop(true))
   await still()
   const compiled = await ev(() => window.__links)
-  const parts = () => ev(() => { const s = document.querySelector('#studio [data-act="shot"]'); s.dispatchEvent(new PointerEvent('pointerdown')); return [...s.options].filter((o) => ['left_arm', 'right_arm', 'feet', 'all'].includes(o.value) && !o.hidden && !o.disabled).map((o) => o.value) })
-  assert.deepEqual(await parts(), ['left_arm', 'right_arm', 'feet', 'all'], 'what the keeper has')
+  const parts = () => ev(() => { const s = document.querySelector('#studio [data-act="shot"]'); s.dispatchEvent(new PointerEvent('pointerdown')); return [...s.options].filter((o) => ['left_arm', 'right_arm', 'left_hand', 'right_hand', 'feet', 'all'].includes(o.value) && !o.hidden && !o.disabled).map((o) => o.value) })
+  assert.deepEqual(await parts(), ['left_arm', 'right_arm', 'left_hand', 'right_hand', 'feet', 'all'], 'what the keeper has')
   const bones = () => ev(() => Object.fromEntries(window.__studio.rig.bones().map((b) => [b.name, [...b.matrixWorld.elements].slice(12, 15)])))
   for (const [part, side] of [['left_arm', 'Left'], ['right_arm', 'Right']]) {
     const a = from(await still())
@@ -331,6 +331,14 @@ try {
     assert(Math.abs(near0(b.round - a.round)) < 1e-3 && Math.abs(b.up - a.up) < 1e-3 && b.far < 1.2, `${part}: seen from elsewhere: ${JSON.stringify([a, b])}`)
     assert(Math.hypot(...half.map((x, i) => x - v[3 + i])) < 0.02, `${part}: the picture is about ${v.slice(3)}, the arm at ${half}`)
     assert.equal((await bar()).text, 'Tùy chỉnh', part)
+  }
+  // HU6: a hand is nearer than its arm, from the side one looks from too.
+  for (const [part, side] of [['left_hand', 'Left'], ['right_hand', 'Right']]) {
+    const a = from(await still())
+    await page.selectOption('#studio [data-act="shot"]', part)
+    const v = await still(), b = from(v), wrist = (await bones())[side + 'Hand']
+    assert(Math.abs(near0(b.round - a.round)) < 1e-3 && Math.abs(b.up - a.up) < 1e-3 && b.far < 0.8, `${part}: seen from elsewhere: ${JSON.stringify([a, b])}`)
+    assert(Math.hypot(...wrist.map((x, i) => x - v[3 + i])) < 0.12, `${part}: the picture is about ${v.slice(3)}, the wrist at ${wrist}`)
   }
   // An agent and the motion check see an arm from where it is seen best, as before (taken on commit 2c45270d).
   for (const [camera, was] of [['left_arm', [0.939627, 301.135861, -69.698391, 0.27, 301.019, -70.085]], ['right_arm', [-0.816748, 301.135861, -69.368252, -0.27, 301.019, -69.915]]]) {
@@ -353,12 +361,12 @@ try {
   assert.match(await told(), /, not about its middle, so part of it may be outside the picture$/)
   // A part that is none: nothing moves, and an agent hears it.
   const wasAt = await still()
-  for (const args of ['left_hand', 'left_foot', 'head', 'toString', undefined]) {
+  for (const args of ['left_knee', 'left_foot', 'head', 'toString', undefined]) {
     assert.equal(await run('camera.closeTo', args), false, `camera.closeTo ${args} says that it went there`)
     assert((await still()).every((x, i) => Math.abs(x - wasAt[i]) < 1e-5), `camera.closeTo ${args} goes somewhere`)
   }
-  const none = await ev(() => window.__studio.agent({ does: 'run', args: { command: 'camera.closeTo', args: 'left_hand' } }).then((r) => r.answer))
-  assert.deepEqual([none.gave, /did nothing.*left_arm, right_arm or feet/.test(none.note)], [false, true], JSON.stringify(none))
+  const none = await ev(() => window.__studio.agent({ does: 'run', args: { command: 'camera.closeTo', args: 'left_foot' } }).then((r) => r.answer))
+  assert.deepEqual([none.gave, /did nothing.*left_arm, right_arm, left_hand, right_hand or feet/.test(none.note)], [false, true], JSON.stringify(none))
   // Every frame of the walk.
   const FEET = ['LeftFoot', 'LeftToes', 'RightFoot', 'RightToes'], walk = []
   for (let f = 0; f < 72; f++) {
@@ -405,9 +413,9 @@ try {
   }
   await ev(() => window.__studio.choose('keeper'))
   await still()
-  assert.deepEqual(await parts(), ['left_arm', 'right_arm', 'feet', 'all'], 'the keeper again')
+  assert.deepEqual(await parts(), ['left_arm', 'right_arm', 'left_hand', 'right_hand', 'feet', 'all'], 'the keeper again')
   assert.equal(await ev(() => window.__links), compiled, 'going close compiles a shader program')
-  say(`close: the arms, and the feet in 72 frames, at most ${Math.max(...tight).toFixed(2)} of the way to the edge; none for the crane and the boathook`)
+  say(`close: the arms, the hands, and the feet in 72 frames, at most ${Math.max(...tight).toFixed(2)} of the way to the edge; none for the crane and the boathook`)
 
   // ---- workshop ----
   await open('ws=character&item=keeper&avatars=mock')
