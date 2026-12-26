@@ -58,6 +58,7 @@ export const moved = signal(false);
 const { sin, cos, exp, min, max } = Math;
 /** Metres of height a 30° lens shows per metre of distance. */
 const LENS = 0.536;
+const UP = new T.Vector3(0, 1, 0);
 const ease = (from: number, to: number, rate: number, dt: number) =>
   to + (from - to) * exp(-rate * dt);
 
@@ -288,13 +289,13 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     ready = false;
     tell();
   }
-  /** Cut to where `spot` was read: the eye and what it looks at, in metres from the item's ground point. */
+  /** Cut to where `spot` was read: the eye and what it looks at, in metres from the item's ground point, turned with it. */
   function stand(spot: readonly number[]) {
-    const target = new T.Vector3().fromArray(spot, 3).add(subject.foot),
-      { x, y, z } = new T.Vector3().fromArray(spot).add(subject.foot).sub(target),
+    const target = new T.Vector3().fromArray(spot, 3),
+      { x, y, z } = new T.Vector3().fromArray(spot).sub(target),
       flat = Math.hypot(x, z);
     spin = false;
-    around(Math.atan2(x, z) - subject.front(), { point: target, far: Math.hypot(flat, y) / narrow() }, Math.atan2(y, flat));
+    around(Math.atan2(x, z), { point: target.applyAxisAngle(UP, subject.front()).add(subject.foot), far: Math.hypot(flat, y) / narrow() }, Math.atan2(y, flat));
   }
 
   // The studio owns the mouse on the canvas: stop the game's own handlers
@@ -415,7 +416,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     /** Six numbers for stand(), to a hundredth of a millimetre; and how far round from the subject's own front the last picture
      *  was taken, 0 to 360 degrees. */
     get spot() {
-      return [seen.eye, seen.target].flatMap((p) => p.clone().sub(subject.foot).toArray().map((v) => +v.toFixed(5)));
+      return [seen.eye, seen.target].flatMap((p) => p.clone().sub(subject.foot).applyAxisAngle(UP, -subject.front()).toArray().map((v) => +v.toFixed(5)));
     },
     get degrees() {
       const { x, z } = seen.eye.clone().sub(seen.target);

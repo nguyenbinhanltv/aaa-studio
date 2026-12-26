@@ -6,7 +6,7 @@ const PLACE = ['item', 'clip', 'frame', 'move', 'step', 'camera', 'ground', 'fra
 /** The figure from one place only has no sides to go round, and several moments are of one side. */
 const WITH = {
   round: { not: ['frames', 'reference'], why: 'It shows one moment from several sides: ask for each frame by itself.' },
-  spot: { not: ['camera', 'round', 'frames', 'reference', 'move', 'step'], why: 'It is the camera of one picture, given back: it goes with "item", "clip", "frame" and "ground".' },
+  spot: { not: ['camera', 'round', 'frames', 'reference'], why: 'It is the camera of one picture, given back: it goes with "item", "clip" and "frame" or "move" and "step", and "ground".' },
   note: { not: PLACE, why: 'The note brings its own item, clip, frame and camera.' },
 } as const
 const words = (list: string[]) => list.map((k) => `"${k}"`).join(' and ')

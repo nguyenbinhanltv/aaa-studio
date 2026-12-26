@@ -22,7 +22,7 @@ Which picture shows a fault, from which side, and from the same place again afte
 
 ## From the same spot again
 
-Each answer has a `spot`: where the camera stood and what it looked at, in metres from the item. With `round` each of the `sides` has its own; with `frames` each of the `moments` where the camera went along with an arm or a hand. Give one back as `spot`, with the item, the clip, the frame and the ground, and the picture is taken from exactly there: after a repair, after other items, in another browser.
+Each answer has a `spot`: where the camera stood and what it looked at, in metres from the item and turned with it. With `round` each of the `sides` has its own; with `frames` each of the `moments` where the camera went along with an arm or a hand. Give one back as `spot`, with the item, the clip and frame or the move and step, and the ground, and the picture is taken from exactly there: after a repair, after other items, in another browser. A weapon that turned meanwhile shows the same side, in other light.
 
 Without it an arm or a hand is seen from another side as soon as its pose is another one.
 

@@ -410,11 +410,13 @@ for (const who of Object.keys(CAST))
     for (let i = 0; i < 40; i++) assert.deepEqual(r.draw(), twin.draw(), `${say}: given back, frame ${i} is another`)
     assert.deepEqual([r.cam.state(), r.moved(), r.cam.spin], [twin.cam.state(), named, twin.cam.spin], say + ': given back')
   }
+// In metres from the item, turned with it.
+const own = ({ subject }, p) => p.clone().sub(subject.foot).applyAxisAngle(new T.Vector3(0, 1, 0), -subject.front())
 for (const who of Object.keys(CAST))
   for (const [name, go] of Object.entries(BEFORE)) {
     const r = rig(who), say = `the spot of ${who}, ${name}`
     go(r)
-    const spot = r.cam.spot, was = [r.eye, r.target].map((p) => p.clone().sub(r.subject.foot)), names = JSON.parse(JSON.stringify(spot))
+    const spot = r.cam.spot, was = [r.eye, r.target].map((p) => own(r, p)), names = JSON.parse(JSON.stringify(spot))
     assert(spot.length === 6 && [...was[0].toArray(), ...was[1].toArray()].every((x, i) => abs(x - spot[i]) < 1e-5), say)
     // Another window: of another size, elsewhere, on its way, with the dummy out.
     for (const [other, size] of [[who, [500, 900]], [who === 'fighter' ? 'dummy' : who === 'dummy' ? 'fighter' : 'stand', [1590, 700]]]) {
@@ -426,12 +428,24 @@ for (const who of Object.keys(CAST))
       w.cam.stand(names)
       for (const n of [1, 60]) {
         w.draw(n)
-        const off = [w.eye, w.target].map((p, i) => p.clone().sub(w.subject.foot).distanceTo(was[i]))
+        const off = [w.eye, w.target].map((p, i) => own(w, p).distanceTo(was[i]))
         assert(max(...off) < 5e-5, `${say}, given back to ${other} in ${size}: ${off} m beside it after ${n} frames`)
       }
       assert.deepEqual([w.cam.spin, w.moved()], [false, true], say + ': its name')
     }
   }
+{
+  // A weapon that its turntable has turned since: the spot is of its own sides, not of the room's.
+  const r = stage('weapon'), side = () => near0(from(r).round - r.holder.rotation.y)
+  r.cam.step(2, 1, -1)
+  arrive(r)
+  const { spot } = r.cam, was = side(), { up, far } = from(r)
+  r.holder.rotation.y += 1.9
+  r.cam.stand(spot)
+  r.draw()
+  assert(abs(near0(side() - was)) < 1e-4 && abs(from(r).up - up) < 1e-4 && abs(from(r).far - far) < 1e-4, `the spot of a weapon that was turned: ${near0(side() - was)} rad beside it`)
+  assert(max(...r.cam.spot.map((x, i) => abs(x - spot[i]))) < 2e-5, `a turned weapon says ${r.cam.spot} for ${spot}`)
+}
 say('agent: round, lent and given back, the spot of a picture')
 
 // ---- hands ----------------------------------------------------------------------------------------------------------

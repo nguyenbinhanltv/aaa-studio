@@ -8,7 +8,8 @@
 //            two calls at once; meanwhile a note, a link and a closed window have the user's view; a clip that played plays
 //            on, and no shader program is linked for it
 //   spot     each picture says where it was taken; given back after another item stood there, eye and target are there within
-//            1 mm, also in a window of another size and with the dummy out; a clip on dark ground too
+//            1 mm, also in a window of another size and with the dummy out; a clip on dark ground too, a weapon its
+//            turntable has turned since, and a move at a step
 //   note     the item, the clip, the frame, the ground and the camera of the note; a note of an agent has only the frame; what
 //            is gone is named, a removed item and a note from the Training room are refused
 //   parts    hands and feet of a VRM, a VRoid and a Mixamo file, on boxes made here, whole in the picture, also a hand that is
@@ -282,6 +283,30 @@ try {
     await p.waitForTimeout(300)
     await take(p, { item: 'crane', spot })
     assert.ok(apart(await view(p), was) < 1e-3, `beside the dummy: ${apart(await view(p), was) * 1000} mm`)
+    // A weapon its turntable has turned meanwhile: the camera goes round with it, and its hook looks as it did, but for the
+    // light, which is the room's.
+    {
+      const BOATHOOK = { item: 'w:boathook' }
+      const side = () => p.evaluate(() => { const { eye, target } = window.__studio.view(); return ((Math.atan2(eye[0] - target[0], eye[2] - target[2]) - window.__studio.weapon().turned) * 180) / Math.PI })
+      const hook = async ({ picture }) => { const { width, height } = await looks(p, picture); return looks(p, picture, [width * 0.44, height * 0.07, width * 0.12, height * 0.11]) }
+      const behind = await take(p, { ...BOATHOOK, camera: 'back' }), still = await take(p, { ...BOATHOOK, camera: 'full' }), was = await side()
+      await run(p, 'camera.spin')
+      await p.waitForTimeout(2500)
+      await run(p, 'camera.spin')
+      assert.ok(beside(await side(), was) > 10, 'the turntable stands still')
+      const turned = await take(p, { ...BOATHOOK, spot: still.answer.spot }), [then, now, other] = await Promise.all([still, turned, behind].map(hook))
+      keep('weapon', still.picture), keep('weapon-turned', turned.picture)
+      assert.ok(beside(await side(), was) < 0.01 && apart(turned.answer.spot, still.answer.spot) < 1e-3, `the spot of a weapon that was turned: ${beside(await side(), was)} degrees beside it`)
+      assert.equal(turned.answer.view.split(',')[0], still.answer.view.split(',')[0])
+      assert.ok(differs(now, then) < 0.5 * differs(other, then), `the hook of a turned weapon: ${differs(now, then).toFixed(2)} off, from behind ${differs(other, then).toFixed(2)}`)
+      for (const s of (await take(p, { ...BOATHOOK, round: FOUR })).answer.sides) assert.ok(beside(round(s.spot), s.degrees) < 0.5, `the boathook, turned, from ${s.degrees}: ${round(s.spot)}`)
+    }
+    // A move at a step has a spot as well, to look at it again after a repair.
+    const RAISED = { item: 'crane', move: 'raise', step: 20 }, raised = await take(p, { ...RAISED, camera: 'back' })
+    await take(p, { ...HELD, camera: 'portrait' })
+    const raisedAgain = await take(p, { ...RAISED, spot: raised.answer.spot })
+    assert.deepEqual([raisedAgain.answer.move, apart(raisedAgain.answer.spot, raised.answer.spot) < 1e-3], [{ id: 'raise', step: 20 }, true])
+    assert.ok(differs(await looks(p, raisedAgain.picture), await looks(p, raised.picture)) < 1.5, 'the spot of a move: another picture')
     // Several moments from one place say it once.
     const many = (await take(p, { item: 'keeper', clip: 'walk', frames: [0, 10, 20], camera: 'full' })).answer
     assert.deepEqual([many.spot.length, many.moments], [6, [{ frame: 0 }, { frame: 10 }, { frame: 20 }]])

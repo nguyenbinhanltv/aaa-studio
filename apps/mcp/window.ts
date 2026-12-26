@@ -317,7 +317,7 @@ export const WINDOW: Tool[] = [
       frames: z.array(z.number().int().nonnegative()).min(1).max(8).optional().describe('In place of "frame": up to 8 frames of the clip in one picture, each with its number over it.'),
       reference: z.boolean().optional().describe('true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see.'),
       round: z.array(z.number().min(0).max(360)).min(1).max(4).optional().describe('Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part.'),
-      spot: z.array(z.number()).length(6).optional().describe('The "spot" of an earlier picture: from exactly there again, to compare. With item, clip, frame, ground only.'),
+      spot: z.array(z.number()).length(6).optional().describe('The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames.'),
       note: z.string().max(40).optional().describe('The id of a note, alone: its place as the user saw it.'),
       hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'),
       window,

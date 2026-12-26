@@ -338,6 +338,9 @@ try {
   const sided = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], camera: 'left_hand' })
   assert.deepEqual([heard.at(-1).args.round, heard.at(-1).args.camera, sided.data.sides.length, sided.pictures.length], [[0, 90], 'left_hand', 2, 1])
   assert.match(sided.data.shown, /^Below: X at frame 30 of idle, from 2 sides in one picture \(0°: from the front; 90°: from its left side\), on the light ground\./)
+  // A move at a step has a spot as well as a clip at a frame.
+  const RAISED = { item: 'crane', move: 'raise', step: 20, spot: SPOT }, raised = await w.call('take_picture', RAISED)
+  assert.deepEqual([raised.refused, raised.data?.spot, heard.at(-1).args], [undefined, SPOT, RAISED])
   at1 = { ...at1, sides: undefined, note: written[0].id, gone: ['the clip "wave"'] }
   assert.match((await w.call('take_picture', { note: written[0].id })).data.shown, new RegExp(`^Below: X, as the note ${written[0].id} has it at frame 30 of idle, .*\\. Not there any more, so not as the user saw it: the clip "wave"\\.`))
   assert.deepEqual(heard.at(-1).args, { note: written[0].id })
