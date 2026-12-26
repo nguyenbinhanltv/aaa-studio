@@ -31,7 +31,9 @@ After the merge: replace the evidence block below with the new results, move ope
 3. Branches cut before the move to the `apps/`, `packages/`, `projects/` structure: the layout.csv table in `D:\METAGRIT\AAAStudio-Data` records the before and after path with the SHA-256 of each moved file. Rename paths by the table on both sides before the three-way merge, so files that differ only in path match on their own.
 4. Run the full gate and the golden images again on the merge result before opening the PR.
 
-## Current evidence
+## Evidence of 2026-12-21
+
+The record of one early gate. Since then the gate has grown to about 140 steps, and each pull request carries its own results.
 
 Main at `7b32de8` (pull request 3: the `apps/`, `packages/`, `projects/` structure merged with the interface already on main; per-project browser data; the demo project test suite; the VFX room on the shared stage). Logs are in `work/logs/` of the main checkout.
 
