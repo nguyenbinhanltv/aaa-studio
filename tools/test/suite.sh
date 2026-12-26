@@ -221,7 +221,17 @@ run $IN_HARBOUR node tools/studio/manifest-test.mjs # the tool that measures mod
 q $IN_HARBOUR node tools/studio/contents.mjs "$HARBOUR" # projects/*/catalog/contents.json, the list the API gives of a project, is what the Studio shows
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs "$HARBOUR"
-q node tests/landing.mjs "$HARBOUR" # The front page at `/`: works.json, first screen, widths, bytes, one loop at a time, themes and axe, flashes
+run node tests/landing.mjs "$HARBOUR" files # The front page at `/`, one part a line: no picture, film, sound or model in it or its build, both languages
+q node tests/landing.mjs "$HARBOUR" dev # its development server gives every file, the scene's among them
+q node tests/landing.mjs "$HARBOUR" page # an address a language, the theme before the first paint, what loads and when, nothing moves, axe, the language kept
+q node tests/landing.mjs "$HARBOUR" plain # every word without scripts, without WebGL and with WebGL in software
+q node tests/landing.mjs "$HARBOUR" widths # 320 to 2560 px in both languages, played and still
+q node tests/landing.mjs "$HARBOUR" story # every chapter's picture and words on a desktop and a phone, the budget of a frame
+q node tests/landing.mjs "$HARBOUR" cuts # both sides of every cut
+q node tests/landing.mjs "$HARBOUR" hands # the keyboard, the pause, every control, a lost WebGL context
+q node tests/landing.mjs "$HARBOUR" places # the chapter somebody reads stays: links, reload, back, a turned phone, a lost card; words that are searched
+q node tests/landing.mjs "$HARBOUR" still # reduced motion: one picture a chapter and no frame after them
+q node tests/landing.mjs "$HARBOUR" flashes # no more than three flashes a second at any speed
 q node tests/docs-site.mjs # The docs at /docs, built and served as on the server: links and anchors, both languages, texts for agents, widths, themes, axe, search
 run node tests/docs-contracts.mjs # The JSON Schemas at /docs/schemas and the code that reads the same files refuse the same mistakes; the examples on the pages are valid
 q node tests/hosted.mjs # The Studio on a server: the folder of its image, the public front page and the Studio behind its login

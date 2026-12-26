@@ -186,7 +186,7 @@ Các tệp có sẵn phải sửa ở P0: `apps/host/server.ts`, `apps/host/file
 - **Không màu nhấn.** Link phân biệt bằng gạch chân, mục đang chọn bằng nền và độ đậm. Hộp ghi chú, cảnh báo, nguy hiểm phân biệt bằng biểu tượng và nhãn chữ. Mã nguồn dùng tô màu xám (`min-light`, `min-dark`).
 - **Font:** Geist và Geist Mono, có bộ chữ tiếng Việt, phục vụ từ chính site. Bo góc 8 px, không đổ bóng, không gradient, không chuyển động trang trí.
 - **Sáng/tối:** theo máy ở lần đầu; dùng chung khóa `aaa_studio_theme_v1` với Studio nên đổi ở đâu cũng khớp; không nháy khi mở trang.
-- **Hình:** theo quyết định cho trang chủ, chỉ HIYUKI được xuất hiện, dạng ảnh và đoạn lặp ngắn; không Tạ Hồi Yến, không Tacet Construct.
+- **Hình:** theo quyết định cho các trang công khai, chỉ HIYUKI được xuất hiện, dạng ảnh và đoạn lặp ngắn; không Tạ Hồi Yến, không Tacet Construct.
 
 ### 4.3 Tìm kiếm
 
@@ -423,7 +423,7 @@ Chạy hết trong *tests/docs-site.mjs*, trừ dòng ghi "tay". Mức P là lú
 2. **Google Search Console** · đã gửi `https://studio3d.alandev.io.vn/docs/sitemap-index.xml` ngày 2026-12-25. Còn lại: yêu cầu lập chỉ mục cho `/`, `/vi`, `/docs`, `/docs/vi`, rồi xem số trang `/docs` được lập chỉ mục, theo vòng S5 của [kế hoạch SEO](planning/seo.md).
 3. **Điện thoại thật:** mở `/docs/vi` một lần, thử menu và ô tìm.
 
-Đã theo: trang ElevenLabs chỉ mô tả quy trình thủ công, và hình trong docs giữ luật của trang chủ (chỉ HIYUKI).
+Đã theo: trang ElevenLabs chỉ mô tả quy trình thủ công, và hình trong docs giữ luật của các trang công khai (chỉ HIYUKI).
 
 ## Nguồn
 

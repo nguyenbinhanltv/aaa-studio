@@ -46,6 +46,6 @@ The licence does not cover:
 
 | What | Terms |
 |---|---|
-| Pictures, clips and characters: the ones of the front page in `apps/landing/media`, which show the user's own character HIYUKI, and the pictures in `docs` | All rights reserved unless a file's own record in `LICENSES` says otherwise |
+| Pictures, clips and characters: the ones of the docs site in `apps/docs/media`, which show the user's own character HIYUKI, and the pictures in `docs` | All rights reserved unless a file's own record in `LICENSES` says otherwise |
 | A package in `projects` | Its own terms, in its `catalog/sources.json` ([how](docs/operations/data.md#public-sources)) |
 | Third-party code, effects, fonts and icons: `vendor`, `LICENSES` | Each under the licence that lies beside it |

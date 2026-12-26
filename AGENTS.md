@@ -14,7 +14,9 @@ For rigging, skinning, facial controls, acting, animation, movesets, transitions
 
 For ability effects, weapon trails, impacts, cinematic VFX and effect performance, use [`$aaa-combat-vfx`](.agents/skills/aaa-combat-vfx/SKILL.md). For mixed requests, use each skill only for its assigned work. Preserve approved handoffs.
 
-## Studio interface
+## Studio interface and front page
+
+For the scene of the site's front page (its chapters, cameras, materials, cuts, pictures on a phone), use [`$landing-3d`](.agents/skills/landing-3d/SKILL.md).
 
 For Studio interface work (panels, commands, keys, wording, `data-*` hooks, accessibility), use [`$studio-ui`](.agents/skills/studio-ui/SKILL.md). The other skills belong to requests from the Character workshop; their request names them.
 

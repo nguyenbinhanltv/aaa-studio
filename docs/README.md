@@ -72,6 +72,7 @@ Use these READMEs directly when you run a script. Edit them at the source of eac
 - [Agent access: documents, API and MCP](planning/agent-access.md)
 - [A project goes online, through agents](planning/project-online.md)
 - [VFX library: new sources](planning/vfx-library.md)
+- [Landing page: one stroke, drawn live](planning/landing.md)
 - [What the Studio takes from humanoit: plan](planning/humanoit.md)
 - [Deploying to the k3s cluster: plan](planning/deploy.md)
 - [Being found: search engines and AI answers](planning/seo.md)
