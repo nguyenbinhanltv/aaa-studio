@@ -1,5 +1,5 @@
 // The MCP server for agents (apps/mcp), as a program that uses it sees it, on stores of its own.
-//   node tests/mcp.mjs      on harbour (tests/lib/harbour.mjs)
+//   node tests/mcp.mjs      on harbour (tests/lib/harbour.mjs); the server runs on the Node.js the test runs on
 //   tools     few, each described with every field it takes, marked as looking or as changing something; the server's words to
 //             an agent fit in what Claude Code keeps of them
 //   wrong     each tool refuses a name it does not have, and does nothing; what several programs really sent is told the
@@ -43,7 +43,7 @@ const env = { ...process.env, AAA_HOME: join(home, 'store'), AAA_PORT: String(PO
 for (const k of ['AAA_PROJECT', 'AAA_PROJECTS', 'STUDIO', 'STUDIO_NOTES_DIR']) delete env[k]
 
 const open = []
-async function connect({ mode = 'legacy', more = {}, name = 'test', command = 'node', args = [join(repo, 'apps/mcp/index.mjs')], cwd = home } = {}) {
+async function connect({ mode = 'legacy', more = {}, name = 'test', command = process.execPath, args = [join(repo, 'apps/mcp/index.mjs')], cwd = home } = {}) {
   const client = new Client({ name, version: '1' }, { versionNegotiation: { mode } })
   const line = new StdioClientTransport({ command, args, cwd, env: { ...env, ...more }, stderr: 'ignore' })
   await client.connect(line)
