@@ -32,6 +32,8 @@ interface SliderOptions {
   exact?: () => number;
   /** A drag was given up: put `first` back, unless the history did (`undone`). Without it onInput gets `first`. */
   onBack?: (first: number, undone: boolean) => void;
+  /** What it sets is not there (any more): one taken out in a drag stays out, as Drag's `gone` says. */
+  gone?: () => boolean;
   /** Any other attribute: class, data-*, title, ... */
   attrs?: Props;
 }
@@ -78,15 +80,16 @@ export function slider(o: SliderOptions) {
     e.preventDefault();
     // First: leaving a number box sets what was typed there. A finger never took the focus, as it may only scroll.
     if (!finger) el.focus({ preventScroll: true });
-    const first = o.exact?.() ?? +el.value,
+    const box = el.getBoundingClientRect(),
+      span = Math.max(1, box.width - THUMB),
+      y = e.clientY,
+      none = o.gone?.();
+    let first = o.exact?.() ?? +el.value,
       shown = el.value,
-      box = el.getBoundingClientRect(),
-      span = Math.max(1, box.width - THUMB);
-    const y = e.clientY;
-    let x = e.clientX,
+      x = e.clientX,
       fine = e.shiftKey,
       moved = false,
-      // What the hand set last: when the slider says another value, something else has set one since (Ctrl+Z).
+      // What the hand set last: when the slider says another value, something else has set one since (an agent).
       hand = shown,
       // A finger may be about to scroll the panel: the value waits for its first move across.
       waits = finger,
@@ -97,11 +100,13 @@ export function slider(o: SliderOptions) {
     if (!fine && Math.abs(press - reach) * span > THUMB / 2) at = min + press * (max - min);
     const go = () => {
       const was = el.value;
+      // Then that is what the drag goes back to.
+      if (was !== hand) (shown = hand = was), (first = o.exact?.() ?? +was);
       set(at);
-      hand = el.value;
-      if (hand === was) return;
+      if (el.value === was) return;
       moved = true;
       el.dispatchEvent(new Event("input", { bubbles: true }));
+      hand = el.value;
     };
     drag(el, e, {
       move(e) {
@@ -129,11 +134,12 @@ export function slider(o: SliderOptions) {
         return true;
       },
       cancel(undone) {
-        if (!moved || (undone && el.value !== hand)) return;
+        if (!moved || el.value !== hand) return;
         if (o.onBack) o.onBack(first, undone);
         else if (!undone) o.onInput?.(first);
         set(first);
       },
+      gone: () => !none && !!o.gone?.(),
     });
     if (!waits) history.during(go);
   }

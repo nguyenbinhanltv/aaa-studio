@@ -5,6 +5,7 @@ import type { avatarWorkshop } from "../avatar/workspace";
 import { toast } from "../toast";
 import type { Command } from "../ui/commands";
 import { keepFocus } from "../ui/dom";
+import { dragging } from "../ui/gesture";
 import { history } from "../ui/history";
 import { effect } from "../ui/store";
 import { workspace, workspaceOf } from "../workspaces";
@@ -41,6 +42,8 @@ export const elsewhere = (n: { skipped: number; places: string[] }) => tn("{n} s
  *  other places it left; with nothing here, where the steps are. A step that asks a server has its message once it is
  *  saved, and none when it was refused: the change says so itself. */
 function step(way: "undo" | "redo") {
+  // Before the message is worded: a drag may make its step only now.
+  history.letGo();
   const n = history.next(way),
     back = way === "undo";
   if (!n.label) {
@@ -64,7 +67,7 @@ export const undoCommands: Command[] = [
     group: t("Edit"),
     keys: ["Ctrl+Z"],
     untouched: true,
-    enabled: () => history.next("undo").label !== null || history.next("undo").skipped > 0,
+    enabled: () => dragging() || history.next("undo").label !== null || history.next("undo").skipped > 0,
     why: () => t("nothing to undo yet"),
     run: () => step("undo"),
   },

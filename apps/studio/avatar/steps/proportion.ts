@@ -992,7 +992,8 @@ export function proportionStep(o: {
     e.preventDefault();
     const p = prop.peek()!,
       which = part.peek();
-    begin(t("Proportions: {PART_WORDS}, {name}", { PART_WORDS: PART_WORDS[which], name: hd.name.toLowerCase() }));
+    const label = t("Proportions: {PART_WORDS}, {name}", { PART_WORDS: PART_WORDS[which], name: hd.name.toLowerCase() });
+    begin(label);
     pulled = dragStart(hd.key, hd.dir, e.clientX, e.clientY, anchor(), which === "head" ? { scale: p.headScale, off: p.headOff } : { scale: p.bodyScale, off: p.bodyOff }, mainCam, canvasRect);
     catcher.dataset.drag = "";
     tip.hidden = true;
@@ -1001,7 +1002,8 @@ export function proportionStep(o: {
       delete catcher.dataset.drag;
     };
     drag(catcher, e, {
-      move: (e) => pulled && mainCam && canvasRect && setPart(part.peek(), dragMove(pulled, e.clientX, e.clientY, mainCam, canvasRect)),
+      // Begun anew when an agent set the proportions meanwhile, which ends what was begun. The hand keeps its part, whichever is shown.
+      move: (e) => pulled && mainCam && canvasRect && (begin(label), setPart(which, dragMove(pulled, e.clientX, e.clientY, mainCam, canvasRect))),
       end: () => (loose(), end()),
       cancel: () => (loose(), cancel()),
     });

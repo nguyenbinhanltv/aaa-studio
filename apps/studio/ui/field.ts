@@ -134,6 +134,8 @@ interface NumberFieldOptions {
   onCommit?(): void;
   /** The drag of the slider was given up, and no step of the history took it back: without it onInput gets the first value. */
   onCancel?(): void;
+  /** What it sets is not there (any more): slider()'s `gone`. */
+  gone?(): boolean;
 }
 
 /** A slider with a number box beside it, its unit and a reset button, all under one label. Typing a number and Enter
@@ -157,6 +159,7 @@ export function numberField(o: NumberFieldOptions) {
     say: o.unit ? () => say(now) : undefined,
     attrs: o.attrs,
     exact: () => now,
+    gone: o.gone,
     onInput: (v) => {
       now = v;
       box.value = show(v);
