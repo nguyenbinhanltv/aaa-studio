@@ -1,5 +1,5 @@
 // The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
-import type { Object3D, Vector3 } from "three";
+import type { Mesh, Object3D, Vector3 } from "three";
 import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import { studioMeasure } from "../measure";
@@ -37,10 +37,17 @@ export const heldBar = (measured: Pick<ReturnType<typeof subjects>, "now">, bar:
   },
 });
 
+/** The parts of the scene that are the item on stage: a weapon's stand, a character's or a model's without the disc under
+ *  it, the boss's group, else the fighter's. */
+export function itemParts(cast: Pick<Cast, "own" | "weaponOf" | "localOn" | "isBoss" | "stand" | "local" | "floors">, host: Pick<ShellHost, "enemy" | "hero">): Object3D[] {
+  const at = cast.weaponOf() ? cast.stand.holder : (cast.own()?.holder ?? (cast.localOn() ? cast.local.holder : cast.isBoss() ? host.enemy : host.hero));
+  return cast.floors.has(at) ? at.children.filter((o) => (o as Mesh).geometry?.type !== "CircleGeometry") : [at];
+}
+
 export function labTools(o: {
   panes: Panes;
-  host: Pick<ShellHost, "scene" | "canvas">;
-  cast: Pick<Cast, "item">;
+  host: Pick<ShellHost, "scene" | "canvas" | "enemy" | "hero">;
+  cast: Pick<Cast, "item" | "own" | "weaponOf" | "localOn" | "isBoss" | "stand" | "local" | "floors">;
   stage: Pick<Stage, "mode" | "key" | "arena">;
   cam: Pick<Camera, "close">;
   /** The item itself, also with the target dummy beside it: the ground under it, and how tall it is without a skin. */
@@ -53,8 +60,7 @@ export function labTools(o: {
   vfx(): Player | null;
   ref(): ReturnType<typeof studioRefVideo> | null;
   setArena(key: string): boolean;
-  /** The parts of the scene that are the item on stage, and whether Nhân vật shows. */
-  model(): readonly Object3D[];
+  /** Nhân vật shows. */
   inCharacter: Read<boolean>;
 }) {
   const { host, cast, stage, playback: measured, moves } = o;
@@ -98,7 +104,7 @@ export function labTools(o: {
     // Held: the bar is stopped, or "back to frame N" has the fight.
     held: () => !!o.tl()?.clip && (o.tl()!.stopped || o.vfx()?.api.held() !== null),
     playing: () => !!o.tl()?.clip,
-    item: o.model,
+    item: () => itemParts(cast, host),
     ofItem: o.inCharacter,
     where: () => `${cast.item.id}|${o.tl()?.clip}|${measured.now().t?.toFixed(3)}|${o.vfx()?.api.held() ?? ""}`,
   });
