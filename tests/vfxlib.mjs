@@ -7,7 +7,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as T from 'three'
-import { git, LIBRARY, root, since, SINCE, TAG } from './lib/frozen.mjs'
+import { against, EMPTIED, root } from './lib/frozen.mjs'
 
 const lib = join(root, 'packages/vfx/library')
 const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage', 'koi-runtime', 'koi-stage', 'prism']
@@ -15,32 +15,13 @@ const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic
 // ---- Byte for byte the sealed library, with a type file each
 const modules = readdirSync(lib).filter((f) => f.endsWith('.mjs'))
 for (const name of MOVED) assert(modules.includes(name + '.mjs'), 'missing packages/vfx/library/' + name + '.mjs')
-for (const f of modules) {
-  const sealed = git('rev-parse', `${TAG}:${LIBRARY}/${f}`)
-  const now = git('hash-object', join(lib, f))
-  assert.equal(now, sealed, `packages/vfx/library/${f} differs from ${TAG}`)
-  assert(existsSync(join(lib, f.replace(/\.mjs$/, '.d.mts'))), `packages/vfx/library/${f} has no .d.mts`)
-}
-// The library's drift since the tag (archive-policy.md): every file moved unchanged (R100: the 25 modules to packages/vfx/library,
-// the effects and the 66 material samples with their manifests to vendor/) or deleted (D: the labs, their tests and
-// pages, the builders), nothing modified. Once the folder is gone from HEAD (V9), the counts are final.
-const drift = git('diff', '-M100%', '--name-status', TAG, 'HEAD', '--', LIBRARY, 'src/vfxlib', 'packages/vfx/library', 'vendor').split('\n').filter(Boolean)
-const count = { R100: 0, D: 0 }
-let later = 0 // changed or added by 00GameDevs after the tag
-for (const line of drift) {
-  const [status, from, to] = line.split('\t')
-  if (status === 'A' && /^(?:src\/vfxlib|packages\/vfx\/library)\/[\w-]+\.d\.mts$|^vendor\/README\.md$|^vendor\/(?:thumbs|eteru)\//.test(from)) continue // the card atlas; a second source, pinned by its own manifest (vfx-vendor.mjs)
-  if (since(line)) { later++; continue }
-  assert(status in count && from.startsWith(LIBRARY + '/'), 'library drift: ' + line)
-  if (to) assert(/^((?:src\/vfxlib|packages\/vfx\/library)|vendor\/00gamedevs(-materials)?)\//.test(to), 'moved somewhere else: ' + line)
-  count[status]++
-}
-const tracked = git('ls-files', '--', LIBRARY)
-if (!tracked) {
-  assert.deepEqual(count, { R100: 195 - SINCE.changed.length, D: 43 }, 'the final move table of archive-policy.md')
-  assert.equal(later, 2 * SINCE.changed.length + SINCE.added.length, 'the files 00GameDevs changed or added since')
-}
-console.log(`${modules.length} modules equal to ${TAG}, each with its .d.mts; library drift ${count.R100} R100 and ${count.D} D${tracked ? ', folder not yet empty' : ', folder empty'}`)
+for (const f of modules) assert(existsSync(join(lib, f.replace(/\.mjs$/, '.d.mts'))), `packages/vfx/library/${f} has no .d.mts`)
+const { sealed, later, wrong } = against('packages/vfx/library', /^packages\/vfx\/library\/[\w-]+\.d\.mts$/)
+assert.deepEqual(wrong, [], 'packages/vfx/library is not the sealed library')
+assert.deepEqual([sealed, later], [MOVED.length, 0], 'the modules of the final move table of archive-policy.md')
+// What moved stays moved: the labs, their builders and pages went with the folder.
+assert(!existsSync(join(root, EMPTIED)), EMPTIED + ' is there again')
+console.log(`${sealed} modules as they were sealed, each with its .d.mts; the old folder is gone`)
 
 // ---- What runs without a browser
 const load = (n) => import(pathToFileURL(join(lib, n + '.mjs')).href)
