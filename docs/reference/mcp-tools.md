@@ -673,8 +673,8 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | `frames` | list | In place of "frame": up to 8 frames of the clip in one picture, each with its number over it. |
 | `reference` | boolean | true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see. |
 | `round` | list | Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part. |
-| `spot` | list | The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames. |
-| `show` | "original", "clay", "wireframe" | For this picture: "clay" is one matt colour, to judge the form; "wireframe" the triangles; "original" its own look. |
+| `spot` | list | The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames, reference. |
+| `show` | "original", "clay", "wireframe" | For this picture: "clay" is one matt colour, to judge the form; "wireframe" the triangles; "original" its own look. Left out: as the window has it. |
 | `note` | string | The id of a note, alone: its place as the user saw it. |
 | `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
 | `window` | string | Such as "w1", where the user opened several. |

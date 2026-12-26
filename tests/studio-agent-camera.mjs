@@ -60,7 +60,7 @@ const NAMED = {
   Mixamo: (name) => { const { side, part } = sided(name); return 'mixamorig:' + (side ? big(side) : '') + (MIXAMO[part] ?? big(part)) },
   VRoid: (name) => { const { side, part } = sided(name); return `J_Bip_${side ? big(side)[0] : 'C'}_${big(part).replace('Proximal', '1').replace('Toes', 'ToeBase')}` },
 }
-const FILES = !wants('parts') ? { box: wants('back') && (await upload('Box.glb', clipGlb())) } : { VRM: await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)), box: await upload('Box.glb', clipGlb()) }
+const FILES = !wants('parts') ? { box: wants('back') && (await upload('Box.glb', clipGlb())), VRM: wants('show') && (await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' }))) } : { VRM: await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)), box: await upload('Box.glb', clipGlb()) }
 
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14353, strictPort: false }, logLevel: 'error' })
@@ -610,6 +610,50 @@ try {
     assert.deepEqual([(await got({ item: 'crane' })).drawn, (await got({ item: 'crane', show: 'original' })).drawn, await mode()], [undefined, undefined, ['clay', undefined, undefined]])
     await refused(p, { ...HELD, show: 'marble' }, /^"show" is one of "original", "clay", "wireframe"\.$/)
     await refused(p, { note: neck, show: 'clay' }, /"note" does not go with "show"/)
+    // Whatever the user does in the middle is what they have afterwards, and no picture shows two looks.
+    const middle = async (args, does) => {
+      const at = await view(p), all = agent(p, 'picture', { round: [90, 180, 270, 45], ...args })
+      await p.waitForFunction((at) => { const { eye } = window.__studio.view(); return Math.hypot(eye[0] - at[0], eye[1] - at[1], eye[2] - at[2]) > 0.3 }, at)
+      await does()
+      return (await all).refused ?? 'taken'
+    }
+    const CHANGED = /^The view was changed while the picture was taken/, theirs = (m) => () => run(p, 'rig.mode', m)
+    for (const [m, bone, show, after] of [['weight', 'Head', 'clay', 'base'], ['wire', undefined, 'original', 'base'], ['clay', undefined, 'wireframe', 'clay']]) {
+      await agent(p, 'open', HELD)
+      await set(m, bone)
+      assert.match(await middle({ show }, () => p.evaluate((id) => window.__studio.choose(id), FILES.VRM)), CHANGED)
+      await p.waitForTimeout(400)
+      assert.deepEqual([(await mode())[0], (await agent(p, 'state')).answer.drawn], [after, after === 'clay' ? 'in clay' : undefined], `another item for a user in ${m}, while ${show} was lent`)
+    }
+    await agent(p, 'open', HELD)
+    for (const [m, show, to] of [['clay', 'clay', 'base'], ['base', 'original', 'clay'], ['clay', undefined, 'base'], ['base', 'clay', 'clay'], ['weight', 'clay', 'clay']]) {
+      await set(m, m === 'weight' ? 'Head' : undefined)
+      assert.match(await middle({ show }, theirs(to)), CHANGED, `${m} to ${to} in the middle, show ${show}`)
+      assert.equal((await mode())[0], to, `${m} to ${to} in the middle, show ${show}`)
+    }
+    // A note in a look that is not there any more is seen in its own, and the answer says so.
+    const { notesStore } = await import('../apps/api/notes.ts'), written = await p.evaluate((id) => window.__studio.notes.notes.find((n) => n.id === id), neck)
+    const store = notesStore(installed, true, process.env.AAA_HOME), add = async (id, more, state) => { await store.change((all) => void all.push({ ...written, shot: undefined, id, ...more, state: { ...written.state, ...state } })); return id }
+    await set('weight', 'Hips')
+    for (const [note, gone] of [
+      [await add('n20260101-000000-baa', {}, { bone: 'Tail' }), 'its look then (in the weights of the bone Tail)'],
+      [await add('n20260101-000000-bab', { item: 'w:boathook' }, { item: 'w:boathook', clip: undefined, t: undefined }), 'its look then (in the weights of the bone Head)'],
+      [await add('n20260101-000000-bac', {}, { mode: 'marble', bone: undefined }), 'its look then (marble)'],
+    ]) {
+      const { answer } = await take(p, { note })
+      assert.deepEqual([answer.drawn, answer.gone], [undefined, [gone]])
+    }
+    // The link of a picture opens it as it is drawn there.
+    await agent(p, 'open', HELD)
+    await set('base')
+    const opens = async (args) => { const q = new URL((await take(p, args)).answer.open).searchParams; return [q.get('mode'), q.get('bone')] }
+    assert.deepEqual([await opens({ ...HELD, show: 'clay' }), await opens({ note: neck }), await opens(HELD)], [['clay', null], ['weight', 'Head'], [null, null]])
+    // An effect room has a look of its own.
+    await set('clay')
+    await run(p, 'ui.show', 'ws:library')
+    await p.evaluate(() => window.__studio.vfx.open('brush'))
+    assert.deepEqual([(await agent(p, 'state')).answer.drawn, (await got({})).drawn], [undefined, undefined], 'an effect room in clay')
+    for (const show of ['clay', 'original', 'wireframe']) await refused(p, { show }, /^An effect room is open in this window/)
     await p.close()
     say('show: clay, wireframe and the own look for one picture; the user keeps their mode')
   }

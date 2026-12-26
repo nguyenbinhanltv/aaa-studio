@@ -567,7 +567,7 @@ export function mount(session: ProjectSession) {
     figure: measured,
     look: rig,
     note: notes.place,
-    state: { snapshot: () => read(), restore: (s, stop) => stateApi.restore(s, stop), link: () => stateApi.link() },
+    state: { snapshot: () => read(), restore: (s, stop) => stateApi.restore(s, stop), link: (s) => stateApi.link(s) },
     frame: () => qa.frame(true),
     film,
     dark: () => surroundedByDark(host.scene),

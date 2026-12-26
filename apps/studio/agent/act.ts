@@ -36,7 +36,7 @@ export interface AgentHost {
   project: string;
   snapshot(): StudioState;
   restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ applied: string[]; skipped: string[] }>;
-  link(): string;
+  link(s?: StudioState): string;
   /** The item on the stage, and the name of the item of an id, where there is one. */
   item(): { id: string; name: string };
   nameOf(id: string): string | undefined;
@@ -70,8 +70,8 @@ export interface AgentHost {
   /** The parts of the item the camera can go close to. */
   parts(): Part[];
   /** What the item is drawn in on the stage in place of its own look; and another one for a picture, which what comes back
-   *  ends, or null where the item cannot be drawn so (apps/studio/rig.ts). */
-  look: { drawn(): { mode?: RigMode; bone?: string }; lend(mode: RigMode, bone?: string): Promise<(() => void) | null> };
+   *  ends (false when it had ended before), or null where the item cannot be drawn so (apps/studio/rig.ts). */
+  look: { drawn(): { mode?: RigMode; bone?: string }; lend(mode: RigMode, bone?: string): Promise<(() => boolean) | null> };
   /** A note, and its place put on the stage as it was written: `gone` is what could not come back. */
   note(id: string): Promise<{ item: string; itemName: string; clip?: string; t?: number; frame?: number; ws?: string; room: boolean; look?: { mode: RigMode; bone?: string }; show(stop?: AbortSignal): Promise<{ gone: string[] }> } | undefined>;
   /** A move brings dark surroundings of its own just now, whatever the ground is. */
@@ -134,9 +134,12 @@ function lookWords({ mode, bone }: { mode?: RigMode; bone?: string }) {
   if (mode === "weight") return `in the weights of the bone ${bone}`;
   return mode === "segment" ? "in the colours of the bones that lead it" : undefined;
 }
+/** What the item is drawn in on the stage; an open effect room has a look of its own. */
+const lookOf = (o: AgentHost, s = o.snapshot()) => (s.room ? {} : o.look.drawn());
 async function state(o: AgentHost) {
   const sure = await known();
   const s = o.snapshot(),
+    look = lookOf(o, s),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
     fps = clip?.fps ?? s.fps ?? 30;
   const film = s.clip ? references.of({ item: o.item().id, clip: s.clip }) : undefined;
@@ -153,12 +156,12 @@ async function state(o: AgentHost) {
     camera: s.shot,
     view: viewWords(o, s),
     ground: groundOf(s.arena),
-    ...(lookWords(o.look.drawn()) && { drawn: lookWords(o.look.drawn()) }),
+    ...(lookWords(look) && { drawn: lookWords(look) }),
     ...(o.dark() && { surroundings: "dark, brought by the move itself: the ground does not show here" }),
     effects: o.placed().filter((p) => p.here).map(({ id, effect, name, shows, draws }) => ({ placed: id, effect, name, shows, meshes: draws })),
     running: tasks.peek().map((x) => ({ name: x.label, done: x.done.peek(), of: x.total })),
     seen: !document.hidden,
-    open: o.link(),
+    open: o.link({ ...s, mode: look.mode, bone: look.bone }),
   };
 }
 
@@ -462,20 +465,31 @@ async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
   // A clip that is shorter now is held at its end.
   const s = o.snapshot();
   if (s.clip === n.clip && n.t !== undefined && s.t !== undefined && Math.abs(s.t - n.t) > 0.5 / (s.fps ?? 30)) gone.push(`frame ${n.frame ?? Math.round(n.t * (s.fps ?? 30))} of the clip`);
-  return { told: { note: id, ...(gone.length && { gone }) }, look: n.look };
+  return { gone, look: n.look };
 }
-/** A picture of the item in another look, which the user has back afterwards, or as soon as the call is stopped. */
-async function drawnAs<R>(o: AgentHost, mode: RigMode, bone: string | undefined, stop: AbortSignal | undefined, take: () => Promise<R>): Promise<R> {
-  if ((o.look.drawn().mode ?? "base") === mode && !bone) return take();
-  const s = o.snapshot();
-  if (s.room) throw new No("An effect room is open in this window, and what it shows has one look only. Name the item to show.");
-  const back = await o.look.lend(mode, bone);
-  if (!back) throw new No(`${o.item().id} can only be shown in its own look here: leave "show" out. The Studio cannot change how it is drawn, or it does not stand on the stage.`);
+/** A picture all in one look: `look`, which the user has back afterwards or as soon as the call is stopped, or the one that is
+ *  on. `lost` is told of a look that cannot be shown, and the item is seen in its own; without it the call is refused. */
+async function drawnIn<R>(o: AgentHost, look: { mode: RigMode; bone?: string } | undefined, lost: ((what: string) => void) | undefined, stop: AbortSignal | undefined, take: () => Promise<R>): Promise<R> {
+  let back = () => true;
+  const { mode = "base", bone } = o.look.drawn();
+  if (look && o.snapshot().room) throw new No("An effect room is open in this window, and what it shows has one look only. Name the item to show.");
+  if (look && (look.mode !== mode || look.bone !== bone)) {
+    let loan = await o.look.lend(look.mode, look.bone);
+    if (!loan && lost) {
+      lost(`its look then (${lookWords(look) ?? look.mode})`);
+      loan = await o.look.lend("base");
+    }
+    if (!loan) throw new No(`${o.item().id} can only be shown in its own look here: leave "show" out. The Studio cannot change how it is drawn, or it does not stand on the stage.`);
+    back = loan;
+  }
+  const now = () => JSON.stringify(lookOf(o)),
+    drawn = now();
   stop?.addEventListener("abort", back);
   try {
     stop?.throwIfAborted();
     const got = await take();
-    if ((o.look.drawn().mode ?? "base") !== mode) throw new No(o.engaged() ?? "The view was changed while the picture was taken. Take it again.");
+    stop?.throwIfAborted();
+    if (now() !== drawn || !back()) throw new No(o.engaged() ?? "The view was changed while the picture was taken. Take it again.");
     return got;
   } finally {
     stop?.removeEventListener("abort", back);
@@ -723,12 +737,12 @@ async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Pro
         }
         const one = await picture(o),
           // Where it was taken from; a room has a camera of its own.
-          now = { ...await state(o), ...(!o.snapshot().room && { spot: o.camera.spot }), ...note?.told };
+          now = { ...await state(o), ...(!o.snapshot().room && { spot: o.camera.spot }), ...(note && { note: args.note as string, ...(note.gone.length && { gone: note.gone }) }) };
         return { picture: one, answer: args.spot === undefined ? now : { ...now, view: `${now.view.split(",")[0]}, from the spot that was given` } };
       };
       // The user's window may have a mode of its own on; a note has the one it was written in.
-      if (args.show !== undefined) return drawnAs(o, LOOKS[args.show as string], undefined, stop, taken);
-      return note?.look && !o.snapshot().room ? drawnAs(o, note.look.mode, note.look.bone, stop, taken) : taken();
+      if (args.show !== undefined) return drawnIn(o, { mode: LOOKS[args.show as string] }, undefined, stop, taken);
+      return drawnIn(o, o.snapshot().room ? undefined : note?.look, (what) => note!.gone.push(what), stop, taken);
     }
     case "cost":
       if (placeNamed(args)) await open(o, args, stop);

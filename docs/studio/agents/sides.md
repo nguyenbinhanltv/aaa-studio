@@ -8,10 +8,10 @@ Which picture shows a fault, from which side, and from the same place again afte
 | A wrist folds or twists | `camera` at `"left_arm"` or `"right_arm"`, with `frames` through the movement; then that hand at the worst frame |
 | A hand beside its hilt, its fingers | `"left_hand"` or `"right_hand"`; with `round`, leave out the side where the body is in between: 90 for the right hand, 270 for the left |
 | An arm goes into the body | `"left_arm"` or `"right_arm"` at that frame, then with `round: [0, 180]` |
-| A foot slides | `feet`, with `frames` while the foot should stand. The camera stands still, so the foot has to stay at one place of each cell. In a walk on the spot every foot goes back, and this says nothing |
+| A foot slides | `feet`, with `frames` while the foot should stand. The Studio holds every clip on the spot, so a planted foot goes back evenly, and one that stands still in the picture slides. In the user's window `play.still` lets a clip travel, and once more ends that: then a planted foot stays at one place of each cell |
 | A foot is in the ground or over it | `feet`, with `round: [0, 90]` at the frame it lands |
 | A coat, a skirt or hair goes through the body | `round: [0, 90, 180, 270]` at the widest step, then `frames` around it |
-| The form itself: a dent, a fold, a limb that is too thin, two versions of a model | `show: "clay"`, from the same spot for both. No texture hides or fakes anything there |
+| The form itself: a dent, a fold, a limb that is too thin, two versions of a model | `show: "clay"` with `round: [0, 90, 180, 270]`, then near the place; two versions from one `spot`. No texture hides or fakes anything there |
 | Too few or too many triangles, a fold that has none | `show: "wireframe"`, close to that part |
 
 - **Compare only pictures from the same spot.** Keep the `spot` of the picture that shows the fault, and take the same frame [from there](#from-the-same-spot-again) after the repair.
@@ -20,17 +20,17 @@ Which picture shows a fault, from which side, and from the same place again afte
 
 ## From several sides
 
-`round` with up to 4 numbers gives one picture with a cell for each, its number over it: degrees round the figure from its own front, 0 the front, 90 its own left, 180 behind, 270 its own right, and any between. With `camera` it goes round that part. It shows one moment, so it does not go with `frames`; what plays stands still for it. In the user's window the camera turns for a moment, and then stands where it was. If the user does something there meanwhile, that counts: you get no picture, and ask again.
+`round` with up to 4 numbers gives one picture with a cell for each, its number over it: degrees round the figure from its own front, 0 the front, 90 its own left, 180 behind, 270 its own right, and any between. With `camera` it goes round that part. It shows one moment, so it does not go with `frames`; what plays waits. In the user's window the camera turns for a moment, and then stands where it was. If the user does something there meanwhile, you get no picture: ask again.
 
 ## From the same spot again
 
-Each answer has a `spot`: where the camera stood and what it looked at, in metres from the item and turned with it. With `round` each of the `sides` has its own; with `frames` each of the `moments` where the camera went along with an arm or a hand. Give one back as `spot`, with the item, the clip and frame or the move and step, and the ground, and the picture is taken from exactly there: after a repair, after other items, in another browser. A weapon that turned meanwhile shows the same side, in other light.
+Each answer has a `spot`: where the camera stood and what it looked at, in metres from the item and turned with it. With `round` each of the `sides` has its own; with `frames` each of the `moments` where the camera went along with an arm or a hand. Give one back as `spot`, with the item, the clip and frame or the move and step, and the ground, and the picture is from exactly there: after a repair, after other items, in another browser. A weapon that turned meanwhile shows the same side, in other light.
 
-Without it an arm or a hand is seen from another side as soon as its pose is another one.
+Without it an arm or a hand is seen from another side as soon as its pose changes.
 
 ## In clay or as a wireframe
 
-`show` draws the item in another look for that picture only: `clay` in one matt colour, `wireframe` as its triangles, `original` in its own look. It goes with everything here but `note`. The user may have such a look on in their window: then every picture is in it, and says so under `drawn` and in `shown`. What a project draws by its own code, as harbour's crane, has its own look alone.
+`show` draws the item in another look for that picture only: `clay` in one matt colour, `wireframe` as its triangles, `original` in its own look. It goes with everything here but `note`. If the user has such a look on in their window, every picture is in it, and says so under `drawn` and in `shown`. What a project draws by its own code, as harbour's crane, has its own look alone.
 
 ## The place of a note
 

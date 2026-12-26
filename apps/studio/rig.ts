@@ -617,7 +617,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const modeRow = h("div", { class: "chips rig-modes", data: { hook: "rig-modes" }, role: "group", "aria-labelledby": modeName.id });
   const summary = h("dl", { class: "lab-now" });
   // The names of the bones are long: the select has a line of its own, under its name.
-  const boneField = selectField({ label: t("Bone", "weights"), hook: "rig-bone", class: "ui-numfield lab-body flex-wrap [&>.ui-label]:basis-full", options: [], onChange: (v) => pickBone(v) });
+  const boneField = selectField({ label: t("Bone", "weights"), hook: "rig-bone", class: "ui-numfield lab-body flex-wrap [&>.ui-label]:basis-full", options: [], onChange: (v) => (chosen(), pickBone(v)) });
   const boneSelect = boneField.select;
   boneSelect.title = t("Bone whose weights show");
   const weightRow = boneField.root;
@@ -662,11 +662,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     refresh();
     const why = unseen(m);
     if (why) toast(why);
-    else setMode(m);
+    else {
+      chosen();
+      setMode(m);
+    }
     draw();
     return mode;
   }
-  const flip = (m: RigMode) => () => void want(mode === m ? "base" : m);
+  const flip = (m: RigMode) => () => void want((lent?.was ?? mode) === m ? "base" : m);
   commands.add(
     { id: "rig.mode", title: t("Material mode: Original, Wireframe, Clay, Weights, Leading bone"), group: "Rig", run: (m) => (isMode(m) ? want(m) : mode) },
     // The old toggle (docs/studio/guide.md): Trọng số on, or back to Gốc.
@@ -849,8 +852,13 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     const bone = mode === "weight" && bones()[weight.uniforms.uBone.value]?.name;
     return mode === "base" || unseen(mode) ? {} : { mode, ...(bone && { bone }) };
   };
-  /** The user's mode while an agent has another for a picture, and the end of that (lend()). */
-  let lent: { user: ReturnType<typeof drawn>; end(): void } | null = null;
+  /** The user's mode and bone while an agent has others for a picture, and the end of that (lend()). */
+  let lent: { user: ReturnType<typeof drawn>; was: RigMode; at: number; end(): boolean } | null = null;
+  /** Somebody chose a mode or a bone: it stays, also where it is what an agent has just now. */
+  function chosen() {
+    if (lent) boneSelect.selectedIndex = weight.uniforms.uBone.value = lent.at;
+    lent = null;
+  }
 
   return {
     /** The switches on the picture (UX7), and whether something they show is on. */
@@ -866,6 +874,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     /** The old switch: Trọng số (mode 0) or Xương chi phối (mode 1) on, or back to Gốc. */
     weight: (on: boolean, bone?: string, m = 0) => {
       refresh();
+      chosen();
       setMode(on ? (m ? "segment" : "weight") : "base");
       const i = bone ? pickBone(bone) : weight.uniforms.uBone.value;
       draw();
@@ -876,27 +885,28 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     look: () => lent?.user ?? drawn(),
     /** What a picture shows it in: nothing too while the item is put away and another figure stands there. */
     drawn: () => (host.waits() ? {} : drawn()),
-    /** Another mode for an agent's picture, once it is drawn: what comes back ends it, unless the user chose one meanwhile.
-     *  Null where the item is not seen in it, or is put away. */
+    /** Another mode for an agent's picture, once it is drawn: what comes back ends it, and is false when it had ended before,
+     *  as when the user chose one meanwhile. Null where the item is not seen in it, has not that bone, or is put away. */
     async lend(m: RigMode, bone?: string) {
       refresh();
       lent?.end();
-      if (host.waits() || unseen(m)) return null;
-      const was = mode,
-        at = weight.uniforms.uBone.value,
-        loan = (lent = {
-          user: drawn(),
-          end() {
-            if (lent !== loan) return;
-            lent = null;
-            if (mode !== m) return;
-            if (bone) boneSelect.selectedIndex = weight.uniforms.uBone.value = at;
-            setMode(was);
-            draw();
-          },
-        });
+      const user = drawn(),
+        was = mode,
+        at = weight.uniforms.uBone.value;
+      if (host.waits() || !isMode(m) || unseen(m) || (bone !== undefined && pickBone(bone) < 0)) return null;
+      const loan = (lent = {
+        user,
+        was,
+        at,
+        end() {
+          if (lent !== loan) return false;
+          chosen();
+          setMode(was);
+          draw();
+          return true;
+        },
+      });
       setMode(m);
-      if (bone) pickBone(bone);
       draw();
       await warm();
       await there;
@@ -910,6 +920,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
      *  the mode is Gốc then, or the bone another one, and lost() names it. */
     async show(m: string, bone?: string) {
       refresh();
+      chosen();
       const known = isMode(m) ? m : "base",
         why = known === m ? unseen(m) : m;
       setMode(why ? "base" : known);
@@ -926,6 +937,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       refresh();
       if (m !== undefined) {
         if (!isMode(m)) throw new Error("no such mode: " + m);
+        chosen();
         setMode(m);
         draw();
       }
@@ -961,6 +973,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     /** Everything off and every blendshape back to the game: for a new subject. Clay stays on for it, so that two can be
      *  compared; weights would be of a bone it has not. */
     reset() {
+      // The mode the user has decides, not the one an agent has just now.
+      if (lent) worn.set((mode = lent.was) !== "base");
+      chosen();
       setSkeleton(false);
       setSockets(false);
       setGaze(false);
