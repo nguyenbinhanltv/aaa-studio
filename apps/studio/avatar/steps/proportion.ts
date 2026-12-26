@@ -12,7 +12,7 @@
 //   frame      the source picture, when there is one
 // Every action is an `avatar.*` command; a drag of the gizmo, a typed number, Về mặc định and every three-view change
 // is one entry of the Studio's history (Ctrl+Z) and one save (PATCH early {proportion} or {threeView}), sent when the
-// gesture ends. A step already passed, or a character the agent works on, is shown read-only.
+// gesture ends. A drag that is given up (Esc, or the system breaks it off) puts the first value back and sends nothing. A step already passed, or a character the agent works on, is shown read-only.
 // The parts are built on entering the step and every geometry and texture is given back on leaving it.
 import { t } from "../../lang";
 import "./proportion.css";
@@ -24,6 +24,7 @@ import { keyText } from "../../ui/keymap";
 import { button } from "../../ui/button";
 import { commands, type Command } from "../../ui/commands";
 import { numberField, pressed } from "../../ui/field";
+import { startDrag, stopDrag } from "../../ui/gesture";
 import { history } from "../../ui/history";
 import { tokenColour } from "../../ui/token-colour";
 import { offer } from "../../ui/palette";
@@ -358,6 +359,7 @@ export function proportionStep(o: {
   const local = (b: T.Box3) => (b.isEmpty() ? b : b.translate(spot().clone().negate()));
 
   function teardown() {
+    if (drag) stopDrag();
     token++;
     if (own) free(own);
     own = null;
@@ -367,7 +369,6 @@ export function proportionStep(o: {
     gizmo = null;
     loadedId = null;
     stamp = null;
-    drag = null;
     setHot(null);
     dims.set(null);
     status.set("idle");
@@ -546,6 +547,15 @@ export function proportionStep(o: {
     void saveProp(g.id, after);
     history.push({ label: g.label, scope: changeScope(o, "proportion"), undo: () => restoreProp(g.id, g.before), redo: () => restoreProp(g.id, after) });
   }
+  /** The gesture is given up: what was before it stands again, nothing is kept or sent. */
+  function giveUp() {
+    const g = gesture;
+    gesture = null;
+    if (!g || g.id !== loadedId) return;
+    prop.set(g.before);
+    placeNow();
+    measure();
+  }
   /** setPart: the part's values, kept only when they can be stored. */
   function setPart(which: Part, v: { scale: number; off: { x: number; y: number; z: number } }) {
     const p = prop.peek();
@@ -565,6 +575,11 @@ export function proportionStep(o: {
     if (!g || same(g.before, after)) return;
     void saveGuides(g.id, after);
     history.push({ label: g.label, scope: changeScope(o, "proportion"), undo: () => restoreGuides(g.id, g.before), redo: () => restoreGuides(g.id, after) });
+  }
+  function guideGiveUp() {
+    const g = guideGesture;
+    guideGesture = null;
+    if (g && g.id === loadedId) tv.set(g.before);
   }
 
   /* ---------- actions ---------- */
@@ -670,7 +685,7 @@ export function proportionStep(o: {
   const RANGE: Record<NumKey, [number, number, number, string]> = { h: [50, 250, 0.5, "cm"], s: [1, 300, 1, "%"], x: [-50, 50, 0.1, "cm"], z: [-50, 50, 0.1, "cm"], y: [-50, 50, 0.1, "cm"] };
   const numbers = (["h", "s", "x", "z", "y"] as const).map((key) => {
     const [min, max, step, unit] = RANGE[key];
-    const f = numberField({ label: NUM_WORDS[key], min, max, step, unit, value: 0, clamp: false, attrs: { data: { num: key } }, onInput: (v) => void numberLive(key, v), onCommit: end });
+    const f = numberField({ label: NUM_WORDS[key], min, max, step, unit, value: 0, clamp: false, attrs: { data: { num: key } }, onInput: (v) => void numberLive(key, v), onCommit: end, onCancel: giveUp });
     f.root.dataset.num = key;
     return { key, f };
   });
@@ -678,7 +693,7 @@ export function proportionStep(o: {
   const guideToggle = button({ variant: "outline", size: "sm", cmd: "avatar.guides", attrs: { title: t("Show or hide the three-view image (Shift+H)"), data: { guides: "" } } }, t("Show the three-view image"));
   const viewButtons = (["front", "side"] as const).map((v) => button({ variant: "outline", size: "sm", cmd: "avatar.guideView", args: v, attrs: { data: { fit: v } } }, VIEW_WORDS[v]));
   const guideField = (key: GuideKey, label: string, min: number, max: number, step: number, unit: string) => {
-    const f = numberField({ label, min, max, step, unit, value: 0, attrs: { data: { guide: key } }, onInput: (v) => void guideLive(key, v), onCommit: guideEnd });
+    const f = numberField({ label, min, max, step, unit, value: 0, attrs: { data: { guide: key } }, onInput: (v) => void guideLive(key, v), onCommit: guideEnd, onCancel: guideGiveUp });
     f.root.dataset.guide = key;
     return { key, f };
   };
@@ -933,7 +948,7 @@ export function proportionStep(o: {
   /* ---------- pointer: the gizmo's handles, a click on a part ---------- */
   const ray = new T.Raycaster();
   let hot: HandleKey | null = null;
-  let drag: (Drag & { pointer: number }) | null = null;
+  let drag: Drag | null = null;
   function setHot(k: HandleKey | null, e?: PointerEvent) {
     if (k === hot) return;
     hot = k;
@@ -963,12 +978,7 @@ export function proportionStep(o: {
   addEventListener(
     "pointermove",
     (e) => {
-      if (drag) {
-        if (e.pointerId !== drag.pointer || !mainCam || !canvasRect) return;
-        const v = dragMove(drag, e.clientX, e.clientY, mainCam, canvasRect);
-        setPart(part.peek(), v);
-        return;
-      }
+      if (drag) return;
       if (!own || (e.target !== canvas && e.target !== catcher)) return void setHot(null);
       setHot(gizmoOn() ? (pick(e)?.key ?? null) : null, e);
     },
@@ -981,20 +991,23 @@ export function proportionStep(o: {
     e.preventDefault();
     const p = prop.peek()!,
       which = part.peek();
+    const stop = (then: () => void) => () => {
+      drag = null;
+      delete catcher.dataset.drag;
+      then();
+    };
+    const grip = dragStart(hd.key, hd.dir, e.clientX, e.clientY, anchor(), which === "head" ? { scale: p.headScale, off: p.headOff } : { scale: p.bodyScale, off: p.bodyOff }, mainCam, canvasRect);
+    const on = startDrag(e, {
+      move: (m) => mainCam && canvasRect && setPart(which, dragMove(grip, m.clientX, m.clientY, mainCam, canvasRect)),
+      end: stop(end),
+      cancel: stop(giveUp),
+    });
+    if (!on) return;
     begin(t("Proportions: {PART_WORDS}, {name}", { PART_WORDS: PART_WORDS[which], name: hd.name.toLowerCase() }));
-    drag = { ...dragStart(hd.key, hd.dir, e.clientX, e.clientY, anchor(), which === "head" ? { scale: p.headScale, off: p.headOff } : { scale: p.bodyScale, off: p.bodyOff }, mainCam, canvasRect), pointer: e.pointerId };
-    catcher.setPointerCapture(e.pointerId);
+    drag = grip;
     catcher.dataset.drag = "";
     tip.hidden = true;
   });
-  const stopDrag = (e: PointerEvent) => {
-    if (!drag || e.pointerId !== drag.pointer) return;
-    drag = null;
-    delete catcher.dataset.drag;
-    end();
-  };
-  catcher.addEventListener("pointerup", stopDrag);
-  catcher.addEventListener("pointercancel", stopDrag);
   addEventListener(
     "pointerdown",
     (e) => {

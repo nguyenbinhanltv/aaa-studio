@@ -6,6 +6,9 @@
 //   seal()        the gesture ended (the slider's change event, Enter in a number box)
 //   undo(), redo() Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields (the commands are apps/studio/mount/undo.ts's)
 //   take(entry)   the "Hoàn tác" of a message: undoes that entry even when newer ones lie on top of it
+//   begin()       a drag begins. What its change(fn) pushes is the drag's; end() closes that step, cancel() undoes it and
+//                 leaves both stacks as they were, with what could be redone before. A drag that ends where it began is
+//                 cancelled too. While one is open nothing else is undone or redone
 //   made, holds() the message's side of it (apps/studio/toast.ts): the entry pushed just now, and whether it is still done
 // While an entry is undone or redone, push() is ignored, so the code it calls may record as it always does.
 // 100 entries deep.
@@ -39,10 +42,28 @@ export interface Entry {
   scope?: Scope;
 }
 
+/** A drag that changes something while it lasts (apps/studio/ui/gesture.ts says when one ends or is given up). */
+export interface Gesture {
+  /** Do what the drag does now: the steps this pushes are the drag's own. Another's step that comes meanwhile (an agent's,
+   *  a server's answer) is not. */
+  change<R>(f: () => R): R;
+  end(): void;
+  cancel(): void;
+}
+
 const DEPTH = 100;
 type Open = Entry & { sealed?: boolean; scope: Scope };
+/** The drag that is open: its own steps, and both stacks as they were before it. */
+interface Dragged {
+  own: Open[];
+  done: Open[];
+  undone: Open[];
+}
 const done: Open[] = [],
   undone: Open[] = [];
+let dragged: Dragged | null = null,
+  /** The drag whose change() runs now. */
+  within: Dragged | null = null;
 let replaying = false,
   soon = false,
   made: Entry | null = null;
@@ -105,6 +126,7 @@ function replay(from: Open[], i: number, to: Open[] | null, way: "undo" | "redo"
 /** Move the newest entry of the scope now from one stack to the other, running its undo or redo; an entry that
  *  throws stays where it was. */
 function move(from: Open[], to: Open[], way: "undo" | "redo"): Moved {
+  if (dragged) return false;
   const i = newest(from, where());
   if (i < 0) return false;
   from[i].sealed = true;
@@ -119,6 +141,8 @@ export const history = {
     const entry: Open = { ...e, scope };
     // What could be redone in this scope is gone; other places keep theirs.
     for (let i = undone.length - 1; i >= 0; i--) if (mine(undone[i], scope)) undone.splice(i, 1);
+    // A drag gives it back when it is given up, unless another's step came in between.
+    if (dragged && dragged !== within) dragged.undone = dragged.undone.filter((x) => !mine(x, scope));
     const top = done.at(-1);
     if (top && e.mergeKey !== undefined && top.mergeKey === e.mergeKey && !top.sealed && same(top.scope, scope)) {
       top.redo = e.redo;
@@ -128,6 +152,7 @@ export const history = {
     }
     if (top) top.sealed = true;
     done.push(entry);
+    within?.own.push(entry);
     if (done.length > DEPTH) done.shift();
     changed();
     return just(entry);
@@ -137,6 +162,41 @@ export const history = {
     const top = done.at(-1);
     if (top) top.sealed = true;
   },
+  /** A drag begins: see Gesture. One that is still open is closed as it is. */
+  begin(): Gesture {
+    history.seal();
+    const it: Dragged = (dragged = { own: [], done: done.slice(), undone: undone.slice() });
+    return {
+      change(f) {
+        const outer = within;
+        within = it;
+        try {
+          return f();
+        } finally {
+          within = outer;
+        }
+      },
+      end() {
+        if (dragged === it) dragged = null;
+        for (const e of it.own) e.sealed = true;
+      },
+      cancel() {
+        if (dragged !== it) return;
+        dragged = null;
+        if (!it.own.length) return;
+        replaying = true;
+        try {
+          for (const e of it.own.slice().reverse()) if (done.includes(e)) void e.undo();
+        } finally {
+          replaying = false;
+          const back = (stack: Open[], was: Open[]) => stack.splice(0, stack.length, ...was, ...stack.filter((e) => !was.includes(e) && !it.own.includes(e)));
+          back(done, it.done);
+          back(undone, it.undone);
+          changed();
+        }
+      },
+    };
+  },
   /** Undo the newest entry of the scope now; false when it has none, or when its server refused. */
   undo: () => move(done, undone, "undo"),
   /** Redo the newest undone entry of the scope now; false when it has none, or when its server refused. */
@@ -145,7 +205,7 @@ export const history = {
    *  it is undone and dropped. */
   take(e: Entry): Moved {
     const i = done.indexOf(e as Open);
-    if (i < 0) return false;
+    if (i < 0 || dragged) return false;
     return replay(done, i, i === done.length - 1 ? undone : null, "undo");
   },
   /** The entry the code running now has pushed: a message it shows ("Đã xóa … · Hoàn tác") is about that step. */

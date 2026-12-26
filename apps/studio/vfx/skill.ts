@@ -16,6 +16,7 @@ import { commands } from "../ui/commands";
 import { dialog } from "../ui/dialog";
 import { h } from "../ui/dom";
 import { field, input, numberField, numbersField, pressed } from "../ui/field";
+import { startDrag } from "../ui/gesture";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { refill } from "../ui/refill";
@@ -210,7 +211,7 @@ export function skillWorkshop(host: SkillHost) {
         step: 0.005,
         value: 0,
         attrs: { data: { skill: "hold" } },
-        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null, changed: () => L.holding() !== null },
+        reset: { label: tune.hold.reset, cmd: "skill.hold", args: null, changed: () => L.holding() !== null, to: () => L.unheld() },
         onInput: (v) => L.hold(v),
         onCommit: history.seal,
       })
@@ -336,39 +337,36 @@ export function skillWorkshop(host: SkillHost) {
     const b = plot.getBoundingClientRect();
     return [((e.clientX - b.left) * W) / b.width, ((e.clientY - b.top) * H) / b.height];
   };
-  let drag: { i: number; was: Ramp } | null = null;
   plot.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
     const [x, y] = local(e);
     let i = nearest(x, y);
-    const was = copyRamp(ramp);
-    if (i < 0) {
+    const was = copyRamp(ramp),
+      more = i < 0;
+    if (more) {
       if (ramp.length >= POINTS.max) return;
       const t = toT(x);
       if (t <= 0 || t >= 1) return;
       i = ramp.findIndex(([u]) => u > t);
-      ramp.splice(i, 0, [t, toRate(y)]);
     }
-    drag = { i, was };
-    plot.setPointerCapture(e.pointerId);
+    const on = startDrag(e, {
+      move(e) {
+        const [x, y] = local(e);
+        const t = i === 0 ? 0 : i === ramp.length - 1 ? 1 : Math.min(ramp[i + 1][0] - 0.01, Math.max(ramp[i - 1][0] + 0.01, toT(x)));
+        ramp[i] = [+t.toFixed(4), +toRate(y).toFixed(4)];
+        drawRamp();
+      },
+      end() {
+        const now = copyRamp(ramp);
+        if (rampText(was) !== rampText(now)) history.push({ label: t("Speed curve"), undo: () => setRamp(was), redo: () => setRamp(now) });
+        else setRamp(was);
+      },
+      cancel: () => setRamp(was),
+    });
+    if (!on) return;
+    if (more) ramp.splice(i, 0, [toT(x), toRate(y)]);
     drawRamp();
   });
-  plot.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const [x, y] = local(e),
-      i = drag.i;
-    const t = i === 0 ? 0 : i === ramp.length - 1 ? 1 : Math.min(ramp[i + 1][0] - 0.01, Math.max(ramp[i - 1][0] + 0.01, toT(x)));
-    ramp[i] = [+t.toFixed(4), +toRate(y).toFixed(4)];
-    drawRamp();
-  });
-  const letGo = () => {
-    if (!drag) return;
-    const was = drag.was,
-      now = copyRamp(ramp);
-    drag = null;
-    if (rampText(was) !== rampText(now)) history.push({ label: t("Speed curve"), undo: () => setRamp(was), redo: () => setRamp(now) });
-  };
-  plot.addEventListener("pointerup", letGo);
-  plot.addEventListener("pointercancel", letGo);
   plot.addEventListener("dblclick", (e) => {
     const [x, y] = local(e),
       i = nearest(x, y);

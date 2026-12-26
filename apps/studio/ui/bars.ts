@@ -1,8 +1,11 @@
 // What is laid on the clip, as rows under the timeline's ruler (apps/studio/ui/lanes.ts): a row each, with a bar from the
 // frame it begins at to its end. A bar is a slider: a drag moves its start, and so do ← → (Shift: ten frames), Home and
-// End; Enter or a double click opens its settings, Delete takes it out, and a click goes to its first frame.
+// End; Enter or a double click opens its settings, Delete takes it out, and a click goes to its first frame. A drag given
+// up (gesture.ts), or one that ends where it began, leaves the start and the history as they were.
 import { t } from "../lang";
 import { h, keyed } from "./dom";
+import { startDrag } from "./gesture";
+import { history, type Gesture } from "./history";
 import { measure } from "./table";
 
 export interface Bar {
@@ -20,7 +23,7 @@ export interface BarHost {
   /** Those on the clip on the bar; a new list when one is another. */
   list(): readonly Bar[];
   move(id: string, frame: number): void;
-  /** The drag or the key press is over: the next one is another step to undo. */
+  /** The key press is over: the next one is another step to undo. */
   settled(): void;
   open(id: string): void;
   remove(id: string): void;
@@ -34,11 +37,15 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
   const held = (b: Bar) => host.locked() || b.fixed;
   /** A drag sends many moves between two pictures: only the last one counts. */
   let want: { id: string; frame: number } | null = null;
+  /** The steps of the drag that runs. */
+  let step: Gesture | null = null;
   function flush() {
     const w = want;
     want = null;
     if (!w || now.get(w.id)?.frame === w.frame) return;
-    host.move(w.id, w.frame);
+    const go = () => host.move(w.id, w.frame);
+    if (step) step.change(go);
+    else go();
     // At once: the next key may come before the next picture, and counts from here.
     draw();
   }
@@ -60,11 +67,6 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
   function make(first: Bar) {
     const { id } = first,
       bar = () => now.get(id)!;
-    let drag: { x: number; from: number; px: number; on: boolean } | null = null;
-    const end = () => {
-      if (drag?.on) flush(), host.settled();
-      drag = null;
-    };
     const el = h("div", {
       class: "ui-bar",
       role: "slider",
@@ -74,20 +76,34 @@ export function barRows(host: BarHost, o: { fps(): number; frames(): number; see
       on: {
         pointerdown(e: PointerEvent) {
           if (e.button) return;
-          drag = { x: e.clientX, from: bar().frame, px: (el.parentElement!.clientWidth - 12) / o.frames(), on: false };
-          el.setPointerCapture(e.pointerId);
+          const x = e.clientX,
+            from = bar().frame,
+            px = (el.parentElement!.clientWidth - 12) / o.frames();
+          let on = false;
+          const back = () => {
+            want = null;
+            step?.cancel();
+            step = null;
+            draw();
+          };
+          startDrag(e, {
+            move(e) {
+              const b = now.get(id);
+              if (!b || held(b)) return;
+              // A click that shakes a little is still a click.
+              if (!on && (on = Math.abs(e.clientX - x) > 3)) step = history.begin();
+              if (on) move(b, from + Math.round((e.clientX - x) / px));
+            },
+            end() {
+              if (!on) return o.seek(from);
+              flush();
+              if (now.get(id)?.frame === from) return back();
+              step?.end();
+              step = null;
+            },
+            cancel: back,
+          });
         },
-        pointermove(e: PointerEvent) {
-          if (!drag || held(bar())) return;
-          // A click that shakes a little is still a click.
-          drag.on ||= Math.abs(e.clientX - drag.x) > 3;
-          if (drag.on) move(bar(), drag.from + Math.round((e.clientX - drag.x) / drag.px));
-        },
-        pointerup() {
-          if (drag && !drag.on) o.seek(bar().frame);
-          end();
-        },
-        lostpointercapture: end,
         dblclick: () => host.open(id),
         keydown(e: KeyboardEvent) {
           if (e.ctrlKey || e.altKey || e.metaKey) return;

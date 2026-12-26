@@ -194,6 +194,11 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   function value(key: string, name: string) {
     return uniforms(key).find((u) => u.name === name)?.value ?? null;
   }
+  /** The value a held uniform goes back to; undefined while nothing holds it. */
+  function givenBack(key: string, name: string) {
+    const m = find(key);
+    return m && orig.get(m)?.get(name);
+  }
   // ---- Presets ----------------------------------------------------------------
   const store = (): Record<string, Preset> => {
     try {
@@ -464,7 +469,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       m = find(key);
     if (!m) return;
     const h0 = held.get(m);
-    const reset = (name: string) => ({ label: t("Give this uniform back to the game"), cmd: "shader.release", args: { key, name }, changed: () => !!held.get(m)?.has(name) });
+    const reset = (name: string) => ({ label: t("Give this uniform back to the game"), cmd: "shader.release", args: { key, name }, changed: () => !!held.get(m)?.has(name), to: () => givenBack(key, name) });
     const all = uniforms(key).map((u) => ({ u, at: rank(u) })).sort((a, b) => a.at - b.at);
     // With none of the common ones, the rest is all there is: it shows open, in the list itself.
     const some = all.some((x) => x.at < FIRST.length);
@@ -507,6 +512,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     uniforms,
     hold,
     value,
+    givenBack,
     save: (name: string) => save(name).p,
     load,
     remove: (name: string) => void drop(name),

@@ -5,9 +5,11 @@
 //   uid(prefix)                  an id unique in the page, for aria-labelledby, aria-controls and label[for]
 //   layer({ el, dismiss })       put a popup on the layer stack: Esc and a press outside close only the top one
 //   tabbables(root)              the elements Tab reaches inside root, in order
+//   keepFocus(fn)                the focus stays with a control that fn draws again
 // No framework: the look is ui.css in Tailwind; the keyboard behaviour follows Radix (MIT, LICENSES/shadcn-ui.txt).
 
 import {h} from "../../../packages/project-api/elements"
+import { escapesDrag } from "./gesture";
 export {h,type Props} from "../../../packages/project-api/elements"
 const lists = new WeakMap<Element, Map<string, Element>>();
 /**
@@ -42,6 +44,19 @@ const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([ty
 export const tabbables = (root: Element) =>
   [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter((e) => !e.closest("[inert]") && e.getClientRects().length > 0 && e.checkVisibility() && e.tabIndex >= 0);
 
+/** Do what may draw a part of the page again (an undo): the control in the place of the one that had the focus takes it. */
+export function keepFocus<R>(f: () => R): R {
+  const at = document.activeElement,
+    name = at?.getAttribute("aria-label");
+  const answer = f();
+  if (at && name && !at.isConnected) {
+    const now = [...document.querySelectorAll<HTMLElement>(`#studio [aria-label="${CSS.escape(name)}"]`)].find((n) => n.checkVisibility());
+    now?.focus();
+    if (now instanceof HTMLInputElement) now.select();
+  }
+  return answer;
+}
+
 interface Layer {
   el: Element;
   /** The control that opened it: a press on it is not "outside". */
@@ -53,6 +68,12 @@ interface Layer {
 const stack: Layer[] = [];
 let listening = false;
 function onKey(e: KeyboardEvent) {
+  // The first Esc of a drag is the drag's (gesture.ts); the popup under it stays open.
+  if (escapesDrag(e)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
   if (e.key !== "Escape" || !stack.length) return;
   e.preventDefault();
   e.stopPropagation();

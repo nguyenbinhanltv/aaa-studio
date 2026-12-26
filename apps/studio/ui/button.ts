@@ -79,9 +79,10 @@ export function lookAs(b: HTMLButtonElement, variant: Exclude<ButtonVariant, "ba
 const own = new WeakMap<HTMLButtonElement, string>(),
   off = new WeakMap<HTMLButtonElement, string>();
 export const offReason = (b: HTMLButtonElement) => off.get(b) || undefined;
-/** Turn a button off with `why` as its title, so it says what would turn it on; or on (no `why`), with its own title. */
-export function offWhy(b: HTMLButtonElement, why?: string | false | null) {
-  if (!own.has(b)) own.set(b, b.title);
+/** Turn a button off with `why` as its title, so it says what would turn it on; or on (no `why`), with its own title:
+ *  `title` from now on, when what it does has changed. */
+export function offWhy(b: HTMLButtonElement, why?: string | false | null, title?: string) {
+  if (title !== undefined || !own.has(b)) own.set(b, title ?? b.title);
   off.set(b, why || "");
   if (b.disabled !== !!why) b.disabled = !!why;
   // While a running job locks it, the title is the job's (ui/progress.ts lockWhileBusy), which puts this one back.

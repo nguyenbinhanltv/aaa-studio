@@ -154,7 +154,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   // Free mode: the video's own scrub and frame steps.
   const own = h("div", { class: "flex items-center gap-1 [&>button]:w-auto" }),
     back = button({ variant: "bare", cmd: "ref.step", args: -1, label: t("Video back 1 frame"), attrs: { class: TOOL, title: t("Video back 1 frame") } }, icon("stepBack")),
-    seekBar = slider({ label: t("Scrub the video"), look: "native", min: 0, max: 1, step: 0.001, onInput: (v) => (free(), seekVideo(v)) }),
+    seekBar = slider({ label: t("Scrub the video"), look: "native", min: 0, max: 1, step: 0.001, place: true, onInput: (v) => (free(), seekVideo(v)) }),
     scrub = seekBar.root,
     fwd = button({ variant: "bare", cmd: "ref.step", args: 1, label: t("Video forward 1 frame"), attrs: { class: TOOL, title: t("Video forward 1 frame") } }, icon("stepForward"));
   scrub.addEventListener("keydown", quiet);

@@ -573,6 +573,7 @@
     "{label} panel": "Bảng {label}",
     "{label} was saved by a newer Studio, so it stays as it is.{tail}": "{label} được lưu bằng bản Studio mới hơn nên giữ nguyên.{tail}",
     "{label}: number{x}": "{label}: số{x}",
+    "{label}: colour code": "{label}: mã màu",
     "{name} (now {THEME_NAMES})": "{name} (đang {THEME_NAMES})",
     "{name} tab": "Tab {name}",
     "{name} was left out: it is not a GLB or VRM file the Studio can read.": "Đã bỏ {name} ra: đây không phải tệp GLB hoặc VRM mà Studio đọc được.",

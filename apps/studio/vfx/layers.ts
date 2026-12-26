@@ -24,6 +24,8 @@ export interface LayerHost {
     /** The Shader tab's key of the first material `pick` takes (it scans the scene when it has not yet). */
     keyOf(pick: (m: T.ShaderMaterial) => boolean): string | null;
     hold(key: string, name: string, value: Held | null): boolean;
+    /** What a held uniform goes back to; undefined while nothing holds it. */
+    givenBack(key: string, name: string): Held | undefined;
     heldValues(): Record<string, Held>;
   };
   /** The camera shake's gain, 0 to 1 (A5's arena.shake). */
@@ -157,6 +159,13 @@ export function skillLayers(host: LayerHost) {
     return typeof v === "number" ? v : null;
   }
 
+  /** What the held uniform goes back to once nothing holds it. */
+  function unheld() {
+    const key = progressKey(),
+      v = key ? host.shader.givenBack(key, HOLD!) : undefined;
+    return typeof v === "number" ? v : undefined;
+  }
+
   // ---- The layers --------------------------------------------------------------------------------------------------
   function layers(): Layer[] {
     const held = [...new Set([...Object.keys(host.shader.heldValues()), ...stash.keys()])];
@@ -231,6 +240,7 @@ export function skillLayers(host: LayerHost) {
     bladeFirst: () => first,
     hold,
     holding,
+    unheld,
     progressKey,
     /** Every uniform the layers know as held, those switched off included (a preset keeps them all). */
     held: (): Record<string, Held> => ({ ...host.shader.heldValues(), ...Object.fromEntries(stash) }),

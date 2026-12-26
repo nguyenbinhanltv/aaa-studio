@@ -81,15 +81,18 @@
 .ui-numbers > .ui-number {
   @apply w-auto min-w-10 flex-1;
 }
-.ui-unit,
-.ui-hex {
+.ui-unit {
   @apply flex-none text-dim tabular-nums;
 }
 .ui-color {
   @apply h-6 w-10 flex-none rounded-md border border-edge bg-transparent p-0;
 }
+/* A colour's code: it takes the room a slider has in the other rows, and no more than its text needs. */
+.ui-hex {
+  @apply h-6 w-20 min-w-0 rounded-md px-1.5 text-xs tabular-nums;
+}
 .ui-numfield > .ui-hex {
-  @apply flex-1;
+  @apply mr-auto;
 }
 .ui-reset {
   @apply grid size-6 flex-none place-items-center rounded-pill p-0;

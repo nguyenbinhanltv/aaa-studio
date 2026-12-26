@@ -131,6 +131,8 @@ export function timelineLanes(
     min: 0,
     max: 1,
     step: 1,
+    place: true,
+    thumb: 12, // styles/dock.css
     attrs: { class: "ui-lanes-scrub", data: { act: "lane-scrub" }, title: t("Click or drag to scrub; ← → step one frame") },
     onInput: (f) => {
       if (pending < 0)

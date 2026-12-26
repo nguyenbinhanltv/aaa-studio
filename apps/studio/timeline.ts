@@ -142,6 +142,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       min: 0,
       max: 1,
       step: 1 / FPS,
+      place: true,
       attrs: { data: { hook: "scrub" }, class: "st-scrub m-0 w-full" },
       onInput: (v) => {
         if (!stopped) stop(true);
