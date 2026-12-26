@@ -63,6 +63,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Bố cục bảng | `Layout` | Lớp nổi ở thanh trên: hiện, ẩn từng bảng, "Chữ ở thanh bên", "Ẩn mọi bảng". | Panel layout |
 | Tạo hình, Diễn và đánh, Thư viện | `Create`, `Library` | Ba nhóm của thanh bên (`RAIL` trong `apps/studio/workspaces.ts`). | Create, Animate and fight, Library |
 | Khớp nhất, Vừa dùng | `Best match`, `Kết quả tốt nhất`, `Recent` | Nhóm của Ô tìm: các dòng khớp chữ đang gõ, tốt nhất trước (U3.12); các lệnh vừa chạy, khi chưa gõ gì. | Best match, Recently used |
+| Thử tư thế (Tay buông xuôi, Giơ tay lên, Đưa tay ra trước, Gập khuỷu tay, Ngồi xổm, Đưa chân trái ra trước, Xoay sang trái, Nắm tay) | `Test pose`, `Stance` | Tám tư thế có sẵn ở bước Rig để xem da có bị kẹp hay rách. Trái là bên trái của nhân vật. | Try a pose |
 | Hướng dẫn | `Help`, `Trợ giúp nhanh` | Thẻ của phím ?. Nhóm lệnh vẫn tên "Trợ giúp". | Guide |
 | Tắt tiếng, Bật tiếng | `Mute`, `Unmute` | Nút `#mute`, phím M. | Mute, Unmute |
 | Âm lượng, Tổng, Hiệu ứng, Lời thoại | `Volume`, `Master`, `Voice` | Lớp nổi của nút Bảng âm lượng. | Volume, Master, Effects, Voice |

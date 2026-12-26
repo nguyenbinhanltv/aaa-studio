@@ -353,6 +353,21 @@ try {
   await settled('body-front')
   report.back = (await place()).map((n, i) => +(n - was[i]).toFixed(3))
   assert(report.back.every((n) => Math.abs(n) < 0.3), 'back in the first pose the picture lies elsewhere, in % of the frame: ' + report.back)
+  // Out of a pose the figure is on its way for 0.4 s: no picture lies over it at a height that is not its own.
+  assert.equal(await run('avatar.rigStance', 'up'), true)
+  await only('a pose', 'có khớp đang xoay')
+  await page.waitForTimeout(800)
+  report.out = await v(async () => {
+    const { commands, avatar } = window.__studio, img = document.querySelector('[data-hook="avatar-beside"] img'), seen = []
+    await commands.run('avatar.rigReset')
+    for (const t0 = performance.now(); performance.now() - t0 < 2200; ) {
+      await new Promise((r) => requestAnimationFrame(r))
+      if (avatar.beside().over && img.style.height && img.style.visibility !== 'hidden') seen.push([Math.round(performance.now() - t0), parseFloat(img.style.height)])
+    }
+    return { first: seen[0]?.[0], least: Math.min(...seen.map((x) => x[1])), most: Math.max(...seen.map((x) => x[1])) }
+  })
+  assert(report.out.first < 1000 && Math.abs(report.out.least - was[3]) < 0.5 && Math.abs(report.out.most - was[3]) < 0.5, `out of a pose the picture is not ${was[3]} % high: ` + JSON.stringify(report.out))
+  await settled('body-front')
   await step('review')
   await run('avatar.motion', 'walk')
   await only('the walk plays', 'chuyển động đang chạy')
