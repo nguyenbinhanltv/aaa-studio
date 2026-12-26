@@ -19,10 +19,11 @@ import type { PlacedEffects } from "./placed";
 
 const panelChunk = part(() => import("../sfx/panel"));
 
-/** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows; the wheel does nothing in a fight. */
+/** Kéo để xoay, Shift và kéo để dời, Cuộn để zoom: in the status bar while the picture shows; a fight takes only the first,
+ *  and a narrow window has no room for the second. */
 export function pointerHints() {
   const hints = h("div", { data: { hook: "status-hints" }, class: "st-hints [.pf-open_&]:hidden" });
-  for (const [pic, word, where] of [["moveHorizontal", t("Drag to turn"), ""], ["zoomIn", t("Scroll to zoom"), "st-hint-stage"]] as const) {
+  for (const [pic, word, where] of [["moveHorizontal", t("Drag to turn"), ""], ["move", t("Shift and drag to move"), "st-hint-stage st-hint-move"], ["zoomIn", t("Scroll to zoom"), "st-hint-stage"]] as const) {
     const s = h("span", { class: where }, word);
     s.prepend(icon(pic));
     hints.append(s);

@@ -18,6 +18,7 @@ import {projectTool} from "./project/storage"
 import { toast } from "./toast";
 import { commands } from "./ui/commands";
 import { h, keyed } from "./ui/dom";
+import { saveJson } from "./ui/download";
 import { button, offWhy } from "./ui/button";
 import { emptyState } from "./ui/bits";
 import { icon } from "./ui/icons";
@@ -30,6 +31,7 @@ import { tokenColour } from "./ui/token-colour";
 import { modeLabel } from "./stagekit";
 import { withPicture } from "../../packages/renderer/covered";
 import type { StudioState } from "./state";
+import { trackUnsaved } from "./project/session";
 import { onlyLook } from "./project/shared";
 import { projectKey } from "./project/storage";
 
@@ -441,10 +443,6 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     }));
     a.open();
   }
-  /** F5, or closing the tab, asks first while the card has words or a ring (as Tài nguyên does with its own edits). */
-  const keep = (e: BeforeUnloadEvent) => {
-    if (sheet?.typed()) e.preventDefault();
-  };
   async function open() {
     if (modal || opening) return;
     opening = true;
@@ -500,6 +498,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     // A save that failed: why, and that nothing is lost. Read out at once; gone when the next save starts.
     const why = h("strong", { class: "font-semibold" });
     const problem = h("p", { data: { hook: "note-problem" }, class: "m-0 flex flex-col gap-1 text-sm text-danger", role: "alert", hidden: true }, why, h("span", null, t("Your note is still here: press Save to try again.")));
+    // While the card has words or a ring, F5 or closing the tab asks first, and Ctrl+S says that the note is not saved: it
+    // is no part of the project's document (HU7).
+    const untrack = trackUnsaved({ label: keyText(t("Note being written (Ctrl+Enter to save)")), changed: () => !!sheet?.typed(), outside: true, into() {}, discard: () => modal?.close() });
     modal = dialog({
       title: t("New note"),
       description: whereText(where, host.arenas),
@@ -517,12 +518,11 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         modal = null;
         sheet = null;
         asking?.close();
-        removeEventListener("beforeunload", keep);
+        untrack();
         host.freeze(false);
       },
     });
     modal.open();
-    addEventListener("beforeunload", keep);
     // One card is one note: its id and its first entry are made once (a save whose answer was lost may be stored), a save on
     // its way is not started again (Ctrl+Enter pressed twice wrote the note twice), and a save that comes back closes its
     // own card, not one opened since.
@@ -811,12 +811,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       run() {
         // The pictures go with the notes, inline as before U1.5, so an export reads the same.
         const out = notes.map((n) => (n.thumb || !pictures.has(n.id) ? n : { ...n, thumb: pictures.get(n.id) }));
-        const a = h("a"),
-          url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
-        a.href = url;
-        a.download = "studio-notes.json";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        saveJson("studio-notes.json", out, 2);
       },
     },
   );

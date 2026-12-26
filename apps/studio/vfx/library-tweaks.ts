@@ -70,6 +70,7 @@ export function tweakPanel(o: {
           const tw = tweakOf(e.id);
           return key === "colors" ? !!tw.colors && tw.colors[at!] !== e.colors![at!] : tw[key] !== undefined;
         },
+        to: () => (key === "colors" ? e.colors![at!] : original(e, key) * (NUMBERS[key].per ?? 1)),
       });
     const wells = COLOURS.map((label, at) => ({ label, at }))
       .filter(({ at }) => works("colors." + at))

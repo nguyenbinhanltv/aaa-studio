@@ -428,7 +428,7 @@ try {
   assert(!('wide' in (await v(() => ({ ...document.querySelector('#studio [data-ui="avatar-frame"]').dataset })))), 'the frame stays wide on Kiểm mesh')
   assert(e.meshes.head.stats.v > 100 && e.meshes.head.stats.t > 100 && e.meshes.head.stats.m === 1, 'the head numbers: ' + JSON.stringify(e.meshes.head))
   report.hints.mesh = await pointer()
-  assert.deepEqual(report.hints, { source: [], mesh: ['Kéo để xoay', 'Cuộn để zoom'] }, 'the hints of the status bar: ' + JSON.stringify(report.hints))
+  assert.deepEqual(report.hints, { source: [], mesh: ['Kéo để xoay', 'Shift và kéo để dời', 'Cuộn để zoom'] }, 'the hints of the status bar: ' + JSON.stringify(report.hints))
   assert(spot.place === 'candidates' && spot.geometries >= 1 && e.turntable === 1, 'the mesh is not on the turntable: ' + JSON.stringify({ spot, e }))
   const statText = await v(() => [...document.querySelectorAll('#studio [data-stat]')].map((n) => n.textContent))
   assert(statText.every((t) => /^\d{1,3}(\u202f\d{3})*$/.test(t)) && statText.some((t) => t.length > 4), 'the numbers in the Bước pane: ' + statText)

@@ -389,6 +389,12 @@ html.studio-practice #studio .sh-capture {
   align-items: center;
   gap: var(--st-space-3);
 }
+/* Beside the tools of Hoạt ảnh the three fit from 960 px on. */
+@media (max-width: 980px) {
+  #studio .st-hints .st-hint-move {
+    display: none;
+  }
+}
 #studio [data-ui="status"] svg.st-icon,
 #studio [data-ui="status"] svg {
   width: 14px;

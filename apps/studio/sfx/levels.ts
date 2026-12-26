@@ -1,6 +1,6 @@
 // UX12 (U3.11): "Mức phát" of the picked sound, beside the buttons that play it: the project's level of a named cue
 // (the cue-levels part of the working document, apps/studio/project/parts.ts), the one Phòng tập plays it at. A change is
-// heard at once; "Lưu dự án" saves the document the way the project panel does (session.ts saveDocument()). Until then
+// heard at once; "Lưu dự án" saves the document the way Ctrl+S does (apps/studio/project/save.ts). Until then
 // it is unsaved work (U4.5): Đóng dự án names it, and a save in Tài nguyên carries it. Ctrl+Z takes a change back
 // whatever sound is on screen; after a save that level is not saved again, since nothing is written by itself.
 // Without the local API (a build served on its own) there is no document, so no row.
@@ -8,9 +8,9 @@ import { t } from "../lang";
 import { cueLevels } from "../project/parts";
 import { readPart, writePart } from "../project/extensions";
 import { resources } from "../project/installed";
-import { askConflicts } from "../project/conflicts";
 import { projectErrorWords } from "../project/errors";
-import { connect, draft, lastSaved, saveDocument, trackUnsaved, watchDocument } from "../project/session";
+import { savedWords, saveWindow } from "../project/save";
+import { connect, lastSaved, trackUnsaved, watchDocument } from "../project/session";
 import { button, offWhy } from "../ui/button";
 import { h } from "../ui/dom";
 import { numberField } from "../ui/field";
@@ -99,11 +99,8 @@ export function soundLevels(own: (cleanup: () => void) => void, nameOf: (key: st
     save.disabled = true;
     note.textContent = t("Saving…");
     try {
-      const { cues } = await resources();
-      const { refused, joined } = await saveDocument({ ...draft(), id: crypto.randomUUID(), names: { entry: (_, k) => cues[k] }, ask: askConflicts });
-      tell(
-        [Object.keys(changed).length ? "" : t("Saved"), joined.length ? t("Joined from another window: {joined}", { joined: joined.join(", ") }) : "", ...refused.map((r) => r.message)].filter(Boolean).join(". "),
-      );
+      const saved = await saveWindow();
+      tell(savedWords(saved ?? { refused: [], joined: [] }, Object.keys(changed).length ? "" : t("Saved")));
     } catch (e) {
       tell();
       note.textContent = projectErrorWords(e);

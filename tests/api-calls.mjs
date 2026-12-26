@@ -740,6 +740,8 @@ const MORE = {
   // The Studio lends its library of effects to every project made in it.
   'studio GET /__studio/projects/<local>': { capabilities: ['vfx-library'] },
 }
+/** The working document also says when its revision was saved, once it has one (HU7). */
+const timed = (was) => (was?.modelHashes && was.revision ? { ...was, savedAt: '<ms>' } : was)
 /** A row of the workshop also says how its character's last job ended (HU8); the table holds what is in it. */
 const row = (c, answer) => (/ GET \S*avatars$/.test(c.name) && Array.isArray(answer) ? answer.map(({ ended, ...rest }) => rest) : answer)
 /** An error without what it may say on top of before: a hint, the name of what is wrong, and what to send instead. */
@@ -766,7 +768,7 @@ for (const c of calls.filter((c) => !c.fresh)) {
   if (c.status !== status) wrong.push(`${c.name}: ${c.status}, was ${old.status}`)
   if (c.type !== old.type) wrong.push(`${c.name}: ${c.type}, was ${old.type}`)
   const answer = c.status >= 400 ? less(c.answer, old.answer) : row(c, c.answer),
-    was = MORE[c.name] ? { ...old.answer, ...MORE[c.name] } : old.answer
+    was = MORE[c.name] ? { ...old.answer, ...MORE[c.name] } : timed(old.answer)
   if (!isDeepStrictEqual(sorted(answer), sorted(was))) wrong.push(`${c.name}: ${differs(answer, was)}`)
 }
 for (const name of before.keys()) wrong.push(`${name}: not called any more`)

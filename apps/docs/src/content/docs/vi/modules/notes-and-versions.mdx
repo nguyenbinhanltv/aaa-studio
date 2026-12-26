@@ -50,7 +50,7 @@ node tools/studio-note.mjs set <id> fixed "Vệt kiếm giờ bắt đầu ở f
 
 ## Hoàn tác và làm lại
 
-Ctrl+Z lùi một bước, Ctrl+Shift+Z hoặc Ctrl+Y làm lại bước đó. Studio nhớ 100 bước, chỉ trong cửa sổ đang mở: tải lại trang là mất. Một lần kéo thanh trượt tính là một bước.
+Ctrl+Z lùi một bước, Ctrl+Shift+Z hoặc Ctrl+Y làm lại bước đó. Studio nhớ 100 bước, chỉ trong cửa sổ đang mở: tải lại trang là mất. Một lần kéo thanh trượt tính là một bước; bấm Esc trước khi thả thì bỏ lần kéo đó, không để lại bước nào.
 
 Mỗi bước thuộc về mục và không gian làm việc nơi bạn thực hiện nó. Khi ở đây không còn gì để hoàn tác, một dòng báo cho biết chỗ nào vẫn còn.
 
@@ -65,7 +65,11 @@ Thay đổi của agent được liệt kê trong **Tài nguyên**, phần **Age
 
 ## Lưu
 
-**Lưu dự án**, trong **Tài nguyên**, giữ lại model, tên, ghi chú dự án, mức phát của âm, preset, hiệu ứng đã đặt và khung cảnh đang xem. **Đóng dự án** nêu tên những gì chưa lưu và để bạn chọn: **Lưu dự án**, **Bỏ thay đổi** hoặc **Hủy đóng**.
+Ctrl+S lưu dự án từ bất cứ đâu trong Studio, nút **Lưu dự án** trong **Tài nguyên** cũng vậy. Dự án giữ lại model, tên, ghi chú dự án, mức phát của âm, preset, hiệu ứng đã đặt và khung cảnh đang xem. Ghi chú đang viết dở và hình vẽ trong [phòng thử](/docs/vi/modules/vfx-library#phòng-thử) không nằm trong dự án: thông báo nêu tên chúng, bạn lưu ghi chú bằng Ctrl+Enter và lưu hình vẽ bằng **Xuất PNG**.
+
+Nút **Dự án** ở thanh bên trái có chấm khi cửa sổ này đang có thứ mà dự án chưa có. Trỏ chuột vào nút để đọc đó là gì và lần lưu gần nhất là lúc nào. Chấm không tính đường tốc độ và hệ số rung chưa nằm trong preset, cũng không tính blendshape đang giữ: đó là thử, lưu dự án không giữ chúng.
+
+**Đóng dự án** nêu tên những gì chưa lưu và để bạn chọn: **Lưu dự án**, **Bỏ thay đổi** hoặc **Hủy đóng**.
 
 Nếu bạn đóng luôn thẻ trình duyệt, lần sau Studio mời bạn quay lại khung cảnh cũ bằng nút **Về chỗ đó**, còn preset chưa lưu vẫn nằm trong trình duyệt này. Trình duyệt sẽ hỏi trước khi có ghi chú đang viết dở, hoặc khi còn sửa đổi trong **Tài nguyên** hay mức phát của âm chưa lưu.
 
@@ -83,6 +87,8 @@ Lưu ở cửa sổ này thì cửa sổ kia nhận được ngay, việc chưa 
 | Cả dự án | **Tài nguyên**, **Sao lưu và khôi phục**, **Khôi phục** |
 
 **Xóa hẳn** trong thẻ **Đã gỡ** thì không lấy lại được.
+
+Muốn sửa model ở nơi khác, trong Blender chẳng hạn, hãy chọn bản cần lấy trong tờ của nó ở **Tài nguyên** rồi bấm **Tải về**. Bạn nhận đúng tệp đã đưa vào, đuôi `.vrm` hoặc `.glb`. Nhân vật làm trong Xưởng thì lấy ra ở đó, bằng **Xuất VRM**. Trong dự án người khác chia sẻ cho bạn thì không có **Tải về**.
 
 ## Sao lưu
 

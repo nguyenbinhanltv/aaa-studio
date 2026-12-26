@@ -2,7 +2,8 @@
 // out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
 import { moved } from "../camera";
-import { SHOTS, SPIN } from "../stagekit/shots";
+import { PARTS } from "../closeup";
+import { isSide, SHOTS, SIDES, SPIN, type Shot } from "../stagekit/shots";
 import { button, TOOL } from "../ui/button";
 import { fire } from "../ui/commands";
 import { h } from "../ui/dom";
@@ -10,21 +11,45 @@ import { pressed } from "../ui/field";
 import { history } from "../ui/history";
 import { icon } from "../ui/icons";
 import { keyText } from "../ui/keymap";
+import { choicesOf } from "../ui/palette";
 import { taskBadge } from "../ui/progress";
 import { select } from "../ui/select";
 import { effect } from "../ui/store";
 import type { Camera, Shell } from "./parts";
 import { elsewhere } from "./undo";
 
+const isPart = (id: string) => PARTS.some((p) => p.id === id);
+
 export function cameraBar() {
-  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts), one select (camera.shot) whose options
-  // carry [data-shot]. UX5: they lie on the picture they move, at its foot, with Xoay and Cảnh; the transport row is the clip's.
-  const shots = select({ size: "sm", label: t("Camera angle"), look: "min-w-0 rounded-pill pr-7 pl-3", yields: true, options: SHOTS.map((s) => ({ value: s.id, label: s.label })), onChange: (s) => void fire("camera.shot", s) });
+  // Studio v3 N1: the shared stage's preset shots (apps/studio/stagekit/shots.ts), its exact sides, and the parts of the
+  // figure to go close to (apps/studio/closeup.ts): one select (camera.shot, camera.from.*, camera.closeTo, camera.all)
+  // whose options carry [data-shot]. UX5: they lie on the picture they move, at its foot, with Xoay and Cảnh; the transport
+  // row is the clip's.
+  const shots = select({
+    size: "sm",
+    label: t("Camera angle"),
+    look: "min-w-0 rounded-pill pr-7 pl-3",
+    yields: true,
+    options: [
+      { group: t("Angle", "camera"), options: SHOTS.map((s) => ({ value: s.id, label: s.label })) },
+      { group: t("Exact view"), options: SIDES.map((s) => ({ value: s.id, label: `${s.label} · ${s.key}` })) },
+      { group: t("Close to"), options: [...PARTS.map((p) => ({ value: p.id, label: p.label })), { value: "all", label: t("All of it") + " · 0" }] },
+    ],
+    onChange(s) {
+      if (isSide(s as Shot)) void fire("camera.from." + s);
+      else if (s === "all") void fire("camera.all");
+      else if (isPart(s)) void fire("camera.closeTo", s);
+      else void fire("camera.shot", s);
+      // A part is somewhere to go, not a view the list can name afterwards.
+      show();
+    },
+  });
   const shotSelect = shots.select;
   shotSelect.dataset.act = "shot";
   for (const o of shotSelect.options) o.dataset.shot = o.value;
-  // A view turned or zoomed by hand is no shot of the list: the select says so, so that choosing any shot, the one it was
-  // turned from too, is a change and brings it back (a browser tells nothing when the row chosen already is chosen again).
+  // A view turned, moved or zoomed by hand is no shot of the list: the select says so, so that choosing any shot, the one
+  // it was turned from too, is a change and brings it back (a browser tells nothing when the row chosen already is chosen
+  // again).
   const custom = h("option", { value: "", hidden: true }, t("Custom", "camera"));
   let shot = shotSelect.value;
   function show() {
@@ -32,9 +57,15 @@ export function cameraBar() {
     else custom.remove();
     const now = moved() ? "" : shot;
     if (shotSelect.value !== now) shotSelect.value = now;
-    shotSelect.title = moved() ? t("You turned or zoomed the view: choose an angle to go back to it") : t("Camera angle");
+    shotSelect.title = moved() ? t("You turned, moved or zoomed the view: choose an angle to go back to it") : t("Camera angle");
   }
   effect(show);
+  // The parts this figure has, as it stands when the list is about to open.
+  const known = () => {
+    const has = choicesOf("camera.closeTo") ?? [];
+    for (const o of shotSelect.options) if (isPart(o.value)) o.hidden = o.disabled = !has.some((c) => c.args === o.value);
+  };
+  for (const type of ["pointerdown", "focus", "keydown"]) shotSelect.addEventListener(type, known);
   const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { class: TOOL, data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"));
   const filmButton = button({ variant: "bare", cmd: "video.open", label: t("Record video"), attrs: { class: TOOL, title: t("Record the clip as an MP4 film, frame by frame, in the view you have now") } }, icon("video"));
   const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: t("Scene"), attrs: { class: TOOL, title: t("Scene: the shared stage Light or Dark, Bloom, Sharpness, Reduced flashing") } }, icon("image"));

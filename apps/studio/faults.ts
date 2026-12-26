@@ -267,33 +267,3 @@ export function faultList() {
     },
   };
 }
-
-// ---- Seeing it ------------------------------------------------------------------------------------------------------
-/** From where an arm is seen best as it stands: square to the forearm and to the hand, from the side of the body the hand
- *  is on, and sooner from the front, since long hair hides much from behind. `round` and `up` (radians), and how far away
- *  for the arm to fill the picture. */
-export function armView({ torso, sides }: Arms, side: 0 | 1) {
-  const { upper, lower, hand, finger } = sides[side];
-  const at = (b: T.Object3D) => new T.Vector3().setFromMatrixPosition(b.matrixWorld);
-  torso[0].updateWorldMatrix(true, true);
-  const elbow = at(lower),
-    wrist = at(hand),
-    palm = finger ? at(finger) : wrist,
-    fore = wrist.clone().sub(elbow),
-    fold = palm.clone().sub(wrist),
-    long = at(upper).distanceTo(elbow) + fore.length() + fold.length(),
-    out = palm.clone().sub(at(torso.at(-2)!)).setY(0).normalize(),
-    front = at(sides[0].upper).sub(at(sides[1].upper)).cross(torso[0].up).setY(0).normalize(),
-    up = 0.15;
-  fore.normalize();
-  fold.normalize();
-  let round = 0,
-    best = -Infinity;
-  for (let i = 0; i < 24; i++) {
-    const a = (i * Math.PI) / 12,
-      from = new T.Vector3(Math.sin(a) * Math.cos(up), Math.sin(up), Math.cos(a) * Math.cos(up)),
-      good = from.dot(out) + from.dot(front) / 2 - Math.abs(from.dot(fore)) - Math.abs(from.dot(fold)) / 2;
-    if (good > best) (best = good), (round = a);
-  }
-  return { point: elbow.lerp(wrist, 0.5), round, up, far: long * 1.7 };
-}

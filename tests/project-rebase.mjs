@@ -5,7 +5,7 @@
 // Proves, field by field: a change on one side is kept, whichever side; the same change on both is no question; two
 // different changes of one field are named with what each side has and never settled without a choice; the choice given
 // is the one kept; the joined document only holds models the store holds, at its revision; a view nobody moved never
-// speaks against the other window's; what plays by itself moves no place.
+// speaks against the other window's; what plays by itself moves no place, and neither does an address, which rounds.
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -199,11 +199,17 @@ const view = { v: 2, ws: 'animation', item: 'x', arena: 'neutral-grid', clip: 'i
 const at = placeKey(view)
 assert.equal(placeKey({ ...view, t: 2.5, tab: 'Rig', dock: 'LOD', fps: 60 }), at, 'time that runs and the tabs are no place')
 assert.equal(placeKey({ ...view, run: undefined, t: 0 }), at, 'a clip that stands at its start neither')
-for (const change of [{ item: 'y' }, { ws: 'vfx' }, { clip: 'walk' }, { cam: [0.1, 0, 1] }, { arena: 'studio' }, { fx: 'E' }, { run: undefined, t: 1 }, { held: { 'a|b': 1 } }, { room: { id: 'r' } }])
+for (const change of [{ item: 'y' }, { ws: 'vfx' }, { clip: 'walk' }, { cam: [0.1, 0, 1] }, { near: [0, 1, 0, 4] }, { arena: 'studio' }, { fx: 'E' }, { run: undefined, t: 1 }, { held: { 'a|b': 1 } }, { room: { id: 'r' } }])
   assert.notEqual(placeKey({ ...view, ...change }), at, JSON.stringify(change))
 assert.equal(placeKey({ ...view, cam: [2, 0, 1] }, true), placeKey(view, true), 'a camera going round by itself')
+// An address keeps three decimals (state.ts link): opened again from it, the picture moved by hand and the held clip are where they were.
+const exact = { ...view, run: undefined, t: 0.4167, near: [-0.19725472939151514, 1.0336503750150396, 0.0005, 4.041044776119354] }
+assert.equal(placeKey({ ...exact, near: [-0.197, 1.034, 0.001, 4.041] }), placeKey(exact), 'a moved picture, from its address')
+assert.notEqual(placeKey({ ...exact, near: [-0.198, 1.034, 0.001, 4.041] }), placeKey(exact), 'a millimetre is a place')
+assert.equal(placeKey({ ...exact, t: 0.417 }), placeKey(exact), 'a held clip, from its address')
+assert.notEqual(placeKey({ ...exact, t: 0.418 }), placeKey(exact), 'the next moment is another place')
 const empty = { ...view, item: 'stage', clip: undefined, t: undefined, run: undefined }
-assert.equal(placeKey({ ...empty, ws: 'character', shot: 'back', cam: [1, 0, 1] }), placeKey(empty), 'looking around an empty stage')
+assert.equal(placeKey({ ...empty, ws: 'character', shot: 'back', cam: [1, 0, 1], near: [0.2, 1, 0, 4] }), placeKey(empty), 'looking around an empty stage')
 assert.notEqual(placeKey({ ...empty, arena: 'neutral-grid:dark' }), placeKey(empty), 'its light is a place')
 assert.ok(samePlace('', '') && !samePlace('', '{"item":"x"}') && samePlace('{"item":"a","t":1}', '{"item":"a","t":2}'))
 console.log('project-rebase: every field joins by itself, a field both changed waits for a choice, and playing moves no place')

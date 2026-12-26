@@ -484,7 +484,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
 
   function drawLineInfo() {
     const text = line ? lineText(line) : null;
-    lineInfo.textContent = text ? t("Line: {text}", { text: text.text }) : lineOn ? t("Drag on the picture to measure.") : "";
+    lineInfo.textContent = text ? t("Line: {text}", { text: text.text }) : lineOn ? t("Drag on the picture to measure. Every drag measures now: turn Measure a line off to turn or move the picture.") : "";
     setTallB.hidden = !text?.video;
     lineRow.hidden = !lineInfo.textContent;
   }

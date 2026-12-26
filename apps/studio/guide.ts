@@ -26,6 +26,7 @@ const OTHER: [string, [string, string, boolean?][]][] = [
     t("Mouse"),
     [
       [t("Drag on the picture"), t("Turn the view round"), true],
+      [t("Shift and drag on the picture, or drag with the middle button"), t("Move the picture")],
       [t("Scroll"), "Zoom"],
       [t("Drag a panel's edge"), t("Resize the panel; with the edge focused, the arrow keys move it by 8 px (Shift: 32 px)")],
       [t("Press a workspace in the sidebar, in a window under 1280 px"), t("Open its list over the picture, or close it; Esc closes it too")],
@@ -44,7 +45,7 @@ const OTHER: [string, [string, string, boolean?][]][] = [
   ],
 ];
 
-/** One row per command with keys; the numbered ones of a group (Alt+1 … Alt+7, 1 2 3) in one row. */
+/** One row per command with keys; the ones a group numbers from 1 (Alt+1 … Alt+7, 1 2 3) in one row. */
 type Row = [key: string, what: string, single?: boolean, here?: boolean, where?: string];
 function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
   const rows: Row[] = [];
@@ -54,7 +55,7 @@ function rowsOf(list: CommandInfo[], captured: boolean): Row[] {
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
     let run = [c];
-    while (numbered(c) && list[i + 1] && numbered(list[i + 1]) && list[i + 1].id.split(".")[0] === c.id.split(".")[0]) run.push(list[++i]);
+    while (numbered(c) && c.keys[0].endsWith("1") && list[i + 1] && numbered(list[i + 1]) && list[i + 1].id.split(".")[0] === c.id.split(".")[0]) run.push(list[++i]);
     const where = scopeLabel(c.scope);
     const tail = where !== t("everywhere except while typing") ? where : "";
     // A numbered row names what the project has: a workspace it does not offer is left out.

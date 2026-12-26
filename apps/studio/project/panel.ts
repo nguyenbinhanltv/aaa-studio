@@ -4,6 +4,7 @@ import type { Project } from '../../../packages/project-api'
 import { badge, emptyState } from '../ui/bits'
 import { button } from '../ui/button'
 import { commands } from '../ui/commands'
+import { anywhere, keyText } from '../ui/keymap'
 import { dialog } from '../ui/dialog'
 import { h } from '../ui/dom'
 import { field, input, searchField, textarea } from '../ui/field'
@@ -24,6 +25,8 @@ import { extensions, readPart, writePart } from './extensions'
 import { cueLevels } from './parts'
 import { projectErrorWords as message } from './errors'
 import { askConflicts } from './conflicts'
+import { downloadCommand } from './model-file'
+import { nothingWords, saveCommand, saveWith } from './save'
 import { differences } from './rebase'
 import { samePlace } from './place'
 import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures'
@@ -48,6 +51,7 @@ import {
   showCharacter,
   showModel,
   studio,
+  toSave,
   unsaved,
   watchDocument,
   type Character,
@@ -115,7 +119,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
 
   // ---- the parts ----
   const status = h('p', { class: 'm-0 min-w-0 flex-1 text-sm text-dim', role: 'status', ...data('status') }, t('Opening the project store…'))
-  const save = button({ disabled: true, attrs: data('save') }, t('Save the project'))
+  const save = button({ disabled: true, attrs: { ...data('save'), title: keyText(t('Save the project (Ctrl+S)')) } }, t('Save the project'))
   const home = button({ variant: 'ghost', attrs: { ...data('home'), hidden: !inStudio }, onClick: () => close('project') }, t('Close the project'))
   const discard = button({ variant: 'outline', attrs: { ...data('discard'), hidden: true }, onClick: () => (closing === 'project' && discardUnsaved(), leave(closing ?? 'panel')) }, t('Discard changes'))
   const cancel = button({ variant: 'outline', attrs: { ...data('cancel'), hidden: true }, onClick: stay }, t('Keep it open'))
@@ -178,7 +182,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     value: 100,
     say: (v) => v + '%',
     attrs: data('gain'),
-    onInput: (v) => {
+    onInput: (v) => void (level.textContent = v + '%'),
+    // Let go: a drag that is given up leaves the project saved as it was.
+    onChange: (v) => {
       const refused = writePart(state.extensions, cueLevels, { ...levels(), [slot.select.value]: v / 100 })
       showLevel()
       if (refused) status.textContent = refused.message
@@ -287,6 +293,20 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     }
   }
   window.addEventListener('beforeunload', before)
+  // Ctrl+S is this panel's own save (HU7). While it saves or asks something at its foot, the key waits for that.
+  stops.push(
+    saveWith(() => {
+      if (busy || !confirm.hidden) return
+      if (!lastSaved() || dirty || toSave()) save.click()
+      else if (!closing) status.textContent = nothingWords()
+    }),
+  )
+  // The list of projects has no commands and no keymap of its own.
+  if (!inStudio) {
+    stops.push(commands.add(saveCommand, downloadCommand))
+    addEventListener('keydown', anywhere, true)
+    stops.push(() => removeEventListener('keydown', anywhere, true))
+  }
   function leave(mode: 'project' | 'panel') {
     box.close()
     if (mode === 'project') location.replace('/studio')
@@ -569,6 +589,8 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
         character && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void open(character, 'stage') }, t('View in 3D')),
         character && button({ variant: 'outline', size: 'sm', attrs: data('workshop'), onClick: () => void open(character, 'workshop') }, t('Open in the workshop')),
         model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model, looked.rev) }, t('View in 3D')),
+        // The version looked at, as it is called when pressed; showVersions() says its size.
+        model && !shared() && button({ variant: 'outline', size: 'sm', cmd: downloadCommand.id, args: { id: model.id, get rev() { return looked.rev }, get label() { return model.label } }, attrs: data('download') }, t('Download')),
         model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, t('Replace the file')),
         !character && button(
           {
@@ -840,6 +862,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     }
     const look = detail.querySelector('[data-look]')
     look?.replaceChildren(picture({ hash: seen.hash, kind: 'local' }, 'h-48 bg-panel'))
+    detail.querySelector('[data-download]')?.replaceChildren(t('Download ({size})', { size: size(seen.bytes) }))
     const columns = seen === used ? [used] : [used, seen]
     const figure = (name: string, of: (v: ModelVersion) => string) =>
       h(
@@ -1160,17 +1183,17 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
   // Another window saved: with no edits here the panel takes the new document, with some they stay as they are and the
   // save joins the two. In the Studio the page itself follows the other windows (apps/studio/mount/startup.ts).
   stops.push(
-    watchDocument((doc) => {
+    watchDocument((doc, here) => {
       if (busy || doc.revision === at) return
       const what = differences(from, doc.state, samePlace).join(', ')
       if (!confirm.hidden) no.click()
       if (dirty) {
         void agents()
-        if (!closing) status.textContent = t('The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.', { what: what && ` (${what})` })
+        if (!closing && !here) status.textContent = t('The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.', { what: what && ` (${what})` })
         return
       }
       refresh()
-      status.textContent = t('The project was just saved in another window{what}. This panel now shows the new version.', { what: what && ` (${what})` })
+      if (!here) status.textContent = t('The project was just saved in another window{what}. This panel now shows the new version.', { what: what && ` (${what})` })
     }),
   )
   if (!inStudio)

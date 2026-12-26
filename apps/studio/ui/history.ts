@@ -5,6 +5,9 @@
 //                 its undo, so one drag of a slider (60 input events) is one entry until seal() closes it
 //   seal()        the gesture ended (the slider's change event, Enter in a number box)
 //   undo(), redo() Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields (the commands are apps/studio/mount/undo.ts's)
+//   begin(), during(f), end(), cancel()   a drag (gesture.ts): the entries pushed inside during() are its own, and one that is
+//                 given up, or ends where it began, takes them back and leaves both stacks as they were
+//   letGo()       an undo or a redo in a drag: the drag is let go first, as it stands, and is a step like any other
 //   take(entry)   the "Hoàn tác" of a message: undoes that entry even when newer ones lie on top of it
 //   made, holds() the message's side of it (apps/studio/toast.ts): the entry pushed just now, and whether it is still done
 // While an entry is undone or redone, push() is ignored, so the code it calls may record as it always does.
@@ -46,6 +49,10 @@ const done: Open[] = [],
 let replaying = false,
   soon = false,
   made: Entry | null = null;
+/** The drag that runs: its entries, what they took from the redo stack (and from where), what they pushed out at the
+ *  bottom, and how to let it go; `ours` while its own code runs, so a job that ends meanwhile keeps its step. */
+let drag: { own: Open[]; redo: [number, Open][]; dropped: Open[]; letGo(): void } | null = null,
+  ours = false;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
 /** The entry is the one just made, until the code that pushed it has finished. */
@@ -105,6 +112,7 @@ function replay(from: Open[], i: number, to: Open[] | null, way: "undo" | "redo"
 /** Move the newest entry of the scope now from one stack to the other, running its undo or redo; an entry that
  *  throws stays where it was. */
 function move(from: Open[], to: Open[], way: "undo" | "redo"): Moved {
+  history.letGo();
   const i = newest(from, where());
   if (i < 0) return false;
   from[i].sealed = true;
@@ -116,9 +124,15 @@ export const history = {
   push(e: Entry): Entry {
     if (replaying) return e;
     const scope = e.scope ?? where();
-    const entry: Open = { ...e, scope };
-    // What could be redone in this scope is gone; other places keep theirs.
-    for (let i = undone.length - 1; i >= 0; i--) if (mine(undone[i], scope)) undone.splice(i, 1);
+    const entry: Open = { ...e, scope },
+      dragged = ours ? drag : null;
+    // What could be redone in this scope is gone (for good, unless it is a drag's doing); other places keep theirs.
+    if (drag && !dragged) drag.redo = drag.redo.filter(([, r]) => !mine(r, scope));
+    for (let i = undone.length - 1; i >= 0; i--)
+      if (mine(undone[i], scope)) {
+        dragged?.redo.push([i, undone[i]]);
+        undone.splice(i, 1);
+      }
     const top = done.at(-1);
     if (top && e.mergeKey !== undefined && top.mergeKey === e.mergeKey && !top.sealed && same(top.scope, scope)) {
       top.redo = e.redo;
@@ -128,9 +142,47 @@ export const history = {
     }
     if (top) top.sealed = true;
     done.push(entry);
-    if (done.length > DEPTH) done.shift();
+    dragged?.own.push(entry);
+    const oldest = done.length > DEPTH && done.shift();
+    if (oldest) dragged?.dropped.push(oldest);
     changed();
     return just(entry);
+  },
+  /** A drag begins: what it does is a step of its own. */
+  begin(letGo: () => void) {
+    history.seal();
+    drag = { own: [], redo: [], dropped: [], letGo };
+  },
+  letGo: () => drag?.letGo(),
+  /** Run a part of the drag: the entries pushed here are its own. With no drag it only runs. */
+  during<T>(f: () => T): T {
+    const was = ours;
+    ours = !!drag;
+    try {
+      return f();
+    } finally {
+      ours = was;
+    }
+  },
+  /** The drag stands. */
+  end() {
+    history.seal();
+    drag = null;
+  },
+  /** The drag is given up, or ended where it began: its entries are undone and gone, and what could be redone still can.
+   *  True when it had one. */
+  cancel(): boolean {
+    const d = drag;
+    drag = null;
+    if (!d?.own.length) return false;
+    for (const e of d.own.reverse()) {
+      const at = done.indexOf(e);
+      if (at >= 0) void replay(done, at, null, "undo");
+    }
+    while (d.dropped.length && done.length < DEPTH) done.unshift(d.dropped.pop()!);
+    for (const [i, e] of d.redo.reverse()) undone.splice(i, 0, e);
+    changed();
+    return true;
   },
   /** Close the open entry: the next push starts a new one, whatever its key. */
   seal() {
@@ -144,6 +196,7 @@ export const history = {
   /** Undo this one entry (a message's "Hoàn tác"), wherever it was made: on top it leaves for the redo stack; deeper,
    *  it is undone and dropped. */
   take(e: Entry): Moved {
+    history.letGo();
     const i = done.indexOf(e as Open);
     if (i < 0) return false;
     return replay(done, i, i === done.length - 1 ? undone : null, "undo");
