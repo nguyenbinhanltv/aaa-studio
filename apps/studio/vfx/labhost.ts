@@ -276,7 +276,8 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
         return t("Drawing in {rooms} (keep it with Export PNG)", { rooms: drawnIn().map((id) => host.rooms.find((r) => r.id === id)?.title ?? id).join(", ") });
       },
       changed: () => drawnIn().length > 0,
-      into() {}, // the project's document has no place for a picture
+      outside: true, // the project's document has no place for a picture
+      into() {},
       discard() {
         // Thrown away with the page, which goes next: it is not asked about twice.
         untrack?.();

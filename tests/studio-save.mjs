@@ -1,0 +1,537 @@
+// HU7: what is not in the project yet is said on the Project button, and Ctrl+S saves it (apps/studio/project/unsaved.ts,
+// save.ts, ui/keymap.ts). On harbour.
+//   node tests/studio-save.mjs <buildDir> [mark|quiet|keys|assets|windows|look|offline]
+//   mark     a preset saved, an effect placed, a uniform held, a level moved: within 1.5 s the button has the dot and names
+//            that part, and that part alone, with words in the rail and with icons only; an undo takes it away again;
+//            Ctrl+S puts it out and says when the project was saved
+//   quiet    the camera turned, a clip chosen and ten seconds of playing light nothing; one look takes under 1 ms, and nothing
+//            is written to the page while nothing changes; a hidden page is not looked at
+//   keys     Ctrl+S and Cmd+S on the stage, in a text box, with a number half typed, in the middle of a drag, with the guide,
+//            a note and Ctrl+K open save once, and the browser never gets the key; held down it saves once; with nothing to
+//            save no request goes out; two presses while the store is slow save once
+//   assets   with Assets open it is that panel's save: a changed name and a waiting file go together, in the Studio and on the
+//            project list; a question or a save that runs keeps the key; an undo from a message is no other window's save
+//   windows  two windows: different parts are joined and said, one part changed twice is asked about, Cancel keeps the edits
+//   look     who may only look sees no mark, and Ctrl+S says why with no request
+//   offline  a build with no store behind it: no mark, no error, Ctrl+S says that nothing answers
+// No page error anywhere.
+import './lib/harbour.mjs'
+import { temporary } from './lib/tmp.mjs'
+import { demoURL, installed } from './lib/demo-url.mjs'
+import assert from 'node:assert/strict'
+import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname, join } from 'node:path'
+import { buildDir, launch } from './lib/studio-page.mjs'
+import { clipGlb } from './lib/clip-glb.mjs'
+
+const outDir = buildDir('node tests/studio-save.mjs <buildDir> [mark|quiet|keys|assets|windows|look|offline]', true)
+const parts = process.argv.slice(3)
+const wants = (part) => !parts.length || parts.includes(part)
+const tmp = temporary('studio-save-').path
+process.env.AAA_HOME = join(tmp, 'store')
+process.env.STUDIO_NOTES_DIR = join(tmp, 'notes')
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14341, strictPort: false }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const editor = `${base}__studio/projects/${installed}/editor`
+const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
+const say = (...a) => console.log('[studio-save]', ...a)
+const same = assert.deepEqual
+const stored = async () => (await fetch(editor, { headers })).json()
+/** The project saved by a program, as another browser would. */
+async function saveElsewhere(change, { to = editor, upload } = {}) {
+  const doc = await (await fetch(to, { headers })).json()
+  const { cues, presets, shaders, prism, ...state } = doc.state
+  change(state)
+  const r = await fetch(to, { method: 'POST', headers, body: JSON.stringify({ action: 'save', base: doc.revision, state, upload }) })
+  assert.equal(r.status, 200, await r.clone().text())
+}
+const errors = []
+const browser = await launch()
+
+/** A browser of its own on the project; `before` prepares the page, `at` is another address. */
+async function visit({ query = '?item=keeper', before, context, at = demoURL(base + 'studio' + query) } = {}) {
+  const ctx = context ?? (await browser.newContext({ viewport: { width: 1700, height: 900 }, serviceWorkers: 'block' }))
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(20000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  // Heard before the Studio hears it: whether the browser would have got the key.
+  await page.addInitScript(() => {
+    window.pressed = []
+    addEventListener('keydown', (e) => (e.ctrlKey || e.metaKey) && e.code === 'KeyS' && setTimeout(() => window.pressed.push(e.defaultPrevented)), true)
+  })
+  const saves = []
+  page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/editor') && r.postData()?.includes('"action":"save"') && saves.push(r))
+  await before?.(page)
+  await page.goto(at)
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 120000 })
+  await page.evaluate(() => window.__studio.ready)
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a).then(() => {}), [id, args])
+  /** What the Project button says: the parts named, or '' without the dot. */
+  const mark = () =>
+    v(() => {
+      const b = document.querySelector('#studio [data-ui="rail"] [data-cmd="project.edit"]'), dot = b.querySelector('[data-hook="unsaved"]')
+      const named = /, chưa lưu: (.*)$/.exec(b.getAttribute('aria-label'))?.[1] ?? ''
+      const box = dot?.checkVisibility() && dot.getBoundingClientRect()
+      if (!!box !== !!named) return `the dot and the words disagree: ${!!box} "${named}"`
+      if (named && !b.title.includes('Chưa lưu: ' + named)) return 'the tooltip does not say it: ' + b.title
+      return named && (box.width < 6 ? 'the dot is ' + box.width + ' px' : named)
+    })
+  /** Until the mark says `words`, in ms from now. */
+  async function lit(words, why) {
+    const from = Date.now()
+    let last
+    while ((last = await mark()) !== words) {
+      if (Date.now() - from > 4000) assert.equal(last, words, why)
+      await page.waitForTimeout(40)
+    }
+    return Date.now() - from
+  }
+  const toasts = () => v(() => [...document.querySelectorAll('[data-ui="toasts"] > *')].map((t) => t.textContent))
+  /** Press the key; what was sent for it once all is quiet: the number of saves, whether the browser got it, the last message. */
+  async function press(key = 'Control+s', times = 1) {
+    const was = saves.length
+    await v(() => (window.pressed = []))
+    for (let i = 0; i < times; i++) await page.keyboard.press(key)
+    await page.waitForTimeout(700)
+    return { saves: saves.length - was, kept: await v(() => window.pressed.every(Boolean) && window.pressed.length), told: (await toasts()).at(-1) ?? '' }
+  }
+  const el = (name) => page.locator(`[data-dialog="project"] [data-${name}]`)
+  const status = () => el('status').textContent()
+  const check = (words) =>
+    page.waitForFunction((w) => document.querySelector('[data-dialog="project"] [data-status]')?.textContent.includes(w), words).catch(async () => assert.fail(`"${words}" expected, got "${await status()}"`))
+  /** A level of the SFX library moved, or the box's own text for a level half typed. */
+  async function level(to, enter = true) {
+    await v(() => window.__studio.ui.show('ws:sfx'))
+    await page.locator('#studio [data-sfx="slot:clang"]').click()
+    const box = page.locator('#studio [data-hook="sfx-level"] input[type="number"]')
+    await box.waitFor()
+    await box.fill(String(to))
+    if (enter) await box.press('Enter')
+    return box
+  }
+  return { ctx, page, v, run, mark, lit, toasts, press, saves, el, status, check, level }
+}
+const HELD = 'Giá trị shader đang giữ', LEVELS = 'Mức âm thanh dự án', PRESETS = 'Preset Kỹ năng VFX', PLACED = 'Hiệu ứng đặt trên nhân vật', SHADERS = 'Preset Shader'
+const ONCE = { saves: 1, kept: 1, told: 'Đã lưu' }, NOTHING = { saves: 0, kept: 1, told: 'Mọi thứ đã lưu' }
+
+try {
+  if (wants('mark')) {
+    const { ctx, page, v, run, mark, lit, press, level } = await visit({ query: '?item=crane&ws=vfx' })
+    const took = {}
+    same(await mark(), '', 'a project just opened')
+    // A preset of the Skill tab.
+    await v(async () => {
+      await window.__studio.ui.show('tab:skill')
+      await window.__studio.fx('drop')
+    })
+    await page.waitForFunction(() => !!window.__studio.skill?.current())
+    await v(() => window.__studio.skill.save('mark'))
+    took.preset = await lit(PRESETS, 'a preset saved')
+    same(await press(), ONCE)
+    await lit('', 'saved')
+    assert.match(await v(() => document.querySelector('#studio [data-ui="rail"] [data-cmd="project.edit"]').title), /\nLưu lần cuối: .*\d/, 'when it was saved last')
+    // A uniform held in the Shader tab: named, though it is part of the view.
+    await v(() => window.__studio.ui.show('tab:shader'))
+    await v(() => {
+      const { shader } = window.__studio
+      const m = shader.scan().find((e) => e.uniforms.some((u) => u.kind === 'number'))
+      const u = m.uniforms.find((x) => x.kind === 'number')
+      shader.hold(m.key, u.name, u.value + 0.25)
+    })
+    took.uniform = await lit(HELD, 'a uniform held')
+    await run('history.undo')
+    await lit('', 'given back')
+    await run('history.redo')
+    await lit(HELD, 'held again')
+    same(await press(), ONCE)
+    await lit('', 'the held value is saved with the view')
+    await run('shader.releaseAll')
+    // An effect placed on a clip.
+    await v(() => window.__studio.choose('keeper'))
+    await v(async () => {
+      await window.__studio.ui.show('ws:library')
+      while (!window.__studio.vfx.library()?.count()) await new Promise((r) => setTimeout(r, 50))
+    })
+    await run('lib.pick', 'fireball')
+    await run('lib.place')
+    took.effect = await lit(PLACED, 'an effect placed')
+    // With icons only the dot shows as well, and the words are the button's name.
+    await run('rail.labels')
+    same(await page.locator('#studio [data-ui="rail"] [data-cmd="project.edit"] [data-hook="rail-label"]').isVisible(), false)
+    same(await mark(), PLACED, 'with icons only')
+    await run('rail.labels')
+    // A level: two parts are named together, and Ctrl+Z takes the second one off.
+    await level(140)
+    took.level = await lit(`${PLACED}, ${LEVELS}`, 'a level moved')
+    await run('history.undo')
+    await lit(PLACED, 'the level taken back')
+    await run('history.redo')
+    await lit(`${PLACED}, ${LEVELS}`)
+    same(await press(), ONCE)
+    await lit('', 'all of it saved')
+    const { state } = await stored()
+    same([Object.keys(JSON.parse(state.presets)), state.cues, Object.keys(JSON.parse(state.extensions['vfx.placed'].data)).length], [['mark'], { clang: 1.4 }, 1], 'what is in the project')
+    for (const [what, ms] of Object.entries(took)) assert.ok(ms < 1500, `${what}: the mark came after ${ms} ms`)
+    say('mark: named after', took, 'ms')
+    await ctx.close()
+  }
+
+  if (wants('quiet')) {
+    const { ctx, page, v, run, mark, lit, press } = await visit({
+      query: '?item=keeper&ws=animation',
+      // How long each timer of a second keeps the page: the look is one of them, and what it starts runs right after it.
+      before: (p) => p.addInitScript(() => {
+        window.seconds = []
+        const later = window.setTimeout, after = new MessageChannel()
+        let from = 0
+        after.port1.onmessage = () => window.seconds.push(performance.now() - from)
+        window.setTimeout = (fn, ms, ...args) => later(ms === 1000 && typeof fn === 'function' ? () => ((from = performance.now()), after.port2.postMessage(0), fn()) : fn, ms, ...args)
+      }),
+    })
+    const seen = []
+    const watch = async (what, ms = 1500) => {
+      for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) {
+        const now = await mark()
+        if (now) seen.push(what + ': ' + now)
+      }
+    }
+    const box = await page.locator('canvas[data-ready]').boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.up()
+    await watch('the camera turned')
+    await run('camera.spin')
+    await watch('it goes round by itself')
+    await run('camera.spin')
+    await v(() => window.__studio.tl.pick(window.__studio.tl.list()[3].name))
+    await watch('a clip chosen')
+    await v(() => window.__studio.tl.stop(false))
+    await watch('ten seconds of playing', 10000)
+    await v(() => window.__studio.ui.show('ws:character'))
+    await watch('another workspace')
+    same(seen, [])
+    // The mark is for work. The key saves the view alone too, as closing the project would ask about it.
+    same(await press(), ONCE, 'the view alone')
+    same(await press(), NOTHING, 'and once')
+    // Nothing changes: nothing is written to the page. The clip stands still for it; the frame rate has a number of its own.
+    await v(() => window.__studio.ui.show('ws:animation'))
+    await page.waitForTimeout(1000)
+    await v(() => window.__studio.tl.stop(true))
+    await page.waitForTimeout(4500) // the messages have gone
+    await v(() => (window.seconds.length = 0))
+    await v(() => {
+      window.wrote = []
+      new MutationObserver((list) => list.forEach((m) => {
+        const at = m.target.nodeType === 1 ? m.target : m.target.parentElement
+        if (at?.id !== 'fps') window.wrote.push(`${m.type} ${m.attributeName ?? ''} in ${at?.closest('[data-ui]')?.dataset.ui}: ${at?.outerHTML.slice(0, 120)}`)
+      })).observe(document.querySelector('#studio'), { subtree: true, childList: true, attributes: true, characterData: true })
+    })
+    await page.waitForTimeout(6500)
+    same([...new Set(await v(() => window.wrote))], [], 'written to the page while nothing changed')
+    const took = (await v(() => window.seconds)).sort((a, b) => a - b)
+    assert.ok(took.length >= 5, 'nobody looked once a second: ' + took)
+    const middle = took[took.length >> 1]
+    assert.ok(middle < 1, `a look takes ${middle} ms`)
+    // Hidden, the page is not looked at; it is as soon as it shows again.
+    const hide = (state) => v((state) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, state)
+    await hide('hidden')
+    await v(() => window.__studio.shader.save('hidden'))
+    await page.waitForTimeout(2500)
+    same(await mark(), '', 'a hidden page was looked at')
+    await hide('visible')
+    assert.ok((await lit(SHADERS, 'shown again')) < 700)
+    await press()
+    say(`quiet: ${took.length} looks in 6.5 s, ${middle.toFixed(2)} ms each (at most ${took.at(-1).toFixed(2)})`)
+    await ctx.close()
+  }
+
+  if (wants('keys')) {
+    let slow = 0, down = false
+    const { ctx, page, v, run, mark, lit, press, toasts, saves, level } = await visit({
+      before: (p) => p.route('**/editor', async (route) => {
+        if (route.request().method() !== 'POST') return route.continue()
+        if (down) return route.abort()
+        if (slow) await new Promise((r) => setTimeout(r, slow))
+        return route.continue()
+      }),
+    })
+    let n = 0
+    /** Something new to save, made without touching what has the focus. */
+    const more = async () => {
+      await v((name) => window.__studio.shader.save(name), 'k' + ++n)
+      await lit(SHADERS, 'a new preset')
+    }
+    const kept = async () => Object.keys(JSON.parse((await stored()).state.shaders)).filter((k) => /^k\d/.test(k)).length
+    same(await press(), NOTHING, 'a project just opened')
+    for (const key of ['Control+s', 'Meta+s']) {
+      await more()
+      same(await press(key), ONCE, key + ' on the stage')
+      await lit('')
+    }
+    // Text boxes: the tree's search, and a note being written, which stays as it is.
+    const search = page.locator('#studio [data-ui="browser"] input[type="search"]:visible').first()
+    await search.fill('ke')
+    await more()
+    same(await press(), ONCE, 'in a search box')
+    same([await search.inputValue(), await search.evaluate((e) => e === document.activeElement)], ['ke', true])
+    await search.fill('')
+    await search.blur()
+    await page.keyboard.press('n')
+    const note = page.locator('textarea:focus')
+    await note.fill('chưa xong')
+    await more()
+    same(await press(), ONCE, 'while a note is written')
+    same(await note.inputValue(), 'chưa xong')
+    await note.fill('')
+    await page.keyboard.press('Escape')
+    // Over the guide, the search of commands and a dialog; each stays open.
+    for (const [what, open, shown] of [
+      ['the guide', () => run('guide.toggle'), '[data-dialog="guide"]'],
+      ['Ctrl+K', () => page.keyboard.press('Control+k'), '[data-dialog="palette"]'],
+      ['a dialog', () => run('agent.ask'), '[data-dialog="ask"]'],
+    ]) {
+      await open()
+      const there = page.locator(shown).first()
+      await there.waitFor()
+      await more()
+      same(await press(), ONCE, 'with ' + what + ' open')
+      assert.ok(await there.isVisible(), what + ' closed')
+      await page.keyboard.press('Escape')
+      await there.waitFor({ state: 'hidden' })
+    }
+    // A number half typed counts, as when its box is left.
+    const number = await level(100)
+    await number.selectText()
+    await page.keyboard.type('77')
+    same(await press(), ONCE, 'a number half typed')
+    same([(await stored()).state.cues, await number.evaluate((e) => e === document.activeElement)], [{ clang: 0.77 }, true])
+    // In the middle of a drag: what the slider says at that moment. The drag goes on, is not saved, and is one step.
+    const slide = await page.locator('#studio [data-hook="sfx-level"] input[type="range"]').boundingBox()
+    const at = (x) => page.mouse.move(slide.x + slide.width * x, slide.y + slide.height / 2)
+    await at(0.385)
+    await page.mouse.down()
+    await at(0.5)
+    await at(0.6)
+    const then = Number(await number.inputValue())
+    same(await press(), ONCE, 'in the middle of a drag')
+    same((await stored()).state.cues.clang, then / 100)
+    await lit('')
+    await at(0.9)
+    await lit(LEVELS, 'the drag went on')
+    await page.mouse.up()
+    assert.ok(Number(await number.inputValue()) > then)
+    await number.blur()
+    await run('history.undo')
+    same(await number.inputValue(), '77', 'the whole drag is one step')
+    same(await press(), ONCE)
+    // Held down, the browser asks again and again: saved once, and it gets none of them.
+    await more()
+    await v(() => (window.pressed = []))
+    const before = saves.length
+    await page.keyboard.down('Control')
+    for (let i = 0; i < 6; i++) await page.keyboard.down('s')
+    await page.keyboard.up('s')
+    await page.keyboard.up('Control')
+    await page.waitForTimeout(700)
+    same([saves.length - before, await v(() => window.pressed)], [1, Array(6).fill(true)], 'held down')
+    // The letter counts as the keyboard writes it, as for the browser; Ctrl+Shift+S is another key.
+    const other = (o) => v((o) => !dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, bubbles: true, cancelable: true, ...o })), o)
+    same([await other({ key: 's', code: 'Semicolon' }), await other({ key: 'о', code: 'KeyS' }), await other({ key: 'o', code: 'KeyS' }), await other({ key: 'S', code: 'KeyS', shiftKey: true })], [true, true, false, false], 'another keyboard')
+    await page.waitForTimeout(500)
+    // Pressed twice while the store is slow: once. Something new in between is saved after it.
+    slow = 500
+    await more()
+    same((await press('Control+s', 2)).saves, 1, 'twice while it saves')
+    await page.waitForTimeout(700)
+    await lit('')
+    await more()
+    await page.keyboard.press('Control+s')
+    await page.waitForTimeout(100)
+    await v(() => window.__studio.shader.save('k-later'))
+    await page.keyboard.press('Control+s')
+    await page.waitForTimeout(1800)
+    same(await mark(), '', 'what was changed while it saved')
+    assert.ok(JSON.parse((await stored()).state.shaders)['k-later'])
+    slow = 0
+    // The store is away: said, the mark stays, and the next press saves.
+    down = true
+    await more()
+    const failed = await press()
+    same([failed.saves, failed.kept, /Chưa kết nối/.test(failed.told)], [1, 1, true], failed.told)
+    await lit(SHADERS)
+    down = false
+    same(await press(), ONCE)
+    same(await kept(), n, 'every one of them is in the project')
+    same((await toasts()).filter((t) => /Có lỗi|Lỗi/.test(t)), [])
+    say('keys')
+    await ctx.close()
+
+    // Before the Studio is there the browser does not get the key either.
+    const early = await browser.newPage()
+    await early.addInitScript(() => {
+      window.pressed = []
+      addEventListener('keydown', (e) => setTimeout(() => window.pressed.push(e.key + e.defaultPrevented)), true)
+    })
+    await early.route('**/*.glb', () => {}) // the character never comes
+    await early.goto(demoURL(base + 'studio'))
+    await early.locator('[data-hook="boot-view"]').waitFor()
+    for (const key of ['Control+s', 'Meta+s', 's']) await early.keyboard.press(key)
+    await early.waitForTimeout(200)
+    same((await early.evaluate(() => window.pressed)).filter((k) => /^s/.test(k)), ['strue', 'strue', 'sfalse'], 'while the page loads')
+    await early.close()
+    say('keys: while the page loads')
+  }
+
+  if (wants('assets')) {
+    let slow = 0
+    const { ctx, page, v, run, press, el, status, check, level, saves } = await visit({
+      before: (p) => p.route('**/editor', async (route) => {
+        if (slow && route.request().method() === 'POST' && route.request().postData().includes('"save"')) await new Promise((r) => setTimeout(r, slow))
+        return route.continue()
+      }),
+    })
+    const file = { name: 'Phao.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb({ fps: 30 })) }
+    await run('project.edit')
+    await el('note').waitFor()
+    same([(await press()).saves, await status()], [0, 'Mọi thứ đã lưu'], 'nothing to save')
+    await page.locator('[data-asset]').first().click()
+    const asset = await page.locator('[data-asset][aria-selected="true"]').getAttribute('data-asset')
+    await el('file').setInputFiles(file)
+    await el('name').fill('Tên mới')
+    const both = await press()
+    same([both.saves, both.kept], [1, 1], 'a changed name and a waiting file')
+    await check('Đã lưu')
+    let { state } = await stored()
+    same([state.labels[asset], state.models.map((m) => m.label)], ['Tên mới', ['Phao.glb']])
+    // A question at its foot waits for its answer.
+    await page.click('[data-dialog="project"] details:has([data-reset]) > summary')
+    await el('reset').click()
+    const question = await status()
+    same([(await press()).saves, await status(), await el('proceed').isVisible()], [0, question, true], 'over a question')
+    await el('stay').click()
+    await el('done').click()
+    // A save that was on its way as the panel opened is this window's own, and so is one from a message.
+    await level(60)
+    slow = 1500
+    await page.keyboard.press('Control+s')
+    await run('project.edit')
+    await el('note').waitFor()
+    const told = []
+    for (const end = Date.now() + 2500; Date.now() < end; await page.waitForTimeout(50)) told.push(await status())
+    same(told.filter((t) => t.includes('cửa sổ khác')), [], 'its own save is told as another window’s')
+    same((await stored()).state.cues, { clang: 0.6 })
+    slow = 0
+    await el('note').fill('đang viết')
+    same((await press()).saves, 1)
+    await check('Đã lưu')
+    await el('done').click()
+    same(saves.length, 3)
+    await ctx.close()
+
+    // The same panel on the project list, where nothing else of the Studio is.
+    const list = await browser.newContext({ viewport: { width: 1366, height: 768 } }), home = await list.newPage(), sent = []
+    home.on('pageerror', (e) => errors.push(e.message))
+    home.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/editor') && r.postData().includes('"save"') && sent.push(r))
+    await home.goto(base + 'studio')
+    await home.click('#manage-project')
+    await home.locator('[data-dialog="project"] [data-note]').fill('từ danh sách')
+    await home.evaluate(() => addEventListener('keydown', (e) => (window.gone = true)))
+    await home.keyboard.press('Control+s')
+    await home.waitForFunction(() => document.querySelector('[data-dialog="project"] [data-status]').textContent === 'Đã lưu')
+    same([sent.length, (await stored()).state.note, await home.evaluate(() => !!window.gone)], [1, 'từ danh sách', false], 'on the list of projects')
+    await list.close()
+    say('assets')
+  }
+
+  if (wants('windows')) {
+    // The line to the store is down, so the save itself finds what another one wrote.
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })
+    await ctx.route('**/events', (route) => route.abort())
+    const { page, press, lit, level, v } = await visit({ context: ctx })
+    await level(90)
+    await saveElsewhere((s) => (s.note = 'từ cửa sổ kia'))
+    same(await press(), { saves: 2, kept: 1, told: 'Đã lưu. Đã ghép từ cửa sổ khác: Ghi chú dự án' }, 'different parts')
+    let { state } = await stored()
+    same([state.note, state.cues.clang], ['từ cửa sổ kia', 0.9])
+    // The same level in both: asked, once however often the key is pressed.
+    await level(80)
+    await saveElsewhere((s) => (s.extensions['cue-levels'].data.clang = 0.2))
+    const question = page.locator('[data-dialog="project-conflicts"]')
+    await page.keyboard.press('Control+s')
+    await question.waitFor()
+    same([(await press()).saves, await question.count()], [0, 1], 'while it asks')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(500)
+    same([await question.count(), (await stored()).state.cues.clang], [0, 0.2], 'Cancel')
+    assert.ok((await v(() => document.querySelector('[data-ui="toasts"]').textContent)).includes('Chưa lưu. Thay đổi của bạn vẫn còn ở đây.'))
+    await lit(LEVELS, 'the edit is still here')
+    await page.keyboard.press('Control+s')
+    await question.locator('[data-value="mine"]').click()
+    await question.locator('[data-keep]').click()
+    await lit('')
+    same((await stored()).state.cues.clang, 0.8)
+    say('windows')
+    await ctx.close()
+  }
+
+  if (wants('look')) {
+    // A project made in the Studio, as only those are shared: its owner's page, and a guest's.
+    const made = await (await fetch(base + '__studio/projects', { method: 'POST', headers, body: JSON.stringify({ name: 'Của An' }) })).json()
+    const at = `${base}editor.html?project=${made.id}`
+    await saveElsewhere(() => {}, { to: `${base}__studio/projects/${made.id}/editor`, upload: { label: 'Phao.glb', base64: Buffer.from(clipGlb({ fps: 30 })).toString('base64') } })
+    const owner = await visit({ at })
+    await owner.v(() => window.__studio.shader.save('look'))
+    await owner.lit(SHADERS, 'its owner')
+    await owner.ctx.close()
+    const { ctx, page, v, mark, press } = await visit({
+      at,
+      before: (p) => p.route('**/__studio/projects', async (route) => {
+        const rows = await (await route.fetch()).json()
+        return route.fulfill({ json: rows.filter((r) => r.id === made.id).map((r) => ({ ...r, of: 'An', may: 'look' })) })
+      }),
+    })
+    same(await v(() => document.documentElement.dataset.shared), 'look')
+    await v(() => window.__studio.shader.save('look'))
+    await page.waitForTimeout(2500)
+    same(await mark(), '', 'a mark for who only looks')
+    same(await press(), { saves: 0, kept: 1, told: 'An chia sẻ dự án này chỉ để xem' })
+    say('look')
+    await ctx.close()
+  }
+
+  if (wants('offline')) {
+    // The build's files and nothing else, as any web server gives them.
+    const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
+    const files = createServer((req, res) => {
+      const at = decodeURIComponent(new URL(req.url, 'http://x').pathname), file = join(outDir, at.replace(/\/$/, '/index.html'))
+      if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404, { 'Content-Type': 'text/html' }).end('<p>no</p>')
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' })
+      createReadStream(file).pipe(res)
+    })
+    await new Promise((ok) => files.listen(0, '127.0.0.1', ok))
+    try {
+      const { ctx, page, v, mark, press } = await visit({ at: demoURL(`http://127.0.0.1:${files.address().port}/projects/${installed}/?item=keeper`) })
+      await v(() => window.__studio.shader.save('offline'))
+      await page.waitForTimeout(2500)
+      const { saves, kept, told } = await press()
+      same([await mark(), saves, kept, /^Chưa kết nối/.test(told)], ['', 0, 1, true], told)
+      await ctx.close()
+    } finally {
+      files.closeAllConnections()
+      files.close()
+    }
+    say('offline')
+  }
+} finally {
+  await browser.close()
+  await server.close()
+}
+same(errors, [])
+say('passed')

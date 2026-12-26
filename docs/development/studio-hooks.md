@@ -143,7 +143,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 
 | Name | What it is |
 |---|---|
-| `title`, `crumb`, `search`, `rail-label`, `shortcuts`, `pop`, `browser-column`, `splitter` | The shell (`apps/studio/ui/shell.ts`): the stage's title line and the workspace's name in it, the search box of the top bar, the words of a rail row, the measuring buttons of the top bar, a floating layer (with its `data-ui="panel:<id>"`), the column that holds the parts of Danh mục, the handle between two regions. |
+| `title`, `crumb`, `search`, `rail-label`, `unsaved`, `shortcuts`, `pop`, `browser-column`, `splitter` | The shell (`apps/studio/ui/shell.ts`): the stage's title line and the workspace's name in it, the search box of the top bar, the words of a rail row, the dot on the Project button (`hidden` while everything is saved; the button's `aria-label` names what is not), the measuring buttons of the top bar, a floating layer (with its `data-ui="panel:<id>"`), the column that holds the parts of Danh mục, the handle between two regions. |
 | `load-cover`, `backdrop` | The cover while an item loads; the test backdrops of the Phòng tập (`[data-arena]`). |
 | `boot-top`, `boot-rail`, `boot-view`, `boot-steps`, `boot-copy` | The loading screen (`apps/studio/boot-screen.ts`): its bar, rail and middle, the list of steps (`li[data-step][data-state]`, `data-bytes` while the character loads), **Chép chi tiết** on its error. |
 | `tree`, `tree-find`, `tree-item`, `tree-none`, `item-picture`, `open-notes` | The item tree (`apps/studio/tree.ts`): the tree, its search box, a row (`[data-item]`, `aria-selected`), the line when nothing matches, a row's picture and its number of open notes. |

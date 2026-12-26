@@ -208,6 +208,7 @@ q node tests/studio-ask.mjs "$DIST" # AX9: Ask an agent: the text for each kind 
 q node tests/studio-faults.mjs "$DIST" # MC1, MC2: the motion check: HIYUKI's places as a second calculation had them, the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, the agents' tool
 q node tests/clip-versions.mjs "$DIST" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
 q node tests/project-windows.mjs "$DIST" # U4.5: closing with unsaved work, the notice in a second window, the question about one field changed twice
+q node tests/studio-save.mjs "$HARBOUR" # HU7: the mark for what is not saved, and Ctrl+S wherever one is
 q node tests/project-lifecycle.mjs "$HARBOUR" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
 run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library
 run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 100 reference effects, byte for byte, none in the build

@@ -298,6 +298,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     )
     const initial = await editor(s, contract) as any
     assert.equal(initial.revision, 0)
+    assert(!('savedAt' in JSON.parse(JSON.stringify(initial))), 'a project that was never saved has no time')
     const state = {
       ...initial.state,
       note: 'đã sửa',
@@ -312,6 +313,8 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     const first = await editor(s, contract, save) as any
     assert.equal(first.revision, 1)
     assert.equal(first.state.models.length, 1)
+    assert(Math.abs(Date.now() - first.savedAt) < 60000)
+    assert.equal((await editor(s, contract) as any).savedAt, first.savedAt, 'reading does not change the time')
     await assert.rejects(async () => editor(s, contract, save), /STALE_BASE/)
     const id = first.state.models[0].id
     assert.deepEqual(first.modelHashes, { [id]: hash(Buffer.from(glb, 'base64')) })

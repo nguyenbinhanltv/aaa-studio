@@ -39,6 +39,8 @@ export type DocumentState = {
   backups: number[]
   /** When each backup was made (ms), in the same order; an older local API leaves it out. */
   backupTimes?: number[]
+  /** When this revision was saved (ms): none before the first save, or from an older local API. */
+  savedAt?: number
 }
 type Api = {
   ready: Promise<unknown>
@@ -130,9 +132,11 @@ function toFormat1({ extensions, ...state }: Workspace) {
 }
 let inFlight: Promise<DocumentState> | undefined
 export const lastSaved = () => current
-/** U2.3: told each document the Studio accepts (read, saved, reset), so the saved models follow Tài nguyên. */
-const watchers = new Set<(doc: DocumentState) => void>()
-export function watchDocument(fn: (doc: DocumentState) => void) {
+/** U2.3: told each document the Studio accepts (read, saved, reset), so the saved models follow Tài nguyên. `here`: this
+ *  window made it, so it is no other window's save. */
+type Watcher = (doc: DocumentState, here?: boolean) => void
+const watchers = new Set<Watcher>()
+export function watchDocument(fn: Watcher) {
   watchers.add(fn)
   if (current) fn(current)
   return () => void watchers.delete(fn)
@@ -141,7 +145,7 @@ export function watchDocument(fn: (doc: DocumentState) => void) {
 type Start = { extensions: Parts; view?: string }
 /** Take a document as the project's. What is not saved here, told by `from`, stays on top of it; 'replace' gives every
  *  tool the document's own data (a reset, a restore). */
-function accept(doc: DocumentState, from: Start | 'replace' = remembered()) {
+function accept(doc: DocumentState, from: Start | 'replace' = remembered(), here = false) {
   if (doc.project !== activeProject()) throw Error('WRONG_PROJECT')
   fromServer(doc.state)
   current = doc
@@ -151,7 +155,7 @@ function accept(doc: DocumentState, from: Start | 'replace' = remembered()) {
   if (studio()) deliver(doc, from)
   for (const fn of watchers)
     try {
-      fn(doc)
+      fn(doc, here)
     } catch (e) {
       console.warn('document watcher', e)
     }
@@ -204,7 +208,7 @@ function remembered(): Start {
 export function connect() {
   if (current) return Promise.resolve(current)
   return (inFlight ??= request()
-    .then(accept)
+    .then((doc) => accept(doc))
     .finally(() => {
       inFlight = undefined
     }))
@@ -238,6 +242,8 @@ export interface UnsavedWork {
   /** Write it into the document about to be edited or saved. */
   into(state: Workspace): void
   discard(): void
+  /** The project has no place for it, so no save helps: it is named where it would be lost, not as something to save. */
+  outside?: boolean
 }
 const works = new Set<UnsavedWork>()
 export function trackUnsaved(work: UnsavedWork) {
@@ -337,9 +343,8 @@ const viewWords = (view: string) => {
 }
 /** A project never saved has no parts, while this browser may hold presets from before: what it held when it opened. */
 let firstParts: Parts | undefined
-const changedParts = () => {
-  const start = origin!.extensions,
-    now = captureParts(start).parts
+const changedParts = (now = captureParts(origin!.extensions).parts) => {
+  const start = origin!.extensions
   return extensions().filter((e) => changedPart(e, now, start, firstParts ?? start))
 }
 /** What this window holds that the project does not, in words, for the question before it closes: the view, each tool's
@@ -348,6 +353,26 @@ export function unsaved(): string[] {
   if (!origin || !studio()) return []
   return [...(placeMoved() ? [t('View')] : []), ...changedParts().map((e) => e.label), ...[...works].filter((w) => w.changed()).map((w) => w.label)]
 }
+const worksHere = (outside: boolean) => [...works].filter((w) => !!w.outside === outside && w.changed()).map((w) => w.label)
+/** Values held in the Shader tab that the saved view does not hold. One given back is no work that could be lost. */
+function valuesHeld() {
+  const held = (view: unknown) => (view as { held?: Record<string, unknown> } | null | undefined)?.held ?? {}
+  const saved = held(place?.seen)
+  return Object.entries(held(place?.read())).some(([k, v]) => !same(v, saved[k]))
+}
+/** HU7: the work in this window that the project does not have, in words, for the mark on the Project button (unsaved.ts).
+ *  Unlike unsaved() it leaves out where one looks from, which changes all the time, and what no save could take. */
+export function unsavedWork(): string[] {
+  if (!origin || !studio()) return []
+  const { parts, refused } = captureParts(origin.extensions)
+  // Too large, or not valid: held here and not in the project. A newer Studio's part is not this window's.
+  const over = extensions().filter((e) => refused.some((r) => r.id === e.id && r.code !== 'NEWER_EXTENSION'))
+  return [...(valuesHeld() ? [t('Held shader values')] : []), ...[...changedParts(parts), ...over].map((e) => e.label), ...worksHere(false)]
+}
+/** Whether a save would write something: that work, or another view. */
+export const toSave = () => unsavedWork().length > 0 || (!!origin && !!studio() && placeMoved())
+/** The work here that no save can take, in words. */
+export const outsideWork = () => worksHere(true)
 /** Leave the view and the tools' data as the project has them. */
 export function discardUnsaved() {
   for (const w of works) w.discard()
@@ -401,7 +426,7 @@ export function saveDocument(o: {
         const doc = await request({ action: 'save', base: head.revision, request: id, state: next.state, upload, rights })
         announceSave(doc.revision)
         // The tools' data may have moved on while the save ran: what was captured is what it started from.
-        accept(doc, { extensions: o.state.extensions, view: next.state.view })
+        accept(doc, { extensions: o.state.extensions, view: next.state.view }, true)
         if (studio() && !refused.some((r) => r.id === 'view')) settlePlace(seen)
         return { doc, refused, joined: [...joined] }
       } catch (e) {
@@ -423,7 +448,7 @@ export function saveDocument(o: {
 export function replaceDocument(action: 'reset' | 'restore', id: string, revision?: number) {
   const done = request({ action, base: current!.revision, request: id, revision }).then((doc) => {
     announceSave(doc.revision)
-    accept(doc, 'replace')
+    accept(doc, 'replace', true)
     if (studio()) settlePlace()
     return doc
   })
@@ -431,14 +456,14 @@ export function replaceDocument(action: 'reset' | 'restore', id: string, revisio
   return done
 }
 /** Read the store again and take a newer document, with this window's unsaved work on top. */
-export async function catchUp() {
+export async function catchUp(here = false) {
   const before = current
   const doc = await request()
   if (!before || !current || doc.revision <= current.revision) return
   const start = origin!,
     viewTouched = placeMoved(),
     { parts } = captureParts(start.extensions)
-  accept(doc, start)
+  accept(doc, start, here)
   const mine: Workspace = { ...start, extensions: parts, view: viewTouched ? JSON.stringify(place!.read()) : start.view }
   const { conflicts } = rebase(start, mine, doc.state, { viewTouched, sameView: samePlace })
   return { changed: differences(before.state, doc.state, samePlace), clash: conflicts.map((c) => c.label) }
@@ -471,7 +496,7 @@ export const agentWork = (may?: 'look' | 'edit') => request<{ may: 'look' | 'edi
 export function undoAgent(revision: number) {
   const done = request<{ revision: number; changes: AgentChange[]; left?: AgentChange[] }>({ action: 'undo', revision }).then(async (r) => {
     announceSave(r.revision)
-    await catchUp()
+    await catchUp(true)
     return r
   })
   saving = done.catch(() => {})

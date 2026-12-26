@@ -16,6 +16,29 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { docTable, guideTable } from '../../tools/studio/keys-doc.mjs'
 
+/** HU7: Ctrl+S in the Training room under control saves once, the browser does not get the key, and the fight goes on.
+ *  `page` stands on an item with moves. The other places of the key are tests/studio-save.mjs's: harbour has no fight. */
+export async function saveInTheFight(page) {
+  const ev = (fn, arg) => page.evaluate(fn, arg), saves = []
+  const count = (r) => r.method() === 'POST' && r.url().endsWith('/editor') && r.postDataJSON()?.action === 'save' && saves.push(r)
+  page.on('request', count)
+  await ev(() => window.__studio.practice.enter())
+  await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 20000 })
+  const said = () => ev(() => document.querySelector('[data-ui="toasts"]')?.textContent ?? '')
+  const press = async (words) => {
+    await page.keyboard.press('Control+s')
+    await page.waitForFunction((w) => document.querySelector('[data-ui="toasts"]')?.textContent.includes(w), words, { timeout: 10000 }).catch(async () => assert.fail(`"${words}" expected in the fight, got "${await said()}"`))
+    return [saves.length, await ev(() => window.__studio.practice.captured)]
+  }
+  await ev(() => window.__studio.shader.save('trong trận'))
+  assert.deepEqual(await press('Đã lưu'), [1, true], 'Ctrl+S in the fight: saves, still under control')
+  assert.deepEqual(await press('Mọi thứ đã lưu'), [1, true], 'Ctrl+S in the fight with nothing left to save')
+  assert(await ev(() => !dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', metaKey: true, bubbles: true, cancelable: true }))), 'the browser gets Cmd+S in the fight')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !window.__studio.practice.captured)
+  page.off('request', count)
+}
+
 export async function keyboard({ open, outDir, errors }) {
   const report = { steps: [], keys: 0 }
   const page = await open(1366, 768)
@@ -371,6 +394,10 @@ export async function keyboard({ open, outDir, errors }) {
   report.mouse = await ev(() => window.__mouse)
   assert.equal(report.mouse, 0, 'mouse events reached the page')
   await page.close()
+  // Ctrl+S reaches the save also where the fight has the keys.
+  await ev(() => window.__studio.choose('tacet'))
+  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  await saveInTheFight(page)
   assert.deepEqual(errors, [], 'page errors')
   fs.writeFileSync(path.join(outDir, 'studio-ui-keyboard.json'), JSON.stringify(report, null, 2))
   console.log('studio-ui keyboard ->', path.join(outDir, 'studio-ui-keyboard.json'))
