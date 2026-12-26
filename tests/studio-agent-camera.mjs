@@ -12,7 +12,8 @@
 //   theirs   the user goes elsewhere while a picture is taken: into the Character workshop, at any frame, or to another item and
 //            back between the cells of several moments; no picture shows what the answer does not name. A file that comes after
 //            the agent was stopped, or after the user chose another item or began a note, stays off the stage, and the address
-//            follows the user at once. A clip that plays is held for the picture, a hand is in it, a save says that it
+//            follows the user at once. What they do ends a picture within a moment, also with In place off, when the camera goes
+//            with a figure that walks. A clip that plays is held for the picture, a hand is in it, a save says that it
 //            plays and Pause pauses it; the camera does not turn meanwhile. An effect room, a page over the stage and a held mouse button go on
 //            as without an agent; a clip that has run out does so too. A long job of theirs ends the picture and says its name
 //   private  a file the user keeps to themself, whose programs link slowly, chosen while a public one stands on the stage: no
@@ -29,7 +30,7 @@
 //   show     the item in clay, as a wireframe or in its own look, for one picture, also from several sides, at several moments
 //            and from a spot: the answer says what it is drawn in, a link and a note have the user's mode meanwhile, and that
 //            mode is there again afterwards, also after an error; one the user chooses in the middle stays. A mode the user has on
-//            is named in every picture. A note brings the mode it was written in. What the Studio cannot draw so is refused
+//            is named in every picture, and so is a kept version that stands on the stage with the clip. A note brings the mode it was written in. What the Studio cannot draw so is refused
 //   parts    hands and feet of a VRM, a VRoid and a Mixamo file, on boxes made here, whole in the picture, also a hand that is
 //            folded back; in several moments the camera goes with a hand or an arm and stands still at the feet; the crane, the
 //            boathook and a box are refused with the words that work
@@ -559,6 +560,24 @@ try {
       await rests(p)
       const paused = await during(p, { round: FOUR }, 'eye() > 0.3', "() => S.commands.run('play.toggle')")
       assert.deepEqual([paused.early, ...(await snap(p, 'clip', 'run'))], [false, 'walk', undefined], 'the clip plays on though the user paused it')
+    })
+    // With In place off the user's camera goes with a figure that walks, and never stands still: what they do in the middle ends
+    // the picture all the same, and the view is theirs within a moment.
+    await part('a figure that travels', async () => {
+      const slow = [], TURNED = "(() => { const at = ({ eye, target }) => Math.atan2(eye[0] - target[0], eye[2] - target[2]), d = at(S.view()) - at(was); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > 1 })()"
+      for (const [what, does] of [['Play', "S.commands.run('play.toggle')"], ['another clip', "S.commands.run('clip.play', 'jog')"], ['a measure', "S.commands.run('motion.record')"]]) {
+        await fresh()
+        await run(p, 'play.still')
+        assert.equal(await p.evaluate(() => window.__studio.timeline.still), false)
+        if (what !== 'Play') await run(p, 'clip.play', 'walk')
+        // Not by how far the eye went: the walk moves it before the camera is lent.
+        const r = await during(p, { round: FOUR }, TURNED, `() => { window.acted = performance.now(); return ${does} }`)
+        const ms = await p.evaluate(() => Math.round(performance.now() - window.acted))
+        assert.deepEqual([r.early, OTHER.test(r.refused)], [false, true], `${what} in the middle: ${r.refused ?? 'taken'}`)
+        if (ms > 1500) slow.push(`${what}: ${ms} ms`)
+      }
+      await run(p, 'play.still')
+      assert.deepEqual(slow, [], 'the user has the camera of an agent for so long')
     })
     await part('a save meanwhile', async () => {
       await fresh()
@@ -1119,6 +1138,25 @@ try {
     assert.deepEqual([(await agent(p, 'state')).answer.drawn, (await got({})).drawn], [undefined, undefined], 'an effect room in clay')
     for (const show of ['clay', 'original', 'wireframe']) await refused(p, { show }, /^An effect room is open in this window/)
     await p.close()
+
+    // Two bodies while the user compares versions of a clip: the words of the picture say which one is the clip.
+    const v = await open(WALK + '&dock=versions'), seen = async () => (await take(v, HELD)).answer.view
+    await run(v, 'version.keep')
+    await v.waitForFunction(() => window.__studio.versions.shown.chosen)
+    await run(v, 'version.view', 'off')
+    await rests(v)
+    const alone = await seen()
+    assert.doesNotMatch(alone, /version/)
+    for (const [as, words] of [['beside', ', with another version of the clip to its left, to compare'], ['over', ', with another version of the clip over it, in one colour where the two differ']]) {
+      await run(v, 'version.view', as)
+      await v.waitForFunction(() => window.__studio.versions.shown.ghost)
+      assert.equal((await seen()).replace(/^.*?(?=, with another|$)/, ''), words)
+      assert.match((await agent(v, 'state')).answer.view, /another version of the clip/)
+    }
+    await run(v, 'ui.show', 'dock:motion')
+    await v.waitForFunction(() => !window.__studio.versions.shown.ghost)
+    assert.doesNotMatch(await seen(), /version/, 'the tab is not on the screen')
+    await v.close()
     say('show: clay, wireframe and the own look for one picture; the user keeps their mode')
   }
 

@@ -570,7 +570,7 @@ export function mount(session: ProjectSession) {
   const agent = agentWindow({
     project: session.project.id,
     sh, tl, cast, cam, moves, placed, perf, motion, sync, giveBack,
-    figure: measured,
+    figure: measured, versions: kept,
     look: rig,
     note: notes.place,
     state: { snapshot: () => read(), restore: (s, stop) => stateApi.restore(s, stop), link: (s) => stateApi.link(s) },

@@ -9,6 +9,7 @@ import type { studioPerf } from "../perf";
 import { toast } from "../toast";
 import { RELOAD, gone, part, why } from "../ui/chunks";
 import { busy } from "../ui/tasks";
+import type { Versions } from "../versions/panel";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
@@ -28,6 +29,7 @@ export function agentWindow(o: {
   cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "closeTo" | "around" | "stand" | "degrees" | "spot" | "spin">;
   /** The arms and the feet of the item, by the names of its bones. */
   figure: Parameters<typeof partView>[1];
+  versions: Pick<Versions, "shown">;
   look: AgentHost["look"];
   giveBack(): void;
   /** The camera's bar shows where it is. */
@@ -115,6 +117,10 @@ export function agentWindow(o: {
     settled: async () => void (await o.placed?.api.settled()),
     eye: () => o.cam.seen.eye.toArray(),
     view: () => ({ ...o.cam.seen, part: o.cam.part }),
+    second() {
+      const { ghost, view } = o.versions.shown;
+      return ghost && view !== "off" ? view : undefined;
+    },
     stage: () => o.sh.stage(true),
     cost: () => ({ ...o.perf.live(), gpuBytes: o.perf.memory().gpuBytes }),
     faults: o.motion.faults.check,

@@ -64,6 +64,8 @@ export interface AgentHost {
    *  close to a part of the item. */
   eye(): number[];
   view(): { round: number; tilt: number; part: boolean };
+  /** Another version of the clip is drawn as well, over the item or beside it (apps/studio/versions). */
+  second(): "over" | "beside" | undefined;
   /** The camera as an agent moves it (apps/studio/camera.ts). */
   camera: {
     /** Both give the camera back as it stands now, once what they give is called; lent, what plays and turns stands still, and
@@ -131,12 +133,15 @@ function sideWords(degrees: number) {
     side = turn > 0 ? "left" : "right";
   return far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
 }
+/** The Versions tab has two bodies on the stage: which of them is the clip. */
+const SECOND = { beside: "with another version of the clip to its left, to compare", over: "with another version of the clip over it, in one colour where the two differ" };
 /** From where the stage is seen, in words: the user may have turned the camera, so a preset's name does not say it. */
 function viewWords(o: AgentHost, s: StudioState) {
   if (s.room) return "as the open effect room shows it";
   const { round, tilt, part } = o.view(),
-    zoom = s.cam?.[2] ?? 1;
-  return [sideWords((round * 180) / Math.PI), tilt > 0.6 && "from above", tilt < -0.2 && "from below", part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
+    zoom = s.cam?.[2] ?? 1,
+    second = o.second();
+  return [sideWords((round * 180) / Math.PI), tilt > 0.6 && "from above", tilt < -0.2 && "from below", part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual", second && SECOND[second]].filter(Boolean).join(", ");
 }
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };
@@ -384,14 +389,16 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
 
 // ---- A picture ------------------------------------------------------------------------------------------------------
 const WIDEST = 1280;
-/** The camera goes to a new place in its own time; a picture on the way there shows nothing of use. */
-async function still(o: AgentHost) {
+/** The camera goes to a new place in its own time; a picture on the way there shows nothing of use. `goes` throws when nobody
+ *  waits for it any more: a figure that travels takes the user's camera with it, which then never stands still. */
+async function still(o: AgentHost, goes: () => void) {
   let was = "";
   for (let n = 0; n < 90; n++) {
     const now = [...o.eye(), innerWidth].map((x) => x.toFixed(3)).join();
     if (now === was) return;
     was = now;
     await frames(3);
+    goes();
   }
 }
 /** What stands on the stage, as an answer names it: a clip that is held at its moment, one that plays at any. */
@@ -425,7 +432,7 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
   try {
     const got = await does(async () => {
       mine();
-      await still(o);
+      await still(o, mine);
       const stage = await o.frame();
       mine();
       return stage;
@@ -728,8 +735,7 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
     to = count(a.to) ?? last;
   if (!(Number.isInteger(from) && Number.isInteger(to) && from < to && to <= last)) throw new No(`"from" and "to" are frames of ${clip.name}, 0 to ${last}, "to" after "from".`);
   if (a.sound === true && !(await o.film.heard())) throw new No("This project has no sounds, or this browser cannot make the sound of a film: leave \"sound\" out.");
-  await still(o);
-  stop?.throwIfAborted();
+  await still(o, () => stop?.throwIfAborted());
   const was = standing(o);
 
   const wanted: Film = { takes: [{ clip, from, to }], turn, size, quality, ground: plain ? (behind as Film["ground"]) : "stage", sound: a.sound === true },
