@@ -10,8 +10,8 @@
 // It asks the Studio first and connects only to one that answers. The entry names the Node.js that runs this command, by its
 // path: another "node" of the computer, too old or too new, does no harm then. Only in this repository an agent starts the
 // first "node" in PATH, and the end says so when the Studio does not take that one. AAA_HOME, AAA_PORT, AAA_PROJECT,
-// AAA_PROJECTS and STUDIO, when set, go into the entry too: the agents' programs do not have them otherwise. Exit 1:
-// something is left for you.
+// AAA_PROJECTS and STUDIO, when set, go into the entry too: the agents' programs do not have them otherwise. An entry that is
+// replaced goes back when the new one does not go in. Exit 1: something is left for you.
 // Plain JavaScript without packages, because a missing package is one of the things it has to say.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
@@ -74,6 +74,8 @@ function run(file, args, stdio = ['ignore', 'pipe', 'pipe'], cwd = nowhere) {
   return { ok: status === 0, out: stdout ?? '', said: [stdout, stderr, error?.message].filter(Boolean).join('\n').trim() }
 }
 const plain = (entry) => (entry.url ? { url: entry.url } : { command: entry.command, args: entry.args ?? [], env: entry.env ?? {} })
+/** Its variables, as `mcp add` takes them. */
+const vars = (flag, { env }) => Object.entries(env).flatMap(([k, v]) => [flag, `${k}=${v}`])
 const text = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '')
 
 const PROGRAMS = [
@@ -86,9 +88,10 @@ const PROGRAMS = [
       const found = JSON.parse(text(this.settings) || '{}').mcpServers?.[NAME]
       return found && plain(found)
     },
-    add: online
-      ? ['mcp', 'add', '--scope', 'user', '--transport', 'http', NAME, want.url]
-      : ['mcp', 'add', '--scope', 'user', NAME, ...Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]), '--', want.command, ...want.args],
+    add: (entry) =>
+      entry.url
+        ? ['mcp', 'add', '--scope', 'user', '--transport', 'http', NAME, entry.url]
+        : ['mcp', 'add', '--scope', 'user', NAME, ...vars('-e', entry), '--', entry.command, ...entry.args],
     remove: ['mcp', 'remove', '--scope', 'user', NAME],
     loses: () => [],
     then: `Sign in: claude mcp login ${NAME}`,
@@ -101,9 +104,7 @@ const PROGRAMS = [
       const { ok, out } = run(bin, ['mcp', 'get', NAME, '--json'])
       return ok ? plain(JSON.parse(out).transport) : undefined
     },
-    add: online
-      ? ['mcp', 'add', NAME, '--url', want.url]
-      : ['mcp', 'add', NAME, ...Object.entries(env).flatMap(([k, v]) => ['--env', `${k}=${v}`]), '--', want.command, ...want.args],
+    add: (entry) => (entry.url ? ['mcp', 'add', NAME, '--url', entry.url] : ['mcp', 'add', NAME, ...vars('--env', entry), '--', entry.command, ...entry.args]),
     remove: ['mcp', 'remove', NAME],
     /** The lines whose comments go: `codex mcp` writes its whole list of servers anew, without them. */
     loses() {
@@ -180,12 +181,21 @@ function mayWrite(p) {
   yours(`Nothing written: Codex writes its list of servers anew and drops the comments in it. ${p.settings} has some in line ${lost.join(', ')}.\n  Run this again with --replace to let it.`)
   return false
 }
-function write(p, bin, args) {
-  console.log(`  ${opt.try ? 'Would run' : 'Runs'}: ${line(p.bin, args)}\n  It writes to ${p.settings}`)
+function write(p, bin, args, told = args) {
+  console.log(`  ${opt.try ? 'Would run' : 'Runs'}: ${line(p.bin, told)}\n  It writes to ${p.settings}`)
   // Codex goes on to the sign-in of a site by itself, and says there what to do.
   if (opt.try || run(bin, args, ['ignore', 'inherit', 'inherit']).ok) return true
-  yours('That did not work; nothing else was tried.')
+  yours('That did not work.')
   return false
+}
+/** The new entry did not go in, and the one in its place is out already. `mcp add` takes a program with its variables, or an
+ *  address: what else another's entry had is lost, as --replace says. */
+function putBack(p, bin, entry) {
+  const told = p.add(entry.url ? entry : { ...entry, env: Object.fromEntries(Object.entries(entry.env).map(([k, v]) => [k, OURS.includes(k) ? v : '...'])) })
+  console.log('  The one from before goes back.')
+  write(p, bin, p.add(entry), told)
+  if (!isDeepStrictEqual(p.entry(bin), entry)) return yours(`The "${NAME}" from before is gone and could not be put back. This command restores it${told.some((a) => a.endsWith('=...')) ? ', with your values in place of ...' : ''}: ${line(p.bin, told)}`)
+  yours(`The "${NAME}" from before is back: ${shown(entry)}${mine(entry) ? '' : '\n  Look at it: anything else it had, such as headers, is not.'}`)
 }
 /** `connected`: a program goes to the wanted one now. `another`: one goes to another of that name, which stays. */
 let connected = false, another = false
@@ -198,8 +208,12 @@ function connect(p, bin) {
   if (!mayWrite(p)) return
   if (entry && !older) console.log(`  In the place of: ${shown(entry)}`)
   if (entry && !write(p, bin, p.remove)) return
-  if (!write(p, bin, p.add) || opt.try) return
-  if (!isDeepStrictEqual(p.entry(bin), want)) return yours(`It is not there afterwards. Look with: ${p.bin} mcp list`)
+  const added = write(p, bin, p.add(want))
+  if (opt.try) return
+  const now = p.entry(bin)
+  if (entry && !now) return putBack(p, bin, entry)
+  if (!added) return
+  if (!isDeepStrictEqual(now, want)) return yours(`It is not there afterwards. Look with: ${p.bin} mcp list`)
   connected = true
   console.log('  Connected, in every folder.' + (online ? ' ' + p.then : ''))
 }

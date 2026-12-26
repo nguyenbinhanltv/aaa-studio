@@ -26,7 +26,7 @@ node tools/studio/connect.mjs
 
 It connects Claude Code and Codex, whichever are here, for every folder. It first asks the Studio one question, to see that it answers, then shows each command before it runs it, and ends with the sentence to say. It uses the programs' own `mcp add` and writes no settings file itself.
 
-The connection starts the Node.js that ran the command, by its path, and the command says which one it is. Another `node` on this computer does no harm then, except to an agent opened in this repository (below). Run the command again after you change to another Node.js: it renews its own connection without `--replace`.
+The connection starts the Node.js that ran the command, by its path, and the command says which one it is. Another `node` on this computer does no harm then, except to an agent opened in this repository (below). Run the command again after you change to another Node.js: it renews its own connection without `--replace`. When the new connection cannot be written, the old one is put back.
 
 | | |
 |---|---|

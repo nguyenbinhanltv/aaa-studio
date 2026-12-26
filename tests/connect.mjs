@@ -7,6 +7,8 @@
 //             taken back, and renewed without --replace
 //   inside    an agent opened in the repository starts the first "node" in PATH: the end says which one that is, and where the
 //             Studio does not take it, what to put first instead
+//   fails     where the new entry does not go in after the old one is out, the old one is back; where that fails too, the
+//             command that is told brings it back; another's value is not shown
 //   others    another entry of the name, and comments that Codex would drop, stay until --replace; --remove leaves them too
 //   online    a site that asks for a sign-in is connected and taken back; one that does not answer is not; the store knows
 //             the site then, and forgets the account when it is another one or taken back
@@ -142,6 +144,34 @@ async function inside() {
   assert.match(start(/Put (\S+) first/.exec(r.said)[1] + delimiter + PATH), /"title":"AAA Studio"/, 'what it says to do does not help')
 }
 
+async function fails() {
+  if (windows) return
+  const it = await computer('fails')
+  // Both programs refuse to add what has $NOT in it: the new entry, or with nothing in it every one.
+  let PATH = it.env.PATH
+  for (const name of ['claude', 'codex']) PATH = it.before(name, `case "$*" in "mcp add "*"$NOT"*) echo "disk full" >&2; exit 1;; esac\nexec "${(await it.run('which', [name])).said.trim()}" "$@"\n`) + PATH
+  const env = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT }
+  for (const [args, vars, flags] of [[[SERVER], env, []], [['theirs.mjs'], { KEY: 'hidden' }, ['--replace']]]) {
+    const add = (program, flag) => it.run(program, ['mcp', 'add', ...(program === 'claude' ? ['--scope', 'user'] : []), 'aaa-studio', ...Object.entries(vars).flatMap(([k, v]) => [flag, `${k}=${v}`]), '--', 'node', ...args])
+    ok(await add('claude', '-e'))
+    ok(await add('codex', '--env'))
+    const old = await it.entries('aaa-studio'), connect = (NOT) => it.run(process.execPath, [resolve('tools/studio/connect.mjs'), ...flags], { PATH, NOT })
+    const back = await connect(NODE)
+    assert.equal(back.code, 1, back.said)
+    assert.deepEqual(await it.entries('aaa-studio'), old, 'the old one is not back: ' + back.said)
+    assert.match(back.said, /is back[\s\S]*is back/)
+    const gone = await connect('')
+    assert.equal(gone.code, 1, gone.said)
+    assert.deepEqual(await it.entries('aaa-studio'), [undefined, undefined])
+    const told = [...gone.said.matchAll(/is gone[^\n]*?: ((?:claude|codex) mcp add .*)/g)].map((m) => m[1])
+    assert.equal(told.length, 2, gone.said)
+    assert.doesNotMatch(back.said + gone.said, /hidden/)
+    for (const command of told) ok(await it.run('/bin/sh', ['-c', command.replace('KEY=...', 'KEY=hidden')]))
+    assert.deepEqual(await it.entries('aaa-studio'), old, 'the command does not bring it back')
+    for (const [program, ...scope] of [['claude', '--scope', 'user'], ['codex']]) ok(await it.run(program, ['mcp', 'remove', ...scope, 'aaa-studio']))
+  }
+}
+
 async function others() {
   const it = await computer('others')
   for (const p of [['claude', ['mcp', 'add', '--scope', 'user', 'aaa-studio', '-e', 'KEY=hidden', '--', 'node', 'theirs.mjs']], ['codex', ['mcp', 'add', 'aaa-studio', '--env', 'KEY=hidden', '--', 'node', 'theirs.mjs']]]) ok(await it.run(...p))
@@ -255,7 +285,7 @@ async function packaged() {
   }))
 }
 
-const parts = { here, older, inside, others, comments, online, lacks, packaged }
+const parts = { here, older, inside, fails, others, comments, online, lacks, packaged }
 const wrong = (await Promise.allSettled(Object.values(parts).map((part) => part()))).flatMap((r, i) => (r.status === 'rejected' ? [[Object.keys(parts)[i], r.reason]] : []))
 for (const [part, why] of wrong) console.error(`connect: ${part}:`, why)
 console.log(`connect: ${Object.keys(parts).length} parts with Claude Code and Codex, ${wrong.length} wrong`)
