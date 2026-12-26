@@ -17,6 +17,7 @@ import {resolveCharacter} from '../../../apps/api/avatar/store/characters.mjs';
 import {readProject} from '../../../apps/api/avatar/store/project-folder.mjs';
 import {configAction,geometry} from '../tripo-project.mjs';
 import {updateCharacter} from '../early-store.mjs';
+import {identity} from '../../../packages/avatar/project.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),ZERO=[0,0,0];
 const TOLERANCE=2e-4;
@@ -77,6 +78,9 @@ export async function place(target){
  await updateCharacter(target,p=>{
   const n=role=>p.assets.find(a=>a.role===role).normalization,b=n('body'),h=n('head_neutral'),zup=([x,y,z])=>[x,-z,y];
   const scale=b.scale/h.scale,ob=zup(b.offset),oh=zup(h.offset);
+  // Going back to the candidates clears their fit. Registering just the head
+  // leaves the existing body without the starting placement of a new candidate.
+  p.placements.body??={...identity(),position:[0,0,.725]};
   head={position:p.placements.body.position.map((v,i)=>v+ob[i]-scale*oh[i]),rotation:ZERO,scale};
   p.placements.head=head;if(p.assets.some(a=>a.role==='hair'))p.placements.hair=structuredClone(head);
   return head;

@@ -26,14 +26,14 @@ export function viewsOf(p) {
   return Object.fromEntries(IMAGE_KEYS.map(key => [key, l?.versions.find(v => v.id === l.slots[slotOf(key)]?.adopted)]))
 }
 
-const model = a => a && [a.sha256, a.orientation, a.normalization, a.resources?.map(r => r.sha256)]
+const model = (a, appearance) => a && [appearance ?? a.sha256, a.orientation, a.normalization, a.resources?.map(r => r.sha256)]
 const candidate = (p, mesh) => selectedCandidates(p)[mesh] ?? p.production?.candidates[mesh].at(-1)
 export const meshStamp = (p, mesh) => hash(model(candidate(p, mesh)))
 
 /** A head and its hair start as a single choice. A separate hair asset can subsequently change on its own.
  *  The clothed body stays one asset. A placement edit belongs only to fitting. */
-function partsOf(p, views, concept) {
-  const asset = role => model(p.assets.find(a => a.role === role))
+function partsOf(p, views, concept, appearance = {}) {
+  const asset = role => model(p.assets.find(a => a.role === role), appearance[role])
   const branch = mesh => hash(concept, meshSourceOf(p), IMAGE_KEYS.filter(k => k.startsWith(mesh)).map(k => views[k]?.sha256), meshStamp(p, mesh))
   const head = hash(branch('head'), asset('head_neutral'))
   const body = hash(branch('body'), asset('body'))
@@ -59,14 +59,14 @@ const pending = r => r.stale ? 'overdue' : r.stage === 'failed' ? 'error' : r.st
 
 /** Dependencies that unlock design work differ from those for a decision. Only current, complete
  *  comparisons count. Dropping the assembly temporarily suspends all four without erasing them. */
-export function graphOf(p, state, { request, missing = new Set(), damaged = false } = {}) {
+export function graphOf(p, state, { request, missing = new Set(), damaged = false, appearance } = {}) {
   const { step, finished } = progressOf(p)
   const views = viewsOf(p), refs = state.references.map(r => [r.picture, r.note])
   const images = IMAGE_KEYS.filter(k => views[k]).length
   const guides = guidesOf(p)
   const concept = hash(sourceStamp(p), p.app?.features ?? '', refs)
   const preview = hash(concept, IMAGE_KEYS.map(k => views[k]?.sha256))
-  const parts = partsOf(p, views, concept), assembled = hasAssembly(p), vrm = currentReviewVRM(p)
+  const parts = partsOf(p, views, concept, appearance), assembled = hasAssembly(p), vrm = currentReviewVRM(p)
   const hasAuthor = !!p.vrmMetadata?.authors?.[0]?.trim()
   const integrated = !!(vrm && isWeighted(p) && currentExpressionIntegration(p))
   const fitting = fittingStamp(p, parts, guides)

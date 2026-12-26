@@ -1,7 +1,7 @@
 // No store, browser or external service. Exercise the same registrations, validation and rewind as the workshop.
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync } from 'node:fs'
+import { mkdtempDisposableSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -18,6 +18,40 @@ import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
 import { registerImages } from '../pipelines/avatar/register-images.mjs'
 import { IMAGE_KEYS } from '../packages/avatar/steps/early-data.mjs'
 import { THREE_VIEWS } from '../packages/avatar/three-view-data.mjs'
+import { START, records, within } from '../packages/avatar/fbx-records.mjs'
+import { assemblyKey } from '../apps/api/avatar/wizard/assembly.mjs'
+
+test('the same Blender part survives a fresh export time and consistent renumbering', () => {
+  const bytes = readFileSync(new URL('fixtures/avatar-fbx/assembled-part.fbx', import.meta.url))
+  const first = assemblyKey(bytes)
+  assert.match(first, /^[a-f0-9]{64}$/)
+  const one = (...names) => {
+    let list = records(bytes, START, bytes.length)
+    for (const name of names.slice(0, -1)) list = within(bytes, list, name)
+    const record = [...list].find(r => r.name === names.at(-1))
+    assert.ok(record, names.join('/'))
+    return record
+  }
+  const next = Buffer.from(bytes)
+  next[one('FBXHeaderExtension', 'CreationTimeStamp', 'Second').values + 1] ^= 1
+  const geometry = one('Objects', 'Geometry').values + 1
+  const id = bytes.readBigUInt64LE(geometry)
+  next.writeBigUInt64LE(id + 17n, geometry)
+  const links = [...within(bytes, records(bytes, START, bytes.length), 'Connections')]
+  const source = links.find(r => bytes.readBigUInt64LE(r.values + 8) === id).values + 8
+  assert.equal(assemblyKey(next), undefined, 'a dangling connection uses the file hash')
+  next.writeBigUInt64LE(id + 17n, source)
+  assert.notEqual(sample.sha256(next), sample.sha256(bytes))
+  assert.equal(assemblyKey(next), first)
+  next.writeBigUInt64LE(0n, source + 9)
+  assert.notEqual(assemblyKey(next), first, 'moving a connection to the root is a different model')
+  for (const field of [['Geometry', 'Vertices'], ['Geometry', 'LayerElementUV', 'UV'], ['Material', 'ShadingModel'], ['Video', 'Content']]) {
+    const changed = Buffer.from(bytes)
+    changed[one('Objects', ...field).inside - 1] ^= 1
+    assert.notEqual(assemblyKey(changed), first, field.join('/'))
+  }
+  assert.equal(assemblyKey(bytes.subarray(0, 100)), undefined)
+})
 
 test('two physical meshes, four decisions and the return of the same clothed body', async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'wizard-parts-'))

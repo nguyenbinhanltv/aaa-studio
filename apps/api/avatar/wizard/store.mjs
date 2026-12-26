@@ -13,6 +13,7 @@ import { THREE_VIEWS } from '../../../../packages/avatar/three-view-data.mjs'
 import { IMAGE_KEYS, dropMarks } from '../../../../packages/avatar/steps/early-data.mjs'
 import { MESH, NODES, PARTS, graphOf, requireWizard, review, viewsOf, newWizard } from './model.mjs'
 import { reviewFile } from '../review-file.mjs'
+import { assemblyKeys } from './assembly.mjs'
 import { wizardFolder } from './staging.mjs'
 
 const fileOf = c => path.join(wizardFolder(c), 'state.json')
@@ -96,7 +97,8 @@ export async function liveGraph(c, project, state, request, verify = false) {
   }
   const references = await Promise.all(state.references.map(r => present(r.picture)))
   const damaged = references.includes(false) || !await checkFiles(c, project, { verify }).then(() => true, () => false)
-  return graphOf(project, state, { missing, damaged, request })
+  const appearance = damaged ? {} : await assemblyKeys(c, project)
+  return graphOf(project, state, { missing, damaged, request, appearance })
 }
 
 export async function wizardView(c, request) {

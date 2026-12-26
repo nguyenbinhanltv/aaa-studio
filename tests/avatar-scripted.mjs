@@ -107,12 +107,24 @@ print('COUNT', json.dumps(dict(head=o and [len(o.data.vertices), len(o.data.poly
   const parts = read(F, 'parts.json').parts
   same([...new Set(parts.map((p) => p.group))].sort(), ['hair', 'head', 'lower_body', 'upper_body'], 'four texture groups')
   step('models', C, F)
-  const before = read(C, 'project.json').production
+  step('materials', C, F)
+  const first = read(C, 'project.json'), before = first.production
+  const { assemblyKey } = await import('../apps/api/avatar/wizard/assembly.mjs')
+  const bodyKey = p => assemblyKey(fs.readFileSync(path.join(C, p.assets.find(a => a.role === 'body').path)))
+  const approved = bodyKey(first)
+  ok(!!approved, 'the assembled body has a visual comparison key')
+  const { rewind } = await import('../apps/api/avatar/requests/remake.mjs')
+  const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
+  await updateCharacter(C, p => rewind(p, 'candidates'))
   step('models', C, F, 'head')
   const after = read(C, 'project.json').production
   same(after.candidates.body, before.candidates.body, 'remaking just the head leaves the chosen body untouched')
   ok(after.selected.head !== before.selected.head, 'the head was registered again')
-  for (const s of ['materials', 'rig', 'face']) step(s, C, F)
+  step('materials', C, F)
+  const rebuilt = read(C, 'project.json')
+  same(rebuilt.placements.body, first.placements.body, 'the unchanged body regains its starting fit after a head remake')
+  same(bodyKey(rebuilt), approved, 'the same body compares equal after another Blender export')
+  for (const s of ['rig', 'face']) step(s, C, F)
   const p = read(C, 'project.json')
   same(Object.keys(p.expressionAuthoring.keys).length, 26, '26 expressions')
   same(fs.readFileSync(path.join(C, p.reviewVRM.path)).subarray(0, 4).toString(), 'glTF', 'a review VRM')

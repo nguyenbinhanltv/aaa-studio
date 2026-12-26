@@ -28,6 +28,8 @@ Ideation → Preview assets ─┤           ├─ Final fitting → Final resu
 
 The graph computes readiness from the actual production data, including the selected mesh and its textures. A decision is tied to the content, the inputs it used and a particular comparison. Losing the assembly suspends its four approvals. Restoring identical parts restores the decisions that still match. Replacing a shared mesh requires a new comparison of both parts. Any missing prerequisite blocks the final decision.
 
+Blender gives the same assembled surface a fresh export time and fresh local object numbers each time. For those static FBX parts, the comparison maps object numbers and their connections to file order and ignores that clock. Geometry, materials, embedded textures, UVs, placement within the mesh and the links between objects still count. For other formats the entire file counts. Registration, file verification, publishing a job and selecting a finished VRM always use the original bytes.
+
 A single project request can write at a time. The local agent uses the folder in the answer to `begin`. The live character is written only at successful completion after rechecking the original revision and the registered files. Unpublished work can be dropped without touching the character. The kit's original routes and data format remain usable without starting a Wizard.
 
 The separate local records are outside `project.json` and the files listed in a `.charakit`. Local backups include them. Duplicating a character or sending a character to another person carries no approval on their behalf. The owner can stop using the graph without deleting any production data.
