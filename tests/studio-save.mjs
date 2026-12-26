@@ -752,6 +752,11 @@ try {
     await el('name').fill('Cẩu')
     await page.locator(button).focus()
     same(await out(page, () => page.keyboard.press('Enter')), ['Cẩu.glb', sha256(crane[0])])
+    // An ending with spaces round it is one too.
+    for (const name of ['Cẩu.glb ', ' Cẩu .glb.vrm ']) {
+      await el('name').fill(name)
+      same((await out(page, () => page.click(button)))[0], 'Cẩu.glb', JSON.stringify(name))
+    }
     await page.locator(`[data-asset="${guard}"]`).click()
     same(await out(page, () => page.click(button)), ['Người gác.vrm', sha256(keeper)], 'a VRM')
     // Nothing of this is an item of the package: those have no file in the project's store.

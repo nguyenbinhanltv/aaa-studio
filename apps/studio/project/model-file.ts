@@ -33,7 +33,7 @@ export const downloadCommand: Command = {
     try {
       const bytes = await modelBytes(id, rev)
       // Named as it is called, with the ending of what it holds, once: Blender and VRM programs go by it.
-      saveFile((label.replace(/(\.(glb|vrm))+$/i, '').trim() || id) + (isVrm(bytes) ? '.vrm' : '.glb'), new Blob([bytes], { type: 'model/gltf-binary' }))
+      saveFile((label.replace(/(\s*\.(glb|vrm))*\s*$/i, '').trim() || id) + (isVrm(bytes) ? '.vrm' : '.glb'), new Blob([bytes], { type: 'model/gltf-binary' }))
     } catch (e) {
       toast(projectErrorWords(e), { error: true })
     } finally {
