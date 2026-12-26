@@ -53,7 +53,7 @@ The documents of this one project. They [leave the public source together with i
 
 | Group | Guide |
 |---|---|
-| Sample project | [Studio Demo](../projects/studio-demo/README.md) |
+| Sample project | [Studio Demo](../projects/studio-demo/README.md) · [Its tests](../projects/studio-demo/tests/README.md) |
 | Swordplay | [Combat](../projects/studio-demo/pipelines/hiyuki-combat/README.md) · [Iai](../projects/studio-demo/pipelines/hiyuki-iai/README.md) · [Twin swords](../projects/studio-demo/pipelines/hiyuki-twin/README.md) |
 | Moves | [Shadow Rend (Ảnh Liệt)](../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) · [Fire Wheel (Hỏa Luân)](../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) · [Falling Thunder (Lôi Giáng)](../projects/studio-demo/pipelines/hiyuki-loi-giang/README.md) · [Lightning Slash (Lôi Trảm)](../projects/studio-demo/pipelines/hiyuki-lightning/README.md) · [Water Slash (Thủy Trảm)](../projects/studio-demo/pipelines/hiyuki-water/README.md) |
 | Effects | [Eclipse](../projects/studio-demo/pipelines/eclipse-three/README.md) · [Twin Casts](../projects/studio-demo/pipelines/twin-casts/README.md) |
