@@ -8,7 +8,7 @@
 //              before, the steps to undo and to redo are the same, the handle and its number send nothing, and the hand that
 //              goes on with the button down changes nothing. A drag that ends where it began is no step either. So too how far
 //              the eyes turn, which is not saved while the slider is in the hand. A bar taken out in its drag, with Delete or by
-//              a program, stays out, and comes back where it was
+//              a program, stays out, and comes back where it was; so do a sound and an effect whose own slider is dragged
 //   undo       Ctrl+Z in a drag takes that drag back, also one that makes its step only at its end (the curve, the handle in Tỉ
 //              lệ, its numbers, the three-view image): what is on the screen is what the server has, nothing of it comes again
 //              however the hand goes on, and it can be redone. A value set by an agent meanwhile stands
@@ -620,6 +620,48 @@ try {
     same(await at(), half)
     await page.keyboard.press('ControlOrMeta+z')
     same([await at(), (await rows()).undo.length], [start, count], 'a bar: taken out by a program in its drag, undone')
+
+    // ---- a sound and an effect on a clip, taken out by a program while a slider of theirs is in the hand ----
+    const goes = async (what, slider, to, cmd, placed) => {
+      const [[id, was]] = await placed(), { length } = (await rows()).undo
+      for (const [way, act] of Object.entries({ ...WAYS, 'let go': () => {} })) {
+        await slider.scrollIntoViewIfNeeded()
+        const share = await slider.evaluate((b) => (b.value - b.min) / (b.max - b.min))
+        await hold(across(slider, share), across(slider, to))
+        const [[, set]] = await placed()
+        assert.notDeepEqual(set, was, `${what}, ${way}: the drag changed nothing`)
+        await run(cmd, id)
+        await drawn()
+        await act(page)
+        await page.mouse.move(5, 5)
+        await page.mouse.up()
+        await drawn()
+        same([await placed(), (await rows()).undo.length], [[], length + 2], `${what}, taken out in the drag of its slider, then ${way}`)
+        await v(() => window.__studio.history.undo())
+        same(await placed(), [[id, set]], `${what}, ${way}: it comes back as the hand left it`)
+        await v(() => window.__studio.history.undo())
+        await drawn()
+        same([await placed(), (await rows()).undo.length], [[[id, was]], length], `${what}, ${way}: undone`)
+        if (!(await slider.isVisible())) await run(cmd === 'sfx.unplace' ? 'sfx.placed' : 'lib.placed', id), await drawn()
+      }
+      say('taken out in the drag of its slider:', what)
+    }
+    const laid = (kind) => () => v((kind) => Object.entries(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(`_${kind}_placements_v1`))) ?? '{}')), kind)
+    const its = (hook) => page.locator(`#studio [data-hook="${hook}"] input[type="range"]`)
+    await run('ws.show', 'sfx')
+    await run('sfx.placed', await v(() => document.querySelector('#studio [data-kind="sound"] [data-bar]').dataset.bar))
+    await its('sfx-loud').waitFor()
+    await goes('how loud a sound is', its('sfx-loud'), 0.1, 'sfx.unplace', laid('sound'))
+    await goes('when a sound plays', its('sfx-frame'), 0.9, 'sfx.unplace', laid('sound'))
+    await run('ws.show', 'library')
+    await page.waitForFunction(() => window.__studio.vfx.library()?.count() > 0)
+    await v(() => window.__studio.vfx.library().pick('fireball'))
+    await run('lib.place')
+    await its('placed-frame').waitFor()
+    await goes('when an effect plays', its('placed-frame'), 0.9, 'lib.unplace', laid('effect'))
+    await goes('how large an effect is', page.locator('#studio [data-hook="card-facts"]').getByRole('slider', { name: 'Tỉ lệ', exact: true }), 0.9, 'lib.unplace', laid('effect'))
+    await run('ws.show', 'animation')
+    await v(() => window.__studio.ui.show('dock:timeline'))
 
     // ---- seek: under the picture, and over the ruler of the timeline ----
     for (const [name, what] of [['the scrub bar', '[data-hook="scrub"]'], ["the timeline's", '[data-act="lane-scrub"]']]) {

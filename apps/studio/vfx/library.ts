@@ -320,6 +320,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   /** The user chose where: until then the anchor is the best the subject has. */
   let anchored = false;
   const placedNow = (): Placement | undefined => (chosen ? placements().get(chosen) : undefined);
+  const gone = () => !placedNow();
   /** The chosen one as it stands in the scene, once it is built. */
   const standing = () => (chosen ? (ctx.scene?.get(chosen)?.p ?? null) : null);
   const sceneCosts = new Map<string, EffectCost>();
@@ -524,7 +525,7 @@ export function libraryPanel(ctx: LibraryCtx) {
   const followNote = h("p", { class: NOTE, data: { hook: "follows" } }),
     moveOption = [...anchorSelect.select.options].find((o) => o.value === "clip")!;
   const offset = numbersField({ label: t("Offset (m)"), value: anchor.offset, onInput: (v) => v.forEach((value, i) => value !== anchor.offset[i] && void commands.run("lib.anchor", { offset: i, value })) });
-  const scale = numberField({ label: t("Scale"), ...SCALE, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }), onCommit: () => history.seal() });
+  const scale = numberField({ label: t("Scale"), ...SCALE, step: 0.05, value: 1, onInput: (v) => void commands.run("lib.anchor", { scale: v }), onCommit: () => history.seal(), gone });
   /** The anchors the subject on the stage has for the effect, and its bones. */
   function fillAnchors(e: Entry) {
     const names = socketsOf(ctx.place).map((b) => b.name),
@@ -586,7 +587,7 @@ export function libraryPanel(ctx: LibraryCtx) {
       last = c?.name === p.clip ? Math.max(1, Math.round(c.dur * fpsOf(c)) - 1) : Math.max(60, frameOf(p)),
       key = `${chosen}|${p.clip}|${last}`;
     if (start?.key !== key)
-      start = { key, field: numberField({ label: t("Starts at frame"), hook: "placed-frame", min: 0, max: last, step: 1, value: frameOf(p), onInput: (frame) => void commands.run("lib.start", { frame }), onCommit: () => history.seal() }) };
+      start = { key, field: numberField({ label: t("Starts at frame"), hook: "placed-frame", min: 0, max: last, step: 1, value: frameOf(p), onInput: (frame) => void commands.run("lib.start", { frame }), onCommit: () => history.seal(), gone }) };
     start.field.set(frameOf(p));
     const here = button({ variant: "ghost", size: "sm", cmd: "lib.start", attrs: { title: t("The effect begins at the frame the timeline shows now") } }, t("Start at the frame shown"));
     offWhy(here, c?.name !== p.clip && t("play its clip first"));

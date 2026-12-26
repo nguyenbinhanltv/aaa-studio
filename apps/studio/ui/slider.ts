@@ -32,6 +32,8 @@ interface SliderOptions {
   exact?: () => number;
   /** A drag was given up: put `first` back, unless the history did (`undone`). Without it onInput gets `first`. */
   onBack?: (first: number, undone: boolean) => void;
+  /** What it sets is not there (any more): one taken out in a drag stays out, as Drag's `gone` says. */
+  gone?: () => boolean;
   /** Any other attribute: class, data-*, title, ... */
   attrs?: Props;
 }
@@ -80,7 +82,8 @@ export function slider(o: SliderOptions) {
     if (!finger) el.focus({ preventScroll: true });
     const box = el.getBoundingClientRect(),
       span = Math.max(1, box.width - THUMB),
-      y = e.clientY;
+      y = e.clientY,
+      none = o.gone?.();
     let first = o.exact?.() ?? +el.value,
       shown = el.value,
       x = e.clientX,
@@ -136,6 +139,7 @@ export function slider(o: SliderOptions) {
         else if (!undone) o.onInput?.(first);
         set(first);
       },
+      gone: () => !none && !!o.gone?.(),
     });
     if (!waits) history.during(go);
   }
