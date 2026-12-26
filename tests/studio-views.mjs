@@ -16,6 +16,8 @@
 //           and the boathook have none, and the list does not offer them. Close to the feet no frame of the walk on the spot
 //           has an ankle or a toe outside the picture, from any side, whichever frame it was asked on, in a narrow window too.
 //           An agent sees an arm from where it did before
+//   workshop  The Character workshop shows its own character whole after a close view of the item, from the same side, and
+//           so does the step after Expressions when an exact side was chosen there
 //   keys    No key does two things. With single keys off none of these acts, and none in a text field, with Alt on the
 //           number pad, or where the picture does not show
 // Nothing here links a shader program, and a held view writes nothing to the page. No page error anywhere.
@@ -369,6 +371,45 @@ try {
   assert.deepEqual(await parts(), ['left_arm', 'right_arm', 'feet', 'all'], 'the keeper again')
   assert.equal(await ev(() => window.__links), compiled, 'going close compiles a shader program')
   say(`close: the arms, and the feet in 72 frames, at most ${Math.max(...tight).toFixed(2)} of the way to the edge; none for the crane and the boathook`)
+
+  // ---- workshop ----
+  await open('ws=character&item=keeper&avatars=mock')
+  await still()
+  await run('camera.from.left')
+  await run('camera.closeTo', 'left_arm')
+  await still()
+  /** All of who stands there, from that side, with its name in the list. */
+  const wholeFrom = async (side, how) => {
+    await page.waitForTimeout(500)
+    const v = await still(), { at, box } = await ev(() => window.__studio.view()), middle = [at[0], (box.low + box.high) / 2, at[2]], tall = (box.high - box.low) / (2 * Math.tan(PI / 12))
+    assert(Math.hypot(...middle.map((x, i) => x - v[3 + i])) < 0.12 && from(v).far > tall, `${how}: ${from(v).far.toFixed(2)} m from ${v.slice(3).map((x) => +x.toFixed(2))}, its middle is ${middle.map((x) => +x.toFixed(2))}`)
+    assert.deepEqual([(await bar()).value, await ev(() => window.__studio.snapshot().near ?? null)], [side, null], how)
+  }
+  await run('ws.show', 'charakuru')
+  await page.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 15000 })
+  await run('avatar.pick', await ev(() => window.__studio.avatar.state().characters.find((c) => c.place === 'finished').id))
+  await wholeFrom('left', "the workshop's character after an arm of the keeper")
+  await run('avatar.step', 'expressions')
+  await page.waitForTimeout(500)
+  assert.equal((await bar()).value, 'portrait', 'Expressions does not open on the head')
+  await still()
+  await run('camera.from.front')
+  await still()
+  await run('avatar.step', 'review')
+  await wholeFrom('front', 'the step after Expressions, left from the front')
+  await run('avatar.step', 'expressions')
+  await still()
+  await run('avatar.step', 'review')
+  await wholeFrom('front', 'the step after Expressions')
+  await run('ws.show', 'character')
+  await wholeFrom('front', 'the keeper after the workshop')
+  await run('camera.shot', 'portrait')
+  await run('camera.move.left')
+  await still()
+  await run('ws.show', 'charakuru')
+  await wholeFrom('', "the workshop's character after a portrait that was moved")
+  assert.equal((await bar()).shot, 'full')
+  say('workshop: its character whole, after a close view and after Expressions')
 
   // ---- keys ----
   await open(WALK)

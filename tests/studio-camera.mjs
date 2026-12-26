@@ -17,6 +17,10 @@
 //           of its own, and while the picture has the fixed size; two hundred steps of 1 px are one of 200. Pressing alone
 //           changes nothing, the right button turns, Alt+Shift and an arrow moves by a tenth of the picture
 //   close   "Close to" goes to a point from the side the picture is seen from; a narrow picture shows as much as a square
+//   room    The Training room puts the item away and shows its stand-in: a portrait, or a place close to the item (moved
+//           by hand, "Close to", an exact side of the portrait), shows all of the stand-in from the same side, and comes
+//           back with the item unless another angle was chosen there. A place on the stand-in, or on the item before,
+//           is not taken to another figure
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { CAST, rig } from './lib/studio-camera.mjs'
@@ -350,3 +354,91 @@ for (const who of Object.keys(CAST))
       assert.equal(r.moved(), !named, say + ': its name')
     }
 say('close: from the side it was seen from')
+
+// ---- room -----------------------------------------------------------------------------------------------------------
+{
+  const point = (r) => r.subject.at.clone().add({ x: 0.3, y: 0.4, z: 0 }), room = (who) => rig(who, undefined, { practice: true })
+  /** All of `who`, or of the stand-in while the item `who` is put away. */
+  const whole = (r, who, away, say) => {
+    const all = room(who)
+    if (away) all.enter()
+    all.cam.side('front')
+    all.draw()
+    const [is, be] = [r, all].map((x) => `${from(x).far.toFixed(2)} m from ${x.target.toArray().map((v) => +v.toFixed(2))}`)
+    assert(r.target.distanceTo(all.target) < 1e-3 && abs(from(r).far - from(all).far) < 1e-3, `${say}: ${is}, all of it is ${be}`)
+  }
+  for (const who of ['stand', 'boss', 'dummy', 'weapon', 'track'])
+    for (const [name, go] of Object.entries({
+      'close to a place': (r) => r.cam.close({ point: point(r), far: 0.9 }),
+      'close to a place, from an exact side, zoomed': (r) => (r.cam.side('left'), r.cam.close({ point: point(r), far: 0.9 }), r.wheel(-300)),
+      'an exact side of the portrait': (r) => (r.cam.setShot('portrait'), arrive(r), r.cam.side('front')),
+      moved: (r) => (r.cam.setShot('back'), arrive(r), r.drag([[40, 80]], SHIFT)),
+      'a portrait, moved': (r) => (r.cam.setShot('portrait'), arrive(r), r.drag([[40, 80]], SHIFT)),
+      'the portrait': (r) => r.cam.setShot('portrait'),
+    })) {
+      const say = `${who}, ${name}, and the Training room`, open = () => {
+        const r = room(who)
+        r.draw()
+        go(r)
+        arrive(r)
+        return r
+      }
+      const r = open(), was = r.cam.state(), seen = r.draw()
+      r.enter()
+      r.draw()
+      whole(r, who, true, say)
+      const now = r.cam.state(), portrait = was.shot === 'portrait'
+      assert.deepEqual([now.shot, now.yaw, now.pitch], portrait ? ['full', 0.35, 0.06] : [was.shot, was.yaw, was.pitch], say + ': seen from elsewhere')
+      r.leave()
+      assert.deepEqual(r.cam.state(), was, say + ': the view does not come back')
+      assert(r.draw().every((x, i) => abs(x - seen[i]) < 0.01), say + ': it comes back elsewhere')
+      // Another angle was chosen there.
+      const other = open()
+      other.enter()
+      other.cam.side('behind')
+      other.leave()
+      other.draw()
+      assert.equal(other.cam.shot, 'behind', say + ': the angle chosen there goes')
+      whole(other, who, false, say + ', left from another angle')
+      // Another item, chosen there.
+      const next = open()
+      next.enter()
+      next.choose('hovering')
+      next.leave()
+      next.draw()
+      if (portrait) assert.deepEqual([next.cam.shot, next.cam.state().near], ['portrait', undefined], say + ', left with another item')
+      else whole(next, 'hovering', false, say + ', left with another item')
+    }
+  // What was moved there is a place on the stand-in.
+  const r = room('stand')
+  arrive(r)
+  r.enter()
+  arrive(r)
+  r.drag([[40, 80]], SHIFT)
+  r.leave()
+  r.draw()
+  whole(r, 'stand', false, 'moved in the Training room, and left')
+  // The same with a fight in between: left for another workspace, or for the room, where the stand-in still stands.
+  for (const [to, away] of [['animation', false], ['arena', true]]) {
+    const r = room('stand')
+    r.enter()
+    arrive(r)
+    r.drag([[40, 80]], SHIFT)
+    const { near } = r.cam.state()
+    await r.fight(to)
+    r.draw()
+    if (away) assert.deepEqual(r.cam.state().near, near, 'a fight moves the picture of the Training room')
+    else whole(r, 'stand', false, 'moved in the Training room, a fight, and another workspace')
+  }
+  // A view that is about the middle stays as it was, there and back.
+  const turned = room('stand')
+  turned.draw()
+  turned.drag([[90, 12]])
+  turned.wheel(-300)
+  const was = turned.cam.state()
+  for (const go of ['enter', 'leave']) {
+    turned[go]()
+    assert.deepEqual(turned.cam.state(), was, 'a turned view, zoomed: ' + go)
+  }
+  say('room: who stands there is seen whole, and the view of the item comes back')
+}

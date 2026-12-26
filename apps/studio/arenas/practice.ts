@@ -124,6 +124,8 @@ export function practice(c: PracticeCtx) {
     // Another workspace keeps its own stage and tabs, and opens once more: choosing the item leaves Xưởng nhân vật.
     await c.restore({ ...rest, ...(to === ws && { ws, arena, tab, dock }), still: false });
     if (to !== ws) await c.restore({ ws: to });
+    // A place the picture was held at in the room is one on the stand-in, who is gone there.
+    if (to !== ws && ws === "arena") cam.release();
     if (s.looped) c.loop(s.looped);
     host.pos.fromArray(s.pos);
     tl.setStill(still);

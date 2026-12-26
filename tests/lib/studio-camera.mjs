@@ -1,19 +1,38 @@
 // The stage's camera in Node: what apps/studio/mount/staging.ts puts together (the camera, what it frames, its commands)
-// with a made-up cast, a mouse and a clock of its own. For tests/studio-camera.mjs.
+// with a made-up cast, a mouse and a clock of its own; with `practice`, also the Training room's way to put the item away
+// and bring it back (apps/studio/mount/room.ts). For tests/studio-camera.mjs.
 import './studio-modules.mjs'
+import { registerHooks } from 'node:module'
 import * as T from 'three'
 
 const heard = {}
 globalThis.addEventListener = (type, fn) => (heard[type] = fn)
 globalThis.removeEventListener = (type) => delete heard[type]
-// The stage paints its backdrop on a canvas; nothing of it is looked at here.
-const paint = new Proxy({}, { get: () => () => paint, set: () => true })
+// The stage paints its backdrop on a canvas, and the room lays out its cards; nothing of either is looked at here.
+const paint = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : paint), set: () => true, apply: () => paint })
+globalThis.Node = class {}
 globalThis.document = {
-  documentElement: { classList: { toggle() {} } },
-  createElement: () => ({ getContext: () => paint }),
+  documentElement: { classList: { toggle() {}, add() {}, remove() {} } },
+  createElement: () => paint, createElementNS: () => paint, createTextNode: () => paint,
+  addEventListener() {},
+  querySelector: () => null,
   getElementById: (id) => (id === 'st-picture' ? { checkVisibility: () => true } : null),
 }
+// What the build gives a page: its address, its storage, the packages.
+globalThis.location = new URL('http://localhost/studio?project=harbour')
+globalThis.localStorage = { getItem: () => null, setItem() {} }
+// The panels are never drawn again.
+globalThis.requestAnimationFrame = () => 1
+registerHooks({
+  load(url, ctx, next) {
+    const m = next(url, ctx)
+    return url.includes('/apps/studio/') && m.source ? { ...m, source: String(m.source).replaceAll('import.meta.env', '({ STUDIO_PACKAGES: [] })') } : m
+  },
+})
 const { staging } = await import('../../apps/studio/mount/staging.ts')
+const { practiceRoom } = await import('../../apps/studio/mount/room.ts')
+const { practice: practiceRun } = await import('../../apps/studio/arenas/practice.ts')
+const { signal } = await import('../../apps/studio/ui/store.ts')
 const { moved } = await import('../../apps/studio/camera.ts')
 const { commands } = await import('../../apps/studio/ui/commands.ts')
 const { fixFrame, provideViewSize } = await import('../../packages/core/view-size.ts')
@@ -40,12 +59,13 @@ export const CAST = {
   workshop: { workshop: true },
 }
 
-/** The stage with one of CAST on it, in a picture of `size`. */
-export function rig(name = 'fighter', size = [1200, 675]) {
+/** The stage with one of CAST on it, in a picture of `size`; `practice`: its project has a Training room (`enter`, `leave`). */
+export function rig(name = 'fighter', size = [1200, 675], { practice = false } = {}) {
   // Each stage keeps its own commands: the table takes a name once.
   const own = new Map()
   commands.add = (...list) => list.forEach((c) => own.set(c.id, c))
-  const who = CAST[name], canvas = { setAttribute() {}, setPointerCapture() {} }
+  let who = CAST[name], room = null
+  const canvas = { setAttribute() {}, setPointerCapture() {} }
   provideViewSize(() => ({ width: size[0], height: size[1] }))
   const turned = (y = 0) => {
     const it = new T.Group()
@@ -55,16 +75,53 @@ export function rig(name = 'fighter', size = [1200, 675]) {
   const head = new T.Group(), holder = new T.Group(), spot = stand(300)
   head.position.set(0, 1.6, 0)
   const weapon = { at: new T.Vector3(0, 0, 70), size: { hilt: 0.7, tall: 2.29, wide: 0.5 }, holder }
+  const host = { scene: new T.Scene(), canvas, lights: new Proxy({}, { get: (all, k) => (all[k] ??= new T.DirectionalLight()) }), pos: new T.Vector3(), target: new T.Vector3(0, 0, 3), head: () => head, hero: turned(who.hero ?? (practice ? 0.7 : 0)), enemy: turned(who.enemy), solo() {}, dummy() {}, opponent() {} }
+  const cast = { item: { id: name, box: [0, 1.7, 1.3] }, isBoss: () => !!who.boss, weaponOf: () => (who.weapon ? weapon : null), own: () => who.own ?? null, localOn: () => false, apart: () => !!(who.own || who.weapon), stand: weapon, local: {}, playable: new Set(), lift: (y) => (weapon.at.y = y), ground() {} }
   const stage = staging({
-    host: { scene: new T.Scene(), canvas, lights: new Proxy({}, { get: (all, k) => (all[k] ??= new T.DirectionalLight()) }), pos: new T.Vector3(), target: new T.Vector3(0, 0, 3), head: () => head, hero: turned(who.hero), enemy: turned(who.enemy), solo() {}, dummy() {} },
-    cast: { item: { id: name, box: [0, 1.7, 1.3] }, isBoss: () => !!who.boss, weaponOf: () => (who.weapon ? weapon : null), own: () => who.own ?? null, localOn: () => false, apart: () => !!(who.own || who.weapon), stand: weapon, local: {}, playable: new Set(), lift: (y) => (weapon.at.y = y), ground() {} },
+    host, cast,
     environment: undefined,
     workshop: { on: () => !!who.workshop, spot: { ...spot, lift() {}, ground() {} } },
-    room: () => !!who.room,
+    room: () => !!who.room || !!room?.on(),
   })
   if (who.dummy) stage.dummy.set(true)
   if (who.weapon) stage.clean()
-  const { cam } = stage, eye = new T.Vector3(), target = new T.Vector3()
+  const { cam } = stage
+  if (practice) {
+    const ws = signal('animation'), go = (id) => (ws.set(id), room.dress())
+    room = practiceRoom({
+      session: { project: { id: 'harbour' }, stage: {}, caps: { practice: { opponents: [['still', '', '']], fighters: [] } }, own() {} },
+      sh: { ws, section() {}, transport: paint, pop: () => undefined },
+      cast: { ...cast, get item() { return cast.item }, find: () => cast.item, show() {}, fighterOf: new Map(), playable: new Map() },
+      host: { boss: { show() {} }, dummy() {} }, dummy: stage.dummy, onStage: signal(name),
+      stage: { clean: stage.clean, cut: () => cam.cut(), workshop: () => false },
+      panel: { picture: () => undefined, backdrop: paint, fight: [] },
+      open: { choose() {}, workspace() {}, why: () => undefined, needFight: async () => {} },
+      run: () => ({ cam, sync() {} }),
+    })
+    stage.enter = () => go('arena')
+    stage.leave = () => go('animation')
+    /** The fight from here, left for `to` by the rail (apps/studio/arenas/practice.ts). */
+    stage.fight = async (to) => {
+      const fight = practiceRun({
+        stage: paint, practice: { host, opponents: [], fighters: [], enter() {}, leave() {}, capture() {} }, shell: paint, cam, tl: paint,
+        item: () => cast.item.id, choose: () => cam.again(), looped: () => null, loop() {}, sync() {}, against: () => '', prepareFighter: async () => undefined,
+        snapshot: () => ({ ws: ws.peek(), view: cam.state() }), restore: async (s) => s.view && cam.restore(s.view),
+      })
+      await fight.enter()
+      go(to)
+      await fight.leave()
+    }
+    /** Another item, as apps/studio/mount/onstage.ts puts it on. */
+    stage.choose = (id) => {
+      who = CAST[id]
+      cast.item = { ...cast.item, id }
+      cam.again()
+      room.dress()
+      stage.clean()
+      cam.again()
+    }
+  }
+  const eye = new T.Vector3(), target = new T.Vector3()
   const hears = { ...heard }, event = (type, more) => hears[type]({ target: canvas, pointerId: 1, stopPropagation() {}, preventDefault() {}, ...more })
   return {
     ...stage, eye, target, moved, commands: own, holder, fixFrame,

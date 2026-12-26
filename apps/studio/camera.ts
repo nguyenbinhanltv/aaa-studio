@@ -324,6 +324,13 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     again() {
       setShot(exact && moved.peek() ? "full" : shot);
     },
+    /** Someone else stands there now, and no item was chosen: a place on who stood there is none on them, so all of them
+     *  shows, from the same side. False: no place was held. */
+    release() {
+      const held = !!near;
+      if (held) all();
+      return held;
+    },
     close,
     beside(metres: number) {
       apart = metres;

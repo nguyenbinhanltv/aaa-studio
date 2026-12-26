@@ -5,6 +5,7 @@
 import { t } from "../lang";
 import { mode as control } from "../arenas/mode";
 import type { PracticeCtx } from "../arenas/practice";
+import type { Shot, View } from "../camera";
 import { isOpponent, keysOf, practicePanel, type Opponent } from "../arenas/practice-panel";
 import type { ShellHost } from "../project/host";
 import { resources } from "../project/installed";
@@ -120,9 +121,10 @@ export function practiceRoom(o: {
   );
   // The fight's HUD is in the page only in the Phòng tập, and there only with "HUD trận đấu" on (W7).
   effect(() => hudOnPage(sh.ws() === "arena" && hudShown()));
-  /** A portrait of the item: the stand-in is seen whole, as its head would fill the picture, and the portrait comes back
-   *  with the item unless another angle was chosen meanwhile. */
-  let portrait = false;
+  /** A portrait of the item, or a place close to it, and the angle that took its place: the stand-in is seen whole, as its
+   *  head would fill the picture and the place is none on it. It comes back with the item unless another angle was chosen
+   *  meanwhile; with another item only the portrait does. */
+  let kept: { item: string; view: View; instead: Shot } | null = null;
   /** The item is put away, and the stand-in stands there. */
   const away = () => !!practice && sh.ws.peek() === "arena" && !own();
   /** UX13: who stands on stage in the Phòng tập: the project's fighter that is the item, else the stand-in, with the item
@@ -141,8 +143,17 @@ export function practiceRoom(o: {
     if (on === inRoom) return;
     inRoom = on;
     const { cam, sync } = o.run();
-    if (on) portrait = cam.shot === "portrait";
-    if (portrait && cam.shot === (on ? "portrait" : "full")) cam.setShot(on ? "full" : "portrait");
+    if (on) {
+      const view = cam.state();
+      if (view.shot === "portrait") cam.setShot("full");
+      else cam.release();
+      kept = view.near || view.shot === "portrait" ? { item: cast.item.id, view, instead: cam.shot } : null;
+    } else {
+      const back = kept?.instead === cam.shot ? kept : null;
+      if (back?.item === cast.item.id) cam.restore(back.view);
+      else if (back?.view.shot === "portrait") cam.setShot("portrait");
+      else cam.release();
+    }
     sync();
     if (!on && !o.stage.workshop()) {
       cast.show(cast.item);
