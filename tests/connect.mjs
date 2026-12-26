@@ -67,7 +67,7 @@ const refused = async (it, before, r, ...words) => {
 
 async function here() {
   const it = await computer('here'), before = it.settings()
-  ok(await it.connect('--try'), /Studio Demo/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /)
+  ok(await it.connect('--try'), existsSync('projects') ? /it answers, with \d+ project/ : /it answers, and no project is here yet/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /)
   assert.deepEqual(it.settings(), before, '--try wrote something')
   ok(await it.connect(), /Use AAA Studio: /, /two scopes/)
   const store = { AAA_HOME: it.env.AAA_HOME, AAA_PORT: it.env.AAA_PORT }

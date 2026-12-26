@@ -143,7 +143,7 @@ async function askHere() {
   })
   try {
     const { projects } = await answer
-    return `it answers, with ${projects.length} project${projects.length === 1 ? '' : 's'}: ${projects.map((p) => p.name).join(', ')}`
+    return projects.length ? `it answers, with ${projects.length} project${projects.length === 1 ? '' : 's'}: ${projects.map((p) => p.name).join(', ')}` : 'it answers, and no project is here yet'
   } finally {
     child.stdin.end() // it ends by itself, and with it the API it may have started
   }

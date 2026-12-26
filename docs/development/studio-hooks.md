@@ -204,7 +204,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `mesh-source`, `mesh-change`, `mesh-turn` | **Nguồn mesh**: what the choice means. Step Kiểm mesh with the user's own files: **Đổi FBX** and **Xoay 90°**, with `data-part`. |
 | `request-route`, `request-skills`, `request-error`, `request-fault`, `notice-text` | The request to the agent: the step it is for, the kinds of free request, why it was refused, the agent's reason when it failed, the notice's line. |
 | `request-now`, `request-head`, `request-stage`, `request-steps`, `request-line`, `log-none` | The request in Tiến trình: the block, its head and state, the steps of the work, the agent's last line; the line that stands in for an empty log. |
-| `hiyuki-tools` | Studio Demo's tools for HIYUKI, there only with that package. |
+| `hiyuki-tools` | Studio Demo's tools for HIYUKI (*projects/studio-demo/studio/hiyuki*), there only with that package. |
 
 ## Page state
 
