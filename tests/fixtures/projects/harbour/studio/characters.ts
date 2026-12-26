@@ -9,7 +9,7 @@ import type { SoundKey } from '../content/sounds'
 
 export const KEEPER = { id: 'keeper', name: say('Harbour keeper', 'Người gác cảng'), url: '/assets/harbour/keeper.glb' }
 /** pipelines/keeper.mjs --private makes the file; catalog/sources.json lists it as optional. */
-export const MASTER = { id: 'harbourmaster', name: say('Harbourmaster', 'Trưởng cảng'), url: '/assets/harbour/harbourmaster.glb' }
+export const MASTER = { id: 'harbourmaster', name: say('Harbourmaster', 'Trưởng cảng'), url: '/assets/harbour/harbourmaster.glb', file: 'harbourmaster.glb' }
 const HOOK = { id: 'boathook', name: say('Boathook', 'Sào móc') }
 
 /** A pole of 1.8 m with an iron hook at its upper end, held a third of the way up. */
@@ -48,5 +48,5 @@ const size = { tall: 1.7, wide: 1.4 }
 export const vrms = (play: (sound: SoundKey) => void): VrmCharacter[] => [
   { id: KEEPER.id, name: KEEPER.name, source: () => KEEPER.url, rows: [], motion: (file) => file, size,
     rig: { group: say('General', 'Chung'), fps: 60, idle: 'idle', warm: [], fit() {}, width: () => 2.4, height: () => 1.9, motion: async () => keeperMotion(boathook, play) } },
-  { id: MASTER.id, name: MASTER.name, source: () => MASTER.url, rows: [], motion: (file) => file, size },
+  { id: MASTER.id, name: MASTER.name, file: MASTER.file, source: () => MASTER.url, rows: [], motion: (file) => file, size },
 ]
