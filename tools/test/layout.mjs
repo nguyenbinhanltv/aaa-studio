@@ -69,23 +69,25 @@ const mayNot = (files) =>
 
 if (process.argv.includes('--self-test')) {
   const dir = temporary('aaa-layout-').path, git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } })
-  const names = ['ninja.vrm', 'apps/walk.VRMA', 'docs/body.glb', 'tools/a/b.gltf', 'part.fbx', 'part.obj', 'face.psd', 'body.blend', 'kit.charakit', 'server.key', 'k8s/tls.pem', 'id_ed25519', '.npmrc', '.env', 'apps/.env.local']
+  const names = ['ninja.vrm', 'apps/walk.vrma', 'docs/body.glb', 'tools/a/b.gltf', 'part.fbx', 'part.obj', 'face.psd', 'body.blend', 'kit.charakit', 'server.key', 'k8s/tls.pem', 'id_ed25519', '.npmrc', '.env', 'apps/.env.local']
+  const loud = 'apps/WALK2.VRMA'
   const fine = ['keys.ts', 'docs/environment.md', 'apps/monkey.json', 'tests/fixtures/avatar-fbx/rigged-cube.fbx']
   git('init', '-q')
+  git('config', 'core.ignorecase', 'false') // as on Linux: there .gitignore does not know an ending in capitals, and the check has to
   cpSync(join(root, '.gitignore'), join(dir, '.gitignore'))
-  for (const f of [...names, ...fine]) {
+  for (const f of [...names, ...fine, loud]) {
     mkdirSync(dirname(join(dir, f)), { recursive: true })
     writeFileSync(join(dir, f), 'x')
   }
   writeFileSync(join(dir, 'film.bin'), Buffer.alloc(6 * 2 ** 20))
   const found = () => holds(dir).map((f) => f.file).sort()
   git('add', '.')
-  assert.deepEqual(found(), ['.gitignore', 'film.bin', ...fine].sort(), 'a plain "git add ." takes what it should leave, or leaves what it should take')
+  assert.deepEqual(found(), ['.gitignore', 'film.bin', loud, ...fine].sort(), 'a plain "git add ." takes what it should leave, or leaves what it should take')
   git('add', '-f', ...names)
   const said = mayNot(holds(dir))
-  for (const f of [...names, 'film.bin']) assert(said.some((s) => s.startsWith(`Git holds ${f}: `)), 'not found: ' + f)
-  assert.equal(said.length, names.length + 1, said.join('\n'))
-  console.log(`layout self-test: ${names.length} planted models and keys stay out of "git add .", all are found when forced in, and so is a file of 6 MB`)
+  for (const f of [...names, loud, 'film.bin']) assert(said.some((s) => s.startsWith(`Git holds ${f}: `)), 'not found: ' + f)
+  assert.equal(said.length, names.length + 2, said.join('\n'))
+  console.log(`layout self-test: ${names.length} planted models and keys stay out of "git add .", all are found when forced in, and so are one in capitals and a file of 6 MB`)
   process.exit()
 }
 if (isRepo) {
