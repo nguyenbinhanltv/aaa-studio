@@ -12,15 +12,18 @@ import { errorWords } from "../api";
 import { checkWarnings } from "./checks";
 import { expressionTools, faceLine } from "./expressions";
 import { fileFacts } from "./finish";
+import type { Reference } from "./reference";
 import { rigTools } from "./rig";
 import { isLate, LATE, lateState, put, restJoints, type LateContext, type LatePlace } from "./state";
 import { motionLine, motionTools } from "./testrun";
 import { vrmStepView } from "./vrm-view";
 
-export function lateSteps(c: LateContext) {
+export function lateSteps(c: LateContext, reference: Reference) {
   const s = lateState();
   let view: ReturnType<typeof vrmStepView> | null = null;
-  for (const p of LATE)
+  for (const p of LATE) {
+    // The head is on view in Biểu cảm, the whole figure in the others; the VRM faces +Z.
+    reference.model(p, { kind: () => (p === "expressions" ? "head" : "body") });
     c.stage.use(p, () => {
       const v = vrmStepView(p, s, c);
       view = v;
@@ -33,6 +36,7 @@ export function lateSteps(c: LateContext) {
         },
       };
     });
+  }
 
   // ---- the chosen character's detail: fetched again when it changes (a new VRM, a new step, finished)
   let key = "";

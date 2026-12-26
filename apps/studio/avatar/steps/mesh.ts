@@ -266,6 +266,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
     front();
   });
 
+  w.reference.model("candidates", { kind: part, turn: () => angle });
+
   // ---- commands -----------------------------------------------------------------------------------------------------
   const why = () => (!here() ? t("only in the Meshes step") : !files() ? t("there is no mesh yet") : undefined);
   const list: Command[] = [

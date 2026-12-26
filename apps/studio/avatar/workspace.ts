@@ -33,7 +33,7 @@ import { icon, type IconName } from "../ui/icons";
 import { offer } from "../ui/palette";
 import { computed, effect, poll, signal, text, type Read } from "../ui/store";
 import { startTask, type Task } from "../ui/tasks";
-import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Ended, type Info, type Request } from "./api";
+import { AvatarError, errorWords, isAbort, type AvatarApi, type Character, type Early, type Ended, type Info, type Request } from "./api";
 import { endWords, kindOf, PLACES, placeIndex, placeName, RUNNING, sameNames, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
 import { ownWords, requestFlow } from "./requests";
 import { changeScope } from "./scope";
@@ -42,6 +42,7 @@ import type { avatarStage } from "./stage";
 import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
 import { steps13, type AskGate } from "./steps/steps13";
 import { lateSteps } from "./steps/late";
+import { referencePicture } from "./steps/reference";
 
 const GROUP = t("Character workshop");
 const POLL_MS = 2000;
@@ -126,6 +127,8 @@ export function avatarWorkshop(o: {
   const log = signal<{ n: number; at: string; text: string }[]>([]);
   const info = signal<Info | null>(null);
   const features = signal("");
+  /** The eight pictures of step 2, for the one beside the model (HU9). */
+  const pictures = signal<Early["images"] | null>(null);
 
   const chosen = computed(() => list().find((c) => c.id === chosenId()) ?? null);
   const place = computed(() => (chosen() ? placeOf(chosen()!) : null));
@@ -263,6 +266,7 @@ export function avatarWorkshop(o: {
     if (detail === c) detail = null;
     info.set(d?.info ?? null);
     features.set(e?.features ?? "");
+    pictures.set(e?.images ?? null);
   }
   function choose(id: string | null) {
     if (chosenId.peek() === id) return;
@@ -272,6 +276,7 @@ export function avatarWorkshop(o: {
     viewing.set(null);
     info.set(null);
     features.set("");
+    pictures.set(null);
     if (id) void loadDetail(id);
     else detail?.abort();
   }
@@ -845,8 +850,9 @@ export function avatarWorkshop(o: {
   }
   new ResizeObserver(fit).observe(nav);
   const frameTitle = h("strong", { class: "av-frame-title" });
+  const frameHead = h("div", { class: "flex items-center justify-between gap-3" }, frameTitle);
   const frameNote = h("p", { data: { hook: "avatar-frame-note" }, class: "av-frame-note" });
-  const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameNote);
+  const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameHead, frameNote);
   const start = startCards();
   o.viewport.append(nav, frame, start);
   o.stage.cover("top", nav);
@@ -935,7 +941,9 @@ export function avatarWorkshop(o: {
     h("div", { data: { hook: "avatar-pane" }, class: "av-pane" }, head, stepSame, stepDoes, stepDone, roadmap, stepTools, featuresField.root, redoField.root, flow.freePanel, freeAsk, doing),
   );
   // Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh).
-  const early = steps13({ api, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
+  const reference = referencePicture({ shown: o.shown, chosen, view, pictures, stage: o.stage, viewport: o.viewport });
+  frameHead.append(reference.toggle);
+  const early = steps13({ api, reference, pictures, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
   effect(() => {
     const v = view(),
       now = place(),
@@ -1092,7 +1100,7 @@ export function avatarWorkshop(o: {
   const proportion = proportionStep({ api, chosen, place, view, locked, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
 
   // Steps 5-7 and Đã xong (round A6): the VRM on the stage and its tools.
-  const late = lateSteps({ api, shown: o.shown, chosen, view, place, locked, reviewing, info, stage: o.stage, slots: { frame, stepTools }, toast: o.toast, note });
+  const late = lateSteps({ api, shown: o.shown, chosen, view, place, locked, reviewing, info, stage: o.stage, slots: { frame, stepTools }, toast: o.toast, note }, reference);
 
   // ---- __studio.avatar ---------------------------------------------------------------------------------------------
   return {
@@ -1129,6 +1137,8 @@ export function avatarWorkshop(o: {
     early: { state: early.state, flush: early.flush },
     /** Steps 5-7 and Đã xong: the tools' values and the figure in numbers. */
     late,
+    /** The approved picture beside the model: whether it is on, the picture, and the side it is of. */
+    beside: reference.state,
     /** Round A7: the free request's inputs (kind of change, words, picture). */
     free: flow.freeState,
   };

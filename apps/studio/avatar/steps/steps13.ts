@@ -13,7 +13,7 @@ import { t } from "../../lang";
 import "./steps13.css";
 import { h } from "../../ui/dom";
 import { history } from "../../ui/history";
-import { computed, effect, signal, type Read } from "../../ui/store";
+import { computed, effect, signal, type Read, type Signal } from "../../ui/store";
 import { errorWords, type AvatarApi, type Character, type Early, type Request } from "../api";
 import type { KindId, Place } from "../steps";
 import type { avatarStage } from "../stage";
@@ -22,6 +22,7 @@ import { sourceStep } from "./source";
 import { imagesStep } from "./images";
 import { meshSource } from "./mesh-source";
 import { meshStep } from "./mesh";
+import type { Reference } from "./reference";
 
 /** Whether a kind can be asked now: no button of the step's row (hidden), refused with a reason (why), other words. */
 export interface AskGate {
@@ -43,6 +44,9 @@ export interface Workshop {
   frame: HTMLElement;
   stepTools: HTMLElement;
   stage: ReturnType<typeof avatarStage>;
+  /** The approved picture beside the model (HU9), and the addresses of the eight pictures it shows. */
+  reference: Reference;
+  pictures: Signal<Early["images"] | null>;
   askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>>;
   askGate: Partial<Record<KindId, () => AskGate>>;
   /** The steps that have tools of their own (the frame drops its placeholder line). */
@@ -76,6 +80,7 @@ export function earlyState(w: Workshop) {
 
   function adopt(d: Early, force = false) {
     data.set(d);
+    if (w.chosen.peek()?.id === d.id) w.pictures.set(d.images);
     stamp = d.updatedAt;
     if (!pend.marks || force) marks.set(marksOf(d.marks));
   }
