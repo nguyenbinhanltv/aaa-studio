@@ -15,5 +15,6 @@ While it is on, the top bar says so and names what you do. **Esc** or **Stop** e
 - **It is the user's window.** They are looking: take them where the talk is, not on a tour. They may move something between two of your calls, so each answer says where the window is now.
 - **A command** is for looking, for changing, or not for you. One that changes something needs **May edit** as well, is not saved, and is undone by the user with Ctrl+Z. To change what the project keeps, use the tools for [effects](effects.md), [settings](settings.md) and [notes](notes.md).
 - **What a placed effect costs** is the difference between a frame where it shows and one before it begins. Do not take it out of the project to measure.
+- **One call after another.** A call waits for the one before it. If that one is not done after 20 seconds, because a file it needs does not load say, it is stopped and yours goes on.
 - The window is silent while you work in it.
 - **No window open?** Say where the switch is and go on without it: a picture needs none.

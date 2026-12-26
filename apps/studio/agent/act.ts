@@ -51,9 +51,11 @@ export interface AgentHost {
   view(): { round: number; tilt: number; part: boolean };
   /** The camera as an agent moves it (apps/studio/camera.ts). */
   camera: {
-    /** Both give the camera back as it stands now, once what they give is called; lent, nobody is told meanwhile. */
+    /** Both give the camera back as it stands now, once what they give is called; lent, nobody is told meanwhile, what plays
+     *  stands still, and a view the user asks for ends it. */
     keep(): () => void;
     lend(): () => void;
+    readonly lent: boolean;
     /** Close to a part as it stands now, from where it is seen best; false for an item without bones for it. */
     part(id: Part): boolean;
     /** So many degrees round from the item's own front: all of it, its head or a part; false as above. */
@@ -200,7 +202,7 @@ const COMES: Record<string, string> = {
   compare: "it comes with the panel lab:compare (ui.show)",
 };
 const PATIENCE = 20_000;
-async function run(o: AgentHost, a: Call["args"]) {
+async function run(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   const id = text(a.command) ?? "",
     c = commands.all().find((x) => x.id === id),
     mark = markOf(id);
@@ -212,6 +214,7 @@ async function run(o: AgentHost, a: Call["args"]) {
   const off = offBecause(c);
   if (off) throw new No(`"${id}" (${c.title}) is off now: ${off}.`);
   if (a.args === undefined && mark.needs) throw new No(`"${id}" (${c.title}) needs "args": ${mark.takes}.`);
+  stop?.throwIfAborted();
   let late: ReturnType<typeof setTimeout> | undefined;
   const LONG = Symbol("long");
   const got = await Promise.race([commands.run(id, a.args), new Promise((done) => (late = setTimeout(done, PATIENCE, LONG)))]);
@@ -240,6 +243,18 @@ const ANGLES = () => (choicesOf("camera.shot") ?? []).map((c) => String(c.args))
 const without = (o: AgentHost, part: Part) =>
   new No(`${o.item().id} has no ${part.endsWith("hand") ? "hand" : part === "feet" ? "foot" : "arm"} bones the Studio can read, so there is no "${part}". Take ${[...ANGLES(), ...o.parts()].map((c) => `"${c}"`).join(", ")}.`);
 
+/** Does it, and calls `back` when it fails, or as soon as it is stopped: its next step may never come. */
+async function orBack<R>(back: () => void, stop: AbortSignal | undefined, does: () => Promise<R>): Promise<R> {
+  stop?.addEventListener("abort", back);
+  try {
+    return await does();
+  } catch (e) {
+    if (!stop?.aborted) back();
+    throw e;
+  } finally {
+    stop?.removeEventListener("abort", back);
+  }
+}
 async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   const item = text(a.item),
     clip = text(a.clip),
@@ -260,14 +275,13 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   /** One step after another: when the user stops the agent, the rest is not done. */
   const go = async (s: Partial<StudioState>) => {
     stop?.throwIfAborted();
-    return o.restore(s);
+    return o.restore(s, stop);
   };
   await go({ ...(item && { item }), ws });
   stop?.throwIfAborted();
   if (item && o.item().id !== item) throw new No(`"${item}" could not be put on the stage; its file may be missing on this computer.`);
   // From here on a refusal leaves the camera as it was.
-  const back = o.camera.keep();
-  try {
+  await orBack(o.camera.keep(), stop, async () => {
     if (ground) await go({ arena: GROUND[ground as keyof typeof GROUND] });
     if (camera && !isPart(camera)) {
       const { skipped } = await go({ shot: camera as StudioState["shot"] });
@@ -287,13 +301,12 @@ async function open(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
       await go({ fx: move, step: Math.round(count(a.step) ?? 0) });
     }
     await o.settled();
+    stop?.throwIfAborted();
     // From where it is seen best, which only the pose says.
     if (isPart(camera) && !o.camera.part(camera)) throw without(o, camera);
-  } catch (e) {
-    back();
-    throw e;
-  }
+  });
   await frames(2);
+  stop?.throwIfAborted();
 }
 
 // ---- A picture ------------------------------------------------------------------------------------------------------
@@ -346,7 +359,8 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   try {
     for (const frame of list as number[]) {
       stop?.throwIfAborted();
-      await o.restore({ clip: clip.name, t: frame / fps });
+      await o.restore({ clip: clip.name, t: frame / fps }, stop);
+      stop?.throwIfAborted();
       // A hand or an arm is out of the picture some frames later. At the feet the camera stands, or a foot that slides stands too.
       if (isPart(text(a.camera)) && a.camera !== "feet") o.camera.part(a.camera as Part);
       const stage = await seen(o),
@@ -366,7 +380,7 @@ async function moments(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   return { picture: jpeg(sheet(cells)), moments: one ? told.map(({ spot: _, ...m }) => m) : told, ...(one && { spot }) };
 }
 /** The stage as it stands from up to four sides, measured from the item's own front, in one picture. The camera is lent for
- *  it: whatever happens it stands where it was afterwards, and a clip that plays is held for it and plays on. */
+ *  it: whatever happens it stands where it was afterwards, or where the user meanwhile put it; what plays plays on. */
 async function sides(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   const s = o.snapshot(),
     about = a.camera === "portrait" || isPart(text(a.camera)) ? (a.camera as Part | "portrait") : undefined;
@@ -374,22 +388,30 @@ async function sides(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   if (s.room) throw new No("An effect room is open in this window, with a camera of its own. Name the item to go round.");
   const cells: Parameters<typeof sheet>[0][number][] = [],
     told: { degrees: number; from: string; spot: number[] }[] = [],
-    plays = s.run && s.clip ? { clip: s.clip, t: s.t } : undefined,
     back = o.camera.lend();
+  /** Another item, view or moment, or a note: the stage is the user's again. */
+  const moment = () => (({ item, clip, t, fx, step }) => [item, clip, t, fx, step].join())(o.snapshot()),
+    held = moment();
+  const mine = () => {
+    stop?.throwIfAborted();
+    if (!o.camera.lent || moment() !== held) throw new No(o.engaged() ?? "The view was changed while the picture was taken. Take it again.");
+  };
+  // As soon as it is stopped: its next step may never come.
+  stop?.addEventListener("abort", back);
   try {
-    if (plays) await o.restore(plays);
     for (const degrees of a.round as number[]) {
-      stop?.throwIfAborted();
+      mine();
       if (!o.camera.round(degrees, about)) throw without(o, about as Part);
       const stage = await seen(o),
         off = Math.abs(((o.camera.degrees - degrees + 540) % 360) - 180);
+      mine();
       if (off > 0.5) throw new No("The view was changed while the picture was taken. Take it again.");
       cells.push({ picture: stage, words: `${degrees}° · ${sideWords(degrees)}` });
       told.push({ degrees, from: sideWords(degrees), spot: o.camera.spot });
     }
   } finally {
+    stop?.removeEventListener("abort", back);
     back();
-    if (plays) await o.restore({ ...plays, run: true });
   }
   await frames(2);
   return { picture: jpeg(sheet(cells)), sides: told };
@@ -416,15 +438,13 @@ async function noted(o: AgentHost, id: string, stop?: AbortSignal) {
   stop?.throwIfAborted();
   const back = o.camera.keep(),
     was = o.item().id;
-  let gone: string[];
-  try {
-    ({ gone } = await n.show(stop));
+  // The camera of an item that is gone from the stage says nothing.
+  const { gone } = await orBack(() => void (o.item().id === was && back()), stop, async () => {
+    const shown = await n.show(stop);
+    stop?.throwIfAborted();
     if (o.item().id !== n.item) throw new No(`"${n.item}", which the note is about, could not be put on the stage; its file may be missing on this computer.`);
-  } catch (e) {
-    // The camera of an item that is gone from the stage says nothing.
-    if (o.item().id === was) back();
-    throw e;
-  }
+    return shown;
+  });
   // A clip that is shorter now is held at its end.
   const s = o.snapshot();
   if (s.clip === n.clip && n.t !== undefined && s.t !== undefined && Math.abs(s.t - n.t) > 0.5 / (s.fps ?? 30)) gone.push(`frame ${n.frame ?? Math.round(n.t * (s.fps ?? 30))} of the clip`);
@@ -553,6 +573,7 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
   if (!(Number.isInteger(from) && Number.isInteger(to) && from < to && to <= last)) throw new No(`"from" and "to" are frames of ${clip.name}, 0 to ${last}, "to" after "from".`);
   if (a.sound === true && !(await o.film.heard())) throw new No("This project has no sounds, or this browser cannot make the sound of a film: leave \"sound\" out.");
   await still(o);
+  stop?.throwIfAborted();
 
   const wanted: Film = { takes: [{ clip, from, to }], turn, size, quality, ground: plain ? (behind as Film["ground"]) : "stage", sound: a.sound === true },
     n = filmFrames(wanted),
@@ -603,23 +624,38 @@ async function film(o: AgentHost, a: Call["args"], stop?: AbortSignal): Promise<
   };
 }
 
-/** So long a call waits for the one before it, whose answer nobody may be waiting for any more (ms). */
+/** So long a call waits for the one before it (ms). One that is not done by then waits for something that does not come, a file
+ *  say: it is stopped, and the stage is the next one's. Only a check or a film that goes on is left alone. */
 const TURN = 20_000;
-let before: Promise<unknown> = Promise.resolve();
-/** `stop` ends an answer nobody waits for any more. One call after another: the camera is given back before the next moves
- *  it. */
+/** The call on the stage, and those behind it, one after the other: the camera is given back before the next moves it. */
+let on: { done: Promise<unknown>; goes(): boolean; out(why: Error): void } | undefined;
+let line: Promise<unknown> = Promise.resolve();
+/** `stop` ends an answer nobody waits for any more. */
 export function act(o: AgentHost, call: Call, stop?: AbortSignal): Promise<Acted> {
   if (call.does === "state") return once(o, call, stop);
-  let late: ReturnType<typeof setTimeout> | undefined;
-  const mine = Promise.race([before.then(() => true), new Promise<boolean>((done) => (late = setTimeout(done, TURN, false)))]).then((turn) => {
-    clearTimeout(late);
-    if (!turn) throw new No("The window is still at the call before this one. Ask for its state in a moment, then try again.");
+  const turn = line.then(async () => {
+    if (on) {
+      let late: ReturnType<typeof setTimeout> | undefined;
+      const over = await Promise.race([on.done, new Promise((done) => (late = setTimeout(done, TURN, on)))]);
+      clearTimeout(late);
+      if (over && on.goes()) throw new No("The window is still at the call before this one. Ask for its state in a moment, then try again.");
+      if (over) on.out(new No("The Studio stopped this call: it did not end in time, and the next one was waiting. Something it needs may not load."));
+      on = undefined;
+    }
     stop?.throwIfAborted();
-    return once(o, call, stop);
+    const end = new AbortController(),
+      work = once(o, call, stop ? AbortSignal.any([stop, end.signal]) : end.signal),
+      gone = new Promise<never>((_, no) => end.signal.addEventListener("abort", () => no(end.signal.reason)));
+    const mine = (on = {
+      done: work.then(() => {}, () => {}).then(() => void (on === mine && (on = undefined))),
+      goes: () => (call.does === "film" || call.does === "faults") && tasks.peek().length > 0,
+      out: (why: Error) => end.abort(why),
+    });
+    return { answer: Promise.race([work, gone]) };
   });
   // Without what they answered: a picture is large.
-  before = Promise.allSettled([before, mine]).then(() => {});
-  return mine;
+  line = turn.then(() => {}, () => {});
+  return turn.then((x) => x.answer);
 }
 async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Promise<Acted> {
   if (does !== "state") {
@@ -633,7 +669,7 @@ async function once(o: AgentHost, { does, args }: Call, stop?: AbortSignal): Pro
       await open(o, args, stop);
       return { answer: await state(o) };
     case "run":
-      return { answer: await run(o, args) };
+      return { answer: await run(o, args, stop) };
     case "picture": {
       const many = args.frames !== undefined || args.reference === true,
         no = clash(args);

@@ -21,10 +21,10 @@ const HERE = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 export function agentWindow(o: {
   project: string;
   sh: Pick<Shell, "lead" | "stage">;
-  /** The clips on the timeline's list. */
-  tl: Pick<Timeline, "list">;
+  /** The clips on its list; what plays, to stand still for a picture from several sides. */
+  tl: Pick<Timeline, "list" | "at" | "stop" | "stopped">;
   cast: Pick<Cast, "item" | "find">;
-  cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "close" | "around" | "stand" | "degrees" | "spot">;
+  cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "close" | "around" | "stand" | "degrees" | "spot">;
   /** The arms and the feet of the item, by the names of its bones. */
   figure: Parameters<typeof partView>[1];
   /** The camera's bar shows where it is. */
@@ -52,7 +52,19 @@ export function agentWindow(o: {
       const back = cam.keep();
       return () => (back(), o.sync());
     },
-    lend: cam.lend,
+    lend() {
+      const at = () => JSON.stringify(o.tl.at()),
+        plays = !o.tl.stopped;
+      let held = "";
+      // It plays on, unless the user went to another moment meanwhile.
+      const back = cam.lend(() => void (plays && o.tl.stopped && at() === held && o.tl.stop(false)));
+      if (plays) o.tl.stop(true);
+      held = at();
+      return back;
+    },
+    get lent() {
+      return cam.lent;
+    },
     part(id) {
       const at = see(id);
       if (!at) return false;

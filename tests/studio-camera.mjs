@@ -23,9 +23,10 @@
 //           is not taken to another figure
 //   agent   What an agent's pictures ask of it (HU6). Round: any angle from the figure's own front, of all of it, its head or
 //           a place, in every one of those cases. Lent: meanwhile a note, a link and the mouse have the user's view, and
-//           given back the picture goes on as if nothing had been, also from the middle of its way or turning by itself.
-//           Spot: six numbers from the item's ground point, given back in a window of another size, with the dummy out or
-//           on another height, put eye and target where they were
+//           given back the picture goes on as if nothing had been, also from the middle of its way or turning by itself. A
+//           view the user asks for meanwhile gives it back first, and theirs stays.
+//           Spot: six numbers from the item's ground point and its front, given back in a window of another size, with the
+//           dummy out, on another height or to a weapon that was turned, put eye and target where they were
 //   hands   A hand is seen square to its palm and whole, from the tip of its fingers to the wrist, on skeletons with the names
 //           of the kit, the VRM standard, Mixamo and VRoid, with fingers and without, in a T-pose, with the arm down, before
 //           the belly, folded back along the forearm and with the palm down; never through the body, and in a narrow
@@ -409,6 +410,35 @@ for (const who of Object.keys(CAST))
     // As one that was never lent, frame by frame.
     for (let i = 0; i < 40; i++) assert.deepEqual(r.draw(), twin.draw(), `${say}: given back, frame ${i} is another`)
     assert.deepEqual([r.cam.state(), r.moved(), r.cam.spin], [twin.cam.state(), named, twin.cam.spin], say + ': given back')
+  }
+// A view the user asks for while it is lent: theirs is back first, and what they chose stays.
+const ASKED = {
+  'another item': (r) => r.cam.again(),
+  'another angle': (r) => r.cam.setShot('back'),
+  'an exact side': (r) => r.cam.side('behind'),
+  'all of it': (r) => r.cam.all(),
+  'by key': (r) => r.cam.step(1, 0, -1),
+  'moved by key': (r) => r.cam.pan(0.1, 0),
+  'close to a place': (r) => r.cam.close({ point: r.subject.at.clone().add({ x: 0.3, y: 0.4, z: 0 }), far: 0.9 }),
+  'a link': (r) => r.cam.restore({ shot: 'full', yaw: 2, pitch: 0.3, zoom: 1 }),
+  'someone else': (r) => r.cam.release(),
+  'Turn on or off': (r) => (r.cam.spin = !r.cam.spin),
+}
+for (const [asked, ask] of Object.entries(ASKED))
+  for (const [name, go] of Object.entries(BEFORE)) {
+    const r = rig('stand'), twin = rig('stand'), say = `lent from ${name}, then ${asked}`
+    let told = 0
+    go(r)
+    go(twin)
+    const back = r.cam.lend(() => told++)
+    r.cam.around(2.6, 'head')
+    r.draw(9)
+    assert.deepEqual([r.cam.lent, r.cam.spin, told], [true, twin.cam.spin, 0], say)
+    for (const w of [r, twin]) ask(w)
+    assert.deepEqual([r.cam.lent, told], [false, 1], say + ': still lent')
+    for (let i = 0; i < 40; i++) assert.deepEqual(r.draw(), twin.draw(), `${say}: frame ${i} is another than without the agent`)
+    back()
+    assert.deepEqual([r.draw(), r.cam.state(), r.moved(), r.cam.spin, told], [twin.draw(), twin.cam.state(), twin.moved(), twin.cam.spin, 1], say + ': given back once more')
   }
 // In metres from the item, turned with it.
 const own = ({ subject }, p) => p.clone().sub(subject.foot).applyAxisAngle(new T.Vector3(0, 1, 0), -subject.front())

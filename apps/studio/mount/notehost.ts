@@ -23,7 +23,7 @@ export function noteHost(o: {
   host: Pick<ShellHost, "canvas" | "rate">;
   cast: Pick<Cast, "items" | "item">;
   stage: Pick<Stage, "key">;
-  cam: Pick<Camera, "state" | "restore">;
+  cam: Pick<Camera, "state" | "restore" | "giveBack">;
   panes: Panes;
   tl: Pick<Timeline, "at" | "clip" | "current" | "fps" | "speed" | "pick" | "seek">;
   vfx: Pick<Player, "canvas" | "state" | "restore" | "rate">;
@@ -82,6 +82,8 @@ export function noteHost(o: {
       },
       freeze(on) {
         if (on) {
+          // The note is about the user's view and moment, not about those of an agent's picture.
+          cam.giveBack();
           frozenAt = host.rate();
           host.rate(0);
           roomAt = vfx.rate() ?? 0;

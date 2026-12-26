@@ -3,10 +3,12 @@
 // Port 14353, a temporary AAA_HOME. The numbers of the camera itself are tests/studio-camera.mjs's.
 //   round    four sides in one picture: each cell is what the exact side of the camera's list shows, with its words over it,
 //            within half a degree of the keeper's own front, the crane's with the dummy out, the boathook's as its turntable
-//            has turned it; round the head, a hand and the feet too
+//            has turned it; round the head, a hand and the feet too; a move that plays shows one moment on every side and
+//            goes on
 //   back     afterwards the camera stands where it was: after a picture, a refusal, an error in the middle, a stop, and with
 //            two calls at once; meanwhile a note, a link and a closed window have the user's view; a clip that played plays
-//            on, and no shader program is linked for it
+//            on, and no shader program is linked for it. What the user does meanwhile stays: another item, another side, a
+//            note, which has their own view in its picture. A call that never ends is out after 20 s, and the next one runs
 //   spot     each picture says where it was taken; given back after another item stood there, eye and target are there within
 //            1 mm, also in a window of another size and with the dummy out; a clip on dark ground too, a weapon its
 //            turntable has turned since, and a move at a step
@@ -54,7 +56,7 @@ const NAMED = {
   Mixamo: (name) => { const { side, part } = sided(name); return 'mixamorig:' + (side ? big(side) : '') + (MIXAMO[part] ?? big(part)) },
   VRoid: (name) => { const { side, part } = sided(name); return `J_Bip_${side ? big(side)[0] : 'C'}_${big(part).replace('Proximal', '1').replace('Toes', 'ToeBase')}` },
 }
-const FILES = wants('parts') ? { VRM: await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)), box: await upload('Box.glb', clipGlb()) } : {}
+const FILES = !wants('parts') ? { box: wants('back') && (await upload('Box.glb', clipGlb())) } : { VRM: await upload('Boxes.vrm', sampleVRM({ name: 'Boxes' })), Mixamo: await upload('Mixamo.glb', riggedGlb(NAMED.Mixamo, undefined, true)), VRoid: await upload('VRoid.glb', riggedGlb(NAMED.VRoid, undefined, true)), box: await upload('Box.glb', clipGlb()) }
 
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14353, strictPort: false }, logLevel: 'error' })
@@ -162,6 +164,17 @@ try {
         assert.ok(beside(round(spot), degrees) < 0.5 && (camera === 'full' ? abs(far - whole) < 1e-3 : far < whole * 0.8), `${camera} from ${degrees}: ${far} m of ${whole}`)
       }
     }
+    // A move that plays is held for the four, and goes on.
+    await run(p, 'fx.dummy', false)
+    await p.evaluate(() => window.__studio.restore({ item: 'crane', ws: 'vfx', shot: 'full', fx: 'raise' }))
+    await p.waitForTimeout(150)
+    const plays = await take(p, { round: [0, 0, 0, 0] }), [held, ...rest] = await cells(p, plays), [later] = await cells(p, await take(p, { round: [0] }))
+    keep('round-move', plays.picture)
+    assert.deepEqual([plays.answer.move.id, plays.answer.move.step], ['raise', undefined])
+    assert.ok(rest.every((c) => differs(c, held) < 0.5), 'a move that plays, at four moments: ' + rest.map((c) => differs(c, held).toFixed(2)))
+    assert.ok(differs(later, held) > 0.5, 'the move does not go on after the picture')
+    // One that is held at a step stays there.
+    assert.deepEqual((await take(p, { item: 'crane', move: 'raise', step: 20, round: [0, 90] })).answer.move, { id: 'raise', step: 20 })
     await refused(p, { ...HELD, camera: 'back', round: [0] }, /a side itself: 180/)
     await refused(p, { ...HELD, camera: 'above', round: [0] }, /nothing to go round called "above"\. Take "full", "portrait", "left_arm"/)
     await refused(p, { item: 'crane', camera: 'left_hand', round: [0] }, /^crane has no hand bones the Studio can read, so there is no "left_hand"\. Take "full", "portrait", "back"\.$/)
@@ -244,7 +257,90 @@ try {
     assert.equal(played.answer.clip.playing, true)
     const t = await p.evaluate(() => window.__studio.snapshot().t)
     await p.waitForFunction((t) => window.__studio.snapshot().t !== t, t)
+    // What the user does in the middle is theirs: the agent hears of it, and nothing is put back over it.
+    const seenAs = () => p.evaluate(() => { const { item, shot, cam, near } = window.__studio.snapshot(); return { item, shot, cam, near } })
+    const meanwhile = async (does) => {
+      await agent(p, 'open', { ...HELD, camera: 'left_hand' })
+      const [x] = await rests(p), all = agent(p, 'picture', { round: [180, 90, 270, 180] })
+      await p.waitForFunction((x) => Math.abs(window.__studio.view().eye[0] - x) > 0.3, x)
+      await does()
+      const { refused } = await all, at = await rests(p)
+      return { refused: refused ?? 'taken', at, is: await seenAs() }
+    }
+    for (const [what, does] of [['another item', () => p.evaluate(() => window.__studio.choose('crane'))], ['another side', () => run(p, 'camera.from.behind')], ['a step to the side', () => run(p, 'camera.left')]]) {
+      await agent(p, 'open', { ...HELD, camera: 'left_hand' })
+      await rests(p)
+      await does()
+      const [at, is] = [await rests(p), await seenAs()], now = await meanwhile(does)
+      assert.deepEqual(now.is, is, `${what} in the middle of four sides`)
+      assert.ok(apart(now.at, at) < 1e-5, `${what} in the middle: the camera is ${apart(now.at, at)} m away from where it is without an agent`)
+      assert.match(now.refused, /The view was changed while the picture was taken/, what)
+    }
+    // Another moment too: the picture would show two. The clip stays where the user put it.
+    for (const [what, does, is] of [['the first frame', () => run(p, 'time.start'), ['walk', 0, undefined]], ['another clip', () => run(p, 'clip.play', 'idle'), ['idle', undefined, true]]]) {
+      await run(p, 'clip.play', 'walk')
+      await rests(p)
+      const [x] = await view(p), all = agent(p, 'picture', { round: [0, 90, 270, 180] })
+      await p.waitForFunction((x) => Math.abs(window.__studio.view().eye[0] - x) > 0.3, x)
+      await does()
+      assert.match((await all).refused ?? 'taken', /The view was changed while the picture was taken/, what)
+      assert.deepEqual(await p.evaluate(() => { const { clip, t, run } = window.__studio.snapshot(); return [clip, run ? undefined : t, run] }), is, what + ' in the middle')
+    }
+    // A note begun in the middle, while a clip plays: its picture is the user's view, and time stands still for it.
+    await agent(p, 'open', { ...HELD, camera: 'back' })
+    await rests(p)
+    const mine = await looks(p, (await take(p, {})).picture), front = await looks(p, (await take(p, { ...HELD, camera: 'full' })).picture)
+    await agent(p, 'open', { ...HELD, camera: 'back' })
+    const [x0] = await rests(p), sides = agent(p, 'picture', { round: [0, 90, 270, 0] })
+    await p.waitForFunction((x) => Math.abs(window.__studio.view().eye[0] - x) > 0.3, x0)
+    await run(p, 'notes.open')
+    assert.match((await sides).refused ?? 'taken', /The user is writing a note in this window/)
+    await p.locator('[data-dialog="note"] textarea').fill('in the middle')
+    await run(p, 'notes.save')
+    await p.waitForFunction(() => !window.__studio.notes.writing && window.__studio.notes.notes.some((n) => n.text === 'in the middle'))
+    const note = await p.evaluate(() => window.__studio.notes.notes.find((n) => n.text === 'in the middle')), drawn = await looks(p, readFileSync(join(process.env.STUDIO_NOTES_DIR, note.shot)).toString('base64'))
+    assert.equal(note.camera.shot, 'back')
+    assert.ok(differs(drawn, mine) < 2 && differs(drawn, front) > 2, `the picture of a note begun meanwhile: ${differs(drawn, mine).toFixed(2)} beside the user's view, ${differs(drawn, front).toFixed(2)} beside the agent's`)
+    await run(p, 'clip.play', 'walk')
+    await rests(p)
+    const [x1] = await view(p), running = agent(p, 'picture', { round: [0, 90, 270, 0] })
+    await p.waitForFunction((x) => Math.abs(window.__studio.view().eye[0] - x) > 0.3, x1)
+    await run(p, 'notes.open')
+    await running
+    const clock = () => p.evaluate(() => window.__studio.now().t), stands = await clock()
+    await p.waitForTimeout(300)
+    assert.equal(await clock(), stands, 'the clip plays behind a note begun meanwhile')
+    await run(p, 'notes.close')
+    await p.waitForFunction((t) => window.__studio.now().t !== t, stands)
+    // Two calls that never end, one before anything stands there and one in the middle of its sides: each is out after its
+    // 20 s, the camera is the user's again, and the calls after them run as ever.
+    await agent(p, 'open', { ...HELD, camera: 'left_hand' })
+    const theirs = await rests(p)
+    await p.route((u) => /\/models\//.test(u.pathname), () => {})
+    const never = agent(p, 'picture', { item: FILES.box })
+    await p.waitForTimeout(300)
+    await p.evaluate(() => {
+      // The frame it waits for is lost.
+      const own = CanvasRenderingContext2D.prototype.drawImage
+      CanvasRenderingContext2D.prototype.drawImage = function () {
+        CanvasRenderingContext2D.prototype.drawImage = own
+        throw Error('a lost frame')
+      }
+    })
+    const halfway = agent(p, 'picture', { round: [180, 90] }), asked = Date.now(), next = agent(p, 'picture', { round: [0] }).then((r) => ({ ...r, took: Date.now() - asked }))
+    const first = await next
+    assert.equal(first.refused, undefined, 'the call after two that never end')
+    assert.ok(first.took < 55_000 && beside(round(first.answer.sides[0].spot), 0) < 0.5, `after ${first.took} ms: ${JSON.stringify(first.answer.sides)}`)
+    for (const lost of [never, halfway]) assert.match((await lost).refused ?? 'taken', /did not end in time/)
+    assert.ok(apart(await rests(p), theirs) < 1e-5, 'after a call that never ended the camera is not the user\'s')
+    const again = Date.now()
+    await take(p, HELD)
+    assert.ok(Date.now() - again < 15_000, `the next one waits ${Date.now() - again} ms`)
+    assert.deepEqual(errors.splice(0), ['a lost frame'])
+    await p.unroute((u) => /\/models\//.test(u.pathname)).catch(() => {})
+    say(`back: another item, another side and a note meanwhile; two calls that never end cost ${(first.took / 1000).toFixed(0)} s`)
     // The page is closed in the middle: what it keeps for the next one is the user's view.
+    await run(p, 'clip.play', 'walk')
     await run(p, 'play.toggle')
     await run(p, 'camera.shot', 'full')
     await run(p, 'camera.up')

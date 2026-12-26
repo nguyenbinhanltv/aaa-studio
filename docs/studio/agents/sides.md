@@ -18,7 +18,7 @@ Which picture shows a fault, from which side, and from the same place again afte
 
 ## From several sides
 
-`round` with up to 4 numbers gives one picture with a cell for each, its number over it: degrees round the figure from its own front, 0 the front, 90 its own left, 180 behind, 270 its own right, and any between. With `camera` it goes round that part. It shows one moment, so it does not go with `frames`. In the user's window the camera turns for a moment, and then stands where it was.
+`round` with up to 4 numbers gives one picture with a cell for each, its number over it: degrees round the figure from its own front, 0 the front, 90 its own left, 180 behind, 270 its own right, and any between. With `camera` it goes round that part. It shows one moment, so it does not go with `frames`; what plays stands still for it. In the user's window the camera turns for a moment, and then stands where it was. If the user does something there meanwhile, that counts: you get no picture, and ask again.
 
 ## From the same spot again
 
