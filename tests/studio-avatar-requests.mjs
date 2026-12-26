@@ -25,6 +25,8 @@
 //   a11y       axe (wcag2a/aa, 2.1, 2.2 aa) on the notices and the dialog: 0 serious or critical
 // Writes <buildDir>/studio-avatar-requests.json.
 //   node tests/studio-avatar-requests.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
@@ -39,9 +41,9 @@ const outDir = buildDir('node tests/studio-avatar-requests.mjs <buildDir>', true
 const say = (...a) => console.log('[studio-avatar-requests]', ...a)
 const report = {}
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-// demo-url.mjs gave this process a temporary AAA_HOME: the preview server keeps studio-demo's characters there.
+// demo-url.mjs gave this process a temporary AAA_HOME: the preview server keeps harbour's characters there.
 const home = process.env.AAA_HOME
-const store = path.join(home, 'projects', 'studio-demo', 'avatars')
+const store = path.join(home, 'projects', 'harbour', 'avatars')
 const folderOf = (id) => path.join(store, id)
 const project = (id) => JSON.parse(fs.readFileSync(path.join(folderOf(id), 'project.json'), 'utf8'))
 const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
@@ -76,7 +78,7 @@ function age() {
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: await freePort(), strictPort: true }, logLevel: 'error' })
 const base = server.resolvedUrls.local[0]
-const routes = `${base}studio-api/v1/projects/studio-demo/avatars`
+const routes = `${base}studio-api/v1/projects/harbour/avatars`
 const http = async (method, route, body, headers = {}) => {
   const raw = body instanceof Uint8Array
   const r = await fetch(routes + route, { method, headers: { ...(method === 'GET' ? {} : { 'X-Studio': '1' }), ...(body !== undefined && !raw ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) })
@@ -213,7 +215,7 @@ try {
   const clipboard = async () => (await v(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
   // U0.5: the server keeps the request before it is copied. Refused (request_busy here), the dialog says why and the
   // clipboard keeps what it held.
-  const requestsRoute = '**/studio-api/v1/projects/studio-demo/avatars/requests'
+  const requestsRoute = '**/studio-api/v1/projects/harbour/avatars/requests'
   await v(() => navigator.clipboard.writeText('giữ nguyên'))
   await page.route(requestsRoute, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'request_busy' } }) }) : route.fallback()))
   await page.click('[data-dialog="request"] [data-act="copy-request"]')
@@ -464,18 +466,18 @@ try {
   say('free: words needed, kind of change, the picture', `${size.w}x${size.h}`, 'kept and listed by begin; request_busy in words')
 
   // ---- errors in words
-  await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED', requestId: 'r1', retryable: false, fieldErrors: [] }) }))
+  await page.route('**/studio-api/v1/projects/harbour/avatars', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 'UNAUTHORIZED', requestId: 'r1', retryable: false, fieldErrors: [] }) }))
   await refresh()
   const keyLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
-  await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
-  await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.abort('connectionrefused'))
+  await page.unroute('**/studio-api/v1/projects/harbour/avatars')
+  await page.route('**/studio-api/v1/projects/harbour/avatars', (route) => route.abort('connectionrefused'))
   await refresh()
   const downLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
-  await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
-  await page.route('**/studio-api/v1/projects/studio-demo/avatars', (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }))
+  await page.unroute('**/studio-api/v1/projects/harbour/avatars')
+  await page.route('**/studio-api/v1/projects/harbour/avatars', (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }))
   await refresh()
   const gatewayLine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent)
-  await page.unroute('**/studio-api/v1/projects/studio-demo/avatars')
+  await page.unroute('**/studio-api/v1/projects/harbour/avatars')
   await refresh()
   const fine = await v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.hidden)
   q = await ask('images') // A is back at Nguồn

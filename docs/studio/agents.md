@@ -31,12 +31,14 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 
 ## Words
 
+**The names in the examples stand for yours.** `harbour` is the package of the Studio's own tests, `keeper` and `crane` are its items; the Studio you work with does not have them. Put your project, item and clip in their place: `studio_start` and `list_contents` give them.
+
 | Word | Meaning |
 |---|---|
-| Project | One body of work with its own store. `studio-demo` comes with the code; one made in the Studio is `local-<uuid>` |
-| Item | What stands on the stage: a character (`hiyuki`), a boss (`tacet`), a weapon (`w:xuyen-vu`), a saved model (`model:<id>`), a character from the workshop (`avatar:<id>`) |
+| Project | One body of work with its own store: a package with code (`harbour`), or one made in the Studio (`local-<uuid>`) |
+| Item | What stands on the stage: a character (`keeper`), a machine (`crane`), a weapon (`w:boathook`), a saved model (`model:<id>`), a character from the workshop (`avatar:<id>`) |
 | Clip | One animation of an item, with its length and frame rate. A frame is `t * fps` |
-| Move | An attack that brings its own effects (`fx=parry`), counted in steps of 1/60 s |
+| Move | An attack that brings its own effects (`fx=raise`), counted in steps of 1/60 s |
 | Effect | One of the 220 reference effects of the VFX library (`fireball`), or a test room (`room:eclipse`) |
 | Note | What the user wrote on a frame, with a picture: how they ask for a change |
 | Revision | The number of a project's saved state. Every save makes the next one; none is overwritten |

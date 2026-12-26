@@ -1,13 +1,15 @@
 // Studio v2, loop L0: the Studio's interface as numbers, so the shell loops (L1–L9) have a baseline to compare with.
+// On harbour (tests/lib/harbour.mjs), which has no fight: the Phòng tập and what else only Studio Demo has is in
+// projects/studio-demo/tests/browser/studio-ui.mjs.
 //   node tests/studio-ui.mjs <buildDir> [baseline]     headless and muted; writes <buildDir>/studio-ui.json
 //   node tests/studio-ui.mjs <buildDir> keys           (L1) writes <buildDir>/studio-ui-keys.json; see the keys part below
 //   node tests/studio-ui.mjs <buildDir> tokens         (L2) the theme checks in tests/lib/studio-ui-tokens.mjs
 //   node tests/studio-ui.mjs <buildDir> shell          (L4) the docked shell in tests/lib/studio-ui-shell.mjs
 //   node tests/studio-ui.mjs <buildDir> dock           (L5) the dock's tables, lanes and Compare row in tests/lib/studio-ui-dock.mjs
 //   node tests/studio-ui.mjs <buildDir> fields         (L6) inspector controls, the tree's roles, undo and redo in tests/lib/studio-ui-fields.mjs
-//   node tests/studio-ui.mjs <buildDir> state          (L7) state round trips, links, baselines, the Phòng tập, Ctrl+K in tests/lib/studio-ui-state.mjs
+//   node tests/studio-ui.mjs <buildDir> state          (L7) state round trips, links, baselines, Ctrl+K in tests/lib/studio-ui-state.mjs
 //   node tests/studio-ui.mjs <buildDir> viewport       (L9) the canvas is the viewport cell, resizes, ultra-wide in tests/lib/studio-ui-viewport.mjs
-//   node tests/studio-ui.mjs <buildDir> workspaces     (v3 W1) the seven workspaces and their contracts in tests/lib/studio-ui-workspaces.mjs
+//   node tests/studio-ui.mjs <buildDir> workspaces     (v3 W1) the workspaces and their contracts in tests/lib/studio-ui-workspaces.mjs
 //   node tests/studio-ui.mjs <buildDir> a11y           (v3 F2) axe in 11 states and the old game's words in tests/lib/studio-ui-a11y.mjs
 //   node tests/studio-ui.mjs <buildDir> keyboard       (v3 F2) the main tasks with the keyboard only in tests/lib/studio-ui-keyboard.mjs
 //   node tests/studio-ui.mjs <buildDir> errors         (U1.1, U1.3) the error channel and the messages, with axe, in tests/lib/studio-ui-errors.mjs
@@ -22,8 +24,9 @@
 // `dark` after the part's name the computer is dark: the gate runs tokens and a11y in both.
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
-// For three moves (the construct's two strikes, HIYUKI's clip Hiyuki_Loi_Giang looped): DOM mutations per second and CDP layout and style counts per
+// For three moves (the crane's two, the keeper's clip HBR_H1 looped): DOM mutations per second and CDP layout and style counts per
 // second, with the cost drawer closed and open. Frame times are not measured here: they are noise on a busy machine.
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -73,14 +76,14 @@ async function open(w, h, query = '', options = {}) {
 
 // ---- Part keys (Studio v2 L1): commands, the key table and the __studio v2 contract ----
 // 0 version 1 members missing against tests/contracts/studio-api.json; 0 shown buttons in #studio without data-cmd or
-// naming no command (every drawer, Lab section, the shader list after a scan, and the Phòng tập bar); M flips
+// naming no command (every drawer, Lab section, and the shader list after a scan); M flips
 // vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; no two
 // commands share a key where both work (U3.12, __studio.commands.conflicts(), which catches a planted pair); C is
 // no key (Studio v3 W7: "Bảng màu" went); one Tab round passes 20 or more controls and comes back, Shift+Tab goes the other way; Space on
 // [data-act="loop"] focused by keyboard toggles the loop, not the timeline; #reduceFlash shows in the Studio and is
 // the command scene.reduceFlash; the project's controls (Bloom, Độ nét, the mixer's mute) run as commands with the
 // fight's HUD out of the page, undo to the value before and round-trip as bloom and q. The fight keys outside the
-// Phòng tập are tests/practice.mjs's (the one leak test).
+// Phòng tập are Studio Demo's practice tests' (the one leak test).
 async function keys() {
   const report = {}
   const page = await open(1366, 768)
@@ -109,7 +112,7 @@ async function keys() {
     for (const b of await unbound()) bad.add(where + ': ' + b)
     for (const c of await ev(() => [...document.querySelectorAll('#studio button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd))) seenCmds.add(c)
   }
-  for (const item of ['hiyuki', 'tacet', 'w:xuyen-vu']) {
+  for (const item of ['keeper', 'crane', 'w:boathook']) {
     await ev((i) => window.__studio.choose(i), item); await wait(500)
     for (const id of await ev(() => window.__studio.ui.list())) {
       await ev((id) => window.__studio.ui.show(id), id)
@@ -117,12 +120,6 @@ async function keys() {
       await scan(item + ' ' + id)
     }
   }
-  await ev(() => window.__studio.choose('tacet')); await wait(400)
-  await ev(() => window.__studio.practice.enter())
-  await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
-  await scan('practice')
-  await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !window.__studio.practice.captured)
   report.buttons = { unbound: [...bad], commandsOnButtons: seenCmds.size }
   assert.deepEqual(report.buttons.unbound, [], 'buttons without a command')
   // U3.12: no two commands one key press could both reach, with every workspace's commands registered (the scan above
@@ -151,7 +148,9 @@ async function keys() {
   report.mute = []
   // In Hoạt ảnh, whose clip list is the list: the scan above ends wherever the last tab of ui.list() lives (since F1
   // the list names every contract tab, so a dock tab of the Thư viện VFX or SFX, with no tree or clips).
-  await ev(() => window.__studio.ui.show('ws:animation'))
+  // With the keeper on stage: the scan ends on an item without clips.
+  await ev(async () => { await window.__studio.choose('keeper'); await window.__studio.ui.show('ws:animation') })
+  await page.waitForFunction(() => [...document.querySelectorAll('#studio [data-clip]')].some((n) => n.checkVisibility()), null, { timeout: 30000 })
   for (const where of ['page', 'list', 'stage']) {
     if (where === 'page') await ev(() => document.activeElement?.blur())
     // Studio v3 W4: Hoạt ảnh has no tree, so its clip list is the list.
@@ -199,7 +198,7 @@ async function keys() {
   assert(report.tab.reversed, 'Shift+Tab does not go back the same way: ' + JSON.stringify(report.tab))
 
   // Space on the loop button focused by keyboard: the loop, not the timeline.
-  await ev(async () => { await window.__studio.choose('hiyuki'); window.__studio.tl.pick('Hiyuki_Loi_Giang') }); await wait(400)
+  await ev(async () => { await window.__studio.choose('keeper'); window.__studio.tl.pick('HBR_H1') }); await wait(400)
   await ev(() => document.querySelector('#studio [data-hook="timeline"] [data-act="loop"]').focus())
   const s0 = await ev(() => ({ loop: window.__studio.tl.loop, stopped: window.__studio.tl.stopped }))
   await page.keyboard.press('Space'); await wait(200)
@@ -336,7 +335,7 @@ try {
     }
 
     const page = await open(1366, 768)
-    const moves = [['tacet parry', 'tacet', 'parry'], ['tacet dodge', 'tacet', 'dodge'], ['Hiyuki_Loi_Giang loop', 'hiyuki', null]]
+    const moves = [['crane raise', 'crane', 'raise'], ['crane drop', 'crane', 'drop'], ['HBR_H1 loop', 'keeper', null]]
     for (const drawerOpen of [false, true]) {
       if (drawerOpen) await section(page, 'Hiệu năng')
       for (const [label, item, fx] of moves) {
@@ -345,7 +344,7 @@ try {
         const stop = await mutations(page)
         const m0 = await metrics(page)
         if (fx) await page.evaluate((f) => window.__studio.fx(f), fx)
-        else await page.evaluate(() => { const s = window.__studio; s.tl?.pick?.('Hiyuki_Loi_Giang'); s.looped?.(true) })
+        else await page.evaluate(() => { const s = window.__studio; s.tl?.pick?.('HBR_H1'); s.looped?.(true) })
         await page.waitForTimeout(2000)
         const m1 = await metrics(page)
         const muts = await stop()

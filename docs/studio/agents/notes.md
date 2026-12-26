@@ -15,10 +15,10 @@ The Studio shows both at once, with your program's name.
 ## Without the tools
 
 ```bash
-node tools/studio-note.mjs list new --project studio-demo
-node tools/studio-note.mjs add hiyuki "The left foot slides here" --clip idle --frame 30 --project studio-demo --by agent
+node tools/studio-note.mjs list new --project harbour
+node tools/studio-note.mjs add keeper "The left foot slides here" --clip idle --frame 30 --project harbour --by agent
 ```
 
-`node tools/studio-note.mjs set <id> fixed "what changed, in which file" --project studio-demo --by <your name>` answers one.
+`node tools/studio-note.mjs set <id> fixed "what changed, in which file" --project harbour --by <your name>` answers one.
 
 With `STUDIO` set the command asks that Studio; without it, it opens the store in `AAA_HOME` itself. It says which one it used.

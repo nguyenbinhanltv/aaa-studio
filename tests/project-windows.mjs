@@ -1,7 +1,7 @@
 // U4.5, project lifecycle v2: what closing would lose is asked or kept, a second window is told at once, and a save
 // joins what two windows changed (apps/studio/project/session.ts, rebase.ts, windows.ts, conflicts.ts, errors.ts).
 //   node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor]
-// Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
+// On harbour (tests/lib/harbour.mjs). Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
 // windows are two pages of one browser context, so they share localStorage and the BroadcastChannel as two real windows
 // do; "another browser" is a save sent straight to the store.
 //   close    opening and closing asks nothing; with a changed view Đóng dự án names it and keeps the page; Hủy, Lưu and
@@ -28,6 +28,7 @@
 //            and stays there after the save; the last model deleted, it says so again
 //   editor   a project made in the Studio (data only, in the same shell since U4.8): the same notice, the same question
 //            on closing
+import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
@@ -47,10 +48,10 @@ process.env.STUDIO_NOTES_DIR = join(tmp.path, 'notes')
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14277, strictPort: true } })
 const base = server.resolvedUrls.local[0]
-const home = base + '?project=studio-demo'
+const home = base + '?project=harbour'
 const say = (...a) => console.log('[project-windows]', ...a)
 const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
-const editor = base + '__studio/projects/studio-demo/editor'
+const editor = base + '__studio/projects/harbour/editor'
 /** The store as another browser or a tool on this machine sees it. */
 const stored = async () => (await fetch(editor, { headers })).json()
 async function saveElsewhere(change, by) {
@@ -153,13 +154,13 @@ try {
 
     // A changed view: named, and the page stays until it is answered.
     await open(p)
-    const other = first === 'tacet' ? 'hiyuki' : 'tacet'
+    const other = first === 'crane' ? 'keeper' : 'crane'
     await choose(p, other)
     await panel(p)
     await check(p, 'Chưa lưu: Góc nhìn')
     await el(p, 'home').click()
     await check(p, 'Bạn có thay đổi chưa lưu: Góc nhìn.')
-    assert.equal(new URL(p.url()).searchParams.get('project'), 'studio-demo', 'the page waits for the answer')
+    assert.equal(new URL(p.url()).searchParams.get('project'), 'harbour', 'the page waits for the answer')
     await el(p, 'cancel').click()
     assert.ok(await el(p, 'note').isVisible())
     // Closing the panel alone loses nothing of the Studio's, so it does not ask.
@@ -204,13 +205,13 @@ try {
     say('a tab closed with a changed view offers it back')
 
     // A preset made and never saved, on a project with a saved document: a reload does not take it away.
-    const presets = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('studio-demo:studio_skill_presets_v1') || '{}')))
-    await choose(p, 'tacet')
+    const presets = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('harbour:studio_skill_presets_v1') || '{}')))
+    await choose(p, 'crane')
     await p.evaluate(async () => {
       const api = window.__studio
       await api.ui.show('ws:vfx')
       await api.ui.show('tab:skill')
-      await api.fx('parry')
+      await api.fx('raise')
     })
     await p.waitForFunction(() => !!window.__studio.skill?.current())
     await p.evaluate(() => window.__studio.skill.save('chua-luu'))
@@ -364,7 +365,7 @@ try {
     // Both windows moved to a view of their own: the saved view is a field like the others.
     await el(a, 'done').click()
     await el(b, 'done').click()
-    const [one, two] = ['tacet', 'hiyuki']
+    const [one, two] = ['crane', 'keeper']
     await choose(a, one)
     await a.evaluate(() => window.__studio.commands.run('camera.shot', 'back'))
     await choose(b, two)
@@ -437,7 +438,7 @@ try {
     await one()
 
     // One window has a view of its own and an edit in its panel; neither is touched.
-    await choose(b, 'tacet')
+    await choose(b, 'crane')
     await b.evaluate(() => window.__studio.commands.run('camera.shot', 'back'))
     await panel(b)
     await b.locator('[data-asset]').first().click()
@@ -449,7 +450,7 @@ try {
     const late = Date.now() - began
     assert.ok(late < 2000, `told after ${late} ms`)
     await check(b, 'Thay đổi của bạn vẫn còn')
-    assert.deepEqual([await el(b, 'name').inputValue(), await item(b)], ['Tên chưa lưu', 'tacet'])
+    assert.deepEqual([await el(b, 'name').inputValue(), await item(b)], ['Tên chưa lưu', 'crane'])
     await save(b)
     let doc = await stored()
     assert.deepEqual([doc.state.note, doc.state.labels[asset]], ['Từ trợ lý', 'Tên chưa lưu'])
@@ -467,13 +468,13 @@ try {
     await one()
     // The same with the local API running: the save goes through it, and the history knows the name.
     const { LocalStore } = await import('../apps/api/local.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
-    const store = await LocalStore.open(), api = await start(store, ['studio-demo'], 0)
+    const store = await LocalStore.open(), api = await start(store, ['harbour'], 0)
     process.env.AAA_PORT = String(api.address().port)
     try {
       await saveElsewhere((s) => (s.note = 'Qua API'), 'Máy phụ')
       await told(other, 'Máy phụ vừa lưu dự án: Ghi chú dự án')
-      const key = readFileSync(keyPath('read', 'studio-demo', process.env.AAA_HOME), 'utf8')
-      const { revisions } = await (await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/studio-demo/history`, { headers: { Authorization: 'Bearer ' + key } })).json()
+      const key = readFileSync(keyPath('read', 'harbour', process.env.AAA_HOME), 'utf8')
+      const { revisions } = await (await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/harbour/history`, { headers: { Authorization: 'Bearer ' + key } })).json()
       assert.deepEqual(revisions.slice(0, 4).map((r) => r.by), ['Máy phụ', null, 'Studio', 'Trợ lý <b>'])
     } finally {
       delete process.env.AAA_PORT
@@ -488,12 +489,12 @@ try {
 
   if (wants('agents')) {
     const { LocalStore } = await import('../apps/api/local.ts'), { start } = await import('../apps/api/server.ts'), { keyPath } = await import('../apps/api/client.ts')
-    const store = await LocalStore.open(), api = await start(store, ['studio-demo'], 0)
+    const store = await LocalStore.open(), api = await start(store, ['harbour'], 0)
     process.env.AAA_PORT = String(api.address().port)
     const ask = async (role, at, body) => {
-      const r = await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/studio-demo/${at}`, {
+      const r = await fetch(`http://127.0.0.1:${api.address().port}/studio-api/v1/projects/harbour/${at}`, {
         method: body ? 'POST' : 'GET',
-        headers: { Authorization: 'Bearer ' + readFileSync(keyPath(role, 'studio-demo', process.env.AAA_HOME), 'utf8'), 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-Studio-By': 'Codex' },
+        headers: { Authorization: 'Bearer ' + readFileSync(keyPath(role, 'harbour', process.env.AAA_HOME), 'utf8'), 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-Studio-By': 'Codex' },
         body: body && JSON.stringify(body),
       })
       return { status: r.status, doc: await r.json() }
@@ -560,26 +561,28 @@ try {
       say('the changes of one call stand one a line, for one Undo')
 
       // An effect an agent places stands on the character in the open window at once, and goes with the Undo.
-      const onHer = async (many) => {
+      const onKeeper = async (many) => {
         await b.waitForFunction(async (many) => (await window.__studio.vfx.settled()).length === many, many, { timeout: 15000 })
         return b.evaluate(() => window.__studio.vfx.placed().map(({ effect, clip, frame }) => [effect, clip, frame]))
       }
-      await b.evaluate(() => window.__studio.choose('hiyuki'))
-      const put = await ask('agent', 'changes', { changes: [{ change: 'placed-effect', effect: 'fireball', item: 'hiyuki', clip: 'HYK_H1', frame: 20 }] })
+      await b.evaluate(() => window.__studio.choose('keeper'))
+      const put = await ask('agent', 'changes', { changes: [{ change: 'placed-effect', effect: 'fireball', item: 'keeper', clip: 'HBR_H1', frame: 20 }] })
       assert.equal(put.status, 200, JSON.stringify(put.doc))
-      const putTold = await told(b, /Codex vừa đổi dự án: đặt hiệu ứng Cầu lửa lên HIYUKI: HYK_H1, từ frame 20/)
-      assert.deepEqual(await onHer(1), [['fireball', 'HYK_H1', 20]])
+      // The message has the keeper's English name in Vietnamese too (apps/studio/project/agents.ts takes the store's one name).
+      const KEEPER = '(Người gác cảng|Harbour keeper)'
+      const putTold = await told(b, new RegExp(`Codex vừa đổi dự án: đặt hiệu ứng Cầu lửa lên ${KEEPER}: HBR_H1, từ frame 20`))
+      assert.deepEqual(await onKeeper(1), [['fireball', 'HBR_H1', 20]])
       await putTold.getByRole('button', { name: 'Hoàn tác' }).click()
-      await told(b, 'Đã hoàn tác: gỡ hiệu ứng Cầu lửa khỏi HIYUKI')
-      assert.deepEqual(await onHer(0), [])
+      await told(b, new RegExp('Đã hoàn tác: gỡ hiệu ứng Cầu lửa khỏi ' + KEEPER))
+      assert.deepEqual(await onKeeper(0), [])
       // So does a sound: on the clip in the open window, by its name there, and gone with the Undo.
       const rings = () => b.evaluate(async () => (await window.__studio.sounds.settled()).map(({ sound, clip, frame, level }) => [sound, clip, frame, level]))
-      const rung = await ask('agent', 'changes', { changes: [{ change: 'placed-sound', sound: 'slot:sfx_dodge_whoosh', item: 'hiyuki', clip: 'HYK_H1', frame: 24, level: 0.5 }] })
+      const rung = await ask('agent', 'changes', { changes: [{ change: 'placed-sound', sound: 'slot:rope', item: 'keeper', clip: 'HBR_H1', frame: 24, level: 0.5 }] })
       assert.equal(rung.status, 200, JSON.stringify(rung.doc))
-      const rungTold = await told(b, /Codex vừa đổi dự án: đặt âm thanh .+ lên HIYUKI: HYK_H1, frame 24/)
-      assert.deepEqual(await rings(), [['slot:sfx_dodge_whoosh', 'HYK_H1', 24, 0.5]])
+      const rungTold = await told(b, new RegExp(`Codex vừa đổi dự án: đặt âm thanh .+ lên ${KEEPER}: HBR_H1, frame 24`))
+      assert.deepEqual(await rings(), [['slot:rope', 'HBR_H1', 24, 0.5]])
       await rungTold.getByRole('button', { name: 'Hoàn tác' }).click()
-      await told(b, /Đã hoàn tác: gỡ âm thanh .+ khỏi HIYUKI/)
+      await told(b, new RegExp(`Đã hoàn tác: gỡ âm thanh .+ khỏi ${KEEPER}`))
       assert.deepEqual(await rings(), [])
       await ask('agent', 'changes', { changes: [{ change: 'effect', effect: 'eteru-haste-amber', settings: { rate: 2 } }] })
       await told(b, /Codex vừa đổi dự án: màu và thông số của hiệu ứng /)
@@ -623,8 +626,8 @@ try {
   }
 
   if (wants('placed')) {
-    const CLIP = 'HYK_H1', FRAME = 20, FX = 'fireball'
-    const at = home + '&item=hiyuki'
+    const CLIP = 'HBR_H1', FRAME = 20, FX = 'fireball'
+    const at = home + '&item=keeper'
     const v = (p, fn, arg) => p.evaluate(fn, arg)
     const settled = (p) => v(p, () => window.__studio.vfx.settled())
     /** What shows, with the clip held on a frame. */
@@ -681,7 +684,7 @@ try {
     await el(a, 'done').click()
     assert.match(await a.locator('#studio [data-fact="scene-cost"]').innerText(), /^[1-9]\d* lệnh vẽ/, 'what it costs in the scene')
     const [id] = Object.keys(await held())
-    assert.deepEqual(await held(), { [id]: { effect: FX, item: 'hiyuki', clip: CLIP, frame: FRAME, anchor: 'socket', bone: 'katana_gripR', offset: [0, 0, 0], scale: 1 } })
+    assert.deepEqual(await held(), { [id]: { effect: FX, item: 'keeper', clip: CLIP, frame: FRAME, anchor: 'socket', bone: 'RightHand', offset: [0, 0, 0], scale: 1 } })
     say('an effect placed at frame', FRAME, 'of', CLIP, 'is undone, redone and saved')
 
     // Another browser: nothing of this one's is kept there.
@@ -714,11 +717,7 @@ try {
     await told(a, 'Hiệu ứng đặt trên nhân vật')
     const there = await heldAt(a, 3, 'jog')
     assert.deepEqual([there.map((x) => x.effect), there[0].draws], [['eteru-haste-amber'], true], 'the first browser shows what the second saved')
-    assert.deepEqual(await v(a, () => JSON.parse(localStorage.getItem('studio-demo:vesper_studio_effect_tweaks_v1'))), { 'eteru-haste-amber': { scale: 1.5 } })
-    // The practice arena is the game's own.
-    await v(a, () => window.__studio.ui.show('ws:arena'))
-    await a.waitForTimeout(300)
-    assert.deepEqual(await v(a, () => window.__studio.vfx.placed().map((x) => x.shows)), [false], 'not in the practice arena')
+    assert.deepEqual(await v(a, () => JSON.parse(localStorage.getItem('harbour:vesper_studio_effect_tweaks_v1'))), { 'eteru-haste-amber': { scale: 1.5 } })
     say('what the second browser saves, the first one shows')
     await one.close()
     await two.close()
