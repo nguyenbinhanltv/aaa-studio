@@ -20,10 +20,11 @@ function present(item){
  const {thumb,...rest}=item;
  return {...rest,thumb:{kind:thumb.kind,url:thumb.path?fileURL(item.id,thumb.path,thumb.version):null}};
 }
-// ④ requests: `job` is the summary of the request in progress for the character (or null).
+// ④ requests: `job` is the summary of the request in progress for the character (or null), `ended` how its last one ended
+// (HU8; only where agents work: on this computer, and only when there was one).
 async function withJob(root,items){
- const r=await requestStore(root).current();
- return items.map(c=>({...c,job:r&&r.characterId===c.id?summary(r):null}));
+ const store=requestStore(root),r=await store.current(),ended=store.shelf.dir?await store.lastEnded():new Map();
+ return items.map(c=>({...c,job:r&&r.characterId===c.id?summary(r):null,...(ended.get(c.id)?{ended:ended.get(c.id)}:{})}));
 }
 async function item(root,id){const s=await summarize(root,id);if(!s)throw new StoreError('not_found','キャラクターが見つかりません。');return (await withJob(root,[present(s)]))[0];}
 export const characterItem=item;

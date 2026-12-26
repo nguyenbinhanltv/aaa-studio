@@ -341,6 +341,89 @@ test('a request goes from stage to stage as the kit has it, and no other way', a
   await w.sound()
 })
 
+test('a job that ended keeps its kind and how it really ended, and names what came back as it was', async () => {
+  await using w = await workshop()
+  const id = await w.make('Đã làm'), change = (edit: unknown) => early.updateCharacter(w.at(id), edit)
+  const last = async () => JSON.parse(await w.shelf.paper('request.json')).ended[0]
+  const row = async () => (await w.get('GET', '')).find((c: { id: string }) => c.id === id)
+  // Everything a kind asks for is there, so each of them can be handed over from here.
+  const vrmOf = (name: string) => vrm.sampleVRM({ name })
+  await images.registerImages(w.at(id), { images: pictures(EIGHT, 0x40) })
+  await change((p: unknown, f: unknown) => (sample.models(p, f), sample.materials(p, f), sample.rig(p, f, vrmOf('1')), sample.expressions(p, f, vrmOf('1a'))))
+  assert.ok(!('ended' in (await row())), 'no job has ended yet')
+
+  const ask = async (kind: string, input?: object) => (await w.get('POST', '/requests', { characterId: id, kind, input })).request.id as string
+  const does = (r: string, what: string) => w.get('POST', `/requests/${r}/${what}`, {})
+  const late = async () => {
+    const s = JSON.parse(await w.shelf.paper('request.json'))
+    Object.assign(s.current, { seenAt: new Date(Date.now() - 31 * 60_000).toISOString() })
+    await w.shelf.keepPaper('request.json', JSON.stringify(s))
+  }
+  const ENDS: Record<string, [string, (r: string) => Promise<unknown>]> = {
+    withdrawn: ['cancelled', (r) => does(r, 'cancel')],
+    stopped: ['cancelled', async (r) => (await does(r, 'begin'), await does(r, 'progress'), await does(r, 'cancel'))],
+    failed: ['dismissed', async (r) => (await does(r, 'begin'), await does(r, 'fail'), await does(r, 'dismiss'))],
+    expired: ['expired', async (r) => (await does(r, 'begin'), await late(), await does(r, 'close'))],
+    finished: ['completed', async (r) => (await does(r, 'begin'), await does(r, 'complete'))],
+  }
+  for (const { kind } of spec.kinds)
+    for (const [end, [reason, go]] of Object.entries(ENDS)) {
+      const r = await ask(kind)
+      await go(r)
+      const kept = await last(), what = `${kind}, ${end}`
+      assert.deepEqual([kept.id, kept.characterId, kept.kind, kept.end, kept.reason], [r, id, kind, end, reason], what)
+      // The server has no agent, so its list says nothing of one.
+      const { characterId, reason: _, ...told } = kept
+      assert.deepEqual((await row()).ended, servers ? undefined : told, what)
+      assert.deepEqual((await w.get('GET', '/' + id)).ended, servers ? undefined : told, what)
+    }
+  // Another request in its place, and a character thrown away, end the one before.
+  const first = await ask('images')
+  await ask('models')
+  assert.deepEqual([(await last()).id, (await last()).end], [first, 'withdrawn'])
+  await w.get('DELETE', '/' + id)
+  await w.get('POST', `/${id}/restore`, {})
+  assert.deepEqual([(await last()).kind, (await last()).end], ['models', 'withdrawn'])
+
+  // What the kind had to make, against the state from before: named when it is the same, and nothing is refused for it.
+  const none = async () => {}
+  const draws = (...drawn: [string, number][]) => () => images.registerImages(w.at(id), { images: drawn.flatMap(([key, grey]) => pictures([key], grey)) })
+  const faces = (name: string) => () => change((p: unknown, f: unknown) => sample.expressions(p, f, vrmOf(name)))
+  const builds = (part: string) => () => change((p: unknown, f: unknown) => void sample.addCandidate(p, f, part))
+  const cases: [string, string, object | undefined, () => Promise<unknown>, string[] | undefined][] = [
+    ['new expressions', 'expressions-redo', undefined, faces('2'), undefined],
+    ['the same expressions', 'expressions-redo', undefined, none, ['expressions']],
+    ['a changed model', 'free', undefined, faces('3'), undefined],
+    ['the same model', 'free', undefined, none, ['model']],
+    ['both drawn again', 'image-fix', undefined, draws(['head-front', 0x90], ['body-back', 0x90]), undefined],
+    ['one came back as it was', 'image-fix', undefined, draws(['head-front', 0x90], ['body-back', 0xa0]), ['head-front']],
+    ['one was not drawn', 'image-fix', undefined, draws(['head-front', 0xb0]), ['body-back']],
+    ['the body built again', 'regenerate', { part: 'body' }, builds('body'), undefined],
+    ['the head, but the body was built', 'regenerate', { part: 'head' }, builds('body'), ['head']],
+    ['a kind that makes it for the first time says nothing', 'models', undefined, none, undefined],
+  ]
+  for (const [what, kind, input, work, same] of cases) {
+    if (kind === 'image-fix')
+      await w.get('PATCH', `/${id}/early`, {
+        marks: { seq: 2, items: [{ id: 'n1', key: 'head-front', type: 'pin', color: '#ff5a5f', points: [[10, 10]], note: 'x' }, { id: 'n2', key: 'body-back', type: 'whole', color: '#ff8a4c', points: [], note: '' }] },
+      })
+    const r = await ask(kind, input)
+    await does(r, 'begin')
+    await work()
+    const told = await does(r, 'complete')
+    assert.deepEqual([told.ok, told.same, (await last()).same, (await row()).ended?.same], [true, same, same, servers ? undefined : same], what)
+  }
+
+  // A job that ended before this was kept is still read; there is just nothing to say about it.
+  const s = JSON.parse(await w.shelf.paper('request.json'))
+  s.ended = [{ id: 'r_0123456789', characterId: id, reason: 'completed', at: '2026-12-01T09:00:00.000Z' }]
+  await w.shelf.keepPaper('request.json', JSON.stringify(s))
+  assert.ok(!('ended' in (await row())))
+  await w.no('request_done', 'POST', '/requests/r_0123456789/progress', {})
+  await does(await ask('images'), 'cancel')
+  assert.deepEqual([(await w.ended()).slice(0, 2), (await last()).end], [['cancelled', 'completed'], 'withdrawn'])
+})
+
 test('a save is whole or not at all, and only over the state its writer read', async () => {
   await using w = await workshop()
   const id = await w.make('A'), c = w.at(id), code = (code: string) => (e: { code: string }) => e.code === code

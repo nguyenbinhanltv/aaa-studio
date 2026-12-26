@@ -18,6 +18,10 @@
 // offers to take it back (cancel, as the kit does) or to close it (`close`: the request ends as
 // `expired`, what the agent saved stays, like a failure). A report on a closed request tells the
 // agent to stop (code cancelled).
+//
+// What an ended request keeps (HU8): its kind, and how it really ended. The kit's `reason` cannot say that: a request taken
+// back before the agent began and one stopped halfway are both `cancelled`. A completed one also names what came back as it
+// was before (`same`, see `made` in kind.mjs), against the state kept at begin; nothing is refused for it.
 import {randomBytes} from 'node:crypto';
 import {dataRoot,validId,StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE} from '../store/paths.mjs';
 import {shelfOf,characterIn} from '../store/folders.mjs';
@@ -43,6 +47,12 @@ export const newRequestId=()=>'r_'+Array.from(randomBytes(10),b=>ALPHABET[b%36])
 export const validRequestId=id=>typeof id==='string'&&/^r_[0-9a-z]{10}$/.test(id);
 const now=()=>new Date().toISOString();
 const fresh=()=>({version:1,current:null,ended:[]});
+
+/** How a request ended: taken back before the agent began it, stopped while it worked, failed and closed, closed past its time limit, or finished. */
+const endOf=(r,reason)=>reason==='completed'?'finished':reason==='expired'?'expired':r.stage==='failed'?'failed':RUNNING.includes(r.stage)?'stopped':'withdrawn';
+const endedAs=(r,reason,same=[])=>({id:r.id,characterId:r.characterId,kind:r.kind,end:endOf(r,reason),reason,at:now(),...(same.length?{same}:{})});
+/** The names of what a kind had to make that are there and as they were. */
+const sameIn=(before,after)=>Object.keys(after).filter(k=>after[k]&&after[k]===before[k]);
 
 // What the character list shows as `job` (the screen needs no other call).
 export const summary=r=>r&&{id:r.id,kind:r.kind,stage:r.stage,from:r.from,to:r.to,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error,...(r.input?.source?{source:r.input.source}:{}),...staleness(r)};
@@ -87,14 +97,21 @@ export class RequestStore{
   if(!this.kept||stamp!==this.stamp){const s=await this.load();this.kept=s;this.stamp=stamp;}
   return this.kept.current;
  }
+ /** The last request of each character that ended, as its row shows it (one kept before it had a kind says nothing). */
+ async lastEnded(){
+  await this.current();
+  const last=new Map();
+  for(const {characterId,reason,...e} of this.kept.ended)if(!last.has(characterId))last.set(characterId,e.kind?e:null);
+  return last;
+ }
  async jobFor(characterId){const c=await this.current();return c?.characterId===characterId?summary(c):null;}
  async isLocked(characterId){const c=await this.current();return !!c&&c.characterId===characterId&&RUNNING.includes(c.stage);}
  // For every screen save of a character (PATCH routes of the steps): 409 while the agent works on it.
  async assertWritable(characterId){if(await this.isLocked(characterId))throw new StoreError('locked',say('locked',await this.language()));}
 
- async end(reason){
+ async end(reason,same){
   const c=this.state.current;if(!c)return;
-  this.state.ended=[{id:c.id,characterId:c.characterId,reason,at:now()},...this.state.ended].slice(0,ENDED_KEEP);
+  this.state.ended=[endedAs(c,reason,same),...this.state.ended].slice(0,ENDED_KEEP);
   this.state.current=null;await this.save();
  }
  // The request a report is about: the current one, or why it is gone.
@@ -125,7 +142,7 @@ export class RequestStore{
     steps:pick(kindFor(kind,given).steps,lang).slice(),index:-1,line:'',progress:0,error:null,input:given,lang,createdAt:t,updatedAt:t,seenAt:t};
    if(preview)return r;
    if(typeof text==='string'&&text.trim())r.text=text.slice(0,20000);
-   if(c)this.state.ended=[{id:c.id,characterId:c.characterId,reason:c.stage==='failed'?'dismissed':'cancelled',at:t},...this.state.ended].slice(0,ENDED_KEEP);
+   if(c)this.state.ended=[endedAs(c,c.stage==='failed'?'dismissed':'cancelled'),...this.state.ended].slice(0,ENDED_KEEP);
    this.state.current=r;await this.save();
    return r;
   });
@@ -162,15 +179,18 @@ export class RequestStore{
   });
  }
 
- // finishing: (request, kind) => Promise, run before the request ends (the server moves app.step).
+ // finishing: (request, kind) => Promise of the project, run before the request ends (the server moves app.step).
  complete(id,finishing){
   return this.serial(async()=>{
    const r=await this.find(id);
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',await this.language()));
-   await finishing(r,this.kinds[r.kind]);
-   await dropBase(this.character(r));
-   await this.end('completed');
-   return r;
+   const c=this.character(r),{made}=this.kinds[r.kind],input=r.input||{};
+   const before=RUNNING.includes(r.stage)?await c.state(REQUEST_BASE_FILE):null;   // none when the agent never began it
+   const after=await finishing(r,this.kinds[r.kind]);
+   const same=before&&after?sameIn(made(JSON.parse(before),input),made(after,input)):[];
+   await dropBase(c);
+   await this.end('completed',same);
+   return {...r,same};
   });
  }
 
