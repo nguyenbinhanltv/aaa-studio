@@ -1,6 +1,6 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD0 and SD1 are done, SD2 and SD3 are being written, SD4 is written and waits for its keys. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD0 and SD1 are done. SD2 has its package and its first track (SD2a) in `main`; the three others are being written side by side. SD3 has its documents in `main`; the pages for agents follow. SD4 is written and waits for its keys. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` exist today; paths in *italics* are made by this plan.
 
@@ -76,7 +76,9 @@ A fixture, *tests/fixtures/projects/harbour*, under the name the docs already us
 - a humanoid with feet, a hand socket and blendshapes: clips at 60 and 30 fps, one of about 18 s, one with hits, one without marks, two with Vietnamese names, one with a sound;
 - an item without a skeleton with two moves in layers, a weapon that belongs to the character, one private item, a few sounds.
 
-Then the steps move over in three tracks that touch different files: **SD2a** server, API, agents and hosted tests with the pages of the API; **SD2b** the interface tests; **SD2c** timeline, effects, sound, workshop and undo.
+Then the steps move over in four tracks that touch different files: **SD2a** server, API, agents and hosted tests with the pages of the API; **SD2b** the interface tests, undo, notes and the character workshop's steps; **SD2c** timeline, effects, sound, video and the motion check, and the tests that read a Git tag the new history will not have; **SD2d** the workshops of the stage, the character view, the lab, and the demo's own tests.
+
+What only the demo can show moves into the package's own folder: tests that need Node alone to *tests/*, where the private repository's release runs them too, tests that need a browser or a build to *tests/browser/*. They leave with it in SD5 and still run wherever it is installed.
 
 A test that opens a package's file asks `sourceFile` (`apps/api/registry.ts`) where it is. Eight still open `public/assets/…` at the root: `project`, `project-lifecycle`, `studio-character`, `studio-workshops`, `studio-lab`, `combat-assets`, `hosted` and the palette's part of `studio-ui`. With the demo installed from its own repository they fail.
 
@@ -119,7 +121,7 @@ The site is deployed once this way **while the demo is still in both places**, a
 
 ### SD5 · The demo goes
 
-One pull request: `projects/studio-demo` and `public` leave, `/projects/` enters `.gitignore`, the demo's own tests move into its repository, the documents say what a clone holds, `current-state.md` records it. Full gate, merge, deploy, then:
+One pull request: `projects/studio-demo` and `public` leave, `/projects/` enters `.gitignore`, the demo's own tests leave with its folder, the documents say what a clone holds, `current-state.md` records it. Full gate, merge, deploy, then:
 
 - a fresh clone: install, build, new project, a model in, an effect, save, open again;
 - the site: Studio Demo in the user's account and in a second account, front page, `/agents`, the docs, `host-check`;
