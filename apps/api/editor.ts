@@ -153,6 +153,21 @@ export const documentCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reset'), base: positive, request }).strict(),
   z.object({ action: z.literal('restore'), base: positive, revision: positive, request }).strict(),
 ])
+const PAGE = 50
+/** When the working document was saved and by whom, newest first. */
+export async function history(s: Tx, p: string, before?: number) {
+  const rows = await s.all(
+    "select rev, created, metadata->>'by' by_whom, metadata->>'action' action, metadata->>'changes' changes, metadata->>'undoes' undoes from asset_versions where project=? and asset=? and rev<? order by rev desc limit ?",
+    p, STATE, before ?? Number.MAX_SAFE_INTEGER, PAGE + 1,
+  )
+  const revisions = rows.slice(0, PAGE).map((r) => ({ revision: Number(r.rev), at: Number(r.created), by: (r.by_whom as string) ?? null, action: (r.action as string) ?? null, ...(r.changes && { changes: JSON.parse(String(r.changes)) }), ...(r.undoes && { undoes: Number(r.undoes) }) }))
+  return { project: p, revisions, next: rows.length > PAGE ? revisions[PAGE - 1].revision : null }
+}
+/** What the owner asks of the saves before this one: when they were, 50 at a time, and what one of them held. */
+export const savesCommand = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('saves'), before: positive.optional() }).strict(),
+  z.object({ action: z.literal('saved'), revision: positive }).strict(),
+])
 const empty = () => fromStored({ note: '', removed: [], labels: {}, ...defaults, view: '', models: [] })
 /** The working document at one of its revisions. */
 export const savedAt = async (s: Tx, project: string, rev: number): Promise<Doc> => {
@@ -278,9 +293,20 @@ export const author = z.string().max(400).transform((v, c) => {
     return z.NEVER
   }
 }).pipe(z.string().min(1).max(80).regex(/^[^\p{Cc}]+$/u)).optional()
+/** What a save held that is still kept, as it can be brought back: a model that was deleted for good since is left out, by
+ *  name, and with it a view that stands on it. One that came from another Studio afterwards under the same id counts its
+ *  versions anew: a version made after the save is not the one it named (a minute is left for two servers' clocks). */
+async function bringable(t: Tx, project: string, revision: number) {
+  ensure(revision <= (await headOf(t, project)) && (await hasRevision(t, project, revision)), 'NO_BACKUP')
+  const doc = await savedAt(t, project, revision), models: Doc['models'] = [], gone: Doc['models'] = []
+  const made = async (asset: string, rev: number) => Number((await t.get('select created from asset_versions where project=? and asset=? and rev=?', project, asset, rev))?.created ?? Infinity)
+  const then = await made(STATE, revision)
+  for (const m of doc.models) ((await heldModel(t, project, m)) && (await made(m.id, m.rev)) <= then + 60_000 ? models : gone).push(m)
+  return { state: { ...doc, models, view: gone.some((m) => doc.view.includes(m.id)) ? '' : doc.view }, gone }
+}
 /** The document at one of its revisions, as the API sends it. */
-async function answer(s: Tx, project: string, revision: number) {
-  const state = await savedAt(s, project, revision)
+async function answer(s: Tx, project: string, revision: number, held?: Doc) {
+  const state = held ?? (await savedAt(s, project, revision))
   const kept = (
     await s.all(
       "select detail, created from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
@@ -373,6 +399,15 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
   }
   const picture = pictureCommand.safeParse(input)
   if (picture.success) return pictures(s, project, picture.data)
+  const earlier = savesCommand.safeParse(input)
+  if (earlier.success) {
+    const { data } = earlier
+    return s.look(async (t) => {
+      if (data.action === 'saves') return history(t, project, data.before)
+      const { state, gone } = await bringable(t, project, data.revision)
+      return { ...(await answer(t, project, data.revision, state)), gone: gone.map(({ id, label }) => ({ id, label })) }
+    })
+  }
   const agent = agentCommand.safeParse(input)
   if (agent.success) return agentWork(s, contract, project, agent.data, saver, 'user')
   const cmd = documentCommand.parse(input)
@@ -452,16 +487,7 @@ export async function editor(s: Store, contract: string, input?: unknown, projec
       }
     } else if (cmd.action === 'reset') await t.audit(project, 'editor-reset', STATE, { revision: cmd.base })
     else {
-      ensure(
-        cmd.revision <= cmd.base &&
-          (await t.get(
-            "select 1 from audit_events where project=? and event='editor-reset' and cast(detail->>'revision' as integer)=?",
-            project,
-            cmd.revision,
-          )),
-        'NO_BACKUP',
-      )
-      state = await savedAt(t, project, cmd.revision)
+      ;({ state } = await bringable(t, project, cmd.revision))
       for (const m of state.models) await modelFile(t, project, m)
     }
     return putDocument(cmd.base, state, { ...(cmd.request && { request: cmd.request, action: cmd.action }), ...(saver && { by: saver, action: cmd.action }) })

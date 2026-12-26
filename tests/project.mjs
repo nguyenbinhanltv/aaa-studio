@@ -252,8 +252,12 @@ try {
   await click("proceed");
   await check("Đã lưu");
   assert.equal(await el("note").inputValue(), "");
-  assert.match(await el("restore").locator("li").first().innerText(), /Bản lưu .*\d{1,2}:\d{2}/, "a backup says when it was made");
-  await p.click("[data-restore] button");
+  // The one before the reset stands right below it.
+  const backup = el("saves").locator("li").nth(1);
+  await backup.getByText(/bản sao lưu khi đặt lại/).waitFor();
+  assert.match(await backup.innerText(), /\d{1,2}:\d{2}/, "a backup says when it was made");
+  await backup.locator("button").first().click();
+  await p.click("[data-save-restore]");
   await click("proceed");
   await check("Đã lưu");
   assert.equal(await el("note").inputValue(), "Bài kiểm local");

@@ -1,5 +1,5 @@
 // The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
-import type { Subject } from "../camera";
+import type { Vector3 } from "three";
 import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import { studioMeasure } from "../measure";
@@ -42,7 +42,8 @@ export function labTools(o: {
   cast: Pick<Cast, "item">;
   stage: Pick<Stage, "mode" | "key" | "arena">;
   cam: Pick<Camera, "close">;
-  subject: Subject;
+  /** The item itself, also with the target dummy beside it: the ground under it, and how tall it is without a skin. */
+  stands: { at(): Vector3; solid(): number };
   playback: ReturnType<typeof subjects>;
   moves: Moves;
   shell: HTMLElement;
@@ -52,7 +53,7 @@ export function labTools(o: {
   ref(): ReturnType<typeof studioRefVideo> | null;
   setArena(key: string): boolean;
 }) {
-  const { host, cast, stage, subject, playback: measured, moves } = o;
+  const { host, cast, stage, playback: measured, moves } = o;
   const motion = studioMotion(host.scene, o.panes.lab("motion"), {
     root: (out) => measured.root(out),
     feet: () => measured.feet(),
@@ -98,7 +99,7 @@ export function labTools(o: {
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
   const title = (name: string) => name && clipTitle(measured.hidden(name) ?? { name });
   const measure = studioMeasure(host.scene, host.canvas, o.panes.lab("measure"), o.shell, {
-    at: () => subject.at,
+    ...o.stands,
     key: () => cast.item.id,
     now: () => measured.now(),
     title,

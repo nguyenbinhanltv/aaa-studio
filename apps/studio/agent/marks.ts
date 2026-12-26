@@ -87,7 +87,7 @@ const EDIT: Record<string, string> = {
   "lib.place": '{"again": true} for a second one of the same effect; without it, the chosen effect',
   "sfx.place": "", "sfx.variant": "which take, from 0; the chosen sound on the clip has it from then on", "sfx.start": "the number of a frame", "sfx.loud": "a number of per cent, from 0 to 200", "sfx.unplace": "the id of a placed sound; without it, the chosen one",
   "lib.start": '{"clip": "<clip>", "frame": 20}; the clip null for every clip',
-  "ref.match": "", "ref.nudge": "1 or -1",
+  "ref.match": "", "ref.nudge": "1 or -1", "ref.fill": "",
   "lib.unplace": "the id of a placed effect; without it, the chosen one",
   "lib.anchor": '{"kind": "pos | socket | tip | hilt | clip", "bone": "<bone>", "offset": [0, 0, 0], "scale": 1}',
   "lib.tweak": '{"key": "<setting>", "value": 1, "at": 0}', "lib.tweak.reset": "",
@@ -108,7 +108,7 @@ const NEVER: [why: string, commands: string][] = [
   [
     "It is for the hand at the keyboard and the mouse.",
     "guide.close guide.here guide.all guide.toggle docs.open palette.open find.open list.next list.prev region.next region.prev ui.escape tree.fold tree.clearFind clip.clearFind vfx.clearFind sfx.clearFind table.sort " +
-      "measure.line measure.setTall pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
+      "measure.line measure.setTall ref.fit pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
   ],
   ["It would take back what the user did. undo_changes takes back what your own tools changed.", "history.undo history.redo"],
   ["Which videos stay with the project, and whether an agent may see them, is the user's to say.", "ref.keep ref.agents"],
@@ -116,7 +116,7 @@ const NEVER: [why: string, commands: string][] = [
   ["The fight in the Training room is the user's to play.", "practice.* practice.enter practice.leave practice.swap practice.opponent practice.hud practice.standIn fight.reset"],
   ["Only the user opens this window to an agent, and the agent leaves it alone.", "agent.window agent.stop"],
   ["With it the user asks an agent for something; you are asked already.", "agent.ask agent.connect"],
-  ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit project.save"],
+  ["Saving is the user's. Your own tools save what they change: see read_settings.", "project.edit project.save project.saves"],
   ["It closes the window to you, and what the user has not saved may go with it. Ask the user to reload.", "page.reload"],
   ["Use the tools add_note and answer_note.", "notes.open notes.save notes.unmark notes.close"],
   ["The user decides on an answered note.", "notes.accept notes.reopen notes.dismiss"],
