@@ -2,6 +2,8 @@
 // stage or laid over it, held on the same frame as the clip on the timeline: same ½ and ¼ speeds, same frame steps.
 // The file is read in this browser (an object URL), and is never part of a build. Kept with a clip, it lies with the
 // project on this computer (apps/api/references.ts), comes back with that clip and leaves with it.
+// Over the stage it fills it, or (HU16) it stands on it like a card: two presses on the video, the crown and the heel, say how
+// tall its performer is and where they stand, and from then on it lies over the figure, and grows and moves with the camera.
 // See docs/studio/guide.md.
 import { t } from "./lang";
 import "./lab.css";
@@ -17,6 +19,7 @@ import { switchControl } from "./ui/toggle";
 import { LARGEST, references, type Place, type Reference } from "./project/references";
 import { projectErrorWords } from "./project/errors";
 import { projectKey } from "./project/storage";
+import { twoMarks } from "./refmarks";
 import { toast } from "./toast";
 import { workspace, type WorkspaceId } from "./workspaces";
 
@@ -33,14 +36,27 @@ interface RefHost {
   fps(): number;
   /** The canvas's box in window px (Studio v2 L9: the viewport cell, between the panels). */
   safe(): { left: number; top: number; right: number; bottom: number };
+  /** Where the figure stands on the picture as last drawn, in window px, and how high it is there as it is posed now; or
+   *  something else of `m` metres. Null where no figure shows. */
+  figure(m?: number): { m: number; x: number; y: number; px: number } | null;
+  /** After each draw of the stage. */
+  drawn(then: () => void): void;
+}
+/** What a video is matched with. */
+interface Match {
+  offset: number;
+  fps: number;
+  /** The performer's height in its own pixels, crown to heel; 0 when it was not measured. */
+  tall: number;
+  laid: Reference["laid"];
 }
 interface Saved {
   mode: RefMode;
   opacity: number;
   size: number;
   diff: boolean;
-  /** Per file name: where clip frame 0 falls in the video, its frame rate, and the character's height in its pixels (crown to sole). */
-  files: Record<string, { offset: number; fps: number; tall?: number }>;
+  /** Per file name: how it was matched. */
+  files: Record<string, Pick<Match, "offset" | "fps"> & Partial<Match>>;
 }
 /** A video of this page: a file, or the address of one that is kept, which is then known by its content. */
 interface Video {
@@ -65,7 +81,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const saved = load();
   const keep = () => localStorage.setItem(KEY, JSON.stringify(saved));
   // ---- The video on the stage, under the panels ----
-  const video = h("video", { class: "st-ref", "aria-label": t("Reference video") });
+  const video = h("video", { class: "st-ref", "aria-label": t("Reference video"), data: { hook: "ref-video" } });
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
@@ -100,6 +116,10 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
   const diffB = button({ variant: "bare", cmd: "ref.diff", attrs: { data: { act: "ref-diff" }, title: t("Where the two pictures agree it is dark, where they differ it lights up (only with Over)") } }, t("Difference"));
   modes.append(diffB);
+  // Over the stage: the whole of it, or over the figure alone.
+  const fillB = button({ variant: "bare", cmd: "ref.fill", attrs: { title: t("The video over the whole stage, as it was filmed") } }, t("Fill the stage")),
+    fitB = button({ variant: "bare", cmd: "ref.fit", attrs: { title: t("Press the crown and the heel on the video: it then stands over the figure in its size, and goes with the camera") } }, t("Fit to the figure"));
+  const lies = h("div", { class: "chips", data: { hook: "ref-lies" } }, fillB, fitB);
 
   // Kept with the clip: a switch, and what that means in one line under it.
   const line = (word: string, cmd: string, data: { hook: string }) => {
@@ -144,7 +164,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   let follow = true;
   let fps = 30,
     offset = 0,
-    tall = 0;
+    tall = 0,
+    laid: Match["laid"];
   const followB = button({ variant: "bare", cmd: "ref.follow", attrs: { data: { act: "ref-follow" }, title: t("The video runs on the clip's frame. Turn it off to scrub the video yourself and find where the move starts, then press Match") } }, t("Follow the clip"));
   const matchB = button({ variant: "bare", cmd: "ref.match", attrs: { data: { act: "ref-match" }, title: t("The video frame shown now goes with the clip frame shown now (sets the offset)") } }, t("Match this frame"));
   const minus = button({ variant: "bare", cmd: "ref.nudge", args: -1, attrs: { title: t("Video 1 frame earlier than the clip") } }, "−1f"),
@@ -204,6 +225,32 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
         draw();
       },
     },
+    {
+      id: "ref.fit",
+      title: t("Fit the reference video to the figure, by its crown and heel"),
+      group,
+      enabled: () => loaded && here,
+      why: () => (loaded ? t("the video does not show here") : some.why()),
+      run() {
+        if (marks.on()) return marks.stop();
+        const f = host.figure();
+        if (!f) return void toast(t("No figure shows on the stage to fit the video to."), { error: true });
+        high = f.m;
+        saved.mode = "over";
+        keep();
+        marks.start();
+      },
+    },
+    {
+      id: "ref.fill",
+      title: t("Let the reference video fill the stage"),
+      group,
+      ...some,
+      run() {
+        marks.stop();
+        if (laid) change({ laid: undefined }, t("Fill the stage"));
+      },
+    },
     { id: "ref.follow", title: t("The video follows the clip"), group, ...some, run: () => setFollow(!follow) },
     { id: "ref.match", title: t("Match the video frame with the clip frame"), group, enabled: () => loaded && clipT() !== undefined, why: () => (loaded ? t("no clip is on the time bar") : some.why()), run: () => match() },
     { id: "ref.nudge", title: t("Shift the video by 1 frame"), group, ...some, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
@@ -224,7 +271,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     value: fps,
     hook: "ref-fps",
     attrs: { title: t("Frames per second of the video (usually 30 or 60)") },
-    onInput: (v) => change("fps", Math.round(v), t("Video FPS")),
+    onInput: (v) => change({ fps: Math.round(v) }, t("Video FPS"), "ref.fps"),
     onCommit: history.seal,
   });
   rate.root.addEventListener("keydown", quiet);
@@ -235,7 +282,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     if (t.data !== s) t.data = s;
   };
   const heading = (text: string) => h("h3", { class: "mt-4 mb-1 text-sm font-semibold text-fg" }, text);
-  const settings = h("div", { hidden: true }, top, keepBox, heading(t("View", "how")), modes, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rate.root);
+  const settings = h("div", { hidden: true }, top, keepBox, heading(t("View", "how")), modes, lies, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rate.root);
   pane.append(file, empty, settings, readout);
 
   // ---- State ----
@@ -254,12 +301,14 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     keeping = false;
   const spot = () => host.place();
   const at = (a: Place, b: Place | null) => a.item === b?.item && a.clip === b.clip;
+  /** How it is matched, as it is kept: what was not measured is left out. */
+  const matched = () => ({ offset, fps, ...(tall && { tall }), ...(laid && { laid }) });
   function remember() {
     if (!fileName) return;
-    saved.files[fileName] = { offset, fps, ...(tall ? { tall } : {}) };
+    saved.files[fileName] = matched();
     keep();
     const now = mine && references.of(mine);
-    if (now) mine = references.set(now, { ...now, offset, fps, tall: tall || undefined }, true) ?? null;
+    if (now) mine = references.set(now, { ...now, tall: undefined, laid: undefined, ...matched() }, true) ?? null;
   }
   /** A clip has another video, other settings of it, or none: a step of the history. */
   function give(place: Place, to: Omit<Reference, "agents"> | undefined, label: string) {
@@ -288,7 +337,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     }
     // Another one was opened meanwhile: that one is in hand now.
     if (kept !== it) return;
-    give({ ...place }, { ...place, ...it.file, name: it.label.slice(0, 200), offset, fps, ...(tall ? { tall } : {}) }, t("Keep the reference video with this clip"));
+    give({ ...place }, { ...place, ...it.file, name: it.label.slice(0, 200), ...matched() }, t("Keep the reference video with this clip"));
   }
   /** Off the stage, and off the clip that has it. */
   function remove() {
@@ -315,8 +364,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       // The very video is on the stage: only how it is matched may differ.
       if (loose === kept) loose = null;
       mine = ref;
-      ({ offset, fps } = ref);
-      tall = ref.tall ?? 0;
+      ({ offset, fps, tall = 0, laid } = ref);
       shown = -1;
       return draw();
     }
@@ -352,6 +400,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     offset = was?.offset ?? 0;
     fps = was?.fps ?? 30;
     tall = was?.tall ?? 0;
+    laid = was?.laid;
     loaded = failed = false;
     // The new file stands at its first frame, whatever the one before showed.
     shown = -1;
@@ -425,36 +474,71 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
   const nudge = (by: number) => shift(offset + by / fps, (by < 0 ? minus : plus).title);
   /** A new offset, in whole frames of the video, so the same clip frame always gives the same video frame. */
-  const shift = (to: number, label: string) => change("offset", Math.round(to * fps) / fps, label);
-  /** The offset or the frame rate, a step of the history, for this file only. */
-  function change(what: "offset" | "fps", now: number, label: string) {
-    const was = what === "fps" ? fps : offset,
+  const shift = (to: number, label: string) => change({ offset: Math.round(to * fps) / fps }, label);
+  /** How it is matched, a step of the history, for this file only. */
+  function change(now: Partial<Match>, label: string, mergeKey?: string) {
+    const is: Match = { offset, fps, tall, laid },
+      keys = Object.keys(now) as (keyof Match)[],
+      was = Object.fromEntries(keys.map((k) => [k, is[k]])) as Partial<Match>,
       of = fileName,
       own = mine && { item: mine.item, clip: mine.clip };
-    const put = (v: number) => {
+    const put = (v: Partial<Match>) => {
       if (of !== fileName || (own && mine && !at(mine, own))) {
-        saved.files[of] = { ...saved.files[of], [what]: v };
+        const kept = "tall" in v ? { ...v, tall: v.tall || undefined } : v;
+        saved.files[of] = { ...saved.files[of], ...kept };
         keep();
         const there = own && references.of(own);
-        if (there) references.set(there, { ...there, [what]: v });
+        if (there) references.set(there, { ...there, ...kept });
         return;
       }
-      if (what === "fps") fps = v;
-      else offset = v;
+      ({ offset, fps, tall, laid } = { offset, fps, tall, laid, ...v });
       shown = -1;
       remember();
       draw();
     };
     put(now);
-    if (now !== was) history.push({ label, mergeKey: what === "fps" ? "ref.fps" : undefined, by: "workspace", undo: () => put(was), redo: () => put(now) });
+    if (keys.some((k) => now[k] !== was[k])) history.push({ label, mergeKey, by: "workspace", undo: () => put(was), redo: () => put(now) });
   }
+
+  // ---- Laid over the figure (HU16) ----
+  /** How tall the figure was (m) on the frame that is marked: crown goes to crown, whatever the clip does meanwhile. */
+  let high = 0;
+  const marks = twoMarks(shell, {
+    size: () => ({ width: video.videoWidth, height: video.videoHeight }),
+    /** The video fills the stage as `object-fit: contain` has it. */
+    box() {
+      const s = host.safe(),
+        k = Math.min((s.right - s.left) / video.videoWidth, (s.bottom - s.top) / video.videoHeight),
+        width = video.videoWidth * k,
+        height = video.videoHeight * k;
+      return { left: (s.left + s.right - width) / 2, top: (s.top + s.bottom - height) / 2, width, height };
+    },
+    /** It stands under the crown: whoever stands upright has it over the middle of the feet, whichever heel was pressed. */
+    done(crown, heel) {
+      const r = (v: number, parts = 10) => Math.round(v * parts) / parts;
+      change({ tall: r(heel.y - crown.y), laid: { x: r(crown.x), y: r(heel.y), m: r(high, 1000) } }, t("Fit to the figure"));
+    },
+    // The clip has the video again.
+    turned: () => ((shown = -1), draw()),
+  });
+  /** Where the figure is that the video lies over; null while it fills the stage or stands beside it. */
+  const under = () => (saved.mode === "over" && laid && tall && !marks.on() ? host.figure(laid.m) : null);
+  // With the camera of that very draw, or the video would trail behind the figure as the view turns.
+  host.drawn(() => loaded && here && under() && place());
 
   /** The video's box last written: Cạnh places it every frame, so the style is touched only when the box moves. */
   let box = "";
   function place() {
-    const s = host.safe();
-    let b: { left: number; top: number; width: number; height: number };
-    if (saved.mode === "over") {
+    const s = host.safe(),
+      f = under();
+    let b: { left: number; top: number; width: number; height: number },
+      cut = "";
+    if (f && laid) {
+      const k = f.px / tall;
+      b = { left: f.x - laid.x * k, top: f.y - laid.y * k, width: video.videoWidth * k, height: video.videoHeight * k };
+      // What of it lies outside the stage is not seen, however close the camera is, nor past the stage's round corners.
+      cut = `inset(${[s.top - b.top, b.left + b.width - s.right, b.top + b.height - s.bottom, s.left - b.left].map((v) => Math.max(0, v).toFixed(2) + "px").join(" ")} round 16px 16px 0 0)`;
+    } else if (saved.mode === "over") {
       // Over the picture: the canvas's box (Studio v2 L9).
       b = { left: s.left, top: s.top, width: s.right - s.left, height: s.bottom - s.top };
     } else {
@@ -462,12 +546,14 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
         h = video.videoWidth ? (w * video.videoHeight) / video.videoWidth : (w * 9) / 16;
       b = { left: s.left, top: s.top + 8, width: w, height: h };
     }
-    const key = `${b.left} ${b.top} ${b.width} ${b.height}`;
+    const [left, top, width, height] = [b.left, b.top, b.width, b.height].map((v) => v.toFixed(2) + "px"),
+      key = [left, top, width, height, cut].join(" ");
     if (key === box) return;
     box = key;
-    Object.assign(video.style, { left: b.left + "px", top: b.top + "px", width: b.width + "px", height: b.height + "px" });
+    Object.assign(video.style, { left, top, width, height, clipPath: cut });
   }
   function draw() {
+    if (marks.on() && (!loaded || !here || saved.mode !== "over")) return marks.stop();
     name.textContent = name.title = fileName;
     removeB.title = mine ? t("Take the video off the stage and off this clip") : t("Take the video off the stage. Its offset and FPS are kept by its file name");
     keepL.set(!!mine);
@@ -488,6 +574,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     // Studio v2 L6: toggles say so with aria-pressed, beside the old class.
     for (const b of modes.querySelectorAll<HTMLElement>("[data-ref-mode]")) pressed(b, b.dataset.refMode === saved.mode);
     pressed(diffB, saved.diff);
+    lies.hidden = saved.mode !== "over";
+    pressed(fillB, !laid && !marks.on());
+    pressed(fitB, !!laid || marks.on());
     diffB.disabled = saved.mode !== "over";
     followB.classList.toggle("on", follow);
     followB.setAttribute("aria-pressed", String(follow));
@@ -497,8 +586,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     rate.set(fps);
     video.hidden = !loaded || !here || saved.mode === "off";
     video.classList.toggle("over", saved.mode === "over");
-    video.style.opacity = saved.mode === "over" && !diff ? String(saved.opacity) : "1";
-    video.style.mixBlendMode = diff ? "difference" : "normal";
+    video.style.opacity = saved.mode === "over" && !diff && !marks.on() ? String(saved.opacity) : "1";
+    video.style.mixBlendMode = diff && !marks.on() ? "difference" : "normal";
     place();
     say();
   }
@@ -520,7 +609,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
         `Video ${video.currentTime.toFixed(2)} s · frame ${v}/${Math.round(video.duration * fps)}`,
         ...(at === undefined ? [] : [t("clip frame {n}", { n: Math.round(at * host.fps()) })]),
         t("offset {x}f", { x: lead >= 0 ? "+" + lead : lead }),
-        ...(tall ? [`1 H = ${tall} px`] : []),
+        ...(tall ? [`1 H = ${Math.round(tall)} px`] : []),
         ...(follow ? [] : [t("scrubbed by hand")]),
       ].join(" · "),
     );
@@ -545,7 +634,13 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       if (!video.paused) video.pause();
       return;
     }
-    if (saved.mode === "side") place();
+    if (!under()) place();
+    // The frame to be marked stays, whatever the clip does.
+    if (marks.on()) {
+      if (!video.paused) video.pause();
+      marks.place();
+      return say();
+    }
     const t = clipT();
     if (noClip !== (t === undefined)) {
       noClip = !noClip;
@@ -607,6 +702,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     match,
     nudge,
     step: stepVideo,
+    /** Asked before the commands: true when the marks on the video took the key. */
+    key: marks.key,
     /** What the measuring tools need (apps/studio/measure.ts): the video while it follows the clip, and where it is on screen. */
     info() {
       if (!loaded) return null;
@@ -640,6 +737,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       rate: video.playbackRate,
       seeking: video.seeking,
       clipT: clipT() ?? null,
+      tall,
+      laid: laid ?? null,
+      marking: marks.on(),
     }),
     /** The video's current picture, for tests that read the frame code. */
     video,

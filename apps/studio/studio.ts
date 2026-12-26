@@ -138,7 +138,7 @@ export function mount(session: ProjectSession) {
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
   const setWorkspace = (id: WorkspaceId) => router.setWorkspace(id);
   // The camera, the shared stage, what the camera frames and what stands on the stage (apps/studio/mount/staging.ts).
-  const { cam, stage, subject, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: inWorkshop, spot: workshopSpot }, room: () => room.on() });
+  const { cam, stage, subject, stands, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: inWorkshop, spot: workshopSpot }, room: () => room.on() });
   // The item's moves, on the game's clock (apps/studio/mount/moves.ts).
   const moves = moveRunner({
     moves: effects?.moves ?? {},
@@ -346,7 +346,7 @@ export function mount(session: ProjectSession) {
       own: session.own,
     });
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
-  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, subject, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
@@ -358,7 +358,7 @@ export function mount(session: ProjectSession) {
   themeCommands();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: (e) => dragKey(e) || agentKey(e), shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: (e) => dragKey(e) || !!ref?.key(e) || agentKey(e), shell });
   // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
   ref = studioRefVideo(refPane, shell, {
@@ -368,6 +368,9 @@ export function mount(session: ProjectSession) {
     speed: () => tl?.speed ?? 1,
     fps: () => tl?.fps ?? 30,
     safe: () => safe,
+    // An effect's room has a picture and a camera of its own.
+    figure: (m) => (vfx?.canvas() ? null : measure.figure(m)),
+    drawn: (then) => void hooks.after("reference.lay", then),
   });
 
   // Hiệu năng's buttons: every move of the item measured in turn (apps/studio/mount/costs.ts).

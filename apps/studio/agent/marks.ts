@@ -86,7 +86,7 @@ const EDIT: Record<string, string> = {
   "lib.place": '{"again": true} for a second one of the same effect; without it, the chosen effect',
   "sfx.place": "", "sfx.variant": "which take, from 0; the chosen sound on the clip has it from then on", "sfx.start": "the number of a frame", "sfx.loud": "a number of per cent, from 0 to 200", "sfx.unplace": "the id of a placed sound; without it, the chosen one",
   "lib.start": '{"clip": "<clip>", "frame": 20}; the clip null for every clip',
-  "ref.match": "", "ref.nudge": "1 or -1",
+  "ref.match": "", "ref.nudge": "1 or -1", "ref.fill": "",
   "lib.unplace": "the id of a placed effect; without it, the chosen one",
   "lib.anchor": '{"kind": "pos | socket | tip | hilt | clip", "bone": "<bone>", "offset": [0, 0, 0], "scale": 1}',
   "lib.tweak": '{"key": "<setting>", "value": 1, "at": 0}', "lib.tweak.reset": "",
@@ -107,7 +107,7 @@ const NEVER: [why: string, commands: string][] = [
   [
     "It is for the hand at the keyboard and the mouse.",
     "guide.close guide.here guide.all guide.toggle docs.open palette.open find.open list.next list.prev region.next region.prev ui.escape tree.fold tree.clearFind clip.clearFind vfx.clearFind sfx.clearFind table.sort " +
-      "measure.line measure.setTall pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
+      "measure.line measure.setTall ref.fit pad.erase pad.undo pad.reset pad.size pad.shade pad.channel",
   ],
   ["It would take back what the user did. undo_changes takes back what your own tools changed.", "history.undo history.redo"],
   ["Which videos stay with the project, and whether an agent may see them, is the user's to say.", "ref.keep ref.agents"],

@@ -120,6 +120,74 @@ video.st-ref.over {
   box-shadow: none;
   background: none;
 }
+/* The crown and the heel are pressed on it (apps/studio/refmarks.ts): over the video as it fills the stage, under the panels. */
+#studio .st-ref-marks {
+  position: fixed;
+  overflow: hidden;
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+  /* It is as wide as the stage: the ring is drawn inside. */
+  --st-focus-offset: calc(-1 * var(--st-focus-width));
+}
+#studio .st-ref-marks[hidden] {
+  display: none;
+}
+#studio .st-ref-cross,
+#studio .st-ref-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+#studio .st-ref-cross::before,
+#studio .st-ref-cross::after,
+#studio .st-ref-mark::before {
+  content: "";
+  position: absolute;
+  background: var(--st-ink-line);
+  box-shadow: 0 0 0 1px var(--st-ink-halo);
+}
+#studio .st-ref-cross::before {
+  top: 0;
+  left: -100vw;
+  width: 200vw;
+  height: 1px;
+}
+#studio .st-ref-cross::after {
+  top: -20px;
+  left: 0;
+  width: 1px;
+  height: 40px;
+}
+#studio .st-ref-mark::before {
+  top: -4px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--st-radius-pill);
+}
+#studio .st-ref-said {
+  position: absolute;
+  bottom: var(--st-space-4);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--st-space-4));
+  margin: 0;
+  padding: var(--st-space-2) var(--st-space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface-1);
+  color: var(--foreground);
+  font-size: var(--st-text-sm);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+/* The words never lie on what is asked for: below for the crown, above for the heel. */
+#studio .st-ref-mark:not([hidden]) + .st-ref-said {
+  top: var(--st-space-4);
+  bottom: auto;
+}
 /* The measurements on the frame (apps/studio/measure.ts): above the picture, under the panels; it takes the mouse only while a line is drawn. */
 #studio canvas.lab-overlay {
   position: fixed;

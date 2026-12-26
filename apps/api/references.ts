@@ -27,7 +27,10 @@ const reference = z
     offset: z.number().min(-3600).max(36000),
     fps: z.number().min(1).max(240),
     /** The character's height in the video's own pixels, when it was measured. */
-    tall: z.number().int().positive().max(20000).optional(),
+    tall: z.number().positive().max(20000).optional(),
+    /** It lies over the figure and does not fill the stage: where the character stands, in the video's own pixels, and how
+     *  tall the figure of the stage is, in metres (HU16). */
+    laid: z.object({ x: z.number().min(0).max(20000), y: z.number().min(0).max(20000), m: z.number().positive().max(1000) }).strict().optional(),
   })
   .strict()
 /** `agents`: an agent may be shown its pictures. Only the command of that name says so, never one that keeps or matches a

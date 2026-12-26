@@ -28,6 +28,8 @@ interface RefInfo {
 interface MeasureHost {
   /** Ground point under the subject. */
   at(): T.Vector3;
+  /** How tall a subject without a skin is (m); 0 for any other. */
+  solid(): number;
   /** Changes when the subject does (item and fighter). */
   key(): string;
   /** The clip on the timeline: seconds in, none for loops and gait. */
@@ -148,10 +150,8 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   // ---- Character height ----
   const box = new T.Box3(),
     part = new T.Box3();
-  function tallNow() {
-    const k = host.key();
-    const known = talls.get(k);
-    if (known) return known;
+  /** How high the skin of the subject reaches over its ground as it is posed now (m), on the CPU; 0 without a skin. */
+  function reach() {
     const at = host.at(),
       p = new T.Vector3(),
       skins: { m: T.SkinnedMesh; d: number }[] = [];
@@ -166,16 +166,22 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     box.makeEmpty();
     for (const { m, d } of skins) {
       if (d > best + 1) continue;
-      // Posed, on the CPU: once per subject.
       m.computeBoundingBox();
       part.copy(m.boundingBox!).applyMatrix4(m.matrixWorld);
       box.union(part);
     }
-    const h = box.isEmpty() ? 0 : box.max.y - at.y;
+    return box.isEmpty() ? 0 : box.max.y - at.y;
+  }
+  function tallNow() {
+    const k = host.key();
+    const known = talls.get(k);
+    if (known) return known;
+    const h = reach();
     if (h > 0.3 && h < 30) talls.set(k, h);
     return h;
   }
-  const v = new T.Vector3();
+  const v = new T.Vector3(),
+    crown = new T.Vector3();
   /** Window pixels of a world point. */
   function toScreen(p: T.Vector3) {
     v.copy(p).project(camera!);
@@ -190,6 +196,15 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       a = toScreen(at),
       b = toScreen(v.set(at.x, at.y + m, at.z).clone());
     return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+  /** Where the figure stands on the picture as last drawn, and how high it is there as it is posed now (window px); or
+   *  something else of `m` metres. Behind the camera it has no height. Null where there is no figure. */
+  function figure(m = reach() || host.solid()) {
+    if (!camera || !m) return null;
+    const at = host.at(),
+      [x, y, near] = toScreen(at),
+      [, top, high] = toScreen(crown.set(at.x, at.y + m, at.z));
+    return { m, x, y, px: near < 1 && high < 1 ? Math.max(0, y - top) : 0 };
   }
 
   // ---- Drawing ----
@@ -555,6 +570,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     live: (on: boolean) => ((liveOn = on), (live.length = 0), sync()),
     /** The last live reading. */
     now: () => live.at(-1) ?? null,
+    figure,
     /** One character height: metres, and window pixels where the subject stands. */
     tall: () => ({ m: +tallNow().toFixed(3), px: +hPixels().toFixed(1) }),
     move: measureMove,

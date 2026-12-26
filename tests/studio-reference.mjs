@@ -8,9 +8,14 @@
 //   agent    told of a video and shown none until the user lets it; then the stage and the frame that goes with it in one
 //            picture, up to 8 moments, whatever the panel shows; no way to switch it on by itself
 //   wrong    a file that is no video is told in words, and the one there stays
+//   lay      HU16, on a pole of 1.7 m: the film the Studio makes of a clip, marked at the crown and the heel, lies over the same
+//            clip with both within 3 px of the figure's, also after the camera went twice as close and round; marked with the
+//            mouse, and with the arrows and Enter; the wrong way round is told, Esc stops; it is one Ctrl+Z, and "Phủ kín sân"
+//            another; Opacity and Difference work on it; it is there again with the clip in a new browser; no other mode, no
+//            closed video and no still camera writes anything in the page
 //   axe      wcag 2.2 aa on the panel, in both themes: 0 serious or critical
 // No page error, no request off this machine.
-//   node tests/studio-reference.mjs <buildDir> [user | agent]   "agent" is the part of that name, "user" all the others
+//   node tests/studio-reference.mjs <buildDir> [user | lay | agent]   "lay" and "agent" are the parts of those names, "user" all the others
 import './lib/harbour.mjs'
 import './lib/demo-url.mjs' // AAA_HOME on a temporary folder
 import assert from 'node:assert/strict'
@@ -18,6 +23,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { clipGlb } from './lib/clip-glb.mjs'
+import { film } from './lib/films.mjs'
 import { buildDir, launch, still } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-reference.mjs <buildDir>', true)
@@ -51,14 +57,16 @@ const files = () => (fs.existsSync(folder) ? fs.readdirSync(folder) : []).map((f
 const browser = await launch()
 const errors = []
 try {
-  async function visit(clip) {
+  async function visit(clip, { of = item, english = false } = {}) {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light', serviceWorkers: 'block' })
     const page = await context.newPage()
     page.setDefaultTimeout(20000)
+    // The window that makes a film is worked in English (tests/lib/films.mjs).
+    if (english) await page.addInitScript(() => { localStorage.setItem('aaa_studio_lang_v1', 'en'); window.__film = {} })
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()))
     page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(base) && errors.push('asked for ' + r.url()))
-    await page.goto(`${base}editor.html?project=${project}&ws=animation&item=${item}&clip=${encodeURIComponent(clip)}`)
+    await page.goto(`${base}editor.html?project=${project}&ws=animation&item=${of}&clip=${encodeURIComponent(clip)}`)
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
     await page.evaluate(async () => {
       await window.__studio.ready
@@ -186,6 +194,149 @@ try {
   await v(([url, body]) => fetch(url, { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body }), [`${base}__studio/projects/${project}/references`, JSON.stringify({ action: 'remove', item, clip: 'Xoay' })])
   same([await kept(), errors.splice(before).filter((e) => !e.startsWith('404'))], [[], []], 'wrong: an error of the page')
   say('wrong')
+  }
+
+  if (does('lay')) {
+    // ---- lay ----
+    const asked = await ask(editor), { cues, presets, shaders, prism, ...rest } = asked.state
+    await ask(editor, { action: 'save', base: asked.revision, state: rest, upload: { label: 'sao.glb', base64: Buffer.from(clipGlb({ size: [0.12, 1.7, 0.02] })).toString('base64') } })
+    const pole = 'model:' + (await ask(editor)).state.models.find((m) => m.label === 'sao.glb').id
+    await page.context().close()
+    page = await visit('Đi', { of: pole, english: true })
+    await v(() => window.__studio.tl.seek(0))
+    const { bytes } = await film(page, { range: [0, 30], size: '1280x720', quality: 'full' })
+    await page.context().close()
+    page = await visit('Đi', { of: pole })
+    await v(() => window.__studio.tl.seek(0))
+    await page.setInputFiles('#studio [data-act="ref-file"]', { name: 'quay.mp4', mimeType: 'video/mp4', buffer: bytes })
+    await until({ loaded: true })
+    await page.locator('#studio [data-hook="ref-keep"]').click()
+    await until({ kept: true })
+
+    /** Where the pole stands on the video, in its own pixels, or on the stage in a picture of the page: warm on a cool ground. */
+    const stood = (picture) => v(async (picture) => {
+      let from = window.__studio.ref.video
+      if (picture) await Object.assign((from = new Image()), { src: 'data:image/png;base64,' + picture }).decode()
+      const w = from.videoWidth ?? from.width, h = from.videoHeight ?? from.height, g = new OffscreenCanvas(w, h).getContext('2d')
+      const cell = picture ? window.__studio.ui.viewport() : { left: 0, top: 0, right: w, bottom: h }
+      g.drawImage(from, 0, 0)
+      const d = g.getImageData(0, 0, w, h).data, x = [], y = []
+      for (let j = Math.ceil(cell.top); j < cell.bottom; j++) for (let i = Math.ceil(cell.left); i < cell.right; i++) { const k = (j * w + i) * 4; if (d[k] - d[k + 2] > 18 && d[k] > d[k + 1] + 5) x.push(i), y.push(j) }
+      return { crown: y[0], heel: y.at(-1) + 1, middle: (x.reduce((a, b) => Math.min(a, b)) + x.reduce((a, b) => Math.max(a, b)) + 1) / 2 }
+    }, picture)
+    const frames = (n = 2) => v(async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)) }, n)
+    const look = async (css) => {
+      const style = await page.addStyleTag({ content: `[data-hook="ref-video"] { ${css} } #studio [data-ui="camera"], [data-hook="toast"] { visibility: hidden }` })
+      const seen = await stood((await page.screenshot()).toString('base64'))
+      await style.evaluate((e) => e.remove())
+      return seen
+    }
+    /** The film's pole against the stage's, in px of the window. */
+    const lies = async (when, zoom, turned = 0) => {
+      await v(([zoom, turned]) => { const { yaw, pitch } = window.__studio.state().cam; return window.__studio.restore({ cam: [yaw + turned, pitch, zoom] }) }, [zoom, turned])
+      await frames(3)
+      const [its, own] = [await look('opacity: 1 !important; mix-blend-mode: normal !important'), await look('visibility: hidden !important')]
+      const off = Object.keys(own).map((k) => its[k] - own[k])
+      say(`lay: ${when}: crown, heel and middle ${off.map((x) => x.toFixed(1)).join(', ')} px off, ${own.heel - own.crown} px high`)
+      assert.ok(off.every((x) => Math.abs(x) <= 3), `lay: ${when}: ` + JSON.stringify([its, own]))
+      return own.heel - own.crown
+    }
+    const lay = page.locator('[data-hook="ref-marks"]'), said = lay.getByRole('status')
+    const laid = () => v(() => { const { laid, tall, marking } = window.__studio.ref.state(); return { laid, tall, marking } })
+    const over = page.locator('#studio [data-hook="ref-lies"]'), fit = over.locator('[data-cmd="ref.fit"]'), fill = over.locator('[data-cmd="ref.fill"]')
+    const on = () => Promise.all([fill, fit].map((b) => b.getAttribute('aria-pressed')))
+    const none = { laid: null, tall: 0, marking: false }
+
+    // By mouse, the wrong way round first. The heel is pressed beside the middle, as a heel is.
+    assert.ok(await over.isHidden(), 'lay: only with "Chồng"')
+    await page.click('#studio [data-ref-mode="over"]')
+    same(await on(), ['true', 'false'], 'lay: it fills the picture')
+    await fit.click()
+    const mark = await stood(), size = await v(() => [window.__studio.ref.video.videoWidth, window.__studio.ref.video.videoHeight])
+    const press = async (x, y) => { const b = await lay.boundingBox(); await page.mouse.click(b.x + (x * b.width) / size[0], b.y + (y * b.height) / size[1]) }
+    same([await on(), (await laid()).marking, await lay.evaluate((e) => e === document.activeElement)], [['false', 'true'], true, true], 'lay: it asks')
+    assert.match(await said.innerText(), /đỉnh đầu/)
+    await press(mark.middle, mark.heel)
+    await press(mark.middle, mark.crown)
+    assert.match(await said.innerText(), /Gót chân nằm dưới đỉnh đầu/, 'lay: the wrong way round')
+    await page.keyboard.press('Escape')
+    same([await laid(), await fit.evaluate((e) => e === document.activeElement), await v(() => window.__studio.tl.stopped)], [none, true, true], 'lay: Esc stops, and does nothing else')
+    await fit.click()
+    await press(mark.middle, mark.crown)
+    assert.match(await said.innerText(), /gót chân/)
+    await press(mark.middle + 20, mark.heel)
+    const first = await laid()
+    assert.ok(!first.marking && first.laid.m === 1.7 && Math.abs(first.tall - (mark.heel - mark.crown)) < 2, 'lay: ' + JSON.stringify([first, mark]))
+    same(await on(), ['false', 'true'], 'lay: it lies')
+    const far = await lies('from 2.2 times as far', 2.2), near = await lies('twice as close', 1.1)
+    assert.ok(near / far > 1.8, `lay: the camera did not go twice as close: ${far} and ${near}`)
+    await lies('half round', 1.4, 2.4)
+
+    // A step of the history, and back to the whole picture.
+    const undo = (id) => v((id) => void window.__studio.commands.run(id), id)
+    await undo('history.undo')
+    same(await laid(), none, 'lay: one Ctrl+Z')
+    await undo('history.redo')
+    await fill.click()
+    same([(await laid()).laid, (await laid()).tall, await on()], [null, first.tall, ['true', 'false']], 'lay: it fills the picture again, and 1 H stays')
+    await undo('history.undo')
+    same(await laid(), first, 'lay: and it lies again')
+
+    // Opacity and Difference.
+    await page.click('#studio [data-cmd="ref.diff"]')
+    await lies('with Difference on', 1.1)
+    const box = await v(() => { const b = window.__studio.ref.video.getBoundingClientRect(), s = getComputedStyle(window.__studio.ref.video); return [s.mixBlendMode, s.opacity, b.width > 0] })
+    same(box, ['difference', '1', true], 'lay: Difference')
+    await page.click('#studio [data-cmd="ref.diff"]')
+    same(await v(() => getComputedStyle(window.__studio.ref.video).opacity), '0.5', 'lay: Opacity')
+
+    // Nothing is written while the camera and the clip stand still; the video goes with the camera in the very frame.
+    const written = () => v(async () => {
+      let n = 0
+      const w = new MutationObserver((all) => (n += all.length))
+      w.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+      for (let i = 0; i < 30; i++) await new Promise((r) => requestAnimationFrame(r))
+      w.disconnect()
+      return n
+    })
+    await frames(5)
+    same(await written(), 0, 'lay: something is written with a still camera')
+
+    // With the keys: from the crown it went to near the heel by itself.
+    await undo('history.undo')
+    await fit.focus()
+    await page.keyboard.press('Enter')
+    const cross = () => v(() => { const c = document.querySelector('[data-hook="ref-cross"]').getBoundingClientRect(), b = document.querySelector('[data-hook="ref-marks"]').getBoundingClientRect(), k = window.__studio.ref.video.videoWidth / b.width; return [(c.x - b.x) * k, (c.y - b.y) * k, k] })
+    const go = async (y) => {
+      const [, now, k] = await cross(), steps = Math.round((y - now) / k), key = steps < 0 ? 'ArrowUp' : 'ArrowDown'
+      for (let i = 0; i < Math.floor(Math.abs(steps) / 10); i++) await page.keyboard.press('Shift+' + key)
+      for (let i = 0; i < Math.abs(steps) % 10; i++) await page.keyboard.press(key)
+      await page.keyboard.press('Enter')
+    }
+    await go(mark.crown)
+    await go(mark.heel)
+    same((await laid()).marking, false, 'lay: marked with the keys')
+    await lies('marked with the keys', 1.1)
+    const second = await laid()
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'reference-laid.png') })
+
+    // It is kept with the clip.
+    await settled()
+    same((await kept()).filter((r) => r.item === pole).map((r) => [r.laid, r.tall]), [[second.laid, second.tall]], 'lay: kept')
+    await page.context().close()
+    page = await visit('Đi', { of: pole })
+    await until({ loaded: true, kept: true })
+    await v(() => window.__studio.tl.seek(0))
+    await page.click('#studio [data-ref-mode="over"]')
+    same(await laid(), second, 'lay: in a new browser')
+    await v(() => window.__studio.ref.settled())
+    await lies('in a new browser', 1.1)
+    for (const mode of ['side', 'off']) {
+      await page.click(`#studio [data-ref-mode="${mode}"]`)
+      await frames(5)
+      same(await written(), 0, 'lay: something is written with ' + mode)
+    }
+    say('lay')
   }
 
   if (does('agent')) {
