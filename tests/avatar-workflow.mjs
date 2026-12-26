@@ -71,6 +71,33 @@ for (const [from, kinds] of Object.entries(R.undoOrder)) {
 const S = spec.save
 same(S.rules.map((r) => r.rule), ['files-first', 'sha256', 'atomic', 'generation', 'conflict', 'lock', 'cleanup', 'prune', 'revision'], 'save rules')
 
+/* ---------- what the Studio added to the kit's requests (HU11): nothing without it, to the letter ---------- */
+{
+  const { KINDS } = await import('../apps/api/avatar/requests/registry.mjs')
+  same(spec.kinds.filter((k) => k.added).map((k) => k.kind), ['regenerate', 'expressions-redo'], 'the kinds with something of the Studio')
+  const asked = (kind, body, lang, project = {}) => { const input = KINDS[kind].input(project, body); return [input, KINDS[kind].lines(input, lang)] }
+  const PART = { ja: ['作り直す部位：頭', '作り直す部位：体'], en: ['Part to remake: the head', 'Part to remake: the body'], ko: ['다시 만들 부위: 머리', '다시 만들 부위: 몸'], 'zh-CN': ['重新制作的部位：头', '重新制作的部位：身体'] }
+  const CHANGE = { ja: '直したいところ：', en: 'What to change: ', ko: '고치고 싶은 곳: ', 'zh-CN': '想修改的地方：' }
+  const EMPTY = { ja: '（未入力）', en: '(empty)', ko: '(입력 없음)', 'zh-CN': '（未填写）' }
+  const words = 'Cằm tròn hơn.\nMái ngắn hơn "một chút"'
+  for (const lang of ['ja', 'en', 'ko', 'zh-CN']) {
+    for (const none of [{}, { note: '', attach: false }, { note: '  \n', attach: 'true' }, { note: 7, attach: 1 }]) {
+      same(asked('regenerate', { part: 'head', ...none }, lang), [{ part: 'head' }, [PART[lang][0]]], `regenerate, ${lang}: the request without words or a picture`)
+      same(asked('regenerate', { part: 'body', ...none }, lang), [{ part: 'body' }, [PART[lang][1]]], `regenerate the body, ${lang}`)
+      same(asked('expressions-redo', none, lang), [{ note: '' }, [CHANGE[lang] + EMPTY[lang]]], `expressions-redo, ${lang}: without words or a picture`)
+    }
+    same(asked('expressions-redo', { note: words }, lang), [{ note: words }, [CHANGE[lang] + words]], `expressions-redo, ${lang}: with words only`)
+    const [input, lines] = asked('regenerate', { part: 'body', note: ` ${words} `, attach: true }, lang)
+    same([input, lines.slice(0, 2), lines.length], [{ part: 'body', note: words, attach: true }, [PART[lang][1], CHANGE[lang] + words], 3], `regenerate, ${lang}: the words as they were written, and the picture`)
+    same(lines[2], asked('free', { text: 'x', attach: true }, lang)[1][2], `regenerate, ${lang}: the picture is told as in a free request`)
+    same(asked('expressions-redo', { note: words, attach: true }, lang), [{ note: words, attach: true }, [CHANGE[lang] + words, lines[2]]], `expressions-redo, ${lang}: the words and the picture`)
+  }
+  same(asked('regenerate', { note: 'x'.repeat(5000) }, 'en')[0].note.length, spec.limits.requestNote, 'regenerate: the longest note')
+  // Built by the agent's scripts: the line of the source stays the last one.
+  const built = asked('regenerate', { part: 'head', note: words }, 'en', { app: { meshSource: 'agent' } })
+  same([built[0], built[1].length, built[1][2]], [{ part: 'head', note: words, source: 'agent' }, 3, asked('regenerate', { part: 'head' }, 'en', { app: { meshSource: 'agent' } })[1][1]], 'regenerate with the agent\'s scripts')
+}
+
 /* ---------- sources are kit release files; the plan names every step and kind ---------- */
 const released = new Map([...license.matchAll(/^\| ([^|`]+?) \| `([0-9a-f]{64})` \|/gm)].map((m) => [m[1], m[2]]))
 same(released.size, 291, 'LICENSES/charakuru.md lists the 291 release files')

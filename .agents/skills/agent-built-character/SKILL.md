@@ -42,7 +42,7 @@ Pictures are named `head-front`, `head-left`, `head-right`, `head-back`, `head-l
 4. **Self-check.** Outline at least 0.90 from the front, both sides and the back. `moved … mm` says how far a picture had to slide before it was scored: up to about 30 mm in a body side view is a drawing that leans; more, or any in the front view, is a wrong scale or place. No `WARNING` lines. The view you kept aside looks like the picture. Triangles: at most 60,000 for the head and 35,000 for the body. If another agent is at hand, give it only the pictures and the sheets and ask for at most five faults, each with angle and place.
 5. **Hand over.** `run.mjs export F`, then `run.mjs models CHAR F`, then `complete`. The user decides on the meshes in the Studio.
 
-`regenerate` is the same for one part: change the recipe, build that part, export, `run.mjs models CHAR F`.
+`regenerate` is the same for one part: change the recipe, build that part, export, `run.mjs models CHAR F`. When the request says what to change (`input.note`), that comes first: find the entry of the recipe that makes it, and check that very place on the sheet before you hand over. A picture under `attachments` of `begin` is what the user saw when they asked: the mesh, and beside it the approved picture if they had it open.
 
 ## Request `materials`
 

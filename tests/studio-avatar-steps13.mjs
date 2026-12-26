@@ -22,6 +22,10 @@
 //             of the user's own file does the same and is undone, as is another file in its place; Shift+S puts the
 //             approved picture beside, four changes in one slow turn and no write in between; Dựng lại thân asks regenerate {part: body}, the screen says the agent
 //             remakes it and shows the new mesh after complete; read-only while the agent works
+//   again     (HU11) Dựng lại đầu with words and a picture: the text has them, the one picture shows the mesh and the
+//             approved picture beside it from the side on view when the button was pressed, though the mesh turned on
+//             meanwhile; the words stay when the job fails, go when it is done, are there again once it is taken back, and
+//             are never another character's
 //   gpu       one WebGL context; going through steps 1-3 three times leaves the geometries and textures as they were
 //   idle      an idle step writes no DOM (childList) in the panels, the strip or the frame
 //   a11y      axe (wcag2a, wcag2aa, wcag21aa, wcag22aa) on the three steps: 0 serious or critical
@@ -523,6 +527,157 @@ try {
   assert(e.meshes.head.key === headBefore.key && /\/body\//.test(e.meshes.body.key), 'regenerate changed the wrong part: ' + JSON.stringify(e.meshes))
   assert.equal(await shown('#studio [data-ask="regenerate"][data-part]'), 2)
   assert.equal(await v(() => !!document.querySelector('#studio [data-ask="materials"]')?.disabled), false, 'materials refused with both meshes')
+  assert(!/Chỗ cần sửa|ảnh màn hình/.test(regenText), 'a request without words or a picture names them: ' + regenText)
+
+  // ---- HU11: Dựng lại đầu with what to change and a picture of what the user sees ----
+  const WORDS = '#studio [data-again="regenerate"] textarea'
+  const typed = () => v((sel) => document.querySelector(sel).value, WORDS)
+  const say11 = 'Cằm tròn hơn.\nMái ngắn hơn "một chút"'
+  assert.equal(await shown('#studio [data-again="regenerate"]'), 1, 'no box for what to change')
+  await v(() => {
+    const api = window.__studio.avatar.api, send = api.attachRequest
+    window.__sent = []
+    api.attachRequest = (id, png) => (window.__sent.push({ id, png }), send.call(api, id, png))
+    // What lies on the turntable whenever the stage is read for a picture.
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    window.__read = []
+    CanvasRenderingContext2D.prototype.drawImage = function (from, ...a) {
+      if (from.dataset?.ready !== undefined) window.__read.push(window.__studio.avatar.early.state().stands)
+      return draw.call(this, from, ...a)
+    }
+  })
+  await page.fill(WORDS, say11)
+  await page.click('#studio [data-again="regenerate"] [data-cmd="avatar.redoAttach"]')
+  assert.equal(await run('avatar.meshPart', 'head'), 'head')
+  await page.waitForFunction(() => window.__studio.avatar.early.state().meshes.head.state === 'ready', null, { timeout: 15000 })
+  await page.keyboard.press('Shift+S')
+  await run('avatar.meshFront')
+  await run('avatar.meshSpin')
+  await page.waitForFunction(() => window.__studio.avatar.beside().key === 'head-right' && document.querySelector('#studio [data-hook="avatar-beside"] img')?.naturalWidth > 0, null, { timeout: 30000 })
+  await axe('what to change, beside the approved picture')
+  const askAgain = async () => {
+    await page.click('#studio [data-ask="regenerate"][data-part="head"]')
+    await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })
+    return v(() => document.querySelector('[data-dialog="request"] textarea').value)
+  }
+  const copyIt = async () => {
+    await page.click('[data-dialog="request"] [data-act="copy-request"]')
+    await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
+    await page.waitForSelector('[data-dialog="request"][data-stage="copied"]', { timeout: 5000 })
+    return v(() => window.__studio.avatar.api.currentRequest())
+  }
+  const pressed = (await beside()).key
+  const againText = await askAgain()
+  assert(againText.includes('Phần dựng lại: đầu\nChỗ cần sửa: ' + say11 + '\nCó kèm ảnh màn hình lúc này.'), 'the words and the picture in the text: ' + againText)
+  // The mesh turns on behind the dialog.
+  await page.waitForFunction((k) => window.__studio.avatar.beside().key !== k, pressed, { timeout: 30000 })
+  let job = await copyIt()
+  assert.deepEqual(job.input, { part: 'head', note: say11, attach: true }, 'the input: ' + JSON.stringify(job.input))
+  await page.waitForFunction(() => window.__sent.length === 1, null, { timeout: 5000 })
+  report.sent = await v(async (key) => {
+    const { png, id } = window.__sent[0], pic = await createImageBitmap(png)
+    const canvas = document.querySelector('canvas[data-ready]').getBoundingClientRect(), box = document.querySelector('#studio [data-hook="avatar-beside"]').getBoundingClientRect()
+    const k = pic.width / canvas.width, at = { x: (box.left - canvas.left) * k, y: (box.top - canvas.top) * k, w: box.width * k, h: box.height * k }
+    const g = Object.assign(new OffscreenCanvas(pic.width, pic.height)).getContext('2d', { willReadFrequently: true })
+    g.drawImage(pic, 0, 0)
+    const inner = [at.x + 4, at.y + 4, at.w - 8, at.h - 8].map(Math.round), there = g.getImageData(...inner).data
+    // The stage: how many of its rows left of the picture hold something else than their first pixel.
+    const left = g.getImageData(0, 0, Math.round(at.x) - 4, pic.height), W = left.width
+    let rows = 0
+    for (let y = Math.round(at.y); y < at.y + at.h; y++) { let n = 0; for (let x = 0; x < W; x++) if (Math.abs(left.data[(y * W + x) * 4] - left.data[y * W * 4]) > 40) n++; if (n > 20) rows++ }
+    const early = await window.__studio.avatar.api.getEarly(window.__studio.avatar.state().chosen), off = {}
+    for (const side of ['front', 'left', 'back', 'right']) {
+      const img = await createImageBitmap(await (await fetch(early.images['head-' + side].url)).blob()), fit = Math.min(at.w / img.width, at.h / img.height)
+      g.fillStyle = `rgb(${there[0]}, ${there[1]}, ${there[2]})`
+      g.fillRect(at.x, at.y, at.w, at.h)
+      g.drawImage(img, at.x + (at.w - img.width * fit) / 2, at.y + (at.h - img.height * fit) / 2, img.width * fit, img.height * fit)
+      const want = g.getImageData(...inner).data
+      let sum = 0
+      for (let i = 0; i < want.length; i++) sum += Math.abs(want[i] - there[i])
+      off['head-' + side] = +(sum / want.length).toFixed(2)
+    }
+    return { id, key, width: pic.width, type: png.type, rows, off }
+  }, pressed)
+  const { off } = report.sent
+  assert(report.sent.id === job.id && report.sent.type === 'image/png' && report.sent.width <= 1280 && report.sent.rows > 100, 'the picture sent: ' + JSON.stringify(report.sent))
+  assert(off[pressed] < 2 && Object.entries(off).every(([k, n]) => k === pressed || n > off[pressed] + 1), 'the side the user saw is not beside the mesh: ' + JSON.stringify(report.sent))
+  await fs.promises.writeFile(path.join(outDir, 'studio-avatar-steps13-sent.png'), Buffer.from(await v(async () => { const b = new Uint8Array(await window.__sent[0].png.arrayBuffer()); let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s) }), 'base64'))
+  // It fails: the words are still there for the next try.
+  await agent('begin', job.id)
+  await agent('fail', job.id, 'hết lượt')
+  await refresh()
+  assert.equal(await typed(), say11, 'a job that failed lost the words')
+  await v(() => window.__studio.avatar.api.dismissFailure(window.__studio.avatar.state().request.id))
+  await refresh()
+  assert.equal(await typed(), say11, 'closing the error lost the words')
+  // Taken back before it began, too. Laid over the model, the picture stands beside it in what is sent.
+  await run('avatar.meshSpin')
+  assert.equal(await run('avatar.over'), true)
+  await frames()
+  await askAgain()
+  job = await copyIt()
+  await page.waitForFunction(() => window.__sent.length === 2, null, { timeout: 5000 })
+  await page.click('[data-dialog="request"] [data-act="withdraw"]')
+  await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
+  assert.equal(await typed(), say11, 'a withdrawn request lost the words')
+  // The mesh came back as it was: still to be changed. Then it is done, and the words with it.
+  for (const [keep, left] of [[['head'], say11], [[], '']]) {
+    await askAgain()
+    job = await copyIt()
+    await agent('begin', job.id)
+    await agent('complete', job.id, keep)
+    await refresh()
+    await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
+    assert.equal(await typed(), left, keep.length ? 'a job that changed nothing took the words' : 'the words stay after the job is done')
+  }
+  assert.equal(await run('avatar.takeBack', true), true)
+  await frames()
+  assert.equal(await typed(), say11, 'taken back, the words are not there again')
+  assert.equal(await run('avatar.takeBack', true), true)
+  await frames()
+  assert.equal(await typed(), '', 'brought back, the words they carried out are still there')
+  // Asked while the state from before is looked at: the picture is of the character as it is.
+  await page.fill(WORDS, say11)
+  await page.waitForFunction(() => window.__studio.avatar.lastJob().can, null, { timeout: 10000 })
+  await run('avatar.before', 'other')
+  await frames()
+  const stands = () => v(() => window.__studio.avatar.early.state().stands), old = await stands()
+  await v(() => (window.__read = []))
+  await askAgain()
+  await page.waitForFunction(() => window.__read.length, null, { timeout: 10000 })
+  const read = await v(() => window.__read)
+  assert(read.length === 1 && read[0] !== old && read[0] === (await stands()), 'the picture of the state from before went out: ' + JSON.stringify([read, old]))
+  job = await copyIt()
+  // A failure leaves the words, and so do taking that job back and bringing it back. Another request of the kind, asked from
+  // another tab with other words, takes none of them.
+  await agent('begin', job.id)
+  await agent('fail', job.id, 'hết lượt')
+  await v(() => window.__studio.avatar.api.dismissFailure(window.__studio.avatar.state().request?.id ?? ''))
+  await refresh()
+  for (const what of ['taken back', 'brought back']) {
+    assert.equal(await run('avatar.takeBack', true), true)
+    await frames()
+    assert.equal(await typed(), say11, `a job that failed, ${what}, took the words`)
+  }
+  const elsewhere = await v(async () => { const a = window.__studio.avatar, { request } = await a.api.requestJob(a.state().chosen, 'regenerate', { input: { part: 'head', note: 'từ thẻ khác' } }); await a.agent.begin(request.id); await a.agent.complete(request.id); return request.id })
+  await refresh()
+  assert(elsewhere && (await typed()) === say11, 'a request from another tab took the words')
+  // The body, asked with the head on view: the picture is of the body.
+  assert.equal(await run('avatar.meshPart', 'head'), 'head')
+  await frames()
+  await v(() => (window.__read = []))
+  await page.click('#studio [data-ask="regenerate"][data-part="body"]')
+  await page.waitForSelector('[data-dialog="request"] [data-act="copy-request"]', { timeout: 5000 })
+  await page.waitForFunction(() => window.__read.length, null, { timeout: 10000 })
+  assert.match((await v(() => window.__read))[0], /\/body\//, 'the picture shows the head, and the body was asked for')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-dialog="request"]', { state: 'detached', timeout: 5000 })
+  await page.fill(WORDS, '')
+  await run('avatar.redoAttach', false)
+  await run('avatar.compare')
+  await run('avatar.meshPart', 'body')
+  await frames()
+  say('again: words, picture', JSON.stringify(report.sent))
   await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps13.png') })
   await axe('mesh check')
   say('mesh: head', e.meshes.head.stats, 'body', e.meshes.body.stats, '· wireframe, turn, front · regenerate body')
