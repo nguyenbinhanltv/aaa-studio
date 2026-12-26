@@ -1,6 +1,6 @@
 # Landing page: one stroke
 
-The site's front page as a story in space, drawn live with Three.js. **Status: asked for by the user on 2026-12-26; P0 and P1 are built, P2 is in work.** It replaces the wall of pictures and loops of 2026-12-22. The page is `apps/landing/`; a Studio on your own computer opens the project list at `/`.
+The site's front page as a story in space, drawn live with Three.js. **Status: asked for by the user on 2026-12-26; P0 to P2 are built.** It replaces the wall of pictures and loops of 2026-12-22. The page is `apps/landing/`; a Studio on your own computer opens the project list at `/`.
 
 What the user asked for, and what each point means here:
 
@@ -149,9 +149,9 @@ The camera rests on a shot that its path names twice, and goes from shot to shot
 | Of it before the scene | 130 KB | 130 KB |
 | Draw calls a frame | 60 | 40 |
 | Triangles a frame | 150,000 | 60,000 |
-| Textures and targets | 110 MB | 50 MB |
+| Textures and targets | 150 MB; measured: 119 at pixel ratio 1, 143 at 2 | 50 MB; measured: 42 |
 | Pixel ratio | up to 2 | up to 1.75; 1.5 for still pictures |
-| Frame | median 8 ms on an M1 | to be measured on a real one, or said to be unmeasured |
+| Frame | median 8 ms on an M1; measured: a whole ride at reading speed on 2880 × 1800 pixels keeps 60 a second, longest wait 19 ms | not measured on a real one; the governor lowers the resolution when frames come late |
 | Flashes | at most 3 a second, at any scroll speed | the same |
 
 ### Modes
@@ -160,11 +160,13 @@ The mode is a set of classes on `<html>`, chosen by `page.ts` and again when the
 
 | | Moving: `scene story live` | Paused (button in the bar) | Still: `scene still` | Words only: no class |
 |---|---|---|---|---|
-| When | WebGL 2 on a graphics card, and the words fit | The visitor's choice | Reduced motion, or a window too low or too narrow for the words | No JavaScript, no WebGL 2, or only in software |
+| When | WebGL 2 on a graphics card, and the words fit | The visitor's choice | Reduced motion, or a window too low or too narrow for the words | No JavaScript, no WebGL 2 or only in software, or the graphics card is lost, until it is back |
 | Scroll | Drives the story | Drives the story | Normal flow | Normal flow |
 | By itself | Cloth in the wind, the first strike | Nothing | Nothing | – |
 | Picture | Every frame | On change | One a chapter, drawn by the same worlds where the story would rest (`scene/still.ts`), no cut | None |
 | Hands | All | All | Links | Links |
+
+The modes differ in length, so a height in the page says nothing about the chapter. `page.ts` notes the chapter and the moment in it before a change of mode or of the window, and goes back there; it does the same for a link to a chapter, a reload and the way back from another page. The first chapter stands from the start where the scene will have it (`.first`), so nothing jumps when the scene comes. Words that are cut away stand where their chapter rests (`data-away`): a search in the page and a screen reader's cursor bring the page to the picture that belongs to them.
 
 `/?scene` in the address lets a software renderer draw too: the tests need it.
 
@@ -176,7 +178,7 @@ Nothing is heard before **Play it, with sound** is pressed, and the two sounds a
 |---|---|---|
 | **P0** · done | Page in both languages with every word, working without a script · stage, scroll, story table, camera, cut, governor, lost context · ink and the first two chapters · the docs' pictures move to `apps/docs`, the folder of pictures and loops goes with its list | The page reads from top to bottom in both languages without JavaScript; the first chapters run |
 | **P1** · done | Plastic, paper, vermilion, the line that sounds · choreography of all eight chapters · turning the figure, picking a frame, playing the strike, ask and undo, the visitor's stroke · the still page | Every chapter has its picture in both themes, on desktop and phone |
-| **P2** · in work | Tests: no picture, video or model in the build, budgets, flashes, both sides of each cut · accessibility, speed, reviews · the skill, documents | The checklist below |
+| **P2** · done | Tests: no picture, video or model in the build, budgets, flashes, both sides of each cut · accessibility, speed, reviews · the skill, documents | The checklist below |
 | Later | A share picture drawn by the scene, structured data ([S3](seo.md#rounds)) | With round S3 of that plan |
 
 ## Risks
@@ -189,6 +191,7 @@ Nothing is heard before **Play it, with sound** is pressed, and the two sounds a
 | A picture behind words is hard to read | Words have a side of their own in every composition; contrast is tested on the rendered page, 4.5 : 1 |
 | Scrolling makes someone ill | The page's own scroll, no roll, no lens kicks, a pause button, still pictures that follow the system's setting live |
 | Red flashes | No flood of red; every scroll speed is tested against three flashes a second |
+| A file of the scene does not come | Its chapters keep their words, the others their pictures. Chrome does not ask for a failed module again, so nothing is tried twice |
 | Safari's bars move the layout | The canvas box is 100lvh, words sit inside 100svh, small changes of the height alone are ignored on touch screens |
 | The look of a known painter or game | Own move, own figure without a face, no crane, mountain, bamboo or red sun |
 | The docs show the Studio's screens out of this page's folder | They have a folder of their own, `apps/docs/media` |

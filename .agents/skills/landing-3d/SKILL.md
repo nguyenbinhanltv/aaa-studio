@@ -91,10 +91,13 @@ Units are metres, y up. The fighter stands at the origin and faces +z; seen from
 - **Everything can be thrown away and made again.** Each buffer, texture, target and material is disposed; after a lost context the whole scene is built anew.
 - **`warm()` in pieces:** one program, one part, one sheet a call, short enough to fit between two frames, true when nothing is left.
 - **No new objects in every frame** where it can be avoided. In ink put strokes into `ink.group(key, …)`: a group is painted again only when its key changes; those that change most stand last.
-- **Budgets:** 60 draw calls a frame on a desktop, 40 on a phone; median 8 ms a frame on an M1; pixel ratio at most 2, on a phone 1.75; 400 KB compressed before scrolling. `view.low` asks for less detail.
+- **Budgets:** 60 draw calls a frame on a desktop, 40 on a phone; median 8 ms a frame on an M1; 150 MB of textures and targets, 50 on a phone; pixel ratio at most 2, on a phone 1.75; 400 KB compressed before scrolling. `view.low` asks for less detail.
 - **At most 3 flashes a second,** at any scroll speed.
 - **Pause** stops all that moves by itself: only `view.time` may drive it. **Reduced motion** gets one picture a chapter, drawn at `--rest`: that moment must say what the chapter says.
 - **Both themes, both languages, tall and wide:** nothing is done in one of them.
+- **The visitor keeps their place.** Whatever changes the length of the page or the mode goes through `mode()` in `apps/landing/page.ts`, which goes back to the chapter and the moment in it. Do not call `scrollTo` with a height you have kept.
+- **Nothing jumps when the scene comes:** the first chapter has the class `first` from the start. A rule for its words is written for `#top.first`, not for `.scene #top`.
+- **Words that are cut away are clipped, never hidden** (`data-away`): a screen reader reads them, and a search in the page finds them where their chapter rests.
 - No downloads, no new library, no font.
 
 ## 7. Check
