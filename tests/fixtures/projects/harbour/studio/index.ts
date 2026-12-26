@@ -2,6 +2,7 @@
 // released: tools/test/harbour.mjs installs it in a copy of the tree. Everything in it is made in code here.
 import type { Integration } from '../../../packages/project-api'
 import { ROWS } from '../content/sounds'
+import { KEEPER } from './characters'
 import { mixer } from './mixer'
 
 let sound: ReturnType<typeof mixer> | undefined
@@ -17,7 +18,10 @@ export const integration: Integration = {
   },
   async start(services) {
     sound = mixer()
-    const { start } = await import('./stage')
+    // The keeper is fetched while the Studio starts, so that the loading screen has bytes to count and says so when the
+    // file is not there; the stand takes it from the browser's cache.
+    services.boot.step('cast')
+    const [{ start }] = await Promise.all([import('./stage'), fetch(KEEPER.url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(Error(`${KEEPER.url}: ${r.status}`))))])
     await start(services, sound)
   },
 }

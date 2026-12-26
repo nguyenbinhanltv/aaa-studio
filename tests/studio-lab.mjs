@@ -1,21 +1,39 @@
 // The studio's measuring tools (docs/roadmap.md): cost per move, rig inspector, motion lab, gameplay ticks,
-// shader lab and replay. Headless and muted; numbers go to <outDir>/studio-lab.json.
-//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare ref measure load)
+// shader lab, replay, baselines, the reference video and the measures. On harbour, headless and muted; numbers go to
+// <outDir>/studio-lab.json.
+//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay reset compare ref measure)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
-// Since 2026-12-21 (Qingxiao, Suhsin and Tuyết Ly left the Studio demo) the parts work on what is left: the moves are the
-// Tacet Construct's two strikes (the stand-in fighter has none), the rig, the clips' ticks, the reference video and the
-// ruler are HIYUKI's. The motion lab measures HIYUKI's stand through the subject adapter (U2.1, apps/studio/subject.ts):
-// it is judged again (part motion). The part `dispose` went:
-// the fight, the only slot a page loads in the page, is never given back once in (apps/studio/mount/loading.ts needFight()),
-// and __studio.released() went with Suhsin's slot.
+// The moves are the crane's two, worked out from their second, so that a run is the same twice; the rig, the clips, the
+// video and the ruler are the keeper's. What only a fight or an avatar of a project shows (a move under a sky of its own,
+// takes as entries of So sánh, a set loaded in the page) is in the tests of Studio Demo.
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { show, toggle, section, has, drawers } from './lib/studio-page.mjs'
 import { decoder } from './lib/stage-corners.mjs'
+import { clipGlb, glb } from './lib/clip-glb.mjs'
+import { riggedGlb } from './lib/rigged-glb.mjs'
+import { readGlb } from '../tools/studio/manifest.mjs'
+import { sourceFile } from '../apps/api/registry.ts'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+
+/** The figure of rigged-glb.mjs, lit from within, whose left arm swells and shrinks once in the clip "Bừng" (1.5 s): an effect
+ *  as the coverage of a picture counts one, on a figure with a height to count it in. */
+function glowing() {
+  const file = riggedGlb((name) => 'mixamorig:' + name), at = new DataView(file.buffer).getUint32(12, true), json = JSON.parse(new TextDecoder().decode(file.subarray(20, 20 + at))), bin = file.subarray(28 + at)
+  const times = [0, 0.25, 0.6, 1, 1.5], sizes = [1, 1, 5, 1, 1], more = new Uint8Array(new Float32Array([...times, ...sizes.flatMap((x) => [x, x, x])]).buffer)
+  const view = (byteOffset, byteLength) => json.bufferViews.push({ buffer: 0, byteOffset: bin.length + byteOffset, byteLength }) - 1
+  const input = json.accessors.push({ bufferView: view(0, times.length * 4), componentType: 5126, count: times.length, type: 'SCALAR', min: [0], max: [1.5] }) - 1
+  const output = json.accessors.push({ bufferView: view(times.length * 4, times.length * 12), componentType: 5126, count: times.length, type: 'VEC3' }) - 1
+  json.animations = [{ name: 'Bừng', samplers: [{ input, output, interpolation: 'LINEAR' }], channels: [{ sampler: 0, target: { node: json.nodes.findIndex((n) => n.name === 'mixamorig:leftUpperArm'), path: 'scale' } }] }]
+  json.materials = json.materials.map(({ name }) => ({ name, emissiveFactor: [1, 1, 1], pbrMetallicRoughness: { baseColorFactor: [0, 0, 0, 1], roughnessFactor: 1 }, extensions: { KHR_materials_emissive_strength: { emissiveStrength: 20 } } }))
+  json.extensionsUsed = ['KHR_materials_emissive_strength']
+  json.buffers = [{ byteLength: bin.length + more.length }]
+  return glb(json, new Uint8Array([...bin, ...more]))
+}
 
 const outDir = process.argv[2] || process.env.DIST || 'dist'
 const only = process.argv.slice(3)
@@ -36,29 +54,28 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
-  // Studio v2 G9b: on the construct, whose page loads the fight at start-up (the parts choose tacet and hiyuki);
-  // __studio.ready settles once the first item is on stage.
-  await page.goto(demoURL(base + 'studio?item=tacet'))
+  // __studio.ready settles once the first item is on stage (the parts choose the crane and the keeper).
+  await page.goto(demoURL(base + 'studio?item=crane'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
-  assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'tacet', set: { fight: true } }, '__studio.ready')
+  assert.equal(await page.evaluate(async () => (await window.__studio.ready).item), 'crane', '__studio.ready')
   await page.waitForTimeout(1500)
   const wait = (ms) => page.waitForTimeout(ms)
   const choose = async (id) => {
     await page.evaluate((id) => window.__studio.choose(id), id)
     await wait(900)
-    // HIYUKI's GLB loads the first time she is chosen; her clips are listed once it is in.
-    if (id === 'hiyuki') await page.waitForFunction(() => document.querySelectorAll('#studio [data-clip]').length > 0, null, { timeout: 60000 })
+    // The keeper's file loads the first time the keeper is chosen; the clips are listed once it is in.
+    if (id === 'keeper') await page.waitForFunction(() => document.querySelectorAll('#studio [data-clip]').length > 0, null, { timeout: 60000 })
   }
-  // One of HIYUKI's combat clips (60 fps, 1.9 s, three hits).
-  const CLIP = 'HYK_CHAIN_1'
+  // A clip of the keeper with the boathook (60 fps, 2 s, two hits).
+  const CLIP = 'HBR_H2'
   const tabs = await drawers(page)
 
   // ---- Loop 2: cost per move ----
   if (want('perf')) {
     assert(await page.evaluate(() => window.__studio.ui.has('panel:dock')), 'no dock: ' + tabs)
     report.perf = {}
-    for (const id of ['tacet']) {
+    for (const id of ['crane']) {
       await choose(id)
       // Nothing compiles mid-fight (docs/architecture/overview.md): no move links a program, the first time or the second.
       const first = await page.evaluate(() => window.__studio.perf.all())
@@ -69,10 +86,11 @@ try {
         assert(c.frames >= 10, `${c.label}: only ${c.frames} frames`)
         assert(c.calls.max > 0 && c.triangles.max > 0, `${c.label}: nothing drawn`)
       }
-      for (const [pass, list] of [['first', first], ['second', second]]) {
-        const compiled = list.filter((c) => c.programs > 0).map((c) => `${c.label} +${c.programs}`)
-        assert.deepEqual(compiled, [], `${id}: shader programs linked during a move on the ${pass} pass`)
-      }
+      // harbour warms nothing up: what only a move shows (the lamp, the dust, the sparks) links its programs in the first pass,
+      // where the counter must see them, and never again. (A project that warms its shaders up links none: Studio Demo.)
+      const linked = (list) => list.reduce((n, c) => n + c.programs, 0)
+      assert(linked(first) > 0, `${id}: no shader program counted on the first pass`)
+      assert.equal(linked(second), 0, `${id}: shader programs linked during a move on the second pass`)
       report.perf[id] = second.map((c) => ({ label: c.label, s: c.seconds, p95: c.ms.p95, max: c.ms.max, slow: c.slow, calls: c.calls.max, tris: c.triangles.max, firstPassPrograms: first.find((f) => f.label === c.label)?.programs ?? null }))
     }
     // The drawer shows the live numbers and one row per record.
@@ -87,19 +105,16 @@ try {
   // ---- Loop 3: rig inspector ----
   if (want('rig')) {
     assert(await has(page, 'Rig'), 'no rig section')
-    const manifestPath = 'work/studio-demo/asset-manifest.json'
-    const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null
-    const joints = (p) => manifest?.assets.find((a) => a.path === p)?.skins.map((s) => s.joints) ?? null
     report.rig = {}
-    for (const [id, asset] of [['hiyuki', 'public/assets/hiyuki/HIYUKI.glb']]) {
+    for (const [id, asset] of [['keeper', 'public/assets/harbour/keeper.glb']]) {
       await choose(id)
       const info = await page.evaluate(() => window.__studio.rig.info())
       const seen = info.skeletons.map((s) => s.joints)
       say(id, JSON.stringify(info.skeletons), info.meshes.length, 'skins')
       assert(seen.length > 0, id + ': no skin found')
       // Every skeleton drawn comes from the model's own skins, with the same joint count.
-      const want = joints(asset)
-      if (want) for (const n of seen) assert(want.includes(n), `${id}: ${n} joints, the model has ${want}`)
+      const has = readGlb(sourceFile('harbour', asset)).skins.map((s) => s.joints)
+      for (const n of seen) assert(has.includes(n), `${id}: ${n} joints, the model has ${has}`)
       const morphed = info.meshes.find((m) => m.morphs.length)
       // On, all three; off, nothing of the inspector is left in the scene.
       const sockets = await page.evaluate(() => window.__studio.rig.sockets(true))
@@ -117,8 +132,9 @@ try {
       await page.evaluate(() => { window.__studio.rig.skeleton(false); window.__studio.rig.sockets(false); window.__studio.rig.weight(false) })
       assert.equal(await page.evaluate(() => window.__studio.rig.added()), 0, id + ': inspector objects left behind')
       // A held blendshape wins over the game's own value, and goes back to the game when let go.
+      assert(morphed, id + ': no blendshape to hold')
       let held = null
-      if (morphed) {
+      {
         const shape = morphed.morphs[0]
         held = await page.evaluate(async ([m, s]) => {
           window.__studio.rig.hold(m, s, 0.77)
@@ -132,26 +148,28 @@ try {
       report.rig[id] = { skeletons: info.skeletons, meshes: info.meshes.map((m) => ({ name: m.name, vertices: m.vertices, morphs: m.morphs.length })), sockets, added, held }
     }
     // A new item lets every override go.
-    await choose('tacet')
-    const boss = await page.evaluate(() => window.__studio.rig.info())
-    report.rig.tacet = boss.skeletons
-    say('tacet', JSON.stringify(boss.skeletons))
+    await page.evaluate(() => { window.__studio.rig.skeleton(true); window.__studio.rig.wire?.(true) })
+    await choose('crane')
+    const none = await page.evaluate(() => [window.__studio.rig.info().skeletons.length, window.__studio.rig.added()])
+    assert.deepEqual(none, [0, 0], 'what the rig inspector drew stays with an item that has no skeleton')
   }
 
   // ---- Loop 4: motion lab ----
-  // U2.1: the lab measures the subject (apps/studio/subject.ts), HIYUKI's stand, not the hidden fighter. Đo clip này on
-  // her walk and her jog (each played once with its travel): frames, travel, planted frames and foot-lock spans on each
+  // U2.1: the lab measures the subject (apps/studio/subject.ts), the keeper's stand. Đo clip này on
+  // the walk and the jog (each played once with its travel): frames, travel, planted frames and foot-lock spans on each
   // foot. Khóa chân (Soi clip's foot markers) on the same clips held on the spot: spans on each foot and a carry (the
   // travel the spot leaves out) above 0.3 m/s. Quét tất cả, stopped in a clip after two, ends at once and returns the two.
-  // U2.8: with Tại chỗ off her 14.92 m walk stays on the grid: at every twentieth of the clip the stage floor stands
-  // within the grid's unfaded radius (3.85 m, apps/studio/stagekit/floor.ts) of her root.
+  // U2.8: with Tại chỗ off the jog leaves the spot, and the stage floor stays under it: the root never stands farther from the
+  // floor than the grid's unfaded radius (3.85 m, apps/studio/stagekit/floor.ts).
   if (want('motion')) {
     assert(await has(page, 'Chuyển động'), 'no motion section')
-    // An item that cannot be measured (a weapon has no clip, the construct no feet): the two buttons are off and say why,
+    // An item that cannot be measured (a weapon has no clip, a model of boxes no feet): the two buttons are off and say why,
     // and Ctrl+K locks their commands with the same words.
     await show(page, 'ws:animation')
     const offs = {}
-    for (const id of ['w:xuyen-vu', 'tacet', 'hiyuki']) {
+    await page.setInputFiles('#studio input[type=file][data-local]', { name: 'hop.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb()) })
+    await page.waitForFunction(() => window.__studio.characters.local().length === 1, null, { timeout: 30000 })
+    for (const id of ['w:boathook', 'local:1', 'keeper']) {
       await choose(id)
       await section(page, 'Chuyển động')
       await wait(500)
@@ -168,9 +186,9 @@ try {
       })
     }
     say('motion buttons', JSON.stringify(offs))
-    for (const [id, why] of [['w:xuyen-vu', 'Mục này không có clip nào để đo'], ['tacet', 'Mục này không có bàn chân để đo']])
+    for (const [id, why] of [['w:boathook', 'Mục này không có clip nào để đo'], ['local:1', 'Mục này không có bàn chân để đo']])
       for (const b of offs[id]) assert(b.off && b.why === why && b.locked && b.row.includes(why), `a measuring button of Chuyển động on ${id}: ` + JSON.stringify(b))
-    assert(offs.hiyuki.every((b) => !b.off && !b.locked), 'the measuring buttons stay off on HIYUKI: ' + JSON.stringify(offs.hiyuki))
+    assert(offs.keeper.every((b) => !b.off && !b.locked), 'the measuring buttons stay off on the keeper: ' + JSON.stringify(offs.keeper))
     // A weapon has no clip and no skeleton: the list says so in place of its search box, Soi clip shows no tool for
     // bones, feet or a clip from elsewhere, and Đo tất cả is off, for it has no move.
     const has1 = () => page.evaluate(() => {
@@ -178,20 +196,20 @@ try {
       return { list: seen('#studio [data-part="clips"] [data-hook="clip-without"]').map((e) => e.textContent), search: seen('#studio [data-part="clips"] input').length, facts: seen('#studio [data-ui="clip-facts"] p').map((e) => e.textContent), says: seen('#studio [data-hook="no-bones"]').length, tools: seen('#studio [data-pane="clip"] :is(button, select)').length, moves: window.__studio.commands.list().find((c) => c.id === 'perf.measureAll').enabled }
     })
     await show(page, 'tab:clip')
-    await choose('w:xuyen-vu')
+    await choose('w:boathook')
     await wait(600)
     const weapon = await has1()
     say('motion a weapon', JSON.stringify(weapon))
     assert.deepEqual(weapon, { list: ['Mục này không có clip nào.'], search: 0, facts: ['Mục này không có clip nào.'], says: 1, tools: 0, moves: false }, 'a weapon in Hoạt ảnh')
-    await choose('hiyuki')
+    await choose('keeper')
     await wait(1500)
     const back = await has1()
-    assert(!back.list.length && back.search === 1 && !back.says && back.tools > 4, 'the tools do not come back with HIYUKI: ' + JSON.stringify(back))
+    assert(!back.list.length && back.search === 1 && !back.says && back.tools > 4, 'the tools do not come back with the keeper: ' + JSON.stringify(back))
     await section(page, 'Chuyển động')
     const subject = await page.evaluate(() => window.__studio.subject())
     say('motion subject', JSON.stringify(subject))
-    assert.equal(subject.kind, 'stand', 'HIYUKI is not measured as her stand')
-    assert(subject.feet?.length === 2 && subject.clips > 0, 'no feet or clips on HIYUKI: ' + JSON.stringify(subject))
+    assert.equal(subject.kind, 'stand', 'the keeper is not measured as a stand')
+    assert(subject.feet?.length === 2 && subject.clips > 0, 'no feet or clips on the keeper: ' + JSON.stringify(subject))
     // Vết has nothing to draw before a recording: it is off and says so, here and in Ctrl+K. It lit up and drew nothing.
     const trail = () => page.evaluate(() => {
       const b = document.querySelector('#studio [data-ui="dock"] [data-cmd="motion.trail"]')
@@ -209,18 +227,19 @@ try {
       const s = window.__studio, out = {}
       for (const c of clips) {
         const m = await s.motion.record(c)
-        out[c] = m && { frames: m.frames, travel: m.travel, carry: m.carry, feet: m.feet.map((f) => ({ planted: f.planted, spans: f.spans, skate: f.skate })) }
+        out[c] = m && { frames: m.frames, seconds: m.seconds, travel: m.travel, carry: m.carry, feet: m.feet.map((f) => ({ planted: f.planted, spans: f.spans, skate: f.skate })) }
       }
       return out
     }, CLIPS)
     say('motion record', JSON.stringify(rec))
     for (const c of CLIPS) {
       const m = rec[c]
-      assert(m && m.frames > 30, `Đo clip này measured nothing on ${c}: ` + JSON.stringify(m))
+      assert(m && m.frames > 15, `Đo clip này measured nothing on ${c}: ` + JSON.stringify(m))
       assert(m.feet.every((f) => f.planted > 0 && f.spans > 0), `no foot-lock span on ${c}: ` + JSON.stringify(m))
       assert(Number.isFinite(m.carry), `carry on ${c}`)
     }
-    assert(rec.walk.travel > 10, 'the walk did not travel: ' + rec.walk.travel)
+    // content/keeper.ts: the walk travels 1.1 m a second, the jog 2.2.
+    for (const [c, speed] of [['walk', 1.1], ['jog', 2.2]]) assert(rec[c].travel > 0.8 * speed * (rec[c].seconds - 0.1), `the ${c} did not travel: ` + JSON.stringify(rec[c]))
     // With a recording it can be pressed; the table cleared puts it out, and Hoàn tác lights it again.
     const path = async (cmd) => {
       if (cmd) await page.evaluate((c) => window.__studio.commands.run(c), cmd)
@@ -235,8 +254,9 @@ try {
     const named = () => page.evaluate(() => [...document.querySelectorAll('#studio [data-table="motion"] tbody tr')].map((r) => r.children[0].firstChild.textContent))
     const listed = await page.evaluate((clips) => clips.map((c) => document.querySelector(`#studio [data-clip="${c}"] span`).textContent), CLIPS)
     assert.deepEqual(await named(), [...listed].reverse(), 'the names in the Chuyển động table')
-    // Đo clip này on her 11 s walk shows a task that counts its frames; its Dừng ends it, with no row and no message.
-    await page.evaluate(() => window.__studio.tl.pick('walk'))
+    // Đo clip này on a round of 18 s shows a task that counts its frames; its Dừng ends it, with no row and no message.
+    await page.evaluate(() => window.__studio.tl.pick('HBR_ROUND'))
+    const round = await page.evaluate(() => document.querySelector('#studio [data-clip="HBR_ROUND"] span').textContent)
     await section(page, 'Chuyển động')
     await wait(500)
     await page.click('#studio [data-ui="dock"] [data-cmd="motion.record"]')
@@ -244,7 +264,7 @@ try {
     const long = await page.evaluate(() => ({ tasks: window.__studio.tasks.list().map((t) => [t.label, t.kind, t.done, t.total]), bar: !!document.querySelector('#studio [data-hook="tasks"] [role=progressbar]')?.checkVisibility(), locked: ['motion.record', 'motion.scanAll'].map((id) => document.querySelector(`#studio [data-cmd="${id}"]`).getAttribute('aria-disabled')) }))
     say('motion a long clip', JSON.stringify(long))
     const [label, kind, done, total] = long.tasks[0] ?? []
-    assert(long.tasks.length === 1 && label === 'Đo ' + listed[0] && kind === 'exclusive' && done > 20 && done < total && total > 300, 'the task of Đo clip này: ' + JSON.stringify(long))
+    assert(long.tasks.length === 1 && label === 'Đo ' + round && kind === 'exclusive' && done > 20 && done < total && total > 300, 'the task of Đo clip này: ' + JSON.stringify(long))
     assert(long.bar && long.locked.every((x) => x === 'true'), 'Đo clip này runs without its bar, or its buttons stay on: ' + JSON.stringify(long))
     await page.click('#studio [data-hook="tasks"] [data-cmd="task.cancel"]')
     await wait(400)
@@ -254,7 +274,7 @@ try {
       const s = window.__studio, i = s.inspect, out = {}
       i.markers({ bones: [], feet: true })
       for (const c of clips) {
-        i.play('hiyuki:' + c)
+        i.play('keeper:' + c)
         if (!s.tl.still) await s.commands.run('play.still')
         const samples = await i.bake()
         out[c] = { still: s.tl.still, samples: samples?.length ?? 0, spans: samples ? s.motion.locks(samples).map((l) => l.length) : null, carry: samples ? s.motion.carry(samples) : null, lane: document.querySelectorAll('#studio [data-hook="lane-mark"][data-kind="lock"]').length }
@@ -265,7 +285,7 @@ try {
     say('motion Khóa chân on the spot', JSON.stringify(spot))
     for (const c of CLIPS) {
       const k = spot[c]
-      assert(k.still && k.samples > 30, `Khóa chân on ${c}: ` + JSON.stringify(k))
+      assert(k.still && k.samples > 15, `Khóa chân on ${c}: ` + JSON.stringify(k))
       assert(k.spans.every((n) => n > 0), `no Khóa chân span on ${c}: ` + JSON.stringify(k))
       assert(k.carry > 0.3, `no carry on ${c} on the spot: ` + JSON.stringify(k))
     }
@@ -285,33 +305,32 @@ try {
     assert(scan.n >= 2 && scan.total > 0, 'Quét tất cả returned nothing: ' + JSON.stringify(scan))
     assert(scan.n === scan.had && scan.ms < 1500, 'Dừng waits for the clip being measured: ' + JSON.stringify(scan))
     const floor = await page.evaluate(async () => {
-      const s = window.__studio, frame = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
+      const s = window.__studio, frame = () => new Promise((f) => requestAnimationFrame(f)), rows = []
+      s.tl.pick('jog')
       s.tl.setStill(false)
-      s.tl.pick('walk')
-      s.tl.stop(true)
-      const dur = s.tl.current.dur, rows = []
-      for (let k = 0; k <= 20; k++) {
-        s.tl.seek((k / 20) * dur)
+      s.tl.stop(false)
+      // Played on, round after round: the root goes on from one to the next.
+      for (const t0 = performance.now(); performance.now() - t0 < 4000; ) {
         await frame()
         const o = s.subject()
         rows.push([Math.hypot(o.root[0] - o.floor[0], o.root[2] - o.floor[2]), o.root[2]])
       }
       s.tl.setStill(true)
-      await frame()
+      await frame(); await frame()
       const back = s.subject()
       return { far: Math.max(...rows.map((r) => r[0])), travel: Math.max(...rows.map((r) => r[1])) - Math.min(...rows.map((r) => r[1])), back: Math.hypot(back.root[0] - back.floor[0], back.root[2] - back.floor[2]) }
     })
-    say('motion floor under the walk', JSON.stringify(floor))
-    assert(floor.travel > 13, 'the walk with Tại chỗ off did not travel: ' + JSON.stringify(floor))
-    assert(floor.far < 3.85, 'the walk left the grid: ' + JSON.stringify(floor))
+    say('motion floor under the jog', JSON.stringify(floor))
+    assert(floor.travel > 1.5, 'the jog with Tại chỗ off did not travel: ' + JSON.stringify(floor))
+    assert(floor.far < Math.min(3.85, floor.travel / 2), 'the floor does not follow the jog: ' + JSON.stringify(floor))
     assert(floor.back < 0.5, 'the floor did not come back with Tại chỗ on: ' + JSON.stringify(floor))
-    report.motion = { hiyuki: { subject, record: rec, spot, scan, floor } }
+    report.motion = { keeper: { subject, record: rec, spot, scan, floor } }
   }
 
   // ---- Loop 5: gameplay ticks ----
   if (want('ticks')) {
     report.ticks = {}
-    for (const id of ['hiyuki']) {
+    for (const id of ['keeper']) {
       await choose(id)
       const rows = await page.evaluate(async () => {
         const s = window.__studio, out = []
@@ -324,14 +343,12 @@ try {
         }
         return out
       })
-      assert(rows.length > 100, `${id}: ${rows.length} clips`)
-      // A clip with hit-stops has one per hit (HIYUKI's have none: the hit-stops were the old fighter's); at least
-      // twenty of her clips land, and at least five of her moves have a cancel post.
+      assert(rows.length > 35, `${id}: ${rows.length} clips`)
+      // The three moves with the boathook land, once, twice and once, and can be cut short; no clip here has hit-stops of its own.
       for (const r of rows) assert(r.stops === r.hits || r.stops === 0, `${id} ${r.name}: ${r.hits} hits, ${r.stops} stops`)
-      const withHits = rows.filter((r) => r.hits).map((r) => r.name)
-      assert(withHits.length >= 20, `${id}: hits on ${withHits}`)
-      const withCancel = rows.filter((r) => r.cancel).map((r) => r.name)
-      assert(withCancel.length >= 5, `${id}: cancel posts on ${withCancel}`)
+      const withHits = rows.filter((r) => r.hits).map((r) => r.name), withCancel = rows.filter((r) => r.cancel).map((r) => r.name)
+      assert.deepEqual(rows.filter((r) => r.hits).map((r) => [r.name, r.hits]), [['HBR_H1', 1], ['HBR_H2', 2], ['HBR_A1', 1]], `${id}: hits`)
+      assert.deepEqual(withCancel, withHits, `${id}: cancel posts on ${withCancel}`)
       report.ticks[id] = { clips: rows.length, hits: withHits.length, cancel: withCancel, stops: rows.reduce((n, r) => n + r.stops, 0) }
       say(id, rows.length, 'clips;', withCancel.length, 'with a cancel post;', report.ticks[id].stops, 'stops')
       if (process.env.SHOTS) {
@@ -345,45 +362,38 @@ try {
   // ---- Loop 6: shader lab ----
   if (want('shader')) {
     assert(await has(page, 'Shader'), 'no shader section')
-    await choose('tacet')
-    // Before the first scan the picker says why it is empty and the two buttons for held values are off.
+    // The keeper first: the materials of an item that is not on stage stay in the list, as hidden ones.
+    await choose('keeper')
+    await choose('crane')
     const fresh = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-    await fresh.goto(demoURL(base + 'studio?item=tacet&ws=vfx'))
+    await fresh.goto(demoURL(base + 'studio?item=keeper&ws=vfx'))
     await fresh.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
     await fresh.evaluate(async () => (await window.__studio.ready, window.__studio.ui.show('tab:shader')))
-    const start = await fresh.evaluate(() => {
-      const p = document.querySelector('#studio [data-pane="shader"]'), s = p.querySelector('select')
-      return { says: s.selectedOptions[0]?.textContent ?? '', off: s.disabled, buttons: ['shader.savePreset', 'shader.releaseAll'].map((c) => p.querySelector(`[data-cmd="${c}"]`).disabled) }
-    })
-    assert.deepEqual(start, { says: 'Dừng hình để tìm', off: true, buttons: [true, true] }, 'the Shader tab before its first scan: ' + JSON.stringify(start))
-    // A move held midway: the tab opens on the move's own material, not on the shadow under the feet that it opened on
-    // while the fighter only stood there; one picked by hand stays.
+    // Nothing is held: the two buttons for held values are off. (What the picker says before a first scan is in the tests of
+    // Studio Demo: a project with a shader to tune, as harbour, is looked through as it opens.)
+    const start = await fresh.evaluate(() => ['shader.savePreset', 'shader.releaseAll'].map((c) => document.querySelector(`#studio [data-pane="shader"] [data-cmd="${c}"]`).disabled))
+    assert.deepEqual(start, [true, true], 'the Shader tab with nothing held')
+    // The list follows the picture: once a clip is held, it has what that frame shows, then what is hidden, nothing left out;
+    // the tab opens on what shows, and one picked by hand stays. (Which one it opens on when an effect's life can be
+    // scrubbed is in the tests of Studio Demo.)
     const opened = await fresh.evaluate(async () => {
       const s = window.__studio, pick = document.querySelector('#studio [data-pane="shader"] select'), rest = (ms) => new Promise((r) => setTimeout(r, ms))
-      const now = () => pick.selectedOptions[0]
-      const until = async (ok) => { for (let i = 0; i < 600 && !ok(); i++) await rest(100) }
-      // Stopped, and the tab has listed that frame's materials (each scan writes the options anew).
-      const hold = async () => { const was = pick.firstElementChild; s.tl.stop(true); await until(() => pick.firstElementChild !== was) }
-      const midway = async (clip, t) => { await s.commands.run('vfx.pick', 'clip:hiyuki:' + clip); await until(() => s.now().name === clip && s.now().t > t); await hold() }
-      const out = {}
-      await s.choose('hiyuki'); await until(() => s.tl.clip); await rest(1500)
-      await hold()
-      out.standing = now().value
-      await midway('Hiyuki_Hoa_Luan', 1)
-      out.move = now().value; out.says = now().textContent
-      out.type = [...pick.options].filter((o) => o.textContent.includes('ShaderMaterial')).length
-      const other = [...pick.querySelector('optgroup').children].at(-1).value
+      const line = () => pick.closest('[data-pane]').querySelector('[aria-live]').textContent, listed = () => [...pick.querySelectorAll('optgroup')].map((g) => [...g.children].map((o) => o.value).sort())
+      s.tl.pick('HBR_WAVE'); await rest(400)
+      const running = [line(), listed().flat().length], was = pick.firstElementChild
+      s.tl.stop(true)
+      for (let i = 0; i < 100 && pick.firstElementChild === was; i++) await rest(50)
+      const held = { line: line(), groups: listed(), at: pick.value }, all = s.shader.scan(), of = (on) => all.filter((e) => e.visible === on).map((e) => e.key).sort()
+      const other = of(true).find((k) => k !== held.at)
       pick.value = other; pick.dispatchEvent(new Event('change', { bubbles: true }))
-      s.shader.scan(); out.kept = now().value === other
-      // Hidden at this frame: the character's own materials stand before the pools shared by every fight, and none is left out.
-      await midway('ue_katana_iai', 1.8)
-      const own = [...[...pick.querySelectorAll('optgroup')].at(-1).children].map((o) => o.value.startsWith('/studio_avatar/'))
-      out.hidden = { own: own.filter(Boolean).length, first: own.indexOf(false), left: s.shader.scan().length - pick.options.length }
-      return out
+      s.shader.scan()
+      return { running, held, shown: of(true), hidden: of(false), kept: pick.value === other }
     })
-    assert(!opened.standing.includes('/Hiyuki_Hoa_Luan_fx/') && opened.move.includes('/Hiyuki_Hoa_Luan_fx/') && opened.says.endsWith('· Hiyuki_Hoa_Luan_fx') && opened.type === 0 && opened.kept, 'the material the Shader tab opens on: ' + JSON.stringify(opened))
-    assert(opened.hidden.own > 20 && opened.hidden.first === opened.hidden.own && opened.hidden.left === 0, 'the hidden materials of the Shader tab: ' + JSON.stringify(opened.hidden))
-    say('shader: a held move opens on', opened.says, '; hidden, its own first', JSON.stringify(opened.hidden))
+    assert.deepEqual([opened.running[0], opened.held.line], ['Hình đang chạy: dừng ở giữa chiêu để chỉnh shader của frame đó.', 'Đang xem shader của frame này.'], 'what the Shader tab says of the picture')
+    assert.deepEqual(opened.held.groups, [opened.shown, opened.hidden], 'the list of the Shader tab is not what shows, then what is hidden')
+    assert(opened.running[1] < opened.shown.length + opened.hidden.length, 'the held picture was not looked through: ' + JSON.stringify(opened))
+    assert(opened.shown.includes(opened.held.at) && opened.hidden.some((k) => /crane_dust/.test(k)) && opened.kept, 'the material the Shader tab opens on: ' + JSON.stringify(opened))
+    say('shader: a held clip shows', opened.shown.length, 'materials,', opened.hidden.length, 'hidden, opens on', opened.held.at)
     // Applied or deleted with the keyboard, a preset leaves the focus in the list: on itself, on the next one's button,
     // and after the last one on what follows the list.
     await fresh.evaluate(() => {
@@ -398,30 +408,35 @@ try {
     }
     assert.deepEqual(place.slice(2), ['x', 'Xóa preset x', 'Xóa preset y', 'Nâng cao'], 'a preset of the Shader tab loses the focus: ' + JSON.stringify(place))
     await fresh.close()
-    // Mid-way through the parried strike: its warning is on stage. By the strike's own clock and by frames drawn, never by
-    // a fixed time: a busy computer draws a few frames in the time a free one draws forty.
-    const midParry = async () => {
-      await page.evaluate(() => window.__studio.fx('parry'))
-      await page.waitForFunction(() => { const n = window.__studio.now(); return n.name === 'Strike_Parry' && n.t > 0.5 }, null, { timeout: 30000 })
+    // The crate has landed and the dust shows. By the move's own numbers and by frames drawn, never by a fixed time: a busy
+    // computer draws a few frames in the time a free one draws forty.
+    const dust = await page.evaluate(() => window.__studio.shader.scan().find((m) => /crane_dust/.test(m.key)).key)
+    const midDrop = async () => {
+      await page.evaluate(() => window.__studio.fx('drop'))
+      await page.waitForFunction((k) => window.__studio.shader.scan().find((m) => m.key === k)?.visible && window.__studio.shader.value(k, 'fade') > 0.2, dust, { timeout: 30000 })
     }
     await page.evaluate(() => {
-      window.__frames = (n = 24) => new Promise((done) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : done()); next() })
+      window.__frames = (n = 12) => new Promise((done) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : done()); next() })
       window.__until = async (ok, ms = 20000) => { for (const t0 = performance.now(); !ok() && performance.now() - t0 < ms; ) await new Promise((r) => setTimeout(r, 50)) }
     })
-    await midParry()
+    await midDrop()
     const list = await page.evaluate(() => window.__studio.shader.scan())
     const shown = list.filter((m) => m.visible)
-    const progress = list.filter((m) => m.uniforms.some((u) => u.name === 'uProgress'))
-    say('shader:', list.length, 'materials,', shown.length, 'visible,', progress.length, 'with uProgress')
-    assert(list.length >= 10 && shown.length >= 1, `shader: ${list.length} / ${shown.length}`)
-    // A held number wins over the game's per-frame write, and a preset brings it back.
-    const target = progress[0] ?? list.find((m) => m.uniforms.some((u) => u.kind === 'number'))
-    const uniform = target.uniforms.find((u) => u.name === 'uProgress') ?? target.uniforms.find((u) => u.kind === 'number')
+    say('shader:', list.length, 'materials,', shown.length, 'visible')
+    assert(shown.some((m) => m.key === dust) && list.some((m) => !m.visible), `shader: ${list.length} / ${shown.length}`)
+    // A held number wins over the move's per-frame write (the dust fades on each frame of the drop, begun anew for it), and
+    // a preset brings it back.
+    const target = list.find((m) => m.key === dust)
+    const uniform = target.uniforms.find((u) => u.name === 'fade')
+    assert.equal(uniform?.kind, 'number', 'the fade of the dust: ' + JSON.stringify(target.uniforms))
     const r = await page.evaluate(async ([key, name]) => {
       const s = window.__studio.shader, tick = window.__frames
+      window.__studio.fx('drop')
+      await tick(3)
+      const written = s.value(key, name)
       s.hold(key, name, 0.4321)
       await tick()
-      const heldValue = s.value(key, name)
+      const heldValue = s.value(key, name), playing = s.scan().find((m) => m.key === key).visible
       s.save('lab-test')
       s.release()
       s.hold(key, name, 0.1)
@@ -432,9 +447,9 @@ try {
       const back = s.value(key, name)
       s.remove('lab-test')
       s.release()
-      return { heldValue, loaded, back, presets: s.presets(), held: s.held() }
+      return { written, playing, heldValue, loaded, back, presets: s.presets(), held: s.held() }
     }, [target.key, uniform.name])
-    assert(Math.abs(r.heldValue - 0.4321) < 1e-6, 'held ' + JSON.stringify(r))
+    assert(r.written === 0 && r.playing && Math.abs(r.heldValue - 0.4321) < 1e-6, 'held ' + JSON.stringify(r))
     assert(r.loaded >= 1 && Math.abs(r.back - 0.4321) < 1e-6, 'preset ' + JSON.stringify(r))
     assert(!r.presets.includes('lab-test') && r.held === 0, 'cleanup ' + JSON.stringify(r))
     // Saving never loses an older preset: the dialog offers a free name, a name used twice is told and undone, and with
@@ -465,23 +480,24 @@ try {
     assert.equal(kept.saved, 'Đã lưu preset "preset 3"', 'a new preset is saved without a word')
     assert(kept.offered === 'preset 1' && /preset 2/.test(kept.toast), 'the preset dialog offers a used name, or a replaced preset is not told: ' + JSON.stringify(kept))
     assert(Math.abs(kept.replaced - 0.77) < 1e-6 && Math.abs(kept.undone - 0.21) < 1e-6 && Math.abs(kept.empty - 0.21) < 1e-6, 'a replaced preset is lost: ' + JSON.stringify(kept))
-    // U2.4: stable keys. The parry plays on, so materials show and hide between two scans: no key changes material.
-    const toggled = await page.evaluate(async () => {
+    // U2.4: stable keys. The drop plays on and ends, so materials show and hide between two scans: no key changes material.
+    await midDrop()
+    const toggled = await page.evaluate(async (dust) => {
       const s = window.__studio.shader
       const a = s.scan(), mats = new Map(a.map((e) => [e.key, s.material(e.key)]))
       const shownA = new Map(a.map((e) => [e.key, e.visible]))
       let b = a, changed = 0
-      // The strike again each time it is over: what it shows and hides comes round.
+      // The drop again each time it is over: what it shows and hides comes round.
       for (const t0 = performance.now(); !changed && performance.now() - t0 < 30000; ) {
         await window.__frames(12)
-        if (window.__studio.now().t === undefined) window.__studio.fx('parry')
         b = s.scan()
+        if (!b.find((e) => e.key === dust).visible) window.__studio.fx('drop')
         changed = b.filter((e) => shownA.has(e.key) && shownA.get(e.key) !== e.visible).length
       }
       const moved = b.filter((e) => mats.has(e.key) && s.material(e.key) !== mats.get(e.key)).map((e) => e.key)
       const legacyMoved = b.filter((e) => a.find((x) => x.key === e.key)?.legacy !== e.legacy).length
       return { changed, moved, legacyMoved, same: b.every((e) => e.key.startsWith('/')) && a.length === b.length }
-    })
+    }, dust)
     say('shader keys: visibility changed on', toggled.changed, 'materials; stable keys moved', toggled.moved.length, '; old keys moved', toggled.legacyMoved)
     assert(toggled.changed > 0, 'no material showed or hid between the scans ' + JSON.stringify(toggled))
     assert(toggled.same && !toggled.moved.length, 'a stable key moved with visibility ' + JSON.stringify(toggled))
@@ -530,8 +546,8 @@ try {
     await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     await page.evaluate(() => window.__studio.ready)
     await wait(1500)
-    await choose('tacet')
-    await midParry()
+    await choose('crane')
+    await midDrop()
     const reloaded = await page.evaluate(async ([key, name]) => {
       const s = window.__studio.shader
       s.scan()
@@ -545,7 +561,7 @@ try {
     assert(reloaded.loaded >= 1 && !reloaded.missed.length && Math.abs(reloaded.value - 0.4321) < 1e-6 && `${target.key}|${uniform.name}` in reloaded.held, 'preset after a reload ' + JSON.stringify(reloaded))
     say('shader: old key held', legacy.legacy, '; disposed', disposed.key, 'left the held maps; preset after a reload held', Object.keys(reloaded.held))
     r.stable = { toggled, legacy: legacy.legacy, unmatched: unmatched.missed, disposed: disposed.key, reloaded: Object.keys(reloaded.held) }
-    report.shader = { materials: list.length, visible: shown.length, uProgress: progress.map((m) => m.key), tried: `${target.key}.${uniform.name}`, ...r }
+    report.shader = { materials: list.length, visible: shown.length, tried: `${target.key}.${uniform.name}`, ...r }
     if (process.env.SHOTS) {
       await section(page, 'Shader')
       await wait(300)
@@ -554,17 +570,10 @@ try {
     }
   }
 
-  // Since 2026-12-21 the construct's two strikes are the only entries, and they are not the same twice: a run already
-  // differs from the one before at its first step (about 15% of the pixels, measured 2026-12-22), not by a
-  // step's offset. apps/studio/mount/moves.ts run() puts a fighter back in its stance before an entry but does nothing for a
-  // boss, so the construct most likely starts each run wherever its own animation (fight/frame.ts animate()) had got to.
-  // Until an entry of the construct starts from one state, the parts below record whether two runs match and do not
-  // judge it; Qingxiao's entries, which did, went with her.
-  const UNJUDGED = new Set(['tacet'])
   // ---- Loop 7: replay check ----
   if (want('replay')) {
     report.replay = []
-    for (const [id, fx] of [['tacet', 'parry'], ['tacet', 'dodge']]) {
+    for (const [id, fx] of [['crane', 'raise'], ['crane', 'drop']]) {
       await choose(id)
       const r = await page.evaluate(([fx]) => window.__studio.replay.check(fx, 45), [fx])
       assert(r, `${id} ${fx}: no such entry`)
@@ -577,62 +586,52 @@ try {
       const same = r.runs.changed <= 2 * floor + 0.002
       report.replay.push({ item: id, ...r, floor, same })
     }
-    // All replay the same since post-plan loops 5 and 6 (docs/operations/verification.md), each entry starting from the same
-    // state; the construct's entries do not yet (UNJUDGED above).
-    for (const r of report.replay) if (!UNJUDGED.has(r.item)) assert(r.same, `${r.item} ${r.id} is not the same twice: ${JSON.stringify(r.runs)}`)
-  }
-
-  // ---- Loop 8, Studio v2 G5: the fight from the studio is the Phòng tập on this page (tests/practice.mjs tests it in full) ----
-  if (want('battle')) {
-    // Studio v3 W7: the way in is the Phòng tập's browser; the workspace before comes back after.
-    const wsBefore = await page.evaluate(() => window.__studio.ui.workspace().id)
-    await show(page, 'ws:arena')
-    await show(page, 'panel:browser')
-    await page.click('#studio [data-act="practice"]')
-    await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
-    const bar = await page.isVisible('#studio [data-hook="practice-bar"]')
-    await page.click('#studio [data-act="leave"]')
-    await page.waitForFunction(() => !window.__studio.practice.captured)
-    const back = await page.isVisible('#studio [data-act="practice"]')
-    await show(page, 'ws:' + wsBefore)
-    assert(bar && back, 'Phòng tập: bar ' + bar + ', back in the browser ' + back)
-    report.battle = 'practice'
+    // Each entry starts from the same state (post-plan loops 5 and 6, docs/operations/verification.md).
+    for (const r of report.replay) assert(r.same, `${r.item} ${r.id} is not the same twice: ${JSON.stringify(r.runs)}`)
   }
 
   // ---- Post-plan 1: every entry starts clean ----
   if (want('reset')) {
-    // A move still playing does not stay on stage once another item is chosen: the construct's strike ends with the
-    // choice. (Qingxiao's dodge, which left her elsewhere, and her Ephemeral form went with her.)
-    await choose('tacet')
-    await page.evaluate(() => window.__studio.fx('parry'))
+    // A move that plays again and again does not go on once another item is chosen, nor when its own item is back.
+    await choose('crane')
+    const dust = await page.evaluate(() => window.__studio.shader.scan().find((m) => /crane_dust/.test(m.key)).key)
+    await show(page, 'VFX')
+    await page.click('#studio [data-loop="raise"]')
     await wait(500)
-    const mid = await page.evaluate(() => window.__studio.now())
-    await choose('hiyuki')
-    await choose('tacet')
-    const after = await page.evaluate(() => window.__studio.now())
-    say('tacet mid-strike', JSON.stringify(mid), 'chosen again after leaving it:', JSON.stringify(after))
-    assert(mid.name === 'Strike_Parry' && mid.t !== undefined, 'the strike does not play: ' + JSON.stringify(mid))
-    assert.equal(after.t, undefined, 'the strike still plays after another item was chosen: ' + JSON.stringify(after))
-    report.reset = { mid, after }
+    const seen = () => page.evaluate((k) => ({ looped: window.__studio.looped(), moves: window.__studio.shader.scan().find((m) => m.key === k).visible }), dust)
+    const mid = await seen()
+    await choose('keeper')
+    await choose('crane')
+    // Longer than the move and the rest between two rounds: another round would be under way at one of these looks.
+    const after = []
+    for (let i = 0; i < 8; i++) (await wait(400), after.push(await seen()))
+    say('crane mid-raise', JSON.stringify(mid), 'chosen again after leaving it:', JSON.stringify(after))
+    assert.deepEqual(mid, { looped: 'raise', moves: true }, 'the raise does not play: ' + JSON.stringify(mid))
+    assert(after.every((a) => a.looped === null) && after.slice(4).every((a) => !a.moves), 'the raise still plays after another item was chosen: ' + JSON.stringify(after))
+    report.reset = { mid, after: after.at(-1) }
   }
 
   // ---- Post-plan 2: before and after ----
   if (want('compare')) {
     assert(await has(page, 'So sánh'), 'no compare section')
-    await choose('tacet')
-    const saved = await page.evaluate(() => window.__studio.compare.save('parry'))
-    const same = await page.evaluate(() => window.__studio.compare.against('parry'))
-    // A real change (the arena behind her) must show; then back.
-    await page.evaluate(() => window.__studio.backdrop('arena'))
+    await choose('crane')
+    const ground = (to) => page.evaluate((to) => window.__studio.commands.run('arena.ground', to), to)
+    await ground('dark')
     await wait(800)
-    const changed = await page.evaluate(() => window.__studio.compare.against('parry'))
-    await page.evaluate(() => window.__studio.backdrop('studio'))
-    say('compare', saved, 'frames; same', JSON.stringify(same.map((d) => d.changed)), 'arena', JSON.stringify(changed.map((d) => d.changed)))
+    const saved = await page.evaluate(() => window.__studio.compare.save('drop'))
+    const same = await page.evaluate(() => window.__studio.compare.against('drop'))
+    // A real change (the light stage behind it) must show; then back.
+    await ground('light')
+    await wait(800)
+    const changed = await page.evaluate(() => window.__studio.compare.against('drop'))
+    await ground('dark')
+    await wait(800)
+    say('compare', saved, 'frames; same', JSON.stringify(same.map((d) => d.changed)), 'light', JSON.stringify(changed.map((d) => d.changed)))
     // Studio v2 L7: the steps are the move's own; the baseline says how many it kept.
-    const steps = (await page.evaluate(() => window.__studio.compare.info('parry'))).steps
+    const steps = (await page.evaluate(() => window.__studio.compare.info('drop'))).steps
     assert(saved === steps.length && saved >= 4 && same.length === saved && changed.length === saved, 'baseline ' + saved + ' of steps ' + steps)
-    if (!UNJUDGED.has('tacet')) for (const d of same) assert(d.changed < 0.02, 'the same move against its own baseline: ' + JSON.stringify(same))
-    for (const d of changed) assert(d.changed > 0.2, 'a new backdrop does not show: ' + JSON.stringify(changed))
+    for (const d of same) assert(d.changed < 0.02, 'the same move against its own baseline: ' + JSON.stringify(same))
+    for (const d of changed) assert(d.changed > 0.2, 'the light stage does not show: ' + JSON.stringify(changed))
     if (process.env.SHOTS) {
       await section(page, 'So sánh')
       await wait(300)
@@ -641,33 +640,26 @@ try {
     }
     report.compare = { same, changed }
 
-    // U2.2: a HIYUKI take is a pure effect source (apps/studio/vfx/sources.ts). It is an entry of So sánh, gets a
-    // baseline of its own steps (its hits and steps spaced to its end, no scouting run), matches that baseline when
-    // played again, and the Kỹ năng tab's speed curve (rate 1 to half way, down to 0.25 at 60 %, back to 1 at the end)
-    // changes the steps after half way and leaves those before it.
-    await choose('hiyuki')
+    // The Kỹ năng tab's speed curve (rate 1 for a fifth of the move, down to 0.25 at three tenths, back to 1 at the end) changes the
+    // steps after that, leaves those before it, and is gone when it is put back.
     // The parts after this one measure the picture: the workspace and the bottom panel go back as they were.
     const was = await page.evaluate(() => ({ ws: window.__studio.ui.workspace().id, dock: document.querySelector('#studio [data-ui="dock"]')?.checkVisibility() ?? false }))
     await section(page, 'So sánh')
     await wait(300)
-    const take = 'clip:hiyuki:' + CLIP
-    const listed = await page.evaluate(() => [...document.querySelectorAll('#studio [data-pane="compare"] optgroup')].map((g) => ({ label: g.label, n: g.children.length, ids: [...g.children].map((o) => o.value) })))
-    say('So sánh on HIYUKI', JSON.stringify(listed.map((g) => `${g.label}: ${g.n}`)))
-    assert(listed.some((g) => g.ids.includes(take)), 'the take is not an entry of So sánh: ' + JSON.stringify(listed.map((g) => g.label)))
-    const tSaved = await page.evaluate((id) => window.__studio.compare.save(id), take)
-    const tInfo = await page.evaluate((id) => window.__studio.compare.info(id), take)
-    const tSame = await page.evaluate((id) => window.__studio.compare.against(id), take)
-    const RAMP = [[0, 1], [0.5, 1], [0.6, 0.25], [1, 1]]
-    await page.evaluate((r) => window.__studio.skill.setRamp(r), RAMP)
-    const tCurve = await page.evaluate((id) => window.__studio.compare.against(id), take)
+    const listed = await page.evaluate(() => [...document.querySelectorAll('#studio [data-pane="compare"] optgroup, #studio [data-pane="compare"] select')].flatMap((g) => [...g.querySelectorAll('option')].map((o) => o.value)))
+    assert(['raise', 'drop'].every((id) => listed.includes(id)), 'the moves are not entries of So sánh: ' + listed)
+    // The panel took room from the picture: a baseline of its own.
+    assert.equal(await page.evaluate(() => window.__studio.compare.save('drop')), steps.length, 'the baseline with the panel open')
+    await page.evaluate((r) => window.__studio.skill.setRamp(r), [[0, 1], [0.2, 1], [0.3, 0.25], [1, 1]])
+    const curve = await page.evaluate(() => window.__studio.compare.against('drop')), at = Math.round(0.2 * 1.6 * 60)
     await page.evaluate(() => window.__studio.commands.run('skill.rampReset'))
-    say('take', take, 'steps', tInfo.steps.join(' '), 'same', JSON.stringify(tSame.map((d) => d.changed)), 'curve', JSON.stringify(tCurve.map((d) => d.changed)))
-    assert(tSaved >= 4 && tSaved === tInfo.steps.length && tSame.length === tSaved && tCurve.length === tSaved, 'take baseline ' + tSaved + ' of steps ' + tInfo.steps)
-    for (const d of tSame) assert(d.changed < 0.02, 'the take against its own baseline: ' + JSON.stringify(tSame))
-    const len = Math.round(1.9 * 60)
-    for (const d of tCurve.filter((d) => d.step <= 0.5 * len)) assert(d.changed < 0.02, 'the curve changed a step before it slows: ' + JSON.stringify(tCurve))
-    assert(tCurve.some((d) => d.step > 0.55 * len && d.changed > 0.02), 'the curve does not change the take: ' + JSON.stringify(tCurve))
-    report.compare.take = { id: take, steps: tInfo.steps, same: tSame.map((d) => d.changed), curve: tCurve.map((d) => d.changed) }
+    const back = await page.evaluate(() => window.__studio.compare.against('drop'))
+    say('curve', 'steps', steps.join(' '), JSON.stringify(curve.map((d) => d.changed)))
+    const before = curve.filter((d) => d.step <= at), after = curve.filter((d) => d.step > 1.5 * at)
+    assert(before.length > 0 && before.every((d) => d.changed < 0.002), 'the curve changed a step before it slows: ' + JSON.stringify(curve))
+    assert(after.length > 0 && after.every((d) => d.changed > 0.002), 'the curve does not change the move: ' + JSON.stringify(curve))
+    assert(back.every((d) => d.changed < 0.002), 'the move does not go back after the curve: ' + JSON.stringify(back))
+    report.compare.curve = curve.map((d) => [d.step, d.changed])
     await show(page, 'ws:' + was.ws)
     if ((await page.evaluate(() => document.querySelector('#studio [data-ui="dock"]')?.checkVisibility() ?? false)) !== was.dock) await toggle(page, 'panel:dock')
     await wait(300)
@@ -677,7 +669,7 @@ try {
   // tests/fixtures/studio-ref.webm (30 fps, 4 s) shows its own frame number as eight black or white bars, low bit left.
   if (want('ref')) {
     assert(tabs.includes('reference'), 'no reference drawer: ' + tabs)
-    await choose('hiyuki')
+    await choose('keeper')
     await toggle(page, 'Tham khảo')
     await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
     await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
@@ -695,7 +687,7 @@ try {
       return { shown: n, ...r.state() }
     })
     const at = async (frame) => { await page.evaluate((t) => window.__studio.tl.seek(t), frame / 30); await wait(150); return code() }
-    // HIYUKI's HYK_CHAIN_1, 1.9 s long: the four frames and the step past the last of them all fall inside it.
+    // The keeper's HBR_H2, 2 s long: the four frames and the step past the last of them all fall inside it.
     await page.evaluate((c) => window.__studio.tl.pick(c), CLIP)
     await wait(300)
     const dur = await page.evaluate(() => window.__studio.now().dur)
@@ -704,7 +696,7 @@ try {
     for (const f of frames) held.push({ clip: f, ...(await at(f)) })
     say('ref held', JSON.stringify(held.map((h) => [h.clip, h.shown, h.videoFrame])))
     for (const h of held) assert(h.paused && h.shown === h.clip && h.videoFrame === h.clip, 'held frame ' + JSON.stringify(h))
-    // Steps on the timeline step the video: one 30 fps video frame is fps/30 steps of the clip (2 on HIYUKI's 60 fps clips).
+    // Steps on the timeline step the video: one 30 fps video frame is fps/30 steps of the clip (2 on a 60 fps clip).
     await page.evaluate(() => window.__studio.tl.step(Math.round(window.__studio.tl.fps / 30)))
     const stepped = (await wait(150), await code())
     assert(stepped.shown === frames[3] + 1, 'a timeline step: ' + JSON.stringify(stepped))
@@ -742,7 +734,7 @@ try {
     say('ref playing', JSON.stringify({ rate: playing.rate, paused: playing.paused, drift: +drift.toFixed(2) }))
     assert(!playing.paused && playing.rate === 0.5 && drift <= 2, 'playing at ½: ' + JSON.stringify(playing))
     await page.evaluate(() => { const tl = window.__studio.tl; tl.stop(true); tl.setSpeed(1) })
-    // Studio U0.3: on HIYUKI's 60 fps clip the readout's clip frame is the transport's frame, and a held video writes
+    // Studio U0.3: on a 60 fps clip the readout's clip frame is the transport's frame, and a held video writes
     // nothing into the drawer (the readout is written only when its text changes).
     await page.evaluate(() => window.__studio.tl.seek(0.5)); await wait(400)
     const readout = await page.evaluate(() => ({ ref: document.querySelector('#studio [data-pane="reference"] > [data-hook="ref-readout"]').textContent, bar: document.querySelector('#studio [data-cmd="time.goto"]').textContent, fps: window.__studio.tl.fps }))
@@ -796,12 +788,12 @@ try {
     assert(off.hidden, 'hidden ' + JSON.stringify(off))
     // It stays with the workspaces that have its tab: in another one nothing could hide it or take it off the picture.
     const seenIn = {}
-    for (const ws of ['character', 'charakuru', 'arena', 'vfx', 'animation']) {
+    for (const ws of ['character', 'charakuru', 'vfx', 'animation']) {
       await page.evaluate((w) => window.__studio.ui.show('ws:' + w), ws)
       await wait(400)
       seenIn[ws] = await page.evaluate(() => window.__studio.ref.video.checkVisibility())
     }
-    assert.deepEqual(seenIn, { character: false, charakuru: false, arena: false, vfx: true, animation: true }, 'the reference video on the picture of a workspace without its tab, or missing where it has one')
+    assert.deepEqual(seenIn, { character: false, charakuru: false, vfx: true, animation: true }, 'the reference video on the picture of a workspace without its tab, or missing where it has one')
     // Bỏ, with the keyboard: the panel is back at its first button, which has the focus; the same file comes back matched.
     await page.evaluate(() => window.__studio.ui.show('tab:reference'))
     const inPane = () => page.evaluate(() => ({ focus: document.activeElement?.dataset.cmd ?? document.activeElement?.tagName, shown: window.__studio.ref.video.checkVisibility(), buttons: [...document.querySelectorAll('#studio [data-pane="reference"] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd) }))
@@ -856,13 +848,13 @@ try {
     await page.keyboard.press('Control+Shift+z')
     await wait(200)
     kept.redone = (await now()).offset
-    await choose('tacet')
+    await choose('crane')
     await wait(300)
     kept.noClip = (await now()).match
     say('ref kept', JSON.stringify(kept))
     assert.deepEqual([kept.was.match, kept.matched, kept.undone, kept.redone], [true, kept.was.offset + 2, kept.was.offset, kept.was.offset + 2], 'Khớp frame này cannot be taken back')
     assert.equal(kept.noClip, 'Chọn một clip trước: chưa có frame clip nào để khớp', 'Khớp frame này with no clip on the bar does nothing and does not say why')
-    await choose('hiyuki')
+    await choose('keeper')
     await toggle(page, 'Tham khảo')
     report.ref = { held: held.map((h) => [h.clip, h.shown]), led: led.shown, matched: matched.offsetFrames, drift: +drift.toFixed(2) }
   }
@@ -870,7 +862,7 @@ try {
   // ---- Plan C2: measurements on the frame ----
   if (want('measure')) {
     assert(await has(page, 'Số đo'), 'no measuring section')
-    await choose('hiyuki')
+    await choose('keeper')
     const m = () => page.evaluate(() => window.__studio.measure.tall())
     await page.evaluate(() => window.__studio.measure.ruler(true))
     await wait(300)
@@ -901,18 +893,17 @@ try {
     }
     assert.deepEqual([await dark('light'), await dark('dark'), await dark('light')], [false, true, false], 'Nền tối does not follow the stage')
     // A reading taken on the light stage says so, also once the stage is dark, and names the clip as the list does.
-    const PLAIN = 'greet'
+    const PLAIN = 'HBR_WAVE'
     await page.evaluate((c) => window.__studio.tl.pick(c), PLAIN)
     // Before it is measured: the button and the clip that is chosen, not to choose one; and, on the light stage, that the
-    // coverage would be wrong. A move under a dark sky of its own stands on no light stage: nothing of it before or after.
+    // coverage would be wrong. (A move under a dark sky of its own is in the tests of Studio Demo.)
     const LIGHT = ' Nền đang sáng nên số phủ sẽ không đúng: hãy bấm Nền tối trước.'
     const ready = (c, more) => page.waitForFunction(([c, more]) => document.querySelector('#studio [data-hook="measure-status"]').textContent === `Bấm Đo chiêu: “${document.querySelector(`#studio [data-clip="${c}"] span`).textContent}” phát lại từ đầu và được đo.${more}`, [c, more], { timeout: 5000 })
     await ready(PLAIN, LIGHT)
-    await page.evaluate((c) => window.__studio.tl.pick(c), CLIP)
-    await ready(CLIP, '')
-    const own = await page.evaluate(async () => (await window.__studio.measure.move(), [document.querySelector('#studio [data-hook="measure-status"]').textContent, document.querySelector('#studio [data-ground="light"]').getAttribute('aria-pressed')]))
-    assert(/: \d+ frame/.test(own[0]) && !own[0].includes('nền sáng') && own[1] === 'true', 'a move under its own dark sky, measured with the stage light: ' + JSON.stringify(own))
-    await page.evaluate((c) => window.__studio.tl.pick(c), PLAIN)
+    await dark('dark')
+    await ready(PLAIN, '')
+    await dark('light')
+    await ready(PLAIN, LIGHT)
     await page.evaluate(() => window.__studio.measure.move())
     await dark('dark')
     const read = await page.evaluate((c) => ({ name: document.querySelector(`#studio [data-clip="${c}"] span`).textContent, text: document.querySelector('#studio [data-ui="dock"] [data-pane="measure"], #studio [data-ui="dock"] [role=tabpanel]:not([hidden])').textContent }), PLAIN)
@@ -924,7 +915,6 @@ try {
     }))
     assert(apart.length === 8 && Math.max(...apart) < 160, 'the numbers of Số đo stand far from their names: ' + apart)
     // Coverage on the dark backdrop: a move reads above its floor and has a lifetime.
-    await page.evaluate(() => window.__studio.backdrop('arena'))
     await page.evaluate(() => window.__studio.measure.live(true))
     await wait(500)
     const live = await page.evaluate(() => window.__studio.measure.now())
@@ -946,11 +936,13 @@ try {
     }
     // Coverage is a share of the picture: read with the inspector beside it, whatever the parts before left open.
     await show(page, 'tab:reference')
-    // Her combat clip is the move measured (measure.move() plays the clip picked again).
-    await page.evaluate((c) => { window.__studio.ref.follow(true); window.__studio.tl.pick(c) }, CLIP)
+    // A figure of light whose arm swells is the move measured (measure.move() plays the clip picked again).
+    await page.setInputFiles('#studio input[type=file][data-local]', { name: 'sáng.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(glowing()) })
+    await page.waitForFunction(() => window.__studio.now().name === 'Bừng' || document.querySelector('#studio [data-clip="Bừng"]'), null, { timeout: 30000 })
+    await page.evaluate(() => { window.__studio.ref.follow(true); window.__studio.tl.pick('Bừng') })
     await wait(2500)
     const res = await page.evaluate(() => window.__studio.measure.move())
-    say('measure ' + CLIP, JSON.stringify(res?.game), 'video', JSON.stringify(res?.video), JSON.stringify(res?.checks.map((c) => c.key + (c.ok ? ':ok' : ':off'))))
+    say('measure Bừng', JSON.stringify(res?.game), 'video', JSON.stringify(res?.video), JSON.stringify(res?.checks.map((c) => c.key + (c.ok ? ':ok' : ':off'))))
     assert(res && res.game && res.game.samples > 20 && res.game.cover > 0.3 && res.game.life > 0, 'game reading ' + JSON.stringify(res))
     assert(res.game.coverH > 0, 'coverage in H² ' + JSON.stringify(res.game))
     assert(res.video && res.video.samples > 20 && res.video.white > 50 && res.checks.length === 5, 'video reading ' + JSON.stringify(res))
@@ -969,138 +961,8 @@ try {
       await page.screenshot({ path: path.join(process.env.SHOTS, 'measure.jpg'), type: 'jpeg', quality: 80 })
       await toggle(page, 'panel:dock')
     }
-    await page.evaluate(() => { const s = window.__studio; s.measure.line(false); s.measure.ruler(false); s.backdrop('studio'); s.ref.mode('off') })
+    await page.evaluate(() => { const s = window.__studio; s.measure.line(false); s.measure.ruler(false); s.ref.mode('off') })
     report.measure = { tall, game: res.game, video: res.video, checks: res.checks }
-  }
-
-  // Part load. Shader programs linked and textures allocated while the counter is on (Studio v2 G9c: 0
-  // after the warm gate).
-  const counter = () => {
-    const P = (window.__g9c = { on: false, links: [], alloc: 0 })
-    const proto = WebGL2RenderingContext.prototype
-    const src = proto.shaderSource
-    proto.shaderSource = function (sh, code) { if (P.on && /void main/.test(code)) P.links.push((code.match(/#define SHADER_NAME (.*)/) || [])[1] || '?'); return src.call(this, sh, code) }
-    for (const k of ['texImage2D', 'texStorage2D', 'compressedTexImage2D', 'texImage3D', 'texStorage3D']) {
-      const f = proto[k]
-      proto[k] = function (...a) { if (P.on) P.alloc++; return f.apply(this, a) }
-    }
-  }
-  // Each move of the item on stage, twice, with the counter on: programs per move, draw calls, links, allocations.
-  const moves = async (pg) => {
-    await pg.evaluate(() => { window.__g9c.links = []; window.__g9c.alloc = 0; window.__g9c.on = true })
-    const first = await pg.evaluate(() => window.__studio.perf.all())
-    const second = await pg.evaluate(() => window.__studio.perf.all())
-    const g = await pg.evaluate(() => { window.__g9c.on = false; return { links: window.__g9c.links, alloc: window.__g9c.alloc } })
-    return { programs: [...first, ...second].filter((c) => c.programs > 0).map((c) => `${c.label} +${c.programs}`), calls: Object.fromEntries(second.map((c) => [c.label, c.calls.max])), n: first.length, ...g }
-  }
-  // ---- Plan D1, Studio v2 G9b and G9c: a page loads only the item set its ?item= needs; the rest loads in the page ----
-  // Since 2026-12-21 the set is the fight alone (projects/studio-demo/content/items.ts): HIYUKI's page opens without it,
-  // and choosing the construct there loads it in the page, as Suhsin's slot loaded before she went.
-  if (want('load')) {
-    // replay.ts's measure between two pages' pictures of one entry: the share of pixels where a channel differs by more
-    // than 8, judged against the held frames' own change, as the replay part judges two runs in one page.
-    const pixels = (s) => Buffer.from(s.data, 'base64')
-    const differ = (a, b) => {
-      const x = pixels(a), y = pixels(b)
-      let changed = 0
-      for (let i = 0; i < x.length; i += 4) if (Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i + 1] - y[i + 1]), Math.abs(x[i + 2] - y[i + 2])) > 8) changed++
-      const floor = Math.max(a.still.changed, b.still.changed)
-      return { changed: +(changed / (x.length / 4)).toFixed(4), floor, same: changed / (x.length / 4) <= 2 * floor + 0.002 }
-    }
-    const solo = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-    solo.on('pageerror', (e) => errors.push('load: ' + e.message))
-    await solo.addInitScript(counter)
-    const asked = []
-    solo.on('request', (r) => asked.push(r.url()))
-    const bytes = { n: 0 }
-    solo.on('response', async (r) => { try { bytes.n += Number(r.headers()['content-length'] || 0) } catch {} })
-    // A new document (a reload or a navigation) fires `load`; the address following the Studio (history.replaceState,
-    // which Playwright also reports as framenavigated) does not.
-    const navigated = []
-    solo.on('load', () => navigated.push(solo.url()))
-    await solo.goto(demoURL(base + 'studio?item=hiyuki'))
-    await solo.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-    await solo.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
-    const ready = await solo.evaluate(() => window.__studio.ready)
-    await solo.waitForFunction(() => document.querySelectorAll('#studio [data-clip]').length > 0, null, { timeout: 60000 })
-    await solo.waitForTimeout(1500)
-    const first = await solo.evaluate(() => window.__studio.state())
-    // Her clips play.
-    await solo.evaluate((c) => window.__studio.tl.pick(c), CLIP)
-    await solo.waitForTimeout(400)
-    const clip = await solo.evaluate(() => window.__studio.now())
-    const hiyukiMB = +(bytes.n / 1e6).toFixed(1)
-    say('load hiyuki', JSON.stringify({ ready, item: first.item, mb: hiyukiMB, clip }))
-    assert.deepEqual(ready, { item: 'hiyuki', set: { fight: false } }, '__studio.ready on ?item=hiyuki')
-    assert(first.item === 'hiyuki', 'opened on HIYUKI ' + JSON.stringify(first))
-    assert(clip.name === CLIP && clip.t > 0, 'her clip: ' + JSON.stringify(clip))
-    const loaded = await solo.evaluate(() => ['hiyuki', 'ta-hoi-yen', 'w:xuyen-vu', 'tacet'].map((id) => [id, window.__studio.loaded(id)]))
-    assert.deepEqual(Object.fromEntries(loaded), { hiyuki: true, 'ta-hoi-yen': true, 'w:xuyen-vu': true, tacet: false }, 'loaded()')
-    // Studio v2 G9c, v3 B2: choosing the construct there loads the fight in the page, behind the cover, with the rows
-    // locked; the page is not reloaded (the same document: no load event, the marker stays), and choose() resolves once
-    // it is on stage.
-    const before = navigated.length
-    // The fight loads in well under 100 ms once its files are cached, too fast to catch from outside: the page writes
-    // down the cover's text (and whether the rows are locked) each time it changes.
-    await solo.evaluate(() => {
-      window.__sameDocument = true
-      const c = document.querySelector('[data-hook="load-cover"]'), seen = (window.__covers = [])
-      new MutationObserver(() => { if (!c.hidden) seen.push({ text: c.textContent, inert: !!document.querySelector('[data-hook="tree"]')?.inert }) }).observe(c, { attributes: true, childList: true, characterData: true, subtree: true })
-    })
-    const t0 = Date.now()
-    const tacetIn = await solo.evaluate(() => window.__studio.choose('tacet').then(() => 'resolved', (e) => String(e?.message ?? e)))
-    const tacetMs = Date.now() - t0
-    const covers = await solo.evaluate(() => window.__covers)
-    const seen = new Set(covers.map((c) => c.text)), locked = new Set(covers.map((c) => c.inert))
-    await solo.waitForTimeout(900)
-    const inPage = await solo.evaluate(() => ({ item: window.__studio.state().item, loaded: window.__studio.loaded('tacet'), cover: !!document.querySelector('[data-hook="load-cover"]')?.checkVisibility(), inert: !!document.querySelector('[data-hook="tree"]')?.inert }))
-    const tacetMoves = await moves(solo)
-    const tacetShotIn = await solo.evaluate(() => window.__studio.replay.shot('parry', 45))
-    say('load choose(tacet) in the page', JSON.stringify({ tacetIn, ms: tacetMs, cover: [...seen], locked: [...locked], navigated: navigated.slice(before), inPage, moves: tacetMoves }))
-    assert.equal(tacetIn, 'resolved', 'choose(tacet) on ?item=hiyuki')
-    assert.deepEqual(navigated.slice(before), [], 'choose(tacet) loaded a new document')
-    assert(await solo.evaluate(() => window.__sameDocument === true), 'choose(tacet) reloaded the page')
-    assert.deepEqual(inPage, { item: 'tacet', loaded: true, cover: false, inert: false }, 'the construct on stage after the in-page load')
-    assert([...seen].some((t) => /^Đang nạp Tacet Construct… \d+%$/.test(t)), 'no cover while the fight loaded: ' + [...seen])
-    assert(!locked.has(false), 'the item rows were not locked while the fight loaded')
-    assert(tacetMoves.n >= 2, 'construct moves measured: ' + tacetMoves.n)
-    // (What its moves linked or allocated is judged at the end of the part, after the yardstick page.)
-    // Back to HIYUKI and her clip: she still plays.
-    await solo.evaluate(() => window.__studio.choose('hiyuki'))
-    await solo.waitForFunction(() => document.querySelectorAll('#studio [data-clip]').length > 0, null, { timeout: 60000 })
-    await solo.evaluate((c) => window.__studio.tl.pick(c), CLIP)
-    await solo.waitForTimeout(400)
-    assert.equal(await solo.evaluate(() => window.__studio.now().name), CLIP, 'her clip after the fight loaded in the page')
-    await solo.close()
-    // The construct's page: the fight at start-up. Its moves there are the yardstick for the in-page load: as many draw
-    // calls at most, the same picture.
-    const tacet = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-    tacet.on('pageerror', (e) => errors.push('load tacet: ' + e.message))
-    await tacet.addInitScript(counter)
-    await tacet.goto(demoURL(base + 'studio?item=tacet'))
-    await tacet.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-    await tacet.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
-    const tacetReady = await tacet.evaluate(() => window.__studio.ready)
-    await tacet.waitForTimeout(800)
-    const tacetMovesStart = await moves(tacet)
-    const tacetShotStart = await tacet.evaluate(() => window.__studio.replay.shot('parry', 45))
-    const sameTacet = differ(tacetShotStart, tacetShotIn)
-    const moreCalls = Object.entries(tacetMoves.calls).filter(([k, v]) => v > (tacetMovesStart.calls[k] ?? Infinity)).map(([k, v]) => `${k} ${v} > ${tacetMovesStart.calls[k]}`)
-    say('load tacet', JSON.stringify({ ready: tacetReady, calls: tacetMovesStart.calls, sameTacet }))
-    assert.deepEqual(tacetReady, { item: 'tacet', set: { fight: true } }, '__studio.ready on ?item=tacet')
-    assert.deepEqual(tacetMovesStart.programs, [], 'shader programs linked during a construct move on ?item=tacet')
-    assert.deepEqual(moreCalls, [], 'the fight loaded in the page draws more than at start-up')
-    if (!UNJUDGED.has('tacet')) assert(sameTacet.same, 'the construct loaded in the page replays another picture than at start-up: ' + JSON.stringify(sameTacet))
-    await tacet.close()
-    // Nothing compiles mid-fight after the in-page load either: its warm gate (fight/frame.ts, slots.fight.bind) shows
-    // the fight to the GPU before the construct counts as loaded.
-    assert.deepEqual(tacetMoves.programs, [], 'shader programs linked during a construct move after the in-page load')
-    assert.deepEqual(tacetMoves.links, [], 'shaders compiled during construct moves after the in-page load')
-    assert.equal(tacetMoves.alloc, 0, 'textures allocated during construct moves after the in-page load')
-    report.load = {
-      hiyukiMB, tacet: tacetReady.set,
-      tacetInPage: { ms: tacetMs, calls: tacetMoves.calls, callsAtStart: tacetMovesStart.calls, picture: sameTacet },
-    }
   }
 
   assert.deepEqual(errors, [])

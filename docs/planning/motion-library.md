@@ -17,7 +17,7 @@ The gallery itself is not cloned. Its terms forbid it, also to an AI agent, and 
 - **Base motions**: 69 in seven groups. One can be used as the character's own way to stand (ML3), and to walk, run and jump as soon as keys and mouse move the character (ML11).
 - **Movesets**: 8 weapons with 10 motions each: stance, a chain of three, heavy, skill, dodge, guard, hurt, win. Kept in one press, and played with keys and mouse in any project.
 - **All of the Studio's tools on each of them**, because each is a clip like any other: timeline, effects and sounds on a frame, motion check, compare, versions, film. And a way out: any of them can be saved as a VRMA file.
-- **Not for HIYUKI and Tạ Hồi Yến in Studio Demo.** Both keep the motions they have. HIYUKI gives moves to others and takes none, because the cape and the hair are baked into the clips. On this computer there is no character from the workshop yet, so the rounds are tried on the bodies of the gate and on the sample VRM of the tests.
+- **Not for HIYUKI and Tạ Hồi Yến in Studio Demo.** Both keep the motions they have. HIYUKI gives moves to others and takes none, because the cape and the hair are baked into the clips. The rounds are tried on the bodies of the gate and on the sample VRM of the tests; characters made in the workshop are private and stay with the user.
 
 These numbers are the goal for the end of stage 3. After stages 1 and 2, which this plan advises, there are 40 poses, 45 base motions and one moveset.
 
@@ -281,7 +281,9 @@ In the tables, **Contents** and most of **Done when** are for the agents. What t
 | **ML19 · Files online** | Motion files go with a sent project after a question that names each, and come back | The same bytes there and back. An older hosted Studio refuses in clear words. A visitor gets no file the user did not allow |
 | **ML20 to ML25 · Six more sets** | Bare hands, two short blades, spear, bow, staff and casting, sword and shield, one at a time, and only those the user names | As ML10 |
 
-**What runs side by side.** ML1a with ML2. Then ML1b. Then ML3. Then ML4, ML6 and ML7 at once, with ML7 merged after ML6, because its poses sit, kneel and touch and need the seat and the rules that ML6 brings. ML5 after ML4, ML8 after ML7. Then ML9, ML10 and ML12 at once, ML11 after ML10. If the user chooses stage 1 alone, ML7 waits. In stage 3 only ML13, ML15 and ML16 wait for one another where they touch the same files. The further sets come after them, one at a time.
+**What runs side by side.** ML1a with ML2. Then ML1b. Then ML3. Then ML4, ML6 and ML7 at once, with ML7 merged after ML6, because its poses sit, kneel and touch and need the seat and the rules that ML6 brings. ML5 after ML4, ML8 after ML7. Then ML9, ML10 and ML12 at once, ML11 after ML10. If the user chooses stage 1 alone, ML7 waits.
+
+**Beside [the plan from humanoit](humanoit.md),** whose priority P0 goes first (user, 2026-12-26): HU4 is merged before ML1a begins or after it is in, because both change `apps/studio/faults.ts`; HU7 and HU8 are not open beside ML2, and HU5 not beside ML5. The eyes that look about and the blink of ML1b show in **Test run** and **Finished** of the workshop too. The figure of ML7 takes the light and the roughness of the clay of HU5 and stays grey. In stage 3 only ML13, ML15 and ML16 wait for one another where they touch the same files. The further sets come after them, one at a time.
 
 **How long.** The plan before this one took about 1.4 hours of agent work a round: twelve rounds in 4 hours and 40 minutes, three or four at a time, all merged after 7 hours and 50 minutes (2026-12-25). At this pace, with the rounds side by side as above:
 

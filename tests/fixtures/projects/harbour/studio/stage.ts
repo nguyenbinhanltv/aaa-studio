@@ -7,7 +7,9 @@ import type { CameraFrame, StudioServices } from '../../../packages/project-api'
 import { renderer } from '../../../packages/renderer/render'
 import { crane, craneMoves, LAYERS } from '../content/crane'
 import { BOOK, EQUIPMENT, ITEMS, MASTER, vrms, WEAPONS } from './characters'
+import { controls } from './controls'
 import type { mixer } from './mixer'
+import { ROOMS } from './rooms'
 
 export async function start(services: StudioServices, sound: ReturnType<typeof mixer>) {
   const { boot, canvas } = services
@@ -29,8 +31,16 @@ export async function start(services: StudioServices, sound: ReturnType<typeof m
 
   let frame: CameraFrame | null = null, each: (raw: number) => number = (raw) => raw, rate = 1, last = 0, loop = 0
   const eye = new T.Vector3(0, 1.6, 4), look = new T.Vector3(0, 1, 0), lens = { fov: camera.fov }
+  // Frames of the last second, in the page's corner.
+  const fps = document.getElementById('fps')
+  let counted = 0, since = 0
   function tick(now: number) {
     loop = requestAnimationFrame(tick)
+    counted++
+    if (now - since >= 1000) {
+      if (fps) fps.textContent = String(Math.round((counted * 1000) / (now - since)))
+      ;[counted, since] = [0, now]
+    }
     const wall = last ? Math.min(1 / 24, (now - last) / 1000) : 0
     last = now
     machine.tick(each(wall * rate))
@@ -78,7 +88,8 @@ export async function start(services: StudioServices, sound: ReturnType<typeof m
       equipment: { entries: EQUIPMENT, models: WEAPONS },
       vrms: vrms(sound.play).filter((c) => c.id !== gone),
     },
-    effects: { moves: { crane: craneMoves(machine, sound.play) }, layers: { list: LAYERS } },
+    effects: { moves: { crane: craneMoves(machine, sound.play) }, layers: LAYERS, rooms: ROOMS },
     audio: sound.capability,
+    controls: controls(r.look, sound),
   }))
 }

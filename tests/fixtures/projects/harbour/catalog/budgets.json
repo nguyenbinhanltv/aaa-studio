@@ -9,5 +9,85 @@
   "assets": {
     "public/assets/harbour/harbourmaster.glb": { "kind": "character", "required": false, "maxBytes": 131072, "maxTriangles": 600 },
     "public/assets/harbour/keeper.glb": { "kind": "character", "maxBytes": 131072, "maxTriangles": 600 }
+  },
+  "load": {
+    "_about": "What the Studio loads until it is ready, for tools/studio/load-budget.mjs: a new file, or 10% more bytes, is a deliberate step (--write).",
+    "rev": 1,
+    "measured": "2026-12-26",
+    "headroom": 0.1,
+    "pages": {
+      "/": {
+        "bytes": 797756,
+        "maxBytes": 877532,
+        "byType": { "api": 958, "css": 26840, "html": 1166, "image": 612, "js": 700028, "model": 67890, "other": 262 },
+        "files": [
+          "/",
+          "/__studio/projects/harbour/editor",
+          "/__studio/projects/harbour/notes",
+          "/__studio/projects/harbour/references",
+          "/assets/OutputPass-[hash].js",
+          "/assets/ShaderPass-[hash].js",
+          "/assets/UnrealBloomPass-[hash].js",
+          "/assets/agents-[hash].js",
+          "/assets/assets-[hash].js",
+          "/assets/boot-[hash].css",
+          "/assets/boot-[hash].js",
+          "/assets/button-[hash].js",
+          "/assets/harbour/keeper.glb",
+          "/assets/icon-[hash].svg",
+          "/assets/index-[hash].js",
+          "/assets/lang-[hash].js",
+          "/assets/lights-[hash].js",
+          "/assets/opened-[hash].js",
+          "/assets/shared-[hash].js",
+          "/assets/stage-[hash].js",
+          "/assets/storage-[hash].js",
+          "/assets/studio-[hash].css",
+          "/assets/studio-[hash].js",
+          "/assets/three-core-[hash].js",
+          "/assets/vi-[hash].js",
+          "/assets/view-size-[hash].js",
+          "/assets/vrm-[hash].js",
+          "/assets/webgl-[hash].js",
+          "/studio-api/v1/projects/harbour/avatars/versions"
+        ]
+      },
+      "/?item=crane": {
+        "bytes": 797629,
+        "maxBytes": 877392,
+        "byType": { "api": 958, "css": 26840, "html": 1166, "image": 612, "js": 700028, "model": 67763, "other": 262 },
+        "files": [
+          "/",
+          "/__studio/projects/harbour/editor",
+          "/__studio/projects/harbour/notes",
+          "/__studio/projects/harbour/references",
+          "/assets/OutputPass-[hash].js",
+          "/assets/ShaderPass-[hash].js",
+          "/assets/UnrealBloomPass-[hash].js",
+          "/assets/agents-[hash].js",
+          "/assets/assets-[hash].js",
+          "/assets/boot-[hash].css",
+          "/assets/boot-[hash].js",
+          "/assets/button-[hash].js",
+          "/assets/harbour/keeper.glb",
+          "/assets/icon-[hash].svg",
+          "/assets/index-[hash].js",
+          "/assets/lang-[hash].js",
+          "/assets/lights-[hash].js",
+          "/assets/opened-[hash].js",
+          "/assets/shared-[hash].js",
+          "/assets/stage-[hash].js",
+          "/assets/storage-[hash].js",
+          "/assets/studio-[hash].css",
+          "/assets/studio-[hash].js",
+          "/assets/three-core-[hash].js",
+          "/assets/vi-[hash].js",
+          "/assets/view-size-[hash].js",
+          "/assets/vrm-[hash].js",
+          "/assets/webgl-[hash].js",
+          "/studio-api/v1/projects/harbour/avatars/versions"
+        ]
+      }
+    }
   }
 }

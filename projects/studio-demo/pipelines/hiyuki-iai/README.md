@@ -113,8 +113,8 @@ foreach ($job in 'check','reel') {
   node projects/studio-demo/pipelines/hiyuki-iai/capture.mjs "$q/$job.json" "$q/C"
 }
 node projects/studio-demo/pipelines/hiyuki-iai/performance-export.mjs
-node tests/hiyuki-performance.mjs
-node tests/hiyuki-kohaku.mjs
+node projects/studio-demo/tests/browser/hiyuki-performance.mjs
+node projects/studio-demo/tests/browser/hiyuki-kohaku.mjs
 ```
 
 The first test checks scrubbing, root travel, anchor points, voice timing, missing channels, muting and stopping on the podium. The second test uses the full Studio and checks the Iai timing and the new items on the timeline. Both close their own local server and muted headless browser.
