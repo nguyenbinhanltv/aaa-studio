@@ -33,8 +33,12 @@ test('a video stays with its clip, and leaves a day after it was taken away', lo
     const it = { item: 'keeper', clip: 'Đi', hash: one.hash, type: 'webm' as const, name: 'bản gốc.webm', offset: 0.2, fps: 30 }, shut = { agents: false }
     assert.deepEqual(await changeReference(files, P, { action: 'keep', reference: it }), { ...it, ...shut })
     await changeReference(files, P, { action: 'keep', reference: { ...it, clip: 'Chạy' } })
-    await changeReference(files, P, { action: 'keep', reference: { ...it, offset: 1, tall: 300 } })
-    assert.deepEqual(await references(files, P), [{ ...it, ...shut, clip: 'Chạy' }, { ...it, ...shut, offset: 1, tall: 300 }], 'one entry a clip, the last word')
+    // It lies over the figure by two marks (HU16): where the performer stands, in the video's own pixels, and how tall the figure is.
+    const laid = { x: 641.5, y: 677.4, m: 1.7 }
+    await changeReference(files, P, { action: 'keep', reference: { ...it, offset: 1, tall: 300.4, laid } })
+    assert.deepEqual(await references(files, P), [{ ...it, ...shut, clip: 'Chạy' }, { ...it, ...shut, offset: 1, tall: 300.4, laid }], 'one entry a clip, the last word')
+    for (const wrong of [{ x: 1, y: 2 }, { ...laid, m: 0 }, { ...laid, x: -1 }, { ...laid, y: 1e9 }, { ...laid, z: 1 }, 'x'])
+      await assert.rejects(changeReference(files, P, { action: 'keep', reference: { ...it, laid: wrong } }), /laid/, JSON.stringify(wrong))
     assert.deepEqual(await names(files), ['json', 'json', 'mp4', 'webm'], 'the file is there once')
 
     const kept = await videoFile(files, P, one.hash + '.webm')
@@ -84,7 +88,7 @@ test('a video stays with its clip, and leaves a day after it was taken away', lo
 test('a backup holds the videos, and nothing that goes to an account does', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-references-'))
   const s = await open(join(tmp.path, 'home')) as LocalStore
-  const it = { item: 'keeper', clip: 'Đi', type: 'webm' as const, name: 'a.webm', offset: 0, fps: 30 }
+  const it = { item: 'keeper', clip: 'Đi', type: 'webm' as const, name: 'a.webm', offset: 0, fps: 30, tall: 300, laid: { x: 640, y: 677, m: 1.7 } }
   const whole = video('một đoạn phim')
   try {
     await init(s, P)

@@ -20,7 +20,7 @@ Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, th
 
 | Milestone | Output |
 |---|---|
-| P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history ([plan](planning/model-library.md), approved 2026-12-23) |
+| P7 | Extend the local model library with thumbnails, dependency editing, rights controls and a browsable revision history ([plan](planning/model-library.md), approved 2026-12-23; the history came with [HU14](planning/humanoit.md#hu14--go-back-to-any-save)) |
 | P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
 | P9 | Grant MCP write access when approved, separate creating from publishing ([plan](planning/agent-access.md), approved 2026-12-23). Next, [a project goes online through agents](planning/project-online.md): approved 2026-12-24; a project can be sent, and sent again with its characters and notes (AX13 to AX16); single models and the way back are next |
 | P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |

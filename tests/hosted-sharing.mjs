@@ -279,6 +279,8 @@ try {
   for (const [name, body] of [
     ['document.reset', { action: 'reset', base: (await doc(an, P)).revision }],
     ['document.restore', { action: 'restore', base: (await doc(an, P)).revision, revision: 1 }],
+    ['document.saves', { action: 'saves' }],
+    ['document.saved', { action: 'saved', revision: 1 }],
     ['agents.may', { action: 'agents', may: 'look' }],
     ['models.purge', { action: 'purge', id: open }],
     ['document.save', { action: 'save', base: (await doc(an, P)).revision, state: (await doc(an, P)).state, ...share('Kín')((await doc(an, P)).state, (await doc(an, P)).modelHashes) }],

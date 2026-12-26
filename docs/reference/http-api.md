@@ -118,7 +118,9 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 | document.events | look | Tells each save of the working document as it happens, whoever made it, until the caller hangs up. |
 | document.save | never | Saves the working document as a new revision; with "upload", also a new model, or a new version of one. |
 | document.reset | never | Empties the working document, after keeping a copy of it. |
-| document.restore | never | Brings back the copy a reset kept, as a new revision. |
+| document.restore | never | Brings back a save that is still kept, as a new revision. None is taken away. |
+| document.saves | never | When the working document was saved and who said they saved it, newest first, 50 at a time: each save that can be brought back. |
+| document.saved | never | The working document as one save left it, to hold it against the present one before it is brought back. |
 
 ### [What agents change](http-api/changes.md)
 

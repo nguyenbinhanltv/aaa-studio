@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { digest, id } from '../db.ts'
 import { ref, revision } from '../catalog.ts'
-import { documentCommand } from '../editor.ts'
+import { documentCommand, savesCommand } from '../editor.ts'
 import { LISTS } from '../contents.ts'
 import { Told, agentCommand, changesInput, undoInput } from '../changes.ts'
 import { attemptInput } from '../jobs.ts'
@@ -255,6 +255,20 @@ const Fetching = z
   .meta({ id: 'Fetching', description: 'How it stands with a project that comes from the user\'s account online.' })
 export type Fetches = z.output<typeof Fetching>
 
+const History = z.strictObject({
+  project: z.string(),
+  revisions: z.array(
+    z.strictObject({
+      revision: z.number().int(),
+      at: time,
+      by: z.string().nullable().describe('"Studio" for its own page, else the name the program gave; null when it gave none.'),
+      action: z.enum(['save', 'reset', 'restore', 'change', 'undo', 'deliver']).nullable().describe('"deliver": the project came whole from another Studio.'),
+      changes: z.array(Told).optional().describe('What an agent changed with this one, or what undoing one changed back.'),
+      undoes: z.number().int().optional().describe('The revision this one undid.'),
+    }),
+  ),
+  next: z.number().int().nullable(),
+})
 // ---- Examples -------------------------------------------------------------------------------------------------------
 // What each of these is, so that one never stands for two things.
 const CONTRACT = 'cc8321d6375c494d043fdd0260f21bc0ec51dacc9f6abb7f909cdcd3041b78bf'
@@ -529,20 +543,7 @@ export const STORE = {
     remote: true,
     does: 'When the working document was saved and who said they saved it, newest first, 50 at a time.',
     query: { before: whole.optional().describe('"next" of the page before.') },
-    answer: z.strictObject({
-      project: z.string(),
-      revisions: z.array(
-        z.strictObject({
-          revision: z.number().int(),
-          at: time,
-          by: z.string().nullable().describe('"Studio" for its own page, else the name the program gave; null when it gave none.'),
-          action: z.enum(['save', 'reset', 'restore', 'change', 'undo', 'deliver']).nullable().describe('"deliver": the project came whole from another Studio.'),
-          changes: z.array(Told).optional().describe('What an agent changed with this one, or what undoing one changed back.'),
-          undoes: z.number().int().optional().describe('The revision this one undid.'),
-        }),
-      ),
-      next: z.number().int().nullable(),
-    }),
+    answer: History,
     example: { query: { before: 9 }, answer: { project: GAME, revisions: [{ revision: 8, at: AT, by: 'Studio', action: 'save' }], next: null } },
   }),
   'sending.read': route({
@@ -652,12 +653,32 @@ export const STORE = {
   'document.restore': route({
     ...editing,
     agent: 'never',
-    does: 'Brings back the copy a reset kept, as a new revision.',
+    does: 'Brings back a save that is still kept, as a new revision. None is taken away.',
+    more: 'A model that was deleted for good since is left out; "saved" names it before.',
     headers: BY,
     body: command(documentCommand, 'restore'),
     answer: Document,
     errors: ['STALE_BASE', 'NO_BACKUP', 'DISK_FULL', 'WRITER_BUSY'],
     example: { body: { action: 'restore', base: 9, revision: 8 }, answer: { ...document, revision: 10, backups: [8], backupTimes: [AT] } },
+  }),
+
+  'document.saves': route({
+    ...editing,
+    agent: 'never',
+    does: 'When the working document was saved and who said they saved it, newest first, 50 at a time: each save that can be brought back.',
+    more: 'An account online keeps as many as its plan says; everywhere else all of them stay.',
+    body: command(savesCommand, 'saves'),
+    answer: History,
+    example: { body: { action: 'saves', before: 9 }, answer: { project: GAME, revisions: [{ revision: 8, at: AT, by: null, action: 'save' }], next: null } },
+  }),
+  'document.saved': route({
+    ...editing,
+    agent: 'never',
+    does: 'The working document as one save left it, to hold it against the present one before it is brought back.',
+    body: command(savesCommand, 'saved'),
+    answer: Document.extend({ gone: z.array(z.strictObject({ id, label: z.string() })).describe('Models of that save that were deleted for good since. They are left out here, and would be when it is brought back.') }).meta({ id: 'SavedDocument', description: 'The working document as an earlier save left it.' }),
+    errors: ['NO_BACKUP', 'BAD_MODEL', 'MISSING_ARTIFACT'],
+    example: { body: { action: 'saved', revision: 7 }, answer: { ...document, revision: 7, gone: [] } },
   }),
 
   // ---- What agents change ----

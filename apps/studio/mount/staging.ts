@@ -30,8 +30,9 @@ export function staging(o: {
     wanted = false;
   const headAt = new T.Vector3();
   const between = new T.Vector3();
-  const subject: Subject = {
-    get foot() {
+  const stands = {
+    /** The ground under the item itself, also with the target dummy beside it. */
+    at() {
       if (workshop.on()) return workshop.spot.at;
       if (room()) return host.pos;
       if (weaponOf()) return stand.at;
@@ -39,9 +40,17 @@ export function staging(o: {
       if (localOn()) return local.at;
       return isBoss() ? host.target : host.pos;
     },
+    /** How tall a model in one piece is (m), as its file has it; 0 for any other item. */
+    solid: () => (localOn() ? local.size.tall : 0),
+  };
+  const subject: Subject = {
+    get foot() {
+      return stands.at();
+    },
     get at() {
-      const { foot } = subject;
-      return dummyOn && !room() && foot === host.pos ? between.copy(host.pos).lerp(host.target, 0.5) : foot;
+      // With the target dummy out, the middle of the two.
+      const two = dummyOn && !workshop.on() && !room() && !apart() && !isBoss();
+      return two ? between.copy(host.pos).lerp(host.target, 0.5) : stands.at();
     },
     head() {
       if (workshop.on()) return workshop.spot.head();
@@ -197,6 +206,7 @@ export function staging(o: {
     cam,
     stage,
     subject,
+    stands,
     /** Each frame, with the root where it stands (null: it does not travel): the floor follows it. */
     floor: follow.frame,
     clean,

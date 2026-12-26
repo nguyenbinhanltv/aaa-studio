@@ -170,7 +170,7 @@ Content-Type: application/json
 
 ## document.restore
 
-Brings back the copy a reset kept, as a new revision.
+Brings back a save that is still kept, as a new revision. None is taken away. A model that was deleted for good since is left out; "saved" names it before.
 
 - `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
 - On the Studio's own server: `POST /__studio/projects/{project}/editor`
@@ -216,8 +216,89 @@ Content-Type: application/json
 }
 ```
 
+## document.saves
+
+When the working document was saved and who said they saved it, newest first, 50 at a time: each save that can be brought back. An account online keeps as many as its plan says; everywhere else all of them stay.
+
+- `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
+- On the Studio's own server: `POST /__studio/projects/{project}/editor`
+- An agent: never
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Send `{ action: "saves", before?: integer }`
+- Get `{ project: string, revisions: ({ revision: integer, at: integer, by: string | null, action: "save" | "reset" | "restore" | "change" | "undo" | "deliver" | null, changes?: Change[], undoes?: integer })[], next: integer | null }`
+  - `revisions[].at`: Milliseconds since 1970.
+  - `revisions[].by`: "Studio" for its own page, else the name the program gave; null when it gave none.
+  - `revisions[].action`: "deliver": the project came whole from another Studio.
+  - `revisions[].changes`: What an agent changed with this one, or what undoing one changed back.
+  - `revisions[].undoes`: The revision this one undid.
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
+Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{"action":"saves","before":9}
+```
+
+```json
+{"project":"harbour","revisions":[{"revision":8,"at":1798000000000,"by":null,"action":"save"}],"next":null}
+```
+
+## document.saved
+
+The working document as one save left it, to hold it against the present one before it is brought back.
+
+- `POST /studio-api/v1/projects/{project}/editor`, with the key `owner`
+- On the Studio's own server: `POST /__studio/projects/{project}/editor`
+- An agent: never
+- Header `X-Studio-By` (may be left out): who saves, percent-encoded, at most 80 characters: the project's history says it
+- Send `{ action: "saved", revision: integer }`
+- Get `SavedDocument`
+- Refused with `MISSING_ARTIFACT`, `BAD_MODEL`, `NO_BACKUP`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/editor
+Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{"action":"saved","revision":7}
+```
+
+```json
+{
+  "project": "harbour",
+  "revision": 7,
+  "state": {
+    "note": "Second pass on the sword",
+    "removed": [],
+    "labels": {"keeper":"Lead"},
+    "cues": {},
+    "presets": "",
+    "shaders": "",
+    "prism": "",
+    "view": "",
+    "models": [{"id":"local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60","label":"Sword","rev":1}],
+    "extensions": {"cue-levels":{"version":1,"data":{"clang":0.8}}}
+  },
+  "modelHashes": {
+    "local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60": "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
+  },
+  "modelRights": {
+    "local-7b3d9a52-0c1e-4f6a-8d24-5e9f1c7a3b60": {"scope":"private","author":"","source":"","licence":"","forbids":false}
+  },
+  "backups": [],
+  "backupTimes": [],
+  "savedAt": 1798000000000,
+  "gone": []
+}
+```
+
 ## Shapes
 
+- **Change**: One thing that was changed. `{ change: "level" | "name" | "skill-preset" | "shader-preset" | "note" | "model" | "placed-effect" | "placed-sound" | "effect" | "asset-name" | "asset" | "part" | "meant", id: string, name?: string, where?: { effect?: string, sound?: string, item: string, itemName?: string, clip?: string, frame?: integer }, how: "added" | "changed" | "removed", from?: string | number, to?: string | number }`
+  - `id`: The sound's level, the model, the name of the preset, the id of the placed effect or sound, of the mark, or the effect; the asset; the part of a tool; "note" for the project's note.
+  - `where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
+  - `from`: What it was: a level, a name, a version, or the words of the note.
 - **Document**: The working document of a project: everything the Studio saves. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[], savedAt?: integer }`
   - `revision`: The number to send as "base" with the next save; 0 before the first.
   - `state.removed`: Items of the project's own list that are hidden.
@@ -230,5 +311,18 @@ Content-Type: application/json
   - `state.extensions`: Each tool's own part, by its id.
   - `backups`: The revisions a reset kept.
   - `savedAt`: When this revision was saved; left out before the first save.
+- **SavedDocument**: The working document as an earlier save left it. `{ project: string, revision: integer, state: { note: string, removed: id[], labels: { <id>: string }, cues: { <id>: number }, presets: string, shaders: string, prism: string, view: string, models: { id: id, label: string, rev: integer }[], extensions: { <string>: { version: integer, data: any } } }, modelHashes: { <id>: sha256 }, modelRights: { <id>: { scope: "private" | "local-test" | "redistributable", author: string, source: string, licence: string, forbids: boolean } }, backups: integer[], backupTimes: integer[], savedAt?: integer, gone: { id: id, label: string }[] }`
+  - `revision`: The number to send as "base" with the next save; 0 before the first.
+  - `state.removed`: Items of the project's own list that are hidden.
+  - `state.labels`: New names of items.
+  - `state.cues`: Old field of the part "cue-levels".
+  - `state.presets`: Old field of the part "vfx.presets".
+  - `state.shaders`: Old field of the part "shader.presets".
+  - `state.prism`: Old field of the part "prism.presets".
+  - `state.models`: The saved models in use, each at one version.
+  - `state.extensions`: Each tool's own part, by its id.
+  - `backups`: The revisions a reset kept.
+  - `savedAt`: When this revision was saved; left out before the first save.
+  - `gone`: Models of that save that were deleted for good since. They are left out here, and would be when it is brought back.
 
 A `?` marks a field that may be left out, `…` a shape that may hold more, `sha256` 64 small hexadecimal digits, and `id` 1 to 64 small letters, digits, `-` and `_`, starting with a letter or a digit. What a code means: [Refusals](refusals.md).

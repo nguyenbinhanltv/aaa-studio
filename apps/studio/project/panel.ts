@@ -1,5 +1,5 @@
 import { connectFold } from '../agent/connect'
-import { int, num, when, t, tn } from '../lang'
+import { int, num, t, tn } from '../lang'
 import type { Project } from '../../../packages/project-api'
 import { badge, emptyState } from '../ui/bits'
 import { button } from '../ui/button'
@@ -30,6 +30,7 @@ import { nothingWords, saveCommand, saveWith } from './save'
 import { differences } from './rebase'
 import { samePlace } from './place'
 import { drawPictures, pictureOf, readPictures, type Pictured } from './pictures'
+import { dated, earlierSaves } from './saves'
 import {
   MADE_ITEM,
   MODEL_ITEM,
@@ -59,12 +60,13 @@ import {
   type Model,
   type ModelRights,
   type ModelVersion,
+  type ProjectSave,
   type Rights,
   type Scope,
 } from './session'
 
 // Tài nguyên (UX6, U3.9): the project's assets as a filtered grid with the chosen one's details beside it, models to
-// add (picked or dropped, several at once), the project's note and sound levels, and its dated backups. Opened from the
+// add (picked or dropped, several at once), the project's note and sound levels, and its earlier saves (saves.ts). Opened from the
 // project page and from the Studio, on the kit's dialog. Nothing is written before "Lưu dự án".
 // U4.5: Đóng dự án asks when the Studio holds something the project does not (session.ts unsaved()), another window's
 // save shows here at once, and a save joins the two, asking about a field both changed (conflicts.ts).
@@ -103,12 +105,11 @@ type Row = { id: string; name: string; folder?: string; label: string; kind: str
 /** A model file to show a picture of. */
 type Shown = Pick<Row, 'id' | 'hash' | 'url' | 'rev'>
 
-const dated = (ms: number) => when(ms, { dateStyle: 'short', timeStyle: 'short' })
 const size = (bytes: number) => (bytes >= 104858 ? num(bytes / 1048576, { maximumFractionDigits: 1 }) + ' MB' : num(Math.max(1, Math.round(bytes / 1024))) + ' KB')
 
 let isOpen = false
-/** `goTo`: the part it opens at, with the keyboard on its switch. */
-export async function openProject(inStudio: boolean, goTo?: 'agents') {
+/** `goTo`: the part it opens at, with the keyboard on its switch or its title. */
+export async function openProject(inStudio: boolean, goTo?: 'agents' | 'saves') {
   if (isOpen) return
   isOpen = true
   const catalog = await resources().catch((e) => {
@@ -226,12 +227,12 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     h('a', { class: 'rounded-sm text-xs text-fg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus', href: '/sharing?project=' + encodeURIComponent(activeProject()), target: '_blank', rel: 'noopener' }, t('Open the page Sharing')),
   )
   const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, t('Reset the project'))
-  const restore = h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0', ...data('restore') })
+  const earlier = earlierSaves((s, without) => void write('restore', { ...s, without }))
   const backups = h(
     'details',
-    { class: 'text-sm', hidden: !!shared() },
+    { class: 'text-sm', hidden: !!shared(), on: { toggle: () => earlier.shown(backups.open) }, ...data('backups') },
     h('summary', { class: '-mx-1 min-h-6 cursor-pointer rounded-sm px-1 font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus focus-visible:-outline-offset-2' }, t('Backups and restore')),
-    h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, restore),
+    h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, earlier.root),
   )
   const work = h(
     'div',
@@ -727,6 +728,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
         busy = save.disabled = false
       }
       await removed()
+      earlier.refresh()
       ;(options().find((e) => e.tabIndex === 0) ?? filter).focus()
     })
   }
@@ -1024,18 +1026,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
         ? t('Saves the state of the stage and the presets made in Skill VFX too.')
         : t('An asset removed from the catalog keeps its source file for the moves that use it. Open the Studio to edit VFX presets and poses.')
     reset.disabled = !doc.revision
-    restore.replaceChildren(
-      ...doc.backups.map((revision, i) => {
-        const at = doc.backupTimes?.[i]
-        const name = t('Backup {x}', { x: at ? dated(at) : doc.backups.length - i })
-        return h(
-          'li',
-          { class: 'flex items-center gap-2 text-xs' },
-          h('span', { class: 'text-fg tabular-nums' }, name),
-          button({ variant: 'outline', size: 'sm', label: t('Restore {name}', { name: name.toLowerCase() }), onClick: () => void write('restore', revision) }, t('Restore')),
-        )
-      }),
-    )
+    earlier.refresh()
   }
   /** A question at the foot of the panel: Confirm goes on, Cancel leaves all as it is. */
   function ask(words: string, go: () => void) {
@@ -1060,7 +1051,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     }
     no.focus()
   }
-  async function write(action: 'save' | 'reset' | 'restore', revision?: number, confirmed = false) {
+  async function write(action: 'save' | 'reset' | 'restore', back?: ProjectSave & { without: string }, confirmed = false) {
     if (busy) return
     if (action !== 'save' && dirty) {
       status.textContent = t('Save or discard your changes before restoring.')
@@ -1069,9 +1060,9 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
     if (action !== 'save' && !confirmed) {
       const lost = unsaved()
       ask(
-        (action === 'reset' ? t('Back up, then reset this project?') : t('Replace what is here now with the backup?')) +
+        (action === 'reset' ? t('Back up, then reset this project?') : t('Replace what is here now with save {n} of {at}?', { n: back!.revision, at: dated(back!.at) }) + (back!.without ? ' ' + t('No longer kept, so it does not come back: {names}.', { names: back!.without }) : '')) +
           (lost.length ? t(' What is not saved will be lost: {lost}.', { lost: lost.join(', ') }) : ''),
-        () => void write(action, revision, true),
+        () => void write(action, back, true),
       )
       return
     }
@@ -1114,7 +1105,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
       do {
         const up = action === 'save' ? queue[0] : undefined
         status.textContent = total > 1 && up ? t('Saving {total}/{total2}…', { total: total - queue.length + 1, total2: total }) : t('Saving…')
-        const key = action + ':' + (revision ?? '')
+        const key = action + ':' + (back?.revision ?? '')
         if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
         if (action === 'save') {
           const done = await saveDocument({
@@ -1138,7 +1129,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
           // A tool's part, or the view, that is too large or invalid keeps its saved value and is named after the save.
           refused = done.refused.map((r) => r.message)
           for (const name of done.joined) joined.add(name)
-        } else await replaceDocument(action, attempt.id, revision)
+        } else await replaceDocument(action, attempt.id, back?.revision)
         attempt = undefined
         written.clear()
         ;({ from, state } = draft())
@@ -1189,6 +1180,7 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
       if (!confirm.hidden) no.click()
       if (dirty) {
         void agents()
+        earlier.refresh()
         if (!closing && !here) status.textContent = t('The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.', { what: what && ` (${what})` })
         return
       }
@@ -1198,7 +1190,12 @@ export async function openProject(inStudio: boolean, goTo?: 'agents') {
   )
   if (!inStudio)
     stops.push(followWindows((news) => 'error' in news && (status.textContent = t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: message(news.error) }))))
-  if (first.hidden) filter.focus()
+  if (goTo === 'saves' && !backups.hidden) {
+    const title = backups.querySelector('summary')!
+    backups.open = true
+    title.focus()
+    title.scrollIntoView({ block: 'start' })
+  } else if (first.hidden) filter.focus()
   else addFirst.focus()
 }
 

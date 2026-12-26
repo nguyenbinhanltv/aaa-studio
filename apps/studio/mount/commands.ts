@@ -10,7 +10,7 @@ import { part } from "../ui/chunks";
 import { commands, release, type Command } from "../ui/commands";
 import { downloadCommand } from "../project/model-file";
 import { saveCommand } from "../project/save";
-import { onlyLook } from "../project/shared";
+import { onlyLook, shared } from "../project/shared";
 import { numberDrafts } from "../ui/field";
 import { WORKSPACES, workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Moves } from "./moves";
@@ -115,6 +115,7 @@ export function shellCommands(o: {
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
     // Its title says what is done there: Ctrl+K finds a command by these words ("save project" found nothing).
     { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async (...[at]: unknown[]) => (await projectChunk()).openProject(true, at === "agents" ? at : undefined) },
+    { id: "project.saves", title: t("Go back to an earlier save of the project"), group: t("Navigation"), enabled: () => !shared(), why: () => t("only the owner of the project sees its earlier saves"), run: async () => (await projectChunk()).openProject(true, "saves") },
     saveCommand,
     downloadCommand,
     // The browser asks about unsaved work itself.

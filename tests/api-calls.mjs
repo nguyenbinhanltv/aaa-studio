@@ -327,7 +327,12 @@ async function editorCalls(who, at) {
   await send('picture', { action: 'picture', hash, base64: png })
   await send('picture that is none', { action: 'picture', hash, base64: 'AQID' })
   await send('nonsense', { action: 'dance' })
-  await send('restore without a copy', { action: 'restore', base: base(), revision: 1 })
+  // Before HU14 any save without a reset had no copy; now only one that is not kept.
+  await send('restore without a copy', { action: 'restore', base: base(), revision: base() + 1 })
+  await newCall(who, 'POST', at, { as: 'saves', body: { action: 'saves' } })
+  await newCall(who, 'POST', at, { as: 'saves before one', body: { action: 'saves', before: 2 } })
+  await newCall(who, 'POST', at, { as: 'a save', body: { action: 'saved', revision: base() } })
+  await newCall(who, 'POST', at, { as: 'a save that is not kept', body: { action: 'saved', revision: base() + 1 } })
   last = (await send('reset', { action: 'reset', base: base() })).doc
   await send('purge one in a backup', { action: 'purge', id })
   last = (await send('restore', { action: 'restore', base: base(), revision: last.backups[0] })).doc
@@ -337,6 +342,7 @@ async function editorCalls(who, at) {
   const short = last.state.models[0].id
   await save('taken out', { models: [] })
   await send('purge', { action: 'purge', id: short })
+  await newCall(who, 'POST', at, { as: 'a save of a model deleted for good', body: { action: 'saved', revision: base() - 1 } })
   await call(who, 'GET', at, { as: 'at the end' })
 }
 /** A model sent as the file it is, and the save that names it (H2). */

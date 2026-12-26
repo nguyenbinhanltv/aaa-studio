@@ -11,13 +11,13 @@ import { LocalStore } from '../local.ts'
 import { localOnly, open, whole } from './kept.ts'
 import { init, start, configuredProjects } from '../server.ts'
 import { client, keyPath, project } from '../client.ts'
-import { agentWork, editor, demoId, localEditor, savedAt } from '../editor.ts'
+import { agentWork, editor, demoId, history, localEditor, savedAt } from '../editor.ts'
 import { inboxOf, mayEdit, settings, type Work } from '../changes.ts'
-import { history } from '../contents.ts'
 import { register } from '../catalog.ts'
 import { addAvatarVersion, indexAvatars, pickAvatarVersion } from '../avatars.ts'
 import { createProject, listProjects } from '../projects.ts'
 import { snapshot, restore, verifyStore } from '../backup.ts'
+import { shorten } from '../tidy.ts'
 
 const TRIANGLE = new URL('../../../tests/fixtures/projects/minimal/content/triangle.glb', import.meta.url)
 
@@ -331,7 +331,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
       async () => editor(s, contract, { ...save, base: 1, upload: { label: 'bad', base64: 'AQID' } }),
       /INVALID_GLB/,
     )
-    await assert.rejects(async () => editor(s, contract, { action: 'restore', base: 1, revision: 1 }), /NO_BACKUP/)
+    await assert.rejects(async () => editor(s, contract, { action: 'restore', base: 1, revision: 2 }), /NO_BACKUP/)
     const reset = await editor(s, contract, { action: 'reset', base: 1 }) as any
     assert.deepEqual(reset.state, initial.state)
     assert.deepEqual(reset.modelHashes, {})
@@ -366,6 +366,72 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     assert.equal((await other.all('select * from projects')).length, 1)
   } finally {
     await other.close()
+  }
+})
+test('HU14: every save that is still kept can be read and brought back, and none is lost by it', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-saves-'))
+  const s = await open(tmp.path)
+  try {
+    const contract = await init(s, demoId)
+    const ask = async (input?: unknown) => (await editor(s, contract, input, demoId, 'Studio')) as any
+    const saves = async (before?: number) => ask({ action: 'saves', before })
+    const glb = readFileSync(TRIANGLE).toString('base64')
+    let doc = await ask()
+    const save = async (more: object, rest: object = {}) => (doc = await ask({ action: 'save', base: doc.revision, state: { ...doc.state, ...more }, ...rest }))
+    assert.deepEqual(await saves(), { project: demoId, revisions: [], next: null })
+    await save({ note: 'one' })
+    await save({ note: 'two' }, { upload: { label: 'Crate', base64: glb } })
+    const crate = doc.state.models[0].id
+    await save({ note: 'three', labels: { [demoId]: 'Three' }, view: JSON.stringify({ item: 'model:' + crate }) }, { upload: { label: 'Barrel', base64: glb } })
+    const third = doc.state
+    await save({ note: 'four', models: third.models.slice(1), view: '' })
+    for (let i = 5; i <= 10; i++) await save({ note: 'save ' + i })
+    const before = await saves()
+    assert.deepEqual(before.revisions.map((r: any) => [r.revision, r.by, r.action]), Array.from({ length: 10 }, (_, i) => [10 - i, 'Studio', 'save']))
+
+    const read = await ask({ action: 'saved', revision: 3 })
+    assert.deepEqual([read.state, read.gone, read.revision, read.savedAt], [third, [], 3, before.revisions[7].at])
+    assert.equal(Object.keys(read.modelHashes).length, 2)
+    assert.equal((await ask()).revision, 10, 'reading one saves nothing')
+    doc = await ask({ action: 'restore', base: 10, revision: 3 })
+    assert.deepEqual([doc.revision, doc.state], [11, third])
+    const after = await saves()
+    assert.deepEqual(after.revisions.slice(1), before.revisions)
+    assert.equal(after.revisions[0].action, 'restore')
+    // The one after the last, one that never was.
+    for (const revision of [12, 99]) await assert.rejects(ask({ action: 'saved', revision }), /NO_BACKUP/)
+    await assert.rejects(ask({ action: 'restore', base: 10, revision: 3 }), /STALE_BASE/)
+
+    // A model that is gone for good is left out, and the view that stood on it.
+    await save({ models: third.models.slice(1), view: '' })
+    await ask({ action: 'purge', id: crate })
+    const left = await ask({ action: 'saved', revision: 3 })
+    assert.deepEqual([left.gone, left.state], [[{ id: crate, label: 'Crate' }], { ...third, models: third.models.slice(1), view: '' }])
+    doc = await ask({ action: 'restore', base: 12, revision: 3 })
+    assert.deepEqual(doc.state, left.state)
+    assert.equal((await saves()).revisions.length, 13)
+    // Deleted for good and come back from another Studio under its id, its versions count anew: the first is not the one an
+    // older save named.
+    const boat = third.models[1].id
+    await s.tx((t) => t.run('update asset_versions set created=created+120000 where project=? and asset=?', demoId, boat))
+    assert.deepEqual((await ask({ action: 'saved', revision: 3 })).gone.map((m: any) => m.id), [crate, boat])
+
+    // One that was cleared away is in no list, and asking for it says so.
+    await shorten(s, demoId, { last: 4 }, Date.now() + 1000 * 86400_000)
+    const kept = (await saves()).revisions.map((r: any) => r.revision)
+    assert.deepEqual(kept.slice(0, 4), [13, 12, 11, 10])
+    assert(!kept.includes(5))
+    await assert.rejects(ask({ action: 'saved', revision: 5 }), /NO_BACKUP/)
+    await assert.rejects(ask({ action: 'restore', base: 13, revision: 5 }), /NO_BACKUP/)
+    assert.equal((await ask()).revision, 13)
+
+    // Fifty at a time.
+    for (let i = 0; i < 110; i++) await save({ note: 'more ' + i })
+    const first = await saves(), next = await saves(first.next), last = await saves(next.next)
+    assert.deepEqual([first.revisions.length, next.revisions.length, last.next], [50, 50, null])
+    assert.deepEqual([first.next, next.revisions[0].revision], [74, 73])
+  } finally {
+    await s.close()
   }
 })
 test('HTTP editor isolated to demo owner', localOnly, async () => {
