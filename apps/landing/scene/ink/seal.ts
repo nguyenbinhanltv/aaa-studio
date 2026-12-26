@@ -63,7 +63,7 @@ export function seal(pot: () => Ink): Chapter {
         }),
       )
       ink.group(`own ${view.width} ${view.height} ${t.toFixed(3)} ${hands.drawn.length} ${hands.drawn.at(-1)?.length} ${hands.wet.toFixed(3)}`, () => own(ink))
-      ink.draw(camera, view, { aperture: view.tall ? 0.018 : 0.02, focus: 7.4, fog: view.tall ? [12, 52, 1] : [9, 46, 1], floor: [0.7, 1.6, 0.6, 0, 5], window: [0.7, 0.7, false] })
+      ink.draw(camera, view, { aperture: view.tall ? 0.018 : 0.02, focus: 7.4, fog: view.tall ? [12, 52, 1] : [9, 46, 1], floor: [0.7, 1.6, 1.1, 0, 1.75], window: [0.7, 0.7, false] })
     },
   }
 }
