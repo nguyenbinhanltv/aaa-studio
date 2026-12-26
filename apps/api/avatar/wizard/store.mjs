@@ -172,7 +172,9 @@ export async function changeWizard(c, body, request) {
   requireWizard(current && revisionOf(current, stamp) === body.revision, 'conflict')
   requireWizard(current.active || action === 'resume', 'bad_stage')
   if (action === 'pause' || action === 'resume' || action === 'leave') {
-    if (action === 'leave') requireWizard(!request, 'locked')
+    // A job copied in Steps while the Wizard was off has the live folder. Let it
+    // finish or close before resuming decisions, just as on the first start.
+    if (action === 'leave' || !current.active) requireWizard(!request, 'locked')
     current.active = action !== 'leave'
     current.paused = action === 'pause'
   } else {
