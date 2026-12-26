@@ -560,7 +560,7 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 
 For example `{"commands":"camera"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `unsaved`, `commands`, `more`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`, `unsaved`, `commands`, `more`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -572,6 +572,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, 
 - `camera`: The angle chosen last; the user may have turned it since.
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
+- `drawn`: What the item is shown in instead of its own look, such as "in clay".
 - `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
@@ -602,7 +603,7 @@ Shows an item in a window the user has opened to you, at a frame of a clip or a 
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -614,6 +615,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, 
 - `camera`: The angle chosen last; the user may have turned it since.
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
+- `drawn`: What the item is shown in instead of its own look, such as "in clay".
 - `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
@@ -648,6 +650,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 - `now.camera`: The angle chosen last; the user may have turned it since.
 - `now.view`: From where it is really seen, such as "from behind, all of it".
 - `now.ground`: light or dark; in the Training room also the id of another one.
+- `now.drawn`: What the item is shown in instead of its own look, such as "in clay".
 - `now.surroundings`: What a move has round it in place of the ground.
 - `now.effects`: The effects placed on this item and clip; "shows" at this frame.
 - `now.running`: Long jobs, and how far they are.
@@ -671,6 +674,7 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | `reference` | boolean | true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see. |
 | `round` | list | Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part. |
 | `spot` | list | The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames. |
+| `show` | "original", "clay", "wireframe" | For this picture: "clay" is one matt colour, to judge the form; "wireframe" the triangles; "original" its own look. |
 | `note` | string | The id of a note, alone: its place as the user saw it. |
 | `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
 | `window` | string | Such as "w1", where the user opened several. |
@@ -678,7 +682,7 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `sides`, `spot`, `note`, `gone`, `shown`, `file`, and the picture.
+Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `sides`, `spot`, `note`, `gone`, `shown`, `file`, and the picture.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -690,6 +694,7 @@ Answers: `window`, `project`, `workspace`, `item`, `clip`, `reference`, `move`, 
 - `camera`: The angle chosen last; the user may have turned it since.
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
+- `drawn`: What the item is shown in instead of its own look, such as "in clay".
 - `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
@@ -796,6 +801,7 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `
 - `now.camera`: The angle chosen last; the user may have turned it since.
 - `now.view`: From where it is really seen, such as "from behind, all of it".
 - `now.ground`: light or dark; in the Training room also the id of another one.
+- `now.drawn`: What the item is shown in instead of its own look, such as "in clay".
 - `now.surroundings`: What a move has round it in place of the ground.
 - `now.effects`: The effects placed on this item and clip; "shows" at this frame.
 - `now.running`: Long jobs, and how far they are.

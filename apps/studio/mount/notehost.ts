@@ -24,6 +24,8 @@ export function noteHost(o: {
   cast: Pick<Cast, "items" | "item">;
   stage: Pick<Stage, "key">;
   cam: Pick<Camera, "state" | "restore" | "giveBack">;
+  /** The model in the user's own material mode again, after an agent's picture in another. */
+  unlend(): void;
   panes: Panes;
   tl: Pick<Timeline, "at" | "clip" | "current" | "fps" | "speed" | "pick" | "seek">;
   vfx: Pick<Player, "canvas" | "state" | "restore" | "rate">;
@@ -84,6 +86,7 @@ export function noteHost(o: {
         if (on) {
           // The note is about the user's view and moment, not about those of an agent's picture.
           cam.giveBack();
+          o.unlend();
           frozenAt = host.rate();
           host.rate(0);
           roomAt = vfx.rate() ?? 0;
@@ -143,6 +146,8 @@ export function noteHost(o: {
       const s = stateOf(n);
       return {
         item: n.item, itemName: n.itemName, clip: s.clip, t: s.clip ? s.t : undefined, frame: n.frame, ws: s.ws, room: !!s.room,
+        // One from before the whole state was kept says nothing of it.
+        look: n.state && { mode: s.mode ?? "base", bone: s.bone },
         async show(stop?: AbortSignal) {
           const place: Partial<StudioState> = Object.fromEntries(PLACE.flatMap((k) => (s[k] === undefined ? [] : [[k, s[k]]]))),
             // Values held are the user's work, which only a browser of the agent's own may change.

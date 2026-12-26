@@ -812,6 +812,13 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   every(shown, () => !skins.length && (find().length || host.missing() !== missing || !!host.meshes().length !== solid) && refresh(true));
   /** What the last state named and the item has not (show()). */
   let lost = "";
+  /** What the model is drawn in just now, with the bone the weights are of; nothing in Gốc, or on an item not seen in it. */
+  const drawn = (): { mode?: RigMode; bone?: string } => {
+    const bone = mode === "weight" && bones()[weight.uniforms.uBone.value]?.name;
+    return mode === "base" || unseen(mode) ? {} : { mode, ...(bone && { bone }) };
+  };
+  /** The user's mode while an agent has another for a picture, and the end of that (lend()). */
+  let lent: { user: ReturnType<typeof drawn>; end(): void } | null = null;
 
   return {
     /** The switches on the picture (UX7), and whether something they show is on. */
@@ -834,10 +841,37 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     },
     /** The material mode as a state keeps it (./state.ts), with the bone the weights are of; nothing in Gốc, or while it waits
      *  for the next item on one it is not seen on. */
-    look(): { mode?: RigMode; bone?: string } {
-      const bone = mode === "weight" && bones()[weight.uniforms.uBone.value]?.name;
-      return mode === "base" || unseen(mode) ? {} : { mode, ...(bone && { bone }) };
+    look: () => lent?.user ?? drawn(),
+    /** What a picture shows it in: nothing too while the item is put away and another figure stands there. */
+    drawn: () => (host.waits() ? {} : drawn()),
+    /** Another mode for an agent's picture, once it is drawn: what comes back ends it, unless the user chose one meanwhile.
+     *  Null where the item is not seen in it, or is put away. */
+    async lend(m: RigMode, bone?: string) {
+      refresh();
+      lent?.end();
+      if (host.waits() || unseen(m)) return null;
+      const was = mode,
+        at = weight.uniforms.uBone.value,
+        loan = (lent = {
+          user: drawn(),
+          end() {
+            if (lent !== loan) return;
+            lent = null;
+            if (mode !== m) return;
+            if (bone) boneSelect.selectedIndex = weight.uniforms.uBone.value = at;
+            setMode(was);
+            draw();
+          },
+        });
+      setMode(m);
+      if (bone) pickBone(bone);
+      draw();
+      await warm();
+      await there;
+      return loan.end;
     },
+    /** The user is at something that is about their own view, as a note: an agent's picture has to be taken again. */
+    giveBack: () => lent?.end(),
     /** Its name on the page; nothing where look() has nothing. */
     label: () => (mode === "base" || unseen(mode) ? "" : nameOf(mode)),
     /** Back to a mode a state names, once it is drawn. False when it is not one, or when the item has not what it is about:

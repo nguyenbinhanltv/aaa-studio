@@ -317,6 +317,8 @@ try {
     [{ item: 'keeper', spot: [0, 0, 0, 0, 0, 0] }, /six numbers that an earlier picture gave/],
     [{ note: written[0].id, item: 'keeper', frame: 3 }, /^"note" does not go with "item" and "frame"\. The note brings its own/],
     [{ note: written[0].id, round: [0] }, /^"round" does not go|^"note" does not go with "round"/],
+    [{ note: written[0].id, show: 'clay' }, /^"note" does not go with "show"\. The note brings its own item, clip, frame, camera and look/],
+    [{ item: 'keeper', show: 'marble' }, /"show"/],
     [{ item: 'keeper', round: [0, 90, 180, 270, 45] }, /"round"/],
     [{ item: 'keeper', round: [-90] }, /"round/],
     [{ item: 'keeper', spot: [1, 2, 3] }, /"spot"/],
@@ -328,7 +330,7 @@ try {
   }
   assert.equal(heard.length, unasked, 'a refused picture reached the window')
   // A Studio from before says nothing of them, and its picture is not the one asked for; a camera it takes for an angle too.
-  for (const [args, word] of [[{ item: 'keeper', round: [0, 90] }, 'round'], [{ item: 'keeper', spot: SPOT }, 'spot'], [{ note: written[0].id }, 'note']])
+  for (const [args, word] of [[{ item: 'keeper', round: [0, 90] }, 'round'], [{ item: 'keeper', spot: SPOT }, 'spot'], [{ note: written[0].id }, 'note'], [{ item: 'keeper', show: 'clay' }, 'show']])
     assert.match((await w.call('take_picture', args)).refused, new RegExp(`older one and does not know "${word}"\\. Ask the user to start it again`))
   no1 = 'There is no camera angle "left_hand". Its choices: full, portrait, back, left_arm, right_arm.'
   for (const tool of ['take_picture', 'window_open', 'window_cost']) assert.match((await w.call(tool, { item: 'keeper', camera: 'left_hand' })).refused, /older one and does not know the camera "left_hand"/, tool)
@@ -338,6 +340,13 @@ try {
   const sided = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], camera: 'left_hand' })
   assert.deepEqual([heard.at(-1).args.round, heard.at(-1).args.camera, sided.data.sides.length, sided.pictures.length], [[0, 90], 'left_hand', 2, 1])
   assert.match(sided.data.shown, /^Below: X at frame 30 of idle, from 2 sides in one picture \(0°: from the front; 90°: from its left side\), on the light ground\./)
+  // In another look, said in words; the user's own mode is named without being asked, and "original" is not taken for it.
+  at1.drawn = 'in clay'
+  const clay = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90], show: 'clay' })
+  assert.deepEqual([heard.at(-1).args.show, clay.data.drawn], ['clay', 'in clay'])
+  assert.match(clay.data.shown, /^Below: X at frame 30 of idle, in clay, from 2 sides in one picture/)
+  assert.match((await w.call('take_picture', { item: 'keeper', show: 'original' })).refused, /older one and does not know "show"/)
+  delete at1.drawn
   // A move at a step has a spot as well as a clip at a frame.
   const RAISED = { item: 'crane', move: 'raise', step: 20, spot: SPOT }, raised = await w.call('take_picture', RAISED)
   assert.deepEqual([raised.refused, raised.data?.spot, heard.at(-1).args], [undefined, SPOT, RAISED])

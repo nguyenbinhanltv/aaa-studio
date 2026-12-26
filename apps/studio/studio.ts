@@ -426,6 +426,7 @@ export function mount(session: ProjectSession) {
   // Ghi chú, written on where the Studio is and going back there (apps/studio/mount/notehost.ts).
   const notes = noteHost({
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
+    unlend: () => rig.giveBack(),
     read: () => read(),
     copyLink: (s) => copyLink(s),
     instead: () => room.instead(),
@@ -564,6 +565,7 @@ export function mount(session: ProjectSession) {
     project: session.project.id,
     sh, tl, cast, cam, moves, placed, perf, motion, sync,
     figure: measured,
+    look: rig,
     note: notes.place,
     state: { snapshot: () => read(), restore: (s, stop) => stateApi.restore(s, stop), link: () => stateApi.link() },
     frame: () => qa.frame(true),

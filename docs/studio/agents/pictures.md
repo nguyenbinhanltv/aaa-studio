@@ -10,7 +10,7 @@ A picture of an item at a frame, and questions to the page itself. The Studio ne
 - The user may not see the picture that you see. `file` is the same picture on their computer: give them that path.
 - The first picture without a running Studio takes longest. If the answer says that it was not ready in time, ask once more.
 - Some moves bring a dark sky of their own. `shown` says so, and `ground` changes nothing there.
-- To find a fault, compare before and after, see up to four sides at once, or stand where a note was written: [which picture shows it](sides.md).
+- To find a fault, compare before and after, see up to four sides at once or the form in clay, or stand at a note's place: [which picture shows it](sides.md).
 - From above: `camera.from.above` in [an open window](window.md), then the picture without `camera`.
 - A picture of a private model does not come. Give the user the link.
 - To see how a clip moves, take a picture of [several moments](#several-moments); for a film of it, see [films](film.md).

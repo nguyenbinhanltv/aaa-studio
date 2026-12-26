@@ -11,6 +11,8 @@ Which picture shows a fault, from which side, and from the same place again afte
 | A foot slides | `feet`, with `frames` while the foot should stand. The camera stands still, so the foot has to stay at one place of each cell. In a walk on the spot every foot goes back, and this says nothing |
 | A foot is in the ground or over it | `feet`, with `round: [0, 90]` at the frame it lands |
 | A coat, a skirt or hair goes through the body | `round: [0, 90, 180, 270]` at the widest step, then `frames` around it |
+| The form itself: a dent, a fold, a limb that is too thin, two versions of a model | `show: "clay"`, from the same spot for both. No texture hides or fakes anything there |
+| Too few or too many triangles, a fold that has none | `show: "wireframe"`, close to that part |
 
 - **Compare only pictures from the same spot.** Keep the `spot` of the picture that shows the fault, and take the same frame [from there](#from-the-same-spot-again) after the repair.
 - **After three tries at one fault without gain, stop.** Say what is left, and give the user the picture.
@@ -26,6 +28,10 @@ Each answer has a `spot`: where the camera stood and what it looked at, in metre
 
 Without it an arm or a hand is seen from another side as soon as its pose is another one.
 
+## In clay or as a wireframe
+
+`show` draws the item in another look for that picture only: `clay` in one matt colour, `wireframe` as its triangles, `original` in its own look. It goes with everything here but `note`. The user may have such a look on in their window: then every picture is in it, and says so under `drawn` and in `shown`. What a project draws by its own code, as harbour's crane, has its own look alone.
+
 ## The place of a note
 
-`note` with the id of a note, and nothing else, shows its place as the user saw it: their clip, frame, camera and ground, with the project as it is now. How they had it play, their settings and their panels do not come with it. Put it beside the picture that `read_note` gives. `gone` names what they saw and is not there any more. Shader values held in the note come back only in the hidden browser (`hidden: true`): the user's window keeps the ones it holds now, and `gone` says so. A note from an effect room is refused there while a drawing in such a room is not saved. Of a note with a private model there is no picture.
+`note` with the id of a note, and nothing else, shows its place as the user saw it: their clip, frame, camera and ground, in clay, as a wireframe or in the weights of a bone if they had that on, with the project as it is now. How they had it play, their settings and their panels do not come with it. Put it beside the picture that `read_note` gives. `gone` names what they saw and is not there any more. Shader values held in the note come back only in the hidden browser (`hidden: true`): the user's window keeps the ones it holds now, and `gone` says so. A note from an effect room is refused there while a drawing in such a room is not saved. Of a note with a private model there is no picture.

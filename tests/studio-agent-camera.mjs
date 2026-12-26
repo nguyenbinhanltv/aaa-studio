@@ -1,5 +1,5 @@
 // The camera of an agent's pictures (docs/planning/humanoit.md, HU6), on harbour, headless and muted:
-//   node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|parts|tools]     (or DIST=<buildDir>)
+//   node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|show|parts|tools]     (or DIST=<buildDir>)
 // Port 14353, a temporary AAA_HOME. The numbers of the camera itself are tests/studio-camera.mjs's.
 //   round    four sides in one picture: each cell is what the exact side of the camera's list shows, with its words over it,
 //            within half a degree of the keeper's own front, the crane's with the dummy out, the boathook's as its turntable
@@ -15,6 +15,10 @@
 //   note     the item, the clip, the frame, the ground and the camera of the note; a note of an agent has only the frame; what
 //            is gone is named, a removed item and a note from the Training room are refused. In the user's window the shader
 //            values they hold, a drawing in an effect room, the speed, the settings and the panels stay as they are
+//   show     the item in clay, as a wireframe or in its own look, for one picture, also from several sides, at several moments
+//            and from a spot: the answer says what it is drawn in, a link and a note have the user's mode meanwhile, and that
+//            mode is there again afterwards, also after an error; one the user chooses in the middle stays. A mode the user has on
+//            is named in every picture. A note brings the mode it was written in. What the Studio cannot draw so is refused
 //   parts    hands and feet of a VRM, a VRoid and a Mixamo file, on boxes made here, whole in the picture, also a hand that is
 //            folded back; in several moments the camera goes with a hand or an arm and stands still at the feet; the crane, the
 //            boathook and a box are refused with the words that work
@@ -32,7 +36,7 @@ import { buildDir, launch } from './lib/studio-page.mjs'
 import { temporary } from './lib/tmp.mjs'
 import { inRoom } from './lib/vfx-room.mjs'
 
-const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|parts|tools]', true)
+const outDir = buildDir('node tests/studio-agent-camera.mjs <buildDir> [round|back|spot|note|show|parts|tools]', true)
 const parts = process.argv.slice(3), wants = (part) => !parts.length || parts.includes(part)
 process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
 const say = (...a) => console.log('[studio-agent-camera]', ...a)
@@ -507,6 +511,109 @@ try {
     say('note: its place in two windows, what is gone by name, one from an agent; what the user holds, drew and set stays')
   }
 
+  if (wants('show')) {
+    const p = await open(WALK + '&cam=0.31,0.15,1&near=0.31,1.12,0.2,0.9')
+    await rests(p)
+    const mode = () => p.evaluate(() => { const { mode, bone } = window.__studio.snapshot(); return [window.__studio.rig.mode(), mode, bone] })
+    const set = async (m, bone) => { await p.evaluate(([m, bone]) => (bone ? window.__studio.rig.weight(true, bone) : window.__studio.rig.mode(m), window.__studio.rig.ready()), [m, bone]); await p.waitForTimeout(100) }
+    const got = async (args, w = p) => { const r = await take(w, args); return { ...(await looks(w, r.picture)), drawn: r.answer.drawn, answer: r.answer } }
+    const alike = (a, b, what) => assert.ok(differs(a, b) < 0.5, `${what}: not the same picture, ${differs(a, b).toFixed(2)}`), other = (a, b, what) => assert.ok(differs(a, b) > 1, `${what}: the same picture, ${differs(a, b).toFixed(2)}`)
+    // As the user sees each mode, which the picture names without being asked.
+    const user = {}
+    for (const [m, bone, words] of [['base'], ['clay', undefined, 'in clay'], ['wire', undefined, 'as a wireframe'], ['segment', undefined, 'in the colours of the bones that lead it'], ['weight', 'Head', 'in the weights of the bone Head']]) {
+      await set(m, bone)
+      user[m] = await got({})
+      assert.equal(user[m].drawn, words, m)
+      assert.equal((await agent(p, 'state')).answer.drawn, words, m)
+      if (m !== 'base') other(user[m], user.base, m)
+    }
+    // For one picture: what is told meanwhile is the user's mode, and so is what stands there afterwards.
+    await p.evaluate(() => {
+      window.told = new Set()
+      window.stood = new Set()
+      const look = () => {
+        const S = window.__studio, { mode, bone } = S.snapshot()
+        window.told.add(JSON.stringify([mode, bone, S.link()]))
+        window.stood.add(S.rig.mode())
+        window.on = requestAnimationFrame(look)
+      }
+      window.watch = (on) => { if (!on) return cancelAnimationFrame(window.on), [window.told.size, [...window.stood].sort()]; window.told.clear(), window.stood.clear(), look() }
+    })
+    const MODES = { clay: 'clay', wireframe: 'wire', original: 'base' }
+    for (const [m, bone] of [['weight', 'Head'], ['clay'], ['base']]) {
+      await set(m, bone)
+      const was = await mode()
+      for (const [show, drawn] of Object.entries(MODES)) {
+        await p.evaluate(() => window.watch(true))
+        const one = await got({ show })
+        assert.deepEqual(await p.evaluate(() => window.watch(false)), [1, [...new Set([m, drawn])].sort()], `${show}, for a user in ${m}`)
+        alike(one, user[drawn], `${show}, for a user in ${m}`)
+        assert.deepEqual([one.drawn, await mode()], [user[drawn].drawn, was], `${show}, for a user in ${m}`)
+      }
+      await p.waitForTimeout(100)
+      alike(await got({}), user[m], `the user's ${m} after the agent's pictures`)
+    }
+    // With the rest of a picture.
+    const four = await take(p, { ...HELD, show: 'clay', round: [0, 180] }), plain = await take(p, { ...HELD, round: [0, 180] })
+    keep('show-round', four.picture)
+    const [clays, plains] = [await cells(p, four), await cells(p, plain)]
+    for (const i of [0, 1]) other(clays[i], plains[i], 'side ' + i)
+    assert.deepEqual([four.answer.drawn, plain.answer.drawn], ['in clay', undefined])
+    const several = await take(p, { item: 'keeper', clip: 'walk', frames: [0, 24], show: 'wireframe' })
+    keep('show-frames', several.picture)
+    assert.deepEqual([several.answer.moments.length, several.answer.drawn], [2, 'as a wireframe'])
+    const from = await take(p, { ...HELD, camera: 'left_hand' }), again = await take(p, { ...HELD, spot: from.answer.spot, show: 'clay' })
+    assert.ok(apart(again.answer.spot, from.answer.spot) < 1e-3 && again.answer.drawn === 'in clay', 'clay from the spot of an earlier picture')
+    // An error in the middle; a mode, a note and another item of the user's in the middle.
+    await set('segment')
+    const own = await mode()
+    const broken = await p.evaluate(async () => {
+      const own = CanvasRenderingContext2D.prototype.fillText
+      CanvasRenderingContext2D.prototype.fillText = () => { throw Error('no words') }
+      try {
+        return await window.__studio.agent({ does: 'picture', args: { round: [0, 90], show: 'clay' } }).then(() => 'taken', (e) => e.message)
+      } finally {
+        CanvasRenderingContext2D.prototype.fillText = own
+      }
+    })
+    assert.deepEqual([broken, await mode()], ['no words', own])
+    const during = async (does) => {
+      const all = agent(p, 'picture', { round: [0, 90, 270, 180], show: 'clay' }).catch((e) => ({ refused: e.message }))
+      await p.waitForFunction(() => window.__studio.rig.mode() === 'clay')
+      await does()
+      return (await all).refused ?? 'taken'
+    }
+    assert.match(await during(() => p.evaluate(() => void window.__studio.rig.mode('wire'))), /The view was changed while the picture was taken/)
+    assert.deepEqual(await mode(), ['wire', 'wire', undefined], 'the mode the user chose in the middle')
+    await set('base')
+    assert.match(await during(() => run(p, 'notes.open')), /The user is writing a note in this window/)
+    await p.locator('[data-dialog="note"] textarea').fill('in my own look')
+    await run(p, 'notes.save')
+    await p.waitForFunction(() => !window.__studio.notes.writing && window.__studio.notes.notes.some((n) => n.text === 'in my own look'))
+    const note = await p.evaluate(() => window.__studio.notes.notes.find((n) => n.text === 'in my own look'))
+    assert.deepEqual([note.state.mode, await mode()], [undefined, ['base', undefined, undefined]], 'a note begun in the middle')
+    alike(await looks(p, readFileSync(join(process.env.STUDIO_NOTES_DIR, note.shot)).toString('base64')), await looks(p, (await take(p, { note: note.id })).picture), 'the picture of a note begun in the middle')
+    assert.match(await during(() => p.evaluate(() => window.__studio.choose('w:boathook'))), /The view was changed while the picture was taken/)
+    assert.equal((await mode())[0], 'base', 'another item in the middle')
+    // A note's place in the mode it was written in, whatever is on now; and that is on again afterwards.
+    await agent(p, 'open', HELD)
+    await set('weight', 'Head')
+    await run(p, 'notes.open')
+    await p.locator('[data-dialog="note"] textarea').fill('its neck')
+    await run(p, 'notes.save')
+    await p.waitForFunction(() => !window.__studio.notes.writing && window.__studio.notes.notes.some((n) => n.text === 'its neck'))
+    const neck = await p.evaluate(() => window.__studio.notes.notes.find((n) => n.text === 'its neck').id)
+    await set('clay')
+    assert.deepEqual([(await got({ note: neck })).drawn, (await got({ note: note.id })).drawn, await mode()], ['in the weights of the bone Head', undefined, ['clay', 'clay', undefined]])
+    // What cannot be drawn so; Clay waits on for the next item. And what is no look at all.
+    await refused(p, { item: 'crane', show: 'wireframe' }, /^crane can only be shown in its own look here: leave "show" out\./)
+    assert.deepEqual([(await got({ item: 'crane' })).drawn, (await got({ item: 'crane', show: 'original' })).drawn, await mode()], [undefined, undefined, ['clay', undefined, undefined]])
+    await refused(p, { ...HELD, show: 'marble' }, /^"show" is one of "original", "clay", "wireframe"\.$/)
+    await refused(p, { note: neck, show: 'clay' }, /"note" does not go with "show"/)
+    await p.close()
+    say('show: clay, wireframe and the own look for one picture; the user keeps their mode')
+  }
+
   if (wants('parts')) {
     const p = await open('ws=animation&item=keeper')
     // What hangs on a hand and on a foot, in the bone's own space (packages/avatar/sample-vrm.mjs): the hand 10 cm long, and
@@ -586,6 +693,8 @@ try {
     assert.match(sides.data.shown, /^Below: Harbour keeper at frame 24 of walk, from 4 sides in one picture \(0°: from the front; 90°: from its left side; 180°: from behind; 270°: from its right side\), on the light ground\./)
     assert.equal(sides.data.sides.length, 4)
     say(`tools: four sides in ${(sides.took / 1000).toFixed(1)} s`)
+    const clay = await call({ ...HELD, show: 'clay' })
+    assert.match(clay.data.shown, /^Below: Harbour keeper at frame 24 of walk, in clay, from the front, .* on the light ground\. Taken in a hidden browser/)
     const noted = await call({ note: note.id })
     assert.match(noted.data.shown, /^Below: Harbour keeper, as the note n20260101-000000-abc has it at frame 24 of walk, from behind, .* on the dark ground\. Taken in a hidden browser/)
     await assert.rejects(call({ note: 'n-mine' }), /^Error: No picture: the user keeps this model to themself|No picture: the user keeps/)

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
-import { clash } from '../api/picture.ts'
+import { SHOW, clash } from '../api/picture.ts'
 import { Refused, ask, reached } from './reach.ts'
 import { ownStudio } from './studio.ts'
 import { CLIP, CLIPS, chosen, clipIn, keptIn, link, noteOf, onStage, project, privately, seconds, tool, type Tool } from './tools.ts'
@@ -69,6 +69,7 @@ async function inWindow(does: string, said: Record<string, unknown>, a: Asked, b
 function heeded(args: Record<string, unknown>, r: Said) {
   if (args.ground && (r.answer.window ?? r.answer).ground !== args.ground) throw new Refused(`The Studio that runs is an older one and did not take "ground". Ask the user to start it again (npm run dev), or leave "ground" out.`)
   for (const [asked, told] of [['round', 'sides'], ['spot', 'spot'], ['note', 'note']]) if (args[asked] !== undefined && r.answer[told] === undefined) throw older(`"${asked}"`)
+  if (args.show && (args.show === 'original') !== (r.answer.drawn === undefined)) throw older('"show"')
   if ((args.frames || args.reference) && !r.answer.moments) throw new Refused('The Studio that runs is an older one and does not know "frames" and "reference". Ask the user to start it again (npm run dev), or leave them out.')
   return r
 }
@@ -180,6 +181,7 @@ const Where = {
   camera: z.string().optional().describe('The angle chosen last; the user may have turned it since.'),
   view: z.string().optional().describe('From where it is really seen, such as "from behind, all of it".'),
   ground: z.string().optional().describe('light or dark; in the Training room also the id of another one.'),
+  drawn: z.string().optional().describe('What the item is shown in instead of its own look, such as "in clay".'),
   surroundings: z.string().optional().describe('What a move has round it in place of the ground.'),
   effects: z.array(z.object({ placed: z.string(), effect: z.string(), name: z.string(), shows: z.boolean(), meshes: z.number().int() })).describe('The effects placed on this item and clip; "shows" at this frame.'),
   running: z.array(z.object({ name: z.string(), done: z.number(), of: z.number() })).describe('Long jobs, and how far they are.'),
@@ -188,7 +190,7 @@ const Where = {
 }
 const Now = z.object(Where).meta({ sameAs: 'As window_state answers.' })
 const SAME = { sameAs: 'See window_state.' }
-const Shown = { ...Where, item: Where.item.meta(SAME), reference: Where.reference.meta(SAME), clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
+const Shown = { ...Where, item: Where.item.meta(SAME), reference: Where.reference.meta(SAME), clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), drawn: Where.drawn.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
 const Frame = z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() })
 const Speed = z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable()
 /** The moments of a clip in one picture, and the frame of the reference video beside each. */
@@ -198,9 +200,9 @@ function momentsTold(all: { frame: number; video?: number | null }[], name?: str
   return { frames, beside: all[0].video === undefined ? '' : `, and beside ${all.length > 1 ? 'each' : 'it'} the frame of the reference video${name ? ` "${name}"` : ''} that goes with it (${list(all.map((m) => m.video ?? 'none'))})` }
 }
 /** What a picture shows, for one that cannot be told by looking at it. */
-const shows = ({ item, clip, move, view: seen, ground, surroundings, moments, reference, sides, note, gone }: Said['answer'], name = item.name) => {
+const shows = ({ item, clip, move, view: seen, ground, drawn, surroundings, moments, reference, sides, note, gone }: Said['answer'], name = item.name) => {
   const view = sides ? `from ${sides.length} side${sides.length > 1 ? 's' : ''} in one picture (${sides.map((s: { degrees: number; from: string }) => `${s.degrees}°: ${s.from}`).join('; ')})` : seen
-  return `${name}${note ? `, as the note ${note} has it` : ''}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}${gone ? `. Not there any more, so not as the user saw it: ${gone.join(', ')}` : ''}`
+  return `${name}${note ? `, as the note ${note} has it` : ''}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${drawn ? `, ${drawn}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}${gone ? `. Not there any more, so not as the user saw it: ${gone.join(', ')}` : ''}`
 }
 /** Places told in one answer: more than anybody looks at in one go. */
 const MOST_PLACES = 100
@@ -318,6 +320,7 @@ export const WINDOW: Tool[] = [
       reference: z.boolean().optional().describe('true: beside each frame the one of the reference video that goes with it. Only for a clip with a video the user keeps and lets agents see.'),
       round: z.array(z.number().min(0).max(360)).min(1).max(4).optional().describe('Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part.'),
       spot: z.array(z.number()).length(6).optional().describe('The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames.'),
+      show: z.enum(SHOW).optional().describe('For this picture: "clay" is one matt colour, to judge the form; "wireframe" the triangles; "original" its own look.'),
       note: z.string().max(40).optional().describe('The id of a note, alone: its place as the user saw it.'),
       hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'),
       window,

@@ -27,6 +27,7 @@ export function agentWindow(o: {
   cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "close" | "around" | "stand" | "degrees" | "spot">;
   /** The arms and the feet of the item, by the names of its bones. */
   figure: Parameters<typeof partView>[1];
+  look: AgentHost["look"];
   /** The camera's bar shows where it is. */
   sync(): void;
   note: AgentHost["note"];
@@ -107,6 +108,7 @@ export function agentWindow(o: {
     faults: o.motion.faults.check,
     camera,
     parts: () => PARTS.map((p) => p.id).filter(see),
+    look: o.look,
     note: o.note,
     engaged: () =>
       o.writing()
