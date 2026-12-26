@@ -786,15 +786,16 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   );
 
   // ---- Each frame and on screen ------------------------------------------------------------------------------
-  renderHooks(host.scene).before("inspect.attach", () => {
-    // The attached clip's pose goes on after the game's update, before the markers sample it and the frame is drawn.
+  /** The bones as the attached clip has them now. */
+  function pose() {
     const at = attached;
-    if (at) {
-      at.action.time = time;
-      at.mixer.update(0);
-      at.top.updateMatrixWorld(true);
-    }
-  });
+    if (!at) return;
+    at.action.time = time;
+    at.mixer.update(0);
+    at.top.updateMatrixWorld(true);
+  }
+  // It goes on after the game's update, before the markers sample it and the frame is drawn.
+  renderHooks(host.scene).before("inspect.attach", pose);
   // The bone list follows the subject while the tab is on screen (a store effect, no polling).
   effect(() => {
     if (host.shown()) drawBones();
@@ -821,6 +822,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       if (!attached) return false;
       time = Math.min(Math.max(0, t), attached.clip.dur - 1e-3);
       over = false;
+      // At once, for what reads it frame by frame between two pictures (apps/studio/posed.ts).
+      pose();
       return true;
     },
     rate(r?: number) {

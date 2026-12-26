@@ -49,7 +49,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
 | [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | done 2026-12-26 |
-| [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
+| [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | the feet done 2026-12-27; the picture waits for [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | dropped 2026-12-26: the trial failed |
 | [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | done 2026-12-26 |
@@ -574,6 +574,8 @@ Values are tried and held here, as in the Shader tab today. Nothing is written i
 
 **Tried on 2026-12-26** with the walk on the sample character: four readings by seeking were equal to the last digit and took 13 ms together. Four recordings took 6.8 s and wandered, from 0.14 to 0.26 m/s in the column **Travel**. The slide itself came out within 4 % of the recorded one.
 
+**The feet are done, 2026-12-27**; the picture for agents waits for HU6, whose files it shares, so the order of the two commits changed. On harbour's keeper 40 clips of 68.6 s took 88 s before and take 0.3 s now. A foot pushed 8 cm in a test clip is measured as 8.0 cm, also at the start of the clip, where the old way left out 0.2 s. Three things differ from the plan. With an attached clip on the bar **Scan every clip** is off, as the check of the arms is; it used to take the clip off. A scan that is stopped keeps every clip that was read to its end. The table keeps 500 rows in place of 120, so that a scan of a long list is whole.
+
 **After** HU6. **Watch out:** the slide is measured at the joints, as today. What the shoe does around them is the rule that ML1a brings, so an agent gets no number for the feet from this round; after ML1b there is one number for the gate, the page and the agent. ML3 has to keep its rule that a row shows only when its clip can be played, because the feet are then read by seeking too.
 
 ### HU16 · Lay the reference video exactly over the figure
@@ -904,7 +906,7 @@ These checks hold today's behaviour. The round that changes it changes them on p
 | *practice.mjs*, one of Studio Demo's own tests | The key `4` changes nothing outside the Training room. No fighter reads it any more, and the guide still names it | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
 | `tests/studio-character.mjs` | A weapon has no bar with modes on the picture | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) |
 | `apps/api/tests/editor.test.ts`, `tests/api-calls.mjs` with `tests/fixtures/api-calls.json` | A save without a reset cannot be restored | [HU14](#hu14--go-back-to-any-save) |
-| `tests/studio-agent.mjs`, `tests/studio-avatar-requests.mjs`, `tests/lib/studio-ui-tasks.mjs` | Measuring a clip takes as long as the clip, and serves as the long job | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) |
+| `tests/studio-agent.mjs`, `tests/studio-avatar-requests.mjs`, `tests/lib/studio-ui-tasks.mjs` | Measuring a clip took as long as the clip, and served as the long job. Changed: the first presses **Take every frame**, the other two only look whether the command is on | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) |
 
 ## Risks
 
