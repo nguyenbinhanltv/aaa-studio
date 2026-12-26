@@ -135,6 +135,14 @@ try {
   same((await api('POST', `${base}/${A}/finish`, {})).status, 200, 'Hoàn tất again')
   same((await versions())[0].versions.length, 2, 'the same bytes again add no version')
 
+  // Taken back (HU10): the project uses the version from before again, also one that was picked; the new one stays in the list.
+  const job = (await api('GET', base)).json[0].kept.id, swap = (to) => api('POST', `${base}/${A}/take-back`, { job, to })
+  const inUse = async () => ((list) => [list[0].current, list[0].versions.length])(await versions())
+  same([(await swap('before')).status, await inUse(), await metaName((await api('GET', `${base}/${A}/export.vrm`)).bytes)], [200, [1, 2], 'Mẫu hai'], 'taken back: version 1 in use')
+  same([(await swap('after')).status, await inUse(), sha((await api('GET', `${base}/${A}/export.vrm`)).bytes)], [200, [2, 2], sha(v2.bytes)], 'brought back: version 2 in use')
+  same((await swap('after')).status, 200, 'and again: nothing to do')
+  same(await inUse(), [2, 2], 'still version 2, and no other one was made')
+
   // ---- 4. Going back to version 1.
   const picked = await api('POST', `${base}/${A}/versions/1/pick`, {})
   same([picked.status, picked.json.id, picked.json.current], [200, A, 1], 'pick version 1')

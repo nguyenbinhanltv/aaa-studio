@@ -344,6 +344,17 @@ const SCENES = {
       await w.go('owner', 'PATCH', `avatars/${id}/info`, { body: JSON.parse(JSON.stringify(w.page['steps.info'].answer.info)) })
       await w.all('steps.review', 'steps.finish')
     },
+    async (w) => {
+      const id = await knight(w, 'images')
+      await w.go('owner', 'PUT', `avatars/${id}/early/source`, { raw: w.files['front.png'], type: 'image/png' })
+      await w.go('owner', 'PATCH', `avatars/${id}/early`, { body: { features: 'Long hair' } })
+      const { request } = await w.go('owner', 'POST', 'avatars/requests', { body: { characterId: id, kind: 'models' } })
+      w.names.bind(w.page['steps.before'].answer.job.id, request.id)
+      await w.go('agent', 'POST', `avatars/requests/${request.id}/begin`, { body: {} })
+      await w.change(path.join(w.folder, 'avatars'), id, w.sample.models)
+      await w.go('agent', 'POST', `avatars/requests/${request.id}/complete`, { body: {} })
+      await w.all('steps.before', 'steps.back')
+    },
   ],
   requests: [
     async (w) => {

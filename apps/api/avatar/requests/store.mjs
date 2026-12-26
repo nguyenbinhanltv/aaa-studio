@@ -12,6 +12,9 @@
 // as project.request.json; stopping a working request puts it back, so the character
 // returns to where it was before the request (nothing made halfway is used).
 //
+// The state kept at begin stays after a job that was completed, failed or closed, until the character's next one begins, so
+// that the user can take the job back (HU10, takeBack; before.mjs). `back` in request.json says of which job each is.
+//
 // Xưởng nhân vật, round A7 (docs/planning/charakuru.md section 3.5): a time limit the kit has not.
 // A request copied, locked or running with no sign from the agent (create, begin, a resumed
 // begin, progress) for REQUEST_LIMIT_MS is `stale`: nothing changes by itself, the screen
@@ -25,10 +28,11 @@
 import {randomBytes} from 'node:crypto';
 import {dataRoot,validId,StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE} from '../store/paths.mjs';
 import {shelfOf,characterIn} from '../store/folders.mjs';
-import {readProject,saveLocked,sweep} from '../store/project-folder.mjs';
+import {readProject,parseProject,saveLocked,sweep} from '../store/project-folder.mjs';
 import {readSettings} from '../store/settings.mjs';
 import {KINDS} from './registry.mjs';
 import {kindFor,pick,str} from './kind.mjs';
+import {sealOf,changedSince} from './before.mjs';
 
 const REQUEST_FILE='request.json';
 export const RUNNING=Object.freeze(['lock','run']);
@@ -42,11 +46,13 @@ export function staleness(r,at=Date.now()){
  return {seenAt:seen,staleAt:Number.isFinite(limit)?new Date(limit).toISOString():null,stale:Number.isFinite(limit)&&at>limit};
 }
 const ENDED_KEEP=30;
+/** Of how many characters the state before the last job is kept; past that the oldest goes. */
+const BACK_KEEP=100;
 const ALPHABET='0123456789abcdefghijklmnopqrstuvwxyz';
 export const newRequestId=()=>'r_'+Array.from(randomBytes(10),b=>ALPHABET[b%36]).join('');
 export const validRequestId=id=>typeof id==='string'&&/^r_[0-9a-z]{10}$/.test(id);
 const now=()=>new Date().toISOString();
-const fresh=()=>({version:1,current:null,ended:[]});
+const fresh=()=>({version:1,current:null,ended:[],back:{}});
 
 /** How a request ended: taken back before the agent began it, stopped while it worked, failed and closed, closed past its time limit, or finished. */
 const endOf=(r,reason)=>reason==='completed'?'finished':reason==='expired'?'expired':r.stage==='failed'?'failed':RUNNING.includes(r.stage)?'stopped':'withdrawn';
@@ -69,6 +75,8 @@ const MESSAGES={
  notBegun:{ja:'まだ begin を実行していません。依頼文の開始のコマンドを先に実行してください。',en:'Run begin (the start command in the request text) first.',ko:'아직 begin을 실행하지 않았습니다. 요청문의 시작 명령을 먼저 실행해 주세요.','zh-CN':'还没有运行 begin。请先运行请求文本中的开始命令。'},
  expired:{ja:'期限切れです。ユーザーがアプリでこの依頼を閉じました。ここで作業を止めてください。',en:'Timed out. The user closed this request in the app. Stop working on it now.',ko:'기한이 지났습니다. 사용자가 앱에서 이 요청을 닫았습니다. 여기서 작업을 멈춰 주세요.','zh-CN':'已超时。用户在应用中关闭了这个请求。请在此停止工作。'},
  notStale:{ja:'期限を過ぎた依頼だけを閉じられます。',en:'Only a request past its time limit can be closed.',ko:'기한이 지난 요청만 닫을 수 있습니다.','zh-CN':'只能关闭已超时的请求。'},
+ nothingKept:{ja:'この作業の前の状態は残っていません。',en:'The state from before this job is not kept any more.',ko:'이 작업 이전의 상태는 더 이상 남아 있지 않습니다.','zh-CN':'这项工作之前的状态已不再保留。'},
+ waiting:{ja:'このキャラクターの依頼がエージェントを待っています。先にその依頼を取り消してください。',en:'A request for this character waits for the agent. Take that request back first.',ko:'이 캐릭터의 요청이 에이전트를 기다리고 있습니다. 먼저 그 요청을 취소해 주세요.','zh-CN':'这个角色的请求正在等待智能体。请先撤回该请求。'},
  failNoReason:{ja:'エージェントから理由が届いていません。',en:'The agent sent no reason.',ko:'에이전트가 이유를 보내지 않았습니다.','zh-CN':'智能体没有发来原因。'}
 };
 const say=(key,lang,...a)=>{const m=MESSAGES[key][lang]??MESSAGES[key].en;return typeof m==='function'?m(...a):m;};
@@ -87,6 +95,7 @@ export class RequestStore{
   if(!s||s.version!==1||typeof s!=='object')s=fresh();
   if(s.current&&(!validRequestId(s.current.id)||!validId(s.current.characterId)||!this.kinds[s.current.kind]))s.current=null;
   if(!Array.isArray(s.ended))s.ended=[];
+  if(!s.back||typeof s.back!=='object')s.back={};
   return s;
  }
  save(){return this.shelf.keepPaper(REQUEST_FILE,JSON.stringify(this.state,null,2));}
@@ -104,6 +113,8 @@ export class RequestStore{
   for(const {characterId,reason,...e} of this.kept.ended)if(e.kind)of.set(characterId,[...(of.get(characterId)??[]),e]);
   return of;
  }
+ /** Of which character the state before its last job is kept: that job, and which of the two it has now. */
+ async keptJobs(){await this.current();return new Map(Object.entries(this.kept.back).map(([id,b])=>[id,{id:b.id,kind:b.kind,end:b.end,at:b.at,side:b.side}]));}
  async jobFor(characterId){const c=await this.current();return c?.characterId===characterId?summary(c):null;}
  async isLocked(characterId){const c=await this.current();return !!c&&c.characterId===characterId&&RUNNING.includes(c.stage);}
  // For every screen save of a character (PATCH routes of the steps): 409 while the agent works on it.
@@ -159,7 +170,7 @@ export class RequestStore{
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',lang));
    const resumed=RUNNING.includes(r.stage);
    if(!resumed){
-    await keepBase(this.character(r));
+    await this.keep(r);
     const t=now();Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:t,seenAt:t});await this.save();
    }else{r.seenAt=now();await this.save();}   // A7: a resumed begin is a sign of the agent (the step stays)
    return {request:r,resumed};
@@ -170,7 +181,7 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=await this.find(id);
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',await this.language()));
-   if(r.stage==='copied')await keepBase(this.character(r));   // a missed begin
+   if(r.stage==='copied')await this.keep(r);   // a missed begin
    const n=Number.isInteger(steps)&&steps>0?steps:r.steps.length||1;
    if(Number.isInteger(step)&&step>0){r.index=Math.min(step-1,Math.max(r.steps.length-1,0));r.progress=Math.max(0,Math.min(0.99,(step-1)/n));}
    if(line!==undefined)r.line=str(line,200);
@@ -189,7 +200,7 @@ export class RequestStore{
    const after=await finishing(r,this.kinds[r.kind]);
    let same=[];
    try{if(before&&after)same=sameIn(made(JSON.parse(before),input),made(after,input));}catch{}   // a state that cannot be read says nothing: the job ends all the same
-   await dropBase(c);
+   if(before)await this.note(r,'completed');else await this.letGoIn(r.characterId);
    await this.end('completed',same);
    return {...r,same};
   });
@@ -199,8 +210,8 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=await this.find(id);
    if(r.stage==='failed')return r;
+   if(RUNNING.includes(r.stage))await this.note(r,'failed');else await this.letGoIn(r.characterId);
    r.stage='failed';r.error={message:str(reason,1000)||say('failNoReason',r.lang)};r.updatedAt=r.seenAt=now();   // saying that it failed is a report too
-   await dropBase(this.character(r));
    await this.save();return r;
   });
  }
@@ -225,14 +236,14 @@ export class RequestStore{
   });
  }
 
- // A7: close a request past its time limit. What the agent saved stays (the base is dropped,
- // as a failure does); the request ends as `expired` and a later report is told to stop.
+ // A7: close a request past its time limit. What the agent saved stays, as after a failure, and
+ // can be taken back; the request ends as `expired` and a later report is told to stop.
  close(id){
   return this.serial(async()=>{
    const r=this.state.current,lang=await this.language();
    if(!r||r.id!==id)throw new StoreError('not_found',say('unknown',lang));
    if(!staleness(r).stale)throw new StoreError('bad_stage',say('notStale',lang));
-   if(RUNNING.includes(r.stage))await dropBase(this.character(r));
+   if(RUNNING.includes(r.stage))await this.note(r,'expired');
    await this.end('expired');return null;
   });
  }
@@ -240,6 +251,59 @@ export class RequestStore{
  // A character moved to the trash takes its request with it.
  forget(characterId){
   return this.serial(async()=>{if(this.state.current?.characterId===characterId)await this.end('cancelled');});
+ }
+
+ /* ---------- the state from before a job (serial: who calls the first three holds the papers, and saves them) ---------- */
+ /** A job begins: what is there now is kept, in place of what the job before it left. */
+ async keep(r){await keepBase(this.character(r));delete this.state.back[r.characterId];}
+ /** The job is over: which one the kept state belongs to, and what each of the two was like. */
+ async note(r,reason){
+  const c=this.character(r),seals={};
+  try{for(const [side,which] of [['before',REQUEST_BASE_FILE],['after',PROJECT_FILE]])seals[side]=sealOf(JSON.parse(await c.state(which)));}catch{}   // one that cannot be read says nothing
+  const {back}=this.state;
+  back[r.characterId]={id:r.id,kind:r.kind,end:reason==='completed'?'finished':reason,at:now(),side:'after',seals};
+  for(const [id] of Object.entries(back).sort(([,a],[,b])=>b.at<a.at?-1:1).slice(BACK_KEEP))await this.letGoIn(id);
+ }
+ async letGoIn(characterId){delete this.state.back[characterId];await dropBase(characterIn(this.shelf,characterId));}
+ /** The state from before the last job is kept no longer: the character went back to an earlier step, or another one came in its place. */
+ letGo(characterId){
+  return this.serial(async()=>{
+   if(!this.state.back[characterId])return;
+   await this.letGoIn(characterId);await this.save();
+   const c=characterIn(this.shelf,characterId);
+   await c.held(()=>sweep(c)).catch(()=>{});
+  });
+ }
+ /** The two states of a character around its last job, for looking at: the one that is not there now, and what a person changed since the job, or since it was taken back. */
+ async lookBack(characterId){
+  await this.current();
+  const b=this.kept.back[characterId],c=characterIn(this.shelf,characterId),other=b&&await c.state(REQUEST_BASE_FILE);
+  if(!other)throw new StoreError('nothing_kept',say('nothingKept',await this.language()));
+  const {project}=await readProject(c);
+  return {job:{id:b.id,kind:b.kind,end:b.end,at:b.at},side:b.side,other:parseProject(other),project,since:changedSince(b.seals[b.side],project)};
+ }
+ /** Takes the last job of a character back, or brings its result back (`to`): the two states change places. Nothing happens when that one is there already. */
+ takeBack(characterId,{id,to}){
+  return this.serial(async()=>{
+   const lang=await this.language(),r=this.state.current,b=this.state.back[characterId],c=characterIn(this.shelf,characterId);
+   if(r?.characterId===characterId&&r.stage!=='failed')throw RUNNING.includes(r.stage)?new StoreError('locked',say('locked',lang)):new StoreError('request_waiting',say('waiting',lang));
+   if(!b||b.id!==id||!await c.state(REQUEST_BASE_FILE))throw new StoreError('nothing_kept',say('nothingKept',lang));
+   if(r?.characterId===characterId)await this.end('dismissed');
+   if(b.side===to)return;
+   await c.held(async()=>{
+    b.seals[b.side]=sealOf((await readProject(c)).project);
+    await c.exchange(PROJECT_FILE,REQUEST_BASE_FILE);
+   });
+   b.side=to;await this.save();
+  });
+ }
+ /** The finished version that the project used with the state `left`, which is the other one now. Gives the one it used with the state that is there. */
+ noteUsed(characterId,left,version){
+  return this.serial(async()=>{
+   const b=this.state.back[characterId];if(!b)return null;
+   (b.used??={})[left]=version;await this.save();
+   return b.used[b.side]??null;
+  });
  }
 }
 

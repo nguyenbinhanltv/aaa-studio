@@ -247,7 +247,9 @@ else {
     await stores[1].progress(running, { step: 1, steps: 2, line: 'nửa chừng' })
     assert.equal((await stores[0].current()).line, 'nửa chừng')
     const ended = await Promise.allSettled([stores[0].complete(running, async () => {}), stores[1].cancel(running)])
-    assert.deepEqual([ended.filter((r) => r.status === 'fulfilled').length, await stores[0].current(), await shelf[1].character(id).state('project.request.json')], [1, null, null])
+    assert.deepEqual([ended.filter((r) => r.status === 'fulfilled').length, await stores[0].current()], [1, null])
+    // The state from before stays when it was completed, and is gone when it was stopped; the papers say the same.
+    assert.deepEqual([!!(await shelf[1].character(id).state('project.request.json')), (await stores[1].keptJobs()).has(id)], Array(2).fill(ended[0].status === 'fulfilled'))
 
     // The same bytes let go by one character while another, on the other server, takes them.
     const bytes = (n: number) => Buffer.from('cùng tệp ' + n), folder = nameOf(demoId, 'avatars', 'files')

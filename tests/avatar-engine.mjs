@@ -74,6 +74,8 @@ function cli(script, ...args) {
 const folderOf = (id) => path.join(data, 'characters', id)
 const project = (id) => JSON.parse(fs.readFileSync(path.join(folderOf(id), 'project.json'), 'utf8'))
 const stepOf = (id) => project(id).app?.step
+const stateOf = (id) => sha(fs.readFileSync(path.join(folderOf(id), 'project.json')))
+const code = (r) => r.json?.error?.code
 const currentRequest = async () => (await api('GET', '/api/requests/current')).json
 
 try {
@@ -167,15 +169,15 @@ try {
   }
   const EIGHT = ['head', 'body'].flatMap((part) => ['front', 'left', 'right', 'back'].map((view) => `${part}-${view}`))
   const kinds = [
-    { kind: 'images', from: 'source', to: 'images', work: () => cli('register-images.mjs', folderOf(A), writeImages(EIGHT, 0x40)) },
-    { kind: 'image-fix', from: 'images', to: 'images', ready: true, work: () => cli('register-images.mjs', A, writeImages(['head-front'], 0x90)) },
-    { kind: 'models', from: 'images', to: 'candidates', work: () => updateCharacter(folderOf(A), sample.models) },
-    { kind: 'regenerate', input: { part: 'body' }, from: 'candidates', to: 'candidates', ready: true, work: () => updateCharacter(folderOf(A), (p, f) => void sample.addCandidate(p, f, 'body')) },
-    { kind: 'materials', from: 'candidates', to: 'proportion', work: () => updateCharacter(folderOf(A), sample.materials) },
-    { kind: 'rig', from: 'proportion', to: 'rig', work: () => updateCharacter(folderOf(A), sample.rig) },
-    { kind: 'expressions', from: 'rig', to: 'expressions', work: () => updateCharacter(folderOf(A), sample.expressions) },
-    { kind: 'expressions-redo', input: { note: 'Cười rõ hơn' }, from: 'expressions', to: 'expressions', ready: true, work: () => updateCharacter(folderOf(A), sample.expressions) },
-    { kind: 'free', input: { skill: 'color', text: 'Đổi màu tóc' }, from: 'finished', to: 'review', ready: true, work: () => {} },
+    { kind: 'images', changed: [8, [], false], from: 'source', to: 'images', work: () => cli('register-images.mjs', folderOf(A), writeImages(EIGHT, 0x40)) },
+    { kind: 'image-fix', changed: [1, [], false], from: 'images', to: 'images', ready: true, work: () => cli('register-images.mjs', A, writeImages(['head-front'], 0x90)) },
+    { kind: 'models', changed: [0, ['head', 'body'], false], from: 'images', to: 'candidates', work: () => updateCharacter(folderOf(A), sample.models) },
+    { kind: 'regenerate', changed: [0, ['body'], false], input: { part: 'body' }, from: 'candidates', to: 'candidates', ready: true, work: () => updateCharacter(folderOf(A), (p, f) => void sample.addCandidate(p, f, 'body')) },
+    { kind: 'materials', changed: [0, ['head', 'body'], false], from: 'candidates', to: 'proportion', work: () => updateCharacter(folderOf(A), sample.materials) },
+    { kind: 'rig', changed: [0, [], true], from: 'proportion', to: 'rig', work: () => updateCharacter(folderOf(A), sample.rig) },
+    { kind: 'expressions', changed: [0, [], true], from: 'rig', to: 'expressions', work: () => updateCharacter(folderOf(A), sample.expressions) },
+    { kind: 'expressions-redo', changed: [0, [], true], input: { note: 'Cười rõ hơn' }, from: 'expressions', to: 'expressions', ready: true, work: () => updateCharacter(folderOf(A), sample.expressions) },
+    { kind: 'free', changed: [0, [], false], input: { skill: 'color', text: 'Đổi màu tóc' }, from: 'finished', to: 'review', ready: true, work: () => {} },
   ]
   for (const k of kinds) {
     if (k.kind === 'free') {
@@ -190,7 +192,9 @@ try {
     const req = await api('POST', '/api/requests', { characterId: A, kind: k.kind, input: k.input })
     same([req.status, req.json.request.from, req.json.request.to], [201, k.from, k.to === 'review' ? null : k.to], `${k.kind}: copied`)
     if (k.input) for (const [key, v] of Object.entries(k.input)) same(req.json.request.input[key], v, `${k.kind}: input ${key}`)
+    const before = stateOf(A)
     same(agent('begin', base, req.json.request.id).code, 0, `${k.kind}: begin`)
+    same(code(await api('GET', `/api/characters/${A}/before`)), 'nothing_kept', `${k.kind}: nothing to take back while the agent works`)
     if (!k.ready) {
       const early = agent('complete', base, req.json.request.id)
       same([early.code, (await currentRequest())?.stage], [1, 'lock'], `${k.kind}: complete refused before the work`)
@@ -200,7 +204,15 @@ try {
     const done = agent('complete', base, req.json.request.id)
     same(done.code, 0, `${k.kind}: complete ${done.err}`)
     same([await currentRequest(), stepOf(A)], [null, k.to], `${k.kind}: the character is at ${k.to}`)
-    ok(!fs.existsSync(path.join(folderOf(A), 'project.request.json')), `${k.kind}: the base is dropped`)
+    // HU10: the job is taken back, and its result brought back, each file byte for byte.
+    const after = stateOf(A), job = req.json.request.id, revision = project(A).revision
+    const seen = (await api('GET', `/api/characters/${A}/before`)).json
+    same([seen.job.id, seen.job.kind, seen.side, seen.since, seen.step], [job, k.kind, 'after', [], at], `${k.kind}: what is kept is said`)
+    same([seen.changed.images.length, seen.changed.meshes, seen.changed.vrm], k.changed, `${k.kind}: exactly what it made is marked`)
+    let row = await api('POST', `/api/characters/${A}/take-back`, { job, to: 'before' })
+    same([row.status, row.json.step, row.json.kept.side, stateOf(A)], [200, at, 'before', before], `${k.kind}: taken back, the state from before byte for byte`)
+    row = await api('POST', `/api/characters/${A}/take-back`, { job, to: 'after' })
+    same([row.status, row.json.step, row.json.kept.side, stateOf(A), project(A).revision], [200, k.to, 'after', after, revision], `${k.kind}: and its result again`)
   }
   same(project(A).app.finished, true, 'free: the character stays finished')
   const finished = project(A)

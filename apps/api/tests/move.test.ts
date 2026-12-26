@@ -28,8 +28,8 @@ import { init } from '../server.ts'
 import { servers } from './kept.ts'
 
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
-const [studio, { shelfOf }, characters, projects, early, sample] = await Promise.all(
-  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/characters.mjs', 'apps/api/avatar/store/project-folder.mjs', 'pipelines/avatar/early-store.mjs', 'tests/lib/avatar-sample.mjs'].map(load),
+const [studio, { shelfOf }, characters, projects, early, sample, { requestStore }] = await Promise.all(
+  ['apps/api/avatar/studio.mjs', 'apps/api/avatar/store/folders.mjs', 'apps/api/avatar/store/characters.mjs', 'apps/api/avatar/store/project-folder.mjs', 'pipelines/avatar/early-store.mjs', 'tests/lib/avatar-sample.mjs', 'apps/api/avatar/requests/store.mjs'].map(load),
 )
 
 function glb(name: string) {
@@ -87,6 +87,12 @@ else {
     await studio.syncIndex((work: (s: LocalStore) => unknown) => work(s), demoId, shelf)
     const { addAvatarVersion } = await import('../avatars.ts')
     for (const n of [1, 2]) await addAvatarVersion(s, demoId, id, glb('vrm ' + n))
+    // A job of an agent that ended: the state from before it stays behind, one that goes on takes it along (HU10).
+    const requests = requestStore(shelf), { project } = await projects.readProject(shelf.character(id))
+    const begun = async (c: string) => (await requests.begin((await requests.create({ characterId: c, kind: 'free', input: { text: 'x' }, project })).id)).request.id
+    await requests.fail(await begun(id), 'x')
+    await requests.dismiss((await requests.current()).id)
+    await begun(gone)
     await characters.trashCharacter(shelf, gone)
     return { s, id, gone, own }
   }

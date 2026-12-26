@@ -45,6 +45,11 @@ const Ended = z
     same,
   })
   .meta({ id: 'EndedJob', description: 'How a request to an agent ended.' })
+const side = z.enum(['before', 'after']).describe('before: as the character was when the job began; after: with what the job made.')
+const kept = z
+  .strictObject({ id: request, kind: z.enum(KIND), end: z.enum(['finished', 'failed', 'expired']), at: z.string(), side })
+  .meta({ id: 'KeptJob', description: 'The last job of an agent on a character, while the state from before it is kept, and which of the two states the character has now.' })
+const SINCE = ['name', 'features', 'marks', 'source', 'meshSource', 'images', 'meshes', 'proportion', 'info', 'gaze', 'step'] as const
 const item = {
   id: character,
   name: z.string(),
@@ -54,6 +59,7 @@ const item = {
   finished: z.boolean(),
   job: Job.nullable(),
   ended: z.array(Ended).optional().describe('How its last requests ended, the newest first, on the user\'s own computer. A project keeps 30 in all.'),
+  kept: kept.optional().describe('Its last job, when it can still be taken back, on the user\'s own computer.'),
   thumb: z.strictObject({ kind: z.string(), url: z.string().nullable() }),
   error: z.string().optional().describe('Why the character cannot be opened.'),
 }
@@ -414,6 +420,32 @@ export const WORKSHOP = {
     answer: Item,
     errors: ['bad_stage', 'invalid_name', ...CHANGES],
     example: { params: { character: C }, body: { from: 'images', copy: true, name: 'Knight 2' }, answer: { ...row, id: COPY, name: 'Knight 2', step: 'images', level: 1, thumb: { kind: 'image', url: `/studio-api/v1/projects/my-game/avatars/${COPY}/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png` } } },
+  }),
+  'steps.before': route({
+    ...STEPS, method: 'GET', who: ['owner'], ...at('/{character}/before'), agent: 'never',
+    does: 'The state of a character from before the last job of an agent, to look at beside the one it has now. It is kept until the next job begins.',
+    params: WHO,
+    answer: z.strictObject({
+      job: kept.omit({ side: true }).strict(),
+      side,
+      since: z.array(z.enum(SINCE)).describe('What a person changed since the job ended, or since it was taken back.'),
+      step: z.string().describe('Of the other state, as everything below.'),
+      finished: z.boolean(),
+      changed: z.strictObject({ images: z.array(z.string()), meshes: z.array(z.string()), vrm: z.boolean() }).describe('What is not the same in the two: pictures by their key, head or body, and the model with its bones and expressions.'),
+      early: Early,
+      files: z.looseObject({ source: z.string().nullable(), vrm: z.string().nullable(), expressions: z.string().nullable() }),
+    }),
+    errors: ['nothing_kept', 'broken'],
+    example: { params: { character: C }, answer: { job: { id: R, kind: 'models', end: 'finished', at: DAY }, side: 'after', since: [], step: 'images', finished: false, changed: { images: [], meshes: ['head', 'body'], vrm: false }, early, files: { source: early.source.url, vrm: null, expressions: null } } },
+  }),
+  'steps.back': route({
+    ...STEPS, ...OWN, ...at('/{character}/take-back'), agent: 'never',
+    does: 'Takes the last job of an agent back, or brings its result back: the two states change places, with what the user changed in each. The project uses the finished version again that it had with that state.',
+    params: WHO,
+    body: z.strictObject({ job: request, to: side }),
+    answer: Item,
+    errors: ['nothing_kept', 'request_waiting', ...CHANGES],
+    example: { params: { character: C }, body: { job: R, to: 'before' }, answer: { ...row, step: 'images', level: 1, thumb: { kind: 'image', url: early.source.url }, ended: [{ id: R, kind: 'models', end: 'finished', at: DAY }], kept: { id: R, kind: 'models', end: 'finished', at: DAY, side: 'before' } } },
   }),
 
   // ---- Requests to an agent ----

@@ -60,6 +60,7 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
     const folder = 'projects/' + project + '/'
     const byContent = (h: string) => nameOf(project, 'avatars', 'files', h)
     const characters = new Map<string, Row>()
+    let requests: { current?: { stage: string; characterId: string } | null; back?: unknown } | undefined
     for (const { name, bytes, at } of (await s.files.list('projects/' + project)).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const rest = name.slice(folder.length)
       const workshop = rest.startsWith('avatars/') ? rest.slice('avatars/'.length) : ''
@@ -76,7 +77,8 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
         if (STATES[path]) row[STATES[path]] = (await s.files.get(name)).toString()
         if (path === 'project.json') row.updated = Math.round(at)
         if (!STATES[path] && path !== 'project.json.lock') add('character_files', { project, character: id, path, hash: await keep(name, byContent), bytes, written: Math.round(at) })
-      } else if (workshop === 'settings.json' || workshop === 'request.json') add('workshop_papers', { project, name: workshop, body: (await s.files.get(name)).toString() })
+      } else if (workshop === 'settings.json') add('workshop_papers', { project, name: workshop, body: (await s.files.get(name)).toString() })
+      else if (workshop === 'request.json') requests = JSON.parse((await s.files.get(name)).toString()) as typeof requests
       else if (workshop === 'motions/motions.json') {
         for (const m of JSON.parse((await s.files.get(name)).toString()) as { id: string; name: string; createdAt: string }[]) {
           const file = folder + `avatars/motions/${m.id}.vrma`
@@ -88,7 +90,10 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
         // The videos kept with clips stay on this computer (references.ts).
       } else throw Error('A file this program does not know: ' + name)
     }
-    for (const row of characters.values()) add('characters', row)
+    // No agent works in an account: the state from before a character's last job stays behind, unless the job goes on.
+    const { back: _, ...papers } = requests ?? {}, running = papers.current && ['lock', 'run'].includes(papers.current.stage) ? papers.current.characterId : undefined
+    if (requests) add('workshop_papers', { project, name: 'request.json', body: JSON.stringify(papers, null, 2) })
+    for (const row of characters.values()) add('characters', { ...row, base: row.id === running ? row.base : null })
   }
   for (const [name, path] of own) {
     const data = readFileSync(path), h = hash(data)

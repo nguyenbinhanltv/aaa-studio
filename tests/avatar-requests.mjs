@@ -50,6 +50,7 @@ const base = `/studio-api/v1/projects/${P}/avatars`
 const store = path.join(home, 'projects', P, 'avatars')
 const folderOf = (id) => path.join(store, id)
 const project = (id) => JSON.parse(fs.readFileSync(path.join(folderOf(id), 'project.json'), 'utf8'))
+const stateOf = (id, which = 'project.json') => sha(fs.readFileSync(path.join(folderOf(id), which)))
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const register = (...args) =>
@@ -143,14 +144,43 @@ try {
   run = await agent('complete', r.url, r.id)
   same(run.code, 0, 'complete: exit 0 ' + run.err)
   same([await current(), project(A).app.step], [null, 'images'], 'complete: the request ends, the character is at Ảnh')
-  ok(!fs.existsSync(path.join(folderOf(A), 'project.request.json')), 'complete: the base is dropped')
+  ok(fs.existsSync(path.join(folderOf(A), 'project.request.json')), 'complete: the state from before stays (HU10)')
   run = await agent('progress', r.url, r.id, '--line', 'muộn')
   same([run.code, /already ended/.test(run.err)], [1, true], 'complete: a later report is refused (request_done) ' + run.err)
 
-  // ---- HU8: two pictures marked, one comes back as it was
   const lastOf = async (id) => (await api('GET', base)).json.find((c) => c.id === id).ended?.[0]
   same([(await lastOf(A)).id, (await lastOf(A)).kind, (await lastOf(A)).end, 'same' in (await lastOf(A))], [r.id, 'images', 'finished', false], 'the row says how the last job ended')
   same(await lastOf(B), undefined, 'a character without a job says nothing')
+
+  // ---- HU10: taking the job back, with what the user changed since
+  const looked = async (id) => (await api('GET', `${base}/${id}/before`)).json
+  const swap = (id, job, to) => api('POST', `${base}/${id}/take-back`, { job, to })
+  const keptOf = async (id) => (await api('GET', base)).json.find((c) => c.id === id).kept
+  const { at: endedAt, ...kept0 } = await keptOf(A)
+  same([kept0, !!Date.parse(endedAt), await keptOf(B)], [{ id: r.id, kind: 'images', end: 'finished', side: 'after' }, true, undefined], 'the row says which job can be taken back')
+  await api('PATCH', `${base}/${A}/early`, { features: 'Tóc dài', marks: { seq: 1, items: [{ id: 'n1', key: 'head-front', type: 'pin', color: '#ff5a5f', points: [[10, 10]], note: 'x' }] } })
+  let look = await looked(A)
+  same([look.since, look.changed.images.length, Object.values(look.early.images).filter(Boolean).length], [['features', 'marks'], 8, 0], 'what the user changed since is named, and the state from before is shown')
+  same(code(await swap(A, 'r_0000000000', 'before')), 'nothing_kept', 'another job cannot be taken back')
+  same((await api('POST', `${base}/${A}/take-back`, { job: r.id, to: 'x' })).status, 400, 'nor to anywhere else')
+  const mine = stateOf(A)
+  same([(await swap(A, r.id, 'before')).json.kept.side, project(A).app?.step ?? 'source', project(A).app?.features], ['before', 'source', undefined], 'taken back: at Nguồn, as it was')
+  await api('PATCH', `${base}/${A}/early`, { features: 'Tóc ngắn' })
+  look = await looked(A)
+  same([look.side, look.since, look.early.features], ['before', ['features'], 'Tóc dài'], 'the other way round it is the same')
+  same([(await swap(A, r.id, 'before')).status, project(A).app.features], [200, 'Tóc ngắn'], 'twice changes nothing')
+  same([(await swap(A, r.id, 'after')).status, stateOf(A)], [200, mine], 'brought back, with what the user had changed')
+  same(fs.readdirSync(path.join(folderOf(A), 'images'), { recursive: true }).filter((f) => f.endsWith('.png')).length, 8, 'its files stayed')
+  // A request that waits for the agent, and an agent at work.
+  const next = await copied(A, 'free', { text: 'x' })
+  same(code(await swap(A, r.id, 'before')), 'request_waiting', 'not while a request of it waits')
+  await agent('begin', next.url, next.id)
+  same([code(await swap(A, r.id, 'before')), stateOf(A)], ['locked', mine], 'not while the agent works')
+  await api('POST', `${base}/requests/${next.id}/cancel`, {})
+  same([code(await swap(A, r.id, 'before')), await keptOf(A), stateOf(A)], ['nothing_kept', undefined, mine], 'nor when another job began since')
+  await api('PATCH', `${base}/${A}/early`, { features: '' })
+
+  // ---- HU8: two pictures marked, one comes back as it was
   await api('PATCH', `${base}/${A}/early`, { marks: { seq: 2, items: ['head-front', 'body-left'].map((key, i) => ({ id: 'n' + (i + 1), key, type: 'pin', color: '#ff5a5f', points: [[10, 10]], note: 'x' })) } })
   r = await copied(A, 'image-fix')
   await agent('begin', r.url, r.id)
@@ -167,11 +197,15 @@ try {
   same(run.code, 0, 'fail: exit 0')
   now = await current()
   same([now.stage, now.error.message, now.stale], ['failed', 'Tripo hết lượt', false], 'fail: failed with the reason, never stale')
-  same([project(A).name, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['agent đã sửa', false], 'fail: the agent\'s save stays, the base is dropped')
+  same([project(A).name, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['agent đã sửa', true], 'fail: the agent\'s save stays, and so does the state from before')
+  const [failedAt, begunAt] = [stateOf(A), stateOf(A, 'project.request.json')]
+  same([(await swap(A, r.id, 'before')).status, stateOf(A), await current(), (await keptOf(A)).end], [200, begunAt, null, 'failed'], 'fail: taken back byte for byte, and the failure is closed')
+  same([(await swap(A, r.id, 'after')).status, stateOf(A)], [200, failedAt], 'fail: and what the agent had saved again')
   same((await api('PATCH', `${base}/${A}`, { name: 'Yêu cầu A' })).status, 200, 'fail: the character is writable again')
   for (const cmd of ['begin', 'progress', 'complete']) same((await agent(cmd, r.url, r.id)).code, 1, `fail: ${cmd} refused (bad_stage)`)
   same(code(await api('POST', `${base}/requests`, { characterId: B, kind: 'images', preview: true })), undefined, 'fail: a draft for another character is allowed')
   same((await api('POST', `${base}/requests/${r.id}/dismiss`, {})).status, 200, 'dismiss: the user closes the failure')
+  ok(await keptOf(A), 'dismiss: it can still be taken back')
   same(await current(), null, 'dismiss: no request')
   same((await agent('progress', r.url, r.id)).code, 1, 'dismiss: a report on it is refused')
   same((await api('POST', `${base}/requests/${r.id}/dismiss`, {})).status, 200, 'dismiss again: nothing to close, no error')
@@ -210,8 +244,15 @@ try {
   const copy = await api('POST', `${base}/${A}/remake`, { from: 'source', copy: true })
   same([copy.status, copy.json.step, copy.json.id !== A], [201, 'source', true], 'remake: a copy is made while locked')
   await api('POST', `${base}/requests/${r.id}/cancel`, {})
+  // A failure, so that there is something to take back.
+  r = await copied(A, 'models')
+  await agent('begin', r.url, r.id)
+  await agent('fail', r.url, r.id, '--reason', 'x')
+  await api('POST', `${base}/requests/${r.id}/dismiss`, {})
+  const keptBefore = (await keptOf(A)).end
   const back = await api('POST', `${base}/${A}/remake`, { from: 'source', copy: false })
   same([back.status, back.json.step, project(A).app.step], [200, 'source', 'source'], 'remake: back to Nguồn')
+  same([keptBefore, back.json.kept, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['failed', undefined, false], 'remake: nothing of the job before is left to take back')
   ok(fs.existsSync(path.join(folderOf(A), 'project.prev.json')), 'remake: the state before is the previous generation')
 
   // ---- the free request with the picture of the view
@@ -256,7 +297,10 @@ try {
   age()
   const closed = await api('POST', `${base}/requests/${r.id}/close`, {})
   same([closed.status, closed.json, await current()], [200, null, null], 'time limit: closed')
-  same([project(A).name, project(A).app.step, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['agent làm một nửa', 'source', false], 'time limit: what the agent saved stays, the step does not move')
+  same([project(A).name, project(A).app.step, fs.existsSync(path.join(folderOf(A), 'project.request.json'))], ['agent làm một nửa', 'source', true], 'time limit: what the agent saved stays, the step does not move')
+  const half = stateOf(A), whole = stateOf(A, 'project.request.json')
+  same([(await swap(A, r.id, 'before')).status, stateOf(A), project(A).name, (await keptOf(A)).end], [200, whole, 'Yêu cầu A', 'expired'], 'time limit: a closed job is taken back byte for byte')
+  same([(await swap(A, r.id, 'after')).status, stateOf(A)], [200, half], 'time limit: and what it left again')
   run = await agent('progress', r.url, r.id, '--line', 'còn sống')
   // Code cancelled, as a stop (the engine words it by code outside Japanese): the agent stops with exit 2.
   same([run.code, /Stopped/.test(run.err)], [2, true], 'time limit: the agent is told to stop ' + run.err)

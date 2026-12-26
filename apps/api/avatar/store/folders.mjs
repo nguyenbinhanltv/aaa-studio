@@ -8,7 +8,7 @@
 //               alone(work): one change of these at a time, on this shelf
 //               indexed(index,read,write): the project's index (../../avatars.ts) from what the shelf says
 //               dir: the folder, for a person to open; the server has none
-//   character   state(which)  keepState(which,bytes): project.json, the one before it, and the one before a request
+//   character   state(which)  keepState(which,bytes)  exchange(a,b): project.json, the one before it, and the one before a request
 //               held(work): one writer at a time
 //               stats(names)  read(name)  hashOf(name)  file(name)  list(dir)  write  take  unpack  copy  remove: its files, by their relative names
 //               (take: a file of this computer, by its path; unpack: one out of a .charakit, kit.mjs)
@@ -69,6 +69,11 @@ class FolderCharacter{
  async keepState(which,bytes){
   const file=path.join(this.folder,which);
   if(bytes)await atomicWrite(file,bytes);else await retry(()=>fs.rm(file,{force:true}));
+ }
+ /** Two of its states change places, each byte as it was. A stop between the renames leaves the first one whole. */
+ async exchange(a,b){
+  const [one,two]=[a,b].map(which=>path.join(this.folder,which)),aside=`${one}.${randomBytes(4).toString('hex')}.tmp`;
+  try{await fs.copyFile(one,aside);await rename(two,one);await rename(aside,two);}finally{await fs.rm(aside,{force:true}).catch(()=>{});}
  }
  async writtenAt(){return (await fs.stat(path.join(this.folder,PROJECT_FILE))).mtime;}
 

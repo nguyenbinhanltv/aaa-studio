@@ -742,8 +742,8 @@ const MORE = {
 }
 /** The working document also says when its revision was saved, once it has one (HU7). */
 const timed = (was) => (was?.modelHashes && was.revision ? { ...was, savedAt: '<ms>' } : was)
-/** A row of the workshop also says how its character's last job ended (HU8); the table holds what is in it. */
-const row = (c, answer) => (/ GET \S*avatars$/.test(c.name) && Array.isArray(answer) ? answer.map(({ ended, ...rest }) => rest) : answer)
+/** A row of the workshop also says how its character's last job ended (HU8), and which one can be taken back (HU10); the table holds what is in them. */
+const row = (c, answer) => (/ GET \S*avatars$/.test(c.name) && Array.isArray(answer) ? answer.map(({ ended, kept, ...rest }) => rest) : answer)
 /** An error without what it may say on top of before: a hint, the name of what is wrong, and what to send instead. */
 function less(now, was) {
   if (!now || !was || typeof now !== 'object' || typeof was !== 'object') return now

@@ -301,6 +301,8 @@ async function putInFolders(s: Store, t: Tx, project: string, comes: Taken[], go
         await move(join(next.folder, PROJECT_FILE), join(had.folder, PROJECT_FILE))
         await projects.sweep(had)
       })
+      // What an agent's last job made here is not in the one that came.
+      if (!done) await requestStore(on).letGo(it.id)
     }
     for (const id of leave) {
       await held(on.character(id), () => asSeen(on.character(id), id))
@@ -328,6 +330,7 @@ export async function put(s: Store, t: Tx, project: string, comes: Taken[], goes
       await c.unpackAll([...filesIn(projects.parseProject(json)).map((d) => file(d.path, d.sha256)), ...it.thumbs.map((f) => file('thumb/' + f.name, f.hash))])
       for (const f of (await c.list('thumb')) as { name: string }[]) if (!it.thumbs.some((mine) => 'thumb/' + mine.name === f.name)) await c.remove(f.name)
       if (was) await c.keepState(PREVIOUS_FILE, was)
+      await requestStore(on).letGo(it.id)
       await c.keepState(PROJECT_FILE, json)
       await projects.sweep(c)
     }
