@@ -16,6 +16,7 @@ import { int, t } from "../../lang";
 import * as T from "three";
 import { h } from "../../ui/dom";
 import { button, offWhy, WRAP } from "../../ui/button";
+import { part as chunk } from "../../ui/chunks";
 import { commands, type Command } from "../../ui/commands";
 import { pressed } from "../../ui/field";
 import { offer } from "../../ui/palette";
@@ -49,9 +50,10 @@ const TALL = 1.6,
   WIDE = 1.3;
 
 const fetchBytes = async (url: string) => new Uint8Array(await fileBytes(url));
+const modelsChunk = chunk(() => import("../../../../packages/avatar/models.mjs"));
 /** One model file as the kit shows it: normalization, then the recorded source orientation. */
 async function loadModel(d: ModelFile) {
-  const { parseModel, orient } = await import("../../../../packages/avatar/models.mjs");
+  const { parseModel, orient } = await modelsChunk();
   const files = new Map<string, Uint8Array>();
   await Promise.all((d.resources ?? []).map(async (r) => files.set(r.path, await fetchBytes(r.url))));
   const root = await parseModel(await fetchBytes(d.url), { path: d.path, resources: d.resources ?? [], files });

@@ -5,6 +5,7 @@ import { onlyLook } from "../project/shared";
 import type { ClipHost } from "../sfx/onclip";
 import type { Clip } from "../timeline";
 import { button } from "../ui/button";
+import { part } from "../ui/chunks";
 import { commands, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
@@ -15,6 +16,8 @@ import { tabName } from "../tabnames";
 import { STAGE_ITEM, type WorkspaceId } from "../workspaces";
 import type { Player, Shell, Timeline } from "./parts";
 import type { PlacedEffects } from "./placed";
+
+const panelChunk = part(() => import("../sfx/panel"));
 
 /** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows; the wheel does nothing in a fight. */
 export function pointerHints() {
@@ -218,7 +221,7 @@ export function sfxWorkspace(o: {
     group: t("SFX library"),
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
-      (o.sounds ? Promise.all([import("../sfx/panel"), o.sounds.sounds()]) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
+      (o.sounds ? Promise.all([panelChunk(), o.sounds.sounds()]) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
         m.sfxLibrary({ browser: sfxPane, listed: sh.seen("browser"), inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, clips, shown, own: o.own }),
       ),
   });

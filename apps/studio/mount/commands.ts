@@ -6,6 +6,7 @@ import { langNow } from "../lang/setting";
 import type { studioGuide } from "../guide";
 import type { studioNotes } from "../notes";
 import type { Shot } from "../stagekit/shots";
+import { part } from "../ui/chunks";
 import { commands, release, type Command } from "../ui/commands";
 import { onlyLook } from "../project/shared";
 import { numberDrafts } from "../ui/field";
@@ -14,6 +15,8 @@ import type { Moves } from "./moves";
 import type { Camera, Shell, Timeline } from "./parts";
 import type { targets } from "./targets";
 import { undoCommands } from "./undo";
+
+const projectChunk = part(() => import("../project/panel"));
 
 /** Empties the search box that has the focus, as if by hand: its list shows every row again. */
 function clearSearch() {
@@ -105,7 +108,7 @@ export function shellCommands(o: {
     { id: "camera.shot", title: t("Camera angle"), group: t("Camera"), run: (s) => (cam.setShot(s as Shot), sync()) },
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
     // Its title says what is done there: Ctrl+K finds a command by these words ("save project" found nothing).
-    { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async (...[part]: unknown[]) => (await import("../project/panel")).openProject(true, part === "agents" ? part : undefined) },
+    { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async (...[at]: unknown[]) => (await projectChunk()).openProject(true, at === "agents" ? at : undefined) },
     { id: "ui.show", title: t("Open"), group: t("Navigation"), run: (id) => showTarget(need(id)) },
     {
       id: "ui.toggle",

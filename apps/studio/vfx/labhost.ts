@@ -17,6 +17,7 @@ import type { EffectSource, Outcome } from "./source";
 import type { RoomView } from "./viewport";
 import type { CastRoom, RoomInfo } from "../../../packages/project-api/effects";
 import type { PadInfo } from "./paintpad";
+import { part } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { reported } from "../ui/errors";
 import { button } from "../ui/button";
@@ -26,6 +27,9 @@ import { input as textBox, searchField } from "../ui/field";
 import { h } from "../ui/dom";
 import { int } from "../ui/table";
 import { trackUnsaved } from "../project/session";
+
+const roomsChunk = part(() => import("./rooms")),
+  viewportChunk = part(() => import("./viewport"));
 
 /** Every room counts its frames at this rate. */
 const ROOM_FPS = 60;
@@ -308,7 +312,7 @@ export function labShell(host: RoomHost, player: RoomPlayer) {
   }
   async function mountRoom(job: Opened, state: unknown) {
     const id = job.id;
-    const [{ room: factory }, { roomViewport }] = await Promise.all([import("./rooms"), import("./viewport")]);
+    const [{ room: factory }, { roomViewport }] = await Promise.all([roomsChunk(), viewportChunk()]);
     const make = await factory(id, host.rooms, host.castRoom, host.library);
     const view = (job.view = roomViewport(host.viewport));
     const room = (job.room = make());

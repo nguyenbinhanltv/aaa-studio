@@ -35,12 +35,15 @@
 //            the link has the text's colour
 //   esc      Esc goes back from an effect to the grid, after a number half typed and the field; a test room stays open
 //   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
-//   fail     (U1.2, a page of its own) the grid's, the dossier's and the rooms' chunks and one card's file, each
-//            blocked once: the grid's page and the Hồ sơ tab show "Không mở được …" (role=alert, data-lazy="failed")
-//            with Thử lại (lib.load, dossier.load), a room's message has Thử lại, the card's Hiệu ứng tab shows
-//            data-fail with Thử lại (lib.room); each Thử lại, with the file let through, opens what failed. Then two
-//            cards picked at once, the first one's file held back 1.5 s: the second stays the one shown
-//   node tests/vfx-library.mjs <buildDir>
+//   fail     (U1.2, HU1, two pages of its own; alone with `fail` after the folder) gone: the grid's and the rooms' chunks and
+//            one card's file, each answered with 404 once: the grid's page shows "Không mở được …" (role=alert,
+//            data-lazy="failed") with Thử lại (lib.load), a room's message has Thử lại, the card's Hiệu ứng tab shows
+//            data-fail with Thử lại (lib.room); each Thử lại asks the server again and, with the file let through, opens
+//            what failed, with its styles. Then two cards picked at once, the first one's file held back 1.5 s: the second
+//            stays the one shown.
+//            cut: every file cut off at once, as when the network goes: Thử lại brings the grid, Hồ sơ and a room with all
+//            they import
+//   node tests/vfx-library.mjs <buildDir> [fail]
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -70,60 +73,65 @@ const say = (...a) => console.log('[vfx-library]', ...a)
   say('thumbs: ' + ALL + ' as in the two manifests; atlas', bytes, 'B')
 }
 
-// ---- fail (U1.2): lazy chunks and card files that do not load, and fast picks ----
-async function failures() {
+// ---- fail (U1.2, HU1): lazy chunks and card files that do not load, and fast picks ----
+const TOASTS = 'section[data-ui="toasts"]'
+const GRID = '#studio [data-main="library"] [data-lazy="failed"]'
+async function failPage() {
   const p = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   const v = (fn, arg) => p.evaluate(fn, arg)
-  const report = {}
-  /** Abort the requests whose path matches `re` until let through; returns the release. */
-  async function block(re) {
+  /** Answer the requests whose path matches `re` as `how` says until let through: "gone", with a 404 and a
+   *  page; "cut", as when the network goes. Returns the release; `asked` counts them. */
+  async function block(re, how = 'gone') {
     const hit = (u) => re.test(new URL(u).pathname)
-    const handler = (route) => route.abort()
+    const handler = (route) => {
+      release.asked++
+      if (how === 'cut') return route.abort()
+      return route.fulfill({ status: 404, contentType: 'text/html', body: '<!doctype html><p>Not found' })
+    }
+    const release = Object.assign(() => p.unroute(hit, handler), { asked: 0 })
     await p.route(hit, handler)
-    return () => p.unroute(hit, handler)
+    return release
   }
+  /** What a block that failed says, and its buttons. */
+  const told = (sel) => v((sel) => { const e = document.querySelector(sel); return { role: e.getAttribute('role'), says: [...e.querySelectorAll('p, :scope > span')].map((x) => x.textContent), buttons: [...e.querySelectorAll('button')].map((b) => [b.dataset.cmd ?? '', b.textContent]) } }, sel)
+  /** The rules of a stylesheet that is in the page, 0 for one that did not come (which may not be read). */
+  const rules = (name) => v((name) => [...document.styleSheets].filter((x) => x.href?.includes('/assets/' + name + '-')).reduce((n, x) => { try { return n + x.cssRules.length } catch { return n } }, 0), name)
+  await p.goto(demoURL(base + 'studio?item=hiyuki'))
+  await p.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await p.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
+  return { p, v, errors, block, told, rules }
+}
+async function failures() {
+  const { p, v, errors, block, told, rules } = await failPage()
+  const report = {}
   try {
-    const lib = await block(/\/assets\/library-[^/]+\.js$/)
-    await p.goto(demoURL(base + 'studio?item=hiyuki'))
-    await p.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-    await p.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
-    // The grid's chunk.
+    // The grid's chunk, gone with its styles.
+    const lib = await block(/\/assets\/library-[^/]+$/)
     await v(() => window.__studio.ui.show('ws:library'))
-    const grid = '#studio [data-main="library"] [data-lazy="failed"]'
-    await p.waitForSelector(grid, { timeout: 15000 })
-    report.grid = await v((sel) => { const e = document.querySelector(sel); return { role: e.getAttribute('role'), text: e.querySelector('p').textContent, retry: e.querySelector('button')?.dataset.cmd, built: !!window.__studio.vfx.library() } }, grid)
-    assert.deepEqual(report.grid, { role: 'alert', text: 'Không mở được lưới hiệu ứng.', retry: 'lib.load', built: false }, 'grid chunk blocked: ' + JSON.stringify(report.grid))
+    await p.waitForSelector(GRID, { timeout: 15000 })
+    report.grid = { ...(await told(GRID)), built: await v(() => !!window.__studio.vfx.library()) }
+    assert.deepEqual(report.grid, { role: 'alert', says: ['Không mở được lưới hiệu ứng.'], buttons: [['lib.load', 'Thử lại']], built: false }, 'grid chunk gone: ' + JSON.stringify(report.grid))
+    // Still gone: the server is asked again.
+    const first = lib.asked
+    await p.click(GRID + ' button')
+    await p.waitForSelector(GRID, { timeout: 15000 })
+    report.grid.still = lib.asked - first
+    assert(report.grid.still > 0, 'Thử lại does not ask the server again')
     await lib()
-    await p.click(grid + ' button')
+    await p.click(GRID + ' button')
     await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
-    report.grid.again = await v(() => ({ cards: window.__studio.vfx.library().count(), left: document.querySelectorAll('#studio [data-main="library"] [data-lazy]').length }))
-    assert.deepEqual(report.grid.again, { cards: ALL, left: 0 }, 'Thử lại on the grid: ' + JSON.stringify(report.grid.again))
-
-    // The dossier's chunk.
-    const dos = await block(/\/assets\/dossier-[^/]+\.js$/)
-    await v(() => window.__studio.ui.show('dock:dossier'))
-    const dossier = '#studio section[data-pane="dossier"] [data-lazy="failed"]'
-    await p.waitForSelector(dossier, { timeout: 15000 })
-    report.dossier = await v((sel) => ({ text: document.querySelector(sel + ' p').textContent, retry: document.querySelector(sel + ' button')?.dataset.cmd }), dossier)
-    assert.deepEqual(report.dossier, { text: 'Không mở được Hồ sơ.', retry: 'dossier.load' }, 'dossier chunk blocked: ' + JSON.stringify(report.dossier))
-    await dos()
-    await p.click(dossier + ' button')
-    await p.waitForFunction(() => { const s = document.querySelector('#studio section[data-pane="dossier"]'); return !s.querySelector('[data-lazy]') && s.children.length > 0 }, null, { timeout: 15000 })
-    report.dossier.again = await v(() => document.querySelector('#studio section[data-pane="dossier"]').children.length)
+    report.grid.again = { ...(await v(() => ({ cards: window.__studio.vfx.library().count(), left: document.querySelectorAll('#studio [data-main="library"] [data-lazy]').length }))), styled: (await rules('library')) > 0 }
+    assert.deepEqual(report.grid.again, { cards: ALL, left: 0, styled: true }, 'Thử lại on the grid: ' + JSON.stringify(report.grid.again))
 
     // The rooms' chunk: the message offers Thử lại.
-    await v(() => window.__studio.ui.show('ws:library'))
     const rooms = await block(/\/assets\/rooms-[^/]+\.js$/)
-    report.room = { thrown: await v(() => window.__studio.vfx.open('eclipse').then(() => null, (e) => e.message)) }
-    const roomToast = p.locator('section[data-ui="toasts"] [role="alert"]', { hasText: 'Không mở được phòng' })
-    report.room.toast = await roomToast.first().textContent()
-    assert(report.room.thrown && /Thử lại$/.test(report.room.toast), 'room chunk blocked: ' + JSON.stringify(report.room))
+    report.room = { thrown: await v(() => window.__studio.vfx.open('eclipse').then(() => null, (e) => e.message)), ...(await told(TOASTS + ' [role="alert"]')) }
+    assert(report.room.thrown && report.room.buttons[0][1] === 'Thử lại', 'room chunk gone: ' + JSON.stringify(report.room))
     await rooms()
-    await roomToast.first().getByRole('button', { name: 'Thử lại' }).click()
+    await p.locator(TOASTS + ' [role="alert"]', { hasText: 'Không mở được phòng' }).getByRole('button', { name: 'Thử lại' }).click()
     await p.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse', null, { timeout: 15000 })
-    report.room.again = 'eclipse'
     await v(() => window.__studio.vfx.close())
 
     // One card's file.
@@ -131,9 +139,10 @@ async function failures() {
     report.card = { picked: await v(() => window.__studio.vfx.library().view('fireball')) }
     const fail = '#studio [data-hook="card-facts"] [data-fail="fireball"]'
     await p.waitForSelector(fail, { timeout: 5000 })
-    report.card.state = await v((sel) => { const e = document.querySelector(sel); return { role: e.getAttribute('role'), text: e.querySelector('p').textContent, retry: e.querySelector('button')?.dataset.cmd, progress: [...document.querySelectorAll('[data-hook="progress"]')].filter((x) => !x.hidden && x.textContent.startsWith('Đang tải')).length } }, fail)
+    report.card.state = { ...(await told(fail)), progress: await v(() => [...document.querySelectorAll('[data-hook="progress"]')].filter((x) => !x.hidden && x.textContent.startsWith('Đang tải')).length) }
     assert.equal(report.card.picked, false, 'a card whose file failed picked as ' + report.card.picked)
-    assert(report.card.state.role === 'alert' && report.card.state.text.startsWith('Không mở được ') && report.card.state.retry === 'lib.room' && report.card.state.progress === 0, 'card file blocked: ' + JSON.stringify(report.card))
+    assert(report.card.state.role === 'alert' && report.card.state.says[0].startsWith('Không mở được ') && report.card.state.progress === 0, 'card file gone: ' + JSON.stringify(report.card))
+    assert.deepEqual(report.card.state.buttons, [['lib.room', 'Thử lại']])
     await file()
     await p.click(fail + ' button')
     await p.waitForFunction(() => window.__studio.vfx.room()?.state?.id === 'fireball', null, { timeout: 15000 })
@@ -156,7 +165,57 @@ async function failures() {
     await p.unroute(late)
     assert(report.race.room === b && report.race.picked === b && report.race.later.room === b && report.race.later.picked === b, 'fast picks: ' + JSON.stringify(report.race))
     assert.deepEqual(errors, [], 'page errors in fail: ' + errors.slice(0, 3).join(' | '))
-    say('fail', JSON.stringify(report))
+    say('fail, gone', JSON.stringify(report))
+  } finally {
+    await p.close()
+  }
+}
+
+/** The network goes for a moment. */
+async function cutOff() {
+  const { p, v, errors, block, told, rules } = await failPage()
+  const report = {}
+  try {
+    // Nothing comes: neither the grid's chunk nor its styles nor what it imports, and once the network is back all of it does.
+    const grid = await block(/\/assets\/[^/]+\.(js|css)$/, 'cut')
+    await v(() => window.__studio.ui.show('ws:library'))
+    await p.waitForSelector(GRID, { timeout: 15000 })
+    await p.waitForTimeout(300)
+    report.grid = { cut: grid.asked }
+    assert(grid.asked > 3, 'only ' + grid.asked + ' files of the grid were cut off')
+    await p.click(GRID + ' button') // too early: still no network
+    await p.waitForSelector(GRID, { timeout: 15000 })
+    await grid()
+    await p.click(GRID + ' button')
+    await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
+    report.grid.styled = await rules('library')
+    assert(report.grid.styled > 0, 'the grid came without its styles')
+    // A room with what it imports; the rooms' own chunk is there by then.
+    await v(() => window.__studio.vfx.open('eclipse').then(() => window.__studio.vfx.close()))
+    const room = await block(/\/assets\/[^/]+\.(js|css)$/, 'cut')
+    await v(() => window.__studio.vfx.open('bloom').catch(() => {}))
+    report.room = { cut: room.asked }
+    assert(room.asked > 1, 'only ' + room.asked + ' files of the room were cut off')
+    await room()
+    await p.locator(TOASTS + ' [role="alert"]', { hasText: 'Không mở được phòng' }).getByRole('button', { name: 'Thử lại' }).click()
+    await p.waitForFunction(() => window.__studio.vfx.room()?.id === 'bloom', null, { timeout: 15000 })
+    // The same chunk asked for from elsewhere is the one that came: the shelf's room is in the grid's.
+    await v(() => window.__studio.vfx.shelf('fireball'))
+    assert.equal(await v(() => window.__studio.vfx.room()?.state?.id), 'fireball')
+    await v(() => window.__studio.vfx.close())
+
+    // Hồ sơ, a pane of the dock.
+    const dock = await block(/\/assets\/[^/]+\.(js|css)$/, 'cut')
+    await v(() => window.__studio.ui.show('dock:dossier'))
+    const dossier = '#studio section[data-pane="dossier"] [data-lazy="failed"]'
+    await p.waitForSelector(dossier, { timeout: 15000 })
+    report.dossier = await told(dossier)
+    assert.deepEqual(report.dossier, { role: 'alert', says: ['Không mở được Hồ sơ.'], buttons: [['dossier.load', 'Thử lại']] })
+    await dock()
+    await p.click(dossier + ' button')
+    await p.waitForFunction(() => { const s = document.querySelector('#studio section[data-pane="dossier"]'); return !s.querySelector('[data-lazy]') && s.children.length > 0 }, null, { timeout: 15000 })
+    assert.deepEqual(errors, [], 'page errors in cut: ' + errors.slice(0, 3).join(' | '))
+    say('fail, cut', JSON.stringify(report))
   } finally {
     await p.close()
   }
@@ -185,6 +244,13 @@ const base = server.resolvedUrls.local[0]
 const browser = await launch()
 let page
 try {
+  if (process.argv[3] === 'fail') {
+    await failures()
+    await cutOff()
+    console.log('vfx-library fail passed')
+    await browser.close()
+    process.exit()
+  }
   page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -852,6 +918,7 @@ try {
   await page.close()
   page = null
   await failures()
+  await cutOff()
   await english()
   console.log('vfx-library passed')
 } catch (e) {

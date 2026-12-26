@@ -3,12 +3,15 @@
 import { t } from "../lang";
 import { onlyLook } from "../project/shared";
 import type { Bar, BarHost } from "../ui/bars";
+import { part } from "../ui/chunks";
 import { commands } from "../ui/commands";
 import { history } from "../ui/history";
 import { beginsAt } from "../project/laid";
 import { onPlacements, placements } from "../vfx/placed";
 import { placeStep, startStep } from "../vfx/steps";
 import type { SceneEffects, SceneHost } from "../vfx/scene";
+
+const sceneChunk = part(() => import("../vfx/scene"));
 
 export function placedEffects(o: SceneHost & { /** Stop with the project. */ own(cleanup: () => void): void }) {
   let scene: SceneEffects | null = null,
@@ -17,7 +20,7 @@ export function placedEffects(o: SceneHost & { /** Stop with the project. */ own
     item = "";
   o.own(onPlacements(() => (changed = true)));
   const load = () =>
-    (coming ??= import("../vfx/scene").then(
+    (coming ??= sceneChunk().then(
       (m) => {
         scene = m.sceneEffects(o);
         o.own(scene.dispose);
