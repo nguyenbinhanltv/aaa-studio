@@ -16,7 +16,7 @@ What the first four steps hold: the source picture, the drawn images, the marks,
 - Refused with `broken`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/early
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/early
 Authorization: Bearer <read.key>
 ```
 
@@ -25,7 +25,7 @@ Authorization: Bearer <read.key>
   "id": "c_4k2m9x1a",
   "updatedAt": "2026-12-24T09:30:00.000Z",
   "source": {
-    "url": "/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
+    "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
     "width": 1024,
     "height": 1536
   },
@@ -61,7 +61,7 @@ Saves what the user set in those steps. Send at least one field.
 - Refused with `bad_model`, `rigged_model`, `bad_stage`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-PATCH http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/early
+PATCH http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/early
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -73,7 +73,7 @@ Content-Type: application/json
   "id": "c_4k2m9x1a",
   "updatedAt": "2026-12-24T09:30:00.000Z",
   "source": {
-    "url": "/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
+    "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
     "width": 1024,
     "height": 1536
   },
@@ -105,7 +105,7 @@ Sets the source picture of a character.
 - Refused with `invalid_image`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-PUT http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/early/source
+PUT http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/early/source
 Authorization: Bearer <owner.key>
 X-Filename: front.png
 Content-Type: application/octet-stream
@@ -118,7 +118,7 @@ Content-Type: application/octet-stream
   "id": "c_4k2m9x1a",
   "updatedAt": "2026-12-24T09:30:00.000Z",
   "source": {
-    "url": "/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
+    "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
     "width": 1024,
     "height": 1536
   },
@@ -150,7 +150,7 @@ Keeps the picture of one image with the user's marks drawn on it, for the agent 
 - Refused with `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-PUT http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/early/overlay/head-front
+PUT http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/early/overlay/head-front
 Authorization: Bearer <owner.key>
 Content-Type: image/png
 
@@ -176,7 +176,7 @@ Gives the user's own FBX as the head or the body.
 - Refused with `bad_model`, `rigged_model`, `bad_stage`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-PUT http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/early/model/head
+PUT http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/early/model/head
 Authorization: Bearer <owner.key>
 X-Filename: head.fbx
 Content-Type: application/octet-stream
@@ -189,7 +189,7 @@ Content-Type: application/octet-stream
   "id": "c_4k2m9x1a",
   "updatedAt": "2026-12-24T09:30:00.000Z",
   "source": {
-    "url": "/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
+    "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
     "width": 1024,
     "height": 1536
   },
@@ -219,7 +219,7 @@ Goes on to the check of the meshes once the head and the body are there.
 - Refused with `bad_stage`, `conflict`, `locked`, `missing_file`, `not_ready`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/early/model
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/early/model
 Authorization: Bearer <owner.key>
 ```
 
@@ -228,7 +228,7 @@ Authorization: Bearer <owner.key>
   "id": "c_4k2m9x1a",
   "updatedAt": "2026-12-24T09:30:00.000Z",
   "source": {
-    "url": "/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
+    "url": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
     "width": 1024,
     "height": 1536
   },
@@ -265,7 +265,7 @@ Changes what the model says about its maker and what others may do with it. Send
 - Refused with `invalid_name`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-PATCH http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/info
+PATCH http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/info
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -300,7 +300,7 @@ Sets how far the eyes turn: 0.5 to 2.5 times.
 - Refused with `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-PATCH http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/gaze
+PATCH http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/gaze
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -324,7 +324,7 @@ The user goes on from the expressions to trying the character out.
 - Refused with `bad_stage`, `conflict`, `locked`, `missing_file`, `not_ready`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/review
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/review
 Authorization: Bearer <owner.key>
 ```
 
@@ -345,7 +345,7 @@ The user calls the character finished: its VRM is kept as a new version, ready f
 - Refused with `bad_stage`, `conflict`, `locked`, `missing_file`, `no_vrm`, `not_ready`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/finish
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/finish
 Authorization: Bearer <owner.key>
 ```
 
@@ -367,7 +367,7 @@ Goes back to an earlier step, here or in a copy.
 - Refused with `invalid_name`, `bad_stage`, `conflict`, `locked`, `missing_file`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/c_4k2m9x1a/remake
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/remake
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -385,7 +385,7 @@ Content-Type: application/json
   "job": null,
   "thumb": {
     "kind": "image",
-    "url": "/studio-api/v1/projects/studio-demo/avatars/c_9z8y7x6w/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png"
+    "url": "/studio-api/v1/projects/harbour/avatars/c_9z8y7x6w/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png"
   }
 }
 ```

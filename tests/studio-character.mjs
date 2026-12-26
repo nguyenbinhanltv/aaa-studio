@@ -54,6 +54,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 import { readGlb } from '../tools/studio/manifest.mjs'
+import { sourceFile } from '../apps/api/registry.ts'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
@@ -218,7 +219,7 @@ try {
       if (id === 'w:xuyen-vu') assert(m.names.includes('XuyenVu_Saya'))
       weaponTris.push(m.triangles)
     } else {
-      const files = want.files.map((f) => readGlb(f))
+      const files = want.files.map((f) => readGlb(sourceFile('studio-demo', f)))
       const hidden = (want.hide ?? []).reduce((n, [f, node]) => n + trianglesUnder(f, node), 0)
       const expect = files.reduce((n, f) => n + f.triangles, 0) - hidden
       const joints = Math.max(0, ...files.map((f) => f.joints))
@@ -300,7 +301,7 @@ try {
   assert.equal(weaponTris.length, 1)
 
   // ---- 5. a model from this machine ----
-  const dummy = 'public/assets/dummy.glb', file = readGlb(dummy)
+  const dummy = sourceFile('studio-demo', 'public/assets/dummy.glb'), file = readGlb(dummy)
   await tab(page, 'tab:book')
   // A file that does not open says why in the interface's words, never in the loader's.
   const lone = { asset: { version: '2.0' }, buffers: [{ uri: 'khac.bin', byteLength: 12 }], bufferViews: [{ buffer: 0, byteLength: 12 }], accessors: [{ bufferView: 0, componentType: 5126, count: 1, type: 'VEC3' }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 }

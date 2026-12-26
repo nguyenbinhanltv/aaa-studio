@@ -1,6 +1,6 @@
 // A project that comes from the person's computer to a hosted Studio (docs/planning/project-online.md, AX13), from the folder
 // of its image. Needs Docker.
-//   node tests/hosted-deliveries.mjs [folder for pictures of the pages]
+//   node tests/hosted-deliveries.mjs [folder for pictures of the pages]      on harbour (tests/lib/harbour.mjs)
 //   the way   an agent opens a delivery, the list comes with its ticket, the person says yes on the site, the files come, and
 //             the project is there with its models and its document; what was sent twice is there once
 //   the word  with which the Studio on the computer sends its user's browser to the page: out of the address at once, kept
@@ -19,6 +19,7 @@
 //   back      one of her projects to a computer: the ticket alone gets nothing of it; the yes only with the link of a computer, to
 //             an address there and to no other; only the newest word opens it; what she said yes to comes, whatever changes later
 //   pages     in Chrome (muted), three widths, two languages
+import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -206,7 +207,7 @@ try {
   assert.deepEqual(await fault(door(d).list(list, { 'Content-Type': 'text/plain' })), [415, 'BAD_TYPE'])
   assert.deepEqual(await fault(door(d).list('{')), [422, 'BAD_INPUT'])
   assert.deepEqual(await fault(door(d).list('x'.repeat(2_000_001))), [413, 'BODY_LIMIT'])
-  assert.deepEqual(await fault(door(d).list({ ...list, project: 'studio-demo' })), [422, 'BAD_INPUT'])
+  assert.deepEqual(await fault(door(d).list({ ...list, project: 'harbour' })), [422, 'BAD_INPUT'])
   assert.deepEqual(await fault(door(d).list({ ...list, format: 3 })), [422, 'DELIVERY_NEWER'])
   // As far as the rows know, the account is nearly full.
   const inHers = (q) => sql.query(`begin; set local app.tenant='${id.an}'; ${q}; commit`), NONE = '0'.repeat(64)
@@ -329,7 +330,7 @@ try {
     assert.match((await claude.receive({ project: p })).refused, /AGENTS_LOOK_ONLY/)
     await an.send(editor, { action: 'agents', may: 'edit' })
     assert.match((await binhs.receive({ project: p })).refused, /NOT_FOUND/)
-    assert.match((await few.receive({ project: 'studio-demo' })).refused, /NOT_FOUND/)
+    assert.match((await few.receive({ project: 'harbour' })).refused, /NOT_FOUND/)
     assert.match((await claude.receive({ project: p, name: 'x' })).refused, /Give one of the three/)
     await save((d) => { d.extensions['cue-levels'].data = { parry: 0.9, dash: 1.2 }; d.note = 'Chỉ có ở đây' })
 
@@ -338,7 +339,7 @@ try {
     const doc = JSON.parse(pack.files.get(list.document.hash)), [one, two, three] = list.models, sharp = glb('Kiếm bén')
     Object.assign(doc, {
       cues: { parry: 0.1, dash: 0.3, clang: 0.5 }, models: doc.models.filter((m) => m.id !== two.id),
-      extensions: { ...doc.extensions, 'vfx.placed': { version: 1, data: JSON.stringify({ aa: { effect: 'fire', item: 'tacet', clip: { html: '<img src=x>' } }, bb: null, cc: { effect: { html: '<img src=y>' } } }) } },
+      extensions: { ...doc.extensions, 'vfx.placed': { version: 1, data: JSON.stringify({ aa: { effect: 'fire', item: 'crane', clip: { html: '<img src=x>' } }, bb: null, cc: { effect: { html: '<img src=y>' } } }) } },
     })
     const document = Buffer.from(JSON.stringify(doc)), from = 'local-' + randomUUID()
     const next = { ...list, document: { hash: sha(document), bytes: document.length }, models: [{ ...one, hash: sha(sharp), bytes: sharp.length }, { ...three, rights: { ...shared, author: 'Mai & Lan' } }], into: { project: p, from, since: list.document.hash, without: [] } }
@@ -346,7 +347,7 @@ try {
     assert.deepEqual([d.state, d.name], ['open', 'Bến cảng'])
     assert.equal((await good(door(d).how())).into, p)
     assert.deepEqual(await fault(door(d).list(list)), [409, 'DELIVERY_ELSEWHERE'])
-    assert.deepEqual(await fault(door(d).list({ ...next, into: { ...next.into, from: 'studio-demo' } })), [409, 'DELIVERY_ELSEWHERE'])
+    assert.deepEqual(await fault(door(d).list({ ...next, into: { ...next.into, from: 'harbour' } })), [409, 'DELIVERY_ELSEWHERE'])
     // Another list before it, with its document: that goes when this one takes its place.
     const early = Buffer.from(JSON.stringify({ ...doc, note: 'Sớm hơn' })), first = { ...next, document: { hash: sha(early), bytes: early.length } }
     await good(door(d).list(first))
@@ -362,13 +363,13 @@ try {
     const shown = await an.visit(page), text = shown.text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
     assert.match(text, /Đưa thay đổi vào Bến cảng\?/)
     assert.match(text, /Những gì sẽ đổi ở đây Model Áo choàng bỏ đi Model Kiếm &#60;b&#62; tệp khác Model Kiếm đôi Được chia sẻ, Mai &#38; Lan , CC BY Mức âm của clang từ như gốc thành 50 %.*Tệp sẽ tới.*Cả hai bên đều đã đổi.*parry.*Từ máy của bạn: 10 %.*Như đang có ở đây: 90 %.*dash.*Từ máy của bạn: 30 %.*Như đang có ở đây: 120 %/, text)
-    assert.match(text, /Hiệu ứng fire trên tacet mới/)
+    assert.match(text, /Hiệu ứng fire trên crane mới/)
     assert(!/<img/.test(shown.text))
     assert.match(text, /Những gì giữ nguyên như ở đây.*Ghi chú của dự án “ Chỉ có ở đây ”/)
     assert(!/Đó sẽ là một dự án mới/.test(text))
     const open = await say({})
     assert.deepEqual([open.status, /Còn một câu hỏi/.test(open.text)], [400, true])
-    await save((d) => { d.labels = { tacet: 'Người gác' } })
+    await save((d) => { d.labels = { crane: 'Người gác' } })
     assert.equal((await say({ q0: 'here', q1: 'here' })).status, 303, 'what is only here is no question, and the page was read again')
     // After the yes the same level is changed here once more: she is asked again, and nothing is written before.
     await good(door(d).file(sha(sharp), sharp))
@@ -386,7 +387,7 @@ try {
     assert.equal((await say({ q0: 'here' })).status, 303)
     const ends = await Promise.all([1, 2, 3].map(() => good(door(d).finish()))), done = await now()
     assert.deepEqual(ends.map((e) => [e.state, e.revision, e.project]), Array(3).fill(['done', before + 1, p]))
-    assert.deepEqual([done.revision, done.state.note, done.state.cues, done.state.labels], [before + 1, 'Chỉ có ở đây', { parry: 0.1, dash: 0.3, clang: 0.5 }, { tacet: 'Người gác' }])
+    assert.deepEqual([done.revision, done.state.note, done.state.cues, done.state.labels], [before + 1, 'Chỉ có ở đây', { parry: 0.1, dash: 0.3, clang: 0.5 }, { crane: 'Người gác' }])
     assert.deepEqual(done.state.models.map((m) => [m.id, m.rev]), [[one.id, 2], [three.id, 2]])
     assert.match((await an.visit(page)).text, /đã có các thay đổi/)
     const work = await an.send(editor, { action: 'agents' })
@@ -404,8 +405,8 @@ try {
     assert.deepEqual([(await good(door(same).finish())).state, (await now()).revision], ['done', undone.revision])
     assert.match((await an.visit(its)).text, /giữ nguyên/)
     // The night's work with files that are old: a document that nothing came of goes, also of a project that nothing ever came into.
-    await an.send('/__studio/projects/studio-demo/editor', { action: 'agents', may: 'edit' })
-    const none = await claude.done({ project: 'studio-demo' })
+    await an.send('/__studio/projects/harbour/editor', { action: 'agents', may: 'edit' })
+    const none = await claude.done({ project: 'harbour' })
     await an.form('/arriving/' + none.delivery, { do: 'stop' })
     await sql.query("update people.deliveries set until=now()-interval '2 hours' where id=$1", [none.delivery])
     // One is under way that is compared with an older one than those: that stays as long as it is needed.
@@ -414,7 +415,7 @@ try {
     assert.deepEqual(await rows('select last from people.deliveries where id=$1', live.delivery), [{ last: same.delivery }])
     const gone = [], stray = 'e'.repeat(64), beside = (where) => [list.document.hash, next.document.hash, older, stray].map((h) => ({ name: `${where}/${h}.json`, bytes: 9, at: 0 }))
     await new Deliveries(sql).sweep(id.an, { store: { files: { list: async (where) => (where.endsWith('/delivered') ? beside(where) : []), remove: async (name) => gone.push(name) } } })
-    assert.deepEqual(gone.map((n) => n.split('/').slice(-3)).sort(), [...[list.document.hash, next.document.hash, older, stray].map((h) => ['studio-demo', 'delivered', h + '.json']), [p, 'delivered', stray + '.json']].sort())
+    assert.deepEqual(gone.map((n) => n.split('/').slice(-3)).sort(), [...[list.document.hash, next.document.hash, older, stray].map((h) => ['harbour', 'delivered', h + '.json']), [p, 'delivered', stray + '.json']].sort())
     assert.deepEqual(await rows('select 1 from people.deliveries where id=$1', none.delivery), [])
     await an.form('/arriving/' + live.delivery, { do: 'stop' })
     // What both sides had the last time is what the delivery left that the computer names. Two can have the same document and
@@ -599,7 +600,7 @@ try {
     for (const old of ['cues', 'presets', 'shaders', 'prism']) delete state[old]
     await an.send(again, { action: 'agents', may: 'edit' })
     await an.send(again, { action: 'save', base: revision, state: { ...state, note: 'Ghi chú viết ở bản online' } })
-    const doc = { ...JSON.parse(pack.files.get(list.document.hash)), note: 'Ghi chú viết trên máy', cues: { parry: 0.1, clang: 0.5 }, labels: { hiyuki: 'Kiếm khách' }, removed: ['ogre'] }, document = Buffer.from(JSON.stringify(doc)), more = await claude2.done({ project: p })
+    const doc = { ...JSON.parse(pack.files.get(list.document.hash)), note: 'Ghi chú viết trên máy', cues: { parry: 0.1, clang: 0.5 }, labels: { keeper: 'Kiếm khách' }, removed: ['ogre'] }, document = Buffer.from(JSON.stringify(doc)), more = await claude2.done({ project: p })
     await good(door(more).list({ ...list, document: { hash: sha(document), bytes: document.length }, into: { project: p, from: 'local-x', since: list.document.hash, without: [] } }))
     await good(door(more).file(sha(document), document))
     await page.goto(`${SITE}/arriving/${more.delivery}`)

@@ -21,7 +21,7 @@ The user asks for a step to be made: the answer holds the text to hand to an age
 - Refused with `bad_stage`, `locked`, `missing_file`, `not_ready`, `request_busy`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -66,7 +66,7 @@ The request in progress, or null.
 - Get `WorkshopRequest | null`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/current
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/current
 Authorization: Bearer <read.key>
 ```
 
@@ -106,7 +106,7 @@ Adds a picture of the screen to the request.
 - Get `{ ok: true, name: string }`
 
 ```http
-PUT http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/attachment
+PUT http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/attachment
 Authorization: Bearer <owner.key>
 Content-Type: application/octet-stream
 
@@ -131,7 +131,7 @@ The agent takes the request, or takes it up again; the character is locked until
 - Refused with `bad_stage`, `cancelled`, `missing_file`, `request_busy`, `request_done`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/begin
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/begin
 Authorization: Bearer <agent.key>
 Content-Type: application/json
 
@@ -165,13 +165,13 @@ Content-Type: application/json
   "character": {
     "id": "c_4k2m9x1a",
     "name": "Knight",
-    "folder": "<AAA_HOME>/projects/studio-demo/avatars/c_4k2m9x1a",
-    "project": "<AAA_HOME>/projects/studio-demo/avatars/c_4k2m9x1a/project.json"
+    "folder": "<AAA_HOME>/projects/harbour/avatars/c_4k2m9x1a",
+    "project": "<AAA_HOME>/projects/harbour/avatars/c_4k2m9x1a/project.json"
   },
   "title": "Mesh check",
   "skills": ["tripo-agent-workflow"],
   "make": "Generate one head and one body from the 8 images …",
-  "attachments": ["<AAA_HOME>/projects/studio-demo/avatars/c_4k2m9x1a/work/requests/r_7d3kq0z8pa/screen.png"],
+  "attachments": ["<AAA_HOME>/projects/harbour/avatars/c_4k2m9x1a/work/requests/r_7d3kq0z8pa/screen.png"],
   "language": "en"
 }
 ```
@@ -190,7 +190,7 @@ The agent says which step it is at.
 - Refused with `bad_stage`, `cancelled`, `request_done`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/progress
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/progress
 Authorization: Bearer <agent.key>
 Content-Type: application/json
 
@@ -213,7 +213,7 @@ The agent is done; the character goes on to the next step when everything that s
 - Refused with `bad_stage`, `cancelled`, `conflict`, `locked`, `missing_file`, `not_ready`, `request_done`, `broken`, `broken_file`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/complete
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/complete
 Authorization: Bearer <agent.key>
 ```
 
@@ -234,7 +234,7 @@ The agent cannot do it, and says why.
 - Refused with `bad_stage`, `cancelled`, `request_done`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/fail
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/fail
 Authorization: Bearer <agent.key>
 Content-Type: application/json
 
@@ -257,7 +257,7 @@ The user stops the agent.
 - Refused with `bad_stage`, `request_done`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/cancel
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/cancel
 Authorization: Bearer <owner.key>
 ```
 
@@ -277,7 +277,7 @@ The user puts a request that ended away.
 - Refused with `bad_stage`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/dismiss
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/dismiss
 Authorization: Bearer <owner.key>
 ```
 
@@ -297,7 +297,7 @@ The user closes a request past its time limit.
 - Refused with `bad_stage`, `request_done`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/requests/r_7d3kq0z8pa/close
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/requests/r_7d3kq0z8pa/close
 Authorization: Bearer <owner.key>
 ```
 

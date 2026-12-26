@@ -15,7 +15,7 @@ The motions of the project to try a character with.
 - Get `{ id: string, name: string, url: string, createdAt: string }[]`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/motions
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/motions
 Authorization: Bearer <read.key>
 ```
 
@@ -24,7 +24,7 @@ Authorization: Bearer <read.key>
   {
     "id": "m_0a1b2c3d4e",
     "name": "Wave",
-    "url": "/studio-api/v1/projects/studio-demo/avatars/motions/m_0a1b2c3d4e.vrma",
+    "url": "/studio-api/v1/projects/harbour/avatars/motions/m_0a1b2c3d4e.vrma",
     "createdAt": "2026-12-24T09:30:00.000Z"
   }
 ]
@@ -42,7 +42,7 @@ Adds a motion.
 - Get (201) `{ id: string, name: string, url: string }`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/motions?name=Wave
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/motions?name=Wave
 Authorization: Bearer <owner.key>
 Content-Type: application/octet-stream
 
@@ -50,11 +50,7 @@ Content-Type: application/octet-stream
 ```
 
 ```json
-{
-  "id": "m_0a1b2c3d4e",
-  "name": "Wave",
-  "url": "/studio-api/v1/projects/studio-demo/avatars/motions/m_0a1b2c3d4e.vrma"
-}
+{"id":"m_0a1b2c3d4e","name":"Wave","url":"/studio-api/v1/projects/harbour/avatars/motions/m_0a1b2c3d4e.vrma"}
 ```
 
 ## motions.file
@@ -68,7 +64,7 @@ The file of a motion.
 - Get the VRMA
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/motions/m_0a1b2c3d4e.vrma
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/motions/m_0a1b2c3d4e.vrma
 Authorization: Bearer <read.key>
 ```
 
@@ -82,7 +78,7 @@ The workshop's settings in this project, and the folder its characters are in.
 - Get `{ language: "ja" | "en" | "ko" | "zh-CN", theme: "light" | "dark", agent: "claude" | "codex" | null, imageMode: "tripo" | "custom" | null, onboardedVersion: string | null, dataDir: string }`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/settings
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/settings
 Authorization: Bearer <read.key>
 ```
 
@@ -93,7 +89,7 @@ Authorization: Bearer <read.key>
   "agent": "claude",
   "imageMode": null,
   "onboardedVersion": null,
-  "dataDir": "<AAA_HOME>/projects/studio-demo/avatars"
+  "dataDir": "<AAA_HOME>/projects/harbour/avatars"
 }
 ```
 
@@ -109,7 +105,7 @@ Changes some of the settings.
 - Refused with `invalid_setting`
 
 ```http
-PATCH http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/settings
+PATCH http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/settings
 Authorization: Bearer <owner.key>
 Content-Type: application/json
 
@@ -123,7 +119,7 @@ Content-Type: application/json
   "agent": "claude",
   "imageMode": null,
   "onboardedVersion": null,
-  "dataDir": "<AAA_HOME>/projects/studio-demo/avatars"
+  "dataDir": "<AAA_HOME>/projects/harbour/avatars"
 }
 ```
 
@@ -137,12 +133,12 @@ Opens the folder of the characters in the file manager of this computer.
 - Get `{ ok: true, dataDir: string }`
 
 ```http
-POST http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/settings/open-folder
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/settings/open-folder
 Authorization: Bearer <owner.key>
 ```
 
 ```json
-{"ok":true,"dataDir":"<AAA_HOME>/projects/studio-demo/avatars"}
+{"ok":true,"dataDir":"<AAA_HOME>/projects/harbour/avatars"}
 ```
 
 ## workshop.app
@@ -155,7 +151,7 @@ Which engine answers here; an agent that was given no address looks for it with 
 - Get `{ name: string, version: string, appRoot: string }`
 
 ```http
-GET http://127.0.0.1:47831/studio-api/v1/projects/studio-demo/avatars/app
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/app
 Authorization: Bearer <agent.key>
 ```
 

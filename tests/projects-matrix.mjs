@@ -13,16 +13,15 @@
 // Every check prints "ok" or "FAIL" with what leaked or broke; the run exits 1 on any FAIL and writes the whole result
 // to work/logs/projects-matrix.json. What the matrix does not cover yet is printed under "not covered".
 import './lib/tmp.mjs'
-import { spawn, spawnSync, execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync, copyFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { launch } from './lib/studio-page.mjs'
+import { cloneTree, removeTree, repo } from './lib/tree-clone.mjs'
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const wanted = ['A', 'B', 'C'].filter((c) => args.includes(c))
 const configs = wanted.length ? wanted : ['A', 'B', 'C']
@@ -38,24 +37,12 @@ function record(config, check, ok, detail = '') {
 const tail = (s, n = 14) => s.trim().split(/\r?\n/).slice(-n).join('\n')
 
 // ---------------------------------------------------------------- copies
-function sources() {
-  return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20 })
-    .split('\0')
-    .filter((f) => f && !/^(projects|public|work|dist|exports|node_modules)\//.test(f) && !f.includes('/node_modules/') && existsSync(join(repo, f)) && statSync(join(repo, f)).isFile())
-}
+const LINKS = ['node_modules', 'apps/node_modules']
 function makeCopy(name, fixtures) {
   mkdirSync(TMP, { recursive: true })
   const dir = mkdtempSync(join(TMP, `aaa-matrix-${name}-`))
-  const links = ['node_modules', 'apps/node_modules'].map((m) => join(dir, m))
-  // Remove the links to the checkout's node_modules first, so deleting the copy never reaches into the checkout.
-  if (!keep) cleanup.push(() => (links.forEach((l) => existsSync(l) && unlinkSync(l)), rmSync(dir, { recursive: true, force: true, maxRetries: 5 })))
-  for (const f of sources()) {
-    mkdirSync(dirname(join(dir, f)), { recursive: true })
-    copyFileSync(join(repo, f), join(dir, f))
-  }
-  for (const m of ['node_modules', 'apps/node_modules'])
-    if (existsSync(join(repo, m))) symlinkSync(resolve(repo, m), join(dir, m), 'junction')
-  for (const id of fixtures) cpSync(join(repo, 'tests/fixtures/projects', id), join(dir, 'projects', id), { recursive: true })
+  if (!keep) cleanup.push(() => removeTree(dir, LINKS))
+  cloneTree(dir, fixtures, LINKS)
   return dir
 }
 // The page an installed package opens at: the registry's entry, /projects/<id>/index.html, the Studio's own page when the
@@ -80,7 +67,7 @@ function staticChecks(config, dir, home) {
     ['docs', 'tools/test/docs.mjs'],
     ['layout', 'tools/test/layout.mjs'],
     ['deadcode', 'tools/test/deadcode.mjs'],
-    ['per-project checks', 'tools/test/projects.mjs'],
+    ['per-project checks', 'tools/test/projects.mjs', config === 'A' ? ['--allow-none'] : []],
     ['boundary self-test', 'tools/test/project-boundary.mjs', ['--self-test']],
   ]
   for (const [name, script, extra = []] of steps) {

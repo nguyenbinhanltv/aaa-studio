@@ -509,10 +509,13 @@ export const STORE = {
     answer: Contents,
     errors: ['MISSING_ARTIFACT', 'CHECKSUM_FAILED', 'BAD_MODEL'],
     example: {
-      query: { item: 'ogre' },
+      query: { only: 'items' },
       answer: {
         project: GAME,
-        items: [{ id: 'ogre', name: 'Ogre', kind: 'boss', clips: [{ name: 'Ogre_Strike', fps: 30, frames: 38, seconds: 1.25, hits: [34] }], moves: [{ id: 'parry', name: 'Attack to parry', nameVi: 'Đòn đỡ được', fps: 60, frames: 96 }] }], // words: both
+        items: [
+          { id: 'hero', name: 'Hero', kind: 'character', clips: [{ name: 'hero_slash', label: 'Slash down', fps: 60, frames: 90, seconds: 1.5, hits: [36] }], moves: [] },
+          { id: 'ogre', name: 'Ogre', kind: 'character', clips: [], moves: [{ id: 'strike', name: 'Strike', nameVi: 'Đòn đánh', fps: 60, frames: 96 }] }, // words: both
+        ],
       },
     },
   }),
