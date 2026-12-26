@@ -10,6 +10,7 @@
 // land. The two sweeps of 00GameDevs that follow a weapon are given the blade as theirs (adapters/vendor.ts).
 import * as T from "three";
 import type { Clip } from "../../../packages/project-api/scene";
+import { isStudio } from "../characters/model";
 import { footLocks, type Sample } from "../footlocks";
 import { feetOf } from "../subject";
 import type { VendorEntry } from "./adapters/vendor";
@@ -146,7 +147,8 @@ function weapons(host: PlaceHost): ((grip: T.Vector3, tip: T.Vector3) => void)[]
   top?.traverseVisible((o) => {
     const mesh = o as T.Mesh,
       m = mesh.material as T.Material | undefined;
-    if (!mesh.isMesh || (mesh as unknown as T.SkinnedMesh).isSkinnedMesh || (mesh as unknown as T.InstancedMesh).isInstancedMesh || !m || Array.isArray(m) || m.transparent || (m as T.ShaderMaterial).isShaderMaterial) return;
+    // What the Studio hangs on the model (a material mode) is no weapon.
+    if (!mesh.isMesh || isStudio(mesh) || (mesh as unknown as T.SkinnedMesh).isSkinnedMesh || (mesh as unknown as T.InstancedMesh).isInstancedMesh || !m || Array.isArray(m) || m.transparent || (m as T.ShaderMaterial).isShaderMaterial) return;
     let hand: T.Object3D | null = mesh.parent;
     while (hand && hand !== top && !/hand|grip|weapon/i.test(hand.name)) hand = hand.parent;
     if (!hand || hand === top) return;

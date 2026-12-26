@@ -4,7 +4,7 @@
 // paint every level; its file is read without its pictures. The LOD tab reads the T.LOD (./model.ts).
 import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
-import { layersOf } from "./model";
+import { isStudio, layersOf } from "./model";
 import { vrmLoader } from "./vrm";
 
 export interface LevelFile {
@@ -43,10 +43,11 @@ function withoutPictures(bytes: ArrayBuffer): ArrayBuffer {
   return out.buffer;
 }
 
+/** Its own skins: a material mode that is on hangs another on each. */
 const skinned = (root: T.Object3D) => {
   const out: T.SkinnedMesh[] = [];
   root.traverse((o) => {
-    if ((o as T.SkinnedMesh).isSkinnedMesh) out.push(o as T.SkinnedMesh);
+    if ((o as T.SkinnedMesh).isSkinnedMesh && !isStudio(o)) out.push(o as T.SkinnedMesh);
   });
   return out;
 };

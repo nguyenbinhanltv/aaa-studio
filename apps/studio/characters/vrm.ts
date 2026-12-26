@@ -11,7 +11,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
-import { fileColours } from "./model";
+import { fileColours, isStudio } from "./model";
 
 /** A glTF loader that reads VRM files (packed ones too: the levels of pipelines/avatar/lod.mjs) and VRMA motions. */
 export function vrmLoader() {
@@ -86,8 +86,12 @@ export function studioLook(root: T.Object3D) {
   });
 }
 
-/** Take the VRM off the stage and give back its geometries, materials and textures. */
+/** Take the VRM off the stage and give back its geometries, materials and textures. What the Studio hung on it goes first: its
+ *  materials are every model's. */
 export function freeVrm(vrm: VRM) {
   vrm.scene.removeFromParent();
+  const own: T.Object3D[] = [];
+  vrm.scene.traverse((o) => void (isStudio(o) && own.push(o)));
+  for (const o of own) o.removeFromParent();
   VRMUtils.deepDispose(vrm.scene);
 }
