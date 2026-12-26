@@ -3085,6 +3085,8 @@
     "This item has no skeleton": "Mục này không có khung xương",
     "This item has no skeleton, so these buttons are off.": "Mục này không có khung xương nên các nút ở đây đang tắt.",
     "This item has no skeleton: only Original, Wireframe and Clay change how it looks.": "Mục này không có khung xương: chỉ Gốc, Wireframe và Đất sét đổi được cách hiện.",
+    "The Studio cannot change how this item is drawn": "Studio không đổi được cách hiện của mục này",
+    "{mode} does not show on this item: the Studio cannot change how it is drawn. {mode} stays on for the next item.": "Mục này không hiện được {mode}: Studio không đổi được cách hiện của nó. {mode} vẫn bật cho mục sau.",
     "This skeleton has no head bone": "Khung xương này không có xương đầu",
     "Bone traces": "Dấu xương",
     "Bone traces: on or off (with a list of bone names to set them)": "Dấu xương: bật hoặc tắt (kèm danh sách tên xương để đặt)",

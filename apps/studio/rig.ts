@@ -46,6 +46,7 @@ const MODES: [RigMode, string, string][] = [
   ["segment", t("Leading bone"), t("Each vertex has the colour of the bone that leads it")],
 ];
 const isMode = (m: unknown): m is RigMode => MODES.some(([x]) => x === m);
+const nameOf = (m: RigMode) => MODES.find(([x]) => x === m)![1];
 /** A mode that shows bones. */
 const ofBones = (m: RigMode) => m === "weight" || m === "segment";
 /** What the rig needs from the Studio beyond the scene. */
@@ -61,6 +62,8 @@ export interface RigHost {
   meshes(): T.Mesh[];
   /** Why the item on stage is not there, in words: its file did not come. Empty while it is, or is on its way. */
   missing(): string;
+  /** The model is still on its way, or put away for now: what it has is not known yet. */
+  waits(): boolean;
   /** The camera's angle now: the button of the blendshapes turns between the face and the whole body. */
   shot(): Shot;
 }
@@ -316,12 +319,15 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   /** What was asked for last; an earlier wish that is still being compiled is dropped. */
   let turn = 0,
     there: Promise<void> = Promise.resolve();
-  /** The bones a mode is about are not there, and will not come. */
-  const boneless = (m: RigMode) => ofBones(m) && !skins.length && (!!host.meshes().length || !!host.missing());
-  /** The one way from a mode to another; Gốc in place of one the item cannot be seen in. The buttons and the state say the new
-   *  one at once; the stage follows as soon as nothing of it is left to compile, which is at once when it was compiled before. */
+  /** Why the item is not seen in `m`, in words: it has no bones, or draws itself. Empty when it is, or while that is not known. */
+  function unseen(m: RigMode) {
+    if (m === "base" || host.waits() || (ofBones(m) ? skins : host.meshes()).length) return "";
+    return host.missing() || (ofBones(m) ? t("This item has no skeleton") : t("The Studio cannot change how this item is drawn"));
+  }
+  /** The one way from a mode to another; Gốc in place of the weights of an item without bones. The buttons and the state say the
+   *  new one at once; the stage follows as soon as nothing of it is left to compile, which is at once when it was compiled before. */
   function setMode(m: RigMode) {
-    if (boneless(m)) m = "base";
+    if (ofBones(m) && unseen(m)) m = "base";
     mode = m;
     worn.set(m !== "base");
     const mine = ++turn;
@@ -624,7 +630,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   /** A mode somebody asked for; it says why when the item cannot be seen so. */
   function want(m: RigMode) {
     refresh();
-    if (boneless(m)) toast(host.missing() || t("This item has no skeleton"));
+    const why = unseen(m);
+    if (why) toast(why);
     else setMode(m);
     draw();
     return mode;
@@ -728,13 +735,16 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     // no numbers. The tab says why first.
     missing = host.missing();
     solid = host.meshes().length > 0;
-    const none = !skins.length && (missing || t("This item has no skeleton"));
-    away.textContent = missing || (!none ? "" : solid ? t("This item has no skeleton: only Original, Wireframe and Clay change how it looks.") : t("This item has no skeleton, so these buttons are off."));
+    const none = !skins.length && (missing || t("This item has no skeleton")),
+      same = none && !solid && (missing || t("The Studio cannot change how this item is drawn"));
+    away.textContent =
+      missing ||
+      (!none ? "" : solid ? t("This item has no skeleton: only Original, Wireframe and Clay change how it looks.") : unseen(mode) ? t("{mode} does not show on this item: the Studio cannot change how it is drawn. {mode} stays on for the next item.", { mode: nameOf(mode) }) : t("This item has no skeleton, so these buttons are off."));
     away.hidden = !away.textContent;
     numbers.hidden = !away.hidden;
     for (const b of toggleButtons) offWhy(b, none);
     // Clay stays on for an item that has nothing to show it on: Gốc still turns it off.
-    modeButtons.forEach((b, i) => offWhy(b, ofBones(MODES[i][0]) ? none : !solid && !(mode !== "base" && MODES[i][0] === "base") && none));
+    modeButtons.forEach((b, i) => offWhy(b, ofBones(MODES[i][0]) ? none : !(mode !== "base" && MODES[i][0] === "base") && same));
     if (!head) offWhy(toggleButtons[2], none || t("This skeleton has no head bone"));
     drawBar();
     const r = info();
@@ -823,21 +833,23 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       draw();
       return i;
     },
-    /** The material mode as a state keeps it (./state.ts), with the bone the weights are of; nothing in Gốc. */
+    /** The material mode as a state keeps it (./state.ts), with the bone the weights are of; nothing in Gốc, or while it waits
+     *  for the next item on one it is not seen on. */
     look(): { mode?: RigMode; bone?: string } {
       const bone = mode === "weight" && bones()[weight.uniforms.uBone.value]?.name;
-      return mode === "base" ? {} : { mode, ...(bone && { bone }) };
+      return mode === "base" || unseen(mode) ? {} : { mode, ...(bone && { bone }) };
     },
-    /** Its name on the page; nothing in Gốc. */
-    label: () => (mode === "base" ? "" : MODES.find(([m]) => m === mode)![1]),
+    /** Its name on the page; nothing where look() has nothing. */
+    label: () => (mode === "base" || unseen(mode) ? "" : nameOf(mode)),
     /** Back to a mode a state names, once it is drawn. False when it is not one, or when the item has not what it is about:
      *  the mode is Gốc then, or the bone another one, and lost() names it. */
     async show(m: string, bone?: string) {
       refresh();
-      const known = isMode(m) && !boneless(m);
-      setMode(known ? m : "base");
-      const named = m !== "weight" || !known || bone === undefined || pickBone(bone) >= 0;
-      lost = !isMode(m) ? m : !known ? host.missing() || t("This item has no skeleton") : named ? "" : t("bone {name}", { name: bone! });
+      const known = isMode(m) ? m : "base",
+        why = known === m ? unseen(m) : m;
+      setMode(why ? "base" : known);
+      const named = m !== "weight" || !!why || bone === undefined || pickBone(bone) >= 0;
+      lost = why || (named ? "" : t("bone {name}", { name: bone! }));
       draw();
       // A page that is not looked at draws no frame, and compiles nothing.
       await Promise.race([there, later(3000)]);

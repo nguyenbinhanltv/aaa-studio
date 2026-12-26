@@ -16,7 +16,8 @@
 //   cards    a colour or a small picture on every card; the colours are the file's, and those on the stage, within 1 of 255;
 //            an edge gets no card; the ids are the same after a reload, and one of each
 //   stage    the bar on the picture and the tab Rig on a weapon and a model without bones; clay stays with the next item and
-//            the weights go back; nothing of the Studio's is left after Original; keyboard and axe in both themes
+//            the weights go back; nothing of the Studio's is left after Original; on an item the Studio cannot draw another way
+//            the tab says so; keyboard and axe in both themes
 //   place    a link, a note and a QA bundle bring the mode and the bone back; a whole state from before there was one is
 //            Original; what a link names and the model has not is said; in Animation the bar comes with the mode
 //   film     the window says that the film shows the clay, and says nothing without it
@@ -612,6 +613,24 @@ async function stage() {
     same_([await p.v(() => window.__studio.rig.mode()), await drawn()], ['base', 0], m + ' stays on another item')
     await p.item('keeper')
   }
+  // On one the Studio cannot draw another way (the crane draws itself) clay stays on for the next item, and the tab says both.
+  // What it is not seen in is in no link.
+  same_(await p.mode('clay'), 'clay')
+  await p.v(() => window.__studio.ui.show('tab:rig'))
+  await p.v(() => window.__studio.choose('crane'))
+  await p.page.waitForTimeout(1500)
+  const crane = (r.crane = { bar: await bar(), drawn: await drawn(), tab: await tab(), says: await p.v(() => document.querySelector('#studio [data-hook="rig-missing"]').textContent), mode: await p.v(() => window.__studio.snapshot().mode ?? ''), label: await p.v(() => window.__studio.rig.label()) })
+  say('stage crane', JSON.stringify(crane))
+  const cannot = 'Studio không đổi được cách hiện của mục này'
+  same_([crane.bar, crane.drawn, crane.mode, crane.label], [['rig.wire false', 'rig.clay true'], 0, '', ''], 'clay left on, on an item it cannot be seen on')
+  same_(crane.tab, { base: 'false', wire: cannot, clay: cannot, weight: why, segment: why }, 'the modes of the crane in the tab')
+  assert(crane.says.includes('Đất sét') && crane.says.includes('mục sau'), 'the tab does not say that clay is not seen here and stays on: ' + crane.says)
+  same_(await p.v(() => { const { rig } = window.__studio, was = rig.mode('weight'); return [was, rig.mode('clay')] }), ['base', 'clay'], 'weights on the crane')
+  await p.item('w:boathook')
+  await p.v(() => window.__studio.rig.ready())
+  same_([await p.v(() => window.__studio.rig.mode()), (await drawn()) > 0], ['clay', true], 'clay on the item after the crane')
+  await p.mode('base')
+  await p.item('keeper')
   // Changed again before the first one is there: the last word counts.
   await p.v(() => { const c = window.__studio.commands; void c.run('rig.mode', 'clay'); void c.run('rig.mode', 'wire'); void c.run('rig.mode', 'base') })
   await p.v(() => window.__studio.rig.ready())
@@ -696,10 +715,11 @@ async function place() {
     await q.close()
   }
   r.said = { bone: await said('?ws=character&item=keeper&mode=weight&bone=Tail'), mode: await said('?ws=character&item=keeper&mode=gypsum'), skeleton: await said('?ws=character&item=w:boathook&mode=weight&bone=Head') }
+  for (const m of ['clay', 'wire', 'weight&bone=Head', 'segment']) r.said['crane ' + m] = await said('?ws=character&item=crane&mode=' + m)
   say('place said', JSON.stringify(r.said))
   same_([r.said.bone[0].mode, r.said.bone[0].drawn], ['weight', true])
-  for (const [k, word] of [['bone', 'Tail'], ['mode', 'gypsum'], ['skeleton', 'khung xương']]) assert(r.said[k][1].length === 1 && r.said[k][1][0].includes(word), `not said: ${k} ${JSON.stringify(r.said[k])}`)
-  same_([r.said.mode[0], r.said.skeleton[0]], [{ mode: '', bone: '', drawn: false }, { mode: '', bone: '', drawn: false }], 'an unknown mode, or weights without a skeleton, is not Original')
+  for (const [k, word] of [['bone', 'Tail'], ['mode', 'gypsum'], ['skeleton', 'khung xương'], ['crane clay', 'không đổi được cách hiện'], ['crane wire', 'không đổi được cách hiện'], ['crane weight&bone=Head', 'khung xương'], ['crane segment', 'khung xương']]) assert(r.said[k][1].length === 1 && r.said[k][1][0].includes(word), `not said: ${k} ${JSON.stringify(r.said[k])}`)
+  for (const [k, [state]] of Object.entries(r.said)) if (k !== 'bone') same_(state, { mode: '', bone: '', drawn: false }, `what is not there is not Original: ${k}`)
   // A whole state from before there were modes, as a note of last week has it, is Original.
   await p.mode('clay')
   const old = plain[1]

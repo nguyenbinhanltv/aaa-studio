@@ -76,6 +76,10 @@ export function characterWorkspace(o: {
     cell: sh.viewport,
     meshes: () => meshesOf(modelRoots(), isDisc),
     missing,
+    waits: () => {
+      const who = own();
+      return !modelRoots().some((r) => r.visible) || (!!who && !who.ready && !who.error);
+    },
     shot: o.shot,
   });
   // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
