@@ -48,6 +48,8 @@
         "dummy": { "type": "boolean", "description": "The target dummy stands there." },
         "tab": { "type": "string", "description": "The open tab of the inspector." },
         "dock": { "type": "string", "description": "The open tab of the bottom panel." },
+        "mode": { "enum": ["base", "wire", "clay", "weight", "segment"], "description": "The material mode of the Rig tab, when it is not Original (`base`)." },
+        "bone": { "type": "string", "description": "The bone whose weights show, in the mode `weight`." },
         "held": { "type": "object", "additionalProperties": { "type": ["number", "array", "string"], "items": { "type": "number" } }, "description": "Values held in the Shader tab, by `<material>|<uniform>`." }
       }
     },

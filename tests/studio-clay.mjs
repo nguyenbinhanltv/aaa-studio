@@ -1,7 +1,7 @@
 // HU5: Clay, the fifth way to look at a model (apps/studio/rig.ts, apps/studio/characters/clay.ts), what every mode must keep
 // to. On a build, headless and muted, on harbour: the keeper, the boathook, and models made here (a VRM with a drawn edge, crates without a skeleton, layers one
 // sees through).
-//   node tests/studio-clay.mjs <buildDir> [first|same|look|layers|stage]
+//   node tests/studio-clay.mjs <buildDir> [first|same|look|layers|stage|place|film]
 //   first    the first change to each mode on a page where no tab was opened: no program is linked in a frame that has the mode
 //            or after it, and in no frame is the body missing
 //   same     in every mode of a skinned model, a VRM, a weapon and a model without bones: the numbers of the model, its
@@ -12,6 +12,9 @@
 //            edge is not either, what is only light (additive) stays as it is, and the model's own materials are untouched
 //   stage    the bar on the picture and the tab Rig on a weapon and a model without bones; clay stays with the next item and
 //            the weights go back; nothing of the Studio's is left after Original; keyboard and axe in both themes
+//   place    a link, a note and a QA bundle bring the mode and the bone back; a whole state from before there was one is
+//            Original; what a link names and the model has not is said
+//   film     the window says that the film shows the clay, and says nothing without it
 // Its pictures go to <buildDir>/studio-clay/, the numbers to <buildDir>/studio-clay.json.
 import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
@@ -19,12 +22,12 @@ import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { buildDir, launch } from './lib/studio-page.mjs'
+import { buildDir, launch, still } from './lib/studio-page.mjs'
 import { axe, loadAxe } from './lib/studio-ui-a11y.mjs'
 import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
-const PARTS = { first, same, look, layers, stage }
+const PARTS = { first, same, look, layers, stage, place, film }
 const outDir = buildDir('node tests/studio-clay.mjs <buildDir> [' + Object.keys(PARTS).join('|') + ']', true)
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p); process.exit(2) }
@@ -195,7 +198,8 @@ async function open(query, { slow = false, ...o } = {}) {
     await page.waitForFunction((n) => window.__studio.characters.local().length > n && window.__studio.state().item.startsWith('local:') && window.__studio.characters.model().meshes > 0, n, { timeout: 30000 })
     await page.waitForTimeout(900)
   }
-  return { page, v, mode, item, local, close: () => page.close() }
+  const toasts = () => v(() => [...document.querySelectorAll('[data-hook="toast"] > span')].map((e) => e.textContent))
+  return { page, v, mode, item, local, toasts, close: () => page.close() }
 }
 const SKINNED = ['wire', 'clay', 'weight', 'segment'], PLAIN = ['wire', 'clay']
 
@@ -488,6 +492,102 @@ async function stage() {
     same_(await p.v(() => window.__studio.rig.mode()), 'base', 'Space on Clay')
   }
   r.hook = hook
+  await p.close()
+}
+
+// ---- place ----------------------------------------------------------------------------------------------------------
+async function place() {
+  const r = (report.place = {})
+  const p = await open('?ws=character&item=keeper')
+  const now = (q = p) => q.v(async () => { await window.__studio.rig.ready(); await window.stage.frames(3); const s = window.__studio.snapshot(); return { mode: s.mode ?? '', bone: s.bone ?? '', drawn: window.__studio.rig.added() > 0 } })
+  const params = (link) => { const u = new URL(link).searchParams; return [u.get('mode'), u.get('bone')] }
+  const plain = await p.v(() => [window.__studio.link(), window.__studio.snapshot()])
+  same_(params(plain[0]), [null, null], 'a link in Original')
+  const bones = await p.v(() => window.__studio.rig.bones().map((b) => b.name)), bone = bones.find((b) => /head/i.test(b))
+  const links = {}
+  for (const [m, b] of [['clay'], ['wire'], ['weight', bone], ['segment']]) {
+    const back = await p.v((s) => window.__studio.restore(s), { mode: m, bone: b })
+    same_([back.skipped, await now()], [[], { mode: m, bone: b ?? '', drawn: true }], 'restore ' + m)
+    links[m] = await p.v(() => window.__studio.link())
+    same_(params(links[m]), [m, b ?? null], 'the link in ' + m)
+  }
+  r.links = links
+  // A person picks another bone: the link follows.
+  await p.v(() => window.__studio.ui.show('tab:rig'))
+  await p.mode('weight')
+  await p.page.locator('#studio [data-hook="rig-bone"] select').selectOption(bones[3])
+  same_(await now(), { mode: 'weight', bone: bones[3], drawn: true }, 'the bone picked in the tab')
+  // The links, each in a page of its own.
+  for (const [m, link] of Object.entries(links)) {
+    const q = await open(new URL(link).search)
+    same_(await now(q), { mode: m, bone: m === 'weight' ? bone : '', drawn: true }, 'the link opened in ' + m)
+    if (m === 'weight') {
+      await q.v(() => window.__studio.ui.show('tab:rig'))
+      await q.page.waitForTimeout(400)
+      same_([await q.v(() => document.querySelector('#studio [data-hook="rig-bone"] select').value), await now(q)], [bone, { mode: 'weight', bone, drawn: true }], 'the tab shows another bone')
+    }
+    same_(await q.toasts(), [])
+    await q.close()
+  }
+  // What is not there is said, and the rest applies.
+  const said = async (q) => { const link = await open(q); await link.page.waitForFunction(() => document.querySelector('[data-hook="toast"]'), null, { timeout: 8000 }).catch(() => {}); const got = [await now(link), await link.toasts()]; await link.close(); return got }
+  r.said = { bone: await said('?ws=character&item=keeper&mode=weight&bone=Tail'), mode: await said('?ws=character&item=keeper&mode=gypsum'), skeleton: await said('?ws=character&item=w:boathook&mode=weight&bone=Head') }
+  say('place said', JSON.stringify(r.said))
+  same_([r.said.bone[0].mode, r.said.bone[0].drawn], ['weight', true])
+  for (const [k, word] of [['bone', 'Tail'], ['mode', 'gypsum'], ['skeleton', 'khung xương']]) assert(r.said[k][1].length === 1 && r.said[k][1][0].includes(word), `not said: ${k} ${JSON.stringify(r.said[k])}`)
+  same_([r.said.mode[0], r.said.skeleton[0]], [{ mode: '', bone: '', drawn: false }, { mode: '', bone: '', drawn: false }], 'an unknown mode, or weights without a skeleton, is not Original')
+  // A whole state from before there were modes, as a note of last week has it, is Original.
+  await p.mode('clay')
+  const old = plain[1]
+  same_('mode' in old, false, 'a state in Original names a mode')
+  same_([(await p.v((s) => window.__studio.restore(s), old)).skipped, await now()], [[], { mode: '', bone: '', drawn: false }], 'a whole state without a mode')
+  // A part of one leaves the mode alone.
+  await p.mode('clay')
+  await p.v(() => window.__studio.restore({ shot: 'back' }))
+  same_((await now()).mode, 'clay', 'a camera alone took the clay away')
+  // A note, written and gone back to as a person does.
+  await p.v(() => window.__studio.commands.run('notes.open'))
+  await p.page.locator('[data-dialog="note"] textarea').fill('đất sét')
+  await p.page.keyboard.press('Control+Enter')
+  await p.page.waitForFunction(() => !window.__studio.notes.writing)
+  await p.v(() => window.__studio.ui.show('tab:notes'))
+  await p.mode('base')
+  await p.page.locator('#studio [data-pane="notes"] [data-cmd="notes.go"]').first().click()
+  await p.page.waitForFunction(() => window.__studio.rig.mode() === 'clay', null, { timeout: 5000 }).catch(() => {})
+  same_(await now(), { mode: 'clay', bone: '', drawn: true }, 'back to a note written in clay')
+  // The bundle of the testing tools.
+  const bundle = await p.v(() => ({ schema: 'vesper-studio-qa', version: 1, state: window.__studio.snapshot(), shots: [] }))
+  same_(bundle.state.mode, 'clay')
+  await p.mode('base')
+  await p.v((b) => window.__studio.qa.load(b), bundle)
+  same_((await now()).mode, 'clay', 'the bundle opened again')
+  await p.close()
+}
+
+// ---- film -----------------------------------------------------------------------------------------------------------
+async function film() {
+  const p = await open('?ws=animation&item=keeper&clip=idle')
+  const line = async () => {
+    await p.v(() => void window.__studio.commands.run('video.open'))
+    const box = p.page.locator('[data-dialog="film"]')
+    await box.waitFor()
+    const l = box.locator('[data-hook="film-mode"]'), said = (await l.count()) && (await l.isVisible()) ? await l.textContent() : ''
+    if (said) {
+      await still(p.page)
+      await loadAxe(p.page)
+      same_((await axe(p.page, '[data-dialog="film"]')).bad, [], 'axe on the film window')
+      await p.page.screenshot({ path: path.join(shots, 'film.png') })
+    }
+    await p.page.keyboard.press('Escape')
+    await box.waitFor({ state: 'detached' })
+    return said
+  }
+  same_(await line(), '', 'the window speaks of a mode that is off')
+  for (const [m, word] of [['clay', 'Đất sét'], ['wire', 'Wireframe']]) {
+    await p.mode(m)
+    const said = await line()
+    assert(said.includes(word), `the film window does not say ${word}: "${said}"`)
+  }
   await p.close()
 }
 

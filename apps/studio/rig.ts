@@ -796,6 +796,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   });
   // Its file is read, or does not come, after the item is on stage: look again while there is nothing to show.
   every(shown, () => !skins.length && (find().length || host.missing() !== missing || !!host.meshes().length !== solid) && refresh(true));
+  /** What the last state named and the item has not (show()). */
+  let lost = "";
 
   return {
     /** The switches on the picture (UX7), and whether something they show is on. */
@@ -816,6 +818,27 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       draw();
       return i;
     },
+    /** The material mode as a state keeps it (./state.ts), with the bone the weights are of; nothing in Gốc. */
+    look(): { mode?: RigMode; bone?: string } {
+      const bone = mode === "weight" && bones()[weight.uniforms.uBone.value]?.name;
+      return mode === "base" ? {} : { mode, ...(bone && { bone }) };
+    },
+    /** Its name on the page; nothing in Gốc. */
+    label: () => (mode === "base" ? "" : MODES.find(([m]) => m === mode)![1]),
+    /** Back to a mode a state names, once it is drawn. False when it is not one, or when the item has not what it is about:
+     *  the mode is Gốc then, or the bone another one, and lost() names it. */
+    async show(m: string, bone?: string) {
+      refresh();
+      const known = isMode(m) && !boneless(m);
+      setMode(known ? m : "base");
+      const named = m !== "weight" || !known || bone === undefined || pickBone(bone) >= 0;
+      lost = !isMode(m) ? m : !known ? host.missing() || t("This item has no skeleton") : named ? "" : t("bone {name}", { name: bone! });
+      draw();
+      // A page that is not looked at draws no frame, and compiles nothing.
+      await Promise.race([there, later(3000)]);
+      return !lost;
+    },
+    lost: () => lost,
     /** The material mode; with an argument, switch to it. */
     mode(m?: RigMode) {
       refresh();
