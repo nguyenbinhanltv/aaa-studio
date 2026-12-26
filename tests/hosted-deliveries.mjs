@@ -66,7 +66,6 @@ function packed(name, models) {
 }
 
 const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
-process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
   const run = async (args, more) => (await promisify(execFile)(process.execPath, args, { cwd: at('app'), env: { ...clean, AAA_DATABASE_URL: db.app, AAA_ORIGIN: SITE, ...more } })).stdout

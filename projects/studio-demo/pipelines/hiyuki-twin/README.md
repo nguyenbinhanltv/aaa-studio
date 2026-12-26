@@ -30,7 +30,7 @@ Go to **Hoạt ảnh** (animation) and choose **HIYUKI**. Each set's continuous 
 
 The Studio uses the existing HIYUKI rig directly. Each set uses one compressed motion file, one MP3 mix and the same VFX code as the viewer. The Studio version from commit `7e8d26c` uses VOICEVOX Kyushu Sora and realigned mouth shapes. The standalone packages above keep the Kohaku voice. At the full-body angle, the camera is raised to show the light trails on the dark floor. Switching to another clip restores the old arena. The Studio needs the local character file as before.
 
-To update after changing the motion or the mix, prepare the mixes and mouth data following the [VOICEVOX process](../../../../pipelines/voice/voicevox/README.md), then run `node projects/studio-demo/pipelines/hiyuki-twin/studio.mjs` from the repo root to update the data in projects/studio-demo/content/characters/hiyuki-twin. Run `node tests/hiyuki-twin.mjs` to check on a temporary dev server, or also pass a build folder path to check the packaged build.
+To update after changing the motion or the mix, prepare the mixes and mouth data following the [VOICEVOX process](../../../../pipelines/voice/voicevox/README.md), then run `node projects/studio-demo/pipelines/hiyuki-twin/studio.mjs` from the repo root to update the data in projects/studio-demo/content/characters/hiyuki-twin. Run `node projects/studio-demo/tests/browser/hiyuki-twin.mjs` to check on a temporary dev server, or also pass a build folder path to check the packaged build.
 
 ## Rebuilding in the repo
 
@@ -89,7 +89,7 @@ foreach ($k in "violet","moon","star") {
   node "$s/render.mjs" $k movie cinema 1920
   node "$s/render.mjs" $k ui cinema 1440 > "$dir/ui.log"
 }
-node tests/hiyuki-twin.mjs
+node projects/studio-demo/tests/browser/hiyuki-twin.mjs
 python "$s/release.py"
 ```
 

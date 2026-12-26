@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sourceFile } from "../apps/api/registry.ts";
+import { sourceFile } from "../../../tests/lib/package-files.mjs";
 
 const asset = (name) => readFileSync(sourceFile("studio-demo", "public/assets/" + name));
 function glb(name) {

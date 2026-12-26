@@ -1,7 +1,8 @@
 // Studio v3, round F2 (v2's L8): the `a11y` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> a11y).
-// axe-core (tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, so `target-size` too) on the whole page in 11 states at
-// 1366x768: the seven workspaces, the guide dialog open, the Ctrl+K palette open, the Cảnh layer open, and the Phòng
-// tập with the controls captured. Each state: 0 `serious` or `critical` violations, and 0 color-contrast results
+// axe-core (tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, so `target-size` too) on the whole page in nine states at
+// 1366x768: the six workspaces a project without a Training room has, the guide dialog open, the Ctrl+K palette open and the
+// Cảnh layer open. The Phòng tập, also with the controls captured, is Studio Demo's: projects/studio-demo/tests/browser/
+// studio-ui.mjs asks for it (`arena`). Each state: 0 `serious` or `critical` violations, and 0 color-contrast results
 // "incomplete" inside the panels (browser, inspector, dock, transport, top bar, status; a row cut by the bottom of its
 // scrolling list is scrolled into view and checked again, and counts only if still unresolved). In every state the text of
 // #studio holds none of the old game's English words (Combat Test, Reset Fight, Fox Incarnate, Bloom on, Victory,
@@ -15,7 +16,7 @@ import { still } from './studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-export const WORKSPACE_IDS = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena']
+export const WORKSPACE_IDS = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library']
 /** Words of the old game page that must not show in the Studio (STUDIO_PLAN_V2.md L8). "Victory" as a clip name
  *  (Victory_Sheathe) is a clip code, not a label: only the word on its own counts. */
 export const OLD_WORDS = ['Combat Test', 'Reset Fight', 'Fox Incarnate', 'Bloom on', 'Victory', 'Synchronizing', 'Mute Audio', 'Master', 'Audio Mix', 'Display']
@@ -88,7 +89,8 @@ export const axe = async (page, panels = PANELS) => {
   )
 }
 
-export async function a11y({ open, outDir, errors, colorScheme }) {
+/** `arena`: the Phòng tập and its direct control instead of the other states. */
+export async function a11y({ open, outDir, errors, colorScheme, arena = false }) {
   const report = { states: {}, oldWords: {} }
   const page = await open(1366, 768)
   const ev = (fn, arg) => page.evaluate(fn, arg)
@@ -116,8 +118,8 @@ export async function a11y({ open, outDir, errors, colorScheme }) {
     if (w.length) report.oldWords[name] = w
   }
 
-  // The seven workspaces; in each, the old words are looked for with every inspector and dock tab open in turn.
-  for (const id of WORKSPACE_IDS) {
+  // The workspaces; in each, the old words are looked for with every inspector and dock tab open in turn.
+  for (const id of arena ? ['arena'] : WORKSPACE_IDS) {
     await closeAll()
     await ev((id) => window.__studio.commands.run('ws.show', id), id)
     await wait(600)
@@ -129,46 +131,50 @@ export async function a11y({ open, outDir, errors, colorScheme }) {
     }
   }
   await closeAll()
-  await ev(() => window.__studio.commands.run('ws.show', 'animation'))
-  await wait(400)
+  const layers = async () => {
+    await ev(() => window.__studio.commands.run('ws.show', 'animation'))
+    await wait(400)
 
-  // A dialog: the guide.
-  await ev(() => window.__studio.commands.run('guide.toggle'))
-  await page.waitForSelector('[data-dialog="guide"]', { state: 'visible' })
-  await wait(200)
-  await record('dialog (guide)')
-  await words('dialog (guide)')
-  await closeAll()
+    // A dialog: the guide.
+    await ev(() => window.__studio.commands.run('guide.toggle'))
+    await page.waitForSelector('[data-dialog="guide"]', { state: 'visible' })
+    await wait(200)
+    await record('dialog (guide)')
+    await words('dialog (guide)')
+    await closeAll()
 
-  // The Ctrl+K palette.
-  await page.keyboard.press('Control+k')
-  await page.waitForFunction(() => window.__studio.palette.shown)
-  await wait(200)
-  await record('palette')
-  await closeAll()
+    // The Ctrl+K palette.
+    await page.keyboard.press('Control+k')
+    await page.waitForFunction(() => window.__studio.palette.shown)
+    await wait(200)
+    await record('palette')
+    await closeAll()
 
-  // A floating layer: Cảnh.
-  await ev(() => window.__studio.ui.toggle('panel:scene'))
-  await wait(250)
-  await record('popover (Cảnh)')
-  await words('popover (Cảnh)')
-  await closeAll()
-
+    // A floating layer: Cảnh.
+    await ev(() => window.__studio.ui.toggle('panel:scene'))
+    await wait(250)
+    await record('popover (Cảnh)')
+    await words('popover (Cảnh)')
+    await closeAll()
+  }
   // Direct control in the Phòng tập.
-  await ev(() => window.__studio.practice.enter())
-  await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 20000 })
-  await wait(800)
-  await record('direct control')
-  await words('direct control')
-  await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !window.__studio.practice.captured)
+  const control = async () => {
+    await ev(() => window.__studio.practice.enter())
+    await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 20000 })
+    await wait(800)
+    await record('direct control')
+    await words('direct control')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !window.__studio.practice.captured)
+  }
+  await (arena ? control() : layers())
   await page.close()
 
   const states = Object.keys(report.states)
   report.summary = Object.fromEntries(states.map((s) => [s, { serious: report.states[s].bad.reduce((a, v) => a + v.n, 0), lesser: report.states[s].lesser.reduce((a, v) => a + v.n, 0), contrastIncomplete: report.states[s].contrastIncomplete.length, rechecked: report.states[s].contrastRechecked.length }]))
   fs.writeFileSync(path.join(outDir, colorScheme === 'dark' ? 'studio-ui-a11y-dark.json' : 'studio-ui-a11y.json'), JSON.stringify(report, null, 2))
   console.log('studio-ui a11y ->', path.join(outDir, colorScheme === 'dark' ? 'studio-ui-a11y-dark.json' : 'studio-ui-a11y.json'))
-  assert.equal(states.length, 11, 'eleven states')
+  assert.equal(states.length, arena ? 2 : 9, 'the states: ' + states)
   for (const s of states) {
     assert.equal(report.summary[s].serious, 0, `${s}: axe serious/critical: ` + report.states[s].bad.map((v) => v.id).join(', '))
     assert.equal(report.summary[s].contrastIncomplete, 0, `${s}: color-contrast incomplete in the panels`)

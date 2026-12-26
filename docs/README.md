@@ -53,7 +53,7 @@ The documents of this one project. They [leave the public source together with i
 
 | Group | Guide |
 |---|---|
-| Sample project | [Studio Demo](../projects/studio-demo/README.md) |
+| Sample project | [Studio Demo](../projects/studio-demo/README.md) · [Its tests](../projects/studio-demo/tests/README.md) |
 | Swordplay | [Combat](../projects/studio-demo/pipelines/hiyuki-combat/README.md) · [Iai](../projects/studio-demo/pipelines/hiyuki-iai/README.md) · [Twin swords](../projects/studio-demo/pipelines/hiyuki-twin/README.md) |
 | Moves | [Shadow Rend (Ảnh Liệt)](../projects/studio-demo/pipelines/hiyuki-anh-liet/README.md) · [Fire Wheel (Hỏa Luân)](../projects/studio-demo/pipelines/hiyuki-hoa-luan/README.md) · [Falling Thunder (Lôi Giáng)](../projects/studio-demo/pipelines/hiyuki-loi-giang/README.md) · [Lightning Slash (Lôi Trảm)](../projects/studio-demo/pipelines/hiyuki-lightning/README.md) · [Water Slash (Thủy Trảm)](../projects/studio-demo/pipelines/hiyuki-water/README.md) |
 | Effects | [Eclipse](../projects/studio-demo/pipelines/eclipse-three/README.md) · [Twin Casts](../projects/studio-demo/pipelines/twin-casts/README.md) |
@@ -97,6 +97,7 @@ The documents of this one project. They [leave the public source together with i
 - [Agent access: documents, API and MCP](planning/agent-access.md)
 - [A project goes online, through agents](planning/project-online.md)
 - [VFX library: new sources](planning/vfx-library.md)
+- [What the Studio takes from humanoit: plan](planning/humanoit.md)
 - [Deploying to the k3s cluster: plan](planning/deploy.md)
 - [Being found: search engines and AI answers](planning/seo.md)
 - [The public docs site at `/docs`: plan, in Vietnamese](DOCS_PLAN.md)
@@ -106,6 +107,7 @@ The documents of this one project. They [leave the public source together with i
 ## Research
 
 - [Spine 4.1 · reference notes](research/spine.md)
+- [humanoit, taken apart](research/humanoit.md)
 - [Startup and workspace review](research/studio-audit.md)
 - [Feasibility of moving to WebGPU](research/webgpu.md)
 - [Studio feature deep dive: findings per feature](research/studio-features.md)

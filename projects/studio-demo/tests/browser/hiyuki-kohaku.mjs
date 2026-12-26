@@ -1,11 +1,11 @@
-// node tests/hiyuki-kohaku.mjs — observe actual Web Audio sources in a muted, isolated Studio.
-import { demoURL } from './lib/demo-url.mjs'
+// node projects/studio-demo/tests/browser/hiyuki-kohaku.mjs — observe actual Web Audio sources in a muted, isolated Studio.
+import { demoURL } from '../../../../tests/lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import './lib/vietnamese.mjs'
+import '../../../../tests/lib/vietnamese.mjs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 

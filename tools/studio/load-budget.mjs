@@ -228,7 +228,7 @@ try {
         }
       }
       const rev = (block.rev ?? 0) + 1
-      const fresh = { _about: block._about, rev, measured: new Date().toISOString().slice(0, 10), headroom, pages }
+      const fresh = { ...(block._about && { _about: block._about }), rev, measured: new Date().toISOString().slice(0, 10), headroom, pages }
       // Only the load block is rewritten (it stays the last key); the rest of the file keeps its hand-made layout.
       let text = readFileSync(budgetsPath, 'utf8')
       const at = text.indexOf('\n  "load": ')
