@@ -234,7 +234,8 @@ function openPreset(c: Awaited<ReturnType<typeof ask<'contents'>>>, kind: 'skill
   const theirs = (key: string) => {
     const who = /^\/studio_([^/]+)\//.exec(key)?.[1]
     // A layer of the project's own has a plain name.
-    return (!!who && mine(who)) || (/[/|]/.test(key) && kept.some((id) => key.includes(id)))
+    // All weapons stand on one stand, whose name does not say which.
+    return (!!who && (who === 'weapon' ? kept.some((id) => id.startsWith('w:')) : mine(who))) || (/[/|]/.test(key) && kept.some((id) => key.includes(id)))
   }
   /** `held`: the values an entry stands for. */
   const open = (all: object | undefined, held: (key: string) => string[]) =>
@@ -510,7 +511,7 @@ export const TOOLS: Tool[] = [
       placed: z.array(z.looseObject({ id: z.string() })).describe('The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".'),
       sounds: z.array(z.looseObject({ id: z.string() })).describe('The sounds placed on clips, so for place_sound.'),
       effects: z.record(z.string(), z.unknown()).describe('The effects that have colours or numbers of their own here: adjust_effect.'),
-      preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown(), leftOut: z.number().int().optional().describe('So many values are held on a model the user keeps to themself. Save this under another name: under its own they are lost.') })).optional(),
+      preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown(), leftOut: z.number().int().optional().describe('So many values are held on a model the user keeps to themself, or do not say on which. Save this under another name: under its own they are lost.') })).optional(),
       inbox: z.strictObject({
         folder: z.string().describe('Put a .glb or .vrm file here for add_model. A hosted Studio has none.'),
         files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('Above 90 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),

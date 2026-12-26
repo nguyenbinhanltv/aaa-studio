@@ -17,12 +17,12 @@
 //   covered  a window the browser draws no frames for opens a place and gives its picture all the same, and says why it has
 //            no speed; a long job goes on there, an agent's and one the user began before, also when the window is looked at
 //            in between, and the next picture comes when it is done or stopped; without a call and a job it rests, and so it
-//            does once it is closed to agents in the middle of one
+//            does once it is closed to agents in the middle of one; what a move costs there has no times between its frames
 //   film     a clip as an MP4 in a browser of the agent's own: as many frames as asked for, 60 a second, its moments as one
 //            picture; once round on plain green; with sound; too long for who waits is refused soon, with the command that
 //            makes it, which works; what is no film of a clip is refused, a model the user keeps to themself too
 //   told     after a model the user keeps to themself another one stands on the stage: nothing an agent hears has a material, a
-//            held value, a clip or a job of the one before, in the state, its link, a scan, the choices of every command and
+//            held value, a clip or a job of the one before, and no picture has the path of its clip, in the state, its link, a scan, the choices of every command and
 //            the refusals, while the user's own link and list keep them; a refusal says whether it is about who stands there
 //   tools    the task T2 of the plan through the MCP server: an effect placed at frame 20 of a clip, saved, seen in the
 //            user's window, and in a hidden browser when none is open
@@ -501,6 +501,23 @@ try {
     await until('a job of the user\'s stands still once the window is covered', async () => !(await jobs()).length, 20000)
     assert.equal(await p.evaluate(() => window.__studio.motion.results.length), had + 1, 'it measured nothing')
     assert.equal(await drawn(), 1, 'a covered window draws on after a job of the user\'s')
+    // Its frames are the window's own then, as slow as they come: what a move costs is told, and no time between two frames.
+    await covers(false)
+    const before = await p.evaluate(() => window.__studio.state().item)
+    await p.evaluate(async () => (window.__studio.ui.show('ws:vfx'), await window.__studio.choose('crane')))
+    await until('the crane has no moves to measure', () => p.evaluate(() => window.__studio.state().item === 'crane' && window.__studio.commands.list().some((c) => c.id === 'perf.measureAll' && c.enabled)))
+    await run(p, 'perf.measureAll')
+    await until('"Measure all" did not begin', async () => (await jobs()).length)
+    await covers(true)
+    await until('"Measure all" stands still in a covered window', async () => !(await jobs()).length, 40000)
+    const rows = await p.evaluate(() => window.__studio.perf.costs())
+    // The first may have begun before the window was covered.
+    assert.ok(rows.length > 1, 'the moves of the crane')
+    assert.deepEqual([rows[0].ms, rows[0].slow, rows[0].calls.max > 0], [null, 0, true], JSON.stringify(rows))
+    await covers(false)
+    await p.evaluate((item) => (window.__studio.ui.show('ws:animation'), window.__studio.choose(item)), before)
+    await until('the item is not back', () => p.evaluate((item) => window.__studio.state().item === item && window.__studio.commands.list().some((c) => c.id === 'motion.scanAll' && c.enabled), before))
+    await covers(true)
     // Closed to agents in the middle of one: nobody works in it any more, so it rests, and the job is over when it is seen again.
     await get('run', { command: 'motion.scanAll' })
     await run(p, 'agent.stop')
@@ -654,6 +671,9 @@ try {
     const { answer: during } = await get('state')
     assert.deepEqual([during.item.id, during.running.length], [shown, 1], 'the job went on')
     clean(during, 'a job')
+    // Why another command waits for it has its name too.
+    const { off } = clean(await get('state', { commands: 'motion.scanAll' }), 'a command that waits for a job').answer.commands[0]
+    assert.match(off, /a long job/)
     const inWay = clean(await ask('run', { command: 'camera.shot', args: 'full' }), 'a job in the way')
     assert.match(inWay.error, /^A long job is running in this window and has the stage until it is done\. /)
     assert.equal(inWay.plain, true)
@@ -662,6 +682,23 @@ try {
     await run(p, 'clip.play', 'SECRET_wave')
     const other = clean(await ask('open', { item: shown, frame: 3 }), 'the clip of the one before')
     assert.deepEqual([other.status, other.error, other.plain], [409, 'Name the "clip" the frame is of.', true])
+
+    // The path of a clip that was measured is drawn on its own item, and is there again with it.
+    const trail = () => p.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+      return document.querySelector('#studio [data-cmd="motion.trail"]').getAttribute('aria-pressed') === 'true'
+    })
+    await choose(moves)
+    await run(p, 'clip.play', 'SECRET_wave')
+    await run(p, 'motion.record')
+    await p.waitForFunction(() => !window.__studio.tasks.list().length && window.__studio.motion.samples().length > 2, null, { timeout: 20000 })
+    await get('run', { command: 'motion.trail' })
+    assert.equal(await trail(), true, 'the path of a measured clip')
+    await choose(shown)
+    assert.deepEqual([await trail(), (await get('state', { commands: 'motion.trail' })).answer.commands[0].off !== undefined, await p.evaluate(() => window.__studio.motion.trail(true))], [false, true, false], 'the path of the clip of another item')
+    await choose(moves)
+    assert.equal(await trail(), true, 'the path is not there again with its item')
+    await get('run', { command: 'motion.trail' })
 
     // Values the user holds on a material of each.
     const hold = async (word) => {

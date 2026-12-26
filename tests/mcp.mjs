@@ -665,6 +665,9 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     const answers = { 'changes.read': () => ({ agents: 'edit', note: '', levels: {}, skillPresets: {}, shaderPresets: { M: value }, placedEffects: {}, placedSounds: {}, effects: {}, inbox: { folder: '', files: [] } }), contents: () => ({ project: P, models: [{ id: 'crate', name: 'Crate', scope: 'local-test' }, { id: secret.slice(6), name: 'Mine' }] }) }
     const r = await within({ ask: async (name) => answers[name](), here: async () => ({ projects: [] }), studio: 'http://x/', project: P }, () => TOOLS.find((t) => t.name === 'read_settings').run({ preset: 'M' }, 'test'))
     assert.deepEqual(r.data.preset, [{ kind: 'shader', value: { [crate]: { rim: 1 } }, leftOut: 1 }])
+    // All weapons stand on one stand: a value held there is told unless the user keeps one of them.
+    const blade = { '/studio_weapon/Sword/Blade': { uGlow: 0.4 } }, weapons = (kept) => within({ ask: async (name) => (name === 'contents' ? { ...answers.contents(), items: [{ id: 'w:sword', name: 'Sword', ...(kept && { private: true }) }] } : { ...answers['changes.read'](), shaderPresets: { M: blade } }), here: async () => ({ projects: [] }), studio: 'http://x/', project: P }, () => TOOLS.find((t) => t.name === 'read_settings').run({ preset: 'M' }, 'test'))
+    assert.deepEqual([(await weapons(false)).data.preset, (await weapons(true)).data.preset], [[{ kind: 'shader', value: blade }], [{ kind: 'shader', value: {}, leftOut: 1 }]])
   }
   for (const kind of ['skill', 'shader']) await change('save_preset', { kind, name: 'Mixed', value: null })
   await change('save_preset', { kind: 'shader', name: 'Warm', value: null })

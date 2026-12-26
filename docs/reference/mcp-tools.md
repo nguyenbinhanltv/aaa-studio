@@ -200,7 +200,7 @@ Answers: `project`, `agents`, `note`, `levels`, `skillPresets`, `shaderPresets`,
 - `placed`: The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".
 - `sounds`: The sounds placed on clips, so for place_sound.
 - `effects`: The effects that have colours or numbers of their own here: adjust_effect.
-- `preset.leftOut`: So many values are held on a model the user keeps to themself. Save this under another name: under its own they are lost.
+- `preset.leftOut`: So many values are held on a model the user keeps to themself, or do not say on which. Save this under another name: under its own they are lost.
 - `inbox.folder`: Put a .glb or .vrm file here for add_model. A hosted Studio has none.
 - `inbox.files.tooLarge`: Above 90 MB.
 - `inbox.files.model`: The saved model that has this very file.

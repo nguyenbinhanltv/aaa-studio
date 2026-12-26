@@ -108,8 +108,11 @@ function measure(clip: string, title: string, all: Sample[]): Motion {
 }
 
 export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost) {
-  let recording: { clip: string; title: string; samples: Sample[]; feet: Feet; last: number; started: number; wall?: number; task?: Task; stop?: AbortSignal; done: (m: Motion | null) => void } | null = null;
+  let recording: { item: string; clip: string; title: string; samples: Sample[]; feet: Feet; last: number; started: number; wall?: number; task?: Task; stop?: AbortSignal; done: (m: Motion | null) => void } | null = null;
   let lastSamples: Sample[] = [];
+  /** The item they are of. Their path is drawn while it stands there, and not beside another. */
+  let lastOf = "";
+  const path = () => (lastOf === host.item() ? lastSamples : []);
   const results: Motion[] = [];
   const p = new T.Vector3(),
     q = new T.Vector3();
@@ -125,6 +128,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   // Studio v2 A3: the inspector's markers watch the clip on the bar every drawn frame, root, feet and up to six bones.
   let watching: { bones: T.Bone[]; feet: Feet | null; sink(name: string, s: Sample): void } | null = null;
   renderHooks(scene).before("motion.sample", () => {
+    // Another item came, or the one of the path is back.
+    if (line.visible !== (trailOn && path().length > 1)) trail();
     const w = watching;
     if (w) {
       const n = host.now();
@@ -182,7 +187,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     if (r.samples.length < 3) return drop();
     recording = null;
     host.inPlace(keepStill);
-    lastSamples = r.samples;
+    [lastSamples, lastOf] = [r.samples, r.item];
     const m = measure(r.clip, r.title, r.samples);
     results.unshift(m);
     if (results.length > 120) results.pop();
@@ -200,7 +205,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     return new Promise((done) => {
       keepStill = host.still();
       host.inPlace(false);
-      recording = { clip, title: clip, samples: [], feet, last: -1, started: performance.now(), task, stop, done };
+      recording = { item: host.item(), clip, title: clip, samples: [], feet, last: -1, started: performance.now(), task, stop, done };
       if (host.play(clip)) recording.title = clipTitle(host.clip() ?? { name: clip });
       else drop();
     });
@@ -241,7 +246,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   scene.add(markStudio(line), markStudio(prints));
   let trailOn = false;
   function trail() {
-    const s = lastSamples.slice(0, MAX);
+    const s = path().slice(0, MAX);
     const a = line.geometry.attributes.position as T.BufferAttribute,
       b = prints.geometry.attributes.position as T.BufferAttribute;
     s.forEach((x, i) => a.setXYZ(i, x.root[0], x.root[1] + 0.01, x.root[2]));
@@ -344,7 +349,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   for (const b of [record1, scanAll]) lockWhileBusy(b);
   head.append(faults.button);
   /** Why there is no path to draw. */
-  const noTrail = () => (lastSamples.length > 1 ? undefined : (noScan() ?? t("Measure a clip first: there is no path to draw yet")));
+  const noTrail = () => (path().length > 1 ? undefined : (noScan() ?? t("Measure a clip first: there is no path to draw yet")));
   const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
     trailOn = !trailOn;
     trail();
@@ -354,10 +359,11 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   const clearButton = add("motion.clear", "trash", "ghost", t("Clear"), t("Clear the Motion results"), () => {
     if (!results.length && !lastSamples.length && !faults.found) return;
     const was = [results.slice(), lastSamples, faults.found] as const,
-      item = host.item();
+      item = host.item(),
+      of = lastOf;
     const put = (r: readonly Motion[], s: Sample[], f: typeof faults.found) => {
       results.splice(0, results.length, ...r);
-      lastSamples = s;
+      [lastSamples, lastOf] = [s, of];
       faults.put(item, f);
       trail();
       draw();

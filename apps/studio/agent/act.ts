@@ -191,10 +191,16 @@ function choices(id: string) {
   const list = id.startsWith("room.") ? roomChoices(id) : choicesOf(id)?.map((c) => ({ takes: c.args, is: c.label }));
   return list?.length ? { choices: list.slice(0, MOST), more: list.length > MOST ? list.length - MOST : undefined } : {};
 }
-const offBecause = (c: Command) => (c.enabled && !c.enabled() ? (c.why?.() ?? "not here, or not now") : undefined);
+/** Why a command does nothing now, in its own words. Those of one that waits for a job have its name in them. */
+function offBecause(c: Command, item: string) {
+  if (!c.enabled || c.enabled()) return undefined;
+  const why = c.why?.() ?? "not here, or not now",
+    job = busy.peek();
+  return job ? why.replace(job.label, () => jobName(job, item)) : why;
+}
 /** The commands an agent may run whose id, name or group has the words, in either language: all of them, or as many as any
  *  command has. */
-async function listed(words: string) {
+async function listed(words: string, item: string) {
   await loadOther();
   const all = bare(words).split(/\s+/).filter(Boolean);
   const some = commands.all().flatMap((c) => {
@@ -212,7 +218,7 @@ async function listed(words: string) {
       does: c.title,
       takes: mark.takes,
       changes: mark.use === "edit" || undefined,
-      off: offBecause(c),
+      off: offBecause(c, item),
       // The choices of a few are worth reading; those of forty are not.
       ...(found.length <= 5 && choices(c.id)),
     })),
@@ -252,7 +258,7 @@ async function run(o: AgentHost, a: Call["args"], own: Own, stop?: AbortSignal) 
   if (!mark) throw No.plain(`"${id}" (${c.title}) is not marked for agents, so it stays with the user. Tell them what you would do with it.`);
   if (mark.use === "edit" && (await agentWork()).may !== "edit")
     throw No.plain(`"${id}" (${c.title}) changes the user's work, and they let agents only look at this project. They allow it in the Studio, in the panel Assets: Agents, "May edit". Tell them what you want to change.`);
-  const off = offBecause(c);
+  const off = offBecause(c, o.item().id);
   if (off) throw No.plain(`"${id}" (${c.title}) is off now: ${off}.`, id);
   if (a.args === undefined && mark.needs) throw No.plain(`"${id}" (${c.title}) needs "args": ${mark.takes}.`);
   stop?.throwIfAborted();
@@ -650,7 +656,7 @@ async function cost(o: AgentHost, placed: string | undefined, stop?: AbortSignal
 // ---- What is wrong in a clip ------------------------------------------------------------------------------------------
 async function faults(o: AgentHost, a: Call["args"], stop?: AbortSignal) {
   await open(o, { item: a.item, workspace: "animation" }, stop);
-  const off = offBecause(commands.all().find((c) => c.id === "motion.faults")!);
+  const off = offBecause(commands.all().find((c) => c.id === "motion.faults")!, o.item().id);
   if (off) throw new No(`The motion of ${o.item().id} cannot be checked: ${off}.`);
   const names = a.clips as string[] | undefined,
     strange = names?.find((n) => !o.clips().some((c) => c.name === n));
@@ -829,7 +835,7 @@ async function once(o: AgentHost, { does, args }: Call, own: Own, stop?: AbortSi
   if (does !== "state" && o.engaged()) throw meanwhile(o, CHANGED);
   switch (does) {
     case "state":
-      return { answer: { ...await state(o), unsaved: unsavedWork(), ...(text(args.commands) && (await listed(args.commands as string))) } };
+      return { answer: { ...await state(o), unsaved: unsavedWork(), ...(text(args.commands) && (await listed(args.commands as string, o.item().id))) } };
     case "open":
       await open(o, args, stop);
       return { answer: await state(o) };
