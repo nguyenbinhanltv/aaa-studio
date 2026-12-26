@@ -12,11 +12,16 @@
 //   held    Zooming keeps the name of an exact view, turning ends it; another item keeps it. "Turn" on a weapon
 //           ends it, as the weapon turns away under a still camera. Every drag looks down to 89.9°
 //   all     "0" shows all of the figure and leaves the angle as the picture had it
+//   dragged Shift and drag, or the middle button, moves the picture: what lies as deep as the point looked at stays under
+//           the mouse, 200 px within 2, from 0.4 m, 1 m and 4 m, from the side, above and below, in a clip with a camera
+//           of its own, and while the picture has the fixed size; two hundred steps of 1 px are one of 200. Pressing alone
+//           changes nothing, the right button turns, Alt+Shift and an arrow moves by a tenth of the picture
+//   close   "Close to" goes to a point from the side the picture is seen from; a narrow picture shows as much as a square
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { CAST, rig } from './lib/studio-camera.mjs'
 
-const { sin, cos, asin, atan2, abs, PI, hypot } = Math
+const { sin, cos, asin, atan2, abs, max, PI, hypot } = Math
 const say = (...a) => console.log('  ' + a.join(' '))
 /** An angle between -180° and 180°. */
 const near0 = (a) => atan2(sin(a), cos(a))
@@ -228,3 +233,120 @@ for (const who of Object.keys(CAST))
     if (named === 'left' || named === 'back') assert.deepEqual([r.cam.shot, r.moved()], [named, false], say + ': its name')
   }
 say('all: from the side it was seen from')
+
+// ---- dragged --------------------------------------------------------------------------------------------------------
+/** Where `p` is in a picture `tall` px high: px to the right of its middle and down. */
+function at(r, p, tall) {
+  const { round, up } = from(r), d = p.clone().sub(r.eye).toArray(),
+    along = (v) => v[0] * d[0] + v[1] * d[1] + v[2] * d[2],
+    px = tall / (2 * Math.tan(PI / 12)) / along([-sin(round) * cos(up), -sin(up), -cos(round) * cos(up)])
+  return [along([cos(round), 0, -sin(round)]) * px, -along([-sin(round) * sin(up), cos(up), -cos(round) * sin(up)]) * px]
+}
+const SHIFT = { shiftKey: true }, HERE = [0.21, 1.13, -0.08]
+const FROM = { side: [0.35, 0.06], above: [2.4, TOP], below: [-1.9, -0.35] }
+/** The picture `far` metres from a point of the figure, or, from 4 m, of the shot itself with what a clip adds. */
+function away(who, far, [yaw, pitch], size) {
+  const r = rig(who, size)
+  if (far < 4) link(r, 'full', [yaw, pitch, 1], [...HERE, far])
+  else {
+    link(r, 'full', [yaw, pitch, 1])
+    arrive(r)
+    // A clip's own camera may come no nearer than it does: the zoom goes on from where it is.
+    r.cam.restore({ ...r.cam.state(), zoom: far / from(r).far })
+  }
+  arrive(r)
+  assert(abs(from(r).far - far) < 0.02, `${who}: ${from(r).far} m away, not ${far}`)
+  return r
+}
+{
+  let views = 0
+  for (const who of Object.keys(CAST))
+    for (const far of [0.4, 1, 4])
+      for (const [name, angle] of Object.entries(FROM)) {
+        const say = `${who}, ${far} m from ${name}`, still = away(who, far, angle), was = still.draw(), state = still.cam.state()
+        for (const more of [SHIFT, { button: 1 }]) still.drag([[0, 0]], more)
+        assert.deepEqual([still.draw(), still.cam.state()], [was, state], say + ': pressing changes the picture')
+        for (const [dx, dy] of [[200, 0], [0, -200], [-120, 160]]) {
+          const [one, many, middle] = [0, 1, 2].map(() => away(who, far, angle)), before = from(one), held = one.target.clone(), n = 200
+          one.drag([[dx, dy]], SHIFT)
+          many.drag(Array(n).fill([dx / n, dy / n]), SHIFT, 1)
+          middle.drag([[dx, dy]], { button: 1 })
+          // Under the mouse at once, not after it.
+          one.draw()
+          const [x, y] = at(one, held, 675), after = from(one)
+          assert(hypot(x - dx, y - dy) < 2, `${say}: moved by ${[x, y].map((v) => v.toFixed(2))} px for ${[dx, dy]}`)
+          assert(abs(near0(after.round - before.round)) < 1e-6 && abs(after.up - before.up) < 1e-6 && abs(after.far - before.far) < 1e-6, say + ': moving the picture turns it, or comes closer')
+          for (const [r, how] of [[many, '200 small steps'], [middle, 'the middle button']]) {
+            arrive(r)
+            assert(r.target.distanceTo(one.target) < 1e-9 && r.eye.distanceTo(one.eye) < 1e-9, `${say}: ${how} moves it by ${at(r, held, 675)}`)
+          }
+          views++
+        }
+      }
+  say(`dragged: ${views} times 200 px`)
+
+  // Drawn at the fixed 16:9 size and shown whole in a cell of another shape.
+  const r = away('stand', 1, FROM.side, [900, 800]), held = r.target.clone()
+  r.fixFrame({ width: 1920, height: 1080 })
+  arrive(r)
+  r.drag([[200, 0]], SHIFT)
+  r.draw()
+  const [x] = at(r, held, (900 * 9) / 16)
+  r.fixFrame(null)
+  assert(abs(x - 200) < 2, `a picture of the fixed size: moved by ${x.toFixed(1)} px for 200`)
+
+  // What it is not: the right button turns, also with Shift; so does the left one alone.
+  for (const more of [{}, { button: 2 }, { button: 2, shiftKey: true }]) {
+    const r = away('stand', 1, FROM.side), { near } = r.cam.state()
+    r.drag([[90, 0]], more)
+    assert.deepEqual([r.cam.state().near, r.cam.state().yaw], [near, +(0.35 - 0.72).toFixed(3)], 'a drag that turns: ' + JSON.stringify(more))
+  }
+  // By key: a tenth of the picture, the way the arrow points.
+  for (const [id, key, dx, dy] of [['left', 'Left', -1, 0], ['right', 'Right', 1, 0], ['up', 'Up', 0, -1], ['down', 'Down', 0, 1]]) {
+    const r = away('stand', 1, FROM.side), held = r.target.clone(), command = r.commands.get('camera.move.' + id)
+    assert.deepEqual([command.keys, command.repeat, command.scope], [['Alt+Shift+Arrow' + key], true, 'viewport'])
+    r.run('camera.move.' + id)
+    arrive(r)
+    const [x, y] = at(r, held, 675)
+    assert(hypot(x - dx * 67.5, y - dy * 67.5) < 0.5, `Alt+Shift+${key}: ${x.toFixed(1)}, ${y.toFixed(1)} px`)
+  }
+  // Its name: a shot that was moved is no shot any more; an exact side is an angle only. Another item is shown whole.
+  for (const [shot, named] of [['full', true], ['portrait', true], ['left', false]]) {
+    const r = rig('stand')
+    r.cam.setShot(shot)
+    arrive(r)
+    r.drag([[0, 0]], SHIFT)
+    assert.equal(r.moved(), false, shot + ', pressed')
+    r.drag([[9, 0]], SHIFT)
+    assert.deepEqual([r.cam.shot, r.moved()], [shot, named], shot + ', moved')
+    r.cam.again()
+    assert.deepEqual([r.cam.shot, r.moved(), r.cam.state().near], [shot, false, undefined], shot + ', moved, for another item')
+  }
+  say('dragged: the fixed size, the other buttons, the keys, its name')
+}
+
+// ---- close ----------------------------------------------------------------------------------------------------------
+for (const who of Object.keys(CAST))
+  for (const [name, go] of Object.entries({
+    'the whole body': () => {},
+    'the portrait': (r) => r.cam.setShot('portrait'),
+    'an exact side, zoomed': (r) => (r.cam.setShot('left'), r.wheel(700)),
+    'a dragged picture': (r) => (r.draw(), r.drag([[300, 80]]), r.drag([[40, 80]], SHIFT)),
+  }))
+    for (const size of [[1200, 675], [500, 900]]) {
+      const r = rig(who, size), say = `${who}, close to a point after ${name}`
+      go(r)
+      arrive(r)
+      const was = from(r), named = r.cam.shot === 'left', eye = r.eye.clone(), point = r.subject.at.clone()
+      point.x += 0.3
+      point.y += 0.4
+      r.cam.close({ point, far: 0.9 })
+      r.draw()
+      assert(r.eye.distanceTo(eye) < 0.6 * eye.distanceTo(point), say + ': jumps')
+      arrive(r)
+      const now = from(r)
+      assert(abs(near0(now.round - was.round)) < 1e-6 && abs(now.up - was.up) < 1e-6, `${say}: turned by ${near0(now.round - was.round)}, ${now.up - was.up} rad`)
+      assert(r.target.distanceTo(point) < 1e-3 && abs(now.far - 0.9 * max(1, size[1] / size[0])) < 1e-3, `${say}: ${now.far} m from ${r.target.toArray()}`)
+      assert.equal(r.moved(), !named, say + ': its name')
+    }
+say('close: from the side it was seen from')

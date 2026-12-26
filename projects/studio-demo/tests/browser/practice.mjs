@@ -396,7 +396,7 @@ try {
     await w(400)
     assert.equal(r.keys, 'WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh. Tab Khóa hoặc thả mục tiêu Alt Bật hoặc tắt nhìn tự do', 'the keys on the bar of the fight')
     r.status.after = await status()
-    assert.deepEqual(r.status, { fight: ['Kéo để xoay', 'Đặt lại trận đấu X'], walked: true, back: true, after: ['Kéo để xoay', 'Cuộn để zoom', 'F6 sang vùng kế', ((await e(() => /mac/i.test(navigator.platform))) ? '⌘\\' : 'Ctrl+\\') + ' ẩn hoặc hiện các bảng'] }, 'the status bar: ' + JSON.stringify(r.status))
+    assert.deepEqual(r.status, { fight: ['Kéo để xoay', 'Đặt lại trận đấu X'], walked: true, back: true, after: ['Kéo để xoay', 'Shift và kéo để dời', 'Cuộn để zoom', 'F6 sang vùng kế', ((await e(() => /mac/i.test(navigator.platform))) ? '⌘\\' : 'Ctrl+\\') + ' ẩn hoặc hiện các bảng'] }, 'the status bar: ' + JSON.stringify(r.status))
     assert.deepEqual(r.entered, { test: true, bar: 'true', hud: true }, 'entering did not face the opponent kept: ' + JSON.stringify(r.entered))
     assert.deepEqual(r.x, { back: true, says: 'Đã đặt lại trận đấu' }, 'X in the fight: ' + JSON.stringify(r.x))
     // Entered by a click (the one above loaded the fight's code, this one finds it), the focus is the stage's; by keyboard

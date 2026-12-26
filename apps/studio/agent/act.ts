@@ -89,7 +89,7 @@ function viewWords(o: AgentHost, s: StudioState) {
     side = turn > 0 ? "left" : "right",
     zoom = s.cam?.[2] ?? 1;
   const from = far < 35 ? "from the front" : far < 70 ? `from the front and its ${side}` : far < 110 ? `from its ${side} side` : far < 145 ? `from behind and its ${side}` : "from behind";
-  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", s.near ? "close to one part" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
+  return [from, tilt > 0.6 && "from above", tilt < -0.2 && "from below", s.near ? (s.near[3] * zoom < 2 ? "close to one part" : "moved by hand, so not all of it may be in the picture") : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
 }
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };

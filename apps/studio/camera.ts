@@ -44,12 +44,12 @@ export interface View {
   yaw: number;
   pitch: number;
   zoom: number;
-  /** The picture is held close to a point of the subject (a place the motion check found): how far it is from the subject's
-   *  ground point, and how many metres away the camera stands. Choosing a shot ends it. */
+  /** The picture is held at a point of the subject (moved by hand, close to a part, a place the motion check found): how far
+   *  it is from the subject's ground point, and how many metres away the camera stands. Choosing a shot ends it. */
   near?: [x: number, y: number, z: number, away: number];
 }
 
-/** The view is no longer its shot's: turned or zoomed by hand, or by "Xoay". The camera's bar says so
+/** The view is no longer its shot's: turned, moved or zoomed by hand, or by "Xoay". The camera's bar says so
  *  (apps/studio/mount/topbar.ts), and choosing the shot again brings it back. An exact side is one until it is turned. */
 export const moved = signal(false);
 
@@ -60,9 +60,10 @@ const ease = (from: number, to: number, rate: number, dt: number) =>
   to + (from - to) * exp(-rate * dt);
 
 /** `view`: the picture's size (packages/core/view-size.ts: the canvas's, or the fixed 16:9 frame while fixed steps run).
+ *  `cell`: where it is shown whole, in the mouse's px.
  *  Studio v2 L9: the canvas is the viewport cell, so the subject is framed in the middle of the picture and the rig no
  *  longer slides sideways. */
-export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: () => Size) {
+export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: () => Size, cell: () => Size) {
   let shot: Shot = "full",
     // The shot is an exact side: it counts from the subject's own front, and nothing of what a clip adds to the view.
     exact = false,
@@ -83,7 +84,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     apart = 0,
     ca = 0,
     ready = false,
-    dragging: { x: number; y: number; id: number } | null = null;
+    dragging: { x: number; y: number; id: number; moves: boolean } | null = null;
   const look = new T.Vector3(),
     seen = { eye: new T.Vector3(), target: new T.Vector3(), round: 0, tilt: 0 };
 
@@ -153,6 +154,17 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     ch = cut.point.y;
     cz = cut.point.z - subject.at.z;
   }
+  /** The picture stays at the point it is about and as far from it, whatever the subject does next. */
+  function hold() {
+    if (near) return;
+    const { d, h, fit } = framing(),
+      cut = authored(),
+      away = cut && farOf(cut, fit),
+      { x, y, z } = subject.at,
+      here: View["near"] = cut ? [cut.point.x - x, cut.point.y - y, cut.point.z - z, away ? away / zoom : d] : [0, h - y, 0, d];
+    absorb();
+    near = here;
+  }
   function setShot(next: Shot) {
     const to = shotOf(next);
     if (isSide(next)) absorb();
@@ -164,11 +176,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   /** An exact side of what the picture shows: as close as it was, and about the same point; from the portrait, the head. */
   function side(next: Side) {
     const to = shotOf(next);
-    if (shot === "portrait" && !near) {
-      const { d, h } = framing();
-      near = [0, h - subject.at.y, 0, d];
-    }
-    absorb();
+    if (shot === "portrait") hold();
+    else absorb();
     face(next, to.yaw, to.pitch);
     // Held until the user turns it.
     spin = false;
@@ -203,10 +212,29 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     tell();
   }
 
-  /** Hold the picture close to a point of the stage: the camera cuts there, `far` metres away, `round` from +z and `up`. */
-  function close({ point, round, up, far }: { point: T.Vector3; round: number; up: number; far: number }) {
-    const r3 = (x: number) => +x.toFixed(3);
+  /** Move the picture by shares of its height, to the right and down, as if held as deep as the point it is about.
+   *  `hand`: it stays under the mouse, else it eases there. */
+  function pan(right: number, down: number, hand = false) {
+    if (!right && !down) return;
+    hold();
+    const [x, y, z, away] = near!,
+      // As the picture is drawn, on its way too.
+      [turn, tilt, far] = ready ? [cy, cp, cd] : [yaw, pitch, away * zoom],
+      a = zero() + turn,
+      by = [-cos(a) * right - sin(a) * sin(tilt) * down, cos(tilt) * down, sin(a) * right - cos(a) * sin(tilt) * down].map((v) => v * LENS * far);
+    near = [x + by[0], y + by[1], z + by[2], away];
+    if (hand) (cx += by[0]), (ch += by[1]), (cz += by[2]);
+    tell();
+  }
+
+  /** Hold the picture close to a point of the stage, `far` metres away: cut there, `round` from +z and `up`; or, without
+   *  these, go there from the side it is seen from, and in a picture narrower than tall as far as shows as much across. */
+  function close({ point, round, up, far }: { point: T.Vector3; round?: number; up?: number; far: number }) {
+    const r3 = (x: number) => +x.toFixed(3),
+      v = view();
+    if (round === undefined) absorb(), (far *= max(1, v.height / v.width));
     near = [r3(point.x - subject.at.x), r3(point.y - subject.at.y), r3(point.z - subject.at.z), r3(far)];
+    if (round === undefined || up === undefined) return aim(yaw, pitch, 1);
     // The short way round, for the shot chosen after it.
     const turn = round - zero();
     aim(Math.atan2(sin(turn), cos(turn)), up, 1);
@@ -219,15 +247,22 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   const down = (e: PointerEvent) => {
     if (!own(e)) return;
     e.stopPropagation();
-    if (e.button !== 0 && e.button !== 2) return;
-    dragging = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (e.button > 2) return;
+    dragging = { x: e.clientX, y: e.clientY, id: e.pointerId, moves: e.button === 1 || (e.button === 0 && e.shiftKey) };
     canvas.setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent) => {
     if (!own(e)) return;
     e.stopPropagation();
     if (!dragging || dragging.id !== e.pointerId) return;
-    aim(yaw - (e.clientX - dragging.x) * 0.008, pitch + (e.clientY - dragging.y) * 0.005, zoom);
+    const dx = e.clientX - dragging.x,
+      dy = e.clientY - dragging.y;
+    if (dragging.moves) {
+      const { width, height } = cell(),
+        drawn = view(),
+        tall = max(1, min(height, (width * drawn.height) / drawn.width));
+      pan(dx / tall, dy / tall, true);
+    } else aim(yaw - dx * 0.008, pitch + dy * 0.005, zoom);
     dragging.x = e.clientX;
     dragging.y = e.clientY;
   };
@@ -243,6 +278,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     aim(yaw, pitch, zoom * exp(e.deltaY * 0.0012));
   };
   const menu = (e: Event) => own(e) && e.preventDefault();
+  // The middle button moves the picture: no scrolling by itself, which Windows starts with it.
+  const press = (e: MouseEvent) => own(e) && e.button === 1 && e.preventDefault();
   // Studio v2 G5: the Phòng tập hands the canvas to the fight (detach) and takes it back (attach).
   let attached = false;
   function attach() {
@@ -254,6 +291,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     addEventListener("pointercancel", up, true);
     addEventListener("wheel", wheel, { capture: true, passive: false });
     addEventListener("contextmenu", menu, true);
+    addEventListener("mousedown", press, true);
   }
   function detach() {
     if (!attached) return;
@@ -265,6 +303,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     removeEventListener("pointercancel", up, true);
     removeEventListener("wheel", wheel, true);
     removeEventListener("contextmenu", menu, true);
+    removeEventListener("mousedown", press, true);
   }
   attach();
 
@@ -289,6 +328,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     beside(metres: number) {
       apart = metres;
     },
+    pan,
     /** One press of a key (mount/staging.ts): 15° round, 10° up or down, or a fifth closer or away. */
     step(round: number, up: number, away: number) {
       aim(yaw + (round * Math.PI) / 12, pitch + (up * Math.PI) / 18, zoom * 1.2 ** away);

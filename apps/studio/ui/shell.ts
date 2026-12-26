@@ -122,7 +122,7 @@ export function studioShell(o: {
     h(
       "p",
       { id: "st-picture-keys", class: "sh-camera pointer-events-none absolute right-2 bottom-14 m-0 hidden rounded-pill border border-solid border-line bg-panel px-3 py-1 text-xs text-fg shadow-float peer-focus-visible:block" },
-      keyText(t("Ctrl+Shift+← → ↑ ↓ turn the view, Ctrl+↑ ↓ move closer or away")),
+      keyText(t("Ctrl+Shift+← → ↑ ↓ turn the view, Alt+Shift+← → ↑ ↓ move the picture, Ctrl+↑ ↓ move closer or away")),
     ),
   );
 

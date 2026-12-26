@@ -16,7 +16,7 @@ globalThis.document = {
 const { staging } = await import('../../apps/studio/mount/staging.ts')
 const { moved } = await import('../../apps/studio/camera.ts')
 const { commands } = await import('../../apps/studio/ui/commands.ts')
-const { provideViewSize } = await import('../../packages/core/view-size.ts')
+const { fixFrame, provideViewSize } = await import('../../packages/core/view-size.ts')
 
 /** A character on a stand of its own; `clip`: what its clip adds to the view. */
 const stand = (y, { elevation = 0, closeUp } = {}) => {
@@ -65,19 +65,19 @@ export function rig(name = 'fighter', size = [1200, 675]) {
   if (who.dummy) stage.dummy.set(true)
   if (who.weapon) stage.clean()
   const { cam } = stage, eye = new T.Vector3(), target = new T.Vector3()
-  const event = (type, more) => heard[type]({ target: canvas, pointerId: 1, stopPropagation() {}, preventDefault() {}, ...more })
+  const hears = { ...heard }, event = (type, more) => hears[type]({ target: canvas, pointerId: 1, stopPropagation() {}, preventDefault() {}, ...more })
   return {
-    ...stage, eye, target, moved, commands: own, holder,
+    ...stage, eye, target, moved, commands: own, holder, fixFrame,
     /** `n` pictures, 1/60 s apart. */
     draw(n = 1) {
       for (let i = 0; i < n; i++) cam.frame(1 / 60, eye, target, {})
       return [...eye.toArray(), ...target.toArray()]
     },
-    /** The mouse pressed, moved by each [dx, dy] in turn and let go. */
-    drag(steps, more = {}) {
+    /** The mouse pressed, moved by each [dx, dy] in turn, with `n` pictures after each, and let go. */
+    drag(steps, more = {}, n = 0) {
       let x = 600, y = 300
       event('pointerdown', { button: 0, clientX: x, clientY: y, ...more })
-      for (const [dx, dy] of steps) event('pointermove', { clientX: (x += dx), clientY: (y += dy), ...more })
+      for (const [dx, dy] of steps) event('pointermove', { clientX: (x += dx), clientY: (y += dy), ...more }), this.draw(n)
       event('pointerup', { clientX: x, clientY: y, ...more })
     },
     wheel: (deltaY) => event('wheel', { deltaY }),

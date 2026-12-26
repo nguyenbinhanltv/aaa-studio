@@ -16,10 +16,10 @@ import { STAGE_ITEM, type WorkspaceId } from "../workspaces";
 import type { Player, Shell, Timeline } from "./parts";
 import type { PlacedEffects } from "./placed";
 
-/** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows; the wheel does nothing in a fight. */
+/** Kéo để xoay, Shift và kéo để dời, Cuộn để zoom: in the status bar while the picture shows; a fight takes only the first. */
 export function pointerHints() {
   const hints = h("div", { data: { hook: "status-hints" }, class: "st-hints [.pf-open_&]:hidden" });
-  for (const [pic, word, where] of [["moveHorizontal", t("Drag to turn"), ""], ["zoomIn", t("Scroll to zoom"), "st-hint-stage"]] as const) {
+  for (const [pic, word, where] of [["moveHorizontal", t("Drag to turn"), ""], ["move", t("Shift and drag to move"), "st-hint-stage"], ["zoomIn", t("Scroll to zoom"), "st-hint-stage"]] as const) {
     const s = h("span", { class: where }, word);
     s.prepend(icon(pic));
     hints.append(s);

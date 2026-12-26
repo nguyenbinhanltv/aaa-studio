@@ -26,6 +26,7 @@ const OTHER: [string, [string, string, boolean?][]][] = [
     t("Mouse"),
     [
       [t("Drag on the picture"), t("Turn the view round"), true],
+      [t("Shift and drag on the picture, or drag with the middle button"), t("Move the picture")],
       [t("Scroll"), "Zoom"],
       [t("Drag a panel's edge"), t("Resize the panel; with the edge focused, the arrow keys move it by 8 px (Shift: 32 px)")],
       [t("Press a workspace in the sidebar, in a window under 1280 px"), t("Open its list over the picture, or close it; Esc closes it too")],

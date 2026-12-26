@@ -195,7 +195,7 @@ run node tests/studio-effects-contract.mjs # the effects capability: a project's
 run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with their material
 q node tests/studio-render-hooks.mjs "$DIST" # U4.1: one registry for the scene's render hooks, in the code and on the page
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
-run node tests/studio-camera.mjs # HU4: the stage's camera in Node: the three shots as they were, the exact sides, for every kind of figure
+run node tests/studio-camera.mjs # HU4: the stage's camera in Node: the three shots as they were, the exact sides, moving the picture, for every kind of figure
 run node tests/studio-history.mjs # U4.4: undo and redo by scope
 run node tests/vfx-follow.mjs # V7: effects that follow a move, on a rig whose blade and feet move by formula (Node)
 q node tests/studio-vfx-hosts.mjs "$DIST" # U4.3: the VFX player's two hosts, in the code and on the page
@@ -292,7 +292,7 @@ q node tests/studio-avatar-requests.mjs "$DIST" # Round A7: the request dialog, 
 q node tests/studio-undo.mjs "$DIST" # U4.4: scoped undo: Ctrl+Z in Nhân vật cannot undo a workshop field, notices, workspace steps across items, per-character steps, redo per scope
 q node tests/studio-avatar-client.mjs "$DIST" # U4.9: the one /avatars client: every error code in Vietnamese words (no code, status or English in a toast), single-flight polling, abort on leave
 q node tests/studio-workshops.mjs "$HARBOUR" character # Studio v2 A2: the book of characters, the rig modes, local models
-q node tests/studio-views.mjs "$HARBOUR" # HU4: the exact sides from the list, the digits and the number pad; links from before
+q node tests/studio-views.mjs "$HARBOUR" # HU4: the exact sides from the list, the digits and the number pad, moving the picture, close to arms and feet; links from before
 q node tests/studio-character.mjs "$HARBOUR" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
 q node projects/studio-demo/tests/browser/items.mjs "$DIST" # The demo's figures on stage as their files have them, a file that is missing, the Phòng tập
 q node tests/studio-workshops.mjs "$HARBOUR" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach

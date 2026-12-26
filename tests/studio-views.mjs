@@ -8,6 +8,14 @@
 //           of digits and by the number pad the camera stands there, from the figure's own front: the keeper in a walk, the
 //           crane beside the dummy, the boathook turned on its turntable. The list shows the name until the picture is
 //           turned, and another item keeps it. "0" goes back to all of it
+//   moved   Shift and drag, or the middle button, moves the picture of the keeper and of the boathook: what the picture is
+//           about goes 200 px with the mouse, within 2, from 0.4 m, 1 m and all of it. Pressing alone changes no pixel. The
+//           link has the place to a millimetre; no words of the page are marked; while a line is measured every drag is the
+//           line's, and it says so; the picture of the item in the grid is not taken from a moved view
+//   close   "Close to" in the list and in Ctrl+K: the arms and the feet of the keeper, from the side one looks from; the crane
+//           and the boathook have none, and the list does not offer them. Close to the feet no frame of the walk on the spot
+//           has an ankle or a toe outside the picture, from any side, whichever frame it was asked on, in a narrow window too.
+//           An agent sees an arm from where it did before
 //   keys    No key does two things. With single keys off none of these acts, and none in a text field, with Alt on the
 //           number pad, or where the picture does not show
 // Nothing here links a shader program, and a held view writes nothing to the page. No page error anywhere.
@@ -101,6 +109,7 @@ try {
   assert.deepEqual(list, [
     ['Góc máy', [['full', 'Toàn thân'], ['portrait', 'Chân dung'], ['back', 'Phía sau']]],
     ['Góc chính xác', [['front', 'Chính diện · 5'], ['right', 'Bên phải · 4'], ['left', 'Bên trái · 6'], ['behind', 'Sau lưng · 7'], ['above', 'Từ trên · 8']]],
+    ['Lại gần', [['left_arm', 'Tay trái'], ['right_arm', 'Tay phải'], ['feet', 'Bàn chân'], ['all', 'Toàn bộ · 0']]],
   ], 'the list of the camera')
   /** The camera stands on that side of a figure whose own front is `front`, and the bar says its name. */
   async function stands(side, front, how) {
@@ -187,7 +196,182 @@ try {
   await stands('behind', 0, 'opened from its link')
   say('sides: from the list, the row and the number pad, on the keeper, the crane with the dummy and the boathook')
 
+  // ---- moved ----
+  /** Where a point of the stage is in the picture: px of the page from its middle, to the right and down. */
+  const place = (v, [x, y, z], tall) => {
+    const { round: a, up: b } = from(v), d = [x - v[0], y - v[1], z - v[2]], along = (w) => w[0] * d[0] + w[1] * d[1] + w[2] * d[2]
+    const px = tall / (2 * Math.tan(PI / 12)) / along([-Math.sin(a) * Math.cos(b), -Math.sin(b), -Math.cos(a) * Math.cos(b)])
+    return [along([Math.cos(a), 0, -Math.sin(a)]) * px, -along([-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)]) * px]
+  }
+  const shown = () => ev(() => { const r = window.__studio.ui.viewport(); return { x: r.x, y: r.y, width: r.width, height: r.height } })
+  async function drag(dx, dy, { shift = true, button = 'left' } = {}) {
+    const r = await shown(), at = [Math.round(r.x + r.width / 2 - dx / 2), Math.round(r.y + r.height / 2 - dy / 2)]
+    await page.mouse.move(...at)
+    if (shift) await page.keyboard.down('Shift')
+    await page.mouse.down({ button })
+    if (dx || dy) await page.mouse.move(at[0] + dx, at[1] + dy, { steps: 9 })
+    await page.mouse.up({ button })
+    if (shift) await page.keyboard.up('Shift')
+  }
+  /** The picture itself, without what lies on it. */
+  const pixels = async () => {
+    const r = await shown()
+    return (await page.screenshot({ clip: { x: r.x + 60, y: r.y + 60, width: r.width - 120, height: r.height - 160 } })).toString('base64')
+  }
+  /** The picture at rest: from 0.4 m the last hundredth of a millimetre still colours an edge. */
+  async function rest() {
+    for (let i = 0, was = ''; i < 40; i++) {
+      const now = await pixels()
+      if (now === was) return now
+      was = now
+      await page.waitForTimeout(250)
+    }
+    throw Error('the picture does not come to rest')
+  }
+  const near = (far) => '&cam=0.35,0.06,1&near=0.05,1.1,0.05,' + far
+  for (const what of [WALK, 'ws=character&item=w:boathook'])
+    for (const far of ['', near(0.4), near(1)]) {
+      await open(what + far)
+      if (what === WALK) await ev(() => window.__studio.tl.stop(true))
+      const was = await still(), before = await rest()
+      await drag(0, 0)
+      await drag(0, 0, { shift: false, button: 'middle' })
+      await page.waitForTimeout(400)
+      const pressed = await still()
+      assert(pressed.every((x, i) => Math.abs(x - was[i]) < 1e-5) && await pixels() === before, `${what}${far}: pressing changes the picture`)
+      for (const [dx, dy, how] of [[200, 0, {}], [0, -200, {}], [-120, 160, { shift: false, button: 'middle' }]]) {
+        const a = await still()
+        await drag(dx, dy, how)
+        const b = await still(), [x, y] = place(b, a.slice(3), (await shown()).height)
+        assert(Math.hypot(x - dx, y - dy) < 2, `${what}${far}: moved by ${x.toFixed(1)}, ${y.toFixed(1)} px for ${dx}, ${dy}`)
+      }
+      assert.equal((await bar()).text, 'Tùy chỉnh', 'the list names a shot that was moved')
+    }
+  // By key, and the link of it.
+  await open(WALK)
+  await ev(() => window.__studio.tl.stop(true))
+  const stoodAt = await still()
+  await page.focus('#studio [data-hook="picture"]')
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowUp']) await page.keyboard.press('Alt+Shift+' + key)
+  const byKey = await still(), tall = (await shown()).height, went = place(byKey, stoodAt.slice(3), tall)
+  assert(Math.hypot(went[0] + tall / 10, went[1] + tall / 5) < 2, `three arrows with Alt and Shift: ${went}`)
+  assert.equal(await ev(() => window.__studio.snapshot().t), 0.4, 'the arrows move the timeline too')
+  const link = await ev(() => window.__studio.link())
+  assert.match(new URL(link, base).searchParams.get('near'), /^(-?\d+(\.\d{1,3})?,){3}\d+(\.\d{1,3})?$/)
+  await page.goto(new URL(link, base).href)
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await ev(() => window.__studio.ready)
+  const again = await still()
+  assert(again.every((x, i) => Math.abs(x - byKey[i]) < 0.004), `the link of a moved picture: ${again} for ${byKey}`)
+  // Nothing of the page is marked by Shift and the mouse, after a click on words.
+  await page.click('#studio [data-ui="clip-facts"]')
+  await drag(150, 40)
+  assert.equal(await ev(() => getSelection().toString()), '', 'Shift and drag marks words of the page')
+  assert.deepEqual(await ev(() => [...document.querySelectorAll('#studio [data-hook="status-hints"] span')].filter((e) => e.checkVisibility()).map((e) => e.textContent)), ['Kéo để xoay', 'Shift và kéo để dời', 'Cuộn để zoom'])
+  // While a line is measured every drag is the line's.
+  await run('ui.show', 'dock:measure')
+  await run('measure.line')
+  const measured = await still(), words = () => ev(() => document.getElementById('studio').innerText)
+  assert.match(await words(), /Lúc này kéo kiểu nào cũng là đo/, 'measuring a line does not say that every drag is its')
+  await drag(100, 0)
+  await drag(100, 0, { shift: false, button: 'middle' })
+  assert.match(await words(), /Đoạn: .* H/, 'a drag with Shift or the middle button measures nothing')
+  assert((await still()).every((x, i) => Math.abs(x - measured[i]) < 1e-5), 'a drag that measures moves the picture')
+  await run('measure.line')
+  // The grid of Nhân vật keeps the picture of the whole item.
+  await page.evaluate(() => localStorage.clear())
+  await open('ws=character&item=keeper&cam=0.35,0.06,1&near=0.4,1.3,0,3')
+  await still()
+  await page.waitForTimeout(4000)
+  const tile = () => ev(() => [...document.querySelectorAll('#studio [data-item="keeper"] img')].filter((i) => i.src).length)
+  assert.equal(await tile(), 0, 'the grid shows the keeper as a moved picture has it')
+  await run('camera.shot', 'full')
+  await page.waitForFunction(() => document.querySelector('#studio [data-item="keeper"] img')?.src, null, { timeout: 20000 })
+  say('moved: 200 px with the mouse, by key, its link, the line, the grid')
+
+  // ---- close ----
+  await open(WALK)
+  await ev(() => window.__studio.tl.stop(true))
+  await still()
+  const compiled = await ev(() => window.__links)
+  const parts = () => ev(() => { const s = document.querySelector('#studio [data-act="shot"]'); s.dispatchEvent(new PointerEvent('pointerdown')); return [...s.options].filter((o) => ['left_arm', 'right_arm', 'feet', 'all'].includes(o.value) && !o.hidden && !o.disabled).map((o) => o.value) })
+  assert.deepEqual(await parts(), ['left_arm', 'right_arm', 'feet', 'all'], 'what the keeper has')
+  const bones = () => ev(() => Object.fromEntries(window.__studio.rig.bones().map((b) => [b.name, [...b.matrixWorld.elements].slice(12, 15)])))
+  for (const [part, side] of [['left_arm', 'Left'], ['right_arm', 'Right']]) {
+    const a = from(await still())
+    await page.selectOption('#studio [data-act="shot"]', part)
+    const v = await still(), b = from(v), at = await bones(), half = at[side + 'LowerArm'].map((x, i) => (x + at[side + 'Hand'][i]) / 2)
+    assert(Math.abs(near0(b.round - a.round)) < 1e-3 && Math.abs(b.up - a.up) < 1e-3 && b.far < 1.2, `${part}: seen from elsewhere: ${JSON.stringify([a, b])}`)
+    assert(Math.hypot(...half.map((x, i) => x - v[3 + i])) < 0.02, `${part}: the picture is about ${v.slice(3)}, the arm at ${half}`)
+    assert.equal((await bar()).text, 'Tùy chỉnh', part)
+  }
+  // An agent and the motion check see an arm from where it is seen best, as before (taken on commit 2c45270d).
+  for (const [camera, was] of [['left_arm', [0.939627, 301.135861, -69.698391, 0.27, 301.019, -70.085]], ['right_arm', [-0.816748, 301.135861, -69.368252, -0.27, 301.019, -69.915]]]) {
+    await ev((camera) => window.__studio.agent({ does: 'open', args: { item: 'keeper', clip: 'walk', frame: 24, camera } }), camera)
+    const v = await still()
+    assert(v.every((x, i) => Math.abs(x - was[i]) < 2e-5), `an agent at the ${camera}: ${v} for ${was}`)
+  }
+  // An agent is told what it sees.
+  const told = () => ev(() => window.__studio.agent({ does: 'state', args: {} }).then((r) => r.answer.view))
+  assert.match(await told(), /, close to one part$/)
+  await run('camera.shot', 'full')
+  await still()
+  assert.match(await told(), /, all of it$/)
+  await run('camera.move.left')
+  await still()
+  assert.match(await told(), /, moved by hand, so not all of it may be in the picture$/)
+  // Every frame of the walk.
+  const FEET = ['LeftFoot', 'LeftToes', 'RightFoot', 'RightToes'], walk = []
+  for (let f = 0; f < 72; f++) {
+    await ev((t) => { window.__studio.tl.seek(t); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))) }, f / 60)
+    const at = await bones()
+    walk.push(FEET.map((n) => at[n]))
+  }
+  const goes = [0, 1, 2].map((i) => { const all = walk.flat().map((p) => p[i]); return Math.max(...all) - Math.min(...all) })
+  assert(goes[2] > 0.6 && goes[0] < 0.4, 'the keeper does not walk on the spot: ' + goes)
+  const tight = []
+  for (const size of [{ width: 1366, height: 768 }, { width: 700, height: 900 }]) {
+    await page.setViewportSize(size)
+    await page.waitForTimeout(400)
+    const { width, height } = await shown()
+    for (const f of [0, 9, 20, 41])
+      for (const side of ['full', ...Object.keys(SIDES)]) {
+        await run('camera.shot', side)
+        await ev((t) => window.__studio.tl.seek(t), f / 60)
+        await run('camera.closeTo', 'feet')
+        const v = await still()
+        const out = walk.flat().map((p) => place(v, p, height)).map(([x, y]) => Math.max(Math.abs(x) / (width / 2), Math.abs(y) / (height / 2)))
+        assert(Math.max(...out) < 1, `close to the feet on frame ${f} from ${side}, in ${Math.round(width)}x${Math.round(height)}: a foot at ${Math.max(...out).toFixed(2)} of the way to the edge`)
+        tight.push(Math.max(...out))
+        assert.equal((await bar()).value, side === 'full' ? '' : side, 'close to the feet from ' + side)
+      }
+  }
+  await page.setViewportSize({ width: 1366, height: 768 })
+  assert(Math.max(...tight) > 0.6, 'close to the feet is not close: ' + Math.max(...tight))
+  // By name, from Ctrl+K.
+  await run('camera.shot', 'full')
+  const whole2 = from(await still())
+  await ev(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+k')
+  await page.waitForFunction(() => window.__studio.palette.shown)
+  await page.keyboard.type('lai gan ban chan')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Enter')
+  assert(from(await still()).far < whole2.far * 0.7, 'Ctrl+K does not go close to the feet')
+  for (const id of ['crane', 'w:boathook']) {
+    await ev((id) => window.__studio.choose(id), id)
+    await still()
+    assert.deepEqual(await parts(), ['all'], `the list offers parts ${id} has not`)
+    assert.equal(await ev(() => window.__studio.commands.list().find((c) => c.id === 'camera.closeTo').enabled), false)
+  }
+  await ev(() => window.__studio.choose('keeper'))
+  await still()
+  assert.deepEqual(await parts(), ['left_arm', 'right_arm', 'feet', 'all'], 'the keeper again')
+  assert.equal(await ev(() => window.__links), compiled, 'going close compiles a shader program')
+  say(`close: the arms, and the feet in 72 frames, at most ${Math.max(...tight).toFixed(2)} of the way to the edge; none for the crane and the boathook`)
+
   // ---- keys ----
+  await open(WALK)
   assert.deepEqual(await ev(() => window.__studio.commands.conflicts()), [], 'two commands share a key')
   const DIGITS = [...'0123456789']
   const same = async (what, press) => {
@@ -199,6 +383,8 @@ try {
   await run('keys.single', false)
   await same('with single keys off a digit does something', (d) => page.keyboard.press('Digit' + d))
   await same('with single keys off the number pad does something', pad)
+  for (const c of await ev(() => window.__studio.commands.list().filter((c) => c.id.startsWith('camera.')).flatMap((c) => c.keys)))
+    assert(/^\d$/.test(c) || /Ctrl|Alt/.test(c), 'a key of the camera that goes on with single keys off: ' + c)
   await run('keys.single', true)
   await same('the number pad does something while it types no digits', (d) => page.keyboard.press('Numpad' + d))
   await same('Alt and the number pad do something', (d) => pad(d, 1))
@@ -208,7 +394,7 @@ try {
   await page.keyboard.press('Escape')
   await run('ws.show', 'library')
   await page.waitForTimeout(500)
-  assert.deepEqual(await ev(() => window.__studio.commands.list().filter((c) => /^camera\.(from\.|all)/.test(c.id)).map((c) => c.enabled)), [false, false, false, false, false, false], 'an exact side where the picture does not show')
+  assert.deepEqual(await ev(() => window.__studio.commands.list().filter((c) => /^camera\.(from\.|all|move\.|closeTo)/.test(c.id)).map((c) => c.enabled)), Array(11).fill(false), 'an exact side where the picture does not show')
   say('keys: one thing each, off with single keys, not in a field, with Alt or behind a page')
   assert.deepEqual(errors, [])
 } finally {
