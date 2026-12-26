@@ -1,6 +1,6 @@
 // One fighter contract (Studio upgrade U4.6, packages/project-api/practice.ts), in Node through Vite's module loader:
 // no build, no browser, no private model.
-//   node tests/fighter-contract.mjs
+//   node projects/studio-demo/tests/fighter-contract.mjs
 // Proves:
 // 1. The stand-in (projects/studio-demo/content/practice/stand-in.ts) is a PracticeFighter: every member of the
 //    contract and its data file; its speeds from its data (1.6 m/s walking, 4.5 running after 2 s), the clip names
@@ -11,7 +11,7 @@
 //    and no file outside a fighter's folder names its module, its data or its command (tests and docs aside).
 // 3. Tạ Hồi Yến's module makes her fighter from her data file: held from a click, her three cuts strike with power
 //    900, 1100 and 1800 (3800 in all), shred 8, 10, 18, hit-stop 0.05, 0.055, 0.08 and only the third heavy, in clip
-//    order atk1, atk2, atk3 (a stand-in model and blade: the contact geometry is tests/practice.mjs's, with the VRM).
+//    order atk1, atk2, atk3 (a stand-in model and blade: the contact geometry is browser/practice.mjs's, with the VRM).
 //    Each cut sounds its own row (the whoosh at 1.28, 1.28, 0.98) on its swing marker; Shift dashes with the dash's
 //    sound, 0.7 s of cooldown and 0.34 s of i-frames, and gives way 31 frames in; a blow holds her 0.22 s.
 // 4. Boss stats are defined once: Tacet Construct's name, its life (and half of it), its strike's damage and blow, what
@@ -25,22 +25,26 @@
 //    handlers (arena/fight/input.ts) and press gate (skills.ts), every key does with the stand-in and with Tạ Hồi Yến
 //    what it did before the map: E F R Space and a click refused, Q the Echo, Shift silent, the right button her dash.
 // 7. A new fighter needs one data file and one module: in a copy of the project the fixture folder
-//    (tests/fixtures/projects/studio-demo/.../fighters/ban-thu/, two files) is added and nothing else is edited. It
+//    (fixtures/fighters/ban-thu/ beside this file, two files) is added and nothing else is edited. It
 //    type-checks, the Phòng tập lists it, its own action answers its own keys (G, and Q instead of the Echo) with its
 //    data's power, sound and cooldown, its guard follows a held V, and the sound library names it.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import './lib/tmp.mjs'
+import '../../../tests/lib/tmp.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = path.resolve(import.meta.dirname, '../../..')
 const DEMO = path.join(ROOT, 'projects/studio-demo')
 const FIGHTERS = path.join(DEMO, 'content/practice/fighters')
 const report = {}
+/** The files under a folder of the checkout. From the disk: Git does not list the package where it is installed from a
+ *  repository of its own. */
+const files = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
+  const f = dir + '/' + e.name
+  return e.isDirectory() ? (['node_modules', '.git'].includes(e.name) ? [] : files(f)) : e.isFile() ? [f] : []
+})
 
 // The few page calls the fight makes (notice() writes #notice), the events its input listens to and what vrms() reads;
 // nothing else touches the page.
@@ -253,8 +257,8 @@ try {
   assert.deepEqual(report.random, { taken: [900, 900, 900], sounds: ['sfx_hit_light'] }, 'a hit depends on chance: ' + JSON.stringify(report.random))
 
   // ---- 5. No party ----
-  const readers = [...code, ...execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'tests', '.agents'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => /\.(ts|mjs|js)$/.test(f)).map((f) => path.join(ROOT, f))]
-  const party = readers.filter((p) => p !== fileURLToPath(import.meta.url) && /\.party\b|\bget party\b/.test(uncommented(p)))
+  const readers = [...code, ...['tests', '.agents', 'projects/studio-demo/tests'].flatMap(files).filter((f) => /\.(ts|mjs|js)$/.test(f)).map((f) => path.join(ROOT, f))]
+  const party = readers.filter((p) => p !== import.meta.filename && /\.party\b|\bget party\b/.test(uncommented(p)))
   assert.deepEqual(party.map((p) => path.relative(ROOT, p)), [], 'something still reads party')
 
   // ---- 6. The keys are data ----
@@ -334,12 +338,12 @@ try {
   assert.deepEqual(yenKeys, { MouseLeft: 'attack:ok atk1', ShiftLeft: 'dash:ok dash', ShiftRight: 'dash:ok dash', MouseRight: 'dash:ok dash', KeyE: 'idle', KeyQ: 'idle', KeyF: 'idle', KeyR: 'idle', Space: 'idle' }, 'Tạ Hồi Yến\'s keys')
 
   // ---- 7. A new fighter: one data file, one module ----
-  const FIXTURE = path.join(ROOT, 'tests/fixtures/projects/studio-demo/content/practice/fighters/ban-thu')
+  const FIXTURE = path.join(import.meta.dirname, 'fixtures/fighters/ban-thu')
   assert.deepEqual(fs.readdirSync(FIXTURE).sort(), ['data.ts', 'fighter.ts'], 'the fixture is more than a data file and a module')
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'fighter-contract-'))
   mounted = { copy }
-  for (const f of execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', 'packages', 'projects/studio-demo'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\0')) {
-    if (!f || /\/(pipelines|tests)\//.test(f) || !fs.existsSync(path.join(ROOT, f))) continue
+  for (const f of ['packages', 'projects/studio-demo'].flatMap(files)) {
+    if (/\/(pipelines|tests)\//.test(f)) continue
     fs.mkdirSync(path.dirname(path.join(copy, f)), { recursive: true })
     fs.copyFileSync(path.join(ROOT, f), path.join(copy, f))
   }

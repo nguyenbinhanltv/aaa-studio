@@ -1,6 +1,6 @@
 # Studio Demo leaves the source and stays online
 
-The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status: SD0 and SD1 are done. SD2 has its package and its first track (SD2a) in `main`; the three others are being written side by side. SD3 has its documents in `main`; the pages for agents follow. SD4 is written and waits for its keys. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
+The user asked on 2026-12-26: take the project `studio-demo` out of the source, bring all documents up to date, and keep Studio Demo only in the cloud. The same day they chose the widest form: source, image **and Git's history**. **Status on 2026-12-26: SD0 and SD1 are done. Of SD2 the package harbour, SD2a and SD2d are merged; SD2b is in its pull request, SD2c is being written. Of SD3 the first part is merged, the pages for agents are in their pull request. SD4 is written and waits for its keys. Nothing is removed yet.** What is settled and what only the user can do is under [Decisions](#decisions).
 
 Paths in `code` exist today; paths in *italics* are made by this plan.
 
@@ -99,7 +99,7 @@ The steps change first, to ones that are true with and without the demo. The sen
 
 Pictures of the docs site stay as they are: they show Studio Demo, and the text beside them says so.
 
-`layout.mjs` joins the checks of a pull request on GitHub with SD4. `docs.mjs` follows in SD5: on GitHub it misses `HIYUKI.glb`, which is outside Git and which the demo's pages name (17 faults in a clean clone).
+`layout.mjs` joins the checks of a pull request on GitHub with SD4, so HU2 of [the plan from humanoit](humanoit.md#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) finds the step there. `docs.mjs` follows in SD5: on GitHub it misses `HIYUKI.glb`, which is outside Git and which the demo's pages name (17 faults in a clean clone).
 
 **Done when** both are green without the demo, and the Quickstart is followed word for word on a fresh clone in both languages.
 

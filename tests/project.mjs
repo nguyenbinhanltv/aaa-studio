@@ -1,3 +1,7 @@
+// A project from its page to the editor and back, on harbour, headless and muted: the page of projects and what it loads, Tài nguyên
+// (notes, levels, files, two windows, reset, backups), a saved model on stage, presets and the view kept, ten openings broken off.
+//   node tests/project.mjs <buildDir>
+import './lib/harbour.mjs';
 import './lib/tmp.mjs';
 import assert from "node:assert/strict";
 import { mkdtempDisposableSync, readFileSync } from "node:fs";
@@ -5,11 +9,15 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { launch, buildDir, still } from "./lib/studio-page.mjs";
-import { sourceFile } from "../apps/api/registry.ts";
+import { riggedGlb } from "./lib/rigged-glb.mjs";
 
-const DUMMY = sourceFile("studio-demo", "public/assets/dummy.glb");
+// A plain GLB with a skeleton and a clip; harbour's own model is a VRM.
+const MODEL = Buffer.from(riggedGlb((name) => name)), modelFile = (name) => ({ name, mimeType: "model/gltf-binary", buffer: MODEL });
+// harbour lists its models alone. The page gets them with two sounds and with two clips of one name: three kinds of two cards, and a name to tell apart.
+const LIST = '[{id:"harbour-harbourmaster-glb"';
+const MORE = [["audio", "bell/bell.ogg"], ["audio", "rope/rope.ogg"], ["animations", "quay/motion.bin.gz"], ["animations", "tower/motion.bin.gz"]].map(([category, file]) => ({ id: "harbour-" + file.replace(/\W/g, "-"), category, source: "public/assets/" + file, bytes: 1, sha256: "" }));
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
-using tmp = mkdtempDisposableSync(join(tmpdir(), "studio-demo-e2e-"));
+using tmp = mkdtempDisposableSync(join(tmpdir(), "project-e2e-"));
 process.env.AAA_HOME = join(tmp.path, "store");
 process.env.STUDIO_NOTES_DIR = join(tmp.path, "notes");
 const { preview } = await import("vite");
@@ -30,14 +38,20 @@ try {
   const leaks = [],
     errors = [],
     requests = [];
+  let listed = 0;
+  const more = async (route) => {
+    const answer = await route.fetch(), text = await answer.text();
+    if (text.includes(LIST)) listed++;
+    return route.fulfill({ response: answer, body: text.replace(LIST, "[" + MORE.map((t) => JSON.stringify(t) + ",").join("") + LIST.slice(1)) });
+  };
   await ctx.route("**/*", (route) => {
     const url = route.request().url();
     if (!url.startsWith(base) && /^https?:/.test(url)) {
       leaks.push(url);
       return route.abort();
     }
-    if (offline && url.endsWith("/studio-demo/editor")) return route.abort();
-    return route.continue();
+    if (offline && url.endsWith("/harbour/editor")) return route.abort();
+    return url.endsWith(".js") ? more(route) : route.continue();
   });
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(e.message));
@@ -120,7 +134,7 @@ try {
   assert.equal(await p.locator("[data-project]:visible").count(), 1);
   for (const path of [
     "studio",
-    "?item=ta-hoi-yen",
+    "?item=keeper",
     "?practice",
     "?project=tutien3d",
   ]) {
@@ -182,20 +196,21 @@ try {
   await p.getByRole("tab", { name: /^Tất cả/ }).click();
   assert.equal(await p.locator("[data-asset]").count(), total);
   // Two files of one name: the folder tells them apart on the card and beside the name; the others say their kind only.
+  assert(listed > 0, "the list of harbour's files is not where this test adds to it");
   const lines = () => p.locator("[data-asset]").evaluateAll((n) => n.map((e) => [e.querySelector("[data-label]").textContent, e.lastElementChild.textContent]));
   const cards = await lines(), named = (label) => cards.filter(([l]) => l === label);
   assert(cards.every(([label, line]) => new Set(named(label).map(([, l]) => l)).size === named(label).length && line.includes(" · ") === named(label).length > 1), "cards that look the same: " + JSON.stringify(cards));
-  assert.deepEqual(named("motion.bin.gz").map(([, l]) => l), ["hiyuki-combat · Hoạt ảnh", "hiyuki-r1 · Hoạt ảnh"]);
+  assert.deepEqual(named("motion.bin.gz").map(([, l]) => l), ["quay · Hoạt ảnh", "tower · Hoạt ảnh"]);
   const box = p.locator("[data-dialog='project'] input[type=search]");
-  await box.fill("hiyuki r1 motion");
-  assert.deepEqual(await lines(), [["motion.bin.gz", "hiyuki-r1 · Hoạt ảnh"]], "a file is not found by its folder");
-  await p.getByText("Tệp gốc: hiyuki-r1/motion.bin.gz").waitFor({ timeout: 3000 });
+  await box.fill("tower motion");
+  assert.deepEqual(await lines(), [["motion.bin.gz", "tower · Hoạt ảnh"]], "a file is not found by its folder");
+  await p.getByText("Tệp gốc: tower/motion.bin.gz").waitFor({ timeout: 3000 });
   await box.fill("");
   await p.locator("[data-asset]").first().click();
   await el("remove").click();
   // Files dropped on the panel wait for the save; one that is no model is refused by name.
   await p.evaluate(async () => {
-    const bytes = await (await fetch("/assets/dummy.glb")).arrayBuffer();
+    const bytes = await (await fetch("/assets/harbour/keeper.glb")).arrayBuffer();
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([bytes], "tha-vao.glb"));
     dataTransfer.items.add(new File(["x"], "ghi-chu.txt"));
@@ -206,7 +221,7 @@ try {
   assert.equal(await el("upload").textContent(), "Sẽ thêm tha-vao.glb×");
   await p.getByRole("button", { name: "Bỏ tha-vao.glb" }).click();
   assert.equal(await el("upload").textContent(), "");
-  await el("file").setInputFiles(DUMMY);
+  await el("file").setInputFiles(modelFile("mau.glb"));
   await click("done");
   await click("cancel");
   offline = true;
@@ -265,10 +280,10 @@ try {
   );
   await p.evaluate(async () => {
     const api = window.__studio;
-    await api.choose("tacet");
+    await api.choose("crane");
     await api.ui.show("ws:vfx");
     await api.ui.show("tab:skill");
-    await api.fx("parry");
+    await api.fx("drop");
   });
   await p.waitForFunction(() => !!window.__studio.skill?.current());
   await p.evaluate(() => window.__studio.skill.save("local-test"));
@@ -284,7 +299,7 @@ try {
     async () =>
       (
         await (
-          await fetch("/__studio/projects/studio-demo/editor", {
+          await fetch("/__studio/projects/harbour/editor", {
             headers: { "X-Studio": "1" },
           })
         ).json()
@@ -294,7 +309,7 @@ try {
   assert.ok(JSON.parse(state.view).item);
   await click("done");
   // A ready handler can save immediately. No pending restoration may overwrite its first edit.
-  await p.goto(base + "?project=studio-demo&ws=vfx&item=tacet&fx=parry");
+  await p.goto(base + "?project=harbour&ws=vfx&item=crane&fx=drop");
   await p.waitForFunction(() => !!window.__studio?.ready, null, {timeout:120000});
   await p.evaluate(() => window.__studio.ready.then(() => window.__studio.skill.save("first-edit")));
   await p.click("[data-cmd='project.edit']");
@@ -305,7 +320,7 @@ try {
   await p.waitForFunction(() => !!window.__studio?.ready, null, {timeout:120000});
   assert.ok(await p.evaluate(async () => {
     await window.__studio.ready;
-    return !!JSON.parse(localStorage.getItem("studio-demo:studio_skill_presets_v1") || "{}")["first-edit"];
+    return !!JSON.parse(localStorage.getItem("harbour:studio_skill_presets_v1") || "{}")["first-edit"];
   }));
   await p.click("[data-cmd='project.edit']");
   await el("note").waitFor();
@@ -313,7 +328,7 @@ try {
   await p.waitForURL(base + "studio");
   assert.equal(await p.locator("canvas").count(), 0);
   for (let i = 0; i < 10; i++) {
-    await p.goto(base + "?project=studio-demo", { waitUntil: "commit" });
+    await p.goto(base + "?project=harbour", { waitUntil: "commit" });
     await p.goto(base + "studio");
     assert.equal(
       await p.evaluate(
@@ -326,7 +341,7 @@ try {
   await panel();
   assert.equal(await p.getByText("Xem 3D", { exact: true }).count(), 0);
   // Two files at once: each is saved, one after the other.
-  await el("file").setInputFiles(["a.glb", "b.glb"].map((name) => ({ name, mimeType: "model/gltf-binary", buffer: readFileSync(DUMMY) })));
+  await el("file").setInputFiles(["a.glb", "b.glb"].map(modelFile));
   await save();
   assert.equal(await p.locator('[data-asset][data-kind="local"]').count(), 2, "two files, two models");
   assert.equal(await el("note").inputValue(), "Bài kiểm local");

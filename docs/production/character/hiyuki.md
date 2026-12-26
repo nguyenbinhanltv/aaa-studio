@@ -163,14 +163,14 @@ Run headless and muted from the repo root:
 
 | Command | Checks |
 |---|---|
-| `node tests/hiyuki-performance.mjs` | Acting and Quyến rũ sets: all clips present, voice marks, scrubbing, pause, mute |
-| `node tests/hiyuki-kohaku.mjs` | Iai voice and cues |
-| `node tests/hiyuki-twin.mjs` | Five Twin sets, Lôi Trảm, Thủy Trảm |
-| `node tests/hiyuki-r1.mjs` | Three R1 moves |
-| `node tests/hiyuki-combat.mjs` | Combat: routine switching, scrubbing, links, sword position |
-| `node tests/hiyuki-contacts.mjs` | 16 moves, 95 link pairs: fingers on the hilt, wrist, planted foot, neck edge, sword tip |
+| `node projects/studio-demo/tests/browser/hiyuki-performance.mjs` | Acting and Quyến rũ sets: all clips present, voice marks, scrubbing, pause, mute |
+| `node projects/studio-demo/tests/browser/hiyuki-kohaku.mjs` | Iai voice and cues |
+| `node projects/studio-demo/tests/browser/hiyuki-twin.mjs` | Five Twin sets, Lôi Trảm, Thủy Trảm |
+| `node projects/studio-demo/tests/browser/hiyuki-r1.mjs` | Three R1 moves |
+| `node projects/studio-demo/tests/browser/hiyuki-combat.mjs` | Combat: routine switching, scrubbing, links, sword position |
+| `node projects/studio-demo/tests/hiyuki-contacts.mjs` | 16 moves, 95 link pairs: fingers on the hilt, wrist, planted foot, neck edge, sword tip |
 
-`tests/hiyuki-twin.mjs` and `tests/hiyuki-r1.mjs` also accept a build folder path to check the packaged build.
+`projects/studio-demo/tests/browser/hiyuki-twin.mjs` and `projects/studio-demo/tests/browser/hiyuki-r1.mjs` also accept a build folder path to check the packaged build.
 
 ## Approved milestones
 

@@ -9,22 +9,14 @@
 // Per project:
 //   - the registry accepts its project.json (an invalid package stops a build, so it fails here first);
 //   - its catalog matches the files on disk, when project.json names one (tools/studio/project-catalog.mjs --project);
-//   - its own tests, projects/<id>/tests/*.mjs, each with node;
-//   - the repository-wide integration tests written for it before projects had a tests/ folder of their own (INTEGRATION).
+//   - its own tests, projects/<id>/tests/*.mjs, each with node; those that need a build or a browser are in tests/browser/
+//     and have their lines in tools/test/suite.sh.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-// Root tests that need one project's content. They run only where that project is installed. Move a test into
-// projects/<id>/tests/ and drop it here when its project takes it over.
-const INTEGRATION = {
-  'studio-demo': [
-    'tests/project-server.mjs', 'tests/combat-assets.mjs', 'tests/huyet-hoa.mjs',
-    'tests/audio-clock.mjs', 'tests/audio-foley.mjs', 'tests/hiyuki-contacts.mjs',
-  ],
-}
 const args = process.argv.slice(2)
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null
 const tests = !args.includes('--no-tests')
@@ -52,7 +44,7 @@ for (const p of packages) {
     ? readdirSync(join(root, base, 'tests')).filter((f) => f.endsWith('.mjs')).sort().map((f) => base + '/tests/' + f)
     : []
   const boundary = own.filter((f) => /\/boundary[^/]*\.mjs$/.test(f))
-  for (const t of tests ? [...own, ...(INTEGRATION[p.id] ?? [])] : boundary) run(p.id, [t])
+  for (const t of tests ? own : boundary) run(p.id, [t])
 }
 console.log(
   packages.length

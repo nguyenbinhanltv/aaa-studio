@@ -1,7 +1,7 @@
 // The sound registry of Studio Demo (Studio upgrade U4.7, projects/studio-demo/content/audio/registry.ts), in Node:
 // the modules bundled by esbuild into a temporary folder, the combat engine on a recording AudioContext. No browser, no
 // sound device.
-//   node tests/sound-registry.mjs
+//   node projects/studio-demo/tests/sound-registry.mjs
 // Proves:
 // 1. The table holds: keys unique across rows, aliases and cue tables, each a valid project-level key (the cue-levels
 //    document's rule); every recipe and Foley map a row names exists; every recorded row's file exists and every audio
@@ -21,10 +21,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import './lib/tmp.mjs'
+import { pathToFileURL } from 'node:url'
+import '../../../tests/lib/tmp.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = path.resolve(import.meta.dirname, '../../..')
 const DEMO = path.join(ROOT, 'projects/studio-demo')
 const CHARACTERS = path.join(DEMO, 'content/characters')
 const REGISTRY = path.join(DEMO, 'content/audio/registry.ts')
@@ -213,7 +213,7 @@ try {
   // ---- 2. nothing else lists sounds ----
   {
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'node_modules' ? [] : walk(path.join(dir, e.name))) : /\.(ts|mjs)$/.test(e.name) ? [path.join(dir, e.name)] : []))
-    const code = [...walk(path.join(ROOT, 'apps/studio')), ...walk(DEMO), ...walk(path.join(ROOT, 'packages'))].filter((f) => !f.includes(`${path.sep}pipelines${path.sep}`))
+    const code = [...walk(path.join(ROOT, 'apps/studio')), ...walk(DEMO), ...walk(path.join(ROOT, 'packages'))].filter((f) => !f.includes(`${path.sep}pipelines${path.sep}`) && f !== import.meta.filename)
     const offenders = []
     for (const f of code) {
       const src = fs.readFileSync(f, 'utf8')
@@ -232,7 +232,7 @@ try {
     const rows = `
   { source: 'slot', key: 'sfx_test_row', recipe: 'sfx_hit_light', label: 'Hàng thử', group: 'Nhóm thử', owner: 'Thử', loud: -14, foley: 'light-hit', reverb: 3,
     bus: 'loop', gain: 0.5, pitchSpread: 0, gainSpread: 0, variants: 2, maxVoices: 1, cooldownMs: 0, aliases: ['test-alias'],
-    uses: [{ who: 'Người thử', move: 'Chiêu thử', file: 'tests/sound-registry.mjs' }] },
+    uses: [{ who: 'Người thử', move: 'Chiêu thử', file: 'projects/studio-demo/tests/sound-registry.mjs' }] },
   { source: 'extra', key: 'step-soft', label: 'Bước nhẹ', group: 'Bước chân', owner: 'Thử', recipe: 'step', loud: -20, foley: ['step', 2], reverb: 2, bus: 'sfx', spread: 0, maxVoices: 1, uses: [] },
   { source: 'recorded', key: 'test-line', file: 'test/line.wav', kind: 'line', label: 'Lời thử', group: 'Lời thử', owner: 'Thử', reverb: 0, uses: [] },`
     const t = await load('with-row', rows)

@@ -7,9 +7,9 @@ import { say } from '../../../packages/project-api/words'
 import { keeperMotion } from '../content/keeper'
 import type { SoundKey } from '../content/sounds'
 
-const KEEPER = { id: 'keeper', name: say('Harbour keeper', 'Người gác cảng'), url: '/assets/harbour/keeper.glb' }
+export const KEEPER = { id: 'keeper', name: say('Harbour keeper', 'Người gác cảng'), url: '/assets/harbour/keeper.glb' }
 /** pipelines/keeper.mjs --private makes the file; catalog/sources.json lists it as optional. */
-export const MASTER = { id: 'harbourmaster', name: say('Harbourmaster', 'Trưởng cảng'), url: '/assets/harbour/harbourmaster.glb' }
+export const MASTER = { id: 'harbourmaster', name: say('Harbourmaster', 'Trưởng cảng'), url: '/assets/harbour/harbourmaster.glb', file: 'harbourmaster.glb' }
 const HOOK = { id: 'boathook', name: say('Boathook', 'Sào móc') }
 
 /** A pole of 1.8 m with an iron hook at its upper end, held a third of the way up. */
@@ -31,7 +31,8 @@ export const EQUIPMENT: readonly CharacterEntry[] = [
 ]
 export const BOOK: readonly CharacterEntry[] = [
   { id: KEEPER.id, name: KEEPER.name, kind: 'character', item: KEEPER.id, files: ['public/assets/harbour/keeper.glb'], origin: 'repo', rigRoot: 'Hips',
-    sockets: ['RightHand'], gaze: { head: 'Head', neck: 'Neck', eyes: ['LeftEye', 'RightEye'] }, equipment: ['w:' + HOOK.id] },
+    sockets: ['RightHand'], gaze: { head: 'Head', neck: 'Neck', eyes: ['LeftEye', 'RightEye'] }, equipment: ['w:' + HOOK.id],
+    spine: { version: '4.1', notes: say('27 joints in one skin.', '27 khớp trong một skin.') } },
   { id: 'crane', name: say('Quay crane', 'Cần cẩu bến'), kind: 'character', item: 'crane', files: ['projects/harbour/content/crane.ts'], origin: 'repo', notes: say('No skeleton: content/crane.ts builds and moves it in code.', 'Không có bộ xương: content/crane.ts dựng và điều khiển nó trong mã.') },
   { id: MASTER.id, name: MASTER.name, kind: 'character', item: MASTER.id, files: [], origin: 'repo' },
 ]
@@ -47,5 +48,5 @@ const size = { tall: 1.7, wide: 1.4 }
 export const vrms = (play: (sound: SoundKey) => void): VrmCharacter[] => [
   { id: KEEPER.id, name: KEEPER.name, source: () => KEEPER.url, rows: [], motion: (file) => file, size,
     rig: { group: say('General', 'Chung'), fps: 60, idle: 'idle', warm: [], fit() {}, width: () => 2.4, height: () => 1.9, motion: async () => keeperMotion(boathook, play) } },
-  { id: MASTER.id, name: MASTER.name, source: () => MASTER.url, rows: [], motion: (file) => file, size },
+  { id: MASTER.id, name: MASTER.name, file: MASTER.file, source: () => MASTER.url, rows: [], motion: (file) => file, size },
 ]

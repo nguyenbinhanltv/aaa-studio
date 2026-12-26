@@ -140,7 +140,7 @@ From that day there are two stores, and nothing syncs them.
 
 ## If the Studio itself should be public later
 
-A public Studio cannot be this server. It needs a build without the private model whose links open something else than HIYUKI, no saving, and an answer for three files whose rights are not recorded: Tacet Construct's mesh, and the katana and scabbard made with Meshy (Studio Demo's list of sources).
+A public Studio cannot be this server. It needs a build without the private model whose links open something else than HIYUKI, no saving, and a look at Tacet Construct's mesh, the katana and the scabbard: their origin and rights are recorded since 2026-12-24, in Studio Demo's page on user models, on the user's word.
 
 ## Open
 

@@ -19,15 +19,15 @@ Combat has 16 single moves, eight combos and the **Tự nối đòn** (auto chai
 - The Studio adjusts finger angles on the sword channels when a clip loads, and interpolates the neck-region weights on the in-memory GLB. When re-exporting the model, check the mesh names, vertex counts and scale in `projects/studio-demo/content/characters/hiyuki-katana/fit.ts`. The standalone HTML and GLB versions exported earlier stay unchanged.
 - Sound goes through the Studio mixer. With no target or an out-of-range target there is still sword wind. An in-range target gets cut, block and parry sounds according to the contact result. Iai's separate trial katana samples work on localhost when the local package is present. Without that package, the Studio uses Foley CC0 and synthesized sound.
 - The new voice is synthesized on this machine by **VOICEVOX:九州そら** (16), mono 24 kHz WAV. Combat uses はっ！ (A1), そこっ！ (parry), 遅い！ (C1 only), 断つ！ (H1) and 逃がさない！ (J1). R1 uses 轟け！ (Lôi Giáng), これで、終わり！ (Ảnh Liệt) and 咲け！ (Hỏa Luân). The files are in `projects/studio-demo/content/characters/hiyuki-combat/`. When exporting video with the voice, credit **VOICEVOX:九州そら**.
-- To check the trajectories against the original build, set `CHECK_TRACE=1` for `tests/hiyuki-combat.mjs` when `work/hiyuki-combat/trace.json` exists. Set `SHOTS` to an image folder path to measure at 720p, and add `HYK_HD=1` to measure at 1080p.
+- To check the trajectories against the original build, set `CHECK_TRACE=1` for `projects/studio-demo/tests/browser/hiyuki-combat.mjs` when `work/hiyuki-combat/trace.json` exists. Set `SHOTS` to an image folder path to measure at 720p, and add `HYK_HD=1` to measure at 1080p.
 
 ### Self-checks in the Studio
 
-Run `node tests/hiyuki-contacts.mjs` with Node 24 from the root folder. This test uses the GLB in `public/assets/hiyuki` and the Studio's motion data, and checks 16 moves and 95 chain cases at ¼-frame steps. It compares the finger points with the standard guard, the left wrist while gripping, the standing foot, the neck edge and the sword tip. To check the sword path in the browser, use the shared lock like this.
+Run `node projects/studio-demo/tests/hiyuki-contacts.mjs` with Node 24 from the root folder. This test uses the GLB in `public/assets/hiyuki` and the Studio's motion data, and checks 16 moves and 95 chain cases at ¼-frame steps. It compares the finger points with the standard guard, the left wrist while gripping, the standing foot, the neck edge and the sword tip. To check the sword path in the browser, use the shared lock like this.
 
 ```powershell
 $env:LOCK_NAME = 'hiyuki-combat'
-& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node tests/hiyuki-combat.mjs
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node projects/studio-demo/tests/browser/hiyuki-combat.mjs
 ```
 
 To export the separate preview once you have `work/hiyuki-combat/Hiyuki.glb` and `trace.json` from the original build step, run `node projects/studio-demo/pipelines/hiyuki-combat/portable.mjs`. The result is in `work/hiyuki-tuyet-mai/`. The GLB has all 16 clips and 26 expression channels. The HTML contains the model, the combo player and the VFX, and plays no sound. Use the Studio to check the voice and sword sounds. Keep the inputs of `studio.mjs` unchanged to avoid applying the corrections twice.
@@ -93,6 +93,6 @@ node node_modules/typescript/bin/tsc --noEmit
 $env:CHECK_TRACE = "1"
 $env:SHOTS = "work/hiyuki-combat"
 $env:LOCK_EXCLUSIVE = '1'
-& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node tests/hiyuki-combat.mjs
-& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node tests/hiyuki-twin.mjs
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node projects/studio-demo/tests/browser/hiyuki-combat.mjs
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node projects/studio-demo/tests/browser/hiyuki-twin.mjs
 ```
