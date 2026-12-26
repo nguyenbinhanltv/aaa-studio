@@ -50,8 +50,8 @@ export function crane(scene: T.Scene) {
   lamp.name = 'crane_lamp'
   lamp.position.set(0.6, 1.12, 0)
   const dust = new T.Mesh(new T.RingGeometry(0.35, 0.5, 48), new T.ShaderMaterial({
-    name: 'crane_dust', side: T.DoubleSide, ...glow, uniforms: { fade: { value: 0 }, tint: { value: new T.Color(0.75, 0.68, 0.58) }, thick: { value: 1 } },
-    vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    name: 'crane_dust', side: T.DoubleSide, ...glow, uniforms: { fade: { value: 0 }, tint: { value: new T.Color(0.75, 0.68, 0.58) }, thick: { value: 1 }, drift: { value: new T.Vector2() } },
+    vertexShader: 'uniform vec2 drift;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(drift,0.),1.);}',
     fragmentShader: 'uniform float fade,thick;uniform vec3 tint;void main(){gl_FragColor=vec4(tint,1.)*fade*thick;}',
   }))
   dust.name = 'crane_dust'

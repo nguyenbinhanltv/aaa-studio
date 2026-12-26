@@ -9,7 +9,8 @@ import { ROWS, SOUNDS, type SoundKey } from '../content/sounds'
 
 const KEY = 'vesper_audio_mix_v1'
 const NONE: AudioVoiceHandle = { stop() {} }
-const stored = (): { muted?: boolean } => {
+type Bus = 'master' | 'sfx'
+const stored = (): { muted?: boolean } & { [bus in Bus]?: number } => {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}
   } catch {
@@ -19,6 +20,7 @@ const stored = (): { muted?: boolean } => {
 
 export function mixer() {
   let muted = !!stored().muted, hushed = false, listening = false, levels: Record<string, number> = {}
+  const volumes = { master: stored().master ?? 1, sfx: stored().sfx ?? 1 }
   let out: { context: AudioContext; mix: GainNode; speakers: GainNode } | undefined
   /** What began while a film listened: it ends with it, or its last sound would ring on from the speakers of a muted page. */
   const filmed = new Set<AudioBufferSourceNode>()
@@ -28,6 +30,7 @@ export function mixer() {
   const open = () => {
     if (!out) {
       const context = new AudioContext(), mix = context.createGain(), speakers = context.createGain()
+      mix.gain.value = volumes.master * volumes.sfx
       mix.connect(speakers).connect(context.destination)
       out = { context, mix, speakers }
     }
@@ -69,11 +72,12 @@ export function mixer() {
     if (button) button.innerHTML = `<svg viewBox="0 0 48 48"><path d="M6 19H14L24 10V38L14 29H6Z ${muted ? 'M31 19L42 30M31 30L42 19' : 'M30 17Q37 24 30 31'}"/></svg>`
     for (const tell of heard) tell({ muted })
   }
-  button?.addEventListener('click', () => {
-    muted = !muted
-    localStorage.setItem(KEY, JSON.stringify({ ...stored(), muted }))
+  const keep = (change: Partial<ReturnType<typeof stored>>) => {
+    localStorage.setItem(KEY, JSON.stringify({ ...stored(), ...change }))
     draw()
-  })
+  }
+  const mute = (on: boolean) => keep({ muted: (muted = on) })
+  button?.addEventListener('click', () => mute(!muted))
   draw()
 
   const SOURCES = { slot: say('Made in code', 'Dựng bằng mã'), sample: say('Samples', 'Mẫu âm') }
@@ -131,6 +135,21 @@ export function mixer() {
   return {
     play,
     capability,
+    mute,
+    muted: () => muted,
+    /** How loud a bus is, 0 to 1; with a number, sets it. */
+    volume(bus: Bus, to?: number) {
+      if (to !== undefined) {
+        volumes[bus] = to
+        if (out) out.mix.gain.value = volumes.master * volumes.sfx
+        keep({ [bus]: to })
+      }
+      return volumes[bus]
+    },
+    watch(changed: () => void) {
+      heard.add(changed)
+      return () => void heard.delete(changed)
+    },
     levels: (to: Record<string, number>) => void (levels = to),
     suspend: () => void out?.context.suspend(),
     resume: () => void out?.context.resume(),
