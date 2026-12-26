@@ -129,6 +129,8 @@ void main() {
 export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vector3, key: () => string, shown: Read<boolean>, stage: Read<string>, host: RigHost) {
   let skins: Skin[] = [];
   let seenKey = "";
+  /** The skins last found, and the item they are of. */
+  let body: { key: string; skins: Skin[] } = { key: "", skins };
   const helpers: T.Object3D[] = [];
   let skeletonOn = false,
     socketsOn = false,
@@ -190,6 +192,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       was = mode;
     clear();
     skins = find();
+    if (skins.length) body = { key: k, skins };
     letGo(skins);
     [skeletonOn, socketsOn, gazeOn] = [false, false, false];
     findHead();
@@ -211,6 +214,16 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     }
   }
   const skeletons = () => [...new Set(skins.map((s) => s.skeleton))];
+  /** What the item's clips move. Nothing is drawn on an item that is put away, but its clips are measured all the same
+   *  (Quét tất cả from Xưởng nhân vật): its skins are the ones it had, as long as they are in the scene. */
+  function moved() {
+    if (skins.length || body.key !== key()) return skins;
+    return body.skins.filter(({ mesh }) => {
+      let top: T.Object3D = mesh;
+      while (top.parent) top = top.parent;
+      return top === scene;
+    });
+  }
 
   function info(): RigInfo {
     return {
@@ -963,10 +976,10 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     /** Resolves once every overlay of the subject on stage is compiled, and the mode asked for stands there. */
     ready: () => (refresh(), warm().then(() => there)),
     hold,
-    /** The first skeleton's bones (the body's). */
-    bones: () => (refresh(), bones()),
-    /** The subject's skins. */
-    skins: () => (refresh(), skins.map((s) => s.mesh)),
+    /** The first skeleton's bones (the body's), of an item that is put away too. */
+    bones: () => (refresh(), moved()[0]?.skeleton.bones ?? []),
+    /** The subject's skins, likewise. */
+    skins: () => (refresh(), moved().map((s) => s.mesh)),
     /** A blendshape's value as last drawn. */
     value(mesh: string, shape: string) {
       const m = skins.find((s) => s.mesh.name === mesh)?.mesh;

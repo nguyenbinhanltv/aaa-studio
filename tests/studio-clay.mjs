@@ -1205,7 +1205,7 @@ async function place() {
   same_((await now()).mode, 'clay', 'a camera alone took the clay away')
   // A bone alone is another bone of the mode that is on.
   await p.mode('weight')
-  same_([await p.v((b) => window.__studio.restore({ bone: b }), bone), await now()], [{ applied: ['mode'], skipped: [] }, { mode: 'weight', bone, drawn: true }], 'a bone alone')
+  same_([await p.v((b) => window.__studio.restore({ bone: b }), bone), await now()], [{ applied: ['mode'], skipped: [], late: false }, { mode: 'weight', bone, drawn: true }], 'a bone alone')
   await p.mode('clay')
   // A note, written and gone back to as a person does.
   await p.v(() => window.__studio.commands.run('notes.open'))
