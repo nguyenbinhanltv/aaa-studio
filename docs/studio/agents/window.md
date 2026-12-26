@@ -19,5 +19,6 @@ While it is on, the top bar says so and names what you do. **Esc** or **Stop** e
 - **While a long job runs there** (a film, a scan), only `window_state` answers. It says under `running` how far the job is. `take_picture` with `hidden` works meanwhile.
 - **The Character workshop is private.** There is no picture of it for you, and nothing is measured there: name an item, or wait until the user has left it.
 - **A model the user keeps to themself** is told by its id and its name; `kept` says why there is no more: no picture, clip, frame, bone, effect, fault or cost. You can still show it from the front and from behind on either ground, turn the camera, and play the clip the user names (`window_run` with `clip.play`, then `time.goto`). What a command found there is not told: ask the user what they see.
+- **An empty stage** says in `view` that nothing stands there, as in a new project. The user imports a model, or you bring one ([models](models.md)).
 - The window is silent while you work in it.
 - **No window open?** Say where the switch is and go on without it: a picture needs none.

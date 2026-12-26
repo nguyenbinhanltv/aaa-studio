@@ -11,9 +11,10 @@
 //   window    without a Studio, without an open window and with one: what the tools say, whom they ask, and that a picture
 //             of a private model, or of one the project does not know, is dropped here (tests/studio-agent.mjs has a real window);
 //             several sides, a spot and a note's place (HU6): what does not go together, a Studio that is too old for them, and
-//             nothing of a private model by any of the three
-//   kept      of a private model in the window its id, its name and what is the window's own, by no answer and no refusal more;
-//             the commands still run there; and nothing of one whose rights are taken back, or that gets another file, while a
+//             nothing of a private model by any of the three; an empty stage is nobody's
+//   kept      of a private model in the window its id, its name and what is the window's own, by no answer and no refusal more,
+//             but for the refusals the window marks; the commands still run there, and one that has run is told so when the
+//             rights cannot be asked; a preset without the values held on it; and nothing of one whose rights are taken back, or that gets another file, while a
 //             window or a hidden browser (a stand-in here) is at work: no picture, no film on the disk, no fault, no cost
 //   changes   refused until the user opens the project; then each kind is tried, made, told in the history with the
 //             program's name and undone, also while the user saves; a model comes from the inbox and stays private; a new
@@ -270,7 +271,7 @@ try {
   assert.match(away.refused, /The Studio does not run at .*npm run dev/)
   assert.deepEqual([start.studio, /^The Studio's page does not run at .*npm run dev/.test(start.here)], ['AAA Studio on this computer', true], start.here)
   const heard = []
-  let no1, turn1 = {}, more1 = {}, shown = 'keeper', at1 = {}, open1 = [{ window: 'w1', project: P, busy: false }]
+  let no1, plain1, turn1 = {}, more1 = {}, shown = 'keeper', at1 = {}, open1 = [{ window: 'w1', project: P, busy: false }]
   const standIn = createServer(async (req, res) => {
     const body = []
     for await (const part of req) body.push(part)
@@ -281,8 +282,8 @@ try {
     heard.push(call)
     if (call.window === 'w2') return // one at work, that does not answer
     await turn1[call.does]?.()
-    if (no1 && call.does !== 'state') return req.url === '/look' ? send(200, { refused: no1 }) : send(409, { error: no1 })
-    if (call.args.command === 'x') return send(409, { error: 'The Studio has no command "x".' })
+    if (no1 && call.does !== 'state') return req.url === '/look' ? send(200, { refused: no1 }) : send(409, { error: no1, plain: plain1 })
+    if (call.args.command === 'x') return send(409, { error: 'The Studio has no command "x".', plain: true })
     const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window', ...at1 }
     if (call.does !== 'picture') delete at.spot, delete at.sides
     const answer = { run: { ran: call.args.command, window: at }, cost: { frame: { calls: 15, triangles: 1010, programs: 1, geometries: 1, textures: 1 }, gpuMegabytes: 3, speed: null, window: at } }[call.does] ?? at
@@ -415,7 +416,7 @@ try {
     project: P, workspace: 'animation', item: { id: secret, name: 'X' }, ground: 'dark', running: [{ name: 'a long job', done: 25, of: 100 }], seen: true,
     unsaved: ['Project sound levels'], open: `http://127.0.0.1:${standIn.address().port}/?${new URLSearchParams({ project: P, item: secret })}`, window: 'w1', kept: undefined,
   })
-  assert.match(keptState.kept, /^The user keeps this model to themself, so .* its id and its name.*Ask them/)
+  assert.match(keptState.kept, /^The user keeps this model to themself, so .* its id and its name.*commands still work here, but for those that measure or check it\..*Ask them/)
   more1.state = { commands: LISTED, more: 2 }
   const keptList = nothing(await w.call('window_state', { commands: 'x' }), 'the commands').data
   assert.deepEqual(keptList.commands.map((c) => [c.command, c.takes, c.choices?.length]), LISTED.map((c) => [c.command, c.takes, c.command === 'camera.shot' ? 1 : undefined]))
@@ -446,16 +447,27 @@ try {
     assert.match(r.refused ?? 'done', words)
     assert.ok(heard.slice(from).every((c) => c.does === 'state'), tool + ' was done all the same')
   }
-  // A refusal is an answer too. What the window says of itself, of the user or of a command is handed on.
-  for (const [said, handed] of [
-    ['"clip.play" (Play the clip) is off now: SECRET has no clip.', false], ['The Studio could not do it: SECRET', false], ['3 clips of x fit "S": SECRET_1, SECRET_2', false], ['"Measure SECRET_ultimate" is running in this window and needs the stage.', false],
-    ['The user is writing a note in this window. Leave it alone and ask them when they are done.', true], ['The user stopped you, or closed this window to agents. Stop here.', true], ['"clip.drop" (Take (it) away) is not for an agent. It is the user\'s.', true],
+  // A refusal is an answer too. The window marks what names nothing of who stands there, or is a command's own reason: that is
+  // handed on. One that marks nothing, a Studio from before, is told by the neutral sentence.
+  for (const [said, plain, handed] of [
+    ['"clip.play" (Play the clip) is off now: SECRET has no clip.', 'clip.play', false], ['The Studio could not do it: SECRET', false, false], ['3 clips of x fit "S": SECRET_1, SECRET_2', undefined, false], ['"Measure SECRET_ultimate" is running in this window and needs the stage.', false, false],
+    ['The user is writing a note in this window. Leave it alone and ask them when they are done.', true, true], ['"arena.neutral" (Plain ground) is off now: only in the Training room.', 'arena.neutral', true], ['"clip.drop" (Take (it) away) is not for an agent. It is the user\'s.', true, true],
+    ['The user stopped you, or closed this window to agents. Stop here.', undefined, false],
   ]) {
-    no1 = said
+    [no1, plain1] = [said, plain]
     const { refused } = nothing(await w.call('window_run', { command: 'clip.play', args: 'S' }), said)
     if (handed) assert.equal(refused, said)
-    else assert.match(refused, /^The window did not do it, and a long job runs in it: .*What it said is not told, .*to themself/)
+    else assert.match(refused, /^The window did not do it, and a long job runs in it: .*What it said is not told, .*to themself/, said)
   }
+  // The words of a call that names a public item and what does not go together, and of a note only the user plays.
+  for (const [tool, args, said] of [
+    ['window_open', { item: 'keeper', clip: 'idle', move: 'x' }, 'Name a clip or a move, not both.'],
+    ['take_picture', { note: written[0].id }, `The note "${written[0].id}" was written in the Training room, where only the user plays. read_note has the picture they drew on.`],
+  ]) {
+    [no1, plain1] = [said, true]
+    assert.equal(nothing(await w.call(tool, args), tool).refused, said)
+  }
+  plain1 = undefined
   // Also when the user went to it while the call was on its way: the words are of what stands there then.
   shown = 'keeper'
   turn1.run = () => (shown = secret)
@@ -558,8 +570,29 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     assert.deepEqual([r.picture, /keeps a model in it to themself/.test(r.data.shown)], [undefined, true])
   }
   await h.client.close()
-  standIn.closeAllConnections()
-  await new Promise((ok) => standIn.close(ok))
+  // A command that has run is told as one that has, also when the local API does not answer afterwards: told of a failure, an
+  // agent runs it again. Whose stage it is is not known then, so nothing of it is told.
+  {
+    const { within, Refused: Off } = await at2('apps/mcp/reach.ts')
+    let asked = 0
+    const off = async () => {
+      if (asked++) throw new Off('The local API did not answer.')
+      return { project: P, items: [{ id: 'keeper' }] }
+    }
+    open1 = [{ window: 'w1', project: P, busy: false }]
+    turn1 = {}
+    shown = 'keeper'
+    at1 = STAGE
+    more1 = { run: { gave: 'SECRET_ultimate' } }
+    const call = (name, args) => within({ ask: off, here: async () => ({ projects: [] }), studio: `http://127.0.0.1:${standIn.address().port}/`, project: P }, () => OPEN.find((t) => t.name === name).run(args, 'test'))
+    const from = heard.length, { data } = await call('window_run', { command: 'clip.play', args: 'S' })
+    assert.ok(asked > 1, 'its answer was judged')
+    assert.deepEqual([data.ran, data.gave, data.now.item.id, heard.slice(from).filter((c) => c.does === 'run').length], ['clip.play', undefined, 'keeper', 1])
+    assert.match(data.note, /is not told: whether the user keeps keeper to themself is not known until the local API answers/)
+    assert.doesNotMatch(JSON.stringify(data), TOLD)
+    await assert.rejects(call('window_state', {}), /local API did not answer/)
+    more1 = {}
+  }
   say('a model the user keeps to themself: ok')
 
   // ---- What an agent changes ----
@@ -620,6 +653,20 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   await change('save_preset', { kind: 'shader', name: 'Warm', value: { Blade: { uGlow: 0.4 } } })
   const named = await settings({ preset: 'Soft' })
   assert.deepEqual([named.skillPresets, named.shaderPresets, named.preset], [['Soft'], ['Warm'], [{ kind: 'skill', value: good }]])
+  // Values held on a model the user keeps to themself, on a file they opened and on a model that is gone stay here, and it is
+  // said how many; what is held on others is told.
+  const on = (id, name = 'SECRET_skin') => `/studio_${id}/Root/${name}`, [skin, crate, file, lost] = [on(secret), on('model:crate', 'Wood'), on('local'), on('model:local-gone')]
+  await change('save_preset', { kind: 'shader', name: 'Mixed', value: { [skin]: { opacity: 0.5, rim: 1 }, [file]: { rim: 1 }, [lost]: { rim: 1 }, Blade: { uGlow: 0.4 } } })
+  assert.deepEqual((await settings({ preset: 'Mixed' })).preset, [{ kind: 'shader', value: { Blade: { uGlow: 0.4 } }, leftOut: 4 }])
+  await change('save_preset', { kind: 'skill', name: 'Mixed', value: { ...good, layers: { ...good.layers, [`shader:${skin}|rim`]: { on: false } }, uniforms: { ...good.uniforms, [`${skin}|rim`]: 1, [`${file}|rim`]: 1 } } })
+  assert.deepEqual((await settings({ preset: 'Mixed' })).preset, [{ kind: 'skill', value: good, leftOut: 2 }, { kind: 'shader', value: { Blade: { uGlow: 0.4 } }, leftOut: 4 }])
+  {
+    const { within } = await at2('apps/mcp/reach.ts'), value = { [crate]: { rim: 1 }, [skin]: { rim: 1 } }
+    const answers = { 'changes.read': () => ({ agents: 'edit', note: '', levels: {}, skillPresets: {}, shaderPresets: { M: value }, placedEffects: {}, placedSounds: {}, effects: {}, inbox: { folder: '', files: [] } }), contents: () => ({ project: P, models: [{ id: 'crate', name: 'Crate', scope: 'local-test' }, { id: secret.slice(6), name: 'Mine' }] }) }
+    const r = await within({ ask: async (name) => answers[name](), here: async () => ({ projects: [] }), studio: 'http://x/', project: P }, () => TOOLS.find((t) => t.name === 'read_settings').run({ preset: 'M' }, 'test'))
+    assert.deepEqual(r.data.preset, [{ kind: 'shader', value: { [crate]: { rim: 1 } }, leftOut: 1 }])
+  }
+  for (const kind of ['skill', 'shader']) await change('save_preset', { kind, name: 'Mixed', value: null })
   await change('save_preset', { kind: 'shader', name: 'Warm', value: null })
   assert.match((await agent.call('read_settings', { preset: 'Warm' })).refused, /No preset "Warm"/)
 
@@ -718,6 +765,21 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   assert.match((await agent.call('edit_project_note', { project: made.project, text: 'Hi' })).refused, /only look/)
   assert.match((await agent.call('make_project', { name: 'forest' })).refused, /of this name/)
   assert.match((await agent.call('take_picture', { project: made.project, hidden: true })).refused, /nothing yet that stands on a stage/)
+  // Its stage in the user's window is nobody's: everything is told, and that nothing stands there.
+  open1 = [{ window: 'w1', project: made.project, busy: false }]
+  shown = 'stage'
+  at1 = { project: made.project, view: 'from the front, all of it', clip: undefined }
+  turn1 = {}
+  more1 = { run: { gave: true } }
+  const EMPTY = /^nothing stands on the stage \(open an item there, or bring one with add_model or the user's Import\)$/
+  const bareStage = await w.get('window_state', { project: made.project })
+  assert.deepEqual([bareStage.kept, EMPTY.test(bareStage.view), bareStage.open], [undefined, true, 'http://x/'])
+  assert.match((await w.get('studio_start', { project: made.project })).here, /^Window w1, project .*: X \(stage\), nothing stands on the stage \(/)
+  const toggled = await w.get('window_run', { project: made.project, command: 'play.toggle' })
+  assert.deepEqual([toggled.gave, toggled.note, toggled.now.kept], [true, undefined, undefined])
+  assert.equal((await w.get('window_cost', { project: made.project })).frame.calls, 15)
+  standIn.closeAllConnections()
+  await new Promise((ok) => standIn.close(ok))
 
   // A request of the workshop: only what the user asked for.
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
