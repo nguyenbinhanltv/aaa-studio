@@ -59,7 +59,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 
 | | What changes | Size | Waits for |
 |---|---|---|---|
-| [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | nothing |
+| [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | done 2026-12-26 |
 | [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) | Find a setting by a word or by a right click on the model | M | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed), [HU13](#hu13--try-the-look-of-a-material-in-every-project); not beside ML3, ML8 |
 | [HU22](#hu22--a-view-without-perspective) | The figure without perspective, to hold it against a drawing and to measure right | S | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
 | [HU23](#hu23--small-things-and-pages-that-fell-behind) | Two chips over the VFX library, dead code, and the pages that fell behind the code | S | nothing; goes along with others |
@@ -672,7 +672,13 @@ This round begins with a trial and ends there if the trial fails.
 
 ### HU20 · A covered stage rests
 
-**Being built** since 2026-12-26, on `codex/studio-hu20`.
+**Done on 2026-12-26**, with the two chips of [HU23](#hu23--small-things-and-pages-that-fell-behind). On harbour the browser takes 12 % of a processor core under the VFX library and 11 % under the SFX library, against 49 % and 45 % with `?cover=0`. Three things came out differently:
+
+- An open effect room takes 27 % against 71 %, not less than half in every run: it draws itself, and that stays. The test asks for three quarters there.
+- The stage rests only after 30 drawn frames in which no item, no ground and no shader program came new, so that nothing is left to compile when somebody comes back.
+- The tests stand in a file of their own, `tests/studio-cover.mjs`.
+
+Nobody has tried it on Windows.
 
 | | |
 |---|---|
@@ -765,7 +771,7 @@ Only the first row comes from humanoit. The others were found while the Studio w
 
 | What | Where | Done when |
 |---|---|---|
-| Two more chips over the VFX library: **In this project** and **Follows the move**. humanoit keeps apart what belongs to this project and what to all ([the lists](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L61-L66), [their order](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L111-L112)). Today one sees it only on the open card or in a list apart | `apps/studio/vfx/library.ts`, with HU20 | The first leaves the placed and the changed effects, up to date without a reload. The second leaves the 23 of 220 that follow a move |
+| **Done on 2026-12-26, with HU20.** Two more chips over the VFX library: **In this project** and **Follows the move**. humanoit keeps apart what belongs to this project and what to all ([the lists](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L61-L66), [their order](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L111-L112)). Today one sees it only on the open card or in a list apart | `apps/studio/vfx/library.ts`, with HU20 | The first leaves the placed and the changed effects, up to date without a reload. The second leaves the 23 of 220 that follow a move |
 | Code that nothing uses: `RATE_SOURCE`, and the baseline from before the last one. That one is written and never opened, and the dialog promises the user that it is kept | `apps/studio/inspect.ts` with HU15. `apps/studio/compare.ts` with its sentence in `apps/studio/lang/vi.json`, `docs/studio/guide.md` and `tests/lib/studio-ui-fields.mjs` | Gone, and the check for dead code and the tests stay green |
 | Comments that name files which no longer exist, and one that gives two keys without the project's id before them | `apps/studio/studio.ts`, `apps/studio/mount/panes.ts`, `apps/studio/replay.ts`, `packages/core/lights.ts`, `apps/studio/vfx/preset.ts`, and the head of `tools/test/suite.sh`, with HU3 | They say what is there |
 
