@@ -49,8 +49,8 @@ Chosen from what the Studio does and from who answers these searches today. Thei
 
 | | Title | Description |
 |---|---|---|
-| English | AAA Studio: 3D character and combat animation editor | Build 3D characters, edit combat moves frame by frame and tune effects in the browser. Made with three.js. Run your own copy from GitHub. |
-| Vietnamese | AAA Studio: làm nhân vật 3D và dựng chiêu trên trình duyệt | Làm nhân vật 3D, chỉnh chiêu từng khung hình và hiệu ứng ngay trên trình duyệt. Dựng bằng three.js. Tải từ GitHub về chạy trên máy bạn. |
+| English | AAA Studio: 3D character and combat animation editor | Build 3D characters, check combat moves frame by frame and tune effects in the browser. Made with three.js. Run your own copy from GitHub. |
+| Vietnamese | AAA Studio: làm nhân vật 3D và dựng chiêu trên trình duyệt | Làm nhân vật 3D, xem chiêu từng frame và chỉnh hiệu ứng ngay trên trình duyệt. Dựng bằng three.js. Tải từ GitHub về chạy trên máy bạn. |
 
 The large headline ("Make characters. Build moves. Fight.") stays: it is the page's voice, and the title and the line under it carry the words.
 

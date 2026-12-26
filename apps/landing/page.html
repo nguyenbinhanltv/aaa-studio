@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
-    <meta name="description" data-l="en" content="Build 3D characters, edit combat moves frame by frame and tune effects in the browser. Made with three.js. Run your own copy from GitHub.">
-    <meta name="description" data-l="vi" content="Làm nhân vật 3D, chỉnh chiêu từng khung hình và hiệu ứng ngay trên trình duyệt. Dựng bằng three.js. Tải từ GitHub về chạy trên máy bạn.">
+    <meta name="description" data-l="en" content="Build 3D characters, check combat moves frame by frame and tune effects in the browser. Made with three.js. Run your own copy from GitHub.">
+    <meta name="description" data-l="vi" content="Làm nhân vật 3D, xem chiêu từng frame và chỉnh hiệu ứng ngay trên trình duyệt. Dựng bằng three.js. Tải từ GitHub về chạy trên máy bạn.">
     <title data-l="en">AAA Studio: 3D character and combat animation editor</title>
     <title data-l="vi">AAA Studio: làm nhân vật 3D và dựng chiêu trên trình duyệt</title>
     <link rel="icon" type="image/svg+xml" href="/apps/studio/brand/icon.svg">
@@ -36,7 +36,7 @@
       <a href="#top"><span data-l="en">Start</span><span data-l="vi">Mở đầu</span></a>
       <a href="#strike"><span data-l="en">One strike</span><span data-l="vi">Một nhát chém</span></a>
       <a href="#body"><span data-l="en">Body</span><span data-l="vi">Thân hình</span></a>
-      <a href="#time"><span data-l="en">Frames</span><span data-l="vi">Khung hình</span></a>
+      <a href="#time"><span data-l="en">Frames</span><span data-l="vi">Frame</span></a>
       <a href="#hit"><span data-l="en">The hit</span><span data-l="vi">Trúng đòn</span></a>
       <a href="#agents"><span data-l="en">Agents</span><span data-l="vi">Agent</span></a>
       <a href="#facts"><span data-l="en">What you get</span><span data-l="vi">Bạn nhận được gì</span></a>
@@ -61,11 +61,11 @@
       <section class="chapter" id="strike" style="--len: 330; --rest: 120">
         <div class="words">
           <h2><span data-l="en">One strike is four jobs.</span><span data-l="vi">Một nhát chém là bốn việc.</span></h2>
-          <p class="say"><span data-l="en">In the Studio all four lie on one timeline.</span><span data-l="vi">Trong Studio, cả bốn nằm trên một dòng thời gian.</span></p>
+          <p class="say"><span data-l="en">In the Studio, effect and sound lie on the timeline of the motion.</span><span data-l="vi">Trong Studio, hiệu ứng và âm thanh nằm ngay trên dòng thời gian của chuyển động.</span></p>
           <ol class="layers">
             <li><h3><span data-l="en">Body</span><span data-l="vi">Thân hình</span></h3><p><span data-l="en">Open a GLB or VRM of yours, or build one from a drawing.</span><span data-l="vi">Mở tệp GLB hoặc VRM của bạn, hoặc dựng từ một bức vẽ.</span></p></li>
-            <li><h3><span data-l="en">Motion</span><span data-l="vi">Chuyển động</span></h3><p><span data-l="en">Step through a clip and see where a foot slides.</span><span data-l="vi">Xem clip từng khung hình, thấy chân trượt ở đâu.</span></p></li>
-            <li><h3><span data-l="en">Effect</span><span data-l="vi">Hiệu ứng</span></h3><p><span data-l="en">Try 220 of them, and start one on the frame you pick.</span><span data-l="vi">Thử 220 hiệu ứng, cho bắt đầu đúng khung hình bạn chọn.</span></p></li>
+            <li><h3><span data-l="en">Motion</span><span data-l="vi">Chuyển động</span></h3><p><span data-l="en">Step through a clip and see where a foot slides.</span><span data-l="vi">Xem clip từng frame, thấy chân trượt ở đâu.</span></p></li>
+            <li><h3><span data-l="en">Effect</span><span data-l="vi">Hiệu ứng</span></h3><p><span data-l="en">Try 220 of them, and start one on the frame you pick.</span><span data-l="vi">Thử 220 hiệu ứng, cho bắt đầu đúng frame bạn chọn.</span></p></li>
             <li><h3><span data-l="en">Sound</span><span data-l="vi">Âm thanh</span></h3><p><span data-l="en">Hear it, measure it, set how loud it is.</span><span data-l="vi">Nghe, đo, rồi đặt độ lớn.</span></p></li>
           </ol>
         </div>
@@ -74,7 +74,7 @@
       <section class="chapter" id="body" style="--len: 340; --rest: 130">
         <div class="words">
           <h2><span data-l="en">A drawing becomes a body.</span><span data-l="vi">Nét vẽ thành thân hình.</span></h2>
-          <p class="say"><span data-l="en">The Character workshop takes one drawing to a rigged VRM in seven steps. Your agent draws, builds and rigs in Blender; you approve each step.</span><span data-l="vi">Xưởng nhân vật đưa một bức vẽ thành VRM có xương qua bảy bước. Agent của bạn vẽ, dựng và gắn xương trong Blender; bạn duyệt từng bước.</span></p>
+          <p class="say"><span data-l="en">The Character workshop takes one drawing to a rigged VRM in seven steps. Your agent draws the views, then builds and rigs in Blender; you approve each step. Services that make images or meshes may cost credits.</span><span data-l="vi">Xưởng nhân vật đưa một bức vẽ thành VRM có xương qua bảy bước. Agent của bạn vẽ các góc nhìn, rồi dựng và gắn xương trong Blender; bạn duyệt từng bước. Dịch vụ tạo ảnh hoặc mesh có thể tốn credit.</span></p>
           <ol class="steps">
             <li><span data-l="en">Source</span><span data-l="vi">Nguồn</span></li>
             <li><span data-l="en">Images</span><span data-l="vi">Ảnh</span></li>
@@ -93,10 +93,11 @@
 
       <section class="chapter" id="time" style="--len: 380; --rest: 130">
         <div class="words">
-          <h2><span data-l="en">Thirty-six frames. Stand in any of them.</span><span data-l="vi">Ba mươi sáu khung hình. Dừng ở khung nào cũng được.</span></h2>
-          <p class="say"><span data-l="en">This strike lasts 1.2 seconds. Hold a frame, look at it from any side, leave a note on it.</span><span data-l="vi">Nhát chém này dài 1,2 giây. Giữ yên một khung hình, nhìn từ mọi phía, để lại ghi chú ngay trên đó.</span></p>
+          <h2 data-l="en"><span>Thirty-six frames.</span> <span>Stand in any of them.</span></h2>
+          <h2 data-l="vi"><span>36 frame.</span> <span>Dừng ở frame nào cũng được.</span></h2>
+          <p class="say"><span data-l="en">This strike lasts 1.2 seconds. Hold a frame, look at it from any side, leave a note on it.</span><span data-l="vi">Nhát chém này dài 1,2 giây. Giữ yên một frame, nhìn từ mọi phía, để lại ghi chú ngay trên đó.</span></p>
           <div class="hands">
-            <label for="frame"><span data-l="en">Frame</span><span data-l="vi">Khung hình</span> <output for="frame">0</output></label>
+            <label for="frame"><span data-l="en">Frame</span><span data-l="vi">Frame</span> <output for="frame">0</output></label>
             <input id="frame" type="range" min="0" max="35" value="0" step="1">
           </div>
         </div>
@@ -104,7 +105,7 @@
 
       <section class="chapter" id="hit" style="--len: 320; --rest: 200">
         <div class="words">
-          <h2><span data-l="en">Frame 13. The hit.</span><span data-l="vi">Khung 13. Trúng đòn.</span></h2>
+          <h2><span data-l="en">Frame 13. The hit.</span><span data-l="vi">Frame 13. Trúng đòn.</span></h2>
           <p class="say"><span data-l="en">An effect and a sound each have a bar on the clip’s timeline. Move them, play the strike, and hear when it sits right.</span><span data-l="vi">Hiệu ứng và âm thanh đều có một thanh trên dòng thời gian của clip. Dời thử, phát nhát chém, và nghe xem lúc nào thì vừa.</span></p>
           <div class="hands lanes">
             <div class="lane"><label for="effect"><span data-l="en">Effect</span><span data-l="vi">Hiệu ứng</span></label><input id="effect" type="range" min="0" max="30" value="7" step="1"><output for="effect">7</output></div>
@@ -118,10 +119,10 @@
       <section class="chapter" id="agents" style="--len: 260; --rest: 130">
         <div class="words">
           <h2><span data-l="en">Do it yourself, or ask.</span><span data-l="vi">Tự tay làm, hoặc nhờ agent.</span></h2>
-          <p class="say"><span data-l="en">Claude Code and Codex get the same tools. They only look until you switch on May edit for a project, and each change they make has an Undo.</span><span data-l="vi">Claude Code và Codex dùng cùng bộ công cụ. Chúng chỉ xem, cho đến khi bạn bật Được sửa cho dự án, và mỗi thay đổi của chúng đều có nút Hoàn tác.</span></p>
+          <p class="say"><span data-l="en">Claude Code and Codex get the same tools. They only look until you switch on <b>May edit</b> for a project, and each effect or sound they change has an <b>Undo</b>.</span><span data-l="vi">Claude Code và Codex dùng cùng bộ công cụ. Chúng chỉ xem, cho đến khi bạn bật <b>Được sửa</b> cho dự án, và mỗi hiệu ứng hay âm thanh chúng sửa đều có nút <b>Hoàn tác</b>.</span></p>
           <div class="hands asks">
             <button type="button" data-ask="wider"><span data-l="en">Make the sweep wider.</span><span data-l="vi">Cho vệt chém rộng hơn.</span></button>
-            <button type="button" data-ask="earlier"><span data-l="en">Start it two frames earlier.</span><span data-l="vi">Cho bắt đầu sớm hơn hai khung hình.</span></button>
+            <button type="button" data-ask="earlier"><span data-l="en">Start it two frames earlier.</span><span data-l="vi">Cho bắt đầu sớm hơn hai frame.</span></button>
             <button type="button" data-ask="colour"><span data-l="en">Make it black.</span><span data-l="vi">Đổi sang màu đen.</span></button>
             <p class="said"><span id="answer" role="status"></span> <button type="button" id="undo" hidden><span data-l="en">Undo</span><span data-l="vi">Hoàn tác</span></button></p>
           </div>
@@ -133,9 +134,9 @@
           <h2><span data-l="en">What you get.</span><span data-l="vi">Bạn nhận được gì.</span></h2>
           <dl>
             <div><dt><span data-l="en">Seven workspaces</span><span data-l="vi">Bảy không gian làm việc</span></dt><dd><span data-l="en">Character, Character workshop, Animation and VFX library in every new project. Skill VFX, SFX library and Training room open when a project brings moves, sounds or a fight.</span><span data-l="vi">Nhân vật, Xưởng nhân vật, Hoạt ảnh và Thư viện VFX có trong mọi dự án mới. Kỹ năng VFX, Thư viện SFX và Phòng tập mở ra khi dự án có chiêu, âm thanh hoặc trận đấu.</span></dd></div>
-            <div><dt><span data-l="en">Your files, on your computer</span><span data-l="vi">Tệp của bạn, trên máy của bạn</span></dt><dd><span data-l="en">GLB and VRM up to 90 MB each. Projects are kept in a folder beside the code.</span><span data-l="vi">GLB và VRM, mỗi tệp tối đa 90 MB. Dự án nằm trong một thư mục riêng, ngoài mã nguồn.</span></dd></div>
+            <div><dt><span data-l="en">Your files, on your computer</span><span data-l="vi">Tệp của bạn, trên máy của bạn</span></dt><dd><span data-l="en">GLB and VRM up to 90 MB each. Projects are kept in a folder of their own, outside the code.</span><span data-l="vi">GLB và VRM, mỗi tệp tối đa 90 MB. Dự án nằm trong một thư mục riêng, ngoài mã nguồn.</span></dd></div>
             <div><dt><span data-l="en">Free software</span><span data-l="vi">Phần mềm tự do</span></dt><dd><span data-l="en">The code is AGPL-3.0. Characters, pictures and sounds have terms of their own.</span><span data-l="vi">Mã nguồn theo AGPL-3.0. Nhân vật, hình và âm thanh có điều khoản riêng.</span></dd></div>
-            <div><dt><span data-l="en">What it needs</span><span data-l="vi">Cần có gì</span></dt><dd><span data-l="en">Node 24, a graphics card with WebGL 2, and a wide screen. It speaks English and Vietnamese.</span><span data-l="vi">Node 24, card đồ họa chạy WebGL 2 và một màn hình rộng. Giao diện có tiếng Anh và tiếng Việt.</span></dd></div>
+            <div><dt><span data-l="en">What it needs</span><span data-l="vi">Cần có gì</span></dt><dd><span data-l="en">Node 24.14 or a later 24, a graphics card with WebGL 2, and a wide screen. It speaks English and Vietnamese.</span><span data-l="vi">Node 24, từ bản 24.14, card đồ họa chạy WebGL 2 và một màn hình rộng. Giao diện có tiếng Anh và tiếng Việt.</span></dd></div>
             <div><dt><span data-l="en">Not an engine</span><span data-l="vi">Không phải engine</span></dt><dd><span data-l="en">Models and motion are made in Blender or another tool. The Studio is where you judge them, time them and put them together.</span><span data-l="vi">Model và chuyển động làm trong Blender hoặc công cụ khác. Studio là nơi bạn xem kỹ, canh nhịp và ráp chúng lại.</span></dd></div>
           </dl>
         </div>

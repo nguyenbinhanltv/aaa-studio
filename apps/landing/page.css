@@ -32,7 +32,7 @@ h1, h2, h3, p, ol, dl, dd, pre { margin: 0; }
 h1, h2, h3, dt { font-family: var(--head); font-weight: 700; }
 h1, h2 { line-height: var(--tight); text-transform: uppercase; text-wrap: balance; }
 h1 { font-size: clamp(44px, min(6.3vw, 11.4vh), 116px); }
-h1 span { display: block; }
+h1 span, #time h2 span { display: block; }
 h2 { font-size: clamp(34px, 4.3vw, 76px); }
 ol { padding: 0; list-style: none; }
 a { color: inherit; text-underline-offset: 5px; }

@@ -21,9 +21,9 @@ const TEXT = vi
       fits: 'Vừa khít.', // words: both
       effect: 'Hiệu ứng', // words: both
       sound: 'Âm thanh', // words: both
-      late: (what: string, n: number) => `${what} trễ ${n} khung hình.`, // words: both
-      early: (what: string, n: number) => `${what} sớm ${n} khung hình.`, // words: both
-      done: { wider: 'vệt chém rộng hơn', earlier: 'bắt đầu ở khung 5', colour: 'vệt chém màu đen' }, // words: both
+      late: (what: string, n: number) => `${what} trễ ${n} frame.`, // words: both
+      early: (what: string, n: number) => `${what} sớm ${n} frame.`, // words: both
+      done: { wider: () => 'vệt chém rộng hơn', earlier: (frame: number) => `bắt đầu ở frame ${frame}`, colour: () => 'vệt chém màu đen' }, // words: both
       back: 'như lúc đầu', // words: both
     }
   : {
@@ -34,7 +34,7 @@ const TEXT = vi
       sound: 'The sound',
       late: (what: string, n: number) => `${what} is ${n} ${n === 1 ? 'frame' : 'frames'} late.`,
       early: (what: string, n: number) => `${what} is ${n} ${n === 1 ? 'frame' : 'frames'} early.`,
-      done: { wider: 'the sweep is wider', earlier: 'it starts on frame 5', colour: 'the sweep is black' },
+      done: { wider: () => 'the sweep is wider', earlier: (frame: number) => `it starts on frame ${frame}`, colour: () => 'the sweep is black' },
       back: 'as it was',
     }
 
@@ -216,6 +216,12 @@ async function begin() {
     const from = hands.asks[what]
     over(0.9, (k) => (hands.asks[what] = from + (to - from) * smooth(k)))
   }
+  // the tools an agent would use for it (docs/reference/mcp-tools.md)
+  const TOOL = { wider: 'place_effect', earlier: 'place_effect', colour: 'adjust_effect' }
+  const say = (tool: string, what?: keyof typeof hands.asks) => {
+    answer.innerHTML = `<code>${tool}</code> `
+    answer.append(what ? TEXT.done[what](Math.max(0, hands.effect - 2)) : TEXT.back)
+  }
   for (const b of asks)
     b.addEventListener('click', () => {
       const what = b.dataset.ask as keyof typeof hands.asks
@@ -223,8 +229,7 @@ async function begin() {
       done.push(what)
       b.setAttribute('aria-pressed', 'true')
       carry(what, 1)
-      answer.innerHTML = '<code>adjust_effect</code> '
-      answer.append(TEXT.done[what])
+      say(TOOL[what], what)
       undo.hidden = false
     })
   undo.addEventListener('click', () => {
@@ -232,8 +237,7 @@ async function begin() {
     if (!what) return
     asks.find((b) => b.dataset.ask === what)!.removeAttribute('aria-pressed')
     carry(what, 0)
-    answer.innerHTML = '<code>undo_changes</code> '
-    answer.append(done.length ? TEXT.done[done[done.length - 1]] : TEXT.back)
+    say('undo_changes', done.at(-1))
     if (!done.length) {
       asks.find((b) => b.dataset.ask === what)!.focus()
       undo.hidden = true

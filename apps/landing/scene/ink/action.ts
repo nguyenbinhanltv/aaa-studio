@@ -33,7 +33,7 @@ export function action(pot: () => Ink): { hit: Chapter; agents: Chapter } {
   const strike = (ink: Ink, time: number, rails: number) => {
     const { effect, play, asks } = hands,
       f = play < 0 ? HIT : play,
-      start = effect - 2 * asks.earlier,
+      start = Math.max(0, effect - 2 * asks.earlier),
       ran = (f - start + AHEAD) / LASTS,
       over = clamp((ran - 1.25) / 1.4),
       doubt = Math.max(...[asks.wider, asks.earlier, asks.colour].map((v) => Math.sin(Math.PI * clamp(v))))
