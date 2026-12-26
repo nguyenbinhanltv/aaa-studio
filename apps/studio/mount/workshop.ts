@@ -5,6 +5,7 @@
 // spot; leaving it brings the item back (choose).
 import { PROJECT_ITEM } from "../characters/project";
 import { avatarWorkshop } from "../avatar/workspace";
+import type { ReviewFrame } from "../avatar/steps/proportion";
 import type { avatarStage } from "../avatar/stage";
 import type { AvatarApi } from "../avatar/api";
 import type { mockAvatarApi } from "../avatar/mock";
@@ -27,7 +28,7 @@ export function workshopWorkspace(o: {
   data: { api: AvatarApi; agent: ReturnType<typeof mockAvatarApi>["agent"] | null };
   /** clean(): the floor under what stands; cut(): the camera there at once; rest(): no move goes on. */
   stage: { clean(): void; cut(): void; rest(): void };
-  cam: Pick<Camera, "shot" | "setShot" | "release">;
+  cam: Pick<Camera, "shot" | "setShot" | "release" | "all" | "close" | "state" | "restore">;
   /** The camera's buttons follow. */
   sync(): void;
   choose(it: Item): void;
@@ -38,10 +39,25 @@ export function workshopWorkspace(o: {
   const { sh, host, cast, cam } = o;
   const { name: titleName, sub: titleSub } = sh.title;
   const shown = computed(() => sh.ws() === "charakuru");
+  let prior: ReturnType<Camera["state"]> | null = null;
+  function frameReview(frame: ReviewFrame) {
+    if (frame) {
+      prior ??= cam.state();
+      cam.all();
+      if (frame !== "body") cam.close(frame);
+    } else {
+      if (!prior) return;
+      cam.restore(prior);
+      prior = null;
+    }
+    o.sync();
+    o.stage.cut();
+  }
   /** Biểu cảm opens on the head and shoulders, where the faces are; the angle from before comes back with the next step,
    *  unless another one was chosen there: an exact side of the head shows the whole figure then. */
   let before: Shot | null = null;
   function onStep(p: string | null) {
+    if (p !== "proportion") frameReview(null);
     const faces = p === "expressions";
     if (faces === (before !== null)) return;
     if (faces) {
@@ -90,7 +106,7 @@ export function workshopWorkspace(o: {
     picture: o.picture,
     // A fast capture after choosing a side must see the requested angle, even during the orbit easing.
     reviewPicture: () => { o.stage.cut(); return o.picture(); },
-    onStep,
+    onStep, frameReview,
   });
   /** __studio.avatar: the workspace, plus the mock's agent for the tests. */
   const avatarApi = Object.assign(workshop, {

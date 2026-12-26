@@ -285,7 +285,11 @@ function makeGizmo() {
   return { group, ring, handles };
 }
 
+export type ReviewFrame = { point: T.Vector3; far: number } | "body" | null;
+
 export function proportionStep(o: {
+  comparing: Read<Part | null>;
+  frameReview?(frame: ReviewFrame): void;
   api: AvatarApi;
   chosen: Read<Character | null>;
   place: Read<Place | null>;
@@ -313,7 +317,7 @@ export function proportionStep(o: {
   const dims = signal<Dims | null>(null, same);
   const status = signal<"idle" | "loading" | "ready" | "empty" | "error">("idle");
   const ready = computed(() => active() && status() === "ready");
-  const editable = computed(() => ready() && !ro());
+  const editable = computed(() => ready() && !ro() && !o.comparing());
   const hasGuides = computed(() => Object.keys(data()?.threeViews ?? {}).length > 0);
 
   /* ---------- the 3D, built on entering and freed on leaving ---------- */
@@ -699,7 +703,7 @@ export function proportionStep(o: {
     const on = active(),
       st = status(),
       r = ro();
-    panel.hidden = !on;
+    panel.hidden = !on || (!!o.comparing() && st === "ready");
     if (!on) return;
     put(state, st === "loading" ? t("Loading the model…") : st === "empty" ? t("The head and body are not joined yet: ask the agent in the Meshes step.") : st === "error" ? t("This step's model could not be opened.") : o.locked() ? t("The agent is working on this character: view only.") : r ? t("A past step: view only. Go back to this step to change it.") : keyText(t("Every change saves itself; Ctrl+Z to undo.")));
     for (const s of panel.querySelectorAll<HTMLElement>(".av-prop-sec")) s.hidden = st !== "ready";
@@ -762,9 +766,22 @@ export function proportionStep(o: {
   effect(() => {
     const on = ready();
     // The two frames stand while the model is still read: shown after it, they pushed the figure aside once it was drawn.
-    views.hidden = !on && !(active() && status() === "loading");
-    freeTag.hidden = !on;
+    views.hidden = !!o.comparing() || (!on && !(active() && status() === "loading"));
+    freeTag.hidden = !on || !!o.comparing();
+    if (o.comparing()) tip.hidden = true;
     if (on) queueMicrotask(measureViews);
+  });
+
+  // Inspect the actual assembly without handles over the face. Entering a part
+  // sets the initial framing once. Changing sides keeps the user's zoom and pan.
+  effect(() => {
+    const focus = ready() && o.comparing();
+    if (!focus || !fit) return o.frameReview?.(null);
+    if (focus === "body") return o.frameReview?.("body");
+    holder.updateWorldMatrix(true, true);
+    const head = headBox(fit.groups), size = head.getSize(new T.Vector3());
+    if (head.isEmpty()) return o.frameReview?.("body");
+    o.frameReview?.({ point: head.getCenter(new T.Vector3()), far: Math.max(0.45, 3 * Math.max(size.x, size.y, size.z)) });
   });
 
   /** The frames' boxes as shares of the canvas, read when sizes change, never per frame. */
@@ -818,7 +835,8 @@ export function proportionStep(o: {
     if (part.peek() === "head" && fit) return headBox(fit.groups).getCenter(out);
     return out.set(p.bodyOff.x, p.bodyOff.y, p.bodyOff.z).add(spot());
   };
-  const gizmoOn = () => !!gizmo && !!fit && !!prop.peek() && ready.peek() && !ro.peek() && !!mainCam && !!canvasRect;
+  let takingPicture = false;
+  const gizmoOn = () => !!gizmo && !!fit && !!prop.peek() && editable.peek() && !takingPicture && !!mainCam && !!canvasRect;
   const hooks = renderHooks(scene);
   o.stage.before((renderer, camera) => {
     if (!own || drawing) return;
@@ -847,7 +865,7 @@ export function proportionStep(o: {
     gizmo.group.updateMatrixWorld(true);
   });
   hooks.after("proportion.views", (renderer) => {
-    if (!own || !fit || drawing || !shares || status.peek() !== "ready") return;
+    if (!own || !fit || drawing || !shares || o.comparing.peek() || status.peek() !== "ready") return;
     const at = shares;
     drawing = true;
     const parent = holder.parent,
@@ -944,7 +962,7 @@ export function proportionStep(o: {
   addEventListener(
     "pointerdown",
     (e) => {
-      down = own && e.target === canvas && e.button === 0 && ready.peek() && !ro.peek() ? [e.clientX, e.clientY] : null;
+      down = own && e.target === canvas && e.button === 0 && editable.peek() ? [e.clientX, e.clientY] : null;
     },
     { capture: true, passive: true },
   );
@@ -983,6 +1001,12 @@ export function proportionStep(o: {
       views: { drawn, shares: shares && structuredClone(shares) },
       gizmo: { on: gizmoOn(), hot, dragging: !!pulled },
     }),
+    /** A fitting review keeps the side views and rulers, but never the transform handles. */
+    async capture(picture: () => Promise<HTMLCanvasElement>) {
+      takingPicture = true;
+      try { return await picture(); }
+      finally { takingPicture = false; }
+    },
     /** A camera capture is evidence only of the assembly actually on the stage. */
     displaying: (id: string, at: string) => loadedId === id && stamp === at && ready.peek() && !saving && !gesture && !guideGesture,
     /** Every save sent so far has its answer. */

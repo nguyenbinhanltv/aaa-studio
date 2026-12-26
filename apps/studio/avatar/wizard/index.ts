@@ -396,6 +396,10 @@ export function characterWizard(o: Options) {
     pendingVersion: () => active.peek() && current.peek()?.nodes.result.status === "approved",
     revision: () => active.peek() ? current.peek()?.revision : undefined,
     covered: covered.peek,
+    comparing: () => {
+      const id = selected();
+      return active() && mode() === "detail" && isPart(id) && current()?.assembled && o.view() === "proportion" ? meshOf(id) : null;
+    },
     state: () => {
       const w = current.peek();
       return { available: local(), active: active.peek(), mode: mode.peek(), selected: selected.peek(), paused: !!w?.paused,

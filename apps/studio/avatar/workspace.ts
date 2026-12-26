@@ -41,7 +41,7 @@ import { requestFlow } from "./requests";
 import { changeScope } from "./scope";
 import { road, startCards } from "./start";
 import type { avatarStage } from "./stage";
-import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
+import { PROPORTION_NOTE, proportionStep, type ReviewFrame } from "./steps/proportion";
 import { steps13, type AskGate, type Workshop } from "./steps/steps13";
 import { lateSteps } from "./steps/late";
 import { referencePicture } from "./steps/reference";
@@ -118,6 +118,7 @@ export function avatarWorkshop(o: {
   /** Round A7: the next drawn frame of the stage (the free request's picture). */
   picture?(): Promise<HTMLCanvasElement>;
   reviewPicture?(): Promise<HTMLCanvasElement>;
+  frameReview?(frame: ReviewFrame): void;
   openVersion?: import("./wizard/types").OpenVersion;
 }) {
   const api = o.api;
@@ -940,6 +941,7 @@ export function avatarWorkshop(o: {
     nav.toggleAttribute("data-tight", strip.scrollWidth > strip.clientWidth + 1);
   }
   new ResizeObserver(fit).observe(nav);
+  const comparing = signal<"head" | "body" | null>(null);
   const frameTitle = h("strong", { class: "av-frame-title" });
   const frameHead = h("div", { class: "flex items-center justify-between gap-3" }, frameTitle);
   // Said when it changes: Shift+Z and a past step change the stage, and nothing else tells a screen reader.
@@ -959,7 +961,7 @@ export function avatarWorkshop(o: {
     document.documentElement.style.setProperty("--st-stage-top", nav.hidden ? "0px" : "50px");
     // What the step is and asks for is in Bước; the frame holds the step's own tools and what is on the stage. Before
     // the first read it says that the list is on its way; when that read fails, the browser says why.
-    frame.hidden = !on || none || (!chosen() && !!failure());
+    frame.hidden = !on || none || !!comparing() || (!chosen() && !!failure());
     // The card pressed goes away: the keyboard goes on from the character it made, not from the top of the page.
     const left = on && !none && start.contains(document.activeElement);
     start.hidden = !on || !none;
@@ -1194,7 +1196,7 @@ export function avatarWorkshop(o: {
     keyed(logList, log(), (l) => String(l.n), (l) => h("li", null, h("time", null, l.at), " ", l.text));
   });
   // Round A5: step 4 Tỉ lệ.
-  const proportion = proportionStep({ api, chosen, place, view, locked, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
+  const proportion = proportionStep({ api, chosen, place, view, locked, comparing, frameReview: o.frameReview, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
 
   // Steps 5-7 and Đã xong (round A6): the VRM on the stage and its tools.
   // The gaze is not set on a figure that is only looked at.
@@ -1204,12 +1206,14 @@ export function avatarWorkshop(o: {
   const wizard = characterWizard({
     api, chosenId, updatedAt: computed(() => chosen()?.updatedAt ?? null), place, view, request, shown: o.shown, viewport: o.viewport, pane: o.panes.step, nav, frame, start,
     create, remake: from => remake({ from }), ask: confirmDialog, toast: o.toast, refresh, goStep, now: last.now, notice: flow.notice(true),
-    picture: o.reviewPicture, openVersion: o.openVersion,
+    picture: o.reviewPicture && (() => proportion.capture(o.reviewPicture!)), openVersion: o.openVersion,
     displaying: (id, at, final) => !last.look.peek() && !o.stage.info().loading && (final
       ? (view.peek() === "review" || view.peek() === "finished") && late.displaying(id, at)
       : view.peek() === "proportion" && proportion.displaying(id, at)),
     flush: async () => { await early.ready(); await early.flush(); await featuresSaved; await infoSaves; await proportion.settled(); },
   });
+
+  effect(() => comparing.set(wizard.comparing()));
 
   // ---- __studio.avatar ---------------------------------------------------------------------------------------------
   return {

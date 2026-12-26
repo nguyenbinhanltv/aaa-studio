@@ -233,6 +233,11 @@ try {
         await until(() => window.__studio.avatar.proportion.state().status === 'ready')
         const side = view => page.locator('[data-wizard-angle="' + view + '"]')
         const angle = page.locator('#studio [data-act="shot"]')
+        const controls = page.locator('[data-ui="avatar-views"]')
+        const inspecting = async () => {
+          await controls.waitFor({ state: 'hidden' })
+          assert.equal(await page.evaluate(() => window.__studio.avatar.proportion.state().gizmo.on), false)
+        }
         const inspect = async key => {
           await cmd('wizard.open').click()
           assert.match(await summary.innerText(), /8\/8.*3\/3/)
@@ -242,12 +247,15 @@ try {
           await side(view).focus()
           await page.keyboard.press('Enter')
           await frames()
+          await inspecting()
           assert.equal(await side(view).getAttribute('aria-pressed'), 'true')
           assert.equal(await side(view).evaluate(el => document.activeElement === el), true)
           assert.equal(await angle.inputValue(), view === 'back' ? 'behind' : view)
           await cmd('wizard.capture').click()
           await waitStatus(key, 'review')
           const { eye, target } = await page.evaluate(() => window.__studio.view())
+          const distance = Math.hypot(...eye.map((n, i) => n - target[i]))
+          assert.equal(distance < 2, ['head', 'hair'].includes(key), key + ' in frame at ' + distance)
           const yaw = Math.atan2(eye[0] - target[0], eye[2] - target[2])
           const offset = yaw - { front: 0, left: Math.PI / 2, right: -Math.PI / 2, back: Math.PI }[view]
           assert.ok(Math.cos(offset) > .999999, 'captured ' + view + ' after turning the camera')
@@ -262,6 +270,10 @@ try {
         assert.equal(await side('right').getAttribute('aria-pressed'), 'true')
         assert.equal(await angle.inputValue(), 'right')
         await clearToasts()
+        await until(() => {
+          const { eye, target } = window.__studio.view()
+          return Math.abs(eye[2] - target[2]) < .01 && eye[0] < target[0]
+        })
         await shot(page, 'parts')
         await check(page, 'parts')
         await run('wizard.node', 'hair')
@@ -272,7 +284,7 @@ try {
         await page.keyboard.press('ArrowRight')
         const mark = page.locator('[data-hook="wizard-mark"]')
         const size = await mark.boundingBox()
-        await mark.click({ position: { x: size.width * .36, y: size.height * .18 } })
+        await mark.click({ position: { x: size.width * .48, y: size.height * .24 } })
         await shot(page, 'mark')
         await page.locator('[data-act="wizard-send"]').click()
         await waitStatus('hair', 'rejected')
@@ -330,7 +342,10 @@ try {
         await cmd('wizard.next').click()
         await page.locator('[data-hook="wizard-fitting"]').waitFor()
         assert.equal(await page.locator('[data-wizard-return]').count(), 4)
+        await controls.waitFor()
+        await until(() => window.__studio.avatar.proportion.state().gizmo.on)
         await verify('fitting')
+        await until(() => window.__studio.avatar.proportion.state().gizmo.on)
         await cmd('wizard.next').click()
         await job('rig', (p, f) => rig(p, f, sampleVRM({ name: 'Rig', expressions: false })), 'fitting')
         await until(() => window.__studio.avatar.state().place === 'rig' && window.__studio.avatar.late.state().facts)
