@@ -14,7 +14,9 @@ For rigging, skinning, facial controls, acting, animation, movesets, transitions
 
 For ability effects, weapon trails, impacts, cinematic VFX and effect performance, use [`$aaa-combat-vfx`](.agents/skills/aaa-combat-vfx/SKILL.md). For mixed requests, use each skill only for its assigned work. Preserve approved handoffs.
 
-## Studio interface
+## Studio interface and front page
+
+For the scene of the site's front page (its chapters, cameras, materials, cuts, pictures on a phone), use [`$landing-3d`](.agents/skills/landing-3d/SKILL.md).
 
 For Studio interface work (panels, commands, keys, wording, `data-*` hooks, accessibility), use [`$studio-ui`](.agents/skills/studio-ui/SKILL.md). The other skills belong to requests from the Character workshop; their request names them.
 
@@ -31,7 +33,9 @@ The user works next to these sessions and must not hear the game.
 
 The folder has git with a GitHub remote (`origin`). Edit files directly, commit each change on its own with only your own files, and undo with git. Changes reach `main` only through a GitHub pull request that the user merges (user, 2026-12-21): work on a branch, run the gate, push the branch and open the PR. Never merge into `main` or push `main` yourself.
 
-Models of 5 MB or more are not committed: they are listed in `.gitignore` and rebuilt from their pipeline (see `docs/production/assets.md`). Do not force-add them.
+Models of 5 MB or more are not committed: the package they belong to lists them in its `.gitignore`, and they are rebuilt from their pipeline (see `docs/production/assets.md`). Do not force-add them.
+
+What lies in `projects/` is installed from other repositories and is not part of this one. Studio Demo is private: do not bring its files, models or documents back into this source.
 
 ## Where things stand
 

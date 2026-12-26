@@ -5,7 +5,7 @@
 #                                   compares; only when all of it is the same the new version comes. If not, the old one opens again
 #   sh k8s/accounts/move.sh back    the old version comes back, with its store as it was that day
 # The volume with the old store is read, gets that one copy more, and is otherwise left alone.
-#   MANIFEST   the new version's file; default: what the Deploy workflow wrote to the branch `deploy`
+#   MANIFEST   the new version's file: aaa-studio.yaml of the branch `deploy`, which a release writes
 set -eu
 CONTEXT="${KUBE_CONTEXT:-alandev}"
 here=$(dirname "$0")
@@ -31,9 +31,10 @@ for secret in studio-people studio-db-app studio-db-studio studio-files-s3; do
   k -n aaa-studio get secret "$secret" -o name >/dev/null || stop "The Secret $secret is missing."
 done
 [ "$(k -n aaa-studio get clusters.postgresql.cnpg.io studio-db -o 'jsonpath={.status.phase}')" = 'Cluster in healthy state' ] || stop 'The database is not healthy.'
-if [ -n "${MANIFEST:-}" ]; then new=$(cat "$MANIFEST"); else git fetch -q origin deploy; new=$(git show FETCH_HEAD:aaa-studio.yaml); fi
-printf '%s' "$new" | grep -q 'name: studio-people' || stop 'The version on the branch `deploy` has no accounts yet: turn them on in k8s/kustomization.yaml and run the Deploy workflow.'
-IMAGE=$(printf '%s\n' "$new" | sed -n 's/^ *\(- \)\{0,1\}image: \(.*aaa-studio:.*\)$/\2/p' | head -1)
+[ -n "${MANIFEST:-}" ] || stop 'Name the new version: MANIFEST=<aaa-studio.yaml of the branch deploy>'
+new=$(cat "$MANIFEST")
+printf '%s' "$new" | grep -q 'name: studio-people' || stop 'The version on the branch `deploy` has no accounts yet: turn them on in k8s/kustomization.yaml and make a release.'
+IMAGE=$(printf '%s\n' "$new" | sed -n 's/^ *\(- \)\{0,1\}image: \(.*aaa-studio[a-z-]*:.*\)$/\2/p' | head -1)
 export IMAGE KUBE_CONTEXT="$CONTEXT"
 
 # The owner's account gets its number once, so that this can be run again.

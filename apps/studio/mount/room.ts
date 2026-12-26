@@ -49,7 +49,7 @@ export function practiceRoom(o: {
   const { practice } = session.caps;
   const { isBoss, fighterOf, playable } = cast;
   const OPPONENTS = practice?.opponents ?? [];
-  // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
+  // The stand-in (Studio Demo's content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
   // as herself when she is on stage.
   const STAND_IN = practice?.standIn ?? { name: t("Stand-in fighter"), sub: t("No moves yet") };
   const hudOnPage = (on: boolean) => practice?.hud?.(on);

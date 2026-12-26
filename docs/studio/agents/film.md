@@ -28,7 +28,7 @@ To judge a pose or a contact, a [picture of several frames](pictures.md#several-
 ## Without the tool
 
 ```bash
-node tools/studio/look.mjs '?project=studio-demo&item=hiyuki' --limit 900 --out work/film.mp4 --run 'return studio.agent({ does: "film", args: { item: "hiyuki", clip: "HYK_A1", from: 0, to: 20 } })'
+node tools/studio/look.mjs '?project=harbour&item=keeper' --limit 900 --out work/film.mp4 --run 'return studio.agent({ does: "film", args: { item: "keeper", clip: "HBR_H1", from: 20, to: 60 } })'
 ```
 
 `args` takes what the tool takes. The picture of its moments lies beside the film, as `film.jpg`. `--limit` is the seconds it may take. What a sandbox does to it is on [pictures](pictures.md#without-the-tools).

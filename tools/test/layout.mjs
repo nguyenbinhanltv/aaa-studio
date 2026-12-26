@@ -49,12 +49,10 @@ const dirs = ['docs', 'apps', 'packages', 'pipelines', 'projects', 'tools', 'tes
 const all = dirs.flatMap(walk)
 const names = new Set(all)
 const index = read('docs/README.md')
-// The block of the index that lists a package's own documents, <!-- <id> --> to <!-- /<id> -->: its links lead nowhere in a
-// checkout without projects/<id>, and are not followed there.
-const elsewhere = (f, text) => f !== 'docs/README.md' ? text : text.replace(/^<!-- ([a-z][a-z0-9-]*) -->\r?\n[\s\S]*?^<!-- \/\1 -->\r?$/gm, (block, id) => existsSync(join(root, 'projects', id)) ? block : '')
 const seen = new Map()
 for (const f of all) {
-  if (f.endsWith('.md') && f !== 'docs/README.md') {
+  // An installed package keeps its documents in its own repository, with an index of its own.
+  if (f.endsWith('.md') && f !== 'docs/README.md' && !f.startsWith('projects/')) {
     // docs/x/y.md may be listed on docs/x.md, the first page of its folder, instead of in the index.
     const first = dirname(f).split(sep).join('/') + '.md'
     check(index.includes('](' + relative('docs', f).split(sep).join('/') + ')') || (existsSync(join(root, first)) && read(first).includes('](' + relative(dirname(first), f).split(sep).join('/'))), 'Unlisted document: ' + f)
@@ -70,7 +68,7 @@ for (const f of all) {
   }
   if (!/\.(ts|mjs|mts|js|css|md)$/.test(f)) continue
   const text = read(f)
-  const markdown = f.endsWith('.md') ? elsewhere(f, text).replace(/^`{3}[^\n]*\n[\s\S]*?^`{3}\s*$/gm, '') : ''
+  const markdown = f.endsWith('.md') ? text.replace(/^`{3}[^\n]*\n[\s\S]*?^`{3}\s*$/gm, '') : ''
   for (const m of markdown.matchAll(/\[[^\]\n]*\]\(([^#)\s]+)(?:#[^)]*)?\)/g)) {
     if (!f.endsWith('.md') || /^(?:[a-z]+:|\/)/i.test(m[1])) continue
     const target = resolve(root, dirname(f), m[1])

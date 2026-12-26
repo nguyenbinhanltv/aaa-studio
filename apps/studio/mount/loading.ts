@@ -1,8 +1,8 @@
 // Loading an item in the page, taken out of apps/studio/studio.ts (U4.2).
-// Studio v2 G9b and G9c: the page's item set (projects/studio-demo/content/items.ts), and loading an item in the page
+// Studio v2 G9b and G9c: the page's item set (Studio Demo's content/items.ts), and loading an item in the page
 // The page loaded the fight only if the item it opened on needed it (G9b). Choosing an item outside that set
 // loads what it needs in the page (G9c): behind a cover over the viewport ("Đang nạp <tên>… n%"), into the slot made at
-// start-up, through the warm gate (projects/studio-demo/studio/arena/warm.ts warmObject); the item row, the timeline and the effect list wait
+// start-up, through the warm gate (Studio Demo's studio/arena/warm.ts warmObject); the item row, the timeline and the effect list wait
 // until it is done. Nothing here navigates. If the load fails the item is refused as in G9b, with a message whose
 // button opens the page on it.
 import { t } from "../lang";
@@ -91,7 +91,7 @@ export function pageLoader(o: {
       throw refuse(it, url, t("could not be loaded on this page"));
     });
   }
-  // Studio v3 B2: the fight (projects/studio-demo/studio/arena/fight/runtime.ts) is a slot too. A page opened on an item
+  // Studio v3 B2: the fight (Studio Demo's studio/arena/fight/runtime.ts) is a slot too. A page opened on an item
   // that does not need it (/?item=hiyuki) has not loaded it: the Phòng tập, a fighter's move and a boss load it first,
   // behind the same cover ("Đang nạp trận đấu… n%"), through its warm gate. Once in, it stays.
   /** Load the fight in the page if it is not in; `under` runs while the cover is still up (only when it had to load). */

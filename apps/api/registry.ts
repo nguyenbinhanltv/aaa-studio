@@ -325,11 +325,9 @@ export function shippedContents(id: string) {
   return contents || LOCAL.test(id) ? { ...contents, ...JSON.parse(readFileSync(new URL('library.json', import.meta.url), 'utf8')) } : undefined
 }
 /** Where a file of a package's catalogue is on the disk. One the package serves, "public/assets/…", is in its own folder
- *  `public`; Studio Demo's still stand in the repository's own (docs/planning/demo-online.md, SD5). Any other is a path of
- *  the repository. `root`: the packages' folder. */
+ *  `public`. Any other is a path of the repository. `root`: the packages' folder. */
 export function sourceFile(id: string, source: string, root = repoRoot) {
-  const own = join(root, id, source), shared = join(root, '..', source)
-  return source.startsWith('public/') && (existsSync(own) || !existsSync(shared)) ? own : shared
+  return source.startsWith('public/') ? join(root, id, source) : join(root, '..', source)
 }
 export function useProjectsRootForTests(root: string) {
   repoRoot = root

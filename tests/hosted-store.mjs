@@ -31,7 +31,6 @@ const end = async (it) => {
 }
 
 const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'))), studioServers()])
-process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
   // The model that is in no image. This test has one of its own under that name, and a catalogue that means it.

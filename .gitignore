@@ -19,8 +19,11 @@ tools/blender/out/
 __pycache__/
 *.pyc
 
-# Models of 5 MB or more are not committed (user, 2026-12-18): rebuild them from their pipeline (docs/production/assets.md)
-/public/assets/hiyuki/HIYUKI.glb
+# What is installed on this computer: packages with code of their own, each from a repository of its own
+# (docs/planning/demo-online.md). A package lists its own large models in the .gitignore of its folder.
+/projects/
+# Until 2026-12-26 Studio Demo's public files stood here; a computer may still hold its private model
+/public/
 
 # The old Studio settings on this machine (Charakuru kit folder; nothing reads it since round A9): kept out of git
 /studio.local.json
@@ -67,12 +70,6 @@ id_ed25519
 # The avatar engine's donor rig and walk, from the Charakuru kit (docs/planning/charakuru.md 3.1)
 !/packages/avatar/assets/donor/weighted-body.blend
 !/packages/avatar/assets/elyth-base-walk.vrma
-# Studio Demo's, until they leave with it
-!/public/assets/dummy.glb
-!/public/assets/hiyuki/katana.glb
-!/public/assets/hiyuki/saya.glb
-!/public/assets/env/sanctuary.glb
-!/public/assets/vfx/vfx_meshes.glb
 # Made in code for the tests
 !/tests/fixtures/avatar-fbx/assembled-part.fbx
 !/tests/fixtures/avatar-fbx/rigged-cube.fbx

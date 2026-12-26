@@ -142,7 +142,7 @@ humanoit has little to teach about motion, effects and sound, because it makes b
 |---|---|
 | `.gitignore` | A plain `git add` leaves out `.vrm`, `.vrma`, `.glb`, `.gltf`, `.fbx`, `.obj`, `.psd`, `.charakit`, key files, `.npmrc` and `.env`. Exceptions stand below: what is tracked today, and `tests/fixtures` |
 | `tools/test/layout.mjs` | Goes through every file Git holds or has staged, in all folders: none of these endings and no file of 5 MB or more, except those in a short list with the record of their rights. Today ten files belong in that list |
-| `.github/workflows/studio.yml` | Runs this check on each pull request. [SD3](demo-online.md#sd3--the-documents) planned that step and it is not there yet |
+| `.github/workflows/studio.yml` | Runs this check on each pull request. [SD3](demo-online.md#sd3--the-documents) planned that step; it comes with [SD4](demo-online.md#sd4--the-site-is-built-from-both) |
 | `vite.config.ts` | The build writes down the licences of the packages it contains, which Vite can do by itself (`build.license`). Tried on 2026-12-26: one line, and a file of 3.4 KB for the three packages |
 
 **Done when**
@@ -211,7 +211,7 @@ humanoit has little to teach about motion, effects and sound, because it makes b
 - The three shots give the same eye and target as today, and links from before open as they did.
 - No key does two things, with single keys off none of them acts, and nothing compiles a shader program.
 
-**Tests:** `tests/studio-character.mjs`, `tests/lib/studio-ui-dock.mjs`, `tests/lib/studio-ui-keyboard.mjs`, `tests/lib/studio-ui-links.mjs`, `tests/studio-faults.mjs`, `tests/studio-agent.mjs`, `projects/studio-demo/tests/browser/practice.mjs`, and the golden pictures.
+**Tests:** `tests/studio-character.mjs`, `tests/lib/studio-ui-dock.mjs`, `tests/lib/studio-ui-keyboard.mjs`, `tests/lib/studio-ui-links.mjs`, `tests/studio-faults.mjs`, `tests/studio-agent.mjs`, *practice.mjs* among Studio Demo's own tests, and the golden pictures.
 
 **Watch out:** this round takes the arm view out of `apps/studio/faults.ts`; ML1a later finds only its two rules there. `1` to `3` go on choosing the ground in the Training room. While a line is measured, every drag belongs to the line, and its message says so. On Windows `Alt+Shift` pressed alone changes the language of the keyboard: try the four keys there with two languages first, and leave the four commands without a key if they disturb.
 
@@ -810,7 +810,7 @@ An agent reads the whole list of tools before its first call, so the list has a 
 | Sixth | [HU20](#hu20--a-covered-stage-rests) · [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model), then [HU22](#hu22--a-view-without-perspective) | [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) and [HU22](#hu22--a-view-without-perspective) change the camera and the words of a link, [HU20](#hu20--a-covered-stage-rests) and [HU22](#hu22--a-view-without-perspective) a file for agents, so [HU22](#hu22--a-view-without-perspective) is last |
 
 - **P0 begins as [SD2](demo-online.md#sd2--a-small-package-for-the-tests) is merged**, because it moves the tests that the rounds here extend; a round begun earlier would write its tests twice. Its first part (SD2a: server, API, agents, hosted) is in main since 2026-12-26, so [HU1](#hu1--five-repairs-the-studio-opens-agents-start-no-answer-is-lost) and [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) begin. [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) and [HU8](#hu8--the-workshop-says-what-really-happened) extend tests of SD2b and SD2c and wait for those.
-- **Nothing of this plan is open on the days of [SD5](demo-online.md) and [SD6](demo-online.md#sd6--the-history-and-what-is-left-behind).** SD5 takes `projects/studio-demo` and `public/` away and moves tests, SD6 replaces the repository.
+- **Nothing of this plan is open on the days of [SD5](demo-online.md) and [SD6](demo-online.md#sd6--the-history-and-what-is-left-behind).** SD5 takes *projects/studio-demo* and `public/` away and moves tests, SD6 replaces the repository.
 - **Beside the motion library** at most two rounds of this plan at once, and at most four agents over all plans. Two open rounds never change the same file; the column **Waits for** names where the plans meet.
 
 **How long.** Four agents at most, at the pace of the plan of 2026-12-25 ([measured there](motion-library.md)): twelve rounds, 1.4 hours of work each, all merged after 7 hours and 50 minutes.
@@ -859,7 +859,7 @@ These checks hold today's behaviour. The round that changes it changes them on p
 | Test | It says today | With |
 |---|---|---|
 | `tests/lib/studio-ui-dock.mjs`, `tests/studio-character.mjs` | The camera's select has exactly three choices | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
-| `projects/studio-demo/tests/browser/practice.mjs` | The key `4` changes nothing outside the Training room. No fighter reads it any more, and the guide still names it | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
+| *practice.mjs*, one of Studio Demo's own tests | The key `4` changes nothing outside the Training room. No fighter reads it any more, and the guide still names it | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
 | `tests/studio-character.mjs` | A weapon has no bar with modes on the picture | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) |
 | `apps/api/tests/editor.test.ts`, `tests/api-calls.mjs` with `tests/fixtures/api-calls.json` | A save without a reset cannot be restored | [HU14](#hu14--go-back-to-any-save) |
 | `tests/studio-agent.mjs`, `tests/studio-avatar-requests.mjs`, `tests/lib/studio-ui-tasks.mjs` | Measuring a clip takes as long as the clip, and serves as the long job | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) |

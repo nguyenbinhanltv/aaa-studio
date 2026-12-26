@@ -27,6 +27,8 @@
 // Writes <buildDir>/studio-avatar-steps13.json, studio-avatar-steps13.png (the mesh) and studio-avatar-steps13-source,
 // -image (compared with the source) and -sheet .png.
 //   node tests/studio-avatar-steps13.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

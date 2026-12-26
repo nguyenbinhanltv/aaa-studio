@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Vesper · Nguyệt Môn</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #070e19;
+      color: #edf6f7;
+      margin: auto;
+      max-width: 1390px;
+      padding: 2.5vw;
+      font: 14px system-ui;
+      --gold: #f5c482;
+      --cyan: #73d9df;
+    }
+    header,
+    nav,
+    .row,
+    footer {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+      margin: 0 0 16px;
+    }
+    footer {
+      margin-top: 18px;
+    }
+    h1 {
+      font-size: 36px;
+      font-weight: 450;
+      margin: 5px 0;
+    }
+    small,
+    b {
+      font: 600 12px monospace;
+      letter-spacing: 1.8px;
+      color: var(--gold);
+    }
+    section,
+    aside {
+      min-width: 0;
+      background: #0e1a29;
+      border: 1px solid #25394b;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 16px;
+    }
+    button,
+    select {
+      border: 1px solid #2e4154;
+      border-radius: 6px;
+      font: inherit;
+      background: #142337;
+      color: #d9e9f6;
+      cursor: pointer;
+      padding: 9px 12px;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      color: var(--cyan);
+      border-color: #3d838f;
+      background: #123342;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+    }
+    #view {
+      height: clamp(270px, 39vw, 555px);
+    }
+    #paint {
+      touch-action: none;
+      cursor: crosshair;
+      background: black;
+      border-radius: 6px;
+      margin: 8px 0;
+    }
+    nav,
+    aside {
+      padding: 14px;
+    }
+    #play {
+      background: var(--gold);
+      color: #131828;
+      width: 72px;
+    }
+    #seek {
+      flex: 1;
+      min-width: 92px;
+    }
+    input {
+      accent-color: var(--gold);
+    }
+    #layers {
+      display: grid;
+      gap: 6px;
+      grid-template-columns: 1fr 1fr;
+      margin: 12px 0 18px;
+    }
+    aside button {
+      font-size: 13px;
+      padding: 10px 5px;
+    }
+    #layers button {
+      text-align: left;
+    }
+    #layers i {
+      font: 11px monospace;
+      color: var(--gold);
+      padding: 0 4px;
+    }
+    label,
+    p,
+    output,
+    footer {
+      color: #b8ccd9;
+      line-height: 1.6;
+    }
+    #hint {
+      padding: 0 16px;
+      min-height: 42px;
+    }
+    #tools {
+      padding: 0 14px;
+    }
+    #tools button {
+      font-size: 13px;
+      padding: 6px 10px;
+    }
+    aside select {
+      padding: 7px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #23354b;
+      margin: 13px 0;
+    }
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      #layers {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      #paint {
+        max-width: 400px;
+      }
+      nav {
+        gap: 6px;
+        padding: 9px;
+      }
+      h1 {
+        font-size: 29px;
+      }
+      header {
+        gap: 5px;
+      }
+      button,
+      select {
+        padding: 8px;
+      }
+      #layers i {
+        display: block;
+      }
+      output {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <small>VESPER　/　VFX STUDIO　　21 — 30</small>
+      <h1>Nguyệt Môn</h1>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="hit" checked /> Trúng đòn</label
+      ><label><input type="checkbox" id="fixed" /> Khóa máy</label>
+    </div>
+  </header>
+  <main>
+    <section>
+      <canvas id="view"></canvas>
+      <nav>
+        <button id="play">Phát</button
+        ><select id="rate" aria-label="Tốc độ">
+          <option value=".25">0.25×</option>
+          <option value=".5" selected>0.5×</option>
+          <option value="1">1×</option></select
+        ><input
+          type="range"
+          min="0"
+          max="3200"
+          value="1520"
+          id="seek"
+          aria-label="Thời gian"
+        /><output id="clock"></output>
+      </nav>
+      <div class="row" id="tools"></div>
+      <p id="hint">
+        Tua tới lúc xuất kiếm để xem vệt kiếm và ảnh dư. Bỏ chọn Trúng đòn để
+        kiểm tra khói, ánh chớp và phản ứng của cỏ.
+      </p>
+    </section>
+    <aside>
+      <b>LỚP HIỆU ỨNG</b>
+      <div id="layers"></div>
+      <hr />
+      <b>VẼ MẶT NẠ RGB</b><canvas id="paint"></canvas>
+      <div class="row">
+        <select id="channel" aria-label="Kênh vẽ">
+          <option value="0">R · Thân</option>
+          <option value="1">G · Lửa</option>
+          <option value="2">B · Lõi</option></select
+        ><button id="erase" aria-pressed="false">Tẩy</button
+        ><button id="reset">Khôi phục</button>
+      </div>
+      <label
+        >Cỡ cọ <input id="size" type="range" min="2" max="36" value="11"
+      /></label>
+      <hr />
+      <div class="row">
+        <button id="png">Tải mặt nạ PNG</button
+        ><button id="vat">Tải VAT</button>
+      </div>
+      <hr />
+      <div class="row">
+        <select aria-label="Mốc máy" id="key">
+          <option value="0">0 ms</option>
+          <option value="1" selected>930 ms</option>
+          <option value="2">1.480 ms</option>
+          <option value="3">2.840 ms</option></select
+        ><button id="track">Tải góc máy</button>
+      </div>
+      <label
+        >FOV <input type="range" min="28" max="48" id="fov" value="32" /><span
+          id="angle"
+          >32°</span
+        ></label
+      >
+      <p id="info"></p>
+    </aside>
+  </main>
+  <footer>
+    <small>THREE.JS　/　GLSL</small
+    ><span>Vẽ theo từng kênh màu. Tải tệp để giữ lại thay đổi.</span>
+  </footer>
+  <script>
+    /*BUNDLE*/
+  </script>
+</html>

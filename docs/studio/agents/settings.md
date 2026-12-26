@@ -12,7 +12,7 @@ Single values that a project keeps. The project has to be open to agents ([start
 | An effect on a character, or an effect's colours | [Effects](effects.md) |
 | A sound on a frame of a clip | [Sounds](sounds.md) |
 
-- `find` with a word such as `parry` gives the sounds. Only one with a `level` has a volume to change. When several fit, choose by the name, and ask when it does not decide.
+- `find` with a word such as `clang` gives the sounds. Only one with a `level` has a volume to change. When several fit, choose by the name, and ask when it does not decide.
 - `read_settings` shows everything as it is now, a preset too when you name it. Begin a new preset from one that is there: only the open Studio knows the keys inside.
 - The user may work in the project meanwhile. Neither change is lost.
 - Tell the user the value before and after; the answer of each tool has both.

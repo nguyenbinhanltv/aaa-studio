@@ -3,7 +3,7 @@
 // of each type is part of every lit shader program, so a light added, removed or hidden later links new programs.
 // The rig adds two directional lights at 0: "fill" (the backdrop's front fill, apps/studio/stage.ts) and "stand" (the
 // weapon stand's key, apps/studio/weapons.ts), and names the game's own lights it finds. Those are driven by the
-// game every frame (projects/studio-demo/runtime/world/world.ts environment()): arenas fade only the rig's own two.
+// game every frame (Studio Demo's runtime/world/world.ts environment()): arenas fade only the rig's own two.
 import * as T from "three";
 
 export interface LightRig {

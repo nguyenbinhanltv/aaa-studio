@@ -18,11 +18,6 @@ const KEY = /(^|\/)(\.npmrc|\.env(\.(?!example$)[^/]+)?|id_(rsa|dsa|ecdsa|ed2551
 const ALLOWED = {
   'packages/avatar/assets/donor/weighted-body.blend': 'LICENSES/charakuru.md',
   'packages/avatar/assets/elyth-base-walk.vrma': 'LICENSES/charakuru.md',
-  'public/assets/dummy.glb': 'LICENSES/user-models.md',
-  'public/assets/hiyuki/katana.glb': 'LICENSES/user-models.md',
-  'public/assets/hiyuki/saya.glb': 'LICENSES/user-models.md',
-  'public/assets/env/sanctuary.glb': 'projects/studio-demo/catalog/sources.json',
-  'public/assets/vfx/vfx_meshes.glb': 'projects/studio-demo/catalog/sources.json',
   'tests/fixtures/avatar-fbx/assembled-part.fbx': 'docs/production/assets.md',
   'tests/fixtures/avatar-fbx/rigged-cube.fbx': 'docs/production/assets.md',
   'tests/fixtures/projects/harbour/public/assets/harbour/keeper.glb': 'docs/production/assets.md',
@@ -119,13 +114,13 @@ export function selfTest(root) {
 
     // A plain "git add" leaves models and keys alone, wherever they lie and however their ending is written.
     const model = 'a model, scene or archive file', key = 'a key file'
-    const planted = { 'a/Hero.vrm': model, 'projects/p/hero.VRM': model, 'b.glb': model, 'tests/fixtures/projects/harbour/public/assets/harbour/other.glb': model, 'c/d.fbx': model, 'e.charakit': model, 'f.zip': model, 'g.vroid': model, 'g.usdz': model, 'g.blend2': model, 'h.tar.gz': model, 'k/server.pem': key, 'k/id.key': key, 'k/id_ed25519': key, 'k/store.jks': key, '.env': key, 'apps/.env.local': key, 'apps/.npmrc': key }
+    const planted = { 'a/Hero.vrm': model, 'packages/p/hero.VRM': model, 'b.glb': model, 'tests/fixtures/projects/harbour/public/assets/harbour/other.glb': model, 'c/d.fbx': model, 'e.charakit': model, 'f.zip': model, 'g.vroid': model, 'g.usdz': model, 'g.blend2': model, 'h.tar.gz': model, 'k/server.pem': key, 'k/id.key': key, 'k/id_ed25519': key, 'k/store.jks': key, '.env': key, 'apps/.env.local': key, 'apps/.npmrc': key }
     for (const path of Object.keys(planted)) put(path)
     put('apps/.env.example')
     git('add', '.')
     const staged = git('diff', '--cached', '--name-only').trim().split('\n')
     // Only a system that tells capitals apart takes the one in capitals; the check below finds it there as well.
-    assert.deepEqual(staged.filter((f) => f !== 'projects/p/hero.VRM'), ['apps/.env.example'], 'git add takes none of them')
+    assert.deepEqual(staged.filter((f) => f !== 'packages/p/hero.VRM'), ['apps/.env.example'], 'git add takes none of them')
     assert.deepEqual(found().filter((f) => !f.includes('hero.VRM')), [])
 
     // By force: each is named, with its reason. A large file of any ending too, by its staged size.
@@ -172,10 +167,10 @@ export function selfTest(root) {
 
     // One of the exceptions grown past the limit, and Git LFS.
     back()
-    put('public/assets/dummy.glb', Buffer.alloc(6e6))
+    put('tests/fixtures/avatar-fbx/rigged-cube.fbx', Buffer.alloc(6e6))
     put('.gitattributes', '*.bin filter=lfs diff=lfs merge=lfs -text\n')
     git('add', '.')
-    assert.deepEqual(found().sort(), ['.gitattributes | Git LFS', 'public/assets/dummy.glb | 6.0 MB, and 5 MB is the limit'])
+    assert.deepEqual(found().sort(), ['.gitattributes | Git LFS', 'tests/fixtures/avatar-fbx/rigged-cube.fbx | 6.0 MB, and 5 MB is the limit'])
 
     // Without origin/main the commits are not looked at, and that is said.
     back()
@@ -186,8 +181,8 @@ export function selfTest(root) {
 
     // An exception in one of the two lists only.
     back()
-    writeFileSync(join(dir, '.gitignore'), readFileSync(join(root, '.gitignore'), 'utf8').replace('!/public/assets/dummy.glb', '!/public/assets/hero.glb'))
-    assert.deepEqual(faults().map((f) => /dummy|hero/.exec(f)?.[0]), ['dummy', 'hero'])
+    writeFileSync(join(dir, '.gitignore'), readFileSync(join(root, '.gitignore'), 'utf8').replace('!/tests/fixtures/avatar-fbx/rigged-cube.fbx', '!/tests/fixtures/hero.fbx'))
+    assert.deepEqual(faults().map((f) => /rigged-cube|hero/.exec(f)?.[0]), ['rigged-cube', 'hero'])
     return 'what Git may hold: ' + (Object.keys(planted).length + 3) + ' planted files found, by name, by size and in the history of the branch'
   } finally {
     rmSync(dir, { recursive: true, force: true })

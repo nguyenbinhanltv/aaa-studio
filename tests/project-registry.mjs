@@ -213,7 +213,7 @@ function build() {
   // A tree with only the fixture's packages: the Studio's own folders are linked, the pages copied.
   const sandbox = path.join(tmp, 'sandbox')
   fs.mkdirSync(sandbox)
-  const links = ['node_modules', 'apps', 'packages', 'tools', 'vendor']
+  const links = ['node_modules', 'apps', 'packages', 'tools', 'LICENSES', 'vendor']
   for (const dir of links) fs.symlinkSync(path.join(ROOT, dir), path.join(sandbox, dir), 'junction')
   for (const f of ['index.html', 'editor.html', 'vite.config.ts', 'tsconfig.json']) fs.copyFileSync(path.join(ROOT, f), path.join(sandbox, f))
   const projects = path.join(sandbox, 'projects')

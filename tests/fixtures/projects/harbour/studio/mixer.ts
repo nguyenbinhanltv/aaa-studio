@@ -1,10 +1,8 @@
 // Harbour's sound: its mixer, the speaker button of its page and what it hands the sound library. The setting is the one
 // every project's page keeps for this address, so a page muted once stays so.
-import type { AudioCapability, AudioVoiceHandle, Sound, SoundLibrary } from '../../../packages/project-api/audio'
+import type { AudioCapability, AudioVoiceHandle, SoundLibrary } from '../../../packages/project-api/audio'
 import { say } from '../../../packages/project-api/words'
 import type { Pcm } from '../../../packages/audio/dsp'
-import { CRANE_SOUNDS } from '../content/crane'
-import { TAKES } from '../content/keeper'
 import { ROWS, SOUNDS, type SoundKey } from '../content/sounds'
 
 const KEY = 'vesper_audio_mix_v1'
@@ -22,6 +20,8 @@ export function mixer() {
   let muted = !!stored().muted, hushed = false, listening = false, levels: Record<string, number> = {}
   const volumes = { master: stored().master ?? 1, sfx: stored().sfx ?? 1 }
   let out: { context: AudioContext; mix: GainNode; speakers: GainNode } | undefined
+  /** What began while a film listened: it ends with it, or its last sound would ring on from the speakers of a muted page. */
+  const filmed = new Set<AudioBufferSourceNode>()
   const heard = new Set<(mix: { muted: boolean }) => void>(), buffers = new Map<string, AudioBuffer>()
   const silent = () => !listening && (muted || hushed)
   /** Made the first time something sounds, never with the page. */
@@ -51,6 +51,7 @@ export function mixer() {
     level.gain.value = gain
     source.connect(level).connect(mix)
     source.start(when)
+    if (listening) filmed.add(source)
     return {
       stop(fade = 0.02) {
         level.gain.setTargetAtTime(0, context.currentTime, fade / 3)
@@ -77,20 +78,7 @@ export function mixer() {
   button?.addEventListener('click', () => mute(!muted))
   draw()
 
-  const SOURCES = { slot: say('Made in code', 'Dựng bằng mã'), sample: say('Samples', 'Mẫu âm') }
-  const catalogue: Sound[] = ROWS.map(([key, row]) => ({
-    id: `${row.sample ? 'sample' : 'slot'}:${key}`, key, source: row.sample ? 'sample' : 'slot', group: row.group, label: row.label,
-    variants: row.variants ?? 1, params: [], sample: row.sample, gain: row.gain,
-  }))
-  const uses = [
-    ...TAKES.flatMap((t) => (t.sounds ?? []).map(([, key]) => ({ key, who: say('Harbour keeper', 'Người gác cảng'), move: t.label, file: 'projects/harbour/content/keeper.ts' }))),
-    ...CRANE_SOUNDS.map(([move, key]) => ({ key, who: say('Quay crane', 'Cần cẩu bến'), move, file: 'projects/harbour/content/crane.ts' })),
-  ]
-  const library: SoundLibrary = {
-    SOURCES,
-    catalogue: () => catalogue,
-    usesOf: (key) => uses.filter((u) => u.key === key),
-    samplesOf: (key) => ((SOUNDS[key as SoundKey] as { mixes?: string[] } | undefined)?.mixes ?? []).map((k) => 'sample:' + k),
+  const library: Omit<SoundLibrary, keyof typeof import('./sound-list')> = {
     render: async (s, variant) => pcm(s.key as SoundKey, variant),
     performs: (s) => !s.sample,
     perform: async (s) => (silent() ? null : play(s.key as SoundKey)),
@@ -108,7 +96,8 @@ export function mixer() {
     },
   }
   const capability: AudioCapability = {
-    sounds: async () => library,
+    // The list comes when somebody asks for it, in a file of its own, as in a package with many sounds.
+    sounds: async () => ({ ...library, ...(await import('./sound-list')) }),
     hush: (on) => void (hushed = on),
     async listen() {
       const { context, mix, speakers } = open()
@@ -122,6 +111,8 @@ export function mixer() {
         },
         end() {
           listening = false
+          for (const source of filmed) source.stop()
+          filmed.clear()
           speakers.gain.value = 1
         },
       }

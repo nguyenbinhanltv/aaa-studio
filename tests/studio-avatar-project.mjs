@@ -1,7 +1,7 @@
 // Round A8 of docs/planning/charakuru.md (section 3.4): a character finished in Xưởng nhân vật opens in Nhân vật and
 // Hoạt ảnh, and going back to an earlier version works. On a build served by vite preview (headless, muted), with the
 // project's real routes (`?avatars=http`) on a temporary AAA_HOME (tests/lib/demo-url.mjs): no mock, no paid service.
-//   setup     a sample character of studio-demo (tests/lib/avatar-sample.mjs, a real VRM from
+//   setup     a sample character of harbour (tests/lib/avatar-sample.mjs, a real VRM from
 //             packages/avatar/sample-vrm.mjs) at Chạy thử, Thông tin VRM named "Mẫu một"
 //   finish 1  in the workshop: the character chosen, four quick changes of Thông tin VRM all saved, Hoàn tất
 //             (avatar.finish): version 1 in the project's index
@@ -23,6 +23,8 @@
 //   copies    a copy, and one made to go back on, are named in the page's language, each with a name of its own
 // No page error. Writes <buildDir>/studio-avatar-project.json and .png.
 //   node tests/studio-avatar-project.mjs <buildDir>
+// On harbour (tests/lib/harbour.mjs).
+import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
 import { agent } from './lib/avatar-agent.mjs'
 import assert from 'node:assert/strict'
@@ -33,7 +35,7 @@ import { buildDir, launch } from './lib/studio-page.mjs'
 const outDir = buildDir('node tests/studio-avatar-project.mjs <buildDir>', true)
 const say = (...a) => console.log('[studio-avatar-project]', ...a)
 const home = process.env.AAA_HOME // a temporary folder, from demo-url.mjs
-const P = 'studio-demo'
+const P = 'harbour'
 const store = path.join(home, 'projects', P, 'avatars')
 delete process.env.CHARAKURU_DATA_DIR
 const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')

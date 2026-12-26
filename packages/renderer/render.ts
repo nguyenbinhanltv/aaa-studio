@@ -224,7 +224,7 @@ export function renderer(o: { canvas?: HTMLCanvasElement; screen?: ScreenPass } 
     warmup,
     waves,
     device: r,
-    /** Studio v2 G9c: the target the scene pass draws into, for compiling an item loaded in the page (projects/studio-demo/studio/arena/warm.ts). */
+    /** Studio v2 G9c: the target the scene pass draws into, for compiling an item loaded in the page (Studio Demo's studio/arena/warm.ts). */
     target: () => composer.readBuffer,
   };
 }

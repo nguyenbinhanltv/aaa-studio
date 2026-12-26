@@ -89,7 +89,7 @@ const refused = async (it, before, r, ...words) => {
 
 async function here() {
   const it = await computer('here'), before = it.settings()
-  ok(await it.connect('--try'), /Studio Demo/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /, new RegExp(`With Node\\.js ${process.versions.node}: `))
+  ok(await it.connect('--try'), existsSync('projects') ? /it answers, with \d+ project/ : /it answers, and no project is here yet/, /Would run: claude mcp add --scope user aaa-studio /, /Would run: codex mcp add aaa-studio /, new RegExp(`With Node\\.js ${process.versions.node}: `))
   assert.deepEqual(it.settings(), before, '--try wrote something')
   const said = await it.connect()
   ok(said, /Use AAA Studio: /, /two scopes/)

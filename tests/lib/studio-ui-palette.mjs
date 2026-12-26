@@ -1,5 +1,5 @@
 // Studio upgrade U3.12 (docs/planning/studio-upgrade.md, "Palette quality"): the `palette` part of tests/studio-ui.mjs
-// (node tests/studio-ui.mjs <buildDir> palette), at 1366x768, on Tacet Construct.
+// (node tests/studio-ui.mjs <buildDir> palette), at 1366x768, on the quay crane.
 //   ranked    typing turns the groups into one "Khớp nhất" list, best first: "do tat ca" gives Đo tất cả
 //             (perf.measureAll) first, "dtc" (initials) finds it in the first three, a locked row never comes before
 //             one that runs; the matched letters are marked (<mark class="ui-command-match">: "Đo", "tất", "cả"); Vừa
@@ -12,16 +12,16 @@
 //   recents   a choice run with Enter comes back as "recent:camera.shot#portrait" (its argument, not its place), saved
 //             as { v: 2, rows }; a planted recent whose item went is dropped and one by argument resolves to that
 //             item; the old plain array (by place) is not read
-//   names     (UX4) with nothing typed no name is listed and no sound or effect list is asked for; "hong nguyet" gives the
+//   names     (UX4) with nothing typed no name is listed and no sound or effect list is asked for; "nhac thung" gives the
 //             move first and Enter plays it in Kỹ năng VFX; a clip opens in Hoạt ảnh, a sound in Thư viện SFX, a
 //             reference effect in Thư viện VFX; a move of another item puts that item on stage
 //   storage   with localStorage.setItem throwing, Enter on a row still runs its command
 //   focus     Esc closes the palette and the focus goes back to the control it came from
-//   project   in a project made in the Studio, with no moves, sounds, effects or Training room, each of those four
-//             workspaces has one row, locked with its reason, and no other row names it or a tab only it has; Studio
-//             Demo, which has all seven, keeps every row
+//   project   in a project made in the Studio, with no moves, sounds, effects or Training room, each of those
+//             workspaces has one row, locked with its reason, and no other row names it or a tab only it has; harbour,
+//             which lacks only the Training room, keeps every other row (Studio Demo has all seven: its own test)
 //   long      a model with a name of 150 letters keeps the rows inside the search box: two lines of it, all of it on the
-//             row one is on; a row called by its button has no key or second line run into its name
+//             row one is on
 //   nothing   "Không thấy gì khớp" shows when no row does, and not under locked rows that match
 // The key conflict check is in the keys part. Writes <buildDir>/studio-ui-palette.json.
 import assert from 'node:assert/strict'
@@ -52,8 +52,8 @@ export async function palette({ open, outDir }) {
   }
   const groups = () => ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-group"]')].filter((g) => !g.hidden).map((g) => g.querySelector('[data-hook="command-heading"]')?.textContent))
 
-  await ev(() => window.__studio.choose('tacet'))
-  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  await ev(() => window.__studio.choose('crane'))
+  await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 30000 })
   await wait(600)
 
   // ---- ranked ----
@@ -140,20 +140,20 @@ export async function palette({ open, outDir }) {
     await closeIt()
     return { ids, label }
   }
-  const planted = await recentIds({ v: 2, rows: ['item.choose#no-such-item', 'item.choose#tacet'] })
+  const planted = await recentIds({ v: 2, rows: ['item.choose#no-such-item', 'item.choose#crane'] })
   const old = await recentIds(['camera.shot#1', 'item.choose#0'])
   report.recents = { shot, saved, firstRow, recentWhileTyping, planted, old }
   assert.equal(shot, 'portrait', 'Enter on "Góc máy: chân dung" did not run it')
   assert.deepEqual(saved?.v === 2 && saved.rows[0], 'camera.shot#portrait', 'Vừa dùng as saved: ' + JSON.stringify(saved))
   assert.deepEqual(firstRow, { heading: 'Vừa dùng', id: 'recent:camera.shot#portrait' }, 'the choice run last does not come first by its argument: ' + JSON.stringify(firstRow))
   assert.equal(recentWhileTyping, 0, 'Vừa dùng rows show twice while typing')
-  assert.deepEqual(planted.ids, ['recent:item.choose#tacet'], 'a recent whose item went, or one by argument: ' + JSON.stringify(planted))
-  assert(/Tacet/.test(planted.label ?? ''), 'item.choose#tacet does not name Tacet: ' + planted.label)
+  assert.deepEqual(planted.ids, ['recent:item.choose#crane'], 'a recent whose item went, or one by argument: ' + JSON.stringify(planted))
+  assert(/Cần cẩu bến/.test(planted.label ?? ''), 'item.choose#crane does not name the crane: ' + planted.label)
   assert.deepEqual(old.ids, [], 'the old list by place is read: ' + JSON.stringify(old))
 
   // ---- names: moves, clips, sounds and effects by name (apps/studio/finder.ts) ----
-  await ev(() => window.__studio.choose('hiyuki'))
-  await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 })
+  await ev(() => window.__studio.choose('keeper'))
+  await page.waitForFunction(() => window.__studio.state().item === 'keeper', null, { timeout: 30000 })
   await openIt()
   const idleNames = await ev(() => [...document.querySelectorAll('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')].filter((e) => /^find\.open#/.test(e.dataset.id)).length)
   await closeIt()
@@ -172,23 +172,24 @@ export async function palette({ open, outDir }) {
     await wait(1500)
     return { first, ...(await at()) }
   }
+  const fx = () => ev(() => window.__studio.snapshot().fx ?? null)
   report.names = {
     idleNames,
-    move: await byName('hong nguyet', 'Hồng Nguyệt', (x) => x.ws === 'vfx' && x.active === 'Hồng Nguyệt'),
-    clip: await byName('chao don', 'Chào đón', (x) => x.ws === 'animation'),
-    other: await byName('don do duoc', 'Đòn đỡ được', (x) => x.ws === 'vfx' && x.item === 'tacet'),
+    clip: await byName('chay cham', 'Chạy chậm', (x) => x.ws === 'animation'),
+    other: await byName('tha thung', 'Thả thùng', (x) => x.ws === 'vfx' && x.item === 'crane'),
+    move: { ...(await byName('nhac thung', 'Nhấc thùng', (x) => x.ws === 'vfx')), fx: await fx() },
     effect: await byName('thien tram', 'Thiên trảm', (x) => x.ws === 'library' && x.room === 'vendor'),
-    sound: await byName('rut kiem 1', 'Rút kiếm 1', (x) => x.ws === 'sfx' && x.sound),
+    sound: await byName('day roi', 'Dây rơi xuống', (x) => x.ws === 'sfx' && x.sound),
   }
   const N = report.names
   assert.equal(idleNames, 0, 'names are listed with nothing typed')
-  assert(N.move.first?.[0] === 'Hồng Nguyệt' && /Chiêu/.test(N.move.first[1]) && N.move.ws === 'vfx' && N.move.active === 'Hồng Nguyệt', '"hong nguyet": ' + JSON.stringify(N.move))
-  assert(/Clip/.test(N.clip.first?.[1]) && N.clip.ws === 'animation', '"chao don": ' + JSON.stringify(N.clip))
-  assert(N.other.ws === 'vfx' && N.other.item === 'tacet', "a move of another item: " + JSON.stringify(N.other))
+  assert(N.move.first?.[0] === 'Nhấc thùng' && /Chiêu/.test(N.move.first[1]) && N.move.ws === 'vfx' && N.move.item === 'crane' && N.move.fx === 'raise', '"nhac thung": ' + JSON.stringify(N.move))
+  assert(/Clip/.test(N.clip.first?.[1]) && N.clip.ws === 'animation', '"chay cham": ' + JSON.stringify(N.clip))
+  assert(N.other.ws === 'vfx' && N.other.item === 'crane', "a move of another item: " + JSON.stringify(N.other))
   assert(/Hiệu ứng/.test(N.effect.first?.[1]) && N.effect.ws === 'library' && N.effect.room === 'vendor', '"thien tram": ' + JSON.stringify(N.effect))
-  assert(/Âm/.test(N.sound.first?.[1]) && N.sound.ws === 'sfx' && N.sound.sound, '"rut kiem 1": ' + JSON.stringify(N.sound))
-  await ev(() => window.__studio.choose('tacet'))
-  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  assert(/Âm/.test(N.sound.first?.[1]) && N.sound.ws === 'sfx' && N.sound.sound, '"day roi": ' + JSON.stringify(N.sound))
+  await ev(() => window.__studio.choose('crane'))
+  await page.waitForFunction(() => window.__studio.state().item === 'crane', null, { timeout: 30000 })
   await ev(() => window.__studio.ui.show('ws:animation'))
   await wait(300)
 
@@ -241,11 +242,9 @@ export async function palette({ open, outDir }) {
   await small.fill('[data-dialog="palette"] [data-hook="command-input"]', 'chon muc')
   await small.waitForFunction((q) => document.querySelector(q)?.getAttribute('aria-selected') === 'false', long, { timeout: 10000 })
   report.long.push(await fits())
-  const called = await small.evaluate(() => (window.__studio.palette.find(''), ['practice.standIn', 'fight.reset'].map((id) => document.querySelector(`[data-dialog="palette"] [data-id="${id}"] [data-hook="command-label"]`).textContent)))
   await small.close()
   assert.deepEqual(report.long.map((x) => [x.on, x.inside]), [[true, true], [false, true]], 'a long file name in the search: ' + JSON.stringify(report.long))
   assert(report.long[0].whole && report.long[1].lines === 2, 'a long file name in the search: ' + JSON.stringify(report.long))
-  assert.deepEqual(called, ['Đấu thủ tạm', 'Đặt lại trận đấu'], 'a row called by its button')
 
   // ---- a project without some of the workspaces ----
   const leads = async (p) => {
@@ -255,7 +254,7 @@ export async function palette({ open, outDir }) {
     const ws = rows.filter((r) => /^ws\./.test(r.id))
     return { show: to('ui.show'), twice: rows.filter((r) => /^(ui\.toggle|ws\.show)/.test(r.id)).length, ws: ws.filter((r) => !r.disabled).map((r) => r.id.slice(3)), locked: ws.filter((r) => r.disabled).map((r) => [r.id, r.says]) }
   }
-  const demo = await leads(page)
+  const harbour = await leads(page)
   const made = await ev(() => fetch('/__studio/projects', { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Sân trống' }) }).then((r) => r.json()))
   const bare = await open(1366, 768, '?project=' + made.id)
   bare.on('pageerror', (e) => seen.push(e.message))
@@ -271,14 +270,17 @@ export async function palette({ open, outDir }) {
   })
   assert.deepEqual(report.nothing, { locked: [true, false], none: [false, true], all: [true, false] }, '[rows show, "Không thấy gì khớp" shows]: ' + JSON.stringify(report.nothing))
   await bare.close()
-  report.project = { demo, empty }
+  report.project = { harbour, empty }
   const ALL = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena'],
     HAS = ['character', 'charakuru', 'animation', 'library'],
-    GONE = ['tab:shader', 'tab:skill', 'tab:sound', 'tab:checks', 'dock:compare', 'dock:dossier']
-  assert.deepEqual([demo.ws, demo.locked, GONE.filter((id) => !demo.show.includes(id)), demo.twice], [ALL, [], [], 0], 'Studio Demo misses a row, or has one twice: ' + JSON.stringify(demo))
+    GONE = ['tab:shader', 'tab:skill', 'tab:sound', 'dock:compare', 'dock:dossier'],
+    LOCKED = (list, has) => [list.map(([id, says]) => [id, /Khóa: Dự án chưa có/.test(says)]), ALL.filter((id) => !has.includes(id)).map((id) => ['ws.' + id, true])]
+  const own = ALL.filter((id) => id !== 'arena')
+  assert.deepEqual([harbour.ws, GONE.filter((id) => !harbour.show.includes(id)), harbour.show.includes('tab:checks'), harbour.twice], [own, [], false, 0], 'harbour misses a row, or has one twice: ' + JSON.stringify(harbour))
+  assert.deepEqual(...LOCKED(harbour.locked, own), 'the Training room, locked with the reason: ' + JSON.stringify(harbour.locked))
   assert.deepEqual([empty.ws, empty.show.filter((id) => GONE.includes(id))], [HAS, []], 'a row leads to a workspace the project does not have: ' + JSON.stringify(empty))
-  assert.deepEqual(empty.show, demo.show.filter((id) => !GONE.includes(id) && id !== 'panel:audio'), 'a tab the project has is not listed')
-  assert.deepEqual(empty.locked.map(([id, says]) => [id, /Khóa: Dự án chưa có/.test(says)]), ALL.filter((id) => !HAS.includes(id)).map((id) => ['ws.' + id, true]), 'the three it does not have, locked with the reason: ' + JSON.stringify(empty.locked))
+  assert.deepEqual(empty.show, harbour.show.filter((id) => !GONE.includes(id) && id !== 'panel:audio'), 'a tab the project has is not listed')
+  assert.deepEqual(...LOCKED(empty.locked, HAS), 'the three it does not have, locked with the reason: ' + JSON.stringify(empty.locked))
 
   await page.close()
   assert.deepEqual(seen, [], 'page errors')

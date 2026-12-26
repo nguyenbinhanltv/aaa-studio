@@ -39,7 +39,6 @@ const glb = (name, size = 0) => {
 const pg = createRequire(new URL('../apps/package.json', import.meta.url))('pg')
 
 const [start, db] = await Promise.all([Promise.resolve().then(() => image(at('app'), SITE)), studioServers()])
-process.once('exit', db.stop)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1))
 try {
   // The model that is in no image: this test's own, which the owner has and nobody else.

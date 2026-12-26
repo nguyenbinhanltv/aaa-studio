@@ -7,9 +7,8 @@
 //   drag      the inspector's splitter dragged at 1366x768: at most one resize of the canvas a frame (its drawing buffer's
 //             width written) with Độ nét held, none while the pointer rests, no shader compiled (shaderSource hooked),
 //             the renderer's textures back to their count after;
-//   baseline  the construct's parry saved at 1366x768 compares at 1920x1080 and with the browser and the dock toggled, every
-//             step compared (the 16:9 frame of apps/studio/replay.ts, now in the cell); changed is recorded, not held to
-//             0.02: the strike, the only move left since 2026-12-21, does not replay to the pixel;
+//   baseline  the crane's move raise saved at 1366x768 compares at 1920x1080 and with the browser and the dock toggled, every
+//             step within 0.02 (the 16:9 frame of apps/studio/replay.ts, now in the cell): the crane replays to the pixel;
 //   ratio     the pixel ratio at 1366x768 with the panels open, at device scale 1 and 2 (recorded: the 2.1 MP ceiling
 //             now counts the cell's pixels).
 // Writes <buildDir>/studio-ui-viewport.json.
@@ -113,11 +112,6 @@ export async function viewport({ browser, base, outDir, errors }) {
     assert.equal(notes.cols, cols, `${size}: the inspector's open tab (${notes.panel}) has ${notes.cols} columns, the table says ${cols}`)
     if (cols === 2) {
       assert(notes.lefts >= 2, `${size}: the parts of ${notes.panel} do not sit side by side`)
-      // A heading does not end the first column while its buttons start the second (Kiểm thử's Chụp ảnh).
-      await ui('show', 'ws:arena'); await ui('show', 'tab:checks'); await page.waitForTimeout(600)
-      const alone = await page.evaluate(() => [...document.querySelectorAll('#studio [data-hook="qa"] h3')].filter((e) => Math.abs(e.getBoundingClientRect().left - e.nextElementSibling.getBoundingClientRect().left) > 100).map((e) => e.textContent))
-      assert.deepEqual(alone, [], `${size}: a heading of Kiểm thử is not over its part`)
-      await ui('show', 'ws:animation'); await settle(page)
     }
     report.sizes[size] = { canvas: g.canvas.map(Math.round), buffer: g.buffer, ratio, inspector: g.inspector, columns: notes.cols }
 
@@ -187,18 +181,17 @@ export async function viewport({ browser, base, outDir, errors }) {
   {
     const { page, close } = await open(1366, 768)
     const ev = (fn, arg) => page.evaluate(fn, arg)
-    await ev(() => window.__studio.choose('tacet')); await page.waitForTimeout(700)
+    await ev(() => window.__studio.choose('crane')); await page.waitForTimeout(700)
     await ev(() => window.__studio.ui.show('ws:vfx')); await settle(page)
-    const saved = await ev(() => window.__studio.compare.save('parry'))
-    const steps = (await ev(() => window.__studio.compare.info('parry'))).steps
+    const saved = await ev(() => window.__studio.compare.save('raise'))
+    const steps = (await ev(() => window.__studio.compare.info('raise'))).steps
     const against = async (label) => {
       await page.waitForTimeout(400)
-      const d = await ev(() => window.__studio.compare.against('parry'))
+      const d = await ev(() => window.__studio.compare.against('raise'))
       report.baseline[label] = d.map((x) => [x.step, x.changed])
-      say('baseline parry', label, d.map((x) => x.changed.toFixed(4)).join(' '))
+      say('baseline raise', label, d.map((x) => x.changed.toFixed(4)).join(' '))
       assert(d.length === saved, `${label}: ${d.length} steps compared of ${saved}`)
-      // Recorded, not a gate: two runs of the construct's strike differ by 0.12 to 0.30 with nothing changed (2026-12-22).
-      // A move that replays exactly gets the 0.02 bar back.
+      assert(d.every((x) => x.changed <= 0.02), `${label}: not the picture that was saved: ${JSON.stringify(report.baseline[label])}`)
     }
     report.baseline.steps = steps
     await page.setViewportSize({ width: 1920, height: 1080 })
