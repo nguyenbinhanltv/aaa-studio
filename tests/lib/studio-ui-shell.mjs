@@ -5,23 +5,23 @@
 //             more, the page does not scroll, no rail label is cut, and __studio.ui.viewport() is the cell (L9; L4: less 12 px); the
 //             same again with the dock the other way, with the browser floating (under 1280 px) and in two windows
 //             too small for every panel;
-//   places    the seven workspaces (Studio v3 W1; their contracts are the workspaces part): the same number of .st-item,
+//   places    the six workspaces a project without a Training room has (Studio v3 W1; their contracts are the workspaces part): the same number of .st-item,
 //             .st-clip and .st-fx in the page in each, what the plan puts
 //             where (Rig, Shader, Ghi chú, the dock tabs, the library's groups and its grid), one Tab stop in every tablist, and
-//             #mute shown with its icon and working, in each workspace and while the Phòng tập has the controls;
+//             #mute shown with its icon and working, in each workspace;
 //   splitters 8 px a key press, stopping at the smallest and largest size; the layout comes back after a reload;
-//   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..7, Esc closes
+//   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..6 (Alt+7 is the Phòng
+//             tập's: nothing opens), Esc closes
 //             floating layers only;
-//   cell      a note's picture is cut to the viewport cell, and the fight's HUD lies in it;
-//   (the lists are counted with the construct on stage: HIYUKI, the first item, has no moves, so no .st-fx)
-//   requests  / then character, charakuru, animation, vfx, sfx, arena: nothing asked of the effect library or the vendor files;
-//             ?qa: none of those and no studio-* chunk;
+//   cell      a note's picture is cut to the viewport cell;
+//   requests  / then character, charakuru, animation, vfx, sfx: nothing asked of the effect library or the vendor files;
 //   docks     at 1920x1080 the bottom panel starts open where it holds a tool, not where it holds Hiệu năng or the agent's
 //             progress alone; asked for there it opens in that workspace, and no choice touches another's;
 //   words     a number and a sentence can be selected, a tab and a row cannot, and a drag from the picture or a panel's edge takes
 //             no words;
-//   frames    p95 of every move of the construct (tacet) with every panel open and with all hidden, A/B/A/B:
-//             recorded and compared, never a gate.
+//   frames    p95 of both moves of the crane with every panel open and with all hidden, A/B/A/B: recorded and compared,
+//             never a gate.
+// The Phòng tập's own (its rail tab, ?practice, the HUD, ?qa) is Studio Demo's: projects/studio-demo/tests/browser/studio-ui.mjs.
 // Writes <buildDir>/studio-ui-shell.json.
 import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -39,13 +39,13 @@ const TABLE = {
 const FIXED = { top: 48, transport: 40, status: 32 }
 /** Between the cards, and from the last one to the window's edge (UX4). */
 const gapAt = (w) => (w < 1280 ? 4 : 8)
-const WORKSPACES = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena']
+const WORKSPACES = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library']
 const MIN = [560, 360]
 /** The picture's least height beside a dock the user opened in a low window. */
 const LOW = 240
 
 /** The regions' boxes and what else the grid checks read, in one look at the page. */
-const grid = (page) => page.evaluate(() => {
+export const grid = (page) => page.evaluate(() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }
   const boxes = {}, floating = {}
   for (const e of document.querySelectorAll('#studio > [data-ui]')) {
@@ -53,7 +53,7 @@ const grid = (page) => page.evaluate(() => {
     ;(getComputedStyle(e).position === 'absolute' ? floating : boxes)[e.dataset.ui] = box(e)
   }
   const rail = document.querySelector('#studio [data-ui="rail"]'), rr = rail.getBoundingClientRect()
-  const labels = [...rail.querySelectorAll('[role="tab"]')].map((t) => {
+  const labels = [...rail.querySelectorAll('[role="tab"]:not([hidden])')].map((t) => {
     const label = t.querySelector('[data-hook="rail-label"]'), tr = t.getBoundingClientRect()
     const inside = (a, b) => a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5
     if (!label || !label.checkVisibility()) return { id: t.dataset.ui, text: null, named: !!t.getAttribute('aria-label') && !!t.title, icon: !!t.querySelector('svg')?.checkVisibility(), fits: inside(tr, rr) }
@@ -77,8 +77,8 @@ const grid = (page) => page.evaluate(() => {
   }
 })
 
-/** The checks every layout must pass, whatever is open. */
-function sound(label, g, low = MIN[1]) {
+/** The checks every layout must pass, whatever is open; `tabs`: the workspaces in the rail. */
+export function sound(label, g, low = MIN[1], tabs = WORKSPACES.length) {
   const names = Object.keys(g.boxes)
   let overlap = 0
   for (const [i, a] of names.entries()) {
@@ -103,7 +103,7 @@ function sound(label, g, low = MIN[1]) {
   const [vx, vy, vw, vh] = g.boxes.viewport
   assert(vw >= MIN[0] && vh >= low, `${label}: the viewport is ${vw}x${vh}`)
   assert.deepEqual(g.scroll, [g.W, g.H, 0, 0], `${label}: the page scrolls`)
-  assert(!g.railScrolls && g.labels.length === WORKSPACES.length && g.labels.every((l) => l.fits && l.named && l.icon), `${label}: a rail label is cut: ${JSON.stringify(g.labels)}`)
+  assert(!g.railScrolls && g.labels.length === tabs && g.labels.every((l) => l.fits && l.named && l.icon), `${label}: a rail label is cut: ${JSON.stringify(g.labels)}`)
   // Studio v2 L9: the canvas is the viewport cell, and __studio.ui.viewport() its box (its old name went in Studio v3 F2).
   const want = [vx, vy, vx + vw, vy + vh]
   assert(g.safe.every((v, i) => Math.abs(v - want[i]) <= 1), `${label}: __studio.ui.viewport() ${g.safe} is not the viewport ${want}`)
@@ -217,12 +217,12 @@ export async function shell({ open, browser, base, outDir, errors }) {
     await page.close()
   }
 
-  // ---- places: the seven workspaces ----
+  // ---- places: the workspaces ----
   // On a first visit in a tall window the bottom panel is open where it holds a tool, and closed where it holds the numbers of
   // Hiệu năng or the agent's progress alone: there it is a choice of its own, which stays, and leaves the others as they are.
   {
     const page = await open(1920, 1080)
-    const ids = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena']
+    const ids = WORKSPACES
     const docks = async () => {
       const r = {}
       for (const id of ids) {
@@ -231,7 +231,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
       }
       return r
     }
-    const tools = { character: true, animation: true, vfx: true }, quiet = { charakuru: false, sfx: false, library: false, arena: false }
+    const tools = { character: true, animation: true, vfx: true }, quiet = { charakuru: false, sfx: false, library: false }
     report.docks = { first: await docks() }
     await page.evaluate(() => { window.__studio.ui.show('ws:sfx'); window.__studio.ui.show('dock:performance') })
     report.docks.asked = await docks()
@@ -291,8 +291,8 @@ export async function shell({ open, browser, base, outDir, errors }) {
       crumb: document.querySelector('#studio [data-hook="crumb"]')?.textContent,
     }
   })
-  // The construct on stage, so each list (items, clips, moves) has rows: since 2026-12-21 only it has moves.
-  await ev(() => window.__studio.choose('tacet')); await wait(600)
+  // The keeper on stage, so the lists of items and of clips have rows; the crane's moves come after.
+  await ev(() => window.__studio.choose('keeper')); await wait(600)
   for (const ws of WORKSPACES) {
     await ui('show', 'ws:' + ws); await ui('show', 'panel:dock'); await wait(200)
     const p = await places(), lists = await tablists()
@@ -304,19 +304,17 @@ export async function shell({ open, browser, base, outDir, errors }) {
   }
   const W = report.workspaces
   for (const ws of WORKSPACES) assert.deepEqual(W[ws].counts, W.animation.counts, 'the lists differ in ' + ws + ': ' + JSON.stringify([W[ws].counts, W.animation.counts]))
-  assert(W.animation.counts.every((n) => n > 0), 'an empty list: ' + W.animation.counts)
+  assert(W.animation.counts[0] > 0 && W.animation.counts[1] > 0, 'an empty list: ' + W.animation.counts)
   // What the plan puts where.
   assert(W.character.inspector.includes('Rig') && W.vfx.inspector.includes('Shader'), 'Rig is not in the inspector of character, or Shader not in that of vfx')
   for (const ws of WORKSPACES) assert(W[ws].inspector.includes('Ghi chú') && W[ws].dock.length > 0, ws + ': no Ghi chú tab, or an empty dock')
   const dockTabs = new Set(WORKSPACES.flatMap((ws) => W[ws].dock))
   for (const t of ['Hiệu năng', 'Chuyển động', 'So sánh']) assert(dockTabs.has(t), t + ' is not a dock tab')
   assert(W.character.browser.tree, 'no tree in the browser of character')
-  // Studio v3 W7: the Phòng tập's browser is its practice controls, and only there.
-  assert(W.arena.browser.practice && !W.arena.browser.tree, 'the Phòng tập: no practice controls, or a tree: ' + JSON.stringify(W.arena.browser))
-  for (const ws of WORKSPACES.filter((w) => w !== 'arena')) assert(!W[ws].browser.practice, 'the practice controls show in ' + ws)
+  for (const ws of WORKSPACES) assert(!W[ws].browser.practice, 'the practice controls show in ' + ws)
   // Studio v3 W4, UX10: Hoạt ảnh and Kỹ năng VFX pick their item in one row over their list.
   for (const ws of ['animation', 'vfx']) assert(W[ws].browser.picker && !W[ws].browser.tree, ws + ': no picker, or a tree: ' + JSON.stringify(W[ws].browser))
-  assert(W.animation.browser.clips && W.vfx.browser.fx && !W.animation.browser.fx && !W.vfx.browser.clips, 'clips belong to animation and moves to vfx: ' + JSON.stringify([W.animation.browser, W.vfx.browser]))
+  assert(W.animation.browser.clips && !W.vfx.browser.clips, 'clips belong to animation: ' + JSON.stringify([W.animation.browser, W.vfx.browser]))
   await ui('show', 'ws:library'); await wait(150)
   // UX11: the browser lists the groups; the cards of the effects and the rooms are the main region's, over the picture.
   await page.waitForSelector('#studio [data-main="library"] [data-hook="card"]')
@@ -325,34 +323,19 @@ export async function shell({ open, browser, base, outDir, errors }) {
   assert(!W.library.dock.includes('Thư viện') && W.library.inspector.includes('Hiệu ứng'), 'the library still has a Thư viện dock tab, or no Hiệu ứng inspector tab: ' + JSON.stringify(W.library))
   await ui('show', 'ws:animation'); await wait(150)
 
-  // The Phòng tập: ?practice opens the arena workspace with the fight in control; #mute is still there and works.
-  {
-    const p2 = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-    p2.on('pageerror', (e) => errors.push(e.message))
-    await p2.goto(demoURL(base + 'studio?practice'))
-    await p2.waitForFunction(() => window.__studio?.practice?.captured, null, { timeout: 90000 })
-    await p2.waitForTimeout(600)
-    const facts = await p2.evaluate(() => {
-      const b = document.getElementById('mute'), r = b.getBoundingClientRect(), pic = b.querySelector('svg')?.getBoundingClientRect()
-      const shown = (s) => !!document.querySelector(s)?.checkVisibility()
-      return { ws: document.querySelector('#studio').dataset.ws, mute: b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.width >= 24, icon: !!pic && pic.width >= 12, panels: ['browser', 'inspector', 'dock'].filter((p) => shown(`#studio > [data-ui="${p}"]`)), bar: shown('#studio [data-hook="practice-bar"]') }
-    })
-    const m = () => p2.evaluate(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
-    const before = await m()
-    await p2.click('#mute'); await p2.waitForTimeout(150)
-    const after = await m()
-    const still = await p2.evaluate(() => window.__studio.practice.captured)
-    sound('captured', await grid(p2))
-    await p2.keyboard.press('Escape')
-    await p2.waitForFunction(() => !window.__studio.practice.captured, null, { timeout: 15000 })
-    await p2.waitForTimeout(200)
-    const left = await p2.evaluate(() => ({ ws: document.querySelector('#studio').dataset.ws, inspector: !!document.querySelector('#studio > [data-ui="inspector"]')?.checkVisibility() }))
-    report.workspaces.captured = { ...facts, flips: after === !before, stillCaptured: still, afterEsc: left }
-    assert(facts.ws === 'arena' && facts.mute && facts.icon && facts.bar && facts.panels.length === 0, '?practice: ' + JSON.stringify(facts))
-    assert(after === !before && still, '#mute while the fight has the controls: ' + JSON.stringify(report.workspaces.captured))
-    assert(left.ws === 'arena' && left.inspector, 'after Esc: ' + JSON.stringify(left))
-    await p2.close()
+  // The moves of an item without clips: listed whatever the workspace, on show in Kỹ năng VFX alone.
+  await ev(() => window.__studio.choose('crane')); await wait(600)
+  report.moves = {}
+  for (const ws of WORKSPACES) {
+    await ui('show', 'ws:' + ws); await wait(200)
+    const p = await places()
+    report.moves[ws] = [p.counts[2], p.browser.fx]
   }
+  assert(report.moves.vfx[0] > 0 && WORKSPACES.every((ws) => report.moves[ws][0] === report.moves.vfx[0] && report.moves[ws][1] === (ws === 'vfx')), 'moves belong to vfx: ' + JSON.stringify(report.moves))
+  await ui('show', 'ws:vfx'); await wait(200)
+  report.entries = await ev(() => [...document.querySelectorAll('#studio [data-ui="browser"] [data-cmd="fx.play"]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.fx))
+  assert.deepEqual(report.entries, ['raise', 'drop'], "the crane's moves in Kỹ năng VFX")
+  await ui('show', 'ws:animation'); await wait(150)
 
   // ---- splitters ----
   const region = (id) => ev((id) => {
@@ -446,7 +429,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
   const byAlt = []
   for (const n of [1, 2, 4, 5, 6, 7, 3]) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push((await grid(page)).ws) }
   report.keys.alt = byAlt
-  assert.deepEqual(byAlt, ['character', 'charakuru', 'vfx', 'sfx', 'library', 'arena', 'animation'], 'Alt+1..7: ' + byAlt)
+  assert.deepEqual(byAlt, ['character', 'charakuru', 'vfx', 'sfx', 'library', 'library', 'animation'], 'Alt+1..7: ' + byAlt)
   // Esc closes the floating layers, the last opened first, and no docked panel.
   const layer = (id) => ev((id) => !!document.querySelector(`#studio [data-ui="panel:${id}"][data-hook="pop"]`)?.checkVisibility(), id)
   await ui('show', 'panel:scene'); await ui('show', 'panel:audio'); await wait(120)
@@ -478,7 +461,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     assert.deepEqual(seen, { tab: 'in it', out: 'elsewhere, closed', f6: 'elsewhere, closed', esc: 'on its button, closed', mouse: 'elsewhere, open' }, `the ${id} layer by keyboard`)
   }
 
-  // ---- cell: a note's picture and the fight's HUD ----
+  // ---- cell: a note's picture ----
   const cell = (await grid(page)).boxes.viewport
   await run('notes.open')
   await page.waitForSelector('[data-hook="note-picture"] canvas', { timeout: 10000 })
@@ -486,20 +469,6 @@ export async function shell({ open, browser, base, outDir, errors }) {
   await run('notes.close'); await wait(250)
   report.notePicture = { picture: pic, cell: cell.slice(2) }
   assert(Math.abs(pic[0] / pic[1] - cell[2] / cell[3]) < 0.01, `a note's picture is ${pic}, the viewport ${cell.slice(2)}`)
-  // Studio v3 B3: the fight's HUD is in the page only in the Phòng tập; its viewport cell is measured there.
-  const wsBefore = await ev(() => document.documentElement.dataset.studioWs)
-  await ev(() => window.__studio.ui.show('ws:arena')); await wait(300)
-  const arenaCell = (await grid(page)).boxes.viewport
-  await ev(() => window.__studio.backdrop('arena')); await wait(700)
-  const hud = await ev(() => {
-    const b = (s) => { const e = document.querySelector(s); if (!e?.checkVisibility()) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }
-    return { hud: b('#hud') }
-  })
-  await ev(() => window.__studio.backdrop('studio')); await wait(300)
-  await ev((id) => window.__studio.ui.show('ws:' + id), wsBefore); await wait(300)
-  report.hud = round(Object.fromEntries(Object.entries(hud).filter(([, v]) => v)))
-  assert(hud.hud && hud.hud.every((v, i) => Math.abs(v - arenaCell[i]) <= 1), `the HUD ${hud.hud} is not laid out in the viewport ${arenaCell}`)
-  assert(!(await ev(() => document.getElementById('hud'))), 'the HUD stays in the page after the Phòng tập')
 
   // ---- requests ----
   {
@@ -512,9 +481,11 @@ export async function shell({ open, browser, base, outDir, errors }) {
     await p.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await p.waitForFunction(() => window.__studio, null, { timeout: 30000 })
     await p.waitForTimeout(800)
-    for (const ws of ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'arena']) { await p.evaluate((id) => window.__studio.ui.show(id), 'ws:' + ws); await p.waitForTimeout(500) }
+    for (const ws of WORKSPACES.filter((id) => id !== 'library')) { await p.evaluate((id) => window.__studio.ui.show(id), 'ws:' + ws); await p.waitForTimeout(500) }
     const walk = asked.counts()
-    assert.deepEqual([asked.of('library'), asked.of('vendor')], [[], []], 'the walk through the workspaces asked for library or vendor files')
+    // harbour's own stage module is a chunk named stage-….js too, as the library's is.
+    const own = (f) => fs.readFileSync(path.join(outDir, f), 'utf8').includes('/assets/harbour/')
+    assert.deepEqual([asked.of('library').filter((f) => !own(f)), asked.of('vendor')], [[], []], 'the walk through the workspaces asked for library or vendor files')
     assert(walk.studio > 0, 'the counter saw no studio chunk on /')
     // The counter does see the library once a room opens.
     await p.evaluate(() => window.__studio.vfx.open('eclipse'))
@@ -524,16 +495,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     await p.waitForTimeout(200)
     assert(room.library > 0, 'opening a room asked for no library chunk: the counter is blind')
     await p.close()
-
-    const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-    qa.on('pageerror', (e) => errors.push(e.message))
-    const qaAsked = requests(qa)
-    await qa.goto(demoURL(base + '?qa'))
-    await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-    await qa.waitForTimeout(1000)
-    report.requests = { walk, withRoom: room, qa: qaAsked.counts() }
-    assert.deepEqual([qaAsked.of('library'), qaAsked.of('vendor'), qaAsked.of('studio')], [[], [], []], '?qa asked for library, vendor or studio files')
-    await qa.close()
+    report.requests = { walk, withRoom: room }
     say('requests', JSON.stringify(report.requests))
   }
 
@@ -553,7 +515,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
       requestAnimationFrame(go)
     }), ms)
     const moves = []
-    for (const item of ['tacet']) {
+    for (const item of ['crane']) {
       await ev((i) => window.__studio.choose(i), item); await wait(700)
       for (const fx of await ev(() => [...document.querySelectorAll('[data-cmd="fx.play"]')].map((b) => b.dataset.fx))) moves.push([item, fx])
     }
@@ -585,7 +547,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
 
   // What is read can be selected, to copy it: a name, a sentence, a number, a message. What is pressed cannot, nor does a
   // drag that begins on the picture or on a panel's edge take the words it passes.
-  await ev(() => window.__studio.choose('hiyuki'))
+  await ev(() => window.__studio.choose('keeper'))
   for (const id of ['ws:character', 'panel:browser', 'tab:book', 'dock:performance']) await ev((x) => window.__studio.ui.show(x), id)
   await wait(500)
   const selected = async (sel) => {
