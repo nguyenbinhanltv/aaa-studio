@@ -1,6 +1,6 @@
 // U4.5, project lifecycle v2: what closing would lose is asked or kept, a second window is told at once, and a save
 // joins what two windows changed (apps/studio/project/session.ts, rebase.ts, windows.ts, conflicts.ts, errors.ts).
-//   node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor]
+//   node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor|saves]
 // On harbour (tests/lib/harbour.mjs). Port 14277, a temporary AAA_HOME, headless Chrome with --mute-audio, every request off the machine refused. The two
 // windows are two pages of one browser context, so they share localStorage and the BroadcastChannel as two real windows
 // do; "another browser" is a save sent straight to the store.
@@ -28,6 +28,10 @@
 //            and stays there after the save; the last model deleted, it says so again
 //   editor   a project made in the Studio (data only, in the same shell since U4.8): the same notice, the same question
 //            on closing
+//   saves    HU14: every save stands under Sao lưu và khôi phục with when it was, whose and what it was, asked for only when that
+//            is opened and 50 at a time; one says what differs from now, and which of its models is gone for good; brought back
+//            it makes a new save, and all the others are still there; one that was cleared away says so; by the keys alone from
+//            Ctrl+K; axe-core finds nothing in either theme
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
@@ -39,7 +43,7 @@ import { clipGlb } from './lib/clip-glb.mjs'
 import { launch, buildDir, still } from './lib/studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor]', true)
+const outDir = buildDir('node tests/project-windows.mjs <buildDir> [close|windows|outside|agents|placed|errors|files|editor|saves]', true)
 const parts = process.argv.slice(3)
 const wants = (part) => !parts.length || parts.includes(part)
 using tmp = mkdtempDisposableSync(join(tmpdir(), 'studio-windows-'))
@@ -850,6 +854,121 @@ try {
     await el(b, 'discard').click()
     await b.waitForURL(base + 'studio')
     say('a project made in the Studio tells and asks the same')
+    await ctx.close()
+  }
+  if (wants('saves')) {
+    const send = async (at, body, by = 'Studio') => {
+      const r = await fetch(base + '__studio/projects' + at, { method: 'POST', headers: { ...headers, 'X-Studio-By': encodeURIComponent(by) }, body: JSON.stringify(body) })
+      assert.equal(r.status, 200, await r.clone().text())
+      return r.json()
+    }
+    const { id } = await send('', { name: 'Nhiều bản lưu' }), to = '/' + id + '/editor'
+    let doc = await (await fetch(base + '__studio/projects' + to, { headers })).json()
+    const put = async (more, rest = {}, by) => {
+      const { cues, presets, shaders, prism, ...state } = doc.state
+      doc = await send(to, { action: 'save', base: doc.revision, state: { ...state, ...more }, ...rest }, by)
+    }
+    const kept = async () => (await send(to, { action: 'saves' })).revisions
+    await put({ note: 'một' })
+    await put({}, { upload: { label: 'Thùng', base64: Buffer.from(clipGlb()).toString('base64') } })
+    await put({ note: 'ba' })
+    const third = doc.state, crate = third.models[0].id
+    await put({ models: [] })
+    await put({ note: 'của agent' }, {}, 'Claude Code')
+    for (let i = 6; i <= 10; i++) await put({ note: 'lần ' + i })
+    const ten = await kept()
+
+    const ctx = await context(), p = await ctx.newPage(), asked = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.on('request', (r) => r.postData()?.startsWith('{"action":"save') && !r.postData().startsWith('{"action":"save"') && asked.push(JSON.parse(r.postData()).action))
+    const url = base + 'editor.html?project=' + id
+    await open(p, url)
+    const list = p.locator('[data-saves] > li'), at = (n) => p.locator(`[data-save="${n}"]`), fold = el(p, 'backups').locator('summary')
+    await panel(p)
+    assert.deepEqual(asked, [], 'nothing is asked before the list is opened')
+    await fold.click()
+    await list.nth(9).waitFor({ timeout: 8000 }).catch(async () => { throw Error('ten rows expected: ' + (await el(p, 'backups').innerText()) + JSON.stringify([asked, errors])) })
+    assert.deepEqual([await list.count(), asked], [10, ['saves']])
+    assert.match(await at(10).innerText(), /\d{1,2}:\d{2}[^]*Bản lưu 10 · Đã lưu[^]*Đang dùng/)
+    assert.equal(await at(10).locator('button').count(), 0, 'the one in use is not brought back')
+    assert.match(await at(5).innerText(), /Bản lưu 5 · Đã lưu · Claude Code/)
+
+    // One says what differs, and is brought back after a question.
+    await at(3).locator('button').first().click()
+    await at(3).getByText('Khác với bây giờ: Ghi chú dự án, Model.').waitFor()
+    await el(p, 'save-restore').click()
+    await check(p, 'Thay trạng thái hiện tại bằng bản lưu lúc ')
+    await el(p, 'stay').click()
+    assert.equal((await kept()).length, 10)
+    await el(p, 'save-restore').click()
+    await Promise.all([p.waitForEvent('load'), el(p, 'proceed').click()])
+    await p.waitForFunction(() => !!window.__studio?.ready, null, { timeout: 120000 })
+    await p.evaluate(() => window.__studio.ready)
+    const eleven = await kept()
+    doc = await (await fetch(base + '__studio/projects' + to, { headers })).json()
+    assert.deepEqual([doc.revision, doc.state, eleven.slice(1), eleven[0].action], [11, third, ten, 'restore'])
+    say('ten saves, the third brought back as the eleventh, and all ten are still there')
+
+    // A model that is gone for good is named and stays out; the list goes on by itself when a program saves.
+    await put({ models: [] })
+    await send(to, { action: 'purge', id: crate })
+    asked.length = 0
+    await p.evaluate(() => void window.__studio.commands.run('project.saves'))
+    await list.nth(11).waitFor()
+    assert.equal(await p.evaluate(() => document.activeElement?.tagName + ' ' + document.activeElement?.textContent), 'SUMMARY Sao lưu và khôi phục')
+    await at(3).locator('button').first().click()
+    await at(3).getByText('Đã xóa hẳn sau đó nên không khôi phục được: Thùng.').waitFor()
+    await put({ note: 'mới' }, {}, 'Codex')
+    await at(13).getByText('Codex').waitFor()
+    assert.match(await list.first().innerText(), /Bản lưu 13 [^]*Đang dùng/)
+    say('a model deleted for good is named, and a save of a program comes into the open list')
+
+    // The keys alone, and the look of an open row in both themes.
+    await fold.focus()
+    for (let i = 0; i < 20 && (await p.evaluate(() => document.activeElement?.closest('[data-save]')?.dataset.save)) !== '12'; i++) await p.keyboard.press('Tab')
+    await p.keyboard.press('Enter')
+    await at(12).getByText('Khác với bây giờ: Ghi chú dự án.').waitFor()
+    assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('aria-expanded')), 'true', 'the row keeps the focus')
+    await p.addScriptTag({ path: AXE })
+    for (const theme of ['light', 'dark']) {
+      await p.evaluate((t) => void (document.documentElement.dataset.theme = t), theme)
+      await still(p)
+      const bad = await p.evaluate(async () => (await window.axe.run('[data-backups]', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target)))
+      assert.deepEqual(bad, [], 'the earlier saves in ' + theme)
+      if (process.env.STUDIO_PROJECT_SHOTS) await p.screenshot({ path: `work/project-saves-${theme}.png` })
+    }
+    await p.keyboard.press('Tab')
+    await p.keyboard.press('Enter')
+    await check(p, 'Thay trạng thái hiện tại bằng bản lưu lúc ')
+    await el(p, 'stay').click()
+
+    // Fifty at a time.
+    while (doc.revision < 120) await put({ note: 'nữa ' + doc.revision })
+    await at(120).waitFor()
+    await open(p, url)
+    asked.length = 0
+    await panel(p)
+    assert.deepEqual(asked, [])
+    await fold.click()
+    await list.nth(49).waitFor()
+    assert.equal(await list.count(), 50)
+    const more = el(p, 'saves-more')
+    await more.focus()
+    await p.keyboard.press('Enter')
+    await list.nth(99).waitFor()
+    assert.equal(await p.evaluate(() => document.activeElement?.closest('[data-save]')?.dataset.save), '70', 'the focus goes on with the first of them')
+    await more.click()
+    await list.nth(119).waitFor()
+    assert.deepEqual([await list.count(), await more.isVisible(), asked], [120, false, ['saves', 'saves', 'saves']])
+
+    // One that was cleared away meanwhile (apps/api/tidy.ts).
+    const { LocalStore } = await import('../apps/api/local.ts'), { shorten } = await import('../apps/api/tidy.ts')
+    const store = await LocalStore.open()
+    await shorten(store, id, { last: 5 }, Date.now() + 1000 * 86400_000).finally(() => store.close())
+    await at(20).locator('button').first().click()
+    await at(20).getByText('Bản lưu này không còn được giữ').waitFor()
+    assert.equal((await kept()).length, 5)
+    say('a hundred and twenty saves come fifty at a time, and one that is not kept any more says so')
     await ctx.close()
   }
   assert.deepEqual(leaks, [], 'requests off the machine')

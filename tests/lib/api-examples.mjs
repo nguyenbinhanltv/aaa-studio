@@ -256,7 +256,7 @@ const SCENES = {
   },
   async document(w) {
     await demo(w, 7)
-    await w.all('document.read', 'document.events', 'document.save', 'document.reset', 'document.restore')
+    await w.all('document.read', 'document.events', 'document.saved', 'document.save', 'document.reset', 'document.restore', 'document.saves')
   },
   async changes(w) {
     await saved(w, 1)

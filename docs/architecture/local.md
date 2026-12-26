@@ -87,7 +87,7 @@ One registry, `apps/api/registry.ts`, decides which projects exist and which a p
 | `/__studio/registry` | Every project known here, with its decision | - |
 | `/__studio/projects` | The projects made in this editor: `[{id, name, models}]` | Makes one: `{name}` gives `{id, name}` |
 | `/__studio/projects/<id>` | The decision: `{id, status, kind, editable, capabilities, http, code, message}`, with the status of its code | - |
-| `/__studio/projects/<id>/editor` | The working document | A command of it: save, reset, restore, and what reads models |
+| `/__studio/projects/<id>/editor` | The working document | A command of it: save, reset, restore, and what reads earlier saves and models |
 | `/__studio/projects/<id>/models` | - | Takes a model's file as it is; the save that follows names it by its SHA-256 |
 | `/__studio/projects/<id>/models/<model>` | The file of a saved model or of a finished character, an older one with `rev=<n>` in the query, with ranges and an ETag | - |
 | `/__studio/projects/<id>/events` | Each save as it happens. Needs no header, because a page's `EventSource` cannot send one | - |
@@ -200,7 +200,7 @@ The characters finished in the workshop stand in the same list without being in 
 
 - **Save** names the base revision and a request id. Repeating the same request id returns the revision already written. A GLB model becomes a `local-<uuid>` asset, up to 90 MB, with no external URIs. The Studio sends its file first, as it is, to `POST .../models` (`apps/api/uploads.ts`): the file goes to this computer's temporary folder while its bytes are counted and its SHA-256 is made, is looked at, and is put with the project's objects; the save then names it by that SHA-256 (`upload.hash`). A program may still put a small file into the save itself (`upload.base64`).
 - **Reset** writes a copy of the current document to `backups/`, checks its hash, writes an `editor-reset` event to `audit_events`, then saves an empty document.
-- **Restore** only accepts a revision that has a copy from an earlier reset.
+- **Restore** takes any revision that is still there and writes its contents as a new one; none is removed. A model that was purged since is left out, with a view that stands on it. `saves` lists the revisions, 50 at a time, as `GET .../history` does, and `saved` reads one as it would come back, with the names of the models that would not (`gone`). A revision that an account's plan has cleared away (`apps/api/tidy.ts`) answers `NO_BACKUP`. Of a shared project only the owner may ask any of the three (`apps/api/shared.ts`).
 - **A save from an older revision** answers `STALE_BASE` (412). The Studio then reads the newer document and joins the two ([two windows](#two-windows)); another client reads it again and repeats its change.
 - Every write command is refused when less than 128 MB of disk is left (`DISK_FULL`, 507).
 

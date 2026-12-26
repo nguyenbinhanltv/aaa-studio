@@ -84,7 +84,7 @@ A save in one window reaches the others at once, and their unsaved work stays. I
 | The file of a model | **Assets**, choose the model, **Versions**, then **Use this version** and save. **Replace the file** never deletes the old one |
 | A character from the workshop | **Character**, on its sheet under **Version**. Each **Finish** in the workshop makes a version |
 | A model you removed | **Assets**, tab **Removed**, **Put back** |
-| The whole project | **Assets**, **Backups and restore**, **Restore** |
+| The whole project | **Assets**, **Backups and restore**, choose one of the **Earlier saves**, **Restore** |
 
 **Delete for good** in **Removed** cannot be undone.
 
@@ -92,10 +92,14 @@ To work on a model somewhere else, in Blender for example, choose the version on
 
 ## Backups
 
-The Studio makes a backup of a project at one moment only: when you choose **Reset the project**. The reset empties names, project notes, levels, presets, models and placed effects. Notes on frames stay. The newest 20 backups are listed with their dates.
+Every save of a project stays, and you can go back to any of them. Open **Assets**, then **Backups and restore**. **Earlier saves** lists them, newest first, with the date and what each one was. Press one to read what differs from now, then choose **Restore**. The Studio writes that state as a new save, so the state you leave is still in the list.
+
+- On your own computer nothing is cleared away. An account on a hosted Studio keeps its last 10 saves, or those of 90 days with Premium.
+- A model that you deleted for good does not come back. The Studio names it before you decide.
+- **Reset the project** empties names, project notes, levels, presets, models and placed effects. Notes on frames stay. The save before it is marked **backup of a reset** in the list.
 
 :::caution
-**Restore** does not back up the present state first. What you have not saved is lost, and so is the state you replace, unless it is in a backup already.
+What you have not saved is lost when you restore. The Studio names it and asks first.
 :::
 
 To keep a copy of everything, back up the whole store. Stop the Studio and disconnect agents first, then run this in the folder `apps`:

@@ -84,7 +84,7 @@ Lưu ở cửa sổ này thì cửa sổ kia nhận được ngay, việc chưa 
 | Tệp cũ của một model | **Tài nguyên**, chọn model, **Các bản**, bấm **Dùng bản này** rồi lưu. **Thay tệp** không bao giờ xóa tệp cũ |
 | Bản cũ của nhân vật làm trong Xưởng | **Nhân vật**, phần **Phiên bản** trên trang của nhân vật. Mỗi lần **Hoàn tất** trong Xưởng tạo một bản |
 | Model đã gỡ | **Tài nguyên**, thẻ **Đã gỡ**, **Đưa lại** |
-| Cả dự án | **Tài nguyên**, **Sao lưu và khôi phục**, **Khôi phục** |
+| Cả dự án | **Tài nguyên**, **Sao lưu và khôi phục**, chọn một bản trong **Các bản lưu trước**, **Khôi phục** |
 
 **Xóa hẳn** trong thẻ **Đã gỡ** thì không lấy lại được.
 
@@ -92,10 +92,14 @@ Muốn sửa model ở nơi khác, trong Blender chẳng hạn, hãy chọn bả
 
 ## Sao lưu
 
-Studio chỉ sao lưu dự án vào một lúc: khi bạn bấm **Đặt lại dự án**. Việc đặt lại xóa trống tên, ghi chú dự án, mức phát, preset, model và hiệu ứng đã đặt. Ghi chú trên frame thì còn nguyên. Danh sách hiện 20 bản sao lưu mới nhất kèm ngày giờ.
+Mọi lần lưu dự án đều được giữ lại, và bạn quay về bản nào cũng được. Mở **Tài nguyên**, rồi **Sao lưu và khôi phục**. **Các bản lưu trước** xếp từ mới đến cũ, kèm ngày giờ và cho biết lần đó là gì. Bấm một bản để xem khác gì so với bây giờ, rồi bấm **Khôi phục**. Studio ghi trạng thái ấy thành một bản lưu mới, nên trạng thái bạn vừa rời đi vẫn còn trong danh sách.
+
+- Trên máy của bạn không bản nào bị dọn. Tài khoản trên Studio có máy chủ giữ 10 bản gần nhất, có Premium thì giữ các bản trong 90 ngày.
+- Model bạn đã xóa hẳn thì không quay lại được. Studio nêu tên nó trước khi bạn quyết định.
+- **Đặt lại dự án** xóa trống tên, ghi chú dự án, mức phát, preset, model và hiệu ứng đã đặt. Ghi chú trên frame thì còn nguyên. Bản lưu ngay trước đó có chữ **bản sao lưu khi đặt lại** trong danh sách.
 
 :::caution
-**Khôi phục** không sao lưu trạng thái hiện tại trước. Những gì chưa lưu sẽ mất, và trạng thái bị thay cũng mất nếu chưa có trong một bản sao lưu nào.
+Khi khôi phục, những gì chưa lưu sẽ mất. Studio nêu tên chúng và hỏi trước.
 :::
 
 Muốn giữ một bản của tất cả, hãy sao lưu cả kho. Tắt Studio và ngắt các agent trước, rồi chạy trong thư mục `apps`:

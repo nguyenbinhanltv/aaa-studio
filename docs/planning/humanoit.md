@@ -48,7 +48,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | [HU10](#hu10--before-and-now-and-take-a-job-back); not beside ML2 |
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
-| [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out); not beside ML2, ML9 |
+| [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | done 2026-12-26 |
 | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | nothing; not beside ML9 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | your yes; [HU10](#hu10--before-and-now-and-take-a-job-back) |
@@ -531,6 +531,8 @@ Values are tried and held here, as in the Shader tab today. Nothing is written i
 **Tests:** `apps/api/tests/editor.test.ts`, `tests/api-calls.mjs` with `tests/fixtures/api-calls.json`, `tests/project-windows.mjs`. Three of today's checks say that a save without a reset cannot be restored; they then ask for one that was cleared away.
 
 **After** HU7, which changes the same files; not beside ML2 or ML9. **Watch out:** restoring stays the user's and is never open to an agent. What would survive a crash, such as a half-written note, is not in this round: nobody has missed it yet.
+
+**Done on 2026-12-26.** Two things came out differently. The page asks for the list and for one save with commands of the document's own address, as it does for the versions of a model, so there is no new address: a member and a link are refused by the rule that already stands there. And there is one list, not two: the copies of a reset stand in it with their name. One thing was added: where an older version of a model had wider rights than the one in use, that is said before **Restore**, because a link would show it again.
 
 ### HU15 · Feet measured within seconds, and the worst places in one picture
 

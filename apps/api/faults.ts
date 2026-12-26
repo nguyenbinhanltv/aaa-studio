@@ -77,7 +77,7 @@ const FAULTS = {
   EXTENSION_LIMIT: [413, 'The document has too many parts, or one of them is too large.', 'Up to 64 parts of 500,000 characters each.'],
   EXTENSION_CONFLICT: [422, 'A part came twice with two different changes: in "extensions" and in its old field.', 'Send it once, in "extensions".'],
   BACKUP_FAILED: [503, 'The copy that is kept before a reset could not be written.', 'The document is unchanged. Check the disk, then try again.'],
-  NO_BACKUP: [422, 'There is no copy of that revision.', 'Use one of the revisions in "backups" of the document.'],
+  NO_BACKUP: [422, 'That save is not kept any more.', 'The history of the project lists the saves that are.'],
 
   // What an agent changes (changes.ts).
   AGENTS_LOOK_ONLY: [403, 'The user lets agents only look at this project.', 'Tell the user what you want to change. They allow it in the Studio, in the panel Assets of this project: Agents, "May edit".'],
