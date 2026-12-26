@@ -77,6 +77,9 @@ async function serve() {
   assert.deepEqual([piece.status, piece.text, piece.headers['content-range']], [206, js.text.slice(2, 6), `bytes 2-5/${js.bytes.length}`])
   assert.equal((await ask(port, script, { headers: { Range: `bytes=${js.bytes.length}-` } })).status, 416)
   assert.equal((await ask(port, script, { method: 'HEAD' })).bytes.length, 0)
+  // The notices of the packages that are in the build go out with it.
+  const notices = await ask(port, '/assets/licenses.md')
+  assert.deepEqual([notices.status, notices.headers['content-type'], ...['three', '@pixiv/three-vrm'].map((name) => notices.text.includes(`\n## ${name} - `)), /Permission is hereby granted/.test(notices.text)], [200, 'text/markdown; charset=utf-8', true, true, true])
   // Every answer is for this reader's browser alone: a cache on the way would hand it to people without the login.
   for (const p of ['/studio', script, '/editor.html', '/nothing', editor, avatars, '/vfx-vendor/thumbs/thumbs.json'])
     assert.match((await ask(port, p, { headers: own })).headers['cache-control'], /private|no-store/, p)

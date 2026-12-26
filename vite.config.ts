@@ -218,6 +218,7 @@ export default defineConfig({
   }, // scan only the app, not worktrees or work/
   build: {
     copyPublicDir: false,
+    license: { fileName: (frontOnly ? 'landing' : 'assets') + '/licenses.md' }, // the notices that three and three-vrm ask for
     assetsDir: frontOnly ? 'landing' : 'assets',
     rollupOptions: {
       input: frontOnly ? { front: FRONT } : { home: 'index.html', editor: 'editor.html', ...entries },
