@@ -409,11 +409,13 @@ try {
   await pick(page, 'keeper')
   await tab(page, 'ws:vfx'); await tab(page, 'dock:performance')
   assert(await ev(() => document.querySelector('#studio [data-cmd="perf.measureAll"]').checkVisibility() && !document.querySelector('#studio [data-hook="item-cost"]').checkVisibility()), 'Kỹ năng VFX lost Đo tất cả')
-  // Where no move can be pressed the live numbers stand alone: no empty table that asks for one.
-  for (const ws of ['sfx', 'library', 'charakuru']) {
+  // Where no move can be pressed the live numbers stand alone: no empty table that asks for one. A library covers the
+  // stage, which rests (HU20): words say so in their place.
+  for (const [ws, live] of [['sfx', false], ['library', false], ['charakuru', true]]) {
     await tab(page, 'ws:' + ws); await tab(page, 'dock:performance')
+    await page.waitForFunction((live) => document.querySelector('#studio [data-hook="perf-rests"]').checkVisibility() !== live, live, { timeout: 15000 })
     const says = await ev(() => { const p = document.querySelector('#studio [data-pane="performance"]'); return [p.querySelector('[data-hook="perf-now"]').checkVisibility(), p.querySelector('table').checkVisibility(), [...p.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd).filter((c) => /^perf\.(measureAll|clear|save)$/.test(c)).length, /danh sách chiêu/.test(p.innerText)] })
-    assert.deepEqual(says, [true, false, 0, false], 'Hiệu năng in ' + ws + ' offers the moves')
+    assert.deepEqual(says, [live, false, 0, false], 'Hiệu năng in ' + ws + ' offers the moves, or numbers of a stage that is not drawn')
   }
   await tab(page, 'ws:vfx')
   // ---- 8. a character whose file is not on this computer ----
