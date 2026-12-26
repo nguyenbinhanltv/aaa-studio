@@ -124,28 +124,27 @@ test('the notes of a project on either store: many at once are all kept, a pictu
   }
 })
 
-test('two copies of a note are joined in the order of each, by whatever clocks they were written, and once more changes nothing', () => {
+test('two copies of a note are joined in the order of time, equal times in one fixed order, and once more changes nothing', () => {
   const day = '2026-12-24T', at = (h: number) => `${day}${String(h).padStart(2, '0')}:00:00.000Z`
   const copy = (updated: number, ...entries: [number, string][]) => ({ id: 'n20261224-093000-k3f', created: at(8), updated: at(updated), status: 'new', text: 'x', item: 'knight', itemName: 'Knight', history: entries.map(([h, text]) => ({ at: at(h), status: text === 'new' ? 'new' : 'working', text: text === 'new' ? undefined : text, by: text === 'new' ? undefined : 'Helper' })) }) as Note
   const said = (n: Note) => n.history!.map((e) => e.text ?? e.status).join(' ')
   for (const [a, b, both] of [
     [copy(12, [8, 'new'], [10, 'a'], [12, 'd']), copy(13, [8, 'new'], [11, 'b'], [13, 'e']), 'new a b d e'],
-    // The page that wrote it was hours ahead: what came after it says that it came before.
-    [copy(9, [12, 'new'], [9, 'a']), copy(10, [12, 'new'], [10, 'b']), 'new a b'],
-    [copy(9, [8, 'new'], [20, 'a'], [15, 'b']), copy(16, [8, 'new'], [15, 'b'], [16, 'c']), 'new a b c'],
+    [copy(9, [8, 'new'], [9, 'b']), copy(9, [8, 'new'], [9, 'a']), 'new a b'],
+    [copy(8, [8, 'new'], [8, 'b']), copy(8, [8, 'new'], [8, 'a']), 'new a b'],
   ] as [Note, Note, string][]) {
     const joined = joinNotes(a, b)
-    assert.deepEqual([said(joined), joined.reply], [both, both.split(' ').at(-1)])
+    assert.deepEqual([said(joined), said(joinNotes(b, a)), joined.reply], [both, both, both.split(' ').at(-1)])
     for (const again of [a, b, joined]) assert.equal(JSON.stringify(joinNotes(joined, again).history), JSON.stringify(joined.history))
   }
 })
 
 // ---- What a page sends is its own copy, which may be older than the stored one ----
 
-/** What the page does with its copy when the user presses (setStatus() in apps/studio/notes.ts); `ahead`: its clock, in ms. */
+/** What the page does with its copy when the user presses (setStatus() and put() in apps/studio/notes.ts); `ahead`: its clock, in ms. */
 function press(copy: Note, status: Note['status'], words = '', ahead = 0): Note {
   const at = new Date(Date.now() + ahead).toISOString()
-  return { ...copy, status, text: words ? `${copy.text}\n\n(${at.slice(0, 10)}) ${words}` : copy.text, history: [...(copy.history ?? []), { at, status, text: words || undefined }] }
+  return { ...copy, updated: at, status, text: words ? `${copy.text}\n\n(${at.slice(0, 10)}) ${words}` : copy.text, history: [...(copy.history ?? []), { at, status, text: words || undefined }] }
 }
 const told = (n: Note) => n.history!.map((h) => (h.by ? `${h.by}: ` : '') + h.status + (h.text ? ` "${h.text}"` : ''))
 const HOUR = 3600_000
@@ -230,8 +229,105 @@ test('an agent answers while a page holds the older copy, and the user presses "
       await it.send(press(await it.page(), 'reopened', 'the left one too'), guest)
       const ok = await it.send(press(await it.page(), 'done'))
       assert.equal(ok.reply, 'softer', 'what a member wrote became the answer')
+      assert.equal(joinNotes(n, structuredClone(ok)).reply, 'softer', 'what a member wrote became the answer in a delivery')
     } finally {
       await it.s.close()
     }
   })
+  await t.test('a state that comes without an entry is kept, unless the copy is older than what is stored', async () => {
+    using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
+    const it = await noted(tmp.path)
+    try {
+      const { updated, ...page } = await it.page(), set = { status: 'working', reply: 'at it' } as const
+      const state = async (from: object) => ((n) => [n.status, n.reply, n.history!.length])(await it.send(from as Note))
+      assert.deepEqual(await state({ ...page, ...set }), ['working', 'at it', 2], 'a copy that does not say when it was changed')
+      assert.deepEqual(await state({ ...page, updated, status: 'new', reply: 'no' }), ['working', 'at it', 2], 'a copy from before that')
+      assert.deepEqual(await state({ ...(await it.page()), status: 'fixed', reply: 'held' }), ['fixed', 'held', 2], 'the copy that is stored')
+      await it.answer('held better')
+      assert.deepEqual(await state({ ...page, updated: new Date(Date.now() + HOUR).toISOString(), ...set }), ['fixed', 'held better', 3], 'a copy without the last answer, by a clock that is ahead')
+    } finally {
+      await it.s.close()
+    }
+  })
+  await t.test('a note that a clock hours ahead wrote on: what is saved now is later than that', async () => {
+    using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-notes-'))
+    const it = await noted(tmp.path)
+    try {
+      const page = await it.page()
+      const ahead = await it.notes.change((all) => structuredClone(Object.assign(all[0], { updated: new Date(Date.now() + HOUR).toISOString() })))
+      const saved = await it.send(press(page, 'reopened', 'the left one too')), answered = await it.answer('both')
+      assert.deepEqual([saved.updated > ahead.updated, answered.updated > saved.updated, joinNotes(answered, ahead).text], [true, true, saved.text])
+    } finally {
+      await it.s.close()
+    }
+  })
+})
+
+// ---- Two Studios write on one note, each by its own clock ----
+
+/** Numbers from 0 to 1, the same ones each time (mulberry32). */
+const numbers = (seed: number) => () => {
+  let n = Math.imul((seed = (seed + 0x6d2b79f5) | 0) ^ (seed >>> 15), 1 | seed)
+  n = (n + Math.imul(n ^ (n >>> 7), 61 | n)) ^ n
+  return ((n ^ (n >>> 14)) >>> 0) / 2 ** 32
+}
+/** How far a clock is off, in ms: that of the computer at home, and those of the pages. The server's is right. */
+const CLOCKS: Record<string, { home?: (next: () => number) => number; page?: number }> = {
+  'every clock is right': {},
+  'home is an hour behind': { home: () => -HOUR },
+  'home is an hour ahead': { home: () => HOUR },
+  'the pages are an hour ahead': { page: HOUR },
+  'the pages are an hour behind': { page: -HOUR },
+  'home is behind and the pages are ahead': { home: () => -HOUR, page: HOUR },
+  'home is set forward and back': { home: (next) => Math.round((next() - 0.5) * 2 * HOUR), page: 0 },
+}
+
+// NOTE_STORIES=5000: more of them of each kind.
+test('two Studios write on one note, and end the same after a delivery each way, whatever their clocks say', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const next = numbers(20261226), one = (n: number) => Math.floor(next() * n), copy = (n: Note): Note => JSON.parse(JSON.stringify(n))
+  const entries = (n: Note) => n.history!.map((e) => JSON.stringify([e.at, e.status, e.text, e.by]))
+  for (const [kind, off] of Object.entries(CLOCKS)) for (let story = 0; story < Number(process.env.NOTE_STORIES ?? 150); story++) {
+    const which = `${kind}, story ${story}`
+    let now = Date.parse('2026-12-24T08:00:00.000Z'), written = 1
+    const clock = (ms = 0) => (t.mock.timers.setTime(now + ms), new Date().toISOString())
+    const at = clock(off.page), born: Note = { id: 'n20261224-093000-k3f', created: at, updated: at, status: 'new', text: 'x', item: 'knight', itemName: 'Knight', history: [{ at, status: 'new' }] }
+    /** The note at home and online, and what two windows of each hold of it. */
+    const kept = [copy(born), copy(born)], windows = [born, born, born, born].map(copy)
+    const here = (side: number) => clock(side ? 0 : off.home?.(next))
+    const pressed = (side: number, held: Note) => {
+      const status = one(2) ? 'reopened' : 'done', was = kept[side]
+      clock()
+      const page = copy(press(held, status, 'words ' + written++, off.page))
+      here(side)
+      kept[side] = copy(saveNote(was, page))
+      assert.deepEqual([entries(kept[side]).slice(0, -1), kept[side].status, kept[side].updated > was.updated], [entries(was), status, true], which + ': a save')
+      return status
+    }
+    const deliver = (from: number, to: number) => {
+      const all = new Set([kept[to], kept[from]].flatMap(entries)), joined = copy(joinNotes(kept[to], kept[from]))
+      for (const n of [kept[to], kept[from]]) assert.deepEqual(entries(joined).filter((e) => entries(n).includes(e)), entries(n), which + ': the order of a copy')
+      assert.deepEqual([joined.history!.length, joined.status], [all.size, joined.history!.at(-1)!.status], which + ': a delivery')
+      kept[to] = joined
+    }
+    const bothWays = () => {
+      deliver(0, 1)
+      deliver(1, 0)
+      assert.deepEqual(kept[0], kept[1], which + ': the two at the end')
+      assert.equal(kept[0].history!.length, written, which + ': every entry')
+    }
+    for (let steps = 3 + one(12); steps--; ) {
+      now += [0, 1, 1000, 20 * 60_000][one(4)]
+      const side = one(2), window = side * 2 + one(2), what = one(6)
+      if (what < 2) pressed(side, windows[window])
+      else if (what === 2) windows[window] = copy(kept[side])
+      else if (what === 3) deliver(side, 1 - side)
+      else here(side), (kept[side] = copy(answerNote(kept[side], 'Helper', one(2) ? 'fixed' : 'working', 'answer ' + written++)))
+    }
+    bothWays()
+    // Who has seen all of it says the last word, on both sides.
+    const side = one(2), status = pressed(side, copy(kept[side]))
+    bothWays()
+    assert.equal(kept[0].status, status, which + ': the last word')
+  }
 })

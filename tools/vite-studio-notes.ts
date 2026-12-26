@@ -64,15 +64,15 @@ async function handle(homeOf: HomeOf, req: IncomingMessage, res: ServerResponse,
       if (!m) return send(res, 400, { error: 'bad image' })
       n.shot = await store.keepPicture(n.id, Buffer.from(m[1], 'base64'))
     }
-    n.updated = new Date().toISOString()
     send(res, 200, await store.change((notes) => {
       const at = notes.findIndex((x) => x.id === n.id)
       if (at < 0) {
+        n.updated = new Date().toISOString()
         notes.push(n)
         return n
       }
       if (!data.image) n.shot = notes[at].shot
-      return (notes[at] = saveNote(notes[at], n))
+      return (notes[at] = saveNote(notes[at], n)) // with n.updated as it was sent: how old the copy is
     }))
   } catch (e) {
     const no = failureOf(e)

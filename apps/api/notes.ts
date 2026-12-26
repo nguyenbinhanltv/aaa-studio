@@ -168,49 +168,62 @@ export function newNote(place: NonNullable<ReturnType<typeof placeOf>>, text: st
   while (all.some((n) => n.id === id))
   return { id, created: at, updated: at, status: 'new', text, ...place, history: [{ at, status: 'new', by }] }
 }
+type Entry = NonNullable<Note['history']>[number]
+const entriesOf = (n: Note): Entry[] => (n.history?.length ? n.history : [{ at: n.created, status: 'new' }])
+const ms = (at: string) => Date.parse(at) || 0
+/** The time of what is written on a note now: the server's, or 1 ms after the last there is where a clock that was ahead wrote
+ *  that. So the entries of every copy stand in the order of their times, and joinNotes() needs nothing else. */
+const timeOn = (n: Note) => new Date(Math.max(Date.now(), ...[n.updated, ...entriesOf(n).map((e) => e.at)].map((at) => ms(at) + 1))).toISOString()
 /** An entry on a note: a new state, an answer, or both. */
 export function answerNote(n: Note, by: string, status: Status = n.status, text?: string) {
-  const at = new Date().toISOString()
+  const at = timeOn(n)
   n.history = [...(n.history ?? [{ at: n.created, status: 'new' }]), { at, status, text: text || undefined, by }]
   n.status = status
   n.updated = at
   if (text) n.reply = text
   return n
 }
-type Entry = NonNullable<Note['history']>[number]
-const entriesOf = (n: Note): Entry[] => (n.history?.length ? n.history : [{ at: n.created, status: 'new' }])
-/** Two copies of one note, which were written on in two places: every entry of both, once, in the order of time. Each copy's own
- *  order stays: an entry that says it was before the one above it was written by a clock that is off. The words are those of the
- *  copy that was changed last, and so is all the rest. */
+const STATES = Object.keys(STATUS)
+/** Two copies of one note, which were written on in two places: every entry of both, once, in the order of time, and those of
+ *  one time in the order of their content, so it ends the same whichever copy is here. The words are those of the copy that was
+ *  changed last, and so is all the rest. What opened the note again is no answer to it. */
 export function joinNotes(a: Note, b: Note): Note {
-  const [old, last] = a.updated > b.updated ? [b, a] : [a, b], entries = new Map<string, { entry: Entry; at: string }>()
-  for (const n of [a, b]) {
-    let at = ''
-    for (const entry of entriesOf(n)) {
-      const key = JSON.stringify([entry.at, entry.status, entry.text ?? null, entry.by ?? null]), there = entries.get(key)
-      if ((there ?? entry).at > at) at = (there ?? entry).at
-      if (!there) entries.set(key, { entry, at })
-    }
-  }
-  const history = [...entries.values()].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).map((x) => x.entry), answer = history.findLast((e) => e.by && e.text)
+  const [old, last] = a.updated > b.updated ? [b, a] : [a, b], entries = new Map<string, Entry>()
+  for (const n of [old, last]) for (const e of entriesOf(n)) entries.set(JSON.stringify([e.at, e.status, e.text ?? null, e.by ?? null]), e)
+  const history = [...entries].sort(([k, x], [l, y]) => ms(x.at) - ms(y.at) || STATES.indexOf(x.status) - STATES.indexOf(y.status) || (k < l ? -1 : 1)).map(([, e]) => e)
+  const answer = history.findLast((e) => e.by && e.text && e.status !== 'reopened')
   const out: Note = { ...old, ...last, history, status: (history.at(-1)!.status in STATUS ? history.at(-1)!.status : last.status) as Status }
   if (answer) out.reply = answer.text
   return out
 }
-/** What a page sends: its own copy of a note with what the user just did. It may not know the last answers, so it is joined with
- *  the stored one. What is new in it came last, whatever the page's clock says, and so the state is the one the user pressed. The
- *  name on an entry that is stored is not the page's to change. An answer stays the note's `reply` until another one comes. */
+/** What a page sends: its own copy of a note with what the user just did. It may not know the last answers: every stored entry
+ *  stays as it is, its name too, and what is new in the page's copy comes after them, at the server's time. So the state is the
+ *  one the user pressed. An answer stays the note's `reply` until another one comes. */
 export function saveNote(stored: Note, page: Note): Note {
-  const said = (e: Entry) => JSON.stringify([e.at, e.status, e.text ?? null])
-  const was = entriesOf(stored), known = new Set(was.map(said)), more = entriesOf(page).filter((e) => !known.has(said(e)))
-  const out = joinNotes(stored, { ...page, history: [...was, ...more] })
-  out.reply = more.findLast((e) => e.by && e.text)?.text ?? stored.reply
-  // The words only ever get a paragraph at their end (setStatus() in apps/studio/notes.ts): what the page put there goes
-  // behind what another window did. With nothing new it is a card that was sent again, and has the words as they are now.
+  const said = (e: Entry) => JSON.stringify([e.at, e.status, e.text ?? null]), sent = page.history ?? []
+  const was = entriesOf(stored), known = new Set(was.map(said)), more = sent.filter((e) => !known.has(said(e)))
+  const out: Note = { ...stored, ...page, history: was, updated: stored.updated }
+  for (const e of more) {
+    out.updated = timeOn(out)
+    out.history = [...out.history!, { ...e, at: out.updated }]
+    if (e.status in STATUS) out.status = e.status as Status
+  }
   if (more.length) {
+    out.reply = more.findLast((e) => e.by && e.text)?.text ?? stored.reply
+    // The words only ever get a paragraph at their end (setStatus() in apps/studio/notes.ts): what the page put there goes
+    // behind what another window did.
     const there = stored.text.split('\n\n'), here = page.text.split('\n\n'), from = here.findIndex((words, i) => words !== there[i])
     out.text = [...there, ...(from < 0 ? [] : here.slice(from))].join('\n\n')
+    return out
   }
+  // Nothing new: a card that was sent again, with the words as they are now, or a program that sets a state without an entry.
+  // From a copy that is older than the note, or does not know all that is on it, the state and the answer are not taken.
+  const knows = new Set(sent.map(said))
+  if ((page.updated && ms(page.updated) < ms(stored.updated)) || (page.history && stored.history?.some((e) => !knows.has(said(e))))) {
+    out.status = stored.status
+    out.reply = stored.reply
+  }
+  out.updated = timeOn(stored)
   return out
 }
 /** A note with who wrote each entry: the Studio's own carry no name, for only the user writes there. */

@@ -42,7 +42,8 @@
 //   axe        wcag2a/aa, 2.1, 2.2 aa on the Ghi chú pane with cards and actions: 0 serious or critical
 //   older      an agent answers while two windows hold the older copy of a note, one with its clock an hour late: "Chưa được" in
 //              both keeps every entry, once and in order, and the words of both; each window then shows what is stored, and
-//              the first one tells the answer it did not know
+//              the first one tells the answer it did not know; a state that comes without an entry is kept, but not from
+//              an older copy
 //   away       with the Ghi chú tab closed, in another workspace, an agent's answer is told within 10 s, and Xem leads to the
 //              note and its card; while no note waits, and while the page is hidden, nothing is asked (0 reads in 9 s); an
 //              answer in words alone is told; each is told once: with the tab open, in one of two windows, after a reload,
@@ -310,6 +311,14 @@ try {
     report.older.two = await notYet(two, 'cả bên trái')
     assert.deepEqual([report.older.two, said(stored()), stored().status], [both, both.entries, 'reopened'], '"Chưa được" in a second window: ' + JSON.stringify([report.older, stored()]))
     held.clear()
+    // A program sends a state without an entry (POST, as tools/studio-note.mjs --at does): kept from the stored copy, not from an older one.
+    const post = async (note) => {
+      const r = await fetch(new URL('/__studio/projects/studio-demo/notes', base), { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) })
+      return r.ok ? (await r.json()).status : r.status
+    }
+    const { history: _, ...before } = stored()
+    report.older.states = [await post({ ...before, status: 'working' }), await post({ ...before, status: 'fixed' }), await post({ ...before, updated: undefined, status: 'done' })]
+    assert.deepEqual(report.older.states, ['working', 'working', 'done'], 'a state without an entry, from the stored copy, an older one, and one that does not say')
     await windows.close()
   }
 
