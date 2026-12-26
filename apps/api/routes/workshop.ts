@@ -314,6 +314,49 @@ export const WORKSHOP = {
     example: { params: { character: C, version: 1, level: '1' } },
   }),
 
+  // ---- The optional local review graph ----
+  'wizard.read': route({
+    ...STEPS, ...OWN, ...at('/{character}/wizard'), method: 'GET', agent: 'never',
+    does: 'The local review graph for this character. A character without one keeps the original steps.',
+    more: 'Each node says what it needs, what can be done now and which comparison the owner has reviewed. Send the revision back on every change after start.',
+    params: WHO,
+    answer: z.looseObject({ character, active: z.boolean(), exists: z.boolean(), revision: digest.optional(), nodes: z.record(z.string(), z.unknown()).optional() }),
+    errors: ['hosted', ...BROKEN],
+    example: { params: { character: C }, answer: { character: C, active: false, exists: false } },
+  }),
+  'wizard.change': route({
+    ...STEPS, ...OWN, ...at('/{character}/wizard'), agent: 'never',
+    does: 'Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision.',
+    more: 'A picture is the hash returned by wizard.upload. Approve and reject require the comparison id. Confirm the checks for fitting and the final result. Leaving keeps the review history and turns off its gates.',
+    params: WHO,
+    body: z.strictObject({
+      action: z.enum(['start', 'pause', 'resume', 'leave', 'reference', 'remove-reference', 'queue', 'unqueue', 'feedback', 'submit', 'approve', 'reject']),
+      revision: digest.optional(), picture: digest.optional(), comparison: z.uuid().optional(),
+      node: z.enum(['ideation', 'preview', 'body', 'head', 'hair', 'clothing', 'fitting', 'result']).optional(),
+      note: z.string().max(2000).optional(), checks: z.boolean().optional(),
+    }),
+    answer: ok,
+    errors: ['bad_stage', 'not_ready', 'invalid_image', 'hosted', ...CHANGES],
+    example: { params: { character: C }, body: { action: 'start' }, answer: { ok: true } },
+  }),
+  'wizard.upload': route({
+    ...STEPS, ...OWN, ...at('/{character}/wizard/pictures'), method: 'PUT', agent: 'never',
+    does: 'Keep a local picture to attach to a reference, comparison or comment.',
+    params: WHO,
+    body: { type: 'application/octet-stream', is: 'a PNG, JPEG or WebP up to 20 MB' },
+    answer: z.strictObject({ picture: digest }),
+    errors: ['bad_stage', 'invalid_image', 'hosted', ...BROKEN],
+    example: { params: { character: C }, file: 'front.png', answer: { picture: VRM } },
+  }),
+  'wizard.picture': route({
+    ...STEPS, ...OWN, ...at('/{character}/wizard/pictures/{picture}'), method: 'GET', agent: 'never',
+    does: 'Read a picture of this Wizard by its hash.',
+    params: { ...WHO, picture: digest },
+    answer: { type: 'application/octet-stream', is: 'the private picture' },
+    errors: ['bad_request', 'bad_stage', 'invalid_image', 'hosted', ...BROKEN],
+    example: { params: { character: C, picture: VRM } },
+  }),
+
   // ---- Making a character ----
   'steps.read': route({
     ...STEPS, ...READ, ...at('/{character}/early'), method: 'GET', agent: 'never',

@@ -221,6 +221,10 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 
 | Call | Agent | What it is for |
 |---|---|---|
+| wizard.read | never | The local review graph for this character. A character without one keeps the original steps. |
+| wizard.change | never | Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision. |
+| wizard.upload | never | Keep a local picture to attach to a reference, comparison or comment. |
+| wizard.picture | never | Read a picture of this Wizard by its hash. |
 | steps.read | never | What the first four steps hold: the source picture, the drawn images, the marks, the model candidates and the proportions. |
 | steps.save | never | Saves what the user set in those steps. Send at least one field. |
 | steps.source | never | Sets the source picture of a character. |

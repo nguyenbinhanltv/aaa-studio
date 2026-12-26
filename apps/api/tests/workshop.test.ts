@@ -190,6 +190,67 @@ test('a character from its picture to a finished VRM, by every kind of request, 
   await w.sound()
 })
 
+test('local Wizard decisions belong to one character, one revision and one comparison', async () => {
+  await using w = await workshop()
+  const id = await w.make('Wizard'), url = '/' + id + '/wizard'
+  if (!(w.s instanceof LocalStore)) {
+    await w.no('hosted', 'GET', url)
+    return
+  }
+  const get = () => w.get('GET', url)
+  const post = (body: unknown) => w.get('POST', url, body)
+  const doIt = async (action: string, args = {}) => post({ action, revision: (await get()).revision, ...args })
+  assert.deepEqual(await get(), { character: id, exists: false, active: false })
+  await post({ action: 'start' })
+  await w.no('conflict', 'POST', url, { action: 'start' })
+  await w.no('bad_request', 'POST', url, { action: 'approve', node: 'not-a-node' })
+  await w.no('invalid_image', 'PUT', url + '/pictures', Buffer.from('bad'))
+  const bytes = sample.png(32, 32)
+  const { picture } = await w.get('PUT', url + '/pictures', bytes)
+  assert.equal(hash(bytes), picture)
+  const other = await w.make('Another')
+  await w.get('POST', '/' + other + '/wizard', { action: 'start' })
+  await w.no('missing_file', 'GET', '/' + other + '/wizard/pictures/' + picture)
+  const pending = (await get()).revision
+  await doIt('reference', { picture, note: 'Only this computer' })
+  await w.no('conflict', 'POST', url, { action: 'leave', revision: pending })
+  const old = (await get()).revision
+  await w.get('PUT', '/' + id + '/early/source', sample.png(64, 64))
+  await w.no('conflict', 'POST', url, { action: 'submit', revision: old, node: 'ideation' })
+  await doIt('submit', { node: 'ideation' })
+  const view = await get(), { comparison } = view.nodes.ideation
+  assert.equal(view.nodes.ideation.status, 'review')
+  const approve = { action: 'approve', revision: view.revision, node: 'ideation', comparison: comparison.id }
+  const answers = await Promise.all([w.call('POST', url, approve), w.call('POST', url, approve)])
+  assert.deepEqual(answers.map(r => r.status).sort(), [200, 409])
+  assert.equal((await get()).nodes.preview.status, 'ready')
+  await doIt('pause')
+  await w.no('bad_stage', 'POST', url, { action: 'queue', revision: (await get()).revision, node: 'hair' })
+  await doIt('resume')
+  await doIt('feedback', { node: 'hair', picture, note: 'A red ribbon' })
+  await doIt('queue', { node: 'hair' })
+  const kit = (await w.call('GET', '/' + id + '/export.charakit')).bytes
+  assert.ok(!kit.includes('A red ribbon') && !kit.includes('Only this computer'))
+  const copy = await w.get('POST', '/' + id + '/duplicate', {})
+  assert.equal((await w.get('GET', '/' + copy.id + '/wizard')).exists, false)
+  await w.get('DELETE', '/' + id)
+  await w.no('not_found', 'GET', url + '/pictures/' + picture)
+  await w.get('POST', '/' + id + '/restore', {})
+  const restored = await get()
+  assert.equal(restored.nodes.hair.feedback[0].note, 'A red ribbon')
+  assert.equal(restored.queue[0].node, 'hair')
+  assert.deepEqual((await w.call('GET', url + '/pictures/' + picture)).bytes, bytes)
+  await doIt('leave')
+  assert.equal((await get()).active, false)
+  await doIt('resume')
+  assert.ok((await get()).nodes.ideation.approved)
+  await w.get('PATCH', '/' + id + '/early', { features: 'Now with a hat' })
+  assert.equal((await get()).nodes.ideation.status, 'stale')
+  await doIt('submit', { node: 'ideation' })
+  await w.no('conflict', 'POST', url, { ...approve, revision: (await get()).revision })
+  assert.ok(!(await get()).nodes.ideation.approved)
+})
+
 // A temporary folder of its own: other tests that run now have theirs.
 const own = mkdtempDisposableSync(join(tmpdir(), 'aaa-workshop-test-'))
 process.env.TMPDIR = process.env.TEMP = own.path

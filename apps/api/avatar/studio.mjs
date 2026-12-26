@@ -28,6 +28,7 @@ import http from 'node:http';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {withMount,sendJSON,refuse} from './server-api.mjs';
+import {createWizardHandler} from './server-wizard.mjs';
 import {createSettingsHandler} from './server-settings.mjs';
 import {createCharactersHandler,finishedVRM} from './server-characters.mjs';
 import {createEarlyHandler} from './server-early.mjs';
@@ -78,7 +79,7 @@ export function enginePath(rest=''){
 const engines=new WeakMap();
 function engine(root){
  if(!engines.has(root))engines.set(root,[
-  createSettingsHandler({root}),createEarlyHandler({root}),createLateHandler({root}),
+  createWizardHandler({root}),createSettingsHandler({root}),createEarlyHandler({root}),createLateHandler({root}),
   createRequestsHandler({root,kit:ROOT,version:ENGINE_VERSION}),createCharactersHandler({root})]);
  return engines.get(root);
 }

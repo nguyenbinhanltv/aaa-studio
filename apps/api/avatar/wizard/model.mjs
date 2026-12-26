@@ -79,7 +79,8 @@ export function graphOf(p, state, { request, missing = new Set(), damaged = fals
     const key = keys[id]
     const same = comparison?.key === key
     const lost = missing.has(id) || damaged
-    const eligible = !needs.length && !bind && ready && !lost
+    const available = !needs.length && !bind && ready && !damaged
+    const eligible = available && !lost
     const valid = eligible && same && comparison.decision === 'approved'
     const rejected = same && comparison.decision === 'rejected'
     const job = request && touched(request, id)
@@ -95,7 +96,7 @@ export function graphOf(p, state, { request, missing = new Set(), damaged = fals
       : eligible && same ? 'review' : 'ready'
     nodes[id] = {
       id, key, status, approved: valid, needs, bind, ready, lost, queued,
-      submit: eligible && !valid && !rejected,
+      submit: available && !valid && !rejected,
       approve: eligible && same && !comparison.decision,
       reject: eligible && same && !rejected,
       comparison, previous, feedback,

@@ -4,7 +4,7 @@ The tests open a build in headless Chrome, muted (`--mute-audio`). They neither 
 
 ## Character workshop Wizard
 
-`node tests/avatar-wizard-proof.mjs` checks the four decisions on the two production meshes and the isolation of an agent’s working folder, using temporary files only.
+`node tests/avatar-wizard-proof.mjs` checks the four decisions on the two production meshes and the isolation of an agent’s working folder, using temporary files only. The Wizard case in `apps/api/tests/workshop.test.ts` runs the owner routes, races two decisions, restores a deleted character and checks that private feedback stays outside copies and `.charakit` files.
 
 ## The full gate
 

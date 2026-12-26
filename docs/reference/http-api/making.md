@@ -4,6 +4,92 @@
 
 A part of [the API](../http-api.md), which says where the keys are and how to call. For a program: `http://127.0.0.1:47831/studio-api/v1/openapi/making.json`.
 
+## wizard.read
+
+The local review graph for this character. A character without one keeps the original steps. Each node says what it needs, what can be done now and which comparison the owner has reviewed. Send the revision back on every change after start.
+
+- `GET /studio-api/v1/projects/{project}/avatars/{character}/wizard`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Get `{ character: string, active: boolean, exists: boolean, revision?: sha256, nodes?: object, … }`
+  - `character`: The id of the character.
+- Refused with `hosted`, `missing_file`, `broken`, `broken_file`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/wizard
+Authorization: Bearer <owner.key>
+```
+
+```json
+{"character":"c_4k2m9x1a","active":false,"exists":false}
+```
+
+## wizard.change
+
+Start, pause, resume or leave a Wizard, keep references, queue work, submit a comparison or record a human decision. A picture is the hash returned by wizard.upload. Approve and reject require the comparison id. Confirm the checks for fitting and the final result. Leaving keeps the review history and turns off its gates.
+
+- `POST /studio-api/v1/projects/{project}/avatars/{character}/wizard`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Send `{ action: "start" | "pause" | "resume" | "leave" | "reference" | "remove-reference" | "queue" | "unqueue" | "feedback" | "submit" | "approve" | "reject", revision?: sha256, picture?: sha256, comparison?: uuid, node?: "ideation" | "preview" | "body" | "head" | "hair" | "clothing" | "fitting" | "result", note?: string, checks?: boolean }`
+- Get `{ ok: true }`
+- Refused with `invalid_image`, `hosted`, `bad_stage`, `conflict`, `locked`, `missing_file`, `not_ready`, `broken`, `broken_file`
+
+```http
+POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/wizard
+Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{"action":"start"}
+```
+
+```json
+{"ok":true}
+```
+
+## wizard.upload
+
+Keep a local picture to attach to a reference, comparison or comment.
+
+- `PUT /studio-api/v1/projects/{project}/avatars/{character}/wizard/pictures`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Send a PNG, JPEG or WebP up to 20 MB
+- Get `{ picture: sha256 }`
+- Refused with `invalid_image`, `hosted`, `bad_stage`, `missing_file`, `broken`, `broken_file`
+
+```http
+PUT http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/wizard/pictures
+Authorization: Bearer <owner.key>
+Content-Type: application/octet-stream
+
+< front.png
+```
+
+```json
+{"picture":"e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468"}
+```
+
+## wizard.picture
+
+Read a picture of this Wizard by its hash.
+
+- `GET /studio-api/v1/projects/{project}/avatars/{character}/wizard/pictures/{picture}`, with the key `owner`
+- On the Studio's own server: the same address
+- An agent: never
+- Path `character`: The id of the character. `string`
+- Path `picture`: `sha256`
+- Get the private picture
+- Refused with `invalid_image`, `hosted`, `bad_stage`, `missing_file`, `broken`, `broken_file`
+
+```http
+GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/wizard/pictures/e3a1c5d7f90b2468ace13579bdf02468ace13579bdf02468ace13579bdf02468
+Authorization: Bearer <owner.key>
+```
+
 ## steps.read
 
 What the first four steps hold: the source picture, the drawn images, the marks, the model candidates and the proportions.

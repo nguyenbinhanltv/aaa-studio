@@ -52,6 +52,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `EXTRA_FILE` | 422 | The published folder holds a file the package does not name. | Restore the store from a backup. |
 | `forbidden` | 403 | This file cannot be opened. | A character serves only the files it lists. A write from the Studio's server wants the header X-Studio: 1. |
 | `FORBIDDEN` | 403 | This key, or this caller, may not make this call. | See who may make it in the description of the API. The Studio's own routes answer only this computer, and want the header X-Studio: 1. |
+| `hosted` | 403 | This step runs on your own machine, not on the server. | Open the project in the Studio on your own machine. |
 | `in_use` | 409 | Some files are in use, so the character could not be deleted. Close other apps (such as Blender) and try again. | Nothing was deleted. |
 | `internal` | 500 | Something went wrong. Please try again. | If it stays, see the server's output. |
 | `INTERNAL` | 500 | Something went wrong in the server. | Try again. If it stays, see the server's output. |

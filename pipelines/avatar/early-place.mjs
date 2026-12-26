@@ -49,8 +49,10 @@ export function decodePng(bytes){
  }
  const channels={0:1,2:3,3:1,4:2,6:4}[type];
  if(!width||!height||interlace||!channels||(type===3?depth!==8:![8,16].includes(depth)))return null;
- let raw;try{raw=zlib.inflateSync(Buffer.concat(idat));}catch{return null;}
- const bpp=channels*depth/8,stride=width*bpp;if(raw.length<height*(stride+1))return null;
+ if(width>8192||height>8192)return null;
+ const bpp=channels*depth/8,stride=width*bpp;
+ let raw;try{raw=zlib.inflateSync(Buffer.concat(idat),{maxOutputLength:height*(stride+1)});}catch{return null;}
+ if(raw.length!==height*(stride+1))return null;
  const px=Buffer.alloc(height*stride);
  for(let y=0;y<height;y++){
   const f=raw[y*(stride+1)],src=y*(stride+1)+1,row=y*stride;
