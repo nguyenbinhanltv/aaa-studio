@@ -211,7 +211,7 @@ async function serve() {
   assert.equal((await ask(open, '/robots.txt')).headers['cache-control'], 'no-store') // Cloudflare keeps a text file otherwise
   // The scene's files are named by the scripts and the styles, so each file read adds the ones it names.
   for (const p of named) {
-    if (/^\/docs(\/|$)/.test(p)) { assert.equal((await ask(open, p)).status, 200, p); continue }
+    if (/^\/docs(\/|$)|^(\/vi)?\/agents$/.test(p)) { assert.equal((await ask(open, p)).status, 200, p); continue }
     assert(p.startsWith('/landing/'), p + ' would go to the Studio behind the login')
     const file = await ask(open, p)
     assert.deepEqual([file.status, file.headers['cache-control']], [200, 'public, max-age=31536000, immutable'], p)
@@ -351,7 +351,7 @@ async function inChrome() {
     await page.locator(`[data-project="${id}"]`).waitFor({ timeout: 10000 })
     assert.match(await page.locator(`[data-project="${id}"]`).innerText(), /On the server/)
     assert.deepEqual(wrong, [], 'making and saving a project')
-    console.log('page ok: front page, a picture into the Studio, a project made and saved at', SITE)
+    console.log('page ok: front page, from it into the Studio, a project made and saved at', SITE)
   } finally {
     await browser.close()
     ingress.closeAllConnections()

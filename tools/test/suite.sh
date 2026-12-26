@@ -224,7 +224,16 @@ q $IN_HARBOUR node tools/studio/contents.mjs "$HARBOUR" # projects/*/catalog/con
 q node tools/studio/contents.mjs "$DIST" # the same for the installed project's
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs "$HARBOUR"
-q node tests/landing.mjs "$HARBOUR" # The front page at `/`: no picture or film in it, both languages, what loads, widths, every chapter and cut, by keyboard, without motion, flashes
+run node tests/landing.mjs "$HARBOUR" files # The front page at `/`, one part a line: no picture, film, sound or model in it or its build, both languages
+q node tests/landing.mjs "$HARBOUR" dev # its development server gives every file, the scene's among them
+q node tests/landing.mjs "$HARBOUR" page # an address a language, the theme before the first paint, what loads and when, nothing moves, axe, the language kept
+q node tests/landing.mjs "$HARBOUR" plain # every word without scripts, without WebGL and with WebGL in software
+q node tests/landing.mjs "$HARBOUR" widths # 320 to 2560 px in both languages, played and still
+q node tests/landing.mjs "$HARBOUR" story # every chapter's picture and words on a desktop and a phone, the budget of a frame
+q node tests/landing.mjs "$HARBOUR" cuts # both sides of every cut
+q node tests/landing.mjs "$HARBOUR" hands # the keyboard, the pause, every control, a lost WebGL context
+q node tests/landing.mjs "$HARBOUR" still # reduced motion: one picture a chapter and no frame after them
+q node tests/landing.mjs "$HARBOUR" flashes # no more than three flashes a second at any speed
 q node tests/docs-site.mjs # The docs at /docs, built and served as on the server: links and anchors, both languages, texts for agents, widths, themes, axe, search
 run node tests/docs-contracts.mjs # The JSON Schemas at /docs/schemas and the code that reads the same files refuse the same mistakes; the examples on the pages are valid
 q node tests/hosted.mjs # The Studio on a server: the folder of its image, the public front page and the Studio behind its login
