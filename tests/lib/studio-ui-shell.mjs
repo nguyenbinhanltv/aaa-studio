@@ -483,8 +483,8 @@ export async function shell({ open, browser, base, outDir, errors }) {
     await p.waitForTimeout(800)
     for (const ws of WORKSPACES.filter((id) => id !== 'library')) { await p.evaluate((id) => window.__studio.ui.show(id), 'ws:' + ws); await p.waitForTimeout(500) }
     const walk = asked.counts()
-    // harbour's own stage module is a chunk named stage-….js too, as the library's is.
-    const own = (f) => fs.readFileSync(path.join(outDir, f), 'utf8').includes('/assets/harbour/')
+    // harbour's own stage module is a chunk named stage-….js too, as the library's is: the one with harbour's controls.
+    const own = (f) => fs.readFileSync(path.join(outDir, f), 'utf8').includes('Bật hoặc tắt Bloom')
     assert.deepEqual([asked.of('library').filter((f) => !own(f)), asked.of('vendor')], [[], []], 'the walk through the workspaces asked for library or vendor files')
     assert(walk.studio > 0, 'the counter saw no studio chunk on /')
     // The counter does see the library once a room opens.
