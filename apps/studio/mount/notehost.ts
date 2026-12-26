@@ -113,7 +113,7 @@ export function noteHost(o: {
     o.pane,
     // The count of open notes shows on the top bar's button.
     () => o.button,
-    // U1.5: the list is read again only while its tab shows.
+    // U1.5: while its tab shows, the list is read again.
     o.panes.shown("notes"),
   );
   frozenAt = 0;
