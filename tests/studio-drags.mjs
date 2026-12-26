@@ -1,4 +1,4 @@
-// Exact values with the mouse, and the way back out of a drag (apps/studio/ui/gesture.ts, slider.ts, bars.ts;
+// Exact values with the mouse, and the way back out of a drag (apps/studio/ui/gesture.ts, slider.ts, bars.ts, field.ts;
 // docs/planning/humanoit.md, HU3), on a build with harbour, headless and muted.
 //   node tests/studio-drags.mjs <buildDir>
 //   exact      on the 304 px inspector the slider of a uniform, 62 px for 200 steps, is set to exactly 0.35 with the mouse alone:
@@ -11,6 +11,9 @@
 //              is off, or goes off or off the page in a drag; a finger that scrolls, taps and slides; the arrow keys, Home and End;
 //              events of a program; a project's volume, a level in a dialog (which stays open) and a slider of a test room
 //   seek       the scrub bar goes where it is pressed, with Shift too, and Esc leaves it there
+//   fields     the arrow keys in a number box go by the row's step, with Shift by ten; #f80, ff8800 and a pasted #FF8800 are one
+//              colour, what is no colour gives way to the one that is set, Esc to what was there; the button that gives a value
+//              back names it
 //   axe        wcag 2.2 aa on the Shader tab in both themes: 0 serious or critical
 import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
@@ -231,6 +234,46 @@ try {
     return seen
   }), [], 'slider: the inspector is written to while nothing is dragged')
   say('slider: buttons, off, off the page, keys, a program')
+
+  // ---- fields ----
+  await box.fill('0.3512')
+  await box.press('Enter')
+  const boxed = []
+  for (const k of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'Shift+ArrowUp', 'Shift+ArrowDown']) await page.keyboard.press(k), boxed.push((await now())[0])
+  same(boxed, [0.3562, 0.3612, 0.3562, 0.4062, 0.3562], 'fields: the arrows in a number box')
+  await page.keyboard.press('ControlOrMeta+z')
+  same([(await now())[0], await box.inputValue()], [0.4062, '0.406'], 'fields: one step for each press')
+  same(await v((row) => { const b = document.querySelector(row + ' button'); return [b.title, b.getAttribute('aria-label')] }, ROW), ['Trả uniform này cho game: 0.12', 'uMinor: Trả uniform này cho game: 0.12'], 'fields: what the button gives back')
+  await page.click(`${ROW} button`)
+  same([await now(), await page.getAttribute(`${ROW} button`, 'aria-label')], [[0.12, 0, 0.12, 0.12, false], 'uMinor: Trả uniform này cho game'], 'fields: given back')
+  const LINE = '#studio [data-uniform="uLine"]', code = page.locator(`${LINE} input[type="text"]`), was = await code.inputValue()
+  const colour = () => v(([key, row]) => [window.__studio.shader.value(key, 'uLine'), ...[...document.querySelectorAll(row + ' input')].map((i) => i.value)], [key, LINE])
+  same([await colour(), await code.getAttribute('aria-label')], [[was, was, was], 'uLine: mã màu'], 'fields: the code of a colour')
+  const enter = async (text, how = 'Enter') => {
+    await code.focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    if (how === 'paste') await v((text) => { const d = new DataTransfer(); d.setData('text/plain', text); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) || document.execCommand('insertText', false, text); document.execCommand('insertText', false, text) }, text)
+    else await page.keyboard.type(text)
+    await page.keyboard.press(how === 'paste' ? 'Enter' : how)
+    return colour()
+  }
+  const orange = ['#ff8800', '#ff8800', '#ff8800'], white = ['#ffffff', '#ffffff', '#ffffff']
+  same(await enter('#f80'), orange, 'fields: #f80')
+  same(await enter('fff', 'Tab'), white, 'fields: fff, and leaving the box')
+  same(await enter('ff8800'), orange, 'fields: ff8800')
+  same(await enter('#ffffff'), white)
+  same(await enter(' #FF8800', 'paste'), orange, 'fields: #FF8800, pasted')
+  const four = await rows()
+  for (const text of ['orange', '#ff88', '#ff88001', '', '#ff880g']) same(await enter(text), orange, `fields: "${text}" is no colour`)
+  same(await enter('#123456', 'Escape'), orange, 'fields: half typed, then Esc')
+  same(await v(() => document.activeElement.value), '#ff8800', 'fields: the box keeps the focus after Esc')
+  same(await rows(), four, 'fields: a step for what set nothing')
+  await page.keyboard.press('ControlOrMeta+z')
+  same(await colour(), white, 'fields: Ctrl+Z in the box after Enter')
+  same(await page.getAttribute(`${LINE} button`, 'title'), 'Trả uniform này cho game: ' + was, 'fields: what the button gives back')
+  await page.click(`${LINE} button`)
+  same(await colour(), [was, was, was])
+  say('fields')
 
   // ---- axe ----
   await v(([key]) => window.__studio.shader.hold(key, 'uMinor', 0.4), [key])

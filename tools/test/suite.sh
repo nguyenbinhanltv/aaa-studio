@@ -265,7 +265,7 @@ q node tests/studio-notes.mjs "$DIST" # U1.5: notes read again while shown, agen
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
 q node tests/studio-video.mjs "$DIST" # VD1: a clip as an MP4: every frame, the stage's pictures, the size said before, Stop, 18 s; VD3: its sound
-q node tests/studio-drags.mjs "$HARBOUR" # HU3: exact values with the mouse, Esc and a broken-off drag give the first value back
+q node tests/studio-drags.mjs "$HARBOUR" # HU3: exact values with the mouse, Esc and a broken-off drag give the first value back, the code of a colour
 q node tests/timeline-effects.mjs "$DIST" # TL2: effects as rows of the timeline: drag, keys, undo, the real rate of a saved model
 q node tests/timeline-sounds.mjs "$DIST" # TL3: sounds on frames of a clip: their start against its clock at three speeds, mute, hold, rows, library, kept
 q node tests/studio-reference.mjs "$DIST" # CP1, CP2: a reference video kept with a clip, and beside the stage for an agent

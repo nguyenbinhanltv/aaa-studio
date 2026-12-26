@@ -54,17 +54,19 @@ export function pressed(b: HTMLElement, on: boolean) {
   if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
 }
 
-/** Number boxes with a value half typed (neither entered nor left), and what each said before the first key. */
+/** The boxes that take a colour's code: they keep what is half typed as the number boxes do. */
+const codes = new WeakSet<EventTarget>();
+/** Boxes with a value half typed (neither entered nor left), and what each said before the first key. */
 const drafts = new WeakMap<EventTarget, string>();
-/** Number boxes whose last value is a step of the history. */
+/** Boxes whose last value is a step of the history. */
 const steps = new WeakSet<EventTarget>();
-/** Ctrl+Z in this box is the Studio's: the number was entered and is a step. The box's own undo would only change what
+/** Ctrl+Z in this box is the Studio's: the value was entered and is a step. The box's own undo would only change what
  *  it says. */
 export const undoesStep = (n: Element) => steps.has(n) && !drafts.has(n);
-/** Called where a box has just set its number: whether that went into the history. */
+/** Called where a box has just set its value: whether that went into the history. */
 const entered = (box: HTMLInputElement) => void (history.made ? steps.add(box) : steps.delete(box));
-/** A number box says a value set elsewhere. With the focus in it only when that value `moved`: chosen, to type over; a
- *  number half typed stays, and Esc gives back the new one. */
+/** A box says a value set elsewhere. With the focus in it only when that value `moved`: chosen, to type over; a
+ *  value half typed stays, and Esc gives back the new one. */
 function tell(box: HTMLInputElement, text: string, moved: boolean) {
   const here = document.activeElement === box;
   if (here && !moved) return;
@@ -90,15 +92,21 @@ interface Reset {
   cmd: string;
   args?: unknown;
   changed(): boolean;
+  /** The value it goes back to, where that is known: the button says it. */
+  to?(): number | string | readonly number[] | undefined;
 }
 /** The button of `reset` for the row named `name`, and what sees to it after each value; off, it hands the keyboard's place
- *  to `home`. */
-function giveBack(name: string, reset: Reset | undefined, home: () => HTMLElement) {
+ *  to `home`. `say` writes a value as the row does. */
+function giveBack<V>(name: string, reset: Reset | undefined, home: () => HTMLElement, say: (v: V) => string) {
   if (!reset) return { button: null, see() {} };
   const b = button({ variant: "bare", cmd: reset.cmd, args: reset.args, label: `${name}: ${reset.label}`, attrs: { class: "ui-reset", title: reset.label } }, icon("rotateCcw"));
   const see = () => {
-    const had = b === document.activeElement;
-    offWhy(b, !reset.changed() && t("Not changed: there is nothing to give back"));
+    const had = b === document.activeElement,
+      off = !reset.changed(),
+      to = off ? undefined : reset.to?.(),
+      words = to === undefined ? reset.label : t("{what}: {value}", { what: reset.label, value: say(to as V) });
+    offWhy(b, off && t("Not changed: there is nothing to give back"), words);
+    if (b.getAttribute("aria-label") !== `${name}: ${words}`) b.setAttribute("aria-label", `${name}: ${words}`);
     if (had && b.disabled) home().focus();
   };
   see();
@@ -129,13 +137,15 @@ interface NumberFieldOptions {
 }
 
 /** A slider with a number box beside it, its unit and a reset button, all under one label. Typing a number and Enter
- *  (or leaving the box) sets it exactly, not rounded to the slider's step. */
+ *  (or leaving the box) sets it exactly, not rounded to the slider's step; the arrows in the box go by that step, with Shift
+ *  by ten. */
 export function numberField(o: NumberFieldOptions) {
   const clamp = o.clamp ?? true;
   const digits = decimals(o.step);
   const inside = (v: number) => (clamp ? Math.min(o.max, Math.max(o.min, v)) : v);
   let now = o.value;
   const show = (v: number) => shown(v, digits);
+  const say = (v: number) => show(v) + (o.unit ? (o.unit === "%" ? "" : " ") + o.unit : "");
   const sl = slider({
     label: o.label,
     look: "native",
@@ -144,7 +154,7 @@ export function numberField(o: NumberFieldOptions) {
     step: o.step,
     value: o.value,
     // The number of the box, which the slider only comes near.
-    say: o.unit ? () => show(now) + (o.unit === "%" ? "" : " ") + o.unit : undefined,
+    say: o.unit ? () => say(now) : undefined,
     attrs: o.attrs,
     exact: () => now,
     onInput: (v) => {
@@ -197,12 +207,16 @@ export function numberField(o: NumberFieldOptions) {
     if (moved) entered(box);
   };
   box.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
+    const by = { Enter: 0, ArrowUp: 1, ArrowDown: -1 }[e.key];
+    if (by === undefined || (by && (e.ctrlKey || e.altKey || e.metaKey))) return;
     e.preventDefault();
-    commit();
+    if (!by) return commit();
+    const typed = unchanged(box, now, digits) ? now : parseFloat(box.value);
+    box.value = shown(inside((Number.isFinite(typed) ? typed : now) + by * o.step * (e.shiftKey ? 10 : 1)), ENTERED);
+    box.dispatchEvent(new Event("change", { bubbles: true }));
   });
   box.addEventListener("change", commit);
-  const reset = giveBack(o.label, o.reset, () => sl.root);
+  const reset = giveBack(o.label, o.reset, () => sl.root, say);
   const root = h("div", { class: o.class ?? "ui-numfield", data: { hook: o.hook } }, name, sl.root, box, unit, reset.button);
   return {
     root,
@@ -220,15 +234,16 @@ export function numberField(o: NumberFieldOptions) {
   };
 }
 
-/** What a number box says is what is set, for every number box of the page (the kit's and a room's own), but for a value
- *  half typed; leaving the box sets that, as Enter does. The wheel never changes it, and a decimal comma is a point.
+/** What a number box says is what is set, for every number box of the page (the kit's and a room's own) and every box of a
+ *  colour's code, but for a value half typed; leaving the box sets that, as Enter does. The wheel never changes it, and a decimal comma is a point.
  *  Returns what Esc calls: it puts back what the box said before the first key, chosen, to type again, and sets nothing
  *  (false when nothing is half typed). */
 export function numberDrafts() {
   const isNumber = (n: EventTarget | null): n is HTMLInputElement => n instanceof HTMLInputElement && n.type === "number";
+  const keeps = (n: EventTarget | null): n is HTMLInputElement => isNumber(n) || (!!n && codes.has(n));
   const own = (e: Event) => /^history/.test((e as InputEvent).inputType); // the box's own Ctrl+Z and Ctrl+Y
   const enter = (n: HTMLInputElement) => n.dispatchEvent(new Event("change", { bubbles: true }));
-  addEventListener("beforeinput", (e) => isNumber(e.target) && !own(e) && !drafts.has(e.target) && drafts.set(e.target, e.target.value), true);
+  addEventListener("beforeinput", (e) => keeps(e.target) && !own(e) && !drafts.has(e.target) && drafts.set(e.target, e.target.value), true);
   // 0,5 as Vietnamese writes it: a browser in English dropped the comma, and 05 was set, or the most the box takes. A comma
   // with a dot, or a second one, groups thousands: those the browser drops as before.
   addEventListener(
@@ -244,17 +259,17 @@ export function numberDrafts() {
   // Undone back to what is set: nothing is half typed any more. Undone past it: that number is set.
   addEventListener("input", (e) => {
     const n = e.target;
-    if (!isNumber(n) || !own(e)) return;
+    if (!keeps(n) || !own(e)) return;
     if (!drafts.has(n)) enter(n);
     else if (n.value === drafts.get(n)) drafts.delete(n);
   });
   // Set (Enter, the box's own arrows): the next key starts from there. After Enter the number is chosen, to type over; it
   // also parts what is typed next from it, which the box's own undo could otherwise take back in one go.
   const set = ({ target: n }: Event) => n && drafts.delete(n);
-  addEventListener("keydown", (e) => e.key === "Enter" && isNumber(e.target) && (set(e), e.target.select()), true);
+  addEventListener("keydown", (e) => e.key === "Enter" && keeps(e.target) && (set(e), e.target.select()), true);
   addEventListener("change", set, true);
   // The browser says no change when the number is the one the box had as the focus came, though Enter set another since.
-  addEventListener("focusout", ({ target: n }) => isNumber(n) && n !== document.activeElement && drafts.has(n) && enter(n), true);
+  addEventListener("focusout", ({ target: n }) => keeps(n) && n !== document.activeElement && drafts.has(n) && enter(n), true);
   // The wheel over a box that has the focus turned its number, and the panel stood still. A box that takes no writing lets the
   // wheel by to the panel: so it is for that one event, and the focus and a value half typed stay.
   addEventListener(
@@ -269,7 +284,7 @@ export function numberDrafts() {
   return () => {
     const n = document.activeElement,
       was = n && drafts.get(n);
-    if (!isNumber(n) || was == null) return false;
+    if (!keeps(n) || was == null) return false;
     drafts.delete(n);
     n.value = was;
     n.select();
@@ -277,19 +292,40 @@ export function numberDrafts() {
   };
 }
 
-/** A colour well under its label; `onInput` on every pick, `onCommit` once the picker closes. */
+/** The code of a colour as a well writes it, from one typed or pasted: #ff8800, FF8800, #f80. */
+function colourOf(text: string) {
+  const code = /^#?([\da-f]{6}|[\da-f]{3})$/i.exec(text.trim())?.[1].toLowerCase();
+  return code && "#" + (code.length === 3 ? code.replace(/./g, "$&$&") : code);
+}
+
+/** A colour well under its label with its code beside it, to read, type or paste; `onInput` on every pick and on a code
+ *  entered (Enter, or leaving the box), `onCommit` once the picker closes or the code is in. What is no code gives way to the
+ *  colour that is set. */
 export function colorField(o: { label: string; value: string; class?: string; reset?: Reset; onInput(hex: string): void; onCommit?(): void }) {
-  const well = h("input", { type: "color", class: "ui-color", id: uid("color"), value: o.value, on: { input: () => (o.onInput(well.value), reset.see()), change: () => o.onCommit?.() } });
+  const well = h("input", { type: "color", class: "ui-color", id: uid("color"), value: o.value, on: { input: () => ((code.value = well.value), o.onInput(well.value), reset.see()), change: () => o.onCommit?.() } });
   const name = h("label", { class: "ui-label", htmlFor: well.id, title: o.label }, o.label);
-  const hex = h("output", { class: "ui-hex", htmlFor: well.id }, o.value);
-  well.addEventListener("input", () => (hex.textContent = well.value));
-  const reset = giveBack(o.label, o.reset, () => well);
+  const code = input({ class: "ui-code", value: well.value, "aria-label": t("{label}: colour code", { label: o.label }) });
+  codes.add(code);
+  const commit = () => {
+    const to = colourOf(code.value);
+    code.value = to ?? well.value;
+    if (!to || to === well.value) return;
+    well.value = to;
+    o.onInput(to);
+    reset.see();
+    o.onCommit?.();
+    entered(code);
+  };
+  code.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commit()));
+  code.addEventListener("change", commit);
+  const reset = giveBack(o.label, o.reset, () => well, String);
   return {
-    root: h("div", { class: o.class ?? "ui-numfield" }, name, well, hex, reset.button),
+    root: h("div", { class: o.class ?? "ui-numfield" }, name, well, code, reset.button),
     well,
     set(v: string) {
+      const was = well.value;
       well.value = v;
-      hex.textContent = well.value;
+      tell(code, well.value, well.value !== was);
       reset.see();
     },
   };
@@ -363,7 +399,7 @@ export function numbersField(o: { label: string; value: number[]; class?: string
     box.addEventListener("change", commit);
     return box;
   });
-  const reset = giveBack(o.label, o.reset, () => boxes[0]);
+  const reset = giveBack(o.label, o.reset, () => boxes[0], (v: readonly number[]) => v.map((x) => shown(x, 4)).join(" "));
   const group = h("div", { class: "ui-numbers", role: "group", "aria-labelledby": name.id }, boxes);
   return {
     root: h("div", { class: o.class ?? "ui-numfield" }, name, group, reset.button),
