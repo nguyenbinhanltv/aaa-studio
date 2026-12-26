@@ -6,7 +6,8 @@
 //   way back   Esc, a drag the system breaks off and a window that loses the focus, for a uniform, a bar of the timeline, a point
 //              of the speed curve (one that was there, one just added) and the handle in Tỉ lệ: the value is the one from
 //              before, the steps to undo and to redo are the same, the handle and its number send nothing, and the hand that
-//              goes on with the button down changes nothing. A drag that ends where it began is no step either. A bar taken out in its drag, with Delete or by
+//              goes on with the button down changes nothing. A drag that ends where it began is no step either. So too how far
+//              the eyes turn, which is not saved while the slider is in the hand. A bar taken out in its drag, with Delete or by
 //              a program, stays out, and comes back where it was
 //   slider     a value typed between two steps comes back as typed; another button and a second finger change nothing; one that
 //              is off, or goes off or off the page in a drag; a finger that scrolls, taps and slides; the arrow keys, Home and End;
@@ -638,6 +639,38 @@ try {
     // (The other one, seen for the first time, keeps where its images lie.)
     same(await v((n) => window.__sent.slice(n).filter(([id, p]) => id !== window.__studio.avatar.state().chosen || p.proportion), before[3]), [], 'the handle: another character chosen in a drag')
     say('way back: the handle, its numbers')
+
+    // ---- way back: how far the eyes turn, which is saved a moment after the last change: not while it is in the hand ----
+    await run('avatar.step', 'expressions')
+    await run('avatar.remake', { from: 'expressions', copy: false })
+    await v(() => window.__studio.avatar.refresh())
+    await page.waitForFunction(() => window.__studio.avatar.state().place === 'expressions' && window.__studio.avatar.late.state().facts?.gaze)
+    await v(() => {
+      const { api } = window.__studio.avatar, patch = api.patchGaze
+      window.__turned = []
+      api.patchGaze = (...x) => (window.__turned.push(x[1]), patch.apply(api, x))
+    })
+    const turn = page.locator('#studio [data-cmd="avatar.gazeRange"]'), eyes = () => v(() => [window.__studio.avatar.late.state().gazeScale, document.querySelector('#studio [data-cmd="avatar.gazeRange"]').value, window.__turned])
+    // Clear of the step's action, which stands over the foot of the panel.
+    const eye = (share) => async () => (await turn.evaluate((b) => b.scrollIntoView({ block: 'center' })), across(turn, share)())
+    // Longer than the moment.
+    const rest = () => page.waitForTimeout(700)
+    same(await eyes(), [1, '100', []], 'the eyes: before')
+    await wayBack('how far the eyes turn', work, eye(0.25), eye(0.75), eyes, rest)
+    const looked = await rows()
+    await hold(eye(0.25), eye(0.75))
+    await rest()
+    same(await eyes(), [2, '200', []], 'the eyes: saved while the slider is in the hand')
+    await page.keyboard.press('Escape')
+    await rest()
+    same([await eyes(), await rows()], [[1, '100', []], looked], 'the eyes: saved, though the drag was given up')
+    await page.mouse.up()
+    await hold(eye(0.25), eye(0.75))
+    await rest()
+    await page.mouse.up()
+    await rest()
+    same([await eyes(), (await rows()).undo.length], [[2, '200', [2]], looked.undo.length + 1], 'the eyes: let go')
+    say('the eyes')
     await page.context().close()
   }
 
