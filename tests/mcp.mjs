@@ -668,7 +668,7 @@ try {
   for (const v of ['22.22.3', '27.0.0']) {
     const other = `data:text/javascript,Object.defineProperty(process,'versions',{value:{...process.versions,node:'${v}'}})`
     const { refused } = await (await connect({ args: ['--import', other, join(repo, 'apps/mcp/index.mjs')] })).call('studio_start')
-    assert.match(refused, /^AAA Studio needs Node\.js 24\.14 or newer, below 27, and .* install Node\.js 26 from https:\/\/nodejs\.org, then run "node tools\/studio\/connect\.mjs"/)
+    assert.match(refused, /^AAA Studio needs Node\.js 24\.14 or newer, below 27, and .* install Node\.js 26 from https:\/\/nodejs\.org, .*first "node" in your PATH.* run "node tools\/studio\/connect\.mjs"/)
     assert.ok(refused.includes(`${v} (${process.execPath})`) && !/\.\s/.test(refused), 'not one sentence with the version: ' + refused)
   }
   if (process.platform !== 'win32') {

@@ -5,12 +5,12 @@ import { realpathSync } from 'node:fs'
 
 export const NEEDED = 'Node.js 24.14 or newer, below 27'
 
-/** What to do about a version it does not take, in one sentence; '' for one it takes. A connection names its Node.js
- *  (tools/studio/connect.mjs), so installing another is not enough. */
+/** What to do about a version it does not take, in one sentence; '' for one it takes. Installing another is not enough: the
+ *  repository's own settings start the first "node" in PATH, and a connection names its Node.js (tools/studio/connect.mjs). */
 export function refusal(version, path, root) {
   const [major, minor] = version.split('.').map(Number)
   if (major > 24 ? major < 27 : major === 24 && minor >= 14) return ''
-  return `AAA Studio needs ${NEEDED}, and this was started with ${version} (${path}): install Node.js 26 from https://nodejs.org, then run "node tools/studio/connect.mjs" with it in ${root}.`
+  return `AAA Studio needs ${NEEDED}, and this was started with ${version} (${path}): install Node.js 26 from https://nodejs.org, make it the first "node" in your PATH, which an agent opened in ${root} starts, and run "node tools/studio/connect.mjs" there for every other folder.`
 }
 
 /** The address of a Node.js that outlives its next update. Homebrew has each version in a folder of its own, which goes then,
