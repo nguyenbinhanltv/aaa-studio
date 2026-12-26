@@ -122,7 +122,7 @@ export function referenceNote(file: File): Promise<string | null> {
     const note = textarea({ rows: 2, maxLength: 2000, data: { field: "wizard-reference" } });
     const url = URL.createObjectURL(file);
     let answer: string | null = null;
-    const d = dialog({ name: "wizard-reference", title: t("Add reference"),
+    const d = dialog({ title: t("Add reference"), name: "wizard-reference",
       description: t("Extra references are kept with the Wizard. Changing them reopens the idea and its dependent reviews."),
       body: [image(url, file.name), field({ label: t("What to keep from this picture"), control: note }).root],
       footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")),

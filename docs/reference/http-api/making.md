@@ -427,6 +427,8 @@ The user calls the character finished: its VRM is kept as a new version, ready f
 - On the Studio's own server: the same address
 - An agent: never
 - Path `character`: The id of the character. `string`
+- Send `{ revision?: sha256 }`
+  - `revision`: Current revision of an active Wizard after approval of the final comparison. Omit for the original steps.
 - Get `{ ok: true, id: string, finished: true }`
   - `id`: The id of the character.
 - Refused with `bad_stage`, `conflict`, `locked`, `missing_file`, `no_vrm`, `not_ready`, `broken`, `broken_file`
@@ -434,6 +436,9 @@ The user calls the character finished: its VRM is kept as a new version, ready f
 ```http
 POST http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/finish
 Authorization: Bearer <owner.key>
+Content-Type: application/json
+
+{}
 ```
 
 ```json

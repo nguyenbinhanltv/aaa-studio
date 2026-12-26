@@ -120,6 +120,8 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | Name | What it is |
 |---|---|
 | `palette` | The search (Ctrl+K). |
+| `wizard-reference`, `wizard-picture` | Add a note to a reference or inspect a comparison at full size. |
+| `wizard-feedback`, `wizard-checks` | Mark a comparison and give feedback, or check the fit and final model. |
 | `guide` | **Hướng dẫn studio** (`?`). |
 | `note`, `note-discard` | The note being written, and the question before it is thrown away. |
 | `shader-preset`, `skill-preset` | The name asked for by **Lưu preset** in the Shader tab and in the Kỹ năng tab. |
@@ -203,6 +205,10 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `sfx-onclip`, `sfx-frame`, `sfx-loud`, `sfx-placed` | Thư viện SFX (`apps/studio/sfx/onclip.ts`): the button that puts the sound on the frame shown, with the controls of the one that lies there, the frame it begins at and its loudness; in the inspector every sound on the clips of the character, a row each with `data-placed` (its id) |
 | `status-hints`, `status-fps`, `status-keys` | The status bar: what the pointer does on the picture, with the fight's own buttons during a fight; the frame rate; the shell's keys. |
 | `practice-bar`, `practice-keys`, `practice-away` | The Phòng tập's bar in the transport row, and in it the keys of who fights; in its browser, the line that says the character on stage cannot fight and is put away. |
+| `wizard-graph`, `wizard-review`, `wizard-queue` | The Character workshop graph, selected stage and planned work. |
+| `wizard-references`, `wizard-slots`, `wizard-changes` | Supplementary pictures, image groups and views changed since the last submission. `[data-wizard-slot]` names one view, `[data-changed]` records a changed picture. |
+| `wizard-decide`, `wizard-proof`, `wizard-mark`, `wizard-last-feedback` | Review actions, comparison with a reference, the drawing area and the last note on the graph. `[data-wizard-angle]` selects one of four sides. |
+| `wizard-fitting`, `wizard-finish` | The parts and their status with `[data-wizard-return]` links, and the final steps up to Finish. |
 | `avatar-tools`, `avatar-thumb`, `avatar-name`, `avatar-step`, `avatar-twin`, `avatar-state`, `avatar-step-label` | Xưởng nhân vật, Danh mục: its tools, a character's picture, name, step, what tells it from another of the same name, and state; the words of a step in the strip. |
 | `avatar-pane`, `avatar-road`, `avatar-frame-note`, `avatar-same` | The Bước tab, the seven steps before there is a character, the line in the step's frame, the line about what the last job left as it was. |
 | `avatar-source`, `avatar-tips` | Step Nguồn: the source picture, what makes a good one. |

@@ -12,6 +12,7 @@ import { importImagePackage } from '../../../../packages/avatar/image-package.mj
 import { THREE_VIEWS } from '../../../../packages/avatar/three-view-data.mjs'
 import { IMAGE_KEYS, dropMarks } from '../../../../packages/avatar/steps/early-data.mjs'
 import { MESH, NODES, PARTS, graphOf, requireWizard, review, viewsOf, newWizard } from './model.mjs'
+import { reviewFile } from '../review-file.mjs'
 import { wizardFolder } from './staging.mjs'
 
 const fileOf = c => path.join(wizardFolder(c), 'state.json')
@@ -211,6 +212,7 @@ export async function changeWizard(c, body, request) {
         }
       }
       review(current, node, input)
+      if (action === 'approve' && id === 'result') current.nodes.result.comparison.output = digest(await reviewFile(c, project))
       if (action === 'approve') current.queue = current.queue.filter(q => q.node !== id)
     }
   }

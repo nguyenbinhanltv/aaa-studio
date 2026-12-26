@@ -3,6 +3,7 @@
 // browser part `charakuru`, the inspector's Bước and Thông tin VRM, the dock's Tiến trình) and its 3D is a spot of the
 // shared stage drawn by this renderer: entering the workspace puts the item away, rests the stage and frames the
 // spot; leaving it brings the item back (choose).
+import { PROJECT_ITEM } from "../characters/project";
 import { avatarWorkshop } from "../avatar/workspace";
 import type { avatarStage } from "../avatar/stage";
 import type { AvatarApi } from "../avatar/api";
@@ -20,7 +21,7 @@ import type { Camera, Item, Shell } from "./parts";
 export function workshopWorkspace(o: {
   sh: Pick<Shell, "ws" | "tabs" | "viewport" | "title">;
   host: Pick<ShellHost, "rate" | "lights">;
-  cast: Pick<Cast, "item" | "show">;
+  cast: Pick<Cast, "item" | "show" | "made" | "find">;
   spot: ReturnType<typeof avatarStage>;
   /** The project's routes, or the mock and its simulated agent. */
   data: { api: AvatarApi; agent: ReturnType<typeof mockAvatarApi>["agent"] | null };
@@ -57,6 +58,22 @@ export function workshopWorkspace(o: {
   const avatarSection = h("section", { class: "sh-panel av-browser", data: { pane: "workshop" } });
   const workshop = avatarWorkshop({
     api: o.data.api,
+    async openVersion(id, hash, destination, askToSwitch) {
+      const key = PROJECT_ITEM + id;
+      if (!await cast.made.refresh()) return false;
+      const entry = cast.made.character(key);
+      const match = entry?.versions.find(v => v.hash === hash);
+      const item = cast.find(key);
+      if (!entry || !match || !item || !shown.peek()) return false;
+      if (entry.current !== match.version) {
+        if (!await askToSwitch(match.version)) return true;
+        if (!await cast.made.pick(key, match.version)) return false;
+      }
+      if (!shown.peek() || cast.made.character(key)?.current !== match.version) return false;
+      o.setWorkspace(destination);
+      o.choose(item);
+      return true;
+    },
     browser: avatarSection,
     panes: { step: sh.tabs.inspector.pane("step"), info: sh.tabs.inspector.pane("vrm"), progress: sh.tabs.dock.pane("progress") },
     viewport: sh.viewport,

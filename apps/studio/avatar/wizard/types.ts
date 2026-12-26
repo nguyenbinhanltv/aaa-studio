@@ -1,5 +1,5 @@
-import type { Ask, Early, Request } from "../api";
-import type { MeshSource, Place, StepId } from "../steps";
+import type { Ask } from "../api";
+import type { MeshSource, StepId } from "../steps";
 
 export const parts = ["body", "head", "hair", "clothing"] as const;
 export const nodes = ["ideation", "preview", ...parts, "fitting", "result"] as const;
@@ -14,6 +14,7 @@ export interface Comparison {
   key: string;
   picture: string;
   decision?: "approved" | "rejected";
+  output?: string;
   pictures?: Record<string, { picture: string }>;
   changes?: string[];
   reference?: { slot: string; picture: string };
@@ -39,6 +40,7 @@ export interface Review {
   previous?: Comparison;
   feedback: { at: string; note: string; picture?: string; returned: boolean }[];
 }
+export type OpenVersion = (id: string, hash: string, workspace: "character" | "animation", confirm: (version: number) => Promise<boolean>) => Promise<boolean>;
 export interface Wizard {
   character: string;
   exists: true;
@@ -48,6 +50,8 @@ export interface Wizard {
   paused: boolean;
   step: StepId;
   finished: boolean;
+  hasAuthor: boolean;
+  integrated: boolean;
   source: MeshSource;
   images: number;
   guides: number;
@@ -64,11 +68,4 @@ export interface WizardApi {
   change(id: string, body: Record<string, unknown>): Promise<{ ok: true }>;
   upload(id: string, file: Blob): Promise<{ picture: string }>;
   picture(id: string, picture: string): string;
-}
-export interface Selection {
-  wizard: Wizard;
-  node: Review;
-  early: Early | null;
-  request: Request | null;
-  place: Place;
 }

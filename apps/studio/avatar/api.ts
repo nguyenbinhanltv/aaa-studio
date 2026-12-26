@@ -223,7 +223,7 @@ export interface AvatarApi {
   takeBack(id: string, job: string, to: Side): Promise<Character>;
   /** `name`: the copy's. */
   remake(id: string, from: StepId, copy: boolean, name?: string, revision?: string): Promise<Character>;
-  finishCharacter(id: string): Promise<{ ok: true; id: string; finished: true }>;
+  finishCharacter(id: string, revision?: string): Promise<{ ok: true; id: string; finished: true }>;
   advanceToReview(id: string): Promise<{ ok: true; id: string; step: "review" }>;
   patchInfo(id: string, info: Partial<Info>): Promise<{ info: Info }>;
   patchGaze(id: string, scale: number): Promise<{ gazeScale: number }>;
@@ -444,7 +444,7 @@ export function httpAvatarApi(project: string): AvatarApi {
     lookBack: (id, o) => call("GET", `/${enc(id)}/before`, o),
     takeBack: (id, job, to) => call("POST", `/${enc(id)}/take-back`, { json: { job, to } }),
     remake: (id, from, copy, name, revision) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name, revision } }),
-    finishCharacter: (id) => call("POST", `/${enc(id)}/finish`),
+    finishCharacter: (id, revision) => call("POST", `/${enc(id)}/finish`, { json: { revision } }),
     advanceToReview: (id) => call("POST", `/${enc(id)}/review`),
     patchInfo: (id, info) => call("PATCH", `/${enc(id)}/info`, { json: info }),
     patchGaze: (id, scale) => call("PATCH", `/${enc(id)}/gaze`, { json: { scale } }),

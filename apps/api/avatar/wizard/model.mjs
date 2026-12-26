@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { digest } from '../store/atomic.mjs'
 import { StoreError } from '../store/paths.mjs'
 import { progressOf } from '../store/progress.mjs'
-import { hasAssembly, hasCandidates, sourceStamp } from '../../../../packages/avatar/journey.mjs'
+import { hasAssembly, hasCandidates, isWeighted, sourceStamp } from '../../../../packages/avatar/journey.mjs'
 import { selectedCandidates } from '../../../../packages/avatar/production.mjs'
 import { IMAGE_KEYS, meshSourceOf, slotOf } from '../../../../packages/avatar/steps/early-data.mjs'
 import { THREE_VIEWS } from '../../../../packages/avatar/three-view-data.mjs'
@@ -60,6 +60,8 @@ export function graphOf(p, state, { request, missing = new Set(), damaged = fals
   const concept = hash(sourceStamp(p), p.app?.features ?? '', refs)
   const preview = hash(concept, IMAGE_KEYS.map(k => views[k]?.sha256))
   const parts = partsOf(p, views, concept), assembled = hasAssembly(p), vrm = currentReviewVRM(p)
+  const hasAuthor = !!p.vrmMetadata?.authors?.[0]?.trim()
+  const integrated = !!(vrm && isWeighted(p) && currentExpressionIntegration(p))
   const fitting = hash(parts, p.placements, guides)
   const result = hash(fitting, vrm?.sha256, p.gazeScale ?? 1, p.name, p.vrmMetadata, p.expressionAuthoring?.integration)
   const keys = { ideation: concept, preview, ...parts, fitting, result }
@@ -74,7 +76,7 @@ export function graphOf(p, state, { request, missing = new Set(), damaged = fals
     const ready = id === 'ideation' ? !!sourceStamp(p)
       : id === 'preview' ? images === 8
       : id === 'fitting' ? assembled && guides.every(Boolean)
-      : id === 'result' ? !!(step === 'review' && vrm && (currentExpressionIntegration(p) || finished))
+      : id === 'result' ? step === 'review' && integrated && hasAuthor && !p.vrmExport
       : assembled
     const key = keys[id]
     const same = comparison?.key === key
@@ -103,7 +105,7 @@ export function graphOf(p, state, { request, missing = new Set(), damaged = fals
     }
   }
   return {
-    step, finished, images, guides: guides.filter(Boolean).length, assembled, candidates: !!hasCandidates(p),
+    step, finished, hasAuthor, integrated, images, guides: guides.filter(Boolean).length, assembled, candidates: !!hasCandidates(p),
     source: meshSourceOf(p), nodes, count: PARTS.filter(approved).length,
     next: NODES.find(id => !approved(id) && !nodes[id].needs.length && !nodes[id].bind) ?? 'result',
   }

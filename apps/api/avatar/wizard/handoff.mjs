@@ -1,5 +1,7 @@
 // The existing single request ticket also governs Wizard jobs. A draft is a read.
 // begin gives the worker a private folder. Only complete can publish it.
+import { digest } from '../store/atomic.mjs'
+import { reviewFile } from '../review-file.mjs'
 import { readProject } from '../store/project-folder.mjs'
 import { isWeighted } from '../../../../packages/avatar/journey.mjs'
 import { currentReviewVRM } from '../../../../packages/avatar/review-vrm.mjs'
@@ -120,11 +122,16 @@ export async function consumeJob(c, r) {
 }
 
 /** The seven-step buttons and their HTTP routes use the same decisions, including in a second tab. */
-export async function requireDecision(c, p, id) {
+export async function requireDecision(c, p, id, revision, stamp) {
   const state = await readWizard(c)
-  if (!state?.active) return
+  if (!state?.active) return requireWizard(!revision, 'conflict')
   requireWizard(!state.paused, 'bad_stage')
   const graph = await liveGraph(c, p, state, null, true)
   requireWizard(graph.nodes[id].approved)
-  if (id === 'result') requireWizard(p.vrmMetadata?.authors?.[0]?.trim())
+  if (id === 'result') {
+    requireWizard(revision === revisionOf(state, stamp), 'conflict')
+    const bytes = await reviewFile(c, p)
+    requireWizard(digest(bytes) === graph.nodes.result.comparison.output, 'conflict')
+    return bytes
+  }
 }

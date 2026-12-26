@@ -85,12 +85,12 @@ function engine(root){
 }
 
 /** Bring the project's index up to date; `finished`: a character whose finished VRM is kept as a new version. */
-export async function syncIndex(index,project,at,finished=null){
+export async function syncIndex(index,project,at,finished=null,reviewed=null){
  const root=shelfOf(at);
  await root.indexed(index,async()=>[await listCharacters(root),await requestStore(root).current()],
   (s,[items,r])=>indexAvatars(s,project,items.map(({id,name,updatedAt,step,level,finished,error})=>({id,name,updatedAt,step,level,finished,error})),
    r&&{id:r.id,characterId:r.characterId,kind:r.kind,stage:r.stage}));
- const vrm=finished&&await finishedVRM(root,finished).catch(()=>null);
+ const vrm=reviewed?{bytes:reviewed}:finished&&await finishedVRM(root,finished).catch(()=>null);
  if(vrm)return index(s=>addAvatarVersion(s,project,finished,vrm.bytes));
 }
 
@@ -183,7 +183,9 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root,row,
   else if((what=/^\/api\/requests\/r_[0-9a-z]{10}\/(complete|fail|close)$/.exec(pathname)?.[1]??''))of=(await requestStore(root).current())?.characterId??null;
   if(of&&what!=='finish'&&index)await earlier,job={was:(await requestStore(root).keptJobs()).get(of)?.side,used:await index(s=>versionInUse(s,project,of))};
  }
- await withMount({characters:base,api:base,callback,row},async()=>{
+ // Keep the approved bytes from inside the character lock even if another edit arrives before indexing.
+ let reviewed=null;
+ await withMount({characters:base,api:base,callback,row,keepReviewed:bytes=>{reviewed=bytes;}},async()=>{
   for(const handle of engine(root))if(await handle(req,res,pathname))return;
   refuse(res,'not_found');
  });
@@ -191,7 +193,7 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root,row,
  if(write&&index&&(res.statusCode<400||what==='take-back'))await (async()=>{
   const now=job&&(await requestStore(root).keptJobs()).get(of)?.side;
   const back=now&&now!==job.was&&job.used!==null?await requestStore(root).noteUsed(of,now==='before'?'after':'before',job.used):null;
-  await syncIndex(index,project,root,what==='finish'||what==='complete'?of:null);
+  await syncIndex(index,project,root,what==='finish'||what==='complete'?of:null,reviewed);
   if(back)await index(s=>pickAvatarVersion(s,project,of,back));
  })().catch(e=>console.warn('avatar index: '+e.message));
 }

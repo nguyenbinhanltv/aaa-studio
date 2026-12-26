@@ -451,9 +451,10 @@ export const WORKSHOP = {
     ...STEPS, ...OWN, ...at('/{character}/finish'), agent: 'never',
     does: 'The user calls the character finished: its VRM is kept as a new version, ready for the project.',
     params: WHO,
+    body: z.object({ revision: digest.optional().describe('Current revision of an active Wizard after approval of the final comparison. Omit for the original steps.') }),
     answer: ok.extend({ id: character, finished: z.literal(true) }).strict(),
     errors: ['bad_stage', 'not_ready', 'no_vrm', ...CHANGES],
-    example: { params: { character: C }, answer: { ok: true, id: C, finished: true } },
+    example: { params: { character: C }, body: {}, answer: { ok: true, id: C, finished: true } },
   }),
   'steps.remake': route({
     ...STEPS, ...OWN, ...at('/{character}/remake'), agent: 'never',

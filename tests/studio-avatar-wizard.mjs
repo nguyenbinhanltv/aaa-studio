@@ -2,7 +2,8 @@
 //   node tests/studio-avatar-wizard.mjs <buildDir>
 import './lib/harbour.mjs'
 import { demoURL } from './lib/demo-url.mjs'
-import { png, models, materials, addCandidate, sha256 } from './lib/avatar-sample.mjs'
+import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
+import { png, models, materials, addCandidate, sha256, rig, expressions } from './lib/avatar-sample.mjs'
 import { updateCharacter } from '../pipelines/avatar/early-store.mjs'
 import { IMAGE_KEYS } from '../packages/avatar/steps/early-data.mjs'
 import { freePort } from './lib/avatar-agent.mjs'
@@ -277,6 +278,68 @@ try {
         await inspect('head')
         await inspect('hair')
         assert.equal((await state()).count, 4)
+        const verify = async id => {
+          await cmd('wizard.capture').click()
+          await waitStatus(id, 'review')
+          await cmd('wizard.approve').click()
+          const d = page.locator('[data-dialog="wizard-checks"]')
+          const boxes = d.getByRole('checkbox')
+          const submit = d.locator('[data-act="wizard-confirm"]')
+          await d.waitFor()
+          assert.equal(await boxes.count(), 4)
+          for (let i = 0; i < 4; i++) {
+            assert.ok(await submit.isDisabled())
+            await boxes.nth(i).press('Space')
+          }
+          assert.ok(await submit.isEnabled())
+          await shot(page, id + '-checks')
+          await submit.click()
+          await waitStatus(id, 'approved')
+        }
+        await cmd('wizard.next').click()
+        await page.locator('[data-hook="wizard-fitting"]').waitFor()
+        assert.equal(await page.locator('[data-wizard-return]').count(), 4)
+        await verify('fitting')
+        await cmd('wizard.next').click()
+        await job('rig', (p, f) => rig(p, f, sampleVRM({ name: 'Rig', expressions: false })), 'fitting')
+        await until(() => window.__studio.avatar.state().place === 'rig' && window.__studio.avatar.late.state().facts)
+        await job('expressions', (p, f) => expressions(p, f, sampleVRM({ name: 'Review' })), 'result')
+        await until(() => window.__studio.avatar.state().place === 'expressions' && window.__studio.avatar.late.state().facts)
+        await cmd('avatar.review').click()
+        await until(() => window.__studio.avatar.state().place === 'review')
+        assert.ok(await cmd('avatar.finish').isDisabled())
+        await run('ui.show', 'tab:vrm')
+        const author = page.locator('[data-info="author"]')
+        await author.fill('Harbour')
+        await author.press('Tab')
+        await run('ui.show', 'tab:step')
+        await cmd('wizard.capture').waitFor()
+        await until(() => window.__studio.avatar.late.state().facts && window.__studio.avatar.late.probe())
+        await check(page, 'result')
+        await verify('result')
+        const id = await page.evaluate(() => window.__studio.avatar.chosenId())
+        const versions = async () => (await (await fetch(routes + '/versions')).json()).find(row => row.id === id)
+        assert.equal(await versions(), undefined)
+        await cmd('avatar.finish').click()
+        await yes()
+        await waitStatus('result', 'done')
+        const entry = await versions()
+        assert.equal(entry.versions.length, 1)
+        const sample = await (await fetch(routes + '/' + id + '/wizard')).json()
+        assert.equal(entry.versions[0].hash, sample.nodes.result.comparison.output)
+        await shot(page, 'finished')
+        for (const target of ['Character', 'Animation']) {
+          await cmd('wizard.open' + target).click()
+          await until(ws => document.querySelector('#studio').dataset.ws === ws, target.toLowerCase())
+          await until(item => {
+            const p = window.__studio.characters.project.probe(item)
+            return p?.version === 1 && p.loaded && window.__studio.state().item === item
+          }, 'avatar:' + id)
+          assert.equal(await page.locator('#studio').getAttribute('data-ws'), target.toLowerCase())
+          await page.evaluate(id => window.__studio.avatar.open(id), id)
+          await run('ui.show', 'tab:step')
+          await run('wizard.node', 'result')
+        }
       }
       if (lang === 'en') {
         const mem = () => page.evaluate(() => {

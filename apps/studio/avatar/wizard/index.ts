@@ -12,7 +12,7 @@ import { placeIndex, placeName, type Place, type StepId, type KindId } from "../
 import { evidence } from "./pictures";
 import { reviews } from "./reviews";
 import { wizardGraph } from "./graph";
-import { nodes, isPart, meshOf, type NodeId, type Review, type Wizard } from "./types";
+import { nodes, isPart, meshOf, type NodeId, type OpenVersion, type Review, type Wizard } from "./types";
 import { guide, names, status } from "./words";
 import "./wizard.css";
 
@@ -37,6 +37,7 @@ type Options = {
   refresh(): Promise<void>;
   flush(): Promise<void>;
   picture?(): Promise<HTMLCanvasElement>;
+  openVersion?: OpenVersion;
   displaying(id: string, at: string, final: boolean): boolean;
   goStep(p: Place): boolean;
   remake(from: StepId): Promise<string | undefined>;
@@ -212,10 +213,21 @@ export function characterWizard(o: Options) {
     feedback: () => writable() && mode.peek() === "detail",
     ask: o.ask, toast: o.toast, flush: o.flush, refresh: o.refresh, reread: auto.now, change, fail,
   });
+  const canOpen = () => active.peek() && !!o.openVersion && current.peek()?.nodes.result.status === "done" && !!current.peek()?.nodes.result.comparison?.output;
+  async function openVersion(to: "character" | "animation") {
+    const w = current.peek()!;
+    const hash = w.nodes.result.comparison!.output!;
+    const ok = await o.openVersion!(w.character, hash, to, n => o.ask(t("Use version {n}?", { n }),
+      t("The project uses a different version. Switching affects both Character and Animation."), t("Use this version")));
+    if (!ok) o.toast(t("The reviewed version is unavailable. Check the project versions and try again."), { error: true });
+    return ok;
+  }
   const selectedAction = (action: string) => change(current.peek()!, { action, node: selected.peek() });
   const stateChange = (action: string) => change(current.peek()!, { action });
   commands.add(
     ...detail.commands,
+    command("openCharacter", t("Open in Character"), canOpen, () => openVersion("character")),
+    command("openAnimation", t("Open in Animation"), canOpen, () => openVersion("animation")),
     command("open", t("Open Wizard"), () => o.shown.peek() && !!o.chosenId.peek() && !busy.peek(), () => show()),
     command("new", t("New Wizard"), () => o.shown.peek() && !busy.peek(), () => show(true)),
     command("steps", t("Show the seven steps"), () => active.peek() && mode.peek() !== "steps", () => {
@@ -286,6 +298,8 @@ export function characterWizard(o: Options) {
         if (w.source !== "file") tools.append(action("wizard.rebuild", t("Rebuild {name}", { name: names[meshOf(r.id)] }), block || mine));
       }
       detail.fill(tools, w, r, early(), block || mine);
+      if (r.id === "result" && r.status === "done") tools.append(h("div", { class: "wz-actions" },
+        action("wizard.openCharacter", t("Open in Character")), action("wizard.openAnimation", t("Open in Animation"))));
       for (const d of tools.querySelectorAll("details")) d.open = folds.get(d.querySelector("summary")?.textContent) ?? d.open;
     }
     if (overview) {

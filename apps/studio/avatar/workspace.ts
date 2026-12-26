@@ -117,6 +117,7 @@ export function avatarWorkshop(o: {
   onStep(p: Place | null): void;
   /** Round A7: the next drawn frame of the stage (the free request's picture). */
   picture?(): Promise<HTMLCanvasElement>;
+  openVersion?: import("./wizard/types").OpenVersion;
 }) {
   const api = o.api;
   const list = signal<Character[]>([]);
@@ -604,10 +605,17 @@ export function avatarWorkshop(o: {
   async function finish(sure = false) {
     const c = chosen();
     if (!c) return;
-    // What is finished is the character as it is.
+    const revision = wizard.revision();
+    if (revision) {
+      const reason = wizard.gate("finish");
+      if (reason) return o.toast(reason);
+      await infoSaves;
+    }
     last.now();
-    if (!sure && !(await confirmDialog(t("Finish {name}?", { name: c.name }), t("The character moves to Finished and the project keeps one more copy of it. Exporting a VRM needs Author in VRM details; to change it later, go back to a past step."), t("Finish")))) return;
-    if (await attempt(t("Could not finish it"), () => api.finishCharacter(c.id))) {
+    const message = revision ? t("The project will use the reviewed VRM. An identical version is reused. This is the last step.")
+      : t("The character moves to Finished and the project keeps one more copy of it. Exporting a VRM needs Author in VRM details; to change it later, go back to a past step.");
+    if ((!sure || revision) && !(await confirmDialog(t("Finish {name}?", { name: c.name }), message, t("Finish")))) return;
+    if (await attempt(t("Could not finish it"), () => api.finishCharacter(c.id, revision))) {
       note(t("{name}: finished", { name: c.name }));
       await refresh();
       return true;
@@ -763,7 +771,7 @@ export function avatarWorkshop(o: {
       why: () => why() ?? t("only from the Expressions step"),
       run: () => review(),
     },
-    { id: "avatar.finish", title: t("Finish the character"), group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && place() === "review" && !reviewing()), why: () => why() ?? t("only in the Test run step"), run: (sure) => finish(sure === true) },
+    { id: "avatar.finish", title: t("Finish the character"), group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && place() === "review" && !reviewing() && !wizard.gate("finish")), why: () => why() ?? wizard.gate("finish") ?? t("only in the Test run step"), run: (sure) => finish(sure === true) },
     {
       id: "avatar.exportVrm",
       title: t("Export VRM"),
@@ -1180,7 +1188,7 @@ export function avatarWorkshop(o: {
   const wizard = characterWizard({
     api, chosenId, updatedAt: computed(() => chosen()?.updatedAt ?? null), place, view, request, shown: o.shown, viewport: o.viewport, pane: o.panes.step, nav, frame, start,
     create, remake: from => remake({ from }), ask: confirmDialog, toast: o.toast, refresh, goStep, now: last.now, notice: flow.notice(true),
-    picture: o.picture,
+    picture: o.picture, openVersion: o.openVersion,
     displaying: (id, at, final) => !last.look.peek() && !o.stage.info().loading && (final
       ? (view.peek() === "review" || view.peek() === "finished") && late.displaying(id, at)
       : view.peek() === "proportion" && proportion.displaying(id, at)),

@@ -8,6 +8,7 @@ import { h } from "../../ui/dom";
 import { field, textarea } from "../../ui/field";
 import { offer } from "../../ui/palette";
 import type { Early } from "../api";
+import { confirmChecks, finishTools, fittingLinks } from "./finish";
 import { markPicture } from "./mark";
 import { signal } from "../../ui/store";
 import { VIEW_NAMES } from "../steps/marks";
@@ -56,7 +57,8 @@ function comment(r: Review, returning: boolean, src?: string): Promise<Answer | 
       const [picked] = await choosePictures();
       if (picked) { file = picked; label.textContent = file.name; has(); }
     } }, t("Attach a marked picture"));
-    const d = dialog({ name: "wizard-feedback", title: words + " · " + names[r.id],
+    const heading = words + " · " + names[r.id];
+    const d = dialog({ title: heading, name: "wizard-feedback",
       description: t("The next request for this part will include the feedback. It stays with this character."),
       body: [field({ label: t("What needs to change?"), control: note }).root, ...(marker ? [marker.root] : []), attach, label],
       footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), ok],
@@ -143,8 +145,12 @@ export function reviews(o: Actions) {
   async function approve() {
     const w = o.current(), r = o.selected();
     if (!r.approve || !r.comparison) return;
-    if (!await o.ask(t("Approve {name}?", { name: names[r.id] }), t("This decision applies only to the comparison on view."), t("Approve"))) return;
-    return o.change(w, { action: "approve", node: r.id, comparison: r.comparison.id });
+    let checks;
+    if (r.id === "fitting" || r.id === "result") {
+      if (!await confirmChecks(r.id)) return;
+      checks = true;
+    } else if (!await o.ask(t("Approve {name}?", { name: names[r.id] }), t("This decision applies only to the comparison on view."), t("Approve"))) return;
+    return o.change(w, { action: "approve", node: r.id, comparison: r.comparison.id, checks });
   }
   async function feedback(returning: boolean) {
     const w = o.current(), r = o.selected();
@@ -181,6 +187,8 @@ export function reviews(o: Actions) {
     const c = r.comparison, previous = r.previous;
     const deciding = r.approve || r.approved;
     const row = h("div", { class: "wz-actions", data: { hook: "wizard-decide" } });
+    if (r.id === "fitting" || r.id === "result") tools.append(fittingLinks(w, r.id === "result"));
+    if (r.id === "result") tools.append(finishTools(w, off));
     if (r.id === "ideation") tools.append(references(w, url, off));
     if (r.id === "preview" || r.id === "fitting") tools.append(pictures(w, r, data, url, off));
     if (isPart(r.id)) {
