@@ -2,11 +2,11 @@
 // to, and the materials as the file has them (apps/studio/characters/model.ts, materials.ts). On a build, headless and muted,
 // on harbour: the keeper, the boathook, and models made here (a VRM with a drawn edge, crates without a skeleton, layers one
 // sees through).
-//   node tests/studio-clay.mjs <buildDir> [first|gone|same|live|look|layers|cards|stage|place|film]
+//   node tests/studio-clay.mjs <buildDir> [first|gone|same|live|look|layers|levels|fade|air|cards|pictures|stage|workshop|narrow|place|film]
 //   first    the first change to each mode on a page where no tab was opened: no program is linked in a frame that has the mode
 //            or after it, and in no frame is the body missing
 //   gone     a model taken away while its clay is compiled, a program that is never said to be linked and a compile that fails:
-//            the next item is in clay all the same
+//            the next item is in clay all the same; the program is waited for once, not by each item
 //   same     in every mode of a skinned model, a VRM, a weapon and a model without bones: the numbers of the model, its
 //            materials and the lights stay, something is drawn, and after Original the picture is the same pixel for pixel
 //   live     more and fewer instances of a mesh, and another geometry, while a mode is on: drawn as in Original
@@ -14,13 +14,24 @@
 //            camera's, so it is the same from the front and the back of a box
 //   layers   what is cut out of a picture stays cut out, what lets most of the light through (a blush) is not drawn, a drawn
 //            edge is not either, what is only light (additive) stays as it is, and the model's own materials are untouched
+//   levels   a character's lower levels that come while a mode is on are taken, and every mode is seen on each of them; the
+//            clay all models share outlives a character that gives way to another version, and a model whose file is replaced
+//   fade     clay goes and comes with a body that its own code fades or hides, and links nothing in a frame then
+//   air      fog, and one light more: the first change to each mode after it links nothing in a frame either
 //   cards    a colour or a small picture on every card; the colours are the file's, and those on the stage, within 1 of 255;
-//            an edge gets no card; the ids are the same after a reload, and one of each
+//            an edge gets no card; the ids are the same after a reload and after another model of the same names, and one of
+//            each; numbers that are not bytes make no picture
+//   pictures the cards of many large textures are there at once and their pictures follow, a few a frame, and no more once
+//            another tab or another item is on view
 //   stage    the bar on the picture and the tab Rig on a weapon and a model without bones; clay stays with the next item and
 //            the weights go back; nothing of the Studio's is left after Original; on an item the Studio cannot draw another way
-//            the tab says so; keyboard and axe in both themes
+//            the tab says so; keyboard and axe in both themes; in Animation the bar gets Skeleton once the skeleton is there
+//   workshop what is left on reaches nothing of the Character workshop: not its model, no lines beside it, and no bar over its
+//            boxes; clay is back with the item
+//   narrow   every switch of the bar can be pressed at 1366, 1280, 1100 and 1024 px, in both languages, and the camera's bar too
 //   place    a link, a note and a QA bundle bring the mode and the bone back; a whole state from before there was one is
-//            Original; what a link names and the model has not is said; in Animation the bar comes with the mode
+//            Original; what a link names and the model has not is said; a bone alone keeps the mode; in Animation the bar
+//            comes with the mode
 //   film     the window says that the film shows the clay, and says nothing without it
 // Its pictures go to <buildDir>/studio-clay/, the numbers to <buildDir>/studio-clay.json.
 import './lib/harbour.mjs'
@@ -35,7 +46,7 @@ import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 import { sourceFile } from '../apps/api/registry.ts'
 
-const PARTS = { first, gone, same, live, look, layers, cards, stage, place, film }
+const PARTS = { first, gone, same, live, look, layers, levels, fade, air, cards, pictures, stage, workshop, narrow, place, film }
 const outDir = buildDir('node tests/studio-clay.mjs <buildDir> [' + Object.keys(PARTS).join('|') + ']', true)
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p); process.exit(2) }
@@ -107,6 +118,39 @@ async function layersGlb(page) {
   }, Buffer.concat(chunks))
 }
 
+/** `n` boards, each with a texture of its own, `side` pixels wide. */
+async function manyGlb(page, n, side) {
+  const { json, bin } = parts2(clipGlb())
+  const picture = Buffer.from(await page.evaluate((side) => {
+    const c = Object.assign(document.createElement('canvas'), { width: side, height: side }), g = c.getContext('2d')
+    g.fillStyle = 'rgb(200, 40, 40)'
+    g.fillRect(0, 0, side, side)
+    return c.toDataURL('image/jpeg').split(',')[1]
+  }, side), 'base64')
+  const uv = Buffer.from(new Float32Array(json.accessors[0].count * 2).fill(0.5).buffer), all = [...Array(n).keys()], at = json.accessors.length
+  json.accessors.push({ bufferView: json.bufferViews.push({ buffer: 0, byteOffset: bin.length, byteLength: uv.length }) - 1, componentType: 5126, count: uv.length / 8, type: 'VEC2' })
+  // The same bytes under a view for each: three reads one texture for one view.
+  const views = all.map(() => json.bufferViews.push({ buffer: 0, byteOffset: bin.length + uv.length, byteLength: picture.length }) - 1)
+  json.buffers[0].byteLength = bin.length + uv.length + picture.length
+  delete json.animations
+  return glb({
+    ...json,
+    images: views.map((bufferView) => ({ bufferView, mimeType: 'image/jpeg' })), textures: all.map((source) => ({ source })),
+    materials: all.map((index) => ({ name: 'm' + index, pbrMetallicRoughness: { baseColorTexture: { index }, metallicFactor: 0 } })),
+    meshes: all.map((material) => ({ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: at }, indices: 2, material }] })),
+    nodes: all.map((mesh) => ({ name: 'n' + mesh, mesh, translation: [mesh * 0.7, 0, 0] })), scenes: [{ nodes: all }],
+  }, Buffer.concat([bin, uv, picture]))
+}
+/** A character finished in the workshop, as its routes answer: two versions, the first with a lower level from 2 m on once
+ *  `made.levels` says so (the same figure: which one is drawn is read from the stage). */
+const FINISHED = 'avatar:c_made0001'
+const finished = (made) => async (page) => {
+  const row = () => ({ id: FINISHED.slice(7), name: 'Mẫu', status: 'active', current: made.current, versions: [2, 1].map((version) => ({ version, hash: String(version).repeat(64), bytes: 1, created: 1, url: `/made/${version}.vrm`, ...(version === 1 && made.levels && { levels: [{ url: '/made/level.vrm', distance: 2 }] }) })) })
+  await page.route('**/avatars/versions', (r) => r.fulfill({ json: [row()] }))
+  await page.route('**/versions/*/pick', (r) => ((made.current = +r.request().url().split('/').at(-2)), r.fulfill({ json: row() })))
+  await page.route('**/made/*.vrm', (r) => r.fulfill({ body: Buffer.from(sampleVRM()), contentType: 'model/gltf-binary' }))
+}
+
 /** Five posts of one mesh side by side, as instances. */
 function crowdGlb() {
   const { json, bin } = parts2(clipGlb()), at = Buffer.from(new Float32Array([-1.6, 0, 0, -0.8, 0, 0, 0, 0, 0, 0.8, 0, 0, 1.6, 0, 0]).buffer)
@@ -121,8 +165,9 @@ function crowdGlb() {
 // ---- The page --------------------------------------------------------------------------------------------------------
 /** A page of its own that keeps the scene, the renderer and the camera of the stage for the test, and reads each picture as
  *  it is drawn. */
-async function open(query, { slow = false, ...o } = {}) {
+async function open(query, { slow = false, before, ...o } = {}) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, ...o })
+  await before?.(page)
   page.on('pageerror', (e) => errors.push(query + ' ' + e.message))
   await page.addInitScript(() => {
     const stage = (window.stage = { eye: null, r: null, scene: null, each: null, next: [], waiting: null })
@@ -178,6 +223,31 @@ async function open(query, { slow = false, ...o } = {}) {
       for (const o of away) o.visible = true
       await stage.frames(2)
       return d
+    }
+    /** How many points of the picture the item takes. */
+    stage.points = async (w = 640, h = 360) => {
+      const empty = (await stage.empty(w, h)).slice(), d = await stage.picture(w, h)
+      let n = 0
+      for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - empty[i]) + Math.abs(d[i + 1] - empty[i + 1]) + Math.abs(d[i + 2] - empty[i + 2]) > 24) n++
+      return n
+    }
+    /** Each frame until this returns: what the rig has added, the programs there are, and those not linked yet. */
+    stage.watch = () => {
+      const seen = [], before = stage.r.info.programs.length
+      stage.each = () => seen.push([window.__studio.rig.added(), stage.r.info.programs.length, stage.waiting])
+      return () => {
+        stage.each = null
+        const on = seen.findIndex(([n]) => n), held = on > 0 ? seen[on - 1][1] : before
+        return { on: on >= 0, linked: seen.at(-1)[1] - held, waiting: Math.max(0, ...seen.slice(Math.max(0, on)).map((x) => x[2])) }
+      }
+    }
+    /** The clay and its lit ball, and how often either is given back from now on. */
+    stage.shared = () => {
+      const all = new Set()
+      stage.gone = 0
+      stage.root().traverse((o) => { if (o.userData.studio && o.isMesh) for (const m of [o.material].flat()) if (m.name === 'studio_clay' && m.matcap) all.add(m).add(m.matcap) })
+      for (const x of all) x.addEventListener('dispose', () => stage.gone++)
+      return all.size
     }
     /** Where a point of the world lies in the picture, 0 to 1 from its top left corner. */
     stage.at = (x, y, z) => {
@@ -314,9 +384,13 @@ async function gone() {
   await p.v(() => window.stage.r.info.programs.push({ name: 'never', cacheKey: 'never', isReady: () => false }))
   await p.local('crates.glb', clipGlb({ boxes: 2 }))
   r.silent = await drawn(15000)
+  // Once: the next item does not wait for the same one again.
+  await p.local('crates.glb', clipGlb({ boxes: 4 }))
+  r.again = await drawn(15000)
   await p.v(() => { const list = window.stage.r.info.programs; list.splice(list.findIndex((x) => x.name === 'never'), 1) })
-  say('gone silent', r.silent)
+  say('gone silent', r.silent, r.again)
   assert(r.silent !== null, 'a program that is never linked keeps the clay away for good')
+  assert(r.again !== null && r.again < 3000, `the next item waits ${r.again} ms for the same program again`)
   // A compile that fails is said in the console, and is no reason to keep the mode from the next item.
   const told = p.page.waitForEvent('console', { predicate: (m) => m.type() === 'warning' && m.text().includes('no such program'), timeout: 20000 }).catch(() => null)
   await p.v(() => {
@@ -536,6 +610,159 @@ async function layers() {
   await p.close()
 }
 
+// ---- levels ---------------------------------------------------------------------------------------------------------
+async function levels() {
+  const r = (report.levels = {}), made = { current: 1, levels: false }, N = parts2(sampleVRM()).json.meshes.flatMap((m) => m.primitives).length
+  const p = await open('?ws=character&item=' + FINISHED, { before: finished(made) })
+  await p.page.waitForFunction(() => window.__studio.characters.model().bones > 0, null, { timeout: 30000 })
+  // They are made while the character stands there in clay, and the list is read again.
+  same_(await p.mode('clay'), 'clay')
+  made.levels = true
+  await p.v(() => window.__studio.characters.project.refresh())
+  await p.page.waitForFunction(() => window.__studio.characters.model().lods.length, null, { timeout: 5000 }).catch(() => {})
+  same_(await p.v(() => window.__studio.characters.model().lods.map((l) => l.levels.map((x) => x.meshes))), [[N, N]], 'the lower levels that came while clay was on')
+  /** The level drawn, its bodies, and how many of them have something of the Studio's in their place or over them. */
+  const drawn = () => p.v(async () => {
+    await window.stage.frames(12)
+    let lod
+    window.stage.root().traverse((o) => { if (o.isLOD) lod = o })
+    const level = lod.getCurrentLevel(), bodies = lod.levels[level].object.children
+    return [level, bodies.length, bodies.filter((b) => b.children.some((c) => c.userData.studio && c.isMesh && c.visible && c.layers.mask & 1)).length]
+  })
+  for (const far of [false, true]) {
+    await p.v((far) => window.stage.root().traverse((o) => { if (o.isLOD) o.levels[1].distance = far ? 0.01 : 1000 }), far)
+    for (const m of SKINNED) {
+      same_(await p.mode(m), m)
+      r[`${far ? 'far' : 'near'} ${m}`] = await drawn()
+    }
+  }
+  say('levels', JSON.stringify(r))
+  for (const [k, seen] of Object.entries(r)) same_(seen, [k.startsWith('far') ? 1 : 0, N, N], `the mode ${k}: level, its bodies, those in the mode`)
+  // Another version takes its place in clay: what the clay is made of is every model's, and stays.
+  same_(await p.mode('clay'), 'clay')
+  assert(await p.v(() => window.stage.shared()), 'no clay on the character')
+  await p.v((item) => window.__studio.commands.run('char.version', { item, version: 2 }), FINISHED)
+  await p.page.waitForFunction((item) => { const s = window.__studio.characters.project.probe(item); return s?.version === 2 && s.loaded }, FINISHED, { timeout: 20000 })
+  await p.v(() => window.__studio.rig.ready().then(() => window.stage.frames(12)))
+  r.version = await p.v(() => [window.stage.gone, window.__studio.rig.added() > 0])
+  await p.close()
+  // And a model of the project, its file replaced in Assets while it stands there in clay.
+  const { localEditor } = await import('../apps/api/editor.ts'), was = await localEditor()
+  const file = (boxes) => ({ name: 'crates.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(clipGlb({ boxes })) })
+  const { id } = (await localEditor({ action: 'save', base: was.revision, state: was.state, upload: { label: 'crates.glb', base64: file(2).buffer.toString('base64') } })).state.models.at(-1)
+  const q = await open('?ws=character&item=model:' + id), d = (s) => q.page.locator('[data-dialog="project"] ' + s)
+  const stands = (rev) => q.page.waitForFunction(([i, rev]) => { const s = window.__studio.characters.saved.probe(i); return s?.rev === rev && s.loaded && window.__studio.characters.model().meshes > 0 }, ['model:' + id, rev], { timeout: 20000 })
+  await stands(1)
+  same_(await q.mode('clay'), 'clay')
+  assert(await q.v(() => window.__studio.rig.ready().then(() => window.stage.frames(12)).then(() => window.stage.shared())), 'no clay on the crates')
+  await q.v(() => void window.__studio.commands.run('project.edit'))
+  await d(`[data-asset="${id}"]`).click()
+  const chooser = q.page.waitForEvent('filechooser')
+  await d('[data-replace]').click()
+  await (await chooser).setFiles(file(3))
+  await d('[data-save]').click()
+  await stands(2)
+  await q.v(() => window.__studio.rig.ready().then(() => window.stage.frames(12)))
+  r.replaced = await q.v(() => [window.stage.gone, window.__studio.rig.added() > 0])
+  await q.close()
+  const now = await localEditor()
+  await localEditor({ action: 'save', base: now.revision, state: { ...now.state, models: now.state.models.filter((m) => m.id !== id) } })
+  say('levels given back', JSON.stringify([r.version, r.replaced]))
+  same_([r.version, r.replaced], [[0, true], [0, true]], 'the clay of all models was given back with one of them')
+}
+
+// ---- fade -----------------------------------------------------------------------------------------------------------
+async function fade() {
+  const r = (report.fade = {})
+  const p = await open('?ws=character&item=w:boathook', { slow: true })
+  await p.v(() => window.__studio.rig.ready())
+  /** As the item's own code sets its materials. The points the item takes a second later, and what was linked meanwhile. */
+  const set = (o, m) => p.v(async ([o, m]) => {
+    const { stage } = window, seen = stage.watch()
+    for (const b of stage.meshes()) Object.assign(b.material, o)
+    if (m) await window.__studio.commands.run('rig.mode', m)
+    await new Promise((done) => setTimeout(done, 1500))
+    await window.__studio.rig.ready()
+    const { linked, waiting } = seen()
+    return { points: await stage.points(), linked, waiting }
+  }, [o, m])
+  r.gone = await set({ transparent: true, opacity: 0.05 }, 'clay')
+  r.back = await set({ opacity: 1 })
+  r.away = await set({ opacity: 0 })
+  r.again = await set({ opacity: 0.9 })
+  r.hidden = await set({ visible: false })
+  r.shown = await set({ visible: true })
+  say('fade', JSON.stringify(r))
+  same_(Object.fromEntries(Object.entries(r).map(([k, x]) => [k, x.points > 300])), { gone: false, back: true, away: false, again: true, hidden: false, shown: true }, 'the clay of a body that fades: ' + JSON.stringify(r))
+  for (const [k, x] of Object.entries(r)) same_([x.linked, x.waiting], [0, 0], `programs linked in a frame of the clay: ${k}`)
+  // What is cut out by a picture has a clay of its own: as much of it shows as of the material.
+  await p.mode('base')
+  await p.local('boards.glb', await layersGlb(p.page))
+  const iris = (opacity) => p.v(async (opacity) => {
+    const m = window.stage.meshes().find((b) => b.name === 'iris')
+    m.material.opacity = opacity
+    if (window.__studio.rig.mode() !== 'clay') await window.__studio.commands.run('rig.mode', 'clay')
+    await window.__studio.rig.ready()
+    await new Promise((done) => setTimeout(done, 1200))
+    const own = m.children.find((c) => c.userData.studio).material
+    return own.visible && own.opacity
+  }, opacity)
+  r.iris = [await iris(0.6), await iris(1), await iris(0.3), await iris(0.8)]
+  same_(r.iris, [0.6, 1, false, 0.8], 'how much of a cut-out layer the clay lets through')
+  await p.close()
+}
+
+// ---- air ------------------------------------------------------------------------------------------------------------
+async function air() {
+  const r = (report.air = {})
+  const p = await open('?ws=character&item=keeper', { slow: true })
+  await p.v(() => window.__studio.rig.ready())
+  const each = async (what) => {
+    for (const [item, modes] of [['w:boathook', PLAIN], ['keeper', SKINNED]]) {
+      await p.item(item)
+      // The item's own materials are linked again for the new stage, and what the Studio compiles by itself is there.
+      await p.page.waitForTimeout(2500)
+      for (const m of modes) {
+        r[`${what}: ${item} ${m}`] = await p.v(async (m) => {
+          const seen = window.stage.watch()
+          await window.__studio.commands.run('rig.mode', m)
+          await window.__studio.rig.ready()
+          await window.stage.frames(20)
+          return seen()
+        }, m)
+        await p.mode('base')
+      }
+    }
+  }
+  await each('before')
+  // As an arena of a project's own has it, while the item stands there.
+  await p.v(() => {
+    const { scene } = window.stage, { color } = window.stage.meshes()[0].material
+    scene.fog = { isFog: true, name: '', color: color.clone().set(0x99aabb), near: 40, far: 400 }
+  })
+  await p.page.waitForTimeout(2500)
+  for (const m of SKINNED) {
+    r['fog, on stage: ' + m] = await p.v(async (m) => {
+      const seen = window.stage.watch()
+      await window.__studio.commands.run('rig.mode', m)
+      await window.__studio.rig.ready()
+      await window.stage.frames(20)
+      return seen()
+    }, m)
+    await p.mode('base')
+  }
+  await each('fog')
+  await p.v(() => { const { scene } = window.stage; let sun; scene.traverse((o) => { if (o.isDirectionalLight && !o.castShadow) sun ??= o }); scene.add(sun.clone()) })
+  await p.page.waitForTimeout(2500)
+  await each('a light more')
+  // Back in the air of before nothing is compiled anew.
+  await p.v(() => { window.stage.scene.fog = null })
+  await each('no fog')
+  say('air', JSON.stringify(r))
+  same_(Object.entries(r).filter(([, x]) => !x.on || x.linked || x.waiting), [], 'linked in a frame of the mode')
+  await p.close()
+}
+
 // ---- cards ----------------------------------------------------------------------------------------------------------
 const srgb = (c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055))
 const bytes = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -616,6 +843,74 @@ async function cards() {
   const [red, green] = lash.pictures[0].middle
   assert(Math.abs(red - 200) < 12 && Math.abs(green - 40) < 12, 'the colour of the small picture: ' + lash.pictures[0].middle)
   await p.page.screenshot({ path: path.join(shots, 'cards.png') })
+  // Numbers of a project's own material: bytes make a picture, others none, as they would be read wrong.
+  await p.v(() => {
+    const { material } = window.stage.meshes().find((m) => m.name === 'post'), Texture = window.stage.meshes().find((m) => m.name === 'lash').material.map.constructor
+    const of = (Kind, half, type) => Object.assign(new Texture({ data: new Kind(16 * 16 * 4).fill(half), width: 16, height: 16 }), { isDataTexture: true, type })
+    Object.assign(material, { bytes: of(Uint8Array, 128, 1009), floats: of(Float32Array, 0.5, 1015), halves: of(Uint16Array, 0x3800, 1016) })
+  })
+  const post = (await read()).find((c) => c.name === 'post')
+  same_(post.pictures.map((x) => [x.of, x.middle]), [['bytes', [128, 128, 128, 128]]], 'the small pictures of numbers')
+  // Two models of the same names, one after the other: each has the ids it has alone.
+  const alone = []
+  for (const boxes of [1, 2]) {
+    await p.local('crates.glb', clipGlb({ boxes }))
+    alone.push(await ids())
+  }
+  same_(alone, [['/studio_local/Root/Body/Clay'], ['/studio_local/Root/Body/Clay']], 'the ids of two models of the same names')
+  await p.close()
+}
+
+// ---- pictures -------------------------------------------------------------------------------------------------------
+async function pictures() {
+  const r = (report.pictures = {}), N = 12
+  const p = await open('?ws=character&item=keeper')
+  // What is drawn small from something large, counted frame by frame.
+  await p.v(() => {
+    const own = CanvasRenderingContext2D.prototype.drawImage
+    window.large = 0
+    CanvasRenderingContext2D.prototype.drawImage = function (from, ...rest) {
+      if (from.width >= 1024 && this.canvas.width <= 128) window.large++
+      return own.call(this, from, ...rest)
+    }
+    /** The cards, the pictures that are painted and those drawn since the frame before, for `n` frames after `fn`. */
+    window.follow = async (n, fn) => {
+      const rows = []
+      let was = window.large
+      fn()
+      for (let i = 0; i < n; i++) {
+        await new Promise((done) => requestAnimationFrame(done))
+        const cards = [...document.querySelectorAll('#studio [data-pane="materials"] [data-material^="m"]')]
+        rows.push([cards.length, cards.filter((c) => { const g = c.querySelector('[data-hook="texture-picture"]'); return g && g.getContext('2d').getImageData(g.width >> 1, g.height >> 1, 1, 1).data[0] > 150 }).length, window.large - was])
+        was = window.large
+      }
+      return rows
+    }
+  })
+  await p.v(() => window.__studio.ui.show('tab:rig'))
+  const many = await manyGlb(p.page, N, 2048)
+  await p.local('many.glb', many)
+  const rows = await p.v(() => window.follow(60, () => window.__studio.ui.show('tab:materials')))
+  const first = rows.find(([cards]) => cards)
+  Object.assign(r, { first, most: Math.max(...rows.map((x) => x[2])), last: rows.at(-1) })
+  say('pictures', JSON.stringify(r))
+  same_([first?.[0], rows.at(-1).slice(0, 2)], [N, [N, N]], 'the cards at once, and all their pictures in a second')
+  assert(r.most <= 3, `${r.most} pictures of large textures were drawn in one frame`)
+  // Another tab, or another item, while they come: no more of them is drawn.
+  for (const [what, away] of [['tab', () => window.__studio.ui.show('tab:rig')], ['item', () => void window.__studio.choose('w:boathook')]]) {
+    await p.v(() => window.__studio.ui.show('tab:rig'))
+    await p.local('many.glb', many)
+    const [then, after] = await p.v(async (away) => {
+      await window.follow(3, () => window.__studio.ui.show('tab:materials'))
+      await window.follow(3, new Function('return (' + away + ')()'))
+      const then = window.large
+      await window.follow(30, () => {})
+      return [then, window.large]
+    }, String(away))
+    r['left by ' + what] = after - then
+  }
+  say('pictures left', JSON.stringify(r))
+  same_([r['left by tab'], r['left by item']], [0, 0], 'pictures drawn after the tab, and after the item, was left')
   await p.close()
 }
 
@@ -709,6 +1004,103 @@ async function stage() {
   }
   r.hook = hook
   await p.close()
+  // In Animation, from one without a skeleton to one whose file is read for the first time.
+  const q = await open('?ws=character&item=w:boathook', { before: (page) => page.route('**/keeper.glb', async (route) => { await new Promise((done) => setTimeout(done, 700)); await route.continue() }) })
+  same_(await q.mode('clay'), 'clay')
+  await q.v(() => window.__studio.ui.show('ws:animation'))
+  await q.item('keeper')
+  await q.page.waitForTimeout(1300)
+  same_(await q.bar(), ['rig.skeleton false', 'rig.wire false', 'rig.clay true'], 'the bar in Animation once the skeleton is there')
+  await q.close()
+}
+
+// ---- workshop -------------------------------------------------------------------------------------------------------
+async function workshop() {
+  const r = (report.workshop = {})
+  const p = await open('?ws=character&item=w:boathook&avatars=mock')
+  /** What of the Studio's hangs in the workshop's model, and the bar. */
+  const reached = async () => [await p.v(async () => {
+    let n = 0
+    await window.stage.frames(20)
+    window.stage.scene.getObjectByName('studio_avatar_workshop').traverse((o) => { if (o.userData.studio || o.userData.studioHidden) n++ })
+    return n
+  }), await p.bar()]
+  const finishedOne = async () => {
+    await p.page.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 15000 })
+    await p.v(() => window.__studio.commands.run('avatar.pick', window.__studio.avatar.state().characters.find((x) => x.name === 'Nhân vật mẫu C').id))
+    await p.page.waitForFunction(() => { const s = window.__studio.avatar.stage(); return s.place === 'finished' && !s.loading && window.__studio.avatar.late.state().facts }, null, { timeout: 20000 })
+    await p.page.waitForTimeout(700)
+  }
+  for (const [item, m, first] of [['w:boathook', 'clay', true], ['w:boathook', 'wire'], ['keeper', 'clay'], ['keeper', 'weight']]) {
+    await p.v(() => window.__studio.ui.show('ws:character'))
+    await p.item(item)
+    same_(await p.mode(m), m)
+    await p.v(() => window.__studio.ui.show('ws:charakuru'))
+    if (first) {
+      await p.page.waitForTimeout(500)
+      report.workshopFirst = await p.bar()
+    }
+    await finishedOne()
+    r[`${item} ${m}`] = await reached()
+    if (first) await p.page.screenshot({ path: path.join(shots, 'workshop.png') })
+  }
+  // The lines too: they stand in the scene, not on the item.
+  const lines = () => p.v(async () => {
+    let n = 0
+    await window.stage.frames(20)
+    window.stage.scene.traverseVisible((o) => { if (o.isLine && o.userData.studio && o.layers.mask & 1) n++ })
+    return [n > 0, !!document.querySelector('#studio [data-hook="gaze-ring"]')?.checkVisibility()]
+  })
+  await p.v(() => window.__studio.ui.show('ws:character'))
+  await p.item('keeper')
+  for (const id of ['rig.skeleton', 'rig.sockets', 'rig.gaze']) await p.v((id) => window.__studio.commands.run(id), id)
+  const seen = [await lines()]
+  await p.v(() => window.__studio.ui.show('ws:charakuru'))
+  await finishedOne()
+  seen.push(await lines())
+  await p.page.screenshot({ path: path.join(shots, 'workshop-lines.png') })
+  await p.v(() => window.__studio.ui.show('ws:character'))
+  await p.page.waitForTimeout(900)
+  seen.push(await lines(), await p.bar())
+  say('workshop', JSON.stringify([report.workshopFirst, r, seen]))
+  same_(report.workshopFirst, null, "the bar on the workshop's first page")
+  for (const [k, x] of Object.entries(r)) same_(x, [0, null], `${k} left on, in the workshop: what hangs in its model, and the bar`)
+  same_(seen, [[true, true], [false, false], [false, false], ['rig.skeleton false', 'rig.wire false', 'rig.clay false']], 'skeleton, attachment points and facing at the item, in the workshop and at the item again, and the bar there')
+  // Back at the item it is as it was left.
+  await p.item('w:boathook')
+  same_(await p.mode('clay'), 'clay')
+  await p.v(() => window.__studio.ui.show('ws:charakuru'))
+  await p.page.waitForTimeout(500)
+  await p.v(() => window.__studio.ui.show('ws:character'))
+  await p.page.waitForTimeout(900)
+  same_([await p.v(() => window.stage.frames(3).then(() => window.__studio.rig.added() > 0)), await p.bar()], [true, ['rig.wire false', 'rig.clay true']], 'clay at the item, after the workshop')
+  await p.close()
+}
+
+// ---- narrow ---------------------------------------------------------------------------------------------------------
+async function narrow() {
+  const r = (report.narrow = {})
+  for (const lang of ['vi', 'en']) for (const colorScheme of ['light', 'dark']) {
+    const p = await open('?ws=character&item=keeper', { viewport: { width: 1280, height: 800 }, studioLang: lang, colorScheme })
+    for (const id of ['rig.skeleton', 'rig.sockets', 'rig.gaze']) await p.v((id) => window.__studio.commands.run(id), id)
+    same_(await p.mode('segment'), 'segment')
+    for (const [width, height] of [[1280, 800], [1366, 768], [1100, 768], [1024, 700]]) {
+      await p.page.setViewportSize({ width, height })
+      await p.page.waitForTimeout(500)
+      const seen = await p.v(() => {
+        const bars = ['rig', 'camera'].map((ui) => document.querySelector(`#studio [data-ui="${ui}"]`)), [a, b] = bars.map((x) => x.getBoundingClientRect()), cell = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect()
+        /** The middle and both ends of a control are its own. */
+        const free = (el) => { const q = el.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((k) => el.contains(document.elementFromPoint(q.left + q.width * k, q.top + q.height / 2))) }
+        const controls = bars.flatMap((x) => [...x.querySelectorAll('button, select')]).filter((x) => x.checkVisibility())
+        return { covered: controls.filter((c) => !free(c)).map((c) => c.textContent.trim().slice(0, 20) || c.title), apart: Math.round(Math.max(b.left - a.right, b.top - a.bottom)), inside: a.left >= cell.left && a.right <= cell.right && a.top >= cell.top, switches: controls.length, wide: [a, b, cell].map((q) => Math.round(q.width)), tall: Math.round(a.height) }
+      })
+      r[`${lang} ${colorScheme} ${width}`] = seen
+      if (width === 1280) await p.page.screenshot({ path: path.join(shots, `narrow-${lang}-${colorScheme}.png`) })
+    }
+    await p.close()
+  }
+  say('narrow', JSON.stringify(r))
+  for (const [k, x] of Object.entries(r)) same_([x.covered, x.apart >= 4, x.inside], [[], true, true], `the bar on the picture, ${k}: ${JSON.stringify(x)}`)
 }
 
 // ---- place ----------------------------------------------------------------------------------------------------------
@@ -778,6 +1170,10 @@ async function place() {
   await p.mode('clay')
   await p.v(() => window.__studio.restore({ shot: 'back' }))
   same_((await now()).mode, 'clay', 'a camera alone took the clay away')
+  // A bone alone is another bone of the mode that is on.
+  await p.mode('weight')
+  same_([await p.v((b) => window.__studio.restore({ bone: b }), bone), await now()], [{ applied: ['mode'], skipped: [] }, { mode: 'weight', bone, drawn: true }], 'a bone alone')
+  await p.mode('clay')
   // A note, written and gone back to as a person does.
   await p.v(() => window.__studio.commands.run('notes.open'))
   await p.page.locator('[data-dialog="note"] textarea').fill('đất sét')
