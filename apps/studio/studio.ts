@@ -222,7 +222,7 @@ export function mount(session: ProjectSession) {
   host.view(frame, each);
 
   // ---- Guide and keys -------------------------------------------------------
-  const skills = import.meta.env.DEV && effects?.videos ? skillViewer(host.rate, effects.videos) : null;
+  const skills = import.meta.env.DEV && effects?.videos ? skillViewer((r) => (cam.giveBack(), host.rate(r)), effects.videos) : null;
   const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, room: sh.ws.peek() === "arena", captured: control.captured, fight: room.fightKeys() }));
   // The guide's button, the Studio's own, in the top bar's corner beside what the project's page brings there.
   const helpButton =
@@ -331,6 +331,8 @@ export function mount(session: ProjectSession) {
   // Nhân vật: the rig, what the item draws, its book (apps/studio/mount/character.ts).
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), shot: () => cam.shot, hasMoves: access.has("vfx") });
   const { rig } = character;
+  // An agent may have the camera and the look for a picture (apps/studio/mount/agent.ts): the user's again at once.
+  const giveBack = () => (cam.giveBack(), rig.giveBack());
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
   const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones(), skins: () => rig.skins() });
   const nowOf = (): Now => measured.now();
@@ -350,7 +352,7 @@ export function mount(session: ProjectSession) {
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
-  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows }));
+  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, giveBack, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows }));
   // CP3: a clip as it was and as it is (apps/studio/mount/versions.ts).
   const kept = clipVersions({ panes, host, cast, cam, playback: measured, skins: () => rig.skins(), paint: rig.paint, bar: { insp, tl }, noted: () => notes.refresh() });
   document.body.append(shell);
@@ -557,7 +559,7 @@ export function mount(session: ProjectSession) {
 
   // ---- Studio v2 A5: the Perf HUD and the testing tools (apps/studio/perfhud.ts, apps/studio/qa.ts) --------------------
   const hud = perfHud(perf, sh.status, cover.rests);
-  const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
+  const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, giveBack, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
   // Silent for as long as anybody asks for it.
   let quiet = 0;
   const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
@@ -567,7 +569,7 @@ export function mount(session: ProjectSession) {
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,
-    sh, tl, cast, cam, moves, placed, perf, motion, sync,
+    sh, tl, cast, cam, moves, placed, perf, motion, sync, giveBack,
     figure: measured,
     look: rig,
     note: notes.place,

@@ -109,7 +109,7 @@ export function studioVersions(pane: HTMLElement, host: VersionsHost) {
       into = motionOf(readingOf(model()!), fpsOf(c), framesOf(c));
     let task: Task | undefined;
     try {
-      if (!(await eachPose(host, [c], () => (task ??= startTask(t("Read the clip"), 1)), (_, f) => into.take(f)))) return null;
+      if (!(await eachPose(host, [c], () => (task ??= startTask(t("Read the clip"), 1, "exclusive", false)), (_, f) => into.take(f)))) return null;
     } finally {
       task?.end();
     }
