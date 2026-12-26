@@ -173,24 +173,25 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root,row,
  req.url=pathname+search;
  const write=!['GET','HEAD'].includes(req.method);
  // Hoàn tất, and an agent's complete on a finished character (a change in Đã xong), keep the VRM as a version.
- // Taking a job back, or its result, puts the version in use again that the project had with that state (HU10).
- let finished=null,job=null;
+ // Taking a job back, or its result, puts the version in use again that the project had with that state (HU10). It is noted when
+ // a job ends, however it ends, and at each change; a taking back itself never makes a version.
+ let of=null,what='',job=null;
  if(write){
   const m=/^\/api\/characters\/(c_[0-9a-z]{8})\/(finish|take-back)$/.exec(pathname);
-  if(m)finished=m[1];
-  else if(/^\/api\/requests\/r_[0-9a-z]{10}\/complete$/.test(pathname))finished=(await requestStore(root).current())?.characterId??null;
-  if(finished&&m?.[2]!=='finish'&&index)await earlier,job={was:(await requestStore(root).keptJobs()).get(finished)?.side,used:await index(s=>versionInUse(s,project,finished))};
+  if(m)[,of,what]=m;
+  else if((what=/^\/api\/requests\/r_[0-9a-z]{10}\/(complete|fail|close)$/.exec(pathname)?.[1]??''))of=(await requestStore(root).current())?.characterId??null;
+  if(of&&what!=='finish'&&index)await earlier,job={was:(await requestStore(root).keptJobs()).get(of)?.side,used:await index(s=>versionInUse(s,project,of))};
  }
  await withMount({characters:base,api:base,callback,row},async()=>{
   for(const handle of engine(root))if(await handle(req,res,pathname))return;
   refuse(res,'not_found');
  });
- if(write&&index&&res.statusCode<400)await (async()=>{
-  const now=job&&(await requestStore(root).keptJobs()).get(finished)?.side,left=now==='before'?'after':'before';
-  // Which one it was is known when it was noted at the job; else the finished VRM of the state that is there tells it.
-  const back=now&&now!==job.was&&job.used!==null?await requestStore(root).noteUsed(finished,left,job.used):null;
-  await syncIndex(index,project,root,back?null:finished);
-  if(back)await index(s=>pickAvatarVersion(s,project,finished,back));
+ // One that answers with an error may have changed the two all the same (a paper that could not be written).
+ if(write&&index&&(res.statusCode<400||what==='take-back'))await (async()=>{
+  const now=job&&(await requestStore(root).keptJobs()).get(of)?.side;
+  const back=now&&now!==job.was&&job.used!==null?await requestStore(root).noteUsed(of,now==='before'?'after':'before',job.used):null;
+  await syncIndex(index,project,root,what==='finish'||what==='complete'?of:null);
+  if(back)await index(s=>pickAvatarVersion(s,project,of,back));
  })().catch(e=>console.warn('avatar index: '+e.message));
 }
 

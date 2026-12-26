@@ -39,7 +39,10 @@ delete process.env.CHARAKURU_DATA_DIR
 
 const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs')
 const { parseRequestText } = await import('../apps/api/avatar/requests/text.mjs')
-const { REQUEST_LIMIT_MS } = await import('../apps/api/avatar/requests/store.mjs')
+const { REQUEST_LIMIT_MS, RequestStore } = await import('../apps/api/avatar/requests/store.mjs')
+const { shelfOf } = await import('../apps/api/avatar/store/folders.mjs')
+const { createCharacter } = await import('../apps/api/avatar/store/characters.mjs')
+const { readProject } = await import('../apps/api/avatar/store/project-folder.mjs')
 const sample = await import('./lib/avatar-sample.mjs')
 
 let checks = 0
@@ -171,6 +174,7 @@ try {
   same([(await swap(A, r.id, 'before')).status, project(A).app.features], [200, 'Tóc ngắn'], 'twice changes nothing')
   same([(await swap(A, r.id, 'after')).status, stateOf(A)], [200, mine], 'brought back, with what the user had changed')
   same(fs.readdirSync(path.join(folderOf(A), 'images'), { recursive: true }).filter((f) => f.endsWith('.png')).length, 8, 'its files stayed')
+  same(fs.readdirSync(folderOf(A)).filter((f) => f.startsWith('project.')).sort(), ['project.json', 'project.prev.json', 'project.request.json'], 'three states of it on the disk, and nothing left of the changes')
   // A request that waits for the agent, and an agent at work.
   const next = await copied(A, 'free', { text: 'x' })
   same(code(await swap(A, r.id, 'before')), 'request_waiting', 'not while a request of it waits')
@@ -211,14 +215,60 @@ try {
   same((await api('POST', `${base}/requests/${r.id}/dismiss`, {})).status, 200, 'dismiss again: nothing to close, no error')
 
   // ---- kit quirks: fail and complete are taken while copied; cancel on a failure closes it
+  const earlier = await keptOf(A)
   r = await copied(A, 'models')
   same((await agent('fail', r.url, r.id, '--reason', 'chưa bắt đầu')).code, 0, 'quirk: fail while copied')
   same((await current()).stage, 'failed', 'quirk: failed without begin')
   same((await api('POST', `${base}/requests/${r.id}/cancel`, {})).status, 200, 'quirk: cancel closes a failure')
   same((await agent('begin', r.url, r.id)).code, 1, 'quirk: ended as dismissed, not stopped (exit 1)')
+  same((await keptOf(A)).id, earlier.id, 'the agent never began it: the job before it can still be taken back')
   r = await copied(A, 'image-fix')
   same((await agent('complete', r.url, r.id)).code, 0, 'quirk: complete while copied (image-fix has no done-check)')
   same([await current(), project(A).app.step], [null, 'images'], 'quirk: image-fix keeps the step')
+
+  // ---- HU10: the two states change places, stopped at each point of it. The store alone, in a folder of its own.
+  {
+    const root = path.join(home, 'stops'), shelf = shelfOf(root)
+    const nameOf = async (c, which) => ((b) => b && JSON.parse(b).name)(await c.state(which))
+    const after = async (c, what) => {
+      const again = new RequestStore(shelf), [, k] = [...(await again.keptJobs())].find(([id]) => id === c.id), said = await again.lookBack(c.id)
+      same([await nameOf(c), await nameOf(c, 'project.request.json')], k.side === 'before' ? ['trước', 'sau'] : ['sau', 'trước'], what + ': which one the character has is said truly')
+      same([said.side, said.project.name, said.other.name], [k.side, await nameOf(c), await nameOf(c, 'project.request.json')], what + ': and shown so')
+      const to = k.side === 'before' ? 'after' : 'before'
+      await again.takeBack(c.id, { id: k.id, to })
+      same([await nameOf(c), (await again.keptJobs()).get(c.id).side, fs.readdirSync(c.folder).filter((f) => f.startsWith('project.')).length], [to === 'before' ? 'trước' : 'sau', to, 3], what + ': and it goes on from there')
+      return k.side
+    }
+    const made = async () => {
+      const requests = new RequestStore(shelf), id = await createCharacter(shelf, { name: 'trước' }), c = shelf.character(id)
+      const asked = await requests.create({ characterId: id, kind: 'free', input: { text: 'x' }, project: (await readProject(c)).project })
+      await requests.begin(asked.id)
+      await updateCharacter(c, (p) => void (p.name = 'sau'), { root })
+      await requests.fail(asked.id, 'x')
+      await requests.dismiss(asked.id)
+      return { requests, c, job: asked.id }
+    }
+    const real = { rename: fs.promises.rename, keepPaper: shelf.keepPaper }
+    const refuse = (when) => (fs.promises.rename = async (a, b) => { if (when(path.basename(a), path.basename(b))) throw Object.assign(Error('made up'), { code: 'ENOSPC' }); return real.rename(a, b) })
+    const stopped = async (what, how, side) => {
+      const { requests, c, job } = await made()
+      how(shelf)
+      await requests.takeBack(c.id, { id: job, to: 'before' }).catch(() => {})
+      fs.promises.rename = real.rename
+      delete shelf.keepPaper
+      same(await after(c, what), side, what + ': the side it was left on')
+    }
+    await stopped('the first paper is not written', () => (shelf.keepPaper = async () => { throw Error('made up') }), 'after')
+    await stopped('nothing can be put aside', () => refuse((a, b) => b === 'project.aside.json'), 'after')
+    await stopped('the first change is refused', () => refuse((a, b) => a === 'project.request.json'), 'after')
+    await stopped('the second change is refused', () => refuse((a) => a === 'project.aside.json'), 'before')
+    let papers = 0
+    await stopped('the last paper is not written', () => (shelf.keepPaper = async function (...a) { if (papers++) throw Error('made up'); return real.keepPaper.apply(this, a) }), 'before')
+    // One that cannot be read does not take the place of one that can.
+    const { requests, c, job } = await made()
+    fs.writeFileSync(path.join(c.folder, 'project.request.json'), '{"broken')
+    same([await requests.takeBack(c.id, { id: job, to: 'before' }).catch((e) => e.code), await nameOf(c)], ['broken', 'sau'], 'a broken state is not brought in')
+  }
 
   // ---- stop from the Studio while the agent works: the character goes back
   r = await copied(A, 'models')

@@ -215,7 +215,12 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
       shelf.set(p + key, { key, obj, stats: st, size });
       if (here()) take(p, key);
     } catch (e) {
-      if (here()) status.set({ ...status.peek(), [p]: { key, state: "error", error: errorWords(e) } });
+      if (here()) {
+        status.set({ ...status.peek(), [p]: { key, state: "error", error: errorWords(e) } });
+        // The other one does not stay on the stage under the words of this one.
+        loaded.delete(p);
+        put();
+      }
       w.note(t("Could not read the {PART_NAMES} mesh: {e}", { PART_NAMES: PART_NAMES[p].toLowerCase(), e: errorWords(e) }));
     } finally {
       reading.delete(p + key);
@@ -416,5 +421,5 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: Mes
   w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
   w.askGate.materials = () => (!both() ? { why: t("both the head and body meshes are needed") } : {});
 
-  return { state: () => ({ part: part.peek(), spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
+  return { state: () => ({ part: part.peek(), /** What lies on the turntable. */ stands: (table?.children[0]?.userData.key as string) ?? null, spin: spin.peek(), front: Math.abs(angle - w.stage.facing()) < 0.01, wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
 }

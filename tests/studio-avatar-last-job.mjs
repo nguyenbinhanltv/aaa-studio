@@ -257,6 +257,21 @@ try {
   }
   report.meshes = { before: m0, after: await memory() }
   assert.deepEqual(report.meshes.after, m0, 'ten changes of the mesh')
+  // One that cannot be read: the mesh of now does not stand under the words of the other one.
+  await v(() => {
+    const { api } = window.__studio.avatar, own = api.lookBack
+    api.lookBack = async (...a) => ((b) => ((b.early.candidates.head = { ...b.early.candidates.head, path: 'broken.fbx', url: 'data:application/octet-stream;base64,AAAA' }), b))(structuredClone(await own.apply(api, a)))
+    window.ownLookBack = own
+  })
+  await v((id) => window.__studio.avatar.api.patchEarly(id, { features: 'Tóc dài' }), b.id) // saved since: both are read again
+  await refresh()
+  await until(() => window.__studio.avatar.lastJob().since.includes('features') && window.__studio.avatar.lastJob().can, null, 'the state from before, read again')
+  await run('avatar.before', 'other')
+  await until(() => window.__studio.avatar.early.state().meshes.head.state === 'error', null, 'a mesh from before that cannot be read')
+  assert.equal((await early()).stands, null, 'the mesh of now stands there as the one from before')
+  await run('avatar.before', 'now')
+  await until((key) => window.__studio.avatar.early.state().stands === key, two.head.key, 'the mesh of now again')
+  await v(() => void (window.__studio.avatar.api.lookBack = window.ownLookBack))
   assert.equal(await looking(), false)
   say('meshes: ten changes, ' + JSON.stringify(m0))
 
@@ -289,6 +304,7 @@ try {
   for (let i = 0; i < 10; i++) {
     const [a, b, swayed] = await v(async () => {
       const p = () => window.__studio.avatar.late.probe()
+      await new Promise((r) => setTimeout(r, 130))
       const a = p().clip
       await window.__studio.commands.run('avatar.before')
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
@@ -299,8 +315,24 @@ try {
   }
   report.vrm = { before: v0, after: await memory(), clips }
   assert.deepEqual(report.vrm.after, v0, 'ten changes of the figure')
-  const long = Math.max(...clips.flat()) // the walk is a loop: a step over its end is no jump
-  assert(clips.every(([a, b]) => Math.abs(b - a) < 0.25 || a > b), 'the walk jumps: ' + JSON.stringify(clips) + long)
+  // The walk is a loop: how far it went on is counted over its end. One that began again would be as far back as it was in.
+  const long = (await probe()).clipLength
+  assert(long > 0.5 && clips.every(([a, b]) => typeof a === 'number' && (b - a + long) % long < 0.25), 'the walk jumps: ' + JSON.stringify({ clips, long }))
+  assert(clips.some(([a]) => a > 0.25 && a < long - 0.25), 'every change fell on the start of the walk: ' + JSON.stringify(clips))
+  // How far the eyes turn is of each state: changed since the job, the figure from before turns as it did.
+  const outer = async () => (await frames(), (await probe()).lookOuter)
+  const eyes = await outer()
+  await v((id) => window.__studio.avatar.api.patchGaze(id, 2).then(() => window.__studio.avatar.api.patchInfo(id, { version: '2' })), c.id)
+  await refresh()
+  await until((was) => window.__studio.avatar.late.probe().lookOuter > was * 1.9, eyes, 'the eyes of now turn twice as far')
+  await until(() => window.__studio.avatar.lastJob().since.includes('gaze') && window.__studio.avatar.lastJob().can, null, 'the state from before, read again')
+  await run('avatar.before', 'other')
+  assert.equal(await outer(), eyes, 'the figure from before turns its eyes as far as the one of now')
+  // Exported is the character as it is, and that is then on the stage.
+  await run('avatar.exportKit')
+  await frames()
+  assert.deepEqual([await looking(), await outer()], [false, eyes * 2], 'an export while the state from before is on the stage')
+  assert.equal(await v(() => document.querySelector('#studio [data-hook="avatar-frame-note"]').getAttribute('aria-live')), 'polite', 'Shift+Z tells a screen reader nothing')
   // Taken back: the figure from before is the character's, and there is nothing more to read.
   assert.equal(await run('avatar.takeBack', true), true)
   await until((url) => window.__studio.avatar.late.probe()?.url === url && window.__studio.avatar.lastJob().can, first, 'the figure taken back to')

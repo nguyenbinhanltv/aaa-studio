@@ -590,6 +590,7 @@ export function avatarWorkshop(o: {
   async function review() {
     const c = chosen();
     if (!c) return;
+    last.now();
     if (await attempt(t("Could not go on to Test run"), () => api.advanceToReview(c.id))) {
       note(t("{ended}: on to {place}", { ended: c.name, place: placeName("review") }));
       await refresh();
@@ -600,6 +601,8 @@ export function avatarWorkshop(o: {
   async function finish(sure = false) {
     const c = chosen();
     if (!c) return;
+    // What is finished is the character as it is.
+    last.now();
     if (!sure && !(await confirmDialog(t("Finish {name}?", { name: c.name }), t("The character moves to Finished and the project keeps one more copy of it. Exporting a VRM needs Author in VRM details; to change it later, go back to a past step."), t("Finish")))) return;
     if (await attempt(t("Could not finish it"), () => api.finishCharacter(c.id))) {
       note(t("{name}: finished", { name: c.name }));
@@ -610,6 +613,7 @@ export function avatarWorkshop(o: {
   function exportFile(kind: "vrm" | "charakit") {
     const c = chosen();
     if (!c) return;
+    last.now();
     // U0.5: a VRM names its author; the server would write an empty one (avatar.exportVrm is off until then).
     if (kind === "vrm" && !hasAuthor.peek()) return void o.toast(NO_AUTHOR);
     if (api.kind === "mock") return void o.toast(t("The sample copy exports no files: it needs the project's server."));
@@ -909,7 +913,8 @@ export function avatarWorkshop(o: {
   new ResizeObserver(fit).observe(nav);
   const frameTitle = h("strong", { class: "av-frame-title" });
   const frameHead = h("div", { class: "flex items-center justify-between gap-3" }, frameTitle);
-  const frameNote = h("p", { data: { hook: "avatar-frame-note" }, class: "av-frame-note" });
+  // Said when it changes: Shift+Z and a past step change the stage, and nothing else tells a screen reader.
+  const frameNote = h("p", { data: { hook: "avatar-frame-note" }, class: "av-frame-note", "aria-live": "polite" });
   const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameHead, last.states, frameNote);
   const start = startCards();
   o.viewport.append(nav, frame, start);

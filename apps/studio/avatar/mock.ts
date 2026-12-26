@@ -297,6 +297,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
         },
         early: other,
         files: { source: null, vrm: otherVrm?.url ?? null },
+        gazeScale: b.other.gazeScale,
       };
     },
     async takeBack(id, jobId, to) {

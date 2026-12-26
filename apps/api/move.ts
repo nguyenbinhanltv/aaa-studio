@@ -76,7 +76,8 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
         characters.set(id, row)
         if (STATES[path]) row[STATES[path]] = (await s.files.get(name)).toString()
         if (path === 'project.json') row.updated = Math.round(at)
-        if (!STATES[path] && path !== 'project.json.lock') add('character_files', { project, character: id, path, hash: await keep(name, byContent), bytes, written: Math.round(at) })
+        // Of an exchange that was stopped (avatar/store/folders.mjs); no job runs then, so no state from before one goes along.
+        if (!STATES[path] && path !== 'project.json.lock' && path !== 'project.aside.json') add('character_files', { project, character: id, path, hash: await keep(name, byContent), bytes, written: Math.round(at) })
       } else if (workshop === 'settings.json') add('workshop_papers', { project, name: workshop, body: (await s.files.get(name)).toString() })
       else if (workshop === 'request.json') requests = JSON.parse((await s.files.get(name)).toString()) as typeof requests
       else if (workshop === 'motions/motions.json') {

@@ -29,6 +29,7 @@ import {randomBytes} from 'node:crypto';
 import {dataRoot,validId,StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE} from '../store/paths.mjs';
 import {shelfOf,characterIn} from '../store/folders.mjs';
 import {readProject,parseProject,saveLocked,sweep} from '../store/project-folder.mjs';
+import {digest} from '../store/atomic.mjs';
 import {readSettings} from '../store/settings.mjs';
 import {KINDS} from './registry.mjs';
 import {kindFor,pick,str} from './kind.mjs';
@@ -98,12 +99,23 @@ export class RequestStore{
   if(!s.back||typeof s.back!=='object')s.back={};
   return s;
  }
+ /** Whether a stop left two states between their places and the papers (takeBack): what stands there says which one the
+  *  character has. */
+ async settle(s){
+  let open=false;
+  for(const [id,b] of Object.entries(s.back))if(b.going){
+   const other=await characterIn(this.shelf,id).state(REQUEST_BASE_FILE).catch(()=>null);
+   if(other&&digest(other)===b.going.kept)b.side=b.going.to;
+   delete b.going;open=true;
+  }
+  return open;
+ }
  save(){return this.shelf.keepPaper(REQUEST_FILE,JSON.stringify(this.state,null,2));}
  // One change at a time, on a reading of its own: who only asks sees what is kept, and a change that failed leaves nothing.
- serial(fn){return this.shelf.alone(async()=>{this.state=await this.load();return fn();});}
+ serial(fn){return this.shelf.alone(async()=>{this.state=await this.load();await this.settle(this.state);return fn();});}
  async current(){
   const stamp=await this.shelf.paperStamp(REQUEST_FILE);
-  if(!this.kept||stamp!==this.stamp){const s=await this.load();this.kept=s;this.stamp=stamp;}
+  if(!this.kept||stamp!==this.stamp){const s=await this.load(),open=await this.settle(s);this.kept=s;this.stamp=open?null:stamp;}
   return this.kept.current;
  }
  /** The requests of each character that ended, the newest first, as its row shows them (one kept before it had a kind says nothing). */
@@ -200,7 +212,8 @@ export class RequestStore{
    const after=await finishing(r,this.kinds[r.kind]);
    let same=[];
    try{if(before&&after)same=sameIn(made(JSON.parse(before),input),made(after,input));}catch{}   // a state that cannot be read says nothing: the job ends all the same
-   if(before)await this.note(r,'completed');else await this.letGoIn(r.characterId);
+   // One that the agent never began left the state from before the job before it: that one can still be taken back.
+   if(RUNNING.includes(r.stage))await(before?this.note(r,'completed'):this.letGoIn(r.characterId));
    await this.end('completed',same);
    return {...r,same};
   });
@@ -210,7 +223,7 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=await this.find(id);
    if(r.stage==='failed')return r;
-   if(RUNNING.includes(r.stage))await this.note(r,'failed');else await this.letGoIn(r.characterId);
+   if(RUNNING.includes(r.stage))await this.note(r,'failed');
    r.stage='failed';r.error={message:str(reason,1000)||say('failNoReason',r.lang)};r.updatedAt=r.seenAt=now();   // saying that it failed is a report too
    await this.save();return r;
   });
@@ -265,11 +278,13 @@ export class RequestStore{
   for(const [id] of Object.entries(back).sort(([,a],[,b])=>b.at<a.at?-1:1).slice(BACK_KEEP))await this.letGoIn(id);
  }
  async letGoIn(characterId){delete this.state.back[characterId];await dropBase(characterIn(this.shelf,characterId));}
- /** The state from before the last job is kept no longer: the character went back to an earlier step, or another one came in its place. */
- letGo(characterId){
+ /** The state from before the last job is kept no longer: the character went back to an earlier step, or another one comes in its
+  *  place (then who puts it there sweeps, once it is there). */
+ letGo(characterId,{sweeping=true}={}){
   return this.serial(async()=>{
    if(!this.state.back[characterId])return;
    await this.letGoIn(characterId);await this.save();
+   if(!sweeping)return;
    const c=characterIn(this.shelf,characterId);
    await c.held(()=>sweep(c)).catch(()=>{});
   });
@@ -285,16 +300,19 @@ export class RequestStore{
  /** Takes the last job of a character back, or brings its result back (`to`): the two states change places. Nothing happens when that one is there already. */
  takeBack(characterId,{id,to}){
   return this.serial(async()=>{
-   const lang=await this.language(),r=this.state.current,b=this.state.back[characterId],c=characterIn(this.shelf,characterId);
+   const lang=await this.language(),r=this.state.current,b=this.state.back[characterId],c=characterIn(this.shelf,characterId),other=b&&await c.state(REQUEST_BASE_FILE);
    if(r?.characterId===characterId&&r.stage!=='failed')throw RUNNING.includes(r.stage)?new StoreError('locked',say('locked',lang)):new StoreError('request_waiting',say('waiting',lang));
-   if(!b||b.id!==id||!await c.state(REQUEST_BASE_FILE))throw new StoreError('nothing_kept',say('nothingKept',lang));
+   if(!other||b.id!==id)throw new StoreError('nothing_kept',say('nothingKept',lang));
+   parseProject(other);   // one that cannot be read does not take the place of one that can
    if(r?.characterId===characterId)await this.end('dismissed');
    if(b.side===to)return;
    await c.held(async()=>{
-    b.seals[b.side]=sealOf((await readProject(c)).project);
-    await c.exchange(PROJECT_FILE,REQUEST_BASE_FILE);
+    // Said before it is done: after a stop anywhere in it the papers can tell (settle).
+    const {project,stamp}=await readProject(c);
+    b.seals[b.side]=sealOf(project);b.going={to,kept:stamp};await this.save();
+    await c.exchange();
    });
-   b.side=to;await this.save();
+   b.side=to;delete b.going;await this.save();
   });
  }
  /** The finished version that the project used with the state `left`, which is the other one now. Gives the one it used with the state that is there. */

@@ -109,6 +109,7 @@ export interface Before {
   changed: { images: string[]; meshes: string[]; vrm: boolean };
   early: Early;
   files: Detail["files"];
+  gazeScale: number;
 }
 export interface Character {
   id: string;

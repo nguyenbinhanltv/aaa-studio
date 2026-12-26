@@ -53,8 +53,8 @@ async function detailOf(p,id,c){
 }
 /** The other state of a character around its last job (HU10), as the steps show it. */
 async function beforeOf(root,id){
- const {other,project,...said}=await requestStore(root).lookBack(id),{step,finished}=progressOf(other);
- return {...said,step,finished,changed:differs(other,project),early:describeEarly(id,other),files:(await detailOf(other,id,characterIn(root,id))).files};
+ const {other,project,...said}=await requestStore(root).lookBack(id),{step,finished}=progressOf(other),{files,gazeScale}=await detailOf(other,id,characterIn(root,id));
+ return {...said,step,finished,changed:differs(other,project),early:describeEarly(id,other),files,gazeScale};
 }
 
 async function sendFile(req,res,{size,stream},rel){

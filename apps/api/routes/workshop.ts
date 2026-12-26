@@ -422,7 +422,7 @@ export const WORKSHOP = {
     example: { params: { character: C }, body: { from: 'images', copy: true, name: 'Knight 2' }, answer: { ...row, id: COPY, name: 'Knight 2', step: 'images', level: 1, thumb: { kind: 'image', url: `/studio-api/v1/projects/my-game/avatars/${COPY}/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png` } } },
   }),
   'steps.before': route({
-    ...STEPS, method: 'GET', who: ['owner'], ...at('/{character}/before'), agent: 'never',
+    ...STEPS, method: 'GET', who: ['owner', 'read'], ...at('/{character}/before'), agent: 'never',
     does: 'The state of a character from before the last job of an agent, to look at beside the one it has now. It is kept until the next job begins.',
     params: WHO,
     answer: z.strictObject({
@@ -434,9 +434,10 @@ export const WORKSHOP = {
       changed: z.strictObject({ images: z.array(z.string()), meshes: z.array(z.string()), vrm: z.boolean() }).describe('What is not the same in the two: pictures by their key, the mesh of the head or the body, and the model with its bones and expressions.'),
       early: Early,
       files: z.looseObject({ source: z.string().nullable(), vrm: z.string().nullable(), expressions: z.string().nullable() }),
+      gazeScale: z.number(),
     }),
     errors: ['nothing_kept', 'broken'],
-    example: { params: { character: C }, answer: { job: { id: R, kind: 'models', end: 'finished', at: DAY }, side: 'after', since: [], step: 'images', finished: false, changed: { images: [], meshes: ['head', 'body'], vrm: false }, early, files: { source: early.source.url, vrm: null, expressions: null } } },
+    example: { params: { character: C }, answer: { job: { id: R, kind: 'models', end: 'finished', at: DAY }, side: 'after', since: [], step: 'images', finished: false, changed: { images: [], meshes: ['head', 'body'], vrm: false }, early, files: { source: early.source.url, vrm: null, expressions: null }, gazeScale: 1 } },
   }),
   'steps.back': route({
     ...STEPS, ...OWN, ...at('/{character}/take-back'), agent: 'never',

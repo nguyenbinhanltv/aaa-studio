@@ -394,11 +394,11 @@ Content-Type: application/json
 
 The state of a character from before the last job of an agent, to look at beside the one it has now. It is kept until the next job begins.
 
-- `GET /studio-api/v1/projects/{project}/avatars/{character}/before`, with the key `owner`
+- `GET /studio-api/v1/projects/{project}/avatars/{character}/before`, with the key `owner` or `read`
 - On the Studio's own server: the same address
 - An agent: never
 - Path `character`: The id of the character. `string`
-- Get `{ job: { id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "failed" | "expired", at: string }, side: "before" | "after", since: ("name" | "features" | "marks" | "source" | "meshSource" | "images" | "meshes" | "proportion" | "info" | "gaze" | "step")[], step: string, finished: boolean, changed: { images: string[], meshes: string[], vrm: boolean }, early: EarlySteps, files: { source: string | null, vrm: string | null, expressions: string | null, … } }`
+- Get `{ job: { id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "failed" | "expired", at: string }, side: "before" | "after", since: ("name" | "features" | "marks" | "source" | "meshSource" | "images" | "meshes" | "proportion" | "info" | "gaze" | "step")[], step: string, finished: boolean, changed: { images: string[], meshes: string[], vrm: boolean }, early: EarlySteps, files: { source: string | null, vrm: string | null, expressions: string | null, … }, gazeScale: number }`
   - `job.id`: The id of the request.
   - `side`: before: as the character was when the job began; after: with what the job made.
   - `since`: What a person changed since the job ended, or since it was taken back.
@@ -408,7 +408,7 @@ The state of a character from before the last job of an agent, to look at beside
 
 ```http
 GET http://127.0.0.1:47831/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/before
-Authorization: Bearer <owner.key>
+Authorization: Bearer <read.key>
 ```
 
 ```json
@@ -443,7 +443,8 @@ Authorization: Bearer <owner.key>
     "source": "/studio-api/v1/projects/harbour/avatars/c_4k2m9x1a/files/assets/source/0b9d7c52-4e1f-4a63-8f27-d5c6b3a1e094.png",
     "vrm": null,
     "expressions": null
-  }
+  },
+  "gazeScale": 1
 }
 ```
 

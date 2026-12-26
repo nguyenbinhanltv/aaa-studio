@@ -142,6 +142,18 @@ try {
   same([(await swap('after')).status, await inUse(), sha((await api('GET', `${base}/${A}/export.vrm`)).bytes)], [200, [2, 2], sha(v2.bytes)], 'brought back: version 2 in use')
   same((await swap('after')).status, 200, 'and again: nothing to do')
   same(await inUse(), [2, 2], 'still version 2, and no other one was made')
+  // Also after a job that failed: the version the user had picked, not the newest, and none that the user never finished.
+  await api('POST', `${base}/${A}/versions/1/pick`, {})
+  same((await swap('after')).status, 200, 'another window asks for what is there already')
+  same(await inUse(), [1, 2], 'the version picked by hand stays')
+  const failed = (await api('POST', `${base}/requests`, { characterId: A, kind: 'free', input: { skill: 'color', text: 'hỏng', attach: false } })).json.request.id
+  await agent('begin', local + base, failed)
+  await agent('fail', local + base, failed, '--reason', 'x')
+  const give = (to) => api('POST', `${base}/${A}/take-back`, { job: failed, to })
+  same([(await give('before')).status, await inUse()], [200, [1, 2]], 'a failed job taken back: the version picked before it')
+  await api('POST', `${base}/${A}/versions/2/pick`, {})
+  same([(await give('after')).status, await inUse()], [200, [1, 2]], 'its result brought back: the version it left')
+  same([(await give('before')).status, await inUse()], [200, [2, 2]], 'and the one picked since')
 
   // ---- 4. Going back to version 1.
   const picked = await api('POST', `${base}/${A}/versions/1/pick`, {})

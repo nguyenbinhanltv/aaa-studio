@@ -359,7 +359,8 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
     // The gaze range: the file's ranges times the one set in Biểu cảm (what the export writes).
     const ap = vrm.lookAt?.applier as unknown as Record<string, { outputScale: number }> | undefined;
     if (gazeBase && ap) {
-      const k = s.gazeScale.peek();
+      // The other state around the last job has a range of its own.
+      const k = last.look.peek()?.gazeScale ?? s.gazeScale.peek();
       ["rangeMapHorizontalOuter", "rangeMapHorizontalInner", "rangeMapVerticalUp", "rangeMapVerticalDown"].forEach((key, i) => (ap[key].outputScale = gazeBase![i] * k));
     }
     if (vrm.lookAt) {
@@ -475,6 +476,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext, last
         figures: figures.size,
         motion: fig.motion,
         clip: player.action ? +player.action.time.toFixed(3) : null,
+        clipLength: player.action?.getClip().duration ?? null,
         playing: !!player.playing,
         leftUpperArm: turn(vrm.humanoid.getNormalizedBoneNode("leftUpperArm")),
         leftUpperLeg: turn(vrm.humanoid.getNormalizedBoneNode("leftUpperLeg")),
