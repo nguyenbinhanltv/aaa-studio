@@ -135,7 +135,8 @@ footer .brand { margin-right: auto; }
 .scene #strike .words { align-content: start; gap: 14px; }
 .scene #strike h2 { max-width: 12ch; }
 .scene #strike .say { max-width: min(26ch, 19vw); }
-.scene #body .words, .scene #get .words { max-width: min(46vw, 660px); }
+.scene #body .words { max-width: min(46vw, 660px); }
+.scene #get .words { max-width: min(41vw, 660px); }
 .scene #hit .words { max-width: min(37vw, 600px); }
 .scene #time .words { align-content: end; max-width: min(40vw, 580px); padding-bottom: 7vh; }
 .scene #time h2 { font-size: clamp(30px, 3.2vw, 56px); }

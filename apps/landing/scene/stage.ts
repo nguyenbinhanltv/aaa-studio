@@ -3,7 +3,7 @@
 // only while something moves, gives up sharpness before it gives up speed, and builds itself again after a lost context.
 import { BufferAttribute, BufferGeometry, Camera, CustomBlending, GLSL3, LinearSRGBColorSpace, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, Scene, Vector2, Vector4, WebGLRenderer } from 'three'
 import { Scroll, type Place } from './scroll'
-import { fit, type Act } from './story'
+import { fit, stand, type Act } from './story'
 import { ease, lerp, slim, type Chapter, type View } from './world'
 
 export interface Told {
@@ -68,6 +68,7 @@ export class Stage {
   private fits: [number, number][] = []
   private fit: [number, number] | undefined
   private tall = false
+  private stands: [number, number, number, number][] = []
   private readonly clips: string[] = []
   private width = 0
   private height = 0
@@ -185,6 +186,7 @@ export class Stage {
       this.sharpen()
     }
     this.tall = width / height < 0.9
+    this.stands = this.acts.map((a) => stand(a.words))
     this.fits = this.tall ? this.acts.map((a) => fit(a, width)) : []
     this.scroll.follow(0)
     this.touch()
@@ -307,8 +309,9 @@ export class Stage {
 
   private paint(i: number, t: number, side: Vector4, box: View['box']) {
     const chapter = this.chapters[i],
-      { width, height } = this.canvas
-    chapter?.draw(t, { width, height, ratio: this.ratio, tall: this.tall, fit: this.fit, dark: this.page.dark(), low: this.low, time: this.time, side, box, lean: this.lean })
+      { width, height } = this.canvas,
+      [left, top, right, bottom] = this.stands[i].map((v) => v * this.ratio)
+    chapter?.draw(t, { width, height, ratio: this.ratio, tall: this.tall, fit: this.fit, dark: this.page.dark(), low: this.low, time: this.time, side, box, lean: this.lean, words: [left, top, right, bottom] })
     this.renderer.setRenderTarget(null)
   }
 

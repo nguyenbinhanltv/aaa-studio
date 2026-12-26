@@ -33,6 +33,9 @@ const BROAD: readonly Row[] = [[-620, 1000, 1.7, 220, 0, 0, 0.12], [-150, 930, 2
 /** Metres between two of the four jobs. */
 const GAP = { wide: 1.2, tall: 0.62 }
 
+/** Metres the fighter counts as nearer than they are, to stand on the great stroke and not in it. */
+const LIFT = 4
+
 /** Seconds of the opening: the fighter is painted, draws back, strikes. */
 const PAINTED = 0.55
 const DRAWN = 0.95
@@ -81,7 +84,7 @@ export function opening(pot: () => Ink): { top: Chapter; strike: Chapter } {
         place(camera, mixShots(HERO[form], LEAVE[form], ease(0, 1, t)), view)
         ink.begin([0, 0, 0])
         ink.group(`great ${form} ${broad} ${quick(hit)} ${quick(flown)}`, () => sweep(ink, great, { eye: hero, to: hit, flown, n: 620, loose: hit > 0.5 ? 1 : 0 }))
-        ink.group(`man ${form} ${quick(f)} ${quick(drawn)} ${quick(view.time / 8)}`, () => fighter(ink, { f, eye: hero, drawn, red: hit, lift: view.tall ? 2.4 : 1, time: view.time, wind }))
+        ink.group(`man ${form} ${quick(f)} ${quick(drawn)} ${quick(view.time / 8)}`, () => fighter(ink, { f, eye: hero, drawn, red: hit, lift: LIFT, time: view.time, wind }))
         ink.draw(camera, view, { aperture: 0.03, focus: camera.position.distanceTo(pose(f).at.hips), fog: [8, 22, 0.8], floor: [0.5, 0.7, 0, 0.4, 1.9] })
       },
     },
@@ -106,7 +109,7 @@ export function opening(pot: () => Ink): { top: Chapter; strike: Chapter } {
         ink.group(`red ${form} ${broad} ${quick(near)} ${quick(gap)} ${quick(shown(2))}`, () => sweep(ink, between(great, own, near), { eye, x: x[2], pale: shown(2), loose: lerp(1, 0.35, near) }))
         ink.group(`motion ${quick(gap)} ${quick(open)} ${quick(shown(1))}`, () => motion(ink, x[1], eye, open, shown(1)))
         ink.group(`sound ${quick(gap)} ${quick(open)} ${quick(shown(3))} ${quick(on === 3 ? view.time : 0)}`, () => sound(ink, x[3], eye, open, shown(3), on === 3 ? view.time : 0))
-        ink.group(`man ${quick(near)} ${quick(gap)} ${quick(shown(0))} ${quick(view.time / 8)}`, () => fighter(ink, { f: HIT, eye, x: x[0], red: 1 - open, pale: shown(0), lift: open > 0 ? 0 : 1, time: view.time }))
+        ink.group(`man ${quick(near)} ${quick(gap)} ${quick(shown(0))} ${quick(view.time / 8)}`, () => fighter(ink, { f: HIT, eye, x: x[0], red: 1 - open, pale: shown(0), lift: LIFT * (1 - near), time: view.time }))
         const focus = camera.position.distanceTo(new Vector3(0, 1, 0.6))
         ink.draw(camera, view, { aperture: lerp(0.03, 0.004, near), focus, fog: [focus + lerp(1.6, 5, near), focus + lerp(15.6, 25, near), 0.8], floor: [0.5, 0.7, 0, 0.4, lerp(1.9, 4, open)] })
         hands.layer = on

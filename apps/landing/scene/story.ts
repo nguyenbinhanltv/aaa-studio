@@ -41,13 +41,27 @@ const FILLED: Record<string, Act['filled']> = { top: [0.26, 0.78], strike: [0.07
 
 export const acts = (sections: Iterable<HTMLElement>): Act[] => [...sections].map((section) => ({ section, words: section.querySelector<HTMLElement>('.words')!, joined: JOINED.includes(section.id), filled: FILLED[section.id], load: WORLDS[section.id] }))
 
+/** The words that are seen, as boxes in pixels from the chapter's own corner. */
+const boxes = (words: HTMLElement) => {
+  const from = words.getBoundingClientRect()
+  return [...words.children]
+    .map((c) => c.getBoundingClientRect())
+    .filter((r) => r.height)
+    .map((r) => ({ left: r.left, top: r.top - from.top, right: r.right, bottom: r.bottom - from.top }))
+}
+
+/** Where the words of a chapter stand: left, top, right, bottom. */
+export function stand(words: HTMLElement): [number, number, number, number] {
+  const all = boxes(words)
+  return [Math.min(...all.map((r) => r.left)), Math.min(...all.map((r) => r.top)), Math.max(...all.map((r) => r.right)), Math.max(...all.map((r) => r.bottom))]
+}
+
 /** The free place in a chapter that is higher than wide, pixels from its top: above the words, or in the midst of them where
  *  the headline stands on top. */
 export function free(words: HTMLElement): [number, number] {
-  const from = words.getBoundingClientRect().top,
-    seen = [...words.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height),
+  const all = boxes(words),
     bar = Number.parseFloat(getComputedStyle(words).getPropertyValue('--bar')) * 0.8
-  return seen[0].top - from < bar * 2.5 && seen.length > 1 ? [seen[0].bottom - from, seen[1].top - from] : [bar, seen[0].top - from]
+  return all[0].top < bar * 2.5 && all.length > 1 ? [all[0].bottom, all[1].top] : [bar, all[0].top]
 }
 
 /** How the composition of a chapter goes into that place (View.fit), in pixels of the page. */

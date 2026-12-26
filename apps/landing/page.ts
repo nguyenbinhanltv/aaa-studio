@@ -117,7 +117,7 @@ async function begin() {
       ticks.forEach((a, i) => (i === here ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')))
       $('get').toggleAttribute('data-draw', here === chapters.length - 1)
     }
-    if (chapter === 1) label()
+    if (chapter < 3) label()
     if (chapter === 2) steps.forEach((li, i) => li.toggleAttribute('data-on', i === hands.step))
     if (chapter === 6) facts.forEach((div, i) => div.toggleAttribute('data-on', i === Math.min(4, Math.max(0, Math.floor((t - 0.42) * 8.8)))))
     if (chapter === 3 && !hands.picked) show('frame', hands.frame)

@@ -43,6 +43,8 @@ export interface View {
   /** Where a tall picture has gone to be free of the words: every point of the phone's composition, in pixels from the top and
    *  from the middle, is drawn at `fit[0]` times its place, `fit[1]` pixels lower. */
   fit?: readonly [number, number]
+  /** Where this chapter's words stand: left, top, right, bottom, in pixels of the buffer from the top left. */
+  words?: readonly [number, number, number, number]
 }
 
 /** One chapter as its world draws it. `t` runs 0 to 1 while the chapter is pinned; the cut comes in at the start of it. */

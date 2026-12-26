@@ -1,7 +1,7 @@
 // The front page without motion: every chapter keeps one picture, drawn by the same worlds at the place where the story would
 // rest, and put into the chapter as a plain picture. The canvas that drew them is given back afterwards.
 import { LinearSRGBColorSpace, Vector4, WebGLRenderer } from 'three'
-import { fit, type Act } from './story'
+import { fit, stand, type Act } from './story'
 import { slim } from './world'
 
 const RATIO = 1.5
@@ -24,10 +24,11 @@ export async function stills(acts: readonly Act[], dark: boolean, current: () =>
     renderer.setSize(clientWidth, clientHeight, false)
     const { width, height } = renderer.domElement,
       tall = clientWidth / clientHeight < 0.9,
-      [k, down] = fit(act, clientWidth)
+      [k, down] = fit(act, clientWidth),
+      [left, top, right, bottom] = stand(act.words).map((v) => v * ratio)
     renderer.setRenderTarget(null)
     renderer.clear()
-    chapter.draw(number(act, '--rest') / number(act, '--len'), { width, height, ratio, tall, fit: [k, down * ratio], dark, low: slim(), time: 5, side: new Vector4(0, 0, -1, 0), box: [0, 0, width, height], lean: [0, 0] })
+    chapter.draw(number(act, '--rest') / number(act, '--len'), { width, height, ratio, tall, fit: [k, down * ratio], dark, low: slim(), time: 5, side: new Vector4(0, 0, -1, 0), box: [0, 0, width, height], lean: [0, 0], words: [left, top, right, bottom] })
     let picture = act.section.querySelector<HTMLCanvasElement>('.picture')
     if (!picture) {
       picture = document.createElement('canvas')
