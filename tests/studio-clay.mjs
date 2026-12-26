@@ -2,9 +2,11 @@
 // to, and the materials as the file has them (apps/studio/characters/model.ts, materials.ts). On a build, headless and muted,
 // on harbour: the keeper, the boathook, and models made here (a VRM with a drawn edge, crates without a skeleton, layers one
 // sees through).
-//   node tests/studio-clay.mjs <buildDir> [first|same|look|layers|cards|stage|place|film]
+//   node tests/studio-clay.mjs <buildDir> [first|gone|same|look|layers|cards|stage|place|film]
 //   first    the first change to each mode on a page where no tab was opened: no program is linked in a frame that has the mode
 //            or after it, and in no frame is the body missing
+//   gone     a model taken away while its clay is compiled, a program that is never said to be linked and a compile that fails:
+//            the next item is in clay all the same
 //   same     in every mode of a skinned model, a VRM, a weapon and a model without bones: the numbers of the model, its
 //            materials and the lights stay, something is drawn, and after Original the picture is the same pixel for pixel
 //   look     the clay on the light and the dark ground: apart from the ground, and shaded; the same on both; the light is the
@@ -31,7 +33,7 @@ import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 import { sourceFile } from '../apps/api/registry.ts'
 
-const PARTS = { first, same, look, layers, cards, stage, place, film }
+const PARTS = { first, gone, same, look, layers, cards, stage, place, film }
 const outDir = buildDir('node tests/studio-clay.mjs <buildDir> [' + Object.keys(PARTS).join('|') + ']', true)
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p); process.exit(2) }
@@ -202,8 +204,10 @@ async function open(query, { slow = false, ...o } = {}) {
     await page.waitForFunction((n) => window.__studio.characters.local().length > n && window.__studio.state().item.startsWith('local:') && window.__studio.characters.model().meshes > 0, n, { timeout: 30000 })
     await page.waitForTimeout(900)
   }
+  /** The switches on the picture, null while the bar is away. */
+  const bar = () => v(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return b.checkVisibility() ? [...b.querySelectorAll('button')].filter((x) => x.checkVisibility()).map((x) => `${x.dataset.cmd} ${x.getAttribute('aria-pressed')}`) : null })
   const toasts = () => v(() => [...document.querySelectorAll('[data-hook="toast"] > span')].map((e) => e.textContent))
-  return { page, v, mode, item, local, toasts, close: () => page.close() }
+  return { page, v, mode, item, local, bar, toasts, close: () => page.close() }
 }
 const SKINNED = ['wire', 'clay', 'weight', 'segment'], PLAIN = ['wire', 'clay']
 
@@ -260,6 +264,63 @@ async function first() {
     assert(rows.rows.every((x) => x.seen > 0.08), `${id} ${m}: the body is missing in ${rows.rows.filter((x) => x.seen <= 0.08).length} frames`)
     await p.close()
   }
+}
+
+// ---- gone -----------------------------------------------------------------------------------------------------------
+async function gone() {
+  const r = (report.gone = {})
+  const p = await open('?ws=character&item=keeper', { slow: true })
+  const boards = await layersGlb(p.page)
+  /** How long until the item on stage is drawn in the mode that is on, in ms; null when it never is. */
+  const drawn = (ms) => p.v(async (ms) => {
+    const from = performance.now()
+    while (performance.now() - from < ms) {
+      if (window.__studio.rig.added()) return Math.round(performance.now() - from)
+      await window.stage.frame()
+    }
+    return null
+  }, ms)
+  await p.page.setInputFiles('#studio input[type=file][data-local]', { name: 'boards.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(boards) })
+  // In the moment the clay of what is cut out is being linked, before any mode was used.
+  const busy = await p.v(async () => {
+    const s = window.__studio, linking = () => window.stage.r.info.programs.some((x) => x.cacheKey.includes('studio_clay') && !x.isReady())
+    for (const end = performance.now() + 20000; performance.now() < end; ) {
+      if (s.state().item.startsWith('local:') && linking()) return void s.commands.run('char.drop', s.state().item) ?? true
+      await window.stage.frame()
+    }
+    return false
+  })
+  assert(busy, 'the clay of the boards was not seen being linked, so nothing is shown here')
+  await p.v(() => window.__studio.choose('w:boathook'))
+  await p.page.waitForTimeout(1200)
+  await p.page.click('#studio [data-ui="rig"] [data-cmd="rig.clay"]')
+  r.removed = await drawn(8000)
+  say('gone removed', r.removed)
+  assert(r.removed !== null, 'after a model was taken away while its clay was linked, no other item is in clay: ' + JSON.stringify([await p.bar(), errors.slice(-1)]))
+  // A program the computer never says a word about: the mode comes, if later.
+  await p.v(() => window.stage.r.info.programs.push({ name: 'never', cacheKey: 'never', isReady: () => false }))
+  await p.local('crates.glb', clipGlb({ boxes: 2 }))
+  r.silent = await drawn(15000)
+  await p.v(() => { const list = window.stage.r.info.programs; list.splice(list.findIndex((x) => x.name === 'never'), 1) })
+  say('gone silent', r.silent)
+  assert(r.silent !== null, 'a program that is never linked keeps the clay away for good')
+  // A compile that fails is said in the console, and is no reason to keep the mode from the next item.
+  const told = p.page.waitForEvent('console', { predicate: (m) => m.type() === 'warning' && m.text().includes('no such program'), timeout: 20000 }).catch(() => null)
+  await p.v(() => {
+    const { r } = window.stage, own = r.compile
+    r.compile = function (o, ...rest) {
+      if (!o.children.some((c) => c.name.endsWith('(warm)'))) return own.call(this, o, ...rest)
+      r.compile = own
+      throw new Error('no such program')
+    }
+  })
+  await p.local('boards.glb', boards)
+  assert(await told, 'the compile did not fail, or nothing says so')
+  await p.local('crates.glb', clipGlb({ boxes: 3 }))
+  r.failed = await drawn(8000)
+  say('gone failed', r.failed)
+  assert(r.failed !== null, 'a compile that fails keeps the clay from every other item')
+  await p.close()
 }
 
 // ---- same -----------------------------------------------------------------------------------------------------------
@@ -513,7 +574,7 @@ async function stage() {
   const r = (report.stage = {})
   const p = await open('?ws=character&item=w:boathook')
   await p.page.waitForTimeout(1300)
-  const bar = () => p.v(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return b.checkVisibility() ? [...b.querySelectorAll('button')].filter((x) => x.checkVisibility()).map((x) => `${x.dataset.cmd} ${x.getAttribute('aria-pressed')}`) : null })
+  const { bar } = p
   const tab = () => p.v(() => Object.fromEntries([...document.querySelectorAll('#studio [data-hook="rig-modes"] button')].map((b) => [b.dataset.mode, b.disabled ? b.title : b.getAttribute('aria-pressed')])))
   const drawn = () => p.v(() => window.stage.frames(3).then(() => window.__studio.rig.added()))
   // On the picture, for a weapon: no Skeleton, as there is none.

@@ -3,7 +3,7 @@
 // own materials: a mode is a second mesh hung on each of the model's, on the same geometry and skeleton, drawn over the body
 // (the weights) or in its place (the wireframe and the clay take the body off every layer while they are on). Blendshape
 // overrides are applied before each draw (render hook rig.hold, apps/studio/renderhooks.ts), after the game has posed the frame.
-// Every mode is changed in one place, setMode(): what it draws is compiled first (renderer.compileAsync), while the stage goes on
+// Every mode is changed in one place, setMode(): what it draws is compiled first (warm()), while the stage goes on
 // as it was, and is then there from one frame to the next. Wireframe and clay are for every model, the weights for one with bones.
 // See docs/studio/guide.md (modes, gaze, blendshape groups, the warm compile).
 // Studio v2 L6: a blendshape row is a apps/studio/ui/field.ts numberField (slider, number box, reset), and every hold goes
@@ -494,7 +494,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const cold = (by = done) => surfaces().filter((m) => by.get(m) !== m.material);
   const later = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   /** Compile every overlay of the subject now, hidden, into the target the game draws to: no toggle links a program after.
-   *  A subject that finished loading under the same item is compiled then. */
+   *  A subject that finished loading under the same item is compiled then. One that fails is said in the console and holds up
+   *  no other. */
   function warm() {
     const list = cold(asked),
       ks = skeletons();
@@ -515,17 +516,18 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       const { r, camera, target: into } = device!;
       const was = r.getRenderTarget();
       r.setRenderTarget(into);
-      const job = r.compileAsync(group, camera, scene);
+      r.compile(group, camera, scene);
       r.setRenderTarget(was);
-      await job;
-      // It waits for the last program of each material, and one material has several: for a skin, for a plain mesh.
-      while (r.info.programs?.some((p) => !(p as unknown as { isReady(): boolean }).isReady())) await later(10);
+      // Not compileAsync: its wait never ends once a material is let go under it, as the clay of a model taken away is, and it
+      // knows the last program of a material only, which has several (for a skin, for a plain mesh). A link that is never said
+      // to be done holds up one frame after this, not every mode from now on.
+      for (const end = performance.now() + 10000; performance.now() < end && r.info.programs?.some((p) => !(p as unknown as { isReady(): boolean }).isReady()); ) await later(10);
       group.traverse((o) => {
         if (!(o as T.Mesh).isMesh) (o as T.LineSegments).geometry?.dispose();
       });
       group.clear();
       for (const [m, material] of pairs) done.set(m, material);
-    });
+    }).catch((e) => console.warn("material modes not compiled:", e));
     return ready;
   }
 
