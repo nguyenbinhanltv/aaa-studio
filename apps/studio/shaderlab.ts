@@ -477,6 +477,9 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     {
       variant: "outline",
       size: "sm",
+      // The click at the end of a press lets go, as the press has already.
+      cmd: "shader.before",
+      args: false,
       attrs: {
         title: t("While it is pressed the picture shows the look without the values held"),
         data: { shader: "before" },

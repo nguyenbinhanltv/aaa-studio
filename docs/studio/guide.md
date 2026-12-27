@@ -110,13 +110,14 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Alt+Shift+→ | Move the picture to the right (on the picture and the transport bar) | Camera |
 | Alt+Shift+↑ | Move the picture up (on the picture and the transport bar) | Camera |
 | Alt+Shift+↓ | Move the picture down (on the picture and the transport bar) | Camera |
+| Shift+F10 | What is at the middle of the picture (on the picture and the transport bar) | Camera |
 | 5 | Look exactly from the front (on the picture and the transport bar) | Camera |
 | 4 | Look exactly from its right side (on the picture and the transport bar) | Camera |
 | 6 | Look exactly from its left side (on the picture and the transport bar) | Camera |
 | 7 | Look exactly from behind (on the picture and the transport bar) | Camera |
 | 8 | Look exactly from above (on the picture and the transport bar) | Camera |
-| 9 | Without perspective, or with it again (on the picture and the transport bar) | Camera |
 | 0 | Show all of it, from the side you look from (on the picture and the transport bar) | Camera |
+| 9 | Without perspective, or with it again (on the picture and the transport bar) | Camera |
 | N | Note on this frame | Notes |
 | Ctrl+Enter | Save the note (everywhere, even while typing) | Notes |
 | Ctrl+Z | Undo | Edit |
@@ -129,7 +130,6 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Ctrl+\ | Hide or show every panel (everywhere, even while typing) | Navigation |
 | F6 | Go to the next region (everywhere, even while typing) | Navigation |
 | Shift+F6 | Go to the previous region (everywhere, even while typing) | Navigation |
-| Shift+F10 | What is at the middle of the picture (on the picture and the transport bar) | Navigation |
 | M | Mute or unmute (everywhere except while typing; in the Training room too) | Sound |
 | 1 … 3 | Shared stage, Ink wash stage, Old arena | Stage |
 | P | Capture the picture as a PNG (screenshot) | Testing |

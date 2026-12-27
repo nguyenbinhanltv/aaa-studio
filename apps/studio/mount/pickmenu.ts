@@ -121,7 +121,7 @@ export function pickMenu(o: {
   commands.add({
     id: "pick.menu",
     title: t("What is at the middle of the picture"),
-    group: t("Navigation"),
+    group: t("Camera"),
     also: t("material, bone, blendshape, right click"),
     keys: ["Shift+F10"],
     scope: "viewport",

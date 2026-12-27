@@ -4,6 +4,7 @@ import { resources } from './installed'
 import { activeProject, projectKey } from './storage'
 import { captureParts, extensions, openParts, readPart, type DocumentExtension, type Parts, type Refusal } from './extensions'
 import { savingFrom } from './parts'
+import { entriesOf } from '../../../packages/project-api/join'
 import { differences, rebase, rebasePart, same, type Choices, type Conflict, type Names } from './rebase'
 import { keptView, placeKey, samePlace } from './place'
 import { announceSave, joinWindows } from './windows'
@@ -175,8 +176,12 @@ function deliver(doc: DocumentState, from: Start | 'replace') {
       const { id } = e
       // Over the limit, so it is in no document: it stays here, and what it started from too, until it is small enough.
       if (refused.some((r) => r.id === id && r.code === 'EXTENSION_LIMIT')) {
-        parts[id] = { version: e.version, data: e.capture!() }
-        start[id] = from.extensions[id] ?? { version: e.version, data: e.empty() }
+        const mine = { version: e.version, data: e.capture!() },
+          began = from.extensions[id] ?? { version: e.version, data: e.empty() }
+        parts[id] = mine
+        // Unless what the document brings is here already, joined by another tab of this browser: then it started from that.
+        const { part, conflicts } = rebasePart(id, began, mine, saved[id])
+        if (conflicts.length || !same(entriesOf(part) ?? part?.data, entriesOf(mine) ?? mine.data)) start[id] = began
         continue
       }
       if (!Object.hasOwn(from.extensions, id) || !changedPart(e, here, saved, from.extensions)) continue

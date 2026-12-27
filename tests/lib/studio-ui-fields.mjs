@@ -380,7 +380,8 @@ export async function fields({ open, outDir, errors }) {
   const WHY = 'Chưa chỉnh: không có gì để trả lại'
   report.back = {}
   await ev(() => { window.__studio.ui.show('ws:vfx'); window.__studio.ui.show('tab:shader') })
-  await pickMaterial(prog.key)
+  // One of the item on the stage now: the tab lists no material of an item that has gone.
+  await pickMaterial(await ev(() => window.__studio.shader.scan().find((m) => m.visible && m.uniforms.some((u) => u.kind === 'number')).key)); await wait(200)
   report.back.uniforms = await backs('shader.release')
   await choose(morphItem)
   await ev(() => { window.__studio.ui.show('ws:character'); window.__studio.ui.show('tab:rig') })
