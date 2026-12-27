@@ -12,15 +12,19 @@ import { studioStage } from "../stage";
 import { floorFollow } from "../subject";
 import { commands } from "../ui/commands";
 import type { Cast } from "./cast";
+import type { Player } from "./parts";
+import type { PlacedEffects } from "./placed";
 
 export function staging(o: {
-  host: Pick<ShellHost, "scene" | "canvas" | "lights" | "pos" | "target" | "head" | "hero" | "enemy" | "solo" | "dummy">;
+  host: Pick<ShellHost, "scene" | "canvas" | "lights" | "pos" | "target" | "head" | "hero" | "enemy" | "solo" | "dummy" | "zooms">;
   cast: Pick<Cast, "item" | "isBoss" | "weaponOf" | "own" | "localOn" | "apart" | "stand" | "local" | "playable" | "lift" | "ground">;
   environment: EnvironmentCapability | undefined;
   /** Xưởng nhân vật's spot, the subject while its workspace shows. */
   workshop: { on(): boolean; spot: ReturnType<typeof avatarStage> };
   /** UX13: the Phòng tập shows its stand-in and the item is put away. */
   room(): boolean;
+  /** Set up after this: the effect player and the effects placed on the item. */
+  effects(): { vfx: Player | null; placed: PlacedEffects | null };
 }) {
   const { host, cast, environment, workshop, room } = o;
   const { isBoss, weaponOf, own, localOn, apart, stand, local, playable } = cast;
@@ -96,8 +100,18 @@ export function staging(o: {
       return (isBoss() ? host.enemy : host.hero).rotation.y;
     },
   };
+  /** Why the picture has perspective now, also when it is asked for without; "" when it need not. The points of an effect
+   *  are as large as they are near, whatever the lens: from 24 times as far they would shrink. */
+  function bent() {
+    if (!host.zooms) return t("the stage of this project is always drawn with perspective");
+    // The item behind the workshop, with its effects, is put away.
+    if (workshop.on()) return "";
+    const { vfx, placed } = o.effects(),
+      src = vfx?.state()?.src;
+    return (src && !src.startsWith("clip:")) || placed?.api.placed().some((p) => p.here) ? t("an effect plays, and it is drawn right only with perspective") : "";
+  }
   // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (apps/studio/replay.ts).
-  const cam = studioCamera(host.canvas, subject, drawnSize, viewSize),
+  const cam = studioCamera(host.canvas, subject, drawnSize, viewSize, bent),
     stage = studioStage(host.scene, host.lights, environment);
   // The same from the keyboard, with the focus on the picture (ui/shell.ts) or on nothing: turning, the camera goes the
   // arrow's way; moving, the picture does, as under the mouse, by a tenth of its height. Where the picture does not show (a

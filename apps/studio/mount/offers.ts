@@ -3,7 +3,7 @@
 import { t } from "../lang";
 import type { EffectsCapability } from "../../../packages/project-api/effects";
 import type { PracticeCapability } from "../../../packages/project-api/practice";
-import { finder } from "../finder";
+import { finder, type Setting } from "../finder";
 import type { ShellHost } from "../project/host";
 import { workspaceAccess } from "../project/capabilities";
 import type { ProjectSession } from "../project/lifecycle";
@@ -30,6 +30,8 @@ export function paletteRows(o: {
   rooms: NonNullable<EffectsCapability["rooms"]>;
   /** The showcase's moves with their effects. */
   sources(): { id: string; name: string }[];
+  /** The settings of the item's materials and its blendshapes (HU21). */
+  settings(): Setting[];
   pick(it: Item | undefined): Promise<void>;
   /** A workspace, with its chunk in. */
   open(ws: WorkspaceId): Promise<void>;
@@ -68,6 +70,8 @@ export function paletteRows(o: {
     // A project without the audio capability or the VFX library lists none of them.
     sounds: async () => (sounds ? (await sounds.sounds()).catalogue().map((s) => ({ id: s.id, name: s.label, of: s.group })) : []),
     effects: async () => (has("library") ? (await libraryChunk()).list().map((e) => ({ id: e.id, name: e.label, of: e.group })) : []),
+    // The workshop has a model of its own on the stage, and the Training room no inspector.
+    settings: () => (["charakuru", "arena"].includes(sh.ws.peek()) ? [] : o.settings()),
     async item(id) {
       if (cast.item.id !== id) await o.pick(cast.find(id));
     },

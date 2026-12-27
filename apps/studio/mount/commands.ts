@@ -98,7 +98,7 @@ export function pageCommands(o: {
 export function shellCommands(o: {
   sh: Pick<Shell, "ws" | "seen" | "open" | "bare" | "labels" | "focusRegion">;
   access: { has(id: WorkspaceId): boolean; why(id: WorkspaceId): string | undefined };
-  cam: Pick<Camera, "setShot" | "side" | "all" | "spin">;
+  cam: Pick<Camera, "setShot" | "side" | "all" | "spin" | "flat" | "bent">;
   /** The camera's buttons follow. */
   sync(): void;
   opens: ReturnType<typeof targets>;
@@ -112,6 +112,17 @@ export function shellCommands(o: {
     { id: "camera.shot", title: t("Camera angle"), group: t("Camera"), run: (s) => (cam.setShot(s as Shot), sync()) },
     ...SIDES.map((s): Command => ({ id: "camera.from." + s.id, title: s.title, keys: [s.key], ...onPicture, run: () => (cam.side(s.id), sync()) })),
     { id: "camera.all", title: t("Show all of it, from the side you look from"), keys: ["0"], ...onPicture, run: () => (cam.all(), sync()) },
+    // On, it can be put off at any time.
+    {
+      id: "camera.flat",
+      title: t("Without perspective, or with it again"),
+      keys: ["9"],
+      ...onPicture,
+      enabled: () => onPicture.enabled() && (cam.flat || !cam.bent()),
+      why: () => (onPicture.enabled() && cam.bent()) || onPicture.why(),
+      tells: () => (onPicture.enabled() ? t("The picture keeps its perspective: {why}", { why: cam.bent() }) : undefined),
+      run: () => ((cam.flat = !cam.flat), sync()),
+    },
     { id: "camera.spin", title: t("Turn round by itself"), group: t("Camera"), run: () => ((cam.spin = !cam.spin), sync()) },
     // Its title says what is done there: Ctrl+K finds a command by these words ("save project" found nothing).
     { id: "project.edit", title: t("Open the project and its assets: save, close, add or import models"), group: t("Navigation"), enabled: () => !onlyLook(), why: onlyLook, run: async (...[at]: unknown[]) => (await projectChunk()).openProject(true, at === "agents" ? at : undefined) },

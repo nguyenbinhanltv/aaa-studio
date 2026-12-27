@@ -2,7 +2,7 @@
 // to, and the materials as the file has them (apps/studio/characters/model.ts, materials.ts). On a build, headless and muted,
 // on harbour: the keeper, the boathook, and models made here (a VRM with a drawn edge, crates without a skeleton, layers one
 // sees through).
-//   node tests/studio-clay.mjs <buildDir> [first|gone|same|live|look|layers|levels|fade|air|cards|pictures|stage|workshop|narrow|place|film]
+//   node tests/studio-clay.mjs <buildDir> [first|gone|same|live|look|layers|levels|fade|air|cards|pictures|stage|workshop|narrow|place|film|away|apart|whole]
 //   first    the first change to each mode on a page where no tab was opened: no program is linked in a frame that has the mode
 //            or after it, and in no frame is the body missing
 //   gone     a model taken away while its clay is compiled, a program that is never said to be linked and a compile that fails:
@@ -35,6 +35,13 @@
 //            Original; what a link names and the model has not is said; a bone alone keeps the mode; in Animation the bar
 //            comes with the mode
 //   film     the window says that the film shows the clay, and says nothing without it
+//   away     HU12, a coat put away from its card in Materials: in every mode the picture is, pixel for pixel, the one with the
+//            coat's own meshes hidden, edge and shadow with it, and no program is made; Show all and another item bring the
+//            first picture back; the eye with the keyboard, Show only, the line on the picture, axe in both themes
+//   apart    the same at a character's lower level, whose materials are the same ones or its own; what the game writes to a part
+//            that is away counts when it comes back; the older version of a clip goes without it too
+//   whole    a link and a state bring the parts that are away back, a whole state without them shows all, and what the item has
+//            not is named; the film window and an agent's window count them; a project does not keep them
 // Its pictures go to <buildDir>/studio-clay/, the numbers to <buildDir>/studio-clay.json.
 import './lib/harbour.mjs'
 import { temporary } from './lib/tmp.mjs'
@@ -48,7 +55,7 @@ import { clipGlb, glb } from './lib/clip-glb.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 import { sourceFile } from '../apps/api/registry.ts'
 
-const PARTS = { first, gone, same, live, look, layers, levels, fade, air, cards, pictures, stage, workshop, narrow, place, film }
+const PARTS = { first, gone, same, live, look, layers, levels, fade, air, cards, pictures, stage, workshop, narrow, place, film, away, apart, whole }
 const outDir = buildDir('node tests/studio-clay.mjs <buildDir> [' + Object.keys(PARTS).join('|') + ']', true)
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p); process.exit(2) }
@@ -76,6 +83,19 @@ function edgedVrm() {
   Object.assign(toon('Cloth').extensions.VRMC_materials_mtoon, { outlineWidthMode: 'worldCoordinates', outlineWidthFactor: 0.006, outlineColorFactor: [0.4, 0.05, 0.1] })
   Object.assign(toon('Face'), { alphaMode: 'BLEND', pbrMetallicRoughness: { ...toon('Face').pbrMetallicRoughness, baseColorFactor: [0.9, 0.3, 0.3, 0.3] } })
   return glb(json, bin)
+}
+/** The same with a body under the clothes, in the colour of the skin: they are a coat then. */
+function coatedVrm() {
+  const { json, bin } = parts2(edgedVrm()), body = json.meshes.find((m) => m.name === 'Body')
+  const cloth = json.materials.findIndex((m) => m.name === 'Cloth'), coat = body.primitives.find((p) => p.material === cloth)
+  const read = (i) => { const a = json.accessors[i], v = json.bufferViews[a.bufferView]; return new Float32Array(bin.buffer.slice(bin.byteOffset + (v.byteOffset ?? 0) + (a.byteOffset ?? 0)), 0, a.count * 3) }
+  const at = read(coat.attributes.POSITION), out = read(coat.attributes.NORMAL), under = Buffer.from(new Float32Array(at.map((x, i) => x - 0.02 * out[i])).buffer)
+  const view = json.bufferViews.push({ buffer: 0, byteOffset: bin.length, byteLength: under.length }) - 1
+  const { bufferView: _, byteOffset: __, ...of } = json.accessors[coat.attributes.POSITION]
+  const POSITION = json.accessors.push({ ...of, bufferView: view }) - 1
+  body.primitives.push({ ...coat, attributes: { ...coat.attributes, POSITION }, material: json.materials.findIndex((m) => m.name === 'Skin') })
+  json.buffers[0].byteLength = bin.length + under.length
+  return glb(json, Buffer.concat([bin, under]))
 }
 /** Four boards side by side, 0.3 m wide, 1.2 m up: left of each picture nothing, right of it the colour (`lash` a cut-out,
  *  `iris` a layer that is solid there, `blush` one that lets most through, `glow` like iris). A post stands behind the middle. */
@@ -413,6 +433,16 @@ async function gone() {
 }
 
 // ---- same -----------------------------------------------------------------------------------------------------------
+/** Until two pictures 20 frames apart are the same. */
+const atRest = (p) => p.v(async () => {
+  for (const end = performance.now() + 15000; performance.now() < end; ) {
+    const was = (await window.stage.picture()).slice()
+    await window.stage.frames(20)
+    const now = await window.stage.picture()
+    if (now.every((v, i) => v === was[i])) return true
+  }
+  return false
+})
 async function same() {
   const r = (report.same = {})
   const p = await open('?ws=character&item=keeper')
@@ -428,16 +458,7 @@ async function same() {
     // What moves by itself on the stage would make two pictures of the same thing differ: the clip is held, and the camera
     // and what sways get their time to come to rest.
     await p.v(() => { const { tl } = window.__studio; if (tl.current) tl.pick('idle'), tl.seek(0) })
-    const rest = await p.v(async () => {
-      for (const end = performance.now() + 15000; performance.now() < end; ) {
-        const was = (await window.stage.picture()).slice()
-        await window.stage.frames(20)
-        const now = await window.stage.picture()
-        if (now.every((v, i) => v === was[i])) return true
-      }
-      return false
-    })
-    assert(rest, `${id}: the stage does not come to rest, so nothing can be compared`)
+    assert(await atRest(p), `${id}: the stage does not come to rest, so nothing can be compared`)
     const now = () => p.v(async () => {
       const m = window.__studio.characters.model()
       return { model: JSON.stringify(m), lights: JSON.stringify(window.__studio.arena().lights), programs: window.stage.r.info.programs.length, geometries: window.__studio.perf.memory().parts.sceneGeometries }
@@ -1117,23 +1138,25 @@ async function narrow() {
     const p = await open('?ws=character&item=keeper', { viewport: { width: 1280, height: 800 }, studioLang: lang, colorScheme })
     for (const id of ['rig.skeleton', 'rig.sockets', 'rig.gaze']) await p.v((id) => window.__studio.commands.run(id), id)
     same_(await p.mode('segment'), 'segment')
-    for (const [width, height] of [[1280, 800], [1366, 768], [1100, 768], [1024, 700]]) {
+    // Without perspective the bar of the camera has one button more. The stage of harbour always has it: shown here for its room.
+    for (const [width, height, flat] of [[1280, 800], [1366, 768], [1100, 768], [1024, 700], [1024, 700, true], [1280, 800, true]]) {
       await p.page.setViewportSize({ width, height })
+      if (flat) await p.v(() => (document.querySelector('#studio [data-act="flat"]').hidden = false))
       await p.page.waitForTimeout(500)
       const seen = await p.v(() => {
         const bars = ['rig', 'camera'].map((ui) => document.querySelector(`#studio [data-ui="${ui}"]`)), [a, b] = bars.map((x) => x.getBoundingClientRect()), cell = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect()
         /** The middle and both ends of a control are its own. */
         const free = (el) => { const q = el.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((k) => el.contains(document.elementFromPoint(q.left + q.width * k, q.top + q.height / 2))) }
         const controls = bars.flatMap((x) => [...x.querySelectorAll('button, select')]).filter((x) => x.checkVisibility())
-        return { covered: controls.filter((c) => !free(c)).map((c) => c.textContent.trim().slice(0, 20) || c.title), apart: Math.round(Math.max(b.left - a.right, b.top - a.bottom)), inside: a.left >= cell.left && a.right <= cell.right && a.top >= cell.top, switches: controls.length, wide: [a, b, cell].map((q) => Math.round(q.width)), tall: Math.round(a.height) }
+        return { covered: controls.filter((c) => !free(c)).map((c) => c.textContent.trim().slice(0, 20) || c.title), apart: Math.round(Math.max(b.left - a.right, b.top - a.bottom)), flat: !!document.querySelector('#studio [data-act="flat"]').checkVisibility(), inside: a.left >= cell.left && a.right <= cell.right && a.top >= cell.top, switches: controls.length, wide: [a, b, cell].map((q) => Math.round(q.width)), tall: Math.round(a.height) }
       })
-      r[`${lang} ${colorScheme} ${width}`] = seen
-      if (width === 1280) await p.page.screenshot({ path: path.join(shots, `narrow-${lang}-${colorScheme}.png`) })
+      r[`${lang} ${colorScheme} ${width}${flat ? ' flat' : ''}`] = seen
+      if (width === 1280) await p.page.screenshot({ path: path.join(shots, `narrow-${lang}-${colorScheme}${flat ? '-flat' : ''}.png`) })
     }
     await p.close()
   }
   say('narrow', JSON.stringify(r))
-  for (const [k, x] of Object.entries(r)) same_([x.covered, x.apart >= 4, x.inside], [[], true, true], `the bar on the picture, ${k}: ${JSON.stringify(x)}`)
+  for (const [k, x] of Object.entries(r)) same_([x.covered, x.apart >= 4, x.inside, x.flat], [[], true, true, k.endsWith('flat')], `the bar on the picture, ${k}: ${JSON.stringify(x)}`)
 }
 
 // ---- place ----------------------------------------------------------------------------------------------------------
@@ -1262,6 +1285,201 @@ async function film() {
     const said = await line()
     assert(said.includes(word), `the film window does not say ${word}: "${said}"`)
   }
+  await p.close()
+}
+
+// ---- HU12: parts put away -------------------------------------------------------------------------------------------
+const CARD = (name) => `#studio [data-material-id][data-material="${name}"]`
+/** The picture now against the one with the meshes of a material hidden themselves, where they differ, and the programs made. */
+const without = async (p, name) => (assert(await atRest(p), 'the stage does not come to rest'), p.v(async (name) => {
+  const s = window.stage, meshes = s.meshes().filter((m) => [m.material].flat()[0].name === name)
+  await s.frames(3)
+  const now = (await s.picture()).slice()
+  for (const m of meshes) m.visible = false
+  await s.frames(3)
+  const truth = (await s.picture()).slice()
+  for (const m of meshes) m.visible = true
+  await s.frames(3)
+  let off = 0, first
+  for (let i = 0; i < now.length; i += 4) if (now[i] !== truth[i] || now[i + 1] !== truth[i + 1] || now[i + 2] !== truth[i + 2]) off++, (first ??= [(i / 4) % s.r.domElement.width, (i / 4 / s.r.domElement.width) | 0, [...now.slice(i, i + 3)], [...truth.slice(i, i + 3)]])
+  return { meshes: meshes.length, off, first, programs: s.r.info.programs.length }
+}, name))
+const keep = (p, as) => p.v(async (as) => { await window.stage.frames(4); window[as] = (await window.stage.picture()).slice() }, as)
+const apartFrom = (p, as) => p.v(async (as) => {
+  await window.stage.frames(4)
+  const a = window[as], b = await window.stage.picture()
+  let n = 0
+  for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++
+  return n
+}, as)
+const settled = (p) => p.v(() => window.__studio.rig.ready().then(() => window.stage.frames(3)))
+const line = (p) => p.v(() => { const l = document.querySelector('#studio [data-hook="parts-away"]'); return l.checkVisibility() ? l.querySelector('[role="status"]').textContent : '' })
+const hidden = (p) => p.v(() => (window.__studio.snapshot().hide ?? []).map((x) => x.split('/').at(-1)))
+
+async function away() {
+  const r = (report.away = {}), p = await open('?ws=character&item=keeper')
+  await p.local('coated.vrm', coatedVrm())
+  await p.v(() => window.__studio.ui.show('tab:materials'))
+  await p.page.locator(CARD('Cloth')).waitFor()
+  for (const m of SKINNED) await p.mode(m)
+  await p.mode('base')
+  assert(await atRest(p), 'the stage does not come to rest')
+  await keep(p, 'first')
+  // The interface draws what a press changed in the next frame.
+  const press = async (x) => (typeof x === 'string' ? await p.page.keyboard.press(x) : await x.click(), await settled(p))
+  const eye = p.page.locator(CARD('Cloth') + ' [data-cmd="parts.toggle"]'), programs = await p.v(() => window.stage.r.info.programs.length)
+  same_([await eye.getAttribute('aria-pressed'), await line(p)], ['false', ''], 'before')
+  const numbers = () => p.v(() => JSON.stringify(window.__studio.characters.model())), all = await numbers()
+  await press(eye)
+  same_([await eye.getAttribute('aria-pressed'), await line(p), await hidden(p)], ['true', 'Đang ẩn 1 bộ phận', ['Cloth']], 'the coat put away')
+  same_(await numbers(), all, 'the numbers of the model with the coat away')
+  r.gone = await apartFrom(p, 'first')
+  assert(r.gone > 3000, `with the coat away only ${r.gone} points of the picture are others`)
+  await p.page.screenshot({ path: path.join(shots, 'coat-away.png') })
+  for (const m of ['base', ...SKINNED]) {
+    // Put away in the mode, and the mode put on while it is away.
+    await p.mode(m)
+    await settled(p)
+    const on = await without(p, 'Cloth')
+    await p.v(() => window.__studio.commands.run('parts.all'))
+    await settled(p)
+    if (m === 'base') same_(await apartFrom(p, 'first'), 0, 'Show all in Original')
+    await press(eye)
+    r[m] = [on, await without(p, 'Cloth')]
+    if (m !== 'base') await p.page.screenshot({ path: path.join(shots, `coat-away-${m}.png`) })
+  }
+  say('away', JSON.stringify(r))
+  for (const m of ['base', ...SKINNED]) for (const x of r[m]) same_([x.meshes, x.off, x.programs], [1, 0, programs], `${m}: meshes of the coat, points that differ from the picture without them, programs`)
+  await p.mode('base')
+  // With the keyboard: the eye stays where the hand is.
+  await eye.focus()
+  await press('Enter')
+  same_([await eye.getAttribute('aria-pressed'), await line(p), await p.v(() => document.activeElement?.dataset.cmd)], ['false', '', 'parts.toggle'], 'Enter on the eye')
+  same_(await apartFrom(p, 'first'), 0, 'the coat back')
+  same_(await p.v(() => { const list = document.querySelector('#studio [data-material-id]').parentElement, right = list.getBoundingClientRect().right + 0.5; return [...list.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > right).map((b) => b.dataset.cmd) }), [], 'buttons beyond the edge of the tab')
+  // Only one: every other part goes, and once more brings all of them back.
+  const only = p.page.locator(CARD('Skin') + ' [data-cmd="parts.only"]')
+  await press(only)
+  same_([await line(p), (await hidden(p)).sort()], ['Đang ẩn 3 bộ phận', ['Cloth', 'Face', 'Hair']], 'Show only')
+  for (const theme of ['light', 'dark']) {
+    await p.v((t) => window.__studio.commands.run('theme.set', t), theme)
+    await still(p.page)
+    await loadAxe(p.page)
+    for (const where of ['#studio [data-ui="inspector"]', '#studio [data-ui="rig"]']) same_((await axe(p.page, where)).bad, [], `axe on ${where}, ${theme}`)
+    await p.page.screenshot({ path: path.join(shots, `parts-${theme}.png`) })
+  }
+  await p.v(() => window.__studio.commands.run('theme.set', 'light'))
+  await press(only)
+  same_([await line(p), await hidden(p)], ['', []], 'Show only once more')
+  // Show all from the picture: the keyboard goes on to the next switch there.
+  await press(eye)
+  await p.page.focus('#studio [data-ui="rig"] [data-cmd="parts.all"]')
+  await press('Enter')
+  same_([await line(p), await p.v(() => !!document.activeElement?.closest('[data-ui="rig"]'))], ['', true], 'Show all on the picture')
+  // Another item has all of its parts, and so has this one after it.
+  await press(eye)
+  const id = await p.v(() => window.__studio.state().item)
+  await p.item('keeper')
+  same_([await line(p), await hidden(p)], ['', []], 'another item')
+  await p.item(id)
+  await settled(p)
+  same_([await line(p), await p.v(() => window.stage.meshes().every((m) => [m.material].flat().every((x) => x.visible)))], ['', true], 'the item again')
+  // In Animation the line comes with what is left away, and goes with it.
+  await p.v(() => window.__studio.commands.run('parts.toggle', window.__studio.characters.model().materials.find((m) => m.name === 'Cloth').id))
+  await p.v(() => window.__studio.ui.show('ws:animation'))
+  await settled(p)
+  same_(await line(p), 'Đang ẩn 1 bộ phận', 'the line in Animation')
+  await p.v(() => window.__studio.ui.show('ws:charakuru'))
+  await p.page.waitForTimeout(500)
+  same_(await hidden(p), [], 'in the Character workshop')
+  await p.close()
+}
+
+async function apart() {
+  const r = (report.apart = {}), made = { current: 1, levels: true }
+  const p = await open('?ws=character&item=' + FINISHED, { before: finished(made) })
+  await p.page.waitForFunction(() => window.__studio.characters.model().lods.length, null, { timeout: 30000 })
+  // The hair sways, and in wireframe it is seen through the body: without it the picture rests.
+  const hair = (on) => p.v((on) => window.stage.root().traverse((o) => { if (o.isMesh && !o.userData.studio && [o.material].flat()[0].name === 'Hair') o.visible = on }), on)
+  await hair(false)
+  const far = (on) => p.v(async (on) => { window.stage.root().traverse((o) => { if (o.isLOD) o.levels[1].distance = on ? 0.01 : 1000 }); await window.stage.frames(12) }, on)
+  const toggle = (name) => p.v((name) => window.__studio.commands.run('parts.toggle', window.__studio.characters.model().materials.find((m) => m.name === name).id), name)
+  for (const own of [false, true]) {
+    // Materials of its own for the lower level, as another file may bring: the same names.
+    if (own) await p.v(() => window.stage.root().traverse((o) => { if (o.isLOD) o.levels[1].object.traverse((m) => { if (m.isMesh) m.material = [m.material].flat().map((x) => x.clone()) }) }))
+    for (const [from, to] of [[false, true], [true, false]]) {
+      await far(from)
+      await toggle('Cloth')
+      for (const at of [from, to]) {
+        await far(at)
+        for (const m of ['base', 'clay', 'wire']) {
+          await p.mode(m)
+          await settled(p)
+          const got = await without(p, 'Cloth')
+          r[`${own ? 'own' : 'same'} from ${from ? 'far' : 'near'} at ${at ? 'far' : 'near'} ${m}`] = got.off && [got.off, ...got.first]
+        }
+        await p.mode('base')
+        same_(await line(p), 'Đang ẩn 1 bộ phận', 'one part, whichever level is drawn')
+      }
+      // From the other level's card.
+      await toggle('Cloth')
+      await settled(p)
+      same_([await hidden(p), await p.v(() => window.stage.meshes().every((m) => [m.material].flat().every((x) => x.visible)))], [[], true], 'back again at the other level')
+    }
+  }
+  say('apart', JSON.stringify(r))
+  same_(Object.entries(r).filter(([, off]) => off), [], 'points that differ from the picture without the coat')
+  await hair(true)
+  // The game fades the hair out while it is away, and the coat in: each comes back as the game has it by then.
+  const kept = await p.v(async () => {
+    const s = window.__studio, all = window.stage.meshes().flatMap((m) => [m.material].flat()), of = (n) => all.filter((x) => x.name === n)
+    const id = (n) => s.characters.model().materials.find((m) => m.name === n).id
+    for (const n of ['Hair', 'Cloth']) await s.commands.run('parts.toggle', id(n))
+    for (const x of of('Hair')) x.visible = false
+    for (const x of of('Cloth')) x.visible = false, x.visible = true
+    const meanwhile = [...of('Hair'), ...of('Cloth')].some((x) => x.visible)
+    await s.commands.run('parts.all')
+    const after = [of('Hair').every((x) => !x.visible), of('Cloth').every((x) => x.visible), Object.getOwnPropertyDescriptor(of('Cloth')[0], 'visible').writable]
+    for (const x of of('Hair')) x.visible = true
+    return [meanwhile, ...after]
+  })
+  same_(kept, [false, true, true, true], 'what the game wrote meanwhile')
+  await p.close()
+}
+
+async function whole() {
+  const r = (report.whole = {})
+  // The film window counts them.
+  const f = await open('?ws=animation&item=keeper&clip=idle')
+  await f.v(() => window.__studio.commands.run('parts.toggle', window.__studio.characters.model().materials[0].id))
+  await f.v(() => void window.__studio.commands.run('video.open'))
+  r.film = await f.page.locator('[data-dialog="film"] [data-hook="film-hidden"]').textContent()
+  assert(r.film.startsWith('1 bộ phận của model đang ẩn'), r.film)
+  await f.close()
+  const made = { current: 1, levels: false }, asked = { before: finished(made) }
+  const p = await open('?ws=character&item=' + FINISHED, asked)
+  await p.page.waitForFunction(() => window.__studio.characters.model().bones > 0, null, { timeout: 30000 })
+  const { id } = await p.v(() => window.__studio.characters.model().materials.find((m) => m.name === 'Cloth'))
+  same_(await p.v(() => [new URL(window.__studio.link()).searchParams.get('hide'), 'hide' in window.__studio.snapshot()]), [null, false], 'a link to the whole item')
+  await p.v((id) => window.__studio.commands.run('parts.toggle', id), id)
+  const [link, state] = await p.v(() => [window.__studio.link(), window.__studio.snapshot()])
+  same_([JSON.parse(new URL(link).searchParams.get('hide')), state.hide], [[id], [id]], 'the link')
+  // An agent is told how many, and no name.
+  r.agent = (await p.v(() => window.__studio.agent({ does: 'state', args: {} }))).answer.away
+  say('whole', JSON.stringify(r))
+  same_(r.agent, '1 part of the model put away, which no picture or film here shows')
+  // The link in a page of its own, and the state in this one.
+  const q = await open(new URL(link).search, asked)
+  await q.page.waitForFunction(() => window.__studio.snapshot().hide, null, { timeout: 15000 }).catch(() => {})
+  await settled(q)
+  same_([await q.v(() => window.__studio.snapshot().hide), await line(q), await q.toasts()], [[id], 'Đang ẩn 1 bộ phận', []], 'the link opened')
+  await q.close()
+  const back = (s) => p.v((s) => window.__studio.restore(s).then((x) => [x.skipped, window.__studio.snapshot().hide ?? null]), s)
+  same_(await back({ ...state, hide: undefined }), [[], null], 'a whole state from before there was one')
+  same_(await back(state), [[], [id]], 'the state')
+  same_(await back({ shot: 'back' }), [[], [id]], 'a state that says nothing of the parts')
+  same_(await back({ hide: [id, '/nowhere/Cape'] }), [['hide'], [id]], 'a part the item has not')
+  assert((await p.toasts()).some((x) => x.includes('các bộ phận đang ẩn (Cape)')), JSON.stringify(await p.toasts()))
   await p.close()
 }
 

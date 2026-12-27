@@ -51,6 +51,8 @@ export interface StudioState {
   cam: [yaw: number, pitch: number, zoom: number];
   /** The point the camera is held close to (apps/studio/camera.ts View); it goes with `cam`. */
   near?: View["near"];
+  /** Without perspective (HU22); it goes with `cam` too, and is left out with it. */
+  flat?: true;
   /** The palette by name ("Havoc"). */
   pal: string;
   bloom: boolean;
@@ -66,12 +68,18 @@ export interface StudioState {
    *  saved without them (./project/place.ts). */
   mode?: RigMode;
   bone?: string;
+  /** The parts of the item that are put away, by the ids of their materials (./characters/hidden.ts); left out when it is
+   *  whole, and by a project as the mode is. */
+  hide?: string[];
+  /** One setting of the Shader or the Rig tab, "shader:<material key>|<uniform>" or "rig:<mesh>|<blendshape>" (./mount/targets.ts):
+   *  only in a link the user copies there and in a note written there. */
+  row?: string;
 }
-type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed" | "mode";
+type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed" | "mode" | "hide" | "row";
 /** The order restore() applies a state in: what stands on stage, then the page's frame, then what plays, the camera,
  *  and the panels. A clip's `t` goes with its clip, a move's `step` with its move. `item` comes before `ws` (U1.6):
  *  choosing an item leaves Xưởng nhân vật, so a state of the workshop that names another item would land in Nhân vật. */
-export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed", "mode"];
+export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed", "mode", "hide", "row"];
 const FIELDS: Record<Part, (keyof StudioState)[]> = {
   ws: ["ws"],
   item: ["item"],
@@ -93,6 +101,8 @@ const FIELDS: Record<Part, (keyof StudioState)[]> = {
   held: ["held"],
   seed: ["seed"],
   mode: ["mode", "bone"],
+  hide: ["hide"],
+  row: ["row"],
 };
 
 /** What apps/studio/mount/statehost.ts gives: the state now, and how to apply each part (false: it could not). */
@@ -114,7 +124,7 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
 const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
 /** Keys of a link; of the rest of an address only project/links.ts KEPT stays (?qa, ?rate). */
-const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "pal", "bloom", "q", "dummy", "tab", "dock", "held", "mode", "bone"];
+const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "flat", "pal", "bloom", "q", "dummy", "tab", "dock", "held", "mode", "bone", "hide", "row"];
 
 export function studioState(host: StateHost) {
   // What the page shows when an address names nothing: link() leaves out what equals it, parse() fills it in.
@@ -134,6 +144,7 @@ export function studioState(host: StateHost) {
       late = false;
     // A whole state that names no material mode was taken in Original.
     if (s.v && s.mode === undefined) s = { ...s, mode: "base", bone: undefined };
+    if (s.v && s.hide === undefined) s = { ...s, hide: [] };
     restoring++;
     try {
       for (const part of ORDER) {
@@ -198,8 +209,9 @@ export function studioState(host: StateHost) {
       // An exact view not turned says it all with its name.
       { yaw, pitch } = shotOf(s.shot),
       own = isSide(s.shot) ? [yaw, pitch, 1] : d?.shot === s.shot ? d.cam : undefined;
-    put("cam", cam.join(","), !s.near && !!own?.every((x, i) => r3(x) === cam[i]));
+    put("cam", cam.join(","), !s.near && !s.flat && !!own?.every((x, i) => r3(x) === cam[i]));
     put("near", s.near?.map(r3).join(","));
+    if (s.flat) put("flat", 1);
     put("pal", s.pal, d?.pal === s.pal);
     put("bloom", s.bloom ? 1 : 0, (d?.bloom ?? true) === s.bloom);
     put("q", s.q, (d?.q ?? "auto") === s.q);
@@ -209,6 +221,8 @@ export function studioState(host: StateHost) {
     if (s.held && Object.keys(s.held).length) put("held", JSON.stringify(s.held));
     put("mode", s.mode, s.mode === "base");
     put("bone", s.bone);
+    if (s.hide?.length) put("hide", JSON.stringify(s.hide));
+    put("row", s.row);
     // Of the rest of the address only the kept parameters stay (U1.6); projectLink names the project.
     for (const [k, v] of new URLSearchParams(location.search)) if ((KEPT as readonly string[]).includes(k) && !q.has(k)) q.append(k, v);
     return projectLink(q);
@@ -256,6 +270,7 @@ export function studioState(host: StateHost) {
     };
     s.cam = list("cam", 3) as StudioState["cam"] | undefined;
     if (s.cam) s.near = list("near", 4) as StudioState["near"];
+    if (s.cam && flag(p.get("flat"))) s.flat = true;
     s.pal = text(p.get("pal"));
     s.bloom = flag(p.get("bloom"));
     s.q = text(p.get("q"));
@@ -271,6 +286,13 @@ export function studioState(host: StateHost) {
     const mode = p.get("mode");
     if (mode) s.mode = mode as RigMode;
     if (mode) s.bone = text(p.get("bone"));
+    try {
+      const hide: unknown = JSON.parse(p.get("hide") ?? "null");
+      if (Array.isArray(hide)) s.hide = hide.filter((x) => typeof x === "string");
+    } catch {
+      // Nor is a list of parts that does not read.
+    }
+    s.row = text(p.get("row"));
     for (const k of Object.keys(s) as (keyof StudioState)[]) if (s[k] === undefined) delete s[k];
     return s;
   }

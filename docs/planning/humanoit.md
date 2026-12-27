@@ -1,6 +1,6 @@
 # What the Studio takes from humanoit
 
-**Status: all of it approved by the user, 2026-12-26**: P0 in the morning, P1 and P2 later that day ("tiếp tục làm toàn bộ nâng cấp studio dựa trên humanoit"). The rounds are being built. Asked for the same day ("REA toàn diện repository humanoit, đối chiếu với aaa-studio, lập kế hoạch nâng cấp tính năng và UI/UX").
+**Status: all of it approved by the user, 2026-12-26**: P0 in the morning, P1 and P2 later that day ("tiếp tục làm toàn bộ nâng cấp studio dựa trên humanoit"). **Built by 2026-12-27**, all but HU17, which was dropped after its trial. Asked for the same day ("REA toàn diện repository humanoit, đối chiếu với aaa-studio, lập kế hoạch nâng cấp tính năng và UI/UX").
 
 [humanoit](https://github.com/nguyenbinhanltv/humanoit) is a browser editor that makes a person with sliders. It was taken apart in [a page of its own](../research/humanoit.md): its architecture and libraries in section 2, its logic, 3D, files and developer tools in 3, its interface and states in 4, the comparison with the Studio in 7.1 to 7.3, and [what must not come over](../research/humanoit.md#74-what-must-not-come-over) in 7.4. This page says what the Studio should build after it, in which order, and how each part is accepted.
 
@@ -48,23 +48,23 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU9](#hu9--the-approved-picture-beside-and-over-the-model) | The approved picture beside the model in five steps of the workshop, and over it | L | done 2026-12-26 |
 | [HU10](#hu10--before-and-now-and-take-a-job-back) | A copy before a request, with one switch. Then before and now of a job, and taking a job back | L | done 2026-12-26 |
 | [HU11](#hu11--say-what-to-change-when-something-is-built-again) | "Build again" takes a sentence and a picture | S | done 2026-12-26 |
-| [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
-| [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
+| [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | done 2026-12-27 |
+| [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | done 2026-12-27 |
 | [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | done 2026-12-26 |
-| [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | the feet done 2026-12-27; the picture waits for [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
+| [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | done 2026-12-27 |
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | dropped 2026-12-26: the trial failed |
 | [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | done 2026-12-26 |
-| [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | the save and **Assets** done 2026-12-27; the stage and the agent's answer wait for [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) and [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
+| [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | done 2026-12-27 |
 
 ### P2 · Speed, polish, tidying
 
 | | What changes | Size | Waits for |
 |---|---|---|---|
 | [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | done 2026-12-26 |
-| [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) | Find a setting by a word or by a right click on the model | M | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed), [HU13](#hu13--try-the-look-of-a-material-in-every-project); not beside ML3, ML8 |
-| [HU22](#hu22--a-view-without-perspective) | The figure without perspective, to hold it against a drawing and to measure right | S | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
-| [HU23](#hu23--small-things-and-pages-that-fell-behind) | Two chips over the VFX library, dead code, and the pages that fell behind the code | S | nothing; goes along with others |
+| [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) | Find a setting by a word or by a right click on the model | M | done 2026-12-27 |
+| [HU22](#hu22--a-view-without-perspective) | The figure without perspective, to hold it against a drawing and to measure right | S | done 2026-12-27 |
+| [HU23](#hu23--small-things-and-pages-that-fell-behind) | Two chips over the VFX library, dead code, and the pages that fell behind the code | S | done 2026-12-27 |
 
 P2 is short on purpose. The small interactions that humanoit does well help every day, so they stand higher: the fine drag and `Esc` ([HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag)), a key for each side ([HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet)), the dot for what is not saved ([HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out)). In messages, loading and empty places the Studio is ahead already, and its code has little to tidy: a check for dead code runs in every gate.
 
@@ -576,7 +576,7 @@ Values are tried and held here, as in the Shader tab today. Nothing is written i
 
 **Tried on 2026-12-26** with the walk on the sample character: four readings by seeking were equal to the last digit and took 13 ms together. Four recordings took 6.8 s and wandered, from 0.14 to 0.26 m/s in the column **Travel**. The slide itself came out within 4 % of the recorded one.
 
-**The feet are done, 2026-12-27**; the picture for agents waits for HU6, whose files it shares, so the order of the two commits changed. On harbour's keeper 40 clips of 68.6 s took 88 s before and take 0.3 s now. A foot pushed 8 cm in a test clip is measured as 8.0 cm, also at the start of the clip, where the old way left out 0.2 s. Three things differ from the plan. With an attached clip on the bar **Scan every clip** is off, as the check of the arms is; it used to take the clip off. A scan that is stopped keeps every clip that was read to its end. The table keeps 500 rows in place of 120, so that a scan of a long list is whole. The project is silent while clips are read, and hair and cloth hang afterwards as they hung. A clip out of a file whose keys are farther apart than a sixth of a second is read at 30 frames a second: its keys are poses, not frames.
+**Done, 2026-12-27**, the feet first and the picture for agents after HU6, whose files it shares. On harbour's keeper 40 clips of 68.6 s took 88 s before and take 0.3 s now. A foot pushed 8 cm in a test clip is measured as 8.0 cm, also at the start of the clip, where the old way left out 0.2 s. Three things differ from the plan. With an attached clip on the bar **Scan every clip** is off, as the check of the arms is; it used to take the clip off. A scan that is stopped keeps every clip that was read to its end. The table keeps 500 rows in place of 120, so that a scan of a long list is whole. The project is silent while clips are read, and hair and cloth hang afterwards as they hung. A clip out of a file whose keys are farther apart than a sixth of a second is read at 30 frames a second: its keys are poses, not frames. The answer of `check_motion` has one picture of its first eight places. The rows never wait for it: when the time is over, or the user changes what stands there, they come with the reason in its place. The clip, the frame, the look and the camera of a window are put back; what is compared in the tab **Versions** and a reference video that does not follow the clip are not. No tool opens a check in the user's window, so only a script on the page meets that. HIYUKI's clips were not timed: her project is not in this repository.
 
 **After** HU6. **Watch out:** the slide is measured at the joints, as today. What the shoe does around them is the rule that ML1a brings, so an agent gets no number for the feet from this round; after ML1b there is one number for the gate, the page and the agent. ML3 has to keep its rule that a row shows only when its clip can be played, because the feet are then read by seeking too.
 
@@ -700,7 +700,7 @@ This round begins with a trial and ends there if the trial fails.
 
 **Watch out:** nothing is refused that is taken today. A file with an unknown extension is often drawn in part, so its sentence says "may look wrong" and not "cannot be opened". Not beside HU14, which changes the same panel, nor beside ML1b, ML2, ML3 or ML7, which change the same files.
 
-**The save and Assets are done, 2026-12-27**: the reading of a file, the words before and after the save, and what the store answers to a program that adds a model. What a browser shows on the stage (`apps/studio/characters/local.ts`, `apps/studio/vrm-stand.ts`, `apps/studio/mount/cast.ts`) and what an agent is told by its tools (`apps/mcp/changes.ts`, `apps/mcp/receive.ts`) wait for HU5 and HU6, which change the same files.
+**Done, 2026-12-27**, in two halves: the reading of a file, the words before and after the save and what the store answers first; after HU5 and HU6 what the stage says and what an agent is told. Three things differ from the plan. `receive_project` says nothing of it, since the file stood in Assets with its reason before it was sent. The stage gives the first reason that keeps a file from it, not all of them. A character finished in the workshop, whose file comes from an address, keeps the sentence of the library.
 
 ## P2 · Speed, polish, tidying
 

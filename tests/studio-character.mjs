@@ -57,6 +57,7 @@ import { readGlb } from '../tools/studio/manifest.mjs'
 import { sourceFile } from '../apps/api/registry.ts'
 import { clipGlb, glb, tracksGlb } from './lib/clip-glb.mjs'
 import { riggedGlb } from './lib/rigged-glb.mjs'
+import { unreadGlbs } from './lib/unread-glbs.mjs'
 import { png } from './lib/avatar-sample.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
@@ -160,7 +161,7 @@ try {
   say('contract', JSON.stringify(look))
   assert.equal(look.ws, 'character')
   assert.deepEqual(look.parts, ['tree'], 'Nhân vật shows another browser part than its tree (a clip list?)')
-  assert.deepEqual(look.inspector, ['Sổ nhân vật', 'Rig', 'Vật liệu', 'Ghi chú'], 'the inspector tabs')
+  assert.deepEqual(look.inspector, ['Sổ nhân vật', 'Rig', 'Vật liệu', 'Shader', 'Ghi chú'], 'the inspector tabs')
   assert.deepEqual(look.dock, ['Hiệu năng', 'LOD'], 'the dock tabs')
 
   // ---- 2. the book ----
@@ -254,7 +255,9 @@ try {
   for (const [name, body, why] of [
     ['hong.glb', 'not a model', 'tệp bị hỏng hoặc không phải model glTF 2.0'],
     ['thieu.gltf', JSON.stringify(lone), 'tệp cần thêm tệp khác đi kèm; hãy xuất thành một tệp .glb duy nhất'],
-    ['nen.gltf', JSON.stringify(packed), 'tệp nén bằng Draco hoặc KTX2, Studio không đọc được; hãy xuất lại mà không nén kiểu này'],
+    ['nen.gltf', JSON.stringify(packed), 'được nén bằng Draco mà Studio không đọc được, nên không hiện lên được. Hãy xuất lại và bỏ cách nén đó.'],
+    ['anh-dds.glb', unreadGlbs()['unknown picture'].bytes, 'tệp cần MSFT_texture_dds mà Studio không biết.'],
+    ['thieu-tay.vrm', unreadGlbs()['without a hand'].bytes, 'là VRM thiếu xương mà VRM nào cũng phải có, nên không hiện lên được: leftHand. Hãy gán các xương đó trong chương trình đã làm ra nó rồi xuất lại.'],
   ]) {
     await page.setInputFiles('#studio input[type=file][data-local]', { name, mimeType: 'model/gltf-binary', buffer: Buffer.from(body) })
     await page.waitForFunction((n) => [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].some((x) => x.textContent.includes(n)), name, { timeout: 10000 })
@@ -339,7 +342,7 @@ try {
   await tab(page, 'ws:character')
   await page.click('#studio [data-cmd="tree.view"]')
 
-  const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button:not([hidden])')].map((x) => x.getAttribute('aria-pressed'))] })
+  const bar = () => ev(() => { const b = document.querySelector('#studio [data-ui="rig"]'); return [b.checkVisibility(), ...[...b.querySelectorAll('button[aria-pressed]:not([hidden])')].map((x) => x.getAttribute('aria-pressed'))] })
   const stageBar = {}
   await pick(page, 'w:boathook'); await page.waitForTimeout(1200); stageBar.weapon = await bar()
   await tab(page, 'tab:rig')
@@ -376,7 +379,7 @@ try {
   const ring = () => ev(() => { const r = document.querySelector('[data-hook="gaze-ring"]')?.getBoundingClientRect(); return r ? !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-hook="gaze-ring"]') : null })
   await tab(page, 'ws:library'); const left = (report.rigLeft = { library: await ring() })
   await tab(page, 'ws:animation'); Object.assign(left, { animation: await ring(), switches: await switches() })
-  for (const n of [3, 3, 3]) { const b = page.locator('#studio [data-ui="rig"] button').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }
+  for (const n of [3, 3, 3]) { const b = page.locator('#studio [data-ui="rig"] button[aria-pressed]').nth(n); if (!(await b.count())) break; await b.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200) }
   Object.assign(left, { off: await switches(), added: await ev(() => window.__studio.rig.added()), focus: await ev(() => document.activeElement?.dataset.cmd) })
   say('rig left on', JSON.stringify(left))
   assert.deepEqual([left.library, left.animation], [false, true], 'the ring of Hướng nhìn over the page of Thư viện VFX, or not on the picture of Hoạt ảnh')
@@ -658,7 +661,7 @@ try {
     report.view[how] = { was, turned, back }
     assert.equal(was.value, 'full')
     assert.deepEqual([turned.value, turned.text, turned.shot], ['', 'Tùy chỉnh', 'full'], `${how}: the camera select still names the shot: ` + JSON.stringify(turned))
-    assert.deepEqual(turned.listed, ['full', 'portrait', 'back', 'front', 'right', 'left', 'behind', 'above', 'left_arm', 'right_arm', 'left_hand', 'right_hand', 'feet', 'all'], how + ': the list of the camera')
+    assert.deepEqual(turned.listed, ['full', 'portrait', 'back', 'front', 'right', 'left', 'behind', 'above', 'left_arm', 'right_arm', 'left_hand', 'right_hand', 'feet', 'all', 'flat'], how + ': the list of the camera')
     assert.deepEqual(back, was, how + ': choosing the shot does not bring the view back')
   }
   // By keyboard: F6 comes to the picture, which says what it is and its keys; an arrow alone stays the timeline's.

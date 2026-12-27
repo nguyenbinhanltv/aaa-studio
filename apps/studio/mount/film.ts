@@ -27,6 +27,8 @@ export function filming(o: Omit<FilmHost, "tl" | "replay"> & {
   button: HTMLButtonElement;
   /** The material mode on stage, by name; nothing in Original (../rig.ts). */
   look(): string;
+  /** How many parts of the model are put away (../characters/hidden.ts). */
+  hidden(): number;
 }): { command: Command; film: AgentHost["film"] } {
   // Until the browser has answered it counts as able: the answer is there before anybody can press.
   const able = signal(true);

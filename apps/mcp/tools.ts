@@ -449,6 +449,8 @@ export const TOOLS: Tool[] = [
       note: Told,
       history: z.array(z.strictObject({ at: z.string(), by: z.string().describe('"user" for the user.'), status: z.string(), text: z.string().optional() })),
       shown: z.string().describe('Whether the picture is here, and why not.'),
+      rings: z.array(z.array(z.strictObject({ material: z.string(), mesh: z.string(), bone: z.string().optional() }))).optional().describe('What lies under each ring the user drew, front to back, by the names in the model\'s file.'),
+      tried: z.array(z.strictObject({ material: z.string(), setting: z.string(), value: z.union([z.number(), z.string()]), linear: z.array(z.number()).optional(), reached: z.boolean() })).optional().describe('Values the user tried on materials, as the file would hold them (docs/studio/agents/models.md).'),
     }),
     async run(a) {
       const id = await chosen(a.project)
@@ -464,6 +466,9 @@ export const TOOLS: Tool[] = [
           note: told(id, n),
           history,
           shown: picture ? 'Yes, below.' : kept && n.shot ? 'No: the user keeps a model in it to themself. Ask the user what it shows.' : 'The note has no picture.',
+          // The names of its meshes and materials, and what was tried on them, stay with the model.
+          ...(!kept && n.rings?.length && { rings: n.rings.map((ring) => ring.map(({ material, mesh, bone }) => ({ material, mesh, bone }))) }),
+          ...(!kept && n.tried?.length && { tried: n.tried.map(({ material, setting, value, linear, reached }) => ({ material, setting, value, linear, reached })) }),
         },
         picture,
       }

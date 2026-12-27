@@ -963,6 +963,20 @@ try {
     await run(p, 'shader.releaseAll')
     r = await ask('picture', { note: withHeld })
     assert.deepEqual([await value(p), (await ask('state', {})).answer.unsaved, r.answer.gone.length], [null, [], 1], 'the picture of a note left values held in the user\'s window')
+    // Parts that were hidden: the same, and a note from before there were any is of the whole model.
+    const parts = (w) => w.evaluate(() => window.__studio.snapshot().hide ?? null), [coat, skin] = await p.evaluate(() => window.__studio.characters.model().materials.map((m) => m.id))
+    const without = await add({ id: 'n20260101-000000-aaj', state: { ...n.state, hide: [coat] } })
+    assert.deepEqual([(await take(other, { note: without })).answer.gone, await parts(other)], [undefined, [coat]], 'the hidden parts of a note in a hidden browser')
+    await take(other, { note: id })
+    assert.equal(await parts(other), null, 'a note of the whole model shows half of it')
+    const HID = /^the parts that were hidden \(this window keeps its own/
+    for (const [mine, note, gone] of [[null, without, 1], [skin, without, 1], [skin, id, 1], [coat, without, 0]]) {
+      await run(p, 'parts.all').catch(() => {})
+      if (mine) await run(p, 'parts.toggle', mine)
+      const told = (await ask('picture', { note })).answer
+      assert.deepEqual([(told.gone ?? []).filter((g) => HID.test(g)).length, await parts(p), !!told.away], [gone, mine && [mine], !!mine], `the user hides ${mine}, the note ${note}`)
+    }
+    await run(p, 'parts.all')
     // A drawing in an effect room, which only this window has: a note from that room would open it without it.
     const inBrush = await add({ id: 'n20260101-000000-aai', clip: undefined, state: { v: 2, ws: 'library', item: 'keeper', room: { id: 'brush', state: null } } }), painted = () => p.evaluate(() => window.__studio.vfx.pad())
     await run(p, 'ui.show', 'ws:library')

@@ -26,7 +26,6 @@ import { studioPerf } from "./perf";
 import { perfHud } from "./perfhud";
 import type { Now } from "./subject";
 import { studioReplay } from "./replay";
-import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { avatarStage } from "./avatar/stage";
 import { skillRows, skillViewer } from "./skill-viewer";
@@ -37,7 +36,6 @@ import { bind, commands } from "./ui/commands";
 import { studioApi } from "./api";
 import { dragKey } from "./ui/gesture";
 import { keymap } from "./ui/keymap";
-import { GROUP_NAMES } from "./vfx/sources";
 
 import { h } from "./ui/dom";
 import { studioShell } from "./ui/shell";
@@ -75,6 +73,7 @@ import { pageLoader } from "./mount/loading";
 import { moveList } from "./mount/movelist";
 import { moveRunner } from "./mount/moves";
 import { noteHost } from "./mount/notehost";
+import { lookUnder, pickMenu } from "./mount/pickmenu";
 import { paletteRows } from "./mount/offers";
 import { itemStage } from "./mount/onstage";
 import { shellPanes } from "./mount/panes";
@@ -134,7 +133,7 @@ export function mount(session: ProjectSession) {
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
   const setWorkspace = (id: WorkspaceId) => router.setWorkspace(id);
   // The camera, the shared stage, what the camera frames and what stands on the stage (apps/studio/mount/staging.ts).
-  const { cam, stage, subject, stands, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: inWorkshop, spot: workshopSpot }, room: () => room.on() });
+  const { cam, stage, subject, stands, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: inWorkshop, spot: workshopSpot }, room: () => room.on(), effects: () => ({ vfx, placed }) });
   // The item's moves, on the game's clock (apps/studio/mount/moves.ts).
   const moves = moveRunner({
     moves: effects?.moves ?? {},
@@ -277,7 +276,7 @@ export function mount(session: ProjectSession) {
     sh, host, cast, cam, replay, onStage, inCharacter,
     skills: { rows: skillRows(effects?.videos), show: (id) => skills?.show(id) },
     choose: (it) => choose(it),
-    rigged: () => rig.added() > 0,
+    rigged: () => rig.added() > 0 || parts.count.peek() > 0,
     model: () => character.model(),
     moves: () => !!nowOf().name,
   });
@@ -326,7 +325,7 @@ export function mount(session: ProjectSession) {
   const perf = studioPerf(host.scene, panes.lab("performance"), panes.shown("performance"), cover.rests);
   // Nhân vật: the rig, what the item draws, its book (apps/studio/mount/character.ts).
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), shot: () => cam.shot, hasMoves: access.has("vfx") });
-  const { rig } = character;
+  const { rig, parts } = character;
   // An agent may have the camera and the look for a picture (apps/studio/mount/agent.ts): the user's again at once.
   const giveBack = () => (cam.giveBack(), rig.giveBack());
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
@@ -347,7 +346,7 @@ export function mount(session: ProjectSession) {
   // Silent for as long as anybody asks for it.
   let quiet = 0;
   const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
-  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, hush });
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, inCharacter, hush });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
@@ -359,7 +358,7 @@ export function mount(session: ProjectSession) {
   themeCommands();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) do nothing (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: (e) => dragKey(e) || agentKey(e) || !!ref?.key(e), shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, says: (why) => void toast(why), first: (e) => dragKey(e) || agentKey(e) || !!ref?.key(e), shell });
   // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
   ref = studioRefVideo(refPane, shell, {
@@ -379,17 +378,7 @@ export function mount(session: ProjectSession) {
   const costs = moveCosts({ perf, moves, onStage });
   // Runs in fixed steps for the tools: sources, replays, baselines, seeds, the speed curve (apps/studio/mount/runs.ts).
   const runs = effectRuns({ host, cast, moves, replay, now: nowOf, tl: () => tl, vfx: () => vfx, skill: () => skill, fight: () => fightFirst(), cut: () => cam.cut() });
-  const compare = studioCompare(panes.lab("compare"), panes.shown("compare"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
-    entries: () => runs.sources.entries().map((e) => ({ id: e.id, name: e.name, group: GROUP_NAMES[e.group] })),
-    item: () => cast.item.id,
-    now: () => vfx?.api.active()?.id.replace(/^game:[^:]+:/, ""),
-    run: (id) => void runs.sources.run(id),
-    ready: (id) => runs.sources.ready(id),
-    twice: (id, t) => runs.check(id, 45, t),
-    plan: (id) => runs.sources.plan(id),
-    state: () => read(),
-    heldAt: (id) => runs.sources.heldAt(id),
-  });
+  const compare = runs.compare({ panes, stage: computed(() => `${onStage()}#${sourcesRev()}`), item: () => cast.item.id, read: () => read() });
   const measureItem = character.cost(perf, costs.records());
 
   // The effect player, the Kỹ năng tab and Hồ sơ (apps/studio/mount/effects.ts), then the grid of Thư viện VFX.
@@ -423,16 +412,22 @@ export function mount(session: ProjectSession) {
     skill: () => skill,
     lanes: () => lanes,
     notes: () => notes,
-    unrig: () => rig.reset(),
+    unrig: () => (parts.all(), rig.reset()),
     page: { loaded, bring, needFight, fightFirst },
     setWorkspace,
   });
 
+  // What lies under a point of the picture: not in a room's own, nor where somebody stands in the item's place (the Training room, the Character workshop).
+  const under = lookUnder({ host, cast, elsewhere: () => !!vfx.canvas() || !!room.instead() || inWorkshop() });
+  pickMenu({ canvas: host.canvas, under, cam, rig, parts, picture: document.getElementById("st-picture")! });
   // Ghi chú, written on where the Studio is and going back there (apps/studio/mount/notehost.ts).
   const notes = noteHost({
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
+    look: under,
     unlend: () => rig.giveBack(),
     read: () => read(),
+    here: () => here(),
+    tried: () => shader.tried(),
     copyLink: (s) => copyLink(s),
     instead: () => room.instead(),
     arenas: environment?.names,
@@ -451,7 +446,7 @@ export function mount(session: ProjectSession) {
   // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
   // What ui.show, ui.toggle, a link's tabs and __studio.ui open, by id (apps/studio/mount/targets.ts).
-  const opens = targets({ sh, setWorkspace });
+  const opens = targets({ sh, setWorkspace, has: (id) => access.has(id), rows: { shader, rig }, onPress: cam.onPress });
   const speakerButton = document.getElementById("mute");
   if (speakerButton) speakerButton.dataset.cmd = "audio.mute";
   session.own(commands.add(
@@ -468,8 +463,8 @@ export function mount(session: ProjectSession) {
 
   // ---- State round trips and the command palette (Studio v2 L7) -----------------------------------------------------
   // apps/studio/state.ts, on what the Studio reads and applies (apps/studio/mount/statehost.ts).
-  const { read, stateApi, copyLink } = stateHost({
-    sh, cam, stage, tl, vfx, skill, shader, replay, rig, ctl, cast, dummy,
+  const { read, here, stateApi, copyLink } = stateHost({
+    sh, cam, stage, tl, vfx, skill, shader, replay, rig, parts, ctl, cast, dummy,
     palette: () => effects?.palette?.() ?? "",
     loaded,
     bring,
@@ -483,7 +478,7 @@ export function mount(session: ProjectSession) {
       },
       wantDummy: rows.wantDummy,
     },
-    go: { workspace: setWorkspace, choose: (it) => choose(it), pick: (it) => pick(it), arena: setArena, allowedKey, tab: opens.panelTab, sync },
+    go: { workspace: setWorkspace, choose: (it) => choose(it), pick: (it) => pick(it), arena: setArena, allowedKey, tab: opens.panelTab, row: opens.row, rowNow: opens.rowNow, sync },
   });
   // Ctrl+K: the rows of the commands that take an argument, and what it finds by name (apps/studio/mount/offers.ts).
   const commandPalette = paletteRows({
@@ -492,6 +487,7 @@ export function mount(session: ProjectSession) {
     opponents: room.opponents,
     rooms: library.rooms,
     sources: () => vfx!.api.sources("clip"),
+    settings: () => [...shader.settings(), ...rig.settings()],
     pick: (it) => pick(it),
     async open(ws) {
       setWorkspace(ws);
@@ -560,7 +556,7 @@ export function mount(session: ProjectSession) {
   const hud = perfHud(perf, sh.status, cover.rests);
   const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, giveBack, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
   // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
-  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton, look: rig.label });
+  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton, look: rig.label, hidden: () => parts.count.peek() });
   session.own(commands.add(filmClip));
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
@@ -568,6 +564,7 @@ export function mount(session: ProjectSession) {
     sh, tl, cast, cam, moves, placed, perf, motion, sync, giveBack,
     figure: measured, versions: kept,
     look: rig,
+    hidden: () => parts.count.peek(),
     note: notes.place,
     state: { snapshot: () => read(), restore: (s, stop) => stateApi.restore(s, stop), link: (s) => stateApi.link(s) },
     frame: () => qa.frame(true),

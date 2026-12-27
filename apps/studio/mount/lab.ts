@@ -1,5 +1,6 @@
 // The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
-import type { Vector3 } from "three";
+import type { Mesh, Object3D, Vector3 } from "three";
+import { shareOf } from "../characters/model";
 import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import { studioMeasure } from "../measure";
@@ -10,6 +11,7 @@ import { studioShaderLab } from "../shaderlab";
 import type { subjects } from "../subject";
 import { commands } from "../ui/commands";
 import { offer } from "../ui/palette";
+import type { Read } from "../ui/store";
 import type { Cast } from "./cast";
 import type { Moves } from "./moves";
 import type { Panes } from "./panes";
@@ -40,10 +42,17 @@ export const heldBar = (measured: Pick<ReturnType<typeof subjects>, "now">, bar:
   },
 });
 
+/** The parts of the scene that are the item on stage: a weapon's stand, a character's or a model's without the disc under
+ *  it, the boss's group, else the fighter's. */
+export function itemParts(cast: Pick<Cast, "own" | "weaponOf" | "localOn" | "isBoss" | "stand" | "local" | "floors">, host: Pick<ShellHost, "enemy" | "hero">): Object3D[] {
+  const at = cast.weaponOf() ? cast.stand.holder : (cast.own()?.holder ?? (cast.localOn() ? cast.local.holder : cast.isBoss() ? host.enemy : host.hero));
+  return cast.floors.has(at) ? at.children.filter((o) => (o as Mesh).geometry?.type !== "CircleGeometry") : [at];
+}
+
 export function labTools(o: {
   panes: Panes;
-  host: Pick<ShellHost, "scene" | "canvas">;
-  cast: Pick<Cast, "item">;
+  host: Pick<ShellHost, "scene" | "canvas" | "enemy" | "hero">;
+  cast: Pick<Cast, "item" | "own" | "weaponOf" | "localOn" | "isBoss" | "stand" | "local" | "floors">;
   stage: Pick<Stage, "mode" | "key" | "arena">;
   cam: Pick<Camera, "close">;
   /** The item itself, also with the target dummy beside it: the ground under it, and how tall it is without a skin. */
@@ -56,6 +65,8 @@ export function labTools(o: {
   vfx(): Player | null;
   ref(): ReturnType<typeof studioRefVideo> | null;
   setArena(key: string): boolean;
+  /** Nhân vật shows. */
+  inCharacter: Read<boolean>;
   /** The project makes no sound as long as anybody asks for that. */
   hush(on: boolean): void;
 }) {
@@ -100,6 +111,10 @@ export function labTools(o: {
     // Held: the bar is stopped, or "back to frame N" has the fight.
     held: () => !!o.tl()?.clip && (o.tl()!.stopped || o.vfx()?.api.held() !== null),
     playing: () => !!o.tl()?.clip,
+    item: () => itemParts(cast, host),
+    ofItem: o.inCharacter,
+    drawn: shareOf,
+    open: () => void commands.run("ui.show", "tab:shader"),
     where: () => `${cast.item.id}|${o.tl()?.clip}|${measured.now().t?.toFixed(3)}|${o.vfx()?.api.held() ?? ""}`,
   });
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).

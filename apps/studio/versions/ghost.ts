@@ -5,7 +5,7 @@
 // The shapes and the pictures are the model's own, never copied. Nothing here is the project's: rig, book and costs leave out
 // what is marked as the Studio's.
 import * as T from "three";
-import { isStudio, layersOf, markStudio } from "../characters/model";
+import { isEdge, isStudio, layersOf, markStudio } from "../characters/model";
 import { renderHooks } from "../renderhooks";
 import { tokenColour } from "../ui/token-colour";
 import { nodeAt, shapeAt, type Motion, type Part, type Reading } from "./pose";
@@ -96,10 +96,10 @@ export function twinOf(root: T.Object3D) {
   };
 }
 
+const follow = (tint: T.Material, of: T.Material) => void (tint.visible = of.visible && !isEdge(of));
 /** One colour where the model does not hide it. The holes of its picture stay holes. */
 function tinted(of: T.Material): T.Material {
-  const m = of as T.MeshStandardMaterial & { isOutline?: boolean };
-  if (m.isOutline || !m.visible) return new T.MeshBasicMaterial({ visible: false });
+  const m = of as T.MeshStandardMaterial;
   const holes = m.map && (m.alphaTest > 0 || m.transparent) ? m.map : null,
     c = new T.MeshLambertMaterial({
       name: "studio_then",
@@ -209,6 +209,8 @@ export function studioGhost(scene: T.Scene, paint: (m: T.Mesh) => T.Mesh["materi
       t = view === "off" ? undefined : body.time();
     top.visible = t !== undefined && seen(root);
     if (!top.visible) return;
+    // A part that was put away since is away here too.
+    if (view === "over") body.tints.forEach(follow);
     for (const [a, b] of pairs) {
       b.visible = a.visible;
       b.position.copy(a.position);

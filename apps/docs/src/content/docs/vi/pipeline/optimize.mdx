@@ -109,7 +109,7 @@ Tệp ghi những gì nó cần trong `extensionsUsed`:
 | Bạn thấy | Cách xử lý |
 |---|---|
 | "expected one buffer (already packed?)" | Tệp vào đã nén rồi. Bắt đầu lại từ tệp Blender xuất ra |
-| "tệp nén bằng Draco hoặc KTX2" | Xuất lại, không dùng hai kiểu nén đó |
+| "được nén bằng Draco mà Studio không đọc được", hoặc bằng KTX2 | Xuất lại, bỏ cách nén đó |
 | "no image to swap" | Tệp thứ hai chưa có WebP. Chạy bước `webp` trước, chọn đúng slot |
 | Tệp to ra sau bước WebP | Tệp đã được nén từ trước. Dùng `glb-splice-images.py` |
 | Một khớp giật trong một clip | Nén lại với `--level medium`, hoặc nén không mất dữ liệu |

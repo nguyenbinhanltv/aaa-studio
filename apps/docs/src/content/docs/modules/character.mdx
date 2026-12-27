@@ -23,12 +23,21 @@ The picture shows Studio Demo, the project in the Studio of this site. HIYUKI is
 | Does the face work? | **Rig**, the blendshape sliders | **See the face close** brings the camera there |
 | Where do weapons attach? | **Rig**, **Attachment points** | Axes at the hands and grips |
 | Which colours and textures does it have? | **Materials** | A colour with its code, and a small picture of each texture, on every card |
+| What is under the coat? | **Materials** | The eye on a card hides that part; **Show only** leaves it alone |
 | What fills the texture memory? | **Materials** | The table of textures; click **GPU** to sort it |
+| What is this spot of the model? | A right click on it | Its material, bone and blendshapes; each line takes you where you change it |
+| Would another colour or outline suit it? | **Shader** | Drag a row: the stage shows it at once. Hold **Before** to compare. The file stays as it is |
 | What does it cost to draw? | **Performance**, **Cost of** the item | Draw calls, triangles, shaders, texture memory |
 
 **Clay** draws every model in the same colour under the same light, and it stays on when you choose another item, so you can compare two. A link and a note keep it; the project always opens in **Original**.
 
 The Studio draws the main colours of a VRM darker, to fit the light of its stage. **Materials** then shows both: the colour of the file, and the one **on the stage**.
+
+While parts are hidden, a line on the picture says how many. **Show all** brings them back, and so does another item. The file stays as it is, and the project opens whole; a link, a note and a film keep what you hid.
+
+**Shader** and **Rig** have a search box over their rows. Type `toony` or `mouth`: only the rows that match stay, of every material. **Held only** leaves the ones you changed. Ctrl+K finds a setting too.
+
+The menu of the right click also has **Come close**, **Hide** and **Write a note about this…**. A drag with the right button still turns the view. From the keyboard, Shift+F10 opens the menu for the middle of the picture.
 
 A held blendshape is a trial that no save keeps. It goes back when you press its reset arrow, choose another item, or press Ctrl+Z.
 
@@ -89,7 +98,8 @@ npm run studio:assets -- --project <id>
 
 | You see | Reason | Do |
 |---|---|---|
-| "packed with Draco or KTX2" | The Studio does not read these | Export without them. Meshopt is fine |
+| "it is packed with Draco", or with KTX2 | The Studio does not read these | Export without them. Meshopt is fine |
+| "it is a VRM without bones that every VRM needs" | The bones it names are not set in the file | Set them where the model was made, and export it again |
 | "needs other files beside it" | A `.gltf` with separate textures or buffers | Export one `.glb` |
 | The switches for bones in **Rig** are off | The item has no skeleton, as a weapon | Nothing to fix. **Wireframe** and **Clay** work on it |
 | **Clay** is on, and the item keeps its colours | The project draws it by code of its own, as a machine | Nothing to fix. **Clay** shows on the next item |

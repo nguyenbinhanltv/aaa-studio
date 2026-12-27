@@ -59,8 +59,10 @@ export const CAST = {
   workshop: { workshop: true },
 }
 
-/** The stage with one of CAST on it, in a picture of `size`; `practice`: its project has a Training room (`enter`, `leave`). */
-export function rig(name = 'fighter', size = [1200, 675], { practice = false } = {}) {
+/** The stage with one of CAST on it, in a picture of `size`; `practice`: its project has a Training room (`enter`, `leave`);
+ *  `plays`: the source of the effect that plays; `placed`: those placed on items; `zooms`: whether the stage of the project can
+ *  be seen without perspective. */
+export function rig(name = 'fighter', size = [1200, 675], { practice = false, plays = () => '', placed = () => [], zooms = true } = {}) {
   // Each stage keeps its own commands: the table takes a name once.
   const own = new Map()
   commands.add = (...list) => list.forEach((c) => own.set(c.id, c))
@@ -75,13 +77,14 @@ export function rig(name = 'fighter', size = [1200, 675], { practice = false } =
   const head = new T.Group(), holder = new T.Group(), spot = stand(300)
   head.position.set(0, 1.6, 0)
   const weapon = { at: new T.Vector3(0, 0, 70), size: { hilt: 0.7, tall: 2.29, wide: 0.5 }, holder }
-  const host = { scene: new T.Scene(), canvas, lights: new Proxy({}, { get: (all, k) => (all[k] ??= new T.DirectionalLight()) }), pos: new T.Vector3(), target: new T.Vector3(0, 0, 3), head: () => head, hero: turned(who.hero ?? (practice ? 0.7 : 0)), enemy: turned(who.enemy), solo() {}, dummy() {}, opponent() {} }
+  const host = { zooms, scene: new T.Scene(), canvas, lights: new Proxy({}, { get: (all, k) => (all[k] ??= new T.DirectionalLight()) }), pos: new T.Vector3(), target: new T.Vector3(0, 0, 3), head: () => head, hero: turned(who.hero ?? (practice ? 0.7 : 0)), enemy: turned(who.enemy), solo() {}, dummy() {}, opponent() {} }
   const cast = { item: { id: name, box: [0, 1.7, 1.3] }, isBoss: () => !!who.boss, weaponOf: () => (who.weapon ? weapon : null), own: () => who.own ?? null, localOn: () => false, apart: () => !!(who.own || who.weapon), stand: weapon, local: {}, playable: new Set(), lift: (y) => (weapon.at.y = y), ground() {} }
   const stage = staging({
     host, cast,
     environment: undefined,
     workshop: { on: () => !!who.workshop, spot: { ...spot, lift() {}, ground() {} } },
     room: () => !!who.room || !!room?.on(),
+    effects: () => ({ vfx: { state: () => ({ src: plays() }) }, placed: { api: { placed } } }),
   })
   if (who.dummy) stage.dummy.set(true)
   if (who.weapon) stage.clean()
@@ -121,15 +124,15 @@ export function rig(name = 'fighter', size = [1200, 675], { practice = false } =
       cam.again()
     }
   }
-  const eye = new T.Vector3(), target = new T.Vector3()
+  const eye = new T.Vector3(), target = new T.Vector3(), lens = { fov: 35 }
   // Where the mouse is.
   let x = 600, y = 300
   const hears = { ...heard }, event = (type, more) => hears[type]({ target: canvas, pointerId: 1, stopPropagation() {}, preventDefault() {}, ...more })
   return {
-    ...stage, eye, target, moved, commands: own, holder, fixFrame,
+    ...stage, eye, target, lens, moved, commands: own, holder, fixFrame,
     /** `n` pictures, 1/60 s apart. */
     draw(n = 1) {
-      for (let i = 0; i < n; i++) cam.frame(1 / 60, eye, target, {})
+      for (let i = 0; i < n; i++) cam.frame(1 / 60, eye, target, lens)
       return [...eye.toArray(), ...target.toArray()]
     },
     /** The mouse pressed, moved by [dx, dy], and let go; `drag` all of it, by each [dx, dy] in turn with `n` pictures after it. */

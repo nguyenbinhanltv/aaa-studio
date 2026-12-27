@@ -28,6 +28,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Cho agent dùng cửa sổ này | `Điều khiển từ xa`, `Remote control` | Công tắc ở Tài nguyên, phần Agent (AX6); đang bật thì thanh trên ghi "Đang mở cho agent", nút "Dừng" hoặc Esc để tắt. | Let an agent use this window |
 | Tiến trình | `Progress`, `Tiến độ` | Tab dock của Xưởng nhân vật: việc đang nhờ và Nhật ký. | Progress |
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). | Go back to this step |
+| Bộ phận, Ẩn, Chỉ hiện, Hiện tất cả | `Part`, `Cô lập`, `Isolate` | Một vật liệu của model, ẩn đi để xem phần bên dưới (HU12, lệnh `parts.toggle`, `parts.only`, `parts.all`). Chỉ là cách xem: tệp và dự án không đổi. | Part, Hide, Show only, Show all |
 | Khớp vào nhân vật | `Căn`, `Align` | Video tham khảo (Chồng) nằm đúng lên nhân vật theo đỉnh đầu và gót chân, và đi theo camera (HU16, lệnh `ref.fit`); **Phủ kín sân** (`ref.fill`) là cách cũ. | Fit to the figure, Fill the stage |
 | Ảnh đã duyệt | `Ảnh tham chiếu`, `Reference` | Một trong 8 ảnh của bước Ảnh, đặt cạnh model từ bước Kiểm mesh trở đi (HU9, lệnh `avatar.compare`, Shift+S). | Approved picture |
 | Chồng lên model | `Overlay`, `Đè lên` | Ảnh đã duyệt nằm trên model vẽ phẳng, có thanh trượt Ảnh – Model (HU9, lệnh `avatar.over`). | Over the model |
@@ -51,6 +52,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Đất sét | `Clay`, `Đất nặn` | Chế độ vật liệu của tab Rig và nút trên hình (HU5): model một màu không bóng, để xem hình khối. | Clay |
 | Góc nhìn | `View`, `State`, `Trạng thái` | Chỗ đang xem của dự án: mục, workspace, clip hoặc chiêu, sân, máy quay (U4.5). Lưu cùng dự án. | View |
 | Góc chính xác | `Exact view`, `Góc chuẩn` | Nhóm thứ hai của ô Góc máy (HU4): Chính diện, Bên phải, Bên trái, Sau lưng, Từ trên, tính từ chính diện của chính nhân vật (lệnh `camera.from.*`, phím 5 4 6 7 8). | Exact view |
+| Không phối cảnh | `Trực giao`, `Orthographic`, `Ortho` | Vật ở gần không to hơn, như trong bản vẽ (HU22, lệnh `camera.flat`, phím 9). Ngược lại: Có phối cảnh. | Without perspective |
 | Lại gần | `Zoom vào`, `Close to` | Nhóm thứ ba của ô Góc máy (HU4): Tay trái, Tay phải, Bàn tay trái, Bàn tay phải, Bàn chân, Toàn bộ (lệnh `camera.closeTo`, `camera.all`). | Close to |
 | Dời hình | `Pan`, `Di chuyển camera` | Giữ Shift và kéo, hoặc Alt+Shift+mũi tên: hình đi theo tay (HU4). Khác **Xoay**. | Move the picture |
 | Cửa sổ này, Cửa sổ kia, cửa sổ khác | `Mine`, `Theirs` | Hai cửa sổ trình duyệt cùng mở một dự án (U4.5). | This window, The other window, another window |
@@ -62,6 +64,8 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Hiệu năng | `Perf`, `Performance` | Tab dock. | Performance |
 | Hoàn tác, Làm lại | `Undo`, `Redo` | Ctrl+Z, Ctrl+Shift+Z. | Undo, Redo |
 | Ô tìm | `Command palette`, `Palette`, `Bảng lệnh` | Ctrl+K, giữa thanh trên: tìm chiêu, clip, âm, hiệu ứng theo tên và chạy mọi lệnh. Tên hộp là "Tìm". | Search box |
+| Thông số | `Setting`, `Tham số` | Một hàng chỉnh được trong tab Shader hoặc Rig (HU21): "Tìm thông số", "Hiện lại mọi thông số". Blendshape vẫn gọi là blendshape. | Setting |
+| Chỉ đang giữ | `Held only` | Công tắc cạnh ô tìm của hai tab đó: chỉ còn hàng bạn đang giữ ở giá trị riêng. | Held only |
 | Bố cục bảng | `Layout` | Lớp nổi ở thanh trên: hiện, ẩn từng bảng, "Chữ ở thanh bên", "Ẩn mọi bảng". | Panel layout |
 | Tạo hình, Diễn và đánh, Thư viện | `Create`, `Library` | Ba nhóm của thanh bên (`RAIL` trong `apps/studio/workspaces.ts`). | Create, Animate and fight, Library |
 | Khớp nhất, Vừa dùng | `Best match`, `Kết quả tốt nhất`, `Recent` | Nhóm của Ô tìm: các dòng khớp chữ đang gõ, tốt nhất trước (U3.12); các lệnh vừa chạy, khi chưa gõ gì. | Best match, Recently used |

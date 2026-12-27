@@ -151,7 +151,7 @@ One note: every answer on it with who wrote it, and the picture of the moment it
 
 For example `{"note":"n20261224-093000-k3f"}`.
 
-Answers: `project`, `note`, `history`, `shown`, and the picture.
+Answers: `project`, `note`, `history`, `shown`, `rings`, `tried`, and the picture.
 
 - `note.status`: "fixed" is an agent's word, "done" only the user's.
 - `note.text`: What the user wrote.
@@ -160,6 +160,8 @@ Answers: `project`, `note`, `history`, `shown`, and the picture.
 - `note.open`: The link that opens the place it is about; on the user's own computer once the Studio runs (npm run dev), on a hosted Studio where they are signed in. "t" is in seconds.
 - `history.by`: "user" for the user.
 - `shown`: Whether the picture is here, and why not.
+- `rings`: What lies under each ring the user drew, front to back, by the names in the model's file.
+- `tried`: Values the user tried on materials, as the file would hold them (docs/studio/agents/models.md).
 
 ### project_history
 
@@ -428,13 +430,14 @@ Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the proj
 
 For example `{"file":"triangle.glb","name":"Triangle","author":"not stated","source":"not stated","licence":"not stated"}`.
 
-Answers: `project`, `saved`, `revision`, `changes`, `open`.
+Answers: `project`, `saved`, `revision`, `changes`, `unread`, `open`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
 - `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect or place_sound takes as "placed", or an effect; "note" for the project's note.
 - `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
+- `unread`: What the Studio cannot read in the file. It is added all the same: tell the user.
 - `open`: The link that shows it, once the Studio runs (npm run dev).
 
 ### undo_changes
@@ -561,7 +564,7 @@ Where the Studio's window that the user opened to agents is: item, clip and fram
 
 For example `{"commands":"camera"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`, `unsaved`, `commands`, `more`.
+Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `away`, `surroundings`, `effects`, `running`, `seen`, `open`, `unsaved`, `commands`, `more`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -575,6 +578,7 @@ Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, 
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
 - `drawn`: What the item is shown in instead of its own look, such as "in clay".
+- `away`: How many parts of the model are hidden. The command parts.all brings them back.
 - `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
@@ -605,7 +609,7 @@ Shows an item in a window the user has opened to you, at a frame of a clip or a 
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`.
+Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `away`, `surroundings`, `effects`, `running`, `seen`, `open`.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -619,6 +623,7 @@ Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, 
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
 - `drawn`: What the item is shown in instead of its own look, such as "in clay".
+- `away`: How many parts of the model are hidden. The command parts.all brings them back.
 - `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
@@ -655,6 +660,7 @@ Answers: `window`, `ran`, `gave`, `note`, `still`, `saved`, `now`.
 - `now.view`: From where it is really seen, such as "from behind, all of it".
 - `now.ground`: light or dark; in the Training room also the id of another one.
 - `now.drawn`: What the item is shown in instead of its own look, such as "in clay".
+- `now.away`: How many parts of the model are hidden. The command parts.all brings them back.
 - `now.surroundings`: What a move has round it in place of the ground.
 - `now.effects`: The effects placed on this item and clip; "shows" at this frame.
 - `now.running`: Long jobs, and how far they are.
@@ -679,6 +685,7 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 | `round` | list | Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part. |
 | `spot` | list | The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames, reference. |
 | `show` | "original", "clay", "wireframe" | For this picture: "clay" is one matt colour, to judge the form; "wireframe" the triangles; "original" its own look. Left out: as the window has it. |
+| `flat` | boolean | true: without perspective, as approved pictures are drawn, to compare or measure. With "spot": as the answer had it. |
 | `note` | string | The id of a note, alone: its place as the user saw it. |
 | `hidden` | boolean | true: leave the user's window alone and use the hidden browser. |
 | `window` | string | Such as "w1", where the user opened several. |
@@ -686,7 +693,7 @@ A picture of an item on the stage, at a frame of a clip or a step of a move, wit
 
 For example `{"item":"knight","clip":"slash_01","frame":40,"camera":"back","ground":"dark"}`.
 
-Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `sides`, `spot`, `note`, `gone`, `shown`, `file`, and the picture.
+Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, `move`, `source`, `room`, `camera`, `view`, `ground`, `drawn`, `away`, `surroundings`, `effects`, `running`, `seen`, `open`, `moments`, `sides`, `spot`, `flat`, `note`, `gone`, `shown`, `file`, and the picture.
 
 - `window`: The window that answered; none for the hidden browser.
 - `item`: What stands on the stage.
@@ -700,6 +707,7 @@ Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, 
 - `view`: From where it is really seen, such as "from behind, all of it".
 - `ground`: light or dark; in the Training room also the id of another one.
 - `drawn`: What the item is shown in instead of its own look, such as "in clay".
+- `away`: How many parts of the model are hidden. The command parts.all brings them back.
 - `surroundings`: What a move has round it in place of the ground.
 - `effects`: The effects placed on this item and clip; "shows" at this frame.
 - `running`: Long jobs, and how far they are.
@@ -708,6 +716,7 @@ Answers: `window`, `project`, `workspace`, `item`, `kept`, `clip`, `reference`, 
 - `moments`: With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.
 - `sides`: With "round": the sides in the picture, row by row, each with its "spot".
 - `spot`: Where the camera stood and what it looked at, in metres from the item: give it back as "spot" for a picture to compare with this one. With "round" each side has its own, and with "frames" each moment where the camera went with an arm, a hand or the clip.
+- `flat`: true: without perspective. Give it back with "spot".
 - `note`: The note whose place this is.
 - `gone`: What the user saw when they wrote the note and is not there any more.
 - `shown`: What it shows, from where and on which ground, and where it was taken; or why it is not here.
@@ -745,7 +754,7 @@ Answers: `project`, `item`, `clip`, `file`, `film`, `moments`, `shown`, `open`, 
 
 ### check_motion
 
-Looks through a character's clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. Call it when you made or changed a clip, before you say that it is done; then look at each place with take_picture. The user's window stays as it is.
+Looks through a character's clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. With the list comes one picture of the first 8 places. Call it when you made or changed a clip, before you say that it is done. The user's window stays as it is.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -755,19 +764,21 @@ Looks through a character's clips, frame by frame, for hands folded back at the 
 
 For example `{"item":"knight","clips":["slash_01"]}`.
 
-Answers: `checked`, `places`, `more`, `meant`, `said`.
+Answers: `checked`, `places`, `more`, `meant`, `pictured`, `said`, `file`, and the picture.
 
 - `checked`: How many clips were looked through.
 - `places`: The worst first.
 - `places.what`: wrist: the hand is folded back along its forearm, by more than 130 degrees; inside: the hand or the forearm is more than 1 cm in the body.
 - `places.side`: The character's own.
-- `places.worst`: The frame where it is worst: take the picture there.
+- `places.worst`: The frame where it is worst: a picture is taken there.
 - `places.degrees`: Between the forearm and the hand; 180 lies flat on it.
 - `places.cm`: How deep under the skin.
 - `places.also`: Clips with the same frames, a chain or a piece cut from this one: repairing this clip where it is made repairs them.
 - `more`: So many more places, less bad: name the clips to see them.
 - `meant`: So many places are not in the list: the user marked them as meant.
-- `said`: The result in words, and what to do next.
+- `pictured`: So many of the places, from the first, are in the picture: each arm close at its worst frame, with its number, clip, frame, side and degrees or cm over it.
+- `said`: The result in words, what the picture shows or why there is none, and what to do next.
+- `file`: The picture as a file on this computer. The user may not see the picture itself: give them this path.
 
 ### window_cost
 
@@ -808,6 +819,7 @@ Answers: `window`, `frame`, `gpuMegabytes`, `speed`, `without`, `adds`, `why`, `
 - `now.view`: From where it is really seen, such as "from behind, all of it".
 - `now.ground`: light or dark; in the Training room also the id of another one.
 - `now.drawn`: What the item is shown in instead of its own look, such as "in clay".
+- `now.away`: How many parts of the model are hidden. The command parts.all brings them back.
 - `now.surroundings`: What a move has round it in place of the ground.
 - `now.effects`: The effects placed on this item and clip; "shows" at this frame.
 - `now.running`: Long jobs, and how far they are.

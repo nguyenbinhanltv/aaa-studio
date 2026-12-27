@@ -4,6 +4,7 @@ import { resources } from './installed'
 import { activeProject, projectKey } from './storage'
 import { captureParts, extensions, openParts, readPart, type DocumentExtension, type Parts, type Refusal } from './extensions'
 import { savingFrom } from './parts'
+import { entriesOf } from '../../../packages/project-api/join'
 import { differences, rebase, rebasePart, same, type Choices, type Conflict, type Names } from './rebase'
 import { keptView, placeKey, samePlace } from './place'
 import { announceSave, joinWindows } from './windows'
@@ -182,7 +183,8 @@ function deliver(doc: DocumentState, from: Start | 'replace') {
         // making it too large. In that case a later deletion starts from this save.
         if (e.kept && e.entries && saved[id] && !same(before, saved[id])) {
           const { part, conflicts } = rebasePart(id, before, local, saved[id])
-          if (!conflicts.length && same(part, local)) continue
+          // In whatever order the entries stand: which tab wrote them last is chance.
+          if (!conflicts.length && same(entriesOf(part), entriesOf(local))) continue
         }
         start[id] = before
         continue

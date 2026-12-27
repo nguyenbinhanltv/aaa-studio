@@ -20,7 +20,10 @@
 //            one that is put there is found; files with the bone names of Mixamo, VRoid and the VRM standard are read; one with
 //            other names, a model without arms and one without clips say why the button is off
 //   agents   __studio.agent and the tool check_motion, without the MCP library (which is not on every computer): all clips,
-//            named ones, a wrong name, a private model, one the project does not list; a picture close to an arm
+//            named ones, a wrong name, a private model, one the project does not list; a picture close to an arm.
+//            HU15: with the rows one picture of the first eight places, each as take_picture shows it; the rows come without
+//            it when the time is over or no frame is drawn any more, and say so; clip, frame, look and camera are the
+//            user's again afterwards, also when a note stops it, and without a clip there is none
 import './lib/harbour.mjs'
 import { demoURL, installed } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -462,7 +465,74 @@ try {
       { clip: 'tuck', what: 'inside', side: 'left', from: 10, to: 20, worst: 14, cm: 4.3 },
       { clip: 'string_1', what: 'wrist', side: 'right', from: 53, to: 60, worst: 56, degrees: 171 },
     ])
+    assert.deepEqual([answer.pictured, answer.unpictured, answer.drawn], [3, undefined, undefined])
     assert.match((await agent('faults', { item: arms, clips: ['nope'] })).refused, /no clip "nope"/)
+    // HU15: the picture of a place is the one take_picture takes of it, under the line with its words.
+    const apart = (a, b) => p.evaluate(async (two) => {
+      const [x, y] = await Promise.all(two.map(async (data) => {
+        const of = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + data)).blob()), g = new OffscreenCanvas(of.width, of.height).getContext('2d')
+        g.drawImage(of, 0, 0)
+        return [of.width, of.height, g.getImageData(0, 24, of.width, of.height - 24).data]
+      }))
+      return x[0] === y[0] && x[1] === y[1] ? x[2].reduce((sum, v, i) => sum + Math.abs(v - y[2][i]), 0) / x[2].length : Infinity
+    }, [a, b])
+    const one = async (clip, side, worst) => [(await agent('faults', { item: arms, clips: [clip] })).picture, (await agent('picture', { item: arms, clip, frames: [worst], camera: side + '_arm' })).picture]
+    const [end, taken] = await one('end', 'left', 0), [lift, lifted] = await one('lift', 'right', 8)
+    const [same, too, other] = [await apart(end, taken), await apart(lift, lifted), await apart(end, lift)]
+    assert.ok(same < 0.5 && too < 0.5 && other > 2, `${same} ${too} ${other}`)
+    // Where the user is stays: without a clip, held, playing, in clay from a side of their own.
+    const snap = () => p.evaluate(() => window.__studio.snapshot()), put = (s) => p.evaluate((s) => window.__studio.restore(s), s)
+    const stays = async (args) => {
+      const before = await snap(), said = await agent('faults', { item: arms, clips: ['slam', 'tuck', 'lift'], ...args })
+      assert.deepEqual(await snap(), before)
+      return said
+    }
+    await agent('open', { item: 'keeper' })
+    await agent('open', { item: arms, workspace: 'animation' })
+    assert.equal((await snap()).clip, undefined)
+    await stays()
+    await put({ clip: 'calm_2', t: 1.5, cam: [0.4, 0.1, 1.2], mode: 'clay' })
+    assert.equal((await stays()).answer.drawn, 'in clay')
+    await put({ clip: 'calm_2', t: 1, run: true, mode: 'base' })
+    await agent('faults', { item: arms, clips: ['slam'] })
+    assert.deepEqual([(await snap()).clip, (await snap()).run], ['calm_2', true])
+    await put({ clip: 'calm_2', t: 1.5 })
+    // The rows wait for no picture: no time left for one, and a page that draws no frame from the second place on.
+    const none = await stays({ within: 0 })
+    assert.deepEqual([none.answer.places.length, none.answer.pictured, none.answer.unpictured, none.picture], [3, 0, 'the time was over', undefined])
+    const now = await p.evaluate(() => {
+      const ask = window.requestAnimationFrame, waits = []
+      const at = setInterval(() => {
+        if (window.__studio.snapshot().clip !== 'tuck') return
+        clearInterval(at)
+        window.requestAnimationFrame = (f) => waits.push(f)
+      }, 1)
+      window.goOn = () => ((window.requestAnimationFrame = ask), waits.forEach((f) => ask(f)))
+      return performance.now() / 1000
+    })
+    const stuck = await stays({ within: now + 4 })
+    await p.evaluate(() => window.goOn())
+    assert.deepEqual([stuck.answer.places.length, stuck.answer.pictured, stuck.answer.unpictured, stuck.picture.length > 5000], [3, 1, 'the time was over', true])
+    // Where the user goes meanwhile they stay, and the rows come all the same.
+    const goes = agent('faults', { item: arms })
+    await p.waitForFunction(() => window.__studio.snapshot().clip === 'tuck', null, { polling: 5 })
+    await put({ clip: 'still', t: 0.5 })
+    const left = (await goes).answer
+    assert.deepEqual([left.places.length, left.pictured < 8, left.unpictured, (await snap()).clip, (await snap()).t], [PLACES.length, true, 'The view was changed while the picture was taken. Take it again.', 'still', 0.5])
+    await put({ clip: 'calm_2', t: 1.5 })
+    // The look is theirs to change meanwhile: their clip is back all the same.
+    const looks = agent('faults', { item: arms })
+    await p.waitForFunction(() => window.__studio.snapshot().clip === 'tuck', null, { polling: 5 })
+    await put({ mode: 'clay' })
+    const seen = (await looks).answer
+    assert.deepEqual([seen.places.length, seen.unpictured, ...await p.evaluate(() => (({ clip, t, mode }) => [clip, t, mode])(window.__studio.snapshot()))], [PLACES.length, 'The view was changed while the picture was taken. Take it again.', 'calm_2', 1.5, 'clay'])
+    await put({ mode: 'base' })
+    // A note the user begins meanwhile is about their own moment.
+    const own = await snap(), ended = agent('faults', { item: arms })
+    await p.waitForFunction(() => window.__studio.snapshot().clip === 'tuck', null, { polling: 5 })
+    assert.deepEqual(await p.evaluate(() => ((window.noted = window.__studio.commands.run('notes.open')), window.__studio.snapshot())), own)
+    assert.match((await ended).refused, /writing a note/)
+    await p.evaluate(() => window.noted.then(() => window.__studio.commands.run('notes.close')))
     const near = await agent('picture', { item: arms, clip: 'slam', frame: 29, camera: 'left_arm' })
     assert.match(near.answer.view, /close to one part/)
     assert.deepEqual([near.answer.clip.frame, near.picture.length > 5000], [29, true])
@@ -475,15 +545,17 @@ try {
     const contents = { ...listed, models: [{ id: 'secret', name: 'Mine' }], characters: [] }
     const { tool, ask, faultsTold } = await checkMotion({ project: installed, studio: base, contents })
     assert.equal(tool.changes, undefined, 'it only looks')
-    const { data } = await ask({ item: arms }), IN = new Set(PLACES.map((f) => f.clip)).size
+    const { data, picture } = await ask({ item: arms }), IN = new Set(PLACES.map((f) => f.clip)).size
     tool.output.parse(data)
     assert.deepEqual([data.checked, data.places.length, data.places[0].clip, data.more], [FIGURE.length, PLACES.length, 'slam', undefined])
-    assert.match(data.said, RegExp(`^${PLACES.length} places in ${IN} of ${FIGURE.length} clips\\. .*take_picture.*Only the arms were checked: not the cloth, the hair, the blade or the feet\\.$`))
+    assert.match(data.said, RegExp(`^${PLACES.length} places in ${IN} of ${FIGURE.length} clips\\. Below: the first 8, .*; for the others take_picture.*Only the arms were checked: not the cloth, the hair, the blade or the feet\\.$`))
+    assert.equal(data.pictured, 8)
+    assert.ok(picture.length > 20000 && readFileSync(data.file).equals(picture), 'the picture, and as a file for the user')
     // A clip as people call it.
     assert.deepEqual((await ask({ item: arms, clips: ['slams the crate down'] })).data.places.map((f) => [f.clip, f.worst]), [['slam', 29]])
     // A character of the project, none of whose arms goes wrong.
-    const calm = (await ask({ item: 'keeper' })).data
-    assert.deepEqual([calm.checked, calm.places], [listed.items.find((i) => i.id === 'keeper').clips.length, []])
+    const { data: calm, picture: nothing } = await ask({ item: 'keeper' })
+    assert.deepEqual([calm.checked, calm.places, calm.pictured, calm.file, nothing], [listed.items.find((i) => i.id === 'keeper').clips.length, [], undefined, undefined, undefined])
     await assert.rejects(ask({ item: 'model:secret' }), /keeps model:secret to themself/)
     await assert.rejects(ask({ item: 'nobody' }), /no item "nobody"/)
     // On the page, but not in the project's list: it may be a file the user opened.
@@ -492,11 +564,16 @@ try {
     // What is said of none, of one, and of more than anybody looks at.
     const row = { clip: 'a', what: 'wrist', side: 'left', from: 0, to: 3, worst: 1, degrees: 140 }
     assert.match(faultsTold({ checked: 1, places: [] }).said, /^No fault of the arms in 1 clip\./)
-    assert.match(faultsTold({ checked: 2, places: [row] }).said, /^1 place in 1 of 2 clips\./)
+    assert.match(faultsTold({ checked: 2, places: [row], pictured: 1, drawn: 'in clay' }).said, /^1 place in 1 of 2 clips\. Below: it, the arm close .* over it, in clay\. Look at each before you judge it\. A clip is not done/)
+    // Without all of it, or without the picture: why, and how to see them. A Studio from before HU15 says nothing of one.
+    assert.match(faultsTold({ checked: 2, places: [row, row, row], pictured: 1, unpictured: 'the time was over' }).said, /Below: the first one, .* No more of them: the time was over\. Look at each before you judge it; for the others take_picture/)
+    assert.match(faultsTold({ checked: 2, places: [row], pictured: 0, unpictured: 'Not now.' }).said, /clips\. No picture of it: Not now\. Look at each before you judge it: take_picture/)
+    assert.match(faultsTold({ checked: 2, places: [row, row] }).said, /No picture of them: the Studio that runs is an older one\. Look at each/)
     const many = faultsTold({ checked: 2, places: Array(130).fill(row) })
     assert.deepEqual([many.places.length, many.more], [100, 30])
+    assert.match(faultsTold({ checked: 2, places: [{ ...row, also: ['b'] }] }).said, /stands here\. The clips under "also" have the same frames: repair the one they come from\. Only the arms/)
     assert.match(faultsTold({ checked: 2, places: [row], meant: 2 }).said, /2 more places are as the user meant them: leave them so\. Only the arms/)
-    say('agents get the same places, and a picture of an arm')
+    say('agents get the same places with a picture of the first eight, the user keeps their clip, and the rows come without it too')
   }
   assert.deepEqual(errors, [], 'page errors')
   say('ok')

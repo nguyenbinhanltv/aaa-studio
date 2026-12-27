@@ -273,7 +273,7 @@ export async function palette({ open, outDir }) {
   report.project = { harbour, empty }
   const ALL = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena'],
     HAS = ['character', 'charakuru', 'animation', 'library'],
-    GONE = ['tab:shader', 'tab:skill', 'tab:sound', 'dock:compare', 'dock:dossier'],
+    GONE = ['tab:skill', 'tab:sound', 'dock:compare', 'dock:dossier'],
     LOCKED = (list, has) => [list.map(([id, says]) => [id, /Khóa: Dự án chưa có/.test(says)]), ALL.filter((id) => !has.includes(id)).map((id) => ['ws.' + id, true])]
   const own = ALL.filter((id) => id !== 'arena')
   assert.deepEqual([harbour.ws, GONE.filter((id) => !harbour.show.includes(id)), harbour.show.includes('tab:checks'), harbour.twice], [own, [], false, 0], 'harbour misses a row, or has one twice: ' + JSON.stringify(harbour))

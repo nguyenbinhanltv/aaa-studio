@@ -3,25 +3,31 @@
 import { openToAgents, takeStage } from "../agent/state";
 import { t } from "../lang";
 import { gist, studioNotes, type Note } from "../notes";
+import { named } from "../pick";
 import type { ShellHost } from "../project/host";
+import type { Tried } from "../shaderwords";
 import type { StudioState } from "../state";
 import { toast } from "../toast";
 import { commands } from "../ui/commands";
 import type { Versions } from "../versions/panel";
 import type { Cast } from "./cast";
 import type { Panes } from "./panes";
+import type { lookUnder } from "./pickmenu";
 import type { Camera, Item, Player, Stage, Timeline } from "./parts";
 
 /** The parts of a state that a picture shows, as an agent is told that they could not come back. */
-const GONE: Record<string, string> = { arena: "the ground", dummy: "the target dummy", src: "the effect", clip: "the clip", fx: "the move", shot: "the camera", cam: "the camera", held: "the held shader values" };
+const GONE: Record<string, string> = { arena: "the ground", dummy: "the target dummy", src: "the effect", clip: "the clip", fx: "the move", shot: "the camera", cam: "the camera", held: "the held shader values", hide: "the parts that were hidden" };
 /** What of a state is the place. How it plays, the settings and the panels are the user's as they are now. */
-const PLACE = ["item", "ws", "arena", "dummy", "src", "room", "outcome", "cancelAt", "layers", "clip", "t", "fx", "step", "shot", "cam", "near"] as const;
+const PLACE = ["item", "ws", "arena", "dummy", "src", "room", "outcome", "cancelAt", "layers", "clip", "t", "fx", "step", "shot", "cam", "near", "flat"] as const;
 /** Shader values held, as text to compare. */
 const heldText = (v: StudioState["held"]) => JSON.stringify(Object.entries(v ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+const partsText = (v: StudioState["hide"]) => JSON.stringify([...(v ?? [])].sort());
 
 export function noteHost(o: {
   host: Pick<ShellHost, "canvas" | "rate">;
   cast: Pick<Cast, "items" | "item">;
+  /** What lies under a point of the picture. */
+  look: ReturnType<typeof lookUnder>;
   stage: Pick<Stage, "key">;
   cam: Pick<Camera, "state" | "restore" | "giveBack">;
   /** The model in the user's own material mode again, after an agent's picture in another. */
@@ -34,6 +40,10 @@ export function noteHost(o: {
   /** The project's one palette, by name. */
   palette(): string | undefined;
   read(): StudioState;
+  /** The same with the setting the user is at. */
+  here(): StudioState;
+  /** What is held in the Shader tab on the item's materials. */
+  tried(): Tried[];
   restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ skipped: string[]; late: boolean }>;
   copyLink(s?: StudioState): Promise<unknown>;
   choose(it: Item): void;
@@ -62,7 +72,8 @@ export function noteHost(o: {
         const c = tl.at(),
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
           fps = tl.clip === c.name ? tl.fps : 30,
-          instead = o.instead();
+          instead = o.instead(),
+          tried = instead ? [] : o.tried();
         // The item is put away, its clip with it: the picture shows who stands there. Its id is the way back.
         const about = instead ? { itemName: t("Training room") + " · " + instead } : { itemName: cast.item.name + " · " + cast.item.sub, clip: c.name };
         if (instead) c.t = undefined;
@@ -79,8 +90,13 @@ export function noteHost(o: {
           palette: o.palette(),
           camera: cam.state(),
           vfx: vfx.state() ?? undefined,
-          state: o.read(),
+          tried: tried.length ? tried : undefined,
+          state: o.here(),
         };
+      },
+      under() {
+        const there = o.look();
+        return there ? (ring) => there.inside(ring).map(named) : undefined;
       },
       freeze(on) {
         if (on) {
@@ -111,7 +127,8 @@ export function noteHost(o: {
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state)
           return o.restore(held(n.state)).then(() => {
-            if (listed) commands.run("ui.show", "tab:notes");
+            // But for a note about a setting: that is in a tab of the same panel.
+            if (listed && !n.state!.row) commands.run("ui.show", "tab:notes");
             toast(t("Went to the note “{n}”", { n: gist(n) }));
           });
         if (it !== cast.item) o.choose(it);
@@ -136,7 +153,7 @@ export function noteHost(o: {
     if (n.state) return held(n.state);
     const c = n.camera as ReturnType<typeof cam.state> | undefined,
       t = n.t ?? (n.frame === undefined ? undefined : n.frame / (n.fps ?? 30));
-    return { item: n.item, ws: n.clip ? "animation" : "character", ...(n.backdrop && { arena: n.backdrop }), ...(n.clip && { clip: n.clip, t: t ?? 0 }), shot: c?.shot ?? "full", ...(c && { cam: [c.yaw, c.pitch, c.zoom], near: c.near }) };
+    return { item: n.item, ws: n.clip ? "animation" : "character", ...(n.backdrop && { arena: n.backdrop }), ...(n.clip && { clip: n.clip, t: t ?? 0 }), shot: c?.shot ?? "full", ...(c && { cam: [c.yaw, c.pitch, c.zoom], near: c.near, flat: c.flat }) };
   }
   return Object.assign(notes, {
     /** A note for an agent (apps/studio/agent/act.ts), read again first, and its place without a word to the user. */
@@ -153,9 +170,10 @@ export function noteHost(o: {
           const place: Partial<StudioState> = Object.fromEntries(PLACE.flatMap((k) => (s[k] === undefined ? [] : [[k, s[k]]]))),
             // Values held are the user's work, which only a browser of the agent's own may change.
             theirs = openToAgents.peek(),
-            { skipped, late } = await o.restore(theirs ? place : { ...place, held: s.held }, stop),
+            { skipped, late } = await o.restore(theirs ? place : { ...place, held: s.held, ...(n.state && { hide: s.hide ?? [] }) }, stop),
             gone = skipped.flatMap((part) => GONE[part] ?? []).map((what) => (what === GONE.clip ? `${what} "${n.clip}"` : what));
           if (theirs && n.state && heldText(s.held) !== heldText(o.read().held)) gone.push(`${GONE.held} (this window keeps its own; "hidden" shows the note's)`);
+          if (theirs && n.state && partsText(s.hide) !== partsText(o.read().hide)) gone.push(`${GONE.hide} (this window keeps its own; "hidden" shows the note's)`);
           return { gone, late };
         },
       };

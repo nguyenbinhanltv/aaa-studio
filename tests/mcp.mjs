@@ -31,6 +31,7 @@
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
+import { unreadGlbs } from './lib/unread-glbs.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -253,7 +254,10 @@ try {
     await post('studio-notes', { item: 'keeper', text: 'Done with this one' }),
   ]
   const shots = new Map(await Promise.all(written.map(async (n) => [n.id, await store.keepPicture(n.id, jpeg)])))
-  await store.change((all) => all.forEach((n) => (n.shot = shots.get(n.id))))
+  // What the page writes with a note: what lies under its rings, and the values tried meanwhile.
+  const ringed = [[{ material: 'Coat', mesh: 'Body', bone: 'Chest' }, { material: 'Skin', mesh: 'Body' }], []]
+  const tested = [{ material: 'Coat', setting: 'baseColorFactor', value: '#a03020', linear: [0.352, 0.0296, 0.0144], reached: true }, { material: 'Coat', setting: 'roughnessFactor', value: 0.4, reached: true }]
+  await store.change((all) => all.forEach((n) => Object.assign(n, { shot: shots.get(n.id) }, n.id !== written[2].id && { rings: ringed, tried: tested })))
   await post(`studio-notes/${written[2].id}/entries`, { status: 'fixed', text: 'Mended in the clip' })
   const waiting = await a.get('list_notes', { status: 'waiting' })
   assert.deepEqual(waiting.notes.map((n) => n.id).sort(), [written[0].id, written[1].id].sort())
@@ -262,6 +266,9 @@ try {
   assert.deepEqual(seen.pictures.map((p) => [p.mimeType, p.data]), [['image/jpeg', jpeg.toString('base64')]])
   assert.equal(hidden.pictures.length, 0, 'a picture with a private model was sent')
   assert.match(hidden.data.shown, /keeps a model in it to themself/)
+  assert.deepEqual([seen.data.rings, seen.data.tried], [ringed, tested], 'what lies under the rings of a note, and what was tried')
+  assert.deepEqual(['rings', 'tried'].filter((k) => k in hidden.data), [], 'the names of the parts of a private model were told')
+  assert.doesNotMatch(JSON.stringify(hidden), /Coat|Chest|a03020/)
   assert.deepEqual((await a.get('read_note', { note: written[2].id })).history.map((h) => [h.status, h.text]), [['new', undefined], ['fixed', 'Mended in the clip']])
   await a.get('workshop_status')
   say('private model and notes: ok')
@@ -287,7 +294,7 @@ try {
     const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window', ...at1 }
     if (call.does !== 'picture') delete at.spot, delete at.sides
     const answer = { run: { ran: call.args.command, window: at }, cost: { frame: { calls: 15, triangles: 1010, programs: 1, geometries: 1, textures: 1 }, gpuMegabytes: 3, speed: null, window: at } }[call.does] ?? at
-    send(200, { window: 'w1', answer: { ...answer, ...more1[call.does] }, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
+    send(200, { window: 'w1', answer: { ...answer, ...more1[call.does] }, ...(/^(picture|faults)$/.test(call.does) && { picture: jpeg.toString('base64') }) })
   }).listen(0, '127.0.0.1')
   await new Promise((ok) => standIn.once('listening', ok))
   const w = await connect({ mode: 'auto', name: 'claude-code', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/` } })
@@ -309,6 +316,7 @@ try {
   // A Studio started before it knew the grounds: the picture would not be the one asked for.
   assert.match((await w.call('take_picture', { item: 'keeper', ground: 'dark' })).refused, /older one and did not take "ground"/)
   assert.match((await w.call('window_open', { ground: 'dark' })).refused, /older one/)
+  assert.match((await w.call('take_picture', { item: 'keeper', flat: true })).refused, /older one and does not know "flat"/)
   // Asked for by name it is not even taken; found on the stage it is dropped.
   const count = heard.length
   for (const item of [secret, 'harbourmaster', 'local:1']) assert.match((await w.call('take_picture', { item })).refused, /keeps this model to themself/)
@@ -360,6 +368,12 @@ try {
   assert.match(clay.data.shown, /^Below: X at frame 30 of idle, in clay, from 2 sides in one picture/)
   assert.match((await w.call('take_picture', { item: 'keeper', show: 'original' })).refused, /older one and does not know "show"/)
   delete at1.drawn
+  // Half a model is told as one.
+  at1.away = '2 parts of the model put away, which no picture or film here shows'
+  const half = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90] })
+  assert.deepEqual([half.data.away, (await w.call('window_state')).data.away], [at1.away, at1.away])
+  assert.match(half.data.shown, /^Below: X at frame 30 of idle, with 2 parts of the model put away, which no picture or film here shows, from 2 sides/)
+  delete at1.away
   // A move at a step has a spot as well as a clip at a frame.
   const RAISED = { item: 'crane', move: 'raise', step: 20, spot: SPOT }, raised = await w.call('take_picture', RAISED)
   assert.deepEqual([raised.refused, raised.data?.spot, heard.at(-1).args], [undefined, SPOT, RAISED])
@@ -395,10 +409,10 @@ try {
   // In the window: its id, its name and what is the window's own. Whatever else the page says of it stops here, in every answer
   // and every refusal: the clip, the bone whose weights show, the job that names a clip, the clips near a wrong name.
   open1 = [{ window: 'w1', project: P, busy: false }]
-  const TOLD = /SECRET|leftHand|1010|"frame"|"clip"|"sides"|"spot"/
+  const TOLD = /SECRET|leftHand|\b1010\b|put away|"frame"|"clip"|"sides"|"spot"/
   const STAGE = {
     clip: { name: 'SECRET_ultimate', frame: 15, frames: 96, fps: 60, playing: false }, move: { id: 'SECRET_move', step: 3 }, source: 'spec:SECRET', camera: 'left_arm', view: 'from behind, close to one part', ground: 'dark',
-    drawn: 'in the weights of the bone leftHand', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
+    drawn: 'in the weights of the bone leftHand', away: '2 parts of the model put away', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
     running: [{ name: 'Measure SECRET_ultimate', done: 3, of: 12 }], open: `http://x/?project=${P}&item=${secret}&clip=SECRET_ultimate&mode=weight&bone=leftHand`, spot: SPOT, sides: [{ degrees: 0, from: 'x', spot: SPOT }], newer: 'SECRET',
   }
   const LISTED = [
@@ -436,6 +450,12 @@ try {
   assert.match(ranOne.note, /is not told/)
   more1.run = { gave: true }
   assert.equal((await w.get('window_run', { command: 'arena.ground', args: 'dark' })).gave, true)
+  // Whether there is a setting of a name is a word about the model.
+  for (const gave of [true, false]) {
+    more1.run = { gave }
+    const row = (await w.get('window_run', { command: 'ui.show', args: 'row:rig:Face|smile' }))
+    assert.deepEqual([row.gave, /is not told/.test(row.note)], [undefined, true])
+  }
   for (const [tool, args, words] of [
     ['window_cost', {}, /^Not measured: the user keeps model:.* to themself, so nothing it costs is told\. They see it in the Studio: /],
     ['window_cost', { item: secret }, /^Not measured: the user keeps/],
@@ -519,14 +539,14 @@ try {
   writeFileSync(stand, `import { writeFileSync } from 'node:fs'
 if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   const of = (k) => process.argv[process.argv.indexOf(k) + 1], out = process.argv.includes('--out') && of('--out')
-  const said = await (await fetch(of('--at') + 'look', { method: 'POST', body: /studio\\.agent\\((.*)\\)\\.catch/.exec(of('--run'))[1] })).json()
+  const said = await (await fetch(of('--at') + 'look', { method: 'POST', body: JSON.stringify(new Function('left', 'return ' + /studio\\.agent\\((.*)\\)\\.catch/.exec(of('--run'))[1])(+of('--limit') - 20)) })).json()
   if (out && !said.refused) for (const f of [out, out.replace('.mp4', '.jpg')]) writeFileSync(f, 'SECRET')
   console.log(JSON.stringify(said))
   process.exit(0)
 }`)
   const h = await connect({ mode: 'auto', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/`, NODE_OPTIONS: `--import ${pathToFileURL(stand)}`, TMPDIR: home, TEMP: home } })
   const films = () => readdirSync(home, { recursive: true }).filter((f) => /aaa-studio-pictures/.test(f) && /\.(mp4|jpg)$/.test(f))
-  more1 = { faults: { checked: 1, places: [{ clip: 'SECRET_ultimate', what: 'wrist', side: 'left', from: 1, to: 9, worst: 3, degrees: 150 }] }, film: { film: { from: 0, to: 59, seconds: 1, frames: 60, width: 1280, height: 720, megabytes: 1 }, moments: [{ second: 0, frame: 0 }] } }
+  more1 = { faults: { checked: 1, places: [{ clip: 'SECRET_ultimate', what: 'wrist', side: 'left', from: 1, to: 9, worst: 3, degrees: 150 }], pictured: 1 }, film: { film: { from: 0, to: 59, seconds: 1, frames: 60, width: 1280, height: 720, megabytes: 1 }, moments: [{ second: 0, frame: 0 }] } }
   const APART = [
     ['take_picture', { item: secret, camera: 'back' }, /^No picture: the user keeps this model to themself/],
     ['take_video', { item: secret, clip: 'S' }, /^No film: the user keeps model:.* to themself/],
@@ -539,6 +559,8 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     turn1 = {}
     const given = await h.call(tool, args), had = films().length
     assert.match(given.refused ?? JSON.stringify(given.data), /SECRET|1010|\.mp4/, `${tool}: ${given.refused}`)
+    // HU15: the places come with one picture, as a file too, and neither is there once the model is private.
+    if (tool === 'check_motion') assert.deepEqual([given.data.pictured, given.pictures.map((p) => p.data), readFileSync(given.data.file).equals(jpeg)], [1, [jpeg.toString('base64')], true])
     turn1 = { [DOES[tool]]: () => may('private') }
     assert.match(nothing(await h.call(tool, args), tool).refused, words)
     // The clips a refusal names are of the file as it is by then.
@@ -551,7 +573,7 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     no1 = undefined
     assert.equal(films().length, had, tool + ' left a file')
   }
-  assert.equal(films().length, 3, 'the picture and the film that were given')
+  assert.equal(films().length, 4, 'the two pictures and the film that were given')
   // A note's place: whatever private model it names.
   const beside = await post('studio-notes', { item: 'keeper', text: 'Beside the crate' })
   await store.change((all) => (all.find((n) => n.id === beside.id).state = { item: 'keeper', src: secret }))
@@ -565,9 +587,9 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   // The picture of a note is judged once it is here.
   {
     const { within } = await at2('apps/mcp/reach.ts'), models = [{ id: 'crate', name: 'Crate', scope: 'local-test' }]
-    const answers = { contents: () => ({ project: P, models }), 'notes.list': () => [{ ...written[1], item: 'model:crate', shot: 'x' }], 'notes.picture': () => (delete models[0].scope, jpeg) }
+    const answers = { contents: () => ({ project: P, models }), 'notes.list': () => [{ ...written[1], item: 'model:crate', shot: 'x', rings: ringed, tried: tested }], 'notes.picture': () => (delete models[0].scope, jpeg) }
     const r = await within({ ask: async (name) => answers[name](), here: async () => ({ projects: [] }), studio: 'http://x/', project: P }, () => TOOLS.find((t) => t.name === 'read_note').run({ note: written[1].id }, 'test'))
-    assert.deepEqual([r.picture, /keeps a model in it to themself/.test(r.data.shown)], [undefined, true])
+    assert.deepEqual([r.picture, /keeps a model in it to themself/.test(r.data.shown), r.data.rings, r.data.tried], [undefined, true, undefined, undefined])
   }
   await h.client.close()
   // A command that has run is told as one that has, also when the local API does not answer afterwards: told of a failure, an
@@ -748,6 +770,17 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   assert.deepEqual((await agent.get('describe_item', { item: it })).item, { id: it, name: 'Triangle', private: true })
   await change('rename_model', { model: it, name: 'Marker' })
   assert.deepEqual((await agent.get('list_contents', { list: 'saved_models' })).entries.map((e) => e.name), ['Secret crate', 'Marker'])
+  // HU19: what the Studio cannot read in a file is in the answer that brings it, and in no other.
+  assert.equal(model.unread, undefined, 'a sound one')
+  const made4 = unreadGlbs(), unsaid = async () => JSON.stringify([await agent.get('project_history'), await agent.get('list_contents', { list: 'saved_models' }), await agent.get('describe_item', { item: it })])
+  for (const [k, says] of [['packed', /^it is packed with Draco, .* so it cannot be shown/], ['without a hand', /^it is a VRM without bones .*\(leftHand\)/], ['more weights', /^it may bend differently/]]) {
+    writeFileSync(join(inbox.folder, made4[k].name), made4[k].bytes)
+    const one = { file: made4[k].name, name: 'Marker', author: 'A. Maker', source: 'made here', licence: 'CC0', replace: it }
+    const tried = await agent.get('add_model', { ...one, try: true }), added = await agent.get('add_model', one)
+    for (const { unread } of [tried, added]) assert.ok(unread.length === 1 && says.test(unread[0]), `${k}: ${unread}`)
+    assert.doesNotMatch(await unsaid(), /unread|Draco|leftHand|bend/, k)
+    assert.equal('unread' in (await agent.get('undo_changes', { revision: added.revision })), false)
+  }
   for (const file of ['../triangle.glb', '/etc/hosts', 'a/b.glb']) assert.ok((await agent.call('add_model', { file, name: 'X', author: 'x', source: 'x', licence: 'x' })).refused, 'taken from outside the inbox: ' + file)
 
   // T3: a note, and an answer.

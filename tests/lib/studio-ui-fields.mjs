@@ -187,8 +187,10 @@ export async function fields({ open, outDir, errors }) {
   report.box = {}
   const type = async (at, text) => { await at.focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type(text) }
   const within = async (name, at, value, by, steps) => {
-    // What the box says, what its slider says (the box again without one), and what is set.
-    const now = async () => [+(await at.inputValue()), +(await at.evaluate((b) => (b.parentElement.querySelector('input[type="range"]') ?? b).value)), +(await value())]
+    // What the box says, what its slider says (the box again without one), and what is set. A slider stands on its nearest
+    // step: how far apart they are goes by the number the effect had when it was first held, so by the moment.
+    const slid = (b) => { const r = b.parentElement.querySelector('input[type="range"]'); return !r || Math.abs(r.value - b.value) <= r.step / 2 + 1e-9 ? b.value : r.value }
+    const now = async () => [+(await at.inputValue()), +(await at.evaluate(slid)), +(await value())]
     const depth = async () => (await rows()).undo.length
     const start = await now(), from = await depth()
     await type(at, by)
@@ -339,7 +341,8 @@ export async function fields({ open, outDir, errors }) {
   const undoneHere = await read()
   for (const k of NV) assert(near(undoneHere[k], first[k]), `Ctrl+Z x5 in Nhân vật: ${k} is ${undoneHere[k]}, was ${first[k]}`)
   for (const k of VFX) assert(near(undoneHere[k], edited[k]), `Ctrl+Z x5 in Nhân vật undid ${k} of Kỹ năng VFX: ${undoneHere[k]}`)
-  await ev(() => window.__studio.ui.show('tab:shader'))
+  // Nhân vật has the Shader tab too (HU13), and its own steps.
+  await ev(async () => (await window.__studio.ui.show('ws:vfx'), window.__studio.ui.show('tab:shader')))
   await ev(() => document.activeElement?.blur())
   await keys('Control+z', 2)
   const undone = await read()
@@ -379,7 +382,8 @@ export async function fields({ open, outDir, errors }) {
   const WHY = 'Chưa chỉnh: không có gì để trả lại'
   report.back = {}
   await ev(() => { window.__studio.ui.show('ws:vfx'); window.__studio.ui.show('tab:shader') })
-  await pickMaterial(prog.key)
+  // One of the item on the stage now: the tab lists no material of an item that has gone.
+  await pickMaterial(await ev(() => window.__studio.shader.scan().find((m) => m.visible && m.uniforms.some((u) => u.kind === 'number')).key)); await wait(200)
   report.back.uniforms = await backs('shader.release')
   await choose(morphItem)
   await ev(() => { window.__studio.ui.show('ws:character'); window.__studio.ui.show('tab:rig') })

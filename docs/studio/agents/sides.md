@@ -1,6 +1,6 @@
 # Agents: which picture shows it
 
-Which picture shows a fault, from which side, and from the same place again after a repair. How `take_picture` works at all is on [pictures](pictures.md). [Start](../agents.md)
+Which picture shows a fault, from which side, and from the same place again after a repair. How `take_picture` works at all is on [pictures](pictures.md), clay and hidden parts on [in another look](looks.md). [Start](../agents.md)
 
 | What may be wrong | The picture |
 |---|---|
@@ -28,10 +28,6 @@ Each answer has a `spot`: where the camera stood and what it looked at, in metre
 
 Without it an arm or a hand is seen from another side as soon as its pose changes.
 
-## In clay or as a wireframe
-
-`show` draws the item in another look for that picture only: `clay` in one matt colour, `wireframe` as its triangles, `original` in its own look. It goes with everything here but `note`. If the user has such a look on in their window, every picture is in it, and says so under `drawn` and in `shown`. What a project draws by its own code, as harbour's crane, has its own look alone.
-
 ## The place of a note
 
-`note` with the id of a note, and nothing else, shows its place as the user saw it: their clip, frame, camera and ground, in clay, as a wireframe or in the weights of a bone if they had that on, with the project as it is now. How they had it play, their settings and their panels do not come with it. Put it beside the picture that `read_note` gives. `gone` names what they saw and is not there any more. Shader values held in the note come back only in the hidden browser (`hidden: true`): the user's window keeps the ones it holds now, and `gone` says so. A note from an effect room is refused there while a drawing in such a room is not saved. Of a note with a private model there is no picture.
+`note` with the id of a note, and nothing else, shows its place as the user saw it: their clip, frame, camera and ground, in clay, as a wireframe or in the weights of a bone if they had that on, without the parts they had hidden, with the project as it is now. How they had it play, their settings and their panels do not come with it. Put it beside the picture that `read_note` gives. `gone` names what they saw and is not there any more. Shader values held in the note come back only in the hidden browser (`hidden: true`): the user's window keeps the ones it holds now, and `gone` says so. The parts that are hidden in it stay as they are in the same way. A note from an effect room is refused there while a drawing in such a room is not saved. Of a note with a private model there is no picture.

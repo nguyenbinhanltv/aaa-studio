@@ -745,7 +745,7 @@ try {
       await last.el('note').fill('đang viết ' + over)
       // The first tab may put the combined map in localStorage before this window
       // hears about the same save. Exercise that ordering on every run.
-      if (shared) await last.v(([k, x]) => localStorage.setItem(k, JSON.stringify({ kia: { x }, ...JSON.parse(localStorage.getItem(k)) })), [key, much])
+      if (shared) await last.v(([k, x]) => localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), kia: { x } })), [key, much])
       await saveElsewhere((s) => (s.extensions[part].data = JSON.stringify({ ...JSON.parse(s.extensions[part].data || '{}'), kia: { x: much } })), { to })
       await last.page.waitForTimeout(1500)
       same(await here(last.page), ['kia', 'lớn'], 'another window saved while Assets was open')

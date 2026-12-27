@@ -44,6 +44,24 @@
 #studio .ch-material-head strong {
   overflow-wrap: anywhere;
 }
+/* The card's own buttons (HU12) at the end of its first line; what is put away is written fainter. */
+#studio .ch-material-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+/* A button of a panel is a row of it otherwise. */
+#studio .sh-panel .ch-material-tools button {
+  width: auto;
+}
+#studio .sh-panel .ch-material-tools button[data-size="icon"] {
+  width: 32px;
+}
+#studio .ch-material[data-away="true"] strong {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
 #studio .ch-material small {
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);

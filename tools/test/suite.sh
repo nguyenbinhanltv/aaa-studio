@@ -194,6 +194,7 @@ run node tests/e-vfx-shared.mjs # packages/vfx on its own, and the skill's old p
 q node tests/project.mjs "$HARBOUR"
 run node tests/studio-effects-contract.mjs # the effects capability: a project's layers and rooms by its own names
 run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with their material
+run node tests/studio-pick.mjs # HU12: what lies under one point of the picture, as three.js finds it, and what a ring means
 q node tests/studio-render-hooks.mjs "$HARBOUR" # U4.1: one registry for the scene's render hooks, in the code and on the page
 q node tests/studio-cover.mjs "$HARBOUR" # HU20: a stage that a page covers draws nothing, is back at once, and is there for who needs it
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
@@ -297,6 +298,7 @@ q node tests/studio-project-models.mjs "$HARBOUR" pictures # the models' picture
 q node tests/studio-project-models.mjs "$HARBOUR" versions # their versions: look, compare, go back; put back, delete for good
 q node tests/studio-project-models.mjs "$HARBOUR" rights # their rights: only here at first, what sharing asks for, a file that forbids it, a file replaced meanwhile
 q node tests/studio-project-models.mjs "$HARBOUR" list # one list: the workshop's finished characters beside them, narrowed by rights, and what uses a model
+q node tests/studio-project-models.mjs "$HARBOUR" look # HU13: the look of a material tried in Nhân vật, on a VRM with outlines and a plain GLB
 q node tests/studio-project-models.mjs "$HARBOUR" stage # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
 q node tests/studio-project-models.mjs "$HARBOUR" unread # HU19: what the Studio cannot read in a file, said before the save and after it; a 90 MB file is not read whole
 q node tests/studio-project-models.mjs "$HARBOUR" deleted # the model on stage deleted and saved: nothing unsaved is left, and the project opens again without a message
@@ -308,6 +310,8 @@ q node tests/studio-workshops.mjs "$HARBOUR" character # Studio v2 A2: the book 
 q node tests/studio-views.mjs "$HARBOUR" # HU4: the exact sides from the list, the digits and the number pad, moving the picture, close to arms, hands and feet; links from before
 q node tests/studio-character.mjs "$HARBOUR" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
 q node tests/studio-clay.mjs "$HARBOUR" # HU5: clay and the other material modes, on every kind of model; colours and textures on the cards; links, notes, film
+q node tests/studio-flat.mjs "$HARBOUR" # HU22: the view without perspective: measured on posts, by key, link, note and for an agent; off with an effect
+q node tests/studio-settings.mjs "$HARBOUR" # HU21: a setting by a word, by a link and by Ctrl+K; the menu of a spot of the picture
 q node tests/studio-workshops.mjs "$HARBOUR" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
 q node tests/studio-workshops.mjs "$HARBOUR" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
 qx node tests/studio-workshops.mjs "$HARBOUR" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle

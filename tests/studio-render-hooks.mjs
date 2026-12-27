@@ -116,8 +116,8 @@ const draw = (scene) => {
   draw(scene)
   // Not in those chains: a room's own scene, and what came after U4.1 (a film's, apps/studio/video/record.ts; the other
   // version of a clip, versions/ghost.ts; the approved picture over the model, avatar/steps/reference.ts;
-  // the reference video over the figure, refvideo.ts).
-  const LATER = ['after:perf.room', 'after:reference.lay', 'before:film.hide', 'after:film.show', 'after:film.hear', 'before:versions.draw', 'after:versions.back', 'after:reference.over']
+  // the reference video over the figure, refvideo.ts; the camera of the last picture, mount/pickmenu.ts).
+  const LATER = ['after:perf.room', 'after:reference.lay', 'before:film.hide', 'after:film.show', 'after:film.hear', 'before:versions.draw', 'after:versions.back', 'after:reference.over', 'after:pick.eye']
   const declared = [...ids('before').map((id) => 'before:' + id), ...ids('after').map((id) => 'after:' + id)].filter((s) => !LATER.includes(s))
   assert.deepEqual(ran, declared, 'the declared order is the old chains’ order')
   assert.ok(ids('after').indexOf('reference.lay') > ids('after').indexOf('measure.read'), 'the reference video is laid with the camera Số đo has just seen')
@@ -220,7 +220,7 @@ if (outDir) {
     assert.deepEqual(got.rows.map((x) => x.when + ':' + x.id), [...ids('before').map((id) => 'before:' + id), ...ids('after').map((id) => 'after:' + id)])
     const count = Object.fromEntries(got.rows.map((x) => [x.when + ':' + x.id, x.count]))
     const STUDIO = ['before:inspect.attach', 'before:local.device', 'before:arenas.device', 'before:proportion.gizmo', 'before:rig.hold', 'before:motion.sample', 'before:shader.hold', 'before:layers.hide',
-      'after:layers.show', 'after:arenas.count', 'after:proportion.views', 'after:perf.sample', 'after:measure.read', 'after:qa.read']
+      'after:layers.show', 'after:arenas.count', 'after:proportion.views', 'after:perf.sample', 'after:measure.read', 'after:pick.eye', 'after:qa.read']
     for (const k of STUDIO) assert.equal(count[k], 1, k + ' registered once: ' + count[k])
     assert.equal(count['before:scene.prior'], 0, 'the project stage had no scene hook of its own')
     assert.equal(count['after:perf.room'], 0, 'perf.room is on a room’s scene, not the stage’s')

@@ -30,8 +30,9 @@ const KEPT = kept('The user keeps this model to themself')
 /** The view of a stage nobody stands on: that of a project without a model yet. */
 const EMPTY = 'nothing stands on the stage (open an item there, or bring one with add_model or the user\'s Import)'
 
-/** Commands that have nothing to do with who stands there: what they take and give back is told. */
-const OPENLY = /^((ws|ui|panels?|arena|scene|notes)\.|camera\.(?!closeTo$)|(item\.choose|fx\.dummy|play\.speed|perf\.hud|lib\.(grid|search|group|filter|filter\.clear|pick|room))$)/
+/** Commands that have nothing to do with who stands there: what they take and give back is told. ui.show also goes to one
+ *  setting of the item, and says whether there is one of that name. */
+const OPENLY = /^((ws|panels?|arena|scene|notes)\.|ui\.(?!show$)|camera\.(?!closeTo$)|(item\.choose|fx\.dummy|play\.speed|perf\.hud|lib\.(grid|search|group|filter|filter\.clear|pick|room))$)/
 /** Commands that are there for what they find out. */
 const FINDS = /^(motion\.(faults?|scanAll|record)|measure\.run|perf\.measureAll)$/
 const nothing = (of: string) => `${of}, so nothing of its clips or its cost is told. They measure it in the Studio: Animation, bottom panel, Motion, Measures or Performance.`

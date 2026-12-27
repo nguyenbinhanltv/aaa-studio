@@ -28,7 +28,7 @@ const drawsMesh = (o: T.Object3D): o is T.Mesh => (o as T.Mesh).isMesh === true 
 /** Every mesh of the item under `roots`, also one the item hides for now (another LOD level, a weapon put away): what is to
  *  look another way does so from the frame it shows. A root, or what stands right under it, is left out while it is hidden:
  *  that is another item, put away. */
-export function meshesOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean = () => false): T.Mesh[] {
+export function meshesOf(roots: readonly T.Object3D[], skip: (o: T.Object3D) => boolean = () => false): T.Mesh[] {
   const out: T.Mesh[] = [];
   const visit = (o: T.Object3D, deep: number) => {
     if ((deep < 2 && !o.visible) || isStudio(o) || skip(o)) return;
@@ -41,6 +41,12 @@ export function meshesOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean =
 
 /** The colours of a material the Studio fitted to its stage (./vrm.ts studioLook), as its file has them. */
 export const fileColours = new WeakMap<T.Material, Record<string, T.Color>>();
+/** How much of these the Studio draws (./vrm.ts studioLook says why). */
+export const LOOK = 0.55;
+/** How much of its file's main colours the Studio shows of a material: 1 for all. */
+export const shareOf = (m: T.Material) => (fileColours.has(m) ? LOOK : 1);
+/** A colour that is tried in the Shader tab (../shaderlab.ts), as it was on the stage before. */
+export const triedColours = new WeakMap<T.Color, T.Color>();
 /** A texture's slot (a row's `textures`) and the texture itself, for its small picture; no part of what the numbers say. */
 export const pictureOf = new WeakMap<object, T.Texture>();
 
@@ -56,6 +62,8 @@ export interface TextureRow {
   bytes: number;
 }
 export interface ColourRow {
+  /** Another one is tried on it in the Shader tab. */
+  tried?: true;
   /** The property or the uniform: color, shadeColorFactor... */
   slot: string;
   /** #rrggbb, in the file and as it is drawn now. */
@@ -138,12 +146,16 @@ function coloursOf(m: T.Material): ColourRow[] {
   }
   // A shader of its own: whatever colour it takes.
   if (!found.length) for (const [k, u] of Object.entries((m as T.ShaderMaterial).uniforms ?? {})) if (u?.value instanceof T.Color) found.push([k, u.value]);
-  return found.map(([slot, c]) => ({ slot, file: "#" + (own?.[slot] ?? c).getHexString(), stage: "#" + c.getHexString() }));
+  return found.map(([slot, c]) => {
+    const before = triedColours.get(c);
+    return { slot, file: "#" + (own?.[slot] ?? before ?? c).getHexString(), stage: "#" + c.getHexString(), ...(before && { tried: true as const }) };
+  });
 }
-const isEdge = (m: T.Material) => (m as T.Material & { isOutline?: boolean }).isOutline === true;
+/** The copy of a material that draws its edge. */
+export const isEdge = (m: T.Material) => (m as T.Material & { isOutline?: boolean }).isOutline === true;
 /** The id of every material of the item under `roots`, hidden or not, in the order of the scene. An item put away beside it
  *  (as in meshesOf) does not count: which ones were opened before is no part of an id. */
-function idsOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean) {
+export function idsOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean) {
   const ids = new Map<T.Material, string>(),
     count = new Map<string, number>();
   const visit = (o: T.Object3D, above: string, deep: number) => {

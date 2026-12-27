@@ -1,11 +1,11 @@
 // The bars around the picture: the camera's on it, the top bar's buttons, the floating layers and the status bar; taken
 // out of apps/studio/studio.ts (U4.2).
 import { t } from "../lang";
-import { moved } from "../camera";
+import { flatView, moved } from "../camera";
 import { PARTS } from "../closeup";
 import { isSide, SHOTS, SIDES, SPIN, type Shot } from "../stagekit/shots";
 import { button, TOOL } from "../ui/button";
-import { fire } from "../ui/commands";
+import { commands, fire } from "../ui/commands";
 import { h } from "../ui/dom";
 import { pressed } from "../ui/field";
 import { history } from "../ui/history";
@@ -28,16 +28,19 @@ export function cameraBar() {
   const shots = select({
     size: "sm",
     label: t("Camera angle"),
-    look: "min-w-0 rounded-pill pr-7 pl-3",
+    // As wide as its longest angle: the row without perspective is longer, and is never the one the closed list shows.
+    look: "max-w-32 min-w-0 rounded-pill pr-7 pl-3",
     yields: true,
     options: [
       { group: t("Angle", "camera"), options: SHOTS.map((s) => ({ value: s.id, label: s.label })) },
       { group: t("Exact view"), options: SIDES.map((s) => ({ value: s.id, label: `${s.label} · ${s.key}` })) },
       { group: t("Close to"), options: [...PARTS.map((p) => ({ value: p.id, label: p.label })), { value: "all", label: t("All of it") + " · 0" }] },
+      { group: t("Perspective"), options: [{ value: "flat", label: "" }] },
     ],
     onChange(s) {
       if (isSide(s as Shot)) void fire("camera.from." + s);
       else if (s === "all") void fire("camera.all");
+      else if (s === "flat") void fire("camera.flat");
       else if (isPart(s)) void fire("camera.closeTo", s);
       else void fire("camera.shot", s);
       // A part is somewhere to go, not a view the list can name afterwards.
@@ -60,10 +63,23 @@ export function cameraBar() {
     shotSelect.title = moved() ? t("You turned, moved or zoomed the view: choose an angle to go back to it") : t("Camera angle");
   }
   effect(show);
+  // Without perspective the bar says so, and one press ends it. Where the picture has perspective all the same, why.
+  const flat = button({ variant: "bare", cmd: "camera.flat", label: t("Without perspective"), attrs: { class: TOOL, data: { act: "flat" }, "aria-pressed": "true" } }, icon("box"));
+  const flatRow = [...shotSelect.options].find((o) => o.value === "flat")!;
+  effect(() => {
+    const how = flatView();
+    flat.hidden = !how;
+    flat.classList.toggle("text-dim", how !== "on" && !!how);
+    flat.title = how && how !== "on" ? t("Without perspective, but not now: {why}", { why: how }) : t("Without perspective, as in a drawing: what is nearer is no larger. Press for the usual view (9)");
+    flatRow.textContent = (how ? t("With perspective") : t("Without perspective")) + " · 9";
+  });
   // The parts this figure has, as it stands when the list is about to open.
   const known = () => {
     const has = choicesOf("camera.closeTo") ?? [];
     for (const o of shotSelect.options) if (isPart(o.value)) o.hidden = o.disabled = !has.some((c) => c.args === o.value);
+    const { enabled, why } = commands.all().find((c) => c.id === "camera.flat") ?? {};
+    flatRow.disabled = !enabled?.();
+    flatRow.title = flatRow.disabled ? (why?.() ?? "") : "";
   };
   for (const type of ["pointerdown", "focus", "keydown"]) shotSelect.addEventListener(type, known);
   const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { class: TOOL, data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"));
@@ -78,6 +94,7 @@ export function cameraBar() {
       data: { ui: "camera" },
     },
     shots.root,
+    flat,
     spin,
     filmButton,
     sceneButton,

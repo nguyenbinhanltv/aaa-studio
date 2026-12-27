@@ -33,6 +33,9 @@
 //           of the kit, the VRM standard, Mixamo and VRoid, with fingers and without, in a T-pose, with the arm down, before
 //           the belly, folded back along the forearm and with the palm down; never through the body, and in a narrow
 //           picture too. The fingers say how it lies where the rest pose does not
+//   flat    Without perspective (HU22) the camera stands 24 times as far away on the same line and draws 24 times as large, its
+//           planes with it; the spot, the link and every move are those of the picture with perspective, in every one of
+//           those cases. Where it cannot be, nothing moves
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
@@ -692,4 +695,83 @@ say('agent: round, lent and given back, the spot of a picture')
     assert.deepEqual(turned.cam.state(), was, 'a turned view, zoomed: ' + go)
   }
   say('room: who stands there is seen whole, and the view of the item comes back')
+}
+
+// ---- flat -----------------------------------------------------------------------------------------------------------
+{
+  const N = 24
+  let cases = 0
+  for (const name of Object.keys(CAST)) {
+    const a = rig(name), b = rig(name)
+    b.cam.flat = true
+    const same = (what) => {
+      a.draw(3), b.draw(3)
+      const far = a.eye.distanceTo(a.target), say = `${name}, ${what}`
+      assert.ok(b.target.distanceTo(a.target) < 1e-9, say + ': it is about another point')
+      assert.ok(b.eye.distanceTo(a.eye.clone().sub(a.target).multiplyScalar(N).add(a.target)) < 1e-6 * N * far, say + ': it stands elsewhere')
+      const { zoom, near, far: end } = b.lens
+      assert.ok(zoom === N && near > 0 && near <= N * far - far && end >= N * far + 50, say + ': the lens ' + JSON.stringify(b.lens))
+      assert.deepEqual([a.lens.zoom ?? 1, a.lens.near, a.lens.far], [1, undefined, undefined], say + ': with perspective')
+      const { flat, ...rest } = b.cam.state()
+      assert.deepEqual([flat, rest], [true, a.cam.state()], say + ': its state')
+      b.cam.spot.forEach((v, i) => assert.ok(abs(v - a.cam.spot[i]) < 2e-5, say + ': its spot'))
+      assert.ok(abs(b.cam.away - far) < 1e-6 * far, say + ': how far away')
+      cases++
+    }
+    const both = (f) => (f(a), f(b))
+    same('as it opens')
+    both((r) => (r.cam.setShot('left'), r.draw(300)))
+    same('from its left')
+    both((r) => r.drag([[60, 25]]))
+    same('turned')
+    both((r) => r.wheel(-300))
+    same('closer')
+    both((r) => r.drag([[40, 80]], SHIFT))
+    same('moved')
+    // With perspective again it is the picture it would have been.
+    b.cam.flat = false
+    assert.deepEqual(b.draw(), a.draw(), name + ': with perspective again')
+  }
+  // A handle that keeps its size on screen: as large at the point looked at, without perspective too.
+  const { worldPerPixel } = await import('../apps/studio/avatar/steps/proportion-data.ts')
+  const seen = (r) => {
+    const c = new T.PerspectiveCamera(r.lens.fov)
+    c.zoom = r.lens.zoom ?? 1
+    c.position.copy(r.eye)
+    return worldPerPixel(r.target, c, { x: 0, y: 0, w: 1200, h: 675 })
+  }
+  const deep = rig('fighter'), even = rig('fighter')
+  even.cam.flat = true
+  deep.draw(), even.draw()
+  assert.ok(abs(seen(even) / seen(deep) - 1) < 1e-9, 'a pixel is as large as with perspective')
+  // An effect that plays or stands here is drawn right only with perspective; one of the clip itself, or on another item, is no matter.
+  let src = 'skill:slash', placed = []
+  const r = rig('fighter', undefined, { plays: () => src, placed: () => placed }), plain = rig('fighter')
+  r.cam.flat = true
+  assert.deepEqual([r.draw(30), r.lens.zoom, r.cam.state().flat], [plain.draw(30), 1, true], 'where it cannot be')
+  for (const [plays, stands, zoom] of [['', [], N], ['', [{ here: true }], 1], ['clip:walk', [{ here: false }], N]]) {
+    src = plays, placed = stands
+    r.draw()
+    assert.equal(r.lens.zoom, zoom, 'as soon as it can: ' + JSON.stringify([plays, stands]))
+  }
+  const fixed = rig('fighter', undefined, { zooms: false })
+  fixed.cam.flat = true
+  assert.deepEqual([fixed.draw(30), fixed.lens.zoom], [rig('fighter').draw(30), 1], 'a stage that always has perspective')
+  // An agent's word is for its picture only.
+  for (const here of [false, true]) {
+    const give = r.cam.lend(undefined, here)
+    r.cam.flatten(false)
+    r.draw()
+    assert.deepEqual([r.lens.zoom, r.cam.flat, r.cam.state().flat], [1, true, true], 'a link and the key 9 meanwhile have the view of the user')
+    give(here)
+    r.draw()
+    assert.equal(r.lens.zoom, N)
+  }
+  // The user presses 9 meanwhile: the picture ends, and what they asked for stays.
+  r.cam.lend()
+  r.cam.flatten(true)
+  r.cam.flat = !r.cam.flat
+  r.draw()
+  assert.deepEqual([r.lens.zoom, r.cam.flat, r.cam.lent], [1, false, false])
+  say(`flat: ${cases} pictures without perspective stand on the line of the one with it, ${N} times as far`)
 }

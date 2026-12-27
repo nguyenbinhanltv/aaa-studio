@@ -259,7 +259,8 @@ export function studioShell(o: {
         panel: panes.get(x.id)!,
         cmd: o.tabCmd,
         args: `${kind}:${x.id}`,
-        attrs: { data: { ui: `${kind}:${x.id}` } },
+        // The one a narrow window cuts (styles/shell.css).
+        attrs: { data: { ui: `${kind}:${x.id}` }, title: x.id === "book" ? tabName(x.id) : undefined },
       })),
       onChange(id) {
         picked[ws] = id;

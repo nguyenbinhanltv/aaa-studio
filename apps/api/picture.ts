@@ -2,7 +2,7 @@
 // (apps/mcp/window.ts) and by the page itself (apps/studio/agent/act.ts), which scripts ask without the tool.
 
 /** What says where the picture is, or from where it is seen. */
-const PLACE = ['item', 'clip', 'frame', 'move', 'step', 'camera', 'ground', 'frames', 'reference', 'round', 'spot'] as const
+const PLACE = ['item', 'clip', 'frame', 'move', 'step', 'camera', 'ground', 'frames', 'reference', 'round', 'spot', 'flat'] as const
 /** The figure from one place only has no sides to go round, and several moments are of one side. */
 const WITH = {
   round: { not: ['frames', 'reference'], why: 'It shows one moment from several sides: ask for each frame by itself.' },
@@ -25,6 +25,7 @@ export function clash(a: Record<string, unknown>): string | undefined {
     if (a.camera === 'back') return '"round" does not go with the camera "back", which is a side itself: 180. It goes round all of the item ("full"), or a part: "portrait", an arm, a hand, the feet.'
     if (!Array.isArray(round) || !round.length || round.length > 4 || round.some((x) => typeof x !== 'number' || !(x >= 0 && x <= 360))) return '"round" is a list of 1 to 4 sides, in degrees from 0 to 360: 0 is the front, 90 its own left, 180 behind, 270 its own right.'
   }
+  if (given('flat') && typeof a.flat !== 'boolean') return '"flat" is true or false.'
   if (given('show') && !SHOW.some((x) => x === a.show)) return `"show" is one of ${SHOW.map((x) => `"${x}"`).join(', ')}.`
   if (given('spot')) {
     const { spot } = a
