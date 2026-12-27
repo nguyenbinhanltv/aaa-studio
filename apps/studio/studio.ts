@@ -26,7 +26,6 @@ import { studioPerf } from "./perf";
 import { perfHud } from "./perfhud";
 import type { Now } from "./subject";
 import { studioReplay } from "./replay";
-import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { avatarStage } from "./avatar/stage";
 import { httpAvatarApi } from "./avatar/api";
@@ -40,7 +39,6 @@ import { bind, commands } from "./ui/commands";
 import { studioApi } from "./api";
 import { dragKey } from "./ui/gesture";
 import { keymap } from "./ui/keymap";
-import { GROUP_NAMES } from "./vfx/sources";
 
 import { h } from "./ui/dom";
 import { studioShell } from "./ui/shell";
@@ -139,15 +137,7 @@ export function mount(session: ProjectSession) {
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
   const setWorkspace = (id: WorkspaceId) => router.setWorkspace(id);
   // The camera, the shared stage, what the camera frames and what stands on the stage (apps/studio/mount/staging.ts).
-  const { cam, stage, subject, stands, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: inWorkshop, spot: workshopSpot }, room: () => room.on(), bent });
-  /** The points of an effect are as large as they are near, whatever the lens: from 24 times as far they would shrink. */
-  function bent() {
-    if (!host.zooms) return t("the stage of this project is always drawn with perspective");
-    // The item behind the workshop, with its effects, is put away.
-    if (inWorkshop()) return "";
-    const src = vfx?.state()?.src;
-    return (src && !src.startsWith("clip:")) || placed?.api.placed().some((p) => p.here) ? t("an effect plays, and it is drawn right only with perspective") : "";
-  }
+  const { cam, stage, subject, stands, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: inWorkshop, spot: workshopSpot }, room: () => room.on(), effects: () => ({ vfx, placed }) });
   // The item's moves, on the game's clock (apps/studio/mount/moves.ts).
   const moves = moveRunner({
     moves: effects?.moves ?? {},
@@ -392,17 +382,7 @@ export function mount(session: ProjectSession) {
   const costs = moveCosts({ perf, moves, onStage });
   // Runs in fixed steps for the tools: sources, replays, baselines, seeds, the speed curve (apps/studio/mount/runs.ts).
   const runs = effectRuns({ host, cast, moves, replay, now: nowOf, tl: () => tl, vfx: () => vfx, skill: () => skill, fight: () => fightFirst(), cut: () => cam.cut() });
-  const compare = studioCompare(panes.lab("compare"), panes.shown("compare"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
-    entries: () => runs.sources.entries().map((e) => ({ id: e.id, name: e.name, group: GROUP_NAMES[e.group] })),
-    item: () => cast.item.id,
-    now: () => vfx?.api.active()?.id.replace(/^game:[^:]+:/, ""),
-    run: (id) => void runs.sources.run(id),
-    ready: (id) => runs.sources.ready(id),
-    twice: (id, t) => runs.check(id, 45, t),
-    plan: (id) => runs.sources.plan(id),
-    state: () => read(),
-    heldAt: (id) => runs.sources.heldAt(id),
-  });
+  const compare = runs.compare({ panes, stage: computed(() => `${onStage()}#${sourcesRev()}`), item: () => cast.item.id, read: () => read() });
   const measureItem = character.cost(perf, costs.records());
 
   // The effect player, the Kỹ năng tab and Hồ sơ (apps/studio/mount/effects.ts), then the grid of Thư viện VFX.
