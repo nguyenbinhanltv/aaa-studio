@@ -445,8 +445,10 @@ async function configC() {
     for (const id of ['beta', 'alpha']) {
       const asked = []
       const listen = (r) => r.url().includes('/__studio/projects/') && asked.push(r.url())
+      // The page that is left may still ask for its own notes on its way out.
       page.on('request', listen)
-      await page.goto(s.base + entryOf(id))
+      await page.goto(s.base + entryOf(id), { waitUntil: 'commit' })
+      asked.length = 0
       const ok = await reachReady(page, id)
       page.off('request', listen)
       const wrong = asked.filter((u) => !u.includes('/projects/' + id + '/') && /\/projects\/[^/]+\//.test(u))
