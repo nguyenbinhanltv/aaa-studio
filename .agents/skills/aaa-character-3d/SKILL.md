@@ -37,5 +37,6 @@ Use 00–12 for new work. Retain existing project labels and prior approvals usi
 - 04–11 · [Production tools](references/production-tools.md) for landmark fitting, facial edge loops, hair guides, body and garment studies, evaluated mesh intersections, directional face shading and screen-size LOD selection. Use the relevant section only within the current approved scope.
 - 00–03 · [Concept and turnaround prompts](references/prompts.md), [portrait intake](references/portrait-fit.md), [imported base](references/generated-base.md)
 - 04–07 and 09–11 · [Modeling, budgets, shading and static export](references/model-export.md), [portrait tools](references/portrait-tools.md)
+- 04 and 09 · [The face, feature by feature](references/face-details.md): what to measure on eyes, lids, lashes, brows, nose, mouth and fringe, at which angle, and how to find the cause
 - 08 · [Painted-view texture projection](references/texture-projection.md)
 - 00–12 · [Approval, measurements and handoff](references/review.md)
