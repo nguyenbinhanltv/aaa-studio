@@ -146,6 +146,7 @@ A mark over the scrub (`apps/studio/timeline.ts`); a click goes there. The same 
 | `hit`, `swing`, `cut`, `stop`, `cancel` | A hit, a weapon's swing, a camera cut, a hit-stop, the first frame the move can be cancelled. |
 | `phase` | A beat of the move, its number in `data-phase`. |
 | `note` | A note written on this clip. |
+| `foot` | Where a foot stands in a base motion, `data-foot` 0 the left and 1 the right: as long as it stands. In **Dòng thời gian** it is one of the declared locks. |
 
 ## Named parts: `data-hook`
 
@@ -162,6 +163,7 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `model-drop` | Over the picture while a file is dragged over the Studio: what can be dropped, or (`data-takes="false"`) that this workspace takes no file (`apps/studio/characters/drop.ts`). |
 | `picker` | The one-row item picker. |
 | `clip-group` | A group's heading in the clip list. |
+| `clip-unfit` | **Not made for this body** under a base motion's name, in its row of the clip list. |
 | `timeline`, `scrub`, `rate` | The transport: the bar, its range input, the group of Tốc độ, Lặp and Tại chỗ. |
 | `lane`, `lane-label`, `lane-key`, `lane-track`, `lane-mark`, `playhead`, `lane-ruler`, `ruler`, `ruler-tick`, `lanes-none`, `lanes-empty`, `lanes-hint` | **Dòng thời gian** and the plan of Hồ sơ (`apps/studio/ui/lanes.ts`): a lane (`data-kind`), its name, colour key, track and a mark on it; the ruler's own row, the ruler, a tick; the line of a clip without marks; what shows with no clip on the bar; the keys and what they do. |
 | `bars`, `bar-lane`, `bar` | What is laid on the clip, in **Dòng thời gian** (`apps/studio/ui/bars.ts`): `bars` holds the rows of a kind (`data-kind="effect"` or `"sound"`), `bar-lane` is one row, `bar` its bar, a slider whose `aria-valuenow` is the frame it begins at (`data-bar`: the id of what is placed) |

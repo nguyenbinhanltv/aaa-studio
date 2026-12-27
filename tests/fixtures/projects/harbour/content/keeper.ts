@@ -74,7 +74,7 @@ export const TAKES: readonly Take[] = [
   { name: 'idle', label: say('Idle', 'Đứng chờ'), dur: 4, loop: true,
     pose: (t) => ({ ...arms(DOWN + 0.02 * sin((t / 4) * TAU)), chest: [0.03 * sin((t / 4) * TAU), 0, 0], head: [0, 0.15 * sin((t / 4) * TAU), 0] }),
     face: (t) => ({ blink: between(t % 2, 1.7, 1.76, 1.8, 1.88) }) },
-  { name: 'walk', label: say('Walk', 'Đi bộ'), group: moving, dur: STEP, loop: true, pose: (t) => walk(t, STEP), travel: (t) => t * 1.1 },
+  { name: 'walk', label: say('Walk', 'Đi bộ'), group: moving, dur: STEP, loop: true, cycles: 3, pose: (t) => walk(t, STEP), travel: (t) => t * 1.1 },
   // Half the frames of the others: a clip keeps its own rate.
   { name: 'jog', label: say('Jog', 'Chạy chậm'), group: moving, fps: 30, dur: 0.8, loop: true, pose: (t) => walk(t, 0.8), travel: (t) => t * 2.2, lift: (t) => 0.04 * abs(sin((t / 0.8) * TAU)) },
   // One long clip, by named parts: a round of the quay.

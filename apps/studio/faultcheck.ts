@@ -79,7 +79,7 @@ export function faultCheck(host: FaultHost, titleOf: (c: Pick<Clip, "name" | "la
   /** The faults of every clip, or of those named; null when it was stopped or another item came on stage. */
   async function check(names?: readonly string[]): Promise<Checked | null> {
     const item = host.item(),
-      list = host.clips().filter((c) => (names ? names.includes(c.name) : !c.open)),
+      list = host.clips().filter((c) => !c.written?.dead && (names ? names.includes(c.name) : !c.open)),
       { read } = armReader(host.arms()!),
       faults = faultList(),
       task = startTask(t("Check for faults"), list.length);

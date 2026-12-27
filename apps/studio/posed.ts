@@ -64,11 +64,13 @@ export async function eachPose(host: PosedHost, clips: readonly Clip[], task: ()
           until = performance.now() + SLICE;
         }
         if (!posed) subject.inPlace(false), subject.play(c.name);
+        // It is none for this body, as turns out now: there is nothing to see of it.
+        if (c.written && subject.now().name !== c.name) break;
         posed = true;
         subject.seek(timeOf(c, f));
         see(c, f);
       }
-      read?.(c);
+      if (posed) read?.(c);
     }
   } finally {
     back?.();
