@@ -45,7 +45,7 @@ The VFX library gets two effects 00GameDevs published since and up to 120 from a
 
 Next, approved on 2026-12-25: [film, motion check, compare and timeline](planning/studio-next.md), 13 rounds.
 
-Approved on the same day for its stages 1 and 2: the [motion library](planning/motion-library.md), poses, base motions and movesets that any character can take. Its rounds are ML1a to ML12; none had begun on 2026-12-26.
+Approved on the same day for its stages 1 and 2: the [motion library](planning/motion-library.md), poses, base motions and movesets that any character can take. Its rounds are ML1a to ML12; the plan marks each one that is done.
 
 Approved on 2026-12-26, first its priority P0 and then all of it; these priorities are not the milestones P7 to P12 above: [what the Studio takes from humanoit](planning/humanoit.md), 23 rounds HU1 to HU23, built by 2026-12-27 but for HU17, whose trial failed. The motion library comes next. The first eight: repairs, a guard over what gets into Git, exact values and views, clay, better pictures for agents, saving with a key, and a workshop that says what really happened.
 

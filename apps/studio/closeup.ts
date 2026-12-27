@@ -3,8 +3,9 @@
 // side the picture is seen from; the motion check (faultcheck.ts) and an agent also ask from where an arm or a hand is seen
 // best.
 import * as T from "three";
+import type { Arms } from "../../packages/animation/arms";
 import { t } from "./lang";
-import type { Arms, Feet } from "./subject";
+import type { Feet } from "./subject";
 
 export type Part = "left_arm" | "right_arm" | "left_hand" | "right_hand" | "feet";
 export const PARTS: readonly { id: Part; label: string }[] = [

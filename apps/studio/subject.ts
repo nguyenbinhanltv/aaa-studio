@@ -8,6 +8,7 @@
 // Later, a project capability can bring a kind of its own (a project's fighter, a model kind): it hands the router one
 // more SubjectKind, in front of the built-in ones, and nothing that measures changes.
 import * as T from "three";
+import { skinsOf, type Arm, type Arms } from "../../packages/animation/arms";
 import type { Clip } from "./timeline";
 
 /** What plays: the clip's name, seconds in, its length (none for a loop that keeps no clock). */
@@ -65,22 +66,6 @@ export function feetOf(bones: readonly T.Bone[]): Feet | null {
   return l && r ? [l, r] : null;
 }
 
-/** One arm; `finger`: the middle finger's first bone, where there is one; `index`, `little`: those on either side of it. */
-export interface Arm {
-  upper: T.Object3D;
-  lower: T.Object3D;
-  hand: T.Object3D;
-  finger?: T.Object3D;
-  index?: T.Object3D;
-  little?: T.Object3D;
-}
-/** What the motion check reads (apps/studio/faults.ts): the torso from the hips up to the neck, the left and the right arm,
- *  and the skins that hang on all of these. */
-export interface Arms {
-  torso: T.Object3D[];
-  sides: [Arm, Arm];
-  skins: T.SkinnedMesh[];
-}
 /** What files call these bones, in small letters: the workshop's kit (HIYUKI's), the VRM standard, Mixamo, VRoid. */
 const NAMES = {
   hips: ["hips", "hips", "hips", "j_bip_c_hips"],
@@ -126,9 +111,8 @@ function armsBy(skins: readonly T.SkinnedMesh[], bone: (name: ArmBone) => T.Obje
     // Not every skeleton has a chest or an upper chest.
     torso = (["hips", "spine", "chest", "upperChest", "neck"] as const).flatMap((n) => bone(n) ?? []);
   if (!left || !right || !bone("hips") || !bone("neck")) return null;
-  const all = [...torso, ...[left, right].flatMap((a) => [a.upper, a.lower, a.hand, ...(a.finger ? [a.finger] : [])])],
-    on = skins.filter((m) => all.every((b) => m.skeleton.bones.includes(b as T.Bone)));
-  return on.length ? { torso, sides: [left, right], skins: on } : null;
+  const on = skinsOf(skins, torso, [left, right]);
+  return on && { torso, sides: [left, right], skins: on };
 }
 
 const NONE: Now = { name: "" };

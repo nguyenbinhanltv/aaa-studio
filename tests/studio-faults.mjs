@@ -27,6 +27,7 @@
 import './lib/harbour.mjs'
 import { demoURL, installed } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
+import { build } from 'esbuild'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -100,7 +101,11 @@ function figure() {
 }
 
 if (does('many')) {
-  const { faultList, WIDE } = await import('../apps/studio/faults.ts'), list = faultList()
+  const out = await build({
+    stdin: { contents: "export { faultList } from './apps/studio/faults.ts'; export { WIDE } from './packages/animation/arms.ts'", resolveDir: process.cwd(), loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error',
+  })
+  const { faultList, WIDE } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64')), list = faultList()
   // Both wrists between 131 and 179 degrees in all of 124 clips, 5 s each, no two alike.
   let seed = 7, longest = 0
   const by = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5) * 3
