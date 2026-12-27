@@ -232,6 +232,7 @@
     "state.dock": "Thẻ đang mở của bảng phía dưới.",
     "state.mode": "Chế độ vật liệu của thẻ Rig, khi không phải là Gốc (`base`).",
     "state.bone": "Xương đang xem trọng số, trong chế độ `weight`.",
+    "state.hide": "Những phần của model đang ẩn, theo id vật liệu của chúng.",
     "state.held": "Các giá trị đang giữ trong thẻ Shader, theo `<material>|<uniform>`.",
     "tuning": "Hit-stop và rung camera.",
     "tuning.stop": "**Hit-stop** đang bật.",

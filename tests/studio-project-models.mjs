@@ -590,7 +590,7 @@ try {
       ok(look.held > 1000 && look.held > 0, 'look: a colour held does not show ' + JSON.stringify(look))
       same({ ...look, held: 0 }, { still: 0, held: 0, before: 0, again: 0, steps: 0, back: 0, built: 0, after: 0 }, 'look: held, before, held again, given back, and each row at its ends')
       // The button, by the pointer and by the keyboard: the look before for as long as it is held down.
-      const press = page.locator('#studio [data-pane="shader"] [data-cmd="shader.before"]'), px = (name) => v((name) => window.__pixels(name), name)
+      const press = page.locator('#studio [data-pane="shader"] [data-shader="before"]'), px = (name) => v((name) => window.__pixels(name), name)
       await v(([key, colour]) => void window.__studio.shader.hold(key, colour, '#20c040'), [key, COLOUR])
       const by = []
       for (const [down, up] of [[() => press.hover().then(() => page.mouse.down()), () => page.mouse.up()], [() => press.focus().then(() => page.keyboard.down('Space')), () => page.keyboard.up('Space')]]) {

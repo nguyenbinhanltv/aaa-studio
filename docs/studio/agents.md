@@ -12,7 +12,7 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 |---|---|
 | Find characters, clips, frames, effects, sounds; give the user a link | [agents/look-up.md](agents/look-up.md) |
 | Take a picture; ask the page something no tool answers | [agents/pictures.md](agents/pictures.md) |
-| See what looks wrong; compare before and after | [agents/sides.md](agents/sides.md) |
+| See what is wrong; compare | [agents/sides.md](agents/sides.md); in clay: [agents/looks.md](agents/looks.md) |
 | Make a film of a clip | [agents/film.md](agents/film.md) |
 | Find what is wrong in a character's motion; check a clip you made or changed | [agents/motion.md](agents/motion.md) |
 | Put an effect on a character, change its look | [agents/effects.md](agents/effects.md) |
@@ -32,7 +32,7 @@ Work with the **tools of the MCP server `aaa-studio`** and begin with `studio_st
 
 ## Words
 
-**The names in the examples stand for yours.** `harbour` is the package of the Studio's own tests, `keeper` and `crane` are its items; the Studio you work with does not have them. Put your project, item and clip in their place: `studio_start` and `list_contents` give them.
+**The names in the examples stand for yours.** `harbour` is the package of the Studio's own tests, `keeper` and `crane` its items; your Studio has none of them. Put your project, item and clip in their place: `studio_start` and `list_contents` give them.
 
 | Word | Meaning |
 |---|---|
