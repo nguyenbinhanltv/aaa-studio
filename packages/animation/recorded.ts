@@ -32,13 +32,16 @@ export interface Recorded {
 /** What a file of ours says of its motion (file.ts). */
 export type Said = Omit<Recorded, "frames" | "offset">;
 
-/** Seconds that a clip may take. */
-const LONGEST = 600;
+/** Seconds that a clip may take, and what it may cost: frames by bones that are kept, about two minutes of a person with fingers and
+ *  half a gigabyte, and frames by nodes that are moved. */
+export const LONGEST = 600;
+const KEPT = 4e5,
+  MOVED = 5e6;
 
 /** What a clip does with the character it was made for. `said`: what is known of it, and is not looked for then. */
 export function recordedOf(source: Source, clip: T.AnimationClip, said?: Said): Recorded | Refused {
   if (!turnsAny(source, clip)) return { refused: "clip", missing: [] };
-  if (!(clip.duration <= LONGEST)) return { refused: "long", missing: [] };
+  if (!(clip.duration <= LONGEST) || tooMuch(source, clip)) return { refused: "long", missing: [] };
   const { body } = source,
     seen = sample(source, clip, !!said);
   if (seen.some(({ turn, at }) => [...at.values()].some(({ x, y, z }) => !Number.isFinite(x + y + z)) || [...turn.values()].some(({ x, y, z, w }) => !Number.isFinite(x + y + z + w)))) return { refused: "clip", missing: [] };
@@ -90,6 +93,12 @@ function lower(frames: readonly Frame[], floor: number, size: number) {
 /** The height of its soles at rest. */
 export const standsAt = ({ soles }: Body) => Math.min(...[...soles.left, ...soles.right].map(({ at }) => at.y));
 
+function tooMuch({ root, nodes }: Source, { duration }: T.AnimationClip) {
+  const frames = duration * FPS;
+  let count = 0;
+  root.traverse(() => count++);
+  return frames * nodes.size > KEPT || frames * count > MOVED;
+}
 function turnsAny({ root, nodes }: Source, clip: T.AnimationClip) {
   const own = new Set(nodes.values());
   return clip.tracks.some(({ name }) => {

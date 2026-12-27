@@ -2,10 +2,10 @@
 // its T-pose and has the lengths of the one it was recorded on. What such a file cannot say stands in its `extras`: who made the
 // motion and how far it may go, when each foot stands and what each hand touches, so nobody has to find that out again.
 import * as T from "three";
-import { Bin, Broken, animationOf, isJson, nodesOf, readGlb, type Json } from "./glb";
+import { Bin, Broken, TooLong, animationOf, isJson, nodesOf, readGlb, whole, type Json } from "./glb";
 import { above, HUMANS, SIDES, type Human, type Side } from "./human";
 import type { Span } from "./keys";
-import { recordedOf, type Recorded, type Said } from "./recorded";
+import { LONGEST, recordedOf, type Recorded, type Said } from "./recorded";
 import { sourceOf, type Refused } from "./source";
 import { FPS, type Part } from "./text";
 
@@ -124,15 +124,18 @@ export function openMotion(bytes: Uint8Array): Filed | Unread {
     if (!glb || !isJson(extension)) return { refused: "format", missing: [] };
     const { root, nodes } = nodesOf(glb),
       bones = isJson(extension.humanoid) && isJson(extension.humanoid.humanBones) ? extension.humanoid.humanBones : {},
-      known = new Map<Human, T.Object3D>();
+      known = new Map<Human, T.Object3D>(),
+      moves = new Set<number>();
     for (const bone of HUMANS) {
       const is = bones[bone];
       if (!isJson(is)) continue;
-      const node = nodes[is.node as number];
-      if (!node || [...known.values()].includes(node)) throw new Broken("bone");
+      const node = nodes[whole(is.node, nodes.length)];
+      if ([...known.values()].includes(node)) throw new Broken("bone");
       known.set(bone, node);
+      // What a bone hangs on carries it. Nothing else in the file moves a person.
+      for (let on: T.Object3D | null = node; on && on !== root; on = on.parent) moves.add(nodes.indexOf(on));
     }
-    const clip = animationOf(glb),
+    const clip = animationOf(glb, moves, LONGEST),
       source = known.size ? sourceOf(root, known) : { refused: "skeleton" as const, missing: [] };
     if ("refused" in source) return source;
     if (!clip) return { refused: "clip", missing: [] };
@@ -141,7 +144,7 @@ export function openMotion(bytes: Uint8Array): Filed | Unread {
       recorded = recordedOf(source, clip, saidOf(says, Math.round(clip.duration * FPS)));
     return "refused" in recorded ? recorded : { recorded, notes: notesOf(says), credit: isJson(asset) ? line(asset.copyright) : "" };
   } catch (e) {
-    if (e instanceof Broken) return { refused: "broken", missing: [] };
+    if (e instanceof Broken) return { refused: e instanceof TooLong ? "long" : "broken", missing: [] };
     throw e;
   }
 }

@@ -136,6 +136,23 @@ function changed(by, cut = (bin) => bin) {
   return file
 }
 const refused = (file) => gate.openMotion(file).refused
+/** The same file with curves in place of its straight ways, `many` lists of times and of turns with so many keys each, up to
+ *  `last` seconds. `on`: which list of times and which of turns the channel of a node takes. `more`: nodes beside the person. */
+function curved({ many = 1, count = 20, last = 1, more = 0, on = () => [0, 0] }) {
+  const lists = [...Array(many).fill(Float32Array.from({ length: count }, (_, i) => (i * last) / (count - 1))), ...Array(many).fill(Float32Array.from({ length: count * 12 }, (_, i) => +(i % 12 === 7)))].map((list) => Buffer.from(list.buffer))
+  let from = 0
+  return changed((json) => {
+    const { accessors, bufferViews, buffers, nodes, animations: [animation] } = json, first = accessors.length, at = buffers[0].byteLength
+    for (const [i, list] of lists.entries()) {
+      bufferViews.push({ buffer: 0, byteOffset: at + from, byteLength: list.length }), (from += list.length)
+      accessors.push({ bufferView: bufferViews.length - 1, componentType: 5126, count: i < many ? count : count * 3, type: i < many ? 'SCALAR' : 'VEC4' })
+    }
+    buffers[0].byteLength = at + from
+    for (let i = 0; i < more; i++) nodes.push({})
+    animation.samplers = nodes.map((_, node) => { const [times, turns] = on(node); return { input: first + times, output: first + many + turns, interpolation: 'CUBICSPLINE' } })
+    animation.channels = nodes.map((_, node) => ({ sampler: node, target: { node, path: 'rotation' } }))
+  }, (bin) => Buffer.concat([bin, ...lists]))
+}
 /** Of another program: nothing is said of the feet, and what is said may be anything. */
 const plain = gate.openMotion(changed((json) => void delete json.extras))
 check(!plain.refused && plain.recorded.loop && Math.abs(plain.recorded.speed - recorded.speed) < 0.05 && plain.recorded.stands.left.length === 1, `a file without our record is read as ${JSON.stringify(plain.recorded && says(plain.recorded))}`)
@@ -160,6 +177,14 @@ const BROKEN = {
   'a bone that is not there': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node = 999)), 'broken'],
   'a bone under itself': [changed((json) => void json.nodes[1].children.push(0)), 'broken'],
   'a place without numbers': [changed((json) => void (json.nodes[3].translation = ['a', null, 0])), 'broken'],
+  'a bone called by a word': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node = 'length')), 'broken'],
+  'a bone called by what every list has': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node = 'map')), 'broken'],
+  'a bone between two': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node = 1.5)), 'broken'],
+  'numbers of a kind that every object has': [changed((json) => void (json.accessors[1].componentType = 'constructor')), 'broken'],
+  'numbers of a kind written as a word': [changed((json) => void (json.accessors[1].componentType = '5122')), 'broken'],
+  'a few curves in every mixture': [curved({ many: 8, count: 2000, on: (node) => [node >> 3 & 7, node & 7] }), 'broken'],
+  'a curve of many days': [curved({ last: 1e6 }), 'long'],
+  'five minutes of a person with fingers': [curved({ last: 300 }), 'long'],
   'time that goes back': [changed(() => {}, (bin) => { new Float32Array(bin.buffer, 0, 8).reverse(); return bin }), 'broken'],
   'nobody': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid = {})), 'skeleton'],
   'somebody without arms': [changed((json) => { const { humanBones } = json.extensions.VRMC_vrm_animation.humanoid; for (const bone in humanBones) if (/Arm/.test(bone)) delete humanBones[bone] }), 'skeleton'],
@@ -168,6 +193,13 @@ const BROKEN = {
 }
 for (const [what, [file, code]] of Object.entries(BROKEN)) assert.equal(refused(file), code, what)
 assert.deepEqual(gate.openMotion(BROKEN['somebody without arms'][0]).missing, ['leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm'])
+// Four thousand nodes that all go the way of one long curve: it is made once, and only for the person.
+{
+  const file = curved({ count: 20000, last: 10, more: 4000 }), before = process.memoryUsage().arrayBuffers, began = performance.now(), opened = gate.openMotion(file)
+  const [took, room] = [performance.now() - began, (process.memoryUsage().arrayBuffers - before) / 2 ** 20]
+  show('one curve for 4000 nodes:', Math.round(took), 'ms,', Math.round(room), 'MB')
+  check(!opened.refused && took < 5000 && room < 60, `a curve shared by 4000 nodes: ${opened.refused ?? 'read'}, ${Math.round(took)} ms, ${Math.round(room)} MB`)
+}
 // Whatever is wrong in a file, it is read or refused, and soon. The same file every time.
 let seed = 7
 const random = (below) => (seed = (seed * 48271) % 2147483647) % below
@@ -183,6 +215,13 @@ for (let i = 0; i < 400; i++) {
 {
   const motion = gate.motionOf(entry('wave-1').is, figure), clip = gate.clipOf('wave-1', motion, figure), { root } = gate.foreign(motion, figure, { names: 'mixamo' })
   assert.deepEqual(gate.recordedOf(gate.sourceOf(root), clip), { refused: 'clip', missing: [] }, 'a clip of another skeleton plays')
+  // As long as a clip may be, of a person without fingers: about 100 000 places of soles to go through.
+  const walk = gate.motionOf(entry('walk-1').is, figure), bare = gate.foreign(walk, figure, { names: 'vrm', fingers: false }), source = gate.sourceOf(bare.root)
+  const often = (seconds) => { const { clip } = bare, all = clip.clone(), rounds = Math.floor(seconds / clip.duration), step = clip.duration + 1 / 60; for (const track of all.tracks) { const { times, values } = track; track.times = Float32Array.from({ length: times.length * rounds }, (_, i) => times[i % times.length] + Math.floor(i / times.length) * step); track.values = Float32Array.from({ length: values.length * rounds }, (_, i) => values[i % values.length]) } return all.resetDuration() }
+  const began = performance.now(), long = gate.recordedOf(source, often(290))
+  show('five minutes without fingers:', long.refused ?? long.frames.length, Math.round(performance.now() - began), 'ms')
+  check(!long.refused && long.stands.left.length > 200, `five minutes of a walk: ${long.refused ?? long.stands.left.length + ' steps'}`)
+  assert.deepEqual(gate.recordedOf(source, often(420)), { refused: 'long', missing: [] }, 'a clip may take any memory')
   root.traverse((o) => { if (/Leg|Foot/.test(o.name)) o.name = 'tentacle' })
   assert.deepEqual(gate.sourceOf(root), { refused: 'skeleton', missing: ['leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot'] })
 }

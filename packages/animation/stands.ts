@@ -103,7 +103,7 @@ export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goe
 const middleOf = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1];
 /** A walk that stays over one spot has its feet drawn back under it, all at one speed. A shoe that lies flat says it best. */
 function beltOf(feet: Feet, speed: (side: Side, zone: number, i: number) => T.Vector3, k: number) {
-  const low = Math.min(...feet.flatMap((frame) => SIDES.flatMap((side) => frame[side].map(({ y }) => y)))),
+  const low = feet.reduce((least, frame) => Math.min(least, ...frame.left.map(({ y }) => y), ...frame.right.map(({ y }) => y)), Infinity),
     flat = feet.slice(0, -1).flatMap((frame, i) =>
       SIDES.filter((side) => frame[side].every(({ y }) => y < low + 0.035 * k)).map((side) => frame[side].reduce((sum, _, zone) => sum.add(speed(side, zone, i)), new T.Vector3()).divideScalar(frame[side].length)),
     ),

@@ -4,6 +4,8 @@ import * as T from "three";
 
 /** Something in the file does not fit the rest of it. Caught where the file is opened. */
 export class Broken extends Error {}
+/** All of it may fit, but it is more than one motion can be. */
+export class TooLong extends Broken {}
 export type Json = Record<string, unknown>;
 export interface Glb {
   json: Json;
@@ -15,6 +17,8 @@ const MAGIC = 0x46546c67,
 /** More nodes, or one under so many others, no person has. */
 const NODES = 4096,
   DEEP = 200;
+/** Bytes that no motion of one person has. */
+const BIGGEST = 2 ** 26;
 
 // ---- Reading ----------------------------------------------------------------------------------------------------------
 export const isJson = (x: unknown): x is Json => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -25,6 +29,7 @@ export function readGlb(file: Uint8Array): Glb | null {
   if (view.getUint32(0, true) !== MAGIC || view.getUint32(4, true) !== 2) return null;
   const long = view.getUint32(8, true);
   if (long > file.length) throw new Broken("length");
+  if (long > BIGGEST) throw new TooLong("length");
   const part = (at: number, kind: number) => {
     if (at + 8 > long || view.getUint32(at + 4, true) !== kind) return null;
     const end = at + 8 + view.getUint32(at, true);
@@ -47,7 +52,7 @@ const listOf = (x: unknown): unknown[] => {
   if (!Array.isArray(x)) throw new Broken("list");
   return x;
 };
-function whole(x: unknown, below: number, otherwise?: number): number {
+export function whole(x: unknown, below: number, otherwise?: number): number {
   if (x === undefined && otherwise !== undefined) return otherwise;
   if (typeof x !== "number" || !Number.isInteger(x) || x < 0 || x >= below) throw new Broken("number");
   return x;
@@ -98,13 +103,13 @@ export function nodesOf({ json }: Glb): { root: T.Object3D; nodes: T.Object3D[] 
   return { root, nodes };
 }
 
-const KINDS: Record<number, { bytes: number; most: number; read: (view: DataView, at: number) => number }> = {
-  5120: { bytes: 1, most: 127, read: (view, at) => view.getInt8(at) },
-  5121: { bytes: 1, most: 255, read: (view, at) => view.getUint8(at) },
-  5122: { bytes: 2, most: 32767, read: (view, at) => view.getInt16(at, true) },
-  5123: { bytes: 2, most: 65535, read: (view, at) => view.getUint16(at, true) },
-  5126: { bytes: 4, most: 1, read: (view, at) => view.getFloat32(at, true) },
-};
+const KINDS = new Map<unknown, { bytes: number; most: number; read: (view: DataView, at: number) => number }>([
+  [5120, { bytes: 1, most: 127, read: (view, at) => view.getInt8(at) }],
+  [5121, { bytes: 1, most: 255, read: (view, at) => view.getUint8(at) }],
+  [5122, { bytes: 2, most: 32767, read: (view, at) => view.getInt16(at, true) }],
+  [5123, { bytes: 2, most: 65535, read: (view, at) => view.getUint16(at, true) }],
+  [5126, { bytes: 4, most: 1, read: (view, at) => view.getFloat32(at, true) }],
+]);
 const WIDE = { SCALAR: 1, VEC3: 3, VEC4: 4 };
 /** Reads accessors, each once, and all together no more than the file could hold. */
 function reader({ json, bin }: Glb) {
@@ -114,7 +119,7 @@ function reader({ json, bin }: Glb) {
   return (i: unknown, type: keyof typeof WIDE): Float32Array => {
     const is = entry(json.accessors, i),
       wide = WIDE[type],
-      kind = KINDS[is.componentType as number];
+      kind = KINDS.get(is.componentType);
     if (!kind || is.type !== type || is.sparse !== undefined) throw new Broken("accessor");
     const known = had.get(i);
     if (known) return known;
@@ -138,19 +143,21 @@ function reader({ json, bin }: Glb) {
     return out;
   };
 }
-/** The first animation, as far as it turns and moves nodes. Null when there is none. */
-export function animationOf(glb: Glb): T.AnimationClip | null {
+/** The first animation, as far as it turns and moves these nodes. Null when it does not. `longest`: the seconds it may take. */
+export function animationOf(glb: Glb, moves: ReadonlySet<number>, longest: number): T.AnimationClip | null {
   const animations = listOf(glb.json.animations);
   if (!animations.length) return null;
   const is = entry(animations, 0),
     read = reader(glb),
+    curve = curves(glb),
     count = listOf(glb.json.nodes).length,
     tracks = new Map<string, T.KeyframeTrack>();
   for (const channel of listOf(is.channels)) {
     if (!isJson(channel) || !isJson(channel.target)) throw new Broken("channel");
     const { node, path } = channel.target;
     if (node === undefined || (path !== "rotation" && path !== "translation" && path !== "scale")) continue;
-    const name = `n${whole(node, count)}.${{ rotation: "quaternion", translation: "position", scale: "scale" }[path]}`,
+    if (!moves.has(whole(node, count))) continue;
+    const name = `n${node}.${{ rotation: "quaternion", translation: "position", scale: "scale" }[path]}`,
       sampler = entry(is.samplers, channel.sampler),
       times = read(sampler.input, "SCALAR"),
       values = read(sampler.output, path === "rotation" ? "VEC4" : "VEC3"),
@@ -158,26 +165,43 @@ export function animationOf(glb: Glb): T.AnimationClip | null {
       cubic = sampler.interpolation === "CUBICSPLINE";
     if (tracks.has(name)) throw new Broken("channel");
     if (times.some((t, i) => t < 0 || (i > 0 && t <= times[i - 1])) || values.length !== times.length * wide * (cubic ? 3 : 1)) throw new Broken("sampler");
-    const [at, all] = cubic ? straight(times, values, wide) : [times, values],
+    if (times[times.length - 1] > longest) throw new TooLong("seconds");
+    const [at, all] = cubic ? curve(times, values, wide) : [times, values],
       how = sampler.interpolation === "STEP" ? T.InterpolateDiscrete : T.InterpolateLinear;
     tracks.set(name, path === "rotation" ? new T.QuaternionKeyframeTrack(name, at, all, how) : new T.VectorKeyframeTrack(name, at, all, how));
   }
   return tracks.size ? new T.AnimationClip("", -1, [...tracks.values()]) : null;
 }
-/** A curve with tangents, as eight straight pieces from each key to the next. */
-function straight(times: Float32Array, values: Float32Array, wide: number): [number[], number[]] {
-  const at: number[] = [],
-    out: number[] = [],
-    value = (key: number, part: 0 | 1 | 2, c: number) => values[(key * 3 + part) * wide + c];
-  for (let k = 0; k < times.length; k++) {
-    const long = times[k + 1] - times[k];
-    for (let u = 0; u < (k + 1 < times.length ? 8 : 1); u++) {
-      const t = u / 8;
-      at.push(times[k] + (u ? t * long : 0));
-      const piece = Array.from({ length: wide }, (_, c) => (u ? (2 * t ** 3 - 3 * t ** 2 + 1) * value(k, 1, c) + (t ** 3 - 2 * t ** 2 + t) * long * value(k, 2, c) + (3 * t ** 2 - 2 * t ** 3) * value(k + 1, 1, c) + (t ** 3 - t ** 2) * long * value(k + 1, 0, c) : value(k, 1, c))),
-        size = wide === 4 ? Math.hypot(...piece) || 1 : 1;
-      out.push(...piece.map((x) => x / size));
-    }
+/** Straight pieces for one piece of a curve. */
+const PIECES = 8;
+/** Curves with tangents, as straight pieces from each key to the next. Many channels may share one curve, which is made once, and
+ *  all curves together are no more than a file of this size can mean. */
+function curves({ bin }: Glb) {
+  const had = new Map<Float32Array, Map<Float32Array, [Float32Array, Float32Array]>>();
+  let room = 8 * bin.length;
+  return (times: Float32Array, values: Float32Array, wide: number) => {
+    const same = had.get(times) ?? new Map<Float32Array, [Float32Array, Float32Array]>(),
+      known = same.get(values);
+    if (known) return known;
+    const count = (times.length - 1) * PIECES + 1;
+    if ((room -= count * (1 + wide) * 4) < 0) throw new Broken("curves");
+    const made = straight(times, values, wide, count);
+    had.set(times, same.set(values, made));
+    return made;
+  };
+}
+function straight(times: Float32Array, values: Float32Array, wide: number, count: number): [Float32Array, Float32Array] {
+  const at = new Float32Array(count),
+    out = new Float32Array(count * wide);
+  for (let n = 0; n < count; n++) {
+    const k = Math.floor(n / PIECES),
+      t = (n % PIECES) / PIECES,
+      long = t ? times[k + 1] - times[k] : 0,
+      value = (key: number, part: 0 | 1 | 2, c: number) => values[(key * 3 + part) * wide + c],
+      piece = Array.from({ length: wide }, (_, c) => (t ? (2 * t ** 3 - 3 * t ** 2 + 1) * value(k, 1, c) + (t ** 3 - 2 * t ** 2 + t) * long * value(k, 2, c) + (3 * t ** 2 - 2 * t ** 3) * value(k + 1, 1, c) + (t ** 3 - t ** 2) * long * value(k + 1, 0, c) : value(k, 1, c))),
+      size = wide === 4 ? Math.hypot(...piece) || 1 : 1;
+    at[n] = times[k] + t * long;
+    out.set(piece.map((x) => x / size), n * wide);
   }
   return [at, out];
 }
