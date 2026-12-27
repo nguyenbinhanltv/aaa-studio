@@ -2,9 +2,8 @@
 // matter on every body. So the hand is moved on the way its palm looks until its skin meets the skin of that part, leans with
 // it, and opens its fingers as far as the part asks for.
 import * as T from "three";
-import { moved, placeOf, type Body, type Frame, type Spot } from "./body";
+import { carry, isHand, moved, placeOf, type Body, type Carried, type Frame, type Spot } from "./body";
 import { fingersOf } from "./fingers";
-import { isHand } from "./body";
 import type { Human, Side } from "./human";
 import type { Part } from "./text";
 
@@ -28,13 +27,14 @@ function carries(part: Exclude<Part, "floor">, side: Side) {
   return {
     head: (bone: Human) => bone === "head",
     trunk: (bone: Human) => /^(hips|spine|chest|upperChest|neck)$|Shoulder$/.test(bone),
-    leg: (bone: Human) => /(Upper|Lower)Leg$/.test(bone),
+    // With what is worn over it: a skirt hangs on the hips.
+    leg: (bone: Human) => /^hips$|(Upper|Lower)Leg$/.test(bone),
     arm: (bone: Human) => /(Upper|Lower)Arm$/.test(bone) && others(bone),
     hand: (bone: Human) => isHand(bone) && others(bone),
   }[part];
 }
 /** What a hand of this side can lie on there, read once. */
-export function surfaceOf(body: Body, part: Exclude<Part, "floor">, side: Side): Surface {
+function surfaceOf(body: Body, part: Exclude<Part, "floor">, side: Side): Surface {
   const kept = surfaces.get(body) ?? new Map<string, Surface>(),
     name = part + side;
   surfaces.set(body, kept);
@@ -63,7 +63,7 @@ export function surfaceOf(body: Body, part: Exclude<Part, "floor">, side: Side):
   return is;
 }
 /** The faces of a part near a place, as they lie in a frame. */
-export interface Face {
+interface Face {
   a: T.Vector3;
   b: T.Vector3;
   c: T.Vector3;
@@ -72,13 +72,12 @@ export interface Face {
   /** What carries it most. */
   bone: Human | null;
 }
-export function facesNear(body: Body, frame: Frame, part: Part, side: Side, by: T.Vector3, far: number): Face[] {
+export function facesNear(body: Body, carried: Carried, part: Part, side: Side, by: T.Vector3, far: number): Face[] {
   if (part === "floor") {
     const at = (x: number, z: number) => new T.Vector3(by.x + x * far, 0, by.z + z * far);
     return [{ a: at(-3, -3), b: at(0, 4), c: at(3, -3), out: new T.Vector3(0, 1, 0), bone: null }];
   }
   const { spots, faces } = surfaceOf(body, part, side),
-    carried = moved(body, frame, new Set(spots.flatMap(({ on }) => on.map(([bone]) => bone)))),
     at = spots.map((spot) => placeOf(spot, carried, new T.Vector3())),
     near = at.map((p) => p.distanceToSquared(by) < far * far),
     out: Face[] = [];
@@ -133,12 +132,25 @@ function meets(from: T.Vector3, way: T.Vector3, { a, b, c }: Face) {
   return v < 0 || u + v > 1 ? null : side1.dot(q) / det;
 }
 
+const face = new T.Triangle(),
+  near = new T.Vector3();
+/** How far a place is from the nearest of the faces: less than nothing on their inner side. */
+export function apartFrom(place: T.Vector3, faces: readonly Face[]) {
+  let least = Infinity,
+    side = 1;
+  for (const { a, b, c, out } of faces) {
+    face.set(a, b, c).closestPointToPoint(place, near);
+    const far = near.distanceTo(place);
+    if (far < least) (least = far), (side = near.sub(place).dot(out) > 1e-9 ? -1 : 1);
+  }
+  return side * least;
+}
 /** The hand laid on a part: from about where its wrist is (`ends`) and how it is turned there. `turns`: it may still lean. */
-export function layOn(body: Body, frame: Frame, side: Side, part: Part, ends: T.Vector3, turn: T.Quaternion, curl: number, leans = true): { ends: T.Vector3; grip: Grip } {
+export function layOn(body: Body, frame: Frame, side: Side, part: Part, ends: T.Vector3, turn: T.Quaternion, curl: number, leans = true): Grip {
   const look = LOOK * body.k,
     long = body.at.get(`${side}Hand`)!.distanceTo(body.at.get(`${side}MiddleProximal`) ?? body.at.get(`${side}Hand`)!) || 0.09 * body.k,
     middle = new T.Vector3((side === "left" ? 1 : -1) * long * 0.6, 0, 0),
-    faces = facesNear(body, frame, part, side, middle.clone().applyQuaternion(turn).add(ends), 1.6 * look),
+    faces = facesNear(body, carry(body, frame), part, side, middle.clone().applyQuaternion(turn).add(ends), 1.6 * look),
     bones = new Map<Human | null, number>();
   let wrist = ends.clone(),
     now = turn.clone();
@@ -182,12 +194,12 @@ export function layOn(body: Body, frame: Frame, side: Side, part: Part, ends: T.
     closed = Math.max(0, closed);
     // Whatever still is in there takes the whole hand out.
     const felt = feel(handSkin(body, side, closed));
-    wrist.addScaledVector(new T.Vector3(0, -1, 0).applyQuaternion(now), Math.min(0, least(felt)) );
+    wrist.addScaledVector(new T.Vector3(0, -1, 0).applyQuaternion(now), Math.min(0, least(felt)));
     for (const { on, far } of felt) if (far < 0.02 * body.k) bones.set(on.bone, (bones.get(on.bone) ?? 0) + 1);
     break;
   }
   const bone = [...bones].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  return { ends: wrist, grip: gripOf(frame, bone, wrist, now, closed) };
+  return gripOf(frame, bone, wrist, now, closed);
 }
 /** A place and a turn as the bone carries them. */
 function gripOf(frame: Frame, bone: Human | null, ends: T.Vector3, turn: T.Quaternion, curl: number): Grip {

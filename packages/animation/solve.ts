@@ -2,8 +2,10 @@
 // count, so a hand that is told to lie on the knee lies on this knee, and a foot stands on the floor whatever the leg is.
 import * as T from "three";
 import type { Body, Frame } from "./body";
-import { FINGERS, HUMANS, JOINTS, THUMB, type Human, type Side } from "./human";
+import { fingersOf } from "./fingers";
+import { HUMANS, SIDES, type Human, type Side } from "./human";
 import { rollOf, shoeOf, toesOver, type Shoe } from "./shoe";
+import { held, layOn, type Grip } from "./touch";
 import { other, type Arm, type Leg, type Pose, type V3, type Wrist } from "./text";
 
 const RAD = Math.PI / 180;
@@ -218,6 +220,7 @@ export function bentAs(side: Side, arm: Arm): Bent {
   return { elbow, hand, curl: arm.curl };
 }
 
+const OF_ARM = Object.fromEntries(SIDES.map((side) => [side, HUMANS.filter((bone) => bone.startsWith(side) && !/Leg|Foot|Toes/.test(bone))])) as Record<Side, Human[]>;
 /** Puts an arm to its place `ends`. `swing`: how far the elbow goes round the line from the shoulder to the wrist, away from
  *  where it is pointed, degrees; without it the arm looks for the first place that is easy on the wrist. Gives back what
  *  became of elbow and wrist. */
@@ -227,6 +230,8 @@ export function reachOut(on: Standing, side: Side, ends: T.Vector3, bent: Bent, 
     upper: Human = `${side}UpperArm`,
     lower: Human = `${side}LowerArm`,
     hand: Human = `${side}Hand`;
+  // It may have been somewhere else before.
+  for (const bone of OF_ARM[side]) on.at.delete(bone);
   // An arm that goes up takes its shoulder along.
   if (body.at.has(`${side}Shoulder`)) {
     const rests = turn.get(on.top)!,
@@ -263,40 +268,62 @@ export function reachOut(on: Standing, side: Side, ends: T.Vector3, bent: Bent, 
   on.set(lower, best.fore.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), wrist.roll * FOREARM * RAD)));
   on.set(hand, best.fore.clone().multiply(wristTurn(wrist, side)));
   const holds = turn.get(hand)!;
-  for (const finger of FINGERS) {
-    let sum = 0;
-    for (const [i, joint] of JOINTS.entries()) {
-      sum += [78, 98, 62][i] * curl;
-      on.set(`${side}${finger}${joint}`, holds.clone().multiply(turned([0, 0, -sg * sum])));
-    }
-  }
-  // At rest the thumb stands off to the side; it comes to the fingers and under the palm as they close.
-  for (const [i, joint] of THUMB.entries())
-    on.set(`${side}Thumb${joint}`, holds.clone().multiply(turned([0, sg * [6 + 10 * curl, 12 + 30 * curl, 18 + 52 * curl][i], -sg * [10 + 10 * curl, 14 + 22 * curl, 18 + 30 * curl][i]])));
+  for (const [bone, closes] of fingersOf(side, curl)) on.set(bone, holds.clone().multiply(closes));
   return { swing: found, out: best.out, wrist };
 }
+/** What the solver found for an arm: how far its elbow goes round, by reachOut(), and how its hand lies on what it touches. */
+export interface Found {
+  swing: number;
+  grip?: Grip;
+}
+interface Armed extends Found, ReturnType<typeof reachOut> {
+  curl?: number;
+}
+/** Both arms of a pose on a trunk and legs that stand. `found`: from a moment solved before, so that the elbows of one motion do
+ *  not look for their place anew in every frame, and a hand stays on its spot. */
+export function armsOn(on: Standing, pose: Pick<Pose, "L" | "R">, found?: Record<Side, Found>): Record<Side, Armed> {
+  const out = {} as Record<Side, Armed>;
+  // A hand that holds on to the other one comes after it.
+  const arms = ([["left", pose.L], ["right", pose.R]] as [Side, Arm][]).sort(([, a], [, b]) => +(a.from === "otherHand") - +(b.from === "otherHand"));
+  for (const [side, arm] of arms) {
+    const was = found?.[side];
+    out[side] = was?.grip ? holds(on, side, bentAs(side, arm).elbow, was.grip, was.swing) : { ...reachOut(on, side, wristAt(on, side, arm), bentAs(side, arm), was?.swing), curl: arm.curl };
+  }
+  whole(on);
+  for (const [side, arm] of arms) if (arm.rest && !found?.[side].grip) out[side] = lays(on, side, arm, arm.rest);
+  return out;
+}
+/** The arm of a hand that stays where it lies. */
+export function holds(on: Standing, side: Side, elbow: T.Vector3, grip: Grip, swing?: number): Armed {
+  const { ends, turn } = held(on, grip);
+  return { ...reachOut(on, side, ends, { elbow, hand: () => turn, curl: grip.curl }, swing), curl: grip.curl, grip };
+}
+/** Lays a hand down: about where the text says, then as the wrist lets it. */
+function lays(on: Standing, side: Side, arm: Arm, part: NonNullable<Arm["rest"]>): Armed {
+  const { elbow } = bentAs(side, arm),
+    hand: Human = `${side}Hand`,
+    lay = (curl: number, leans: boolean) => layOn(on.body, whole(on), side, part, on.place(hand), on.turn.get(hand)!, curl, leans);
+  let is = holds(on, side, elbow, lay(arm.curl ?? 0.28, true));
+  is = holds(on, side, elbow, lay(is.curl!, false), is.swing);
+  whole(on);
+  return is;
+}
 /** Every joint that nothing hangs on has its place too. */
-export function whole(on: Standing): Standing {
+function whole(on: Standing): Standing {
   for (const bone of HUMANS) if (on.body.at.has(bone)) on.place(bone);
   return on;
 }
 
-/** Degrees that each elbow goes round, by reachOut(). */
-export type Swing = Record<Side, number>;
-/** `swing`: from a moment solved before, so that the elbows of one motion do not look for their place anew in every frame. */
-export function solve(pose: Pose, body: Body, swing?: Swing): Frame & { swing: Swing } {
+export function solve(pose: Pose, body: Body, found?: Record<Side, Found>): Frame & { found: Record<Side, Found> } {
   const on = stand(pose, body),
-    found: Swing = { left: 0, right: 0 };
-  // A hand that holds on to the other one comes after it.
-  const arms = ([["left", pose.L], ["right", pose.R]] as [Side, Arm][]).sort(([, a], [, b]) => +(a.from === "otherHand") - +(b.from === "otherHand"));
-  for (const [side, arm] of arms) found[side] = reachOut(on, side, wristAt(on, side, arm), bentAs(side, arm), swing?.[side]).swing;
-  const { turn, at } = whole(on);
-  return { turn, at, swing: found };
+    is = armsOn(on, pose, found),
+    { turn, at } = whole(on);
+  return { turn, at, found: is };
 }
 
 /** How far the hips may still go up before a leg that stands is pulled off its spot, in the metres of the texts; less than
  *  nothing when they are too high already. */
-export function headroom(pose: Pose, body: Body) {
+export function headroom(pose: Omit<Pose, "L" | "R">, body: Body) {
   const about = turned(pose.pelvis),
     hips = v(pose.hips).multiplyScalar(body.k);
   let least = Infinity;

@@ -1,49 +1,94 @@
 // A written motion on a body: solved once for every frame, then an ordinary clip that the Studio plays like any other.
 import * as T from "three";
-import { lies, type Body, type Frame } from "./body";
+import { carry, lies, type Body, type Frame } from "./body";
 import { goes } from "./gait";
 import { HUMANS, type Side } from "./human";
+import { play, type Span } from "./keys";
+import { seatOf, type Seat } from "./seat";
 import { headroom, solve } from "./solve";
-import type { Arm, Held, Pose, Text, V3 } from "./text";
+import { FPS, type Arm, type Held, type Leg, type Part, type Pose, type Text, type V3 } from "./text";
 
-/** Frames a second of every written motion. */
-export const FPS = 60;
+export { FPS };
 /** A held pose comes round again after two breaths of 2.4 s. */
 const BREATHS = 288;
 
 export interface Motion {
-  /** The body in every frame of the loop, and the first frame once more at its end. */
+  /** The body in every frame, and of a loop the first frame once more at its end. */
   frames: Frame[];
+  loop: boolean;
   /** Metres a second that it travels on this body, - backwards. The clip itself stays over one spot. */
   speed: number;
-  /** When each foot is planted, time after time: from the frame it comes down to the last one it stands, which may lie after
+  /** When each foot is planted, time after time: from the frame it comes down to the last one it stands. That one may lie after
    *  the loop's end. */
-  stands: Record<Side, (readonly [from: number, to: number])[]>;
+  stands: Record<Side, Span[]>;
+  /** When each hand hangs or swings free, and when it lies on something. */
+  free: Record<Side, Span[]>;
+  rests: Record<Side, { span: Span; on: Part }[]>;
+  /** What it sits on, and when. */
+  seat?: Seat;
+  sits: Span[];
 }
 
 export function motionOf(text: Text, body: Body): Motion {
   if ("pose" in text) {
-    const pose = breathing(text),
+    const pose = breathing({ ...text, pose: apart(text.pose, body) }),
       // The elbows find their place once and keep it: looked for in every frame they would jump.
-      { swing } = solve(text.pose, body),
+      { found } = solve(pose(0), body),
       // No leg is pulled off its spot, on a body with shorter ones either: then all of it goes a little lower.
       down = Math.min(0, ...Array.from({ length: 24 }, (_, i) => headroom(pose(i / 24), body))),
       lower = (p: Pose): Pose => ({ ...p, hips: [p.hips[0], p.hips[1] + down, p.hips[2]] });
-    return { frames: closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, swing))), speed: 0, stands: { left: [[0, BREATHS]], right: [[0, BREATHS]] } };
+    const { L, R, l, r, sits } = text.pose,
+      always: Span[] = [[0, BREATHS]],
+      frames = closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, found))),
+      lying = ({ rest }: Arm) => (rest ? [{ span: always[0], on: rest }] : []);
+    return {
+      frames, loop: true, speed: 0,
+      stands: { left: l.ankle ? [] : always, right: r.ankle ? [] : always },
+      free: { left: L.from === "shoulder" ? always : [], right: R.from === "shoulder" ? always : [] },
+      rests: { left: lying(L), right: lying(R) },
+      ...(sits ? { sits: always, seat: seatOf(body, carry(body, frames[0])) } : { sits: [] }),
+    };
+  }
+  if ("keys" in text) {
+    const { frames, ...when } = play(text.keys.map((key) => ({ ...key, pose: apart(key.pose, body) })), body),
+      // Where it has sat down, or before it gets up.
+      [sat] = when.sits;
+    return { frames, loop: false, speed: 0, ...when, seat: sat && seatOf(body, carry(body, frames[sat[0] ? sat[1] : 0])) };
   }
   const { gait } = text,
     planted = (side: Side): [number, number] => {
       const n = gait.frames,
         long = gait.stance * n,
         lands = side === "left" ? 0 : n / 2;
+      if (!gait.back) return [lands, Math.floor(lands + long)];
       // Backwards the foot comes down where it would have left.
-      return gait.back ? [Math.ceil(n - lands - long), n - lands] : [lands, Math.floor(lands + long)];
+      const from = Math.ceil(n - lands - long),
+        round = from < 0 ? n : 0;
+      return [from + round, n - lands + round];
     };
   return {
     frames: closed(goes(gait, body)),
+    loop: true,
+    free: { left: [[0, gait.frames]], right: [[0, gait.frames]] },
+    rests: { left: [], right: [] },
+    sits: [],
     speed: (gait.back ? -1 : 1) * gait.speed * body.k,
     stands: { left: [planted("left")], right: [planted("right")] },
   };
+}
+/** Wide shoes on short legs stand further apart than the text says: neither the shoe nor its heel goes over the middle. */
+function apart(pose: Pose, body: Body): Pose {
+  const leg = (is: Leg, side: Side): Leg => {
+    if (!is.toe) return is;
+    const sg = side === "left" ? 1 : -1,
+      heel = Math.max(0, (body.ball[side].z - Math.min(body.ball[side].z, ...body.soles[side].map(({ at }) => at.z))) / body.k),
+      shoe = body.thick.shoe / body.k,
+      turned = Math.sin(((sg * (is.yaw ?? sg * 8)) / 180) * Math.PI),
+      // A heel is narrower than the ball.
+      least = Math.max(shoe + 0.012, 0.75 * shoe + 0.004 + heel * turned);
+    return { ...is, toe: [sg * Math.max(sg * is.toe[0], least), is.toe[1]] };
+  };
+  return { ...pose, l: leg(pose.l, "left"), r: leg(pose.r, "right") };
 }
 /** The last frame is the first one itself, so there is no seam. */
 const closed = (frames: Frame[]) => [...frames, frames[0]];
@@ -66,10 +111,12 @@ function breathing({ pose, sway = 0.3 }: Held) {
             wrist: { roll: arm.wrist.roll + after, bend: [arm.wrist.bend[0] - 1.5 * after, arm.wrist.bend[1]] },
           }
         : arm;
+    // Whoever sits breathes with the chest alone.
+    const free = +!pose.sits;
     return {
       ...pose,
-      hips: plus(pose.hips, [0.028 * over, -0.003 * breath, 0.004 * follows]),
-      pelvis: plus(pose.pelvis, [0.4 * breath, 1.5 * over, -2.6 * over]),
+      hips: plus(pose.hips, [0.028 * over * free, -0.003 * breath * free, 0.004 * follows * free]),
+      pelvis: plus(pose.pelvis, [0.4 * breath * free, 1.5 * over * free, -2.6 * over * free]),
       chest: plus(pose.chest, [-1.3 * breath, 1.2 * follows, 3.1 * follows]),
       head: plus(pose.head, [0.8 * after, -3.3 * wave(1, -0.2), -1.2 * follows]),
       L: hangs(pose.L, 1),

@@ -18,11 +18,11 @@ export interface Rig {
   /** Carries the turned bones over to those. */
   follow?(): void;
 }
-/** A spot of the skin at rest, and the bones that carry it. */
+/** A spot of the skin at rest, and the bones that carry it. `from`: its vertex, or with `to` a place on the way to another. */
 export interface Spot {
   at: T.Vector3;
   on: [bone: Human, weight: number][];
-  from: { mesh: T.Mesh; i: number };
+  from: { mesh: T.Mesh; i: number; to?: { i: number; share: number } };
 }
 export interface Body {
   rig: Rig;
@@ -58,7 +58,7 @@ export interface Body {
   skin: Skin;
 }
 /** Tells `take` of every spot that hangs on one of the bones `wanted`, by the bone that carries most of it. */
-export type Skin = (wanted: (main: Human) => boolean, take: (spot: Found) => void) => void;
+export type Skin = (wanted: (main: Human) => boolean, take: (spot: Found) => void, step?: number) => void;
 type Found = Spot & { main: Human };
 /** A moment of a motion: each bone's turn away from the T-pose, and where its joint is. */
 export interface Frame {
@@ -66,13 +66,17 @@ export interface Frame {
   at: ReadonlyMap<Human, T.Vector3>;
 }
 
+/** The outside of the clothes is kept for each 2 cm of height, on a leg of the texts. */
+export const HIGH = 0.02;
 const NONE = new T.Quaternion();
 const OUT = { left: new T.Vector3(1, 0, 0), right: new T.Vector3(-1, 0, 0) };
 const DOWN = new T.Vector3(0, -1, 0);
 export const isHand = (bone: Human) => /Hand$|Thumb|Index|Middle|Ring|Little/.test(bone);
 
 export function bodyOf(rig: Rig): Body {
-  rig.root.updateWorldMatrix(true, true);
+  // Only updateMatrixWorld() tells a skin that its character was turned or moved since it was last drawn.
+  rig.root.updateWorldMatrix(true, false);
+  rig.root.updateMatrixWorld(true);
   const space = spaceOf(rig),
     toBody = space.clone().multiply(rig.root.matrixWorld.clone().invert());
   const at = new Map<Human, T.Vector3>(),
@@ -133,7 +137,8 @@ function spaceOf(rig: Rig) {
 // ---- The skin -------------------------------------------------------------------------------------------------------
 type Places = ReadonlyMap<Human, T.Vector3>;
 
-/** The skin of a character at rest. What is switched off is left out. */
+/** The skin of a character at rest. What is switched off is left out. A skirt of a few large faces has no vertex over most of its
+ *  height, so with a `step` a long edge gives a spot every so many metres. */
 function skinOf(rig: Rig, toBody: T.Matrix4): Skin {
   const human = new Map<T.Object3D, Human>();
   for (const [bone, node] of rig.skin ?? rig.bones) human.set(node, bone);
@@ -161,9 +166,10 @@ function skinOf(rig: Rig, toBody: T.Matrix4): Skin {
   });
   const p = new T.Vector3(),
     moved = new T.Vector3();
-  return (wanted, take) => {
+  return (wanted, take, step = 0) => {
     for (const { mesh, own, bones, place, move } of meshes) {
-      const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+      const { position, skinIndex, skinWeight } = mesh.geometry.attributes,
+        found = new Map<number, Found>();
       for (let i = 0; i < position.count; i++) {
         let most = 0;
         if (!own) for (let c = 1; c < 4; c++) if (skinWeight.getComponent(i, c) > skinWeight.getComponent(i, most)) most = c;
@@ -188,10 +194,27 @@ function skinOf(rig: Rig, toBody: T.Matrix4): Skin {
           at.divideScalar(sum);
           for (const [bone, weight] of on) on.set(bone, weight / sum);
         }
-        take({ at, on: [...on], from: { mesh, i }, main });
+        const spot = { at, on: [...on], from: { mesh, i }, main };
+        if (step) found.set(i, spot);
+        take(spot);
+      }
+      const { index } = mesh.geometry,
+        corners = step ? (index?.count ?? position.count) : 0;
+      for (let c = 0; c < corners; c++) {
+        const [i, j] = [c, c % 3 === 2 ? c - 2 : c + 1].map((n) => (index ? index.getX(n) : n)),
+          a = found.get(i),
+          b = found.get(j),
+          n = a && b ? Math.floor(Math.abs(a.at.y - b.at.y) / step) : 0;
+        // The face on the other side has the same edge the other way round.
+        if (a && b && (i < j || !index)) for (let s = 1; s <= n; s++) take(onTheWay(a, b, s / (n + 1)));
       }
     }
   };
+}
+function onTheWay(a: Found, b: Found, share: number): Found {
+  const on = new Map(a.on.map(([bone, weight]) => [bone, weight * (1 - share)]));
+  for (const [bone, weight] of b.on) on.set(bone, (on.get(bone) ?? 0) + weight * share);
+  return { at: a.at.clone().lerp(b.at, share), on: [...on], from: { mesh: a.from.mesh, i: a.from.i, to: { i: b.from.i, share } }, main: share < 0.5 ? a.main : b.main };
 }
 
 /** The share of a spot that the toes carry. */
@@ -210,9 +233,10 @@ function partsOf(skin: Skin, at: Places, k: number): Pick<Body, "soles" | "ball"
     (main) => !/Arm$|head|neck/.test(main),
     ({ main, ...spot }) => {
       const side: Side = main.startsWith("left") ? "left" : "right";
+      if (spot.from.to && !/hips|spine|chest|Leg$/i.test(main)) return;
       if (/Foot$|Toes$/.test(main)) return void feet[side].push(spot);
       if (isHand(main)) return void hands[side].push(spot);
-      if (main.endsWith("LowerLeg")) {
+      if (main.endsWith("LowerLeg") && !spot.from.to) {
         shin.set(at.get(main)!, at.get(`${side}Foot`)!);
         const along = shin.closestPointToPointParameter(spot.at, false);
         const far = shin.at(along, new T.Vector3()).distanceTo(spot.at);
@@ -225,19 +249,32 @@ function partsOf(skin: Skin, at: Places, k: number): Pick<Body, "soles" | "ball"
       const dx = spot.at.x - hips.x,
         dz = spot.at.z - hips.z,
         far = Math.hypot(dx, dz),
-        key = (Math.round(spot.at.y / (0.02 * k)) * 64 + Math.floor(((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI)) * 60)) * 2 + (/Leg$/.test(main) ? 1 : 0);
+        key = (Math.round(spot.at.y / (HIGH * k)) * 64 + Math.floor(((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI)) * 60)) * 2 + (/Leg$/.test(main) ? 1 : 0);
       if (far > (outside.get(key)?.far ?? 0)) outside.set(key, { far, spot });
     },
+    HIGH * k,
   );
   const soles = { left: soleOf(feet.left, at.get("leftFoot")!, k), right: soleOf(feet.right, at.get("rightFoot")!, k) };
   const wide = (spots: Spot[]) => (spots.length ? (Math.max(...spots.map((s) => s.at.x)) - Math.min(...spots.map((s) => s.at.x))) / 2 : 0.04 * k);
   return {
     soles,
     ball: { left: ballOf("left", at, soles.left, k), right: ballOf("right", at, soles.right, k) },
-    hands: { left: thin(hands.left, 160), right: thin(hands.right, 160) },
+    hands: { left: thin(handOf(hands.left, "left", at, k), 160), right: thin(handOf(hands.right, "right", at, k), 160) },
     clothes: [...outside.values()].map((x) => x.spot),
     thick: { shin: shins.length > 20 ? shins.sort((a, b) => a - b)[Math.floor(shins.length * 0.6)] : 0.04 * k, shoe: Math.min(wide(soles.left), wide(soles.right)) },
   };
+}
+/** What a hand holds hangs on the same bones, and is no part of it: a thing of its own, or whatever stands out further than the
+ *  fingers and the thumb reach. */
+function handOf(spots: Spot[], side: Side, at: Places, k: number) {
+  const skin = spots.filter(({ from }) => (from.mesh as T.SkinnedMesh).isSkinnedMesh),
+    wrist = at.get(`${side}Hand`)!,
+    along = wrist.clone().sub(at.get(`${side}LowerArm`)!).normalize(),
+    p = new T.Vector3();
+  return (skin.length ? skin : spots).filter((spot) => {
+    const far = p.copy(spot.at).sub(wrist).dot(along);
+    return far < 0.25 * k && p.addScaledVector(along, -far).length() < 0.12 * k;
+  });
 }
 const thin = (spots: Spot[], most: number) => spots.filter((_, i) => i % Math.ceil(spots.length / most) === 0);
 

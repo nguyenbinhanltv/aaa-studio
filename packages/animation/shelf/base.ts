@@ -2,20 +2,12 @@
 // changed once it is out, since effects, sounds and notes lie on its frames. A better one is a new entry that names the one
 // it `follows`. base.json beside it holds the numbers of the gate for each of them.
 // words: list
-import type { Entry, Gait, Pose, Source } from "../text";
+import type { Entry, Gait, Pose } from "../text";
+import { AIR } from "./air";
+import { PEOPLE } from "./people";
+import { SEATS } from "./seats";
+import { OURS, STAND } from "./stand";
 
-const OURS: Source = { author: "AAA Studio", source: "https://github.com/nguyenbinhanltv/aaa-studio", licence: "CC0-1.0" };
-
-const STAND: Pose = {
-  hips: [0, -0.012, 0],
-  pelvis: [0, -5, 0],
-  chest: [-1.5, 3, 0],
-  head: [2, 3, 0],
-  L: { from: "shoulder", at: [0.202, -0.95, 0.128], elbow: [0.55, -0.1, -0.85], wrist: { roll: -14, bend: [-7, 0] }, curl: 0.24 },
-  R: { from: "shoulder", at: [-0.202, -0.95, 0.128], elbow: [-0.55, -0.1, -0.85], wrist: { roll: -14, bend: [-7, 0] }, curl: 0.24 },
-  l: { toe: [0.105, 0.15], yaw: 13 },
-  r: { toe: [-0.115, 0.06], yaw: -17 },
-};
 /** One hand on the hip, the weight on the left leg. */
 const EASE: Pose = {
   hips: [0.05, -0.012, 0],
@@ -62,4 +54,7 @@ export const BASE: readonly Entry[] = [
   { id: "run-1", name: { en: "Run", vi: "Chạy" }, order: 6000, as: "run", is: { gait: RUN }, from: OURS },
   { id: "tired-1", name: { en: "Tired walk", vi: "Đi mệt mỏi" }, order: 7000, is: { gait: TIRED }, from: OURS },
   { id: "proud-1", name: { en: "Proud walk", vi: "Đi oai vệ" }, order: 8000, is: { gait: PROUD }, from: OURS },
+  ...AIR,
+  ...SEATS,
+  ...PEOPLE,
 ];

@@ -2,15 +2,14 @@
 // coat that place lies in the cloth. So one number belongs to each body: how far its arms hang out. It is measured on the
 // skin once, when the body is read.
 import * as T from "three";
-import { carry, placeOf, type Body, type Carried } from "./body";
+import { carry, HIGH, placeOf, type Body, type Carried } from "./body";
 import { gaitOf } from "./gait";
 import { SIDES, type Side } from "./human";
 import { BASE } from "./shelf/base";
 import { solve } from "./solve";
 
-/** The outer line is kept for each 2 cm of height, by its farthest spot in each of 60 ways round the hips. */
-const HIGH = 0.02,
-  WAYS = 60,
+/** The outer line has its farthest spot in each of 60 ways round the hips. */
+const WAYS = 60,
   TURN = Math.PI * 2;
 interface Line {
   hips: T.Vector3;
@@ -64,6 +63,8 @@ export function roomOf(body: Body) {
   const was = body.room;
   body.room = 0;
   for (const { is } of BASE) {
+    // What goes by key poses comes from standing and goes back to it.
+    if ("keys" in is) continue;
     const pose = "pose" in is ? () => is.pose : gaitOf(is.gait, body),
       moments = "pose" in is ? 1 : is.gait.run ? is.gait.frames / 2 : 16;
     for (let i = 0; i < moments; i++) {

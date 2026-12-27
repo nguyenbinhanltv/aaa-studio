@@ -4,6 +4,8 @@
 // left, + roll leans to the right (the left side goes up).
 import type { Side } from "./human";
 
+/** Frames a second of every written motion. */
+export const FPS = 60;
 export type V3 = readonly [x: number, y: number, z: number];
 
 /** How a hand is held against its forearm, so that no phase of a loop can fold or wring it: `roll` about the forearm (+ turns
@@ -62,7 +64,7 @@ export interface Pose {
 
 /** A way of going: one cycle of two steps by some twenty numbers. */
 export interface Gait {
-  /** Frames of a cycle, 60 a second. The same on every body, so that an effect on frame 20 meets the same moment; a longer leg
+  /** Frames of a cycle, 60 a second, an even number. The same on every body, so that an effect on frame 20 meets the same moment; a longer leg
    *  makes longer steps. */
   frames: number;
   /** Metres a second. */

@@ -16,7 +16,8 @@ export interface Arm {
   index?: T.Object3D;
   little?: T.Object3D;
 }
-/** What is read: the torso from the hips up to the neck, the left and the right arm, and the skins that hang on all of these. */
+/** What is read: the torso from the hips up to the neck, the left and the right arm, and the skins that hang on any of these;
+ *  one of them, the body's, on all. */
 export interface Arms {
   torso: T.Object3D[];
   sides: [Arm, Arm];
@@ -64,14 +65,24 @@ function ledBy(m: T.SkinnedMesh, bones: readonly T.Object3D[]) {
   return out;
 }
 
-/** Reads both arms as the skeleton stands: WIDE numbers into `out` from `at`. */
+/** The skins for `Arms` of all there are, or null when none hangs on all of these bones. A finger only says where the palm is, and
+ *  may have no skin of its own. */
+export function skinsOf(skins: readonly T.SkinnedMesh[], torso: readonly T.Object3D[], sides: Arms["sides"]) {
+  const has = (m: T.SkinnedMesh) => (b: T.Object3D) => m.skeleton.bones.includes(b as T.Bone),
+    all = [...torso, ...sides.flatMap(({ upper, lower, hand }) => [upper, lower, hand])];
+  return skins.some((m) => all.every(has(m))) ? skins.filter((m) => torso.some(has(m))) : null;
+}
+/** `read` takes both arms as the skeleton stands: WIDE numbers into `out` from `at`. `blind`: no skin says how wide the torso is,
+ *  so no arm can be inside it. */
 export function armReader({ torso, sides, skins }: Arms) {
   const hands = sides.flatMap((s) => (s.finger ? [s.hand, s.finger] : [s.hand]));
-  // The skin the hands are part of is the body; a coat over it would make the torso wider than it is.
-  const led = skins
-    .map((m) => ({ m, by: ledBy(m, [...torso, ...hands]) }))
-    .sort((a, b) => hands.reduce((n, h) => n + b.by.get(h)!.length - a.by.get(h)!.length, 0));
-  const { skeleton } = led[0].m,
+  // The skin the hands are part of is the body; a coat over it would make the torso wider than it is, and speaks only where the
+  // body was taken away under it.
+  const all = [...torso, ...sides.flatMap(({ upper, lower, hand }) => [upper, lower, hand])],
+    led = skins
+      .map((m) => ({ m, by: ledBy(m, [...torso, ...hands]) }))
+      .sort((a, b) => hands.reduce((n, h) => n + b.by.get(h)!.length - a.by.get(h)!.length, 0));
+  const { skeleton } = led.find(({ m }) => all.every((b) => m.skeleton.bones.includes(b as T.Bone)))!.m,
     /** A bone's place at rest. */
     rest = (b: T.Object3D) => skeleton.boneInverses[skeleton.bones.indexOf(b as T.Bone)].clone().invert(),
     restAt = (b: T.Object3D) => new T.Vector3().setFromMatrixPosition(rest(b));
@@ -85,16 +96,31 @@ export function armReader({ torso, sides, skins }: Arms) {
     deep = 3 - up - across,
     edge = Math.abs(spine.getComponent(up)) * 0.04;
   const part = (list: number[], share: number) => list.sort((a, b) => a - b)[Math.floor((list.length - 1) * share)];
-  const slabs = torso.slice(0, -1).flatMap((bone, i) => {
+  /** What a skin says of a bone. Each may count from a rest of its own. */
+  const said = ({ m, by }: (typeof led)[number], bone: T.Object3D) => {
+    if (m.skeleton === skeleton) return by.get(bone)!;
+    const over = rest(bone).multiply(m.skeleton.boneInverses[m.skeleton.bones.indexOf(bone as T.Bone)] ?? new T.Matrix4());
+    return by.get(bone)!.map((p) => p.clone().applyMatrix4(over));
+  };
+  const read = torso.slice(0, -1).map((bone, i) => {
     const own = restAt(bone),
       [from, to] = [own.getComponent(up), restAt(torso[i + 1]).getComponent(up)].sort((a, b) => a - b),
-      skin = led.filter((l) => l.m.skeleton === skeleton).map((l) => l.by.get(bone)!.filter((p) => p.getComponent(up) > from - edge && p.getComponent(up) < to + edge)).find((p) => p.length > FEW);
-    if (!skin) return [];
-    const x = own.getComponent(across),
-      back = part(skin.map((p) => p.getComponent(deep)), 0.05),
+      skin = led.map((l) => said(l, bone).filter((p) => p.getComponent(up) > from - edge && p.getComponent(up) < to + edge)).find((p) => p.length > FEW),
+      slab = { bone, rest: rest(bone), now: new T.Matrix4(), from, to, x: own.getComponent(across) };
+    if (!skin) return { ...slab, wide: 0, z: 0, thick: 0 };
+    const back = part(skin.map((p) => p.getComponent(deep)), 0.05),
       front = part(skin.map((p) => p.getComponent(deep)), 0.95);
-    return [{ bone, rest: rest(bone), now: new T.Matrix4(), from, to, x, wide: part(skin.map((p) => Math.abs(p.getComponent(across) - x)), 0.9), z: (back + front) / 2, thick: (front - back) / 2 }];
+    return { ...slab, wide: part(skin.map((p) => Math.abs(p.getComponent(across) - slab.x)), 0.9), z: (back + front) / 2, thick: (front - back) / 2 };
   });
+  // A part that no skin speaks of is as wide as the nearest one that has some.
+  const known = read.filter(({ wide }) => wide),
+    slabs = known.length
+      ? read.map((s, i) => {
+          if (s.wide) return s;
+          const { wide, z, thick } = known.reduce((a, b) => (Math.abs(read.indexOf(b) - i) < Math.abs(read.indexOf(a) - i) ? b : a));
+          return { ...s, wide, z, thick };
+        })
+      : [];
   const q = new T.Vector3();
   /** How deep a point is in the torso, cm; 0 outside. */
   function depth(p: T.Vector3) {
@@ -120,7 +146,7 @@ export function armReader({ torso, sides, skins }: Arms) {
     wrist = new T.Vector3(),
     palm = new T.Vector3(),
     fore = new T.Vector3();
-  return (out: Float32Array, at: number) => {
+  const take = (out: Float32Array, at: number) => {
     torso[0].updateWorldMatrix(true, true);
     for (const s of slabs) s.now.copy(s.bone.matrixWorld).invert().premultiply(s.rest);
     arms.forEach((a, side) => {
@@ -136,6 +162,7 @@ export function armReader({ torso, sides, skins }: Arms) {
       out[at + AT.inside + side] = Math.max(depth(palm), depth(wrist), depth(elbow.lerp(wrist, 0.5)));
     });
   };
+  return { read: take, blind: !slabs.length };
 }
 
 // ---- The places -----------------------------------------------------------------------------------------------------
