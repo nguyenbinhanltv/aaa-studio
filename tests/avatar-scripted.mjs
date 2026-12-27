@@ -1,8 +1,11 @@
 // A character built by scripts (pipelines/avatar/scripted, docs/planning/character-sources.md rounds 1 and 2), from the
 // recipe to the review VRM, on example.json with small textures and a temporary store. No browser, no paid service.
 //   pictures   measure.py and compare.py on a drawn figure with known sizes: runs in millimetres, a light area inside the
-//              outline belongs to the figure, identical pictures give 1.0, a figure 10% too wide does not
-//   head       example.json (run.mjs example) builds without a WARNING; Head keeps the vertices and faces of the kit's head; locks closed
+//              outline belongs to the figure, identical pictures give 1.0, a figure 10% too wide does not, a nose that stands
+//              too far out shows in the edge of the face
+//   head       example.json (run.mjs example) builds without a WARNING; Head keeps the vertices and faces of the kit's head; locks closed;
+//              no face of the skin has a corner at the origin of the texture map; features.py finds no fault in it and names the
+//              faults of a spoilt head
 //   body       the dressed body, with a skirt over the trousers, builds without a WARNING; the armature is the kit's
 //   workshop   export, models, materials, rig, face through run.mjs: four texture groups, every bone, 26 expressions
 // `pictures` needs Python with Pillow and NumPy, the rest Blender too: a part whose program is missing is skipped with a line.
@@ -66,6 +69,37 @@ for v in ('front', 'left', 'right', 'back'):
   }
   ok(compare(dir, 'same').every((v) => v > 0.985), 'the same figure')
   ok(compare(path.join(dir, 'wide'), 'other').every((v) => v > 0.88 && v < 0.93), 'a figure 10% too wide loses about 9%')
+
+  // Two profiles that look to the left, hair behind and above: the nose of the second one stands 6 mm further out.
+  const faces = path.join(dir, 'faces')
+  fs.mkdirSync(faces)
+  run(python, ['-c', `
+from PIL import Image, ImageDraw
+import json, sys
+d = sys.argv[1]
+def head(nose, mode, back):
+    im = Image.new(mode, (400, 400), back); q = ImageDraw.Draw(im); n = len(mode)
+    q.polygon([(130, 150), (130, 210), (130 - nose, 230), (130, 250), (150, 330), (260, 330), (260, 150)], fill=(250, 214, 190, 255)[:n])
+    q.rectangle((120, 60, 300, 150), fill=(24, 62, 62, 255)[:n]); q.rectangle((240, 100, 300, 340), fill=(24, 62, 62, 255)[:n]); return im
+def front(neck, mode, back):
+    im = Image.new(mode, (400, 400), back); q = ImageDraw.Draw(im); n = len(mode)
+    q.rectangle((200 - neck, 290, 200 + neck, 380), fill=(250, 214, 190, 255)[:n]); q.ellipse((120, 110, 280, 330), fill=(250, 214, 190, 255)[:n]); q.pieslice((110, 60, 290, 280), 180, 360, fill=(24, 62, 62, 255)[:n]); return im
+front(32, 'RGB', (208, 208, 210)).save(f'{d}/head-front.png'); front(24, 'RGBA', (0, 0, 0, 0)).save(f'{d}/color_front.png'); front(24, 'RGBA', (0, 0, 0, 0)).save(f'{d}/face_front.png')
+for v in ('left', 'right'):
+    turn = (lambda im: im.transpose(Image.FLIP_LEFT_RIGHT)) if v == 'right' else (lambda im: im)
+    turn(head(20, 'RGB', (208, 208, 210))).save(f'{d}/head-{v}.png'); turn(head(26, 'RGBA', (0, 0, 0, 0))).save(f'{d}/color_{v}.png'); turn(head(26, 'RGBA', (0, 0, 0, 0))).save(f'{d}/face_{v}.png')
+json.dump(dict(span=0.15, height=1.62, depth=0.027, head_depth=0.027, yaw={'front': 0, 'left34': 34, 'left': 90, 'right': -90}), open(f'{d}/face.json', 'w'))
+head(26, 'RGBA', (0, 0, 0, 0)).save(f'{d}/face_left34.png')
+`, faces])
+  fs.writeFileSync(recipe, JSON.stringify({ pictures: { head: { size: 400, metres_per_pixel: 0.001, row: [350, 1.5], chin: 1.52, colours: { hair: [24, 62, 62], skin: [250, 214, 190] } } } }))
+  run(python, ['-I', path.join(HERE, 'compare.py'), faces, faces, path.join(faces, 'out'), '--frame', 'head', '--recipe', recipe])
+  const seen = read(faces, 'out/report.json').views
+  ok(Math.abs(seen.front.contour_mm.worst) < 1, `the neck is no part of the face, ${JSON.stringify(seen.front.contour_mm)}`)
+  for (const v of ['left', 'right']) {
+    const c = seen[v].contour_mm
+    ok(c.worst > 4.5 && c.worst < 7.5 && Math.abs(c.at - 1.62) < 0.004 && c.mean < 2, `${v}: the nose stands 6 mm too far out at 1.62 m, ${JSON.stringify(c)}`)
+  }
+  ok(fs.statSync(path.join(faces, 'out/close.png')).size > 5000, 'a sheet of close-ups, also for an angle without a picture')
 }
 
 const blender = await findBlender()
@@ -89,7 +123,7 @@ else {
   const counts = (file) => JSON.parse(run(blender, ['--background', file, '--python-expr', `
 import bpy, json
 o = bpy.data.objects.get('Head'); r = bpy.data.objects.get('Rig')
-print('COUNT', json.dumps(dict(head=o and [len(o.data.vertices), len(o.data.polygons), len(o.data.loops)], bones=r and sorted(b.name for b in r.data.bones), open=sum(1 for x in bpy.data.objects if x.type == 'MESH' and x.name.startswith('Hair_') and min(__import__('collections').Counter(e for p in x.data.polygons for e in p.edge_keys).values()) < 2))))
+print('COUNT', json.dumps(dict(stray=o and sum(1 for p in o.data.polygons if o.material_slots[p.material_index].material.name.startswith('Skin') and any(abs(o.data.uv_layers[0].data[l].uv.x) + abs(o.data.uv_layers[0].data[l].uv.y) < 1e-4 for l in p.loop_indices)), head=o and [len(o.data.vertices), len(o.data.polygons), len(o.data.loops)], bones=r and sorted(b.name for b in r.data.bones), open=sum(1 for x in bpy.data.objects if x.type == 'MESH' and x.name.startswith('Hair_') and min(__import__('collections').Counter(e for p in x.data.polygons for e in p.edge_keys).values()) < 2))))
 `]).match(/^COUNT (.*)$/m)[1])
   const base = counts(path.join(F, 'base/base-head.blend')), kit = counts(path.join(F, 'base/base-body.blend'))
   const head = step('head', F), body = step('body', F)
@@ -98,6 +132,25 @@ print('COUNT', json.dumps(dict(head=o and [len(o.data.vertices), len(o.data.poly
   const built = counts(path.join(F, 'head.blend'))
   same(built.head, base.head, "Head keeps the topology of the kit's head")
   same(built.open, 0, 'every lock is closed')
+  ok(base.stray > 0, "the kit leaves a row of the neck without a place in the texture map")
+  same(built.stray, 0, 'no face of the skin is drawn across the texture map, or the shade of the neck lands beside the eyes')
+
+  // The features of the face: the example has none of the faults that features.py names, and a head with them is told so.
+  const features = (file, recipeFile, out) => run(blender, ['--background', file, '--python-exit-code', '1', '--python', path.join(HERE, 'features.py'), '--', recipeFile, path.join(F, 'base/landmarks.json'), out])
+  ok(!/WARNING/.test(features(path.join(F, 'head.blend'), path.join(F, 'recipe.json'), path.join(F, 'features.json'))), 'no fault in the features of the example')
+  const f = read(F, 'features.json')
+  same([f.white_before_iris, f.lip_gap], [0, 0], 'the iris stands before the white, the lips are closed')
+  ok(f.past_white < 0.25 && f.lash_end < 3 && f.mouth_line < 0.6 && f.lid_shade > 0.8 && f.fringe_line[0] > 0.5 && f.fringe_line[1] < 0.3, JSON.stringify(f))
+  const bad = JSON.parse(JSON.stringify(wear))
+  bad.face.white_tuck = 0
+  bad.face.iris.turn = 0
+  for (const q of bad.face.points) if (/^(eye, inner corner|upper lid, inner)$/.test(q[2])) q[1][1] -= 4
+  fs.writeFileSync(path.join(F, 'bad.json'), JSON.stringify(bad))
+  run(blender, ['--background', path.join(F, 'base/base-head.blend'), '--disable-autoexec', '--python-exit-code', '1', '--python', path.join(HERE, 'head.py'), '--', path.join(F, 'bad.json'), path.join(F, 'bad.blend'), '--no-hair'])
+  const told = features(path.join(F, 'bad.blend'), path.join(F, 'bad.json'), path.join(F, 'bad-features.json'))
+  ok(/WARNING from the side .* in front of the iris/.test(told) && /WARNING one sees past the eye white/.test(told), told.slice(-900))
+  run(blender, ['--background', path.join(F, 'head.blend'), '--python-exit-code', '1', '--python', path.join(HERE, 'render.py'), '--', path.join(F, 'close'), '--frame', 'face', '--recipe', path.join(F, 'recipe.json'), '--views', 'front,left75', '--size', '200'])
+  same(fs.readdirSync(path.join(F, 'close')).sort(), ['face.json', 'face_front.png', 'face_left75.png'], 'close-ups of the face')
   same(counts(path.join(F, 'body.blend')).bones, kit.bones, "the armature is the kit's")
 
   const { createCharacter } = await import('../apps/api/avatar/store/characters.mjs')

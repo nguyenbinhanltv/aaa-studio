@@ -7,7 +7,7 @@
 //   node pipelines/avatar/scripted/run.mjs measure FOLDER head|body [--step 10] [--columns]   the pictures in millimetres
 //   node pipelines/avatar/scripted/run.mjs head FOLDER [--no-hair]  recipe.json -> head.blend
 //   node pipelines/avatar/scripted/run.mjs body FOLDER              recipe.json -> body.blend
-//   node pipelines/avatar/scripted/run.mjs look FOLDER head|body    renders and the comparison with the pictures (look/<part>/)
+//   node pipelines/avatar/scripted/run.mjs look FOLDER head|body    renders and the comparison with the pictures (look/<part>/); head: every feature of the face too
 //   node pipelines/avatar/scripted/run.mjs export FOLDER [--size 4096]   FBX files, one picture per texture group, joints, parts.json
 //   node pipelines/avatar/scripted/run.mjs models CHARACTER FOLDER [head|body]    both meshes, or just the mesh to remake
 //   node pipelines/avatar/scripted/run.mjs materials CHARACTER FOLDER   parts, texture groups, assembly, the head on the body
@@ -63,9 +63,13 @@ const steps={
  },
  look(){
   const part=args[1]==='body'?'body':'head',out=at('look',part);need(at(part+'.blend'));fs.mkdirSync(out,{recursive:true});
-  blender('render-'+part,at(part+'.blend'),here('render.py'),[out,'--frame',part,'--recipe',at('recipe.json')],/^RENDERED/);
+  blender('render-'+part,at(part+'.blend'),here('render.py'),[out,'--frame',part,'--recipe',at('recipe.json'),'--pictures',at('pictures')],/^RENDERED/);
   const marks=path.join(out,'landmarks.json');
-  if(part==='head')blender('landmarks',at('head.blend'),here('landmarks.py'),[at('base','landmarks.json'),marks]);
+  if(part==='head'){
+   blender('landmarks',at('head.blend'),here('landmarks.py'),[at('base','landmarks.json'),marks]);
+   blender('render-face',at('head.blend'),here('render.py'),[out,'--frame','face','--recipe',at('recipe.json'),'--pictures',at('pictures')]);
+   blender('features',at('head.blend'),here('features.py'),[at('recipe.json'),at('base','landmarks.json'),path.join(out,'features.json')],/^(FACE|WARNING)/);
+  }
   run('compare-'+part,python(),['-I',here('compare.py'),at('pictures'),out,out,'--frame',part,'--recipe',at('recipe.json'),...(part==='head'?['--landmarks',marks]:[])],/./);
  },
  export(){for(const f of ['head.blend','body.blend'])need(at(f));blender('export',null,here('export.py'),[at('head.blend'),at('body.blend'),F,'--face',at('base','face.json'),...args.slice(1)],/^(EXPORTED|WARNING)/);},

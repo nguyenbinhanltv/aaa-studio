@@ -59,22 +59,25 @@ def face():
     # lid rim: depth of the eye opening as a function of x
     c=Counter();[c.update([tuple(sorted(k)) for k in p.edge_keys]) for p in me.polygons]
     bv=np.array(sorted({v for k,n in c.items() if n==1 for v in k if inmain[v]}))
+    loose=[v for k,n in c.items() if n==1 for v in k if not inmain[v]]
     rim=bv[(B[bv,2]>1565)&(B[bv,2]<1600)&(abs(B[bv,0])>20)&(abs(B[bv,0])<75)]
     for s in(1,-1):
         q=P[rim[np.sign(B[rim,0])==s]];q=q[(q[:,2]>1575)];co=np.polyfit(abs(q[:,0]),q[:,1],3);lid=lambda x:np.polyval(co,np.clip(abs(x),22,62))
-        ic=F['iris'];ps=F['pupil']
+        ic=F['iris'];ps=F['pupil'];turn=lambda x:math.tan(math.radians(ic.get('turn',0)))*np.clip(abs(x)-ic['centre'][0],-ic['r'][0],ic['r'][0])   # her outer edge further back: a wider iris from the side
         def disc(i,cx,cz,rx,rz,front):
             b=B[i];m=(b[:,[0,2]].max(0)+b[:,[0,2]].min(0))/2;h=(b[:,[0,2]].max(0)-b[:,[0,2]].min(0))/2
             u=(b[:,[0,2]]-m)/h;x=s*cx+u[:,0]*rx;z=cz+u[:,1]*rz;r2=(((x-s*ic['centre'][0])/ic['r'][0])**2+((z-ic['centre'][1])/ic['r'][1])**2)
             back=b[:,1]-np.polyval(np.polyfit(b[:,0],b[:,1],1),b[:,0])*1.0
-            P[i,0]=x;P[i,2]=z;P[i,1]=lid(x)+ic['recess']+ic['dish']*(1-np.clip(r2,0,1))-front
+            P[i,0]=x;P[i,2]=z;P[i,1]=lid(x)+turn(x)+ic['recess']+ic['dish']*(1-np.clip(r2,0,1))-front
         for i in sel('Iris',s):disc(i,*ic['centre'],*ic['r'],0)
         for i in sel('Pupil',s):disc(i,*ps['centre'],*ps['r'],ps['front'])
         for i in sel('EyeWhite',s):
             q=P[i];d=q[:,1]-lid(q[:,0]);D=F['white_depth'];d2=np.where(d>0,D*(1-np.exp(-d/D)),d)
             r=np.sqrt(((q[:,0]-s*ic['centre'][0])/ic['r'][0])**2+((q[:,2]-ic['centre'][1])/ic['r'][1])**2)
-            need=ic['recess']+ic['dish']*(1-np.clip(r*r,0,1))+F['white_gap'];w=np.clip((1.22-r)/.12,0,1)
-            d2=np.maximum(d2,need*w+d2*(1-w));P[i,1]=lid(q[:,0])+d2
+            need=turn(q[:,0])+ic['recess']+ic['dish']*(1-np.clip(r*r,0,1))+F['white_gap'];w=np.clip((1.22-r)/.12,0,1);y0=q[:,1].copy();edge=np.isin(i,loose)
+            P[i,1]=lid(q[:,0])+np.maximum(d2,need*w+d2*(1-w))
+            # its border: beside the iris it stays at the lids, above and below the iris it goes on behind them. Else one looks past it through the head.
+            k=edge*np.clip((r-1.04)/.08,0,1);P[i,1]=P[i,1]*(1-k)+y0*k;t=(edge*(1-k)*F.get('white_tuck',2.5)/np.maximum(r,.2))[:,None];P[i[:,None],[0,2]]+=t*np.c_[(q[:,0]-s*ic['centre'][0])/ic['r'][0],(q[:,2]-ic['centre'][1])/ic['r'][1]]
         # brow: its own curve, laid on the forehead
         b_=F['brow'];xs,zs=zip(b_['inner'],b_['mid'],b_['outer']);qz=np.polyfit(xs,zs,2)
         for i in sel('Brow',s):
@@ -85,6 +88,8 @@ def face():
     for i in I:
         if vm[i[0]]=='Lash' and B[i,2].max()<1575 and len(i)>100:   # finer lashes under the eye
             z0=np.polyval(np.polyfit(P[i,0],P[i,2],3),P[i,0]);P[i,2]=z0+.9+(P[i,2]-z0)*F['lower_lash'];hy=[(P[j,1]-h.y) for j in i if (h:=tree.ray_cast(Vector((P[j,0],P[j,1]-30,P[j,2]-.6)),Vector((0,1,0)))[0]) is not None and abs(h.y-P[j,1])<6];P[i,1]-=np.median(hy)+.35 if hy else 0
+        if vm[i[0]]=='Lash' and len(i)==6 and 'specks' in F:   # the crumb of a lash below the inner corner: smaller, or 0 = hidden in the lashes under the eye
+            q=P[i].mean(0);low=np.concatenate([g for g in I if vm[g[0]]=='Lash' and len(g)>100 and B[g,2].max()<1575 and B[g,0].mean()*B[i,0].mean()>0]);r=P[low[np.argmin(((P[low]-q)**2).sum(1))]];k=F['specks'];P[i]=(q if k else r)+(P[i]-q)*max(k,.05)
         if vm[i[0]]=='Lash' and len(i) in(71,89):P[i,2]-=F['strokes'].get(str(len(i)),[0,0])[0];P[i,1]+=F['strokes'].get(str(len(i)),[0,0])[1]
     if F.get('upper_lash'):   # a shorter inner end, thinner towards the outer end, and all of it laid on the skin, so nothing stands off the face
         U=F['upper_lash'];q=P[rim];zr=[];xb=np.arange(20,68,3.)
@@ -94,17 +99,17 @@ def face():
         for i in I:
             m=vm[i[0]]
             if m not in('Lash','Crease') or inmain[i[0]]:continue
-            low=B[i,2].max()<1575;ax=abs(P[i,0]);hair=len(i) in(19,22);skin=lambda p:tree.ray_cast(Vector((p[0],-200,p[2])),Vector((0,1,0)))[0];old=[skin(P[j]) for j in i]
+            low=B[i,2].max()<1575;ax=abs(P[i,0]);hair=len(i) in(19,22);skin=lambda p:tree.ray_cast(Vector((p[0],-200,p[2])),Vector((0,1,0)))[0];old=[skin(P[j]) for j in i];ahead=np.zeros(len(i))
             if not low:
                 if hair:r=P[i[np.argmin(abs(P[i,2]-edge(P[i,0])))]].copy();P[i]=r+(P[i]-r)*max(U.get('hair',.5),.08)   # single hairs: shorter, about their root; 0 hides them in the lash
                 e=edge(P[i,0]);u=P[i,2]>e;P[i,2]=np.where(u,e+(P[i,2]-e)*np.interp(ax,*zip(*U.get('thick',[[20,1]]))),P[i,2]);t=ax<U['from']
                 if t.sum()>4 and not hair:
-                    j=i[t];w=smooth01((U['from']-ax[t])/(U['from']-21));mid=np.polyval(np.polyfit(ax[t],P[j,2],2),ax[t]);P[j,2]=mid+(P[j,2]-mid)*(1-(1-U.get('slim',.6))*w)+U['lift']*w;P[j,0]=np.sign(P[j,0])*(U['from']-(U['from']-ax[t])*U.get('short',.84))
-            for j,h0 in zip(i,old):
+                    j=i[t];w=smooth01((U['from']-ax[t])/(U['from']-21));mid=np.polyval(np.polyfit(ax[t],P[j,2],2),ax[t]);at=mid[np.argmax(ax[t])];P[j,2]=mid+(at-mid)*U.get('level',0)*w+(P[j,2]-mid)*(1-(1-U.get('slim',.6))*w)+U['lift']*w;P[j,0]=np.sign(P[j,0])*(U['from']-(U['from']-ax[t])*U.get('short',.84));ahead[t]=U.get('ahead',0)*w
+            for j,h0,more in zip(i,old,ahead):
                 h=skin(P[j])
                 if h is None or abs(h.y-P[j,1])>11:continue
                 if hair or low or len(i)==86:near,far=[.6,1.1] if hair else [.5,1.2] if low else [.3,.6];P[j,1]=np.clip(P[j,1],h.y-far,h.y-near)
-                elif h0 is not None and abs(h0.y-h.y)<6:P[j,1]+=h.y-h0.y   # the band keeps the distance to the skin it had
+                elif h0 is not None and abs(h0.y-h.y)<6:P[j,1]+=h.y-h0.y-more   # the band keeps the distance to the skin it had; its inner end may come forward, or it is a lump from the side
     me.vertices.foreach_set('co',(P/1000).ravel());me.update()
     n=bpy.data.objects.get('NeckPreview')
     if n:   # follows the head down to the collarbones; it only shows where the head will sit
@@ -171,7 +176,7 @@ def hair_picture():
             m=(1-smooth01((r-.30)/.70))*(.70+.30*np.exp(-(y/.035)**2))*edge[None]*.92;a=a*(1-m[...,None])+light*m[...,None]
             y2=v[:,None]-.82;m=np.exp(-(y2/.06)**2)*.20*edge[None];a=a*(1-m[...,None])+soft*m[...,None]
         # the borders of a lock are dark: they read as gaps between locks
-        q=np.minimum(u,1-u);e=np.maximum(np.exp(-(q/.060)**2)*.96,np.exp(-(q/.15)**2)*.45)[None];a=a*(1-e[...,None])+line*e[...,None]
+        q=np.minimum(u,1-u);e=np.maximum(np.exp(-(q/.060)**2)*.96,np.exp(-(q/.15)**2)*.45)[None]*(1-(1-H.get('line_tip',1))*smooth01((v-1+H.get('line_fade',.3))/max(H.get('line_fade',.3),.01)))[:,None];a=a*(1-e[...,None])+line*e[...,None]
         if k==6:a=a*.42+dark*.45
         if k==7:
             m=(np.exp(-((u-.45)/.16)**2)[None]*.34)*np.ones((h,1));a=a*(1-m[...,None])+soft*m[...,None]
@@ -198,6 +203,13 @@ def eye_pictures():
 def skin_picture(o,S=2048):
     """Soft details painted by position on the head, not a photo: every texel knows its place in space."""
     K=R['colour'];Q=K['paint'];me=o.data;names=[s.material.name for s in o.material_slots];uv=np.empty(len(me.loops)*2,'f');me.uv_layers[0].data.foreach_get('uv',uv);uv=uv.reshape(-1,2)
+    # the kit gives the lowest row of the neck no place of its own: its corners at (0,0) draw it across the whole map, and the shade of the neck lands beside the eyes. It goes round the neck in a free strip.
+    row=[p for p in me.polygons if names[p.material_index].startswith('Skin') and any(abs(uv[l]).sum()<1e-4 for l in p.loop_indices)]
+    if row:
+        q=[me.vertices[v].co for p in row for v in p.vertices];zs=[c.z for c in q];y0=sum(c.y for c in q)/len(q);way=lambda c:math.atan2(c.x,y0-c.y)
+        for p in row:
+            for l in p.loop_indices:c=me.vertices[me.loops[l].vertex_index].co;d=(way(c)-way(p.center)+math.pi)%(2*math.pi)-math.pi;uv[l]=.57+(way(p.center)+d)/(2*math.pi)*.21,.09+(c.z-min(zs))/(max(zs)-min(zs))*.05
+        me.uv_layers[0].data.foreach_set('uv',uv.ravel())
     if R['face'].get('marks'):   # the kit's face uses one area for both sides: give each side its own half, or a mark would show twice
         for p in me.polygons:
             if names[p.material_index].startswith('Skin'):uv[list(p.loop_indices),0]=uv[list(p.loop_indices),0]*.5+(.5 if p.center.x>0 else 0)
@@ -233,16 +245,19 @@ def skin_picture(o,S=2048):
     put(smooth01((ao-.10)/.55)*Q['folds'],Q['under_jaw'])
     L={k:P[v] for k,v in MARKS.items()};mouth=(L['mouth_L']+L['mouth_R']*[-1,1,1])/2;nose=L['nose_base'];eye=R['face']['iris']['centre'];br=R['face']['brow'];inm=y<L['mouth_L'][1]+12;ny=nor[...,1]
     put(G(ax-eye[0]-3,z-(eye[1]+mouth[2])/2+4,15,8)*front*Q.get('blush_amount',.42),Q['blush'])
-    top=br['mid'][1]-14
+    top=br['mid'][1]+Q.get('fringe_from',-14)
     put(smooth01((z-top)/14)*smooth01((-y-8)/20)*Q.get('fringe_amount',.75),Q['fringe_shadow'])                           # shade under the fringe
     jaw=interp(Q.get('jaw_line',[[0,L['chin'][2]+4],[30,L['chin'][2]+15],[60,L['chin'][2]+40],[80,L['chin'][2]+62]]),ax.ravel())[:,0].reshape(ax.shape)
     put(smooth01((-nz-.30)/.35)*smooth01((jaw-z)/9+.5)*smooth01((ny+.95)/.3)*(1-smooth01((ax-65)/3))*Q.get('jaw_amount',.92),Q['under_jaw'])             # under the jaw
     put(smooth01((L['chin'][2]+2-z)/7)*Q.get('neck_amount',.6),Q['under_jaw'])                                               # the neck in the shade of the head
-    put(G(ax-eye[0],z-eye[1]-14,17,2.4)*front*.5,Q['lid'])
+    if 'lid_shade' in Q:   # follows the fold of the lid, a set height above it, and ends where the fold ends
+        d=Q['lid_shade'];cr=np.array([[abs(P[v,0]),P[v,2]] for g in islands(me) if len(g)==86 for v in g]);cz=np.polyval(np.polyfit(*cr.T,3),np.clip(ax,*(np.percentile(cr[:,0],[4,96]))));lo,hi=cr[:,0].min(),cr[:,0].max();b=z-cz
+        put(np.where(b<0,np.exp(-(b/1.2)**2),1-smooth01(b/d['height']))*smooth01((ax-lo+2)/6)*smooth01((hi+4-ax)/8)*front*d.get('amount',.6),Q['lid'])
+    else:put(G(ax-eye[0],z-eye[1]-14,17,2.4)*front*.5,Q['lid'])
     lx=mouth[0]+Q.get('mouth_corner',-.4);mz=mouth[2];c=z-mz-.3*np.cos(ax/lx*np.pi*1.5)
     put(np.exp(-((z-mz-2.6)/2.2)**2)*smooth01((lx-1.5-ax)/6)*inm*.35,Q['lip']);put(np.exp(-((z-mz+3.4)/2.6)**2)*smooth01((lx-3-ax)/6)*inm*.60,Q['lip'])
     put(np.exp(-((z-mz+9.6)/1.5)**2)*smooth01((7.5-ax)/5)*inm*.35,Q['under_jaw'])
-    put((1-smooth01((abs(c)-.28)/.35))*smooth01((lx-ax)/2.2)*inm*.95,Q['mouth_line'])
+    put((1-smooth01((abs(c)-.28)/.35))*smooth01((lx-ax)/2.2)*inm*.95*(1-(1-Q.get('mouth_middle',1))*np.exp(-(ax/(lx*Q.get('mouth_fade',.45)))**2)),Q['mouth_line'])   # weaker in the middle
     put(G(ax-3.4,z-nose[2]-1.2-(ax-3.4)*.6,1.25,.75)*(y<nose[1]+10)*.9,Q['nostril'])
     put(G(x,z-nose[2]-9.1,1.3,5)*(y<nose[1]+2)*.8,Q['nose_light'])
     for m in R['face'].get('marks',[]):put(smooth01((m['r']-np.hypot(x-m['at'][0],z-m['at'][1]))/.5+.5)*front,m['colour'])      # beauty marks, freckles, small scars
