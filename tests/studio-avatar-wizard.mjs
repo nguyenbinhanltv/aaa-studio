@@ -85,6 +85,7 @@ try {
     const state = () => page.evaluate(() => window.__studio.avatar.wizard.state())
     const graph = page.locator('[data-ui="avatar-wizard"]')
     const summary = page.locator('[data-hook="wizard-summary"]')
+    const cameraHints = page.locator('[data-hook="status-hints"] > span:visible')
     const clearToasts = () => page.locator('[data-ui="toasts"] [data-hook="toast"]').first().waitFor({ state: 'hidden' })
     const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 25000 })
     const frames = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
@@ -275,6 +276,8 @@ try {
         }
         const inspect = async key => {
           await cmd('wizard.open').click()
+          await graph.waitFor()
+          assert.equal(await cameraHints.count(), 0, 'the graph has its own pan and zoom instructions')
           assert.match(await summary.innerText(), /8\/8.*3\/3/)
           assert.doesNotMatch(await summary.innerText(), /Tripo/)
           await card(key).click()
@@ -283,6 +286,7 @@ try {
           await page.keyboard.press('Enter')
           await frames()
           await inspecting()
+          assert.ok(await cameraHints.count(), 'the camera hints return with the model')
           assert.equal(await side(view).getAttribute('aria-pressed'), 'true')
           assert.equal(await side(view).evaluate(el => document.activeElement === el), true)
           assert.equal(await angle.inputValue(), view === 'back' ? 'behind' : view)
