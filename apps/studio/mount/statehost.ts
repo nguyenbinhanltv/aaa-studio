@@ -51,6 +51,10 @@ export function stateHost(o: {
     arena(key: string): boolean;
     allowedKey(key: string): string;
     tab(where: "inspector" | "dock", id: string | undefined): boolean;
+    /** To one setting; false when it is not there. */
+    row(id: string): boolean | Promise<boolean>;
+    /** The setting the user is at. */
+    rowNow(): string | undefined;
     sync(): void;
   };
 }) {
@@ -117,7 +121,7 @@ export function stateHost(o: {
   const PART_NAMES: Record<string, string> = {
     ws: "workspace", item: t("item"), arena: t("stage"), pal: t("palette"), bloom: "Bloom", q: t("Sharpness"), dummy: t("Dummy"),
     src: t("effect source"), clip: "clip", speed: t("speed"), loop: t("Loop"), still: t("In place"), fx: t("move"), shot: t("camera angle"),
-    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed", mode: t("material mode"), hide: t("hidden parts"),
+    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed", mode: t("material mode"), hide: t("hidden parts"), row: t("setting"),
   };
   /** For what an agent asked for: whether it was stopped since, or the user went elsewhere while it loaded. What they have on
    *  the stage stays then. */
@@ -129,7 +133,9 @@ export function stateHost(o: {
   /** The item the last state named is on stage, but its file did not come. */
   let unread = false,
     /** Parts the last state put away that the item has not. */
-    lost: string[] = [];
+    lost: string[] = [],
+    /** The setting it named. */
+    asked = "";
   const stateApi = studioState({
     read,
     follow: () => !o.captured(),
@@ -142,7 +148,7 @@ export function stateHost(o: {
       // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
       const missed = shader.missed();
       const few = (list: string[]) => `${list.slice(0, 3).join(", ")}${list.length > 3 ? t(" and {n} more", { n: list.length - 3 }) : ""}`,
-        which: Record<string, string> = { mode: rig.lost(), held: few(missed), hide: few(lost.map((id) => id.slice(id.lastIndexOf("/") + 1))) };
+        which: Record<string, string> = { mode: rig.lost(), held: few(missed), hide: few(lost.map((id) => id.slice(id.lastIndexOf("/") + 1))), row: asked.slice(asked.lastIndexOf("|") + 1) };
       const name = (p: string) => (which[p] ? `${PART_NAMES[p]} (${which[p]})` : PART_NAMES[p] ?? p);
       const text = t("Could not restore {parts}", { parts: skips.map(name).join(", ") });
       if (errors.length) report(text, errors[0]);
@@ -246,10 +252,13 @@ export function stateHost(o: {
       // A bone alone is another bone of the mode that is on.
       mode: (s) => rig.show(s.mode ?? rig.mode(), s.bone),
       hide: (s) => !(lost = parts.put(s.hide!)).length,
+      row: (s) => go.row((asked = s.row!)),
     },
   });
+  /** The state now, with the setting the user is at: for a link they copy, and for a note. */
+  const here = (): StudioState => ({ ...read(), row: go.rowNow() });
   /** The address of a state (now by default) to the clipboard; said in a message either way. */
-  async function copyLink(s?: StudioState) {
+  async function copyLink(s: StudioState = here()) {
     const url = stateApi.link(s);
     try {
       await navigator.clipboard.writeText(url);
@@ -259,5 +268,5 @@ export function stateHost(o: {
     }
     return url;
   }
-  return { read, stateApi, copyLink };
+  return { read, here, stateApi, copyLink };
 }

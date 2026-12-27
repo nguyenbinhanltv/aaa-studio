@@ -84,6 +84,7 @@ export function characterWorkspace(o: {
       return !modelRoots().some((r) => r.visible) || (!!who && !who.ready && !who.error);
     },
     shot: o.shot,
+    open: () => void commands.run("ui.show", "tab:rig"),
   });
   // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
   // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),

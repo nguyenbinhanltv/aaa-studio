@@ -1,7 +1,8 @@
 // UX4: what the search in the top bar (Ctrl+K, ui/palette.ts) finds by name beside the commands: moves, clips, test
 // rooms, sounds and reference effects. A row says its kind; choosing it opens the workspace it is worked on in and
 // shows it there. All of them run one command, find.open. The names of the sounds and of the reference effects come
-// in chunks of their own, asked for with the first letter typed, so opening the search loads nothing.
+// in chunks of their own, asked for with the first letter typed, so opening the search loads nothing. HU21: the settings of
+// the Shader and the Rig tab too, the best eight at most; they are read with the first letter, and open by ui.show.
 import { t } from "./lang";
 import type { Clip } from "../../packages/project-api/scene";
 import { commands } from "./ui/commands";
@@ -22,6 +23,15 @@ interface Named {
   of?: string;
 }
 
+/** One setting of a tab: its place without "row:", its name on the page and in the code, its group, and what it is of. */
+export interface Setting {
+  id: string;
+  name: string;
+  code: string;
+  group?: string;
+  of: string;
+}
+
 export function finder(o: {
   /** Moves of the characters: `source` ids run by vfx.pick, `move` ids by fx.play on their item. */
   sources(): Named[];
@@ -31,6 +41,7 @@ export function finder(o: {
   rooms: Named[];
   sounds(): Promise<Named[]>;
   effects(): Promise<Named[]>;
+  settings(): Setting[];
   /** Put an item on stage. */
   item(id: string): Promise<void>;
   /** Open a workspace, with its lazily loaded panel in. */
@@ -50,6 +61,8 @@ export function finder(o: {
   } });
   find("find.open", { later: async () => rows("sound", t("Sound", "one"), await o.sounds()) });
   find("find.open", { later: async () => rows("effect", t("Reference effect"), await o.effects()) });
+
+  find("ui.show", { many: () => o.settings().map((s) => ({ label: s.name, hint: [s.group, s.of].filter(Boolean).join(" · "), args: "row:" + s.id, words: [s.code, s.group ?? ""] })) });
 
   const isTarget = (a: unknown): a is Target => !!a && typeof a === "object" && "kind" in a && "id" in a;
   commands.add({

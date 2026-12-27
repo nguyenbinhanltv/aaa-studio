@@ -69,12 +69,15 @@ export interface StudioState {
   /** The parts of the item that are put away, by the ids of their materials (./characters/hidden.ts); left out when it is
    *  whole, and by a project as the mode is. */
   hide?: string[];
+  /** One setting of the Shader or the Rig tab, "shader:<material key>|<uniform>" or "rig:<mesh>|<blendshape>" (./mount/targets.ts):
+   *  only in a link the user copies there and in a note written there. */
+  row?: string;
 }
-type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed" | "mode" | "hide";
+type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed" | "mode" | "hide" | "row";
 /** The order restore() applies a state in: what stands on stage, then the page's frame, then what plays, the camera,
  *  and the panels. A clip's `t` goes with its clip, a move's `step` with its move. `item` comes before `ws` (U1.6):
  *  choosing an item leaves Xưởng nhân vật, so a state of the workshop that names another item would land in Nhân vật. */
-export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed", "mode", "hide"];
+export const ORDER: Part[] = ["item", "ws", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed", "mode", "hide", "row"];
 const FIELDS: Record<Part, (keyof StudioState)[]> = {
   ws: ["ws"],
   item: ["item"],
@@ -97,6 +100,7 @@ const FIELDS: Record<Part, (keyof StudioState)[]> = {
   seed: ["seed"],
   mode: ["mode", "bone"],
   hide: ["hide"],
+  row: ["row"],
 };
 
 /** What apps/studio/mount/statehost.ts gives: the state now, and how to apply each part (false: it could not). */
@@ -118,7 +122,7 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
 const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
 /** Keys of a link; of the rest of an address only project/links.ts KEPT stays (?qa, ?rate). */
-const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "pal", "bloom", "q", "dummy", "tab", "dock", "held", "mode", "bone", "hide"];
+const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "pal", "bloom", "q", "dummy", "tab", "dock", "held", "mode", "bone", "hide", "row"];
 
 export function studioState(host: StateHost) {
   // What the page shows when an address names nothing: link() leaves out what equals it, parse() fills it in.
@@ -215,6 +219,7 @@ export function studioState(host: StateHost) {
     put("mode", s.mode, s.mode === "base");
     put("bone", s.bone);
     if (s.hide?.length) put("hide", JSON.stringify(s.hide));
+    put("row", s.row);
     // Of the rest of the address only the kept parameters stay (U1.6); projectLink names the project.
     for (const [k, v] of new URLSearchParams(location.search)) if ((KEPT as readonly string[]).includes(k) && !q.has(k)) q.append(k, v);
     return projectLink(q);
@@ -283,6 +288,7 @@ export function studioState(host: StateHost) {
     } catch {
       // Nor is a list of parts that does not read.
     }
+    s.row = text(p.get("row"));
     for (const k of Object.keys(s) as (keyof StudioState)[]) if (s[k] === undefined) delete s[k];
     return s;
   }

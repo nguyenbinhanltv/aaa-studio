@@ -437,6 +437,7 @@ export function mount(session: ProjectSession) {
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
     unlend: () => rig.giveBack(),
     read: () => read(),
+    here: () => here(),
     tried: () => shader.tried(),
     copyLink: (s) => copyLink(s),
     instead: () => room.instead(),
@@ -456,7 +457,7 @@ export function mount(session: ProjectSession) {
   // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
   // What ui.show, ui.toggle, a link's tabs and __studio.ui open, by id (apps/studio/mount/targets.ts).
-  const opens = targets({ sh, setWorkspace, has: (id) => access.has(id) });
+  const opens = targets({ sh, setWorkspace, has: (id) => access.has(id), rows: { shader, rig }, canvas: host.canvas });
   const speakerButton = document.getElementById("mute");
   if (speakerButton) speakerButton.dataset.cmd = "audio.mute";
   session.own(commands.add(
@@ -473,7 +474,7 @@ export function mount(session: ProjectSession) {
 
   // ---- State round trips and the command palette (Studio v2 L7) -----------------------------------------------------
   // apps/studio/state.ts, on what the Studio reads and applies (apps/studio/mount/statehost.ts).
-  const { read, stateApi, copyLink } = stateHost({
+  const { read, here, stateApi, copyLink } = stateHost({
     sh, cam, stage, tl, vfx, skill, shader, replay, rig, parts, ctl, cast, dummy,
     palette: () => effects?.palette?.() ?? "",
     loaded,
@@ -488,7 +489,7 @@ export function mount(session: ProjectSession) {
       },
       wantDummy: rows.wantDummy,
     },
-    go: { workspace: setWorkspace, choose: (it) => choose(it), pick: (it) => pick(it), arena: setArena, allowedKey, tab: opens.panelTab, sync },
+    go: { workspace: setWorkspace, choose: (it) => choose(it), pick: (it) => pick(it), arena: setArena, allowedKey, tab: opens.panelTab, row: opens.row, rowNow: opens.rowNow, sync },
   });
   // Ctrl+K: the rows of the commands that take an argument, and what it finds by name (apps/studio/mount/offers.ts).
   const commandPalette = paletteRows({
@@ -497,6 +498,7 @@ export function mount(session: ProjectSession) {
     opponents: room.opponents,
     rooms: library.rooms,
     sources: () => vfx!.api.sources("clip"),
+    settings: () => [...shader.settings(), ...rig.settings()],
     pick: (it) => pick(it),
     async open(ws) {
       setWorkspace(ws);

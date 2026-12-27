@@ -14,6 +14,8 @@
 // plain ones. What is known of a setting (its words, its ends, its unit) is in apps/studio/shaderwords.ts. The rows stay the
 // same while their values change, so a drag is never cut off. A colour brighter than white is held as its three parts, with
 // its strength beside it: the well could only cut it off.
+// HU21: a filter over every material of the list at once, and "Held only"; each material with a row that matches is a fold. A
+// setting is a place one can name, "<material key>|<uniform>" (row()), and settings() lists them for Ctrl+K.
 import { t } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
@@ -29,6 +31,7 @@ import { toast } from "./toast";
 import { int } from "./ui/table";
 import { icon } from "./ui/icons";
 import { refill } from "./ui/refill";
+import { rowFilter, rowWords } from "./ui/rowfilter";
 import { effect, every, type Read } from "./ui/store";
 import { projectKey } from "./project/storage";
 import { findEntry, isShader, placeOf, scanMaterials, slotsOf, titleOf, type MaterialEntry } from "./shaderkeys";
@@ -78,6 +81,8 @@ export interface ShaderHost {
   ofItem: Read<boolean>;
   /** How much of its file's colours the Studio shows of a material: 1 for all. */
   drawn(m: T.Material): number;
+  /** Show the tab. */
+  open(): void;
 }
 
 export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderHost) {
@@ -249,7 +254,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     draw();
   }
   /** After an undo or redo: the rows show the material's values again, if it is the one on the list. */
-  const redraw = (m: T.Material) => find(pick.value) === m && drawUniforms();
+  const redraw = (m: T.Material) => (filter.on() || find(pick.value) === m) && drawUniforms();
   renderHooks(scene).before("shader.hold", () => {
     if (held.size) apply();
   });
@@ -351,6 +356,23 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const pick = pickField.select;
   /** The key the user picked in the list; one the tab opened on by itself gives way to the next move's. */
   let picked = "";
+  const filter = rowFilter({
+    id: "shader",
+    group: "Shader",
+    label: t("Find a setting"),
+    title: t("Find a setting of the materials"),
+    placeholder: t("Find a setting…"),
+    held: () => !!held.size,
+    why: t("Drag a value first: nothing is held yet"),
+    open: () => host.open(),
+    rows: () => [...found.querySelectorAll<HTMLElement>("[data-row]")].filter((r) => r.checkVisibility()),
+    onChange: () => (entries.length || scan(), drawUniforms()),
+  });
+  /** What the filter finds: a fold for each material with a row that matches. */
+  const found = h("div", { hidden: true, data: { hook: "shader-found" } }),
+    tooMany = h("p", { class: "m-0 pt-2 text-xs text-dim", role: "status", hidden: true }),
+    /** The materials whose fold the user closed since the words changed. */
+    shut = { words: "", keys: new Set<string>() };
   const list = h("div");
   const others = h("div"),
     othersName = document.createTextNode(""),
@@ -361,7 +383,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const note = h("p", { class: "m-0 text-xs text-danger", role: "status", "data-shader": "missed", hidden: true });
   const foot = h("p", { class: "m-0 pt-2 text-xs text-dim" }, t("A value dragged here is held over the one the game writes each frame; ↺ gives it back to the game."));
   const advanced = h("summary", null, t("Advanced"));
-  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, pickField.root, list, othersFold, note, tools, presets, h("details", { data: { fold: "advanced" } }, advanced, more, foot));
+  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, filter.root, pickField.root, list, othersFold, found, filter.none, tooMany, note, tools, presets, h("details", { data: { fold: "advanced" } }, advanced, more, foot));
   pane.append(body);
   // Studio v2 L1: every button runs a command.
   const make = (id: string, text: string, title: string, args?: unknown) => button({ variant: "outline", size: "sm", cmd: id, args, attrs: { title } }, text);
@@ -480,6 +502,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   /** The two buttons for held values work once something is held. */
   const drawTools = () => {
     for (const b of heldTools) offWhy(b, !held.size && t("Drag a value first: nothing is held yet"));
+    filter.tools();
   };
   // The scan follows the picture: once it has stood still for a moment, on a frame not scanned yet.
   let seen = "",
@@ -572,34 +595,31 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     d.open();
     name.select();
   }
-  /** The rows on view, by their setting: each stays the same row while its value changes. */
-  let rows = new Map<string, { kind: string; set(v: Value): void }>(),
-    rowsOf: T.Material | undefined;
-  function drawUniforms() {
-    drawTools();
-    const key = pick.value,
-      e = findEntry(entries, key),
-      m = e?.material,
-      h0 = m && held.get(m),
-      o0 = m && orig.get(m);
-    const all = !m
-      ? []
-      : uniforms(key)
-          .filter((u) => !idle(m, u.name, e.outlines.length))
-          .map((u) => {
-            const value = h0?.get(u.name) ?? u.value,
-              was = o0?.get(u.name);
-            // One that is or was brighter than white has its strength beside it for as long as it is held.
-            const bright = u.kind === "color" && (Array.isArray(value) || (Array.isArray(was) && strength(was as unknown as Parts) > 1));
-            return { name: u.name, kind: bright ? "bright" : u.kind, value, known: wordsOf(m, u.name), at: rank(u) };
-          });
-    if (m === rowsOf && all.length === rows.size && all.every((u) => rows.get(u.name)?.kind === u.kind)) return all.forEach((u) => rows.get(u.name)!.set(u.value));
-    rowsOf = m;
-    rows = new Map();
-    list.replaceChildren();
-    others.replaceChildren();
-    othersFold.hidden = true;
-    if (!m) return;
+  /** The rows on view, by their place (rowId): each stays the same row while its value changes. */
+  let rows = new Map<string, { kind: string; root: HTMLElement; set(v: Value): void }>(),
+    /** What the rows are of: the material chosen, or what the filter finds. */
+    rowsOf = "";
+  const rowId = (e: MaterialEntry, name: string) => `${e.key}|${name}`;
+  /** Every setting of a material as its row shows it, those that do nothing on it left out. */
+  function settingsOf(e: MaterialEntry) {
+    const m = e.material,
+      h0 = held.get(m),
+      o0 = orig.get(m);
+    return Object.entries(slotsOf(m)).flatMap(([name, slot]) => {
+      const kind = kindOf(slot.value);
+      if (!kind || idle(m, name, e.outlines.length)) return [];
+      const value = h0?.get(name) ?? read(slot.value)!,
+        was = o0?.get(name);
+      // One that is or was brighter than white has its strength beside it for as long as it is held.
+      const bright = kind === "color" && (Array.isArray(value) || (Array.isArray(was) && strength(was as unknown as Parts) > 1));
+      return [{ name, kind: bright ? ("bright" as const) : kind, value, known: wordsOf(m, name), at: rank({ name, kind, value }) }];
+    });
+  }
+  type Setting = ReturnType<typeof settingsOf>[number];
+  /** The row of one setting. */
+  function rowOf(e: MaterialEntry, u: Setting): { root: HTMLElement; set(v: Value): void } {
+    const { key, material: m } = e,
+      o0 = orig.get(m);
     const reset = (name: string, times = 1) => ({
       label: t("Give this uniform back to the game"),
       cmd: "shader.release",
@@ -610,62 +630,143 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
         return typeof v === "number" ? v * times : v;
       },
     });
-    const make = (u: (typeof all)[number]): { root: HTMLElement; set(v: Value): void } => {
-      const w = u.known?.words,
-        label = w?.label ?? u.name,
-        shared = { label, title: u.name, class: "ui-numfield lab-field" };
-      if (u.kind === "bright") return brightRow(shared, u.value, reset(u.name), (v) => hold(key, u.name, v));
-      if (u.kind === "color") {
-        const f = colorField({ ...shared, value: String(u.value), reset: reset(u.name), onInput: (x) => hold(key, u.name, x), onCommit: history.seal });
-        return { root: f.root, set: (v) => f.set(String(v)) };
-      }
-      if (u.kind === "vector") {
-        const f = numbersField({ ...shared, value: u.value as number[], reset: reset(u.name), onInput: (x) => (hold(key, u.name, x), history.seal()) });
-        return { root: f.root, set: (v) => f.set(v as number[]) };
-      }
-      // uProgress is the shared 0..1 life of an effect; other numbers get room either side of where they were before they
-      // were held.
-      const times = w?.times ?? 1,
-        n = Number(o0?.get(u.name) ?? u.value),
-        top = /progress/i.test(u.name) ? 1 : Math.max(1, Math.abs(n) * 2);
-      const f = numberField({
-        ...shared,
-        min: w?.min ?? (/progress/i.test(u.name) || n >= 0 ? 0 : -top),
-        max: w?.max ?? top,
-        step: w?.step ?? top / 200,
-        unit: w?.unit,
-        value: Number(u.value) * times,
-        // A typed number is kept as typed, past the slider's ends too.
-        clamp: false,
-        reset: reset(u.name, times),
-        onInput: (x) => hold(key, u.name, x / times),
-        onCommit: history.seal,
-      });
-      return { root: f.root, set: (v) => f.set(Number(v) * times) };
-    };
-    const put = (u: (typeof all)[number], where: HTMLElement) => {
-      const row = make(u);
-      row.root.dataset.uniform = u.name;
-      rows.set(u.name, { kind: u.kind, set: row.set });
+    const w = u.known?.words,
+      label = w?.label ?? u.name,
+      shared = { label, title: u.name, class: "ui-numfield lab-field" };
+    if (u.kind === "bright") return brightRow(shared, u.value, reset(u.name), (v) => hold(key, u.name, v));
+    if (u.kind === "color") {
+      const f = colorField({ ...shared, value: String(u.value), reset: reset(u.name), onInput: (x) => hold(key, u.name, x), onCommit: history.seal });
+      return { root: f.root, set: (v) => f.set(String(v)) };
+    }
+    if (u.kind === "vector") {
+      const f = numbersField({ ...shared, value: u.value as number[], reset: reset(u.name), onInput: (x) => (hold(key, u.name, x), history.seal()) });
+      return { root: f.root, set: (v) => f.set(v as number[]) };
+    }
+    // uProgress is the shared 0..1 life of an effect; other numbers get room either side of where they were before they
+    // were held.
+    const times = w?.times ?? 1,
+      n = Number(o0?.get(u.name) ?? u.value),
+      top = /progress/i.test(u.name) ? 1 : Math.max(1, Math.abs(n) * 2);
+    const f = numberField({
+      ...shared,
+      min: w?.min ?? (/progress/i.test(u.name) || n >= 0 ? 0 : -top),
+      max: w?.max ?? top,
+      step: w?.step ?? top / 200,
+      unit: w?.unit,
+      value: Number(u.value) * times,
+      // A typed number is kept as typed, past the slider's ends too.
+      clamp: false,
+      reset: reset(u.name, times),
+      onInput: (x) => hold(key, u.name, x / times),
+      onCommit: history.seal,
+    });
+    return { root: f.root, set: (v) => f.set(Number(v) * times) };
+  }
+  /** Those of the list, in its order: of the item alone where the tab is about it. */
+  const listed = () => entries.filter((e) => !host.ofItem.peek() || e.ofItem).sort((a, b) => +b.visible - +a.visible || placeOf(a) - placeOf(b));
+  const inOrder = (all: Setting[]) => {
+    const at = (u: Setting) => (u.known ? GROUPS.indexOf(u.known.words.group as (typeof GROUPS)[number]) * 100 + u.known.at : 1000 + u.at);
+    return all.sort((a, b) => at(a) - at(b));
+  };
+  /** So many rows the filter shows: a common word in a scene of a hundred materials finds more than anyone reads. */
+  const MOST = 120;
+  /** The settings on view: those of the material chosen, or those the filter finds, with their materials. */
+  function wanted(): { of: string; all: { e: MaterialEntry; u: Setting }[]; left: number } {
+    if (!filter.on()) {
+      const e = findEntry(entries, pick.value);
+      return { of: e ? "one " + e.material.uuid : "", all: e ? settingsOf(e).map((u) => ({ e, u })) : [], left: 0 };
+    }
+    const all = listed().flatMap((e) =>
+      inOrder(settingsOf(e).filter((u) => filter.passes(rowWords(u.known?.words.label, u.known?.words.group, u.name, titleOf(e)), !!held.get(e.material)?.has(u.name)))).map((u) => ({ e, u })),
+    );
+    return { of: "found " + [...new Set(all.map(({ e }) => e.material.uuid))].join(), all: all.slice(0, MOST), left: Math.max(0, all.length - MOST) };
+  }
+  function drawUniforms() {
+    drawTools();
+    const { of, all, left } = wanted(),
+      finding = filter.on();
+    if (finding !== !found.hidden) {
+      found.hidden = !finding;
+      pickField.root.hidden = list.hidden = finding;
+    }
+    tooMany.hidden = !left;
+    if (left) tooMany.textContent = t("{n} more match. Type another word to find fewer.", { n: int(left) });
+    if (of === rowsOf && all.length === rows.size && all.every(({ e, u }) => rows.get(rowId(e, u.name))?.kind === u.kind)) {
+      for (const { e, u } of all) rows.get(rowId(e, u.name))!.set(u.value);
+      filter.left(rows.size);
+      return;
+    }
+    // The hand may be on a row that is made anew, or on one that goes: then on what stands there.
+    const at = document.activeElement?.closest<HTMLElement>("[data-row]"),
+      on = at && body.contains(at) ? at.dataset.row! : "";
+    rowsOf = of;
+    rows = new Map();
+    for (const box of [list, others, found]) box.replaceChildren();
+    othersFold.hidden = true;
+    const put = (e: MaterialEntry, u: Setting, where: HTMLElement) => {
+      const row = rowOf(e, u);
+      Object.assign(row.root.dataset, { uniform: u.name, row: "shader:" + rowId(e, u.name) });
+      rows.set(rowId(e, u.name), { kind: u.kind, ...row });
       where.append(row.root);
     };
-    // What is known by its words comes first, in its groups; else the settings most effects share.
+    if (finding) {
+      if (shut.words !== filter.box.value) (shut.words = filter.box.value), shut.keys.clear();
+      for (const e of new Set(all.map(({ e }) => e))) {
+        const box = h("div");
+        for (const x of all) if (x.e === e) put(e, x.u, box);
+        const fold = h("details", { open: !shut.keys.has(e.key), data: { fold: "found", material: e.key } }, h("summary", { title: e.key }, e.visible ? titleOf(e) : t("{name} (hidden)", { name: titleOf(e) })), box);
+        fold.addEventListener("toggle", () => (fold.open ? shut.keys.delete(e.key) : shut.keys.add(e.key)));
+        found.append(fold);
+      }
+    } else if (all.length) drawOne(all, put);
+    filter.left(rows.size);
+    if (!on) return;
+    const next = rows.get(on.slice("shader:".length))?.root;
+    if (next) next.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+    else if (finding) filter.box.focus();
+  }
+  /** The rows of one material. What is known by its words comes first, in its groups; else the settings most effects share. */
+  function drawOne(all: { e: MaterialEntry; u: Setting }[], put: (e: MaterialEntry, u: Setting, where: HTMLElement) => void) {
+    const { e } = all[0],
+      us = all.map(({ u }) => u);
     for (const group of GROUPS) {
-      const own = all.filter((u) => u.known?.words.group === group).sort((a, b) => a.known!.at - b.known!.at);
+      const own = us.filter((u) => u.known?.words.group === group).sort((a, b) => a.known!.at - b.known!.at);
       if (!own.length) continue;
       const name = h("p", { class: "m-0 pt-2 pb-1 text-xs text-dim", id: uid("lbl") }, group),
         box = h("div", { role: "group", "aria-labelledby": name.id }, name);
-      for (const u of own) put(u, box);
+      for (const u of own) put(e, u, box);
       list.append(box);
     }
-    const known = all.some((u) => u.known),
-      rest = all.filter((u) => !u.known).sort((a, b) => a.at - b.at);
+    const known = us.some((u) => u.known),
+      rest = us.filter((u) => !u.known).sort((a, b) => a.at - b.at);
     // With none of the common ones, the rest is all there is: it shows open, in the list itself.
     const some = known || rest.some((u) => u.at < FIRST.length);
-    for (const u of rest) put(u, some && (known || u.at === FIRST.length) ? others : list);
+    for (const u of rest) put(e, u, some && (known || u.at === FIRST.length) ? others : list);
     othersFold.hidden = !others.childElementCount;
     othersName.data = t("Other settings ({childElementCount})", { childElementCount: others.childElementCount });
   }
+  /** The row of one setting, by "<material key>|<uniform>": its material is the one chosen then, and nothing is filtered. Null
+   *  when it is not there. */
+  function row(id: string): HTMLElement | null {
+    const at = id.lastIndexOf("|"),
+      key = id.slice(0, at);
+    let e = findEntry(entries, key);
+    if (!e) scan(), (e = findEntry(entries, key));
+    if (!e || !listed().includes(e)) return null;
+    filter.clear();
+    if (pick.value !== e.key || picked !== e.key) {
+      picked = pick.value = e.key;
+      drawUniforms();
+    }
+    return rows.get(rowId(e, id.slice(at + 1)))?.root ?? null;
+  }
+  /** The settings one can go to now, for Ctrl+K: of the item's materials, or in the scene of those that show. Read anew, and
+   *  nothing on the page is drawn for it. */
+  const settings = () =>
+    scanMaterials(scene, false, host.item())
+      .filter((e) => !host.ofItem.peek() || e.ofItem)
+      .sort((a, b) => placeOf(a) - placeOf(b))
+      .flatMap((e) => inOrder(settingsOf(e)).map((u) => ({ id: "shader:" + rowId(e, u.name), name: u.known?.words.label ?? u.name, code: u.name, group: u.known?.words.group, of: titleOf(e) })));
   /** A colour brighter than white: its hue in the well, how bright it is beside it. The three parts stay exact. */
   function brightRow(o: { label: string; title: string; class: string }, value: Value, reset: { label: string; cmd: string; args: unknown; changed(): boolean }, put: (v: number[]) => void) {
     let hue: Parts, much: number;
@@ -695,6 +796,8 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   draw();
   return {
     scan,
+    row,
+    settings,
     uniforms,
     hold,
     givenBack,

@@ -21,6 +21,7 @@ import { effect, every, signal, type Read } from "./ui/store";
 import { int } from "./ui/table";
 import { tokenColour } from "./ui/token-colour";
 import { icon, type IconName } from "./ui/icons";
+import { filteredFolds, rowFilter, rowWords } from "./ui/rowfilter";
 import type { Shot } from "./stagekit/shots";
 import { toast } from "./toast";
 import type { CharacterEntry } from "./characters/registry";
@@ -67,6 +68,8 @@ export interface RigHost {
   waits(): boolean;
   /** The camera's angle now: the button of the blendshapes turns between the face and the whole body. */
   shot(): Shot;
+  /** Show the tab. */
+  open(): void;
 }
 export interface GazeReading {
   head: string;
@@ -89,6 +92,8 @@ const FACE: [string, RegExp][] = [
 const FACE_ORDER = [t("Eyes"), t("Mouth"), t("Brows"), t("Other")];
 const faceGroup = (name: string) => FACE.find(([, re]) => re.test(name))?.[0] ?? t("Other");
 const DEG = 180 / Math.PI;
+/** So many blendshapes have a box to find one in. */
+const ENOUGH = 8;
 
 const weightVertex = /* glsl */ `
 #include <common>
@@ -607,6 +612,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       h.set(i, value);
       if (m.morphTargetInfluences) m.morphTargetInfluences[i] = value;
     }
+    filter.tools();
+    if (filter.on()) sift();
   }
   /** Hold one blendshape of one mesh at `value` over the game's; null lets the game drive it again. One entry of the
    *  history per blendshape while its slider is dragged. */
@@ -649,13 +656,58 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const gazeText = document.createTextNode("");
   const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText));
   const shapes = h("div");
+  // HU21: a box over the face shapes, once there are more than the eye takes in.
+  const filter = rowFilter({
+      id: "rig",
+      group: "Rig",
+      label: t("Find a blendshape"),
+      title: t("Find a blendshape of the model"),
+      placeholder: t("Find a blendshape…"),
+      held: () => [...held.values()].some((h) => h.size > 0),
+      why: t("Drag a blendshape first: nothing is held yet"),
+      open: () => host.open(),
+      rows: () => [...shapes.querySelectorAll<HTMLElement>("[data-row]")].filter((r) => r.checkVisibility()),
+      onChange: () => sift(),
+    }),
+    folds = filteredFolds();
+  filter.root.hidden = true;
+  /** Only the rows that match, and their folds and groups; every row again with nothing asked for. */
+  function sift() {
+    let left = 0;
+    for (const { mesh } of skins)
+      for (const [name, i] of Object.entries(mesh.morphTargetDictionary ?? {})) {
+        const row = rows.get(`${mesh.name}|${name}`)?.root;
+        if (!row) continue;
+        row.hidden = !filter.passes(rowWords(name, faceGroup(name)), !!held.get(mesh)?.has(i));
+        left += +!row.hidden;
+      }
+    const open = (e: HTMLElement) => e.querySelectorAll("[data-row]:not([hidden])").length;
+    folds(shapes.querySelectorAll("details"), (d) => d.dataset.mesh!, open, filter.on(), filter.box.value);
+    for (const group of shapes.querySelectorAll<HTMLElement>('[data-hook="rig-group"]')) {
+      let row = group.nextElementSibling as HTMLElement | null;
+      while (row?.dataset.row && row.hidden) row = row.nextElementSibling as HTMLElement | null;
+      group.hidden = !row?.dataset.row;
+    }
+    filter.left(left);
+    // The hand was on a row that is gone.
+    if (document.activeElement?.closest<HTMLElement>("[data-row]")?.hidden && shapes.contains(document.activeElement)) filter.box.focus();
+  }
+  /** The row of one blendshape, by "<mesh>|<blendshape>", with nothing filtered; null when the item has it not. */
+  function row(id: string): HTMLElement | null {
+    refresh();
+    filter.clear();
+    return rows.get(id)?.root ?? null;
+  }
+  /** The blendshapes one can go to now, for Ctrl+K. */
+  const settings = () =>
+    find().flatMap(({ mesh }) => Object.keys(mesh.morphTargetDictionary ?? {}).map((name) => ({ id: `rig:${mesh.name}|${name}`, name, code: "", group: faceGroup(name), of: mesh.name })));
   // A whole body shows a few pixels of a blink: the way to the face stands where its sliders are.
   const nearB = button({ variant: "outline", size: "sm", cmd: "rig.face", attrs: { class: "my-2 w-auto", "aria-pressed": "false", title: t("The camera goes to the face; pressed again, back to the whole body") } }, icon("zoomIn"), t("See the face close"));
   const drawNear = () => pressed(nearB, host.shot() === "portrait");
   every(shown, drawNear, 200);
   const away = h("p", { class: "m-0 text-sm text-balance text-dim", hidden: true, data: { hook: "rig-missing" } }),
     numbers = h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary);
-  pane.append(away, seeName, head0, modeName, modeRow, weightRow, gazeRow, shapes, numbers);
+  pane.append(away, seeName, head0, modeName, modeRow, weightRow, gazeRow, filter.root, filter.none, shapes, numbers);
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
     ["rig.skeleton", t("Skeleton", "drawn"), t("Draw the skeleton over the body"), () => skeletonOn, setSkeleton],
     ["rig.sockets", t("Attachment points"), t("Axes at the hand bones, weapons and attachment points"), () => socketsOn, setSockets],
@@ -857,13 +909,17 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
             onInput: (v) => hold(mesh.name, name, v),
             onCommit: history.seal,
           });
-          row.root.dataset.mesh = mesh.name;
+          Object.assign(row.root.dataset, { mesh: mesh.name, row: `rig:${mesh.name}|${name}` });
           rows.set(`${mesh.name}|${name}`, row);
           d.append(row.root);
         }
       }
       shapes.append(d);
     }
+    filter.root.hidden = rows.size < ENOUGH;
+    if (filter.root.hidden) filter.clear();
+    filter.tools();
+    if (filter.on()) sift();
   }
   // The subject changed while the drawer is open or a mode is on, or the drawer opened: read its rig again (a store effect, no
   // polling).
@@ -990,6 +1046,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     /** Resolves once every overlay of the subject on stage is compiled, and the mode asked for stands there. */
     ready: () => (refresh(), warm().then(() => there)),
     hold,
+    row,
+    settings,
     /** The first skeleton's bones (the body's), of an item that is put away too. */
     bones: () => (refresh(), moved()[0]?.skeleton.bones ?? []),
     /** The subject's skins, likewise. */

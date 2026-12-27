@@ -40,6 +40,8 @@ export function noteHost(o: {
   /** The project's one palette, by name. */
   palette(): string | undefined;
   read(): StudioState;
+  /** The same with the setting the user is at. */
+  here(): StudioState;
   /** What is held in the Shader tab on the item's materials. */
   tried(): Tried[];
   restore(s: Partial<StudioState>, stop?: AbortSignal): Promise<{ skipped: string[]; late: boolean }>;
@@ -92,7 +94,7 @@ export function noteHost(o: {
           camera: cam.state(),
           vfx: vfx.state() ?? undefined,
           tried: tried.length ? tried : undefined,
-          state: o.read(),
+          state: o.here(),
         };
       },
       under() {

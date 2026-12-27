@@ -54,6 +54,10 @@
 .ui-error {
   @apply m-0 text-xs text-danger;
 }
+/* The row a link, Ctrl+K or an agent led to (reveal.ts), for a moment. */
+[data-found] {
+  @apply rounded-md bg-tint outline-2 outline-offset-2 outline-accent;
+}
 /* An inspector row (field.ts numberField, colorField, selectField): label, control, number box or value, unit, reset.
    12 px text, controls 24 px high, targets 24 x 24. */
 .ui-numfield {

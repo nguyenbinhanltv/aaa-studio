@@ -114,6 +114,7 @@ export function labTools(o: {
     item: () => itemParts(cast, host),
     ofItem: o.inCharacter,
     drawn: shareOf,
+    open: () => void commands.run("ui.show", "tab:shader"),
     where: () => `${cast.item.id}|${o.tl()?.clip}|${measured.now().t?.toFixed(3)}|${o.vfx()?.api.held() ?? ""}`,
   });
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).

@@ -8,14 +8,14 @@ import { canonical } from './rebase'
 import { STAGE_ITEM } from '../workspaces'
 
 /** The page's frame and what plays: never part of the comparison. `pal` is kept only for old links (state.ts). */
-const FRAME = ['v', 't', 'run', 'fps', 'tab', 'dock', 'pal', 'mode', 'bone', 'hide'] as const
+const FRAME = ['v', 't', 'run', 'fps', 'tab', 'dock', 'pal', 'mode', 'bone', 'hide', 'row'] as const
 /** A number as an address keeps it (state.ts link): what was opened again from one is the same place. */
 const kept = (x: number) => Math.round(x * 1000) / 1000
 
 /** A view as a project keeps it: it opens on the whole model in its own materials. */
 export function keptView(view: unknown): unknown {
   if (!view || typeof view !== 'object') return view
-  const { mode: _mode, bone: _bone, hide: _hide, ...rest } = view as Record<string, unknown>
+  const { mode: _mode, bone: _bone, hide: _hide, row: _row, ...rest } = view as Record<string, unknown>
   return rest
 }
 
