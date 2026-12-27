@@ -9,8 +9,9 @@ import { FPS, type Motion } from "../clip";
 import { clothesLine, handInside } from "../clothes";
 import { SIDES, type Human, type Side } from "../human";
 import type { Span } from "../keys";
+import { piecesOf, tangled, wristIn } from "../limb";
 import { under } from "../seat";
-import { forearm, WRIST, wristOf } from "../solve";
+import { WRIST } from "../solve";
 import { deepest, hanging, putSeat } from "../springs";
 import type { Entry, Source } from "../text";
 import { feels } from "../touch";
@@ -308,34 +309,9 @@ function seat({ body, carried }: Played, { sits, seat }: About): Worst {
 function legs(played: Played): Worst {
   const { body, carried } = played,
     found = most(),
-    parts = (i: number, side: Side) => {
-      const knee = jointAt(played, i, `${side}LowerLeg`),
-        ankle = jointAt(played, i, `${side}Foot`),
-        ball = body.ball[side].clone().applyMatrix4(carried[i].get(`${side}Foot`)!);
-      return [
-        { from: knee.lerp(ankle, 0.1), to: ankle, thick: body.thick.shin },
-        { from: ankle, to: ball, thick: body.thick.shoe },
-      ];
-    };
-  for (const i of carried.keys()) for (const a of parts(i, "left")) for (const b of parts(i, "right")) found.add((a.thick + b.thick - apart(a, b)) * 100, i);
+    parts = (i: number, side: Side) => piecesOf(body.thick, jointAt(played, i, `${side}LowerLeg`), jointAt(played, i, `${side}Foot`), body.ball[side].clone().applyMatrix4(carried[i].get(`${side}Foot`)!));
+  for (const i of carried.keys()) found.add(tangled(parts(i, "left"), parts(i, "right")).deep * 100, i);
   return found.now;
-}
-/** The shortest way between two straight pieces. */
-function apart(a: { from: T.Vector3; to: T.Vector3 }, b: { from: T.Vector3; to: T.Vector3 }) {
-  const A = a.to.clone().sub(a.from),
-    B = b.to.clone().sub(b.from),
-    between = a.from.clone().sub(b.from),
-    aa = A.lengthSq(),
-    bb = B.lengthSq(),
-    ab = A.dot(B),
-    f = B.dot(between),
-    c = A.dot(between),
-    whole = aa * bb - ab * ab,
-    clamp = (x: number) => Math.max(0, Math.min(1, x));
-  let s = whole > 1e-12 ? clamp((ab * f - c * bb) / whole) : 0,
-    t = (ab * s + f) / bb;
-  if (t < 0 || t > 1) (t = clamp(t)), (s = clamp((ab * t - c) / aa));
-  return a.from.clone().addScaledVector(A, s).distanceTo(b.from.clone().addScaledVector(B, t));
 }
 /** Where the arm bends says how the forearm lies; the hand is read against that. */
 function wrist(played: Played): Worst {
@@ -347,15 +323,11 @@ function wrist(played: Played): Worst {
     };
   for (const i of carried.keys())
     for (const side of SIDES) {
-      const [shoulder, elbow, hand] = (["UpperArm", "LowerArm", "Hand"] as const).map((limb) => jointAt(played, i, `${side}${limb}`)),
-        up = elbow.clone().sub(shoulder),
-        low = hand.clone().sub(elbow),
-        // A straight arm has no side where it is open but the one its upper arm is turned to.
-        open = up.angleTo(low) > 0.06 ? low.clone().normalize().sub(up.clone().normalize()) : new T.Vector3(0, 0, 1).applyQuaternion(turn(i, `${side}UpperArm`)),
-        toFore = forearm(side, low, up, open).invert(),
-        { roll, bend } = wristOf(toFore.clone().multiply(turn(i, `${side}Hand`)), side),
-        own = wristOf(toFore.multiply(turn(i, `${side}LowerArm`)), side).roll;
-      found.add(Math.max(Math.abs(roll) - WRIST.roll, Math.abs(own) - WRIST.roll, Math.hypot(...bend) - WRIST.bend, Math.abs(bend[1]) - WRIST.side), i, side);
+      const {
+          wrist: { roll, bend },
+          own,
+        } = wristIn(side, (["UpperArm", "LowerArm", "Hand"] as const).map((limb) => jointAt(played, i, `${side}${limb}`)), (bone) => turn(i, bone));
+      found.add(Math.max(Math.abs(roll) - WRIST.roll, Math.abs(own.roll) - WRIST.roll, Math.hypot(...bend) - WRIST.bend, Math.abs(bend[1]) - WRIST.side), i, side);
     }
   return found.now;
 }

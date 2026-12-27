@@ -1,0 +1,54 @@
+// A recorded motion on another body. The turns of the bones are those of the source; the hips go by the length of the leg; and
+// what touched the floor touches it again, on the shoes this body wears.
+import * as T from "three";
+import { clearClothes, easeWrists, handTo, whole } from "./armsover";
+import type { Body, Frame } from "./body";
+import type { Motion } from "./clip";
+import { ankleOf, putDown } from "./footing";
+import { HUMANS, SIDES } from "./human";
+import { freeOf, layHands } from "./laying";
+import type { Recorded } from "./recorded";
+import { Standing } from "./solve";
+import { turnsFor } from "./turns";
+
+const UP = new T.Vector3(0, 1, 0);
+
+export function moved(recorded: Recorded, body: Body): Motion {
+  const { frames, loop, speed, stands } = recorded,
+    // The first frame of a loop comes once more at its end, and is solved once.
+    own = loop ? frames.slice(0, -1) : frames,
+    turns = turnsFor(recorded, body),
+    hips = hipsOf(recorded, body);
+  const on = own.map((frame) => {
+    const standing = new Standing(body),
+      turn = turns(frame);
+    standing.at.set("hips", hips(frame, turn("hips")));
+    for (const bone of HUMANS) if (body.at.has(bone)) standing.set(bone, turn(bone));
+    return standing;
+  });
+  putDown(recorded, body, own, on);
+  for (const frame of on) for (const side of SIDES) handTo(whole(frame), side, frame.place(`${side}Hand`));
+  const free = freeOf(recorded);
+  clearClothes(body, on, free, loop);
+  layHands(recorded, body, own, on);
+  easeWrists(on);
+  const out: Frame[] = on.map((standing) => {
+    const { turn, at } = whole(standing);
+    return { turn, at };
+  });
+  if (loop) out.push(out[0]);
+  return { frames: out, loop, speed: speed * body.k, stands, free, rests: recorded.rests, sits: [] };
+}
+/** Where the hips are: the middle between the legs is as high over the ankles as it was, by the length of the leg. */
+function hipsOf(recorded: Recorded, body: Body) {
+  const middle = (of: ReadonlyMap<string, T.Vector3>) => of.get("leftUpperLeg")!.clone().add(of.get("rightUpperLeg")!).multiplyScalar(0.5),
+    there = middle(recorded.offset),
+    here = middle(body.offset),
+    ankle = body.at.get("leftFoot")!.y,
+    was = ankleOf(recorded, "left");
+  return ({ turn, at }: Frame, now: T.Quaternion) => {
+    const legs = there.clone().applyQuaternion(turn.get("hips")!).add(at.get("hips")!);
+    legs.y -= was;
+    return legs.multiplyScalar(body.k).addScaledVector(UP, ankle).sub(here.clone().applyQuaternion(now));
+  };
+}

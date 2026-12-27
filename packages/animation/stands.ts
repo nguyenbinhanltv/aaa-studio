@@ -1,0 +1,109 @@
+// When the feet of a recorded motion stand. A file does not say it, and its feet slide, float and sink a little. A heel, a ball
+// or a tip that is near the floor and nearly still stands there.
+import * as T from "three";
+import { carry, placeOf, type Body, type Frame, type Spot } from "./body";
+import { runs } from "./curve";
+import { SIDES, type Side } from "./human";
+import type { Span } from "./keys";
+import { FPS } from "./text";
+
+/** So near the floor and so slow a part of the shoe begins to stand, and so far and so fast it no longer does: metres on a leg of
+ *  the texts, and metres a second. */
+const COMES = { high: 0.03, fast: 0.3 },
+  GOES = { high: 0.045, fast: 0.55 };
+/** Frames a foot stands at least, and frames for which it may seem to move in between. */
+const LEAST = 5,
+  GAP = 4;
+
+/** Heel, ball and tip of a sole as it lies on the floor. */
+function zonesOf(body: Body, side: Side): Spot[][] {
+  const low = Math.min(...body.soles[side].map(({ at }) => at.y)),
+    flat = body.soles[side].filter(({ at }) => at.y < low + 0.012 * body.k),
+    along = flat.map(({ at }) => at.z),
+    [heel, tip] = [Math.min(...along), Math.max(...along)],
+    ball = body.ball[side].z,
+    long = tip - heel,
+    zones = [flat.filter(({ at }) => at.z < heel + 0.25 * long), flat.filter(({ at }) => Math.abs(at.z - ball) < 0.12 * long), flat.filter(({ at }) => at.z > tip - 0.15 * long)];
+  return zones.filter((zone) => zone.length).map((zone) => zone.filter((_, i) => i % Math.ceil(zone.length / 8) === 0));
+}
+/** Where the zones of both feet are in every frame. */
+function feetOf(body: Body, frames: readonly Frame[]) {
+  const zones = { left: zonesOf(body, "left"), right: zonesOf(body, "right") },
+    p = new T.Vector3();
+  return frames.map((frame) => {
+    const carried = carry(body, frame),
+      middle = (zone: Spot[]) => zone.reduce((sum, spot) => sum.add(placeOf(spot, carried, p)), new T.Vector3()).divideScalar(zone.length);
+    return { left: zones.left.map(middle), right: zones.right.map(middle) };
+  });
+}
+type Feet = ReturnType<typeof feetOf>;
+
+/** How a recorded motion stands: `floor` is its height in the axes of the body, `belt` how fast a floor goes back under one that
+ *  stays over its place, metres a second. */
+export interface Stood {
+  floor: number;
+  belt: number;
+  stands: Record<Side, Span[]>;
+}
+/** `goes`: the metres a second that a loop travelled, where its file says so. */
+export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goes = 0): Stood {
+  const { k } = body,
+    feet = feetOf(body, frames),
+    n = frames.length - 1,
+    // A loop goes on over its end.
+    at = (i: number) => feet[loop ? ((i % n) + n) % n : Math.max(0, Math.min(n, i))],
+    speed = (side: Side, zone: number, i: number) => {
+      const [a, b] = loop ? [i - 1, i + 1] : [Math.max(0, i - 1), Math.min(n, i + 1)];
+      return at(b)[side][zone].clone().sub(at(a)[side][zone]).multiplyScalar(FPS / Math.max(1, b - a));
+    },
+    belt = goes || (loop ? beltOf(feet, speed, k) : 0),
+    floor = floorOf(feet, (side, zone, i) => Math.hypot(speed(side, zone, i).x, speed(side, zone, i).z + belt), k);
+  const spans = (side: Side): Span[] => {
+    let stands = false;
+    const zones = at(0)[side].map((_, zone) => zone),
+      down = (i: number) => {
+        const { high, fast } = stands ? GOES : COMES;
+        return (stands = zones.some((zone) => {
+          const v = speed(side, zone, i);
+          return at(i)[side][zone].y - floor < high * k && Math.hypot(v.x, v.y, v.z + belt) < fast * k;
+        }));
+      };
+    // Of a loop three rounds: in the second one all begins as it goes on.
+    const says = Array.from({ length: (loop ? 3 : 1) * n + 1 }, (_, i) => down(i)),
+      found = runs(says, (is) => is).reduce<[number, number][]>((all, [a, b]) => {
+        const last = all.at(-1);
+        if (last && a - last[1] <= GAP) last[1] = b;
+        else all.push([a, b]);
+        return all;
+      }, []);
+    const long = found.filter(([a, b]) => b - a >= LEAST);
+    if (!loop) return long;
+    if (long.some(([a, b]) => b - a >= n)) return [[0, n]];
+    return long.filter(([a]) => a >= n && a < 2 * n).map(([a, b]): Span => [a - n, b - n]);
+  };
+  return { floor, belt, stands: { left: spans("left"), right: spans("right") } };
+}
+
+const middleOf = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1];
+/** A walk that stays over one spot has its feet drawn back under it, all at one speed. A shoe that lies flat says it best. */
+function beltOf(feet: Feet, speed: (side: Side, zone: number, i: number) => T.Vector3, k: number) {
+  const low = Math.min(...feet.flatMap((frame) => SIDES.flatMap((side) => frame[side].map(({ y }) => y)))),
+    flat = feet.slice(0, -1).flatMap((frame, i) =>
+      SIDES.filter((side) => frame[side].every(({ y }) => y < low + 0.035 * k)).map((side) => frame[side].reduce((sum, _, zone) => sum.add(speed(side, zone, i)), new T.Vector3()).divideScalar(frame[side].length)),
+    ),
+    back = -middleOf(flat.map(({ z }) => z)),
+    alike = flat.filter(({ x, z }) => Math.hypot(x, z + back) < 0.25 * Math.abs(back));
+  return Math.abs(back) > 0.3 * k && alike.length > 0.6 * flat.length ? back : 0;
+}
+/** The height at which feet stand still. A file may count from the hips, or float a little; but feet that hang over the floor of
+ *  their file, as when somebody sits on something, do not stand. */
+function floorOf(feet: Feet, speed: (side: Side, zone: number, i: number) => number, k: number) {
+  const still = feet.flatMap((frame, i) => {
+    const all = SIDES.flatMap((side) => frame[side].map((at, zone) => ({ side, zone, y: at.y }))),
+      low = all.reduce((a, b) => (b.y < a.y ? b : a));
+    return speed(low.side, low.zone, i) < COMES.fast * k ? [low.y] : [];
+  });
+  if (!still.length) return 0;
+  const floor = middleOf(still);
+  return floor > 0.08 * k ? 0 : floor;
+}
