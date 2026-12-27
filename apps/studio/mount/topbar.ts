@@ -28,7 +28,8 @@ export function cameraBar() {
   const shots = select({
     size: "sm",
     label: t("Camera angle"),
-    look: "min-w-0 rounded-pill pr-7 pl-3",
+    // As wide as its longest angle: the row without perspective is longer, and is never the one the closed list shows.
+    look: "max-w-32 min-w-0 rounded-pill pr-7 pl-3",
     yields: true,
     options: [
       { group: t("Angle", "camera"), options: SHOTS.map((s) => ({ value: s.id, label: s.label })) },

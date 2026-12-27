@@ -1138,8 +1138,10 @@ async function narrow() {
     const p = await open('?ws=character&item=keeper', { viewport: { width: 1280, height: 800 }, studioLang: lang, colorScheme })
     for (const id of ['rig.skeleton', 'rig.sockets', 'rig.gaze']) await p.v((id) => window.__studio.commands.run(id), id)
     same_(await p.mode('segment'), 'segment')
-    for (const [width, height] of [[1280, 800], [1366, 768], [1100, 768], [1024, 700]]) {
+    // Without perspective the bar of the camera has one button more.
+    for (const [width, height, flat] of [[1280, 800], [1366, 768], [1100, 768], [1024, 700], [1024, 700, true], [1280, 800, true]]) {
       await p.page.setViewportSize({ width, height })
+      if (flat && !(await p.v(() => window.__studio.state().cam.flat))) await p.v(() => window.__studio.commands.run('camera.flat'))
       await p.page.waitForTimeout(500)
       const seen = await p.v(() => {
         const bars = ['rig', 'camera'].map((ui) => document.querySelector(`#studio [data-ui="${ui}"]`)), [a, b] = bars.map((x) => x.getBoundingClientRect()), cell = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect()
@@ -1148,8 +1150,8 @@ async function narrow() {
         const controls = bars.flatMap((x) => [...x.querySelectorAll('button, select')]).filter((x) => x.checkVisibility())
         return { covered: controls.filter((c) => !free(c)).map((c) => c.textContent.trim().slice(0, 20) || c.title), apart: Math.round(Math.max(b.left - a.right, b.top - a.bottom)), inside: a.left >= cell.left && a.right <= cell.right && a.top >= cell.top, switches: controls.length, wide: [a, b, cell].map((q) => Math.round(q.width)), tall: Math.round(a.height) }
       })
-      r[`${lang} ${colorScheme} ${width}`] = seen
-      if (width === 1280) await p.page.screenshot({ path: path.join(shots, `narrow-${lang}-${colorScheme}.png`) })
+      r[`${lang} ${colorScheme} ${width}${flat ? ' flat' : ''}`] = seen
+      if (width === 1280) await p.page.screenshot({ path: path.join(shots, `narrow-${lang}-${colorScheme}${flat ? '-flat' : ''}.png`) })
     }
     await p.close()
   }

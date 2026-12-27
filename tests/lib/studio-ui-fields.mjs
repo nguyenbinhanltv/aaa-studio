@@ -187,8 +187,10 @@ export async function fields({ open, outDir, errors }) {
   report.box = {}
   const type = async (at, text) => { await at.focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type(text) }
   const within = async (name, at, value, by, steps) => {
-    // What the box says, what its slider says (the box again without one), and what is set.
-    const now = async () => [+(await at.inputValue()), +(await at.evaluate((b) => (b.parentElement.querySelector('input[type="range"]') ?? b).value)), +(await value())]
+    // What the box says, what its slider says (the box again without one), and what is set. A slider stands on its nearest
+    // step: how far apart they are goes by the number the effect had when it was first held, so by the moment.
+    const slid = (b) => { const r = b.parentElement.querySelector('input[type="range"]'); return !r || Math.abs(r.value - b.value) <= r.step / 2 + 1e-9 ? b.value : r.value }
+    const now = async () => [+(await at.inputValue()), +(await at.evaluate(slid)), +(await value())]
     const depth = async () => (await rows()).undo.length
     const start = await now(), from = await depth()
     await type(at, by)

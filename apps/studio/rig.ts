@@ -804,7 +804,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   ];
   const bar = h(
     "div",
-    { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 flex max-w-[calc(100%-264px)] flex-wrap items-center gap-1 rounded-[19px] border border-solid border-line bg-panel p-1 shadow-float", role: "group", "aria-label": t("See the rig on stage"), hidden: true, data: { ui: "rig" } },
+    { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 flex max-w-[calc(100%-300px)] flex-wrap items-center gap-1 rounded-[19px] border border-solid border-line bg-panel p-1 shadow-float", role: "group", "aria-label": t("See the rig on stage"), hidden: true, data: { ui: "rig" } },
     boneTool,
     wireTool,
     clayTool,
