@@ -14,6 +14,7 @@ Single values that a project keeps. The project has to be open to agents ([start
 
 - `find` with a word such as `clang` gives the sounds. Only one with a `level` has a volume to change. When several fit, choose by the name, and ask when it does not decide.
 - `read_settings` shows everything as it is now, a preset too when you name it. Begin a new preset from one that is there: only the open Studio knows the keys inside.
+- `leftOut` beside a preset says how many of its values are held on a model the user keeps to themself, or do not say on which. They are not told, so save what you make of it under a new name: under the same one they are lost.
 - The user may work in the project meanwhile. Neither change is lost.
 - Tell the user the value before and after; the answer of each tool has both.
 - What the user wrote on a frame is not the project's note: see [notes](notes.md).

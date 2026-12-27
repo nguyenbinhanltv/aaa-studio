@@ -184,11 +184,13 @@ try {
     {
       const { context, page } = await fresh()
       await context.addInitScript(() => {
-        const t = setInterval(() => {
+        // At the step itself, not at the next look: a fast machine is past it within a few milliseconds.
+        const sees = new MutationObserver(() => {
           if (document.querySelector('[data-boot]')?.dataset.boot !== 'cast') return
-          clearInterval(t)
+          sees.disconnect()
           Promise.reject(new Error('B1 giả lập'))
-        }, 20)
+        })
+        sees.observe(document, { subtree: true, childList: true, attributes: true })
       })
       await page.goto(demoURL(base + '/'))
       await page.waitForSelector('[data-boot][data-boot-state="error"]', { timeout: 60000 })

@@ -54,7 +54,7 @@ export const tool = <I extends z.ZodObject, O extends z.ZodObject>(t: {
 })
 
 // ---- The project a call means -------------------------------------------------------------------------------------
-export const project = z.string().max(64).optional().describe('Left out: the one studio_start names.')
+export const project = z.string().max(64).optional().describe('Left out: the one studio_start names.').meta({ sameAs: 'See studio_start.' })
 const NONE = 'No project is here yet: the user makes the first one on the page of projects, with "New project".'
 /** The one a call means when it names none. Nothing when there is no project, or several and nothing says which. */
 function meant(projects: Awaited<ReturnType<typeof here>>['projects']) {
@@ -174,6 +174,8 @@ function byWeight(clips: z.input<typeof Shown>[], room: number) {
 }
 /** What a tool says of the clip it takes. */
 export const CLIP = 'One of its clips, by its name or as people call it: "slash_01", "level slash".'
+/** Said once in the list, by describe_item. */
+export const CLIPS = { sameAs: 'See describe_item.' }
 /** The clip that is meant by its name or by what people call it; refused with those that fit when it is not one. */
 export function clipOf<C extends { name: string }>(item: string, clips: C[], said: string) {
   const r = clipNamed(clips, said)
@@ -211,6 +213,8 @@ export const told = (project: string, n: Note): z.input<typeof Told> => ({
   open: link(project, { item: n.item, clip: n.clip, t: n.clip && n.frame !== undefined ? seconds(n.frame, n.fps ?? 30) : undefined }),
 })
 
+/** The stage of a project without an item, which nobody stands on (apps/studio/workspaces.ts STAGE_ITEM). */
+export const NOBODY = 'stage'
 /** What can stand on the stage, by the ids the tools take. */
 export const onStage = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items ?? []).map((i) => i.id), ...(c.models ?? []).map((m) => 'model:' + m.id), ...(c.characters ?? []).map((m) => 'avatar:' + m.id)]
 /** The ids of what the user keeps to themself, a saved model's and a character's without the word before it. */
@@ -219,8 +223,42 @@ const keptIds = (c: Awaited<ReturnType<typeof ask<'contents'>>>) => [...(c.items
  *  as a file they opened. */
 export function privately(c: Awaited<ReturnType<typeof ask<'contents'>>>) {
   const kept = new Set(keptIds(c))
-  const known = new Set(onStage(c))
+  const known = new Set([...onStage(c), NOBODY])
   return (id: string) => !known.has(id) || kept.has(id) || kept.has(id.replace(/^(model|avatar):/, ''))
+}
+
+/** A preset without the values held on a model the user keeps to themself, and how many those are. The key of a value says whom it
+ *  is held on: "/studio_model:<id>/<material>|<uniform>" (apps/studio/shaderkeys.ts); of a file they opened it does not say which. */
+function openPreset(c: Awaited<ReturnType<typeof ask<'contents'>>>, kind: 'skill' | 'shader', value: unknown) {
+  const mine = privately(c), kept = keptIds(c), out = new Set<string>()
+  const theirs = (key: string) => {
+    const who = /^\/studio_([^/]+)\//.exec(key)?.[1]
+    // A layer of the project's own has a plain name.
+    // All weapons stand on one stand, whose name does not say which.
+    return (!!who && (who === 'weapon' ? kept.some((id) => id.startsWith('w:')) : mine(who))) || (/[/|]/.test(key) && kept.some((id) => key.includes(id)))
+  }
+  /** `held`: the values an entry stands for. */
+  const open = (all: object | undefined, held: (key: string) => string[]) =>
+    all && Object.fromEntries(Object.entries(all).filter(([key]) => {
+      const values = held(key), no = theirs(values[0] ?? key)
+      if (no) for (const v of values) out.add(v)
+      return !no
+    }))
+  const v = value as Record<string, object | undefined>
+  const told = kind === 'shader' ? open(v, (key) => Object.keys(v[key] ?? {}).map((name) => `${key}|${name}`)) : { ...v, layers: open(v.layers, (key) => [key.replace(/^shader:/, '')]), uniforms: open(v.uniforms, (key) => [key]) }
+  return { kind, value: told, ...(out.size && { leftOut: out.size }) }
+}
+
+/** Whether a note has to do with one of these anywhere: then nothing it shows leaves this computer. */
+export const keptIn = (c: Awaited<ReturnType<typeof ask<'contents'>>>, n: unknown) => {
+  const all = JSON.stringify(n)
+  return keptIds(c).some((m) => all.includes(m))
+}
+/** The note of an id. */
+export async function noteOf(project: string, note: string) {
+  const n = (await ask('notes.list', project)).find((x) => x.id === note)
+  if (!n) throw new Refused(`No note "${note}" in ${project}. list_notes gives the ids.`)
+  return n
 }
 
 // ---- Changes ------------------------------------------------------------------------------------------------------
@@ -238,7 +276,7 @@ export const TOOLS: Tool[] = [
     name: 'studio_start',
     title: 'What is here',
     description: 'Call this first. It says which Studio this is, which projects are open to you and whether you may change them, how much the chosen one contains, when it was last saved, how many notes wait, and what the user\'s open window shows: that is what "here" and "this" mean.',
-    input: z.object({ project }),
+    input: z.object({ project: z.string().max(64).optional().describe('An id of "projects". Left out, here and in every tool: the one this answers as "project".') }),
     example: {},
     output: z.strictObject({
       studio: z.string().describe('Which Studio this is: the one on this computer, or the one online.'),
@@ -414,14 +452,11 @@ export const TOOLS: Tool[] = [
     }),
     async run(a) {
       const id = await chosen(a.project)
-      const n = (await ask('notes.list', id)).find((x) => x.id === a.note)
-      if (!n) throw new Refused(`No note "${a.note}" in ${id}. list_notes gives the ids.`)
-      // A picture goes to whoever runs the agent's model, so one with a model the user keeps to themself stays here.
-      const c = await ask('contents', id)
-      const mine = keptIds(c)
-      const all = JSON.stringify(n)
-      const kept = mine.some((m) => all.includes(m))
-      const picture = n.shot && !kept ? await ask('notes.picture', id, { params: { note: n.id } }) : undefined
+      const n = await noteOf(id, a.note)
+      const shot = n.shot ? await ask('notes.picture', id, { params: { note: n.id } }) : undefined
+      // A picture goes to whoever runs the agent's model, so one with a model the user keeps to themself stays here: asked
+      // once it is here, for they may take a model back at any moment.
+      const kept = keptIn(await ask('contents', id), n), picture = kept ? undefined : shot
       const history = n.history.map((h) => ({ at: h.at, by: h.by, status: h.status, text: h.text }))
       return {
         data: {
@@ -476,7 +511,7 @@ export const TOOLS: Tool[] = [
       placed: z.array(z.looseObject({ id: z.string() })).describe('The effects placed on items: which, on what, from which frame of which clip, and where. place_effect takes the id as "placed".'),
       sounds: z.array(z.looseObject({ id: z.string() })).describe('The sounds placed on clips, so for place_sound.'),
       effects: z.record(z.string(), z.unknown()).describe('The effects that have colours or numbers of their own here: adjust_effect.'),
-      preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown() })).optional(),
+      preset: z.array(z.strictObject({ kind: z.enum(['skill', 'shader']), value: z.unknown(), leftOut: z.number().int().optional().describe('So many values are held on a model the user keeps to themself, or do not say on which. Save this under another name: under its own they are lost.') })).optional(),
       inbox: z.strictObject({
         folder: z.string().describe('Put a .glb or .vrm file here for add_model. A hosted Studio has none.'),
         files: z.array(z.strictObject({ name: z.string(), bytes: z.number().int(), tooLarge: z.literal(true).optional().describe('Above 90 MB.'), model: z.string().optional().describe('The saved model that has this very file.') })),
@@ -485,7 +520,9 @@ export const TOOLS: Tool[] = [
     async run(a) {
       const id = await chosen(a.project)
       const s = await ask('changes.read', id)
-      const held = ([['skill', s.skillPresets], ['shader', s.shaderPresets]] as const).flatMap(([kind, all]) => (a.preset !== undefined && Object.hasOwn(all, a.preset) ? [{ kind, value: all[a.preset] }] : []))
+      // Asked after the values: the user may take a model back at any moment.
+      const c = a.preset === undefined ? undefined : await ask('contents', id)
+      const held = ([['skill', s.skillPresets], ['shader', s.shaderPresets]] as const).flatMap(([kind, all]) => (a.preset !== undefined && Object.hasOwn(all, a.preset) ? [openPreset(c!, kind, all[a.preset])] : []))
       if (a.preset !== undefined && !held.length) throw new Refused(`No preset "${a.preset}" in ${id}. Call this without a name for the list.`)
       return {
         project: id, agents: s.agents, note: s.note, levels: s.levels, skillPresets: Object.keys(s.skillPresets), shaderPresets: Object.keys(s.shaderPresets), ...(held.length && { preset: held }),

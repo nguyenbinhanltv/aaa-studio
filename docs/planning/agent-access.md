@@ -114,7 +114,7 @@ Each round is one pull request with its own tests, and is useful alone.
 - **What a command changes is not saved.** The user sees it, undoes it with Ctrl+Z and saves it. To change what the project keeps an agent has the tools of AX4 and AX5, which say who changed what.
 - **Esc stops at once** while a call runs, whatever else is open; between calls it first closes what is open, as it always did. A long job that an agent began ends with it.
 - **Silent** means that the window plays nothing from the agent's first call to the user's next click or key. The user's levels and **Mute** are not touched.
-- **A covered window works on.** Browsers stop drawing a page nobody sees, so while a call runs the page gives itself its frames. Only its speed cannot be measured then.
+- **A covered window works on.** Browsers stop drawing a page nobody sees, so while a call or a long job runs the page gives itself its frames. Only its speed cannot be measured then.
 - **One call at a time,** 50 seconds at most, since Codex waits a minute.
 - **A picture of a private model** is never sent, also when the user has it on the stage of a window that is open.
 - **Five tools,** which makes 28: more than the plan's 25, by the three of AX4 and AX5.

@@ -2,7 +2,7 @@
 # The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
 # build, then the Studio's interface baseline. Headless and muted.
 #   bash tools/test/suite.sh <name> [build|nobuild] [--failed] [--only <text>]... [--keep]
-# Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
+# Takes about an hour and a half. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
 # Run it without a lock: each browser test queues for a test slot on its own (q, tools/test/queued.sh), so other
 # runs go between them, and the tests that measure frame times take every slot (qx). Type-check, build, docs and
 # the file checks need no slot.
@@ -197,7 +197,7 @@ run node tests/studio-shader-keys.mjs # the Shader tab's material keys stay with
 q node tests/studio-render-hooks.mjs "$HARBOUR" # U4.1: one registry for the scene's render hooks, in the code and on the page
 q node tests/studio-cover.mjs "$HARBOUR" # HU20: a stage that a page covers draws nothing, is back at once, and is there for who needs it
 run node tests/studio-mount.mjs # U4.2: the parts of mount()
-run node tests/studio-camera.mjs # HU4: the stage's camera in Node: the three shots as they were, the exact sides, moving the picture, for every kind of figure
+run node tests/studio-camera.mjs # HU4: the stage's camera in Node: the three shots as they were, the exact sides, moving the picture, for every kind of figure; HU6: round and back, a spot, hands square to the palm
 run node tests/studio-history.mjs # U4.4: undo and redo by scope
 run node tests/studio-store.mjs # a poll waits its time also when what it reads is what it hangs on
 run node tests/vfx-follow.mjs # V7: effects that follow a move, on a rig whose blade and feet move by formula (Node)
@@ -206,6 +206,7 @@ run node tests/project-extensions.mjs # a tool's part of a project's document, k
 q node tests/project-storage.mjs "$HARBOUR" # P6: browser data keyed by project, old data adopted once by the package that claims it
 run node tests/project-rebase.mjs # U4.5: two windows' edits of one project joined field by field, and what counts as another view
 q node tests/studio-agent.mjs "$HARBOUR" # AX6: a window the user opened to agents: the switch, Esc, silence, the marks of every command
+q node tests/studio-agent-camera.mjs "$HARBOUR" # HU6: an agent's pictures from four sides, from the spot of an earlier one and at a note's place; hands and feet on four kinds of skeleton; the user's camera is given back
 q node tests/studio-ask.mjs "$HARBOUR" # AX9: Ask an agent: the text for each kind of place in both languages, a private model's id alone, the window by the keys
 q node tests/studio-faults.mjs "$HARBOUR" # MC1, MC2: the motion check, on a figure whose arms go wrong where the test says: the stage as it was, since last time, meant, VRM, Mixamo and VRoid names, agents
 q node tests/clip-versions.mjs "$HARBOUR" # CP3: a clip as it was, over or beside the one it is: one clock, what differs, notes, a file, a VRM
@@ -215,6 +216,7 @@ q node tests/project-lifecycle.mjs "$HARBOUR" # P6: public/ copies, lost save an
 run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library, by the hashes they were sealed with
 run node tests/vfx-vendor.mjs "$HARBOUR" # Studio v2 V3: the 100 reference effects, byte for byte, none in the build
 run node tests/avatar-fbx.mjs # an FBX keeps its size: the unit the assemble step writes, no pictures in Node, 64-bit records
+run node tests/model-facts.mjs # HU19: what cannot be read in a model, against the installed three.js and three-vrm: red when one of them reads something else
 run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
 run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
 run node tests/avatar-lod.mjs # the three levels of a finished character and their check table
@@ -296,14 +298,16 @@ q node tests/studio-project-models.mjs "$HARBOUR" versions # their versions: loo
 q node tests/studio-project-models.mjs "$HARBOUR" rights # their rights: only here at first, what sharing asks for, a file that forbids it, a file replaced meanwhile
 q node tests/studio-project-models.mjs "$HARBOUR" list # one list: the workshop's finished characters beside them, narrowed by rights, and what uses a model
 q node tests/studio-project-models.mjs "$HARBOUR" stage # U2.3, U2.6: models saved through Tài nguyên are tree items after a reload; a VRM's walk, a GLB's own clips in Hoạt ảnh
+q node tests/studio-project-models.mjs "$HARBOUR" unread # HU19: what the Studio cannot read in a file, said before the save and after it; a 90 MB file is not read whole
 q node tests/studio-project-models.mjs "$HARBOUR" deleted # the model on stage deleted and saved: nothing unsaved is left, and the project opens again without a message
 q node tests/studio-avatar-requests.mjs "$HARBOUR" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent
 q node tests/studio-avatar-ends.mjs "$HARBOUR" # HU8: how a job of the workshop ended, what came back the same, the warnings of the checks, passed steps while an agent works
 q node tests/studio-undo.mjs "$HARBOUR" # U4.4: scoped undo: Ctrl+Z in Nhân vật cannot undo a workshop field, notices, workspace steps across items, per-character steps, redo per scope
 q node tests/studio-avatar-client.mjs "$HARBOUR" # U4.9: the one /avatars client: every error code in Vietnamese words (no code, status or English in a toast), single-flight polling, abort on leave
 q node tests/studio-workshops.mjs "$HARBOUR" character # Studio v2 A2: the book of characters, the rig modes, local models
-q node tests/studio-views.mjs "$HARBOUR" # HU4: the exact sides from the list, the digits and the number pad, moving the picture, close to arms and feet; links from before
+q node tests/studio-views.mjs "$HARBOUR" # HU4: the exact sides from the list, the digits and the number pad, moving the picture, close to arms, hands and feet; links from before
 q node tests/studio-character.mjs "$HARBOUR" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
+q node tests/studio-clay.mjs "$HARBOUR" # HU5: clay and the other material modes, on every kind of model; colours and textures on the cards; links, notes, film
 q node tests/studio-workshops.mjs "$HARBOUR" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
 q node tests/studio-workshops.mjs "$HARBOUR" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
 qx node tests/studio-workshops.mjs "$HARBOUR" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle

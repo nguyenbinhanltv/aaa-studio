@@ -50,6 +50,8 @@ Một bàn chân được tính là chạm đất khi nó cao hơn điểm thấ
 | **Đo clip này** | **Chuyển động** | **Trượt trái**, **Trượt phải**, **Chạm đất**, **Mang**, và đồ thị hai bàn chân |
 | **Quét tất cả** | **Chuyển động** | Các số đó cho cả danh sách; clip trượt quá 15 cm bị cảnh báo |
 
+Hai nút ở **Chuyển động** đọc từng frame của clip mà không phát clip: quét cả một nhân vật chỉ mất vài giây, và đo lại cùng một clip luôn ra cùng một số.
+
 Muốn kiểm nhanh cả một nhân vật, bấm **Quét tất cả**, xếp theo một cột trượt, rồi mở clip tệ nhất và bật **Khóa chân**.
 
 **Mang** là vận tốc chung của hai chân lúc chạm đất. Gần 0 nghĩa là clip đi được đúng bằng bước chân của nó. Số lớn nghĩa là clip bước tại chỗ: game phải tự di chuyển nhân vật với vận tốc đó.
@@ -119,7 +121,7 @@ Cần con số thì mở **Số đo**. **Thước H** lấy chiều cao nhân v�
 
 </Steps>
 
-Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung xương.
+Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung xương. Model đang ở **Đất sét** hoặc **Wireframe** thì được quay đúng như vậy, và cửa sổ báo trước điều đó.
 
 ## Thử clip của tệp khác
 
@@ -137,7 +139,7 @@ Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung
 |---|---|---|
 | Phím không có tác dụng | Con trỏ đang ở một ô nhập hoặc danh sách | Bấm vào hình |
 | VRM mở từ máy không có clip | Tệp VRM không chứa chuyển động | Lưu nó ở **Tài nguyên**: nó có dáng đi mẫu |
-| **Đo clip này** bị tắt | Mục không có bàn chân hoặc không có clip | Chọn một nhân vật có clip |
+| **Đo clip này** bị tắt | Mục không có bàn chân, chưa có clip trên thanh, hoặc clip trên thanh dài thêm khi chạy | Trỏ vào nút để biết lý do nào. Chọn một nhân vật có clip, hoặc gắn một clip cho nó |
 | Clip không gắn được | Quá ít tên xương trùng nhau | Xuất lại trên cùng bộ xương |
 | **Quay video** bị tắt | Chưa có clip trên thanh, đang mở trận đấu hoặc phòng thử, hoặc trình duyệt không tạo được H.264 | Trỏ vào nút để biết lý do nào. Chrome và Edge quay được |
 | Video lệch dần | **FPS của video** sai | Sửa lại, rồi **Khớp frame này** lần nữa |

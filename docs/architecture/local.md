@@ -315,6 +315,7 @@ The server `aaa-studio` shows an agent what a project contains, and changes sing
 | `pages.ts` | The documents by path, a long one by its headings |
 | `packages.ts` | The eight tools for release packages, only with `--packages` |
 | `window.ts` | The five that work in a window the user opened to agents |
+| `kept.ts` | What a window tells of a model the user keeps to themself |
 | `api.ts` | The one way to the store: HTTP with the project's `read` key for the rows of the route table marked `look`, with its `agent` key for `edit` and `asked`; a row marked `never` has no way at all |
 
 - **It starts the API** (`apps/api/server.ts`) when none answers on `AAA_PORT`, as its child. The API ends with the server, also when that is killed, and after five minutes without a call and with no project on its way. The Studio's dev server uses it while it runs, as it does any other. Two servers share one API; when the first ends, the second starts its own.
@@ -326,7 +327,9 @@ The server `aaa-studio` shows an agent what a project contains, and changes sing
 - **An answer** stays under 24,000 characters, about 6,000 tokens. Lists have pages. A refusal is a sentence that says what to do.
 - **An open window** ([`tools/vite-studio-window.ts`](../../tools/vite-studio-window.ts), only on the development and preview servers). A window whose switch is on holds one line open to the Studio's server (`/__studio/windows/line`); the server keeps the list of such windows in memory, hands one call at a time to the window and brings its answer back. A window that is not open to agents is in no list, so a call cannot reach it. The switch lives in the page alone: no setting, link or call turns it on. Esc, **Stop**, a reload or a closed tab end the line, and the call that waits is told so.
 - **In the page** (`apps/studio/agent/`) `act.ts` does the call, `marks.ts` says for every command whether an agent may look with it, change with it or not use it, and `frames.ts` keeps the picture moving while the window is covered. A command without a mark is refused.
-- **A picture** is the stage as JPEG, at most 1,280 pixels wide. `window.ts` drops it when the item is private or unknown to the project's lists, since a picture goes to whoever runs the agent's model.
+- **A picture** is the stage as JPEG, at most 1,280 pixels wide.
+- **A model the user keeps to themself**, or one the project's lists do not know, is told by its id and its name: whatever an agent's program reads goes to whoever runs its model. Every answer of a window goes through `kept.ts` for that, and every refusal in the page's own words. The page marks a refusal that names nothing of who stands there, or is a command's own reason (`No.plain` in `act.ts`); the server of the windows marks its own. One without a mark, as an older Studio sends them, is told by a neutral sentence. The rights are asked once the answer is here, since the user may take them back or put another file in the model's place meanwhile; what a hidden browser made is judged the same way, and a film is deleted again. When they cannot be asked after a command has run, the answer says that it ran and tells no more.
+- **Of the scene** the page tells an agent only what shows. Models that stood there before stay in it, hidden, and the Shader tab still holds their values: `shader.scan` gives an agent the materials that are drawn now, the link in an answer has the values held on those, and a job that began on another item is "a long job". The user's own list and link have all of it.
 
 ## Backup and checks
 

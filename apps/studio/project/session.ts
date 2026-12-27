@@ -1,10 +1,11 @@
+import type { ModelFact } from '../../../packages/core/model-facts'
 import { t } from '../lang'
 import { resources } from './installed'
 import { activeProject, projectKey } from './storage'
 import { captureParts, extensions, openParts, readPart, type DocumentExtension, type Parts, type Refusal } from './extensions'
 import { savingFrom } from './parts'
 import { differences, rebase, rebasePart, same, type Choices, type Conflict, type Names } from './rebase'
-import { placeKey, samePlace } from './place'
+import { keptView, placeKey, samePlace } from './place'
 import { announceSave, joinWindows } from './windows'
 
 // The page's one copy of the project's working document, and what of the Studio is not in it yet (U4.5):
@@ -236,7 +237,7 @@ function capture(state: Workspace): Refusal[] {
   state.extensions = parts
   const api = studio()
   if (api) {
-    const view = JSON.stringify(api.snapshot())
+    const view = JSON.stringify(keptView(api.snapshot()))
     if (view.length <= VIEW_LIMIT) state.view = view
     else
       refused.push({
@@ -324,7 +325,7 @@ function settlePlace(view: unknown = place && onScreen(place)) {
 function leavePlace() {
   if (!placeMoved()) return
   try {
-    localStorage.setItem(projectKey('left'), JSON.stringify(place!.read()))
+    localStorage.setItem(projectKey('left'), JSON.stringify(keptView(place!.read())))
   } catch {
     // No room: the view alone is lost, as a closed tab always lost it.
   }
@@ -495,7 +496,7 @@ export async function catchUp(here = false) {
     viewTouched = placeMoved(),
     { parts } = captureParts(start.extensions)
   accept(doc, { ...start, extensions: whole(start.extensions) }, here)
-  const mine: Workspace = { ...start, extensions: parts, view: viewTouched ? JSON.stringify(place!.read()) : start.view }
+  const mine: Workspace = { ...start, extensions: parts, view: viewTouched ? JSON.stringify(keptView(place!.read())) : start.view }
   const { conflicts } = rebase(start, mine, doc.state, { viewTouched, sameView: samePlace })
   return { changed: differences(before.state, doc.state, samePlace), clash: conflicts.map((c) => c.label) }
 }
@@ -587,6 +588,8 @@ export interface ModelVersion {
   triangles?: number
   bones?: number
   clips?: number
+  /** What the Studio cannot read in it; left out when there is nothing. */
+  unread?: ModelFact[]
   rights: Rights
   forbids: boolean
 }
@@ -703,7 +706,7 @@ export async function resumeProject(): Promise<{ bare: boolean; kept: string[] }
   if (model) await showModel(model, Number(q.get('version')) || undefined)
   // A character finished in Xưởng nhân vật, as the data-only editor's addresses named it.
   else if (asked?.startsWith(MADE_ITEM)) await (q.get('ws') === 'charakuru' ? api.avatar?.open(asked.slice(MADE_ITEM.length)) : api.restore({ item: asked }))
-  else if (saved.state.view && bare) await api.restore(JSON.parse(saved.state.view))
+  else if (saved.state.view && bare) await api.restore(keptView(JSON.parse(saved.state.view)))
   return { bare, kept }
 }
 const initialQuery = new URLSearchParams(location.search)

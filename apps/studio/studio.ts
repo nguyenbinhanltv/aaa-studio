@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // The character studio at /studio: the game's engine with a viewer's shell.
-// Loaded on demand from src/main.ts (studio-2), so the game itself carries
+// Loaded on demand from apps/studio/boot.ts (studio-2), so the game itself carries
 // none of it. Plan: work/studio/PLAN.md.
 import { t } from "./lang";
 import * as T from "three";
@@ -33,7 +33,7 @@ import { httpAvatarApi } from "./avatar/api";
 import { mockAvatarApi } from "./avatar/mock";
 import { activeProject } from "./project/storage";
 import { skillRows, skillViewer } from "./skill-viewer";
-import { agentKey, closeToAgents } from "./agent/state";
+import { agentKey, closeToAgents, takeStage } from "./agent/state";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/practice";
 import { bind, commands } from "./ui/commands";
@@ -223,7 +223,7 @@ export function mount(session: ProjectSession) {
   host.view(frame, each);
 
   // ---- Guide and keys -------------------------------------------------------
-  const skills = import.meta.env.DEV && effects?.videos ? skillViewer(host.rate, effects.videos) : null;
+  const skills = import.meta.env.DEV && effects?.videos ? skillViewer((r) => (cam.giveBack(), host.rate(r)), effects.videos) : null;
   const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, room: sh.ws.peek() === "arena", captured: control.captured, fight: room.fightKeys() }));
   // The guide's button, the Studio's own, in the top bar's corner beside what the project's page brings there.
   const helpButton =
@@ -332,8 +332,10 @@ export function mount(session: ProjectSession) {
   // Nhân vật: the rig, what the item draws, its book (apps/studio/mount/character.ts).
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), shot: () => cam.shot, hasMoves: access.has("vfx") });
   const { rig } = character;
+  // An agent may have the camera and the look for a picture (apps/studio/mount/agent.ts): the user's again at once.
+  const giveBack = () => (cam.giveBack(), rig.giveBack());
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
-  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones(), skins: () => rig.skins() });
+  const measured = playback({ host, cast, unloop: moves.unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones(), skins: () => rig.skins() });
   const nowOf = (): Now => measured.now();
   if (session.caps.audio)
     laidSounds = placedSounds({
@@ -347,18 +349,21 @@ export function mount(session: ProjectSession) {
       own: session.own,
     });
   // The measuring tools of a clip or a move (apps/studio/mount/lab.ts).
-  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena });
+  // Silent for as long as anybody asks for it.
+  let quiet = 0;
+  const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
+  const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, hush });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
-  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows }));
+  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, giveBack, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows }));
   // CP3: a clip as it was and as it is (apps/studio/mount/versions.ts).
-  const kept = clipVersions({ panes, host, cast, cam, playback: measured, skins: () => rig.skins(), bar: { insp, tl }, noted: () => notes.refresh() });
+  const kept = clipVersions({ panes, hush, host, cast, cam, playback: measured, skins: () => rig.skins(), paint: rig.paint, bar: { insp, tl }, noted: () => notes.refresh() });
   document.body.append(shell);
   sh.layout();
   themeCommands();
-  // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
-  // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
+  // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button.
+  // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) do nothing (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: (e) => dragKey(e) || agentKey(e) || !!ref?.key(e), shell });
   // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
@@ -431,13 +436,14 @@ export function mount(session: ProjectSession) {
   // Ghi chú, written on where the Studio is and going back there (apps/studio/mount/notehost.ts).
   const notes = noteHost({
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
+    unlend: () => rig.giveBack(),
     read: () => read(),
     copyLink: (s) => copyLink(s),
     instead: () => room.instead(),
     arenas: environment?.names,
     palette: () => effects?.palette?.(),
     choose: (it) => choose(it),
-    restore: (state) => stateApi.restore(state),
+    restore: (state, stop) => stateApi.restore(state, stop),
     versions: kept,
     pane: notePane,
     button: noteButton,
@@ -468,17 +474,17 @@ export function mount(session: ProjectSession) {
   // ---- State round trips and the command palette (Studio v2 L7) -----------------------------------------------------
   // apps/studio/state.ts, on what the Studio reads and applies (apps/studio/mount/statehost.ts).
   const { read, stateApi, copyLink } = stateHost({
-    sh, cam, stage, tl, vfx, skill, shader, replay, ctl, cast, dummy,
+    sh, cam, stage, tl, vfx, skill, shader, replay, rig, ctl, cast, dummy,
     palette: () => effects?.palette?.() ?? "",
     loaded,
     bring,
     captured: () => control.captured,
     moves: {
       find: moves.find,
-      async start(f) {
+      async start(f, late) {
         moves.once();
         await fightFirst(); // Studio v3 B2
-        void moves.run(f);
+        return !late() && (void moves.run(f), true);
       },
       wantDummy: rows.wantDummy,
     },
@@ -557,21 +563,23 @@ export function mount(session: ProjectSession) {
 
   // ---- Studio v2 A5: the Perf HUD and the testing tools (apps/studio/perfhud.ts, apps/studio/qa.ts) --------------------
   const hud = perfHud(perf, sh.status, cover.rests);
-  const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
-  // Silent for as long as anybody asks for it.
-  let quiet = 0;
-  const hush = (on: boolean) => session.caps.audio?.hush?.((quiet += on ? 1 : -1) > 0);
+  const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, giveBack, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
   // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
-  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton });
+  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton, look: rig.label });
   session.own(commands.add(filmClip));
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
     project: session.project.id,
-    sh, tl, cast, cam, moves, placed, perf, motion,
-    state: { snapshot: () => read(), restore: (s) => stateApi.restore(s), link: () => stateApi.link() },
+    sh, tl, cast, cam, moves, placed, perf, motion, sync, giveBack,
+    figure: measured, versions: kept,
+    look: rig,
+    note: notes.place,
+    state: { snapshot: () => read(), restore: (s, stop) => stateApi.restore(s, stop), link: (s) => stateApi.link(s) },
     frame: () => qa.frame(true),
     film,
     dark: () => surroundedByDark(host.scene),
+    workshop: inWorkshop,
+    instead: () => room.instead(),
     hush,
     writing: () => notes.writing,
     playing: () => control.captured,
@@ -580,6 +588,7 @@ export function mount(session: ProjectSession) {
   // The way to one: a text to paste, with the place in it (apps/studio/mount/ask.ts).
   session.own(commands.add(...askAgent({ project: session.project.id, library: access.has("library"), rooms: library.rooms, cast, tl, moves, vfx, notes, read: () => read() })));
   session.own(() => void closeToAgents());
+  session.own(control.on((fights) => fights && takeStage()));
   // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
   rows.chips();
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });

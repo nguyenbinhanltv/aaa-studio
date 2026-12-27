@@ -25,8 +25,8 @@ type Form = Record<string, unknown>
 /** Where a form has others in it: one, a list of them, or some by name. */
 const FORMS = ['items', 'additionalProperties'], LISTS = ['anyOf', 'oneOf', 'allOf', 'prefixItems'], NAMED = ['properties', '$defs']
 function shorter(form: Form, keeps: (key: string, value: unknown, deep: number) => boolean, deepest = Infinity, deep = 0): Form {
-  // What another tool answers too is told there.
-  if (deep && form.sameAs) return { type: form.type, description: form.sameAs }
+  // What another tool takes or answers too is told there; the words to choose from stay.
+  if (deep && form.sameAs) return { type: form.type, description: form.sameAs, ...(form.enum !== undefined && { enum: form.enum }) }
   const next = (f: unknown) => shorter(f as Form, keeps, deepest, deep + 1)
   return Object.fromEntries(
     Object.entries(form).flatMap(([k, v]) => {

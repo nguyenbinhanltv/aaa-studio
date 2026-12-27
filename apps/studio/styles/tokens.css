@@ -176,7 +176,9 @@
   --st-ink-slides: #f87171;
   /* Versions: where a clip was before. */
   --st-ink-then: #ff5a3c;
-  /* The wireframe of the Rig tab, and the one over the grey solid in Kiểm mesh. */
+  /* The clay and the wireframe of the Rig tab, and the wireframe over the grey solid in Kiểm mesh. The clay stands on both
+     grounds of the stage, so it is one colour in both themes. */
+  --st-ink-clay: #c79a80;
   --st-ink-wire: #7dd3fc;
   --st-ink-mesh-wire: #4b62d6;
   /* Xưởng nhân vật, Tỉ lệ: the ruler with its words, the gizmo's arrows in Blender's colours, its ring and ball. */

@@ -44,6 +44,9 @@ export function staging(o: {
     solid: () => (localOn() ? local.size.tall : 0),
   };
   const subject: Subject = {
+    get foot() {
+      return stands.at();
+    },
     get at() {
       // With the target dummy out, the middle of the two.
       const two = dummyOn && !workshop.on() && !room() && !apart() && !isBoss();

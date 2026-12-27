@@ -3,6 +3,7 @@
 // notes, the baselines and the Phòng tập all go through it.
 import { t } from "../lang";
 import type { Fx } from "../../../packages/project-api/effects";
+import { heldShows } from "../agent/state";
 import { PROJECT_ITEM } from "../characters/project";
 import { isModelItem } from "../characters/saved";
 import { SEED } from "../replay";
@@ -11,7 +12,7 @@ import { toast } from "../toast";
 import { report } from "../ui/errors";
 import { workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
-import type { Camera, Controls, Item, Player, Replay, Shader, Shell, Skill, Stage, Timeline } from "./parts";
+import type { Camera, Controls, Item, Player, Replay, Rig, Shader, Shell, Skill, Stage, Timeline } from "./parts";
 
 export function stateHost(o: {
   sh: Pick<Shell, "ws" | "seen" | "tabs">;
@@ -22,6 +23,8 @@ export function stateHost(o: {
   skill: Pick<Skill, "sync">;
   shader: Pick<Shader, "heldValues" | "holdValues" | "missed">;
   replay: Pick<Replay, "heldAt" | "seed">;
+  /** The material mode of the Rig tab, with the bone of its weights. */
+  rig: Pick<Rig, "look" | "mode" | "show" | "lost">;
   /** The project's controls that carry a link field (bloom, q). */
   ctl: Pick<Controls, "read" | "write">;
   cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "made" | "documentNow" | "missing">;
@@ -35,8 +38,8 @@ export function stateHost(o: {
   captured(): boolean;
   moves: {
     find(id: unknown): Fx | undefined;
-    /** Play a move once, the fight loaded first. */
-    start(f: Fx): Promise<void>;
+    /** Play a move once, the fight loaded first, unless it is `late` by then; false: it was. */
+    start(f: Fx, late: () => boolean): Promise<boolean>;
     wantDummy(on: boolean): void;
   };
   go: {
@@ -49,8 +52,9 @@ export function stateHost(o: {
     sync(): void;
   };
 }) {
-  const { sh, cam, stage, tl, vfx, skill, shader, replay, ctl, cast, dummy, moves, go, loaded, bring } = o;
+  const { sh, cam, stage, tl, vfx, skill, shader, replay, rig, ctl, cast, dummy, moves, go, loaded, bring } = o;
   const items = cast.items;
+  heldShows(() => shader.heldValues(true));
   // The link fields bloom and q, from the project's controls that carry them; their defaults without one.
   const qualityOf = () => String(ctl.read("q") ?? "auto");
   const bloomOn = () => ctl.read("bloom") !== false;
@@ -103,14 +107,21 @@ export function stateHost(o: {
     if (Object.keys(held).length) s.held = held;
     // Studio v2 A4: the fixed steps' seed, when it is not the default.
     if (replay.seed !== SEED) s.seed = replay.seed;
-    return s;
+    return Object.assign(s, rig.look());
   }
   /** The parts of a state, in the words of the guide's link table, for the message naming what a restore skipped. */
   const PART_NAMES: Record<string, string> = {
     ws: "workspace", item: t("item"), arena: t("stage"), pal: t("palette"), bloom: "Bloom", q: t("Sharpness"), dummy: t("Dummy"),
     src: t("effect source"), clip: "clip", speed: t("speed"), loop: t("Loop"), still: t("In place"), fx: t("move"), shot: t("camera angle"),
-    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed",
+    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed", mode: t("material mode"),
   };
+  /** For what an agent asked for: whether it was stopped since, or the user went elsewhere while it loaded. What they have on
+   *  the stage stays then. */
+  function since(stop?: AbortSignal) {
+    const item = cast.item,
+      ws = sh.ws.peek();
+    return () => !!stop && (stop.aborted || cast.item !== item || sh.ws.peek() !== ws);
+  }
   /** The item the last state named is on stage, but its file did not come. */
   let unread = false;
   const stateApi = studioState({
@@ -120,11 +131,11 @@ export function stateHost(o: {
     // that threw makes it an error message with "Chép chi tiết".
     skipped(parts, errors) {
       // The picture says what that item is missing (./character.ts), and its clips are in the same file.
-      if (unread && cast.missing() && !errors.length) parts = parts.filter((p) => p !== "item" && p !== "clip");
+      if (unread && cast.missing() && !errors.length) parts = parts.filter((p) => p !== "item" && p !== "clip" && !(p === "mode" && rig.lost() === cast.missing()));
       if (!parts.length) return;
       // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
       const missed = shader.missed();
-      const name = (p: string) => (p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? t(" and {n} more", { n: missed.length - 3 }) : ""})` : PART_NAMES[p] ?? p);
+      const name = (p: string) => (p === "mode" ? `${PART_NAMES.mode} (${rig.lost()})` : p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? t(" and {n} more", { n: missed.length - 3 }) : ""})` : PART_NAMES[p] ?? p);
       const text = t("Could not restore {parts}", { parts: parts.map(name).join(", ") });
       if (errors.length) report(text, errors[0]);
       else toast(text + ".");
@@ -134,8 +145,9 @@ export function stateHost(o: {
         const w = workspaceOf(s.ws);
         return !!w && (go.workspace(w), true);
       },
-      async item(s) {
+      async item(s, stop) {
         unread = false;
+        let late = since(stop);
         // U2.3: a saved model's item comes with the project's document.
         if (s.item && isModelItem(s.item) && !items.some((i) => i.id === s.item)) await cast.documentNow();
         // U4.8: a character finished in Xưởng nhân vật comes with the project's list of them.
@@ -143,10 +155,15 @@ export function stateHost(o: {
         const it = items.find((i) => i.id === s.item);
         if (!it) return false;
         if (cast.saved.has(it.id)) {
-          if (it !== cast.item || !cast.saved.ready(it.id)) await go.pick(it).catch(() => {});
+          const stands = it === cast.item && cast.saved.ready(it.id);
+          if (!cast.saved.ready(it.id)) await cast.saved.prepare(it.id);
+          if (late()) return "late";
           if (!cast.saved.ready(it.id)) return false;
-          const o = cast.own(it);
-          return o ? await o.load() : true;
+          if (!stands) await go.pick(it).catch(() => {});
+          late = since(stop);
+          const o = cast.own(it),
+            ok = o ? await o.load() : true;
+          return late() ? "late" : ok;
         }
         // An item the page has not loaded (Studio v2 G9c): it loads in the page first. If it cannot, the rest of the
         // state is skipped and the message's button opens the whole state on a page that has it; the page itself stays.
@@ -156,6 +173,7 @@ export function stateHost(o: {
           } catch {
             return "reload";
           }
+        if (late()) return "late";
         // U1.6: a state of Xưởng nhân vật (`ws` comes after `item`) changes the item behind the workshop without leaving
         // it; the item comes on stage on the way out, as any item put away there does.
         if (it !== cast.item && sh.ws.peek() === "charakuru" && workspaceOf(s.ws ?? "") === "charakuru") {
@@ -164,8 +182,10 @@ export function stateHost(o: {
           return true;
         }
         if (it !== cast.item) go.choose(it);
+        late = since(stop);
         const o = cast.own(it),
           ok = o ? await o.load() : true;
+        if (late()) return "late";
         unread = !ok;
         return ok;
       },
@@ -194,10 +214,10 @@ export function stateHost(o: {
       speed: (s) => [1, 0.5, 0.25].includes(s.speed!) && (tl.setSpeed(s.speed!), true),
       loop: (s) => (tl.setLoop(!!s.loop), true),
       still: (s) => (tl.setStill(!!s.still), true),
-      async fx(s) {
+      async fx(s, stop) {
         const f = moves.find(s.fx);
         if (!f) return false;
-        await moves.start(f);
+        if (!(await moves.start(f, since(stop)))) return "late";
         if (s.step === undefined) return true;
         // "Back to frame N" of the move's source: plays it again in fixed steps and holds there (apps/studio/vfx).
         await vfx.api.seek(s.step);
@@ -215,6 +235,8 @@ export function stateHost(o: {
       held: (s) => shader.holdValues(s.held!),
       // Studio v2 A4: the seed of the fixed steps (apps/studio/replay.ts), as the Kỹ năng tab sets it.
       seed: (s) => Number.isInteger(s.seed) && s.seed! >= 0 && ((replay.seed = s.seed!), skill.sync(), true),
+      // A bone alone is another bone of the mode that is on.
+      mode: (s) => rig.show(s.mode ?? rig.mode(), s.bone),
     },
   });
   /** The address of a state (now by default) to the clipboard; said in a message either way. */

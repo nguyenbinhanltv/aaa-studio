@@ -36,9 +36,9 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU2](#hu2--model-and-key-files-stay-out-of-git-licence-notices-go-with-the-build) | A model file, a key file or a file of 5 MB or more that is not on a short list makes the check fail, also on GitHub. The licence notices go with the build | S | done 2026-12-26 |
 | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag) | A slider ten times finer with `Shift`, `Esc` out of any drag, the code of a colour typed | M | done 2026-12-26 |
 | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) | Five exact sides with a key each, moving the picture, close to arms and feet | L | done 2026-12-26 |
-| [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) | Clay on every item, and the colours and pictures of each material | L | nothing; not beside ML5 |
-| [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) | For agents: any side, hands and feet, the same camera again, the place of a note | M | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
-| [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) | A dot with words for what is not saved, `Ctrl+S`, and a model downloaded again | M | done 2026-12-26; its words to agents come with HU6 |
+| [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) | Clay on every item, and the colours and pictures of each material | L | done 2026-12-27 |
+| [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) | For agents: any side, hands and feet, the same camera again, the place of a note | M | done 2026-12-27 |
+| [HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out) | A dot with words for what is not saved, `Ctrl+S`, and a model downloaded again | M | done 2026-12-26 |
 | [HU8](#hu8--the-workshop-says-what-really-happened) | True words for the end of a job, the warnings of the checks, passed steps to look at while an agent works | M | done 2026-12-26 |
 
 ### P1 · New abilities
@@ -51,11 +51,11 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed) | Parts put away and brought back, and a note that names mesh, material and bone | L | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML9 |
 | [HU13](#hu13--try-the-look-of-a-material-in-every-project) | Try the look of a material in every project, in words and in sensible ranges | L | [HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag), [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours); not beside ML8, ML9 |
 | [HU14](#hu14--go-back-to-any-save) | Go back to any save that is still kept | M | done 2026-12-26 |
-| [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
+| [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) | The slide of the feet in every clip within seconds. An agent gets the eight worst places of the arms in one picture | M | the feet done 2026-12-27; the picture waits for [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 | [HU16](#hu16--lay-the-reference-video-exactly-over-the-figure) | The reference video laid over the figure by crown and heel | S | done 2026-12-26 |
 | [HU17](#hu17--skin-that-turns-over-found-in-every-expression-at-every-strength) | Skin that turns over, found in every expression at every strength. A trial first | M | dropped 2026-12-26: the trial failed |
 | [HU18](#hu18--eight-test-poses-in-rig) | Eight test poses in **Rig**. No numbers: their trial failed | S | done 2026-12-26 |
-| [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | [HU14](#hu14--go-back-to-any-save); not beside ML1b, ML2, ML3, ML7 |
+| [HU19](#hu19--a-file-says-what-the-studio-cannot-read-in-it) | A file says at once what the Studio cannot read in it | M | the save and **Assets** done 2026-12-27; the stage and the agent's answer wait for [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) and [HU6](#hu6--an-agent-sees-the-right-side-from-the-same-place-again) |
 
 ### P2 · Speed, polish, tidying
 
@@ -576,6 +576,8 @@ Values are tried and held here, as in the Shader tab today. Nothing is written i
 
 **Tried on 2026-12-26** with the walk on the sample character: four readings by seeking were equal to the last digit and took 13 ms together. Four recordings took 6.8 s and wandered, from 0.14 to 0.26 m/s in the column **Travel**. The slide itself came out within 4 % of the recorded one.
 
+**The feet are done, 2026-12-27**; the picture for agents waits for HU6, whose files it shares, so the order of the two commits changed. On harbour's keeper 40 clips of 68.6 s took 88 s before and take 0.3 s now. A foot pushed 8 cm in a test clip is measured as 8.0 cm, also at the start of the clip, where the old way left out 0.2 s. Three things differ from the plan. With an attached clip on the bar **Scan every clip** is off, as the check of the arms is; it used to take the clip off. A scan that is stopped keeps every clip that was read to its end. The table keeps 500 rows in place of 120, so that a scan of a long list is whole. The project is silent while clips are read, and hair and cloth hang afterwards as they hung. A clip out of a file whose keys are farther apart than a sixth of a second is read at 30 frames a second: its keys are poses, not frames.
+
 **After** HU6. **Watch out:** the slide is measured at the joints, as today. What the shoe does around them is the rule that ML1a brings, so an agent gets no number for the feet from this round; after ML1b there is one number for the gate, the page and the agent. ML3 has to keep its rule that a row shows only when its clip can be played, because the feet are then read by seeking too.
 
 ### HU16 · Lay the reference video exactly over the figure
@@ -683,8 +685,8 @@ This round begins with a trial and ends there if the trial fails.
 
 | File | Change |
 |---|---|
-| *packages/project-api/model-facts.ts* | From the JSON of a GLB alone: what the Studio cannot read in it (packed, a needed bone is missing, a needed extension) and what it leaves out (further weights) |
-| *apps/studio/characters/unread.ts*, `apps/studio/project/panel.ts` | The words in one place. In **Assets** the chip of a chosen file says at once what is missing. The page reads the first 20 bytes and the JSON for that, not the file |
+| `packages/core/model-facts.ts` | From the JSON of a GLB alone: what the Studio cannot read in it (packed, a needed bone is missing, a needed extension) and what it leaves out (further weights) |
+| `apps/studio/project/unread.ts`, `apps/studio/project/panel.ts` | The words in one place. In **Assets** the chip of a chosen file says at once what is missing. The page reads the first 20 bytes and the JSON for that, not the file |
 | `apps/studio/characters/local.ts`, `apps/studio/vrm-stand.ts`, `apps/studio/mount/cast.ts` | The same words on the stage in place of the library's |
 | `apps/api/editor.ts`, `apps/mcp/changes.ts`, `apps/mcp/receive.ts`, `apps/host/deliveries.ts` | An agent that adds a model hears the sentence once, in the answer to the call that brings the file, which it has itself. It is not written into the history, and the lists go on telling id and name only |
 
@@ -697,6 +699,8 @@ This round begins with a trial and ends there if the trial fails.
 **Tests:** `apps/api/tests/editor.test.ts`, `tests/studio-project-models.mjs`, `tests/mcp.mjs`, `tests/hosted-deliveries.mjs`, and a new one for the four files.
 
 **Watch out:** nothing is refused that is taken today. A file with an unknown extension is often drawn in part, so its sentence says "may look wrong" and not "cannot be opened". Not beside HU14, which changes the same panel, nor beside ML1b, ML2, ML3 or ML7, which change the same files.
+
+**The save and Assets are done, 2026-12-27**: the reading of a file, the words before and after the save, and what the store answers to a program that adds a model. What a browser shows on the stage (`apps/studio/characters/local.ts`, `apps/studio/vrm-stand.ts`, `apps/studio/mount/cast.ts`) and what an agent is told by its tools (`apps/mcp/changes.ts`, `apps/mcp/receive.ts`) wait for HU5 and HU6, which change the same files.
 
 ## P2 · Speed, polish, tidying
 
@@ -791,7 +795,7 @@ Nobody has tried it on Windows.
 
 **Tests:** `tests/studio-lab.mjs`, `tests/studio-one-shell.mjs`, `tests/lib/studio-ui-links.mjs`, `tests/avatar-proportion.mjs`.
 
-**After** HU4. **Tried first:** the trial of 2026-12-26 was made from 40 m, about ten times as far, and drew right on both grounds. The first criterion needs 24 times, about 94 m, and that has not been tried. If it flickers there, 40 m stays and the criterion becomes 4 px. The arena of Studio Demo has a camera of its own; it gets its lines in its own repository, or the key stays off there.
+**After** HU4. **Tried first:** the trial of 2026-12-26 was made from 40 m, about ten times as far, and drew right on both grounds. The first criterion needs 24 times. That was tried on 2026-12-26 with the crane of the sample project, seen from 5.3 m and then from 128 m: two points 30 cm apart in depth lie 2.5 px apart in the very corner of a page of 1920 × 1080, where they lay 61 px apart before; the backdrop and the lines of the floor drew right, and no pixel changed in 60 frames of a held picture. The cutting planes went along: near at 24 times the distance less 4 m or less the distance itself, whichever is more, far at 60 m behind. Not tried: a character with outlines, and a turning camera. The arena of Studio Demo has a camera of its own; it gets its lines in its own repository, or the key stays off there.
 
 ### HU23 · Small things, and pages that fell behind
 
@@ -802,8 +806,8 @@ Only the first row comes from humanoit. The others were found while the Studio w
 | What | Where | Done when |
 |---|---|---|
 | **Done on 2026-12-26, with HU20.** Two more chips over the VFX library: **In this project** and **Follows the move**. humanoit keeps apart what belongs to this project and what to all ([the lists](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L61-L66), [their order](https://github.com/nguyenbinhanltv/humanoit/blob/31ebd49/src/clothing/library.js#L111-L112)). Today one sees it only on the open card or in a list apart | `apps/studio/vfx/library.ts`, with HU20 | The first leaves the placed and the changed effects, up to date without a reload. The second leaves the 23 of 220 that follow a move |
-| Code that nothing uses: `RATE_SOURCE`, and the baseline from before the last one. That one is written and never opened, and the dialog promises the user that it is kept | `apps/studio/inspect.ts` with HU15. `apps/studio/compare.ts` with its sentence in `apps/studio/lang/vi.json`, `docs/studio/guide.md` and `tests/lib/studio-ui-fields.mjs` | Gone, and the check for dead code and the tests stay green |
-| Comments that name files which no longer exist, and one that gives two keys without the project's id before them | `apps/studio/studio.ts`, `apps/studio/mount/panes.ts`, `apps/studio/replay.ts`, `packages/core/lights.ts`, `apps/studio/vfx/preset.ts`, and the head of `tools/test/suite.sh`, with HU3 | They say what is there |
+| **Done on 2026-12-26, with HU19.** Code that nothing uses: `RATE_SOURCE`, and the baseline from before the last one. That one is written and never opened, and the dialog promises the user that it is kept | `apps/studio/inspect.ts` with HU15. `apps/studio/compare.ts` with its sentence in `apps/studio/lang/vi.json`, `docs/studio/guide.md` and `tests/lib/studio-ui-fields.mjs` | Gone, and the check for dead code and the tests stay green |
+| **Done on 2026-12-26, with HU19.** Comments that name files which no longer exist, and one that gives two keys without the project's id before them | `apps/studio/studio.ts`, `apps/studio/mount/panes.ts`, `apps/studio/replay.ts`, `packages/core/lights.ts`, `apps/studio/vfx/preset.ts`, and the head of `tools/test/suite.sh`, with HU3 | They say what is there |
 
 **One pull request of documents**, half an hour, without the long gate. Agents read these pages before they work, and these sentences are not true on 2026-12-26:
 
@@ -906,7 +910,7 @@ These checks hold today's behaviour. The round that changes it changes them on p
 | *practice.mjs*, one of Studio Demo's own tests | The key `4` changes nothing outside the Training room. No fighter reads it any more, and the guide still names it | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
 | `tests/studio-character.mjs` | A weapon has no bar with modes on the picture | [HU5](#hu5--clay-on-every-item-and-materials-that-show-their-colours) |
 | `apps/api/tests/editor.test.ts`, `tests/api-calls.mjs` with `tests/fixtures/api-calls.json` | A save without a reset cannot be restored | [HU14](#hu14--go-back-to-any-save) |
-| `tests/studio-agent.mjs`, `tests/studio-avatar-requests.mjs`, `tests/lib/studio-ui-tasks.mjs` | Measuring a clip takes as long as the clip, and serves as the long job | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) |
+| `tests/studio-agent.mjs`, `tests/studio-avatar-requests.mjs`, `tests/lib/studio-ui-tasks.mjs` | Measuring a clip took as long as the clip, and served as the long job. Changed: the first presses **Take every frame**, the other two only look whether the command is on | [HU15](#hu15--feet-measured-within-seconds-and-the-worst-places-in-one-picture) |
 
 ## Risks
 

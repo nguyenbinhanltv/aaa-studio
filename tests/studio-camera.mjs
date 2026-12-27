@@ -21,8 +21,21 @@
 //           by hand, "Close to", an exact side of the portrait), shows all of the stand-in from the same side, and comes
 //           back with the item unless another angle was chosen there, also from a fight left straight for another
 //           workspace. A place on the stand-in, or on the item before, is not taken to another figure
+//   agent   What an agent's pictures ask of it (HU6). Round: any angle from the figure's own front, of all of it, its head or
+//           a place, in every one of those cases. Lent: meanwhile a note, a link and the mouse have the user's view, and
+//           given back the picture goes on as if nothing had been, also from the middle of its way or turning by itself. A
+//           view the user asks for meanwhile gives it back first, and theirs stays. A mouse button pressed before it or
+//           meanwhile moves the picture from there on. Lent for the place the user sees too, it can stay where it went, and
+//           turns on from there; from a spot it does not
+//           Spot: six numbers from the item's ground point and its front, given back in a window of another size, with the
+//           dummy out, on another height or to a weapon that was turned, put eye and target where they were
+//   hands   A hand is seen square to its palm and whole, from the tip of its fingers to the wrist, on skeletons with the names
+//           of the kit, the VRM standard, Mixamo and VRoid, with fingers and without, in a T-pose, with the arm down, before
+//           the belly, folded back along the forearm and with the palm down; never through the body, and in a narrow
+//           picture too. The fingers say how it lies where the rest pose does not
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import * as T from 'three'
 import { CAST, rig } from './lib/studio-camera.mjs'
 
 const { sin, cos, asin, atan2, abs, max, PI, hypot } = Math
@@ -362,6 +375,226 @@ for (const who of Object.keys(CAST))
       assert.equal(r.moved(), !named, say + ': its name')
     }
 say('close: from the side it was seen from')
+
+// ---- agent ----------------------------------------------------------------------------------------------------------
+const BEFORE = {
+  'the whole body': (r) => arrive(r),
+  'on its way': (r) => (arrive(r), r.cam.setShot('back'), r.draw(5)),
+  'the portrait, zoomed': (r) => (r.cam.setShot('portrait'), r.wheel(-300), arrive(r)),
+  'an exact side': (r) => (r.cam.side('left'), arrive(r)),
+  'moved and turned': (r) => (arrive(r), r.drag([[300, 80]]), r.drag([[40, 80]], SHIFT), arrive(r)),
+  'turning by itself': (r) => (arrive(r), (r.cam.spin = true), r.draw(20)),
+}
+for (const who of Object.keys(CAST))
+  for (const [name, go] of Object.entries(BEFORE)) {
+    const r = rig(who), twin = rig(who), say = `${who}, lent from ${name}`
+    go(r)
+    go(twin)
+    const was = r.cam.state(), named = r.moved(), back = r.cam.lend(), point = r.subject.foot.clone().add({ x: 0.3, y: 1, z: 0.2 })
+    for (const degrees of [0, 90, 180, 270, 37])
+      for (const [about, far] of [[undefined], ['head'], [{ point, far: 0.5 }, 0.5]]) {
+        r.cam.around((degrees * PI) / 180, about)
+        r.draw()
+        const at = from(r), off = near0(at.round - r.subject.front() - (degrees * PI) / 180), what = `${say}: ${degrees}° round ${about?.far ? 'a point' : (about ?? 'all of it')}`
+        assert(abs(off) < 1e-6 && abs(at.up) < 1e-6, `${what} stands ${off} rad beside it, ${at.up} up`)
+        assert(abs(near0((r.cam.degrees - degrees) * PI / 180)) < 1e-6, `${what} says ${r.cam.degrees}`)
+        if (far) assert(r.target.distanceTo(point) < 1e-5 && abs(at.far - far) < 1e-5, `${what}: ${at.far} m from ${r.target.toArray()}`)
+        else if (about) assert(abs(r.target.y - r.subject.head() + 0.02) < 1e-5 && abs(at.far - r.subject.near()) < 1e-5, `${what}: ${at.far} m from ${r.target.y}`)
+        r.draw(30)
+        assert(abs(near0(from(r).round - at.round)) < 1e-6, what + ' does not stay')
+        assert.deepEqual([r.cam.state(), r.cam.shot, r.moved()], [was, was.shot, named], what + ': a note or a link has the view of the agent')
+        r.drag([[90, 40]])
+        r.wheel(500)
+        r.draw(3)
+        assert(abs(near0(from(r).round - at.round)) < 1e-6 && abs(from(r).far - at.far) < 1e-5, what + ': the mouse moves it')
+      }
+    back()
+    // As one that was never lent, frame by frame.
+    for (let i = 0; i < 40; i++) assert.deepEqual(r.draw(), twin.draw(), `${say}: given back, frame ${i} is another`)
+    assert.deepEqual([r.cam.state(), r.moved(), r.cam.spin], [twin.cam.state(), named, twin.cam.spin], say + ': given back')
+  }
+// A view the user asks for while it is lent: theirs is back first, and what they chose stays.
+const ASKED = {
+  'another item': (r) => r.cam.again(),
+  'another angle': (r) => r.cam.setShot('back'),
+  'an exact side': (r) => r.cam.side('behind'),
+  'all of it': (r) => r.cam.all(),
+  'by key': (r) => r.cam.step(1, 0, -1),
+  'moved by key': (r) => r.cam.pan(0.1, 0),
+  'close to a place': (r) => r.cam.close({ point: r.subject.at.clone().add({ x: 0.3, y: 0.4, z: 0 }), far: 0.9 }),
+  'a link': (r) => r.cam.restore({ shot: 'full', yaw: 2, pitch: 0.3, zoom: 1 }),
+  'someone else': (r) => r.cam.release(),
+  'Turn on or off': (r) => (r.cam.spin = !r.cam.spin),
+}
+for (const [asked, ask] of Object.entries(ASKED))
+  for (const [name, go] of Object.entries(BEFORE)) {
+    const r = rig('stand'), twin = rig('stand'), say = `lent from ${name}, then ${asked}`
+    let told = 0
+    go(r)
+    go(twin)
+    const back = r.cam.lend(() => told++)
+    r.cam.around(2.6, 'head')
+    r.draw(9)
+    assert.deepEqual([r.cam.lent, r.cam.spin, told], [true, twin.cam.spin, 0], say)
+    for (const w of [r, twin]) ask(w)
+    assert.deepEqual([r.cam.lent, told], [false, 1], say + ': still lent')
+    for (let i = 0; i < 40; i++) assert.deepEqual(r.draw(), twin.draw(), `${say}: frame ${i} is another than without the agent`)
+    back()
+    assert.deepEqual([r.draw(), r.cam.state(), r.moved(), r.cam.spin, told], [twin.draw(), twin.cam.state(), twin.moved(), twin.cam.spin, 1], say + ': given back once more')
+  }
+// A button held over it: what the hand does meanwhile is nothing, and it goes on from the user's view.
+for (const more of [{}, SHIFT])
+  for (const pressed of ['before', 'meanwhile']) {
+    const r = rig('stand'), twin = rig('stand'), say = `a button pressed ${pressed}${more === SHIFT ? ', with Shift' : ''}`
+    arrive(r), arrive(twin)
+    if (pressed === 'before') r.press(more)
+    const back = r.cam.lend()
+    r.cam.around(2.6, 'head')
+    r.draw(3)
+    if (pressed === 'meanwhile') r.press(more)
+    r.move(-70, 30)
+    r.draw(3)
+    back()
+    twin.press(more)
+    for (const w of [r, twin]) w.move(60, 10), w.release()
+    for (let i = 0; i < 9; i++) assert.deepEqual(r.draw(), twin.draw(), `${say}: frame ${i}`)
+    assert.deepEqual([r.cam.state(), r.moved()], [twin.cam.state(), true], say)
+  }
+{
+  // Lent for the place the user sees too.
+  const r = rig('stand'), point = r.subject.foot.clone().add({ x: 0.3, y: 1, z: 0.2 })
+  arrive(r)
+  r.cam.spin = true
+  r.draw(9)
+  let back = r.cam.lend(undefined, true)
+  r.cam.closeTo({ point, far: 0.5, round: 1, up: 0.2 })
+  r.draw()
+  const at = from(r), { near } = r.cam.state()
+  r.draw(9)
+  assert(abs(near0(from(r).round - at.round)) < 1e-6, 'lent here, it turns')
+  assert.deepEqual([r.cam.lent, r.cam.spin, !!near], [true, true, true], 'lent here, it does not say where it is')
+  back(true)
+  r.draw(9)
+  assert(abs(from(r).far - at.far) < 1e-3 && abs(near0(from(r).round - at.round)) > 0.02, 'left there, it does not turn on')
+  back = r.cam.lend(undefined, true)
+  r.cam.stand(r.cam.spot)
+  back(true)
+  assert.equal(r.cam.spin, false, 'it turns away from a spot')
+}
+// In metres from the item, turned with it.
+const own = ({ subject }, p) => p.clone().sub(subject.foot).applyAxisAngle(new T.Vector3(0, 1, 0), -subject.front())
+for (const who of Object.keys(CAST))
+  for (const [name, go] of Object.entries(BEFORE)) {
+    const r = rig(who), say = `the spot of ${who}, ${name}`
+    go(r)
+    const spot = r.cam.spot, was = [r.eye, r.target].map((p) => own(r, p)), names = JSON.parse(JSON.stringify(spot))
+    assert(spot.length === 6 && [...was[0].toArray(), ...was[1].toArray()].every((x, i) => abs(x - spot[i]) < 1e-5), say)
+    // Another window: of another size, elsewhere, on its way, with the dummy out.
+    for (const [other, size] of [[who, [500, 900]], [who === 'fighter' ? 'dummy' : who === 'dummy' ? 'fighter' : 'stand', [1590, 700]]]) {
+      const w = rig(other, size)
+      w.draw()
+      w.cam.setShot('back')
+      w.draw(4)
+      w.cam.spin = true
+      w.cam.stand(names)
+      for (const n of [1, 60]) {
+        w.draw(n)
+        const off = [w.eye, w.target].map((p, i) => own(w, p).distanceTo(was[i]))
+        assert(max(...off) < 5e-5, `${say}, given back to ${other} in ${size}: ${off} m beside it after ${n} frames`)
+      }
+      assert.deepEqual([w.cam.spin, w.moved()], [false, true], say + ': its name')
+    }
+  }
+{
+  // A weapon that its turntable has turned since: the spot is of its own sides, not of the room's.
+  const r = stage('weapon'), side = () => near0(from(r).round - r.holder.rotation.y)
+  r.cam.step(2, 1, -1)
+  arrive(r)
+  const { spot } = r.cam, was = side(), { up, far } = from(r)
+  r.holder.rotation.y += 1.9
+  r.cam.stand(spot)
+  r.draw()
+  assert(abs(near0(side() - was)) < 1e-4 && abs(from(r).up - up) < 1e-4 && abs(from(r).far - far) < 1e-4, `the spot of a weapon that was turned: ${near0(side() - was)} rad beside it`)
+  assert(max(...r.cam.spot.map((x, i) => abs(x - spot[i]))) < 2e-5, `a turned weapon says ${r.cam.spot} for ${spot}`)
+}
+say('agent: round, lent and given back, the spot of a picture')
+
+// ---- hands ----------------------------------------------------------------------------------------------------------
+{
+  const { armsOf } = await import('../apps/studio/subject.ts'), { partView } = await import('../apps/studio/closeup.ts')
+  // The bones of packages/avatar/sample-vrm.mjs a hand needs, and the fingers it has not.
+  const FIGURE = [['hips', null, [0, 0.92, 0]], ['spine', 'hips', [0, 1.02, 0]], ['neck', 'spine', [0, 1.38, 0]], ...['left', 'right'].flatMap((side) => {
+    const s = side === 'left' ? 1 : -1, hand = side + 'Hand'
+    return [[side + 'UpperArm', 'spine', [0.16 * s, 1.34, 0]], [side + 'LowerArm', side + 'UpperArm', [0.4 * s, 1.34, 0]], [hand, side + 'LowerArm', [0.62 * s, 1.34, 0]], ...[['Index', 0.025], ['Middle', 0], ['Little', -0.025]].map(([finger, z]) => [side + finger + 'Proximal', hand, [0.7 * s, 1.34, z]])]
+  })]
+  const side = (n) => /^(left|right)(.*)$/.exec(n), Big = (s) => s[0].toUpperCase() + s.slice(1)
+  const NAMED = {
+    kit: (n) => { const m = side(n); return m ? m[2].replace(/(?<=[a-z])(?=[A-Z])/, '_').toLowerCase() + m[1][0].toUpperCase() : n },
+    VRM: (n) => n,
+    Mixamo: (n) => { const m = side(n); return 'mixamorig' + (m ? Big(m[1]) + ({ UpperArm: 'Arm', LowerArm: 'ForeArm', Hand: 'Hand', IndexProximal: 'HandIndex1', MiddleProximal: 'HandMiddle1', LittleProximal: 'HandPinky1' })[m[2]] : Big(n)) },
+    VRoid: (n) => { const m = side(n); return m ? `J_Bip_${m[1][0].toUpperCase()}_${m[2].replace('Proximal', '1')}` : 'J_Bip_C_' + Big(n) },
+  }
+  // The turns of the left upper arm, forearm and hand (degrees about x, y, z), the right one's mirrored; and from where its
+  // palm or its back is seen.
+  const POSES = {
+    'a T-pose': [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+    'the arm down': [[0, 0, -88], [0, 0, 0], [0, 0, 0]],
+    'before the belly': [[0, 0, -80], [-90, -80, 0], [0, 0, 0]],
+    'folded back': [[0, 0, -20], [0, -40, 0], [0, 0, 165]],
+    'a palm shown': [[0, 0, -30], [0, 0, 100], [-90, 0, 0]],
+    'the palm to the front and down': [[0, 0, 0], [0, 0, 0], [-60, 0, 0]],
+  }
+  // How far round and up some are seen from: a palm that looks down from its back, over the camera's lowest; and a hand that
+  // rests with the thumb up from the front, which only its fingers say.
+  const SEEN = { 'the palm to the front and down': [180, 30], ' with the thumb up': [0, 0] }
+  for (const [way, named] of Object.entries(NAMED))
+    for (const fingers of ['', ' without fingers', ' with the thumb up'])
+      for (const [pose, turns] of Object.entries(POSES)) {
+        const bones = new Map(), thumbUp = fingers === ' with the thumb up'
+        if (thumbUp && pose !== 'a T-pose') continue
+        for (const [name, parent, at] of FIGURE) {
+          if (/Proximal/.test(name) && fingers === ' without fingers') continue
+          const b = Object.assign(new T.Bone(), { name: named(name) }), over = bones.get(parent), rest = new T.Vector3().fromArray(at)
+          if (/Proximal/.test(name) && thumbUp) rest.set(rest.x, rest.y + rest.z, 0)
+          b.position.copy(rest).sub(over ? over.at : new T.Vector3())
+          over?.b.add(b)
+          bones.set(name, { b, at: rest })
+        }
+        const skin = new T.SkinnedMesh(new T.BufferGeometry(), new T.MeshBasicMaterial()), root = new T.Group()
+        root.position.set(1.25, 300, -2.5)
+        root.add(skin.add(bones.get('hips').b))
+        root.updateWorldMatrix(true, true)
+        skin.bind(new T.Skeleton([...bones.values()].map((x) => x.b)))
+        const turn = (name, [x, y, z], s) => bones.get(name).b.rotation.set((x * PI) / 180, (s * y * PI) / 180, (s * z * PI) / 180)
+        for (const [i, s] of [1, -1].entries()) ['UpperArm', 'LowerArm', 'Hand'].forEach((part, k) => turn(['left', 'right'][i] + part, turns[k], s))
+        root.updateWorldMatrix(true, true)
+        const arms = armsOf([skin], () => undefined), place = (name, p) => new T.Vector3(...p).applyMatrix4(bones.get(name).b.matrixWorld), body = place('spine', [0, 0.15, 0])
+        assert(arms, `${way}: no arms`)
+        for (const [i, name] of ['left', 'right'].entries()) {
+          const say = `the ${name} hand of ${way}${fingers}, ${pose}`, s = i ? -1 : 1, view = partView(name + '_hand', { arms: () => arms, feet: () => null }), hand = name + 'Hand'
+          assert(view, say + ': no such part')
+          const palm = place(hand, thumbUp ? [0, 0, 1] : [0, 1, 0]).sub(place(hand, [0, 0, 0])), seen = SEEN[fingers] ?? SEEN[pose]
+          if (seen) assert(abs(near0(view.round - (seen[0] * PI) / 180)) < 1e-3 && abs(view.up - (seen[1] * PI) / 180) < 1e-3, `${say}: seen from ${[view.round, view.up].map((x) => ((x * 180) / PI).toFixed(1))}°, not ${seen}°`)
+          // All of an open hand: its fingers 17 cm from the wrist, 9 cm across with the thumb.
+          const skinOf = [0, 0.17].flatMap((x) => [-0.045, 0.045].map((z) => place(hand, thumbUp ? [x * s, z, 0] : [x * s, 0, z]))).concat(place(hand, [0.17 * s, 0, 0]))
+          for (const size of [[1200, 675], [500, 900]]) {
+            const r = rig('stand', size)
+            r.cam.close(view)
+            r.draw()
+            const by = r.eye.clone().sub(r.target).normalize(), far = r.eye.distanceTo(r.target)
+            assert(abs(by.dot(palm)) > 0.99, `${say}: seen ${((Math.acos(abs(by.dot(palm))) * 180) / PI).toFixed(1)}° beside square`)
+            // Not through the body: a point 25 cm further than the hand, towards the eye, is no nearer to it.
+            const past = r.target.clone().addScaledVector(by, 0.25)
+            assert(hypot(past.x - body.x, past.z - body.z) > hypot(r.target.x - body.x, r.target.z - body.z) - 0.02, say + ': seen through the body')
+            const right = new T.Vector3(cos(atan2(by.x, by.z)), 0, -sin(atan2(by.x, by.z))), up = by.clone().cross(right), tall = Math.tan(PI / 12)
+            const out = skinOf.map((p) => { const q = p.clone().sub(r.target), deep = far - q.dot(by); return max(abs(q.dot(up)), abs(q.dot(right)) / (size[0] / size[1])) / deep / tall })
+            assert(max(...out) < 1, `${say} in ${size}: a finger at ${max(...out).toFixed(2)} of the way to the edge`)
+            assert(max(...out) > 0.4, `${say} in ${size} is small: ${max(...out).toFixed(2)}`)
+          }
+        }
+      }
+  say('hands: square and whole, 4 ways to name them')
+}
 
 // ---- room -----------------------------------------------------------------------------------------------------------
 {

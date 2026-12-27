@@ -13,7 +13,7 @@ import { renderHooks } from "../renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { CharacterEntry } from "./registry";
-import { texturesOf } from "./model";
+import { isStudio, texturesOf } from "./model";
 import { isVrm } from "./is-vrm";
 import { loadVrm, studioLook } from "./vrm";
 import { clipMixer, madeAt, type ClipMixer } from "./mixer";
@@ -166,12 +166,12 @@ export function localStand(scene: T.Scene, key: T.Light) {
     const list = clips.clips.map((c): Clip => ({ name: c.name, dur: c.duration, fps: madeAt(c), group: entry.name }));
     const model: Loaded = { entry, stats, over, scale, root, clips, list, saved: !!item, size: { tall: box.max.y - box.min.y, wide: Math.max(0.6, box.max.x - box.min.x, box.max.z - box.min.z) } };
     models.set(id, model);
-    // Compiled hidden, with the stand's floor, before the first frame that shows it.
-    const wasHolder = holder.visible;
+    // Compiled before the first frame that shows it. It is seen only while three.js reads its materials and lights, and no frame
+    // is drawn then: another file may stand on the same stand, and what is on show meanwhile is for show() alone to say.
     root.visible = true;
-    await compile(root);
-    root.visible = shown === id;
-    holder.visible = wasHolder;
+    const compiled = compile(root);
+    root.visible = false;
+    await compiled;
     return model;
   }
 
@@ -201,7 +201,8 @@ export function localStand(scene: T.Scene, key: T.Light) {
     const skeletons = new Set<T.Skeleton>();
     m.root.traverse((o) => {
       const mesh = o as T.Mesh;
-      if (!mesh.isMesh) return;
+      // The Studio's own (a material mode that is on) are every model's.
+      if (!mesh.isMesh || isStudio(mesh)) return;
       mesh.geometry.dispose();
       for (const mat of [mesh.material].flat()) {
         for (const t of textures(mat)) {

@@ -828,9 +828,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   return {
     open: () => open(),
     close,
-    /** A note is being written. */
+    /** A note is being written, or its picture is being taken for it. */
     get writing() {
-      return !!modal;
+      return opening || !!modal;
     },
     refresh: () => draw(),
     reload: () => load(),

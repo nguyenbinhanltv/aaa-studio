@@ -10,6 +10,7 @@ import { agentCommand, agents, change, inboxFiles, type Sent, type Work } from '
 import { client } from './client.ts'
 import { pictureCommand, pictures } from './pictures.ts'
 import { checkGlb } from './uploads.ts'
+import { unreadIn } from './unread.ts'
 import { heldCharacter, heldModel, modelAt, modelCommand, modelHash, models, purge, type Documents } from './models.ts'
 import { characterRights, checkRights, fileTerms, proofOf, rights, rightsOf, sameRights, termsOf, type Rights } from './rights.ts'
 
@@ -366,19 +367,23 @@ export async function agentWork(s: Store, contract: string, project: string, cmd
   const files = cmd.action === 'change' ? await inboxFiles(s, project, cmd.changes) : new Map<string, Buffer>()
   const names = [...Array(cmd.action === 'change' ? cmd.changes.length : 0)].map(() => 'local-' + randomUUID())
   if (!cmd.try) await ensureRoom(s)
-  return keeping(s, project, (t, keep) => {
+  return keeping(s, project, async (t, keep) => {
     const { put, putDocument } = writes(t, keep, project, contract)
-    return change(t, project, cmd, by, files, {
+    // Said here once, to whoever has the file; it is not written down with the change.
+    const unread: { model: string; says: string }[] = []
+    const answer = await change(t, project, cmd, by, files, {
       ...reads(t),
       who,
       write: async (doc, metadata) => putDocument(await headOf(t, project), doc, metadata),
       async model(nth, bytes, label, { author, source, licence }, replace, test) {
-        await checkGlb(bytes.length, (start, length) => bytes.subarray(start, start + length))
+        const doc = await checkGlb(bytes.length, (start, length) => bytes.subarray(start, start + length))
+        unread.push(...unreadIn(doc).map((says) => ({ model: label, says })))
         const asset = replace ?? (test ? 'new' : names[nth])
         const base = replace ? await latest(t, project, asset) : 0
         return { id: asset, label, rev: test ? base + 1 : await put(asset, base, 'model.glb', bytes, { scope: 'private', author, source, licence }) }
       },
     })
+    return { ...answer, ...(unread.length && { unread }) }
   })
 }
 export const documentsOf = async (t: Tx, project: string): Promise<Documents> => ({

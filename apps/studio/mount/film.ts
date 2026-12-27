@@ -25,6 +25,8 @@ export function filming(o: Omit<FilmHost, "tl" | "replay"> & {
   vfx: Pick<Player, "onRow">;
   /** On the camera's bar (mount/topbar.ts). */
   button: HTMLButtonElement;
+  /** The material mode on stage, by name; nothing in Original (../rig.ts). */
+  look(): string;
 }): { command: Command; film: AgentHost["film"] } {
   // Until the browser has answered it counts as able: the answer is there before anybody can press.
   const able = signal(true);

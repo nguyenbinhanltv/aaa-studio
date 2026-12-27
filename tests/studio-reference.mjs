@@ -235,27 +235,13 @@ try {
     /** The film's pole against the stage's, in px of the window. */
     const lies = async (when, zoom, turned = 0, { up = 0, aside = 0, crown = false } = {}) => {
       await v(([zoom, turned, up]) => { const { yaw, pitch } = window.__studio.state().cam; return window.__studio.restore({ cam: [yaw + turned, pitch + up, zoom] }) }, [zoom, turned, up])
-      if (aside) {
-        // The two screenshots need the same camera position. Let the pan start after
-        // the cut, then wait for the projected crown to move and come to rest.
-        await frames(1)
-        await v(async (steps) => {
-          const { measure, ref, commands } = window.__studio, { m } = ref.state().laid
-          const start = measure.figure(m).x, until = performance.now() + 10000
-          for (let i = 0; i < steps; i++) commands.run('camera.move.right')
-          let last = start, still = 0
-          while (performance.now() < until) {
-            await new Promise((r) => requestAnimationFrame(r))
-            const x = measure.figure(m).x
-            still = Math.abs(x - last) < 0.01 ? still + 1 : 0
-            if (x > start + 1 && still >= 3) return
-            last = x
-          }
-          throw Error('The camera did not move right and settle')
-        }, aside)
-      }
+      for (let i = 0; i < aside; i++) await v(() => void window.__studio.commands.run('camera.move.right'))
       await frames(3)
-      const [its, own] = [await look('opacity: 1 !important; mix-blend-mode: normal !important'), await look('visibility: hidden !important')]
+      // The camera glides after a step: it is measured once two pictures of the model in a row are the same.
+      const model = () => look('visibility: hidden !important')
+      let own = await model()
+      for (let i = 0, was; i < 40 && JSON.stringify(own) !== was; i++) [was, own] = [JSON.stringify(own), await model()]
+      const its = await look('opacity: 1 !important; mix-blend-mode: normal !important')
       const off = (crown ? ['crown', 'at'] : ['crown', 'heel', 'middle']).map((k) => its[k] - own[k])
       say(`lay: ${when}: ${crown ? 'crown, down and across,' : 'crown, heel and middle'} ${off.map((x) => x.toFixed(1)).join(', ')} px off, ${own.heel - own.crown} px high`)
       assert.ok(off.every((x) => Math.abs(x) <= 3), `lay: ${when}: ` + JSON.stringify([its, own]))

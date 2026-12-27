@@ -389,7 +389,7 @@ export function dossierJobs(ctx: JobsContext) {
       "",
       "| Mode | Run | Frames | Median ms | p95 ms | Worst ms | Over 17 ms | Draw calls (most) | Draw calls (mean) | Programs |",
       "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-      ...rows.map((r) => `| ${r.label} | ${r.run} | ${r.c.frames} | ${r.c.ms.p50} | ${r.c.ms.p95} | ${r.c.ms.max} | ${r.c.slow} | ${r.c.calls.max} | ${r.c.calls.mean} | ${r.c.programs} |`),
+      ...rows.map((r) => `| ${r.label} | ${r.run} | ${r.c.frames} | ${r.c.ms?.p50 ?? "–"} | ${r.c.ms?.p95 ?? "–"} | ${r.c.ms?.max ?? "–"} | ${r.c.ms ? r.c.slow : "–"} | ${r.c.calls.max} | ${r.c.calls.mean} | ${r.c.programs} |`),
       "",
       "Not tested here: overlapping casts, recovery after a cancel, GPU time (no timer query), instances and target memory, and the target hardware. The Studio tab shares the machine with whatever else runs: take these numbers when it is idle, and the game's own numbers from the game.",
       "",
@@ -398,7 +398,7 @@ export function dossierJobs(ctx: JobsContext) {
     last.set("20", { ok: true, text: t("{n} runs; {added} draw calls added; {programs} programs after warm().", { n: rows.length, added, programs }), log: [] });
     ctx.say(t("Measured {n} runs and wrote perf.md: {added} draw calls added, {programs} programs after warm().", { n: rows.length, added, programs }));
     drawButtons();
-    return { runs: rows.map((r) => ({ mode: r.mode, run: r.run, frames: r.c.frames, p50: r.c.ms.p50, p95: r.c.ms.p95, max: r.c.ms.max, calls: r.c.calls.max, programs: r.c.programs })), added, programs, device: dev };
+    return { runs: rows.map((r) => ({ mode: r.mode, run: r.run, frames: r.c.frames, p50: r.c.ms?.p50, p95: r.c.ms?.p95, max: r.c.ms?.max, calls: r.c.calls.max, programs: r.c.programs })), added, programs, device: dev };
   }
 
   // ---- Drawing ---------------------------------------------------------------------------------------------------
