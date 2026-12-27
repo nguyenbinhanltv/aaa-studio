@@ -24,9 +24,10 @@ export function clothesLine(body: Body, carried: Carried): Line {
   for (const spot of body.clothes) {
     placeOf(spot, carried, p).sub(hips);
     const row = Math.round(p.y / (HIGH * body.k)),
-      way = Math.atan2(p.x, p.z) + Math.PI,
+      // Straight behind is the beginning of the round, never its end.
+      way = (Math.atan2(p.x, p.z) + Math.PI) % TURN,
       far = Math.hypot(p.x, p.z),
-      i = Math.floor((way / TURN) * WAYS) % WAYS,
+      i = Math.floor((way / TURN) * WAYS),
       corners = rows.get(row) ?? new Array(WAYS).fill(undefined);
     if (far > (corners[i]?.far ?? 0)) corners[i] = { way, far };
     rows.set(row, corners);
