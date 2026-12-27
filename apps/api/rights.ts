@@ -1,6 +1,7 @@
 // What a saved model may be used for, and who made it (docs/planning/model-library.md, M3). A record belongs to one
 // version of the model: changing it makes a new version with the same file (editor.ts), so the list of versions says when
 // it changed. A new file starts at "private" whatever its own terms say; those only fill in the maker and the licence.
+// A motion file has the same record, beside its name (motions.ts).
 import { z } from 'zod'
 import { ensure, fingerprint, objectOf, type Tx } from './db.ts'
 import { inspect } from './catalog.ts'
@@ -10,6 +11,8 @@ export const SCOPES = ['private', 'local-test', 'redistributable'] as const
 const text = z.string().trim().max(300)
 export const rights = z.object({ scope: z.enum(SCOPES), author: text, source: text, licence: text }).strict()
 export type Rights = z.infer<typeof rights>
+/** Of a file of which nobody said anything: it is only for here. */
+export const UNSAID: Rights = { scope: 'private', author: '', source: '', licence: '' }
 /** What the file says of itself. `forbids`: it may not be passed on. */
 export interface Terms {
   author: string
@@ -93,11 +96,12 @@ export async function characterRights(s: Tx, project: string, avatar: string, ha
 }
 export const sameRights = (a: Rights, b: Rights) => fingerprint(a) === fingerprint(b)
 
-/** "May be shared" needs a maker and a licence, and a file that allows it. */
+/** "May be shared" needs a maker and a licence. */
+export const checkMaker = (r: Rights) => ensure(r.scope !== 'redistributable' || (r.author && r.licence), 'RIGHTS_INCOMPLETE')
+/** Of a model, also a file that allows it. */
 export async function checkRights(s: Tx, project: string, r: Rights, hash: string) {
-  if (r.scope !== 'redistributable') return
-  ensure(!(await fileTerms(s, project, hash)).forbids, 'RIGHTS_FORBIDDEN')
-  ensure(r.author && r.licence, 'RIGHTS_INCOMPLETE')
+  if (r.scope === 'redistributable') ensure(!(await fileTerms(s, project, hash)).forbids, 'RIGHTS_FORBIDDEN')
+  checkMaker(r)
 }
 /** What the store writes down as the proof of a scope (at most 300 characters, never empty). */
 export const proofOf = (r: Rights) => ([r.licence, r.author, r.source].filter(Boolean).join('; ') || 'Local workspace only').slice(0, 300)

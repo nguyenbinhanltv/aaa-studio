@@ -75,3 +75,64 @@ test('a link shows the effects and the sounds placed on what it shows, and names
     await s.close()
   }
 })
+
+test('a link shows the motions of what it shows, and nothing that plays a file of the shelf', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-shared-'))
+  const s = await open(join(tmp.path, 'home'))
+  try {
+    const { id: p } = await insertProject(s, { name: 'Forest' })
+    const own = { ...homeOn(s, (project) => rowNotes(s, project), () => undefined), store: s } as unknown as Account
+    const doc = (home: Home = own) => home.editor(undefined, p, undefined) as Promise<any>
+    const save = async (state: object, more: object = {}) => {
+      const now = await doc()
+      return own.editor({ action: 'save', base: now.revision, state: { ...now.state, ...state }, ...more }, p, undefined) as Promise<any>
+    }
+    for (const label of ['Shown', 'Kept']) await save({}, { upload: { label, base64: glb(label) } })
+    const { state, modelHashes } = await doc(), [shown, kept] = state.models.map((m: { id: string }) => 'model:' + m.id), id = shown.slice(6)
+    await save({}, { rights: [{ id, hash: modelHashes[id], scope: 'local-test', author: 'A', source: 'here', licence: 'CC0' }] })
+
+    const from = { author: 'A', source: 'here', licence: 'CC0' }, wave = { item: shown, motion: 'wave-1', order: 1000 }, own1 = { item: shown, text: { v: 1, keys: [[0, { head: 3 }]] }, name: 'Vẫy', from, as: 'stand', order: 2000 }
+    const given = {
+      [shown + ' wave-1']: { ...wave, later: 'Hidden' },
+      [shown + ' own-0a1b2c3d']: { ...own1, from: { ...from, seen: 'Hidden.png' } },
+      [shown]: { item: shown, arms: 2.5 },
+      [shown + ' m_0123456789']: { item: shown, file: 'm_0123456789', name: 'Hidden', order: 3000 },
+      [shown + ' dance']: { item: shown, file: 'm_00000000aa', name: 'Hidden', order: 4000 },
+      [shown + ' odd']: { item: shown, order: 'Hidden' },
+      [shown + ' wave-2']: { item: kept, motion: 'Hidden', order: 1 },
+      [kept + ' wave-1']: { item: kept, motion: 'wave-1', name: 'Hidden', order: 1 },
+      [kept]: { item: kept, arms: 1 },
+    }
+    // On a clip of the library, on two files, and on a file that the character has no more.
+    const on = (more: object) => Object.fromEntries(['wave-1', 'm_0123456789', 'dance', 'm_ffffffffff', undefined].map((clip, i) => ['p' + i, { item: shown, clip, ...(clip && clip !== 'wave-1' && { by: 'Hidden' }), ...more }]))
+    const part = (data: unknown, version = 1) => ({ version, data: typeof data === 'string' ? data : JSON.stringify(data) }), laid = ['vfx.placed', 'sfx.placed', 'motion.meant']
+    const all = { ...state.extensions, 'motion.given': part(given), 'vfx.placed': part(on({ effect: 'fire' })), 'sfx.placed': part(on({ sound: 'slot:clang' })), 'motion.meant': part(on({ what: 'wrist' })), 'prism.presets': part('{"a":1}'), 'some.tool': { version: 1, data: { said: 'Hidden' } } }
+    const view = (clip: string) => JSON.stringify({ v: 2, ws: 'animation', item: shown, clip })
+    await save({ extensions: all, view: view('wave-1') })
+
+    const look = sharedHome(own, { project: p, everyModel: false }), every = sharedHome(own, { project: p, everyModel: true }), seen = await doc(look)
+    const read = (d: any, id: string) => JSON.parse(d.state.extensions[id].data)
+    assert.deepEqual(read(seen, 'motion.given'), { [shown + ' wave-1']: wave, [shown + ' own-0a1b2c3d']: own1, [shown]: { item: shown, arms: 2.5 } })
+    for (const id of laid) assert.deepEqual(Object.keys(read(seen, id)), ['p0', 'p4'], id)
+    assert.deepEqual([seen.state.view, seen.state.extensions['prism.presets'], 'some.tool' in seen.state.extensions], [view('wave-1'), all['prism.presets'], false])
+    assert.ok(!['Hidden', 'm_', kept].some((secret) => JSON.stringify(seen.state).includes(secret)))
+    // With every model the other character is there too; the files are not.
+    assert.deepEqual(Object.keys(read(await doc(every), 'motion.given')), [shown + ' wave-1', shown + ' own-0a1b2c3d', shown, kept + ' wave-1', kept])
+    assert.ok(!JSON.stringify((await doc(every)).state).includes('m_'))
+    // The owner and a member have all of it, as it was saved.
+    for (const home of [own, sharedHome(own, { project: p, everyModel: true, by: 'Bình' })]) assert.deepEqual((await doc(home)).state.extensions['motion.given'], all['motion.given'])
+
+    // A view on the clip of a file is none, also after the motion was taken off.
+    for (const clip of ['m_0123456789', 'dance', 'm_ffffffffff']) {
+      await save({ view: view(clip) })
+      assert.equal((await doc(look)).state.view, '', clip)
+    }
+    // What a newer Studio wrote, or what is no map, says nothing.
+    for (const odd of [part(given, 2), part('["Hidden"]'), part('Hidden')]) {
+      await save({ view: '', extensions: { ...all, 'motion.given': odd } })
+      assert.equal((await doc(look)).state.extensions['motion.given'].data, '')
+    }
+  } finally {
+    await s.close()
+  }
+})

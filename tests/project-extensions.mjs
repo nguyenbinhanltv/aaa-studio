@@ -178,6 +178,15 @@ try {
   big()
   odd()
   remove()
+  // A long part has a limit for each entry too: the motions given to the characters (packages/project-api/join.ts).
+  let row = { item: 'crane', text: { keys: 'x'.repeat(64000) }, order: 1 }
+  const given = ext.registerExtension({ id: 'motion.given', label: 'Động tác', version: 1, limit: 500000, empty: () => '', valid: (d) => typeof d === 'string', capture: () => JSON.stringify({ 'crane own-1': row }) })
+  const long = ext.captureParts(state.extensions)
+  assert.deepEqual([long.refused.map((r) => r.code), long.parts['motion.given']], [['EXTENSION_LIMIT'], undefined])
+  assert.match(long.refused[0].message, /One entry of Động tác is over the limit of 64 thousand characters/)
+  row = { ...row, text: { keys: 'x'.repeat(60000) } }
+  assert.deepEqual(ext.captureParts(state.extensions).refused, [])
+  given()
   // The server refuses the same on its own: the whole save, so the document stays whole.
   const before = await head()
   const refuse = (extensions, code) =>

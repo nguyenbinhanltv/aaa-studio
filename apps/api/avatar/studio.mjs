@@ -8,7 +8,7 @@
 //                                                             export.vrm|charakit, remake, early, info, gaze, review, finish,
 //                                                             before and take-back (the last job of the agent, HU10)
 //   <base>/requests[/...]         /api/requests/...           the agent request flow (the screen's side and the agent's)
-//   <base>/motions[/...]          /api/motions/...            VRMA motions of the project
+//   <base>/motions[/...]          /api/motions/...            VRMA motions of the project: list, add, change, take out, restore
 //   <base>/settings[/open-folder] /api/settings/...           agent and image settings of the project
 //   <base>/app                    /api/app                    which engine answers (agent-session without a URL)
 //   <base>/versions               (the SQLite index)          round A8: GET the characters with finished VRM versions
@@ -151,8 +151,8 @@ function rowOf(method,project,rest){
 
 /** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had); `root`: where the
  *  project's characters stand, a folder or a shelf (store/folders.mjs). `only`: for somebody who looks at the project, the
- *  finished versions with these files and nothing else. */
-export async function serveAvatars(req,res,{project,rest='',search='',callback,index,only,root:at=avatarRoot(project)}){
+ *  finished versions with these files and nothing else. `member`: somebody edits it with its owner. */
+export async function serveAvatars(req,res,{project,rest='',search='',callback,index,only,member,root:at=avatarRoot(project)}){
  const root=shelfOf(at);
  const row=rowOf(req.method,project,rest);
  if(typeof row==='string')return refuse(res,row);
@@ -162,14 +162,14 @@ export async function serveAvatars(req,res,{project,rest='',search='',callback,i
  if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index,root,only}));
  const write=!['GET','HEAD'].includes(req.method);
  if(!write)return serveEngine(req,res,{project,rest,search,callback,index,root,row});
- const earlier=writing.get(root),job=serveEngine(req,res,{project,rest,search,callback,index,root,row,earlier});
+ const earlier=writing.get(root),job=serveEngine(req,res,{project,rest,search,callback,index,member,root,row,earlier});
  const all=Promise.all([earlier,job]).catch(()=>{});
  writing.set(root,all);
  try{return await job;}finally{if(writing.get(root)===all)writing.delete(root);}
 }
 /** The writes of each store still being served or indexed. */
 const writing=new WeakMap();
-async function serveEngine(req,res,{project,rest,search,callback,index,root,row,earlier}){
+async function serveEngine(req,res,{project,rest,search,callback,index,member,root,row,earlier}){
  const base=baseOf(project),pathname=enginePath(rest);
  req.url=pathname+search;
  const write=!['GET','HEAD'].includes(req.method);
@@ -193,7 +193,7 @@ async function serveEngine(req,res,{project,rest,search,callback,index,root,row,
   const file=await index(s=>avatarVersionByHash(s,project,id,hash));
   if(file)return Number(file.version);
  };
- await withMount({characters:base,api:base,callback,row,reviewedVersion,keepReviewed:bytes=>{reviewed=bytes;}},async()=>{
+ await withMount({characters:base,api:base,callback,member,row,reviewedVersion,keepReviewed:bytes=>{reviewed=bytes;}},async()=>{
   for(const handle of engine(root))if(await handle(req,res,pathname))return;
   refuse(res,'not_found');
  });

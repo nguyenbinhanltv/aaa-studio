@@ -20,6 +20,7 @@ import { restore } from './backup.ts'
 import { hash, nameOf, type Row, type Tx, type Value } from './db.ts'
 import type { Home } from './home.ts'
 import { LocalStore } from './local.ts'
+import { motionsIn } from './motions.ts'
 import { notesStore } from './notes.ts'
 import { connect, ServerStore } from './postgres.ts'
 
@@ -81,9 +82,12 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
       } else if (workshop === 'settings.json') add('workshop_papers', { project, name: workshop, body: (await s.files.get(name)).toString() })
       else if (workshop === 'request.json') requests = JSON.parse((await s.files.get(name)).toString()) as typeof requests
       else if (workshop === 'motions/motions.json') {
-        for (const m of JSON.parse((await s.files.get(name)).toString()) as { id: string; name: string; createdAt: string }[]) {
-          const file = folder + `avatars/motions/${m.id}.vrma`
-          add('motions', { project, id: m.id, name: m.name, hash: await keep(file, byContent), bytes: (await s.files.get(file)).length, created: m.createdAt })
+        const list = motionsIn(await s.files.get(name))
+        if (!list) throw Error('The list of motions cannot be read: ' + name)
+        for (const m of list) {
+          const file = folder + `avatars/motions/${m.id}.vrma`, h = await keep(file, byContent)
+          if (m.sha256 && m.sha256 !== h) throw Error('CHECKSUM_FAILED: ' + file)
+          add('motions', { project, id: m.id, name: m.name, hash: h, bytes: (await s.files.get(file)).length, created: m.createdAt, ...m.rights, trashed: m.takenOut ? Date.parse(m.takenOut) : null })
         }
       } else if (rest === 'annotations/notes.md' || /^motions\/[^/]+\.vrma$/.test(workshop) || /^\.new-[0-9a-f]{8}\//.test(workshop)) {
         // Written from the notes; counted with the list of motions; a character that never came to be.

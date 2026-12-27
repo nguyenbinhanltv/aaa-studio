@@ -3,8 +3,8 @@
 // items, the view and uploaded models, plus the store's revision, backups and permissions. Anything a tool adds is a part,
 // `extensions[id] = { version, data }`. The editor server stores a part without reading it (it checks the id, the version
 // and the size) and keeps parts no tool on the page knows, so a new tool registers here and edits neither the document
-// type nor the API schema. This file imports only the words, so tests run it in Node (tests/project-extensions.mjs).
-import type { Part, Parts } from "../../../packages/project-api/join";
+// type nor the API schema. This file imports only that and the words, so tests run it in Node (tests/project-extensions.mjs).
+import { entriesFit, ENTRY_LIMITS, type Part, type Parts } from "../../../packages/project-api/join";
 import { t } from "../lang";
 
 export type { Part, Parts }
@@ -87,13 +87,18 @@ export function writePart<T>(parts: Parts, ext: DocumentExtension<T>, data: T): 
   if (old && old.version > ext.version) return refusal(ext, 'NEWER_EXTENSION')
   if (!ext.valid(data)) return refusal(ext, 'BAD_EXTENSION')
   if (measure(data) > ext.limit) return refusal(ext, 'EXTENSION_LIMIT')
-  parts[ext.id] = { version: ext.version, data: structuredClone(data) }
+  const part = { version: ext.version, data: structuredClone(data) }
+  if (!entriesFit(ext.id, part)) return refusal(ext, 'EXTENSION_LIMIT', ENTRY_LIMITS[ext.id])
+  parts[ext.id] = part
 }
 
-function refusal(ext: DocumentExtension<any>, code: RefusalCode): Refusal {
+/** `entry`: the limit of one entry, when that is what was passed. */
+function refusal(ext: DocumentExtension<any>, code: RefusalCode, entry?: number): Refusal {
   const tail = t(" The rest of the project is still saved.")
   const message =
-    code === 'EXTENSION_LIMIT'
+    entry
+      ? t("One entry of {label} is over the limit of {limit} thousand characters, so nothing of it was saved; the copy saved before is kept.{tail}", { label: ext.label, limit: Math.round(entry / 1000), tail })
+      : code === 'EXTENSION_LIMIT'
       ? t("{label} is over the limit of {limit} thousand characters, so it was not saved; the copy saved before is kept.{tail}", { label: ext.label, limit: Math.round(ext.limit / 1000), tail })
       : code === 'BAD_EXTENSION'
       ? t("{label} holds data that is not valid, so it was not saved; the copy saved before is kept.{tail}", { label: ext.label, tail })
