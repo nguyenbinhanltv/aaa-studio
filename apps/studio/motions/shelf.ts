@@ -1,9 +1,11 @@
 // The motion files of the open project (docs/architecture/local.md, the routes of ../avatar/api.ts): their names, asked for once
-// and again when somebody opens the chooser, and the bytes of one.
+// and again when somebody opens the chooser, the bytes of one, and a new one.
 import { avatarRoutes, errorWords, fileBytes, type Motion } from "../avatar/api";
 import { SaidError, t } from "../lang";
 import { activeProject } from "../project/storage";
 import { signal } from "../ui/store";
+import { ofFile, type Row } from "./given";
+import { heldOf } from "./held";
 
 /** Those on the shelf, in the order they came; null until it was read. */
 export const files = signal<readonly Motion[] | null>(null);
@@ -25,6 +27,8 @@ const find = (id: string) => files.peek()?.find((m) => m.id === id);
 export const nameOf = (id: string) => find(id)?.name;
 /** The bytes of a file. It throws words, also when the file is not on the shelf any more. */
 export async function motionBytes(id: string): Promise<ArrayBuffer> {
+  const held = heldOf(id);
+  if (held) return held.bytes.slice().buffer;
   // One that came since the shelf was read last is there now.
   if (!find(id)) await readShelf();
   const file = find(id);
@@ -32,4 +36,18 @@ export async function motionBytes(id: string): Promise<ArrayBuffer> {
   return fileBytes(file.url).catch((e) => {
     throw new SaidError(errorWords(e));
   });
+}
+/** One that is only on this page (./held.ts) is a file of the shelf from now on. It throws words. */
+export async function shelve({ id, name }: Row): Promise<Row> {
+  const it = heldOf(id)!,
+    { bytes, rights } = it;
+  if (it.kept) return it.kept;
+  const made = await avatarRoutes(activeProject())
+    .call<Motion>("POST", `/motions?${new URLSearchParams({ name, ...rights })}`, { body: new Blob([bytes]), type: "application/octet-stream" })
+    .catch((e) => {
+      throw new SaidError(errorWords(e));
+    });
+  const all = files.peek();
+  if (all) files.set([...all, made]);
+  return (it.kept = ofFile(made.id, made.name));
 }

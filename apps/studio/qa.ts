@@ -1,3 +1,4 @@
+import { sha256 } from "./project/hash";
 import { t } from "./lang"
 import {projectTool} from "./project/storage"
 import { needPicture } from "../../packages/renderer/covered";
@@ -81,10 +82,6 @@ const STEP = 1 / 60;
 const MOST = 240;
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "none";
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-async function sha256(bytes: Uint8Array) {
-  return crypto.subtle ? hex(await crypto.subtle.digest("SHA-256", bytes as BufferSource)) : "";
-}
 const rafs = (n: number) => new Promise<void>((r) => {
   const go = () => (n-- > 0 ? requestAnimationFrame(go) : r());
   go();

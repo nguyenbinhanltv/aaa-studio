@@ -1,6 +1,8 @@
 // What the rules of the Motion library (packages/animation/gate/rules.ts) found, said to a person: what is wrong on this
-// body and by how much, and what could not be looked at.
+// body and by how much, and what could not be looked at. And why a motion is none for another character.
+import type { Unread } from "../../../packages/animation/file";
 import type { Rule as Any, Verdict } from "../../../packages/animation/gate/rules";
+import type { Human } from "../../../packages/animation/human";
 import { t, tn } from "../lang";
 import { measure } from "../ui/table";
 
@@ -48,4 +50,37 @@ export function told(verdicts: readonly Verdict[]): { wrong: string[]; unread: s
       .map(({ rule, worst, side }) => SAID[rule](worst!, side === "left")),
     unread: rules.filter(({ worst }) => worst === null).map(({ rule }) => PART[rule]),
   };
+}
+
+/** A bone as people call it. */
+const BONES: Partial<Record<Human, string>> = {
+  hips: t("the hips", "bone"),
+  spine: t("the spine", "bone"),
+  head: t("the head", "bone"),
+  leftUpperArm: t("the left upper arm", "bone"),
+  leftLowerArm: t("the left forearm", "bone"),
+  leftHand: t("the left hand", "bone"),
+  leftUpperLeg: t("the left thigh", "bone"),
+  leftLowerLeg: t("the left shin", "bone"),
+  leftFoot: t("the left foot", "bone"),
+  rightUpperArm: t("the right upper arm", "bone"),
+  rightLowerArm: t("the right forearm", "bone"),
+  rightHand: t("the right hand", "bone"),
+  rightUpperLeg: t("the right thigh", "bone"),
+  rightLowerLeg: t("the right shin", "bone"),
+  rightFoot: t("the right foot", "bone"),
+};
+/** So many missing bones are named. */
+const NAMED = 3;
+const NOT: Record<Exclude<Unread["refused"], "skeleton">, string> = {
+  format: t("it is not a VRM animation"),
+  broken: t("the file is damaged"),
+  clip: t("no bone of a person moves in it"),
+  long: t("it is longer than a motion may be"),
+};
+/** Why nobody else can have the motion. */
+export function refusal({ refused, missing }: Unread): string {
+  if (refused !== "skeleton") return NOT[refused];
+  const named = missing.flatMap((bone) => BONES[bone] ?? []).slice(0, NAMED);
+  return named.length ? t("its skeleton is not a person's: it lacks {bones}", { bones: named.join(", ") + (missing.length > named.length ? ", …" : "") }) : t("its skeleton is not a person's");
 }

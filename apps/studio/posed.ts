@@ -27,7 +27,7 @@ export const framesOf = (c: Clip) => Math.round((c.dur - 1e-3) * fpsOf(c)) + 1;
 export const timeOf = (c: Clip, f: number) => Math.min(f / fpsOf(c), c.dur - 1e-3);
 
 /** Where the character stands now; what this gives back puts it there again. */
-function standing(host: PosedHost, subject: Player) {
+export function standing(host: PosedHost, subject: Player) {
   const { name, t } = subject.now(),
     loose = subject.keep?.();
   return () => {

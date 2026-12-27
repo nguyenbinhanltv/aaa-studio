@@ -9,12 +9,17 @@ export interface Before {
   fps: number;
   run: boolean;
 }
+/** The clip of another character that the motion was taken from: Back goes there. */
+export interface From extends Omit<Before, "fps"> {
+  item: string;
+}
 export interface Trial {
   item: string;
   row: Row;
   /** Those that Previous and Next go through, this one among them. */
   among: readonly Row[];
   before: Before;
+  from?: From;
 }
 export const trial = signal<Trial | null>(null);
 /** What the item tries now. */
