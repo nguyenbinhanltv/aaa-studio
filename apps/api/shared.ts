@@ -1,13 +1,14 @@
 // A project of somebody else, as the one it is shared with finds it (sharing.ts): the home of its owner (home.ts) with that
 // one project in it. Who has a link looks; a member edits. What the owner alone may do is refused here, whatever the page
 // shows. The addresses are the same as in one's own account, so nothing else has to know.
-import { entriesOf, type Parts } from '../../packages/project-api/join.ts'
+import { entriesOf, MAPS, type Parts } from '../../packages/project-api/join.ts'
 import type { Account } from './account.ts'
 import { inspect } from './catalog.ts'
 import { ensure, Fault, type Tx } from './db.ts'
 import { documentsOf } from './editor.ts'
 import type { Home, Row } from './home.ts'
 import { finished, modelHash } from './models.ts'
+import { asPart, GIVEN, givenOn, ON_CLIPS, onFiles, withoutFiles } from './motions.ts'
 import { historyOf, type Notes } from './notes.ts'
 import { characterRights, rightsOf } from './rights.ts'
 
@@ -35,24 +36,27 @@ async function shownFiles(t: Tx, project: string, everyModel: boolean) {
 }
 type Shown = Awaited<ReturnType<typeof shownFiles>>
 type Document = { state: { note: string; view: string; models: { id: string }[]; extensions: Parts }; modelHashes: Record<string, string>; modelRights: Record<string, unknown>; backups: number[]; backupTimes: number[] }
-const PLACED = ['vfx.placed', 'sfx.placed', 'motion.meant']
-/** The effects, the sounds and the marks on what is shown: one on a model that is left out would name it and its clip. */
-function placedOn(parts: Parts, items: Set<string>): Parts {
-  const out = { ...parts }
-  for (const id of PLACED) {
-    const part = parts[id]
-    if (!part) continue
-    const kept = Object.entries(entriesOf(part) ?? {}).filter(([, p]) => items.has(String((p as { item?: unknown } | null)?.item)))
-    out[id] = { ...part, data: kept.length ? JSON.stringify(Object.fromEntries(kept)) : '' }
+/** The parts a link may hand on: a tool that this server does not know may have written anything into its own. */
+const KNOWN: ReadonlySet<string> = new Set([...MAPS, 'prism.presets'])
+/** The motions, the effects, the sounds and the marks on what is shown: one on a model that is left out would name it and its
+ *  clip. No file of the motion shelf goes into a link, so what plays or lies on one is left out too. */
+function partsOn(parts: Parts, items: Set<string>): Parts {
+  const out: Parts = {}
+  for (const [id, part] of Object.entries(withoutFiles(parts))) {
+    if (!KNOWN.has(id)) continue
+    if (id === GIVEN) out[id] = givenOn(part, items)
+    else if (ON_CLIPS.includes(id)) out[id] = asPart(part, Object.entries(entriesOf(part) ?? {}).filter(([, p]) => items.has(String((p as { item?: unknown } | null)?.item))))
+    else out[id] = part
   }
   return out
 }
-/** The view as it was saved, unless it stands on a model or a character that is left out: it would name it and its clip. */
-function viewOn(view: string, items: Set<string>) {
+/** The view as it was saved, unless it stands on a model or a character that is left out, or on a clip that is: it would name
+ *  it. */
+function viewOn(view: string, items: Set<string>, leftOut: ReturnType<typeof onFiles>) {
   let out = false
   try {
     JSON.parse(view, (_, v) => {
-      if (typeof v === 'string' && /^(model|avatar):/.test(v) && !items.has(v)) out = true
+      if (typeof v === 'string' ? /^(model|avatar):/.test(v) && !items.has(v) : v && typeof v === 'object' && leftOut(v)) out = true
       return v
     })
   } catch {
@@ -60,14 +64,14 @@ function viewOn(view: string, items: Set<string>) {
   }
   return out ? '' : view
 }
-/** The document without what a link does not show: the project's note, the models left out and what is placed on them, and the
- *  copies before a reset. */
+/** The document without what a link does not show: the project's note, the models left out and what is placed on them, the
+ *  motions that play a file, and the copies before a reset. */
 function shown(doc: Document, { files, characters }: Shown): Document {
   const models = doc.state.models.filter((m) => files.has(doc.modelHashes[m.id])), here = new Set(models.map((m) => m.id))
   const only = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([id]) => here.has(id)))
   const gone = doc.state.models.some((m) => !here.has(m.id) && doc.state.view.includes(m.id))
   const items = new Set([...characters, ...models.map((m) => 'model:' + m.id)])
-  return { ...doc, state: { ...doc.state, note: '', view: gone ? '' : viewOn(doc.state.view, items), models, extensions: placedOn(doc.state.extensions, items) }, modelHashes: only(doc.modelHashes), modelRights: only(doc.modelRights), backups: [], backupTimes: [] }
+  return { ...doc, state: { ...doc.state, note: '', view: gone ? '' : viewOn(doc.state.view, items, onFiles(doc.state.extensions)), models, extensions: partsOn(doc.state.extensions, items) }, modelHashes: only(doc.modelHashes), modelRights: only(doc.modelRights), backups: [], backupTimes: [] }
 }
 /** What is written on a note from now on carries the name of who wrote it, and what was written stays as it was. */
 const signedBy = (notes: Notes, by: string): Notes => ({

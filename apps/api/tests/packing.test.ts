@@ -76,6 +76,22 @@ test('what goes is taken and put in place on the other side', () =>
     assert.deepEqual([there.state.note, there.state.labels, there.state.models.map((m: any) => m.label)], ['Cây cao', { crane: 'Người gác' }, ['Thùng']])
   }))
 
+test('a motion that plays a file of the shelf stays here, with what lies on its clip', () =>
+  on(async (s, p, save) => {
+    const part = (data: object) => ({ version: 1, data: JSON.stringify(data) }), wave = { item: 'crane', motion: 'wave-1', order: 1 }, own = { item: 'crane', text: { v: 1 }, from: { author: 'Mai', source: '', licence: '', seen: 'my-film.mp4' }, order: 2 }
+    const plain = { 'motion.given': part({ 'crane wave-1': wave, 'crane own-0a1b2c3d': own, crane: { item: 'crane', arms: 2 } }), 'vfx.placed': part({ a: { effect: 'fire', item: 'crane', clip: 'wave-1' } }), 'sfx.placed': { version: 1, data: '' } }
+    await save({ extensions: plain })
+    const before = await pack(s, p), doc = JSON.parse(before.document.toString())
+    assert.deepEqual(doc.extensions, plain, 'of the same person: also the picture a text was written after')
+    // With a file, and an effect, a sound and a mark on its clip: what goes is byte for byte what went before.
+    const more = (id: 'motion.given' | 'vfx.placed', data: object) => part({ ...JSON.parse(plain[id].data), ...data }), on = { item: 'crane', clip: 'm_0123456789' }
+    const all = { ...plain, 'motion.given': more('motion.given', { 'crane m_0123456789': { item: 'crane', file: 'm_0123456789', name: 'Dance', order: 3 } }), 'vfx.placed': more('vfx.placed', { b: { effect: 'fire', ...on } }), 'sfx.placed': part({ c: { sound: 'slot:clang', ...on } }) }
+    const now = await save({ extensions: all })
+    assert.ok((await pack(s, p)).document.equals(before.document))
+    assert.ok((await documentOf(s, p, now.revision, [])).equals(before.document))
+    assert.deepEqual(now.state.extensions['motion.given'], all['motion.given'], 'and here it is as it was')
+  }))
+
 test('a model that is left out is in neither the list nor the document, and one that is not there is no mistake to pass over', () =>
   on(async (s, p, save) => {
     await save({}, { upload: { label: 'Thùng', base64: glb('crate').toString('base64') } })

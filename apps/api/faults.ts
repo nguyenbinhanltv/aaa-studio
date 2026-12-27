@@ -74,7 +74,7 @@ const FAULTS = {
   RIGHTS_FORBIDDEN: [422, 'The terms inside the model\'s own file do not allow sharing it.', 'Keep it on this computer (scope "local-test" or "private").'],
   RIGHTS_STALE: [409, 'The rights were written for another file than the one the model has now.', 'Read the document again and look at the new file first.'],
   BAD_EXTENSION: [422, 'A tool\'s part of the document is not valid.', 'A part is { version, data } under an id such as "effects.levels", and data is plain JSON.'],
-  EXTENSION_LIMIT: [413, 'The document has too many parts, or one of them is too large.', 'Up to 64 parts of 500,000 characters each.'],
+  EXTENSION_LIMIT: [413, 'The document has too many parts, or one of them is too large.', 'Up to 64 parts of 500,000 characters each, and 64,000 for one entry of "motion.given".'],
   EXTENSION_CONFLICT: [422, 'A part came twice with two different changes: in "extensions" and in its old field.', 'Send it once, in "extensions".'],
   BACKUP_FAILED: [503, 'The copy that is kept before a reset could not be written.', 'The document is unchanged. Check the disk, then try again.'],
   NO_BACKUP: [422, 'That save is not kept any more.', 'The history of the project lists the saves that are.'],

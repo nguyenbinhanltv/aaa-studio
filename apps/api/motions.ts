@@ -1,7 +1,14 @@
-// A motion file of a project (docs/planning/motion-library.md, "How it is kept"): what it may be used for, who made it, and
-// when it was taken out. On a person's computer the records are one list beside the files (avatar/store/folders.mjs), on the
-// server they are the rows of the table "motions" (avatar/store/rows.mjs).
+// The motions of a project (docs/planning/motion-library.md, "How it is kept").
+//
+// A motion file: what it may be used for, who made it, and when it was taken out. On a person's computer the records are one
+// list beside the files (avatar/store/folders.mjs), on the server they are the rows of the table "motions"
+// (avatar/store/rows.mjs).
+//
+// The part "motion.given" of the document: the motions that each character was given. The store keeps it as every part,
+// without a look inside (editor.ts). It is read here where a project goes to somebody who does not get the files: into a link
+// (shared.ts), and to another Studio of the same person (packing.ts).
 import { z } from 'zod'
+import { entriesOf, type Part, type Parts } from '../../packages/project-api/join.ts'
 import { digest } from './db.ts'
 import { rights, UNSAID } from './rights.ts'
 
@@ -37,4 +44,53 @@ export function motionsIn(file: Uint8Array): MotionFile[] | undefined {
   } catch {
     return undefined
   }
+}
+
+// ---- The motions of the characters -----------------------------------------------------------------------------------
+export const GIVEN = 'motion.given'
+const word = z.string().min(1).max(200)
+/** A motion that a character was given, under "<item> <id of the motion>"; its clip on the stage is called as that id. It names
+ *  an entry of the library, or holds a text, which only the page reads. This is what a link says of it. In the project it may
+ *  name a `file` of the shelf in their place, and `from.seen`, the picture or film that a text was written after. */
+const Given = z.object({
+  item: word,
+  motion: word.optional(),
+  text: z.record(z.string(), z.unknown()).optional(),
+  name: word.optional(),
+  from: rights.pick({ author: true, source: true, licence: true }).strip().optional(),
+  as: z.enum(['stand', 'walk', 'run', 'jump']).optional(),
+  order: z.number(),
+})
+/** How far the arms of a character hang from its body, in centimetres, corrected by hand: under the item alone. */
+const Fit = z.object({ item: word, arms: z.number() })
+
+/** The parts whose entries lie on an item, and as a rule on a clip of it. */
+export const ON_CLIPS = ['vfx.placed', 'sfx.placed', 'motion.meant']
+type OnClip = { item?: unknown; clip?: unknown } | null | undefined
+const playsFile = (row: unknown) => (row as { file?: unknown } | null)?.file !== undefined
+/** Tells of an effect, a sound, a mark or a view whether it lies on a clip that plays a file of the shelf. Such a clip is called
+ *  as the file is, so it is known also after the motion was taken off the character, which leaves the effects where they were. */
+export function onFiles(parts: Parts) {
+  const files = new Set(Object.entries(entriesOf(parts[GIVEN]) ?? {}).flatMap(([key, row]) => (playsFile(row) ? [key] : [])))
+  return (it: OnClip) => typeof it?.clip === 'string' && (MOTION_ID.test(it.clip) || files.has(`${it.item} ${it.clip}`))
+}
+/** The parts of a document for a place where the files of the shelf do not come along: without the motions that play one, and
+ *  without what lies on their clips. The project itself keeps them. A part that cannot be read stays as it is. */
+export function withoutFiles(parts: Parts): Parts {
+  const lies = onFiles(parts), out = { ...parts }
+  for (const id of [GIVEN, ...ON_CLIPS]) {
+    const all = Object.entries(entriesOf(parts[id]) ?? {}), kept = all.filter(([, it]) => !(id === GIVEN ? playsFile(it) : lies(it as OnClip)))
+    if (kept.length < all.length) out[id] = asPart(parts[id], kept)
+  }
+  return out
+}
+/** The part with these entries and no others. */
+export const asPart = (part: Part, entries: [string, unknown][]): Part => ({ ...part, data: entries.length ? JSON.stringify(Object.fromEntries(entries)) : '' })
+/** The motions of these items for somebody who only looks: what this server knows of a row and nothing else. */
+export function givenOn(part: Part, items: ReadonlySet<string>): Part {
+  const all = (part.version === 1 && entriesOf(part)) || {}
+  return asPart(part, Object.entries(all).flatMap(([key, row]) => {
+    const [item, motion] = key.split(/ (.*)/s), known = (motion === undefined ? Fit : Given).safeParse(row).data
+    return known?.item === item && items.has(item) && !playsFile(row) ? [[key, known]] : []
+  }))
 }

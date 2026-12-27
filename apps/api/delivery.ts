@@ -8,7 +8,7 @@ import { z, ZodError } from 'zod'
 import { canonical, join, MAPS, type Joinable, type Question, type Side } from '../../packages/project-api/join.ts'
 import { keeping, register } from './catalog.ts'
 import { asBefore, CHARACTER, checkParts, FILES, filesOf as filesOfOne, partOf, type Placing, put, readState, standing, STATE_LIMIT, type Taken, type Touched } from './characters.ts'
-import { alike, choiceOf, clean, entryKey, open, read as valueOf, tell, touched, type Key, type Told } from './changes.ts'
+import { alike, choiceOf, clean, entryKey, open, read as valueOf, tell, touched, type Key, type Names, type Told } from './changes.ts'
 import { digest, ensure, Fault, fingerprint, hash, id, nameOf, objectOf, type FileReads, type Files, type Store, type Tx } from './db.ts'
 import { firstSave, hasRevision, holds, joinedSave, printed, printOf, readDocument, type Doc } from './editor.ts'
 import { openJson } from './json.ts'
@@ -315,7 +315,8 @@ function about(told: Change, own: Held | undefined, other: Held | undefined): Ch
 }
 /** Taken out there, and here in the project. With nothing known of the last time, nobody can say who changed it. */
 const OUT = fingerprint('taken out')
-function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<ReturnType<typeof printed>>, said: Answers) {
+function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<ReturnType<typeof printed>>, said: Answers, named?: Names) {
+  const say = (keys: Key[], a: Joinable<string>, b: Joinable<string>): Change[] => tell(project, keys, a, b, named)
   const comes = new Map(c.models.map((m) => [m.id, { label: m.label, print: printOf(m.hash, m.rights), hash: m.hash, rights: m.rights }])), stays = new Set(c.into?.without)
   const theirs = plain(now.prints), base = last ? plain({ ...last.doc, view: '', models: Object.entries(last.models).flatMap(([id, m]) => (CHARACTER.test(id) ? [] : [{ id, label: m.label, rev: m.print }])) }) : EMPTY
   // Of a model that stays there nothing is said: it is as it was the last time.
@@ -346,7 +347,7 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
   const asks = (): Ask[] => [
     ...questions.map((q): Ask => {
       const key = keyOf(q)
-      let [mine1]: Change[] = tell(project, [key], base, mine), [theirs1]: Change[] = tell(project, [key], base, theirs)
+      let [mine1] = say([key], base, mine), [theirs1] = say([key], base, theirs)
       if (q.of === 'note') [mine1.to, theirs1.to] = choiceOf(mine.note, theirs.note).map((t) => t || undefined)
       if (key.change === 'model') {
         const [a, b] = [our.get(key.id), their.get(key.id)]
@@ -362,18 +363,20 @@ function joined(project: string, c: Contents, { doc, last }: Came, now: Awaited<
   const compared = (): Omit<Compared, 'takes' | 'grows'> => {
     const name = (k: Key) => JSON.stringify([k.change, k.id]), asked = new Set([...questions.map(keyOf), ...taken.map((id): Key => ({ change: 'asset', id }))].map(name)), after = known(state.models, (id) => comes.get(id))
     const changes = keys.flatMap((k): Change[] => {
-      if (k.change !== 'model') return asked.has(name(k)) ? [] : tell(project, [k], theirs, state)
+      if (k.change !== 'model') return asked.has(name(k)) ? [] : say([k], theirs, state)
       const own = after.get(k.id), other = their.get(k.id), called = asked.has(name({ change: 'name', id: k.id })) && own && other ? { ...own, label: other.label } : own
-      if (!asked.has(name(k))) return tell(project, [k], theirs, state).map((t) => about(t, called, other))
+      if (!asked.has(name(k))) return say([k], theirs, state).map((t) => about(t, called, other))
       // Which file stays is asked; that it is called something else is not.
-      return called && other && called.label !== other.label ? tell(project, [{ change: 'name', id: k.id }], theirs, state) : []
+      return called && other && called.label !== other.label ? say([{ change: 'name', id: k.id }], theirs, state) : []
     }), note = changes.find((t) => t.change === 'note')
     if (note) [note.from, note.to] = choiceOf(theirs.note, state.note).map((t) => t || undefined)
     const other = touched(mine, state).filter((k) => !asked.has(name(k)) && !stays.has(k.id))
-    return { changes, asks: asks(), stays: tell(project, other.slice(0, NAMED), mine, state), more: Math.max(0, other.length - NAMED), before: !!last }
+    return { changes, asks: asks(), stays: say(other.slice(0, NAMED), mine, state), more: Math.max(0, other.length - NAMED), before: !!last }
   }
   return { state, open: questions.length + taken.length, compared, writes: () => keys.map((k) => canonical([k, valueOf(state, k)])) }
 }
+/** What the characters are called: as here, and one that comes as it is called there. */
+const namesOf = (c: Contents, here: Names): Names => new Map([...(c.characters ?? []).map((x) => [x.id, x] as const), ...here])
 /** The characters of both sides, each as a whole: nobody can join two shapes of a face. The person is asked where both sides
  *  changed one. What `mine` does not say anything of, because an older Studio sends it, stays as it is. */
 function characters(c: Contents, last: Came['last'], now: Map<string, { label: string; print: string }>, said: Answers) {
@@ -418,7 +421,7 @@ export async function compare(s: Store, project: string, c: Contents, since: Sin
   const it = await came(s.files, project, c, since)
   const [now, workshop] = await s.look(async (t) => [await printed(t, project), c.characters ? await asBefore(s, project, await standing(s, t, project), c.characters, touched) : new Map()] as const)
   return surely(() => {
-    const { state, compared } = joined(project, c, it, now, answers), of = characters(c, it.last, workshop, answers), out = compared()
+    const { state, compared } = joined(project, c, it, now, answers, namesOf(c, workshop)), of = characters(c, it.last, workshop, answers), out = compared()
     ensure(holds(state), 'DELIVERY_LIMIT')
     return { at: now.head, it: { ...out, changes: [...of.changes, ...out.changes], asks: [...of.asks, ...out.asks], stays: [...of.stays, ...out.stays], takes: of.takes, grows: of.grows } }
   })
@@ -466,7 +469,7 @@ export async function putInto(s: Store, { project, contents: c, by, delivery }: 
     })
     const there = c.characters ? await asBefore(s, project, await standing(s, t, project), c.characters, ends.touched) : new Map(), of = characters(c, it.last, there, yes.keep)
     ensure(!of.asks.length && of.takes === yes.takes, 'DELIVERY_ASKS')
-    const revision = all.length ? await joinedSave(t, keep, project, await register(t, project), now, state, files, (doc) => ({ by, action: 'deliver', delivery, changes: tell(project, touched(plain(now.doc), plain(doc)), now.doc, doc) })) : now.head
+    const revision = all.length ? await joinedSave(t, keep, project, await register(t, project), now, state, files, (doc) => ({ by, action: 'deliver', delivery, changes: tell(project, touched(plain(now.doc), plain(doc)), now.doc, doc, namesOf(c, there)) })) : now.head
     if (!counts()) return revision // characters and notes are folders on a computer: they are written once
     const noted = await workshop.into(t, of, { seen: there, ...ends })
     await ends.after(t, revision, revision !== now.head || noted)
