@@ -1,6 +1,6 @@
 # What the Studio takes from humanoit
 
-**Status: all of it approved by the user, 2026-12-26**: P0 in the morning, P1 and P2 later that day ("tiếp tục làm toàn bộ nâng cấp studio dựa trên humanoit"). The rounds are being built. Asked for the same day ("REA toàn diện repository humanoit, đối chiếu với aaa-studio, lập kế hoạch nâng cấp tính năng và UI/UX").
+**Status: all of it approved by the user, 2026-12-26**: P0 in the morning, P1 and P2 later that day ("tiếp tục làm toàn bộ nâng cấp studio dựa trên humanoit"). **Built by 2026-12-27**, all but HU17, which was dropped after its trial. Asked for the same day ("REA toàn diện repository humanoit, đối chiếu với aaa-studio, lập kế hoạch nâng cấp tính năng và UI/UX").
 
 [humanoit](https://github.com/nguyenbinhanltv/humanoit) is a browser editor that makes a person with sliders. It was taken apart in [a page of its own](../research/humanoit.md): its architecture and libraries in section 2, its logic, 3D, files and developer tools in 3, its interface and states in 4, the comparison with the Studio in 7.1 to 7.3, and [what must not come over](../research/humanoit.md#74-what-must-not-come-over) in 7.4. This page says what the Studio should build after it, in which order, and how each part is accepted.
 
@@ -62,7 +62,7 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | done 2026-12-26 |
 | [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) | Find a setting by a word or by a right click on the model | M | done 2026-12-27 |
 | [HU22](#hu22--a-view-without-perspective) | The figure without perspective, to hold it against a drawing and to measure right | S | done 2026-12-27 |
-| [HU23](#hu23--small-things-and-pages-that-fell-behind) | Two chips over the VFX library, dead code, and the pages that fell behind the code | S | nothing; goes along with others |
+| [HU23](#hu23--small-things-and-pages-that-fell-behind) | Two chips over the VFX library, dead code, and the pages that fell behind the code | S | done 2026-12-27 |
 
 P2 is short on purpose. The small interactions that humanoit does well help every day, so they stand higher: the fine drag and `Esc` ([HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag)), a key for each side ([HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet)), the dot for what is not saved ([HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out)). In messages, loading and empty places the Studio is ahead already, and its code has little to tidy: a check for dead code runs in every gate.
 
