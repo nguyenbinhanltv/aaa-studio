@@ -8,23 +8,32 @@ import { SIDES, type Side } from "./human";
 import { standsOn, toesOver } from "./shoe";
 import { back, givesWay, soleGives } from "./sole";
 import { ankleOf, headroom, shoesOf, stand, type Standing } from "./solve";
-import { FPS, type Key, type Leg, type Part, type Pose, type V3 } from "./text";
+import { FPS, type Key, type Leg, type Pose, type V3 } from "./text";
 
 /** From one frame to another. */
 export type Span = readonly [from: number, to: number];
-export interface Played {
-  frames: Frame[];
-  stands: Record<Side, Span[]>;
-  /** The hands that hang or swing free, those that lie on something, and when it sits. */
-  free: Record<Side, Span[]>;
-  rests: Record<Side, { span: Span; on: Part }[]>;
-  sits: Span[];
-}
 type Low = Omit<Pose, "L" | "R">;
 
 /** The frame of a key. */
 const frameOf = ({ t }: Key) => Math.round(t * FPS);
-export function play(keys: readonly Key[], body: Body): Played {
+/** When its feet stand, its hands swing or lie on something, and it sits. */
+export function timesOfKeys(keys: readonly Key[]) {
+  const spans = (says: (key: Key) => unknown) => runs(keys, says).map(([a, b]): Span => [frameOf(keys[a]), frameOf(keys[b])]),
+    // On the way to a single key the hand comes from somewhere else.
+    free = (arm: "L" | "R") => spans(({ pose }) => pose[arm].from === "shoulder").filter(([a, b]) => b > a),
+    rests = (arm: "L" | "R") => [...new Set(keys.flatMap(({ pose }) => pose[arm].rest ?? []))].flatMap((on) => spans(({ pose }) => pose[arm].rest === on).map((span) => ({ span, on })));
+  return {
+    frames: frameOf(keys[keys.length - 1]),
+    loop: false,
+    stands: { left: spans(({ pose }) => !pose.l.ankle), right: spans(({ pose }) => !pose.r.ankle) },
+    free: { left: free("L"), right: free("R") },
+    rests: { left: rests("L"), right: rests("R") },
+    sits: spans(({ pose }) => pose.sits),
+  };
+}
+
+/** The body in every frame. */
+export function play(keys: readonly Key[], body: Body): Frame[] {
   const at = keys.map(frameOf),
     n = at[at.length - 1],
     /** A number of the poses in every frame. */
@@ -35,8 +44,7 @@ export function play(keys: readonly Key[], body: Body): Played {
     three = (of: (pose: Pose) => V3 | undefined): V3[] => {
       const [x, y, z] = [0, 1, 2].map((c) => curve((pose) => (of(pose) ?? [0, 0, 0])[c]));
       return x.map((_, i) => [x[i], y[i], z[i]]);
-    },
-    spans = (says: (key: Key) => unknown): Span[] => runs(keys, says).map(([a, b]) => [at[a], at[b]]);
+    };
 
   const legs = { left: legsOf(keys, at, n, body, "left", curve), right: legsOf(keys, at, n, body, "right", curve) },
     hips = three(({ hips }) => hips),
@@ -59,18 +67,8 @@ export function play(keys: readonly Key[], body: Body): Played {
   }
   const on = poses.map((pose) => armless(stand(pose, body)));
   armsOf(keys, at, on);
-  return {
-    frames: on.map(({ turn, at }) => ({ turn, at })),
-    stands: { left: legs.left.stands, right: legs.right.stands },
-    free: { left: together(keys, at, ({ pose }) => pose.L.from === "shoulder"), right: together(keys, at, ({ pose }) => pose.R.from === "shoulder") },
-    rests: { left: restsOf(keys, at, "L"), right: restsOf(keys, at, "R") },
-    sits: spans(({ pose }) => pose.sits),
-  };
+  return on.map(({ turn, at }) => ({ turn, at }));
 }
-/** Only runs of two keys or more: on the way to a single one the hand comes from somewhere else. */
-const together = (keys: readonly Key[], at: readonly number[], says: (key: Key) => unknown): Span[] => runs(keys, says).filter(([a, b]) => b > a).map(([a, b]) => [at[a], at[b]]);
-const restsOf = (keys: readonly Key[], at: readonly number[], arm: "L" | "R") =>
-  [...new Set(keys.flatMap(({ pose }) => pose[arm].rest ?? []))].flatMap((on) => runs(keys, ({ pose }) => pose[arm].rest === on).map(([a, b]) => ({ span: [at[a], at[b]] as const, on })));
 /** Trunk and legs alone, the arms wherever that takes them. */
 function armless(on: Standing) {
   for (const bone of on.body.at.keys()) if (!on.turn.has(bone)) on.set(bone, on.turn.get(on.body.up.get(bone)!)!);

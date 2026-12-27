@@ -6,6 +6,7 @@ import { clipOf, FPS, motionOf, type Motion } from "../clip";
 import { roomOf } from "../clothes";
 import { SIDES, type Human } from "../human";
 import { BASE } from "../shelf/base";
+import { layFloor } from "../springs";
 import type { Entry, Gait, Pose, Text } from "../text";
 import { BODIES, coarse, ODD } from "./bodies";
 import { fileRig } from "./file";
@@ -17,6 +18,7 @@ export { BASE, BODIES, coarse, ODD, fileRig, LATER, LIMITS };
 export function dressed(rig: Rig): Body {
   const body = bodyOf(rig);
   body.room = roomOf(body);
+  if (rig.springs) layFloor(rig.springs, rig.root, body.loose);
   return body;
 }
 export interface Tried {
@@ -27,14 +29,14 @@ export interface Tried {
 export function tried(entry: Pick<Entry, "id" | "is" | "from">, body: Body): Tried {
   const motion = motionOf(entry.is, body),
     clip = clipOf(entry.id, motion, body);
-  return { motion, clip, verdicts: judge(play(clip, body), aboutOf(entry, motion)) };
+  return { motion, clip, verdicts: judge(play(clip, body, motion), aboutOf(entry, motion)) };
 }
 
 /** A motion as the first trial solved it: the foot held at its toe joint, and the arms as if beside bare legs. The five bodies
  *  have their shoes and clothes so that the rules find the faults of that. */
 export function careless(entry: Pick<Entry, "id" | "is" | "from">, body: Body): Verdict[] {
   const motion = motionOf(entry.is, { ...body, soles: { left: [], right: [] }, room: 0 });
-  return judge(play(clipOf(entry.id, motion, body), body), aboutOf(entry, motion));
+  return judge(play(clipOf(entry.id, motion, body), body, motion), aboutOf(entry, motion));
 }
 
 /** The rules read the skin by arithmetic of their own, since a page and a test have to read alike and a skin of three.js is
@@ -91,7 +93,7 @@ const clip = (rule: Rule, id: string, spoil: (clip: T.AnimationClip, body: Body,
     const { motion, clip } = tried(entry(id), body),
       about = aboutOf(entry(id), motion);
     spoil(clip, body, about);
-    return judge(play(clip, body), about);
+    return judge(play(clip, body, motion), about);
   },
 });
 const turnsOf = (clip: T.AnimationClip, body: Body, bone: Human) => clip.tracks.find((t) => t.name === `${body.rig.bones.get(bone)!.name}.quaternion`)!.values;
@@ -114,8 +116,8 @@ function turn(clip: T.AnimationClip, body: Body, bone: Human, axis: T.Vector3, d
 const FORE = new T.Vector3(1, 0, 0),
   BEND = new T.Vector3(0, 0, 1);
 
-/** By what is wrong. */
-export const BROKEN: Record<string, { rule: Rule; verdicts(body: Body): Verdict[] }> = {
+/** By what is wrong. It is looked for on the first of the five bodies, or `on` the one that can show it. */
+export const BROKEN: Record<string, { rule: Rule; on?: keyof typeof BODIES; verdicts(body: Body): Verdict[] }> = {
   "the floor goes 3 % faster than the feet": clip("planted", "walk-1", (_, __, about) => (about.speed *= 1.03)),
   "the body goes 5 cm over the floor": clip("planted", "walk-1", (clip, body) => lift(clip, body, 0.05)),
   "the hips are 1 cm too low": clip("floor", "walk-1", (clip, body) => lift(clip, body, -0.01)),
@@ -137,6 +139,17 @@ export const BROKEN: Record<string, { rule: Rule; verdicts(body: Body): Verdict[
     const places = hipsOf(clip);
     for (let c = 0; c < 3; c++) places[20 * 3 + c] = places[20 * 3 + c] * 1.06;
   }),
+  "a braid meets no floor": {
+    rule: "drape",
+    on: "robe",
+    verdicts(body) {
+      const had = [...body.rig.springs!.joints].map((joint) => ({ joint, groups: joint.colliderGroups }));
+      for (const { joint } of had) joint.colliderGroups = [];
+      const { verdicts } = tried(entry("stand-1"), body);
+      for (const { joint, groups } of had) joint.colliderGroups = groups;
+      return verdicts;
+    },
+  },
   "nobody says who made it": text("source", { gait: WALK }, { ...ours, author: "" }),
   "it was written after a picture": text("source", { gait: WALK }, { ...ours, seen: "a picture" }),
 };

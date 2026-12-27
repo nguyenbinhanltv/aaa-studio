@@ -3,7 +3,7 @@ import * as T from "three";
 import { carry, lies, type Body, type Frame } from "./body";
 import { goes } from "./gait";
 import { HUMANS, type Side } from "./human";
-import { play, type Span } from "./keys";
+import { play, timesOfKeys, type Span } from "./keys";
 import { seatOf, type Seat } from "./seat";
 import { headroom, solve } from "./solve";
 import { FPS, type Arm, type Held, type Leg, type Part, type Pose, type Text, type V3 } from "./text";
@@ -29,7 +29,35 @@ export interface Motion {
   sits: Span[];
 }
 
+/** What a text says of its time before it is solved, alike on every body. */
+export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat"> & { frames: number } {
+  if ("keys" in text) return timesOfKeys(text.keys);
+  if ("pose" in text) {
+    const { L, R, l, r, sits } = text.pose,
+      always: Span[] = [[0, BREATHS]],
+      lying = ({ rest }: Arm) => (rest ? [{ span: always[0], on: rest }] : []);
+    return {
+      frames: BREATHS, loop: true,
+      stands: { left: l.ankle ? [] : always, right: r.ankle ? [] : always },
+      free: { left: L.from === "shoulder" ? always : [], right: R.from === "shoulder" ? always : [] },
+      rests: { left: lying(L), right: lying(R) },
+      sits: sits ? always : [],
+    };
+  }
+  const { frames: n, stance, back } = text.gait,
+    planted = (side: Side): Span => {
+      const long = stance * n,
+        lands = side === "left" ? 0 : n / 2;
+      if (!back) return [lands, Math.floor(lands + long)];
+      // Backwards the foot comes down where it would have left.
+      const from = Math.ceil(n - lands - long),
+        round = from < 0 ? n : 0;
+      return [from + round, n - lands + round];
+    };
+  return { frames: n, loop: true, stands: { left: [planted("left")], right: [planted("right")] }, free: { left: [[0, n]], right: [[0, n]] }, rests: { left: [], right: [] }, sits: [] };
+}
 export function motionOf(text: Text, body: Body): Motion {
+  const times = timesOf(text);
   if ("pose" in text) {
     const pose = breathing({ ...text, pose: apart(text.pose, body) }),
       // The elbows find their place once and keep it: looked for in every frame they would jump.
@@ -37,44 +65,17 @@ export function motionOf(text: Text, body: Body): Motion {
       // No leg is pulled off its spot, on a body with shorter ones either: then all of it goes a little lower.
       down = Math.min(0, ...Array.from({ length: 24 }, (_, i) => headroom(pose(i / 24), body))),
       lower = (p: Pose): Pose => ({ ...p, hips: [p.hips[0], p.hips[1] + down, p.hips[2]] });
-    const { L, R, l, r, sits } = text.pose,
-      always: Span[] = [[0, BREATHS]],
-      frames = closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, found))),
-      lying = ({ rest }: Arm) => (rest ? [{ span: always[0], on: rest }] : []);
-    return {
-      frames, loop: true, speed: 0,
-      stands: { left: l.ankle ? [] : always, right: r.ankle ? [] : always },
-      free: { left: L.from === "shoulder" ? always : [], right: R.from === "shoulder" ? always : [] },
-      rests: { left: lying(L), right: lying(R) },
-      ...(sits ? { sits: always, seat: seatOf(body, carry(body, frames[0])) } : { sits: [] }),
-    };
+    const frames = closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, found)));
+    return { ...times, frames, speed: 0, seat: text.pose.sits && seatOf(body, carry(body, frames[0])) };
   }
   if ("keys" in text) {
-    const { frames, ...when } = play(text.keys.map((key) => ({ ...key, pose: apart(key.pose, body) })), body),
+    const frames = play(text.keys.map((key) => ({ ...key, pose: apart(key.pose, body) })), body),
       // Where it has sat down, or before it gets up.
-      [sat] = when.sits;
-    return { frames, loop: false, speed: 0, ...when, seat: sat && seatOf(body, carry(body, frames[sat[0] ? sat[1] : 0])) };
+      [sat] = times.sits;
+    return { ...times, frames, speed: 0, seat: sat && seatOf(body, carry(body, frames[sat[0] ? sat[1] : 0])) };
   }
-  const { gait } = text,
-    planted = (side: Side): [number, number] => {
-      const n = gait.frames,
-        long = gait.stance * n,
-        lands = side === "left" ? 0 : n / 2;
-      if (!gait.back) return [lands, Math.floor(lands + long)];
-      // Backwards the foot comes down where it would have left.
-      const from = Math.ceil(n - lands - long),
-        round = from < 0 ? n : 0;
-      return [from + round, n - lands + round];
-    };
-  return {
-    frames: closed(goes(gait, body)),
-    loop: true,
-    free: { left: [[0, gait.frames]], right: [[0, gait.frames]] },
-    rests: { left: [], right: [] },
-    sits: [],
-    speed: (gait.back ? -1 : 1) * gait.speed * body.k,
-    stands: { left: [planted("left")], right: [planted("right")] },
-  };
+  const { gait } = text;
+  return { ...times, frames: closed(goes(gait, body)), speed: (gait.back ? -1 : 1) * gait.speed * body.k };
 }
 /** Wide shoes on short legs stand further apart than the text says: neither the shoe nor its heel goes over the middle. */
 function apart(pose: Pose, body: Body): Pose {

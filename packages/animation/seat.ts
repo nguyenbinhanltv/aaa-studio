@@ -4,12 +4,28 @@ import { placeOf, type Body, type Carried, type Spot } from "./body";
 import * as T from "three";
 import { SIDES, type Human } from "./human";
 
-/** A box, in the character's own metres. */
+/** A block with round edges, in the character's own metres: over a sharp one a coat of a few bones is laid through the edge. */
 export interface Seat {
   top: number;
   /** From the back to the front, and half its width. */
   z: readonly [back: number, front: number];
   wide: number;
+  /** The radius of its edges. */
+  round: number;
+}
+/** How far a place is from a thing, less than nothing inside, and the way out of it. */
+export interface Outside {
+  far: number;
+  way: T.Vector3;
+}
+/** What gets into a seat leaves on the nearest side, but never into the floor. */
+export function outOf({ top, z: [back, front], wide, round }: Seat, p: T.Vector3): Outside {
+  const over = new T.Vector3(Math.abs(p.x) - wide, p.y - top, Math.max(back - p.z, p.z - front)).addScalar(round),
+    sides = new T.Vector3(Math.sign(p.x) || 1, 1, p.z - front > back - p.z ? 1 : -1),
+    out = over.clone().max(new T.Vector3());
+  if (out.lengthSq()) return { far: out.length() - round, way: out.multiply(sides).normalize() };
+  const nearest = over.x > over.y ? (over.x > over.z ? "x" : "z") : over.y > over.z ? "y" : "z";
+  return { far: over[nearest] - round, way: new T.Vector3().setComponent("xyz".indexOf(nearest), sides[nearest]) };
 }
 const undersides = new WeakMap<Body, Spot[]>();
 /** The skin that goes with the thighs and lies nearest round them: a wide skirt hangs further out, beside the seat, and a coat's
@@ -47,5 +63,5 @@ export function seatOf(body: Body, carried: Carried): Seat {
     at = (bone: Human) => body.at.get(bone)!.clone().applyMatrix4(carried.get(bone)!),
     hip = at("leftUpperLeg").add(at("rightUpperLeg")).divideScalar(2),
     knee = Math.min(at("leftLowerLeg").z, at("rightLowerLeg").z);
-  return { top: under(body, carried) ?? hip.y - 0.07 * k, z: [hip.z - 0.17 * k, knee - 0.09 * k], wide: 0.24 * k };
+  return { top: under(body, carried) ?? hip.y - 0.07 * k, z: [hip.z - 0.17 * k, knee - 0.15 * k], wide: 0.24 * k, round: 0.07 * k };
 }
