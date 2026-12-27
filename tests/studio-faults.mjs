@@ -436,7 +436,8 @@ try {
       delete hips.updateWorldMatrix
       return places
     })
-    assert.deepEqual(bent.map((f) => [f.clip, f.what, f.side]).sort(), own.map((clip) => [clip, 'wrist', 0]).sort(), 'the folded hand of a VRM is found in each')
+    // A motion that starts from the way to stand shares its frames, and is told beside it.
+    assert.deepEqual([...new Set(bent.flatMap((f) => [f.clip, ...f.also].map((clip) => `${clip} ${f.what} ${f.side}`)))].sort(), own.map((clip) => clip + ' wrist 0').sort(), 'the folded hand of a VRM is found in each')
     const walk = bent.find((f) => f.clip === 'walk')
     assert.ok(walk.much > 145, `${walk.much} degrees`)
     // ---- the names other programs give the bones

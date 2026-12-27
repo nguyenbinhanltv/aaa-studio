@@ -70,6 +70,7 @@ import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
 import { effectRows, placedEffects, type PlacedEffects } from "./mount/placed";
 import { placedSounds, type PlacedSounds } from "./mount/sounds";
 import { pageLoader } from "./mount/loading";
+import { motionBench } from "./mount/motions";
 import { moveList } from "./mount/movelist";
 import { moveRunner } from "./mount/moves";
 import { noteHost } from "./mount/notehost";
@@ -195,6 +196,7 @@ export function mount(session: ProjectSession) {
     floor(!room.on() && measured.travels() ? measured.root(floorAt) : null);
     insp?.tick(replay.fixed ? raw : undefined);
     // An item put away in the Phòng tập keeps its clip, its move and its place until it is back.
+    motions.each();
     if (!room.on() || control.captured) tl?.frame();
     lanes?.frame();
     ref?.frame();
@@ -350,8 +352,10 @@ export function mount(session: ProjectSession) {
   const { motion, shader, measure } = labTools({ panes, host, cast, stage, cam, stands, playback: measured, moves, shell, tl: () => tl, vfx: () => vfx, ref: () => ref, setArena, inCharacter, hush });
   // Undo, redo, notes, the way into the fight, the Cảnh and Âm lượng layers, the status bar (apps/studio/mount/topbar.ts).
   const { tbar, noteButton } = topBar({ sh, camera, scene, audio, hints, practice: !!practice });
+  // The motions of a character of the project: trying, keeping, their order (apps/studio/mount/motions.ts).
+  const motions = motionBench({ sh, host, cast, onStage, tl: () => tl, setWorkspace });
   // Hoạt ảnh: the clip inspector, the timeline and its lanes (apps/studio/mount/clipbar.ts).
-  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, giveBack, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows }));
+  ({ insp, tl, lanes } = clipBar({ sh, panes, host, cast, book, playback: measured, motion, giveBack, bones: () => rig.bones(), list: anim, transport: tbar, effects: effectRows(() => placed), library: access.has("library"), sounds: laidSounds?.rows, motions }));
   // CP3: a clip as it was and as it is (apps/studio/mount/versions.ts).
   const kept = clipVersions({ panes, hush, host, cast, cam, playback: measured, skins: () => rig.skins(), paint: rig.paint, bar: { insp, tl }, noted: () => notes.refresh() });
   document.body.append(shell);
@@ -427,7 +431,7 @@ export function mount(session: ProjectSession) {
     look: under,
     unlend: () => rig.giveBack(),
     read: () => read(),
-    here: () => here(),
+    here: () => here(true),
     tried: () => shader.tried(),
     copyLink: (s) => copyLink(s),
     instead: () => room.instead(),
@@ -442,7 +446,7 @@ export function mount(session: ProjectSession) {
   void kept.ready.then(() => notes.refresh());
 
   // Which workspace shows, and the way back out of the fight (apps/studio/mount/router.ts).
-  const router = workspaceRouter({ sh, access, stage, modes, room, vfx: () => vfx, clean, ownStand: () => cast.playable.has(cast.item.id) });
+  const router = workspaceRouter({ sh, access, stage, modes, room, vfx: () => vfx, clean, ownStand: () => cast.playable.has(cast.item.id), leaves: motions.leave });
   // ---- Commands (Studio v2 L1) -------------------------------------------------
   // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
@@ -454,6 +458,7 @@ export function mount(session: ProjectSession) {
     ...shellCommands({ sh, access, cam, sync, opens, setWorkspace }),
     ...rows.commands,
     ...library.commands,
+    ...motions.commands,
     { id: "skill.show", title: t("My skills (when run on this machine)"), group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
     ...modes.commands,
     ...room.commands,
@@ -470,6 +475,7 @@ export function mount(session: ProjectSession) {
     loaded,
     bring,
     captured: () => control.captured,
+    before: motions.before,
     moves: {
       find: moves.find,
       async start(f, late) {

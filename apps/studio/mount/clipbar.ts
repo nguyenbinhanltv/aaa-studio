@@ -17,6 +17,7 @@ import { icon } from "../ui/icons";
 import { timelineLanes } from "../ui/lanes";
 import { effect } from "../ui/store";
 import type { Cast } from "./cast";
+import type { MotionBench } from "./motions";
 import type { Panes } from "./panes";
 import type { Shell, Timeline } from "./parts";
 
@@ -41,6 +42,8 @@ export function clipBar(o: {
   library: boolean;
   /** The sounds placed on it (apps/studio/mount/sounds.ts), in a project with a sound library. */
   sounds?: BarHost;
+  /** The motions of the character (apps/studio/mount/motions.ts). */
+  motions: Pick<MotionBench, "add" | "card" | "menu" | "given">;
 }) {
   const { sh, host, cast, book, playback: measured, motion } = o;
   /** The item's file is read: what it has no clip or bone of now, it never has. */
@@ -65,6 +68,7 @@ export function clipBar(o: {
     motion,
     shown: o.panes.shown("clip"),
     book: book.characters,
+    card: o.motions.card,
   });
   // U2.1: the subject answers the bar (apps/studio/subject.ts), the six-way branch on the item kind is gone.
   const tl: Timeline = timeline(
@@ -79,6 +83,7 @@ export function clipBar(o: {
       seek: (t: number) => measured.seek(t),
       rate: (r?: number) => measured.rate(r),
       inPlace: (on: boolean) => measured.inPlace(on),
+      motions: o.motions,
       other: () => (sh.ws.peek() === "sfx" && commands.has("sfx.toggle") ? () => void commands.run("sfx.toggle") : null),
     },
     o.list,

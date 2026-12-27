@@ -118,12 +118,19 @@ export function faultList() {
     },
     /** The worst first. */
     places(): Fault[] {
-      const copies = new Set<Found>();
+      const copies = new Map<Found, Found[]>(),
+        told = new Map<Found, ReadonlySet<Found>>();
       for (const [p, q] of pairs) {
         const [from, copy] = before(p.of, q.of) ? [p, q] : [q, p];
-        copies.add(copy);
-        if (!from.also.includes(copy.clip)) from.also.push(copy.clip);
+        copies.set(copy, [...(copies.get(copy) ?? []), from]);
       }
+      /** Where a place is told: a copy of a copy stands beside the one that both come from. */
+      const at = (p: Found): ReadonlySet<Found> => {
+        const known = told.get(p) ?? new Set(copies.get(p)?.flatMap((from) => [...at(from)]) ?? [p]);
+        told.set(p, known);
+        return known;
+      };
+      for (const copy of copies.keys()) for (const from of at(copy)) if (from.clip !== copy.clip && !from.also.includes(copy.clip)) from.also.push(copy.clip);
       const bad = ({ what, much }: Fault) => (much - RULES[what].over) / (RULES[what].most - RULES[what].over);
       return all
         .filter((p) => !copies.has(p))

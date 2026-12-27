@@ -1,0 +1,461 @@
+// The motions of a character that the project made or saved (docs/planning/motion-library.md, ML3): one is tried on it, kept,
+// moved in the list, taken out, and chosen as the way to stand; how far the arms hang is corrected by hand. On harbour, a build
+// served by vite preview, a temporary AAA_HOME, headless Chrome with --mute-audio. The bodies are made from
+// packages/avatar/sample-vrm.mjs and the motion files in tests/lib/vrma.mjs; no private model is read.
+//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full]
+//   try      the window lists the project's files before the base motions and finds them by name; a press plays one there and
+//            writes nothing: no store, no unsaved work, the clip before in a link. Previous and Next go through the files, Back
+//            and Esc give the clip and its frame back, and so do another workspace and another item. A model that is no
+//            character of the project has no such button, and the command says why
+//   keep     Keep puts it in the list, where it plays on; one Undo takes it out, Redo brings it back; it is there after a
+//            reload, in a link to a frame of it, on the timeline with its own rate, for an agent by its name, and in Ctrl+K
+//   order    Use as: the character opens in it, in Animation and in Character, and once more gives the library's back. Up and
+//            down inside a group; a base motion cannot be taken out, a file can, with Undo in the message
+//   arms     the number takes the hands off the body in every base motion; a drag is one Undo; the measured value comes back
+//   windows  two browsers keep a file each and save: both have both
+//   version  a character finished once more in the workshop has its motions still
+//   lost     a file that is gone: its row says so, the others play, a link to it opens on the way to stand, it can be taken
+//            out; put back on the shelf it plays again
+//   full     a full browser store refuses in words, the motion stays tried, and nothing kept before is lost
+import './lib/harbour.mjs'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { agent } from './lib/avatar-agent.mjs'
+import { clipGlb } from './lib/clip-glb.mjs'
+import { demoURL } from './lib/demo-url.mjs'
+import { buildDir, launch } from './lib/studio-page.mjs'
+import { temporary } from './lib/tmp.mjs'
+import { bodyVRM, longer } from './lib/vrm-bodies.mjs'
+import { vrma } from './lib/vrma.mjs'
+
+const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full']
+const outDir = buildDir(`node tests/studio-motions.mjs <buildDir> [${PARTS.join('|')}]`, true)
+const part = process.argv[3], does = (name) => !part || part === name
+if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
+process.env.STUDIO_NOTES_DIR = temporary('studio-notes-').path
+process.env.STUDIO_QA_DIR = temporary('studio-qa-').path
+delete process.env.CHARAKURU_DATA_DIR
+const say = (...a) => console.log('[studio-motions]', ...a)
+const same = assert.deepEqual
+const STAND = 'stand-1', EASE = 'ease-1', RUN = 'run-1', P = 'harbour'
+
+const { localEditor } = await import('../apps/api/editor.ts')
+const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
+const upload = async (label, bytes) => {
+  const { state, revision } = await localEditor()
+  const { id } = (await localEditor({ action: 'save', base: revision, state, upload: { label, base64: Buffer.from(bytes).toString('base64') } })).state.models.at(-1)
+  return 'model:' + id
+}
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14437, strictPort: false }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0], origin = base.replace(/\/$/, ''), api = `/studio-api/v1/projects/${P}/avatars`
+const ask = async (method, route, body) => {
+  const bytes = body instanceof Uint8Array, type = bytes ? 'application/octet-stream' : 'application/json'
+  const r = await fetch(origin + api + route, { method, headers: { ...(method === 'GET' ? {} : { 'X-Studio': '1' }), ...(body !== undefined && { 'Content-Type': type }) }, body: body === undefined || bytes ? body : JSON.stringify(body) })
+  const json = await r.json()
+  assert.ok(r.ok, `${method} ${route}: ${JSON.stringify(json)}`)
+  return json
+}
+const shelve = async (name, bytes) => (await ask('POST', `/motions?name=${encodeURIComponent(name)}`, new Uint8Array(bytes))).id
+const WAVE = await shelve('Giơ tay phải', vrma()), WALK = await shelve('Đi thử', readFileSync('packages/avatar/assets/elyth-base-walk.vrma')), POINT = await shelve('Chỉ lên', vrma({ ends: true, degrees: 80, seconds: 2 }))
+const BODY = await upload('sample.vrm', sampleVRM({ name: 'Sample' }))
+
+const browser = await launch(), errors = []
+const ready = async (p) => {
+  await p.waitForFunction(() => window.__studio?.ready && document.querySelector('canvas[data-ready]'), null, { timeout: 60000 })
+  await p.evaluate(() => window.__studio.ready)
+}
+/** A page of a browser of its own, unless it is given one. */
+const open = async (query = `ws=animation&item=${BODY}`, context) => {
+  const p = await (context ?? browser).newPage({ ...(!context && { viewport: { width: 1366, height: 768 } }) })
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(demoURL(base + '?' + query))
+  await ready(p)
+  await p.waitForFunction(() => window.__studio.tl.list().some((c) => c.name === 'walk') && window.__studio.tl.clip, null, { timeout: 30000 })
+  return p
+}
+const run = (p, id, args) => p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
+const plays = (p, clip) => p.waitForFunction((c) => window.__studio.now().name === c && window.__studio.tl.clip === c, clip, { timeout: 20000 })
+const frames = (p, n = 3) => p.evaluate(async (n) => { while (n--) await new Promise(requestAnimationFrame) }, n)
+const kept = (p) => p.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.endsWith('motion_given_v1')).flatMap(([, v]) => Object.entries(JSON.parse(v))).map(([k, v]) => [k.replace(/^\S+ ?/, ''), v])))
+const listed = (p) => p.evaluate(() => window.__studio.tl.list().map((c) => c.name))
+/** Those of the project in the list, after the character's own. */
+const files = async (p) => ((all) => all.slice(all.indexOf('walk') + 1))(await listed(p))
+const label = (p, clip) => p.evaluate((c) => window.__studio.tl.list().find((x) => x.name === c)?.label, clip)
+const bar = (p) => p.evaluate(() => ((b) => (b.hidden ? null : b.dataset.motion))(document.querySelector('[data-ui="trying"]')))
+/** The bar over the picture names it, or is away (null): drawn a frame after the clip. */
+const shows = (p, id) => p.waitForFunction((id) => { const b = document.querySelector('[data-ui="trying"]'); return id ? !b.hidden && b.dataset.motion === id : b.hidden }, id, { timeout: 5000 })
+const unsaved = (p) => p.evaluate(() => !document.querySelector('#studio [data-hook="unsaved"]').hidden)
+const state = (p) => p.evaluate(() => window.__studio.snapshot())
+const tries = async (p, id) => {
+  await run(p, 'clip.add', id)
+  await plays(p, id)
+  await shows(p, id)
+}
+const keeps = async (p, id) => {
+  await tries(p, id)
+  await p.click('[data-cmd="clip.keep"]')
+  await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), id)
+}
+/** Where a bone is, on the character on the stage. */
+const bone = (p, name) => p.evaluate((name) => {
+  const S = window.__studio, { vrm } = S.characters.saved.stand(S.state().item) ?? S.characters.project.stand(S.state().item)
+  vrm.scene.updateMatrixWorld(true)
+  return vrm.humanoid.getRawBoneNode(name).getWorldPosition(vrm.scene.position.clone()).toArray()
+}, name)
+
+try {
+  if (does('try')) {
+    const p = await open()
+    await plays(p, STAND)
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1.5)))
+    await p.waitForTimeout(1300)
+    same([await unsaved(p), await kept(p)], [false, {}], 'nothing yet')
+
+    await p.click('[data-cmd="clip.add"]')
+    const box = p.locator('[data-dialog="motions"]'), rows = () => box.locator('[data-motion]').evaluateAll((l) => l.map((e) => e.dataset.motion))
+    await box.locator(`[data-motion="${WAVE}"]`).waitFor()
+    same((await rows()).slice(0, 4), [WAVE, WALK, POINT, STAND], 'the project\'s files lead')
+    assert.match(await box.locator(`[data-motion="${STAND}"]`).innerText(), /Đã có trong danh sách/)
+    assert.doesNotMatch(await box.locator(`[data-motion="${WAVE}"]`).innerText(), /Đã có/)
+    const finds = async (words, want, why) => {
+      await box.locator('input').fill(words)
+      await frames(p)
+      same(await rows(), want, why)
+    }
+    await finds('gio tay', [WAVE], 'found without its marks')
+    await finds('at ease', [EASE], 'found in English')
+    await finds('không có gì', [])
+    assert.match(await box.locator('[data-hook="motions-none"]').innerText(), /Không có động tác nào khớp/)
+    await box.locator('[data-cmd="clip.addClear"]').click()
+    await box.locator(`[data-motion="${WAVE}"]`).click()
+    await plays(p, WAVE)
+    await shows(p, WAVE)
+    same(await box.count(), 0, 'a press closes the window and plays it')
+
+    const before = (await state(p)).t
+    same([(await state(p)).clip, Math.round(before * 10), (await listed(p)).includes(WAVE), await kept(p)], [STAND, 15, false, {}], 'a link has the clip before, the list has it not, nothing is written')
+    const up = async () => ((await bone(p, 'rightHand'))[1] - (await bone(p, 'rightUpperArm'))[1])
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(0.5)))
+    await frames(p)
+    const mid = await up()
+    await p.evaluate(() => window.__studio.tl.seek(0))
+    await frames(p)
+    assert.ok(mid < (await up()) - 0.2 || mid > (await up()) + 0.2, 'the arm does not move')
+    await p.waitForTimeout(1300)
+    same(await unsaved(p), false, 'trying is not unsaved work')
+
+    same(await p.locator('[data-cmd="clip.tryPrev"]').isDisabled(), true)
+    await p.click('[data-cmd="clip.tryNext"]')
+    await plays(p, WALK)
+    await p.click('[data-cmd="clip.tryNext"]')
+    await plays(p, POINT)
+    same(await p.locator('[data-cmd="clip.tryNext"]').isDisabled(), true)
+    await p.click('[data-cmd="clip.back"]')
+    await plays(p, STAND)
+    await shows(p, null)
+    same([await bar(p), await p.evaluate(() => [window.__studio.tl.stopped, Math.round(window.__studio.now().t * 60)])], [null, [true, 90]], 'Back gives the clip and its frame back')
+
+    await tries(p, WALK)
+    await p.evaluate(() => document.activeElement?.blur())
+    await p.keyboard.press('Escape')
+    await plays(p, STAND)
+    await shows(p, null)
+    // What the user had was running: it runs on.
+    await p.evaluate(() => window.__studio.tl.stop(false))
+    await tries(p, WALK)
+    await run(p, 'clip.back')
+    await plays(p, STAND)
+    same(await p.evaluate(() => window.__studio.tl.stopped), false)
+    await tries(p, WALK)
+    await run(p, 'ws.show', 'character')
+    await plays(p, STAND)
+    await shows(p, null)
+    same([await bar(p), (await state(p)).clip], [null, STAND], 'another workspace ends it')
+    await run(p, 'ws.show', 'animation')
+    await tries(p, WALK)
+    await run(p, 'clip.play', RUN)
+    await plays(p, RUN)
+    await frames(p)
+    await shows(p, null)
+    same([await bar(p), (await state(p)).clip], [null, RUN], 'another clip ends it')
+    const second = await upload('second.vrm', sampleVRM({ name: 'Second' })), glb = await upload('box.glb', clipGlb())
+    await p.reload()
+    await ready(p)
+    await tries(p, WALK)
+    await p.evaluate((i) => window.__studio.choose(i), second)
+    await p.waitForFunction((i) => window.__studio.state().item === i && window.__studio.tl.clip === 'stand-1', second, { timeout: 30000 })
+    await frames(p)
+    await shows(p, null)
+    same([await bar(p), await kept(p)], [null, {}], 'another character ends it')
+    await p.evaluate((i) => window.__studio.choose(i), glb)
+    await p.waitForFunction((i) => window.__studio.state().item === i, glb)
+    await frames(p, 6)
+    same([await p.locator('[data-cmd="clip.add"]').first().isVisible(), await p.locator('[data-ui="clip-motion"]').isVisible()], [false, false], 'a GLB takes none')
+    await p.close()
+    say('try: the window, its search, Previous, Next, Back, Esc, another workspace, clip and character; nothing is written')
+  }
+
+  if (does('keep')) {
+    const p = await open()
+    await keeps(p, WALK)
+    await plays(p, WALK)
+    await shows(p, null)
+    same([await bar(p), await files(p), await label(p, WALK), Object.keys(await kept(p))], [null, [WALK], 'Đi thử', [WALK]], 'kept')
+    same(await p.evaluate((id) => window.__studio.tl.list().find((c) => c.name === id).fps, WALK), 24, 'the rate of its file')
+    assert.equal(await p.locator(`[data-clip="${WALK}"]`).isVisible(), true)
+    await run(p, 'history.undo')
+    await p.waitForFunction((id) => !window.__studio.tl.list().some((c) => c.name === id), WALK)
+    await plays(p, STAND)
+    same([await kept(p), await bar(p)], [{}, null], 'one Undo')
+    await run(p, 'history.redo')
+    await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), WALK)
+    await keeps(p, WAVE)
+    same(await files(p), [WALK, WAVE], 'the next one stands after it')
+
+    // A link to a frame of it, and a reload.
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(0.5)))
+    await frames(p)
+    const link = await p.evaluate(() => window.__studio.link())
+    await p.goto(link)
+    await ready(p)
+    await plays(p, WAVE)
+    same([await p.evaluate(() => Math.round(window.__studio.now().t * 30)), await files(p)], [15, [WALK, WAVE]], 'a link to its frame 15')
+    await p.goto(demoURL(base + `?ws=animation&item=${BODY}`))
+    await ready(p)
+    // Each comes in by itself.
+    await p.waitForFunction((ids) => ids.every((id) => window.__studio.tl.list().some((c) => c.name === id)), [WALK, WAVE])
+    same([await p.evaluate(() => window.__studio.tl.clip), await files(p)], [STAND, [WALK, WAVE]], 'after a reload the character stands, and has them')
+
+    await run(p, 'palette.open')
+    await p.fill('[data-dialog="palette"] [data-hook="command-input"]', 'giơ tay phải')
+    await p.waitForFunction(() => /Giơ tay phải/.test(document.querySelector('[data-dialog="palette"] [data-hook="command-item"]:not([hidden])')?.textContent), null, { timeout: 10000 })
+    await p.keyboard.press('Enter')
+    await plays(p, WAVE)
+    const told = await p.evaluate(async (id) => {
+      const say = async (does, args = {}) => window.__studio.agent({ does, args })
+      const state = JSON.stringify((await say('state', { commands: 'clip.play' })).answer), held = (await say('open', { clip: 'Đi thử', frame: 3 })).answer && window.__studio.snapshot().clip
+      let refused = ''
+      try { refused = JSON.stringify(await say('command', { id: 'clip.add', args: id })) } catch (e) { refused = e.message }
+      return { state, held, refused }
+    }, POINT)
+    assert.ok(told.state.includes(WALK) && told.state.includes('Đi thử'), 'an agent has its name: ' + told.state.slice(0, 500))
+    same([told.held, await bar(p), await files(p)], [WALK, null, [WALK, WAVE]], 'an agent opens it by its name, and tries none: ' + told.refused)
+    // An effect on it, and the check for faults, take it as any other clip.
+    await run(p, 'motion.faults')
+    await p.waitForTimeout(500)
+    await p.close()
+    say('keep: list, Undo, Redo, a link to a frame, a reload, Ctrl+K, an agent')
+  }
+
+  if (does('order')) {
+    const p = await open()
+    for (const id of [WAVE, WALK, POINT]) await keeps(p, id)
+    await run(p, 'clip.play', POINT)
+    await p.evaluate(() => window.__studio.ui.show('tab:clip'))
+    same(await p.locator('[data-ui="clip-motion"] [data-cmd="clip.down"]').isDisabled(), true, 'the last one goes no further')
+    await p.click('[data-ui="clip-motion"] [data-cmd="clip.up"]')
+    await p.click('[data-ui="clip-motion"] [data-cmd="clip.up"]')
+    same([await files(p), await p.locator('[data-ui="clip-motion"] [data-cmd="clip.up"]').isDisabled()], [[POINT, WAVE, WALK], true])
+    await run(p, 'clip.down', STAND)
+    same((await listed(p)).slice(0, 2), [EASE, STAND], 'a base motion moves in its own group')
+    await run(p, 'history.undo')
+    same((await listed(p)).slice(0, 2), [STAND, EASE])
+    same([await run(p, 'clip.up', STAND), await run(p, 'clip.takeOut', STAND)], [false, false], 'the first goes no higher; a base motion cannot be taken out')
+
+    // The way to stand.
+    await run(p, 'clip.play', WAVE)
+    await p.click('[data-ui="clip-motion"] [data-cmd="clip.useAs"]')
+    same(await p.locator('[data-ui="clip-motion"] [data-cmd="clip.useAs"]').getAttribute('aria-pressed'), 'true')
+    for (const ws of ['animation', 'character']) {
+      await p.goto(demoURL(base + `?ws=${ws}&item=${BODY}`))
+      await ready(p)
+      await plays(p, WAVE)
+    }
+    await run(p, 'ws.show', 'animation')
+    await run(p, 'clip.useAs', EASE)
+    same(Object.entries(await kept(p)).filter(([, v]) => v.as).map(([k]) => k), [EASE], 'one way to stand at a time')
+    await run(p, 'clip.useAs', EASE)
+    same([Object.values(await kept(p)).filter((v) => v.as), Object.keys(await kept(p)).sort()], [[], [WAVE, WALK, POINT].sort()], 'pressed again the library\'s is back, and nothing is left of it')
+
+    // The menu of a row, and Take out with its message.
+    await p.locator(`[data-clip="${WALK}"]`).click({ button: 'right' })
+    await p.getByRole('menuitem', { name: 'Lên', exact: true }).click()
+    same(await files(p), [POINT, WALK, WAVE], 'from the menu')
+    await p.locator(`[data-clip="${WALK}"]`).click({ button: 'right' })
+    await p.getByRole('menuitem', { name: 'Bỏ ra', exact: true }).click()
+    await p.waitForFunction((id) => !window.__studio.tl.list().some((c) => c.name === id), WALK)
+    same(Object.keys(await kept(p)).includes(WALK), false)
+    await p.locator('[data-ui="toasts"]').getByRole('button', { name: 'Hoàn tác' }).click()
+    await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), WALK)
+    same(await files(p), [POINT, WALK, WAVE], 'where it was')
+    // The clip on the bar taken out: the character stands.
+    await run(p, 'clip.play', WALK)
+    await plays(p, WALK)
+    await run(p, 'clip.takeOut')
+    await plays(p, STAND)
+    await p.close()
+    say('order: up, down, the way to stand on every page, the menu, Take out and back')
+  }
+
+  if (does('arms')) {
+    const p = await open(`ws=animation&item=${BODY}&clip=${STAND}&t=1`)
+    await plays(p, STAND)
+    const apart = async (clip) => {
+      await p.evaluate((c) => (window.__studio.tl.pick(c), window.__studio.tl.stop(true), window.__studio.tl.seek(0.2)), clip)
+      await frames(p, 4)
+      return Math.abs((await bone(p, 'leftHand'))[0] - (await bone(p, 'rightHand'))[0])
+    }
+    const first = [await apart(STAND), await apart(RUN)]
+    await run(p, 'clip.arms', 12)
+    await frames(p, 4)
+    const wide = [await apart(STAND), await apart(RUN)]
+    assert.ok(wide.every((x, i) => x > first[i] + 0.05), `the hands go off the body: ${first} to ${wide}`)
+    same(Object.values(await kept(p)).map((v) => v.arms), [12])
+    await p.reload()
+    await ready(p)
+    await p.waitForFunction(() => window.__studio.tl.clip && window.__studio.now().name === window.__studio.tl.clip)
+    assert.ok(Math.abs((await apart(STAND)) - wide[0]) < 1e-3, 'after a reload')
+    await p.evaluate(() => window.__studio.ui.show('tab:clip'))
+    const slider = p.locator('[data-ui="clip-motion"] input[type="range"]'), at = await slider.boundingBox()
+    await p.mouse.move(at.x + at.width * 0.6, at.y + at.height / 2)
+    await p.mouse.down()
+    for (const x of [0.65, 0.7, 0.75, 0.8, 0.85, 0.9]) await p.mouse.move(at.x + at.width * x, at.y + at.height / 2)
+    await p.mouse.up()
+    const dragged = Object.values(await kept(p))[0].arms
+    assert.ok(dragged > 15, 'dragged to ' + dragged)
+    await run(p, 'history.undo')
+    same(Object.values(await kept(p)).map((v) => v.arms), [12], 'a drag is one step')
+    await run(p, 'clip.arms')
+    await frames(p, 4)
+    same(await kept(p), {}, 'as measured, nothing is written')
+    assert.ok(Math.abs((await apart(STAND)) - first[0]) < 1e-3, 'the measured value')
+    same([await run(p, 'clip.arms', 21), await run(p, 'clip.arms', -1)], [false, false])
+    await p.close()
+    say(`arms: the hands ${first.map((x) => x.toFixed(2))} m apart, ${wide.map((x) => x.toFixed(2))} m with 12 cm`)
+  }
+
+  const save = async (p) => {
+    await run(p, 'project.save')
+    await p.waitForFunction(() => document.querySelector('#studio [data-hook="unsaved"]').hidden, null, { timeout: 20000 })
+  }
+  const back = async () => {
+    // The parts share one project: what one saved is taken out again.
+    const { state, revision } = await localEditor(), { 'motion.given': _, ...extensions } = state.extensions ?? {}
+    await localEditor({ action: 'save', base: revision, state: { ...state, extensions } })
+  }
+
+  if (does('windows')) {
+    const a = await open(), b = await open()
+    await keeps(a, WAVE)
+    await keeps(b, POINT)
+    // Which clip the project opens on is a question of its own (tests/project-windows.mjs).
+    for (const p of [a, b]) await run(p, 'clip.play', STAND)
+    await save(a)
+    await save(b)
+    await b.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), WAVE, { timeout: 20000 })
+    same((await files(b)).sort(), [WAVE, POINT].sort(), 'the second browser has the first one\'s, and its own')
+    await a.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), POINT, { timeout: 20000 })
+    same((await files(a)).sort(), [WAVE, POINT].sort())
+    const c = await open()
+    await c.waitForFunction((n) => window.__studio.tl.list().filter((x) => x.name.startsWith('m_')).length === n, 2, { timeout: 20000 })
+    same((await files(c)).sort(), [WAVE, POINT].sort(), 'a third one opens with both')
+    for (const p of [a, b, c]) await p.close()
+    await back()
+    say('windows: two browsers keep one each, and all have both')
+  }
+
+  if (does('version')) {
+    const root = path.join(process.env.AAA_HOME, 'projects', P, 'avatars')
+    const { updateCharacter } = await import('../pipelines/avatar/early-store.mjs'), { characterFolder } = await import('../apps/api/avatar/store/characters.mjs'), sample = await import('./lib/avatar-sample.mjs')
+    const { id } = await ask('POST', '', { name: 'Mẫu' }), MINE = 'avatar:' + id
+    await updateCharacter(characterFolder(id, root), (p, f) => {
+      sample.models(p, f)
+      sample.materials(p, f)
+      sample.rig(p, f, sampleVRM({ name: 'Mẫu', expressions: false }))
+      sample.expressions(p, f, sampleVRM({ name: 'Mẫu' }))
+      p.app = { ...p.app, step: 'expressions' }
+    }, { root })
+    await ask('PATCH', `/${id}/info`, { name: 'Mẫu', author: 'Vesper Studio', version: '1', contact: '', avatar: 'onlyAuthor', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' })
+    await ask('POST', `/${id}/review`, {})
+    await ask('POST', `/${id}/finish`, {})
+    const p = await open(`ws=animation&item=${MINE}`)
+    await keeps(p, WAVE)
+    await run(p, 'clip.useAs', WAVE)
+    await run(p, 'clip.arms', 6)
+    const before = await kept(p)
+    const { request } = await ask('POST', '/requests', { characterId: id, kind: 'free', input: { skill: 'color', text: 'Chân dài hơn', attach: false } })
+    same((await agent('begin', origin + api, request.id)).code, 0)
+    await updateCharacter(characterFolder(id, root), (p, f) => sample.expressions(p, f, bodyVRM(longer, { name: 'Chân dài hơn' })), { root })
+    const done = await agent('complete', origin + api, request.id)
+    same(done.code, 0, done.err)
+    await p.goto(demoURL(base + `?ws=animation&item=${MINE}`))
+    await ready(p)
+    await p.waitForFunction((i) => window.__studio.characters.project.probe(i)?.version === 2 && window.__studio.characters.project.probe(i).loaded, MINE, { timeout: 30000 })
+    await plays(p, WAVE)
+    same([await files(p), await kept(p)], [[WAVE], before], 'the next version stands in it, with the arms as they were')
+    await p.close()
+    say('version: a new version of a character has its motions, its way to stand and its arms')
+  }
+
+  if (does('lost')) {
+    const p = await open()
+    for (const id of [WAVE, WALK]) await keeps(p, id)
+    await run(p, 'clip.useAs', WAVE)
+    await ask('DELETE', `/motions/${WAVE}`)
+    await p.goto(demoURL(base + `?ws=animation&item=${BODY}&clip=${WAVE}&t=0.5`))
+    await ready(p)
+    await plays(p, STAND)
+    const row = p.locator(`[data-clip="${WAVE}"]`)
+    await row.locator('[data-hook="clip-lost"]').waitFor()
+    assert.match(await row.innerText(), /Giơ tay phải[\s\S]*Thiếu động tác này: tệp không còn trong dự án nữa/)
+    same([await row.isDisabled(), await run(p, 'clip.play', WALK)].map(String)[0], 'true', 'it cannot be chosen')
+    await plays(p, WALK)
+    same(Object.keys(await kept(p)).sort(), [WAVE, WALK].sort(), 'nothing of it is lost')
+    await ask('POST', `/motions/${WAVE}/restore`)
+    await p.reload()
+    await ready(p)
+    await p.goto(demoURL(base + `?ws=animation&item=${BODY}`))
+    await ready(p)
+    await plays(p, WAVE)
+    await ask('DELETE', `/motions/${WAVE}`)
+    await p.reload()
+    await ready(p)
+    await p.getByRole('button', { name: 'Bỏ Giơ tay phải ra' }).click()
+    await p.waitForFunction((id) => !document.querySelector(`[data-clip="${id}"]`), WAVE)
+    same([await files(p), Object.keys(await kept(p))], [[WALK], [WALK]], 'taken out')
+    await ask('POST', `/motions/${WAVE}/restore`)
+    await p.close()
+    say('lost: a missing file says so, the others play, it can be taken out, and comes back with its file')
+  }
+
+  if (does('full')) {
+    const p = await open()
+    await keeps(p, WALK)
+    const before = await kept(p)
+    await tries(p, WAVE)
+    await p.evaluate(() => {
+      for (let size = 1 << 20; size; size = size >> 1)
+        for (;;) {
+          try { localStorage.setItem('filler' + Object.keys(localStorage).length, 'x'.repeat(size)) } catch { break }
+        }
+    })
+    await p.click('[data-cmd="clip.keep"]')
+    await p.locator('[data-ui="toasts"]').getByText('Bộ nhớ của trình duyệt đã đầy').waitFor()
+    same([await kept(p), await bar(p), await files(p)], [before, WAVE, [WALK]], 'nothing is lost, and it is still tried')
+    // It goes on past the message, as every fault does.
+    same(errors.splice(0).map((e) => e.slice(0, 32)), ['Bộ nhớ của trình duyệt đã đầy nê'])
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('filler')).forEach((k) => localStorage.removeItem(k)))
+    await p.click('[data-cmd="clip.keep"]')
+    await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), WAVE)
+    await p.close()
+    say('full: a full browser store refuses in words and loses nothing')
+  }
+  same(errors, [])
+} finally {
+  await browser.close()
+  await server.close()
+}
+say('ok')
+process.exit(0)
