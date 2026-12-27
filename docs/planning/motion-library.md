@@ -122,15 +122,17 @@ The list is ours, made from what a character in a game or a film has to do. The 
 
 ```ts
 // Metres on a leg of 0.767 m, and degrees. +x is the character's left, +z its front. Scaled to the body when it is solved.
-// ML1a has what a free hand needs. `rest`, `lift` and `shape` come with the hands that touch (ML6).
+// A hand with `rest` lies on that part of the body: `at` then says about where, and the solver lays it on the skin it finds.
+// `lift` and `shape` come with the poses that need them (ML7).
 type V3 = [number, number, number]
-interface Arm { at?: V3; from?: 'floor' | 'hips' | 'chest' | 'shoulder' | 'head' | 'leftKnee' | 'rightKnee' | 'otherHand'; rest?: BodyPart; lift?: [up: number, front: number]; elbow?: V3; fingers?: V3; palm?: V3; wrist?: { roll: number; bend: [up: number, front: number] }; curl?: number; shape?: HandShape; behind?: true }
+interface Arm { at?: V3; from?: 'floor' | 'hips' | 'chest' | 'shoulder' | 'head' | 'leftKnee' | 'rightKnee' | 'otherHand'; rest?: 'floor' | 'head' | 'trunk' | 'leg' | 'arm' | 'hand'; lift?: [up: number, front: number]; elbow?: V3; fingers?: V3; palm?: V3; wrist?: { roll: number; bend: [up: number, front: number] }; curl?: number; shape?: HandShape; behind?: true }
 interface Leg { toe?: [x: number, z: number]; ankle?: V3; yaw?: number; pitch?: number; toes?: number; knee?: V3 }
-interface Pose { hips: V3; pelvis?: V3; chest?: V3; head?: V3; L: Arm; R: Arm; l: Leg; r: Leg; thing?: 'seat' | 'wall' | 'step' | 'table' }
+// `sits`: the seat stands wherever this body needs it. Walls, steps and tables come with the poses that lean on them (ML7).
+interface Pose { hips: V3; pelvis?: V3; chest?: V3; head?: V3; L: Arm; R: Arm; l: Leg; r: Leg; sits?: true }
 type Text =
   | { pose: Pose }                       // a loop that breathes
   | { gait: Gait }                       // about 20 numbers: length of a step, lean, bounce, swing of the arms
-  | { keys: { t: number; pose: Pose; plant?: ('l' | 'r')[]; hit?: true }[]; loop?: true }
+  | { keys: { t: number; pose: Pose }[] } // t in seconds. A leg with a `toe` stands there, one with an `ankle` is in the air. `hit` and `loop` come with the movesets (ML10)
   | { set: Moveset }
 /** Who made it and under which licence, by the names the record of a saved model has (apps/api/rights.ts): `source` is the page. `seen` names the picture or film a text was written after, and keeps it out of the library. */
 interface Source { author: string; source: string; licence: string; seen?: string }
@@ -148,6 +150,8 @@ interface Fit { item: string; arms: number }
 - **A motion becomes an ordinary clip** when it is first picked: solved once, at 60 frames a second. From there the timeline, the film, the motion check, effects and notes treat it like any other clip and need no change.
 - **Time does not change with the body.** A loop has the same number of frames on every character, 64 for the walk and 40 for the run. A longer leg makes longer steps, not a longer cycle. The trial scaled the time, so in its films the small body steps faster. Then frame 20 would be another moment on each body, and again another one after a new version of the character, and every effect on it would be off. With one length for all, the list can also show it before the motion is solved.
 - **A free hand hangs from the shoulder.** Its place is written in lengths of the arm, seen as the chest is turned, so every body bends its elbow alike. A hand that touches something has its place on the thing it touches.
+- **Key poses say where, the solver finds how.** Between two of them everything goes over evenly, and no number swings past the pose it goes to. A foot stands from the first pose that puts its toe on the floor to the last one, and its shoe rolls as the pitch changes. While neither foot stands the body flies, and gravity says how high the hips are. A hand that lies on something is moved the way its palm looks until its skin meets the skin or the clothes there, leans with them, opens its fingers as far as they ask for, and glides over them to the next place.
+- **The seat fits the body.** A pose says that it sits, not on what. The seat's top is the underside of the thighs, read off the skin, and it ends before the calves. It has round edges, because a coat of a few bones is laid through a sharp one.
 - **The project keeps one part in its document**, `motion.given`. It is a map, so joining two windows, Undo, history and the way online come with it. The key is the item, a space and the id of the motion, for example `avatar:c_1a2b3c4d wave-1`. The item tells two characters of one project apart. Two windows that give the same motion to the same character write the same entry, and a motion that was taken out and is kept again finds its effects, sounds and notes where they were. A move in the list writes only the `order` of the row that moved, a number between its neighbours.
 - **The name of a clip on the stage is the id of its motion**, because effects, sounds, notes and marks find a clip by its name alone. The list shows the `name`. A library motion has the id of its entry, a word and a number (`wave-1`). A file has the id it has on the shelf (`m_` and ten signs). A text of the project gets one when it is kept (`own-` and eight signs). `walk` belongs to the kit's walk, so no entry may have it.
 - **Base motions are not written there.** Each character has them by itself, and the chooser marks them as there already. One gets an entry only when **Use as** or its place in the list is set, and it cannot be taken out. The library names one entry for each use: stand, walk, run, jump. What the user chose with **Use as** goes before it. If two entries of the project have the same use, as after two windows, the one with the lower `order` counts. `stand` is the clip a character opens on, and the only use that does something in ML3. The others are read by the sets (ML10) and **Take control** (ML11).
@@ -229,11 +233,12 @@ The worst frame counts, not the average. What cannot be read counts as failed. A
 | The legs never come closer than they are thick | ML1a | 0 cm | at least 3 cm apart, 0.5 cm on the small body | 1.5 cm apart; 5 cm |
 | No wrung forearm | ML1a | 80° about the forearm, 80° of bend, 40° sideways | kept; two key poses of the sword ask for 11° and 20° more and stop at the limit | kept, 12° to spare; 15° |
 | The off hand is not held behind the chest, unless the text says so | ML1a | 0.1 s in a stand, a guard, a seat or a cut | kept; in a walk, a run or a jump the arms swing there, as arms do | kept |
-| The motion is even: the change of a joint's step from one frame to the next, knees, feet and head too, and how head, hands and feet turn | ML1a | 1 cm in a stand, 3 in a walk or a gesture, 6 in a jog, a run or a sprint, 13 in a jump, 16 in a cut, until ML6 sets them from clips the user likes | 0.1 cm in a stand, 2.3 in a walk, 2.9 in a wave, 5.8 in a sprint, 12.7 in a jump, 15.2 in a cut; **not yet** in the sprint of the small body, 12.6 | 0.02 cm in a stand, 1.6 in a walk, 3.6 in a run; 0, 1.9 and 2.6 |
+| The motion is even: the change of a joint's step from one frame to the next, knees, feet and head too, and how head, hands and feet turn | ML1a | 1 cm in a stand, 3 in a walk or a gesture, 6 in a jog, a run or a sprint, 13 in a jump, 16 in a cut, until clips the user likes set them | 0.1 cm in a stand, 2.3 in a walk, 2.9 in a wave, 5.8 in a sprint, 12.7 in a jump, 15.2 in a cut; **not yet** in the sprint of the small body, 12.6 | 0.02 cm in a stand, 1.6 in a walk, 3.6 in a run; 0, 1.9 and 2.6. ML6: 1.5 in a gesture, 8.4 in a jump; 0.9 and 8 |
 | It says where it comes from | ML1a | author and licence, and no picture it was written after | | kept |
-| Hair, cape and skirt lie on floor and seat | ML1b, the seat ML6 | 2 cm, after a second of settling | 2 to 4 cm; the cape still goes through the front of a stool | |
-| A hand that should touch does | ML6 | 1 cm | not yet for written poses: with the hand on the chin the arm is too deep | |
-| Nothing shows that should not | ML6 | every seat, kneel, bow and high step is looked at on a short skirt, from the card's camera | not tried | |
+| Hair, cape and skirt lie on floor and seat | ML1b, the seat ML6 | 2 cm, after a second of settling | 2 to 4 cm; the cape still goes through the front of a stool | ML6: 1.3 cm. On the real character 2.3 cm for a moment in the jump and as it stands up, 3.1 cm as it sits down, and kept in the other eleven |
+| A hand that should touch does, and is not in what it touches | ML6 | 1 cm | not yet for written poses: with the hand on the chin the arm is too deep | 9 mm, in the bow; 2 mm |
+| Whoever sits is on the seat, and nobody goes through it on the way | ML6 | 1 cm | not tried | 4 mm; 3 mm |
+| Nothing shows that should not | ML6 | every seat, kneel, bow and high step is looked at on a short skirt, from the card's camera | not tried | ML6: seat and bow looked at from the front, the side and the back: knees together, hands in the lap, the skirt over the thighs |
 | The card shows it | ML7 | no picture equals the rest pose | one of the first strips failed here | |
 | The blade points forward in a guard, clears head and legs, and stays above the floor | ML10 | 45° from the front; no touch; its point never under the floor | kept; the point stays 14 to 23 cm above the floor | |
 
