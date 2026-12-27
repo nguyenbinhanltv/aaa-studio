@@ -5,7 +5,7 @@ import type { Motion } from "./clip";
 import { contactsOf, type Contacts } from "./contacts";
 import type { Human, Side } from "./human";
 import type { Span } from "./keys";
-import { sample, spacing } from "./sample";
+import { framesOf, sample, spacing, type Seen } from "./sample";
 import type { Refused, Source } from "./source";
 import { stoodOf } from "./stands";
 import { FPS } from "./text";
@@ -44,17 +44,27 @@ const FAR = 1e4;
 export function recordedOf(source: Source, clip: T.AnimationClip, said?: Said): Recorded | Refused {
   if (!turnsAny(source, clip)) return { refused: "clip", missing: [] };
   if (!(clip.duration <= LONGEST) || tooMuch(source, clip)) return { refused: "long", missing: [] };
-  const { body } = source;
-  let seen = sample(source, clip, !!said);
+  return heard(source, sample(source, clip, !!said), clip.duration, spacing(clip), said);
+}
+/** More than anybody wants to wait for, or to keep. */
+export const tooLong = ({ nodes }: Source, duration: number) => !(duration <= LONGEST) || duration * FPS * nodes.size > KEPT;
+/** The same of a character that somebody else plays: `seen` is where its bones were at evenly spaced moments, from the beginning
+ *  of the clip to its end. */
+export function recordedFrom(source: Source, seen: readonly Seen[], duration: number): Recorded | Refused {
+  if (tooLong(source, duration)) return { refused: "long", missing: [] };
+  const keys = seen.length > 1 ? seen : [seen[0], seen[0]];
+  return heard(source, framesOf(source, keys, duration), duration, duration / (keys.length - 1));
+}
+/** `step`: seconds from one key to the next. */
+function heard({ body }: Source, seen: Frame[], duration: number, step: number, said?: Said): Recorded | Refused {
   if (seen.some(({ turn, at }) => [...at.values()].some((place) => !(place.length() < FAR)) || [...turn.values()].some(({ x, y, z, w }) => !Number.isFinite(x + y + z + w)))) return { refused: "clip", missing: [] };
-  const offset = offsetOf(body, seen),
-    step = spacing(clip);
+  const offset = offsetOf(body, seen);
   if (said) {
     if (said.loop) seen[seen.length - 1] = seen[0];
     lower(seen, 0, 1 / body.k);
     return { frames: seen, offset, ...said };
   }
-  seen = withLastKey(seen, body, Math.round((clip.duration + step) * FPS) - seen.length + 1);
+  seen = withLastKey(seen, body, Math.round((duration + step) * FPS) - seen.length + 1);
   const loop = closes(seen, body);
   if (loop) close(seen);
   const { floor, belt, stands } = stoodOf(body, seen, loop !== null, ((loop?.z ?? 0) / (seen.length - 1)) * FPS, Math.max(1, step * FPS));

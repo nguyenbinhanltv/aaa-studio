@@ -10,12 +10,19 @@ const NONE = new T.Quaternion();
 
 /** The clip on its own body, frame by frame, the last one at its very end. `straight`: its keys are as far apart as that way
  *  allows, and not because the file is slow. */
-export function sample({ body, root, nodes, space, lying }: Source, clip: T.AnimationClip, straight = false): Frame[] {
+export function sample(source: Source, clip: T.AnimationClip, straight = false): Frame[] {
   const n = Math.max(1, Math.round(clip.duration * FPS)),
     step = spacing(clip),
     // Between the keys of a slow file a player goes straight, with a kink at each of them. Here it goes round.
-    keys = !straight && step > 1.2 / FPS ? Math.max(1, Math.round(clip.duration / step)) : n,
-    seen = watch(root, nodes, clip, keys),
+    keys = !straight && step > 1.2 / FPS ? Math.max(1, Math.round(clip.duration / step)) : n;
+  return framesOf(source, watch(source.root, source.nodes, clip, keys), clip.duration);
+}
+/** The bones in the root's axes at one moment. */
+export type Seen = ReadonlyMap<Human, T.Matrix4>;
+/** The same of bones that were seen at evenly spaced moments, the first at the beginning of the clip and the last at its end. */
+export function framesOf({ body, space, lying }: Source, seen: readonly Seen[], duration: number): Frame[] {
+  const n = Math.max(1, Math.round(duration * FPS)),
+    keys = seen.length - 1,
     axes = lying && lies(seen, lying, space) ? lying : space,
     at = seen.map((frame) => ownAxes(frame, axes, body));
   return keys === n ? at : Array.from({ length: n + 1 }, (_, i) => between(at, (i / n) * keys, body));
@@ -27,8 +34,7 @@ export function spacing({ tracks, duration }: T.AnimationClip) {
   return least;
 }
 
-type Seen = Map<Human, T.Matrix4>;
-/** The bones in the root's axes at `n` + 1 moments. The object is left as it was. */
+/** The bones at `n` + 1 moments. The object is left as it was. */
 function watch(root: T.Object3D, nodes: ReadonlyMap<Human, T.Object3D>, clip: T.AnimationClip, n: number): Seen[] {
   const mixer = new T.AnimationMixer(root),
     action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1),
@@ -56,7 +62,7 @@ function lies(seen: readonly Seen[], lying: T.Matrix4, standing: T.Matrix4) {
     }, 0);
   return up(lying) > up(standing);
 }
-function ownAxes(frame: Seen, space: T.Matrix4, { rest, tpose }: Body): Frame {
+export function ownAxes(frame: Seen, space: T.Matrix4, { rest, tpose }: Body): Frame {
   const turn = new Map<Human, T.Quaternion>(),
     at = new Map<Human, T.Vector3>(),
     m = new T.Matrix4();

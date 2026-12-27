@@ -21,21 +21,16 @@ export interface Told {
   /** How much the step of a joint changes from one frame to the next, centimetres on a leg of the texts. */
   jerks: number;
 }
+type Goes = Pick<Motion, "stands" | "speed" | "loop">;
 /** `floor`: its height in the axes of the body. */
-export function toldOf(body: Body, frames: readonly Frame[], { stands, speed, loop }: Pick<Motion, "stands" | "speed" | "loop">, floor: number): Told {
-  const n = frames.length - 1,
-    told: Told = { slides: 0, deep: 0, wrist: 0, inside: 0, jerks: jerksOf(body, frames.map((frame) => carry(body, frame)), loop).reduce((most, { much }) => Math.max(most, much), 0) },
+export function toldOf(body: Body, frames: readonly Frame[], motion: Goes, floor: number): Told {
+  const told: Told = { slides: 0, deep: 0, wrist: 0, inside: 0, jerks: jerksOf(body, frames.map((frame) => carry(body, frame)), motion.loop).reduce((most, { much }) => Math.max(most, much), 0) },
     more = (name: keyof Told, much: number) => (told[name] = Math.max(told[name], much));
   for (const side of SIDES) {
     const under = frames.map((frame) => soleUnder(body, frame, side)),
       ankle = (i: number) => frames[i].at.get(`${side}Foot`)!;
     under.forEach((spots, i) => more("deep", (floor - ankle(i).y - Math.min(...spots.map(({ y }) => y))) * 1000));
-    for (const [from, to] of stands[side]) {
-      const list = Array.from({ length: Math.min(to - from, n) + 1 }, (_, u) => (loop ? (from + u) % n : from + u)),
-        goes = rolls(list.map((i) => under[i]), (speed / FPS), body.k),
-        slid = list.map((i, u) => ankle(i).clone().sub(goes[u]).setY(0));
-      for (const a of slid) for (const b of slid) more("slides", a.distanceTo(b) * 1000);
-    }
+    more("slides", slidesOf(body, frames, motion, side, under));
     for (const frame of frames) {
       const { wrist, own } = wristIn(side, (["UpperArm", "LowerArm", "Hand"] as const).map((limb) => frame.at.get(`${side}${limb}`)!), (bone) => frame.turn.get(bone)!);
       more("wrist", Math.max(Math.abs(wrist.roll) - WRIST.roll, Math.abs(own.roll) - WRIST.roll, Math.hypot(...wrist.bend) - WRIST.bend, Math.abs(wrist.bend[1]) - WRIST.side));
@@ -43,6 +38,18 @@ export function toldOf(body: Body, frames: readonly Frame[], { stands, speed, lo
     }
   }
   return told;
+}
+/** The furthest a foot slides within one stance, millimetres. */
+export function slidesOf(body: Body, frames: readonly Frame[], { stands, speed, loop }: Goes, side: Side, under = frames.map((frame) => soleUnder(body, frame, side))) {
+  const n = frames.length - 1;
+  let most = 0;
+  for (const [from, to] of stands[side]) {
+    const list = Array.from({ length: Math.min(to - from, n) + 1 }, (_, u) => (loop ? (from + u) % n : from + u)),
+      goes = rolls(list.map((i) => under[i]), speed / FPS, body.k),
+      slid = list.map((i, u) => frames[i].at.get(`${side}Foot`)!.clone().sub(goes[u]).setY(0));
+    for (const a of slid) for (const b of slid) most = Math.max(most, a.distanceTo(b));
+  }
+  return most * 1000;
 }
 
 /** The sole of a shoe seen from its ankle, as shin, foot and toes are turned. */
