@@ -2,11 +2,11 @@
 // VRM 0.x: that one looks the other way in its file, so its left is on the other side there. For the tests of what a pose does.
 import { sampleVRM } from '../../packages/avatar/sample-vrm.mjs'
 
-const chunks = (bytes) => {
+export const chunks = (bytes) => {
   const b = Buffer.from(bytes), n = b.readUInt32LE(12)
   return { json: JSON.parse(b.subarray(20, 20 + n).toString('utf8')), bin: Buffer.from(b.subarray(20 + n + 8)) }
 }
-const join = (json, bin) => {
+export const join = (json, bin) => {
   let text = Buffer.from(JSON.stringify(json), 'utf8')
   text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 0x20)])
   const head = Buffer.alloc(20), mid = Buffer.alloc(8)

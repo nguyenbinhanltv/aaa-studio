@@ -16,7 +16,7 @@
 //   since    MC2. The list of the last check is there after a reload; the next check says what is gone, new, worse and better,
 //            and that a place which now stands in a chain only is not new. A place marked as meant is left out of the count, the
 //            list, the question to an agent and an agent's answer, until it gets worse; one step of Undo; saved with the project
-//   others   a VRM is read by its own map of bones, on boxes from packages/avatar/sample-vrm.mjs: no fault in its walk, and
+//   others   a VRM is read by its own map of bones, on boxes from packages/avatar/sample-vrm.mjs: no fault in its clips, and
 //            one that is put there is found; files with the bone names of Mixamo, VRoid and the VRM standard are read; one with
 //            other names, a model without arms and one without clips say why the button is off
 //   agents   __studio.agent and the tool check_motion, without the MCP library (which is not on every computer): all clips,
@@ -418,11 +418,13 @@ try {
   if (does('others')) {
     const p = await open(`ws=animation&item=model:${vrm}&dock=motion`)
     await p.waitForFunction(() => window.__studio.timeline.list().some((c) => c.name === 'walk'), null, { timeout: 30000 })
+    const own = await p.evaluate(() => window.__studio.timeline.list().map((c) => c.name))
+    assert.ok(own.includes('walk') && own.length > 1, 'the walk and the base motions: ' + own)
     await p.click(PRESS)
     await checked(p)
-    assert.deepEqual(await p.evaluate(() => { const { at, ...found } = window.__studio.motion.faults.found; return found }), { item: 'model:' + vrm, clips: 1, places: [] }, 'a walk has no fault')
+    assert.deepEqual(await p.evaluate(() => { const { at, ...found } = window.__studio.motion.faults.found; return found }), { item: 'model:' + vrm, clips: own.length, places: [] }, 'neither the walk nor a base motion has a fault')
     assert.equal(await p.locator(ROWS).count(), 1, 'the line of an empty table')
-    // The same walk with the left hand turned back by 160 degrees, on top of the little the walk bends it.
+    // The same clips with the left hand turned back by 160 degrees, on top of the little each bends it.
     const bent = await p.evaluate(async () => {
       const S = window.__studio, bone = (name) => S.rig.bones().find((b) => name.test(b.name)), hand = bone(/leftHand/i), hips = bone(/hips/i)
       const own = hips.updateWorldMatrix
@@ -434,8 +436,9 @@ try {
       delete hips.updateWorldMatrix
       return places
     })
-    assert.deepEqual(bent.map((f) => [f.clip, f.what, f.side]), [['walk', 'wrist', 0]], 'the folded hand of a VRM is found')
-    assert.ok(bent[0].much > 145, `${bent[0].much} degrees`)
+    assert.deepEqual(bent.map((f) => [f.clip, f.what, f.side]).sort(), own.map((clip) => [clip, 'wrist', 0]).sort(), 'the folded hand of a VRM is found in each')
+    const walk = bent.find((f) => f.clip === 'walk')
+    assert.ok(walk.much > 145, `${walk.much} degrees`)
     // ---- the names other programs give the bones
     for (const way of ['Mixamo', 'VRoid', 'VRM']) {
       const item = 'model:' + rigged[way]
