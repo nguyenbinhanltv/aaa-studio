@@ -776,7 +776,7 @@ try {
 
     // What a refusal is about is marked by the page: nothing of who stands there, what a command says of itself, or neither.
     for (const [does, args, plain] of [
-      ['open', { item: shown, clip: 'x', move: 'y' }, true], ['open', { camera: 'sideways' }, true], ['open', { item: 'nobody' }, true], ['open', { clip: 'x' }, false], ['open', { move: 'x' }, false],
+      ['open', { item: shown, clip: 'x', move: 'y' }, true], ['open', { camera: 'sideways' }, true], ['open', { item: 'nobody' }, true], ['open', { clip: 'no-such-clip' }, false], ['open', { move: 'x' }, false],
       ['picture', { item: shown, frame: 1, frames: [1, 2] }, true], ['picture', { move: 'x', frames: [1] }, true], ['picture', { note: 'n-none' }, true],
       ['run', { command: 'arena.neutral' }, 'arena.neutral'], ['run', { command: 'nothing' }, true], ['run', { command: 'page.reload' }, true], ['run', { command: 'clip.play' }, true],
     ]) {

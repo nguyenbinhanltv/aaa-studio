@@ -49,6 +49,7 @@ Những gì một công cụ lưu gọi là một phần: `{ "version": …, "da
 | `vfx.placed` | Các hiệu ứng đã đặt lên các mục | `extensions` |
 | `sfx.placed` | Các âm thanh đã đặt lên clip | `extensions` |
 | `motion.meant` | Các chỗ của phần soát lỗi được đánh dấu là cố ý | `extensions` |
+| `motion.given` | Các động tác đã giao cho nhân vật | `extensions` |
 
 Bốn phần đầu có trước khi có khái niệm phần, nên vẫn giữ trường riêng. API gửi chúng theo cả hai cách: thành trường riêng và trong `extensions`. Khi lưu, chỉ sửa một trong hai.
 
@@ -56,7 +57,7 @@ Bốn phần đầu có trước khi có khái niệm phần, nên vẫn giữ t
 
 - Mỗi lần lưu nêu phiên bản mà nó bắt đầu từ đó. Nếu có người đã lưu xen vào, lần lưu bị từ chối.
 - Mỗi mục trong `models` là một model mà kho có, đúng phiên bản đó.
-- Một phần được dài 500,000 ký tự. Với dữ liệu không phải chữ thì tính theo độ dài của JSON; schema chỉ kiểm được chữ.
+- Một phần được dài 500,000 ký tự. Với dữ liệu không phải chữ thì tính theo độ dài của JSON; schema chỉ kiểm được chữ. Một mục của `motion.given` được dài 64,000 ký tự.
 - Chỉ công cụ mới biết `data` của nó có đúng không. Khi một công cụ thấy dữ liệu của mình sai, Studio giữ những gì đã lưu trước đó và nêu tên phần đó trong một thông báo.
 
 ## Lỗi
@@ -67,7 +68,7 @@ Bốn phần đầu có trước khi có khái niệm phần, nên vẫn giữ t
 | `STALE_BASE` | 412 | Có người đã lưu sau khi bạn đọc | Đọc lại, làm thay đổi của bạn trên bản mới, lưu lại |
 | `UNKNOWN_MODEL` | 422 | `models` nêu một model hoặc phiên bản mà kho không có | Dùng id và phiên bản trong tài liệu vừa đọc |
 | `BAD_EXTENSION` | 422 | Một phần sai id, sai phiên bản hoặc sai dạng | Các từ viết thường nối bằng dấu chấm; `version` từ 1; có `data` |
-| `EXTENSION_LIMIT` | 413 | Hơn 64 phần, hoặc một phần quá lớn | Lưu ít hơn vào đó |
+| `EXTENSION_LIMIT` | 413 | Hơn 64 phần, hoặc một phần hay một mục quá lớn | Lưu ít hơn vào đó |
 | `EXTENSION_CONFLICT` | 422 | Một phần được gửi cả ở trường riêng lẫn trong `extensions`, với hai thay đổi khác nhau | Chỉ gửi trong `extensions` |
 | `DISK_FULL` | 507 | Đĩa còn trống dưới 128 MB | Dọn bớt chỗ. Chưa có gì được ghi |
 

@@ -36,7 +36,7 @@ export function resolveCharacter(target,root=dataRoot()){
  return base===PROJECT_FILE||base===PREVIOUS_FILE?path.dirname(t):t;
 }
 
-function cleanName(name){
+export function cleanName(name){
  if(typeof name!=='string')throw new StoreError('invalid_name','名前を入力してください。');
  const n=name.replace(/[\x00-\x1f\x7f]/g,'').trim();
  if(!n||n.length>NAME_LIMIT)throw new StoreError('invalid_name',`名前は1〜${NAME_LIMIT}文字で入力してください。`);

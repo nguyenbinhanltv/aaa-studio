@@ -19,9 +19,10 @@ import type { Entry, Source } from "../text";
 import { jerksOf, type Told } from "../told";
 import { feels } from "../touch";
 
-/** `worst` may be as much as the limit. For a clip from elsewhere (`other`) a foot may slide by 2 cm, and more is said. It may
- *  jerk as much as it did where it comes from, and a tenth more on a longer arm; where it keeps its hands and who made it are no
- *  faults of the motion. */
+/** `worst` may be as much as the limit. For a clip from elsewhere, and on the page (`other`), a foot may slide by 2 cm and a hand
+ *  miss by 3, and more is said. A recorded one may jerk as much as it did where it comes from, and a tenth more on a longer arm;
+ *  its hands were laid on again here, so they miss by no more than a text's. Where it keeps them and who made it are no faults of
+ *  the motion. */
 export const LIMITS = {
   /** A planted shoe slides, over one stance, or is over the floor while it should stand: millimetres. */
   planted: { limit: 2, other: 20, unit: "mm" },
@@ -36,7 +37,7 @@ export const LIMITS = {
   /** One leg is in the other. */
   legs: { limit: 0, unit: "cm" },
   /** A hand that lies on something is over it or in it. */
-  touch: { limit: 1, unit: "cm" },
+  touch: { limit: 1, other: 3, unit: "cm" },
   /** Whoever sits is over the seat or in it, or goes through it on the way. */
   seat: { limit: 1, unit: "cm" },
   /** A hand is turned further against its forearm than a wrist goes. */
@@ -382,7 +383,8 @@ export function* judging(played: Played, about: About): Generator<Verdict> {
     if (!(rule === "loop" && !about.loop) && !(about.own && (rule === "behind" || rule === "source"))) yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
 }
 function verdict(rule: Rule, about: About, found: Worst): Verdict {
-  const { limit } = rule === "planted" && about.elsewhere ? { limit: LIMITS.planted.other } : rule === "even" ? { limit: Math.max(LIMITS.even.limit[about.kind], 1.1 * (about.own?.jerks ?? 0)) } : (LIMITS[rule] as { limit: number }),
+  const other = about.elsewhere && (rule === "planted" || (rule === "touch" && !about.own)),
+    { limit } = other ? { limit: LIMITS[rule].other } : rule === "even" ? { limit: Math.max(LIMITS.even.limit[about.kind], 1.1 * (about.own?.jerks ?? 0)) } : (LIMITS[rule] as { limit: number }),
     { worst } = found;
   return { rule, limit, ok: worst !== null && worst <= limit, ...found };
 }

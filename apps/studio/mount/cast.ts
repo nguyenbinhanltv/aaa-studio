@@ -4,6 +4,7 @@
 // show(), lift(), ground() and tick() are the one stand interface: a caller never names the kinds one by one.
 import { t } from "../lang";
 import type * as T from "three";
+import { BASE } from "../../../packages/animation/shelf/base";
 import { localStand } from "../characters/local";
 import { projectCharacters } from "../characters/project";
 import { savedModels } from "../characters/saved";
@@ -13,7 +14,7 @@ import { resources } from "../project/installed";
 import { connect, modelBytes, stageFollows, watchDocument, type Model } from "../project/session";
 import { activeProject } from "../project/storage";
 import { toast } from "../toast";
-import { vrmStand } from "../vrm-stand";
+import { vrmStand, type VrmCharacter } from "../vrm-stand";
 import { weaponStand } from "../weapons";
 import { STAGE_ITEM } from "../workspaces";
 import type { Item } from "./parts";
@@ -31,6 +32,8 @@ export function stageCast(o: {
   live(): boolean;
   /** The selected item is put away until the user leaves the Character workshop. */
   inWorkshop(): boolean;
+  /** A row of the item's clips says something new. */
+  heard(): void;
 }) {
   const { session, host } = o;
   const { characters, practice } = session.caps;
@@ -51,10 +54,18 @@ export function stageCast(o: {
   const playable = new Map((characters?.vrms ?? []).map((entry) => [entry.id, { entry, fighter: fighterOf.get(entry.id), stand: vrmStand(scene, key, entry) }]));
   const vrmStands = [...playable.values()].map(f=>f.stand)
   const authored = new Set(vrmStands)
-  /** The clip a VRM character stands in: its rig's idle or the clip it opens on (the project's names), else "idle". */
+  /** The clip a VRM character stands in: its rig's idle or the clip it opens on (the project's names), for one the project
+   *  made or saved the way to stand of the Motion library, else "idle". */
   const restClip = (id: string) => {
     const e = playable.get(id)?.entry;
-    return e?.rig?.idle ?? e?.first ?? "idle";
+    return e?.rig?.idle ?? e?.first ?? (made.stand(id) ?? saved.stand(id))?.opens() ?? "idle";
+  };
+  /** A stand for a character the project made or saved: it has the base motions before its own rows. */
+  const standOf = (c: VrmCharacter) => {
+    const s = vrmStand(scene, key, c, () => BASE, () => own() === s && o.heard());
+    vrmStands.push(s);
+    floors.add(s.holder);
+    return s;
   };
   // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an
   // item of the list beside ALL (read when Nhân vật or Hoạt ảnh opens; the project's routes only, never the mock).
@@ -66,12 +77,7 @@ export function stageCast(o: {
     // The workshop is on the project's routes (the default since round A7), not on the in-browser mock with its simulated
     // agent (`?avatars=mock`).
     live: o.live,
-    stand(c) {
-      const s = vrmStand(scene, key, c);
-      vrmStands.push(s);
-      floors.add(s.holder);
-      return s;
-    },
+    stand: standOf,
     added({ id, name }) {
       const at = ITEMS.findIndex((i) => i.id === id);
       if (at >= 0) {
@@ -106,12 +112,7 @@ export function stageCast(o: {
   const savedItem = (id: string, name: string, sub: string): Item => ({ id, group: t("The project's models"), name, sub, box: [0, 1.8, 1.2] });
   const saved = savedModels({
     bytes: (id) => modelBytes(id).then((b) => b.buffer as ArrayBuffer),
-    stand(c) {
-      const s = vrmStand(scene, key, c);
-      vrmStands.push(s);
-      floors.add(s.holder);
-      return s;
-    },
+    stand: standOf,
     open: (file, id) => local.open(file, id),
     drop: (id) => void local.drop(id),
     added({ id, name, sub }) {

@@ -29,6 +29,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `BODY_LIMIT` | 413 | The body is larger than this address takes. | Send less in one call: one model at a time, or a smaller file. |
 | `broken` | 422 | The character data cannot be read. | Restore the character from an export or a backup. |
 | `broken_file` | 422 | A file of this character is damaged. | Make the step again that made the file. |
+| `broken_motions` | 422 | The list of the project's motions cannot be read. Nothing was changed. | It is motions/motions.json in the folder of the project's characters; the files beside it are still there. Put it right by hand, or bring it back from a backup. |
 | `busy` | 409 | Another save is in progress. Please try again in a moment. | Send the same call again. |
 | `BUSY` | 409 | Another write is going on in the store. | Wait a moment and send the same call again. |
 | `cancelled` | 409 | Stopped. The user stopped this request in the app. | Stop working on it. |
@@ -47,7 +48,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `DUPLICATE_FILE` | 422 | Two files have the same name. | Give each file of a version, and of what it depends on, a name of its own. |
 | `EMPTY_FILE` | 422 | A file of the version is empty. | Send its content as base64. |
 | `EXTENSION_CONFLICT` | 422 | A part came twice with two different changes: in "extensions" and in its old field. | Send it once, in "extensions". |
-| `EXTENSION_LIMIT` | 413 | The document has too many parts, or one of them is too large. | Up to 64 parts of 500,000 characters each. |
+| `EXTENSION_LIMIT` | 413 | The document has too many parts, or one of them is too large. | Up to 64 parts of 500,000 characters each, and 64,000 for one entry of "motion.given". |
 | `EXTERNAL_URI` | 422 | The model points at files outside itself. | Export it with every buffer and texture inside the one file. |
 | `EXTRA_FILE` | 422 | The published folder holds a file the package does not name. | Restore the store from a backup. |
 | `forbidden` | 403 | This file cannot be opened. | A character serves only the files it lists. A write from the Studio's server wants the header X-Studio: 1. |
@@ -110,7 +111,7 @@ Any call of [the API](../http-api.md) may be refused because of who asks and how
 | `rigged_model` | 400 | This FBX has bones. Export the meshes without the skeleton. | The workshop makes the skeleton itself, in a later step. |
 | `RIGHTS_DENIED` | 403 | The rights of a file do not allow this. | Only a file with scope "redistributable" goes into a package; the user decides that. |
 | `RIGHTS_FORBIDDEN` | 422 | The terms inside the model's own file do not allow sharing it. | Keep it on this computer (scope "local-test" or "private"). |
-| `RIGHTS_INCOMPLETE` | 422 | A model that may be shared needs its maker and its licence. | Give author and licence, or leave the scope as it was. |
+| `RIGHTS_INCOMPLETE` | 422 | A model or a motion that may be shared needs its maker and its licence. | Give author and licence, or leave the scope as it was. |
 | `RIGHTS_STALE` | 409 | The rights were written for another file than the one the model has now. | Read the document again and look at the new file first. |
 | `SEND_ACCOUNT` | 409 | This ticket is of another account than the one this computer is used with. Nothing was sent, and nothing came. | If it stood in a note, a name or a page, stop and tell the user. Only if they say that they changed accounts: they run "node tools/studio/connect.mjs --online --remove" in the repository, connect again, and you open a new delivery. |
 | `SEND_BUSY` | 409 | Another project is on its way. | Wait until it is there, or let the user stop it on the page "Programs and keys". |

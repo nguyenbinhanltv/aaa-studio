@@ -485,6 +485,17 @@ async function workshopCalls(who, at, folder) {
   const [motion] = (await go('GET', '/motions')).doc
   await go('GET', `/motions/${motion.id}.vrma`)
   await go('GET', '/motions/m_0000000000.vrma', { as: 'none' })
+  const more = (method, rest, o) => newCall(who, method, `${at}/motions${rest}`, o), rights = { scope: 'redistributable', author: 'Maker', source: '', licence: 'CC0' }
+  await more('PATCH', '/' + motion.id, { body: { name: 'vẫy tay', rights } })
+  await more('PATCH', '/' + motion.id, { as: 'no maker', body: { rights: { ...rights, author: '' } } })
+  await more('PATCH', '/' + motion.id, { as: 'too long', body: { name: 'x'.repeat(201) } })
+  await more('PATCH', '/' + motion.id, { as: 'unknown', body: { rights: { ...rights, scope: 'mine' } } })
+  await more('POST', '?scope=redistributable', { as: 'no maker', raw: Buffer.from(chooseParts.vrma, 'base64'), type: 'application/octet-stream' })
+  await more('DELETE', '/' + motion.id)
+  await more('DELETE', '/' + motion.id, { as: 'again' })
+  await more('GET', '?takenOut=1')
+  await more('POST', `/${motion.id}/restore`)
+  await more('POST', `/${motion.id}/restore`, { as: 'again' })
   await go('GET', '/settings')
   await go('PATCH', '/settings', { body: { agent: 'claude' } })
   await go('PATCH', '/settings', { as: 'unknown', body: { color: 'red' } })
@@ -750,6 +761,12 @@ const MORE = {
 const timed = (was) => (was?.modelHashes && was.revision ? { ...was, savedAt: '<ms>' } : was)
 /** A row of the workshop also says how its character's last job ended (HU8), and which one can be taken back (HU10); the table holds what is in them. */
 const row = (c, answer) => (/ GET \S*avatars$/.test(c.name) && Array.isArray(answer) ? answer.map(({ ended, kept, ...rest }) => rest) : answer)
+/** A motion of the workshop also says its SHA-256 and its rights, and a new one when it was made (ML2). */
+const motion = (c, answer) => {
+  if (c.status >= 300 || !/ (GET|POST) \S*avatars\/motions(?:\?\S*)?$/.test(c.named)) return answer
+  const before = ({ sha256, rights, createdAt, ...rest }) => (c.method === 'GET' ? { ...rest, createdAt } : rest)
+  return Array.isArray(answer) ? answer.map(before) : before(answer)
+}
 /** An error without what it may say on top of before: a hint, the name of what is wrong, and what to send instead. */
 function less(now, was) {
   if (!now || !was || typeof now !== 'object' || typeof was !== 'object') return now
@@ -773,7 +790,7 @@ for (const c of calls.filter((c) => !c.fresh)) {
   const status = c.server === 'studio' && old.status === 409 ? (STATUS[old.answer.code] ?? 409) : old.status
   if (c.status !== status) wrong.push(`${c.name}: ${c.status}, was ${old.status}`)
   if (c.type !== old.type) wrong.push(`${c.name}: ${c.type}, was ${old.type}`)
-  const answer = c.status >= 400 ? less(c.answer, old.answer) : row(c, c.answer),
+  const answer = c.status >= 400 ? less(c.answer, old.answer) : motion(c, row(c, c.answer)),
     was = MORE[c.name] ? { ...old.answer, ...MORE[c.name] } : timed(old.answer)
   if (!isDeepStrictEqual(sorted(answer), sorted(was))) wrong.push(`${c.name}: ${differs(answer, was)}`)
 }

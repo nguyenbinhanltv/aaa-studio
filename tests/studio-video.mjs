@@ -220,8 +220,8 @@ try {
 
     await page.evaluate((id) => window.__studio.choose(id), 'model:' + saved.state.models[0].id)
     await run(page, 'ws.show', 'animation')
-    // On the stage once it has played a moment: the clips of the item before go as the model comes.
-    await page.waitForFunction(() => { const s = window.__studio; if (s.tl.list().length < 5 && s.tl.clip !== 'walk') s.tl.pick('walk'); return s.tl.list().length < 5 && s.now().t > 0.5 })
+    // On the stage once it has played a moment: the clips of the item before, which has a walk too, go as the model comes.
+    await page.waitForFunction(() => { const s = window.__studio, own = !s.tl.list().some((c) => c.name === 'HBR_NET') && s.tl.list().some((c) => c.name === 'walk'); if (own && s.tl.clip !== 'walk') s.tl.pick('walk'); return own && s.now().name === 'walk' && s.now().t > 0.5 })
     await page.evaluate(() => window.__studio.tl.seek(0))
     const swung = await film(page, { range: [20, 30], size: '1280x720', quality: 'full' })
     await page.keyboard.press('Escape')

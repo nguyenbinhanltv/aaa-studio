@@ -9,6 +9,7 @@ import { headOf, readDocument, savedAt, toStored, type Doc } from './editor.ts'
 import { failureOf, type Code } from './faults.ts'
 import { openJson } from './json.ts'
 import { modelHash } from './models.ts'
+import { withoutFiles } from './motions.ts'
 import { notesOn } from './notes-rows.ts'
 import { type Note, type Notes } from './notes.ts'
 import { projectInfo } from './packages.ts'
@@ -53,9 +54,10 @@ function codeOf(e: unknown): Code {
   if (!code) throw e
   return code
 }
-/** The document as it travels: without where the camera stood, and without the models that stay. The same save gives the same
- *  bytes each time. */
-const travels = (doc: Doc, stay: ReadonlySet<string>) => Buffer.from(JSON.stringify(toStored({ ...doc, view: '', models: doc.models.filter((m) => !stay.has(m.id)) })))
+/** The document as it travels: without where the camera stood, without the models that stay, and without the motions that play
+ *  a file of the shelf, as no such file goes along. The last document that both sides had never held those, so no side takes
+ *  them for deleted (delivery.ts). The same save gives the same bytes each time. */
+const travels = (doc: Doc, stay: ReadonlySet<string>) => Buffer.from(JSON.stringify(toStored({ ...doc, view: '', models: doc.models.filter((m) => !stay.has(m.id)), extensions: withoutFiles(doc.extensions) })))
 export const documentOf = async (s: Tx, project: string, revision: number, without: string[]) => travels(await savedAt(s, project, revision), new Set(without))
 
 /** What the list says of a model, once it passed what is asked of it where it arrives. Its SHA-256 is its name in the store,

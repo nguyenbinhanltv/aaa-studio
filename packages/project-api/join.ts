@@ -63,7 +63,9 @@ export interface Rules {
 }
 
 /** The Studio's own parts that are maps by name or id. */
-export const MAPS: ReadonlySet<string> = new Set(['cue-levels', 'vfx.presets', 'shader.presets', 'vfx.effects', 'vfx.placed', 'sfx.placed', 'motion.meant'])
+export const MAPS: ReadonlySet<string> = new Set(['cue-levels', 'vfx.presets', 'shader.presets', 'vfx.effects', 'vfx.placed', 'sfx.placed', 'motion.meant', 'motion.given'])
+/** The most characters one entry may take, of a part whose entries can be long: a motion that was written as text. */
+export const ENTRY_LIMITS: Readonly<Record<string, number>> = { 'motion.given': 64000 }
 
 /** JSON with every object's keys in order: two equal documents give one text whatever wrote them. */
 export function canonical(value: unknown): string {
@@ -86,6 +88,12 @@ export function entriesOf(part: Part | undefined): Record<string, unknown> | und
     }
   }
   return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : undefined
+}
+/** Whether no entry of a part is over the limit it may have. */
+export function entriesFit(id: string, part: Part): boolean {
+  const most = own(ENTRY_LIMITS, id)
+  if (!most || (typeof part.data === 'string' && part.data.length <= most)) return true
+  return Object.values(entriesOf(part) ?? {}).every((entry) => (JSON.stringify(entry)?.length ?? 0) <= most)
 }
 
 function resolver<V>({ choices, same: alike = same }: Pick<Rules, 'choices' | 'same'>) {

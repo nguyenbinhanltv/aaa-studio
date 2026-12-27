@@ -46,6 +46,9 @@ export interface VrmRow {
   files: string[]
   /** Speed (m/s) of an in-place loop. */
   speed?: number
+  /** Rounds a loop travels, with In place off, before it begins again where it stood. Left out: 3 for the clip `walk`, 2 for
+   *  `run`, else 1. */
+  cycles?: number
   /** Seconds each file plays in a chain before the next takes over; the whole file when left out. */
   cuts?: number[]
   group?: string
@@ -91,7 +94,8 @@ export interface MotionPlayer {
   capture(): void
 }
 export interface RigMotion {
-  takes: readonly (Clip & { loop: boolean; label: string })[]
+  /** `cycles` as in VrmRow. */
+  takes: readonly (Clip & { loop: boolean; label: string; cycles?: number })[]
   travel(name: string, t: number): number
   create(model: VRM): MotionPlayer
 }

@@ -15,13 +15,14 @@ const out = await build({
       "export { rebase, differences, rebasePart, canonical } from './apps/studio/project/rebase.ts'",
       "export { keptView, placeKey, samePlace } from './apps/studio/project/place.ts'",
       "export { registerExtension } from './apps/studio/project/extensions.ts'",
+      "export { MAPS } from './packages/project-api/join.ts'",
     ].join('\n'),
     resolveDir: process.cwd(),
     loader: 'ts',
   },
   bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error',
 })
-const { rebase, differences, rebasePart, canonical, keptView, placeKey, samePlace, registerExtension } = await import(
+const { rebase, differences, rebasePart, canonical, keptView, placeKey, samePlace, registerExtension, MAPS } = await import(
   'data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64')
 )
 
@@ -131,6 +132,19 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
   assert.deepEqual(rebasePart('test.presets', part(''), part('{"a":1}'), part('{"b":2}')).conflicts, [])
 }
 
+// ---- the motions given to the characters: each is an entry, and so is how far the arms of one hang
+{
+  registerExtension({ ...text, id: 'motion.given', label: 'Động tác', entries: MAPS.has('motion.given') })
+  const given = (rows) => ext({ 'motion.given': part(JSON.stringify(rows)) }), wave = { item: 'crane', motion: 'wave-1', order: 1000 }, walk = { ...wave, motion: 'walk-2' }, arms = { item: 'crane', arms: 2 }
+  const from = doc(given({ 'crane wave-1': wave })), go = (mine, theirs, o) => rebase(from, doc(given(mine)), doc(given(theirs)), o)
+  const r = go({ 'crane wave-1': { ...wave, order: 1500 }, crane: arms }, { 'crane wave-1': wave, 'crane walk-2': walk, 'ogre wave-1': { ...wave, item: 'ogre' } })
+  assert.deepEqual(r.conflicts, [])
+  assert.deepEqual(JSON.parse(r.state.extensions['motion.given'].data), { 'crane wave-1': { ...wave, order: 1500 }, 'crane walk-2': walk, 'ogre wave-1': { ...wave, item: 'ogre' }, crane: arms }, 'two windows, different rows: both keep them')
+  const twice = [{ 'crane wave-1': { ...wave, order: 1500 } }, { 'crane wave-1': { ...wave, order: 2500 } }]
+  assert.deepEqual(fields(go(...twice)), ['extensions.motion.given.crane wave-1'], 'the same row twice asks')
+  assert.equal(JSON.parse(go(...twice, { choices: { 'extensions.motion.given.crane wave-1': 'theirs' } }).state.extensions['motion.given'].data)['crane wave-1'].order, 2500)
+}
+
 // ---- the view: every save captures it, so only one moved here speaks against theirs
 {
   const mine = { view: '{"item":"mine"}' }, theirs = { view: '{"item":"theirs"}' }
@@ -203,6 +217,12 @@ assert.equal(placeKey({ ...view, mode: 'weight', bone: 'Head', hide: ['/Body/Coa
 assert.deepEqual([keptView({ ...view, mode: 'weight', bone: 'Head', hide: ['/Body/Coat'] }), keptView(view), keptView(null)], [view, view, null], 'what a project keeps of a view')
 for (const change of [{ item: 'y' }, { ws: 'vfx' }, { clip: 'walk' }, { cam: [0.1, 0, 1] }, { near: [0, 1, 0, 4] }, { arena: 'studio' }, { fx: 'E' }, { run: undefined, t: 1 }, { held: { 'a|b': 1 } }, { room: { id: 'r' } }])
   assert.notEqual(placeKey({ ...view, ...change }), at, JSON.stringify(change))
+// What a character of the project stands in by itself: a view from before there was anything to stand in names no clip.
+const stands = { ...view, clip: 'stand-1' }, bare = { ...view, clip: undefined, t: undefined, run: undefined }
+assert.equal(placeKey(stands), placeKey(bare), 'the way to stand is no place')
+assert.equal(placeKey({ ...stands, run: undefined, t: 0 }), placeKey(bare), 'nor held at its start')
+assert.notEqual(placeKey({ ...stands, run: undefined, t: 1 }), placeKey(bare), 'held at a moment it is')
+assert.notEqual(placeKey({ ...view, clip: 'run-1' }), placeKey(bare), 'another base motion is one, like any clip')
 assert.equal(placeKey({ ...view, cam: [2, 0, 1] }, true), placeKey(view, true), 'a camera going round by itself')
 // An address keeps three decimals (state.ts link): opened again from it, the picture moved by hand and the held clip are where they were.
 const exact = { ...view, run: undefined, t: 0.4167, near: [-0.19725472939151514, 1.0336503750150396, 0.0005, 4.041044776119354] }

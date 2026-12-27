@@ -13,6 +13,12 @@ export function say(english: string, vietnamese: string) {
   other.set(shown, vi ? english : vietnamese);
   return shown;
 }
+/** A name that is data and holds both languages itself, as a motion of the library does. */
+export const named = ({ en, vi: there }: { en: string; vi: string }) => {
+  const shown = vi ? there : en;
+  other.set(shown, vi ? en : there);
+  return shown;
+};
 /** A whole number grouped by thousands with a narrow no-break space in both languages: 123 456. The dot that Vietnamese
  *  groups with reads as a decimal beside a measure (16.7 ms). */
 export const int = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");

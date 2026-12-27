@@ -31,11 +31,19 @@ Beside the play button are the speed (1x, 0.5x, 0.25x), **Loop** and **In place*
 
 Frame numbers follow the clip's own rate: frame 30 of a 60 fps clip is at half a second. Click the frame readout to type a number.
 
+## Base motions
+
+A character from the [Character workshop](/docs/modules/character-workshop) and a VRM saved in **Assets** stand, walk, run, jump, sit, wave and bow without a clip of their own. Fourteen motions lead their list, and the character opens in **Stand**. Under one that sits stands a plain seat, as high as its legs need it.
+
+The Studio works each motion out for the body on the stage, so the feet hold the ground on long legs and on short ones. Two thin lines under the bar show when each foot stands: the full one is the left foot, the dashed one the right.
+
+A motion that does not suit a body says so in the list: **Not made for this body**, with what is wrong and how much. It still plays. One that the bones cannot carry is off.
+
 ## Read the timeline
 
 **Timeline** has one lane for each kind of mark: **Hit**, **Swing**, **Hit-stop**, **Cancel**, **Camera cut**, **Beat**, **Note**. Click a mark to go to it. The table under the lanes lists them all with frame and second.
 
-The marks come from the project, not from the file. A model you added yourself says "This clip has no marks."; your notes still get a lane.
+The marks come from the project, not from the file. A clip of a model you added yourself says "This clip has no marks."; your notes still get a lane.
 
 Under the lanes, each effect and each sound placed on this clip has a row of its own, with a bar from the frame it begins at. Drag the bar, or move it by one frame with the arrow keys. Esc before you let go puts it back. **Put an effect here** and **Put a sound here** hold the frame and open the library to choose from.
 
@@ -138,7 +146,7 @@ The video shows the stage with its effects, without buttons, notes or skeleton. 
 | You see | Reason | Do |
 |---|---|---|
 | The keys do nothing | The focus is in a field or a list | Click the picture |
-| No clips for a VRM from your computer | A VRM file holds no motion | Save it in **Assets**: it gets a sample walk |
+| No clips for a VRM from your computer | A VRM file holds no motion | Save it in **Assets**: it gets the [base motions](#base-motions) |
 | **Measure this clip** is off | The item has no feet, no clip is on the bar, or the clip there grows as it is played | Point at the button: it says which. Choose a character with clips, or attach one to it |
 | The clip is not attached | Too few bone names match | Export it on the same skeleton |
 | **Record video** is off | No clip on the bar, a fight or an effect's room is open, or the browser cannot make H.264 | Point at the button: it says which. Chrome and Edge can record |

@@ -5,12 +5,12 @@
 //   save      two models saved in harbour's document, as Tài nguyên's Nhập does (apps/api/editor.ts)
 //   tree      both are rows `model:<id>` of the tree in Nhân vật and of the picker in Hoạt ảnh, under "Model của dự án"
 //   VRM       chosen: read as a VRM (characters.saved.probe), on a VRM stand of its own with the VRM's meshes, the
-//             subject kind "stand"; in Hoạt ảnh its clip list has the walk, which plays (the clock goes on)
+//             subject kind "stand"; in Hoạt ảnh its clip list has the workshop's walk, which plays (the clock goes on)
 //   GLB       chosen: read as a GLB, on the local models' spot, subject kind "model" with its 2 clips; Hoạt ảnh's list
 //             shows "Xoay" and "Đi"; "Đi" plays, scrubs (seek 1 s) and holds the root on the spot with Tại chỗ on, and
 //             moves it about 1 m with Tại chỗ off; Sổ nhân vật's "Model từ máy" (this page's models) does not list it
 //   show      __studio.characters.show(model) puts a saved model on stage
-//   reload    a new page with ?ws=animation&item=model:<vrm> opens on the VRM with its walk; a plain reload lists both
+//   reload    a new page with ?ws=animation&item=model:<vrm> opens on the VRM with the base motions and its walk; a plain reload lists both
 //   removed   a model taken out of the document is no row after a reload
 //   pictures  Tài nguyên in the Studio draws a picture of each model (a fresh store has none) and keeps it; the project
 //             page of another browser shows the same ones without any 3D; a replaced file gets its own; a file nothing can
@@ -191,7 +191,9 @@ try {
     p = await probe(VRM)
     await page.waitForFunction((i) => window.__studio.characters.saved.probe(i)?.loaded && window.__studio.state().item === i, VRM, { timeout: 30000 })
     await page.waitForFunction(() => window.__studio.timeline.list().some((c) => c.name === 'walk'), null, { timeout: 10000 })
-    same(await v(() => window.__studio.timeline.list().map((c) => c.name)), ['walk'], 'reload: the address opens the VRM in Hoạt ảnh with its walk')
+    const own = await v(() => window.__studio.timeline.list().map((c) => [c.name, !!c.written]))
+    same(own.filter(([, written]) => !written), [['walk', false]], 'reload: the address opens the VRM in Hoạt ảnh with its walk')
+    ok(own.length > 1 && own.at(-1)[0] === 'walk', 'reload: after the base motions (tests/studio-base-motions.mjs)')
     await open()
     await page.waitForFunction(([a, b]) => window.__studio.characters.saved.list().includes(a) && window.__studio.characters.saved.list().includes(b), [VRM, GLB], { timeout: 20000 })
     await ws('character')

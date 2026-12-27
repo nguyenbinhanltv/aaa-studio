@@ -2,7 +2,8 @@
 // Nhân vật and Hoạt ảnh workspaces. Each character with a finished VRM version in the project's SQLite index
 // (GET /studio-api/v1/projects/<project>/avatars/versions, docs/architecture/local.md#characters) is an item
 // `avatar:<c_id>` of the item list, beside the hard-coded ones, and opens on the VRM spot through the Studio's one VRM
-// module (./vrm.ts, the stand of apps/studio/vrm-stand.ts) at the version in use. Its clip is the workshop's walk
+// module (./vrm.ts, the stand of apps/studio/vrm-stand.ts) at the version in use. It opens in the way to stand
+// of the Motion library and has its other base motions (../motions/onbody.ts); after them comes the workshop's walk
 // (packages/avatar/assets/elyth-base-walk.vrma, as Chạy thử plays it). Going back to an earlier version is picking it
 // (char.version, the "Phiên bản" row of Sổ nhân vật, or Ctrl+K): the project uses it from then on, and the stand
 // swaps its file. The list is read again when Nhân vật or Hoạt ảnh opens, so a character finished a moment ago is there.
@@ -42,9 +43,9 @@ type Stand = ReturnType<typeof vrmStand>;
 
 /** Items of the project's characters are `avatar:<c_id>`. */
 export const PROJECT_ITEM = MADE_ITEM;
-/** The workshop's walk, the clip of every VRM the project made or saved (./saved.ts too). */
+/** The workshop's walk, the one clip from a file that every VRM the project made or saved has (./saved.ts too). */
 export const WALK = new URL("../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
-export const WALK_ROWS: readonly VrmRow[] = [{ name: "walk", label: t("Walk"), loop: true, files: ["walk"] }];
+export const WALK_ROWS: readonly VrmRow[] = [{ name: "walk", label: t("Workshop walk"), loop: true, files: ["walk"], cycles: 3 }];
 const ROWS = WALK_ROWS;
 
 export function projectCharacters(o: {
