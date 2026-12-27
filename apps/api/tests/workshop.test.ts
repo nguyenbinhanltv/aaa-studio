@@ -997,6 +997,7 @@ test('what a motion file says of its own rights fills what nobody said, and coun
     ['?author=A', { ...theirs, scope: 'mine' }, { ...UNSAID, author: 'A' }],
     ['', { ...theirs, author: 'x'.repeat(301) }, UNSAID],
     ['', 7, UNSAID],
+    ['', { ...theirs, author: 'A\u0000 B', source: '\u0000', licence: 'CC0\n1.0' }, { ...UNSAID, author: 'A  B', licence: 'CC0 1.0' }],
   ] as const) {
     const { rights } = await w.get('POST', '/motions' + asked, own(inside))
     assert.deepEqual(rights, want, asked)

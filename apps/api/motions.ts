@@ -36,10 +36,14 @@ export const NewMotion = z.strictObject({
 export const MotionChange = z.strictObject({ name: z.string().optional().describe('1 to 200 characters.'), rights: rights.optional() })
 export const WhichMotions = z.strictObject({ takenOut: z.literal('1').optional().describe('Those that were taken out, in place of the others.') })
 
+/** Each on one line, whoever says it: the server's tables keep no zero byte. */
+export const oneLine = <Some extends Partial<Rights>>(said: Some): Some =>
+  Object.fromEntries(Object.entries(said).map(([k, v]) => [k, v.replace(/[\x00-\x1f\x7f]/g, ' ').trim()])) as Some
+
 /** What is said of a new file, beside what a file of the Studio says of itself (packages/animation/file.ts, `extras.motion`): the
  *  stricter word counts, and the file answers what nobody said. */
 export function withOwn(said: Rights, file: { extras?: { motion?: { rights?: unknown } } }): Rights {
-  const own = rights.partial().catch({}).parse(file.extras?.motion?.rights ?? {}),
+  const own = oneLine(rights.partial().catch({}).parse(file.extras?.motion?.rights ?? {})),
     scope = own.scope && SCOPES.indexOf(own.scope) < SCOPES.indexOf(said.scope) ? own.scope : said.scope
   return { scope, author: said.author || own.author || '', source: said.source || own.source || '', licence: said.licence || own.licence || '' }
 }

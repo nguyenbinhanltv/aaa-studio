@@ -18,7 +18,7 @@ import {randomBytes} from 'node:crypto';
 import {ensure} from '../db.ts';
 import {read} from '../form.ts';
 import {openJson} from '../json.ts';
-import {MotionChange,NewMotion,WhichMotions,withOwn} from '../motions.ts';
+import {MotionChange,NewMotion,oneLine,WhichMotions,withOwn} from '../motions.ts';
 import {checkMaker,UNSAID} from '../rights.ts';
 import {cleanName} from './store/characters.mjs';
 import {dataRoot} from './store/paths.mjs';
@@ -95,11 +95,9 @@ export async function lateDetail(p,id,c){
 /* ---------- motions (app-wide) ---------- */
 /** A record as it is answered, with the address of its file. */
 const motionOf=({id,name,createdAt,sha256,rights,takenOut})=>({id,name,url:`${apiBase()}/motions/${id}.vrma`,createdAt,sha256,rights,takenOut});
-/** What somebody said of a file, each on one line, as a name: the server's tables keep no zero byte. How far it may go is the
- *  owner's to say, as of a model (../shared.ts). */
+/** What somebody said of a file. How far it may go is the owner's to say, as of a model (../shared.ts). */
 function rightsOf(said){
- const rights={...UNSAID};
- for(const [k,v] of Object.entries(said))rights[k]=v.replace(/[\x00-\x1f\x7f]/g,' ').trim();
+ const rights={...UNSAID,...oneLine(said)};
  ensure(!byMember()||rights.scope==='private','OWNER_ONLY');
  checkMaker(rights);
  return rights;
