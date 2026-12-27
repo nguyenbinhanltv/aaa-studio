@@ -28,8 +28,8 @@ const POSES_: [id: string, en: string, vi: string, pose: Pose][] = [
   ["akimbo-1", "Hands on hips", "Chống hông", { hips: [0.05, -0.012, 0], pelvis: [0, -8, -5], chest: [-4, 10, 8], head: [2, 6, -4], ...arms(ON_HIP), l: { toe: [0.1, 0.1], yaw: 14 }, r: { toe: [-0.17, 0.17], yaw: -22 } }],
   ["folded-1", "Arms folded", "Khoanh tay", {
     hips: [0, -0.008, 0], pelvis: [0, 4, 0], chest: [-3, 0, 0], head: [6, -4, 0],
-    L: { from: "chest", at: [-0.115, -0.03, 0.165], elbow: [0.8, -0.7, 0.05], fingers: [-0.85, 0.3, -0.4], palm: [0.3, -0.1, -0.95], curl: 0.25 },
-    R: { from: "chest", at: [0.12, 0.03, 0.21], elbow: [-0.8, -0.7, 0.05], fingers: [0.75, 0.35, -0.55], palm: [-0.5, -0.1, -0.85], rest: "arm", curl: 0.25 },
+    L: { from: "chest", at: [-0.09, -0.03, 0.165], elbow: [0.8, -0.7, 0.05], fingers: [-0.85, 0.3, -0.4], palm: [0.3, -0.1, -0.95], curl: 0.25 },
+    R: { from: "chest", at: [0.09, 0.03, 0.27], elbow: [-0.8, -0.7, 0.05], fingers: [0.75, 0.35, -0.55], palm: [-0.5, -0.1, -0.85], rest: "arm", curl: 0.25 },
     l: { toe: [0.13, 0.14], yaw: 14 }, r: { toe: [-0.13, 0.11], yaw: -14 },
   }],
   ["hands-behind-1", "Hands behind the back", "Chắp tay sau lưng", {
@@ -46,13 +46,13 @@ const POSES_: [id: string, en: string, vi: string, pose: Pose][] = [
   ["think-1", "Hand on the chin", "Chống cằm nghĩ", {
     hips: [0.03, -0.01, 0], pelvis: [0, -6, -3], chest: [4, 4, 4], head: [8, -8, 5],
     L: { from: "chest", at: [-0.07, -0.13, 0.17], elbow: [0.8, -0.6, 0], fingers: [-0.95, 0.1, 0.05], palm: [0.05, 0.75, -0.65], curl: 0.3 },
-    R: { from: "head", at: [-0.03, -0.04, 0.15], elbow: [-0.35, -1, 0.35], fingers: [0.25, 0.75, -0.45], palm: [0.4, 0.3, -0.75], rest: "head", curl: 0.6 },
+    R: { from: "head", at: [-0.07, -0.09, 0.09], elbow: [-0.8, -0.8, 0.3], fingers: [0.8, 0.4, -0.2], palm: [0, 0.9, -0.4], rest: "head", curl: 0.35 },
     l: { toe: [0.1, 0.1], yaw: 14 }, r: { toe: [-0.14, 0.16], yaw: -18 },
   }],
   ["wall-1", "Against the wall", "Tựa tường", {
     hips: [0, -0.05, -0.02], pelvis: [-9, 0, 0], chest: [-1, 0, 0], head: [12, 18, 0],
-    L: { from: "chest", at: [-0.115, -0.03, 0.165], elbow: [0.8, -0.7, 0.05], fingers: [-0.85, 0.3, -0.4], palm: [0.3, -0.1, -0.95], curl: 0.25 },
-    R: { from: "chest", at: [0.12, 0.03, 0.21], elbow: [-0.8, -0.7, 0.05], fingers: [0.75, 0.35, -0.55], palm: [-0.5, -0.1, -0.85], rest: "arm", curl: 0.25 },
+    L: { ...HANGS, at: [0.17, -0.95, 0.16] },
+    R: { from: "rightKnee", at: [-0.01, 0.12, -0.12], rest: "leg", elbow: [-0.8, -0.2, -0.6], fingers: [0.2, -0.6, 0.8], palm: [0, -0.8, -0.6], curl: 0.2 },
     l: { toe: [0.1, 0.32], yaw: 10 }, r: { ankle: [-0.09, 0.33, -0.05], yaw: -4, pitch: 78, knee: [-0.1, 0.3, 1] }, wall: true,
   }],
   ["stretch-1", "Stretch", "Vươn vai", {
@@ -145,6 +145,84 @@ const POSES_: [id: string, en: string, vi: string, pose: Pose][] = [
     L: { from: "otherHand", at: [0.07, -0.09, -0.05], elbow: [0.8, -0.7, -0.1], fingers: [0, -0.5, 0.87], palm: [-0.95, -0.15, -0.1], curl: 0.92 },
     R: { from: "hips", at: [-0.15, 0.24, 0.33], elbow: [-0.8, -0.7, -0.1], fingers: [0, -0.5, 0.87], palm: [0.95, -0.15, -0.1], curl: 0.92 },
     l: { toe: [0.14, -0.2], yaw: 48, pitch: 6, knee: [0.45, 0, 0.9] }, r: { toe: [-0.1, 0.36], yaw: 0 },
+  }],
+  ["stop-1", "Stop", "Ra hiệu dừng", {
+    hips: [0.02, -0.015, -0.02], pelvis: [0, 10, 0], chest: [-3, 8, 0], head: [2, -14, 0],
+    L: HANGS, R: { from: "shoulder", at: [-0.1, 0.05, 0.91], elbow: [-0.6, -0.8, 0], fingers: [0, 0.9, 0.45], palm: [0, -0.45, 0.9], curl: 0.03 },
+    l: { toe: [0.12, 0.02], yaw: 22 }, r: { toe: [-0.11, 0.24], yaw: -6 },
+  }],
+  ["thumb-up-1", "Thumb up", "Giơ ngón cái", {
+    hips: [0.04, -0.012, 0], pelvis: [0, -6, -4], chest: [-3, 6, 6], head: [2, 4, 6],
+    L: ON_HIP, R: { from: "chest", at: [-0.2, 0.06, 0.3], elbow: [-0.5, -1, -0.2], fingers: [0.35, 0.05, 0.93], palm: [0.93, 0, -0.35], shape: "thumb" },
+    l: { toe: [0.1, 0.1], yaw: 14 }, r: { toe: [-0.15, 0.17], yaw: -20 },
+  }],
+  ["palms-together-1", "Palms together", "Chắp tay trước ngực", {
+    hips: [0, -0.006, 0], chest: [1, 0, 0], head: [14, 0, 0],
+    ...arms({ from: "chest", at: [0.018, 0.02, 0.2], elbow: [0.95, -0.35, 0], fingers: [0, 0.96, 0.28], palm: [-1, 0, 0], curl: 0.02 }), ...legs({ toe: [0.105, 0.12], yaw: 10 }),
+  }],
+  ["heart-1", "Hand on the heart", "Đặt tay lên ngực", {
+    hips: [0.02, -0.008, 0], pelvis: [0, -4, -2], chest: [-2, 4, 3], head: [8, 2, 4],
+    L: HANGS, R: { from: "chest", at: [0, 0.06, 0.17], rest: "trunk", elbow: [-0.95, -0.4, 0.1], fingers: [0.88, 0.35, 0], palm: [0, 0, -1], curl: 0.1 },
+    l: { toe: [0.1, 0.12], yaw: 12 }, r: { toe: [-0.11, 0.1], yaw: -15 },
+  }],
+  ["hands-up-1", "Hands up", "Giơ tay đầu hàng", {
+    hips: [0, -0.012, 0], chest: [-3, 0, 0], head: [4, 0, 0], ...arms({ from: "chest", at: [0.32, 0.36, 0.1], elbow: [0.8, -0.6, 0], fingers: [0.06, 1, 0], palm: [0, 0, 1], shape: "spread" }), ...legs({ toe: [0.13, 0.12], yaw: 14 }),
+  }],
+  ["facepalm-1", "Face in the hand", "Ôm mặt", {
+    hips: [0.02, -0.012, -0.01], pelvis: [2, -4, -2], chest: [8, 4, 2], head: [22, -4, 2],
+    L: HANGS, R: { from: "head", at: [-0.03, -0.01, 0.17], rest: "head", elbow: [-0.6, -0.9, 0.2], fingers: [0.25, 0.97, 0], palm: [0.1, 0, -1], curl: 0.12 },
+    l: { toe: [0.1, 0.12], yaw: 12 }, r: { toe: [-0.12, 0.1], yaw: -16 },
+  }],
+  ["welcome-1", "Welcome", "Mời vào", {
+    hips: [-0.01, -0.012, -0.04], pelvis: [10, 0, 0], chest: [6, 6, 0], head: [-2, 16, 0],
+    L: { from: "shoulder", at: [0.74, -0.36, 0.5], elbow: [0.1, -0.9, -0.5], fingers: [0.85, -0.1, 0.5], palm: [-0.1, 1, 0.2], curl: 0.1 },
+    R: { from: "chest", at: [-0.03, -0.09, 0.17], rest: "trunk", elbow: [-1, -0.2, 0], fingers: [0.95, 0, 0.1], palm: [0, 0, -1], curl: 0.12 }, ...legs({ toe: [0.095, 0.12], yaw: 12 }),
+  }],
+  ["look-back-1", "A look back", "Ngoảnh lại", {
+    hips: [0, -0.012, 0.02], pelvis: [2, 10, 0], chest: [-2, 22, 0], head: [0, 52, 4],
+    L: { ...HANGS, at: [0.26, -0.94, 0.04] }, R: { ...HANGS, at: [-0.24, -0.94, -0.06] }, l: { toe: [0.1, -0.1], yaw: 20, pitch: 24 }, r: { toe: [-0.08, 0.24], yaw: -4 },
+  }],
+  ["chair-2", "On a chair, hands on the knees", "Ngồi ngay ngắn", {
+    hips: [0, -0.38, -0.42], chest: [-2, 0, 0], head: [2, 0, 0],
+    ...arms({ from: "leftKnee", at: [0, 0.1, -0.14], rest: "leg", elbow: [0.8, -0.3, -0.5], fingers: [-0.18, -0.1, 0.98], palm: [0, -1, -0.12], curl: 0.15 }), ...legs({ toe: [0.095, 0.1], yaw: 4, knee: [0.03, 0.3, 1] }), sits: true,
+  }],
+  ["chair-3", "On a chair, leaning forward", "Ngồi chồm tới", {
+    hips: [0, -0.38, -0.42], pelvis: [16, 0, 0], chest: [24, 0, 0], head: [-22, 0, 0],
+    ...arms({ from: "leftKnee", at: [-0.13, 0.08, 0.07], elbow: [0.7, -0.4, -0.5], fingers: [-0.45, -0.35, 0.8], palm: [-0.75, -0.55, -0.35], curl: 0.4 }), ...legs({ toe: [0.15, 0.08], yaw: 14, knee: [0.12, 0.3, 1] }), sits: true,
+  }],
+  ["floor-1", "On the floor, one knee up", "Ngồi sàn, dựng một gối", {
+    hips: [0, -0.735, 0], pelvis: [-10, 0, 0], chest: [14, 4, 0], head: [2, 10, 0], down: true,
+    L: { from: "leftKnee", at: [0.01, 0.1, -0.19], rest: "leg", elbow: [0.9, -0.1, -0.5], fingers: [-0.25, -0.15, 0.95], palm: [0, -1, -0.1], curl: 0.2 },
+    R: { from: "rightKnee", at: [0.03, 0.075, 0], elbow: [-0.8, -1, 0], fingers: [0.2, -0.45, 0.87], palm: [0.1, -0.85, -0.5], curl: 0.4 },
+    l: { ankle: [0.09, 0.05, 0.74], lies: true, yaw: 10, pitch: -72, knee: [0.05, 1, 0.1] }, r: { toe: [-0.1, 0.46], yaw: -4, knee: [-0.05, 1, 0.35] },
+  }],
+  ["punch-1", "Punch", "Tung cú đấm", {
+    hips: [0, -0.1, 0.06], pelvis: [6, 18, 0], chest: [6, 18, 0], head: [-4, -32, 0],
+    L: { from: "chest", at: [-0.01, 0.16, 0.2], elbow: [0.6, -0.85, 0], fingers: [-0.1, 0.85, 0.45], palm: [-0.85, -0.2, -0.4], curl: 0.98 },
+    R: { from: "shoulder", at: [-0.42, 0, 0.88], elbow: [-0.5, -0.8, 0], fingers: [0, 0, 1], palm: [0.1, -1, 0], curl: 1 },
+    l: { toe: [0.13, 0.32], yaw: 0 }, r: { toe: [-0.13, -0.32], yaw: -24, pitch: 38 },
+  }],
+  ["kick-1", "Kick", "Tung cú đá", {
+    hips: [0.05, -0.02, -0.05], pelvis: [-12, 12, 4], chest: [12, -8, 0], head: [2, -4, 0],
+    L: { from: "chest", at: [0.06, 0.1, 0.27], elbow: [0.6, -0.8, 0], fingers: [-0.15, 0.7, 0.7], palm: [-0.85, -0.3, 0], curl: 0.98 },
+    R: { from: "chest", at: [-0.27, -0.12, 0.04], elbow: [-0.5, -0.2, -0.9], fingers: [0.05, -0.5, 0.85], palm: [1, 0, 0], curl: 0.98 },
+    l: { toe: [0.06, 0.08], yaw: 24 }, r: { ankle: [-0.06, 0.78, 0.68], yaw: -2, pitch: -66, knee: [-0.05, 1, 0.3] },
+  }],
+  ["cast-1", "Both palms forward", "Tung chưởng", {
+    hips: [0, -0.13, 0.05], pelvis: [6, 0, 0], chest: [6, 0, 0], head: [-6, 0, 0],
+    ...arms({ from: "shoulder", at: [-0.12, 0, 0.88], elbow: [0.8, -0.6, 0], fingers: [0.25, 0.85, 0.4], palm: [0, -0.4, 0.9], curl: 0.1 }), l: { toe: [0.13, 0.36], yaw: 4 }, r: { toe: [-0.14, -0.3], yaw: -38, pitch: 12 },
+  }],
+  ["bow-1", "Drawn bow", "Giương cung", {
+    hips: [0, -0.03, 0], pelvis: [0, -58, 0], chest: [-2, -20, 0], head: [2, 68, 0],
+    L: { from: "shoulder", at: [0.95, 0.04, 0.2], elbow: [0.2, -0.9, 0], fingers: [0, 0, 1], palm: [-1, 0, 0], curl: 0.9 },
+    R: { from: "head", at: [-0.09, -0.07, 0.05], elbow: [-0.5, 0.25, -1], fingers: [0.25, 0.05, 0.97], palm: [0.9, -0.3, -0.2], curl: 0.75 },
+    l: { toe: [0.03, 0.3], yaw: -40 }, r: { toe: [-0.05, -0.2], yaw: -84 },
+  }],
+  ["sword-high-1", "Sword overhead", "Vung kiếm quá đầu", {
+    hips: [0, -0.1, 0.02], pelvis: [0, -8, 0], chest: [-9, 4, 0], head: [6, 4, 0],
+    L: { from: "otherHand", at: [0.07, 0.03, 0.1], elbow: [0.9, 0.1, 0.4], fingers: [0, 1, 0.15], palm: [-0.95, 0, 0.1], curl: 0.92, lift: [8, 0] },
+    R: { from: "head", at: [-0.035, 0.3, 0.06], elbow: [-0.9, 0.1, 0.4], fingers: [0, 1, 0.1], palm: [0.95, 0, 0.1], curl: 0.92, lift: [8, 0] },
+    l: { toe: [0.11, 0.3], yaw: 0 }, r: { toe: [-0.13, -0.22], yaw: -40, pitch: 8 },
   }],
 ];
 
