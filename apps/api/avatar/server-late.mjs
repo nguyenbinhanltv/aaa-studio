@@ -110,6 +110,8 @@ export function checkVRMA(bytes){
  if(b.length<28||b.readUInt32LE(0)!==0x46546c67||b.readUInt32LE(16)!==0x4e4f534a)throw new ApiError('bad_request','VRMA（VRM アニメーション）のファイルを選んでください。');
  let json;try{json=openJson(b.subarray(20,20+b.readUInt32LE(12)));}catch{throw new ApiError('bad_request','VRMA のファイルを読み取れません。');}
  if(!json.extensions?.VRMC_vrm_animation)throw new ApiError('bad_request','VRM アニメーション（VRMC_vrm_animation）を含むファイルを選んでください。');
+ // A page that opens the file asks for nothing outside it (../uploads.ts says the same of a model).
+ for(const group of [json.buffers,json.images])if(group!==undefined&&!(Array.isArray(group)&&group.every(e=>!e?.uri)))throw new ApiError('bad_request','VRMA のファイルを読み取れません。');
  return json;
 }
 async function addMotion(shelf,file,name,rights){
