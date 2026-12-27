@@ -4,15 +4,20 @@ import * as T from "three";
 import { bodyOf, placeOf, type Body, type Rig, type Spot } from "../body";
 import { clipOf, FPS, motionOf, type Motion } from "../clip";
 import { roomOf } from "../clothes";
+import { figure } from "../figure";
 import { SIDES, type Human } from "../human";
 import { BASE } from "../shelf/base";
+import { POSES } from "../shelf/poses";
 import { layFloor } from "../springs";
+import { TAGS, tagsOf } from "../tags";
 import type { Entry, Gait, Pose, Text } from "../text";
 import { BODIES, coarse, ODD } from "./bodies";
 import { fileRig } from "./file";
 import { aboutOf, judge, LATER, LIMITS, play, type About, type Rule, type Verdict } from "./rules";
 
-export { BASE, BODIES, coarse, ODD, fileRig, LATER, LIMITS };
+/** The shelves, by the name of the file that keeps their numbers. */
+export const SHELVES = { base: BASE, poses: POSES };
+export { BODIES, coarse, figure, ODD, fileRig, LATER, LIMITS, TAGS, tagsOf };
 
 /** A character read and dressed, as the Studio does it when one comes on stage. */
 export function dressed(rig: Rig): Body {
@@ -80,7 +85,7 @@ export function placesOf({ frames }: Motion) {
 }
 
 // ---- What has to fail -----------------------------------------------------------------------------------------------------
-const entry = (id: string) => BASE.find((e) => e.id === id)!;
+const entry = (id: string) => [...BASE, ...POSES].find((e) => e.id === id)!;
 const { gait: WALK } = entry("walk-1").is as { gait: Gait },
   { pose: STAND } = entry("stand-1").is as { pose: Pose };
 const ours = entry("walk-1").from;
@@ -131,6 +136,15 @@ export const BROKEN: Record<string, { rule: Rule; on?: keyof typeof BODIES; verd
   "a hand is in the thigh": clip("touch", "seated-1", (clip, body) => turn(clip, body, "leftLowerArm", BEND, -8, 0, 288)),
   "it sits in the air": clip("seat", "seated-1", (clip, body) => lift(clip, body, 0.03)),
   "it goes through the seat on its way": clip("seat", "sit-down-1", (_, __, about) => (about.seat!.top += 0.03)),
+  "it kneels over the floor": clip("seat", "seiza-1", (clip, body) => lift(clip, body, 0.03)),
+  "its back is in the wall": clip("seat", "wall-1", (_, __, about) => (about.wall! += 0.03)),
+  "its foot goes through the wall": text("seat", { pose: { ...(entry("wall-1").is as { pose: Pose }).pose, r: { ankle: [-0.09, 0.33, -0.2], pitch: 78 } } }),
+  "its card shows a body at rest": clip("card", "akimbo-1", (clip, body) => {
+    for (const bone of body.rig.bones.keys()) {
+      const track = clip.tracks.find((t) => t.name === `${body.rig.bones.get(bone)!.name}.quaternion`);
+      if (track) for (let i = 0; i < track.values.length; i += 4) body.rest.get(bone)!.toArray(track.values, i);
+    }
+  }),
   "a forearm is wrung": clip("wrist", "stand-1", (clip, body) => turn(clip, body, "leftHand", FORE, 120, 0, 288)),
   "a hand waits behind the back": text("behind", { pose: { ...STAND, L: { from: "chest", at: [0.16, -0.22, -0.24], elbow: [0.6, 0, -1] } } }),
   "the head turns away for one frame": clip("even", "walk-1", (clip, body) => turn(clip, body, "head", new T.Vector3(0, 1, 0), 60, 20, 20)),

@@ -27,6 +27,8 @@ export function outOf({ top, z: [back, front], wide, round }: Seat, p: T.Vector3
   const nearest = over.x > over.y ? (over.x > over.z ? "x" : "z") : over.y > over.z ? "y" : "z";
   return { far: over[nearest] - round, way: new T.Vector3().setComponent("xyz".indexOf(nearest), sides[nearest]) };
 }
+/** The same with a wall behind the character. */
+export const outOfWall = (wall: number, p: T.Vector3): Outside => ({ far: p.z - wall, way: new T.Vector3(0, 0, 1) });
 const undersides = new WeakMap<Body, Spot[]>();
 /** The skin that goes with the thighs and lies nearest round them: a wide skirt hangs further out, beside the seat, and a coat's
  *  tail hangs on the hips. */

@@ -46,7 +46,8 @@ export interface Leg {
   /** Where the toe joint stands on the floor, or where the ankle is, with its height over the floor. */
   toe?: readonly [x: number, z: number];
   ankle?: V3;
-  /** The foot does not stand but lies on the floor, on the side that its turn brings down: the height of the ankle follows. */
+  /** The foot does not stand but lies on the floor, on the side that its turn brings down: the height of the ankle follows.
+   *  In a pose against a wall it is set against that, and the ankle comes forward for it. */
   lies?: true;
   /** Which way the foot points, + to the left, how far its heel is up, and how far it tips over its outer edge. */
   yaw?: number;

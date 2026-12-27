@@ -233,7 +233,10 @@ export function layOn(body: Body, frame: Frame, side: Side, part: Part, ends: T.
         first = meets(palmLooks(), faces);
       }
     }
-    wrist.addScaledVector(palmLooks(), least(feel(handSkin(body, side, 0)).filter(({ finger }) => !finger)));
+    const goes = least(feel(handSkin(body, side, 0)).filter(({ finger }) => !finger));
+    // Leaning, the palm may look past the part.
+    if (goes === Infinity) break;
+    wrist.addScaledVector(palmLooks(), goes);
     if (turnBy > 1) continue;
     // The fingers close until they touch, or stay as open as they have to.
     for (closed = curl; closed > 0.01; closed -= 0.04) if (least(feel(handSkin(body, side, closed)).filter(({ finger }) => finger)) > -0.002 * body.k) break;

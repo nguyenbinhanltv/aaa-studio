@@ -9,7 +9,7 @@ import type { Leg, Pose } from "./text";
 
 /** What can lie on the floor: each a bone, and the joint where it ends. */
 const PARTS: readonly (readonly [Human, Human])[] = [
-  ["hips", "spine"], ["spine", "chest"], ["chest", "neck"],
+  ["hips", "spine"], ["spine", "chest"], ["chest", "neck"], ["upperChest", "neck"],
   ...SIDES.flatMap((side) => [[`${side}UpperLeg`, `${side}LowerLeg`], [`${side}LowerLeg`, `${side}Foot`]] as [Human, Human][]),
 ];
 const skins = new WeakMap<Body, Map<Human, Spot[]>>();
@@ -49,7 +49,7 @@ export function overFloor(body: Body, carried: Carried): number | null {
 /** Where the back is, and with `all` whatever is furthest back, hands and shoes too. */
 export function backOf(body: Body, carried: Carried, all = false): number | null {
   const own = skinsOf(body),
-    parts = all ? [...own.values(), ...SIDES.flatMap((side) => [body.hands[side], body.soles[side]])] : (["hips", "spine", "chest"] as const).map((bone) => own.get(bone) ?? []),
+    parts = all ? [...own.values(), ...SIDES.flatMap((side) => [body.hands[side], body.soles[side]])] : (["hips", "spine", "chest", "upperChest"] as const).map((bone) => own.get(bone) ?? []),
     back = Math.min(...parts.map((spots) => lowest(spots, carried, "z")));
   return Number.isFinite(back) ? back : null;
 }
@@ -89,17 +89,33 @@ function lying(body: Body, side: Side, leg: Leg) {
   return -low / body.k;
 }
 
-/** The pose with its feet laid down and its hips as low as the floor lets them. */
+/** The pose with its feet laid down, or against the wall, and its hips as low as the floor lets them. */
 export function settled(pose: Pose, body: Body): Pose {
-  const leg = (is: Leg, side: Side): Leg => (is.lies && is.ankle ? { ...is, ankle: [is.ankle[0], lying(body, side, is), is.ankle[2]] } : is),
-    laid = { ...pose, l: leg(pose.l, "left"), r: leg(pose.r, "right") };
+  const leg = (is: Leg, side: Side): Leg => {
+      if (is.lies && is.ankle && !pose.wall) return { ...is, ankle: [is.ankle[0], lying(body, side, is), is.ankle[2]] };
+      // On a high heel the foot stands steeply already.
+      return is.pitch ? { ...is, pitch: Math.min(is.pitch, 88 - shoesOf(body).shoes[side].heeled) } : is;
+    },
+    laid = { ...pose, l: leg(pose.l, "left"), r: leg(pose.r, "right") },
+    low = (is: Pose) => carry(body, armless(stand(is, body)));
+  if (pose.wall) {
+    const carried = low(laid),
+      wall = backOf(body, carried);
+    if (wall === null) return laid;
+    const leans = (is: Leg, side: Side): Leg => {
+      if (!is.lies || !is.ankle) return is;
+      const [x, y, z] = is.ankle;
+      return { ...is, ankle: [x, y, z - (lowest(body.soles[side], carried, "z") - wall) / body.k] };
+    };
+    return { ...laid, l: leans(laid.l, "left"), r: leans(laid.r, "right") };
+  }
   if (!pose.down) return laid;
   const [x, about, z] = pose.hips,
     // Where the soles stand is the floor.
     floor = body.at.get("leftFoot")!.y - shoesOf(body).shoes.left.ankle * body.k,
     high = (y: number) => {
-      const low = overFloor(body, carry(body, armless(stand({ ...laid, hips: [x, y, z] }, body))));
-      return low === null ? null : low - floor;
+      const over = overFloor(body, low({ ...laid, hips: [x, y, z] }));
+      return over === null ? null : over - floor;
     };
   // A knee goes down by less than the hips do, or by more.
   let y = about,

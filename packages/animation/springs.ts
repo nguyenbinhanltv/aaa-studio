@@ -2,7 +2,7 @@
 // where it takes the body. Here are the floor and the seat they come to lie on, and what the gate reads of them.
 import * as T from "three";
 import { VRMSpringBoneCollider, VRMSpringBoneColliderShape, type VRMSpringBoneJoint, type VRMSpringBoneManager } from "@pixiv/three-vrm";
-import { outOf, type Outside, type Seat } from "./seat";
+import type { Outside } from "./seat";
 
 /** So far over the floor they lie, metres: on it, they would flicker with it. */
 const OVER = 0.004;
@@ -10,10 +10,10 @@ const OVER = 0.004;
 /** Every joint of the springs meets a floor. It is level and without end, hangs on `ground` at its height 0 and goes where
  *  that goes. `loose`: the skin on them, which has to stay over it. What this gives back takes the floor away again. */
 export const layFloor = (springs: VRMSpringBoneManager, ground: T.Object3D, loose: readonly Loose[]) => put(springs, ground, "floor", ({ y }) => ({ way: UP, far: y - OVER }), loose);
-/** The same with a seat. `space`: the turn from the axes of `root` to the character's own. The skin is not asked here: over an
- *  edge a coat of a few bones would stand out like wings, and what of it goes into the seat nobody sees. */
-export const putSeat = (springs: VRMSpringBoneManager, root: T.Object3D, space: T.Matrix4, seat: Seat) =>
-  put(springs, root, "seat", (p) => outOf(seat, p), [], space.clone().invert());
+/** The same with a seat or a wall. `space`: the turn from the axes of `root` to the character's own. The skin is not asked
+ *  here: over an edge a coat of a few bones would stand out like wings, and what of it goes into the seat nobody sees. */
+export const putThing = (springs: VRMSpringBoneManager, root: T.Object3D, space: T.Matrix4, outside: (p: T.Vector3) => Outside) =>
+  put(springs, root, "thing", outside, [], space.clone().invert());
 
 const UP = new T.Vector3(0, 1, 0);
 
@@ -170,8 +170,8 @@ export function looseOf(root: T.Object3D, springs: VRMSpringBoneManager | undefi
   });
 }
 /** How deep they are at worst, metres; less than nothing where all hang free. In the floor under `root` the deepest spot
- *  counts. A seat they are pressed into: there it is the middle of what hangs on one bone. */
-export function deepest(loose: readonly Loose[], root: T.Object3D, space: T.Matrix4, seat?: Seat) {
+ *  counts. Seat and wall (`things`) they are pressed into: there it is the middle of what hangs on one bone. */
+export function deepest(loose: readonly Loose[], root: T.Object3D, space: T.Matrix4, things: readonly ((p: T.Vector3) => Outside)[] = []) {
   const toBody = space.clone().multiply(root.matrixWorld.clone().invert()),
     p = new T.Vector3(),
     part = new T.Vector3(),
@@ -187,6 +187,9 @@ export function deepest(loose: readonly Loose[], root: T.Object3D, space: T.Matr
     middle.spots++;
     middles.set(bone, middle);
   }
-  if (seat) for (const { sum, spots } of middles.values()) deep = Math.max(deep, -outOf(seat, sum.divideScalar(spots)).far);
+  for (const { sum, spots } of middles.values()) {
+    const middle = sum.divideScalar(spots);
+    for (const outside of things) deep = Math.max(deep, -outside(middle).far);
+  }
   return deep;
 }
