@@ -8,15 +8,15 @@ import { bodyOf } from "../../../packages/animation/body";
 import { clipOf, FPS, motionOf, timesOf, type Motion } from "../../../packages/animation/clip";
 import { roomOf } from "../../../packages/animation/clothes";
 import { aboutOf, judging, playing, type Verdict } from "../../../packages/animation/gate/rules";
-import type { Seat } from "../../../packages/animation/seat";
-import { putSeat } from "../../../packages/animation/springs";
+import { outOf, outOfWall } from "../../../packages/animation/seat";
+import { putThing } from "../../../packages/animation/springs";
 import type { Entry } from "../../../packages/animation/text";
 import { rigOf } from "../../../packages/animation/vrm";
 import { named } from "../../../packages/project-api/words";
 import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
-import { seatFor } from "./seat";
+import { thingsFor } from "./things";
 import { told } from "./words";
 
 export interface Solved {
@@ -27,9 +27,10 @@ export interface Solved {
   cycles: number;
   /** It begins again where it ends. */
   loop: boolean;
-  /** What it sits on. */
-  seat?: Seat;
+  /** What it sits on and leans against. */
+  on: Things;
 }
+export type Things = Pick<Motion, "seat" | "wall">;
 export type Motions = ReturnType<typeof motionsOn>;
 
 /** Frames of a clip that the rules read in one step, and how long the steps of one go may take where the page is never idle,
@@ -51,13 +52,17 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
     waiting: Generator<unknown, void>[] = [];
   let gone = false,
     asked = false,
-    /** What the character sits on now, and what takes that from under its hair and cloth. */
-    sat: Seat | null = null,
-    bare = () => {};
-  /** Hair and cloth lie on the seat, but not while the rules read another motion on the same springs. */
+    /** What the character sits on or leans against now, and what takes that from its hair and cloth. */
+    now: Things = {},
+    bare: (() => void)[] = [];
+  /** Hair and cloth lie on seat and wall, but not while the rules read another motion on the same springs. */
   function cover(on: boolean) {
-    bare();
-    bare = on && sat && body.loose.length ? putSeat(vrm.springBoneManager!, vrm.scene, body.space, sat) : () => {};
+    for (const take of bare.splice(0)) take();
+    const { seat, wall } = now,
+      put = (outside: Parameters<typeof putThing>[3]) => bare.push(putThing(vrm.springBoneManager!, vrm.scene, body.space, outside));
+    if (!on || !body.loose.length) return;
+    if (seat) put((p) => outOf(seat, p));
+    if (wall !== undefined) put((p) => outOfWall(wall, p));
   }
 
   /** The rules read the clip as it plays on the character itself. It stands as before whenever a picture is drawn. */
@@ -75,7 +80,7 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
     asked = false;
     if (gone) return;
     const until = performance.now() + Math.max(GO, left() - GO);
-    if (sat) cover(false);
+    cover(false);
     do {
       try {
         if (waiting[0].next().done) waiting.shift();
@@ -84,7 +89,7 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
         console.warn("A base motion could not be checked:", e);
       }
     } while (waiting.length && performance.now() < until);
-    if (sat) cover(true);
+    cover(true);
     ask();
   }
   function ask() {
@@ -107,7 +112,7 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
         speed: motion.speed,
         cycles: "gait" in entry.is ? (entry.is.gait.run ? 2 : 3) : 1,
         loop: motion.loop,
-        seat: motion.seat,
+        on: { seat: motion.seat, wall: motion.wall },
       };
       waiting.push(judge(entry, clip, times));
       ask();
@@ -152,12 +157,12 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
     },
     /** The skin of the hair and the cloth, which lies on the floor of the stand. */
     loose: body.loose,
-    /** A plain seat under the character, on `ground`, for a motion that sits; none for any other. */
-    sit(seat: Seat | undefined, ground: T.Object3D) {
+    /** A plain seat under the character and a wall behind it, on `ground`, for a motion that has them; none for any other. */
+    furnish(on: Things, ground: T.Object3D) {
       away();
-      sat = seat ?? null;
+      now = on;
       cover(true);
-      away = seat ? seatFor(seat, vrm.scene, body.space, ground) : () => {};
+      away = thingsFor(on, vrm.scene, body.space, ground);
     },
     /** The one the character opens in, if it can stand in it. */
     opens() {

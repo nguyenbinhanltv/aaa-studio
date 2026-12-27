@@ -333,7 +333,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
   /** At its place on the stand, with the face and the hair at rest. */
   function still() {
-    motions?.sit(undefined, holder);
+    motions?.furnish({}, holder);
     vrm!.expressionManager?.resetValues();
     body.position.set(0, body.position.y, 0);
     floor.position.z = 0;
@@ -380,8 +380,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     size.wide = e.speed ? 1.6 : character.size.wide;
     if (program) size.wide = rig!.width(name);
     pose(0);
-    // In its first frame it stands where it sits.
-    motions?.sit(made?.seat, holder);
+    // In its first frame it stands where its seat has to be.
+    motions?.furnish(made?.on ?? {}, holder);
     if (!program) vrm?.springBoneManager?.reset();
     return true;
   }
