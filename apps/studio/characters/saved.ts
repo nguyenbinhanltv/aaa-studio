@@ -2,8 +2,8 @@
 // of the packaged Studio's tree: `model:<id>` under "Model của dự án", in Nhân vật and Hoạt ảnh. They come with the
 // document (read at start, saved, reset, replaced) and so survive a reload. Each file is fetched the first time its item
 // is chosen and read for what it is: a VRM opens on a VRM stand of its own through the Studio's one VRM module (./vrm.ts,
-// apps/studio/vrm-stand.ts) and plays the workshop's walk, like a character finished in Xưởng nhân vật; any other GLB
-// opens on the local models' spot (./local.ts) with its own clips (U2.6). A model the project pins (a character of the
+// apps/studio/vrm-stand.ts) with the base motions and the workshop's walk, like a character finished in Xưởng nhân vật;
+// any other GLB opens on the local models' spot (./local.ts) with its own clips (U2.6). A model the project pins (a character of the
 // project, found by its SHA-256) is that character's file, not an item of its own. Thay tệp gives the item the new file;
 // Xóa takes it away.
 import { t } from "../lang";

@@ -37,6 +37,9 @@ export interface Clip {
   footLocks?: [foot: 0 | 1, from: number, to: number][]
   /** Optional per-take controls. Interactive takes can change length and markers while running. */
   tools?: { panel: HTMLElement; revision: number }
+  /** A motion of the library, solved for this body: whether it cannot be, what is wrong with it there, the worst first, and
+   *  what could not be looked at; in the page's language. */
+  written?: { dead: boolean; wrong: readonly string[]; unread: readonly string[] }
   /** It grows as the user plays it: what comes next is not known, so it cannot be read ahead. */
   open?: boolean
 }

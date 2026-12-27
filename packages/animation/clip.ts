@@ -21,7 +21,26 @@ export interface Motion {
   stands: Record<Side, (readonly [from: number, to: number])[]>;
 }
 
+/** What a text says of its time before it is solved, alike on every body. */
+export function timesOf(text: Text): Pick<Motion, "stands"> & { frames: number } {
+  if ("pose" in text) {
+    const stands = (leg: Leg): [number, number][] => (leg.ankle ? [] : [[0, BREATHS]]);
+    return { frames: BREATHS, stands: { left: stands(text.pose.l), right: stands(text.pose.r) } };
+  }
+  const { frames: n, stance, back } = text.gait,
+    planted = (side: Side): [number, number] => {
+      const long = stance * n,
+        lands = side === "left" ? 0 : n / 2;
+      if (!back) return [lands, Math.floor(lands + long)];
+      // Backwards the foot comes down where it would have left.
+      const from = Math.ceil(n - lands - long),
+        round = from < 0 ? n : 0;
+      return [from + round, n - lands + round];
+    };
+  return { frames: n, stands: { left: [planted("left")], right: [planted("right")] } };
+}
 export function motionOf(text: Text, body: Body): Motion {
+  const { stands } = timesOf(text);
   if ("pose" in text) {
     const pose = breathing({ ...text, pose: apart(text.pose, body) }),
       // The elbows find their place once and keep it: looked for in every frame they would jump.
@@ -29,25 +48,10 @@ export function motionOf(text: Text, body: Body): Motion {
       // No leg is pulled off its spot, on a body with shorter ones either: then all of it goes a little lower.
       down = Math.min(0, ...Array.from({ length: 24 }, (_, i) => headroom(pose(i / 24), body))),
       lower = (p: Pose): Pose => ({ ...p, hips: [p.hips[0], p.hips[1] + down, p.hips[2]] });
-    const stands = (leg: Leg): [number, number][] => (leg.ankle ? [] : [[0, BREATHS]]);
-    return { frames: closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, swing))), speed: 0, stands: { left: stands(text.pose.l), right: stands(text.pose.r) } };
+    return { frames: closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, swing))), speed: 0, stands };
   }
-  const { gait } = text,
-    planted = (side: Side): [number, number] => {
-      const n = gait.frames,
-        long = gait.stance * n,
-        lands = side === "left" ? 0 : n / 2;
-      if (!gait.back) return [lands, Math.floor(lands + long)];
-      // Backwards the foot comes down where it would have left.
-      const from = Math.ceil(n - lands - long),
-        round = from < 0 ? n : 0;
-      return [from + round, n - lands + round];
-    };
-  return {
-    frames: closed(goes(gait, body)),
-    speed: (gait.back ? -1 : 1) * gait.speed * body.k,
-    stands: { left: [planted("left")], right: [planted("right")] },
-  };
+  const { gait } = text;
+  return { frames: closed(goes(gait, body)), speed: (gait.back ? -1 : 1) * gait.speed * body.k, stands };
 }
 /** Wide shoes on short legs stand further apart than the text says: neither the shoe nor its heel goes over the middle. */
 function apart(pose: Pose, body: Body): Pose {

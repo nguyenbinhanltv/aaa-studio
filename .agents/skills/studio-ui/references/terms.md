@@ -83,6 +83,9 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Chiêu | `Move`, `Skill` | Một đòn trong danh sách chiêu (`data-fx`). | Move |
 | Nguồn hiệu ứng | `Effect source` | Thứ các công cụ VFX nhận (U2.2, `apps/studio/vfx/sources.ts`): chiêu trận đấu, đoạn có hiệu ứng (take), nguồn thử. Tua tự do, Mô phỏng lại, chạy bằng trận đấu là ba kiểu tua của nó. | Effect source |
 | Clip | `Animation clip` | Mã clip giữ nguyên, gắn `translate="no"`. | Clip |
+| Động tác cơ bản | `Base motions`, `Chuyển động nền` | Nhóm clip đầu danh sách của nhân vật làm ở xưởng và VRM đã lưu: đứng, đi, chạy, tính riêng cho từng cơ thể. Clip đi bộ có sẵn của xưởng là "Đi bộ của xưởng". | Base motions; Workshop walk |
+| Không hợp cơ thể này | `Not made for this body`, `Không vừa` | Dòng dưới tên một động tác cơ bản khi nó phạm một luật trên nhân vật đang đứng, kèm điều sai và số đo. Chưa xem được thì nói ở chú thích của dòng: "Chưa kiểm tra được trên cơ thể này". | Not made for this body; Not checked on this body |
+| Chân chạm đất | `Planted`, `Foot plant` | Đoạn một bàn chân đứng yên trên sàn, hai vạch mảnh dưới thanh tua: "Chân trái chạm đất", "Chân phải chạm đất". | Left foot planted, Right foot planted |
 | Frame | `Khung` | "tới 1 frame", "frame đầu", "168 frame", "frame {n}", của clip, video và hiệu năng. "Khung" chỉ còn ở việc giữ khung (dòng dưới), khung nhấn và khung chính của hồ sơ chiêu, khung quanh một hình, và tên riêng: `tools/test/words.mjs` có danh sách và báo câu khác. | Frame |
 | Mốc | `Marker` | Trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú trên thanh thời gian. | Mark |
 | Đo tất cả | `Measure all` | Lệnh `perf.measureAll`. | Measure all |

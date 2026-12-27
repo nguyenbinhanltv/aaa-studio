@@ -2,7 +2,9 @@
 // brings its limbs into a T-pose, and what its skin says: the soles of its shoes, its hands, what it wears between waist and
 // knee. All of it in the character's own axes: metres, +x its left, +y up, +z its front.
 import * as T from "three";
+import type { VRMSpringBoneManager } from "@pixiv/three-vrm";
 import { above, HUMANS, SIDES, type Human, type Side } from "./human";
+import { looseOf, type Loose } from "./springs";
 
 /** The leg of the texts, from hip to ankle. */
 const LEG = 0.767;
@@ -17,6 +19,8 @@ export interface Rig {
   skin?: ReadonlyMap<Human, T.Object3D>;
   /** Carries the turned bones over to those. */
   follow?(): void;
+  /** What swings on it by itself: hair, cape, skirt. */
+  springs?: VRMSpringBoneManager;
 }
 /** A spot of the skin at rest, and the bones that carry it. `from`: its vertex, or with `to` a place on the way to another. */
 export interface Spot {
@@ -50,6 +54,8 @@ export interface Body {
   hands: Record<Side, Spot[]>;
   /** The outside of legs, skirt and coat from the waist to below the knee. */
   clothes: Spot[];
+  /** The outside of what swings by itself. */
+  loose: Loose[];
   /** Half as thick as a shin, and half as wide as a shoe. */
   thick: { shin: number; shoe: number };
   /** How far free arms hang out for the clothes, metres (clothes.ts). */
@@ -116,7 +122,7 @@ export function bodyOf(rig: Rig): Body {
   const offset = new Map<Human, T.Vector3>();
   for (const [bone, on] of up) if (on) offset.set(bone, at.get(bone)!.clone().sub(at.get(on)!).applyQuaternion(tpose.get(on) ?? NONE));
 
-  return { rig, space, k, at, rest, up, tpose, offset, hangs, toHips, inverse, room: 0, ...skinOf(rig, toBody, at, k) };
+  return { rig, space, k, at, rest, up, tpose, offset, hangs, toHips, inverse, room: 0, loose: looseOf(rig.root, rig.springs), ...skinOf(rig, toBody, at, k) };
 }
 
 /** The character may face any of four ways in its root: a VRM 0.x looks to the back. */

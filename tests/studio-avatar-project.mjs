@@ -319,7 +319,8 @@ try {
   report.levels = await v(() => [...document.querySelectorAll('[data-table="char-lod"] tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent)))
   same(report.levels.map((r) => r[0]), ['VRM · LOD0', 'VRM · LOD1', 'VRM · LOD2'], 'levels: the LOD tab lists three')
   same((await lodOf()).shown, [true, false, false], 'levels: near, the full model')
-  // Far away, and a blink on the full model's face.
+  // Far away, and a blink on the full model's face, in the walk: a base motion moves the lids itself.
+  await run('clip.play', 'walk')
   const far = await v((i) => {
     const vrm = window.__studio.characters.project.stand(i).vrm
     const lod = vrm.scene.children.find((o) => o.isLOD)
