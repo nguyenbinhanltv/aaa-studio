@@ -60,8 +60,8 @@ S, M and L are the size of a round: about one, one and a half, and three hours o
 | | What changes | Size | Waits for |
 |---|---|---|---|
 | [HU20](#hu20--a-covered-stage-rests) | The stage is not drawn while a page covers it | M | done 2026-12-26 |
-| [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) | Find a setting by a word or by a right click on the model | M | [HU12](#hu12--parts-put-away-and-a-note-that-names-what-is-ringed), [HU13](#hu13--try-the-look-of-a-material-in-every-project); not beside ML3, ML8 |
-| [HU22](#hu22--a-view-without-perspective) | The figure without perspective, to hold it against a drawing and to measure right | S | [HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet) |
+| [HU21](#hu21--find-a-setting-by-its-name-or-by-pointing-at-the-model) | Find a setting by a word or by a right click on the model | M | done 2026-12-27 |
+| [HU22](#hu22--a-view-without-perspective) | The figure without perspective, to hold it against a drawing and to measure right | S | done 2026-12-27 |
 | [HU23](#hu23--small-things-and-pages-that-fell-behind) | Two chips over the VFX library, dead code, and the pages that fell behind the code | S | nothing; goes along with others |
 
 P2 is short on purpose. The small interactions that humanoit does well help every day, so they stand higher: the fine drag and `Esc` ([HU3](#hu3--exact-values-and-a-way-back-out-of-a-drag)), a key for each side ([HU4](#hu4--exact-sides-moving-the-picture-closer-to-arms-and-feet)), the dot for what is not saved ([HU7](#hu7--what-is-not-saved-is-said-ctrls-saves-and-a-model-comes-back-out)). In messages, loading and empty places the Studio is ahead already, and its code has little to tidy: a check for dead code runs in every gate.

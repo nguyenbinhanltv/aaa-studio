@@ -82,20 +82,24 @@ function example(name, nth = 0) {
 
 // ---- Every field has its words in both languages, and none is left from before ----
 for (const name of names) {
-  const schema = schemas[name], fields = new Map()
-  const walk = (s, path) => {
-    if (s.$ref) s = schema.$defs[s.$ref.replace('#/$defs/', '')]
-    if (s.items) walk(s.items, path + '[]')
+  // `listed`: the fields the page has a row for; an object that several share is listed after the first (apps/docs/src/schemas.ts).
+  const schema = schemas[name], fields = new Map(), listed = new Set(), shared = new Set()
+  const walk = (s, path, again = false) => {
+    again ||= shared.has(s.$ref)
+    if (s.$ref) shared.add(s.$ref), (s = schema.$defs[s.$ref.replace('#/$defs/', '')])
+    if (s.items) walk(s.items, path + '[]', again)
     for (const [key, field] of Object.entries(s.properties ?? {})) {
       const at = path ? `${path}.${key}` : key
       fields.set(at, field.description ?? '')
-      walk(field, at)
+      if (!again) listed.add(at)
+      walk(field, at, again)
     }
-    if (typeof s.additionalProperties === 'object') walk(s.additionalProperties, path ? path + '.*' : '*')
+    if (typeof s.additionalProperties === 'object') walk(s.additionalProperties, path ? path + '.*' : '*', again)
   }
   walk(schema, '')
   const words = json(join(DOCS, 'schemas-vi.json'))[name] ?? {}
   assert.deepEqual([...fields].filter(([, about]) => !about).map(([at]) => at), [], name + ': fields without a description')
+  assert.deepEqual([...listed].filter((at) => !words[at]), [], name + ': fields without Vietnamese words (apps/docs/src/schemas-vi.json)')
   assert.deepEqual(Object.keys(words).filter((at) => !fields.has(at)), [], name + ': Vietnamese words of a field that is gone')
   passes(name, example(name), 'the example on its page')
 }
