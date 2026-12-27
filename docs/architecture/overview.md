@@ -118,9 +118,10 @@ Whoever owns the stage runs its loop: the package, or `apps/studio/project/neutr
 
 ## Base motions
 
-The loops of the Motion library ([its plan](../planning/motion-library.md)) on the characters a project made or saved. `packages/animation/shelf/base.ts` holds them as texts, and the package solves a text on a body and judges the clip that comes out. The stage's part of it is `apps/studio/motions`, a chunk that loads with the first character that has them:
+The motions of the Motion library ([its plan](../planning/motion-library.md)) on the characters a project made or saved. `packages/animation/shelf/base.ts` holds them as texts, and the package solves a text on a body and judges the clip that comes out. The stage's part of it is `apps/studio/motions`, a chunk that loads with the first character that has them:
 
 - **`onbody.ts`** reads the body once, at rest, and gives a stand its rows. Their names, lengths and planted feet are known from the text. A motion is solved in the call that first plays it (`play()` returns with the pose on stage) and kept until the file goes. Then the rules of the gate read it on the character itself, a few frames at a time while the page is idle; a mixer of its own poses the body and puts it back before the next picture. The list of entries is asked for anew each time, so entries may come and go.
+- **`seat.ts`** makes the seat of a motion that sits, as high as the solver says. It hangs on the stand beside the model and is marked as ground (`userData.floor`), so parts, clay and materials pass it over (`isGround` in `apps/studio/characters/model.ts`). The springs of hair and clothes lie on it.
 - **`eyes.ts`** makes the blink and the looks as tracks of the clip, from the frame alone. **`words.ts`** says what a rule found.
 
 `apps/studio/vrm-stand.ts` plays them. `apps/studio/mount/cast.ts` gives the list to the stands of `avatar:` and `model:` items only; a VRM that a package brings has its own rows and nothing else. The entry with `as: "stand"` is the clip such a character opens in, and by itself it is no unsaved view (`apps/studio/project/place.ts`). These stands also have a plane under the springs of the hair and the clothes (`layFloor` in `packages/animation/springs.ts`), which goes with the stand and not with the body.
