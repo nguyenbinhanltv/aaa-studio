@@ -62,7 +62,10 @@ try {
   }
   const began = Date.now()
   if (!stopped) {
-    child = spawn(args[0], args.slice(1), { cwd: join(root, relative(repo, realpathSync(process.cwd()))), stdio: 'inherit', shell: process.platform === 'win32' })
+    // On Windows npx is a .cmd file, which only a shell starts; a program given by its path needs none, and a shell would
+    // cut that path at its first space (C:\Program Files\nodejs\node.exe).
+    const shell = process.platform === 'win32' && !/[\\/]/.test(args[0])
+    child = spawn(args[0], args.slice(1), { cwd: join(root, relative(repo, realpathSync(process.cwd()))), stdio: 'inherit', shell })
     process.exitCode = await new Promise((done) => {
       child.once('error', (e) => (console.error(`harbour.mjs: ${e.message}`), done(127)))
       child.once('exit', (code, signal) => done(code ?? 128 + constants.signals[signal]))
