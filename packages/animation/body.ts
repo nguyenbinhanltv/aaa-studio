@@ -7,7 +7,7 @@ import { above, HUMANS, SIDES, type Human, type Side } from "./human";
 import { looseOf, type Loose } from "./springs";
 
 /** The leg of the texts, from hip to ankle. */
-const LEG = 0.767;
+export const LEG = 0.767;
 
 /** A character as the solver meets it. */
 export interface Rig {
