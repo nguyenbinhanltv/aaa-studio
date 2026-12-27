@@ -209,6 +209,26 @@ try {
         await cmd('wizard.open').click()
         await graph.waitFor()
         await shot(page, 'preview')
+        // Leaving the Wizard is distinct from viewing the seven steps. The
+        // owner must opt back in. Keep the exact sheet, reviews and queue.
+        const character = await page.evaluate(() => window.__studio.avatar.chosenId())
+        const previewId = async () => (await (await fetch(routes + '/' + character + '/wizard')).json()).nodes.preview.comparison.id
+        const reviewed = await previewId()
+        await cmd('wizard.leave').click()
+        await yes()
+        await graph.waitFor({ state: 'hidden' })
+        await until(() => !window.__studio.avatar.wizard.state().active)
+        assert.ok(await page.locator('[data-ui="avatar-steps"]').isVisible())
+        await cmd('wizard.open').click()
+        await page.locator('[role="alertdialog"] [data-cancel]').click()
+        assert.equal((await state()).active, false)
+        await cmd('wizard.open').click()
+        await yes()
+        await graph.waitFor()
+        assert.equal(await page.evaluate(() => window.__studio.avatar.chosenId()), character)
+        assert.equal(await previewId(), reviewed)
+        await waitStatus('preview', 'approved')
+        await waitStatus('hair', 'queued')
         await card('hair').click()
         // The default source is Tripo. Declining here costs nothing and creates no request.
         await page.locator('[data-ask="models"]:visible').click()
