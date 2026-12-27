@@ -47,8 +47,9 @@ export interface Stood {
   belt: number;
   stands: Record<Side, Span[]>;
 }
-/** `goes`: the metres a second that a loop travelled, where its file says so. */
-export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goes = 0): Stood {
+/** `goes`: the metres a second that a loop travelled, where its file says so. `step`: the frames from one key of the file to the
+ *  next. In between a foot that stands creeps a little. */
+export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goes = 0, step = 1): Stood {
   const { k } = body,
     feet = feetOf(body, frames),
     n = frames.length - 1,
@@ -87,7 +88,7 @@ export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goe
     const fast = (i: number) => Math.min(...zones.filter((zone) => at(i)[side][zone].y - floor < GOES.high * k).map((zone) => creeps(side, zone, i)));
     for (const span of found) {
       const all = Array.from({ length: span[1] - span[0] + 1 }, (_, u) => fast(span[0] + u)),
-        still = Math.max(EDGE * k, 2 * middleOf([...all]));
+        still = Math.max(EDGE * step * k, 2 * middleOf([...all]));
       while (span[1] > span[0] && all[0] > still) all.shift(), span[0]++;
       while (span[1] > span[0] && all[all.length - 1] > still) all.pop(), span[1]--;
     }

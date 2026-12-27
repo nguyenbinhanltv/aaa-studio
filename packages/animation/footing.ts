@@ -245,9 +245,9 @@ class Steps {
         if (a && since < lets) over.addScaledVector(a.lets, since * (1 - since / lets) ** 2);
         if (b && until < lets) over.addScaledVector(b.lets, -until * (1 - until / lets) ** 2);
         const goes = was(i).clone().add(over),
-          near = (frames: number) => 1 - Math.exp(-frames / 1.5),
+          near = (frames: number) => 1 - Math.exp(-frames / 2.5),
           // Off the floor at once, and down at the last moment.
-          clear = down[this.at(i)] + 0.012 * k * near(since) * near(until);
+          clear = down[this.at(i)] + 0.012 * Math.max(1, k) * near(since) * near(until);
         goes.y = larger(goes.y, clear, 0.01 * k * ease(since / SOFT) * ease(until / SOFT));
         way[this.at(i)] = goes;
       }

@@ -8,19 +8,20 @@ import { FPS } from "./text";
 
 const NONE = new T.Quaternion();
 
-/** The clip on its own body, frame by frame, the last one at its very end. */
-export function sample({ body, root, nodes, space, lying }: Source, clip: T.AnimationClip): Frame[] {
+/** The clip on its own body, frame by frame, the last one at its very end. `straight`: its keys are as far apart as that way
+ *  allows, and not because the file is slow. */
+export function sample({ body, root, nodes, space, lying }: Source, clip: T.AnimationClip, straight = false): Frame[] {
   const n = Math.max(1, Math.round(clip.duration * FPS)),
     step = spacing(clip),
     // Between the keys of a slow file a player goes straight, with a kink at each of them. Here it goes round.
-    keys = step > 1.2 / FPS ? Math.max(1, Math.round(clip.duration / step)) : n,
+    keys = !straight && step > 1.2 / FPS ? Math.max(1, Math.round(clip.duration / step)) : n,
     seen = watch(root, nodes, clip, keys),
     axes = lying && lies(seen, lying, space) ? lying : space,
     at = seen.map((frame) => ownAxes(frame, axes, body));
-  return keys === n ? at : Array.from({ length: n + 1 }, (_, i) => between(at, (i / n) * keys));
+  return keys === n ? at : Array.from({ length: n + 1 }, (_, i) => between(at, (i / n) * keys, body));
 }
 /** The shortest time from one key to the next. */
-function spacing({ tracks, duration }: T.AnimationClip) {
+export function spacing({ tracks, duration }: T.AnimationClip) {
   let least = duration;
   for (const { times } of tracks) for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] > 1e-3) least = Math.min(least, times[i] - times[i - 1]);
   return least;
@@ -69,8 +70,8 @@ function ownAxes(frame: Seen, space: T.Matrix4, { rest, tpose }: Body): Frame {
   return { turn, at };
 }
 
-/** A moment between two keys, on a curve that never goes past one of them. */
-function between(keys: readonly Frame[], x: number): Frame {
+/** A moment between two keys, on a curve that never goes past one of them. A joint goes round the one it hangs on, not straight. */
+function between(keys: readonly Frame[], x: number, { up }: Body): Frame {
   const i = Math.min(Math.floor(x), keys.length - 2),
     four = [Math.max(0, i - 1), i, i + 1, Math.min(keys.length - 1, i + 2)].map((j) => keys[j]),
     turn = new Map<Human, T.Quaternion>(),
@@ -79,7 +80,11 @@ function between(keys: readonly Frame[], x: number): Frame {
     const q = four.map((key) => key.turn.get(bone)!.toArray());
     for (const j of [0, 2, 3]) if (dot(q[j], q[1]) < 0) q[j] = q[j].map((c) => -c) as (typeof q)[number];
     turn.set(bone, new T.Quaternion(...(curve(q, x - i) as [number, number, number, number])).normalize());
-    at.set(bone, new T.Vector3(...(curve(four.map((key) => key.at.get(bone)!.toArray()), x - i) as [number, number, number])));
+  }
+  for (const [bone, on] of up) {
+    const places = four.map((key) => (on ? key.at.get(bone)!.clone().sub(key.at.get(on)!).applyQuaternion(key.turn.get(on)!.clone().invert()) : key.at.get(bone)!).toArray()),
+      place = new T.Vector3(...(curve(places, x - i) as [number, number, number]));
+    at.set(bone, on ? place.applyQuaternion(turn.get(on)!).add(at.get(on)!) : place);
   }
   return { turn, at };
 }
@@ -95,4 +100,5 @@ function curve([a, b, c, d]: readonly number[][], t: number) {
     return b[n] + t * (leaves + t * (3 * here - 2 * leaves - comes + t * (leaves + comes - 2 * here)));
   });
 }
-const slope = (a: number, b: number) => (a * b <= 0 ? 0 : (2 * a * b) / (a + b));
+/** Half of both, and never so steep that it would go past a key. */
+const slope = (a: number, b: number) => (a * b <= 0 ? 0 : Math.sign(a) * Math.min(Math.abs(a + b) / 2, 2 * Math.abs(a), 2 * Math.abs(b)));

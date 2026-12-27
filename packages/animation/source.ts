@@ -20,9 +20,10 @@ export interface Source {
   /** The same for a clip in which the character lies as the file does: then the file has another way up. */
   lying?: T.Matrix4;
 }
-/** `skeleton`: no person, and what is missing of one. `clip`: it turns no bone of this skeleton. */
+/** `skeleton`: no person, and what is missing of one. `clip`: it turns no bone of this skeleton, or a number in it is none.
+ *  `long`: it takes longer than any motion. */
 export interface Refused {
-  refused: "skeleton" | "clip";
+  refused: "skeleton" | "clip" | "long";
   missing: Human[];
 }
 
@@ -44,6 +45,7 @@ export function sourceOf(root: T.Object3D, known?: ReadonlyMap<Human, T.Object3D
     stage = turnOf(laid).multiply(standing.clone()),
     up = new T.Vector3(0, 1, 0).applyQuaternion(stage),
     legs = legOf((bone) => place(now(nodes.get(bone)!)));
+  if (!(legs > 1e-6 && legOf((bone) => place(rests(nodes.get(bone)!))) > 1e-6)) return { refused: "skeleton", missing: [] };
 
   const body = asItRests(root, nodes, rests, standing);
   const own = (axes: T.Quaternion) => new T.Matrix4().compose(new T.Vector3(), axes.clone().invert(), new T.Vector3(1, 1, 1).multiplyScalar(LEG / legs));
@@ -117,7 +119,8 @@ function asItRests(root: T.Object3D, nodes: ReadonlyMap<Human, T.Object3D>, rest
     upright = new T.Matrix4().makeScale(size, size, size).multiply(new T.Matrix4().makeRotationFromQuaternion(standing.clone().invert())),
     hips = at("hips").applyMatrix4(upright),
     foot = Math.min(...SIDES.map((side) => at(`${side}Foot`).applyMatrix4(upright).y));
-  upright.premultiply(new T.Matrix4().makeTranslation(-hips.x, 0.09 - foot, -hips.z));
+  // Most files stand on their floor. Where the ankles say that this one does not, they are put where ankles are.
+  upright.premultiply(new T.Matrix4().makeTranslation(-hips.x, foot > 0.03 && foot < 0.2 ? 0 : 0.09 - foot, -hips.z));
 
   const bones: T.Object3D[] = [];
   nodes.get("hips")!.traverse((o) => void bones.push(o));
@@ -151,8 +154,10 @@ export function shod(body: Body): Body {
       const foot: Human = `${side}Foot`,
         { x, z } = at.get(foot)!,
         ball = at.get(`${side}Toes`)?.z ?? z + 0.115 * k,
-        tip: Human = at.has(`${side}Toes`) ? `${side}Toes` : foot,
-        rows: [Human, number, number][] = [[foot, z - 0.05 * k, 0.022], [foot, z - 0.02 * k, 0.03], [foot, (z + ball) / 2, 0.034], [foot, ball, 0.04], [tip, ball + 0.03 * k, 0.038], [tip, ball + 0.065 * k, 0.02]];
+        toe: Human = `${side}Toes`,
+        rows: [Human, number, number][] = [[foot, z - 0.05 * k, 0.022], [foot, z - 0.02 * k, 0.03], [foot, (z + ball) / 2, 0.034], [foot, ball, 0.04]];
+      // A foot in one piece would push its tip through the floor as its heel comes up: it goes over its ball.
+      if (at.has(toe)) rows.push([toe, ball + 0.03 * k, 0.038], [toe, ball + 0.065 * k, 0.02]);
       return rows.flatMap(([bone, along, wide]) => [-1, 0, 1].map((by) => ({ at: new T.Vector3(x + by * wide * k, floor, along), on: [[bone, 1]] as [Human, number][], from: none })));
     };
   const soles = { left: soleOf("left"), right: soleOf("right") };

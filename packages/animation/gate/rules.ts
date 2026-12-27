@@ -7,17 +7,21 @@ import { armFaults, armReader, skinsOf, WIDE, type Arms } from "../arms";
 import { placeOf, type Body, type Carried } from "../body";
 import { FPS, type Motion } from "../clip";
 import { clothesLine, handInside } from "../clothes";
+import { runs } from "../curve";
 import { SIDES, type Human, type Side } from "../human";
 import type { Span } from "../keys";
 import { piecesOf, tangled, wristIn } from "../limb";
+import type { Recorded } from "../recorded";
 import { under } from "../seat";
 import { WRIST } from "../solve";
 import { deepest, hanging, putSeat } from "../springs";
 import type { Entry, Source } from "../text";
-import { jerksOf } from "../told";
+import { jerksOf, type Told } from "../told";
 import { feels } from "../touch";
 
-/** `worst` may be as much as the limit. For a clip from elsewhere (`other`) a foot may slide by 2 cm, and more is said. */
+/** `worst` may be as much as the limit. For a clip from elsewhere (`other`) a foot may slide by 2 cm, and more is said. It may
+ *  jerk as much as it did where it comes from, and a tenth more on a longer arm; where it keeps its hands and who made it are no
+ *  faults of the motion. */
 export const LIMITS = {
   /** A planted shoe slides, over one stance, or is over the floor while it should stand: millimetres. */
   planted: { limit: 2, other: 20, unit: "mm" },
@@ -78,6 +82,8 @@ export interface About {
   behind?: readonly Side[];
   /** Not written for the library but taken from a file or another character. */
   elsewhere?: true;
+  /** What such a one does by itself, where it comes from. */
+  own?: Told;
   from: Source;
 }
 export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { speed, loop, stands, free, rests, sits, seat }: Omit<Motion, "frames">): About {
@@ -86,6 +92,14 @@ export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { speed, loop,
   const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
     flies = poses.some(({ l, r }, i) => l.ankle && r.ankle && i > 0);
   return { ...all, kind: "pose" in is ? "stand" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
+}
+/** The same of a recorded motion on another body (transfer.ts). */
+export function aboutRecorded({ own }: Recorded, { speed, loop, stands, free, rests, sits, frames }: Motion): About {
+  const n = frames.length - 1,
+    stand = (i: number) => SIDES.some((side) => within(stands[side], i) || (loop && within(stands[side], i + n))),
+    flies = runs(frames, (_, i) => !stand(i)).some(([from, to]) => to - from > 2),
+    kind = speed ? (flies ? "run" : "walk") : flies ? "jump" : "gesture";
+  return { kind, loop, speed, stands, free, rests, sits, elsewhere: true, own, from: { author: "", source: "", licence: "" } };
 }
 
 // ---- The clip as it plays ---------------------------------------------------------------------------------------------
@@ -365,10 +379,10 @@ export function* judging(played: Played, about: About): Generator<Verdict> {
   const rules: Record<Rule, (played: Played, about: About) => Worst> = { planted, floor, loop, arms, clothes, legs, touch, seat, wrist, behind, even, drape, source: (_, about) => source(about) };
   for (const rule of Object.keys(LIMITS) as Rule[])
     // Nobody can say how a body stands that has no place, and a comparison with such a number says neither yes nor no.
-    if (rule !== "loop" || about.loop) yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
+    if (!(rule === "loop" && !about.loop) && !(about.own && (rule === "behind" || rule === "source"))) yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
 }
 function verdict(rule: Rule, about: About, found: Worst): Verdict {
-  const { limit } = rule === "planted" && about.elsewhere ? { limit: LIMITS.planted.other } : rule === "even" ? { limit: LIMITS.even.limit[about.kind] } : (LIMITS[rule] as { limit: number }),
+  const { limit } = rule === "planted" && about.elsewhere ? { limit: LIMITS.planted.other } : rule === "even" ? { limit: Math.max(LIMITS.even.limit[about.kind], 1.1 * (about.own?.jerks ?? 0)) } : (LIMITS[rule] as { limit: number }),
     { worst } = found;
   return { rule, limit, ok: worst !== null && worst <= limit, ...found };
 }

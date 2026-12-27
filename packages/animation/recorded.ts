@@ -1,10 +1,11 @@
 // A recorded motion free of any body: what a file holds and what is laid on another character (transfer.ts).
 import * as T from "three";
 import type { Body, Frame } from "./body";
+import type { Motion } from "./clip";
 import { contactsOf, type Contacts } from "./contacts";
 import type { Human, Side } from "./human";
 import type { Span } from "./keys";
-import { sample } from "./sample";
+import { sample, spacing } from "./sample";
 import type { Refused, Source } from "./source";
 import { stoodOf } from "./stands";
 import { FPS } from "./text";
@@ -28,34 +29,63 @@ export interface Recorded {
   offset: ReadonlyMap<Human, T.Vector3>;
 }
 
-/** What a clip does with the character it was made for. */
-export function recordedOf(source: Source, clip: T.AnimationClip): Recorded | Refused {
+/** What a file of ours says of its motion (file.ts). */
+export type Said = Omit<Recorded, "frames" | "offset">;
+
+/** Seconds that a clip may take. */
+const LONGEST = 600;
+
+/** What a clip does with the character it was made for. `said`: what is known of it, and is not looked for then. */
+export function recordedOf(source: Source, clip: T.AnimationClip, said?: Said): Recorded | Refused {
   if (!turnsAny(source, clip)) return { refused: "clip", missing: [] };
+  if (!(clip.duration <= LONGEST)) return { refused: "long", missing: [] };
   const { body } = source,
-    { up } = body,
-    seen = sample(source, clip),
-    loop = closes(seen, body);
+    seen = sample(source, clip, !!said);
+  if (seen.some(({ turn, at }) => [...at.values()].some(({ x, y, z }) => !Number.isFinite(x + y + z)) || [...turn.values()].some(({ x, y, z, w }) => !Number.isFinite(x + y + z + w)))) return { refused: "clip", missing: [] };
+  const offset = offsetOf(body, seen);
+  if (said) {
+    if (said.loop) seen[seen.length - 1] = seen[0];
+    lower(seen, 0, 1 / body.k);
+    return { frames: seen, offset, ...said };
+  }
+  const loop = closes(seen, body);
   if (loop) close(seen);
-  const { floor, belt, stands } = stoodOf(body, seen, loop !== null, ((loop?.z ?? 0) / (seen.length - 1)) * FPS),
-    size = 1 / body.k,
+  const { floor, belt, stands } = stoodOf(body, seen, loop !== null, ((loop?.z ?? 0) / (seen.length - 1)) * FPS, Math.max(1, spacing(clip) * FPS));
+  lower(seen, floor, 1);
+  const touched = contactsOf(body, seen),
+    own = toldOf(body, seen, { stands, speed: belt, loop: loop !== null }, 0);
+  lower(seen, 0, 1 / body.k);
+  return { frames: seen, loop: loop !== null, speed: belt / body.k, stands, ...touched, own, offset };
+}
+/** The same of a motion that is on a body already, by its own word: when its feet stand and what its hands touch. */
+export function recordingOf({ frames, loop, speed, stands, rests }: Motion, body: Body): Recorded {
+  const own = new Map([...new Set(frames)].map((frame) => [frame, { turn: new Map(frame.turn), at: new Map([...frame.at].map(([bone, at]) => [bone, at.clone()])) }])),
+    seen = frames.map((frame) => own.get(frame)!),
+    offset = offsetOf(body, seen);
+  lower(seen, standsAt(body), 1);
+  const { hilts } = contactsOf(body, seen),
+    told = toldOf(body, seen, { stands, speed, loop }, 0);
+  lower(seen, 0, 1 / body.k);
+  return { frames: seen, loop, speed: speed / body.k, stands, rests, hilts, own: told, offset };
+}
+/** The skeleton as the motion has it, on a leg of the texts. Some files stretch their bones a little, or have other lengths in the
+ *  clip than in the skin. */
+function offsetOf(body: Body, seen: readonly Frame[]) {
+  const size = 1 / body.k,
     offset = new Map<Human, T.Vector3>(),
     back = new T.Quaternion();
-  for (const [bone, on] of up) {
+  for (const [bone, on] of body.up) {
     const sum = new T.Vector3();
-    // Some files stretch their bones a little, or have other lengths in the clip than in the skin.
     if (on) for (const { turn, at } of seen) sum.add(at.get(bone)!.clone().sub(at.get(on)!).applyQuaternion(back.copy(turn.get(on)!).invert()));
     offset.set(bone, sum.multiplyScalar(size / seen.length));
   }
   // The legs hang straight down in the T-pose, and the ankles are as high as they were at rest.
   const legs = (["UpperLeg", "LowerLeg", "Foot"] as const).reduce((sum, limb) => sum + offset.get(`left${limb}`)!.y, 0);
-  offset.set("hips", new T.Vector3(0, (body.at.get("leftFoot")!.y - standsAt(body)) * size - legs, 0));
-  // The first frame of a loop is its last one too, and is moved once.
-  const each = [...new Set(seen)].flatMap(({ at }) => [...at.values()]);
-  for (const place of each) place.y -= floor;
-  const touched = contactsOf(body, seen),
-    own = toldOf(body, seen, { stands, speed: belt, loop: loop !== null }, 0);
-  for (const place of each) place.multiplyScalar(size);
-  return { frames: seen, loop: loop !== null, speed: belt * size, stands, ...touched, own, offset };
+  return offset.set("hips", new T.Vector3(0, (body.at.get("leftFoot")!.y - standsAt(body)) * size - legs, 0));
+}
+/** Takes a height away and changes the size. The first frame of a loop is its last one too, and is moved once. */
+function lower(frames: readonly Frame[], floor: number, size: number) {
+  for (const { at } of new Set(frames)) for (const place of at.values()) place.setY(place.y - floor).multiplyScalar(size);
 }
 /** The height of its soles at rest. */
 export const standsAt = ({ soles }: Body) => Math.min(...[...soles.left, ...soles.right].map(({ at }) => at.y));
