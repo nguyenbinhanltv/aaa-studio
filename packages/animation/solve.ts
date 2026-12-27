@@ -16,6 +16,11 @@ const v = ([x, y, z]: V3) => new T.Vector3(x, y, z);
 /** A turn as the texts give it: forward, to the left, to the right side. */
 const turned = ([pitch, yaw, roll]: V3 = [0, 0, 0]) => new T.Quaternion().setFromEuler(new T.Euler(pitch * RAD, yaw * RAD, roll * RAD, "YXZ"));
 const part = (q: T.Quaternion, share: number) => new T.Quaternion().slerp(q, share);
+/** From one wrist towards another. */
+const partWay = (a: Wrist, b: Wrist, share: number): Wrist => {
+  const to = (x: number, y: number) => x + (y - x) * share;
+  return { roll: to(a.roll, b.roll), bend: [to(a.bend[0], b.bend[0]), to(a.bend[1], b.bend[1])] };
+};
 const between = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 /** The turn that takes a limb from lying along `a0` with its side `f0` to lying along `a1` with that side towards `f1`. */
@@ -101,161 +106,204 @@ export function shoesOf(body: Body): Kept {
   return is;
 }
 
-/** Degrees that each elbow goes round the line from the shoulder to the wrist, away from where the text points it. */
-export type Swing = Record<Side, number>;
-
-/** `swing`: from a moment solved before, so that the elbows of one motion do not look for their place anew in every frame. */
-export function solve(pose: Pose, body: Body, swing?: Swing): Frame & { swing: Swing } {
-  const { k } = body,
-    turn = new Map<Human, T.Quaternion>(),
-    at = new Map<Human, T.Vector3>(),
-    found: Swing = { left: 0, right: 0 };
-  /** Turns a bone. The bones it hangs on have theirs by then, so its joint is where it will be. */
-  const set = (bone: Human, q: T.Quaternion) => {
-    if (body.at.has(bone)) (place(bone), turn.set(bone, q));
-  };
-  const place = (bone: Human) => {
-    let is = at.get(bone);
+/** A body as it is put together. A bone is turned after the one it hangs on, so its joint is where it will be. */
+export class Standing implements Frame {
+  readonly turn = new Map<Human, T.Quaternion>();
+  readonly at = new Map<Human, T.Vector3>();
+  /** The bone that carries the shoulders, and the one the texts call the chest. */
+  readonly top: Human;
+  readonly chest: Human;
+  constructor(readonly body: Body) {
+    this.top = body.up.get("neck") ?? body.up.get("head")!;
+    this.chest = body.at.has("chest") ? "chest" : this.top;
+  }
+  set(bone: Human, q: T.Quaternion) {
+    if (this.body.at.has(bone)) (this.place(bone), this.turn.set(bone, q));
+  }
+  place(bone: Human): T.Vector3 {
+    let is = this.at.get(bone);
     if (!is) {
-      const up = body.up.get(bone)!;
-      at.set(bone, (is = body.offset.get(bone)!.clone().applyQuaternion(turn.get(up)!).add(at.get(up)!)));
+      const up = this.body.up.get(bone)!;
+      this.at.set(bone, (is = this.body.offset.get(bone)!.clone().applyQuaternion(this.turn.get(up)!).add(this.at.get(up)!)));
     }
     return is;
-  };
+  }
   /** From the joint before it. */
-  const length = (bone: Human) => body.offset.get(bone)!.length();
+  length(bone: Human) {
+    return this.body.offset.get(bone)!.length();
+  }
+}
 
-  // The trunk: what the text says of the chest and the head goes over all the bones there are between.
-  at.set("hips", v(pose.hips).multiplyScalar(k).add(new T.Vector3(0, body.at.get("hips")!.y, 0)));
+/** Trunk and legs. The arms come after them, since a hand may rest on a knee. */
+export function stand(pose: Omit<Pose, "L" | "R">, body: Body): Standing {
+  const on = new Standing(body),
+    { turn } = on;
+  on.at.set("hips", v(pose.hips).multiplyScalar(body.k).add(new T.Vector3(0, body.at.get("hips")!.y, 0)));
   turn.set("hips", turned(pose.pelvis));
+  // What the text says of the chest and the head goes over all the bones there are between.
   const along = (bones: Human[], shares: number[], whole: T.Quaternion, from: Human) => {
     const own = bones.map((b, i) => ({ b, s: shares[i] })).filter(({ b }) => body.at.has(b)),
       sum = own.reduce((n, { s }) => n + s, 0);
     let last = from;
-    for (const { b, s } of own) (set(b, turn.get(last)!.clone().multiply(part(whole, s / sum))), (last = b));
-    return last;
+    for (const { b, s } of own) (on.set(b, turn.get(last)!.clone().multiply(part(whole, s / sum))), (last = b));
   };
-  const top = along(["spine", "chest", "upperChest"], [0.3, 0.35, 0.35], turned(pose.chest), "hips"),
-    chest: Human = body.at.has("chest") ? "chest" : top;
-  along(["neck", "head"], [0.4, 0.6], turned(pose.head), top);
+  along(["spine", "chest", "upperChest"], [0.3, 0.35, 0.35], turned(pose.chest), "hips");
+  along(["neck", "head"], [0.4, 0.6], turned(pose.head), on.top);
 
-  // The legs before the arms: a hand may rest on a knee.
   for (const [side, leg] of [["left", pose.l], ["right", pose.r]] as const) {
     const sg = side === "left" ? 1 : -1,
-      hip = place(`${side}UpperLeg`),
+      hip = on.place(`${side}UpperLeg`),
       yaw = leg.yaw ?? sg * 8,
       pitch = leg.pitch ?? 0,
-      foot = turned([pitch, yaw, 0]),
-      { shoes, roll } = shoesOf(body),
-      goal = ankleOf(body, side, leg, yaw, pitch, shoes[side], roll[side]);
-    const { mid, end, out } = reach(hip, goal, length(`${side}LowerLeg`), length(`${side}Foot`), v(leg.knee ?? [sg * 0.12, 0, 1]), 0.9995);
+      goal = ankleOf(body, side, leg);
+    const { mid, end, out } = reach(hip, goal, on.length(`${side}LowerLeg`), on.length(`${side}Foot`), v(leg.knee ?? [sg * 0.12, 0, 1]), 0.9995);
     const thigh = mid.clone().sub(hip),
       shin = end.clone().sub(mid),
       behind = out.clone().negate(),
       DOWN = new T.Vector3(0, -1, 0),
       BACK = new T.Vector3(0, 0, -1);
-    set(`${side}UpperLeg`, turnTo(DOWN, BACK, thigh, behind));
-    set(`${side}LowerLeg`, turnTo(DOWN, BACK, shin, thigh.clone().cross(behind).cross(shin)));
-    set(`${side}Foot`, foot);
-    set(`${side}Toes`, turned([leg.toes ?? toesOver(shoes[side], pitch), yaw, 0]));
+    on.set(`${side}UpperLeg`, turnTo(DOWN, BACK, thigh, behind));
+    on.set(`${side}LowerLeg`, turnTo(DOWN, BACK, shin, thigh.clone().cross(behind).cross(shin)));
+    on.set(`${side}Foot`, turned([pitch, yaw, 0]));
+    on.set(`${side}Toes`, turned([leg.toes ?? toesOver(shoesOf(body).shoes[side], pitch), yaw, 0]));
   }
+  return on;
+}
 
-  const arms = ([["left", pose.L], ["right", pose.R]] as [Side, Arm][]).sort(([, a], [, b]) => +(a.from === "otherHand") - +(b.from === "otherHand"));
-  for (const [side, arm] of arms) {
-    const sg = side === "left" ? 1 : -1,
-      upper: Human = `${side}UpperArm`,
-      lower: Human = `${side}LowerArm`,
-      hand: Human = `${side}Hand`,
-      X = new T.Vector3(sg, 0, 0),
-      Z = new T.Vector3(0, 0, 1),
-      ends = v(arm.at).multiplyScalar(k),
-      from = arm.from ?? "floor";
-    // Where the wrist goes. The trunk and the head take the hand along as they turn; a knee and the other hand only as they move.
-    if (from === "hips" || from === "chest" || from === "head") {
-      const bone = from === "chest" ? chest : from;
-      ends.applyQuaternion(turn.get(bone)!).add(place(bone));
-    } else if (from === "leftKnee") ends.add(place("leftLowerLeg"));
-    else if (from === "rightKnee") ends.add(place("rightLowerLeg"));
-    else if (from === "otherHand") ends.add(place(`${other(side)}Hand`));
-    else if (from === "shoulder") {
-      const holds = turn.get(chest)!,
-        // The joint as it is before the arm lifts it.
-        joint = body.at.get(upper)!.clone().sub(body.at.get(top)!).applyQuaternion(turn.get(top)!).add(place(top));
-      ends.copy(v(arm.at).multiplyScalar(length(lower) + length(hand)).applyQuaternion(holds)).add(joint);
-      const seen = ends.clone().sub(place("hips")).applyQuaternion(turn.get("hips")!.clone().invert()).divideScalar(k);
-      ends.add(new T.Vector3(sg * body.room * share(seen.y, seen.z), 0, 0).applyQuaternion(holds));
-    }
-    // An arm that goes up takes its shoulder along.
-    if (body.at.has(`${side}Shoulder`)) {
-      const rests = turn.get(top)!,
-        level = body.offset.get(upper)!.clone().applyQuaternion(rests).add(place(`${side}Shoulder`)).y;
-      set(`${side}Shoulder`, rests.clone().multiply(turned([0, 0, sg * 22 * between((ends.y - level) / (0.45 * k), 0, 1)])));
-    }
-    const shoulder = place(upper),
-      pole = v(arm.elbow ?? [sg * 0.4, -0.6, -0.7]),
-      line = ends.clone().sub(shoulder).normalize();
-    /** The arm with its elbow `deg` further round, and what that asks of the wrist. */
-    const bent = (deg: number) => {
-      const { mid, end, out } = reach(shoulder, ends, length(lower), length(hand), pole.clone().applyAxisAngle(line, deg * RAD), STRETCH),
-        up = mid.clone().sub(shoulder),
-        low = end.clone().sub(mid),
-        open = out.clone().negate(),
-        fore = forearm(side, low, up, open);
-      const wrist =
-        arm.wrist ??
-        wristOf(
-          fore
-            .clone()
-            .invert()
-            .multiply(turnTo(X, new T.Vector3(0, -1, 0), arm.fingers ? v(arm.fingers) : low, v(arm.palm ?? [-sg, 0, 0]))),
-          side,
-        );
-      return { up, open, fore, wrist };
-    };
-    let best = bent(swing?.[side] ?? 0);
-    if (swing) found[side] = swing[side];
-    else if (!arm.wrist && strain(best.wrist) > 0) {
-      // The elbow gives way before the hand does.
-      let least = strain(best.wrist);
-      for (let deg = 5; deg <= 90; deg += 5)
-        for (const way of [deg, -deg]) {
-          const now = bent(way),
-            cost = strain(now.wrist) + deg * 0.12;
-          if (cost < least) (least = cost), (best = now), (found[side] = way);
-        }
-    }
-    const wrist = possible(best.wrist);
-    set(upper, turnTo(X, Z, best.up, best.open));
-    set(lower, best.fore.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), wrist.roll * FOREARM * RAD)));
-    set(hand, best.fore.clone().multiply(wristTurn(wrist, side)));
-    const curl = arm.curl ?? 0.28,
-      holds = turn.get(hand)!;
-    for (const finger of FINGERS) {
-      let sum = 0;
-      for (const [i, joint] of JOINTS.entries()) {
-        sum += [78, 98, 62][i] * curl;
-        set(`${side}${finger}${joint}`, holds.clone().multiply(turned([0, 0, -sg * sum])));
-      }
-    }
-    // At rest the thumb stands off to the side; it comes to the fingers and under the palm as they close.
-    for (const [i, joint] of THUMB.entries())
-      set(`${side}Thumb${joint}`, holds.clone().multiply(turned([0, sg * [6 + 10 * curl, 12 + 30 * curl, 18 + 52 * curl][i], -sg * [10 + 10 * curl, 14 + 22 * curl, 18 + 30 * curl][i]])));
+// ---- The arms --------------------------------------------------------------------------------------------------------
+/** The shoulder's joint as it is before the arm lifts it: a free hand hangs from there. */
+export function hangsFrom(on: Standing, side: Side) {
+  const { at } = on.body;
+  return at.get(`${side}UpperArm`)!.clone().sub(at.get(on.top)!).applyQuaternion(on.turn.get(on.top)!).add(on.place(on.top));
+}
+/** Where a hand is that hangs or swings, by its place in lengths of the arm. `free`: how much of the room for the clothes it
+ *  takes. */
+export function hanging(on: Standing, side: Side, at: T.Vector3, free = 1) {
+  const { body, turn } = on,
+    holds = turn.get(on.chest)!,
+    ends = at.clone().multiplyScalar(on.length(`${side}LowerArm`) + on.length(`${side}Hand`)).applyQuaternion(holds).add(hangsFrom(on, side)),
+    seen = ends.clone().sub(on.place("hips")).applyQuaternion(turn.get("hips")!.clone().invert()).divideScalar(body.k);
+  return ends.add(new T.Vector3((side === "left" ? 1 : -1) * body.room * free * share(seen.y, seen.z), 0, 0).applyQuaternion(holds));
+}
+/** What a hand is held by that does not hang: where that is, and its turn. The trunk and the head take the hand along as they
+ *  turn; a knee and the other hand only as they move. */
+export function holder(on: Standing, side: Side, from: Arm["from"] = "floor") {
+  const bone = from === "leftKnee" ? "leftLowerLeg" : from === "rightKnee" ? "rightLowerLeg" : from === "otherHand" ? (`${other(side)}Hand` as const) : from === "chest" || from === "shoulder" ? on.chest : from;
+  if (bone === "floor") return { place: new T.Vector3(), turn: new T.Quaternion() };
+  return { place: on.place(bone), turn: bone === "hips" || bone === "head" || bone === on.chest ? on.turn.get(bone)! : new T.Quaternion() };
+}
+/** Where a text puts the wrist. */
+export function wristAt(on: Standing, side: Side, arm: Arm) {
+  if (arm.from === "shoulder") return hanging(on, side, v(arm.at));
+  const { place, turn } = holder(on, side, arm.from);
+  return v(arm.at).multiplyScalar(on.body.k).applyQuaternion(turn).add(place);
+}
+
+/** How an arm goes to its place. */
+export interface Bent {
+  elbow: T.Vector3;
+  /** How the hand is held against its forearm, or how it lies in space when the forearm lies along `low`. With both, `much` of
+   *  the second. */
+  wrist?: Wrist;
+  hand?(low: T.Vector3): T.Quaternion;
+  much?: number;
+  curl?: number;
+}
+/** What a text says of that. */
+export function bentAs(side: Side, arm: Arm): Bent {
+  const sg = side === "left" ? 1 : -1,
+    elbow = v(arm.elbow ?? [sg * 0.4, -0.6, -0.7]);
+  if (arm.wrist) return { elbow, wrist: arm.wrist, curl: arm.curl };
+  const hand = (low: T.Vector3) => turnTo(new T.Vector3(sg, 0, 0), new T.Vector3(0, -1, 0), arm.fingers ? v(arm.fingers) : low, v(arm.palm ?? [-sg, 0, 0]));
+  return { elbow, hand, curl: arm.curl };
+}
+
+/** Puts an arm to its place `ends`. `swing`: how far the elbow goes round the line from the shoulder to the wrist, away from
+ *  where it is pointed, degrees; without it the arm looks for the first place that is easy on the wrist. Gives back what
+ *  became of elbow and wrist. */
+export function reachOut(on: Standing, side: Side, ends: T.Vector3, bent: Bent, swing?: number) {
+  const { body, turn } = on,
+    sg = side === "left" ? 1 : -1,
+    upper: Human = `${side}UpperArm`,
+    lower: Human = `${side}LowerArm`,
+    hand: Human = `${side}Hand`;
+  // An arm that goes up takes its shoulder along.
+  if (body.at.has(`${side}Shoulder`)) {
+    const rests = turn.get(on.top)!,
+      level = body.offset.get(upper)!.clone().applyQuaternion(rests).add(on.place(`${side}Shoulder`)).y;
+    on.set(`${side}Shoulder`, rests.clone().multiply(turned([0, 0, sg * 22 * between((ends.y - level) / (0.45 * body.k), 0, 1)])));
   }
-  for (const bone of HUMANS) if (body.at.has(bone)) place(bone);
+  const shoulder = on.place(upper),
+    line = ends.clone().sub(shoulder).normalize();
+  /** The arm with its elbow `deg` further round, and what that asks of the wrist. */
+  const at = (deg: number) => {
+    const { mid, end, out } = reach(shoulder, ends, on.length(lower), on.length(hand), bent.elbow.clone().applyAxisAngle(line, deg * RAD), STRETCH),
+      up = mid.clone().sub(shoulder),
+      low = end.clone().sub(mid),
+      open = out.clone().negate(),
+      fore = forearm(side, low, up, open),
+      lies = bent.hand && wristOf(fore.clone().invert().multiply(bent.hand(low)), side);
+    return { up, open, out, fore, wrist: lies && bent.wrist ? partWay(bent.wrist, lies, bent.much ?? 1) : (lies ?? bent.wrist!) };
+  };
+  let best = at(swing ?? 0),
+    found = swing ?? 0;
+  if (swing === undefined && bent.hand && strain(best.wrist) > 0) {
+    // The elbow gives way before the hand does.
+    let least = strain(best.wrist);
+    for (let deg = 5; deg <= 90; deg += 5)
+      for (const way of [deg, -deg]) {
+        const now = at(way),
+          cost = strain(now.wrist) + deg * 0.12;
+        if (cost < least) (least = cost), (best = now), (found = way);
+      }
+  }
+  const wrist = possible(best.wrist),
+    curl = bent.curl ?? 0.28;
+  on.set(upper, turnTo(new T.Vector3(sg, 0, 0), new T.Vector3(0, 0, 1), best.up, best.open));
+  on.set(lower, best.fore.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), wrist.roll * FOREARM * RAD)));
+  on.set(hand, best.fore.clone().multiply(wristTurn(wrist, side)));
+  const holds = turn.get(hand)!;
+  for (const finger of FINGERS) {
+    let sum = 0;
+    for (const [i, joint] of JOINTS.entries()) {
+      sum += [78, 98, 62][i] * curl;
+      on.set(`${side}${finger}${joint}`, holds.clone().multiply(turned([0, 0, -sg * sum])));
+    }
+  }
+  // At rest the thumb stands off to the side; it comes to the fingers and under the palm as they close.
+  for (const [i, joint] of THUMB.entries())
+    on.set(`${side}Thumb${joint}`, holds.clone().multiply(turned([0, sg * [6 + 10 * curl, 12 + 30 * curl, 18 + 52 * curl][i], -sg * [10 + 10 * curl, 14 + 22 * curl, 18 + 30 * curl][i]])));
+  return { swing: found, out: best.out, wrist };
+}
+/** Every joint that nothing hangs on has its place too. */
+export function whole(on: Standing): Standing {
+  for (const bone of HUMANS) if (on.body.at.has(bone)) on.place(bone);
+  return on;
+}
+
+/** Degrees that each elbow goes round, by reachOut(). */
+export type Swing = Record<Side, number>;
+/** `swing`: from a moment solved before, so that the elbows of one motion do not look for their place anew in every frame. */
+export function solve(pose: Pose, body: Body, swing?: Swing): Frame & { swing: Swing } {
+  const on = stand(pose, body),
+    found: Swing = { left: 0, right: 0 };
+  // A hand that holds on to the other one comes after it.
+  const arms = ([["left", pose.L], ["right", pose.R]] as [Side, Arm][]).sort(([, a], [, b]) => +(a.from === "otherHand") - +(b.from === "otherHand"));
+  for (const [side, arm] of arms) found[side] = reachOut(on, side, wristAt(on, side, arm), bentAs(side, arm), swing?.[side]).swing;
+  const { turn, at } = whole(on);
   return { turn, at, swing: found };
 }
 
 /** How far the hips may still go up before a leg that stands is pulled off its spot, in the metres of the texts; less than
  *  nothing when they are too high already. */
 export function headroom(pose: Pose, body: Body) {
-  const { shoes, roll } = shoesOf(body),
-    about = turned(pose.pelvis),
+  const about = turned(pose.pelvis),
     hips = v(pose.hips).multiplyScalar(body.k);
   let least = Infinity;
   for (const [side, leg] of [["left", pose.l], ["right", pose.r]] as const) {
     if (leg.ankle) continue;
     const joint = body.offset.get(`${side}UpperLeg`)!.clone().applyQuaternion(about).add(hips),
-      ankle = ankleOf(body, side, leg, leg.yaw ?? (side === "left" ? 8 : -8), leg.pitch ?? 0, shoes[side], roll[side]).sub(new T.Vector3(0, body.at.get("hips")!.y, 0)),
+      ankle = ankleOf(body, side, leg).sub(new T.Vector3(0, body.at.get("hips")!.y, 0)),
       // A leg that stands is not quite straight.
       long = (body.offset.get(`${side}LowerLeg`)!.length() + body.offset.get(`${side}Foot`)!.length()) * 0.996;
     least = Math.min(least, ankle.y + Math.sqrt(Math.max(0, long ** 2 - (ankle.x - joint.x) ** 2 - (ankle.z - joint.z) ** 2)) - joint.y);
@@ -264,13 +312,16 @@ export function headroom(pose: Pose, body: Body) {
 }
 
 /** Where the ankle has to be for what the text says of the foot. */
-function ankleOf(body: Body, side: Side, leg: Leg, yaw: number, pitch: number, shoe: Shoe, roll: Kept["roll"]["left"]) {
+export function ankleOf(body: Body, side: Side, leg: Leg) {
   const { k } = body,
+    { shoes, roll } = shoesOf(body),
+    shoe = shoes[side],
+    yaw = leg.yaw ?? (side === "left" ? 8 : -8),
     floor = body.at.get(`${side}Foot`)!.y - shoe.ankle * k,
     way = new T.Vector3();
   if (leg.ankle) return v(leg.ankle).multiplyScalar(k).add(new T.Vector3(0, floor, 0));
   // The toe joint is where the foot stands flat; with the heel up the shoe has rolled from there.
-  const { y, z } = roll(pitch),
+  const { y, z } = roll[side](leg.pitch ?? 0),
     [x0, z0] = leg.toe ?? [body.ball[side].x / k, body.ball[side].z / k];
   way.set(-shoe.ball.x, 0, z - shoe.ball.z).applyAxisAngle(new T.Vector3(0, 1, 0), yaw * RAD);
   return new T.Vector3(x0, y, z0).add(way).multiplyScalar(k).add(new T.Vector3(0, floor, 0));

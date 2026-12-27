@@ -12,12 +12,17 @@ export interface Wrist {
   roll: number;
   bend: readonly [up: number, front: number];
 }
+/** What a hand can lie on: either leg, the other arm, the other hand. */
+export type Part = "head" | "trunk" | "leg" | "arm" | "hand" | "floor";
 export interface Arm {
   /** Where the wrist is, from `from`: a joint, whose own turn counts for the trunk and the head, or the floor under the body.
    *  From the `shoulder` a hand hangs or swings free. Its place is then in lengths of the arm, seen as the chest is turned, so
    *  that every body bends its elbow alike, and it goes further out where the clothes are wide. */
   at: V3;
   from?: "floor" | "hips" | "chest" | "shoulder" | "head" | "leftKnee" | "rightKnee" | "otherHand";
+  /** The palm lies on this part of the body. `at` then says about where: the hand goes on the way its palm looks until it
+   *  touches, leans on the skin it finds, and stays there while the part moves. */
+  rest?: Part;
   /** Which way the elbow points. */
   elbow?: V3;
   /** Which way the fingers point and which way the palm looks, or in their place how the wrist is held. */
@@ -51,6 +56,8 @@ export interface Pose {
   R: Arm;
   l: Leg;
   r: Leg;
+  /** It sits. The seat stands wherever this body needs it (seat.ts). */
+  sits?: true;
 }
 
 /** A way of going: one cycle of two steps by some twenty numbers. */
@@ -99,7 +106,14 @@ export interface Held {
   pose: Pose;
   sway?: number;
 }
-export type Text = Held | { gait: Gait };
+/** A motion by its key poses, `t` seconds from its beginning. Between two of them everything goes over evenly. A foot with a
+ *  `toe` stands there from the first pose that says so to the last one, and rolls as its pitch changes; one with an `ankle` is
+ *  in the air. While neither foot stands the body flies: how high the hips are follows from where they leave and land. */
+export interface Key {
+  t: number;
+  pose: Pose;
+}
+export type Text = Held | { gait: Gait } | { keys: readonly Key[] };
 
 /** Who made it and under which licence, by the names the record of a saved model has (apps/api/rights.ts): `source` is the
  *  page. `seen` names the picture or film a text was written after, and keeps it out of the library. */

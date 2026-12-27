@@ -3,6 +3,7 @@
 // then no higher than the standing legs reach, and trunk and arms swing against the legs.
 import * as T from "three";
 import { carry, placeOf, type Body, type Frame } from "./body";
+import { ease, larger, through } from "./curve";
 import { SIDES, type Human, type Side } from "./human";
 import { shoesOf, solve } from "./solve";
 import { spotAt, standsOn, toesOver } from "./shoe";
@@ -11,11 +12,6 @@ import type { Arm, Gait, Leg, Pose, V3 } from "./text";
 const TAU = Math.PI * 2,
   RAD = Math.PI / 180;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
-/** From 0 to 1, standing still at both ends. */
-const ease = (x: number) => {
-  const t = clamp(x);
-  return t * t * t * (t * (6 * t - 15) + 10);
-};
 /** From 0 to 1 with a steady middle: under way after `RAMP` of the time, and slowing down for as long. */
 const RAMP = 0.3;
 const steady = (x: number) => {
@@ -24,20 +20,6 @@ const steady = (x: number) => {
     done = way / (1 - RAMP);
   return x < 0.5 ? done : 1 - done;
 };
-/** A curve through points [x, y, slope]. */
-const through = (points: readonly (readonly [number, number, number])[]) => (x: number) => {
-  const i = Math.max(1, points.findIndex(([at]) => at >= x)),
-    [x0, y0, m0] = points[i - 1],
-    [x1, y1, m1] = points[i],
-    h = x1 - x0,
-    t = (x - x0) / h,
-    a = t * t,
-    b = a * t;
-  return (2 * b - 3 * a + 1) * y0 + (b - 2 * a + t) * h * m0 + (3 * a - 2 * b) * y1 + (b - a) * h * m1;
-};
-/** The larger of two, going over from one to the other within about `soft`. */
-const larger = (a: number, b: number, soft: number) => (a + b + Math.sqrt((a - b) ** 2 + soft ** 2)) / 2;
-
 /** Where the ankle is, from the middle under the hips and from the floor, and how foot and toes are pitched. */
 interface Step {
   x: number;
