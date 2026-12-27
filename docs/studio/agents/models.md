@@ -8,7 +8,7 @@ A GLB or VRM with everything inside it, at most 90 MB.
 
 1. `read_settings` names the project's inbox folder. Copy the file there.
 2. `add_model` with the file's name, the model's name, and who made it (`author`), where it came from (`source`: a page, a path or a sentence) and its `licence`.
-3. Give the user the link in the answer; it opens the model.
+3. Give the user the link in the answer; it opens the model. `unread` in the answer says what the Studio cannot read in the file, such as a packing it does not know: the model is added all the same. The user finds it in **Assets**, beside the version, and no message says so: tell them.
 
 - **Never guess a licence.** Write each of the three as you were told or as the file says. When you do not know, write "not stated" and tell the user.
 - The model is always **Only here** (`private`), and only the user changes that.
@@ -20,7 +20,7 @@ A GLB or VRM with everything inside it, at most 90 MB.
 
 1. Call it with the model's name and the three rights, and with `replace` for the next version of one. It answers with `page`, and with a command in `send`.
 2. Give the user `page`. They read what comes and say yes there; you cannot.
-3. Then run `send` with the path of the file in place of `FILE` (`curl.exe` in PowerShell). It adds the model at once and answers with the link. After a broken line run it again: nothing is added twice.
+3. Then run `send` with the path of the file in place of `FILE` (`curl.exe` in PowerShell). It adds the model at once and answers with the link, and with `unread` as above. After a broken line run it again: nothing is added twice.
 
 - **One at a time:** finish one before you call it for the next file. Another call ends the one that still waits for a yes.
 - The command has a ticket in it: run it as it is, and write it nowhere.

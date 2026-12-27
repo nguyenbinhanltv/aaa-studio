@@ -107,7 +107,7 @@ async function anyStudio(id: string) {
   const known = await fetch(`${user}__studio/projects/${encodeURIComponent(id)}`, { headers: { 'X-Studio': '1' }, signal: AbortSignal.timeout(5000) }).then((r) => r.json(), () => undefined)
   return known?.status ? { studio: user, own: false } : { studio: (await own()) + '/', own: true }
 }
-/** So long the hidden browser needs at most before it opens its page, and to save a film and to end after it (seconds). */
+/** So long the hidden browser needs at most to save a film or to tell of a check, and to end (seconds). */
 const AROUND = 9
 /** The hidden browser opens as large as leaves most of it to the stage: the side bar folds under 1600 px across, the panel at
  *  the foot under 1000 px. */
@@ -134,7 +134,9 @@ async function unseen(does: string, args: Record<string, unknown>, id: string, i
   // The whole of it within the minute Codex waits.
   const limit = Math.max(15, Math.floor(52 - (performance.now() - begun) / 1000))
   const at = '?' + new URLSearchParams({ project: id, item })
-  const run = `return !studio.agent ? { refused: ${JSON.stringify(OLDER)} } : studio.agent(${JSON.stringify({ does, args: film ? { ...args, within: limit - AROUND } : args })}).catch((e) => ({ refused: e.message }))`
+  // How long the page may take, counted from when it was opened: Chrome may have needed long to start.
+  const within = film || does === 'faults' ? `, within: performance.now() / 1000 + left - ${AROUND}` : ''
+  const run = `return !studio.agent ? { refused: ${JSON.stringify(OLDER)} } : studio.agent({ does: ${JSON.stringify(does)}, args: { ...${JSON.stringify(args)}${within} } }).catch((e) => ({ refused: e.message }))`
   return new Promise((done, fail) => {
     const look = spawn(process.execPath, [LOOK, at, '--at', studio, '--size', SIZE, '--limit', String(limit), '--run', run, ...(film ? ['--out', film] : [])], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     const out: Buffer[] = []
@@ -160,8 +162,11 @@ async function fileFor(name: unknown[], type: 'jpg' | 'mp4') {
   const at = await (folder ??= mkdtemp(join(tmpdir(), 'aaa-studio-pictures-')))
   return join(at, [...name, new Date().toISOString().slice(11, 23)].filter((x) => x !== undefined).join('-').replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 150) + '.' + type)
 }
-async function kept(picture: Buffer, r: Record<string, any>, from = r.camera) {
-  const file = await fileFor([r.item.id, ...(r.clip ? [r.clip.name, r.clip.frame] : r.move ? [r.move.id, r.move.step ?? 0] : []), from], 'jpg')
+function kept(picture: Buffer, r: Record<string, any>, from = r.camera) {
+  return filed(picture, [r.item.id, ...(r.clip ? [r.clip.name, r.clip.frame] : r.move ? [r.move.id, r.move.step ?? 0] : []), from])
+}
+async function filed(picture: Buffer, name: unknown[]) {
+  const file = await fileFor(name, 'jpg')
   return writeFile(file, picture).then(() => file, () => undefined)
 }
 
@@ -245,18 +250,25 @@ const shows = ({ item, clip, move, view: seen, ground, drawn, away, surroundings
 }
 /** Places told in one answer: more than anybody looks at in one go. */
 const MOST_PLACES = 100
-/** The rows of the motion check with what they come to. */
-export function faultsTold({ checked, places, meant }: Said['answer']) {
+/** The rows of the motion check with what they come to, and which of them the picture shows. */
+export function faultsTold({ checked, places, meant, pictured, drawn, unpictured }: Said['answer'], file?: string) {
   const n = places.length, clips = new Set(places.map((p: { clip: string }) => p.clip)).size
   const ARMS_ONLY = `${meant ? `${meant} more ${meant === 1 ? 'place is' : 'places are'} as the user meant ${meant === 1 ? 'it' : 'them'}: leave ${meant === 1 ? 'it' : 'them'} so. ` : ''}Only the arms were checked: not the cloth, the hair, the blade or the feet.`
+  const TAKE = 'take_picture with this clip, "worst" as the frame, and left_arm or right_arm as the camera'
+  const why = pictured === undefined ? 'the Studio that runs is an older one' : unpictured?.replace(/\.$/, '')
+  const seen = pictured
+    ? `Below: ${pictured < n ? `the first ${pictured === 1 ? 'one' : pictured}` : n === 1 ? 'it' : 'all of them'}, the arm close at its worst frame, row by row with the number in this list over it${drawn ? `, ${drawn}` : ''}.${why ? ` No more of them: ${why}.` : ''} Look at each before you judge it${pictured < n ? `; for the others ${TAKE}` : ''}.`
+    : `No picture of ${n === 1 ? 'it' : 'them'}${why ? `: ${why}` : ''}. Look at each before you judge it: ${TAKE}.`
   return {
     checked,
     meant,
     places: places.slice(0, MOST_PLACES),
     more: n > MOST_PLACES ? n - MOST_PLACES : undefined,
+    pictured: n ? (pictured ?? 0) : undefined,
     said: n
-      ? `${n} ${n === 1 ? 'place' : 'places'} in ${clips} of ${checked} ${checked === 1 ? 'clip' : 'clips'}. Look at each before you judge it: take_picture with this clip, "worst" as the frame, and left_arm or right_arm as the camera. A clip is not done while a place that is wrong stands here. ${ARMS_ONLY}`
+      ? `${n} ${n === 1 ? 'place' : 'places'} in ${clips} of ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${seen} A clip is not done while a place that is wrong stands here. ${places.some((p: { also?: string[] }) => p.also) ? 'The clips under "also" have the same frames: repair the one they come from. ' : ''}${ARMS_ONLY}`
       : `No fault of the arms in ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${ARMS_ONLY}`,
+    file,
   } as any
 }
 const at = (r: Said) => ({ window: r.window, ...r.answer }) as any
@@ -498,9 +510,10 @@ export const WINDOW: Tool[] = [
   }),
   tool({
     name: 'check_motion',
+    pictures: true,
     title: 'Find faults in a character\'s clips',
     description:
-      'Looks through a character\'s clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. Call it when you made or changed a clip, before you say that it is done; then look at each place with take_picture. The user\'s window stays as it is.',
+      'Looks through a character\'s clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. With the list comes one picture of the first 8 places. Call it when you made or changed a clip, before you say that it is done. The user\'s window stays as it is.',
     input: z.object({
       item: z.string().max(120).describe('The id of a character.'),
       clips: z.array(z.string().max(120)).min(1).max(200).optional().describe('Only these clips, by their names; left out, all of them.'),
@@ -517,7 +530,7 @@ export const WINDOW: Tool[] = [
             side: z.enum(['left', 'right']).describe('The character\'s own.'),
             from: z.number().int(),
             to: z.number().int(),
-            worst: z.number().int().describe('The frame where it is worst: take the picture there.'),
+            worst: z.number().int().describe('The frame where it is worst: a picture is taken there.'),
             degrees: z.number().optional().describe('Between the forearm and the hand; 180 lies flat on it.'),
             cm: z.number().optional().describe('How deep under the skin.'),
             also: z.array(z.string()).optional().describe('Clips with the same frames, a chain or a piece cut from this one: repairing this clip where it is made repairs them.'),
@@ -526,7 +539,9 @@ export const WINDOW: Tool[] = [
         .describe('The worst first.'),
       more: z.number().int().optional().describe('So many more places, less bad: name the clips to see them.'),
       meant: z.number().int().optional().describe('So many places are not in the list: the user marked them as meant.'),
-      said: z.string().describe('The result in words, and what to do next.'),
+      pictured: z.number().int().optional().describe('So many of the places, from the first, are in the picture: each arm close at its worst frame, with its number, clip, frame, side and degrees or cm over it.'),
+      said: z.string().describe('The result in words, what the picture shows or why there is none, and what to do next.'),
+      file: z.string().optional().describe('The picture as a file on this computer. The user may not see the picture itself: give them this path.'),
     }),
     async run({ project, ...args }) {
       const id = await chosen(project)
@@ -536,10 +551,11 @@ export const WINDOW: Tool[] = [
       const KEPT = `Not checked: ${because(args.item)}, so nothing of its clips is told. They check it in the Studio: Animation, bottom panel, Motion, "Check for faults".`
       if (privately(contents)(args.item)) throw new Refused(KEPT)
       const clips = args.clips && (await Promise.all(args.clips.map((c) => clipIn(id, args.item, c))))
-      const { answer } = await hidden('faults', { item: args.item, clips }, id, KEPT).catch((e) => {
+      const r = await hidden('faults', { item: args.item, clips }, id, KEPT).catch((e) => {
         throw /nothing an agent does here/.test(e.message) ? new Refused(OLDER) : e
       })
-      return faultsTold(answer)
+      const picture = r.picture ? Buffer.from(r.picture, 'base64') : undefined
+      return { data: faultsTold(r.answer, picture && (await filed(picture, [args.item, 'faults']))), picture }
     },
   }),
   tool({

@@ -21,10 +21,10 @@ const made = z.strictObject(Made)
 const Again = { ...Made, changes: Made.changes.meta({ sameAs: 'See set_sound_levels.' }) }, again = z.strictObject(Again)
 const noted = z.strictObject({ project: z.string(), note: Told.meta({ sameAs: 'As list_notes has them.' }) })
 type Wanted = z.input<typeof changesInput>['changes']
-async function change(a: { project?: string; try: boolean }, changes: Wanted, by: string): Promise<z.input<typeof made>> {
+async function change(a: { project?: string; try: boolean }, changes: Wanted, by: string): Promise<z.input<typeof made> & { unread?: string[] }> {
   const id = await chosen(a.project)
   const r = await ask('changes.make', id, { body: { changes, try: a.try }, by })
-  return { project: id, saved: r.saved, revision: r.revision, changes: r.changes.map(inWords) }
+  return { project: id, saved: r.saved, revision: r.revision, changes: r.changes.map(inWords), ...(r.unread && { unread: r.unread.map((u) => u.says) }) }
 }
 /** A saved model, as list_contents names it or without the word before it. */
 export const model = z.string().max(80).describe('A saved model: "model:<id>", as list_contents gives it.')
@@ -170,7 +170,11 @@ export const CHANGING: Tool[] = [
     description: 'Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the project\'s inbox to its saved models, or as a new version of one. read_settings names the inbox folder: put the file there first. The model is always only for this computer; the user decides about sharing. Give the author, source and licence as the user or the file says them, and "not stated" where nobody does: never guess.' + ONLY,
     input: z.object({ file: CHANGES.model.shape.file, name: CHANGES.model.shape.name, author: CHANGES.model.shape.author, source: CHANGES.model.shape.source, licence: CHANGES.model.shape.licence, replace: model.optional().describe('A saved model that gets this file as its next version.'), try: test, project }),
     example: { file: 'triangle.glb', name: 'Triangle', author: 'not stated', source: 'not stated', licence: 'not stated' },
-    output: z.strictObject({ ...Again, open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).') }),
+    output: z.strictObject({
+      ...Again,
+      unread: z.array(z.string()).optional().describe('What the Studio cannot read in the file. It is added all the same: tell the user.'),
+      open: z.string().optional().describe('The link that shows it, once the Studio runs (npm run dev).'),
+    }),
     changes: 'adds',
     async run({ file, name, author, source, licence, replace, ...a }, by) {
       const r = await change(a, [{ change: 'model', file, name, author, source, licence, replace: replace && idOf(replace) }], by)

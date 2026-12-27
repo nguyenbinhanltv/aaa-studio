@@ -430,13 +430,14 @@ Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the proj
 
 For example `{"file":"triangle.glb","name":"Triangle","author":"not stated","source":"not stated","licence":"not stated"}`.
 
-Answers: `project`, `saved`, `revision`, `changes`, `open`.
+Answers: `project`, `saved`, `revision`, `changes`, `unread`, `open`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
 - `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect or place_sound takes as "placed", or an effect; "note" for the project's note.
 - `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
+- `unread`: What the Studio cannot read in the file. It is added all the same: tell the user.
 - `open`: The link that shows it, once the Studio runs (npm run dev).
 
 ### undo_changes
@@ -753,7 +754,7 @@ Answers: `project`, `item`, `clip`, `file`, `film`, `moments`, `shown`, `open`, 
 
 ### check_motion
 
-Looks through a character's clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. Call it when you made or changed a clip, before you say that it is done; then look at each place with take_picture. The user's window stays as it is.
+Looks through a character's clips, frame by frame, for hands folded back at the wrist and arms inside the body, the worst first, and for nothing else. With the list comes one picture of the first 8 places. Call it when you made or changed a clip, before you say that it is done. The user's window stays as it is.
 
 | Takes | Form | Meaning |
 |---|---|---|
@@ -763,19 +764,21 @@ Looks through a character's clips, frame by frame, for hands folded back at the 
 
 For example `{"item":"knight","clips":["slash_01"]}`.
 
-Answers: `checked`, `places`, `more`, `meant`, `said`.
+Answers: `checked`, `places`, `more`, `meant`, `pictured`, `said`, `file`, and the picture.
 
 - `checked`: How many clips were looked through.
 - `places`: The worst first.
 - `places.what`: wrist: the hand is folded back along its forearm, by more than 130 degrees; inside: the hand or the forearm is more than 1 cm in the body.
 - `places.side`: The character's own.
-- `places.worst`: The frame where it is worst: take the picture there.
+- `places.worst`: The frame where it is worst: a picture is taken there.
 - `places.degrees`: Between the forearm and the hand; 180 lies flat on it.
 - `places.cm`: How deep under the skin.
 - `places.also`: Clips with the same frames, a chain or a piece cut from this one: repairing this clip where it is made repairs them.
 - `more`: So many more places, less bad: name the clips to see them.
 - `meant`: So many places are not in the list: the user marked them as meant.
-- `said`: The result in words, and what to do next.
+- `pictured`: So many of the places, from the first, are in the picture: each arm close at its worst frame, with its number, clip, frame, side and degrees or cm over it.
+- `said`: The result in words, what the picture shows or why there is none, and what to do next.
+- `file`: The picture as a file on this computer. The user may not see the picture itself: give them this path.
 
 ### window_cost
 

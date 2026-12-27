@@ -98,7 +98,8 @@ npm run studio:assets -- --project <id>
 
 | Bạn thấy | Lý do | Cách xử lý |
 |---|---|---|
-| Báo tệp nén bằng Draco hoặc KTX2 | Studio không đọc hai kiểu này | Xuất lại mà không dùng chúng. Meshopt thì được |
+| Báo tệp được nén bằng Draco hoặc KTX2 | Studio không đọc hai kiểu này | Xuất lại mà không dùng chúng. Meshopt thì được |
+| Báo VRM thiếu xương mà VRM nào cũng phải có | Tệp chưa gán các xương được nêu tên | Gán chúng trong chương trình đã làm ra model rồi xuất lại |
 | Báo tệp cần các tệp khác đi kèm | `.gltf` để texture hoặc buffer ở tệp riêng | Xuất thành một tệp `.glb` |
 | Các nút về xương trong **Rig** bị tắt | Mục này không có bộ xương, ví dụ vũ khí | Không cần sửa gì. **Wireframe** và **Đất sét** vẫn dùng được |
 | **Đất sét** đang bật mà mục này vẫn giữ màu của nó | Dự án tự vẽ mục này bằng mã riêng, ví dụ một cỗ máy | Không cần sửa gì. **Đất sét** hiện ở mục sau |

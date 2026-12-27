@@ -31,6 +31,7 @@
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
+import { unreadGlbs } from './lib/unread-glbs.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -293,7 +294,7 @@ try {
     const at = { project: P, workspace: 'animation', item: { id: shown, name: 'X' }, effects: [], running: [], seen: true, open: 'http://x/', later: 'a field of a newer window', ...at1 }
     if (call.does !== 'picture') delete at.spot, delete at.sides
     const answer = { run: { ran: call.args.command, window: at }, cost: { frame: { calls: 15, triangles: 1010, programs: 1, geometries: 1, textures: 1 }, gpuMegabytes: 3, speed: null, window: at } }[call.does] ?? at
-    send(200, { window: 'w1', answer: { ...answer, ...more1[call.does] }, ...(call.does === 'picture' && { picture: jpeg.toString('base64') }) })
+    send(200, { window: 'w1', answer: { ...answer, ...more1[call.does] }, ...(/^(picture|faults)$/.test(call.does) && { picture: jpeg.toString('base64') }) })
   }).listen(0, '127.0.0.1')
   await new Promise((ok) => standIn.once('listening', ok))
   const w = await connect({ mode: 'auto', name: 'claude-code', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/` } })
@@ -408,7 +409,7 @@ try {
   // In the window: its id, its name and what is the window's own. Whatever else the page says of it stops here, in every answer
   // and every refusal: the clip, the bone whose weights show, the job that names a clip, the clips near a wrong name.
   open1 = [{ window: 'w1', project: P, busy: false }]
-  const TOLD = /SECRET|leftHand|1010|put away|"frame"|"clip"|"sides"|"spot"/
+  const TOLD = /SECRET|leftHand|\b1010\b|put away|"frame"|"clip"|"sides"|"spot"/
   const STAGE = {
     clip: { name: 'SECRET_ultimate', frame: 15, frames: 96, fps: 60, playing: false }, move: { id: 'SECRET_move', step: 3 }, source: 'spec:SECRET', camera: 'left_arm', view: 'from behind, close to one part', ground: 'dark',
     drawn: 'in the weights of the bone leftHand', away: '2 parts of the model put away', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
@@ -538,14 +539,14 @@ try {
   writeFileSync(stand, `import { writeFileSync } from 'node:fs'
 if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   const of = (k) => process.argv[process.argv.indexOf(k) + 1], out = process.argv.includes('--out') && of('--out')
-  const said = await (await fetch(of('--at') + 'look', { method: 'POST', body: /studio\\.agent\\((.*)\\)\\.catch/.exec(of('--run'))[1] })).json()
+  const said = await (await fetch(of('--at') + 'look', { method: 'POST', body: JSON.stringify(new Function('left', 'return ' + /studio\\.agent\\((.*)\\)\\.catch/.exec(of('--run'))[1])(+of('--limit') - 20)) })).json()
   if (out && !said.refused) for (const f of [out, out.replace('.mp4', '.jpg')]) writeFileSync(f, 'SECRET')
   console.log(JSON.stringify(said))
   process.exit(0)
 }`)
   const h = await connect({ mode: 'auto', more: { STUDIO: `http://127.0.0.1:${standIn.address().port}/`, NODE_OPTIONS: `--import ${pathToFileURL(stand)}`, TMPDIR: home, TEMP: home } })
   const films = () => readdirSync(home, { recursive: true }).filter((f) => /aaa-studio-pictures/.test(f) && /\.(mp4|jpg)$/.test(f))
-  more1 = { faults: { checked: 1, places: [{ clip: 'SECRET_ultimate', what: 'wrist', side: 'left', from: 1, to: 9, worst: 3, degrees: 150 }] }, film: { film: { from: 0, to: 59, seconds: 1, frames: 60, width: 1280, height: 720, megabytes: 1 }, moments: [{ second: 0, frame: 0 }] } }
+  more1 = { faults: { checked: 1, places: [{ clip: 'SECRET_ultimate', what: 'wrist', side: 'left', from: 1, to: 9, worst: 3, degrees: 150 }], pictured: 1 }, film: { film: { from: 0, to: 59, seconds: 1, frames: 60, width: 1280, height: 720, megabytes: 1 }, moments: [{ second: 0, frame: 0 }] } }
   const APART = [
     ['take_picture', { item: secret, camera: 'back' }, /^No picture: the user keeps this model to themself/],
     ['take_video', { item: secret, clip: 'S' }, /^No film: the user keeps model:.* to themself/],
@@ -558,6 +559,8 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     turn1 = {}
     const given = await h.call(tool, args), had = films().length
     assert.match(given.refused ?? JSON.stringify(given.data), /SECRET|1010|\.mp4/, `${tool}: ${given.refused}`)
+    // HU15: the places come with one picture, as a file too, and neither is there once the model is private.
+    if (tool === 'check_motion') assert.deepEqual([given.data.pictured, given.pictures.map((p) => p.data), readFileSync(given.data.file).equals(jpeg)], [1, [jpeg.toString('base64')], true])
     turn1 = { [DOES[tool]]: () => may('private') }
     assert.match(nothing(await h.call(tool, args), tool).refused, words)
     // The clips a refusal names are of the file as it is by then.
@@ -570,7 +573,7 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
     no1 = undefined
     assert.equal(films().length, had, tool + ' left a file')
   }
-  assert.equal(films().length, 3, 'the picture and the film that were given')
+  assert.equal(films().length, 4, 'the two pictures and the film that were given')
   // A note's place: whatever private model it names.
   const beside = await post('studio-notes', { item: 'keeper', text: 'Beside the crate' })
   await store.change((all) => (all.find((n) => n.id === beside.id).state = { item: 'keeper', src: secret }))
@@ -767,6 +770,17 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   assert.deepEqual((await agent.get('describe_item', { item: it })).item, { id: it, name: 'Triangle', private: true })
   await change('rename_model', { model: it, name: 'Marker' })
   assert.deepEqual((await agent.get('list_contents', { list: 'saved_models' })).entries.map((e) => e.name), ['Secret crate', 'Marker'])
+  // HU19: what the Studio cannot read in a file is in the answer that brings it, and in no other.
+  assert.equal(model.unread, undefined, 'a sound one')
+  const made4 = unreadGlbs(), unsaid = async () => JSON.stringify([await agent.get('project_history'), await agent.get('list_contents', { list: 'saved_models' }), await agent.get('describe_item', { item: it })])
+  for (const [k, says] of [['packed', /^it is packed with Draco, .* so it cannot be shown/], ['without a hand', /^it is a VRM without bones .*\(leftHand\)/], ['more weights', /^it may bend differently/]]) {
+    writeFileSync(join(inbox.folder, made4[k].name), made4[k].bytes)
+    const one = { file: made4[k].name, name: 'Marker', author: 'A. Maker', source: 'made here', licence: 'CC0', replace: it }
+    const tried = await agent.get('add_model', { ...one, try: true }), added = await agent.get('add_model', one)
+    for (const { unread } of [tried, added]) assert.ok(unread.length === 1 && says.test(unread[0]), `${k}: ${unread}`)
+    assert.doesNotMatch(await unsaid(), /unread|Draco|leftHand|bend/, k)
+    assert.equal('unread' in (await agent.get('undo_changes', { revision: added.revision })), false)
+  }
   for (const file of ['../triangle.glb', '/etc/hosts', 'a/b.glb']) assert.ok((await agent.call('add_model', { file, name: 'X', author: 'x', source: 'x', licence: 'x' })).refused, 'taken from outside the inbox: ' + file)
 
   // T3: a note, and an answer.

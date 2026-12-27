@@ -33,7 +33,7 @@
 //   unread    (HU19) four files chosen in Assets: the sound one says nothing, one without a hand bone, one packed with Draco and
 //             one with a second set of weights each say their sentence before the save, and beside the version after it; all
 //             four are saved. Of a file of 90 MB twenty bytes and the description are read, and the words stand within 300 ms;
-//             a file left out takes its line along
+//             a file left out takes its line along. Chosen for the stage, the two that cannot be shown say the same there
 //   deleted   the model on stage deleted in Tài nguyên and saved: the panel says saved, now and opened again, the saved
 //             view is empty, and the project opens again without a message
 // No page error. Writes <buildDir>/studio-project-models.json.
@@ -757,6 +757,17 @@ try {
     await page.screenshot({ path: path.join(outDir, 'studio-project-models-unread-many.png') })
     while (await d('[data-upload] button').count()) await d('[data-upload] button').first().click()
     same(await box.evaluate((e) => [e.childElementCount, e.hasAttribute('tabindex')]), [0, false], 'unread: nothing left to scroll')
+    // On the stage the two that cannot be shown say it in the words that stood in Assets, and nothing of a library's.
+    const [hand, packed] = ['without a hand', 'packed'].map((k) => ({ ...saved.find((m) => m.label === made[k].name), said: before.find((l) => l.startsWith(made[k].name + ': ')).slice(made[k].name.length + 2) }))
+    await open()
+    await page.waitForFunction((i) => window.__studio.characters.saved.list().includes(i), 'model:' + packed.id, { timeout: 20000 })
+    await v((i) => window.__studio.choose(i), 'model:' + hand.id)
+    const empty = page.locator('#studio [data-ui="stage-missing"]'), alert = page.locator('[data-ui="toasts"] [role="alert"]', { hasText: packed.label })
+    await empty.waitFor({ timeout: 20000 })
+    ok((await empty.textContent()).startsWith(`Không tải được VRM của ${hand.label}: ${hand.said}`), 'unread: a VRM without a hand, on the stage: ' + (await empty.textContent()))
+    await v((i) => void window.__studio.choose(i)?.catch?.(() => {}), 'model:' + packed.id)
+    await alert.waitFor({ timeout: 20000 })
+    ok((await alert.textContent()).startsWith(`Không mở được ${packed.label}: ${packed.said}`), 'unread: a packed one, chosen for the stage: ' + (await alert.textContent()))
   }
   if (does('deleted')) {
     // ---- deleted on stage: the stage goes to another item by itself, which is nothing to save, and the project keeps no

@@ -4,7 +4,8 @@
 //   node tools/studio/look.mjs '?project=harbour&ws=vfx&item=crane&fx=raise&step=30' --out work/look.png
 //   node tools/studio/look.mjs '?project=harbour' --run 'return studio.commands.list().map((c) => c.id)'
 //   --at <address>   the server (default: STUDIO, else http://127.0.0.1:5173, as npm run dev prints); this computer only
-//   --run <script>   the body of an async function given `studio` (window.__studio); what it returns is printed
+//   --run <script>   the body of an async function given `studio` (window.__studio) and `left`, the seconds until --limit;
+//                    what it returns is printed
 //   --out <file>     the page as a PNG; --stage saves only the stage, without the panels, buttons and messages over it.
 //                    A name that ends in .mp4: the film that the script gives back, as studio.agent({ does: "film" }) does,
 //                    and beside it, as a .jpg, the picture of its moments
@@ -36,6 +37,7 @@ if (!url.searchParams.get('project')) usage('the address names no project: add ?
 
 // A hidden browser that nobody closes would stay: the end is certain, and names the step that did not come back.
 let step = 'asking the Studio for the project'
+const begun = performance.now()
 const end = setTimeout(() => fail(`no end after ${opt.limit} s, while ${step}`), opt.limit * 1000)
 if (opt.out) opt.out = resolve(opt.out)
 const FILM = /\.mp4$/i.test(opt.out ?? '')
@@ -82,7 +84,8 @@ try {
   await page.evaluate(() => window.__studio.ready) // the item the address names, with its clips
   if (opt.run) {
     step = 'running the script'
-    answer = await page.evaluate((body) => new (Object.getPrototypeOf(async function () {}).constructor)('studio', body)(window.__studio), opt.run)
+    const left = opt.limit - (performance.now() - begun) / 1000
+    answer = await page.evaluate(([body, left]) => new (Object.getPrototypeOf(async function () {}).constructor)('studio', 'left', body)(window.__studio, left), [opt.run, left])
   }
   if (FILM) {
     step = 'saving the film'
