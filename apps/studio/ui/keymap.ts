@@ -132,6 +132,8 @@ export function keymap(opts: {
   dialog(): boolean;
   /** A native modal of its own is open (the dev skill viewer): every key stays with it, no command runs. */
   modal?(): boolean;
+  /** Tells the user why a key does nothing now. */
+  says(why: string): void;
   /** Where mouse clicks hand the focus back to the stage. */
   shell: HTMLElement;
 }) {
@@ -181,13 +183,21 @@ export function keymap(opts: {
         }
         return;
       }
+      let off: string | undefined;
       for (const c of commands.all()) {
         if (c.anywhere || !c.keys?.some((k) => hit(k, e)) || !takes(c, here) || (open && !c.dialog)) continue;
-        if (c.enabled && !c.enabled()) continue;
+        if (c.enabled && !c.enabled()) {
+          off ??= c.tells?.();
+          continue;
+        }
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat || c.repeat) void fire(c.id);
         return;
+      }
+      if (off) {
+        e.preventDefault();
+        return opts.says(off);
       }
       // Nothing reaches the stage from behind a card (typing in it still works: no preventDefault).
       if (open && here !== "captured") e.stopImmediatePropagation();

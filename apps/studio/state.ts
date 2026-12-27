@@ -51,6 +51,8 @@ export interface StudioState {
   cam: [yaw: number, pitch: number, zoom: number];
   /** The point the camera is held close to (apps/studio/camera.ts View); it goes with `cam`. */
   near?: View["near"];
+  /** Without perspective (HU22); it goes with `cam` too, and is left out with it. */
+  flat?: true;
   /** The palette by name ("Havoc"). */
   pal: string;
   bloom: boolean;
@@ -122,7 +124,7 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
 const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
 /** Keys of a link; of the rest of an address only project/links.ts KEPT stays (?qa, ?rate). */
-const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "pal", "bloom", "q", "dummy", "tab", "dock", "held", "mode", "bone", "hide", "row"];
+const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "near", "flat", "pal", "bloom", "q", "dummy", "tab", "dock", "held", "mode", "bone", "hide", "row"];
 
 export function studioState(host: StateHost) {
   // What the page shows when an address names nothing: link() leaves out what equals it, parse() fills it in.
@@ -207,8 +209,9 @@ export function studioState(host: StateHost) {
       // An exact view not turned says it all with its name.
       { yaw, pitch } = shotOf(s.shot),
       own = isSide(s.shot) ? [yaw, pitch, 1] : d?.shot === s.shot ? d.cam : undefined;
-    put("cam", cam.join(","), !s.near && !!own?.every((x, i) => r3(x) === cam[i]));
+    put("cam", cam.join(","), !s.near && !s.flat && !!own?.every((x, i) => r3(x) === cam[i]));
     put("near", s.near?.map(r3).join(","));
+    if (s.flat) put("flat", 1);
     put("pal", s.pal, d?.pal === s.pal);
     put("bloom", s.bloom ? 1 : 0, (d?.bloom ?? true) === s.bloom);
     put("q", s.q, (d?.q ?? "auto") === s.q);
@@ -267,6 +270,7 @@ export function studioState(host: StateHost) {
     };
     s.cam = list("cam", 3) as StudioState["cam"] | undefined;
     if (s.cam) s.near = list("near", 4) as StudioState["near"];
+    if (s.cam && flag(p.get("flat"))) s.flat = true;
     s.pal = text(p.get("pal"));
     s.bloom = flag(p.get("bloom"));
     s.q = text(p.get("q"));

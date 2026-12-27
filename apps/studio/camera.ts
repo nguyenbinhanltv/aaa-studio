@@ -7,6 +7,7 @@
 // as they are.
 import * as T from "three";
 import { isSide, SPIN, shotOf, TOP, type Shot, type Side } from "./stagekit/shots";
+import type { CameraLens } from "../../packages/project-api";
 import { signal } from "./ui/store";
 
 export type { Shot } from "./stagekit/shots";
@@ -49,15 +50,22 @@ export interface View {
   /** The picture is held at a point of the subject (moved by hand, close to a part, a place the motion check found): how far
    *  it is from the subject's ground point, and how many metres away the camera stands. Choosing a shot ends it. */
   near?: [x: number, y: number, z: number, away: number];
+  /** Without perspective (HU22). */
+  flat?: true;
 }
 
 /** The view is no longer its shot's: turned, moved or zoomed by hand, or by "Xoay". The camera's bar says so
  *  (apps/studio/mount/topbar.ts), and choosing the shot again brings it back. An exact side is one until it is turned. */
 export const moved = signal(false);
+/** The view without perspective (HU22): "on", "" while it is not asked for, else why the picture has perspective all the same. */
+export const flatView = signal("");
 
 const { sin, cos, exp, min, max } = Math;
 /** Metres of height a 30° lens shows per metre of distance. */
 const LENS = 0.536;
+/** Without perspective the camera stands so many times as far away, and its lens draws so many times as large: what lies
+ *  30 cm nearer than the middle of the picture is then 0.3 % larger, not 8. */
+const FLAT = 24;
 const UP = new T.Vector3(0, 1, 0);
 const ease = (from: number, to: number, rate: number, dt: number) =>
   to + (from - to) * exp(-rate * dt);
@@ -65,8 +73,9 @@ const ease = (from: number, to: number, rate: number, dt: number) =>
 /** `view`: the picture's size (packages/core/view-size.ts: the canvas's, or the fixed 16:9 frame while fixed steps run).
  *  `cell`: where it is shown whole, in the mouse's px.
  *  Studio v2 L9: the canvas is the viewport cell, so the subject is framed in the middle of the picture and the rig no
- *  longer slides sideways. */
-export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: () => Size, cell: () => Size) {
+ *  longer slides sideways.
+ *  `bent`: why the picture cannot be without perspective now; "" when it can. */
+export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: () => Size, cell: () => Size, bent: () => string = () => "") {
   let shot: Shot = "full",
     // The shot is an exact side: it counts from the subject's own front, and nothing of what a clip adds to the view.
     exact = false,
@@ -75,6 +84,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     pitch = 0.06,
     zoom = 1,
     near: View["near"],
+    flat = false,
     spin = false,
     // Eased values the frame is drawn with.
     cy = yaw,
@@ -95,7 +105,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   const pressing: (() => void)[] = [],
     picking: ((x: number, y: number) => void)[] = [];
   const look = new T.Vector3(),
-    seen = { eye: new T.Vector3(), target: new T.Vector3(), round: 0, tilt: 0 };
+    // `times`: how many times as far away it stood, for a picture without perspective.
+    seen = { eye: new T.Vector3(), target: new T.Vector3(), round: 0, tilt: 0, times: 1 };
 
   /** Distance and look height of the current shot, before zoom: the subject fills the picture. */
   function framing() {
@@ -266,13 +277,13 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
 
   // ---- What an agent's pictures ask of it (HU6, agent/act.ts) ----
   /** The view as numbers. */
-  const state = (): View => ({ shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3), ...(near && { near }) });
+  const state = (): View => ({ shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3), ...(near && { near }), ...(flat && { flat }) });
   /** The camera as it stands, also on its way, to be put back by what this gives. */
   function keep() {
-    const was = { shot, exact, yaw, pitch, zoom, near, spin, cy, cp, cd, ch, cx, cz, ca, ready },
+    const was = { shot, exact, yaw, pitch, zoom, near, flat, spin, cy, cp, cd, ch, cx, cz, ca, ready },
       by = moved.peek();
     return () => {
-      ({ shot, exact, yaw, pitch, zoom, near, spin, cy, cp, cd, ch, cx, cz, ca, ready } = was);
+      ({ shot, exact, yaw, pitch, zoom, near, flat, spin, cy, cp, cd, ch, cx, cz, ca, ready } = was);
       moved.set(by);
     };
   }
@@ -320,10 +331,10 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   function stand(spot: readonly number[]) {
     const target = new T.Vector3().fromArray(spot, 3),
       { x, y, z } = new T.Vector3().fromArray(spot).sub(target),
-      flat = Math.hypot(x, z);
+      level = Math.hypot(x, z);
     spin = false;
     if (lent) lent.spin = false;
-    around(Math.atan2(x, z), { point: target.applyAxisAngle(UP, subject.front()).add(subject.foot), far: Math.hypot(flat, y) / narrow() }, Math.atan2(y, flat));
+    around(Math.atan2(x, z), { point: target.applyAxisAngle(UP, subject.front()).add(subject.foot), far: Math.hypot(level, y) / narrow() }, Math.atan2(y, level));
   }
 
   // The studio owns the mouse on the canvas: stop the game's own handlers
@@ -413,6 +424,22 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       giveBack();
       spin = on;
     },
+    /** Without perspective: what the user asked for; the setter is theirs, too. */
+    get flat() {
+      return lent?.view ? !!lent.view.flat : flat;
+    },
+    set flat(on: boolean) {
+      giveBack();
+      flat = on;
+    },
+    /** The same for whoever has the camera, lent or not, until what it gives is called. */
+    flatten(on: boolean) {
+      const was = flat;
+      flat = on;
+      return () => void (flat = was);
+    },
+    /** Why the picture has perspective all the same; "" when it need not. */
+    bent,
     setShot,
     side,
     all,
@@ -461,10 +488,14 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     giveBack,
     around,
     stand,
-    /** Six numbers for stand(), to a hundredth of a millimetre; and how far round from the subject's own front the last picture
-     *  was taken, 0 to 360 degrees. */
+    /** How far away the camera stood in the last picture (m), as with perspective. */
+    get away() {
+      return seen.eye.distanceTo(seen.target) / seen.times;
+    },
+    /** Six numbers for stand(), to a hundredth of a millimetre, and as with perspective; how far round from the subject's own
+     *  front the last picture was taken, 0 to 360 degrees. */
     get spot() {
-      return [seen.eye, seen.target].flatMap((p) => p.clone().sub(subject.foot).applyAxisAngle(UP, -subject.front()).toArray().map((v) => +v.toFixed(5)));
+      return [seen.eye.clone().sub(seen.target).divideScalar(seen.times).add(seen.target), seen.target].flatMap((p) => p.clone().sub(subject.foot).applyAxisAngle(UP, -subject.front()).toArray().map((v) => +v.toFixed(5)));
     },
     get degrees() {
       const { x, z } = seen.eye.clone().sub(seen.target);
@@ -475,10 +506,11 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       face(s.shot, s.yaw, min(TOP, s.pitch));
       near = s.near;
       zoom = s.zoom;
+      flat = !!s.flat;
       tell();
     },
     /** Called by the game once a frame with its camera rig. */
-    frame(dt: number, eye: T.Vector3, target: T.Vector3, view: { fov: number }): boolean {
+    frame(dt: number, eye: T.Vector3, target: T.Vector3, view: CameraLens): boolean {
       if (spin && !dragging) {
         // A prop turns under a still camera: its own front goes away from the exact side.
         const by = !subject.turn?.(dt) ? dt * SPIN.rate : exact ? -dt * SPIN.rate : 0;
@@ -514,6 +546,17 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
         look.y + sin(tilt) * distance,
         look.z + cos(a) * cos(tilt) * distance,
       );
+      // One camera for both, so that outlines, shadows and films go on as they are. It cuts as near as 4 m before what it is
+      // about, or as it would with perspective, and shows 60 m behind it.
+      const why = flat ? bent() : "",
+        times = flat && !why ? FLAT : 1,
+        away = eye.distanceTo(target);
+      flatView.set(why || (flat ? "on" : ""));
+      eye.sub(target).multiplyScalar(times).add(target);
+      view.zoom = times;
+      view.near = times > 1 ? max(0.1, times * away - max(away, 4)) : undefined;
+      view.far = times > 1 ? times * away + 60 : undefined;
+      seen.times = times;
       seen.eye.copy(eye);
       seen.target.copy(target);
       // Where it goes, also while it is on its way: how far round from the front, and how high.

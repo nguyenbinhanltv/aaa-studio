@@ -21,6 +21,8 @@ export function staging(o: {
   workshop: { on(): boolean; spot: ReturnType<typeof avatarStage> };
   /** UX13: the Phòng tập shows its stand-in and the item is put away. */
   room(): boolean;
+  /** Why the picture has perspective now, also when it is asked for without; "" when it need not. */
+  bent?(): string;
 }) {
   const { host, cast, environment, workshop, room } = o;
   const { isBoss, weaponOf, own, localOn, apart, stand, local, playable } = cast;
@@ -97,7 +99,7 @@ export function staging(o: {
     },
   };
   // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (apps/studio/replay.ts).
-  const cam = studioCamera(host.canvas, subject, drawnSize, viewSize),
+  const cam = studioCamera(host.canvas, subject, drawnSize, viewSize, o.bent),
     stage = studioStage(host.scene, host.lights, environment);
   // The same from the keyboard, with the focus on the picture (ui/shell.ts) or on nothing: turning, the camera goes the
   // arrow's way; moving, the picture does, as under the mouse, by a tenth of its height. Where the picture does not show (a

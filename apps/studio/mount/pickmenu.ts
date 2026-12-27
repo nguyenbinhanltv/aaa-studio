@@ -50,7 +50,7 @@ function shapesAt({ mesh, corners, share }: Hit): string[] {
 export function pickMenu(o: {
   canvas: HTMLCanvasElement;
   under: ReturnType<typeof lookUnder>;
-  cam: Pick<Camera, "close" | "onPick">;
+  cam: Pick<Camera, "close" | "away" | "onPick">;
   rig: Pick<Rig, "unseen" | "show">;
   parts: Pick<HiddenParts, "idOf" | "count">;
   /** The focus goes here when the menu is left, unless it was on something else. */
@@ -80,7 +80,7 @@ export function pickMenu(o: {
       name = labelOf(hit.material),
       noWeights = hit.bone ? o.rig.unseen("weight") : t("no bone moves this spot"),
       // Closer by about half each time, never so near that the spot is not to be made out.
-      far = Math.min(0.9, Math.max(0.25, hit.far * 0.45));
+      far = Math.min(0.9, Math.max(0.25, cam.away * 0.45));
     return [
       { heading: `${name} · ${nameOf(hit.mesh)}` },
       ...(id ? [{ label: t("Material: {name}", { name }), id: "material", onSelect: card(id) }] : []),

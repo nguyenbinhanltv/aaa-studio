@@ -17,6 +17,8 @@ export interface Command {
   enabled?(): boolean;
   /** Studio v2 L7: why it is off now, in a few words, for the Ctrl+K palette. */
   why?(): string | undefined;
+  /** What its key says while it is off (HU22); nothing, and the key passes on. */
+  tells?(): string | undefined;
   /** Other words Ctrl+K finds it by. */
   also?: string;
   /** "Space", "R", "ArrowLeft", "Ctrl+Enter", "?" (a symbol as typed, whatever Shift it took). */

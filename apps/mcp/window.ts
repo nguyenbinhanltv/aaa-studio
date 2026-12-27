@@ -89,6 +89,7 @@ async function keptThere(item: string | undefined, a: Asked, by: string) {
 function heeded(args: Record<string, unknown>, r: Said) {
   if (args.ground && (r.answer.window ?? r.answer).ground !== args.ground) throw new Refused(`The Studio that runs is an older one and did not take "ground". Ask the user to start it again (npm run dev), or leave "ground" out.`)
   for (const [asked, told] of [['round', 'sides'], ['spot', 'spot'], ['note', 'note']]) if (args[asked] !== undefined && r.answer[told] === undefined) throw older(`"${asked}"`)
+  if (args.flat && !r.answer.flat) throw older('"flat"')
   if (args.show && (args.show === 'original') !== (r.answer.drawn === undefined)) throw older('"show"')
   if ((args.frames || args.reference) && !r.answer.moments) throw new Refused('The Studio that runs is an older one and does not know "frames" and "reference". Ask the user to start it again (npm run dev), or leave them out.')
   return r
@@ -370,6 +371,7 @@ export const WINDOW: Tool[] = [
       round: z.array(z.number().min(0).max(360)).min(1).max(4).optional().describe('Up to 4 sides in one picture, in degrees round it: 0 the front, 90 its own left, 180 behind, 270 its own right. With "camera", round that part.'),
       spot: z.array(z.number()).length(6).optional().describe('The "spot" of an earlier picture: from exactly there again, to compare. Not with camera, round, frames, reference.'),
       show: z.enum(SHOW).optional().describe('For this picture: "clay" is one matt colour, to judge the form; "wireframe" the triangles; "original" its own look. Left out: as the window has it.'),
+      flat: z.boolean().optional().describe('true: without perspective, as approved pictures are drawn, to compare or measure. With "spot": as the answer had it.'),
       note: z.string().max(40).optional().describe('The id of a note, alone: its place as the user saw it.'),
       hidden: z.boolean().default(false).describe('true: leave the user\'s window alone and use the hidden browser.'),
       window,
@@ -381,6 +383,7 @@ export const WINDOW: Tool[] = [
       moments: z.array(z.object({ frame: z.number().int(), video: z.number().int().nullable().optional(), spot: z.array(z.number()).optional() })).optional().describe('With "frames" or "reference": the frames in the picture, row by row; "video": the frame of the reference video, null where it has none.'),
       sides: z.array(z.object({ degrees: z.number(), from: z.string(), spot: z.array(z.number()) })).optional().describe('With "round": the sides in the picture, row by row, each with its "spot".'),
       spot: z.array(z.number()).optional().describe('Where the camera stood and what it looked at, in metres from the item: give it back as "spot" for a picture to compare with this one. With "round" each side has its own, and with "frames" each moment where the camera went with an arm, a hand or the clip.'),
+      flat: z.boolean().optional().describe('true: without perspective. Give it back with "spot".'),
       note: z.string().optional().describe('The note whose place this is.'),
       gone: z.array(z.string()).optional().describe('What the user saw when they wrote the note and is not there any more.'),
       shown: z.string().describe('What it shows, from where and on which ground, and where it was taken; or why it is not here.'),

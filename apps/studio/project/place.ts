@@ -29,7 +29,7 @@ export function placeKey(view: unknown, turning = false): string {
   for (const k of FRAME) delete s[k]
   if (turning) delete s.cam
   // An empty stage has nothing to look at: the workspace on screen and where the camera stands there are no place.
-  if (s.item === STAGE_ITEM) for (const k of ['ws', 'shot', 'cam', 'near']) delete s[k]
+  if (s.item === STAGE_ITEM) for (const k of ['ws', 'shot', 'cam', 'near', 'flat']) delete s[k]
   if (Array.isArray(s.near)) s.near = s.near.map(kept)
   return canonical({ ...s, heldAt })
 }

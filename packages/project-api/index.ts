@@ -65,7 +65,7 @@ export interface StudioServices {
   }
 }
 
-export type {Clip, SceneItem, CameraFrame, Contributions, ProjectStage} from "./scene"
+export type {Clip, SceneItem, CameraFrame, CameraLens, Contributions, ProjectStage} from "./scene"
 export type {CharacterEntry, EquipmentModel, VrmRow, VrmCharacter, MotionPlayer, RigMotion, Rig, Stand, Showcase, CharactersCapability} from "./characters"
 export type {PracticeFighter, FighterBuilder, FighterEntry, FighterData, FighterMove, FighterAction, FighterPick, FighterSound, FighterInput, PressResult, PracticeHost, PracticeBoss, PracticeSlot, PracticeCapability} from "./practice"
 export type {Arena, ArenaId, Ground, EnvironmentCapability} from "./environment"

@@ -18,7 +18,7 @@ import type { Camera, Item, Player, Stage, Timeline } from "./parts";
 /** The parts of a state that a picture shows, as an agent is told that they could not come back. */
 const GONE: Record<string, string> = { arena: "the ground", dummy: "the target dummy", src: "the effect", clip: "the clip", fx: "the move", shot: "the camera", cam: "the camera", held: "the held shader values", hide: "the parts that were hidden" };
 /** What of a state is the place. How it plays, the settings and the panels are the user's as they are now. */
-const PLACE = ["item", "ws", "arena", "dummy", "src", "room", "outcome", "cancelAt", "layers", "clip", "t", "fx", "step", "shot", "cam", "near"] as const;
+const PLACE = ["item", "ws", "arena", "dummy", "src", "room", "outcome", "cancelAt", "layers", "clip", "t", "fx", "step", "shot", "cam", "near", "flat"] as const;
 /** Shader values held, as text to compare. */
 const heldText = (v: StudioState["held"]) => JSON.stringify(Object.entries(v ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
 const partsText = (v: StudioState["hide"]) => JSON.stringify([...(v ?? [])].sort());
@@ -152,7 +152,7 @@ export function noteHost(o: {
     if (n.state) return held(n.state);
     const c = n.camera as ReturnType<typeof cam.state> | undefined,
       t = n.t ?? (n.frame === undefined ? undefined : n.frame / (n.fps ?? 30));
-    return { item: n.item, ws: n.clip ? "animation" : "character", ...(n.backdrop && { arena: n.backdrop }), ...(n.clip && { clip: n.clip, t: t ?? 0 }), shot: c?.shot ?? "full", ...(c && { cam: [c.yaw, c.pitch, c.zoom], near: c.near }) };
+    return { item: n.item, ws: n.clip ? "animation" : "character", ...(n.backdrop && { arena: n.backdrop }), ...(n.clip && { clip: n.clip, t: t ?? 0 }), shot: c?.shot ?? "full", ...(c && { cam: [c.yaw, c.pitch, c.zoom], near: c.near, flat: c.flat }) };
   }
   return Object.assign(notes, {
     /** A note for an agent (apps/studio/agent/act.ts), read again first, and its place without a word to the user. */

@@ -84,6 +84,11 @@ export interface AgentHost {
     readonly degrees: number;
     readonly spot: number[];
     stand(spot: number[]): void;
+    /** With or without perspective, until what it gives is called; why it cannot be without now, "" when it can; and whether the
+     *  last picture was. */
+    flatten(on: boolean): () => void;
+    bent(): string;
+    readonly flat: boolean;
   };
   /** The parts of the item the camera can go close to. */
   parts(): Part[];
@@ -142,14 +147,15 @@ function secondWords(o: AgentHost) {
   const second = o.second();
   return second && SECOND[second.as] + (second.bare ? ", effects hidden" : "");
 }
-const joined = (...words: (string | undefined)[]) => words.filter(Boolean).join(", ");
+const joined = (...words: (string | false | undefined)[]) => words.filter(Boolean).join(", ");
 /** From where the stage is seen, in words: the user may have turned the camera, so a preset's name does not say it. */
 function viewWords(o: AgentHost, s: StudioState) {
   if (s.room) return "as the open effect room shows it";
   const { round, tilt, part } = o.view(),
     zoom = s.cam?.[2] ?? 1;
-  return [sideWords((round * 180) / Math.PI), tilt > 0.6 && "from above", tilt < -0.2 && "from below", part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
+  return [sideWords((round * 180) / Math.PI), tilt > 0.6 && "from above", tilt < -0.2 && "from below", o.camera.flat && FLAT, part ? "close to one part" : s.near ? "not about its middle, so part of it may be outside the picture" : s.shot === "portrait" ? "close to the head" : "all of it", zoom < 0.8 && "nearer than usual", zoom > 1.3 && "farther than usual"].filter(Boolean).join(", ");
 }
+const FLAT = "without perspective";
 /** The shared stage has two grounds, each with its light; the Training room has others, by their id. */
 const GROUND = { light: "studio", dark: "neutral-grid:dark" };
 const groundOf = (key: string) => (Object.entries(GROUND).find(([, k]) => k === key) ?? [key])[0];
@@ -425,8 +431,8 @@ function same(o: AgentHost, was?: string) {
  *  camera is lent for it, so that what plays and turns stands still, and after each frame what stands there is compared with
  *  what `was` there, which the answer names. `does` waits for nothing but its shots: the user has their part between two frames.
  *  `here`: of the place the user sees too, where the camera stays; else, and after a refusal, it stands where it was, or where
- *  the user meanwhile put it. */
-async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined, here: boolean, does: (shot: () => Promise<HTMLCanvasElement>) => Promise<R>): Promise<R> {
+ *  the user meanwhile put it. `flat`: without perspective or with it, for these frames only. */
+async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined, here: boolean, flat: boolean | undefined, does: (shot: () => Promise<HTMLCanvasElement>) => Promise<R>): Promise<R> {
   const mine = () => {
     stop?.throwIfAborted();
     same(o, was);
@@ -441,6 +447,8 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
   // As soon as it is stopped: its next step may never come.
   stop?.addEventListener("abort", back);
   try {
+    if (flat && o.camera.bent()) throw No.plain('The picture cannot be without perspective here: an effect plays, which is drawn right only with it, or the stage of this project always has it. Leave "flat" out.');
+    const usual = flat === undefined ? () => {} : o.camera.flatten(flat);
     const got = await does(async () => {
       mine();
       await still(o, mine);
@@ -449,6 +457,7 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
       return stage;
     });
     mine();
+    usual();
     give(here);
     return got;
   } finally {
@@ -456,6 +465,9 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
     back();
   }
 }
+/** A spot is of a picture with perspective unless it came with "flat". */
+const flatOf = (a: Call["args"]) => (a.flat === undefined && a.spot !== undefined ? false : (a.flat as boolean | undefined));
+const flatly = (o: AgentHost) => o.camera.flat && { flat: true };
 /** How far two spots are from each other (m). */
 const beside = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b[i]));
 /** The most moments of a clip in one picture. */
@@ -493,11 +505,11 @@ async function moments(o: AgentHost, a: Call["args"], was: string, sure: boolean
       stop?.throwIfAborted();
       if (!applied.includes("clip")) throw No.plain(CHANGED);
       was = standing(o);
-      const stage = await lent(o, was, stop, true, async (shot) => {
+      const stage = await lent(o, was, stop, true, flatOf(a), async (shot) => {
         // A hand or an arm is out of the picture some frames later. At the feet the camera stands, or a foot that slides stands too.
         if (isPart(text(a.camera)) && a.camera !== "feet") o.camera.part(a.camera as Part);
         const taken = await shot();
-        now = named(o, sure);
+        now = { ...named(o, sure), ...flatly(o) };
         return taken;
       });
       const spot = o.camera.spot,
@@ -528,7 +540,7 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
     view = viewWords(o, s);
   // It may come in the middle: the tab looks for the versions of a clip once it is on the bar.
   let second: string | undefined;
-  const now = await lent(o, was, stop, false, async (shot) => {
+  const now = await lent(o, was, stop, false, flatOf(a), async (shot) => {
     for (const degrees of a.round as number[]) {
       if (!o.camera.round(degrees, about)) throw without(o, about as Part);
       const stage = await shot(),
@@ -537,9 +549,9 @@ async function sides(o: AgentHost, a: Call["args"], was: string, sure: boolean, 
       cells.push({ picture: stage, words: `${degrees}° · ${sideWords(degrees)}` });
       const two = secondWords(o);
       second ??= two;
-      told.push({ degrees, from: joined(sideWords(degrees), two), spot: o.camera.spot });
+      told.push({ degrees, from: joined(sideWords(degrees), o.camera.flat && FLAT, two), spot: o.camera.spot });
     }
-    return named(o, sure);
+    return { ...named(o, sure), ...flatly(o) };
   });
   await frames(2);
   return { picture: jpeg(sheet(cells)), answer: { ...now, view: joined(view, second), sides: told } };
@@ -613,7 +625,7 @@ async function picture(o: AgentHost, a: Call["args"], was: string, sure: boolean
     spot = a.spot as number[] | undefined,
     camera = text(a.camera);
   if (spot && room) throw No.plain("An effect room is open in this window, with a camera of its own. Name the item the spot is of.");
-  const { all, now } = await lent(o, was, stop, true, async (shot) => {
+  const { all, now } = await lent(o, was, stop, true, flatOf(a), async (shot) => {
     if (spot) o.camera.stand(spot);
     // Where it is now: in a clip that plays it has gone on since the camera went there.
     else if (isPart(camera)) o.camera.part(camera);
@@ -621,7 +633,7 @@ async function picture(o: AgentHost, a: Call["args"], was: string, sure: boolean
     if (spot && beside(o.camera.spot, spot) > 1e-3) throw No.plain("The camera cannot stand there now: this window shows two bodies side by side. Take the picture with \"hidden\".");
     const now = named(o, sure);
     // Where it was taken from; a room has a camera of its own.
-    return { all, now: { ...now, ...(!room && { spot: o.camera.spot }), ...(spot && { view: joined(now.view.split(",")[0], "from the spot that was given", secondWords(o)) }) } };
+    return { all, now: { ...now, ...(!room && { spot: o.camera.spot, ...flatly(o) }), ...(spot && { view: joined(now.view.split(",")[0], "from the spot that was given", o.camera.flat && FLAT, secondWords(o)) }) } };
   });
   const scale = Math.min(1, WIDEST / all.width);
   const out = document.createElement("canvas");

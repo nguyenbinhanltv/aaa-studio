@@ -139,7 +139,13 @@ export function mount(session: ProjectSession) {
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
   const setWorkspace = (id: WorkspaceId) => router.setWorkspace(id);
   // The camera, the shared stage, what the camera frames and what stands on the stage (apps/studio/mount/staging.ts).
-  const { cam, stage, subject, stands, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: inWorkshop, spot: workshopSpot }, room: () => room.on() });
+  const { cam, stage, subject, stands, floor, dummy, clean } = staging({ host, cast, environment, workshop: { on: inWorkshop, spot: workshopSpot }, room: () => room.on(), bent });
+  /** The points of an effect are as large as they are near, whatever the lens: from 24 times as far they would shrink. */
+  function bent() {
+    if (!host.zooms) return t("the stage of this project is always drawn with perspective");
+    const src = inWorkshop() ? undefined : vfx?.state()?.src;
+    return (src && !src.startsWith("clip:")) || placed?.api.placed().some((p) => p.here) ? t("an effect plays, and it is drawn right only with perspective") : "";
+  }
   // The item's moves, on the game's clock (apps/studio/mount/moves.ts).
   const moves = moveRunner({
     moves: effects?.moves ?? {},
@@ -364,7 +370,7 @@ export function mount(session: ProjectSession) {
   themeCommands();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) do nothing (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, first: (e) => dragKey(e) || agentKey(e) || !!ref?.key(e), shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, says: (why) => void toast(why), first: (e) => dragKey(e) || agentKey(e) || !!ref?.key(e), shell });
   // The commands every page has (apps/studio/mount/commands.ts): sound, undo, the guide, Esc, the fight's keys, R.
   session.own(commands.add(...pageCommands({ sh, guide, notes: () => notes, tree, moves, tl, room: room.keys })));
   ref = studioRefVideo(refPane, shell, {

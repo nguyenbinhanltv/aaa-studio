@@ -20,6 +20,7 @@ export function shellHost(session: ProjectSession) {
     canvas: stage.canvas,
     lights: stage.lights,
     view: stage.view.bind(stage),
+    zooms: !!stage.zooms,
     rate: stage.rate.bind(stage),
     /** The project's own environment objects (none on the neutral stage). */
     arena: environment?.objects ?? [],

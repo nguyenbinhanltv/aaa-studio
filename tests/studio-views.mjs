@@ -114,6 +114,7 @@ try {
     ['Góc máy', [['full', 'Toàn thân'], ['portrait', 'Chân dung'], ['back', 'Phía sau']]],
     ['Góc chính xác', [['front', 'Chính diện · 5'], ['right', 'Bên phải · 4'], ['left', 'Bên trái · 6'], ['behind', 'Sau lưng · 7'], ['above', 'Từ trên · 8']]],
     ['Lại gần', [['left_arm', 'Tay trái'], ['right_arm', 'Tay phải'], ['left_hand', 'Bàn tay trái'], ['right_hand', 'Bàn tay phải'], ['feet', 'Bàn chân'], ['all', 'Toàn bộ · 0']]],
+    ['Phối cảnh', [['flat', 'Không phối cảnh · 9']]],
   ], 'the list of the camera')
   /** The camera stands on that side of a figure whose own front is `front`, and the bar says its name. */
   async function stands(side, front, how) {

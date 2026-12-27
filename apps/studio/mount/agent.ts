@@ -26,7 +26,7 @@ export function agentWindow(o: {
   /** The clips on its list; what plays, to stand still for a picture. */
   tl: Pick<Timeline, "list" | "at" | "hold" | "stopped">;
   cast: Pick<Cast, "item" | "find">;
-  cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "closeTo" | "around" | "stand" | "degrees" | "spot" | "spin">;
+  cam: Pick<Camera, "seen" | "part" | "keep" | "lend" | "lent" | "closeTo" | "around" | "stand" | "degrees" | "spot" | "spin" | "flatten" | "bent">;
   /** The arms and the feet of the item, by the names of its bones. */
   figure: Parameters<typeof partView>[1];
   versions: Pick<Versions, "shown">;
@@ -100,6 +100,11 @@ export function agentWindow(o: {
       return cam.spot;
     },
     stand: (spot) => (cam.stand(spot), o.sync()),
+    flatten: cam.flatten,
+    bent: cam.bent,
+    get flat() {
+      return cam.seen.times > 1;
+    },
   };
   const host: AgentHost = {
     ...o.state,
