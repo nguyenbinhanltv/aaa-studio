@@ -109,7 +109,7 @@ The file names what it needs under `extensionsUsed`:
 | You see | Do |
 |---|---|
 | "expected one buffer (already packed?)" | The input is packed. Start from the export |
-| "it is packed with Draco or KTX2, which the Studio does not read" | Export again without them |
+| "it is packed with Draco, which the Studio does not read", or with KTX2 | Export again without it |
 | "no image to swap" | The second file has no WebP. Run the `webp` step first, with the right slots |
 | The file grew after the WebP step | It was packed before. Use `glb-splice-images.py` |
 | A joint twitches in one clip | Pack again with `--level medium`, or without loss |

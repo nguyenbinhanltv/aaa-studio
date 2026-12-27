@@ -1234,7 +1234,6 @@
     "clip frame {n}": "frame clip {n}",
     "double-sided": "hai mặt",
     "on the stage": "trên sân",
-    "it is packed with Draco or KTX2, which the Studio does not read; export it without them": "tệp nén bằng Draco hoặc KTX2, Studio không đọc được; hãy xuất lại mà không nén kiểu này",
     "it needs other files beside it; export it as one .glb file": "tệp cần thêm tệp khác đi kèm; hãy xuất thành một tệp .glb duy nhất",
     "loading, or the file is not on this machine (docs/production/assets.md)": "đang tải, hoặc file không có trên máy (docs/production/assets.md)",
     "no clip is on the time bar": "chưa có clip trên thanh thời gian",

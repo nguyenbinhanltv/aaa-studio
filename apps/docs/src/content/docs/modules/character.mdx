@@ -89,7 +89,8 @@ npm run studio:assets -- --project <id>
 
 | You see | Reason | Do |
 |---|---|---|
-| "packed with Draco or KTX2" | The Studio does not read these | Export without them. Meshopt is fine |
+| "it is packed with Draco", or with KTX2 | The Studio does not read these | Export without them. Meshopt is fine |
+| "it is a VRM without bones that every VRM needs" | The bones it names are not set in the file | Set them where the model was made, and export it again |
 | "needs other files beside it" | A `.gltf` with separate textures or buffers | Export one `.glb` |
 | The switches for bones in **Rig** are off | The item has no skeleton, as a weapon | Nothing to fix. **Wireframe** and **Clay** work on it |
 | **Clay** is on, and the item keeps its colours | The project draws it by code of its own, as a machine | Nothing to fix. **Clay** shows on the next item |

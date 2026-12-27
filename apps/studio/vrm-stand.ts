@@ -5,6 +5,8 @@ import type { VRM } from "@pixiv/three-vrm";
 import { freeVrm, loadVrm, loadVrma, studioLook, vrmLoader, vrmaClip } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import { addLevels, type LevelFile, type Levels } from "./characters/lods";
+import { whyNotOpened } from "./project/unread";
+import { SaidError } from "./lang";
 import type { Clip } from "./timeline";
 import { STAND_FLOOR } from "./stagekit/palette";
 
@@ -93,7 +95,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     // The rig's takes (Rig.motion) load with the character, never before.
     const moves = rig?.motion();
     loading = Promise.all([
-      Promise.resolve(source()).then((from) => loadVrm(from, { loader, trim: true, stage: true })),
+      Promise.resolve(source()).then((from) =>
+        loadVrm(from, { loader, trim: true, stage: true }).catch(async (e) => {
+          // HU19: a file that is here is told in the words of Assets.
+          throw typeof from === "string" ? e : new SaidError(await whyNotOpened(e, from));
+        }),
+      ),
       Promise.all(files.map((file) => loadVrma(character.motion(file), loader).then((a) => [file, a] as const))),
       moves,
     ])

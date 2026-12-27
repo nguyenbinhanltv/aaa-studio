@@ -428,13 +428,14 @@ Adds a .glb or .vrm file (90 MB at most, with its textures inside) from the proj
 
 For example `{"file":"triangle.glb","name":"Triangle","author":"not stated","source":"not stated","licence":"not stated"}`.
 
-Answers: `project`, `saved`, `revision`, `changes`, `open`.
+Answers: `project`, `saved`, `revision`, `changes`, `unread`, `open`.
 
 - `saved`: false for a try, and when everything was so already.
 - `revision`: Of the project now. undo_changes takes it when "saved" is true.
 - `changes.id`: The level of a sound, "model:<id>", the name of a preset, the id place_effect or place_sound takes as "placed", or an effect; "note" for the project's note.
 - `changes.where`: Of a placed effect or sound: its id in the library, the item it is on, its clip, and the frame it begins at. Of a mark: the item, the clip and the worst frame.
 - `changes.from`: What it was: a level, a name, a version, or the words of the note.
+- `unread`: What the Studio cannot read in the file. It is added all the same: tell the user.
 - `open`: The link that shows it, once the Studio runs (npm run dev).
 
 ### undo_changes

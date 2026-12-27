@@ -17,6 +17,7 @@ import { isStudio, texturesOf } from "./model";
 import { isVrm } from "./is-vrm";
 import { loadVrm, studioLook } from "./vrm";
 import { clipMixer, madeAt, type ClipMixer } from "./mixer";
+import { whyNotOpened } from "../project/unread";
 import { STAND_FLOOR } from "../stagekit/palette";
 import type { Clip } from "../timeline";
 
@@ -65,15 +66,6 @@ function triangles(m: T.Mesh) {
 /** Every texture a material holds. */
 const textures = (m: T.Material) => texturesOf(m).map(([, tex]) => tex);
 
-/** Why the loader gave up, in words that say what to do; its own message goes to the console. */
-function unread(e: unknown) {
-  const said = String((e as Error)?.message);
-  console.warn("model file:", e);
-  if (/DRACOLoader|KTX2Loader/.test(said)) return new SaidError(t("it is packed with Draco or KTX2, which the Studio does not read; export it without them"));
-  if (/Failed to load buffer/.test(said)) return new SaidError(t("it needs other files beside it; export it as one .glb file"));
-  return new SaidError(t("the file is damaged, or is not a glTF 2.0 model"));
-}
-
 export function localStand(scene: T.Scene, key: T.Light) {
   const at = new T.Vector3(0, 0, -140);
   const holder = new T.Group();
@@ -114,15 +106,16 @@ export function localStand(scene: T.Scene, key: T.Light) {
     if (item && models.has(item)) throw new Error(t("{item} is already open", { item }));
     const url = URL.createObjectURL(file);
     let root: T.Object3D,
-      animations: T.AnimationClip[] = [];
+      animations: T.AnimationClip[] = [],
+      bytes: ArrayBuffer | undefined;
     try {
-      const bytes = await file.arrayBuffer();
+      bytes = await file.arrayBuffer();
       if (isVrm(bytes)) {
         root = (await loadVrm(bytes, { trim: true, stage: true })).scene;
         studioLook(root);
       } else ({ scene: root, animations } = await loader.loadAsync(url));
     } catch (e) {
-      throw unread(e);
+      throw new SaidError(await whyNotOpened(e, bytes));
     } finally {
       URL.revokeObjectURL(url);
     }

@@ -57,6 +57,7 @@ import { readGlb } from '../tools/studio/manifest.mjs'
 import { sourceFile } from '../apps/api/registry.ts'
 import { clipGlb, glb, tracksGlb } from './lib/clip-glb.mjs'
 import { riggedGlb } from './lib/rigged-glb.mjs'
+import { unreadGlbs } from './lib/unread-glbs.mjs'
 import { png } from './lib/avatar-sample.mjs'
 import { sampleVRM } from '../packages/avatar/sample-vrm.mjs'
 
@@ -254,7 +255,8 @@ try {
   for (const [name, body, why] of [
     ['hong.glb', 'not a model', 'tệp bị hỏng hoặc không phải model glTF 2.0'],
     ['thieu.gltf', JSON.stringify(lone), 'tệp cần thêm tệp khác đi kèm; hãy xuất thành một tệp .glb duy nhất'],
-    ['nen.gltf', JSON.stringify(packed), 'tệp nén bằng Draco hoặc KTX2, Studio không đọc được; hãy xuất lại mà không nén kiểu này'],
+    ['nen.gltf', JSON.stringify(packed), 'được nén bằng Draco mà Studio không đọc được, nên không hiện lên được. Hãy xuất lại và bỏ cách nén đó.'],
+    ['thieu-tay.vrm', unreadGlbs()['without a hand'].bytes, 'là VRM thiếu xương mà VRM nào cũng phải có, nên không hiện lên được: leftHand. Hãy gán các xương đó trong chương trình đã làm ra nó rồi xuất lại.'],
   ]) {
     await page.setInputFiles('#studio input[type=file][data-local]', { name, mimeType: 'model/gltf-binary', buffer: Buffer.from(body) })
     await page.waitForFunction((n) => [...document.querySelectorAll('[data-ui="toasts"] [role="alert"]')].some((x) => x.textContent.includes(n)), name, { timeout: 10000 })

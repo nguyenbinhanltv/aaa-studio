@@ -31,6 +31,7 @@
 //   settings  .mcp.json and .codex/config.toml start this server
 import './lib/harbour.mjs'
 import './lib/tmp.mjs'
+import { unreadGlbs } from './lib/unread-glbs.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -750,6 +751,17 @@ if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   assert.deepEqual((await agent.get('describe_item', { item: it })).item, { id: it, name: 'Triangle', private: true })
   await change('rename_model', { model: it, name: 'Marker' })
   assert.deepEqual((await agent.get('list_contents', { list: 'saved_models' })).entries.map((e) => e.name), ['Secret crate', 'Marker'])
+  // HU19: what the Studio cannot read in a file is in the answer that brings it, and in no other.
+  assert.equal(model.unread, undefined, 'a sound one')
+  const made4 = unreadGlbs(), unsaid = async () => JSON.stringify([await agent.get('project_history'), await agent.get('list_contents', { list: 'saved_models' }), await agent.get('describe_item', { item: it })])
+  for (const [k, says] of [['packed', /^it is packed with Draco, .* so it cannot be shown/], ['without a hand', /^it is a VRM without bones .*\(leftHand\)/], ['more weights', /^it may bend differently/]]) {
+    writeFileSync(join(inbox.folder, made4[k].name), made4[k].bytes)
+    const one = { file: made4[k].name, name: 'Marker', author: 'A. Maker', source: 'made here', licence: 'CC0', replace: it }
+    const tried = await agent.get('add_model', { ...one, try: true }), added = await agent.get('add_model', one)
+    for (const { unread } of [tried, added]) assert.ok(unread.length === 1 && says.test(unread[0]), `${k}: ${unread}`)
+    assert.doesNotMatch(await unsaid(), /unread|Draco|leftHand|bend/, k)
+    assert.equal('unread' in (await agent.get('undo_changes', { revision: added.revision })), false)
+  }
   for (const file of ['../triangle.glb', '/etc/hosts', 'a/b.glb']) assert.ok((await agent.call('add_model', { file, name: 'X', author: 'x', source: 'x', licence: 'x' })).refused, 'taken from outside the inbox: ' + file)
 
   // T3: a note, and an answer.
