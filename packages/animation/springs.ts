@@ -25,8 +25,11 @@ export function layFloor(springs: VRMSpringBoneManager, ground: T.Object3D): () 
   };
 }
 
-/** How they hang now, each with where its end was a moment ago; what this gives back hangs them so again. */
-export function hanging(springs: VRMSpringBoneManager): () => void {
+/** How they hang now, each with where its end was a moment ago; what this gives back hangs them so again, wherever `root` has
+ *  gone meanwhile. */
+export function hanging(springs: VRMSpringBoneManager, root: T.Object3D): () => void {
+  const place = () => new T.Vector3().setFromMatrixPosition(root.matrixWorld),
+    from = place();
   // three-vrm keeps the two ends to itself.
   const was = ([...springs.joints] as unknown as { bone: T.Object3D; _currentTail: T.Vector3; _prevTail: T.Vector3 }[]).map((joint) => ({
     joint,
@@ -35,11 +38,12 @@ export function hanging(springs: VRMSpringBoneManager): () => void {
     before: joint._prevTail.clone(),
   }));
   return () => {
+    const went = place().sub(from);
     for (const { joint, turn, end, before } of was) {
       joint.bone.quaternion.copy(turn);
       joint.bone.updateMatrix();
-      joint._currentTail.copy(end);
-      joint._prevTail.copy(before);
+      joint._currentTail.copy(end).add(went);
+      joint._prevTail.copy(before).add(went);
     }
   };
 }

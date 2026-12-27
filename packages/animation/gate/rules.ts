@@ -104,7 +104,7 @@ export function* playing(clip: T.AnimationClip, body: Body, most = Infinity): Ge
     if (i > first) yield;
     const mixer = new T.AnimationMixer(root),
       action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1),
-      back = loose.length ? hanging(springs!) : undefined,
+      back = loose.length ? hanging(springs!, root) : undefined,
       until = Math.min(frames, i + most - 1);
     action.play();
     for (const from = i; i <= until; i++) {
@@ -125,7 +125,7 @@ export function* playing(clip: T.AnimationClip, body: Body, most = Infinity): Ge
         if (low < drape.low) Object.assign(drape, { low, at: i });
       }
     }
-    if (loose.length) goOn = hanging(springs!);
+    if (loose.length) goOn = hanging(springs!, root);
     mixer.stopAllAction();
     mixer.uncacheRoot(root);
     rig.follow?.();
