@@ -243,16 +243,16 @@ An example is a request as it is sent. `<read.key>` stands for what is in that f
 
 | Call | Agent | What it is for |
 |---|---|---|
-| requests.create | never | The user asks for a step to be made: the answer holds the text to hand to an agent. One request at a time. |
+| requests.create | never | Prepare the text to hand to an agent. One request can be open per project. |
 | requests.current | look, hosted | The request in progress, or null. |
 | requests.attach | never | Adds a picture of the screen to the request. |
-| requests.begin | asked | The agent takes the request, or takes it up again; the character is locked until it ends. A character's id works in place of the request's. |
+| requests.begin | asked | Start or resume the request. The character stays locked until it ends. |
 | requests.progress | asked | The agent says which step it is at. |
-| requests.complete | asked | The agent is done; the character goes on to the next step when everything that step needs is there. The answer names what came back as it was; nothing is refused for that. |
-| requests.fail | asked | The agent cannot do it, and says why. |
+| requests.complete | asked | Check the required output and advance the character. The answer names any unchanged results. |
+| requests.fail | asked | The agent reports why it cannot finish the job. |
 | requests.cancel | never | The user stops the agent. |
 | requests.dismiss | never | The user puts a request that ended away. |
-| requests.close | never | The user closes a request past its time limit. |
+| requests.close | never | Close an overdue request. Wizard jobs discard unfinished changes. The original steps keep partial saves. |
 
 ### [Motions and settings of the workshop](http-api/workshop.md)
 

@@ -499,7 +499,8 @@ export const WORKSHOP = {
   // ---- Requests to an agent ----
   'requests.create': route({
     ...AGENT, ...OWN, ...at('/requests'), agent: 'never',
-    does: 'The user asks for a step to be made: the answer holds the text to hand to an agent. One request at a time.',
+    does: 'Prepare the text to hand to an agent. One request can be open per project.',
+    more: 'With a Wizard, send the current input.wizard.revision and input.wizard.node in the draft and the copy. For a Tripo step set input.wizard.confirm only after the owner confirms preparing the request. The agent must still ask before each paid operation or external upload.',
     body: z.object({
       characterId: character,
       kind: z.enum(KIND),
@@ -511,7 +512,7 @@ export const WORKSHOP = {
     status: 201,
     or: 200,
     answer: z.strictObject({ request: Request, text: z.string() }),
-    errors: ['bad_stage', 'request_busy', 'locked', 'not_ready', ...BROKEN],
+    errors: ['bad_stage', 'request_busy', 'not_ready', ...CHANGES],
     example: { body: { characterId: C, kind: 'models' }, answer: { request: asked, text: '[AAA Studio] Knight …' } },
   }),
   'requests.current': route({
@@ -530,8 +531,9 @@ export const WORKSHOP = {
   }),
   'requests.begin': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/begin'),
-    does: 'The agent takes the request, or takes it up again; the character is locked until it ends. A character\'s id works in place of the request\'s.',
-    params: { request: z.string().describe('The id of the request, or of the character.') },
+    does: 'Start or resume the request. The character stays locked until it ends.',
+    more: 'For a Wizard request, always use the request ID. Pass the full character.folder path to the registration scripts. It is private to this job. A second begin on the same live request returns the same working folder and attachments.',
+    params: { request: z.string().describe('The request ID. Only the original steps also accept a character ID.') },
     body: z.object({ kind: z.enum(KIND).optional() }),
     answer: z.looseObject({
       request: Request,
@@ -543,7 +545,7 @@ export const WORKSHOP = {
       attachments: z.array(z.string()),
       language: z.string(),
     }),
-    errors: ['request_done', 'cancelled', 'request_busy', 'bad_stage', ...BROKEN],
+    errors: ['request_done', 'cancelled', 'request_busy', 'bad_stage', 'not_ready', ...CHANGES],
     example: {
       params: { request: R },
       body: {},
@@ -561,7 +563,8 @@ export const WORKSHOP = {
   }),
   'requests.complete': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/complete'),
-    does: 'The agent is done; the character goes on to the next step when everything that step needs is there. The answer names what came back as it was; nothing is refused for that.',
+    does: 'Check the required output and advance the character. The answer names any unchanged results.',
+    more: 'For a Wizard job this is the only operation that publishes the working files. The request must have started, the original character revision must still match and the files must pass the checks. A change to a finished character returns it to Test run for review.',
     params: { request },
     answer: ok.extend({ step: z.string().nullable(), same }).strict(),
     errors: ['request_done', 'cancelled', 'bad_stage', 'not_ready', ...CHANGES],
@@ -569,7 +572,8 @@ export const WORKSHOP = {
   }),
   'requests.fail': route({
     ...AGENT, ...ASKED, ...at('/requests/{request}/fail'),
-    does: 'The agent cannot do it, and says why.',
+    does: 'The agent reports why it cannot finish the job.',
+    more: 'A Wizard job discards its working files without changing the live character. The error stays until the owner dismisses it.',
     params: { request },
     body: z.object({ reason: z.string().optional() }),
     answer: ok.extend({ stage: z.string() }).strict(),
@@ -635,6 +639,6 @@ function ends() {
   return {
     'requests.cancel': end('cancel', 'The user stops the agent.', ['request_done']),
     'requests.dismiss': end('dismiss', 'The user puts a request that ended away.'),
-    'requests.close': end('close', 'The user closes a request past its time limit.', ['request_done']),
+    'requests.close': end('close', 'Close an overdue request. Wizard jobs discard unfinished changes. The original steps keep partial saves.', ['request_done']),
   }
 }
