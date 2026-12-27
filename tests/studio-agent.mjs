@@ -677,11 +677,15 @@ try {
     await run(p, 'clip.play', 'SECRET_wave')
     await run(p, 'motion.faults')
     await p.waitForFunction(() => !window.__studio.tasks.list().length)
-    // It is read within a moment: the job waits for its next frame here until it is told to go on.
+    // A fast computer reads it whole before the first pause, and then there is no job: the page's clock runs ahead while it
+    // begins. The job waits for its next frame here until it is told to go on.
     const measures = (then) => p.evaluate((then) => {
-      const draws = window.requestAnimationFrame, held = []
+      const draws = window.requestAnimationFrame, now = performance.now.bind(performance), held = []
+      let ahead = 0
       window.requestAnimationFrame = (f) => held.push(f)
+      performance.now = () => now() + (ahead += 50)
       void window.__studio.commands.run('motion.record')
+      delete performance.now
       window.requestAnimationFrame = draws
       window.goOn = () => held.splice(0).forEach((f) => draws(f))
       return then && window.__studio.choose(then)
