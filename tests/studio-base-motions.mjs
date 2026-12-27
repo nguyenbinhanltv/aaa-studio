@@ -1,18 +1,21 @@
 // The base motions of the Motion library (packages/animation/shelf/base.ts) on every VRM the project made or saved
-// (docs/planning/motion-library.md, ML1b): stand, walk and run, solved for the body that stands on the stage. On harbour, a
+// (docs/planning/motion-library.md, ML1b and ML6): stand, walk, run, jump, sit, wave and bow, solved for the body that stands
+// on the stage. On harbour, a
 // build served by vite preview, a temporary AAA_HOME, headless Chrome with --mute-audio. The bodies are made here from
 // packages/avatar/sample-vrm.mjs (tests/lib/vrm-bodies.mjs); no private model is read. Feet, hair and eyes are read off the
 // model on the page, not from the package that solved the motion.
-//   node tests/studio-base-motions.mjs <buildDir> [opens|feet|suits|unfit|works|eyes|hair|versions]
+//   node tests/studio-base-motions.mjs <buildDir> [opens|feet|sits|suits|unfit|works|eyes|hair|versions]
 //   opens     a VRM 1.0, a VRM 0.x and one with legs a third longer stand in the shelf's way to stand, facing the camera, in
-//             Animation and in Character; the eight lead the list in a group of their own, in both languages, the workshop's
+//             Animation and in Character; the fourteen lead the list in a group of their own, in both languages, the workshop's
 //             walk is last in its own. Neither opening nor playing one is unsaved work where the walk is none
-//   feet      a planted foot keeps its place on the stage: all eight with In place off, the two that stand also with it on, a
+//   feet      a planted foot keeps its place on the stage: all of them with In place off, those that stand also with it on, a
 //             walk and a run with the way they travel added back; at most 2 mm. The way back has a floor under it. The
 //             timeline shows when each foot stands
-//   suits     Check for faults finds nothing on the eight and no row is marked. While the page looks at a motion by itself the
+//   sits      a seat as high as the thighs need it stands under a character that sits and goes with the next motion. It is
+//             ground: no part of the model, in clay as before. A motion that ends stays in its last pose
+//   suits     Check for faults finds nothing on them and no row is marked. While the page looks at a motion by itself the
 //             body on the stage does not stir, and the hair swings as it does when nothing is looked at
-//   unfit     a body too wide for one of them: that row says so, in both languages, and no other. A body that none can be
+//   unfit     a body too wide for a hand on the hip, a wave and a bow: those rows say so, in both languages, and no other. A body that none can be
 //             solved for opens as before, with the walk; a row that turned out so cannot be chosen, by nobody
 //   works     a link to a frame, a note on a frame, the search box, Ctrl+K, clay, a part put away, an agent's list, frame,
 //             picture and faults; the view a project opens on, also one saved before there were these motions
@@ -33,7 +36,7 @@ import { temporary } from './lib/tmp.mjs'
 import { bodyVRM, braided, longer, noArms, wide } from './lib/vrm-bodies.mjs'
 import { vrmOf } from './lib/vrm-kinds.mjs'
 
-const PARTS = ['opens', 'feet', 'suits', 'unfit', 'works', 'eyes', 'hair', 'versions']
+const PARTS = ['opens', 'feet', 'sits', 'suits', 'unfit', 'works', 'eyes', 'hair', 'versions']
 const outDir = buildDir(`node tests/studio-base-motions.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -50,8 +53,9 @@ const { BASE } = await (async () => {
 })()
 const SHELF = [...BASE].sort((a, b) => a.order - b.order), IDS = SHELF.map((e) => e.id)
 const as = (use) => SHELF.find((e) => e.as === use).id, STAND = as('stand'), RUN = as('run'), WALK = as('walk')
-const EASE = 'ease-1', BACK = 'back-1', JOG = 'jog-1'
-const STANDS = SHELF.filter((e) => 'pose' in e.is).map((e) => e.id)
+const EASE = 'ease-1', SIT = 'sit-down-1', BACK = 'back-1', JOG = 'jog-1'
+/** Those that stay on their spot, and those of them that are in the air for a while. */
+const STANDS = SHELF.filter((e) => !('gait' in e.is)).map((e) => e.id), FLIES = as('jump')
 
 const { localEditor } = await import('../apps/api/editor.ts')
 const { sampleVRM } = await import('../packages/avatar/sample-vrm.mjs')
@@ -118,11 +122,11 @@ const run = (p, id, args) => p.evaluate(([id, args]) => window.__studio.commands
 const standing = (p, item) => p.waitForFunction((i) => window.__studio.state().item === i && window.__read.stand()?.vrm && window.__studio.tl.list().some((c) => c.name === 'walk'), item, { timeout: 30000 })
 const plays = (p, clip) => p.waitForFunction((c) => window.__studio.now().name === c, clip, { timeout: 20000 })
 const frames = (p, n = 3) => p.evaluate(async (n) => { while (n--) await new Promise(requestAnimationFrame) }, n)
-/** Each of the eight was solved, and the page has looked at it. */
+/** Each of them was solved, and the page has looked at it. */
 const looked = async (p) => {
   for (const id of IDS) await run(p, 'clip.play', id)
   await run(p, 'clip.play', STAND)
-  await p.waitForTimeout(2500)
+  await p.waitForTimeout(4000)
 }
 const marked = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#studio [data-hook="clip-unfit"]')].map((e) => [e.closest('[data-clip]').dataset.clip, e.textContent])))
 
@@ -209,7 +213,7 @@ try {
       for (const clip of IDS) {
         const free = await read(clip, false), k = kept(free), still = STANDS.includes(clip), way = (free.hips.at(-1) - free.hips[0]) / (free.n - 1)
         assert.ok(k.slide <= 2 && k.over <= 2, `${body}, ${clip}: ${JSON.stringify(k)}`)
-        assert.ok(k.held.every((h) => (still ? h > 0.99 : h > 0.2 && h < 0.8)), `${body}, ${clip}: each foot stands ${k.held}`)
+        assert.ok(k.held.every((h) => (clip === FLIES ? h > 0.5 && h < 0.9 : still ? h > 0.99 : h > 0.2 && h < 0.8)), `${body}, ${clip}: each foot stands ${k.held}`)
         assert.ok(still ? way === 0 : Math.abs(way * 60) > 0.4, `${body}, ${clip}: ${way * 60} m a second`)
         const spot = await read(clip, true), s = kept(spot, way)
         assert.ok(s.slide <= 2 && s.over <= 2, `${body}, ${clip} in place: ${JSON.stringify(s)}`)
@@ -242,6 +246,54 @@ try {
         same(marks, [['0', 'Chân trái chạm đất', true], ['1', 'Chân phải chạm đất', true], ['1', 'Chân phải chạm đất', true]], 'the lines under the bar: the right foot stands over the seam')
       }
       say(`feet, ${body} (mm with In place off, on, m/s):`, JSON.stringify(told))
+      await p.close()
+    }
+  }
+
+  if (does('sits')) {
+    for (const body of ['sample', 'old']) {
+      const item = await model(body), p = await open(`ws=animation&item=${item}`)
+      await standing(p, item)
+      await plays(p, STAND)
+      const read = (clip, t) => p.evaluate(([clip, t]) => {
+        const S = window.__studio, r = window.__read
+        S.tl.pick(clip)
+        S.tl.stop(true)
+        S.tl.seek(t)
+        const seat = r.stand().holder.children.find((o) => o.name === 'seat'), thighs = r.places(r.skin(r.bone('leftUpperLeg'), r.bone('rightUpperLeg'))), hips = r.bone('hips').getWorldPosition(r.vrm().scene.position.clone())
+        const { materials } = S.characters.model(), row = S.tl.list().find((c) => c.name === clip)
+        const at = seat && (seat.geometry.computeBoundingBox(), seat.updateWorldMatrix(true, false), seat.geometry.boundingBox.clone().applyMatrix4(seat.matrixWorld))
+        return { seat: at && { top: at.max.y - r.floor(), back: at.min.z, front: at.max.z, floor: seat.userData.floor }, low: Math.min(...thighs.map(([, y]) => y)) - r.floor(), hips: [hips.y - r.floor(), hips.z], parts: materials.map((m) => m.name), dur: row.dur }
+      }, [clip, t])
+      const stood = await read(STAND, 0), before = await read(SIT, 0), { dur } = before, sat = await read(SIT, dur), held = await read('seated-1', 1)
+      same(stood.seat, undefined, body + ': nobody sits, and there is a seat')
+      for (const [when, { seat, low, hips }] of Object.entries({ sat, held })) {
+        assert.ok(Math.abs(seat.top - low) < 0.015, `${body}, ${when}: the seat is ${seat.top} m high, the thighs are at ${low}`)
+        assert.ok(seat.back < hips[1] && seat.front > hips[1] && seat.floor, `${body}, ${when}: it is not under the hips`)
+      }
+      assert.ok(before.hips[0] - sat.hips[0] > 0.2 && Math.abs(sat.hips[0] - held.hips[0]) < 0.01, 'it sits down and goes on sitting as it sat down')
+      same([sat.parts, held.parts], [stood.parts, stood.parts], 'the seat is a part of the model')
+      // Clay is for the character.
+      const colour = () => p.evaluate(() => { const { material: m } = window.__read.stand().holder.children.find((o) => o.name === 'seat'); return [m.name, m.color.getHexString()] }), was = await colour()
+      await run(p, 'rig.clay')
+      await frames(p)
+      same(await colour(), was, 'the seat is in clay')
+      await run(p, 'rig.clay')
+      same((await read(WALK, 0)).seat, undefined, 'the seat stays behind')
+      // Played once, it ends where it ends.
+      const ended = await p.evaluate(async ([clip, ms]) => {
+        const S = window.__studio, r = window.__read, hips = () => r.bone('hips').getWorldPosition(r.vrm().scene.position.clone()).y - r.floor()
+        S.tl.setLoop(false)
+        S.tl.pick(clip)
+        S.tl.stop(false)
+        await new Promise((go) => setTimeout(go, ms))
+        const was = hips()
+        await new Promise((go) => setTimeout(go, 500))
+        S.tl.setLoop(true)
+        return [was, hips()]
+      }, [SIT, dur * 1000 + 700])
+      assert.ok(ended.every((y) => Math.abs(y - sat.hips[0]) < 0.01), `${body}: it does not stay seated: ${ended}, ${sat.hips[0]}`)
+      say(`sits, ${body}: a seat ${(sat.seat.top * 100).toFixed(1)} cm high`)
       await p.close()
     }
   }
@@ -288,7 +340,7 @@ try {
       same([found.clips, found.places.map((x) => x.clip)], [IDS.length + 1, []], body + ': Check for faults')
       await p.close()
     }
-    say('suits: nothing is wrong with the eight on two bodies')
+    say(`suits: nothing is wrong with the ${IDS.length} on two bodies`)
   }
 
   if (does('unfit')) {
@@ -296,7 +348,7 @@ try {
     await standing(p, item)
     await looked(p)
     const rows = await marked(p)
-    same(Object.keys(rows), [EASE], 'the one row that is marked')
+    same(Object.keys(rows), [EASE, 'wave-1', 'bow-1'], 'the rows that are marked')
     assert.match(rows[EASE], /^Không hợp cơ thể này: tay .* 1 chỗ$/)
     assert.match(await p.getAttribute(`#studio [data-clip="${EASE}"]`, 'title'), /\nKhông hợp cơ thể này: /)
     // It is told, not taken away.
@@ -328,7 +380,7 @@ try {
     assert.match(refused, /cannot be played/)
     same(await q.evaluate(() => window.__studio.tl.clip), 'walk')
     await q.close()
-    say('unfit: one row of a wide body is marked; a body that takes none has the walk')
+    say('unfit: three rows of a wide body are marked; a body that takes none has the walk')
   }
 
   if (does('works')) {

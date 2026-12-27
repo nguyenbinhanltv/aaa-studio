@@ -8,11 +8,15 @@ import { placeOf, type Body, type Carried } from "../body";
 import { FPS, type Motion } from "../clip";
 import { clothesLine, handInside } from "../clothes";
 import { SIDES, type Human, type Side } from "../human";
+import type { Span } from "../keys";
+import { under } from "../seat";
 import { forearm, WRIST, wristOf } from "../solve";
-import { hanging, lowest } from "../springs";
+import { deepest, hanging, putSeat } from "../springs";
 import type { Entry, Source } from "../text";
+import { feels } from "../touch";
 
-/** `worst` may be as much as the limit. For a clip from elsewhere (`other`) a foot may slide by 2 cm, and more is said. */
+/** `worst` may be as much as the limit. For a clip from elsewhere, and on the page (`other`), a foot may
+ *  slide by 2 cm and a hand miss by 3, and more is said. */
 export const LIMITS = {
   /** A planted shoe slides, over one stance, or is over the floor while it should stand: millimetres. */
   planted: { limit: 2, other: 20, unit: "mm" },
@@ -26,20 +30,24 @@ export const LIMITS = {
   clothes: { limit: 1, unit: "cm" },
   /** One leg is in the other. */
   legs: { limit: 0, unit: "cm" },
+  /** A hand that lies on something is over it or in it. */
+  touch: { limit: 1, other: 3, unit: "cm" },
+  /** Whoever sits is over the seat or in it, or goes through it on the way. */
+  seat: { limit: 1, unit: "cm" },
   /** A hand is turned further against its forearm than a wrist goes. */
   wrist: { limit: 0.5, unit: "°" },
   /** A hand stays behind the chest, in a stand. */
   behind: { limit: 0.1, unit: "s" },
   /** The step of a joint changes from one frame to the next, on a leg of the texts. */
-  even: { limit: { stand: 1, walk: 3, run: 6 }, unit: "cm" },
-  /** Hair, cape or skirt hangs through the floor, once it has had a second to settle. */
+  even: { limit: { stand: 1, walk: 3, gesture: 3, run: 6, jump: 13 }, unit: "cm" },
+  /** Hair, cape or skirt hangs through floor or seat, once it has had a second to settle. */
   drape: { limit: 2, unit: "cm" },
   /** What is missing of author and licence, and a picture it was written after. */
   source: { limit: 0, unit: "" },
 } as const;
 export type Rule = keyof typeof LIMITS;
 /** Rules that come with a later round. The gate names them, so that nobody takes them for passed. */
-export const LATER = { "hands that touch": "ML6", "a short skirt in a seat": "ML6", "the card shows it": "ML7", "the blade": "ML10" } as const;
+export const LATER = { "the card shows it": "ML7", "the blade": "ML10" } as const;
 
 export interface Verdict {
   rule: Rule;
@@ -53,22 +61,30 @@ export interface Verdict {
 }
 /** What the rules have to know of a motion and cannot see. */
 export interface About {
-  kind: "stand" | "walk" | "run";
+  kind: "stand" | "walk" | "run" | "gesture" | "jump";
+  /** It begins again where it ends. */
+  loop: boolean;
   /** Metres a second it travels. */
   speed: number;
   /** When each foot stands, for a motion that says so. */
   stands?: Motion["stands"];
-  /** The hands that hang free, and those that belong behind the back. */
-  free: readonly Side[];
+  /** When each hand hangs free and when it lies on something, for a motion that says so; when it sits, and on what. */
+  free: Motion["free"];
+  rests?: Motion["rests"];
+  sits?: Motion["sits"];
+  seat?: Motion["seat"];
+  /** The hands that belong behind the back. */
   behind?: readonly Side[];
   /** Not written for the library but taken from a file or another character. */
   elsewhere?: true;
   from: Source;
 }
-export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { speed, stands }: Pick<Motion, "speed" | "stands">): About {
-  if ("gait" in is) return { kind: is.gait.run ? "run" : "walk", speed, stands, free: SIDES, from };
-  const arms = { left: is.pose.L, right: is.pose.R };
-  return { kind: "stand", speed, stands, free: SIDES.filter((s) => arms[s].from === "shoulder"), behind: SIDES.filter((s) => arms[s].behind), from };
+export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { speed, loop, stands, free, rests, sits, seat }: Omit<Motion, "frames">): About {
+  const all = { loop, speed, stands, free, rests, sits, seat, from };
+  if ("gait" in is) return { ...all, kind: is.gait.run ? "run" : "walk" };
+  const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
+    flies = poses.some(({ l, r }, i) => l.ankle && r.ankle && i > 0);
+  return { ...all, kind: "pose" in is ? "stand" : flies ? "jump" : "gesture", behind: SIDES.filter((s) => poses.some(({ L, R }) => (s === "left" ? L : R).behind)) };
 }
 
 // ---- The clip as it plays ---------------------------------------------------------------------------------------------
@@ -78,19 +94,21 @@ export interface Played {
   carried: Carried[];
   /** What the motion check reads of the arms; null when the skeleton or the skin does not say. */
   arms: Float32Array | null;
-  /** The lowest that hair, cape and skirt hang, metres over the floor, and when. Null where nothing swings by itself. */
-  drape: { low: number; at: number } | null;
+  /** How deep hair, cape and skirt hang in floor or seat at worst, metres, and when. Null where nothing swings by itself. */
+  drape: { deep: number; at: number } | null;
   /** The first frame where a bone has no place, because a number in the clip is none. */
   lost?: number;
 }
 /** Frames that hair and capes have to settle before they are looked at, and how many lie between two looks. */
 const SETTLES = 60,
   LOOKS = 6;
-/** Plays a clip on the character, frame by frame, and puts the bones back as they were. */
-export const play = (clip: T.AnimationClip, body: Body): Played => all(playing(clip, body));
+/** Plays a clip on the character, frame by frame, and puts the bones back as they were. `of`: the motion it is a
+ *  clip of. A seat stands there all the time. */
+export const play = (clip: T.AnimationClip, body: Body, of: Of = {}): Played => all(playing(clip, body, of));
+type Of = Partial<Pick<Motion, "loop" | "seat">>;
 /** The same with a rest after every `most` frames, for a page that has a picture to draw. The bones stand then as they stood
  *  before, and hair and cape hang so. */
-export function* playing(clip: T.AnimationClip, body: Body, most = Infinity): Generator<undefined, Played> {
+export function* playing(clip: T.AnimationClip, body: Body, { loop = true, seat }: Of = {}, most = Infinity): Generator<undefined, Played> {
   const { rig, space, inverse, loose } = body,
     { root, springs } = rig,
     nodes = [...(rig.skin ?? rig.bones)].filter(([bone]) => inverse.has(bone)),
@@ -102,7 +120,7 @@ export function* playing(clip: T.AnimationClip, body: Body, most = Infinity): Ge
     data = new Float32Array((frames + 1) * WIDE),
     toBody = new T.Matrix4(),
     carried: Carried[] = [],
-    drape = { low: Infinity, at: 0 },
+    drape = { deep: -Infinity, at: 0 },
     first = loose.length ? -SETTLES : 0;
   /** Hangs hair and cape as they hung in the clip when it rested. */
   let goOn = () => springs?.reset();
@@ -111,10 +129,12 @@ export function* playing(clip: T.AnimationClip, body: Body, most = Infinity): Ge
     const mixer = new T.AnimationMixer(root),
       action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1),
       back = loose.length ? hanging(springs!, root) : undefined,
+      away = loose.length && seat ? putSeat(springs!, root, space, seat) : undefined,
       until = Math.min(frames, i + most - 1);
     action.play();
     for (const from = i; i <= until; i++) {
-      action.time = i < 0 ? ((i % frames) + frames) / FPS : Math.min(i / FPS, clip.duration);
+      // Before the first frame of a loop comes its last one, and before any other motion its first pose stands.
+      action.time = i < 0 ? (loop ? ((i % frames) + frames) / FPS : 0) : Math.min(i / FPS, clip.duration);
       mixer.update(0);
       rig.follow?.();
       root.updateWorldMatrix(true, true);
@@ -127,14 +147,15 @@ export function* playing(clip: T.AnimationClip, body: Body, most = Infinity): Ge
       read?.(data, i * WIDE);
       carried.push(new Map(nodes.map(([bone, node]) => [bone, toBody.clone().multiply(node.matrixWorld).multiply(inverse.get(bone)!)])));
       if (loose.length && i % LOOKS === 0) {
-        const low = lowest(loose) - root.matrixWorld.elements[13];
-        if (low < drape.low) Object.assign(drape, { low, at: i });
+        const deep = deepest(loose, root, space, seat);
+        if (deep > drape.deep) Object.assign(drape, { deep, at: i });
       }
     }
     if (loose.length) goOn = hanging(springs!, root);
     mixer.stopAllAction();
     mixer.uncacheRoot(root);
     rig.follow?.();
+    away?.();
     back?.();
     root.updateWorldMatrix(true, true);
   }
@@ -185,9 +206,11 @@ const NEAR = 0.003;
 const jointAt = ({ body, carried }: Played, frame: number, bone: Human) => body.at.get(bone)!.clone().applyMatrix4(carried[frame].get(bone)!);
 const floorOf = ({ soles }: Body) => Math.min(...SIDES.flatMap((s) => soles[s].map(({ at }) => at.y)));
 
+const within = (spans: readonly Span[] | undefined, i: number) => !!spans?.some(([from, to]) => i >= from && i <= to);
+
 /** A foot that rolls or turns has one spot that lies still. It slides when no spot on the floor keeps its place. Read over
- *  two rounds of the loop, since a stance may go on over its end. And where a foot is said to stand, it has to be down. */
-function planted({ body, carried }: Played, { speed, stands }: About): Worst {
+ *  two rounds of a loop, since a stance may go on over its end. And where a foot is said to stand, it has to be down. */
+function planted({ body, carried }: Played, { speed, stands, loop }: About): Worst {
   const found = most(),
     floor = floorOf(body),
     n = carried.length - 1,
@@ -198,10 +221,10 @@ function planted({ body, carried }: Played, { speed, stands }: About): Worst {
       lifted = false,
       was: { x: number; z: number; low: boolean }[] = [];
     if (!spots.length) return { worst: null, side };
-    for (const [from, to] of stands?.[side] ?? []) for (let i = from; i <= to; i++) found.add((Math.min(...spots.map((spot) => placeOf(spot, carried[i % n], p).y)) - floor) * 1000, i % n, side);
-    for (let i = 0; i <= 2 * n && (i <= n || lifted); i++) {
+    for (const [from, to] of stands?.[side] ?? []) for (let i = from; i <= to; i++) found.add((Math.min(...spots.map((spot) => placeOf(spot, carried[loop ? i % n : i], p).y)) - floor) * 1000, i % n, side);
+    for (let i = 0; i <= (loop ? 2 : 1) * n && (i <= n || lifted); i++) {
       const now = spots.map((spot) => {
-        placeOf(spot, carried[i % n], p);
+        placeOf(spot, carried[loop ? i % n : i], p);
         return { x: p.x, z: p.z + (speed * i) / FPS, low: p.y < floor + NEAR };
       });
       const lies = now.some((s) => s.low);
@@ -246,14 +269,40 @@ function arms({ arms }: Played): Worst {
 }
 function clothes({ body, carried }: Played, { free }: About): Worst {
   const found = most();
-  if (!body.clothes.length || free.some((side) => !body.hands[side].length)) return { worst: null };
+  if (!body.clothes.length || SIDES.some((side) => free[side].length && !body.hands[side].length)) return { worst: null };
   // Nothing worn is near a hand that is up.
   found.add(-20, 0);
-  if (free.length)
-    for (const [i, frame] of carried.entries()) {
-      const line = clothesLine(body, frame);
-      for (const side of free) found.add((handInside(body, frame, line, side) ?? -1) * 100, i, side);
-    }
+  for (const [i, frame] of carried.entries()) {
+    const hands = SIDES.filter((side) => within(free[side], i)),
+      line = hands.length ? clothesLine(body, frame) : null;
+    for (const side of hands) found.add((handInside(body, frame, line!, side) ?? -1) * 100, i, side);
+  }
+  return found.now;
+}
+/** A hand that should lie on something is over it or in it. */
+function touch({ body, carried }: Played, { rests }: About): Worst {
+  const found = most();
+  found.add(0, 0);
+  for (const side of SIDES)
+    for (const { span: [from, to], on } of rests?.[side] ?? [])
+      // Forty moments are enough of a pose that is held.
+      for (let i = from; i <= to; i = i < to ? Math.min(to, i + Math.max(3, Math.ceil((to - from) / 40))) : i + 1) {
+        const is = feels(body, carried[i], side, on);
+        if (!is) return { worst: null, at: i, side };
+        found.add(Math.max(is.over, is.deep) * 100, i, side);
+      }
+  return found.now;
+}
+/** The seat stands where it is needed at the end, and nobody goes through it before. */
+function seat({ body, carried }: Played, { sits, seat }: About): Worst {
+  const found = most();
+  found.add(0, 0);
+  if (!seat) return sits?.length ? { worst: null } : found.now;
+  for (const [i, frame] of carried.entries()) {
+    const low = under(body, frame);
+    if (low === null) return { worst: null };
+    found.add((within(sits, i) ? Math.abs(low - seat.top) : seat.top - low) * 100, i);
+  }
   return found.now;
 }
 /** Shins and feet: how far one is in the other. */
@@ -316,8 +365,8 @@ function behind(played: Played, { kind, behind = [] }: About): Worst {
     found = most(),
     chest: Human = body.at.has("chest") ? "chest" : "spine";
   found.add(0, 0);
-  // In a walk or a run the arms swing there.
-  if (kind === "stand")
+  // In a walk, a run or a jump the arms swing there.
+  if (kind === "stand" || kind === "gesture")
     for (const side of SIDES.filter((s) => !behind.includes(s))) {
       let held = 0;
       for (const [i, frame] of carried.entries()) {
@@ -329,7 +378,7 @@ function behind(played: Played, { kind, behind = [] }: About): Worst {
 }
 /** Nothing jerks: knees, feet and head are read as well as the hands. Head, hand and foot turn about their own joint, so of them
  *  a spot beside it is read too. */
-function even(played: Played): Worst {
+function even(played: Played, { loop }: About): Worst {
   const { body, carried } = played,
     found = most(),
     n = carried.length - 1,
@@ -343,26 +392,26 @@ function even(played: Played): Worst {
     },
     bones: Human[] = ["head", ...SIDES.flatMap((s) => (["LowerArm", "Hand", "LowerLeg", "Foot"] as const).map((limb) => `${s}${limb}` as const))];
   for (const [bone, at] of bones.flatMap((bone) => beside(bone).map((at) => [bone, at] as const))) {
-    const way = Array.from({ length: n }, (_, i) => at.clone().applyMatrix4(carried[i].get(bone)!));
-    for (let i = 0; i < n; i++) found.add((way[(i + 1) % n].clone().add(way.at(i - 1)!).addScaledVector(way[i], -2).length() / played.body.k) * 100, i, bone.startsWith("left") ? "left" : "right");
+    const way = Array.from({ length: n + +!loop }, (_, i) => at.clone().applyMatrix4(carried[i].get(bone)!));
+    for (let i = loop ? 0 : 1; i < n; i++) found.add((way[(i + 1) % way.length].clone().add(way.at(i - 1)!).addScaledVector(way[i], -2).length() / played.body.k) * 100, i, bone.startsWith("left") ? "left" : "right");
   }
   return found.now;
 }
 /** Nothing worn or grown is near the floor on most bodies, and on many nothing swings. */
-const drape = ({ drape }: Played): Worst => (drape ? { worst: Math.max(-20, -drape.low * 100), at: drape.at } : { worst: -20 });
+const drape = ({ drape }: Played): Worst => (drape ? { worst: Math.max(-20, drape.deep * 100), at: drape.at } : { worst: -20 });
 const source = ({ from }: About): Worst => ({ worst: +!from.author + +!from.licence + +!!from.seen });
 
 /** Every rule there is, on a clip as it plays on a body. */
 export const judge = (played: Played, about: About): Verdict[] => [...judging(played, about)];
 /** The same, one rule after another. */
 export function* judging(played: Played, about: About): Generator<Verdict> {
-  const rules: Record<Rule, (played: Played, about: About) => Worst> = { planted, floor, loop, arms, clothes, legs, wrist, behind, even, drape, source: (_, about) => source(about) };
+  const rules: Record<Rule, (played: Played, about: About) => Worst> = { planted, floor, loop, arms, clothes, legs, touch, seat, wrist, behind, even, drape, source: (_, about) => source(about) };
   for (const rule of Object.keys(LIMITS) as Rule[])
     // Nobody can say how a body stands that has no place, and a comparison with such a number says neither yes nor no.
-    yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
+    if (rule !== "loop" || about.loop) yield verdict(rule, about, played.lost === undefined || rule === "source" ? rules[rule](played, about) : { worst: null, at: played.lost });
 }
 function verdict(rule: Rule, about: About, found: Worst): Verdict {
-  const { limit } = rule === "planted" && about.elsewhere ? { limit: LIMITS.planted.other } : rule === "even" ? { limit: LIMITS.even.limit[about.kind] } : (LIMITS[rule] as { limit: number }),
+  const { limit } = (rule === "planted" || rule === "touch") && about.elsewhere ? { limit: LIMITS[rule].other } : rule === "even" ? { limit: LIMITS.even.limit[about.kind] } : (LIMITS[rule] as { limit: number }),
     { worst } = found;
   return { rule, limit, ok: worst !== null && worst <= limit, ...found };
 }

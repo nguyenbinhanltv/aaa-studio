@@ -37,7 +37,8 @@ export function bodyVRM(to, options = {}) {
 
 /** Legs longer by a third, and all above them higher. */
 export const longer = ([x, y, z]) => [x, y < 0.88 ? y * (4 / 3) : y + 0.88 / 3, z]
-/** A trunk so wide that a hand on the hip goes into it, and thicker clothes would do for every other base motion. */
+/** A trunk so wide that a hand on the hip goes into it, a wave goes round it with a jerk and the arms of a bow too. The walks,
+ *  runs, seats and the jump still do. */
 export const wide = ([x, y, z], bone) => (/Hips|Spine|Chest/.test(bone ?? '') ? [x * 1.8, y, z * 1.8] : [x, y, z])
 /** All joints of an arm in one spot: a skeleton that opens and that no written motion can be solved for. */
 export const noArms = ([x, y, z]) => (Math.abs(x) > 0.16 && y > 1.2 ? [Math.sign(x) * 0.16, 1.34, 0] : [x, y, z])

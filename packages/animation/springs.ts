@@ -1,28 +1,108 @@
 // What swings on a character by itself: hair, capes and skirts on the springs of three-vrm. No clip turns them, they follow
-// where it takes the body. Here is the floor they come to lie on, and what the gate reads of them.
+// where it takes the body. Here are the floor and the seat they come to lie on, and what the gate reads of them.
 import * as T from "three";
-import { VRMSpringBoneCollider, VRMSpringBoneColliderShapePlane, type VRMSpringBoneJoint, type VRMSpringBoneManager } from "@pixiv/three-vrm";
+import { VRMSpringBoneCollider, VRMSpringBoneColliderShape, type VRMSpringBoneJoint, type VRMSpringBoneManager } from "@pixiv/three-vrm";
+import { outOf, type Outside, type Seat } from "./seat";
 
 /** So far over the floor they lie, metres: on it, they would flicker with it. */
 const OVER = 0.004;
 
 /** Every joint of the springs meets a floor. It is level and without end, hangs on `ground` at its height 0 and goes where
- *  that goes. What this gives back takes the floor away again. */
-export function layFloor(springs: VRMSpringBoneManager, ground: T.Object3D): () => void {
-  const plane = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapePlane({ offset: new T.Vector3(0, OVER, 0), normal: new T.Vector3(0, 1, 0) })),
-    had = [...springs.joints].map((joint) => ({ joint, groups: joint.colliderGroups }));
-  const meet = (joint: VRMSpringBoneJoint, groups: VRMSpringBoneJoint["colliderGroups"]) => {
-    // The joints of one strand share their list, so each gets one of its own.
-    joint.colliderGroups = groups;
-    // Told of the joint once more, the springs look again for what has to be in its place before they swing.
-    springs.addJoint(joint);
-  };
-  ground.add(plane);
-  for (const { joint, groups } of had) meet(joint, [...groups, { name: "floor", colliders: [plane] }]);
+ *  that goes. `loose`: the skin on them, which has to stay over it. What this gives back takes the floor away again. */
+export const layFloor = (springs: VRMSpringBoneManager, ground: T.Object3D, loose: readonly Loose[]) => put(springs, ground, "floor", ({ y }) => ({ way: UP, far: y - OVER }), loose);
+/** The same with a seat. `space`: the turn from the axes of `root` to the character's own. The skin is not asked here: over an
+ *  edge a coat of a few bones would stand out like wings, and what of it goes into the seat nobody sees. */
+export const putSeat = (springs: VRMSpringBoneManager, root: T.Object3D, space: T.Matrix4, seat: Seat) =>
+  put(springs, root, "seat", (p) => outOf(seat, p), [], space.clone().invert());
+
+const UP = new T.Vector3(0, 1, 0);
+
+function put(springs: VRMSpringBoneManager, on: T.Object3D, name: string, outside: (p: T.Vector3) => Outside, loose: readonly Loose[], lies = new T.Matrix4()): () => void {
+  const thing = new T.Group(),
+    skin = new Map<T.Object3D, T.Vector3[]>();
+  // Where one joint goes over into the next, both have to keep the skin out.
+  for (const { bone, at, weight } of loose.flat()) if (weight > 0.2) skin.set(bone, [...(skin.get(bone) ?? []), at]);
+  const had = [...springs.joints].map((joint) => ({ joint, group: { name, colliders: [new VRMSpringBoneCollider(new Solid(joint, outside, skin.get(joint.bone) ?? []))] } })),
+    meet = (joint: VRMSpringBoneJoint, groups: VRMSpringBoneJoint["colliderGroups"]) => {
+      // The joints of one strand share their list, so each gets one of its own.
+      joint.colliderGroups = groups;
+      // Told of the joint once more, the springs look again for what has to be in its place before they swing.
+      springs.addJoint(joint);
+    };
+  thing.applyMatrix4(lies);
+  on.add(thing);
+  for (const { joint, group } of had) {
+    thing.add(...group.colliders);
+    meet(joint, [...joint.colliderGroups, group]);
+  }
+  thing.updateWorldMatrix(true, true);
   return () => {
-    plane.removeFromParent();
-    for (const { joint, groups } of had) meet(joint, groups);
+    thing.removeFromParent();
+    for (const { joint, group } of had) meet(joint, joint.colliderGroups.filter((one) => one !== group));
   };
+}
+/** What one joint meets. The shapes of three-vrm push the end of a joint straight out, and the joint pulls it back to its
+ *  length: where it points straight down it is as deep as before. And they know its end alone, not how wide the cloth on it
+ *  is. So here the joint goes round its beginning until its end and its skin lie on the thing. */
+class Solid extends VRMSpringBoneColliderShape {
+  /** Its skin beyond the middle, and how far along the joint each spot is: what is near its beginning no turn moves. */
+  private readonly skin: { at: T.Vector3; along: number }[];
+  /** No spot is further from its beginning. And what lies down is pressed flat, to a part of how far it is from the middle line. */
+  private readonly reach: number;
+  private readonly thick: number;
+  private readonly axis: T.Vector3;
+  constructor(
+    private readonly joint: VRMSpringBoneJoint,
+    private readonly outside: (p: T.Vector3) => Outside,
+    skin: readonly T.Vector3[],
+  ) {
+    super();
+    this.axis = joint.initialLocalChildPosition.clone();
+    this.skin = skin.map((at) => ({ at, along: at.dot(this.axis) / this.axis.lengthSq() })).filter(({ along }) => along > 0.25);
+    this.thick = 0.7 * Math.max(0, ...this.skin.map(({ at, along }) => at.distanceTo(this.axis.clone().multiplyScalar(along))));
+    this.reach = Math.max(this.axis.length(), ...this.skin.map(({ at }) => at.length()));
+  }
+  get type() {
+    return "solid" as const;
+  }
+  calculateCollision(lies: T.Matrix4, end: T.Vector3, radius: number, target: T.Vector3) {
+    const { matrixWorld } = this.joint.bone,
+      toThing = lies.clone().invert(),
+      from = (p: T.Vector3) => this.outside(p.applyMatrix4(toThing)),
+      begin = new T.Vector3().setFromMatrixPosition(matrixWorld);
+    const size = matrixWorld.getMaxScaleOnAxis();
+    if (from(begin.clone()).far > this.reach * size + radius) return 1;
+    const bone = end.clone().sub(begin),
+      long = bone.length(),
+      was = this.axis.clone().transformDirection(matrixWorld),
+      turn = new T.Quaternion(),
+      p = new T.Vector3();
+    // Laid down once, another spot may be the lowest.
+    for (let again = 0; again < 3; again++) {
+      const { way, far } = from(p.copy(begin).add(bone));
+      // It lies along the thing. Lifted for a spot near its beginning, it would stand up from it.
+      const most = this.thick * size - far;
+      let lift = radius - far,
+        out = way;
+      turn.setFromUnitVectors(was, p.copy(bone).divideScalar(long));
+      for (const { at, along } of this.skin) {
+        const { way, far } = from(p.copy(at).applyMatrix4(matrixWorld).sub(begin).applyQuaternion(turn).add(begin));
+        const needs = Math.min(-far / along, most);
+        if (needs > lift) [lift, out] = [needs, way];
+      }
+      if (lift <= 1e-5) break;
+      out = out.clone().transformDirection(lies);
+      const up = Math.max(-long, Math.min(long, bone.dot(out) + lift));
+      bone.projectOnPlane(out);
+      // Straight down it could fall to any side: it goes away from the character.
+      if (bone.length() < 0.2 * long) bone.add(begin.clone().sub(p.setFromMatrixPosition(lies)).projectOnPlane(out).setLength(0.2 * long));
+      bone.setLength(Math.sqrt(long * long - up * up)).addScaledVector(out, up);
+    }
+    target.copy(begin).add(bone).sub(end);
+    const goes = target.length();
+    target.divideScalar(goes || 1);
+    return -goes;
+  }
 }
 
 /** How they hang now, each with where its end was a moment ago; what this gives back hangs them so again, wherever `root` has
@@ -89,16 +169,24 @@ export function looseOf(root: T.Object3D, springs: VRMSpringBoneManager | undefi
     return spot.map((on) => ({ ...on, weight: on.weight / sum }));
   });
 }
-/** The height of the lowest of them, as the bones stand in the world. */
-export function lowest(loose: readonly Loose[]) {
-  let low = Infinity;
+/** How deep they are at worst, metres; less than nothing where all hang free. In the floor under `root` the deepest spot
+ *  counts. A seat they are pressed into: there it is the middle of what hangs on one bone. */
+export function deepest(loose: readonly Loose[], root: T.Object3D, space: T.Matrix4, seat?: Seat) {
+  const toBody = space.clone().multiply(root.matrixWorld.clone().invert()),
+    p = new T.Vector3(),
+    part = new T.Vector3(),
+    middles = new Map<T.Object3D, { sum: T.Vector3; spots: number }>();
+  let deep = -Infinity;
   for (const spot of loose) {
-    let y = 0;
-    for (const { bone, at, weight } of spot) {
-      const m = bone.matrixWorld.elements;
-      y += (m[1] * at.x + m[5] * at.y + m[9] * at.z + m[13]) * weight;
-    }
-    low = Math.min(low, y);
+    p.set(0, 0, 0);
+    for (const { bone, at, weight } of spot) p.addScaledVector(part.copy(at).applyMatrix4(bone.matrixWorld), weight);
+    deep = Math.max(deep, -p.applyMatrix4(toBody).y);
+    const { bone } = spot.reduce((a, b) => (b.weight > a.weight ? b : a)),
+      middle = middles.get(bone) ?? { sum: new T.Vector3(), spots: 0 };
+    middle.sum.add(p);
+    middle.spots++;
+    middles.set(bone, middle);
   }
-  return low;
+  if (seat) for (const { sum, spots } of middles.values()) deep = Math.max(deep, -outOf(seat, sum.divideScalar(spots)).far);
+  return deep;
 }

@@ -64,6 +64,8 @@ export function roomOf(body: Body) {
   const was = body.room;
   body.room = 0;
   for (const { is } of BASE) {
+    // What goes by key poses comes from standing and goes back to it.
+    if ("keys" in is) continue;
     const pose = "pose" in is ? () => is.pose : gaitOf(is.gait, body),
       moments = "pose" in is ? 1 : is.gait.run ? is.gait.frames / 2 : 16;
     for (let i = 0; i < moments; i++) {

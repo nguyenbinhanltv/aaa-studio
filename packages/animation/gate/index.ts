@@ -18,7 +18,7 @@ export { BASE, BODIES, coarse, ODD, fileRig, LATER, LIMITS };
 export function dressed(rig: Rig): Body {
   const body = bodyOf(rig);
   body.room = roomOf(body);
-  if (rig.springs) layFloor(rig.springs, rig.root);
+  if (rig.springs) layFloor(rig.springs, rig.root, body.loose);
   return body;
 }
 export interface Tried {
@@ -29,14 +29,14 @@ export interface Tried {
 export function tried(entry: Pick<Entry, "id" | "is" | "from">, body: Body): Tried {
   const motion = motionOf(entry.is, body),
     clip = clipOf(entry.id, motion, body);
-  return { motion, clip, verdicts: judge(play(clip, body), aboutOf(entry, motion)) };
+  return { motion, clip, verdicts: judge(play(clip, body, motion), aboutOf(entry, motion)) };
 }
 
 /** A motion as the first trial solved it: the foot held at its toe joint, and the arms as if beside bare legs. The five bodies
  *  have their shoes and clothes so that the rules find the faults of that. */
 export function careless(entry: Pick<Entry, "id" | "is" | "from">, body: Body): Verdict[] {
   const motion = motionOf(entry.is, { ...body, soles: { left: [], right: [] }, room: 0 });
-  return judge(play(clipOf(entry.id, motion, body), body), aboutOf(entry, motion));
+  return judge(play(clipOf(entry.id, motion, body), body, motion), aboutOf(entry, motion));
 }
 
 /** The rules read the skin by arithmetic of their own, since a page and a test have to read alike and a skin of three.js is
@@ -93,7 +93,7 @@ const clip = (rule: Rule, id: string, spoil: (clip: T.AnimationClip, body: Body,
     const { motion, clip } = tried(entry(id), body),
       about = aboutOf(entry(id), motion);
     spoil(clip, body, about);
-    return judge(play(clip, body), about);
+    return judge(play(clip, body, motion), about);
   },
 });
 const turnsOf = (clip: T.AnimationClip, body: Body, bone: Human) => clip.tracks.find((t) => t.name === `${body.rig.bones.get(bone)!.name}.quaternion`)!.values;
@@ -127,6 +127,10 @@ export const BROKEN: Record<string, { rule: Rule; on?: keyof typeof BODIES; verd
   "a hand is written into the chest": text("arms", { pose: { ...STAND, L: { from: "chest", at: [0.02, 0.02, 0] } } }),
   "a hanging hand is written into the thigh": text("clothes", { pose: { ...STAND, R: { from: "shoulder", at: [0.12, -0.97, 0], wrist: STAND.R.wrist } } }),
   "the feet are in each other": text("legs", { pose: { ...STAND, l: { ankle: [-0.03, 0.075, 0], yaw: 13 }, r: { ankle: [0.03, 0.075, -0.04], yaw: -17 } } }),
+  "a hand stops over the thigh": clip("touch", "seated-1", (clip, body) => turn(clip, body, "leftLowerArm", BEND, 8, 0, 288)),
+  "a hand is in the thigh": clip("touch", "seated-1", (clip, body) => turn(clip, body, "leftLowerArm", BEND, -8, 0, 288)),
+  "it sits in the air": clip("seat", "seated-1", (clip, body) => lift(clip, body, 0.03)),
+  "it goes through the seat on its way": clip("seat", "sit-down-1", (_, __, about) => (about.seat!.top += 0.03)),
   "a forearm is wrung": clip("wrist", "stand-1", (clip, body) => turn(clip, body, "leftHand", FORE, 120, 0, 288)),
   "a hand waits behind the back": text("behind", { pose: { ...STAND, L: { from: "chest", at: [0.16, -0.22, -0.24], elbow: [0.6, 0, -1] } } }),
   "the head turns away for one frame": clip("even", "walk-1", (clip, body) => turn(clip, body, "head", new T.Vector3(0, 1, 0), 60, 20, 20)),

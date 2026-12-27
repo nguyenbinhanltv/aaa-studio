@@ -60,7 +60,12 @@ export interface Body {
   thick: { shin: number; shoe: number };
   /** How far free arms hang out for the clothes, metres (clothes.ts). */
   room: number;
+  /** Goes through the whole skin as it was at rest, for who needs more of it (touch.ts). */
+  skin: Skin;
 }
+/** Tells `take` of every spot that hangs on one of the bones `wanted`, by the bone that carries most of it. */
+export type Skin = (wanted: (main: Human) => boolean, take: (spot: Found) => void, step?: number) => void;
+type Found = Spot & { main: Human };
 /** A moment of a motion: each bone's turn away from the T-pose, and where its joint is. */
 export interface Frame {
   turn: ReadonlyMap<Human, T.Quaternion>;
@@ -122,7 +127,8 @@ export function bodyOf(rig: Rig): Body {
   const offset = new Map<Human, T.Vector3>();
   for (const [bone, on] of up) if (on) offset.set(bone, at.get(bone)!.clone().sub(at.get(on)!).applyQuaternion(tpose.get(on) ?? NONE));
 
-  return { rig, space, k, at, rest, up, tpose, offset, hangs, toHips, inverse, room: 0, loose: looseOf(rig.root, rig.springs), ...skinOf(rig, toBody, at, k) };
+  const skin = skinOf(rig, toBody);
+  return { rig, space, k, at, rest, up, tpose, offset, hangs, toHips, inverse, room: 0, loose: looseOf(rig.root, rig.springs), skin, ...partsOf(skin, at, k) };
 }
 
 /** The character may face any of four ways in its root: a VRM 0.x looks to the back. */
@@ -136,11 +142,10 @@ function spaceOf(rig: Rig) {
 
 // ---- The skin -------------------------------------------------------------------------------------------------------
 type Places = ReadonlyMap<Human, T.Vector3>;
-type Found = Spot & { main: Human };
 
-/** Every spot that hangs on one of the bones `wanted`, by the bone that carries most of it. What is switched off is left out.
- *  A skirt of a few large faces has no vertex over most of its height, so a long edge gives a spot every `step` metres. */
-function spots(rig: Rig, toBody: T.Matrix4, step: number, wanted: (main: Human) => boolean, take: (spot: Found) => void) {
+/** The skin of a character at rest. What is switched off is left out. A skirt of a few large faces has no vertex over most of its
+ *  height, so with a `step` a long edge gives a spot every so many metres. */
+function skinOf(rig: Rig, toBody: T.Matrix4): Skin {
   const human = new Map<T.Object3D, Human>();
   for (const [bone, node] of rig.skin ?? rig.bones) human.set(node, bone);
   /** The person's bone that carries this one: a skirt's bones go with the hips. */
@@ -149,12 +154,11 @@ function spots(rig: Rig, toBody: T.Matrix4, step: number, wanted: (main: Human) 
     return node ? human.get(node)! : null;
   };
   const seen = (o: T.Object3D | null): boolean => !o || o === rig.root || (o.visible && seen(o.parent));
-  const p = new T.Vector3(),
-    moved = new T.Vector3();
+  // How each mesh stands now: later the bones may be anywhere.
+  const meshes: { mesh: T.Mesh; own: Human | null; bones: (Human | null)[]; place: T.Matrix4; move: T.Matrix4[] }[] = [];
   rig.root.traverse((o) => {
     const mesh = o as T.Mesh;
     if (!mesh.isMesh || !seen(mesh)) return;
-    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
     const skinned = mesh as T.SkinnedMesh;
     const own = skinned.isSkinnedMesh ? null : carrier(mesh);
     const bones = own ? [own] : skinned.isSkinnedMesh ? skinned.skeleton.bones.map(carrier) : [];
@@ -164,47 +168,54 @@ function spots(rig: Rig, toBody: T.Matrix4, step: number, wanted: (main: Human) 
       : skinned.isSkinnedMesh
         ? skinned.skeleton.bones.map((b, i) => place.clone().multiply(skinned.bindMatrixInverse).multiply(b.matrixWorld).multiply(skinned.skeleton.boneInverses[i]).multiply(skinned.bindMatrix))
         : [];
-    if (!bones.length) return;
-    const found = new Map<number, Found>();
-    for (let i = 0; i < position.count; i++) {
-      let most = 0;
-      if (!own) for (let c = 1; c < 4; c++) if (skinWeight.getComponent(i, c) > skinWeight.getComponent(i, most)) most = c;
-      const main = own ?? bones[skinIndex.getComponent(i, most)];
-      if (!main || !wanted(main)) continue;
-      // The base class reads the vertex with its shape keys and without the bones.
-      T.Mesh.prototype.getVertexPosition.call(mesh, i, p);
-      const at = new T.Vector3(),
-        on = new Map<Human, number>();
-      if (own) (at.copy(p).applyMatrix4(place), on.set(own, 1));
-      else {
-        let sum = 0;
-        for (let c = 0; c < 4; c++) {
-          const weight = skinWeight.getComponent(i, c),
-            j = skinIndex.getComponent(i, c),
-            bone = bones[j];
-          if (!weight) continue;
-          at.addScaledVector(moved.copy(p).applyMatrix4(move[j]), weight);
-          sum += weight;
-          on.set(bone ?? main, (on.get(bone ?? main) ?? 0) + weight);
-        }
-        at.divideScalar(sum);
-        for (const [bone, weight] of on) on.set(bone, weight / sum);
-      }
-      const spot = { at, on: [...on], from: { mesh, i }, main };
-      found.set(i, spot);
-      take(spot);
-    }
-    const { index } = mesh.geometry,
-      corners = index?.count ?? position.count;
-    for (let c = 0; c < corners; c++) {
-      const [i, j] = [c, c % 3 === 2 ? c - 2 : c + 1].map((n) => (index ? index.getX(n) : n)),
-        a = found.get(i),
-        b = found.get(j),
-        n = a && b ? Math.floor(Math.abs(a.at.y - b.at.y) / step) : 0;
-      // The face on the other side has the same edge the other way round.
-      if (a && b && (i < j || !index)) for (let s = 1; s <= n; s++) take(onTheWay(a, b, s / (n + 1)));
-    }
+    if (bones.length) meshes.push({ mesh, own, bones, place, move });
   });
+  const p = new T.Vector3(),
+    moved = new T.Vector3();
+  return (wanted, take, step = 0) => {
+    for (const { mesh, own, bones, place, move } of meshes) {
+      const { position, skinIndex, skinWeight } = mesh.geometry.attributes,
+        found = new Map<number, Found>();
+      for (let i = 0; i < position.count; i++) {
+        let most = 0;
+        if (!own) for (let c = 1; c < 4; c++) if (skinWeight.getComponent(i, c) > skinWeight.getComponent(i, most)) most = c;
+        const main = own ?? bones[skinIndex.getComponent(i, most)];
+        if (!main || !wanted(main)) continue;
+        // The base class reads the vertex with its shape keys and without the bones.
+        T.Mesh.prototype.getVertexPosition.call(mesh, i, p);
+        const at = new T.Vector3(),
+          on = new Map<Human, number>();
+        if (own) (at.copy(p).applyMatrix4(place), on.set(own, 1));
+        else {
+          let sum = 0;
+          for (let c = 0; c < 4; c++) {
+            const weight = skinWeight.getComponent(i, c),
+              j = skinIndex.getComponent(i, c),
+              bone = bones[j];
+            if (!weight) continue;
+            at.addScaledVector(moved.copy(p).applyMatrix4(move[j]), weight);
+            sum += weight;
+            on.set(bone ?? main, (on.get(bone ?? main) ?? 0) + weight);
+          }
+          at.divideScalar(sum);
+          for (const [bone, weight] of on) on.set(bone, weight / sum);
+        }
+        const spot = { at, on: [...on], from: { mesh, i }, main };
+        if (step) found.set(i, spot);
+        take(spot);
+      }
+      const { index } = mesh.geometry,
+        corners = step ? (index?.count ?? position.count) : 0;
+      for (let c = 0; c < corners; c++) {
+        const [i, j] = [c, c % 3 === 2 ? c - 2 : c + 1].map((n) => (index ? index.getX(n) : n)),
+          a = found.get(i),
+          b = found.get(j),
+          n = a && b ? Math.floor(Math.abs(a.at.y - b.at.y) / step) : 0;
+        // The face on the other side has the same edge the other way round.
+        if (a && b && (i < j || !index)) for (let s = 1; s <= n; s++) take(onTheWay(a, b, s / (n + 1)));
+      }
+    }
+  };
 }
 function onTheWay(a: Found, b: Found, share: number): Found {
   const on = new Map(a.on.map(([bone, weight]) => [bone, weight * (1 - share)]));
@@ -215,7 +226,7 @@ function onTheWay(a: Found, b: Found, share: number): Found {
 /** The share of a spot that the toes carry. */
 export const toesOf = (spot: Spot) => spot.on.reduce((sum, [bone, weight]) => (bone.endsWith("Toes") ? sum + weight : sum), 0);
 
-function skinOf(rig: Rig, toBody: T.Matrix4, at: Places, k: number): Pick<Body, "soles" | "ball" | "hands" | "clothes" | "thick"> {
+function partsOf(skin: Skin, at: Places, k: number): Pick<Body, "soles" | "ball" | "hands" | "clothes" | "thick"> {
   const feet: Record<Side, Spot[]> = { left: [], right: [] },
     hands: Record<Side, Spot[]> = { left: [], right: [] },
     shins: number[] = [],
@@ -224,10 +235,7 @@ function skinOf(rig: Rig, toBody: T.Matrix4, at: Places, k: number): Pick<Body, 
     knee = at.get("leftLowerLeg")!.y,
     waist = at.get("spine")!.y + 0.08 * k;
   const shin = new T.Line3();
-  spots(
-    rig,
-    toBody,
-    HIGH * k,
+  skin(
     (main) => !/Arm$|head|neck/.test(main),
     ({ main, ...spot }) => {
       const side: Side = main.startsWith("left") ? "left" : "right";
@@ -250,6 +258,7 @@ function skinOf(rig: Rig, toBody: T.Matrix4, at: Places, k: number): Pick<Body, 
         key = (Math.round(spot.at.y / (HIGH * k)) * 64 + Math.floor(((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI)) * 60)) * 2 + (/Leg$/.test(main) ? 1 : 0);
       if (far > (outside.get(key)?.far ?? 0)) outside.set(key, { far, spot });
     },
+    HIGH * k,
   );
   const soles = { left: soleOf(feet.left, at.get("leftFoot")!, k), right: soleOf(feet.right, at.get("rightFoot")!, k) };
   const wide = (spots: Spot[]) => (spots.length ? (Math.max(...spots.map((s) => s.at.x)) - Math.min(...spots.map((s) => s.at.x))) / 2 : 0.04 * k);
@@ -312,11 +321,14 @@ export const lies = (body: Body, { turn }: Frame, bone: Human, out: T.Quaternion
 
 /** What carries the skin in a frame: for each bone the way from the body at rest to the body as it stands there. */
 export type Carried = ReadonlyMap<Human, T.Matrix4>;
-export function carry(body: Body, frame: Frame): Carried {
+export const carry = (body: Body, frame: Frame) => moved(body, frame, body.at.keys());
+/** The same for some of its bones, as long as others have no place yet. */
+export function moved(body: Body, frame: Frame, bones: Iterable<Human>): Carried {
   const one = new T.Vector3(1, 1, 1),
     turn = new T.Quaternion();
   return new Map(
-    [...body.at].map(([bone, rest]) => {
+    Array.from(bones, (bone) => {
+      const rest = body.at.get(bone)!;
       turn.copy(frame.turn.get(bone)!).multiply(body.tpose.get(bone) ?? NONE);
       return [bone, new T.Matrix4().compose(frame.at.get(bone)!, turn, one).multiply(new T.Matrix4().makeTranslation(-rest.x, -rest.y, -rest.z))];
     }),

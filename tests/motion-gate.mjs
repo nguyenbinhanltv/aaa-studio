@@ -1,6 +1,6 @@
 // The gate of the Motion library (docs/planning/motion-library.md, "The gate every entry passes"), in Node: no browser, no
 // build, no model file. The package is bundled in memory by esbuild.
-//   node tests/motion-gate.mjs            the check, about 4 s
+//   node tests/motion-gate.mjs            the check, about 20 s
 //   node tests/motion-gate.mjs --write    writes the numbers beside the shelf (packages/animation/shelf/base.json) anew
 //   node tests/motion-gate.mjs --table    shows every number
 //   node tests/motion-gate.mjs --bodies <file>   measures real characters too: a list {"name": "path of a VRM"} that stays
@@ -8,7 +8,8 @@
 // Proves: every motion of the shelf passes every rule on five bodies made in code, read on the clip as it plays; the
 // arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
 // rule, and what cannot be read fails too; a character is read alike when it was turned and moved, when its clothes took the
-// place of its skin, when they have few faces, and when it holds something; each of the five bodies shows the faults its shoes and clothes were made for, when
+// place of its skin, when they have few faces, and when it holds something; hands lie on the skin and the clothes they should
+// touch, and whoever sits is on the seat; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head are
 // those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names and rights are as
 // the library needs them. Rules that come with a later round are named and not counted as passed. A real character is
@@ -96,9 +97,11 @@ check(unread.length === 3 && unread.every((v) => !v.ok && v.worst === null), `a 
 
 // ---- what files bring that these bodies do not have by themselves
 const walk = BASE.find((e) => e.as === 'walk')
+// Hands go from the knees up the thighs, and hair and cloth come to lie on the seat.
+const sits = BASE.find((e) => e.id === 'sit-down-1')
 const same = (what, odd, plain, off) => check(Object.entries(plain).every(([k, x]) => Math.abs(odd[k] - x) <= off), `${what}: ${JSON.stringify(odd)}, else ${JSON.stringify(plain)}`)
 const readOf = (body) => ({ leg: body.k, room: body.room, heel: Math.min(...body.soles.left.map((s) => s.at.z)), tip: Math.max(...body.soles.left.map((s) => s.at.z)) })
-const passes = (what, body) => { for (const v of gate.tried(walk, body).verdicts) check(v.ok, `the walk of ${what}: ${told(v)}`) }
+const passes = (what, body) => { for (const e of [walk, sits]) for (const v of gate.tried(e, body).verdicts) check(v.ok, `${e.id} of ${what}: ${told(v)}`) }
 for (const name of ['stiff', 'coat']) {
   const body = gate.dressed(gate.ODD.moved(BODIES[name]()))
   same(`${name}, turned and moved before it is read`, readOf(body), readOf(bodies[name]), 1e-6)

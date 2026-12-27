@@ -21,6 +21,8 @@ export function markStudio<O extends T.Object3D>(o: O): O {
 }
 /** The Studio's own object (markStudio), which the readers of a model, the rig and the GPU memory leave out. */
 export const isStudio = (o: T.Object3D) => o.userData.studio === true;
+/** What a model stands or sits on, on a stand of its own: the round floor, and the seat under one that sits. */
+export const isGround = (o: T.Object3D) => o.userData.floor === true || (o as T.Mesh).geometry?.type === "CircleGeometry";
 /** The layers a mesh is on by itself: the Studio takes a body off them all while it draws in its place. */
 export const layersOf = (o: T.Object3D) => (o.userData.studioHidden === true ? 1 : o.layers.mask);
 /** A mesh the model draws. */

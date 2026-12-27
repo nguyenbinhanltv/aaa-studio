@@ -143,7 +143,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
             // Its skeleton lacks a bone that every motion needs: it has its own rows alone.
             console.info(character.name + " has no base motions:", (e as Error).message);
           }
-          if (model.springBoneManager) liftFloor = layFloor(model.springBoneManager, holder);
+          if (model.springBoneManager) liftFloor = layFloor(model.springBoneManager, holder, motions?.loose ?? []);
         }
         mixer = new T.AnimationMixer(model.scene);
         const byFile = new Map(anims);
@@ -244,11 +244,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
 
   /** A motion of the library as a row that plays. */
-  function rowOf(name: string, { clip, speed, cycles }: Solved): Entry {
+  function rowOf(name: string, { clip, speed, cycles, loop }: Solved): Entry {
     const action = mixer!.clipAction(clip).setLoop(T.LoopRepeat, Infinity),
       dur = clip.duration,
       still = new T.Vector3();
-    return { name, label: name, loop: true, files: [], parts: [{ part: { action, dur }, len: dur, start: still, end: still }], dur, speed, cycles, written: true };
+    return { name, label: name, loop, files: [], parts: [{ part: { action, dur }, len: dur, start: still, end: still }], dur, speed, cycles, written: true };
   }
 
   /** Pose the playing entry at the clock and place the body. */
@@ -333,6 +333,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   }
   /** At its place on the stand, with the face and the hair at rest. */
   function still() {
+    motions?.sit(undefined, holder);
     vrm!.expressionManager?.resetValues();
     body.position.set(0, body.position.y, 0);
     floor.position.z = 0;
@@ -379,6 +380,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     size.wide = e.speed ? 1.6 : character.size.wide;
     if (program) size.wide = rig!.width(name);
     pose(0);
+    // In its first frame it stands where it sits.
+    motions?.sit(made?.seat, holder);
     if (!program) vrm?.springBoneManager?.reset();
     return true;
   }

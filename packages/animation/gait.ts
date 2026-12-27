@@ -2,20 +2,17 @@
 // the floor it rolls and does not slide (shoe.ts), and in the air it leaves on its tip and lands on its heel. The hips are
 // then no higher than the standing legs reach, and trunk and arms swing against the legs.
 import * as T from "three";
-import { carry, placeOf, type Body, type Frame } from "./body";
-import { SIDES, type Human, type Side } from "./human";
-import { shoesOf, solve } from "./solve";
+import type { Body, Frame } from "./body";
+import { ease, larger, through } from "./curve";
+import { SIDES, type Side } from "./human";
 import { spotAt, standsOn, toesOver } from "./shoe";
+import { back, givesWay, soleGives } from "./sole";
+import { shoesOf, solve } from "./solve";
 import type { Arm, Gait, Leg, Pose, V3 } from "./text";
 
 const TAU = Math.PI * 2,
   RAD = Math.PI / 180;
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
-/** From 0 to 1, standing still at both ends. */
-const ease = (x: number) => {
-  const t = clamp(x);
-  return t * t * t * (t * (6 * t - 15) + 10);
-};
 /** From 0 to 1 with a steady middle: under way after `RAMP` of the time, and slowing down for as long. */
 const RAMP = 0.3;
 const steady = (x: number) => {
@@ -24,20 +21,6 @@ const steady = (x: number) => {
     done = way / (1 - RAMP);
   return x < 0.5 ? done : 1 - done;
 };
-/** A curve through points [x, y, slope]. */
-const through = (points: readonly (readonly [number, number, number])[]) => (x: number) => {
-  const i = Math.max(1, points.findIndex(([at]) => at >= x)),
-    [x0, y0, m0] = points[i - 1],
-    [x1, y1, m1] = points[i],
-    h = x1 - x0,
-    t = (x - x0) / h,
-    a = t * t,
-    b = a * t;
-  return (2 * b - 3 * a + 1) * y0 + (b - 2 * a + t) * h * m0 + (3 * a - 2 * b) * y1 + (b - a) * h * m1;
-};
-/** The larger of two, going over from one to the other within about `soft`. */
-const larger = (a: number, b: number, soft: number) => (a + b + Math.sqrt((a - b) ** 2 + soft ** 2)) / 2;
-
 /** Where the ankle is, from the middle under the hips and from the floor, and how foot and toes are pitched. */
 interface Step {
   x: number;
@@ -123,50 +106,21 @@ export function goes(g: Gait, body: Body): Frame[] {
     pose = gaitOf(g, body),
     poses = Array.from({ length: n }, (_, i) => pose(i / n));
   let frames = poses.map((p) => solve(p, body));
-  if (SIDES.some((side) => body.soles[side].some(({ on }) => on.some(([bone]) => !ofShoe(bone))))) {
-    const left = givesWay(g, body, "left", frames),
-      right = givesWay(g, body, "right", frames),
+  if (soleGives(body)) {
+    const left = made(g, body, "left", frames),
+      right = made(g, body, "right", frames),
       moved = (leg: Leg, by: V3): Leg => ({ ...leg, ankle: [leg.ankle![0] + by[0], leg.ankle![1] + by[1], leg.ankle![2] + by[2]] });
     frames = poses.map((p, i) => solve({ ...p, l: moved(p.l, left[i]), r: moved(p.r, right[(i + n / 2) % n]) }, body));
   }
   return g.back ? frames.map((_, i) => frames[(n - i) % n]) : frames;
 }
-const ofShoe = (bone: Human) => /Foot$|Toes$/.test(bone);
-/** The sole of a careless file hangs on the shin as well, and gives way as the leg turns over the planted foot. By how much the
- *  ankle has to make up for it in each frame of the foot's own cycle, so that the spot that stands on the floor stays there. */
-function givesWay(g: Gait, body: Body, side: Side, frames: Frame[]): V3[] {
+/** What the soles of a careless file need in each frame of the foot's own cycle (sole.ts). */
+function made(g: Gait, body: Body, side: Side, frames: Frame[]): V3[] {
   const n = g.frames,
     lands = side === "left" ? 0 : n / 2,
     last = Math.floor(g.stance * n),
-    sole = body.soles[side],
-    floor = Math.min(...sole.map(({ at }) => at.y)),
-    p = new T.Vector3();
-  const seen = Array.from({ length: last + 1 }, (_, u) => {
-    const carried = carry(body, frames[(lands + u) % n]);
-    return sole.map((spot) => {
-      const is = placeOf(spot, carried, new T.Vector3()),
-        { y } = is;
-      // What the shin does to it, over what the foot alone would do.
-      for (const [bone, weight] of spot.on) is.addScaledVector(p.copy(spot.at).applyMatrix4(carried.get(ofShoe(bone) ? bone : `${side}Foot`)!), -weight);
-      return { y, off: is };
-    });
-  });
-  const way = new T.Vector3(),
-    out = seen.map((now, u): V3 => {
-      const was = seen[u - 1];
-      if (was) {
-        const height = (i: number) => was[i].y + now[i].y,
-          stands = now.reduce((least, _, i) => (height(i) < height(least) ? i : least), 0);
-        way.add(was[stands].off).sub(now[stands].off);
-      }
-      way.y = floor - Math.min(...now.map(({ y }) => y));
-      return [way.x / body.k, way.y / body.k, way.z / body.k];
-    });
-  // In the air it comes back to where it began.
-  for (let u = last + 1; u < n; u++) {
-    const w = ease((u - last) / (n - last));
-    out.push([0, 1, 2].map((c) => out[last][c] * (1 - w) + out[0][c] * w) as unknown as V3);
-  }
+    out = givesWay(body, side, Array.from({ length: last + 1 }, (_, u) => frames[(lands + u) % n]));
+  for (let u = last + 1; u < n; u++) out.push(back(out[last], out[0], ease((u - last) / (n - last))));
   return out;
 }
 
