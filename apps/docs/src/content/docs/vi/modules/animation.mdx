@@ -39,6 +39,29 @@ Studio tính từng động tác riêng cho cơ thể đang đứng trên sân, 
 
 Động tác không hợp với một cơ thể thì ghi ngay trong danh sách: **Không hợp cơ thể này**, kèm điều sai và số đo. Nó vẫn phát được. Động tác mà bộ xương không mang nổi thì không chọn được.
 
+## Thêm động tác cho nhân vật
+
+Tệp động tác của dự án đi vào qua [Xưởng nhân vật](/docs/vi/modules/character-workshop): bước **Chạy thử** nhận tệp VRMA. Mọi nhân vật làm ở đó và mọi VRM đã lưu đều dùng được.
+
+<Steps>
+
+1. Bấm **Thêm động tác**, dưới ô tìm của danh sách clip.
+
+2. Bấm một động tác. Nó phát trên nhân vật và chưa lưu gì. **Trước** và **Sau** đi qua các tệp của dự án.
+
+3. Bấm **Giữ** để đưa nó vào danh sách của nhân vật, hoặc **Trả lại** để về clip lúc trước.
+
+</Steps>
+
+Khi động tác đang ở trên thanh, **Soi clip** có những gì chỉ thuộc về nhân vật này:
+
+- **Dùng làm dáng đứng**: nhân vật mở ra bằng động tác này, ở mọi trang. Bấm lần nữa để về dáng đứng thường.
+- **Lên** và **Xuống**: chỗ của nó trong danh sách.
+- **Bỏ ra**: nó rời danh sách. Tệp vẫn ở trong dự án, còn hiệu ứng và âm đặt trên nó trở lại cùng với nó.
+- **Tay cách thân**: tay buông cách thân bao xa, trong mọi động tác cơ bản. Studio đo theo quần áo; chỉnh lại nếu tay áo còn chạm.
+
+Bấm chuột phải lên một động tác trong danh sách cũng có các việc này, trừ phần tay.
+
 ## Đọc dòng thời gian
 
 **Dòng thời gian** có một làn cho mỗi loại mốc: **Trúng đòn**, **Vung**, **Hit-stop**, **Hủy đòn**, **Cắt máy**, **Nhịp**, **Ghi chú**. Bấm một mốc để tới đó. Bảng dưới các làn liệt kê mọi mốc kèm frame và giây.
@@ -139,7 +162,7 @@ Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung
 
 | Lưu trong dự án | Lưu trong trình duyệt này | Mất khi đóng trang |
 |---|---|---|
-| Ghi chú, video đã giữ cùng clip, hiệu ứng và âm đặt trên clip, những chỗ đánh dấu **Cố ý** | Độ lệch và FPS của video chưa giữ, theo tên tệp; 10 bản mới nhất của mỗi clip; lần soát lỗi gần nhất | Video chưa giữ, bản quay chưa lưu, clip đã gắn, dấu xương, các bảng đo |
+| Ghi chú, video đã giữ cùng clip, động tác đã thêm cho nhân vật cùng thứ tự, dáng đứng và khoảng tay của nó, hiệu ứng và âm đặt trên clip, những chỗ đánh dấu **Cố ý** | Độ lệch và FPS của video chưa giữ, theo tên tệp; 10 bản mới nhất của mỗi clip; lần soát lỗi gần nhất | Video chưa giữ, bản quay chưa lưu, động tác chỉ mới thử, clip đã gắn, dấu xương, các bảng đo |
 
 ## Khi có gì không ổn
 
@@ -148,6 +171,7 @@ Video có sân khấu và các hiệu ứng, không có nút, ghi chú hay khung
 | Phím không có tác dụng | Con trỏ đang ở một ô nhập hoặc danh sách | Bấm vào hình |
 | VRM mở từ máy không có clip | Tệp VRM không chứa chuyển động | Lưu nó ở **Tài nguyên**: nó có các [động tác cơ bản](#động-tác-cơ-bản) |
 | **Đo clip này** bị tắt | Mục không có bàn chân, chưa có clip trên thanh, hoặc clip trên thanh dài thêm khi chạy | Trỏ vào nút để biết lý do nào. Chọn một nhân vật có clip, hoặc gắn một clip cho nó |
+| **Thiếu động tác này** dưới một tên | Tệp của nó đã bị bỏ khỏi dự án, hoặc không đọc được | Tải lại trang, hoặc bấm **Bỏ ra** ở dưới tên đó. Các động tác khác vẫn phát |
 | Clip không gắn được | Quá ít tên xương trùng nhau | Xuất lại trên cùng bộ xương |
 | **Quay video** bị tắt | Chưa có clip trên thanh, đang mở trận đấu hoặc phòng thử, hoặc trình duyệt không tạo được H.264 | Trỏ vào nút để biết lý do nào. Chrome và Edge quay được |
 | Video lệch dần | **FPS của video** sai | Sửa lại, rồi **Khớp frame này** lần nữa |

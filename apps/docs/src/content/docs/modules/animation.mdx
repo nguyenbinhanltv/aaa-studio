@@ -39,6 +39,29 @@ The Studio works each motion out for the body on the stage, so the feet hold the
 
 A motion that does not suit a body says so in the list: **Not made for this body**, with what is wrong and how much. It still plays. One that the bones cannot carry is off.
 
+## Give a character more motions
+
+The motion files of a project come in through the [Character workshop](/docs/modules/character-workshop): its step **Test run** takes a VRMA file. Every character made there and every saved VRM can have them.
+
+<Steps>
+
+1. Press **Add a motion**, under the search of the clip list.
+
+2. Press a motion. It plays on the character, and nothing is kept yet. **Previous** and **Next** go through the files of the project.
+
+3. Press **Keep** to put it in the character's list, or **Back** for the clip you had.
+
+</Steps>
+
+With the motion on the bar, **Clip inspector** has what belongs to this character alone:
+
+- **Use as the way to stand**: the character opens in it, on every page. Press it again for the usual one.
+- **Move up** and **Move down**: its place in the list.
+- **Take out**: it leaves the list. The file stays in the project, and the effects and sounds on it come back with it.
+- **Arms off the body**: how far the arms hang from the body, in every base motion. The Studio measures it on the clothes; correct it where a sleeve still touches.
+
+A right click on a motion in the list has the same but for the arms.
+
 ## Read the timeline
 
 **Timeline** has one lane for each kind of mark: **Hit**, **Swing**, **Hit-stop**, **Cancel**, **Camera cut**, **Beat**, **Note**. Click a mark to go to it. The table under the lanes lists them all with frame and second.
@@ -139,7 +162,7 @@ The video shows the stage with its effects, without buttons, notes or skeleton. 
 
 | Kept in the project | Kept in this browser | Gone when the page closes |
 |---|---|---|
-| Notes, a video you keep with a clip, the effects and sounds on clips, the places marked **Meant** | The offset and FPS of a video you did not keep, by file name; the newest 10 versions of each clip; the last check for faults | A video you did not keep, a recording you did not save, an attached clip, traces, measured tables |
+| Notes, a video you keep with a clip, the motions given to a character with their order, its way to stand and its arms, the effects and sounds on clips, the places marked **Meant** | The offset and FPS of a video you did not keep, by file name; the newest 10 versions of each clip; the last check for faults | A video you did not keep, a recording you did not save, a motion you only tried, an attached clip, traces, measured tables |
 
 ## When something is wrong
 
@@ -148,6 +171,7 @@ The video shows the stage with its effects, without buttons, notes or skeleton. 
 | The keys do nothing | The focus is in a field or a list | Click the picture |
 | No clips for a VRM from your computer | A VRM file holds no motion | Save it in **Assets**: it gets the [base motions](#base-motions) |
 | **Measure this clip** is off | The item has no feet, no clip is on the bar, or the clip there grows as it is played | Point at the button: it says which. Choose a character with clips, or attach one to it |
+| **This motion is missing** under a name | Its file was taken out of the project, or could not be read | Reload the page, or press **Take out** under it. The other motions play |
 | The clip is not attached | Too few bone names match | Export it on the same skeleton |
 | **Record video** is off | No clip on the bar, a fight or an effect's room is open, or the browser cannot make H.264 | Point at the button: it says which. Chrome and Edge can record |
 | The video drifts | Wrong **Video FPS** | Correct it, then **Match this frame** again |

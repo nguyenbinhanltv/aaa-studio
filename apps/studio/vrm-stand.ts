@@ -3,12 +3,14 @@ import type {VrmCharacter, VrmRow, RigMotion, MotionPlayer, LentRig} from "../..
 export type {VrmCharacter, VrmRow} from "../../packages/project-api/characters"
 import type { VRM } from "@pixiv/three-vrm";
 import { layFloor } from "../../packages/animation/springs";
-import type { Entry as Written } from "../../packages/animation/text";
-import { freeVrm, loadVrm, loadVrma, studioLook, vrmLoader, vrmaClip } from "./characters/vrm";
+import { errorWords } from "./avatar/api";
+import { madeAt } from "./characters/mixer";
+import { freeVrm, loadVrm, loadVrma, readVrma, studioLook, vrmLoader, vrmaClip, type VRMAnimation } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import { addLevels, type LevelFile, type Levels } from "./characters/lods";
 import { whyNotOpened } from "./project/unread";
-import { SaidError } from "./lang";
+import { SaidError, t as words } from "./lang";
+import { SHELVES, type Row as Listed } from "./motions/given";
 import type { Motions, Solved } from "./motions/onbody";
 import type { Clip } from "./timeline";
 import { STAND_FLOOR } from "./stagekit/palette";
@@ -42,11 +44,40 @@ interface Entry extends Row {
   cycles: number;
   /** A motion of the library: the clip itself stays over one spot, whatever its hips do. */
   written?: boolean;
+  seat?: Solved["seat"];
+}
+/** Why a row cannot play: the file of its motion did not come. */
+interface Lost {
+  lost: string;
+}
+const isLost = (e: Entry | Lost): e is Lost => "lost" in e;
+
+/** The motions that a character has beside its own rows, asked anew each time: those of the library, and files of the project
+ *  (apps/studio/motions/). */
+export interface Motley {
+  /** Its list, in order. */
+  list(): readonly Listed[];
+  /** One that it tries, which is not in the list. */
+  tried(): Listed | null;
+  /** The ids of those it opens in, the first that plays. */
+  opens(): readonly string[];
+  /** How far its arms hang from the body, cm; undefined: as far as the clothes need. */
+  arms(): number | undefined;
+  /** The bytes of a file; it throws words. */
+  bytes(id: string): Promise<ArrayBuffer>;
+  /** The rows changed, or one of them says something new. */
+  heard(): void;
 }
 
-/** `written`: the motions of the library that this character has before its own rows, asked anew each time. `heard`: one of
- *  their rows says something new. */
-export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, written?: () => readonly Written[], heard?: () => void) {
+/** Whether a take can go round: it ends about as it begins, but for the way it goes. */
+function goesRound(clip: T.AnimationClip) {
+  const from = new T.Quaternion(),
+    to = new T.Quaternion();
+  return clip.tracks.every(({ values, times }) => values.length !== times.length * 4 || times.length < 2 || from.fromArray(values).angleTo(to.fromArray(values, values.length - 4)) < 0.1);
+}
+
+/** `more`: what it has beside its own rows, before them those of the library. */
+export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, more?: Motley) {
   const rig = character.rig
   const rows = character.rows;
   const at = new T.Vector3(0, 0, -70);
@@ -68,7 +99,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const size = { ...character.size };
   let vrm: VRM | null = null;
   let mixer: T.AnimationMixer | null = null;
-  const entries = new Map<string, Entry>();
+  /** Its own rows. */
+  const entries = new Map<string, Entry | Lost>();
+  /** The files of the project that it was given or tries, on this body; those still coming in are in `coming`. */
+  const filed = new Map<string, Entry | Lost>(),
+    coming = new Map<string, Promise<void>>();
   let motions: Motions | null = null;
   /** What plays: `playing` is its name, "" at rest. */
   let current: Entry | undefined;
@@ -104,6 +139,111 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     return out.setY(0);
   }
 
+  /** Where the hips are at `t` seconds of a take, as hipsAt() says it, with nothing played. */
+  function hipsIn(take: T.AnimationClip, t: number) {
+    const hips = vrm!.humanoid.getNormalizedBoneNode("hips")!,
+      track = take.tracks.find((k) => k.name === `${hips.name}.position`),
+      out = track ? new T.Vector3().fromArray(new T.LinearInterpolant(track.times, track.values, 3).evaluate(t)) : hips.position.clone();
+    hips.parent!.updateWorldMatrix(true, false);
+    body.updateWorldMatrix(true, false);
+    return body.worldToLocal(hips.parent!.localToWorld(out)).setY(0);
+  }
+  /** One file's motion on this body. */
+  function partOf(anim: VRMAnimation): Part {
+    const action = mixer!.clipAction(vrmaClip(anim, vrm!)).setLoop(T.LoopRepeat, Infinity);
+    return { action, dur: action.getClip().duration };
+  }
+  function entryOf(r: Row, parts: readonly Part[]): Entry {
+    const segs = parts.map((part, i): Seg => {
+      const len = Math.min(r.cuts?.[i] ?? part.dur, part.dur);
+      return { part, len, start: hipsIn(part.action.getClip(), 0), end: hipsIn(part.action.getClip(), len - 1e-4) };
+    });
+    return { ...r, parts: segs, dur: segs.reduce((s, p) => s + p.len, 0), speed: r.speed ?? 0, cycles: r.cycles ?? CYCLES[r.name] ?? 1 };
+  }
+  /** The motion of a file of the project, or why there is none. */
+  const animOf = (id: string): Promise<VRMAnimation | Lost> =>
+    more!
+      .bytes(id)
+      .then((bytes) => readVrma(bytes))
+      .catch((e) => ({ lost: errorWords(e) }));
+  function file(id: string, anim: VRMAnimation | Lost) {
+    try {
+      if ("lost" in anim) return void filed.set(id, anim);
+      const part = partOf(anim),
+        clip = part.action.getClip();
+      if (!clip.tracks.length || !(part.dur > 0)) throw new SaidError(words("it has no motion for these bones"));
+      filed.set(id, entryOf({ name: id, label: id, loop: goesRound(clip), files: [], fps: madeAt(clip) }, [part]));
+    } catch (e) {
+      filed.set(id, { lost: errorWords(e) });
+    }
+  }
+  /** Bring in a file of the project, once: its row shows when it plays, or says why it does not. `again`: also one that did not
+   *  come before. */
+  function bring(id: string, again = false) {
+    const my = token,
+      had = filed.get(id);
+    let on = coming.get(id);
+    if (!on && (!had || (again && isLost(had))))
+      coming.set(
+        id,
+        (on = animOf(id).then((anim) => {
+          if (my !== token) return;
+          coming.delete(id);
+          file(id, anim);
+          more!.heard();
+        })),
+      );
+    return on ?? Promise.resolve();
+  }
+
+  /** Those of the library and of the project, in the order of the list. */
+  const listed = () => more?.list() ?? [];
+  /** The one of this name, in the list or tried. */
+  const find = (name: string) => listed().find((r) => r.id === name) ?? ((r) => (r?.id === name ? r : undefined))(more?.tried());
+  /** What plays under a name; undefined where nothing does. */
+  function playable(name: string): Entry | undefined {
+    const row = find(name),
+      made = row?.entry && motions?.ready(row.entry),
+      e = made ? rowOf(name, made) : row ? filed.get(name) : entries.get(name);
+    return e && !isLost(e) ? e : undefined;
+  }
+  /** Its row in the clip list; none while its file comes in. */
+  function clipOf(r: Listed): Clip | undefined {
+    const say = { name: r.id, label: r.name, group: SHELVES[r.shelf] };
+    if (r.entry) return motions ? { ...say, ...motions.row(r.entry) } : undefined;
+    const e = filed.get(r.id);
+    return e && { ...say, ...(isLost(e) ? lostRow(e) : { fps: e.fps, dur: e.dur }) };
+  }
+  const lostRow = ({ lost }: Lost) => ({ dur: 0, written: { dead: true, wrong: [], unread: [], lost } });
+
+  /** The list changed while the character stands: files come in, the arms hang anew, and what it plays and has no more gives
+   *  way to the motion it opens in. */
+  function follow() {
+    if (!mixer || !more) return;
+    const wanted = [...listed(), more.tried()].flatMap((r) => (r && !r.entry ? [r.id] : []));
+    for (const id of wanted) void bring(id);
+    // One that did not come is asked for once more when it is given again.
+    for (const [id, e] of filed) if (isLost(e) && !wanted.includes(id)) filed.delete(id);
+    const old = motions?.hang(more.arms());
+    if (playing && !lentNow) {
+      const at = clock,
+        still = playable(playing);
+      if (!still) {
+        const to = opens();
+        if (to) play(to);
+        else rest();
+      } else if (old && still.written) {
+        play(playing);
+        clock = at;
+        pose(0);
+      }
+    }
+    for (const clip of old ?? []) mixer.uncacheClip(clip);
+    more.heard();
+  }
+  /** The clip it opens in: its way to stand, where its body takes one. */
+  const opens = () => more?.opens().find((id) => find(id) && playable(id));
+
   function load() {
     if (loading) return loading;
     const loader = vrmLoader();
@@ -111,7 +251,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const files = [...new Set(rows.flatMap((r) => r.files))];
     // The rig's takes (Rig.motion) load with the character, never before.
     const moves = rig?.motion();
-    const library = written && motionsChunk();
+    const library = more && motionsChunk();
+    // The clip it comes with cannot be missing. A character goes on without another one, whose row says so.
+    const needed = rows.find((r) => r.name === character.first)?.files ?? [];
+    // A file it opens in comes with it.
+    const first = more?.opens()[0],
+      stance = first && more.list().some((r) => r.id === first && !r.entry) ? animOf(first).then((anim) => [first, anim] as const) : null;
     loading = Promise.all([
       Promise.resolve(source()).then((from) =>
         loadVrm(from, { loader, trim: true, stage: true }).catch(async (e) => {
@@ -119,11 +264,23 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
           throw typeof from === "string" ? e : new SaidError(await whyNotOpened(e, from));
         }),
       ),
-      Promise.all(files.map((file) => loadVrma(character.motion(file), loader).then((a) => [file, a] as const))),
+      Promise.all(
+        files.map((file) =>
+          loadVrma(character.motion(file), loader).then(
+            (a) => [file, a] as const,
+            (e): readonly [string, Lost] => {
+              if (needed.includes(file)) throw e;
+              console.warn(`${character.name}: ${file} did not load:`, e);
+              return [file, { lost: errorWords(e) }];
+            },
+          ),
+        ),
+      ),
       moves,
       library,
+      stance,
     ])
-      .then(([model, anims, motion, solver]) => {
+      .then(([model, anims, motion, solver, stance]) => {
         // Swapped for another file while this one loaded: give it back.
         if (my !== token) {
           freeVrm(model);
@@ -138,7 +295,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
           holder.updateMatrixWorld(true);
           try {
             // Read at rest, before a clip moves it or anything is hung on it.
-            motions = solver.motionsOn(model, written!, () => heard?.());
+            motions = solver.motionsOn(model, more!.arms(), more!.heard);
           } catch (e) {
             // Its skeleton lacks a bone that every motion needs: it has its own rows alone.
             console.info(character.name + " has no base motions:", (e as Error).message);
@@ -146,30 +303,13 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
           if (model.springBoneManager) liftFloor = layFloor(model.springBoneManager, holder, motions?.loose ?? []);
         }
         mixer = new T.AnimationMixer(model.scene);
-        const byFile = new Map(anims);
-        const parts = new Map<string, Part>();
-        for (const [file, a] of byFile) {
-          const action = mixer.clipAction(vrmaClip(a, model));
-          action.setLoop(T.LoopRepeat, Infinity);
-          parts.set(file, { action, dur: action.getClip().duration });
-        }
-        const hipsOf = (part: Part, t: number) => {
-          part.action.reset().play();
-          part.action.time = t;
-          mixer!.update(0);
-          model.scene.updateMatrixWorld(true);
-          const out = hipsAt(new T.Vector3());
-          part.action.stop();
-          return out;
-        };
+        const parts = new Map(anims.map(([file, a]) => [file, "lost" in a ? a : partOf(a)]));
         for (const r of rows) {
-          const segs = r.files.map((f, i): Seg => {
-            const part = parts.get(f)!;
-            const len = Math.min(r.cuts?.[i] ?? part.dur, part.dur);
-            return { part, len, start: hipsOf(part, 0), end: hipsOf(part, len - 1e-4) };
-          });
-          entries.set(r.name, { ...r, parts: segs, dur: segs.reduce((s, p) => s + p.len, 0), speed: r.speed ?? 0, cycles: r.cycles ?? CYCLES[r.name] ?? 1 });
+          const all = r.files.map((f) => parts.get(f)!),
+            lost = all.find((p) => "lost" in p);
+          entries.set(r.name, lost ?? entryOf(r, all as Part[]));
         }
+        if (stance) file(...stance);
         if (!character.first || !play(character.first)) {
           // Static handoff: keep the approved bind pose and initialize springs on this stand. A fitting link only
           // affects this instance.
@@ -183,6 +323,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
           }
         }
         void hang();
+        follow();
         return true;
       })
       .catch((e) => {
@@ -220,6 +361,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     mixer?.stopAllAction();
     mixer = null;
     entries.clear();
+    filed.clear();
+    coming.clear();
     motions?.drop();
     motions = null;
     liftFloor();
@@ -244,11 +387,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
 
   /** A motion of the library as a row that plays. */
-  function rowOf(name: string, { clip, speed, cycles, loop }: Solved): Entry {
+  function rowOf(name: string, { clip, speed, cycles, loop, seat }: Solved): Entry {
     const action = mixer!.clipAction(clip).setLoop(T.LoopRepeat, Infinity),
       dur = clip.duration,
       still = new T.Vector3();
-    return { name, label: name, loop, files: [], parts: [{ part: { action, dur }, len: dur, start: still, end: still }], dur, speed, cycles, written: true };
+    return { name, label: name, loop, files: [], parts: [{ part: { action, dur }, len: dur, start: still, end: still }], dur, speed, cycles, written: true, seat };
   }
 
   /** Pose the playing entry at the clock and place the body. */
@@ -348,8 +491,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   function play(name: string) {
     if (!mixer) return false;
     // Solved here and now the first time, so that it stands in its first frame when this is done.
-    const made = motions?.ready(name),
-      e = made ? rowOf(name, made) : entries.get(name);
+    const e = playable(name);
     if (!e) return false;
     mixer.stopAllAction();
     if (program && vrm && !playing) {
@@ -381,7 +523,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     if (program) size.wide = rig!.width(name);
     pose(0);
     // In its first frame it stands where it sits.
-    motions?.sit(made?.seat, holder);
+    motions?.sit(e.seat, holder);
     if (!program) vrm?.springBoneManager?.reset();
     return true;
   }
@@ -457,10 +599,29 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
       floorMaterial.color.set(STAND_FLOOR[dark ? "dark" : "light"]);
     },
     clips(): Clip[] {
-      return [...(motions?.clips() ?? []), ...[...entries.values()].map((e) => ({ name: e.name, label: e.label, group: e.group ?? character.name, fps: e.fps ?? 30, dur: e.dur, ...e.marks }))];
+      const all = mixer ? listed() : [],
+        of = (shelf: Listed["shelf"]) => all.flatMap((r) => (r.shelf === shelf ? (clipOf(r) ?? []) : [])),
+        own = [...entries].map(([name, e]) => {
+          const row = isLost(e) ? rows.find((r) => r.name === name)! : e,
+            say = { name, label: row.label, group: row.group ?? character.name };
+          return isLost(e) ? { ...say, ...lostRow(e) } : { ...say, fps: e.fps ?? 30, dur: e.dur, ...e.marks };
+        });
+      return [...of("base"), ...own, ...of("project")];
     },
-    /** The clip it opens in: the way to stand of the library, where its body takes one. */
-    opens: () => motions?.opens(),
+    /** One that it tries, which the list leaves out. */
+    hidden(name: string): Clip | undefined {
+      const r = more?.tried();
+      return r?.id === name ? clipOf(r) : undefined;
+    },
+    opens,
+    follow,
+    /** Once the motion of this name can be played, or is known not to come: its file may still be on its way. */
+    settled: (name: string) => (coming.get(name) ?? Promise.resolve()),
+    /** It has motions beside its own rows. */
+    takes: !!more,
+    /** One it has not is made ready to be tried: its file comes in, where it is not of the library. */
+    bring: (id: string, library: boolean) => (library ? Promise.resolve() : bring(id, true)),
+    arms: () => motions?.arms(),
     play,
     now(): { name: string; t?: number; dur?: number } {
       if (lentNow) return lentNow();

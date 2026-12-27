@@ -38,8 +38,9 @@ export interface Clip {
   /** Optional per-take controls. Interactive takes can change length and markers while running. */
   tools?: { panel: HTMLElement; revision: number }
   /** A motion of the library, solved for this body: whether it cannot be, what is wrong with it there, the worst first, and
-   *  what could not be looked at; in the page's language. */
-  written?: { dead: boolean; wrong: readonly string[]; unread: readonly string[] }
+   *  what could not be looked at; in the page's language. A motion of a file that did not come is dead too: `lost` says
+   *  why. */
+  written?: { dead: boolean; wrong: readonly string[]; unread: readonly string[]; lost?: string }
   /** It grows as the user plays it: what comes next is not known, so it cannot be read ahead. */
   open?: boolean
 }

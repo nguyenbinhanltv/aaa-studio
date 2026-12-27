@@ -50,6 +50,11 @@ export function playback(o: {
     root: (out) => out.copy(own()!.at),
     travels: true,
     clips: () => own()!.clips(),
+    // A motion that the character only tries.
+    hidden(name) {
+      const o = own();
+      return o && "hidden" in o ? o.hidden(name) : undefined;
+    },
     now: () => own()!.now(),
     play: (name) => void own()!.play(name),
     seek: (t) => own()!.seek(t),
