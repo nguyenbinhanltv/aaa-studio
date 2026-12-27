@@ -1,14 +1,17 @@
 // Hoạt ảnh: the motions of a character that the project made or saved (docs/planning/motion-library.md). One is chosen in a
-// window (../motions/chooser.ts) and tried on the character; the bar over the picture keeps it or gives the clip before back. The
-// card in the Clip tab and the menu of a row say which motion the character stands in, move a row, take one out and correct how
-// far the arms hang (../motions/given.ts writes them down).
+// window (../motions/chooser.ts), or comes from another character (../motions/give.ts), and is tried on the character; the bar over the
+// picture keeps it or gives the clip before back. The card in the Clip tab and the menu of a row say which motion the character
+// stands in, move a row, take one out and correct how far the arms hang (../motions/given.ts writes them down).
 import { t } from "../lang";
 import { chooser } from "../motions/chooser";
 import { ARMS_MOST, armsOf, BASES, canMove, give, motionsOf, move, ofFile, onGiven, setArms, standIn, standsIn, takeOff, type Row } from "../motions/given";
-import { files, readShelf } from "../motions/shelf";
-import { trial, type Before } from "../motions/trying";
+import { motionPassing } from "../motions/give";
+import { isHeld, letGo } from "../motions/held";
+import { files, readShelf, shelve } from "../motions/shelf";
+import { trial, type Before, type From } from "../motions/trying";
 import type { ShellHost } from "../project/host";
 import { onlyLook } from "../project/shared";
+import type { subjects } from "../subject";
 import { toast } from "../toast";
 import { button, offWhy } from "../ui/button";
 import { fire, type Command } from "../ui/commands";
@@ -19,20 +22,27 @@ import { icon } from "../ui/icons";
 import { menuAt } from "../ui/menu";
 import { offer } from "../ui/palette";
 import { computed, effect, signal } from "../ui/store";
+import { measure } from "../ui/table";
 import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
-import type { Shell, Timeline } from "./parts";
+import type { Item, Shell, Timeline } from "./parts";
 
 export type MotionBench = ReturnType<typeof motionBench>;
+/** A planted foot may slide so far in a motion that is not of the library, mm. */
+const SLIDES = 20;
 
 export function motionBench(o: {
   sh: Pick<Shell, "ws" | "over">;
-  host: Pick<ShellHost, "rate">;
-  cast: Pick<Cast, "item" | "own" | "restClip">;
+  host: Pick<ShellHost, "rate" | "enemy" | "hero">;
+  cast: Cast;
+  playback: ReturnType<typeof subjects>;
   /** Who is on the stage. */
   onStage(): string;
   tl(): Timeline | null;
   setWorkspace(id: WorkspaceId): void;
+  /** It comes on the stage. */
+  pick(it: Item | undefined): Promise<void>;
+  hush(on: boolean): void;
 }) {
   const { sh, host, cast } = o;
   const group = t("Animation");
@@ -49,25 +59,26 @@ export function motionBench(o: {
   const off = { enabled: () => !why(), why };
 
   // ---- Trying one ---------------------------------------------------------------------------------------------------
-  /** The one whose file is on its way. */
-  const coming = signal<Row | null>(null);
+  /** The one whose file is on its way, here or to the shelf. */
+  const coming = signal<Row | null>(null),
+    keeping = signal(false);
   const now = (): Before => {
     const tl = o.tl()!,
       n = tl.at();
     return { clip: tl.clip, t: n.name === tl.clip ? n.t : undefined, fps: tl.fps, run: !tl.stopped };
   };
   /** Play it on the character, which has it not. False when something else came meanwhile, or its file did not. */
-  async function tryOn(row: Row) {
+  async function tryOn(row: Row, from?: From) {
     const item = cast.item.id,
       who = taker()!,
-      missing = all().filter((r) => r.shelf === row.shelf && !has(r.id));
+      missing = from ? [row] : all().filter((r) => r.shelf === row.shelf && !has(r.id));
     coming.set(row);
     await who.bring(row.id, !!row.entry);
     if (coming.peek() !== row) return false;
     coming.set(null);
     if (cast.item.id !== item || sh.ws.peek() !== "animation") return false;
     const last = trial.peek();
-    trial.set({ item, row, among: missing, before: last?.item === item ? last.before : now() });
+    trial.set({ item, row, among: missing, before: last?.item === item ? last.before : now(), from });
     if (o.tl()!.pick(row.id)) return true;
     const lost = who.hidden(row.id)?.written;
     toast(t("Could not play {name}: {why}", { name: row.name, why: lost?.lost ?? lost?.wrong[0] ?? t("it cannot be worked out on these bones") }), { error: true });
@@ -75,18 +86,78 @@ export function motionBench(o: {
     else end(true);
     return false;
   }
+  /** Another character comes on the stage and tries it. Where it cannot, the one before is back. */
+  async function tryThere(to: string, row: Row, from: From) {
+    if (sh.ws.peek() !== "animation") o.setWorkspace("animation");
+    await o.pick(cast.find(to)).catch(() => {});
+    await cast.standing(cast.item);
+    // A model that did not open said so, and the user may have gone elsewhere meanwhile.
+    if (cast.item.id !== to) return false;
+    if (taker()?.ready) {
+      if (has(row.id)) return o.tl()!.pick(row.id);
+      if (await tryOn(row, from)) return true;
+      if (coming.peek() || trial.peek()) return false;
+    } else toast(t("{name} cannot take a motion: its skeleton is not a person's", { name: cast.item.name }), { error: true });
+    if (cast.item.id === to) await home(from);
+    return false;
+  }
+  /** A clip as it was on the bar. */
+  function putBack({ clip, t, run }: Omit<Before, "fps">) {
+    const tl = o.tl()!;
+    if (!clip || !tl.pick(clip)) return void tl.pick(cast.restClip(cast.item.id));
+    if (t !== undefined) tl.seek(t);
+    if (run) tl.stop(false);
+  }
+  async function home(from: From) {
+    await o.pick(cast.find(from.item)).catch(() => {});
+    await cast.standing(cast.item);
+    if (cast.item.id === from.item) putBack(from);
+  }
   /** No longer tried. `back`: the clip before comes on again where it was. */
   function end(back: boolean) {
     const was = trial.peek(),
       tl = o.tl();
     coming.set(null);
     if (!was || !tl) return;
-    const { clip, t, run } = was.before;
     trial.set(null);
-    if (!back || cast.item.id !== was.item) return;
-    if (!clip || !tl.pick(clip)) return void tl.pick(cast.restClip(was.item));
-    if (t !== undefined) tl.seek(t);
-    if (run) tl.stop(false);
+    if (back && cast.item.id === was.item) putBack(was.before);
+    if (!isHeld(was.row.id)) return;
+    letGo(was.row.id);
+    const who = cast.own(cast.find(was.item));
+    if (who && "follow" in who) who.follow();
+  }
+  /** Back: also to the character it was taken from. */
+  function back() {
+    const from = trial.peek()?.from;
+    end(tried());
+    return from && home(from);
+  }
+  async function keep() {
+    const is = trial.peek()!,
+      { item, name } = { item: is.item, name: is.row.name };
+    let { row } = is;
+    if (isHeld(row.id)) {
+      keeping.set(true);
+      try {
+        row = await shelve(row);
+        const who = cast.own(cast.find(item));
+        if (who && "bring" in who) await who.bring(row.id, false);
+      } catch (e) {
+        toast(t("{name} could not be kept: {why}", { name, why: (e as Error).message }), { error: true });
+        return false;
+      } finally {
+        keeping.set(false);
+      }
+    }
+    give(item, row, { label: t("Add {name} to the list", { name }) });
+    // Something else may be on the bar by now: it stays there, and the motion is in the list.
+    if (trial.peek() !== is) return true;
+    const { t: at } = o.tl()!.at(),
+      ran = !o.tl()!.stopped;
+    end(false);
+    o.tl()!.refresh(true);
+    if (row !== is.row) putBack({ clip: row.id, t: at, run: ran });
+    return true;
   }
   function step(by: -1 | 1) {
     const { row, among } = trial.peek()!,
@@ -97,7 +168,10 @@ export function motionBench(o: {
   const tried = () => !!trial.peek();
   const notTried = () => (tried() ? undefined : t("no motion is being tried"));
 
-  const said = h("span", { class: "min-w-0 truncate px-2 text-sm", role: "status" }),
+  /** How far the feet slide in what is tried, here and in the original, mm: "<here>|<there>". */
+  const slides = signal("");
+  const said = h("span", { class: "min-w-0 truncate text-sm", role: "status" }),
+    feet = h("span", { class: "flex items-center gap-1 text-xs text-dim data-[far=true]:text-[var(--st-warn)] [&[hidden]]:hidden", data: { hook: "trying-feet" }, hidden: true }),
     tool = (cmd: string, label: string) => button({ variant: "outline", size: "sm", cmd }, label),
     prev = tool("clip.tryPrev", t("Previous")),
     next = tool("clip.tryNext", t("Next")),
@@ -107,7 +181,7 @@ export function motionBench(o: {
       "div",
       // The rig's bar has the same corner while something of it is on, and the camera's the other one.
       { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 z-2 flex max-w-[calc(100%-300px)] flex-wrap items-center gap-1 rounded-[19px] border border-solid border-line bg-panel p-1 shadow-float [[data-ui=rig]:not([hidden])~&]:bottom-14", role: "group", "aria-label": t("Trying a motion"), hidden: true, data: { ui: "trying" } },
-      said,
+      h("div", { class: "flex min-w-0 flex-col px-2" }, said, feet),
       prev,
       next,
       backTo,
@@ -116,15 +190,27 @@ export function motionBench(o: {
   sh.over(bar);
   effect(() => {
     const is = trial(),
-      waits = coming();
+      waits = coming(),
+      keeps = keeping();
     bar.hidden = !is && !waits;
     bar.dataset.motion = is?.row.id ?? "";
-    said.textContent = waits ? t("Loading {name}…", { name: waits.name }) : is ? t("Trying: {name}", { name: is.row.name }) : "";
-    keepIt.disabled = !is || !!waits;
+    said.textContent = keeps ? t("Keeping {name}…", { name: is!.row.name }) : waits ? t("Loading {name}…", { name: waits.name }) : is ? t("Trying: {name}", { name: is.row.name }) : "";
+    keepIt.disabled = !is || !!waits || keeps;
+    backTo.disabled = keeps;
     prev.disabled = !!waits || !canStep(-1);
     next.disabled = !!waits || !canStep(1);
     prev.hidden = next.hidden = !is || is.among.length < 2;
   });
+  effect(() => {
+    const [here, there] = slides().split("|").map(Number),
+      mm = (x: number) => measure(x, 0, "mm");
+    feet.hidden = there === undefined;
+    if (feet.hidden) return;
+    feet.dataset.far = String(here > SLIDES);
+    feet.replaceChildren(...(here > SLIDES ? [icon("alert")] : []), t("A foot slides {here}, in the original {there}", { here: mm(here), there: mm(there) }));
+  });
+
+  const pass = motionPassing({ host, cast, playback: o.playback, tl: o.tl, hush: o.hush, now, tryOn: tryThere });
 
   // ---- The card and the list ----------------------------------------------------------------------------------------
   /** Something of the character's list is new. */
@@ -161,7 +247,7 @@ export function motionBench(o: {
     onInput: (v) => void fire("clip.arms", v),
     onCommit: () => history.seal(),
   });
-  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, row, arms.root);
+  const card = h("section", { class: "flex flex-col gap-2 pt-2", hidden: true, data: { ui: "clip-motion" } }, row, pass.row, arms.root);
   const seen = computed(() => `${at()}|${rev()}|${trial()?.row.id ?? ""}|${files()?.length}`);
   effect(() => {
     void seen();
@@ -171,7 +257,8 @@ export function motionBench(o: {
       look = onlyLook();
     add.hidden = !who;
     offWhy(add, look);
-    card.hidden = !is && !r;
+    pass.row.hidden = !pass.draw();
+    card.hidden = !is && !r && pass.row.hidden;
     row.hidden = !r;
     arms.root.hidden = !is;
     if (is) {
@@ -210,16 +297,12 @@ export function motionBench(o: {
       id: "clip.keep",
       title: t("Keep the motion being tried"),
       group,
-      enabled: () => tried() && !coming.peek(),
+      enabled: () => tried() && !coming.peek() && !keeping.peek(),
       why: notTried,
-      run() {
-        const { item, row } = trial.peek()!;
-        give(item, row, { label: t("Add {name} to the list", { name: row.name }) });
-        end(false);
-        o.tl()!.refresh(true);
-      },
+      run: keep,
     },
-    { id: "clip.back", title: t("Give the motion being tried back"), group, enabled: () => tried() || !!coming.peek(), why: notTried, run: () => end(tried()) },
+    { id: "clip.back", title: t("Give the motion being tried back"), group, enabled: () => (tried() || !!coming.peek()) && !keeping.peek(), why: notTried, run: back },
+    ...pass.commands,
     { id: "clip.tryPrev", title: t("Try the previous motion"), group, enabled: () => canStep(-1), why: notTried, run: () => step(-1) },
     { id: "clip.tryNext", title: t("Try the next motion"), group, enabled: () => canStep(1), why: notTried, run: () => step(1) },
     {
@@ -277,23 +360,31 @@ export function motionBench(o: {
   /** A right click, or the menu key, on a row of the clip list. */
   function menu(e: MouseEvent) {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-clip]"),
-      r = b && onBar(b.dataset.clip);
-    if (!r) return;
+      r = b && onBar(b.dataset.clip),
+      c = b && pass.clipOf(b.dataset.clip);
+    if (!b || !c) return;
     e.preventDefault();
     const box = b.getBoundingClientRect(),
-      by = (cmd: string) => () => void fire(cmd, r.id),
+      by = (cmd: string) => () => void fire(cmd, c.name),
       look = onlyLook(),
       { item } = cast;
     menuAt(
       e.clientX || box.left + 8,
       e.clientY || box.bottom,
       [
-        { id: "useAs", label: t("Use as the way to stand"), checked: stands(r.id), why: look, onSelect: by("clip.useAs") },
-        { id: "up", label: t("Move up"), why: look, disabled: !canMove(item.id, r.id, -1), onSelect: by("clip.up") },
-        { id: "down", label: t("Move down"), why: look, disabled: !canMove(item.id, r.id, 1), onSelect: by("clip.down") },
-        ...(r.shelf === "base" ? [] : (["separator", { id: "takeOut", label: t("Take out"), why: look, destructive: true, onSelect: by("clip.takeOut") }] as const)),
+        ...(r
+          ? ([
+              { id: "useAs", label: t("Use as the way to stand"), checked: stands(r.id), why: look, onSelect: by("clip.useAs") },
+              { id: "up", label: t("Move up"), why: look, disabled: !canMove(item.id, r.id, -1), onSelect: by("clip.up") },
+              { id: "down", label: t("Move down"), why: look, disabled: !canMove(item.id, r.id, 1), onSelect: by("clip.down") },
+              "separator",
+            ] as const)
+          : []),
+        { id: "give", label: t("Give to another character…"), why: pass.notGiven(c), onSelect: () => void fire("clip.give", { clip: c.name }) },
+        { id: "saveFile", label: t("Save as a file"), why: pass.stays(c), onSelect: by("clip.saveFile") },
+        ...(r?.shelf === "project" ? (["separator", { id: "takeOut", label: t("Take out"), why: look, destructive: true, onSelect: by("clip.takeOut") }] as const) : []),
       ],
-      nameOf(r),
+      r ? nameOf(r) : pass.nameOf(c),
       b,
     );
   }
@@ -329,7 +420,9 @@ export function motionBench(o: {
       const clip = o.tl()?.clip ?? "",
         key = `${cast.item.id}|${clip}|${!!taker()?.ready}`,
         is = trial.peek();
-      if (is && (is.item !== cast.item.id || is.row.id !== clip)) end(false);
+      if (is && !keeping.peek() && (is.item !== cast.item.id || is.row.id !== clip)) end(false);
+      const feet = trial.peek() && taker()?.hidden(clip)?.written?.slides;
+      slides.set(feet ? `${feet.here}|${feet.there}` : "");
       if (key !== at.peek()) at.set(key);
     },
   };

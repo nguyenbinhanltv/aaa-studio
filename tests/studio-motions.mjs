@@ -2,7 +2,7 @@
 // moved in the list, taken out, and chosen as the way to stand; how far the arms hang is corrected by hand. On harbour, a build
 // served by vite preview, a temporary AAA_HOME, headless Chrome with --mute-audio. The bodies are made from
 // packages/avatar/sample-vrm.mjs and the motion files in tests/lib/vrma.mjs; no private model is read.
-//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full]
+//   node tests/studio-motions.mjs <buildDir> [try|keep|order|arms|windows|version|lost|full|give|file]
 //   try      the window lists the project's files before the base motions and finds them by name; a press plays one there and
 //            writes nothing: no store, no unsaved work, the clip before in a link. Previous and Next go through the files, Back
 //            and Esc give the clip and its frame back, and so do another workspace and another item. A model that is no
@@ -17,10 +17,18 @@
 //   lost     a file that is gone: its row says so, the others play, a link to it opens on the way to stand, it can be taken
 //            out; put back on the shelf it plays again
 //   full     a full browser store refuses in words, the motion stays tried, and nothing kept before is lost
+//   give     a clip of the keeper's rig is given to another character: it stands there with the same turns, the bar says how far
+//            its feet slide, and nothing is written before Keep, neither in the project nor in the browser; Back returns to the
+//            keeper, its clip and frame; Keep makes one file of the shelf, only for here; from there a third character takes the
+//            same file; a clip that is its character's alone and a model without a skeleton are refused in words
+//   file     a clip saved as a file says what it was made from and how the boathook is held, and opens again as the same motion;
+//            one of the library names its maker, and a file that says "only here" stays that whatever is asked
 import './lib/harbour.mjs'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { build } from 'esbuild'
 import { agent } from './lib/avatar-agent.mjs'
 import { clipGlb } from './lib/clip-glb.mjs'
 import { demoURL } from './lib/demo-url.mjs'
@@ -29,7 +37,7 @@ import { temporary } from './lib/tmp.mjs'
 import { bodyVRM, longer } from './lib/vrm-bodies.mjs'
 import { vrma } from './lib/vrma.mjs'
 
-const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full']
+const PARTS = ['try', 'keep', 'order', 'arms', 'windows', 'version', 'lost', 'full', 'give', 'file']
 const outDir = buildDir(`node tests/studio-motions.mjs <buildDir> [${PARTS.join('|')}]`, true)
 const part = process.argv[3], does = (name) => !part || part === name
 if (part && !PARTS.includes(part)) throw Error('unknown part ' + part)
@@ -73,6 +81,20 @@ const open = async (query = `ws=animation&item=${BODY}`, context) => {
   await p.goto(demoURL(base + '?' + query))
   await ready(p)
   await p.waitForFunction(() => window.__studio.tl.list().some((c) => c.name === 'walk') && window.__studio.tl.clip, null, { timeout: 30000 })
+  return p
+}
+/** The keeper of the project on the stage, whose clips a program plays. */
+const keeper = async (clip, t) => {
+  const p = await browser.newPage({ viewport: { width: 1366, height: 768 }, acceptDownloads: true })
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.addInitScript(() => {
+    window.__THREE_DEVTOOLS__ = new EventTarget()
+    window.scenes = []
+    window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => e.detail.isScene && window.scenes.push(e.detail))
+  })
+  await p.goto(demoURL(base + `?ws=animation&item=keeper&clip=${clip}&t=${t}`))
+  await ready(p)
+  await plays(p, clip)
   return p
 }
 const run = (p, id, args) => p.evaluate(([id, args]) => window.__studio.commands.run(id, args), [id, args])
@@ -451,6 +473,144 @@ try {
     await p.waitForFunction((id) => window.__studio.tl.list().some((c) => c.name === id), WAVE)
     await p.close()
     say('full: a full browser store refuses in words and loses nothing')
+  }
+  if (does('give')) {
+    const shelf = async () => (await ask('GET', '/motions')).length, had = await shelf()
+    const second = await upload('second.vrm', sampleVRM({ name: 'Second' })), glb = await upload('box.glb', clipGlb())
+    const p = await keeper('HBR_ROPE_1', 1)
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1)))
+    /** How the arms lie in the world, whoever has them. */
+    const arms = async () => {
+      await frames(p, 4)
+      return p.evaluate(() => {
+        // The keeper and the sample call their bones alike; of all the bodies one is seen.
+        const seen = (o) => !o || (o.visible && seen(o.parent)), found = new Map()
+        for (const s of window.scenes) s.traverse((o) => /^(Left|Right)(UpperArm|LowerArm|Hand)$/.test(o.name) && seen(o) && found.set(o.name, o))
+        const at = (b) => ((o) => (o.updateWorldMatrix(true, false), o.position.clone().setFromMatrixPosition(o.matrixWorld)))(found.get(b))
+        return ['Left', 'Right'].flatMap((s) => [['UpperArm', 'LowerArm'], ['LowerArm', 'Hand']].map(([a, b]) => at(s + b).sub(at(s + a)).normalize().toArray()))
+      })
+    }
+    const there = await arms()
+    await p.click('[data-ui="clip-motion"] [data-cmd="clip.give"]')
+    const box = p.locator('[data-dialog="takers"]')
+    await box.locator(`[data-taker="${BODY}"]`).waitFor()
+    assert.match(await box.innerText(), /Đưa Cuộn dây cho nhân vật khác/)
+    same(await box.locator('[data-taker="keeper"], [data-taker="crane"], [data-taker="w:boathook"]').count(), 0, 'neither itself nor what has no skeleton')
+    const tried = async (to) => {
+      await p.waitForFunction((i) => window.__studio.state().item === i && /^new:/.test(window.__studio.tl.clip) && window.__studio.now().name === window.__studio.tl.clip, to, { timeout: 40000 })
+      const id = await p.evaluate(() => window.__studio.tl.clip)
+      await shows(p, id)
+      return id
+    }
+    await box.locator(`[data-taker="${BODY}"]`).click()
+    const id = await tried(BODY)
+    await p.evaluate(() => (window.__studio.tl.stop(true), window.__studio.tl.seek(1)))
+    const angle = (a, b) => (Math.acos(Math.min(1, a.reduce((s, x, i) => s + x * b[i], 0))) * 180) / Math.PI
+    const apart = (await arms()).map((a, i) => angle(a, there[i]))
+    assert.ok(Math.max(...apart) < 6, 'the arms lie as the keeper\'s: ' + apart.map((x) => x.toFixed(1)))
+    assert.match(await p.locator('[data-ui="trying"]').innerText(), /Đang thử: Cuộn dây[\s\S]*Chân trượt \d+\smm, ở bản gốc \d+\smm/)
+    await p.waitForTimeout(1300)
+    same([await kept(p), await shelf(), await unsaved(p), (await listed(p)).includes(id)], [{}, had, false, false], 'nothing is written before Keep')
+    await p.click('[data-cmd="clip.back"]')
+    await p.waitForFunction(() => window.__studio.state().item === 'keeper')
+    await plays(p, 'HBR_ROPE_1')
+    await shows(p, null)
+    same(await p.evaluate(() => [window.__studio.tl.stopped, Math.round(window.__studio.now().t * 60)]), [true, 60], 'Back returns to the keeper, its clip and frame')
+
+    // Kept: one file of the shelf, only for here.
+    await run(p, 'clip.give', { to: BODY })
+    await tried(BODY)
+    await p.click('[data-cmd="clip.keep"]')
+    await p.waitForFunction(() => /^m_/.test(window.__studio.tl.clip) && window.__studio.now().name === window.__studio.tl.clip, null, { timeout: 20000 })
+    await shows(p, null)
+    const made = (await ask('GET', '/motions')).at(-1)
+    same([await shelf(), await p.evaluate(() => window.__studio.tl.clip), await files(p), Object.keys(await kept(p))], [had + 1, made.id, [made.id], [made.id]], 'one file, in the list, on the bar')
+    same([made.name, made.rights], ['Cuộn dây', { scope: 'private', author: '', source: 'Người gác cảng: Cuộn dây', licence: '' }])
+    // It is a file of the project now: another character takes the same one.
+    await run(p, 'clip.give', { to: second })
+    await p.waitForFunction((i) => window.__studio.state().item === i, second, { timeout: 30000 })
+    await plays(p, made.id)
+    await shows(p, made.id)
+    await p.click('[data-cmd="clip.keep"]')
+    await shows(p, null)
+    same([await shelf(), await files(p)], [had + 1, [made.id]], 'no second file')
+    await run(p, 'history.undo')
+    await p.waitForFunction((i) => !window.__studio.tl.list().some((c) => c.name === i), made.id)
+
+    // Refused in words, and the keeper is back.
+    await p.evaluate(() => window.__studio.choose('keeper'))
+    await p.waitForFunction(() => window.__studio.state().item === 'keeper')
+    await run(p, 'clip.play', 'HBR_ROPE_2')
+    await plays(p, 'HBR_ROPE_2')
+    await run(p, 'clip.give', { to: glb })
+    await p.locator('[data-ui="toasts"]').getByText('không nhận được động tác: khung xương không phải của người').waitFor({ timeout: 40000 })
+    await p.waitForFunction(() => window.__studio.state().item === 'keeper' && window.__studio.tl.clip === 'HBR_ROPE_2', null, { timeout: 20000 })
+    same([await bar(p), await shelf()], [null, had + 1])
+    await run(p, 'clip.play', 'HBR_BELL')
+    await plays(p, 'HBR_BELL')
+    await frames(p)
+    const give = p.locator('[data-ui="clip-motion"] [data-cmd="clip.give"]')
+    same([await give.getAttribute('aria-disabled') ?? String(await give.isDisabled()), await run(p, 'clip.give', { to: BODY }), await run(p, 'clip.saveFile')], ['true', undefined, undefined], 'the bell stays with its keeper')
+    await p.close()
+    say(`give: the arms ${Math.max(...apart).toFixed(1)}° beside the keeper's; Back, Keep, a third character, and two refusals`)
+  }
+
+  if (does('file')) {
+    const out = await build({ entryPoints: ['packages/animation/file.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
+    const { openMotion } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
+    const save = async (p) => {
+      const [d] = await Promise.all([p.waitForEvent('download', { timeout: 40000 }), p.click('[data-ui="clip-motion"] [data-cmd="clip.saveFile"]')])
+      const bytes = readFileSync(await d.path())
+      return { name: d.suggestedFilename(), bytes, is: openMotion(new Uint8Array(bytes)) }
+    }
+    const p = await keeper('HBR_H1', 0)
+    const hook = await save(p)
+    same(hook.name, 'H1 · Bổ sào nặng.vrma')
+    const { rights, of, sword } = hook.is.notes
+    same([rights, of], [{ scope: 'private', author: '', source: 'Người gác cảng: H1 · Bổ sào nặng', licence: '' }, { clip: 'HBR_H1', sha256: createHash('sha256').update(readFileSync('tests/fixtures/projects/harbour/public/assets/harbour/keeper.glb')).digest('hex') }], 'what it was made from')
+    same([sword.hand, sword.drawn], ['right', [[0, 90]]])
+    assert.ok(Math.hypot(...sword.at) < 0.3, 'the boathook lies in the hand: ' + sword.at)
+    assert.ok(Math.abs(hook.is.recorded.frames.length - 91) <= 1, 'its frames: ' + hook.is.recorded.frames.length)
+    await p.close()
+
+    // Somebody says more of it than the file does: the file's own word stands, on a shelf that never saw the keeper.
+    const again = await ask('POST', '/motions?' + new URLSearchParams({ name: 'Bổ sào', scope: 'local-test', author: 'Ai đó' }), new Uint8Array(hook.bytes))
+    same(again.rights, { scope: 'private', author: 'Ai đó', source: 'Người gác cảng: H1 · Bổ sào nặng', licence: '' })
+    const far = await ask('POST', '/motions?' + new URLSearchParams({ name: 'Sang trái' }), new Uint8Array(vrma({ side: 3, ends: true, seconds: 2 })))
+    const q = await open()
+    await keeps(q, again.id)
+    await q.evaluate(() => window.__studio.ui.show('tab:clip'))
+    const back = await save(q)
+    same([back.name, back.is.notes], ['Bổ sào.vrma', { ...hook.is.notes, rights: again.rights }], 'saved from there it says the same, and what was said since')
+    let most = 0
+    for (const [i, { turn }] of hook.is.recorded.frames.entries()) for (const [bone, q] of turn) most = Math.max(most, q.angleTo(back.is.recorded.frames[i].turn.get(bone)))
+    assert.ok(most < 0.01, `the same turns: ${most} rad`)
+    // Hips that go inside the clip: "In place" holds them, and without it the picture goes with them.
+    await keeps(q, far.id)
+    const places = async (inPlace) => {
+      if ((await q.locator('[data-cmd="play.still"]').first().getAttribute('aria-pressed') === 'true') !== inPlace) await run(q, 'play.still')
+      const out = []
+      for (const t of [0, 1.9]) {
+        await q.evaluate((t) => (window.__studio.tl.stop(true), window.__studio.tl.seek(t)), t)
+        await frames(q, 4)
+        out.push([(await bone(q, 'hips'))[0], await q.evaluate(() => window.__studio.view().at[0])])
+      }
+      return [out[1][0] - out[0][0], out[1][1] - out[0][1]]
+    }
+    const [held, free] = [await places(true), await places(false)]
+    assert.ok(Math.max(...held.map(Math.abs)) < 0.01 && free[0] > 1 && Math.abs(free[0] - free[1]) < 0.05, `the hips and the picture go, m: ${held} held, ${free} free`)
+
+    // One of the library: its maker, and that anybody may have it.
+    await run(q, 'clip.play', 'wave-1')
+    await plays(q, 'wave-1')
+    const wave = await save(q)
+    same([wave.name, wave.is.notes.rights.scope, wave.is.notes.rights.author, wave.is.notes.rights.licence], ['Vẫy tay.vrma', 'redistributable', 'AAA Studio', 'CC0-1.0'])
+    const { rights: said } = await ask('POST', '/motions?name=Vẫy', new Uint8Array(wave.bytes))
+    same([said.scope, said.author, said.licence], ['private', 'AAA Studio', 'CC0-1.0'], 'nobody said more of it here')
+    const mine = q.locator('[data-ui="clip-motion"] [data-cmd="clip.give"]')
+    same(await mine.getAttribute('aria-disabled') ?? String(await mine.isDisabled()), 'true', 'everybody has it')
+    await q.close()
+    say(`file: the boathook in the hand, what it was made from, the same turns within ${most.toFixed(4)} rad, the library's own`)
   }
   same(errors, [])
 } finally {

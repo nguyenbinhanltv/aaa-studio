@@ -1,0 +1,264 @@
+// Recorded motion on another body (docs/planning/motion-library.md, "Motion from elsewhere"), in Node: no browser, no build, no
+// model file. The package is bundled in memory by esbuild.
+//   node tests/motion-transfer.mjs            the check, about 40 s
+//   node tests/motion-transfer.mjs --table    shows every number
+// Proves: a motion of the library that lies in a file as another program makes it is read within 2 degrees at its keys and comes
+// back within 2 degrees, a walk within 3 to 4.5 where the file has 24 or 30 keys a second or no toes; whatever the skeleton is
+// called, however it rests, in metres or centimetres, under a scaled armature, lying, turned round, with two to five bones in its
+// back, without fingers, and without the last key of its loop; hands are found on hip and thigh without a skin; feet that slide in
+// a file stand here; a motion solved on one body and given to another passes the rules there and is close to its text solved on
+// that body; what only turns the bones fails, and so does a fault put into a good one; a file goes there and back, three-vrm reads
+// the same turns in it, and what its record says is kept only where it makes sense; a broken file, a skeleton that is no person's
+// and a clip that turns nothing are refused with a code, and nothing in a file can stop the reader or take its memory.
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+const out = await build({ entryPoints: ['packages/animation/gate/given.ts'], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error' })
+const gate = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
+const { BASE, BODIES, LIMITS } = gate
+const say = (...a) => console.log('[motion-transfer]', ...a)
+const show = process.argv.includes('--table') ? (...a) => console.log(...a) : () => {}
+const bad = []
+const check = (ok, text) => ok || bad.push(text)
+const told = ({ rule, worst, limit, at, side }) => `${rule} ${worst === null ? 'could not be read' : `${+worst.toFixed(3)} ${LIMITS[rule].unit}`} (at most ${+limit.toFixed(2)})${at === undefined ? '' : ` at frame ${at}`}${side ? `, ${side}` : ''}`
+const entry = (id) => BASE.find((e) => e.id === id)
+const bodies = Object.fromEntries(Object.entries(BODIES).map(([name, make]) => [name, gate.dressed(make())]))
+const { figure } = bodies
+const FINGER = /Thumb|Index|Middle|Ring|Little/
+
+// ---- files of other programs
+const SHAPES = {
+  'a VRM': { names: 'vrm' },
+  'a VRM 0.x, which looks the other way': { names: 'vrm', turned: true },
+  'VRoid, arms at 45°': { names: 'vroid', arms: 45 },
+  'Mixamo in centimetres': { names: 'mixamo', units: 100, axes: [90, 0, 0] },
+  'Mixamo under a scaled armature, 30 a second': { names: 'mixamo', armature: 0.01, axes: [0, 0, 90], fps: 30, late: 3 },
+  'Mixamo, 30 a second, the last key left out': { names: 'mixamo', fps: 30, open: true, late: 3, only: 'walk-1' },
+  "Unreal's mannequin, a back of five": { names: 'unreal', units: 100, back: 5, axes: [0, 90, 90], arms: 45 },
+  'Blender, lying at rest, a back of two': { names: 'blender', back: 2, lies: 'rest', axes: [0, 0, 90] },
+  'Blender without its dots, lying in the clip too, 24 a second': { names: 'blender', dots: 'dropped', lies: 'always', fps: 24, late: 4 },
+  'no fingers, no toes, a back of four': { names: 'mixamo', fingers: false, toes: false, back: 4, late: 4.5 },
+}
+for (const id of ['walk-1', 'wave-1'])
+  for (const [what, { late = 2, only = id, ...shape }] of Object.entries(SHAPES)) {
+    // A wave ends as still as it began: there nobody sees that a key is missing.
+    if (only !== id) continue
+    const motion = gate.motionOf(entry(id).is, figure)
+    const { root, clip } = gate.foreign(motion, figure, shape)
+    const source = gate.sourceOf(root), recorded = source.refused ? source : gate.recordedOf(source, clip)
+    if (recorded.refused) { check(false, `${id}, ${what}: refused, ${recorded.refused}, without ${recorded.missing}`); continue }
+    // Bones that the file does not have cannot come back, and a back of two or four shares its turns another way.
+    const has = (bone) => (shape.fingers !== false || !FINGER.test(bone)) && (shape.toes !== false || !bone.endsWith('Toes')) && (![2, 4].includes(shape.back) || !/spine|chest/i.test(bone))
+    // A slow file says something at its keys only: every second frame, or every second key in every fifth one.
+    const step = { 30: 2, 24: 5 }[shape.fps] ?? 1
+    const read = gate.turnsApart(recorded.frames.filter((_, i) => i % step === 0), motion.frames, has)
+    const { motion: here, verdicts } = gate.given(recorded, figure)
+    const back = gate.turnsApart(here.frames, motion.frames, has)
+    show(id.padEnd(8), what.padEnd(62), `read ${read.much.toFixed(2)}°, given ${back.much.toFixed(2)}° (${back.bone} at ${back.at})`)
+    check(read.much < 2, `${id}, ${what}: read ${read.much.toFixed(2)}° beside, ${read.bone} at frame ${read.at}`)
+    // Between two keys nobody sees when a foot lands, and a foot in one piece rolls another way.
+    check(back.much < (id === 'walk-1' ? late : 2), `${id}, ${what}: comes back ${back.much.toFixed(2)}° beside, ${back.bone} at frame ${back.at}`)
+    check(Math.abs(recorded.speed - motion.speed / figure.k) < 0.03, `${id}, ${what}: travels ${recorded.speed} m/s, ${motion.speed / figure.k} it was`)
+    for (const v of verdicts) check(v.ok, `${id}, ${what}: ${told(v)}`)
+  }
+{
+  const motion = gate.motionOf(entry('wave-1').is, figure), { root, clip } = gate.foreign(motion, figure, { names: 'mixamo', slides: 0.03 })
+  const recorded = gate.recordedOf(gate.sourceOf(root), clip), { motion: here } = gate.given(recorded, figure)
+  const now = gate.toldOf(figure, here.frames, here, Math.min(...figure.soles.left.map((s) => s.at.y)))
+  show('sliding feet:', recorded.own.slides.toFixed(1), 'mm in the file,', now.slides.toFixed(3), 'mm here')
+  check(recorded.own.slides > 25 && recorded.own.slides < 35, `feet that slide 3 cm are told as ${recorded.own.slides} mm`)
+  check(now.slides < 1, `feet that slid still slide ${now.slides} mm`)
+}
+// A bare skeleton has no skin that could say where a hand lies.
+for (const [id, on] of [['ease-1', { left: 'trunk' }], ['seated-1', { left: 'leg', right: 'leg' }], ['bow-1', { left: 'leg', right: 'leg' }]]) {
+  const motion = gate.motionOf(entry(id).is, figure), { root, clip } = gate.foreign(motion, figure, { names: 'mixamo', units: 100 })
+  const recorded = gate.recordedOf(gate.sourceOf(root), clip), { motion: here, verdicts } = gate.given(recorded, figure), back = gate.turnsApart(here.frames, motion.frames)
+  assert.deepEqual(Object.fromEntries(Object.entries(recorded.rests).filter(([, list]) => list.length).map(([side, list]) => [side, list.map((rest) => rest.on).join()])), on, `${id}: hands of a bare skeleton lie on something else`)
+  check(back.much < 2, `${id} of a bare skeleton comes back ${back.much.toFixed(2)}° beside, ${back.bone} at frame ${back.at}`)
+  for (const v of verdicts) check(v.ok, `${id} of a bare skeleton: ${told(v)}`)
+}
+
+// ---- from body to body
+const on = (from, id) => { const motion = gate.motionOf(entry(id).is, bodies[from]); return { motion, recorded: gate.recordedOf(gate.sourceOfBody(bodies[from]), gate.clipOf(id, motion, bodies[from])) } }
+const apart = (a, b, bone) => 100 * Math.max(...a.frames.map((f, i) => f.at.get(bone).distanceTo(b.frames[Math.min(i, b.frames.length - 1)].at.get(bone))))
+for (const { id } of BASE) {
+  const { motion, recorded } = on('figure', id)
+  for (const [name, body] of Object.entries(bodies)) {
+    const { motion: here, verdicts } = gate.given(recorded, body)
+    for (const v of verdicts) check(v.ok, `${id} of the figure on ${name}: ${told(v)}`)
+    check(here.frames.length === motion.frames.length, `${id} has ${here.frames.length - 1} frames on ${name}, ${motion.frames.length - 1} on the figure`)
+    const text = gate.motionOf(entry(id).is, body)
+    const [hips, head, hands, feet] = [['hips'], ['head'], ['leftHand', 'rightHand'], ['leftFoot', 'rightFoot']].map((bones) => Math.max(...bones.map((bone) => apart(here, text, bone))))
+    show(id.padEnd(11), name.padEnd(7), `hips ${hips.toFixed(1)} head ${head.toFixed(1)} hands ${hands.toFixed(1)} feet ${feet.toFixed(1)} cm beside the text`)
+    // The clothes of each body hold the arms out, and wide shoes stand wider.
+    check(hips < 2 && head < 2 && feet < 7 && hands < 15, `${id} on ${name} is beside its text: hips ${hips.toFixed(1)}, head ${head.toFixed(1)}, hands ${hands.toFixed(1)}, feet ${feet.toFixed(1)} cm`)
+    if (name !== 'figure') continue
+    const turns = gate.turnsApart(here.frames, motion.frames)
+    check(turns.much < 2.1, `${id} comes back to its own body ${turns.much.toFixed(2)}° beside, ${turns.bone} at frame ${turns.at}`)
+  }
+}
+for (const [from, to] of [['coat', 'small'], ['small', 'coat'], ['robe', 'figure'], ['stiff', 'robe']])
+  for (const id of ['walk-1', 'run-1', 'jump-1', 'seated-1', 'wave-1']) for (const v of gate.given(on(from, id).recorded, bodies[to]).verdicts) check(v.ok, `${id} of ${from} on ${to}: ${told(v)}`)
+{
+  const { recorded } = on('figure', 'seated-1')
+  check(recorded.rests.left[0]?.on === 'leg' && recorded.rests.right[0]?.on === 'leg', `hands in the lap are not found: ${JSON.stringify(recorded.rests)}`)
+}
+
+// ---- what has to fail
+for (const [what, { rule, of, spoil }] of Object.entries(gate.SPOILT)) {
+  const v = gate.spoilt(on('figure', of).recorded, figure, spoil).find((v) => v.rule === rule)
+  check(!v.ok, `not found: ${what} (${told(v)})`)
+}
+for (const name of ['stiff', 'small', 'coat']) {
+  const { planted, floor } = Object.fromEntries(gate.careless(on('figure', 'walk-1').recorded, bodies[name]).map((v) => [v.rule, v]))
+  check(!planted.ok || !floor.ok, `turning the bones is enough on ${name}: ${told(planted)}, ${told(floor)}`)
+}
+
+// ---- a motion as a file
+const { recorded } = on('figure', 'walk-1')
+const notes = { rights: { scope: 'local-test', author: 'Nguyễn An', source: 'https://example.com/walk', licence: 'CC BY 4.0' }, of: { clip: 'walk', sha256: 'a1'.repeat(32) }, inPlace: true, sword: { hand: 'right', at: [0.05, -0.02, 0.01], turn: [0, 0.6, 0, 0.8], drawn: [[3, 40]] } }
+const says = ({ loop, speed, stands, rests, hilts, own }) => ({ loop, speed, stands, rests, hilts, own })
+for (const id of ['walk-1', 'jump-1', 'seated-1']) {
+  const { motion, recorded } = on('figure', id), file = gate.fileOf(recorded, notes), opened = gate.openMotion(file)
+  if (opened.refused) { check(false, `${id}: its own file is refused, ${opened.refused}`); continue }
+  const seconds = (recorded.frames.length - 1) / 60, turns = gate.turnsApart(opened.recorded.frames, recorded.frames), others = gate.turnsApart(await gate.readByOthers(file), recorded.frames)
+  show(id.padEnd(11), `${(file.length / 1024).toFixed(0)} KB for ${seconds.toFixed(1)} s, turns ${turns.much.toFixed(2)}° beside, ${others.much.toFixed(2)}° in three-vrm`)
+  check(turns.much < 0.3 && others.much < 0.3, `${id}: the file turns ${turns.bone} ${turns.much.toFixed(2)}° another way, and ${others.bone} ${others.much.toFixed(2)}° in three-vrm`)
+  check(file.length < 20480 + 10240 * seconds, `${id} takes ${file.length} bytes`)
+  assert.deepEqual(says(opened.recorded), says(recorded), `${id}: the file says something else of its motion`)
+  assert.deepEqual(opened.notes, notes, `${id}: the file says something else of its rights`)
+  assert.equal(opened.credit, 'Nguyễn An, CC BY 4.0, https://example.com/walk')
+  // A written motion that is on a body already goes the same way.
+  const straight = gate.openMotion(gate.fileOf(gate.recordingOf(motion, figure), notes))
+  check(!straight.refused && gate.turnsApart(straight.recorded.frames, motion.frames).much < 0.3, `${id}: straight from its body it comes back another way`)
+  assert.deepEqual([straight.recorded.stands, straight.recorded.rests], [motion.stands, motion.rests])
+  for (const v of gate.given(opened.recorded, bodies.coat).verdicts) check(v.ok, `${id} from its file on coat: ${told(v)}`)
+}
+assert.deepEqual(gate.SCOPES.flatMap((a) => gate.SCOPES.map((b) => gate.stricter(a, b))), ['private', 'private', 'private', 'private', 'local-test', 'local-test', 'private', 'local-test', 'redistributable'])
+
+// ---- files from anywhere
+const good = gate.fileOf(recorded, notes)
+/** The same file with other words in it, and other numbers behind them. */
+function changed(by, cut = (bin) => bin) {
+  const view = new DataView(good.buffer), end = 20 + view.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(good.subarray(20, end)))
+  const head = new TextEncoder().encode(JSON.stringify(by(json) ?? json)), wide = Math.ceil(head.length / 4) * 4, bin = cut(good.slice(end + 8))
+  const file = new Uint8Array(28 + wide + bin.length).fill(32), to = new DataView(file.buffer)
+  file.set(good.subarray(0, 20)), file.set(head, 20), file.set(bin, 28 + wide)
+  to.setUint32(8, file.length, true), to.setUint32(12, wide, true), to.setUint32(20 + wide, bin.length, true), to.setUint32(24 + wide, 0x004e4942, true)
+  return file
+}
+const refused = (file) => gate.openMotion(file).refused
+/** The same file with curves in place of its straight ways, `many` lists of times and of turns with so many keys each, up to
+ *  `last` seconds. `on`: which list of times and which of turns the channel of a node takes. `more`: nodes beside the person. */
+function curved({ many = 1, count = 20, last = 1, more = 0, on = () => [0, 0] }) {
+  const lists = [...Array(many).fill(Float32Array.from({ length: count }, (_, i) => (i * last) / (count - 1))), ...Array(many).fill(Float32Array.from({ length: count * 12 }, (_, i) => +(i % 12 === 7)))].map((list) => Buffer.from(list.buffer))
+  let from = 0
+  return changed((json) => {
+    const { accessors, bufferViews, buffers, nodes, animations: [animation] } = json, first = accessors.length, at = buffers[0].byteLength
+    for (const [i, list] of lists.entries()) {
+      bufferViews.push({ buffer: 0, byteOffset: at + from, byteLength: list.length }), (from += list.length)
+      accessors.push({ bufferView: bufferViews.length - 1, componentType: 5126, count: i < many ? count : count * 3, type: i < many ? 'SCALAR' : 'VEC4' })
+    }
+    buffers[0].byteLength = at + from
+    for (let i = 0; i < more; i++) nodes.push({})
+    animation.samplers = nodes.map((_, node) => { const [times, turns] = on(node); return { input: first + times, output: first + many + turns, interpolation: 'CUBICSPLINE' } })
+    animation.channels = nodes.map((_, node) => ({ sampler: node, target: { node, path: 'rotation' } }))
+  }, (bin) => Buffer.concat([bin, ...lists]))
+}
+/** Of another program: nothing is said of the feet, and what is said may be anything. */
+const plain = gate.openMotion(changed((json) => void delete json.extras))
+check(!plain.refused && plain.recorded.loop && Math.abs(plain.recorded.speed - recorded.speed) < 0.05 && plain.recorded.stands.left.length === 1, `a file without our record is read as ${JSON.stringify(plain.recorded && says(plain.recorded))}`)
+assert.deepEqual(plain.notes, { rights: { scope: 'private', author: '', source: '', licence: '' } }, 'a file that says nothing goes further than this computer')
+for (const extras of [7, [], 'x', { motion: null }, { motion: { rights: { scope: 'anywhere', author: { a: 1 }, licence: '\u202ea\u0000  b\n' + 'c'.repeat(9999) }, of: { clip: 'x', sha256: '../../x' }, sword: { hand: 'tail' }, frames: 64, loop: true, speed: 1e99, stands: { left: [[5, 2]] } } }]) {
+  const opened = gate.openMotion(changed((json) => void (json.extras = extras)))
+  if (opened.refused) { check(false, `odd extras are a reason to refuse: ${opened.refused}`); continue }
+  check(opened.notes.rights.scope === 'private' && !opened.notes.of && !opened.notes.sword && opened.notes.rights.author === '' && opened.notes.rights.licence.length <= 300 && !/[\p{Cc}\p{Cf}]/u.test(opened.notes.rights.licence), `odd extras come through: ${JSON.stringify(opened.notes).slice(0, 200)}`)
+  assert.deepEqual(says(opened.recorded), says(plain.recorded), 'odd extras change the motion')
+}
+const BROKEN = {
+  'no file at all': [new Uint8Array(), 'format'],
+  'some text': [new TextEncoder().encode('{"asset": {"version": "2.0"}, "nodes": []}'), 'format'],
+  'a model without an animation': [changed((json) => void delete json.extensions), 'format'],
+  'a file that was cut off': [good.slice(0, good.length - 400), 'broken'],
+  'words that are cut off': [good.slice(0, 900), 'broken'],
+  'numbers that are cut off': [changed(() => {}, (bin) => bin.slice(0, 2000)), 'broken'],
+  'a count without end': [changed((json) => void (json.accessors[1].count = 2 ** 40)), 'broken'],
+  'a count that is none': [changed((json) => void (json.accessors[1].count = -4)), 'broken'],
+  'a list that begins behind its end': [changed((json) => void (json.accessors[1].byteOffset = 1e9)), 'broken'],
+  'the same numbers read over and over': [changed((json) => { json.accessors.forEach((a) => Object.assign(a, { bufferView: 1, byteOffset: 0, count: a.type === 'VEC4' ? 800 : a.count })) }), 'broken'],
+  'a bone that is not there': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node = 999)), 'broken'],
+  'a bone under itself': [changed((json) => void json.nodes[1].children.push(0)), 'broken'],
+  'a place without numbers': [changed((json) => void (json.nodes[3].translation = ['a', null, 0])), 'broken'],
+  'a bone called by a word': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node = 'length')), 'broken'],
+  'a bone called by what every list has': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node = 'map')), 'broken'],
+  'a bone between two': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node = 1.5)), 'broken'],
+  'numbers of a kind that every object has': [changed((json) => void (json.accessors[1].componentType = 'constructor')), 'broken'],
+  'numbers of a kind written as a word': [changed((json) => void (json.accessors[1].componentType = '5122')), 'broken'],
+  'a few curves in every mixture': [curved({ many: 8, count: 2000, on: (node) => [node >> 3 & 7, node & 7] }), 'broken'],
+  'a curve of many days': [curved({ last: 1e6 }), 'long'],
+  'five minutes of a person with fingers': [curved({ last: 300 }), 'long'],
+  'time that goes back': [changed(() => {}, (bin) => { new Float32Array(bin.buffer, 0, 8).reverse(); return bin }), 'broken'],
+  'nobody': [changed((json) => void (json.extensions.VRMC_vrm_animation.humanoid = {})), 'skeleton'],
+  'somebody without arms': [changed((json) => { const { humanBones } = json.extensions.VRMC_vrm_animation.humanoid; for (const bone in humanBones) if (/Arm/.test(bone)) delete humanBones[bone] }), 'skeleton'],
+  'a body without any length': [changed((json) => { for (const node of json.nodes) node.translation = [0, 0, 0] }), 'skeleton'],
+  'a bone a thousand kilometres away': [changed((json) => void (json.nodes[1].translation = [0, 1e6, 0])), 'skeleton'],
+  'no animation': [changed((json) => void delete json.animations), 'clip'],
+}
+for (const [what, [file, code]] of Object.entries(BROKEN)) assert.equal(refused(file), code, what)
+// A skeleton that is odd and still a person's: toes on one foot, a finger without its middle.
+for (const bones of [['rightToes'], ['leftMiddleIntermediate']]) {
+  const odd = gate.openMotion(changed((json) => { for (const bone of bones) delete json.extensions.VRMC_vrm_animation.humanoid.humanBones[bone]; delete json.extras }))
+  check(!odd.refused && gate.given(odd.recorded, bodies.coat).verdicts.every(({ rule, ok }) => ok || rule === 'even'), `a skeleton without ${bones}: ${odd.refused ?? 'breaks a rule'}`)
+}
+assert.deepEqual(gate.openMotion(BROKEN['somebody without arms'][0]).missing, ['leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm'])
+// Four thousand nodes that all go the way of one long curve: it is made once, and only for the person.
+{
+  const file = curved({ count: 20000, last: 10, more: 4000 }), before = process.memoryUsage().arrayBuffers, began = performance.now(), opened = gate.openMotion(file)
+  const [took, room] = [performance.now() - began, (process.memoryUsage().arrayBuffers - before) / 2 ** 20]
+  show('one curve for 4000 nodes:', Math.round(took), 'ms,', Math.round(room), 'MB')
+  check(!opened.refused && took < 5000 && room < 60, `a curve shared by 4000 nodes: ${opened.refused ?? 'read'}, ${Math.round(took)} ms, ${Math.round(room)} MB`)
+}
+// Whatever is wrong in a file, it is read or refused, and soon. The same file every time.
+let seed = 7
+const ODDS = 1000
+const random = (below) => (seed = (seed * 48271) % 2147483647) % below
+const ODD = [null, true, 'length', 'constructor', '', -1, 0, 1.5, 1e308, 2 ** 31, [], {}, [null], 'CUBICSPLINE', 5126, 'VEC3', 7]
+/** One word or number of the file, anywhere in it, is another one. */
+const twisted = () => changed((json) => {
+  for (let at = json; ;) {
+    const words = Object.keys(at), word = words[random(words.length)]
+    if (at[word] && typeof at[word] === 'object' && Object.keys(at[word]).length && random(6)) at = at[word]
+    else return void (at[word] = structuredClone(ODD[random(ODD.length)]))
+  }
+})
+const bytes = (i) => {
+  const file = good.slice(0, i % 4 ? good.length : 20 + random(good.length - 20))
+  for (let n = 1 + random(6); n; n--) file[random(file.length)] = random(256)
+  return file
+}
+for (let i = 0; i < ODDS; i++) {
+  const file = i % 2 ? twisted() : bytes(i / 2)
+  const began = performance.now()
+  try { gate.openMotion(file) } catch (e) { check(false, `file ${i} of the odd ones stops the reader: ${e.message}`) }
+  check(performance.now() - began < 3000, `file ${i} of the odd ones takes ${Math.round(performance.now() - began)} ms`)
+}
+
+// ---- skeletons and clips that are none
+{
+  const motion = gate.motionOf(entry('wave-1').is, figure), clip = gate.clipOf('wave-1', motion, figure), { root } = gate.foreign(motion, figure, { names: 'mixamo' })
+  assert.deepEqual(gate.recordedOf(gate.sourceOf(root), clip), { refused: 'clip', missing: [] }, 'a clip of another skeleton plays')
+  // As long as a clip may be, of a person without fingers: about 100 000 places of soles to go through.
+  const walk = gate.motionOf(entry('walk-1').is, figure), bare = gate.foreign(walk, figure, { names: 'vrm', fingers: false }), source = gate.sourceOf(bare.root)
+  const often = (seconds) => { const { clip } = bare, all = clip.clone(), rounds = Math.floor(seconds / clip.duration), step = clip.duration + 1 / 60; for (const track of all.tracks) { const { times, values } = track; track.times = Float32Array.from({ length: times.length * rounds }, (_, i) => times[i % times.length] + Math.floor(i / times.length) * step); track.values = Float32Array.from({ length: values.length * rounds }, (_, i) => values[i % values.length]) } return all.resetDuration() }
+  const began = performance.now(), long = gate.recordedOf(source, often(290))
+  show('five minutes without fingers:', long.refused ?? long.frames.length, Math.round(performance.now() - began), 'ms')
+  check(!long.refused && long.stands.left.length > 200, `five minutes of a walk: ${long.refused ?? long.stands.left.length + ' steps'}`)
+  assert.deepEqual(gate.recordedOf(source, often(420)), { refused: 'long', missing: [] }, 'a clip may take any memory')
+  root.traverse((o) => { if (/Leg|Foot/.test(o.name)) o.name = 'tentacle' })
+  assert.deepEqual(gate.sourceOf(root), { refused: 'skeleton', missing: ['leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot'] })
+}
+
+for (const text of bad) console.error('  ' + text)
+if (bad.length) { say(`${bad.length} faults`); process.exit(1) }
+say(`${Object.keys(SHAPES).length} kinds of files, ${BASE.length} motions from body to body, ${Object.keys(BROKEN).length + ODDS} broken files`)
+say('ok')

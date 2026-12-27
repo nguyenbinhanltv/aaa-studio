@@ -986,6 +986,25 @@ test('a motion file says who made it and what it may be used for; it is taken ou
   await w.sound()
 })
 
+test('what a motion file says of its own rights fills what nobody said, and counts where it is the stricter word', async () => {
+  await using w = await workshop()
+  // A file of the Studio's says who made it: that fills what is left out, and only a stricter word of its own counts.
+  const own = (rights: unknown) => new Uint8Array(vrma('tự nói', { extras: { motion: { rights } } })), theirs = { scope: 'local-test', author: 'Tệp', source: 'Người gác cảng', licence: 'CC0-1.0' }
+  for (const [asked, inside, want] of [
+    ['', theirs, { ...theirs, scope: 'private' }],
+    ['?scope=redistributable&author=A&licence=B', theirs, { ...theirs, author: 'A', licence: 'B' }],
+    ['?scope=private&source=S', { ...theirs, scope: 'redistributable' }, { ...theirs, scope: 'private', source: 'S' }],
+    ['?author=A', { ...theirs, scope: 'mine' }, { ...UNSAID, author: 'A' }],
+    ['', { ...theirs, author: 'x'.repeat(301) }, UNSAID],
+    ['', 7, UNSAID],
+    ['', { ...theirs, author: 'A\u0000 B', source: '\u0000', licence: 'CC0\n1.0' }, { ...UNSAID, author: 'A  B', licence: 'CC0 1.0' }],
+  ] as const) {
+    const { rights } = await w.get('POST', '/motions' + asked, own(inside))
+    assert.deepEqual(rights, want, asked)
+  }
+  await w.sound()
+})
+
 test('the list of motions in a folder: one from before is read and changed, and one that cannot be read is never written over', localOnly, async () => {
   await using w = await workshop()
   const dir = join(w.shelf.dir, 'motions'), file = join(dir, 'motions.json'), bytes = vrma('cũ')

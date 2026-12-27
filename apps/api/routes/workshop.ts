@@ -618,7 +618,7 @@ export const WORKSHOP = {
   'motions.add': route({
     ...REST, ...WRITE, ...at('/motions'), agent: 'never',
     does: 'Adds a motion.',
-    more: 'Say who made it, under which licence, and what it may be used for, as far as it is known. A file of which nothing is said is "private": only for this project.',
+    more: 'Say who made it, under which licence, and what it may be used for, as far as it is known. A file of which nothing is said is "private": only for this project. A file saved by the Studio says these things itself: it fills what is left out, and its own word on what it may be used for counts when it is the stricter one.',
     query: NewMotion.shape,
     body: { type: 'application/octet-stream', is: 'the VRMA file' },
     status: 201,

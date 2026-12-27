@@ -102,7 +102,8 @@ export function itemStage(o: {
     if (saved.has(it.id) && !saved.ready(it.id))
       return saved.prepare(it.id).then((ok) => {
         if (!ok) throw new Error(`model ${it.id} did not open`);
-        choose(it, openIai);
+        // The page may still have to load what the item stands in.
+        return pick(it, openIai);
       });
     if (loaded(it.id)) {
       choose(it, openIai);

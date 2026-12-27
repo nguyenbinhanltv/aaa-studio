@@ -223,6 +223,7 @@ export function stageCast(o: {
       for (const s of vrmStands) s.ground(dark);
       local.ground(dark);
     },
+    standing,
     /** Each frame. The showcase and the project's own characters run on wall time at the fight's rate; the characters
      *  finished in Xưởng nhân vật and U2.6's GLB clips take the fight's step. */
     tick(raw: number, wall: number, rate: number) {

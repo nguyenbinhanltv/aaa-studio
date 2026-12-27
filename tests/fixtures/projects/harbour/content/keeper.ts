@@ -70,6 +70,8 @@ const letter = (name: string, [right, left]: [number, number]): Take => ({
 })
 
 const STEP = 1.2
+/** The boathook as a blade is held. */
+const HELD = { node: 'boathook_edge', hand: 'right' } as const
 export const TAKES: readonly Take[] = [
   { name: 'idle', label: say('Idle', 'Đứng chờ'), dur: 4, loop: true,
     pose: (t) => ({ ...arms(DOWN + 0.02 * sin((t / 4) * TAU)), chest: [0.03 * sin((t / 4) * TAU), 0, 0], head: [0, 0.15 * sin((t / 4) * TAU), 0] }),
@@ -85,7 +87,7 @@ export const TAKES: readonly Take[] = [
       const shades = between(t, 6, 6.6, 11.4, 12)
       return { ...arms(DOWN, DOWN - 2 * shades), rightLowerArm: [0, 1.6 * shades, 0], head: [0, 0.6 * sin(((t - 6) / 6) * TAU), 0] }
     } },
-  { name: 'HBR_BELL', label: say('Rings the bell', 'Rung chuông'), group: work, dur: 2, loop: false, sounds: [[0.6, 'bell'], [1.3, 'bell']],
+  { name: 'HBR_BELL', label: say('Rings the bell', 'Rung chuông'), group: work, dur: 2, loop: false, stays: true, sounds: [[0.6, 'bell'], [1.3, 'bell']],
     pose: (t) => ({ ...arms(DOWN), rightUpperArm: [0, 0, DOWN - 2.2 * between(t, 0, 0.3, 1.6, 2)], rightLowerArm: [0, 0, 0.5 * (between(t, 0.4, 0.6, 0.62, 0.9) + between(t, 1.1, 1.3, 1.32, 1.6))] }) },
   { name: 'HBR_WAVE', label: 'Vẫy thuyền', // words: name
     group: work, fps: 30, dur: 2.5, loop: false,
@@ -99,8 +101,8 @@ export const TAKES: readonly Take[] = [
   { name: 'HBR_ROPE_3', label: say('Hauls the rope in', 'Kéo dây vào'), group: work, dur: 2.4, loop: false, pose: (t) => ({ ...arms(DOWN), leftUpperArm: [-1 + 0.3 * sin(t * 5), 0, -DOWN], rightUpperArm: [-1 - 0.3 * sin(t * 5), 0, DOWN], spine: [-0.15, 0, 0] }) },
   { name: 'HBR_HALT_1', label: say('Halts', 'Dừng bước'), group: moving, dur: 0.8, loop: false, pose: (t) => walk(ease(t, 0, 0.6) * STEP * 0.5, STEP) },
   { name: 'HBR_HALT_2', label: say('Halts and turns', 'Dừng rồi quay lại'), group: moving, dur: 1.2, loop: false, pose: (t) => ({ ...arms(DOWN), hips: [0, PI * ease(t, 0.3, 1), 0] }) },
-  { name: 'HBR_H1', label: 'H1 · ' + say('Heavy downward hook', 'Bổ sào nặng'), group: boathook, dur: 1.5, loop: false, hits: [0.6], swings: [[0.45, 0.62]], cancel: 1, footLocks: [[0, 0.65, 1.2]], sounds: [[0.45, 'swing'], [0.6, 'clang']], pose: (t) => stroke(t, 0.6, 1.5, 1) },
-  { name: 'HBR_H2', label: 'H2 · ' + say('Heavy double hook', 'Bổ sào hai nhịp'), group: boathook, dur: 2, loop: false, hits: [0.5, 1.3], swings: [[0.35, 0.52], [1.15, 1.32]], cancel: 1.6, sounds: [[0.35, 'swing'], [0.5, 'clang'], [1.15, 'swing'], [1.3, 'clang']], pose: (t) => (t < 0.9 ? stroke(t, 0.5, 0.9, 1.3) : stroke(t - 0.9, 0.4, 1.1, 1)) },
+  { name: 'HBR_H1', label: 'H1 · ' + say('Heavy downward hook', 'Bổ sào nặng'), group: boathook, dur: 1.5, loop: false, blade: HELD, hits: [0.6], swings: [[0.45, 0.62]], cancel: 1, footLocks: [[0, 0.65, 1.2]], sounds: [[0.45, 'swing'], [0.6, 'clang']], pose: (t) => stroke(t, 0.6, 1.5, 1) },
+  { name: 'HBR_H2', label: 'H2 · ' + say('Heavy double hook', 'Bổ sào hai nhịp'), group: boathook, dur: 2, loop: false, blade: { ...HELD, drawn: [[0.3, 1.7]] }, hits: [0.5, 1.3], swings: [[0.35, 0.52], [1.15, 1.32]], cancel: 1.6, sounds: [[0.35, 'swing'], [0.5, 'clang'], [1.15, 'swing'], [1.3, 'clang']], pose: (t) => (t < 0.9 ? stroke(t, 0.5, 0.9, 1.3) : stroke(t - 0.9, 0.4, 1.1, 1)) },
   { name: 'HBR_A1', label: 'A1 · ' + say('Quick poke', 'Chọc nhanh'), group: boathook, dur: 0.7, loop: false, hits: [0.25], swings: [[0.15, 0.27]], cancel: 0.45, sounds: [[0.15, 'swing']], pose: (t) => stroke(t, 0.25, 0.7, 1.5) },
   ...Object.entries(LETTERS).map(([name, at]) => letter(name, at)),
 ]

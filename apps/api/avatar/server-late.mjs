@@ -18,7 +18,7 @@ import {randomBytes} from 'node:crypto';
 import {ensure} from '../db.ts';
 import {read} from '../form.ts';
 import {openJson} from '../json.ts';
-import {MotionChange,NewMotion,WhichMotions} from '../motions.ts';
+import {MotionChange,NewMotion,oneLine,WhichMotions,withOwn} from '../motions.ts';
 import {checkMaker,UNSAID} from '../rights.ts';
 import {cleanName} from './store/characters.mjs';
 import {dataRoot} from './store/paths.mjs';
@@ -95,11 +95,9 @@ export async function lateDetail(p,id,c){
 /* ---------- motions (app-wide) ---------- */
 /** A record as it is answered, with the address of its file. */
 const motionOf=({id,name,createdAt,sha256,rights,takenOut})=>({id,name,url:`${apiBase()}/motions/${id}.vrma`,createdAt,sha256,rights,takenOut});
-/** What somebody said of a file, each on one line, as a name: the server's tables keep no zero byte. How far it may go is the
- *  owner's to say, as of a model (../shared.ts). */
+/** What somebody said of a file. How far it may go is the owner's to say, as of a model (../shared.ts). */
 function rightsOf(said){
- const rights={...UNSAID};
- for(const [k,v] of Object.entries(said))rights[k]=v.replace(/[\x00-\x1f\x7f]/g,' ').trim();
+ const rights={...UNSAID,...oneLine(said)};
  ensure(!byMember()||rights.scope==='private','OWNER_ONLY');
  checkMaker(rights);
  return rights;
@@ -117,9 +115,9 @@ export function checkVRMA(bytes){
 async function addMotion(shelf,file,name,rights){
  const head=await firstOf(file,28);
  if(head.length>=20&&head.readUInt32LE(12)>STATE_LIMIT)throw new ApiError('bad_request','VRMA のファイルを読み取れません。');
- checkVRMA(head.length<20?head:await firstOf(file,Math.max(28,20+head.readUInt32LE(12))));
+ const is=checkVRMA(head.length<20?head:await firstOf(file,Math.max(28,20+head.readUInt32LE(12))));
  const id='m_'+randomBytes(5).toString('hex'),clean=String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
- return shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString(),rights},file));
+ return shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString(),rights:withOwn(rights,is)},file));
 }
 /** /api/motions */
 async function serveMotions(req,res,shelf){

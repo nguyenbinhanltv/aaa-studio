@@ -62,6 +62,26 @@ With the motion on the bar, **Clip inspector** has what belongs to this characte
 
 A right click on a motion in the list has the same but for the arms.
 
+## Give a motion to another character
+
+A motion of one character can go to another one that has a person's skeleton: a character from the workshop, or a saved VRM.
+
+<Steps>
+
+1. Play the clip, then press **Give to another character…** in **Clip inspector**.
+
+2. Choose who gets it. That character comes on the stage and tries it.
+
+3. Read the bar over the picture. It says how far a foot slides here and in the original.
+
+4. Press **Keep**, or **Back** to return to the first character.
+
+</Steps>
+
+Body and fingers come over. The weapon, the effects and the sounds stay with the first character, so the hand is empty in a sword move.
+
+**Save as a file** writes the motion as a VRMA file, which other programs open too. The file says where the motion is from and what it may be used for.
+
 ## Read the timeline
 
 **Timeline** has one lane for each kind of mark: **Hit**, **Swing**, **Hit-stop**, **Cancel**, **Camera cut**, **Beat**, **Note**. Click a mark to go to it. The table under the lanes lists them all with frame and second.
@@ -156,7 +176,7 @@ The video shows the stage with its effects, without buttons, notes or skeleton. 
 
 ## Try a clip from another file
 
-**Attach another clip**, in **Clip inspector**, plays the clip of another item, or of a `.glb` or `.gltf` file, on the character on stage. At least 90 % of the bone names and the root bone must match. The Studio does not retarget between different skeletons.
+**Attach another clip**, in **Clip inspector**, plays the clip of another item, or of a `.glb` or `.gltf` file, on the character on stage. At least 90 % of the bone names and the root bone must match. It does not fit the motion to another skeleton: [Give to another character](#give-a-motion-to-another-character) does.
 
 ## What is saved
 

@@ -5,7 +5,7 @@
 //   node tools/test/deadcode.mjs --write-api  rewrite tools/test/public-api.json from the installed projects
 // Entry points are the real ones: the home page and the host of every project (apps/studio/home.ts, boot.ts),
 // each installed project's studio/index.ts (the official loader registers it), the avatar engine's Node users
-// (apps/api/avatar, pipelines/avatar), and the gate of the Motion library (tests/motion-gate.mjs runs it). A file counts as reached when the bundle from an entry includes it (static and
+// (apps/api/avatar, pipelines/avatar), and the gates of the Motion library (tests/motion-gate.mjs and tests/motion-transfer.mjs run them). A file counts as reached when the bundle from an entry includes it (static and
 // dynamic imports), when a reachable Vite module imports a local asset glob, when code loads it with
 // `new URL("./file", import.meta.url)` or imports it as `./file?worker&url`, or when it is a .d.ts or .d.mts declaration. packages/avatar's assets/ and
 // PROVENANCE.json, apps/studio/lang/vi.json (vite.config.ts), and the gate's numbers beside each shelf of motions (packages/animation/shelf/*.json,
@@ -34,7 +34,7 @@ const packs = existsSync(join(root, 'projects'))
       .map((p) => 'projects/' + p)
       .filter((p) => existsSync(join(root, p, 'project.json')) && existsSync(join(root, p, 'studio/index.ts')))
   : []
-const GATE = 'packages/animation/gate/index.ts'
+const GATES = ['packages/animation/gate/index.ts', 'packages/animation/gate/given.ts']
 const ASSET = /\.(glb|gltf|png|jpg|jpeg|webp|ogg|mp3|wav|bin|wasm|svg|mp4|webm)$/i
 
 async function analyse(projects) {
@@ -120,7 +120,7 @@ async function analyse(projects) {
   }
   walkEngine('apps/api/avatar')
   walkEngine('pipelines/avatar')
-  const engine = await build({ absWorkingDir: root, entryPoints: [...engineEntries, GATE], bundle: true, write: false, metafile: true, format: 'esm', platform: 'node', packages: 'external', outdir: 'out', logLevel: 'silent' })
+  const engine = await build({ absWorkingDir: root, entryPoints: [...engineEntries, ...GATES], bundle: true, write: false, metafile: true, format: 'esm', platform: 'node', packages: 'external', outdir: 'out', logLevel: 'silent' })
   for (const p of Object.keys(engine.metafile.inputs)) reached.add(resolve(root, p))
   for (const p of all) if (/^packages\/avatar\/(assets\/|PROVENANCE\.json$)|^packages\/animation\/shelf\/\w+\.json$|^apps\/studio\/lang\/vi\.json$/.test(rel(p))) reached.add(p)
   for (const p of all) if (p.endsWith('.d.mts')) reached.add(p) // declarations of packages/vfx/library/*.mjs, as .d.ts
@@ -154,7 +154,7 @@ async function analyse(projects) {
   const need = (f) => imported.get(f) ?? imported.set(f, new Set()).get(f)
   // Vite generates the lazy registry from trusted manifests.
   for (const p of projects) need(resolve(root, p, 'studio/index.ts')).add('integration')
-  for (const f of [...globbed, resolve(root, GATE)]) need(f).add('*')
+  for (const f of [...globbed, ...GATES.map((f) => resolve(root, f))]) need(f).add('*')
   const exported = new Map()
   for (const [file, sf] of parsed) {
     const names = new Map()

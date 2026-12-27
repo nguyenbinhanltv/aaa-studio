@@ -1,5 +1,5 @@
 // A VRM animation made in code: a body that stands straight and lifts its right arm to the side and back, `degrees` far in
-// `seconds`. With `ends` the arm stays up, so the take cannot go round.
+// `seconds`. With `ends` the arm stays up, so the take cannot go round. `side` metres to its left the hips go on the way there.
 import { glb } from './clip-glb.mjs'
 
 const BONES = { hips: [null, 0, 1, 0], spine: ['hips', 0, 0.1, 0], chest: ['spine', 0, 0.15, 0], neck: ['chest', 0, 0.2, 0], head: ['neck', 0, 0.08, 0] }
@@ -9,14 +9,14 @@ for (const [side, x] of [['left', 1], ['right', -1]])
     [side + 'UpperLeg']: ['hips', 0.09 * x, -0.05, 0], [side + 'LowerLeg']: [side + 'UpperLeg', 0, -0.42, 0], [side + 'Foot']: [side + 'LowerLeg', 0, -0.43, 0],
   })
 
-export function vrma({ degrees = 60, seconds = 1, fps = 30, ends = false } = {}) {
+export function vrma({ degrees = 60, seconds = 1, fps = 30, ends = false, side = 0 } = {}) {
   const names = Object.keys(BONES), count = Math.round(seconds * fps) + 1
   const times = new Float32Array(count), turns = new Float32Array(count * 4), hips = new Float32Array(count * 3)
   for (let i = 0; i < count; i++) {
     const way = i / (count - 1), half = ((degrees * Math.PI) / 360) * Math.sin(way * Math.PI * (ends ? 0.5 : 1))
     times[i] = i / fps
     turns.set([0, 0, Math.sin(half), Math.cos(half)], i * 4)
-    hips.set([0, 1, 0], i * 3)
+    hips.set([side * way, 1, 0], i * 3)
   }
   const bin = Buffer.concat([times, turns, hips].map((a) => Buffer.from(a.buffer)))
   const json = {

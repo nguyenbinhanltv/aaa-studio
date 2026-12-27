@@ -132,6 +132,7 @@ Every dialog of the kit has `data-dialog` on its content (`dialog({ name })`, `a
 | `shader-preset`, `skill-preset` | The name asked for by **Lưu preset** in the Shader tab and in the Kỹ năng tab. |
 | `ask` | **Ask an agent** (AX9, `apps/studio/mount/ask.ts`). |
 | `motions` | **Add a motion** (`apps/studio/motions/chooser.ts`). |
+| `takers` | **Give to another character** (`apps/studio/motions/takers.ts`). |
 | `request`, `request-discard` | **Nhờ agent** in Xưởng nhân vật, and the question before an edited request is thrown away. |
 | `project`, `project-conflicts` | **Tài nguyên**, and the question which window's change to keep. |
 | `baseline-overwrite`, `compare-zoom` | So sánh: the question before a saved baseline is replaced; one step's picture, large. |
@@ -167,6 +168,8 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `clip-unfit` | **Not made for this body** under a base motion's name, in its row of the clip list. |
 | `clip-lost` | **This motion is missing** under the name of one whose file did not come; the row is off and `data-cmd="clip.takeOut"` stands under it. |
 | `motions`, `motions-none`, `motions-shelf` | The window **Add a motion** (`apps/studio/motions/chooser.ts`, `[data-dialog="motions"]`): the list, each row `data-motion` the id of the motion; the line when nothing matches; why the project's files are not there. The bar while one is tried is `[data-ui="trying"]`, with `data-motion`; the card in **Soi clip** is `[data-ui="clip-motion"]`. |
+| `takers`, `takers-none` | The window **Give to another character** (`apps/studio/motions/takers.ts`, `[data-dialog="takers"]`): the list, each row `[data-taker="<id>"]` the item that would take it; the line when nobody can. |
+| `trying-feet` | In the bar while a motion from elsewhere is tried: how far a foot slides here and in the original. `data-far="true"` from 20 mm on. |
 | `arms` | **Arms off the body** in that card, a number with its slider. |
 | `timeline`, `scrub`, `rate` | The transport: the bar, its range input, the group of Tốc độ, Lặp and Tại chỗ. |
 | `lane`, `lane-label`, `lane-key`, `lane-track`, `lane-mark`, `playhead`, `lane-ruler`, `ruler`, `ruler-tick`, `lanes-none`, `lanes-empty`, `lanes-hint` | **Dòng thời gian** and the plan of Hồ sơ (`apps/studio/ui/lanes.ts`): a lane (`data-kind`), its name, colour key, track and a mark on it; the ruler's own row, the ruler, a tick; the line of a clip without marks; what shows with no clip on the bar; the keys and what they do. |

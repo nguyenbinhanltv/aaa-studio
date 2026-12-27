@@ -56,6 +56,13 @@ export function softly(need: number[], wide = 5) {
     return sum / all;
   });
 }
+/** Works on a list that goes on over its end, where it does. */
+export function round(list: number[], loop: boolean, by: (list: number[]) => number[]) {
+  if (!loop) return by(list);
+  const n = list.length,
+    more = Math.min(n, 24);
+  return by([...list.slice(n - more), ...list, ...list.slice(0, more)]).slice(more, more + n);
+}
 /** The runs in a list that say so, by their first and their last place. */
 export function runs<Item>(list: readonly Item[], says: (item: Item, i: number) => unknown): [number, number][] {
   const out: [number, number][] = [];
