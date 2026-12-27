@@ -85,6 +85,8 @@ export interface Ended {
   at: string;
   /** This Wizard job ended before any changes were published. */
   discarded?: boolean;
+  /** A Wizard edit can return a finished character to Test run. */
+  to?: StepId;
   /** What the job had to make again and that is as it was before: pictures by their key, head or body, expressions, model. */
   same?: string[];
 }

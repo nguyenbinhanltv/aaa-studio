@@ -439,8 +439,18 @@ try {
         await frames()
         assert.equal((await state()).statuses.result, 'done')
         await shot(page, 'all-approved')
-        // Changing the author after Finish must not silently reuse the earlier version.
+        // The Wizard returns a free edit to Test run. Opening and cancelling
+        // the draft must leave the approved version alone.
         await card('result').click()
+        await page.locator('[data-field="free-text"]').fill('Sửa màu tóc')
+        await run('avatar.ask', { kind: 'free', input: { attach: false } })
+        const editDialog = page.locator('[data-dialog="request"]')
+        assert.match(await editDialog.locator('[data-hook="request-route"]').innerText(), /Đã xong → Bước 7 · Chạy thử/)
+        await page.keyboard.press('Escape')
+        await editDialog.waitFor({ state: 'hidden' })
+        assert.equal(await page.evaluate(() => window.__studio.avatar.state().request), null)
+        assert.equal((await versions()).current, 1)
+        // Changing the author after Finish must not silently reuse the earlier version.
         await run('ui.show', 'tab:vrm')
         await author.fill('Harbour revised')
         await author.press('Tab')

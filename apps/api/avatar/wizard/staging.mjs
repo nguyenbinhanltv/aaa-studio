@@ -136,6 +136,9 @@ async function saveJob(c, staged, project, files, stamp, keep) {
   }
 }
 
+/** A free request in a Wizard returns to Test run for another decision. */
+export const wizardDestination = kind => kind.to ?? 'review'
+
 /** The request store still holds the ticket. Recheck its input under the same lock as the one live write.
  *  In particular a file from the old generation may not be replaced in place: HU10 still needs those bytes. */
 export async function publishJob(c, r, kind, keep) {
@@ -153,7 +156,7 @@ export async function publishJob(c, r, kind, keep) {
       requireWizard(!existing || existing === d.sha256, 'conflict')
       if (!existing) files.setFile(d.path, file)
     }
-    project.app = { ...project.app, step: kind.to || 'review', finished: false }
+    project.app = { ...project.app, step: wizardDestination(kind), finished: false }
     return saveJob(c, staged, project, files, before.stamp, keep)
   }))
 }

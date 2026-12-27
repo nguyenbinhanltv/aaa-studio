@@ -154,7 +154,8 @@ export function requestFlow(c: RequestContext) {
   function open(characterId: string, kind: KindId, input: Record<string, unknown>, draft: { request: Request; text: string }, view?: Promise<HTMLCanvasElement>) {
     const k = kindOf(kind);
     let made: string | null = null;
-    const route = k.to && k.to !== k.from ? `${placeName(k.from)} → ${placeName(k.to)}` : t("{from} (the step stays)", { from: placeName(k.from) });
+    const { from, to } = draft.request;
+    const route = to && to !== from ? `${placeName(from)} → ${placeName(to)}` : t("{from} (the step stays)", { from: placeName(from) });
     const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: TEXT_BOX, data: { field: "request-text" } });
     const f = field({ label: t("Request to the agent"), control: box, hint: t("You can edit it before you copy it. Copy it, then paste it into Claude Code or Codex; the agent reports its progress here.") });
     const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: t("Put back the request as the server wrote it") } }, t("Reset the request"));

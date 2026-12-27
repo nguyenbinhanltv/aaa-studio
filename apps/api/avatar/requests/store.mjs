@@ -64,7 +64,8 @@ const endedAs=(r,reason,same=[])=>{
  const end=endOf(r,reason);
  // An old job must still say what happened after the owner changes modes.
  const discarded=r.wizard&&(end==='failed'||end==='expired');
- return {id:r.id,characterId:r.characterId,kind:r.kind,end,reason,at:now(),...(discarded?{discarded:true}:{}),...(same.length?{same}:{})};
+ const to=r.kind==='free'&&end==='finished'&&r.to;
+ return {id:r.id,characterId:r.characterId,kind:r.kind,end,reason,at:now(),...(discarded?{discarded:true}:{}),...(to?{to}:{}),...(same.length?{same}:{})};
 };
 /** The names of what a kind had to make that are there and as they were. */
 const sameIn=(before,after)=>Object.keys(after).filter(k=>after[k]&&after[k]===before[k]);

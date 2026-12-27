@@ -451,7 +451,8 @@ test('Wizard keeps the approved body and clothes through a head rebuild, and onl
     const path = '/requests/' + request.id
     const result = await post(path + '/begin')
     await early.updateCharacter(result.character.folder, (p: unknown, f: unknown) => edit(p, f))
-    await post(path + '/complete')
+    const completed = await post(path + '/complete')
+    assert.equal(completed.step, result.request.to, 'the request and its response agree on the destination')
     return result
   }
   const finish = '/' + id + '/finish'
@@ -540,6 +541,28 @@ test('Wizard keeps the approved body and clothes through a head rebuild, and onl
   await post('/' + id + '/versions/1/pick')
   assert.equal((await get()).reviewedVersion, 2)
   assert.equal((await w.get('GET', '/versions'))[0].current, 1)
+
+  // A free edit in the original steps stays finished. In the Wizard it
+  // returns to Test run without replacing either approved project version.
+  const input = { text: 'Change the embedded name', attach: false, wizard: { node: 'result', revision: (await get()).revision } }
+  const draft = await post('/requests', { characterId: id, kind: 'free', input, preview: true })
+  assert.deepEqual([draft.request.from, draft.request.to], ['finished', 'review'])
+  const edit = await work('free', 'result', (p, f) => sample.expressions(p, f, vrm.sampleVRM({ name: 'Revised' })), input)
+  assert.equal(edit.request.to, 'review')
+  const [edited] = await w.get('GET', '')
+  assert.equal(edited.ended[0].to, 'review')
+  const changed = await get()
+  assert.deepEqual([changed.finished, changed.step, changed.nodes.result.approved, changed.nodes.fitting.approved], [false, 'review', false, true])
+  await w.no('not_ready', 'POST', finish, { revision: changed.revision })
+  const [kept] = await w.get('GET', '/versions')
+  assert.deepEqual([kept.current, kept.versions.length], [1, 2])
+  await accept('result')
+  await post(finish, { revision: (await get()).revision })
+  // Finish reapplies the owner's metadata, including the name. The exact
+  // reviewed file already exists as version 2 and must not be duplicated.
+  assert.equal((await get()).reviewedVersion, 2)
+  const [reused] = await w.get('GET', '/versions')
+  assert.deepEqual([reused.current, reused.versions.length], [2, 2])
   await w.sound()
 })
 

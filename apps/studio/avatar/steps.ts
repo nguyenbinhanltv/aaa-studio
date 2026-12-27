@@ -86,8 +86,9 @@ export type End = "finished" | "stopped" | "withdrawn" | "failed" | "expired";
 export const sameNames = (same: readonly string[]) => same.map((k) => (IMAGE_NAMES as Record<string, string>)[k] ?? ({ head: t("Head"), body: t("Body"), expressions: t("Expressions"), model: t("Model") } as Record<string, string>)[k] ?? k).join(", ");
 /** The end of a job in words, the same in the log and in a message; without `e` nobody knows how (its character was
  *  deleted in another window). */
-export function endWords(e: Pick<Ended, "end" | "same" | "discarded"> | undefined, kind: KindId, name: string) {
-  const { title, from, to } = kindOf(kind);
+export function endWords(e: Pick<Ended, "end" | "same" | "discarded" | "to"> | undefined, kind: KindId, name: string) {
+  const { title, from, to: usual } = kindOf(kind);
+  const to = e?.to ?? usual;
   const v = { title, name };
   if (!e) return t("The job has ended: {title} ({name}).", v);
   if (e.end === "stopped") return t("Stopped: {title} ({name}). The character is as it was before the agent started; stop the agent in its chat session too.", v);

@@ -7,7 +7,7 @@ import { isWeighted } from '../../../../packages/avatar/journey.mjs'
 import { currentReviewVRM } from '../../../../packages/avatar/review-vrm.mjs'
 import { MESH, PARTS, requireWizard } from './model.mjs'
 import { readWizard, writeWizard, liveGraph, revisionOf, loadPicture } from './store.mjs'
-import { stageJob } from './staging.mjs'
+import { stageJob, wizardDestination } from './staging.mjs'
 
 function focus(r, requested) {
   if (r.kind === 'images' || r.kind === 'image-fix') return 'preview'
@@ -54,6 +54,7 @@ export async function prepareJob(c, r, kind, raw) {
   r.input = kind.input(project, raw)
   const graph = await liveGraph(c, project, state, null, r.stage !== 'preview')
   allowed(graph, project, r)
+  r.to = wizardDestination(kind)
   const node = focus(r, intent.node)
   const tripo = (['models', 'regenerate', 'materials'].includes(r.kind) && graph.source === 'tripo')
     || (r.kind === 'rig' && graph.source !== 'agent')

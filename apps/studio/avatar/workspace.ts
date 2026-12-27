@@ -1055,7 +1055,7 @@ export function avatarWorkshop(o: {
       stepState.dataset.state = v === now ? "current" : "review";
       // What the last job had to make again and left as it was, at the step it led to, until the next job.
       const e = c.job ? undefined : c.ended?.[0];
-      put(stepSame, e?.same?.length && v === now && v === (kindOf(e.kind).to ?? kindOf(e.kind).from) ? t("The agent's last job is done, but this came back as it was before: {names}.", { names: sameNames(e.same) }) : "");
+      put(stepSame, e?.same?.length && v === now && v === (e.to ?? kindOf(e.kind).to ?? kindOf(e.kind).from) ? t("The agent's last job is done, but this came back as it was before: {names}.", { names: sameNames(e.same) }) : "");
       put(stepDoes, s.does);
       put(stepDone, s.n && s.done ? t("To go on: {done}", { done: s.done }) : "");
     }

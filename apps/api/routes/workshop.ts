@@ -41,6 +41,7 @@ const Ended = z
     id: request,
     kind: z.enum(KIND),
     end: z.enum(['finished', 'stopped', 'withdrawn', 'failed', 'expired']).describe('finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. The original steps keep partial saves after failure or expiry.'),
+    to: step.optional().describe('Destination when it differs from the original steps. A Wizard edit on a finished character returns to Test run.'),
     discarded: z.boolean().optional().describe('A failed or overdue Wizard job was discarded. The character is unchanged.'),
     at: z.string(),
     same,
