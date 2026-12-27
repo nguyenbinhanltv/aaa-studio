@@ -154,7 +154,8 @@ export function requestFlow(c: RequestContext) {
   function open(characterId: string, kind: KindId, input: Record<string, unknown>, draft: { request: Request; text: string }, view?: Promise<HTMLCanvasElement>) {
     const k = kindOf(kind);
     let made: string | null = null;
-    const route = k.to && k.to !== k.from ? `${placeName(k.from)} → ${placeName(k.to)}` : t("{from} (the step stays)", { from: placeName(k.from) });
+    const { from, to } = draft.request;
+    const route = to && to !== from ? `${placeName(from)} → ${placeName(to)}` : t("{from} (the step stays)", { from: placeName(from) });
     const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: TEXT_BOX, data: { field: "request-text" } });
     const f = field({ label: t("Request to the agent"), control: box, hint: t("You can edit it before you copy it. Copy it, then paste it into Claude Code or Codex; the agent reports its progress here.") });
     const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: t("Put back the request as the server wrote it") } }, t("Reset the request"));
@@ -266,11 +267,11 @@ export function requestFlow(c: RequestContext) {
     await c.refresh();
     return true;
   }
-  /** A request past its time limit: end it and keep what the agent saved (asked first while the agent held it). */
+  /** Ask first while the agent holds the request. Only the original steps keep partial saves. */
   async function closeStale(sure = false) {
     const r = c.request.peek();
     if (!r?.stale) return false;
-    if (RUNNING.includes(r.stage) && !sure && !(await c.ask(t("Close the overdue job?"), t("The job ends; the character keeps what the agent has saved and does not go to the next step. If the agent reports later, it is told to stop."), t("Close the job")))) return false;
+    if (RUNNING.includes(r.stage) && !sure && !(await c.ask(t("Close the overdue job?"), r.input.wizard ? t("The Wizard will discard the unfinished job. The live character stays as it is.") : t("The job ends; the character keeps what the agent has saved and does not go to the next step. If the agent reports later, it is told to stop."), t("Close the job")))) return false;
     try {
       ended.add(r.id);
       await api.closeRequest(r.id);
@@ -300,7 +301,7 @@ export function requestFlow(c: RequestContext) {
     const fault = h("p", { data: { hook: "request-fault" }, class: "av-error", role: "alert", hidden: true });
     const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, t("Stop the agent's job"));
     const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again"));
-    const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: t("End the overdue job and keep what the agent has saved") } }, t("Close the job"));
+    const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" } } }, t("Close the job"));
     const text = textarea({ rows: 4, readOnly: true, data: { field: "request-copied" } });
     const textField = field({ label: t("Copied request"), control: text });
     // UX8: how far the agent is, beside the step's button (Tiến trình has the whole list of its steps).
@@ -324,7 +325,7 @@ export function requestFlow(c: RequestContext) {
           : state === "working"
             ? t("The agent is working{who}: nothing can be changed on this character for now.", { who })
             : state === "stale"
-              ? t("The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.", { seenAt: clock(r.seenAt), who, r: limitOf(r) })
+              ? r.input.wizard ? t("The agent has not reported since {seenAt}{who}. Closing discards the unfinished job.", { seenAt: clock(r.seenAt), who }) : t("The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.", { seenAt: clock(r.seenAt), who, r: limitOf(r) })
               : t("The job did not finish{who}.", { who }),
       );
       // Said again with every read of the poll.
@@ -339,6 +340,7 @@ export function requestFlow(c: RequestContext) {
       put(fault, state === "failed" ? t("The agent reports an error: {error}", { error: r.error?.message ?? "" }) : "");
       recopyB.hidden = r.stage !== "copied";
       closeB.hidden = state !== "stale";
+      if (!closeB.hidden) closeB.title = r.input.wizard ? t("Close the overdue job and discard the unfinished work") : t("End the overdue job and keep what the agent has saved");
       put(stopB, state === "failed" ? t("Close the error") : state === "working" ? t("Stop the agent's job") : t("Withdraw"));
       const tip = state === "failed" ? t("Close the error (Shift+X)") : state === "working" ? t("Stop the agent's job and put the character back (Shift+X)") : t("Withdraw: the character goes back to how it was before you asked (Shift+X)");
       if (stopB.title !== tip) stopB.title = tip;
@@ -399,7 +401,7 @@ export function requestFlow(c: RequestContext) {
     },
     {
       id: "avatar.closeRequest",
-      title: t("Close the overdue job and keep what the agent has saved"),
+      title: t("Close the overdue job"),
       group: GROUP,
       enabled: () => inWs() && !!c.request()?.stale,
       why: () => (!inWs() ? t("only in the Character workshop") : t("only when the agent is overdue")),

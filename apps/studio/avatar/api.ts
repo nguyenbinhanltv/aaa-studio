@@ -83,6 +83,10 @@ export interface Ended {
   kind: KindId;
   end: End;
   at: string;
+  /** This Wizard job ended before any changes were published. */
+  discarded?: boolean;
+  /** A Wizard edit can return a finished character to Test run. */
+  to?: StepId;
   /** What the job had to make again and that is as it was before: pictures by their key, head or body, expressions, model. */
   same?: string[];
 }
@@ -194,6 +198,8 @@ export interface Ask {
 }
 
 export interface AvatarApi {
+  /** Local review data, kept separately from exported characters. */
+  wizard?: import("./wizard/types").WizardApi;
   /** "http": the project's routes (the default); "mock": the in-browser mock (`?avatars=mock`, for the tests). */
   readonly kind: "mock" | "http";
   /** The reads the workspace repeats (the poll, the chosen character) take a signal: leaving or choosing again aborts them. */
@@ -215,13 +221,13 @@ export interface AvatarApi {
   currentRequest(o?: Ask): Promise<Request | null>;
   cancelJob(requestId: string): Promise<null>;
   dismissFailure(requestId: string): Promise<null>;
-  /** Round A7: end a request past its time limit, keeping what the agent saved. */
+  /** End an overdue request. Unpublished Wizard work is discarded. */
   closeRequest(requestId: string): Promise<null>;
   lookBack(id: string, o?: Ask): Promise<Before>;
   takeBack(id: string, job: string, to: Side): Promise<Character>;
   /** `name`: the copy's. */
-  remake(id: string, from: StepId, copy: boolean, name?: string): Promise<Character>;
-  finishCharacter(id: string): Promise<{ ok: true; id: string; finished: true }>;
+  remake(id: string, from: StepId, copy: boolean, name?: string, revision?: string): Promise<Character>;
+  finishCharacter(id: string, revision?: string): Promise<{ ok: true; id: string; finished: true }>;
   advanceToReview(id: string): Promise<{ ok: true; id: string; step: "review" }>;
   patchInfo(id: string, info: Partial<Info>): Promise<{ info: Info }>;
   patchGaze(id: string, scale: number): Promise<{ gazeScale: number }>;
@@ -415,6 +421,12 @@ export function httpAvatarApi(project: string): AvatarApi {
   const bytes = (file: Blob) => ({ body: file, type: file.type || "application/octet-stream" });
   return {
     kind: "http",
+    wizard: {
+      read: (id, o) => call("GET", `/${enc(id)}/wizard`, o),
+      change: (id, json) => call("POST", `/${enc(id)}/wizard`, { json }),
+      upload: (id, file) => call("PUT", `/${enc(id)}/wizard/pictures`, bytes(file)),
+      picture: (id, picture) => `${base}/${enc(id)}/wizard/pictures/${enc(picture)}`,
+    },
     listCharacters: (o) => call("GET", "", o),
     getCharacter: (id, o) => call("GET", `/${enc(id)}`, o),
     createCharacter: (name) => call("POST", "", { json: name ? { name } : {} }),
@@ -435,8 +447,8 @@ export function httpAvatarApi(project: string): AvatarApi {
     closeRequest: (requestId) => call("POST", `/requests/${enc(requestId)}/close`, { json: {} }),
     lookBack: (id, o) => call("GET", `/${enc(id)}/before`, o),
     takeBack: (id, job, to) => call("POST", `/${enc(id)}/take-back`, { json: { job, to } }),
-    remake: (id, from, copy, name) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name } }),
-    finishCharacter: (id) => call("POST", `/${enc(id)}/finish`),
+    remake: (id, from, copy, name, revision) => call("POST", `/${enc(id)}/remake`, { json: { from, copy, name, revision } }),
+    finishCharacter: (id, revision) => call("POST", `/${enc(id)}/finish`, { json: { revision } }),
     advanceToReview: (id) => call("POST", `/${enc(id)}/review`),
     patchInfo: (id, info) => call("PATCH", `/${enc(id)}/info`, { json: info }),
     patchGaze: (id, scale) => call("PATCH", `/${enc(id)}/gaze`, { json: { scale } }),

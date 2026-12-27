@@ -112,6 +112,8 @@ try {
   assert.equal(shell.crumb, 'Xưởng nhân vật')
   assert.equal(shell.rail, 'Xưởng nhân vật')
   assert.equal(shell.api, 'mock', 'the workspace does not run on the mock API')
+  assert.equal(await v(() => window.__studio.avatar.wizard.state().available), false)
+  assert.equal(await page.locator('#studio [data-cmd="wizard.open"]').count(), 0, 'the mock has no local review store')
   assert.equal(shell.rows.length, 3, 'the mock has three characters: ' + JSON.stringify(shell.rows))
   assert(shell.rows.every((r) => r.name && r.stepText && r.thumb), 'a row without its name, step or thumbnail: ' + JSON.stringify(shell.rows))
   assert.deepEqual(shell.strip?.map((s) => s[1]), ['Nguồn', 'Ảnh', 'Kiểm mesh', 'Tỉ lệ', 'Rig', 'Biểu cảm', 'Chạy thử', 'Đã xong'], 'the strip')

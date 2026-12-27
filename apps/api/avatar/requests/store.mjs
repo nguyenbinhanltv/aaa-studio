@@ -34,6 +34,9 @@ import {readSettings} from '../store/settings.mjs';
 import {KINDS} from './registry.mjs';
 import {kindFor,pick,str} from './kind.mjs';
 import {sealOf,changedSince} from './before.mjs';
+import {prepareJob,beginWizard,consumeJob} from '../wizard/handoff.mjs';
+import {discardJob} from '../wizard/staging.mjs';
+import {requireWizard} from '../wizard/model.mjs';
 
 const REQUEST_FILE='request.json';
 export const RUNNING=Object.freeze(['lock','run']);
@@ -57,7 +60,13 @@ const fresh=()=>({version:1,current:null,ended:[],back:{}});
 
 /** How a request ended: taken back before the agent began it, stopped while it worked, failed and closed, closed past its time limit, or finished. */
 const endOf=(r,reason)=>reason==='completed'?'finished':reason==='expired'?'expired':r.stage==='failed'?'failed':RUNNING.includes(r.stage)?'stopped':'withdrawn';
-const endedAs=(r,reason,same=[])=>({id:r.id,characterId:r.characterId,kind:r.kind,end:endOf(r,reason),reason,at:now(),...(same.length?{same}:{})});
+const endedAs=(r,reason,same=[])=>{
+ const end=endOf(r,reason);
+ // An old job must still say what happened after the owner changes modes.
+ const discarded=r.wizard&&(end==='failed'||end==='expired');
+ const to=r.kind==='free'&&end==='finished'&&r.to;
+ return {id:r.id,characterId:r.characterId,kind:r.kind,end,reason,at:now(),...(discarded?{discarded:true}:{}),...(to?{to}:{}),...(same.length?{same}:{})};
+};
 /** The names of what a kind had to make that are there and as they were. */
 const sameIn=(before,after)=>Object.keys(after).filter(k=>after[k]&&after[k]===before[k]);
 
@@ -128,7 +137,7 @@ export class RequestStore{
  /** Of which character the state before its last job is kept: that job, and which of the two it has now. */
  async keptJobs(){await this.current();return new Map(Object.entries(this.kept.back).map(([id,b])=>[id,{id:b.id,kind:b.kind,end:b.end,at:b.at,side:b.side}]));}
  async jobFor(characterId){const c=await this.current();return c?.characterId===characterId?summary(c):null;}
- async isLocked(characterId){const c=await this.current();return !!c&&c.characterId===characterId&&RUNNING.includes(c.stage);}
+ async isLocked(characterId){const c=await this.current();return !!c&&c.characterId===characterId&&(RUNNING.includes(c.stage)||!!c.wizard&&c.stage==='copied');}
  // For every screen save of a character (PATCH routes of the steps): 409 while the agent works on it.
  async assertWritable(characterId){if(await this.isLocked(characterId))throw new StoreError('locked',say('locked',await this.language()));}
 
@@ -136,6 +145,7 @@ export class RequestStore{
   const c=this.state.current;if(!c)return;
   this.state.ended=[endedAs(c,reason,same),...this.state.ended].slice(0,ENDED_KEEP);
   this.state.current=null;await this.save();
+  if(c.wizard)await discardJob(this.character(c),c);
  }
  // The request a report is about: the current one, or why it is gone.
  async find(id){
@@ -155,7 +165,7 @@ export class RequestStore{
    const kind=this.kinds[name];
    if(!kind)throw new StoreError('bad_request',lang==='ja'?'依頼の種類が正しくありません。':'Unknown request kind.');
    const c=this.state.current;
-   if(c&&RUNNING.includes(c.stage)){
+   if(c&&(RUNNING.includes(c.stage)||c.wizard)){
     let other=c.characterId;try{other=(await readProject(this.character(c))).project.name;}catch{}
     throw new StoreError('request_busy',say('busy',lang,other));
    }
@@ -163,6 +173,13 @@ export class RequestStore{
    const given=kind.input(project,input||{});
    const t=now(),r={id:reuse?id:newRequestId(),characterId,kind:name,from:kind.from,to:kind.to,stage:preview?'preview':'copied',
     steps:pick(kindFor(kind,given).steps,lang).slice(),index:-1,line:'',progress:0,error:null,input:given,lang,createdAt:t,updatedAt:t,seenAt:t};
+   const owner=this.character(r);
+   if(owner.folder)await owner.held(async()=>{
+    await prepareJob(owner,r,kind,input);
+    if(!r.wizard)return;
+    requireWizard(!c,'request_busy');
+    requireWizard(!id||reuse,'conflict');
+   });
    if(preview)return r;
    if(typeof text==='string'&&text.trim())r.text=text.slice(0,20000);
    if(c)this.state.ended=[endedAs(c,c.stage==='failed'?'dismissed':'cancelled'),...this.state.ended].slice(0,ENDED_KEEP);
@@ -177,13 +194,26 @@ export class RequestStore{
    const lang=await this.language();let r;
    if(validId(target)){
     r=this.state.current;
-    if(!r||r.characterId!==target||(kindName&&r.kind!==kindName))throw new StoreError('not_found',say('unknown',lang));
+    if(!r||r.wizard||r.characterId!==target||(kindName&&r.kind!==kindName))throw new StoreError('not_found',say('unknown',lang));
    }else r=await this.find(target);
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',lang));
    const resumed=RUNNING.includes(r.stage);
    if(!resumed){
-    await this.keep(r);
-    const t=now();Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:t,seenAt:t});await this.save();
+    const lock=async()=>{
+     const t=now();Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:t,seenAt:t});
+     await this.save();
+    };
+    if(r.wizard){
+     const c=this.character(r);
+     await c.held(async()=>{
+      // Another server may have claimed this ticket while we waited for the character.
+      // Recheck before clearing any partial copy and record the claim under the same lock.
+      const live=(await this.load()).current;
+      requireWizard(live?.id===r.id&&live.createdAt===r.createdAt&&live.stage==='copied','conflict');
+      await beginWizard(c,r);
+      try{await lock();}catch(e){await discardJob(c,r,{keepIncoming:true});throw e;}
+     });
+    }else{await this.keep(r);await lock();}
    }else{r.seenAt=now();await this.save();}   // A7: a resumed begin is a sign of the agent (the step stays)
    return {request:r,resumed};
   });
@@ -193,6 +223,7 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=await this.find(id);
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',await this.language()));
+   requireWizard(!r.wizard||r.stage!=='copied','bad_stage');
    if(r.stage==='copied')await this.keep(r);   // a missed begin
    const n=Number.isInteger(steps)&&steps>0?steps:r.steps.length||1;
    if(Number.isInteger(step)&&step>0){r.index=Math.min(step-1,Math.max(r.steps.length-1,0));r.progress=Math.max(0,Math.min(0.99,(step-1)/n));}
@@ -208,13 +239,15 @@ export class RequestStore{
    const r=await this.find(id);
    if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',await this.language()));
    const c=this.character(r),{made}=this.kinds[r.kind],input=r.input||{};
-   const before=RUNNING.includes(r.stage)?await c.state(REQUEST_BASE_FILE):null;   // none when the agent never began it
-   const after=await finishing(r,this.kinds[r.kind]);
+   const before=RUNNING.includes(r.stage)?await c.state(r.wizard?PROJECT_FILE:REQUEST_BASE_FILE):null;   // none when the agent never began it
+   requireWizard(!r.wizard||RUNNING.includes(r.stage),'bad_stage');
+   const after=await finishing(r,this.kinds[r.kind],()=>this.keep(r));
    let same=[];
    try{if(before&&after)same=sameIn(made(JSON.parse(before),input),made(after,input));}catch{}   // a state that cannot be read says nothing: the job ends all the same
    // One that the agent never began left the state from before the job before it: that one can still be taken back.
    if(RUNNING.includes(r.stage))await(before?this.note(r,'completed'):this.letGoIn(r.characterId));
    await this.end('completed',same);
+   if(r.wizard)await consumeJob(c,r).catch(()=>{});
    return {...r,same};
   });
  }
@@ -223,9 +256,11 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=await this.find(id);
    if(r.stage==='failed')return r;
-   if(RUNNING.includes(r.stage))await this.note(r,'failed');
+   if(!r.wizard&&RUNNING.includes(r.stage))await this.note(r,'failed');
    r.stage='failed';r.error={message:str(reason,1000)||say('failNoReason',r.lang)};r.updatedAt=r.seenAt=now();   // saying that it failed is a report too
-   await this.save();return r;
+   await this.save();
+   if(r.wizard)await discardJob(this.character(r),r);
+   return r;
   });
  }
 
@@ -234,7 +269,7 @@ export class RequestStore{
   return this.serial(async()=>{
    const r=this.state.current;
    if(!r||r.id!==id)throw new StoreError('not_found',say('unknown',await this.language()));
-   if(RUNNING.includes(r.stage))await restoreBase(this.character(r));
+   if(!r.wizard&&RUNNING.includes(r.stage))await restoreBase(this.character(r));
    await this.end(r.stage==='failed'?'dismissed':'cancelled');
    return null;
   });
@@ -249,14 +284,14 @@ export class RequestStore{
   });
  }
 
- // A7: close a request past its time limit. What the agent saved stays, as after a failure, and
- // can be taken back; the request ends as `expired` and a later report is told to stop.
+ // A7: close a request past its time limit. The original steps keep partial saves.
+ // Wizard jobs discard them. In both cases a later report is told to stop.
  close(id){
   return this.serial(async()=>{
    const r=this.state.current,lang=await this.language();
    if(!r||r.id!==id)throw new StoreError('not_found',say('unknown',lang));
    if(!staleness(r).stale)throw new StoreError('bad_stage',say('notStale',lang));
-   if(RUNNING.includes(r.stage))await this.note(r,'expired');
+   if(!r.wizard&&RUNNING.includes(r.stage))await this.note(r,'expired');
    await this.end('expired');return null;
   });
  }
@@ -352,7 +387,7 @@ async function restoreBase(c){
 export async function moveStep(c,to,{check}={}){
  return c.held(async()=>{
   const {project,stamp}=await readProject(c);
-  const problem=check?.(project);
+  const problem=await check?.(project);
   if(problem)throw new StoreError('not_ready',problem);
   if(!to)return project;
   project.app={...(project.app&&typeof project.app==='object'?project.app:{}),step:to};

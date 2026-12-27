@@ -461,9 +461,11 @@ Authorization: Bearer <read.key>
   - `kept`: Its last job, when it can still be taken back, on the user's own computer.
   - `error`: Why the character cannot be opened.
   - `integrated`: The expressions are on the body.
-- **EndedJob**: How a request to an agent ended. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "stopped" | "withdrawn" | "failed" | "expired", at: string, same?: string[] }`
+- **EndedJob**: How a request to an agent ended. `{ id: string, kind: "images" | "image-fix" | "models" | "regenerate" | "materials" | "rig" | "expressions" | "expressions-redo" | "free", end: "finished" | "stopped" | "withdrawn" | "failed" | "expired", to?: "source" | "images" | "candidates" | "proportion" | "rig" | "expressions" | "review", discarded?: boolean, at: string, same?: string[] }`
   - `id`: The id of the request.
-  - `end`: finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. After the last two the character keeps what the agent saved.
+  - `end`: finished; stopped by the user while the agent worked, or withdrawn before it began (the character is as it was); failed, and the user closed it; expired: closed after 30 minutes without a report. The original steps keep partial saves after failure or expiry.
+  - `to`: Destination when it differs from the original steps. A Wizard edit on a finished character returns to Test run.
+  - `discarded`: A failed or overdue Wizard job was discarded. The character is unchanged.
   - `same`: What the job had to make again and that is as it was before: pictures by their key (head-front, body-back …), head or body, expressions, or model. Left out when there is nothing to name.
 - **FinishedCharacter**: A finished character: each of its versions, newest first, and the one the project uses. `{ id: string, name: string, status: string, current: integer, versions: { version: integer, hash: sha256, bytes: integer, created: integer, url: string, levels?: { url: string, distance: number, triangles: number }[] }[] }`
   - `id`: The id of the character.

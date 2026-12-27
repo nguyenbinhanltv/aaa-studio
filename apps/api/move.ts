@@ -60,7 +60,7 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
     const folder = 'projects/' + project + '/'
     const byContent = (h: string) => nameOf(project, 'avatars', 'files', h)
     const characters = new Map<string, Row>()
-    let requests: { current?: { stage: string; characterId: string } | null; back?: unknown } | undefined
+    let requests: { current?: { stage: string; characterId: string; wizard?: unknown } | null; back?: unknown } | undefined
     for (const { name, bytes, at } of (await s.files.list('projects/' + project)).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const rest = name.slice(folder.length)
       const workshop = rest.startsWith('avatars/') ? rest.slice('avatars/'.length) : ''
@@ -87,11 +87,14 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
         }
       } else if (rest === 'annotations/notes.md' || /^motions\/[^/]+\.vrma$/.test(workshop) || /^\.new-[0-9a-f]{8}\//.test(workshop)) {
         // Written from the notes; counted with the list of motions; a character that never came to be.
+      } else if (workshop.startsWith('wizard/')) {
+        // Private references, comparisons, decisions and scratch folders belong to this computer.
       } else if (rest.startsWith('references/')) {
         // The videos kept with clips stay on this computer (references.ts).
       } else throw Error('A file this program does not know: ' + name)
     }
     // No agent works in an account: the state from before a character's last job stays behind, unless the job goes on.
+    if (requests?.current?.wizard) requests.current = null
     const { back: _, ...papers } = requests ?? {}, running = papers.current && ['lock', 'run'].includes(papers.current.stage) ? papers.current.characterId : undefined
     if (requests) add('workshop_papers', { project, name: 'request.json', body: JSON.stringify(papers, null, 2) })
     for (const row of characters.values()) add('characters', { ...row, base: row.id === running ? row.base : null })

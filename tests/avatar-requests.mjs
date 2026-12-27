@@ -15,6 +15,7 @@
 //     character back, close keeps what the agent saved; a report afterwards is told to stop; a report clears stale
 //   HU8: two pictures are marked and one comes back as it was: the job completes, and the agent's answer, the saved job and
 //     the character's row name that one; the row says how the last job ended
+//   Wizard: ticket only, private reference and working folder, interruption, expiry, retry and publication
 //   errors: a wrong request id, a malformed id, a wrong state, an unknown project, the server down, and the local
 //     API's own {code} refusal as the agent prints it
 // Node only: no browser, no paid service, nothing outside the temp folder.
@@ -377,6 +378,64 @@ try {
   age()
   same((await api('POST', `${base}/requests/${r.id}/close`, {})).status, 200, 'time limit: a stale copied request closes')
   same((await agent('begin', r.url, r.id)).code, 2, 'time limit: its begin is told to stop')
+
+  // Wizard jobs use the ticket from the command, never the fallback for a lost command.
+  const W = (await api('POST', base, { name: 'Wizard' })).json.id
+  const wizard = `${base}/${W}/wizard`
+  const graph = async () => (await api('GET', wizard)).json
+  const change = async (action, fields = {}) => {
+    const revision = (await graph()).revision
+    const response = await api('POST', wizard, { action, revision, ...fields })
+    same(response.status, 200, `Wizard: ${action} ${JSON.stringify(response.json)}`)
+  }
+  same((await api('PUT', `${base}/${W}/early/source`, sample.png(), { 'X-Filename': 'source.png' })).status, 200, 'Wizard: source')
+  await change('start')
+  const portrait = sample.png(12, 14, 0x51)
+  const { picture } = (await api('PUT', wizard + '/pictures', portrait)).json
+  const note = 'Giữ nguyên màu tóc'
+  await change('reference', { picture, note })
+  await change('submit', { node: 'ideation' })
+  await change('approve', { node: 'ideation', comparison: (await graph()).nodes.ideation.comparison.id })
+  await change('queue', { node: 'preview' })
+  const ask = async () => copied(W, 'images', { wizard: { revision: (await graph()).revision, node: 'preview' } })
+  r = await ask()
+  same((await agent('begin', r.url, W, 'images')).code, 1, 'Wizard: no claim by character id')
+  same((await current()).stage, 'copied', 'Wizard: the ticket is still waiting')
+  run = await agent('begin', r.url, r.id)
+  same(run.code, 0, 'Wizard: begin ' + run.err)
+  const job = JSON.parse(run.out)
+  const work = path.resolve(job.character.folder)
+  same(work, path.join(store, 'wizard', W, 'jobs', r.id, W), 'Wizard: the CLI hands out only the private folder')
+  same(job.input.wizard.notes, [{ label: 'reference-1', note }], 'Wizard: the note goes with its picture')
+  const instruction = job.input.wizard.instruction
+  ok(r.text.includes(instruction) && instruction.includes('full path') && instruction.includes('paid operation or external upload'), 'Wizard: the same limits in the request and in begin')
+  same(job.attachments.map(f => path.relative(work, f)), [path.join('work', 'requests', r.id, 'reference-1.png')], 'Wizard: local attachment')
+  same(sha(fs.readFileSync(job.attachments[0])), sha(portrait), 'Wizard: the reference that was supplied')
+  const original = stateOf(W)
+  await register(work, imagesConfig())
+  same(stateOf(W), original, 'Wizard: the image registration has not touched the live character')
+  const resumed = JSON.parse((await agent('begin', r.url, r.id)).out)
+  same([resumed.resumed, resumed.character, resumed.attachments], [true, job.character, job.attachments], 'Wizard: recover the same job with its pictures')
+  age()
+  same((await api('POST', `${base}/requests/${r.id}/close`, {})).status, 200, 'Wizard: close the overdue job')
+  same([stateOf(W), fs.existsSync(work), (await graph()).queue.length], [original, false, 1], 'Wizard: discard the unfinished result, keep the intention')
+  const recent = async () => (await api('GET', base)).json.find(c => c.id === W).ended[0]
+  const overdue = await recent()
+  same([overdue.end, overdue.discarded], ['expired', true], 'Wizard: an overdue job records that its work was discarded')
+  same((await agent('complete', r.url, r.id)).code, 2, 'Wizard: the late worker is stopped')
+  r = await ask()
+  same((await agent('begin', r.url, r.id)).code, 0, 'Wizard: start again')
+  same((await agent('fail', r.url, r.id, '--reason', 'source missing')).code, 0, 'Wizard: report a failure')
+  same((await api('POST', `${base}/requests/${r.id}/dismiss`, {})).status, 200, 'Wizard: dismiss the failure')
+  const failure = await recent()
+  same([failure.end, failure.discarded, stateOf(W)], ['failed', true, original], 'Wizard: a failure leaves the character as it was')
+  r = await ask()
+  const again = JSON.parse((await agent('begin', r.url, r.id)).out)
+  ok(again.character.folder !== job.character.folder, 'Wizard: a new folder on retry')
+  await register(again.character.folder, imagesConfig())
+  run = await agent('complete', r.url, r.id)
+  same(run.code, 0, 'Wizard: complete ' + run.err)
+  same([project(W).app.step, (await graph()).queue.length, await current()], ['images', 0, null], 'Wizard: publish once and remove the intention')
 
   // ---- errors
   r = await copied(B, 'images')

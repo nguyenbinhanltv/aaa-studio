@@ -321,7 +321,7 @@ The Studio was read at commit `a608c9f5`. Both sides of every row were opened in
 | | Why |
 |---|---|
 | The shared object, watchers over everything, panels built again | The Studio's signals and commands do the same with less work and without losing the keyboard's place |
-| React, a canvas of nodes, its colour pickers, a second icon set | A second way to build an interface, for one screen |
+| React, its graph library, its colour pickers, a second icon set | The [Character Wizard](../planning/character-wizard.md) now takes the idea of the graph and builds it with the Studio's own controls. |
 | Everything that shapes its body: fitting to a picture, garments, hair, skin, 109,000 lines | Bound to 54,412 points and 342 joints. A finished VRM has its own |
 | Its solver for clips, and its feet on another body | Planned with numbers and a gate in the [motion library](../planning/motion-library.md). A second solver would give a second truth |
 | A face from a voice, a video or the camera | It drives the controls of its own face, the voice needs models that are not supplied, and nobody has asked for speech |

@@ -328,6 +328,10 @@ const SCENES = {
   making: [
     async (w) => {
       await knight(w, 'source')
+      await w.all('wizard.read', 'wizard.change', 'wizard.upload', 'wizard.picture')
+    },
+    async (w) => {
+      await knight(w, 'source')
       await w.all('steps.source', 'steps.save', 'steps.read', 'steps.overlay', 'steps.info', 'steps.gaze')
     },
     async (w) => {

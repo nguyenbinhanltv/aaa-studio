@@ -169,6 +169,7 @@ run node tools/test/words.mjs # every t() has its Vietnamese, and no new Vietnam
 run $IN_HARBOUR node tools/test/projects.mjs # harbour: its manifest and its catalog; no project at all fails
 run node tests/project-server.mjs # the development server: its list of projects, its bridge to the store, a build with no project
 q node tests/projects-matrix.mjs # copies with no project, the minimal fixture, alpha and beta: build, checks, editor, isolation
+run node tests/avatar-wizard-proof.mjs # Four reviews on two meshes, and a private working folder for each agent job
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
 run node tests/api-calls.mjs # some 500 calls to the store's server and the Studio's answer as before, and as the table of addresses says (apps/api/routes); then every example of the API's pages
@@ -288,6 +289,7 @@ q node tests/studio-avatar.mjs "$HARBOUR" # Round A3: Xưởng nhân vật on th
 q node tests/studio-avatar-step4.mjs "$HARBOUR" # Round A5: step 4 Tỉ lệ on the mock: gizmo by mouse, numbers, guides, undo, read-only, a11y, one WebGL context, memory
 q node tests/studio-avatar-steps13.mjs "$HARBOUR" # Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh) on the mock API and its sample data: upload, marks, requests, meshes, GPU, idle, axe
 q node tests/studio-avatar-steps57.mjs "$HARBOUR" # Round A6: steps 5-7 and Đã xong on the mock: VRM on stage, rig test, expressions, gaze range saved and undone, motions, memory
+q node tests/studio-avatar-wizard.mjs "$HARBOUR" # Character Wizard, real local routes, both themes and languages
 q node tests/studio-avatar-last-job.mjs "$HARBOUR" # HU10: before and now of the agent's last job (pictures, meshes, VRM, no compile in ten changes), taken back and brought again, a copy made first
 q node tests/studio-avatar-over.mjs "$HARBOUR" # HU9: the approved picture over the model: pictures drawn by the test lie on the model within 1 % from four sides; the slider, why not, one slow turn, cost
 q node tests/studio-avatar-project.mjs "$HARBOUR" # Round A8: a character finished in the workshop opens in Nhân vật and Hoạt ảnh; versions 1 and 2, going back to 1; U2.7 one VRM look

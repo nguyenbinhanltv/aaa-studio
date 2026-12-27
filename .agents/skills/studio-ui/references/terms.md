@@ -21,6 +21,7 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Kỹ năng VFX | `Skill VFX` | Workspace `vfx`: chiêu của một nhân vật. | Skill VFX |
 | Thư viện VFX | `VFX Library` | Workspace `library`: phòng thử và 98 thẻ tham khảo. | VFX library |
 | Thư viện SFX | `SFX Library` | Workspace `sfx`. | SFX library |
+| Wizard nhân vật | | Sơ đồ duyệt từng phần trong Xưởng nhân vật. Nút mở ghi Wizard. | Character Wizard |
 | Xưởng nhân vật | `Xưởng Charakuru`, `Xưởng VRM`, `Avatar Studio` | Workspace `charakuru` (vòng A3): nhân vật VRM dựng theo bước. Xưởng VRM cũ (lệnh `vrm.legacy`) đã bỏ ở vòng A9. | Character workshop |
 | Nhờ agent | `Gửi agent`, `Ask agent` | Nút tạo lời nhờ ở tab Bước; "Chép lời nhờ" là nút chép và tạo lời nhờ trong hộp thoại. | Ask the agent |
 | Hỏi agent | `Ask an agent` | Cửa sổ viết lời nhờ về chỗ đang xem (lệnh `agent.ask`, phím J, AX9). "Nhờ agent" là việc của một bước trong Xưởng nhân vật. | Ask an agent |

@@ -16,6 +16,8 @@ Nothing is open. What the sweep still leaves out is listed at the end of the [au
 
 Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, the interface built on the Studio's system, data kept per project, and a finished character becoming an item of the project. Ten rounds A0–A9 in the [plan](planning/charakuru.md), approved on 2026-12-21.
 
+The [Character Wizard](planning/character-wizard.md) adds local reviews and corrections to these steps, from the source picture to opening the reviewed version in Character or Animation.
+
 ### 3. Projects and data
 
 | Milestone | Output |

@@ -677,12 +677,19 @@ try {
     await run(p, 'clip.play', 'SECRET_wave')
     await run(p, 'motion.faults')
     await p.waitForFunction(() => !window.__studio.tasks.list().length)
-    // It is read within a moment: the job waits for its next frame here until it is told to go on.
+    // A fast machine can read the whole clip in one slice. Advance the clock through the first slice
+    // so the real measurement pauses for a frame, then keep that frame until the user goes on.
     const measures = (then) => p.evaluate((then) => {
       const draws = window.requestAnimationFrame, held = []
-      window.requestAnimationFrame = (f) => held.push(f)
-      void window.__studio.commands.run('motion.record')
-      window.requestAnimationFrame = draws
+      let time = performance.now()
+      try {
+        window.requestAnimationFrame = (f) => held.push(f)
+        performance.now = () => (time += 100)
+        void window.__studio.commands.run('motion.record')
+      } finally {
+        delete performance.now
+        window.requestAnimationFrame = draws
+      }
       window.goOn = () => held.splice(0).forEach((f) => draws(f))
       return then && window.__studio.choose(then)
     }, then)
