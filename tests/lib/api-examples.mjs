@@ -377,7 +377,7 @@ const SCENES = {
       if (end === 'fail') await w.run('requests.dismiss')
     }),
   ],
-  workshop: (w) => w.all('motions.add', 'motions.list', 'motions.file', 'settings.save', 'settings.read', 'settings.open', 'workshop.app'),
+  workshop: (w) => w.all('motions.add', 'motions.list', 'motions.file', 'motions.change', 'motions.delete', 'motions.restore', 'settings.save', 'settings.read', 'settings.open', 'workshop.app'),
   async effects(w) {
     await w.all('effects.create', 'effects.list', 'effects.read', 'effects.text', 'effects.still', 'effects.file', 'effects.job.read')
     fs.writeFileSync(path.join(process.env.STUDIO_VFX_REF, 'knight/slash/trace.json'), JSON.stringify({ toleranceMs: 20, events: [{ ms: 0, cast: 'one', type: 'start' }, { ms: 400, cast: 'one', type: 'end' }] }))

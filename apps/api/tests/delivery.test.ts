@@ -342,6 +342,34 @@ test('again: the first time into a project with things of its own, and together 
 }))
 
 const placed = (all: object) => ({ 'vfx.placed': { version: 1, data: JSON.stringify(all) } })
+test('again: the motions given to the characters come one by one, and one that plays a file here stays here', () => on(async (s) => {
+  const given = (all: object) => ({ 'motion.given': { version: 1, data: JSON.stringify(all) } }), row = (more: object) => ({ item: 'crane', order: 1000, ...more })
+  const wave = row({ motion: 'wave-1' }), file = row({ file: 'm_0123456789', name: 'Dance' }), nod = row({ text: { v: 1 }, name: 'A nod' })
+  const p = await came(s, [], (d) => ({ ...d, extensions: given({ 'crane wave-1': wave }) })), now = async () => JSON.parse((await p.now()).state.extensions['motion.given'].data)
+  // What was sent never held the row with the file (packing.ts), so it is nothing that was deleted there.
+  await p.save((d) => { Object.assign(d.extensions, given({ 'crane wave-1': wave, 'crane m_0123456789': file })) })
+  const list = await p.again([], (d) => ({ ...d, extensions: given({ 'crane own-0a1b2c3d': nod, crane: { item: 'crane', arms: 2 } }) })), it = await compare(s, p.project, list, p.since)
+  assert.deepEqual([kinds(it.changes), it.asks, kinds(it.stays)], [['given crane added', 'given crane own-0a1b2c3d added', 'given crane wave-1 removed'], [], ['given crane m_0123456789 added']])
+  const [name] = it.changes.filter((c) => c.id === 'crane own-0a1b2c3d').map((c) => c.name)
+  assert.equal(name, 'A nod')
+  const said = (lang: 'en' | 'vi', words: string) => assert.ok(changesOf(lang, it, true, 'online').html.replace(/<[^>]*>/g, '').includes(words), words)
+  for (const words of ['Motion A nod of', 'Motion wave-1 of', 'How far the arms of']) said('en', words)
+  for (const words of ['Động tác A nod của', 'Động tác wave-1 của', 'Khoảng cách từ tay tới thân của']) said('vi', words)
+  const revision = await p.add(p.since, {}, list)
+  assert.deepEqual(await now(), { 'crane own-0a1b2c3d': nod, crane: { item: 'crane', arms: 2 }, 'crane m_0123456789': file })
+  assert.deepEqual((await p.undo(revision)).left, [])
+  assert.deepEqual(await now(), { 'crane wave-1': wave, 'crane m_0123456789': file })
+
+  // The same motion changed on both sides is a question, in words of both languages.
+  const next = sinceOf(list, p.since), other = (name: string) => given({ 'crane own-0a1b2c3d': { ...nod, name } })
+  await p.save((d) => { Object.assign(d.extensions, other('Yes')) })
+  const again = await p.again([], (d) => ({ ...d, extensions: other('No') }), { since: next.document }), { asks, ...rest } = await compare(s, p.project, again, next)
+  assert.deepEqual(asks.map((a) => a.field), ['entry motion.given crane own-0a1b2c3d'])
+  for (const [lang, word] of [['en', 'Motion'], ['vi', 'Động tác']] as const) assert.match(asksOf(lang, { ...rest, asks }, 'online').html, new RegExp(word + ' '))
+  await p.add(next, { [asks[0].field]: { keep: 'here', of: asks[0].of } }, again)
+  assert.deepEqual((await now())['crane own-0a1b2c3d'].name, 'No')
+}))
+
 test('again: whatever stands in a document can be told, and taken back', () => on(async (s) => {
   const p = await came(s, []), odd = { html: '<b>x</b>' }
   await p.save((d) => { d.extensions['vfx.placed'] = { version: 1, data: JSON.stringify({ gone: null, was: { effect: 'fire', item: 'crane', clip: odd, frame: 1.5 } }) } })
@@ -381,7 +409,7 @@ test('again: each part that is joined entry by entry can be asked about, in word
   const list = await p.again([], (d) => ({ ...d, extensions: { ...d.extensions, ...at(2) } })), it = await compare(s, p.project, list, p.since)
   assert.deepEqual(it.asks.map((a) => a.field).sort(), [...MAPS].map((id) => `entry ${id} x`).sort())
   for (const { here, there } of it.asks) assert.ok(here.change && there.change, 'a kind of its own')
-  for (const lang of ['en', 'vi'] as const) for (const side of ['online', 'computer'] as const) assert.ok(!/undefined/.test(`${asksOf(lang, it, side)}${changesOf(lang, it, true, side)}`))
+  for (const lang of ['en', 'vi'] as const) for (const side of ['online', 'computer'] as const) assert.ok(!/undefined/.test(asksOf(lang, it, side).html + changesOf(lang, it, true, side).html))
 }))
 
 test('again: a model with other rights, another name or another file says so, before the yes', () => on(async (s) => {

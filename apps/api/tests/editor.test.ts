@@ -559,6 +559,29 @@ test('a part sent twice: the side that was changed is kept, and two different ch
   }
 })
 
+test('motions given to the characters: as they were sent, and no entry over its limit', async () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-given-'))
+  const s = await open(tmp.path)
+  try {
+    const c = await init(s, demoId), ask = async (input?: unknown) => editor(s, c, input) as any
+    const save = async (part: unknown) => {
+      const { revision, state } = await ask()
+      return ask({ action: 'save', base: revision, state: { ...state, extensions: { ...state.extensions, 'motion.given': part } } })
+    }
+    const row = (length: number) => ({ item: 'crane', text: { keys: 'x'.repeat(length) }, order: 1 }), most = 64_000 - JSON.stringify(row(0)).length
+    const many = { version: 1, data: JSON.stringify(Object.fromEntries(Array.from({ length: 7 }, (_, i) => ['crane own-' + i, row(most)]))) }
+    assert.deepEqual((await save(many)).state.extensions['motion.given'], many)
+    // What the server cannot read is kept as it is: only its size is looked at.
+    const odd = { version: 2, data: '{"half' }
+    assert.deepEqual((await save(odd)).state.extensions['motion.given'], odd)
+    const before = await ask()
+    for (const data of [JSON.stringify({ a: row(most + 1) }), { a: row(most + 1) }, 'x'.repeat(500_001)]) await assert.rejects(save({ version: 1, data }), /EXTENSION_LIMIT/)
+    assert.deepEqual(await ask(), before)
+  } finally {
+    await s.close()
+  }
+})
+
 test('backup failure never resets the project and a conflicting profile cannot take its ID', localOnly, async () => {
   using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-editor-backup-'))
   const s = await LocalStore.open(tmp.path)

@@ -119,7 +119,7 @@ else {
     assert.equal((await send(3 * MB)).state.models.length, 1)
   })
 
-  test('a night: a deleted model and character go when their time is over, the history to its length, and what is in use stays', async () => {
+  test('a night: a deleted model, character and motion go when their time is over, the history to its length, and what is in use stays', async () => {
     const { home, store } = await person()
     const { id: p } = await home.create({ name: 'Cũ dần' })
     const ask = async (input?: unknown) => (await home.editor(input, p, undefined)) as any
@@ -139,6 +139,11 @@ else {
     const c = await characters.createCharacter(shelf, { name: 'Bỏ' })
     await characters.trashCharacter(shelf, c)
     await characters.createCharacter(shelf, { name: 'Giữ' })
+    // Of three motions the first two are one file.
+    const createdAt = new Date().toISOString(), motions = async () => (await shelf.motions()).map((m: { id: string; takenOut?: string }) => [m.id, !!m.takenOut])
+    for (const [id, file] of [['m_0000000001', 'bước'], ['m_0000000002', 'bước'], ['m_0000000003', 'chạy']]) await shelf.addMotion({ id, name: 'Đi', createdAt }, glb(file))
+    for (const id of ['m_0000000002', 'm_0000000003']) await shelf.changeMotion(id, (m: object) => ({ ...m, takenOut: createdAt }))
+    const stored = (await store.files.list(`projects/${p}/avatars/files`)).length
     const revisions = async () => (await store.all("select rev from asset_versions where project=? and asset=? order by rev", p, STATE)).map((r) => Number(r.rev))
     const deleted = async () => (await ask({ action: 'deleted' })).deleted.map((m: { id: string }) => m.id)
 
@@ -149,9 +154,16 @@ else {
     assert.equal((await ask({ action: 'deleted' })).deleted[0].label, 'Bỏ')
     assert.deepEqual(await revisions(), [2, reset, ...newest])
     assert.equal((await store.all('select 1 from characters')).length, 2)
+    assert.deepEqual(await motions(), [['m_0000000001', false], ['m_0000000002', true], ['m_0000000003', true]])
 
+    const full = (await useOf(store)).bytes
     const did = await tidy(home, PLANS.free, Date.now() + 8 * DAY)
-    assert.equal(did.deleted, 2)
+    assert.equal(did.deleted, 4)
+    // One file is gone and its bytes with it; the other is still the first motion's.
+    assert.deepEqual(await motions(), [['m_0000000001', false]])
+    assert.equal((await store.files.list(`projects/${p}/avatars/files`)).length, stored - 1)
+    assert.deepEqual(await shelf.motion('m_0000000001'), glb('bước'))
+    assert.ok(full - (await useOf(store)).bytes >= glb('chạy').length)
     assert.deepEqual(await deleted(), [])
     await assert.rejects(home.model(p, gone.id, undefined), /NOT_FOUND/)
     assert.deepEqual((await store.all('select id from characters')).length, 1)

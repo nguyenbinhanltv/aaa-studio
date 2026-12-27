@@ -52,10 +52,11 @@ export function remote({ home, projects, origin, by, closed }: Reached) {
   const open = async () => (await authorizedProjects(s)).filter((id) => !projects || projects.includes(id))
 
   /** The workshop answers a browser. Its lists are read as one would, without a line in between. */
-  async function workshop(p: string, rest: string): Promise<unknown> {
+  async function workshop(p: string, rest: string, query: URLSearchParams): Promise<unknown> {
+    const search = query.size ? '?' + query : ''
     let status = 200, said = ''
     const res = { setHeader() {}, writeHead: (code: number) => ((status = code), res), end: (text = '') => void (said += text) }
-    await home.workshop({ method: 'GET', url: rest, headers: {} } as IncomingMessage, res as unknown as ServerResponse, { project: p, rest, search: '' })
+    await home.workshop({ method: 'GET', url: rest + search, headers: {} } as IncomingMessage, res as unknown as ServerResponse, { project: p, rest, search })
     if (status !== 200) throw Error(`the workshop answered ${status}: ${said}`)
     return JSON.parse(said)
   }
@@ -92,7 +93,7 @@ export function remote({ home, projects, origin, by, closed }: Reached) {
     const row = ROUTES[name], a = givenTo(row, params, query)
     if (isWorkshop(row)) {
       ensure((await projectInfo(p, s)).capabilities.includes('avatar'), 'CAPABILITY_MISSING')
-      return workshop(p, row.api!.split('/avatars')[1])
+      return workshop(p, row.api!.split('/avatars')[1], query)
     }
     const contract = await register(s, p)
     if (name === 'capabilities') return capabilities(s, p, 'read', 'postgresql')

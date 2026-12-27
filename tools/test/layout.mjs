@@ -1,6 +1,7 @@
 // Verify canonical project paths without following links into local production data.
 //   node tools/test/layout.mjs              the tree, its documents and links, and what Git holds
-//   node tools/test/layout.mjs --self-test  models, keys and a large file planted in a repository of their own are found
+//   node tools/test/layout.mjs --self-test  models, keys and a large file planted in a repository of their own are found, and
+//                                           a motion without a record planted in the folder of an image
 //   node tools/test/layout.mjs --data <dir> the production sources too
 import { cpSync, mkdirSync, readdirSync, readFileSync, existsSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, dirname, sep } from 'node:path'
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import ts from 'typescript'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { temporary } from '../../tests/lib/tmp.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const errors = []
@@ -139,6 +140,21 @@ if (process.argv.includes('--self-test')) {
   for (const f of [...names, loud, 'film.bin', 'late.vrm']) assert(late.some((s) => s.startsWith(`A commit of this branch holds ${f}: `)), 'not found in the commits: ' + f)
   assert.equal(late.length, names.length + 3, late.join('\n'))
   console.log(`layout self-test: ${names.length} planted models and keys stay out of "git add .", all are found when forced in, and so are one in capitals and a file of 6 MB; so are those that only a commit of the branch still holds`)
+
+  // The folder of an image (tools/host-image.mjs): the kit's walk may be in it under any name, a motion nobody has a record of not.
+  const image = temporary('aaa-image-').path, WALK = 'packages/avatar/assets/elyth-base-walk.vrma'
+  const look = () => spawnSync(process.execPath, [join(root, 'tools/host-image.mjs'), '--check', image], { encoding: 'utf8' })
+  mkdirSync(join(image, 'dist/assets'), { recursive: true })
+  cpSync(join(root, WALK), join(image, 'dist/assets/walk-Bx1.vrma'))
+  writeFileSync(join(image, 'dist/assets/clips.bin.gz'), 'x')
+  const walk = look()
+  assert.equal(walk.status, 0, walk.stderr)
+  const strange = ['dist/assets/dance.vrma', 'jump.BVH']
+  for (const f of strange) writeFileSync(join(image, f), 'x')
+  const no = look()
+  assert.equal(no.status, 1)
+  assert.deepEqual(no.stderr.trim().split(/\r?\n/).slice(1).map((s) => s.trim()).sort(), strange.map((f) => join(image, f)).sort())
+  console.log("layout self-test: the kit's walk may be in an image, and two motions without a record stop it")
   process.exit()
 }
 if (isRepo) {

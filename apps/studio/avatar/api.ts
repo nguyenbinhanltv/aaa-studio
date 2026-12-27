@@ -33,7 +33,8 @@
 //   POST   …/avatars/requests/<rid>/cancel | dismiss  {}              stop (back to before the agent began) | close a failure
 //   POST   …/avatars/requests/<rid>/close   {}                         close a request past its time limit (round A7)
 //   POST   …/avatars/requests/<rid>/begin | progress | complete | fail    the agent's side (pipelines/avatar/agent-session.mjs)
-//   GET    …/avatars/motions, POST …/avatars/motions?name=  VRMA bytes, GET …/avatars/motions/<mid>.vrma
+//   GET    …/avatars/motions[?takenOut=1], POST …/avatars/motions?name=&scope=&author=&source=&licence=  VRMA bytes
+//   PATCH  …/avatars/motions/<mid>  {name?, rights?}, DELETE …/<mid> (taken out), POST …/<mid>/restore  {}, GET …/<mid>.vrma
 //   GET    …/avatars/settings, PATCH …/avatars/settings                agent and image settings
 //   GET    …/avatars/versions, POST …/avatars/<id>/versions/<n>/pick  the finished VRM versions (characters/project.ts)
 //
@@ -185,11 +186,15 @@ export interface EarlyPatch {
   /** A quarter turn of the user's own mesh file. */
   turn?: "head" | "body";
 }
+/** A motion file on the project's shelf: how far it may go and who made it, as of a saved model (apps/api/motions.ts). */
 export interface Motion {
   id: string;
   name: string;
   url: string;
   createdAt: string;
+  /** Missing when the file is. */
+  sha256?: string;
+  rights: { scope: "private" | "local-test" | "redistributable"; author: string; source: string; licence: string };
 }
 
 /** What a read can be given: a signal that aborts it. */

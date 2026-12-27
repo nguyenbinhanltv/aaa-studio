@@ -22,13 +22,19 @@ const unlessUsed = (work: Promise<unknown>) =>
 export type Was = (at: number) => boolean
 const never: Was = () => false
 
-/** Deleted models and characters whose time is over: `over` says it of the time they were deleted at. */
+/** Deleted models and characters, and motions that were taken out, whose time is over: `over` says it of the time they were
+ *  deleted at. */
 export async function emptyBin(s: Store, project: string, over: (at: number) => boolean) {
   let gone = 0
   const shelf = new RowShelf(s, project)
   for (const { id, at } of await shelf.bin())
     if (over(at)) {
       await shelf.erase(id)
+      gone++
+    }
+  for (const { id, takenOut } of await shelf.motions())
+    if (takenOut && over(Date.parse(takenOut))) {
+      await shelf.eraseMotion(id)
       gone++
     }
   // Its finished versions stay in the index; one that a package or a job uses stays with them.
