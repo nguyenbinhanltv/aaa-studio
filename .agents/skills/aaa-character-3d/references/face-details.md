@@ -40,5 +40,5 @@ The right amount always comes from the pictures of this character. The numbers o
 
 ## Tools
 
-- A head built by scripts ([agent-built-character](../../agent-built-character/SKILL.md)): `run.mjs look F head` writes `close.png` (seven angles, picture, model, both laid over each other, without drawn edges) and `features.json`, and prints the edge of the face per view. Its lines that start with `WARNING` are faults that no picture asks for.
+- A head built by scripts ([agent-built-character](../../agent-built-character/SKILL.md)): `run.mjs look F head` writes `F/look/head/close.png` (seven angles, picture, model, both laid over each other, without drawn edges) and `F/look/head/features.json`, and prints the edge of the face per view. Its lines that start with `WARNING` are faults that no picture asks for.
 - Any other head: the clay and shaded crops of [portrait tools](portrait-tools.md) at the same angles, with the outline off once.
