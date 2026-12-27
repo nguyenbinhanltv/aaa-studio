@@ -1399,7 +1399,9 @@ async function apart() {
   const r = (report.apart = {}), made = { current: 1, levels: true }
   const p = await open('?ws=character&item=' + FINISHED, { before: finished(made) })
   await p.page.waitForFunction(() => window.__studio.characters.model().lods.length, null, { timeout: 30000 })
-  // The hair sways, and in wireframe it is seen through the body: without it the picture rests.
+  // It opens standing and breathing: the clip is held. The hair sways, and in wireframe it is seen through the body: without
+  // it the picture rests.
+  same_(await p.v(() => { const { tl } = window.__studio; tl.stop(true), tl.seek(0); return tl.clip }), 'stand-1', 'the clip that is held')
   const hair = (on) => p.v((on) => window.stage.root().traverse((o) => { if (o.isMesh && !o.userData.studio && [o.material].flat()[0].name === 'Hair') o.visible = on }), on)
   await hair(false)
   const far = (on) => p.v(async (on) => { window.stage.root().traverse((o) => { if (o.isLOD) o.levels[1].distance = on ? 0.01 : 1000 }); await window.stage.frames(12) }, on)
