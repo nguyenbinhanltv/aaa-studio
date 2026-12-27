@@ -7,7 +7,7 @@
 //   <base>/<c_id>[/...]           /api/characters/<c_id>/...  detail, rename, delete, restore, duplicate, thumbnail, files,
 //                                                             export.vrm|charakit, remake, early, info, gaze, review, finish
 //   <base>/requests[/...]         /api/requests/...           the agent request flow (the screen's side and the agent's)
-//   <base>/motions[/...]          /api/motions/...            VRMA motions of the project
+//   <base>/motions[/...]          /api/motions/...            VRMA motions of the project: list, add, change, take out, restore
 //   <base>/settings[/open-folder] /api/settings/...           agent and image settings of the project
 //   <base>/app                    /api/app                    which engine answers (agent-session without a URL)
 //   <base>/versions               (the SQLite index)          round A8: GET the characters with finished VRM versions

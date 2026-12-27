@@ -15,7 +15,8 @@ projects/<name>/
   history/                 its older revisions, as far as your plan keeps them
   models/                  your models, every version
   characters/              the characters of the workshop: their files, and the finished ones as VRM
-  motions/                 the motions of the workshop
+  motions/                 the motion files of the workshop; motions.json says of each who made it, where it is from, its licence
+                           and what it may be used for
   notes.json, notes/       the notes and their pictures
   other/                   copies from before a reset, and packages you made
 files/                     files that are yours alone
@@ -48,11 +49,13 @@ const plain = (name: string) => name.normalize('NFC').replace(/[\\/:*?"<>|\x00-\
 
 export async function* takeAway({ store: s, bucket }: Account, person: Person & { premium?: unknown; sharing?: unknown; payments?: unknown; arrived?: unknown }, now = Date.now()) {
   const names = new Set<string>()
+  /** One file of the archive; answers the name it got there. */
   const out = async function* (name: string, what: Say) {
     let free = name
     for (let n = 2; names.has(free.toLowerCase()); n++) free = name.replace(/(\.[a-z0-9]+)?$/i, ` (${n})$1`)
     names.add(free.toLowerCase())
     yield* entry('aaa-studio/' + free, typeof what === 'string' ? Buffer.from(what) : await what(), now)
+    return free
   }
   yield* out('README.txt', README)
   yield* out('account.json', JSON.stringify(person, null, 2))
@@ -69,7 +72,7 @@ export async function* takeAway({ store: s, bucket }: Account, person: Person & 
         finished: await t.all('select v.avatar,v.version,v.hash,a.name from avatar_versions v join avatars a using(tenant,project,avatar) where v.project=? order by v.avatar,v.version', p),
         characters: await t.all('select id,state,trashed from characters where project=? order by id', p),
         files: await t.all('select character,path,hash from character_files where project=? order by character,path', p),
-        motions: await t.all('select name,hash from motions where project=? order by seq', p),
+        motions: await t.all('select name,hash,scope,author,source,licence,trashed from motions where project=? order by seq', p),
         notes: await t.all('select id,body from studio_notes where project=? order by seq', p),
       }
     })
@@ -81,7 +84,12 @@ export async function* takeAway({ store: s, bucket }: Account, person: Person & 
     for (const { avatar, version, hash } of finished) yield* out(`${character(avatar)}finished v${version}.vrm`, object(hash))
     for (const { id, state } of characters) yield* out(character(id) + 'project.json', state)
     for (const { character: id, path, hash } of files) yield* out(character(id) + path, () => s.files.get(nameOf(p, 'avatars', 'files', hash)))
-    for (const { name, hash } of motions) yield* out(`${at}motions/${plain(name)}.vrma`, () => s.files.get(nameOf(p, 'avatars', 'files', hash)))
+    const records = []
+    for (const { name, hash: sha256, trashed, ...rights } of motions) {
+      const file = yield* out(`${at}motions/${plain(name)}.vrma`, () => s.files.get(nameOf(p, 'avatars', 'files', sha256)))
+      records.push({ file: file.split('/').at(-1), name, ...rights, sha256, ...(trashed === null ? {} : { takenOut: new Date(Number(trashed)).toISOString() }) })
+    }
+    if (records.length) yield* out(at + 'motions/motions.json', JSON.stringify(records, null, 2))
     if (notes.length) yield* out(at + 'notes.json', '[' + notes.map((n) => n.body).join(',\n') + ']')
     for (const [folder, as] of [['annotations/shots', 'notes'], ['backups', 'other/before a reset'], ['releases', 'other/packages']])
       for (const f of await s.files.list(nameOf(p, ...folder.split('/')))) yield* out(`${at}${as}/${f.name.slice(nameOf(p, folder).length + 1)}`, () => s.files.get(f.name))

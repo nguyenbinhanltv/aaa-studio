@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import {keeping} from '../../catalog.ts';
 import {digest as sha256,ensure,id as projectId,nameOf} from '../../db.ts';
+import {UNSAID} from '../../rights.ts';
 import {MODEL_LIMIT} from '../../uploads.ts';
 import {hashFile} from './atomic.mjs';
 import {newId,StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE} from './paths.mjs';
@@ -23,6 +24,11 @@ const FILES='from character_files f join characters c on c.project=f.project and
 /** A file of this computer, for keep: read from the disk as it is sent. */
 const onDisk=async file=>({hash:await hashFile(file),bytes:(await fs.stat(file)).size,check:async()=>{},onDisk:work=>work(file)});
 const buffer=b=>Buffer.isBuffer(b)?b:Buffer.from(b.buffer,b.byteOffset,b.byteLength);
+/** The record of a motion file, as the list of a folder has it. */
+const motionOf=m=>({
+ id:m.id,name:m.name,createdAt:m.created,sha256:m.hash,rights:{scope:m.scope,author:m.author,source:m.source,licence:m.licence},
+ ...(m.trashed===null?{}:{takenOut:new Date(Number(m.trashed)).toISOString()}),
+});
 
 // The answers of has and get are promises here.
 class RowFiles extends CharacterFiles{
@@ -223,14 +229,36 @@ export class RowShelf{
    if(!await t.run('update workshop_papers set body=? where project=? and name=?',text,this.project,name))await t.run('insert into workshop_papers(project,name,body) values(?,?,?)',this.project,name,text);
   });
  }
- async motions(){return (await this.rows.all('select id,name,created from motions where project=? order by seq',this.project)).map(m=>({id:m.id,name:m.name,createdAt:m.created}));}
+ async motions(){return (await this.rows.all('select * from motions where project=? order by seq',this.project)).map(motionOf);}
  async motion(id){
-  const m=await this.rows.get('select hash from motions where project=? and id=?',this.project,id);
+  const m=await this.rows.get('select hash from motions where project=? and id=? and trashed is null',this.project,id);
   return m?this.rows.files.get(this.fileOf(m.hash)):null;
  }
  /** `file`: its bytes, or its path on this computer. */
- async addMotion({id,name,createdAt},file){
+ async addMotion({id,name,createdAt,rights=UNSAID},file){
   const given=typeof file==='string'?await onDisk(file):buffer(file),size=given.bytes??given.length;
-  return this.change(async({t,keep})=>{await t.run('insert into motions(project,id,name,hash,bytes,created) values(?,?,?,?,?,?)',this.project,id,name,await keep(given),size,createdAt);});
+  return this.change(async({t,keep})=>{
+   const hash=await keep(given),{scope,author,source,licence}=rights;
+   await t.run('insert into motions(project,id,name,hash,bytes,created,scope,author,source,licence) values(?,?,?,?,?,?,?,?,?,?)',this.project,id,name,hash,size,createdAt,scope,author,source,licence);
+   return {id,name,createdAt,sha256:hash,rights};
+  });
+ }
+ changeMotion(id,edit){
+  return this.change(async({t})=>{
+   const row=await t.get('select * from motions where project=? and id=?',this.project,id),is=row&&edit(motionOf(row));
+   if(!is)throw new StoreError('not_found','モーションが見つかりません。');
+   const {name,rights:{scope,author,source,licence},takenOut}=is;
+   await t.run('update motions set name=?,scope=?,author=?,source=?,licence=?,trashed=? where project=? and id=?',name,scope,author,source,licence,takenOut?Date.parse(takenOut):null,this.project,id);
+   return is;
+  });
+ }
+ /** Takes one that was taken out away for good. */
+ eraseMotion(id){
+  return this.change(async({t,gone})=>{
+   const m=await t.get('select hash from motions where project=? and id=? and trashed is not null',this.project,id);
+   if(!m)return;
+   await t.run('delete from motions where project=? and id=?',this.project,id);
+   gone.add(m.hash);
+  });
  }
 }

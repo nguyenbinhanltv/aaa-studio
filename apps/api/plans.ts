@@ -11,7 +11,7 @@ export interface Plan {
   characters: number
   /** Older revisions of the working document: the newest so many, or those of so long. */
   history: { last: number } | { days: number }
-  /** How long a deleted model or character can be brought back, in days. */
+  /** How long a deleted model or character, or a motion that was taken out, can be brought back, in days. */
   bin: number
   /** Calls of the account's programs on one day (programs.ts), and the keys it may have for them. */
   calls: number

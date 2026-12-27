@@ -5,13 +5,21 @@
 //   POST  /api/characters/:id/finish        「完成にする」: project.json app.finished = true
 //   POST  /api/characters/:id/review        「動作確認に進む」: 表情 → 動作確認 without the agent (requirements 3.5,
 //                                           the one step the user moves on); refused while a request runs
-//   GET   /api/motions                      motions registered for every character (VRMA)
-//   POST  /api/motions?name=NAME            register a VRMA (body: the file)
+//   GET   /api/motions                      motions registered for every character (VRMA); ?takenOut=1: those taken out
+//   POST  /api/motions?name=NAME            register a VRMA (body: the file); &scope= &author= &source= &licence=
+//   PATCH /api/motions/:id                  {name?, rights?}
+//   DELETE /api/motions/:id                 take it out: the file stays, and restore puts it back
+//   POST  /api/motions/:id/restore
 //   GET   /api/motions/:id.vrma             the file
 // Motions are kept for the whole shelf (store/folders.mjs), not per character: a
 // motion is the user's, used to try any character, and a .charakit stays a character.
+// What is written down of each is ../motions.ts.
 import {randomBytes} from 'node:crypto';
+import {read} from '../form.ts';
 import {openJson} from '../json.ts';
+import {MotionChange,NewMotion,WhichMotions} from '../motions.ts';
+import {checkMaker,UNSAID} from '../rights.ts';
+import {cleanName} from './store/characters.mjs';
 import {dataRoot} from './store/paths.mjs';
 import {characterIn,shelfOf} from './store/folders.mjs';
 import {readProject,saveLocked,StoreError,STATE_LIMIT} from './store/project-folder.mjs';
@@ -83,8 +91,15 @@ export async function lateDetail(p,id,c){
 }
 
 /* ---------- motions (app-wide) ---------- */
-const motionURL=m=>`${apiBase()}/motions/${m.id}.vrma`;
-const listMotions=async root=>(await shelfOf(root).motions()).map(m=>({id:m.id,name:m.name,url:motionURL(m),createdAt:m.createdAt}));
+/** A record as it is answered, with the address of its file. */
+const motionOf=({id,name,createdAt,sha256,rights,takenOut})=>({id,name,url:`${apiBase()}/motions/${id}.vrma`,createdAt,sha256,rights,takenOut});
+/** What somebody said of a file, each on one line, as a name: the server's tables keep no zero byte. */
+function rightsOf(said){
+ const rights={...UNSAID};
+ for(const [k,v] of Object.entries(said))rights[k]=v.replace(/[\x00-\x1f\x7f]/g,' ').trim();
+ checkMaker(rights);
+ return rights;
+}
 // A VRM animation is a binary glTF whose JSON names the VRMC_vrm_animation extension.
 export function checkVRMA(bytes){
  const b=Buffer.from(bytes);
@@ -93,31 +108,52 @@ export function checkVRMA(bytes){
  if(!json.extensions?.VRMC_vrm_animation)throw new ApiError('bad_request','VRM アニメーション（VRMC_vrm_animation）を含むファイルを選んでください。');
  return json;
 }
-async function addMotion(root,file,name){
+async function addMotion(shelf,file,name,rights){
  const head=await firstOf(file,28);
  if(head.length>=20&&head.readUInt32LE(12)>STATE_LIMIT)throw new ApiError('bad_request','VRMA のファイルを読み取れません。');
  checkVRMA(head.length<20?head:await firstOf(file,Math.max(28,20+head.readUInt32LE(12))));
- const shelf=shelfOf(root),id='m_'+randomBytes(5).toString('hex'),clean=String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
- await shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString()},file));
- return {id,name:clean,url:motionURL({id})};
+ const id='m_'+randomBytes(5).toString('hex'),clean=String(name||'').replace(/\.vrma$/i,'').replace(/[\x00-\x1f]/g,'').trim().slice(0,80)||id;
+ return shelf.alone(()=>shelf.addMotion({id,name:clean,createdAt:new Date().toISOString(),rights},file));
+}
+/** /api/motions */
+async function serveMotions(req,res,shelf){
+ const query=Object.fromEntries(new URL(req.url,'http://localhost').searchParams);
+ if(req.method==='GET'){
+  const {takenOut}=read(WhichMotions,query,{takenOut:'1'});
+  return sendJSON(res,200,(await shelf.motions()).filter(m=>!m.takenOut===!takenOut).map(motionOf));
+ }
+ if(req.method!=='POST')throw new ApiError('method_not_allowed');
+ const {name,...said}=read(NewMotion,query,{name:'Wave'}),rights=rightsOf(said);
+ return sendJSON(res,201,motionOf(await bodyFile(req,MOTION_LIMIT,file=>addMotion(shelf,file,name,rights))));
+}
+/** /api/motions/<at>. One that was taken out can only be put back; to every other call it is not there. */
+async function serveMotion(req,res,shelf,at){
+ const [,id,what='']=/^(m_[0-9a-f]{10})(\.vrma|\/restore)?$/.exec(at)??[],call=req.method+what;
+ const change=edit=>shelf.alone(()=>shelf.changeMotion(id,edit));
+ if(id&&call==='PATCH'){
+  const {name,rights}=read(MotionChange,await readJSON(req),{name:'Wave'}),is={};
+  if(name!==undefined)is.name=cleanName(name);
+  if(rights)is.rights=rightsOf(rights);
+  return sendJSON(res,200,motionOf(await change(m=>m.takenOut?null:{...m,...is})));
+ }
+ if(id&&call==='DELETE'){
+  const takenOut=new Date().toISOString();
+  await change(m=>m.takenOut?null:{...m,takenOut});
+  return sendJSON(res,200,{ok:true,id});
+ }
+ if(id&&call==='POST/restore')return sendJSON(res,200,motionOf(await change(({takenOut,...m})=>takenOut?m:null)));
+ const bytes=id&&['GET.vrma','HEAD.vrma'].includes(call)?await shelf.motion(id):null;
+ if(!bytes)throw new StoreError('not_found','モーションが見つかりません。');
+ res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});
+ res.end(req.method==='HEAD'?undefined:bytes);
 }
 
 /* ---------- the handler ---------- */
 export function createLateHandler({root=dataRoot()}={}){
  return async function handle(req,res,pathname){
   try{
-   if(pathname==='/api/motions'||pathname.startsWith('/api/motions/')){
-    if(pathname==='/api/motions'){
-     if(req.method==='GET')return sendJSON(res,200,await listMotions(root)),true;
-     if(req.method==='POST'){const name=new URL(req.url,'http://localhost').searchParams.get('name');return sendJSON(res,201,await bodyFile(req,MOTION_LIMIT,file=>addMotion(root,file,name))),true;}
-     throw new ApiError('method_not_allowed');
-    }
-    const m=/^\/api\/motions\/(m_[0-9a-f]{10})\.vrma$/.exec(pathname);
-    if(!m||!['GET','HEAD'].includes(req.method))throw new StoreError('not_found','モーションが見つかりません。');
-    const bytes=await shelfOf(root).motion(m[1]);if(!bytes)throw new StoreError('not_found','モーションが見つかりません。');
-    res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});
-    res.end(req.method==='HEAD'?undefined:bytes);return true;
-   }
+   if(pathname==='/api/motions')return await serveMotions(req,res,shelfOf(root)),true;
+   if(pathname.startsWith('/api/motions/'))return await serveMotion(req,res,shelfOf(root),pathname.slice('/api/motions/'.length)),true;
    const m=/^\/api\/characters\/([^/]+)\/(info|gaze|finish|review)$/.exec(pathname);
    if(!m)return false;
    const [,id,action]=m,c=characterIn(root,id);

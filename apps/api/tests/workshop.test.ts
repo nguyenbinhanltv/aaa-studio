@@ -7,7 +7,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, request } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -15,7 +15,7 @@ import { pipeline } from 'node:stream/promises'
 import { hash, type Store } from '../db.ts'
 import { LocalStore } from '../local.ts'
 import { avatarIndex } from '../avatars.ts'
-import { growth, open, servers } from './kept.ts'
+import { growth, localOnly, open, servers } from './kept.ts'
 
 const root = join(import.meta.dirname, '../../..')
 const load = (file: string) => import(new URL('../../../' + file, import.meta.url).href)
@@ -91,6 +91,13 @@ const listed = (p: { assets: File[]; documents: File[]; imageLibrary: { versions
   [...p.assets.flatMap((a) => [a, ...(a.resources ?? [])]), ...p.documents, ...p.imageLibrary.versions].map((f) => [f.path, f.sha256] as const)
 const EIGHT: string[] = spec.limits.imageKeys
 const pictures = (keys: string[], grey: number) => keys.map((key, i) => ({ key, filename: key + '.png', bytes: new Uint8Array(sample.png(16, 16, grey + i)), prompt: 'sample ' + key }))
+/** A VRM animation with nothing in it but a name. */
+function vrma(name: string) {
+  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0', generator: name }, extensions: { VRMC_vrm_animation: { specVersion: '1.0' } } }))
+  const length = Math.ceil(json.length / 4) * 4, head = Buffer.alloc(20)
+  ;[0x46546c67, 2, 20 + length, length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
+  return Buffer.concat([head, json, Buffer.alloc(length - json.length, ' ')])
+}
 const info = (name: string) => ({ name, author: 'Vesper Studio', version: '1', contact: '', avatar: 'onlyAuthor', commercial: 'personalNonProfit', modify: 'prohibited', credit: 'required' })
 
 test('a character from its picture to a finished VRM, by every kind of request, then as a .charakit elsewhere and back', async () => {
@@ -411,10 +418,7 @@ test('the list, copies, the bin, thumbnails, parts of a file, marks, motions and
   assert.equal((await w.at(id).list('work/marks')).length, 0)
 
   // Motions belong to the project.
-  const json = JSON.stringify({ asset: { version: '2.0' }, extensions: { VRMC_vrm_animation: { specVersion: '1.0' } } }), head = Buffer.alloc(20)
-  const length = Math.ceil(json.length / 4) * 4
-  ;[0x46546c67, 2, 20 + length, length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
-  const motion = Buffer.concat([head, Buffer.from(json.padEnd(length))])
+  const motion = vrma('bước')
   for (const name of ['Đi bộ.vrma', 'Chạy']) await w.get('POST', '/motions?name=' + encodeURIComponent(name), new Uint8Array(motion))
   const moves = await w.get('GET', '/motions')
   assert.deepEqual(moves.map((m: { name: string }) => m.name), ['Đi bộ', 'Chạy'])
@@ -441,6 +445,94 @@ test('the list, copies, the bin, thumbnails, parts of a file, marks, motions and
   assert.deepEqual([await w.at(id).state(), (await w.call('GET', url)).bytes], [whole, source])
   assert.deepEqual((await avatarIndex(w.s, P)).map((a) => a.name).sort(), ['Hai', 'Một'])
   await w.sound()
+})
+
+const UNSAID = { scope: 'private', author: '', source: '', licence: '' }
+
+test('a motion file says who made it and what it may be used for; it is taken out and put back as it was', async () => {
+  await using w = await workshop()
+  const bytes = vrma('vẫy'), file = new Uint8Array(bytes), rights = { scope: 'local-test', author: 'Người làm', source: 'https://example.com/wave', licence: 'CC BY 4.0' }
+  const said = new URLSearchParams({ name: 'Vẫy.vrma', ...rights })
+  const wave = await w.get('POST', '/motions?' + said, file), { id, url, createdAt } = wave
+  assert.deepEqual(wave, { id, name: 'Vẫy', url: `${studio.baseOf(P)}/motions/${id}.vrma`, createdAt, sha256: hash(bytes), rights })
+  // What nobody said is kept as not said, and the file is only for here.
+  const plain = await w.get('POST', '/motions', new Uint8Array(vrma('khác')))
+  assert.deepEqual([plain.name, plain.rights], [plain.id, UNSAID])
+  const list = () => w.get('GET', '/motions'), out = () => w.get('GET', '/motions?takenOut=1')
+  assert.deepEqual([await list(), await out()], [[wave, plain], []])
+
+  // The name and the rights change alone or together. The rights are one thing: a part of them is no answer.
+  const at = '/motions/' + id, shared = { scope: 'redistributable', author: 'A\u0000 B', source: '', licence: ' CC0 ' }
+  assert.deepEqual(await w.get('PATCH', at, { name: ' Vẫy tay ' }), { ...wave, name: 'Vẫy tay' })
+  const now = { ...wave, name: 'Vẫy tay', rights: { ...shared, author: 'A  B', licence: 'CC0' } }
+  assert.deepEqual(await w.get('PATCH', at, { rights: shared }), now)
+  assert.deepEqual(await w.get('PATCH', at, {}), now)
+  for (const [code, body] of [
+    ['bad_request', { rights: { ...rights, scope: 'mine' } }],
+    ['bad_request', { rights: { scope: 'private' } }],
+    ['bad_request', { rights: { ...rights, author: 'x'.repeat(301) } }],
+    ['bad_request', { sha256: hash('') }],
+    ['bad_request', { name: 7 }],
+    ['invalid_name', { name: 'x'.repeat(201) }],
+    ['invalid_name', { name: ' ' }],
+    ['RIGHTS_INCOMPLETE', { rights: { ...shared, licence: '' } }],
+    ['RIGHTS_INCOMPLETE', { rights: { ...shared, author: ' ' } }],
+  ] as const) await w.no(code, 'PATCH', at, body)
+  await w.no('bad_request', 'POST', '/motions?scope=mine', file)
+  await w.no('bad_request', 'POST', '/motions?license=CC0', file) // a name it does not have is not dropped unsaid
+  await w.no('RIGHTS_INCOMPLETE', 'POST', '/motions?scope=redistributable&author=A', file)
+  await w.no('bad_request', 'GET', '/motions?takenOut=yes')
+  assert.deepEqual(await list(), [now, plain])
+
+  // Out of the list, and to every call but one it is not there. Then the same again: the id, the SHA-256, the bytes.
+  const took = Date.now()
+  assert.deepEqual(await w.get('DELETE', at), { ok: true, id })
+  const [{ takenOut, ...rest }] = await out()
+  assert.deepEqual([await list(), rest], [[plain], now])
+  assert.ok(Date.parse(takenOut) >= took && Date.parse(takenOut) <= Date.now(), takenOut)
+  for (const [method, path, body] of [['GET', at + '.vrma'], ['PATCH', at, { name: 'x' }], ['DELETE', at]] as const) await w.no('not_found', method, path, body)
+  await w.sound()
+  assert.deepEqual(await w.get('POST', at + '/restore'), now)
+  assert.deepEqual([await list(), await out()], [[now, plain], []])
+  assert.deepEqual((await w.call('GET', at + '.vrma')).bytes, bytes)
+  // Nothing to put back, no such motion, and what is no motion's id.
+  await w.no('not_found', 'POST', at + '/restore')
+  for (const none of ['m_0000000000', 'm_1', 'walk'])
+    for (const [method, more, body] of [['PATCH', '', { name: 'x' }], ['DELETE', ''], ['POST', '/restore'], ['GET', '.vrma']] as const) await w.no('not_found', method, `/motions/${none}${more}`, body)
+  assert.deepEqual((await w.shelf.motions()).map((m: { id: string }) => m.id), [id, plain.id])
+  await w.sound()
+})
+
+test('the list of motions in a folder: one from before is read and changed, and one that cannot be read is never written over', localOnly, async () => {
+  await using w = await workshop()
+  const dir = join(w.shelf.dir, 'motions'), file = join(dir, 'motions.json'), bytes = vrma('cũ')
+  const old = [{ id: 'm_0123456789', name: 'Đi bộ', createdAt: '2026-12-24T00:00:00.000Z' }, { id: 'm_00000000aa', name: 'Mất tệp', createdAt: '2026-12-24T00:00:01.000Z', note: 'tay viết' }]
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, old[0].id + '.vrma'), bytes)
+  writeFileSync(file, JSON.stringify(old))
+  const [walk, lost] = await w.get('GET', '/motions')
+  assert.deepEqual(walk, { ...old[0], url: `${studio.baseOf(P)}/motions/${old[0].id}.vrma`, sha256: hash(bytes), rights: UNSAID })
+  assert.deepEqual([lost.name, lost.rights, 'sha256' in lost], ['Mất tệp', UNSAID, false]) // its file is gone: there is nothing to say of it
+  assert.deepEqual((await w.call('GET', `/motions/${walk.id}.vrma`)).bytes, bytes)
+  assert.equal(readFileSync(file, 'utf8'), JSON.stringify(old), 'looking writes nothing')
+  // The first change writes the rest down too, and keeps what somebody else wrote beside it.
+  await w.get('PATCH', '/motions/' + walk.id, { name: 'Đi chậm' })
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), [{ ...old[0], name: 'Đi chậm', sha256: hash(bytes), rights: UNSAID }, { ...old[1], rights: UNSAID }])
+  const { id } = await w.get('POST', '/motions?name=Mới', new Uint8Array(vrma('mới')))
+  await w.get('DELETE', '/motions/' + id)
+
+  const there = readFileSync(file, 'utf8'), files = readdirSync(dir).sort()
+  for (const text of [there.slice(0, -2), '', '{}', 'null', '[7]', '[{"name":"no id"}]', there.replace('"private"', '"mine"')]) {
+    writeFileSync(file, text)
+    for (const [method, path, body] of [['GET', '/motions'], ['POST', '/motions?name=x', new Uint8Array(bytes)], ['PATCH', '/motions/' + walk.id, { name: 'x' }], ['DELETE', '/motions/' + walk.id], ['POST', `/motions/${id}/restore`]] as const) {
+      const r = await w.call(method, path, body)
+      assert.deepEqual([r.status, r.json.error.code], [422, 'broken_motions'], `${method} ${path} over ${text.slice(0, 20)}`)
+    }
+    assert.deepEqual([readFileSync(file, 'utf8'), readdirSync(dir).sort()], [text, files])
+    assert.deepEqual((await w.call('GET', `/motions/${walk.id}.vrma`)).bytes, bytes, 'what is there still plays')
+  }
+  writeFileSync(file, there)
+  assert.equal((await w.get('POST', `/motions/${id}/restore`)).name, 'Mới')
 })
 
 test('many at once: every small save is kept, one request runs, and the index says what is there', async () => {
