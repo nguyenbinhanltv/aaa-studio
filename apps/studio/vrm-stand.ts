@@ -2,19 +2,26 @@ import * as T from "three";
 import type {VrmCharacter, VrmRow, RigMotion, MotionPlayer, LentRig} from "../../packages/project-api/characters"
 export type {VrmCharacter, VrmRow} from "../../packages/project-api/characters"
 import type { VRM } from "@pixiv/three-vrm";
+import { layFloor } from "../../packages/animation/springs";
+import type { Entry as Written } from "../../packages/animation/text";
 import { freeVrm, loadVrm, loadVrma, studioLook, vrmLoader, vrmaClip } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import { addLevels, type LevelFile, type Levels } from "./characters/lods";
 import { whyNotOpened } from "./project/unread";
 import { SaidError } from "./lang";
+import type { Motions, Solved } from "./motions/onbody";
 import type { Clip } from "./timeline";
 import { STAND_FLOOR } from "./stagekit/palette";
+import { part } from "./ui/chunks";
 
 /** One clip of a VRM character: the motion files it plays, in a chain when there are several. */
 type Row = VrmRow;
 const BLEND = 0.1;
-/** Loops travelled with "Tại chỗ" off jump back after this many cycles, at a seam of the loop. */
-const CYCLES = { walk: 3, run: 2 } as Record<string, number>;
+/** Loops travelled with "Tại chỗ" off jump back after this many cycles, at a seam of the loop. The row says how many; the
+ *  rows of projects made before it could go by these names. */
+const CYCLES: Record<string, number> = { walk: 3, run: 2 };
+/** The solver of the Motion library, for a stand that has motions of it. */
+const motionsChunk = part(() => import("./motions/onbody"));
 
 interface Part {
   action: T.AnimationAction;
@@ -32,9 +39,14 @@ interface Entry extends Row {
   parts: Seg[];
   dur: number;
   speed: number;
+  cycles: number;
+  /** A motion of the library: the clip itself stays over one spot, whatever its hips do. */
+  written?: boolean;
 }
 
-export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) {
+/** `written`: the motions of the library that this character has before its own rows, asked anew each time. `heard`: one of
+ *  their rows says something new. */
+export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, written?: () => readonly Written[], heard?: () => void) {
   const rig = character.rig
   const rows = character.rows;
   const at = new T.Vector3(0, 0, -70);
@@ -57,6 +69,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   let vrm: VRM | null = null;
   let mixer: T.AnimationMixer | null = null;
   const entries = new Map<string, Entry>();
+  let motions: Motions | null = null;
+  /** What plays: `playing` is its name, "" at rest. */
+  let current: Entry | undefined;
+  /** Takes away the floor under the hair and the cloth. */
+  let liftFloor = () => {};
   let program: RigMotion | undefined;
   let player: MotionPlayer | undefined;
   /** While the body is lent to a project's fighter: what it plays, read from the fighter. */
@@ -94,6 +111,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     const files = [...new Set(rows.flatMap((r) => r.files))];
     // The rig's takes (Rig.motion) load with the character, never before.
     const moves = rig?.motion();
+    const library = written && motionsChunk();
     loading = Promise.all([
       Promise.resolve(source()).then((from) =>
         loadVrm(from, { loader, trim: true, stage: true }).catch(async (e) => {
@@ -103,8 +121,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
       ),
       Promise.all(files.map((file) => loadVrma(character.motion(file), loader).then((a) => [file, a] as const))),
       moves,
+      library,
     ])
-      .then(([model, anims, motion]) => {
+      .then(([model, anims, motion, solver]) => {
         // Swapped for another file while this one loaded: give it back.
         if (my !== token) {
           freeVrm(model);
@@ -115,6 +134,17 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
         studioLook(model.scene);
         if (model.lookAt) model.lookAt.autoUpdate = false;
         body.add(model.scene);
+        if (solver) {
+          holder.updateMatrixWorld(true);
+          try {
+            // Read at rest, before a clip moves it or anything is hung on it.
+            motions = solver.motionsOn(model, written!, () => heard?.());
+          } catch (e) {
+            // Its skeleton lacks a bone that every motion needs: it has its own rows alone.
+            console.info(character.name + " has no base motions:", (e as Error).message);
+          }
+          if (model.springBoneManager) liftFloor = layFloor(model.springBoneManager, holder);
+        }
         mixer = new T.AnimationMixer(model.scene);
         const byFile = new Map(anims);
         const parts = new Map<string, Part>();
@@ -138,7 +168,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
             const len = Math.min(r.cuts?.[i] ?? part.dur, part.dur);
             return { part, len, start: hipsOf(part, 0), end: hipsOf(part, len - 1e-4) };
           });
-          entries.set(r.name, { ...r, parts: segs, dur: segs.reduce((s, p) => s + p.len, 0), speed: r.speed ?? 0 });
+          entries.set(r.name, { ...r, parts: segs, dur: segs.reduce((s, p) => s + p.len, 0), speed: r.speed ?? 0, cycles: r.cycles ?? CYCLES[r.name] ?? 1 });
         }
         if (!character.first || !play(character.first)) {
           // Static handoff: keep the approved bind pose and initialize springs on this stand. A fitting link only
@@ -148,8 +178,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
           model.springBoneManager?.reset();
           model.update(0);
           program = motion;
-          for (const { name, label, loop, dur, ...marks } of motion?.takes ?? []) {
-            entries.set(name, { name, label, loop, dur, parts: [], files: [], group: rig!.group, fps: rig!.fps, speed: 0, marks });
+          for (const { name, label, loop, dur, cycles = CYCLES[name] ?? 1, ...marks } of motion?.takes ?? []) {
+            entries.set(name, { name, label, loop, dur, parts: [], files: [], group: rig!.group, fps: rig!.fps, speed: 0, cycles, marks });
           }
         }
         void hang();
@@ -190,7 +220,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     mixer?.stopAllAction();
     mixer = null;
     entries.clear();
+    motions?.drop();
+    motions = null;
+    liftFloor();
+    liftFloor = () => {};
     playing = "";
+    current = undefined;
     clock = 0;
     // The rig's player, poses and props belong to the VRM given back.
     program = player = standPose = gripPose = undefined;
@@ -208,19 +243,27 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   /** Each joint the hair and the cloth swing on, with its tail now and a step before. */
   const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
 
+  /** A motion of the library as a row that plays. */
+  function rowOf(name: string, { clip, speed, cycles }: Solved): Entry {
+    const action = mixer!.clipAction(clip).setLoop(T.LoopRepeat, Infinity),
+      dur = clip.duration,
+      still = new T.Vector3();
+    return { name, label: name, loop: true, files: [], parts: [{ part: { action, dur }, len: dur, start: still, end: still }], dur, speed, cycles, written: true };
+  }
+
   /** Pose the playing entry at the clock and place the body. */
   function pose(dt: number) {
-    const e = entries.get(playing);
+    const e = current;
     if (!e || !mixer || !vrm) return;
     if (program && player) {
       const t = e.loop ? clock % e.dur : Math.min(clock, e.dur);
-      const elapsed = e.loop ? clock % (e.dur * (CYCLES[e.name] ?? 1)) : t;
+      const elapsed = e.loop ? clock % (e.dur * e.cycles) : t;
       body.position.z = inPlace ? 0 : program.travel(e.name, elapsed);
       at.z = holder.position.z + body.position.z;
       player.pose(playing, t);
       return;
     }
-    const span = e.speed && !inPlace ? e.dur * (CYCLES[e.name] ?? 1) : e.dur;
+    const span = e.speed && !inPlace ? e.dur * e.cycles : e.dur;
     let t = e.loop ? clock % span : Math.min(clock, e.dur);
     // Which part of a chain, and how far the parts before it carried her.
     let i = 0;
@@ -245,7 +288,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     mixer.update(0);
     const before = body.position.clone();
     body.position.set(0, 0, 0);
-    if (e.speed) {
+    if (e.speed || e.written) {
       if (!inPlace) body.position.z = (e.loop ? clock % span : clock) * e.speed;
     } else if (inPlace) {
       // "Tại chỗ": keep the weight shifts, take out the travel of the hips since the first frame.
@@ -272,12 +315,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
       // A model without a rig that came without a clip stands as it came.
       if (character.first) return;
       playing = "";
+      current = undefined;
       mixer?.stopAllAction();
       vrm.humanoid.resetNormalizedPose();
       still();
       return;
     }
     playing = "";
+    current = undefined;
     // What the player holds comes off; what fit() hung on at rest goes back where it hung (none, one or several props,
     // on any bone or node the project named).
     letGo(player.held);
@@ -300,8 +345,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   }
 
   function play(name: string) {
-    const e = entries.get(name);
-    if (!e || !mixer) return false;
+    if (!mixer) return false;
+    // Solved here and now the first time, so that it stands in its first frame when this is done.
+    const made = motions?.ready(name),
+      e = made ? rowOf(name, made) : entries.get(name);
+    if (!e) return false;
     mixer.stopAllAction();
     if (program && vrm && !playing) {
       standPose = vrm.humanoid.getNormalizedPose();
@@ -317,14 +365,15 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
       }
     }
     playing = name;
+    current = e;
     clock = 0;
-    const duration = e.dur * (CYCLES[name] ?? 1);
+    const duration = e.dur * e.cycles;
     const travel = inPlace ? 0 : program ? program.travel(name, duration) : e.speed * duration;
     floor.scale.set(1, 1, 1);
     floor.position.z = 0;
     if (travel) {
-      // A long floor under the whole travel.
-      floor.scale.y = (travel + 2.4) / 2.4;
+      // A long floor under the whole travel, forward or back.
+      floor.scale.y = (Math.abs(travel) + 2.4) / 2.4;
       floor.position.z = travel / 2;
     }
     size.wide = e.speed ? 1.6 : character.size.wide;
@@ -405,19 +454,21 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
       floorMaterial.color.set(STAND_FLOOR[dark ? "dark" : "light"]);
     },
     clips(): Clip[] {
-      return [...entries.values()].map((e) => ({ name: e.name, label: e.label, group: e.group ?? character.name, fps: e.fps ?? 30, dur: e.dur, ...e.marks }));
+      return [...(motions?.clips() ?? []), ...[...entries.values()].map((e) => ({ name: e.name, label: e.label, group: e.group ?? character.name, fps: e.fps ?? 30, dur: e.dur, ...e.marks }))];
     },
+    /** The clip it opens in: the way to stand of the library, where its body takes one. */
+    opens: () => motions?.opens(),
     play,
     now(): { name: string; t?: number; dur?: number } {
       if (lentNow) return lentNow();
-      const e = entries.get(playing);
+      const e = current;
       if (!e) return { name: "" };
       // A one-shot clip that has run out reads as ended, so the timeline's loop starts it again.
       if (!e.loop && clock >= e.dur) return { name: "" };
       return { name: playing, t: e.loop ? clock % e.dur : clock, dur: e.dur };
     },
     seek(t: number) {
-      const e = entries.get(playing);
+      const e = current;
       if (!e) return;
       clock = Math.max(0, Math.min(t, e.dur));
       pose(0);
