@@ -460,7 +460,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     }));
     a.open();
   }
-  async function open() {
+  /** `spot`: what the note is about, from 0 to 1 across and down the picture; it is ringed already. */
+  async function open(spot?: { x: number; y: number }) {
     if (modal || opening) return;
     opening = true;
     host.freeze(true);
@@ -501,6 +502,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         return [((m.x + (m.w / 2) * (1 + Math.cos(a))) / ink.width) * 2 - 1, 1 - ((m.y + (m.h / 2) * (1 + Math.sin(a))) / ink.height) * 2];
       });
     const box = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
+    const wide = ink.height * 0.09,
+      ringed = spot && { x: spot.x * ink.width - wide / 2, y: spot.y * ink.height - wide / 2, w: wide, h: wide },
+      given = ringed && { ...ringed, under: under?.(line(ringed)) ?? [] };
+    if (given) marks.push(given), paint();
     ink.onpointerdown = (e) => {
       if (saving) return;
       from = at(e);
@@ -623,7 +628,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     sheet = {
       save: commit,
       ringed: () => marks.length > 0,
-      typed: () => !!text.value.trim() || marks.length > 0,
+      typed: () => !!text.value.trim() || marks.some((m) => m !== given),
       saving: () => saving,
       unmark() {
         if (saving) return;
@@ -800,7 +805,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   const group = t("Notes"),
     byId = (id: unknown) => notes.find((n) => n.id === id);
   commands.add(
-    { id: "notes.open", title: t("Note on this frame"), group, keys: ["N"], enabled: () => !onlyLook(), why: onlyLook, run: () => open() },
+    { id: "notes.open", title: t("Note on this frame"), group, keys: ["N"], enabled: () => !onlyLook(), why: onlyLook, run: (spot) => open(spot as { x: number; y: number } | undefined) },
     { id: "notes.save", title: t("Save the note"), group, keys: ["Ctrl+Enter"], scope: ["global", "text"], dialog: true, enabled: () => !!sheet, run: () => sheet?.save() },
     { id: "notes.unmark", title: t("Clear the ring on the picture"), group, dialog: true, enabled: () => !!sheet?.ringed(), run: () => sheet?.unmark() },
     { id: "notes.close", title: t("Cancel the note being written"), group, dialog: true, enabled: () => !!modal, run: close },

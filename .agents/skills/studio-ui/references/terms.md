@@ -62,6 +62,8 @@ nhãn ở bảng **Chữ của game cũ** hay một từ ở bảng **Từ khôn
 | Hiệu năng | `Perf`, `Performance` | Tab dock. | Performance |
 | Hoàn tác, Làm lại | `Undo`, `Redo` | Ctrl+Z, Ctrl+Shift+Z. | Undo, Redo |
 | Ô tìm | `Command palette`, `Palette`, `Bảng lệnh` | Ctrl+K, giữa thanh trên: tìm chiêu, clip, âm, hiệu ứng theo tên và chạy mọi lệnh. Tên hộp là "Tìm". | Search box |
+| Thông số | `Setting`, `Tham số` | Một hàng chỉnh được trong tab Shader hoặc Rig (HU21): "Tìm thông số", "Hiện lại mọi thông số". Blendshape vẫn gọi là blendshape. | Setting |
+| Chỉ đang giữ | `Held only` | Công tắc cạnh ô tìm của hai tab đó: chỉ còn hàng bạn đang giữ ở giá trị riêng. | Held only |
 | Bố cục bảng | `Layout` | Lớp nổi ở thanh trên: hiện, ẩn từng bảng, "Chữ ở thanh bên", "Ẩn mọi bảng". | Panel layout |
 | Tạo hình, Diễn và đánh, Thư viện | `Create`, `Library` | Ba nhóm của thanh bên (`RAIL` trong `apps/studio/workspaces.ts`). | Create, Animate and fight, Library |
 | Khớp nhất, Vừa dùng | `Best match`, `Kết quả tốt nhất`, `Recent` | Nhóm của Ô tìm: các dòng khớp chữ đang gõ, tốt nhất trước (U3.12); các lệnh vừa chạy, khi chưa gõ gì. | Best match, Recently used |

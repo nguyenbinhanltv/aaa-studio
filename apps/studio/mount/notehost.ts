@@ -1,20 +1,18 @@
 // What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
 // note's place; taken out of apps/studio/studio.ts (U4.2).
-import type { Camera as Eye } from "three";
 import { openToAgents, takeStage } from "../agent/state";
 import { t } from "../lang";
 import { gist, studioNotes, type Note } from "../notes";
-import { named, picker } from "../pick";
+import { named } from "../pick";
 import type { ShellHost } from "../project/host";
-import { renderHooks } from "../renderhooks";
 import type { Tried } from "../shaderwords";
 import type { StudioState } from "../state";
 import { toast } from "../toast";
 import { commands } from "../ui/commands";
 import type { Versions } from "../versions/panel";
 import type { Cast } from "./cast";
-import { itemParts } from "./lab";
 import type { Panes } from "./panes";
+import type { lookUnder } from "./pickmenu";
 import type { Camera, Item, Player, Stage, Timeline } from "./parts";
 
 /** The parts of a state that a picture shows, as an agent is told that they could not come back. */
@@ -26,8 +24,10 @@ const heldText = (v: StudioState["held"]) => JSON.stringify(Object.entries(v ?? 
 const partsText = (v: StudioState["hide"]) => JSON.stringify([...(v ?? [])].sort());
 
 export function noteHost(o: {
-  host: Pick<ShellHost, "canvas" | "rate" | "scene" | "hero" | "enemy">;
-  cast: Pick<Cast, "items" | "item"> & Parameters<typeof itemParts>[0];
+  host: Pick<ShellHost, "canvas" | "rate">;
+  cast: Pick<Cast, "items" | "item">;
+  /** What lies under a point of the picture. */
+  look: ReturnType<typeof lookUnder>;
   stage: Pick<Stage, "key">;
   cam: Pick<Camera, "state" | "restore" | "giveBack">;
   /** The model in the user's own material mode again, after an agent's picture in another. */
@@ -61,10 +61,7 @@ export function noteHost(o: {
   /** A note is about one frame, also one written while the clip played: going there, or its link, holds that frame. */
   const held = (s: StudioState): StudioState => (s.t === undefined ? s : { ...s, run: undefined });
   let frozenAt = 1,
-    roomAt = 0,
-    eye: Eye | null = null;
-  // The camera of the last picture.
-  renderHooks(host.scene).after("notes.eye", (_r, _scene, camera) => void (eye = camera));
+    roomAt = 0;
   const notes = studioNotes(
     {
       arenas: o.arenas,
@@ -98,10 +95,8 @@ export function noteHost(o: {
         };
       },
       under() {
-        // Not in a room's own picture, nor where somebody stands in the item's place.
-        if (!eye || vfx.canvas() || o.instead()) return;
-        const { inside } = picker(itemParts(cast, host), eye.clone());
-        return (ring) => inside(ring).map(named);
+        const there = o.look();
+        return there ? (ring) => there.inside(ring).map(named) : undefined;
       },
       freeze(on) {
         if (on) {

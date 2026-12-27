@@ -39,5 +39,6 @@ node tools/studio/look.mjs '?project=harbour&item=keeper' --run 'return { items:
 - `t` is in seconds: the frame divided by the clip's frame rate. A move has `fx=raise&step=30` instead of clip and time.
 - `shot=back` looks from behind (`full`, `portrait`), `arena=neutral-grid:dark` puts it on dark ground.
 - `mode=clay` shows the form alone, in one matt colour without textures; `mode=wire` shows the triangles, `mode=weight&bone=Head` what one bone pulls. Leave it out for the model's own look.
+- `row=shader:<material>|<uniform>` or `row=rig:<mesh>|<blendshape>` goes to one setting: its tab is open and its row marked. Take the place from a link or a note of the user's; do not make one up.
 
 All parameters are in the [guide](../guide.md#deep-links), a very long page: read only that heading.

@@ -50,7 +50,7 @@ export const ORDER = {
     ["measure", "perf.room"], // the same for a room's own scene (perf.ts watch)
     ["measure", "measure.read"], // Số đo reads the finished canvas in a microtask (measure.ts)
     ["measure", "reference.lay"], // the reference video goes with the camera that Số đo has just seen (refvideo.ts)
-    ["measure", "notes.eye"], // the camera of the picture a note is written on (mount/notehost.ts)
+    ["measure", "pick.eye"], // the camera of the last picture, for what lies under a point of it (mount/pickmenu.ts)
     ["measure", "qa.read"], // Kiểm thử's per-frame hooks and its next-frame copy (qa.ts)
   ],
 } as const satisfies Record<When, readonly (readonly [Phase, string])[]>;

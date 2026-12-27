@@ -46,6 +46,8 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-act="frame-field"]` | U3.2: the typed frame field that takes the readout's place (Enter holds the clip on that frame). |
 | `[data-act="lane-scrub"]` | U3.3: the range input in frames over the ruler and the lanes of **Dòng thời gian** (a press or drag seeks, arrows step). |
 | `[data-uniform="<tên>"]` | A uniform row in the Shader tab; its number field is `input[type=number]`. A setting few effects share is inside `details[data-fold="uniforms"]` (UX10). |
+| `[data-row="shader:<material>\|<uniform>"]`, `[data-row="rig:<mesh>\|<blendshape>"]` | HU21, `apps/studio/ui/reveal.ts`: one setting as a link, a note and `ui.show` name it. `data-found` for 2.6 s on the row somebody was led to. |
+| `[role="menu"] [data-entry]` | An entry of a menu of the kit that a test asks for (`apps/studio/ui/menu.ts`). On the menu of a spot of the picture (`apps/studio/mount/pickmenu.ts`): `material`, `bone`, `shape`, `close`, `hide`, `all`, `behind`, `note`. |
 | `[data-hook="take"][data-src]`, `[data-move="<clip>"]`, `[data-cmd="vfx.parts"]` | UX10, `apps/studio/vfx/browser.ts`: a take of the item; its move's block, with `move-versions` (the other versions) and `move-parts` (the folded parts); the button that opens the parts. |
 | `[data-hook="skill-pane"] details[data-fold="advanced"]` | UX10: **Nâng cao** of the Kỹ năng tab (seed, points, blade, file). |
 | `[data-hook="room-panel"] details[data-fold]` | A section of a room's panel that folds (`fold()` in `apps/studio/vfx/labhost.ts`): `frames`, `core` (Long Ấn), `brushes`, `measures` (Tam Ấn), `flow`, `sockets` (Cẩm Lý), `figures`, `mask`, `pattern`, `copies` (Bàn phối). |
@@ -177,6 +179,8 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `note-picture`, `note-hint`, `note-ring`, `note-saving`, `note-problem`, `note-actions`, `note-words`, `note-reply`, `note-group` | Ghi chú: the picture one draws on, the line that says how to ring something and then what the rings mean, the same on a card of the list, the line that says it is being saved, why a save failed, a card's buttons, the note's words in the list, the agent's answer, a heading in the list. |
 | `item-facts`, `item-figures`, `item-hint`, `item-cost`, `model-card`, `skeleton-table`, `spine-note` | Sổ nhân vật and Hiệu năng: name and value rows, the large numbers, a line of explanation, the item's cost, a model opened from this computer (`data-id`), the skeletons, the Spine note. |
 | `gaze-ring` | The ring of **Hướng nhìn** on the picture (`apps/studio/rig.ts`), dragged to move the point the eyes look at. |
+| `shader-find`, `rig-find`, `shader-none`, `rig-none` | HU21, `apps/studio/ui/rowfilter.ts`: the search box over the rows of the Shader tab and of the blendshapes; what is said in their place when none matches. |
+| `shader-found` | HU21: the rows found, a `details[data-fold="found"]` for each material. |
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |
 | `parts-away` | On the bar of the picture: how many parts of the item are hidden (its `role="status"`), with **Show all**. |
 | `perf-now`, `perf-rests`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the line in their place while the stage is not drawn (HU20); the strip of numbers over the stage and its row. |

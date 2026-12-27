@@ -25,8 +25,11 @@ export async function moreWords() {
 }
 
 export function rowFilter(o: {
-  /** Of its commands, "<id>.find" and "<id>.heldOnly", and of its hooks. */
+  /** Of its commands, "<id>.find" and "<id>.heldOnly". */
   id: string;
+  /** Of its box, and of what stands in the rows' place when none matches. */
+  hook: string;
+  none: { hook: string };
   group: string;
   label: string;
   /** What its command is called in Ctrl+K. */
@@ -52,7 +55,7 @@ export function rowFilter(o: {
     if (text) void moreWords().then((came) => came && text && o.onChange());
     o.onChange();
   };
-  const box = searchField({ label: o.label, placeholder: o.placeholder, hook: `${o.id}-find`, class: "ui-input min-w-0 flex-1", onInput: type });
+  const box = searchField({ label: o.label, placeholder: o.placeholder, hook: o.hook, class: "ui-input min-w-0 flex-1", onInput: type });
   box.addEventListener("keydown", (e) => {
     if ((e.key !== "Enter" && e.key !== "ArrowDown") || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
@@ -60,7 +63,7 @@ export function rowFilter(o: {
     if (first) void reveal(() => first, false);
   });
   const only = button({ variant: "outline", size: "sm", cmd: `${o.id}.heldOnly`, attrs: { class: "w-auto flex-none", "aria-pressed": "false", title: t("Show only the settings you hold at a value of your own") } }, t("Held only"));
-  const none = noMatch({ cmd: `${o.id}.all`, hook: `${o.id}-none`, say: (words) => t("No setting is called “{words}” here.", { words }) });
+  const none = noMatch({ cmd: `${o.id}.all`, hook: o.none.hook, say: (words) => t("No setting is called “{words}” here.", { words }) });
   const clear = () => {
     const was = on();
     heldOnly = false;

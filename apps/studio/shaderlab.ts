@@ -358,6 +358,8 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   let picked = "";
   const filter = rowFilter({
     id: "shader",
+    hook: "shader-find",
+    none: { hook: "shader-none" },
     group: "Shader",
     label: t("Find a setting"),
     title: t("Find a setting of the materials"),

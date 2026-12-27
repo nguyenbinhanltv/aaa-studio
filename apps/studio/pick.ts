@@ -14,6 +14,9 @@ export interface Hit {
   /** The spot in the world, and how far it is from the eye in metres. */
   point: T.Vector3;
   far: number;
+  /** The corners of its triangle, and how near the spot is to each (1 together). */
+  corners: readonly number[];
+  share: readonly number[];
 }
 /** What a note keeps of a spot, by the names in the model's file; a material without one by its type. */
 export interface Under {
@@ -184,7 +187,7 @@ export function picker(roots: readonly T.Object3D[], camera: T.Camera) {
     return [...near]
       .sort((a, b) => a[1].far - b[1].far)
       .slice(0, MOST)
-      .map(([material, { mesh, far, corners, share }]) => ({ mesh, material, bone: boneAt(mesh, corners, share), point: ray.ray.at(far, new T.Vector3()), far }));
+      .map(([material, { mesh, far, corners, share }]) => ({ mesh, material, bone: boneAt(mesh, corners, share), point: ray.ray.at(far, new T.Vector3()), far, corners, share }));
   }
 
   /** What lies in the middle of a ring drawn over the picture, or at the point inside it nearest to the middle where the

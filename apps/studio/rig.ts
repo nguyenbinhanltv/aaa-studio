@@ -659,6 +659,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   // HU21: a box over the face shapes, once there are more than the eye takes in.
   const filter = rowFilter({
       id: "rig",
+      hook: "rig-find",
+      none: { hook: "rig-none" },
       group: "Rig",
       label: t("Find a blendshape"),
       title: t("Find a blendshape of the model"),
@@ -1022,6 +1024,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       return !lost;
     },
     lost: () => lost,
+    /** Why the item cannot be seen in a mode; "" when it can. */
+    unseen: (m: RigMode) => (refresh(), unseen(m)),
     /** The material mode; with an argument, switch to it. */
     mode(m?: RigMode) {
       refresh();

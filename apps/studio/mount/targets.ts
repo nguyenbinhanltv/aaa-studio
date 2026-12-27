@@ -23,14 +23,14 @@ export type Target = { kind: "row"; tab: keyof Rows; id: string } | { kind: "ws"
  *  first of all for the effects of the moves, where the project has some. */
 const HOME: Record<string, WorkspaceId> = { shader: "vfx" };
 
-export function targets({ sh, setWorkspace, has, rows, canvas }: {
+export function targets({ sh, setWorkspace, has, rows, onPress }: {
   sh: Pick<Shell, "ws" | "tabs" | "pop" | "seen" | "open">;
   setWorkspace(id: WorkspaceId): void;
   /** The project has the workspace. */
   has(id: WorkspaceId): boolean;
   rows: Rows;
-  /** The picture: a press on it is about something else than a setting. */
-  canvas: HTMLElement;
+  /** A press on the picture is about something else than a setting. */
+  onPress(fn: () => void): void;
 }) {
   function panelOf(id: string): Target | null {
     const row = /^row:(shader|rig):(.+)$/s.exec(id);
@@ -108,7 +108,7 @@ export function targets({ sh, setWorkspace, has, rows, canvas }: {
     if (row) last = row.dataset.row!;
     else if (to.closest('[data-ui="inspector"]')) last = "";
   });
-  canvas.addEventListener("pointerdown", () => void (last = ""), true);
+  onPress(() => void (last = ""));
   /** "shader:<material key>|<uniform>" or "rig:<mesh>|<blendshape>" of that setting while it shows. */
   const rowNow = () => (last && document.querySelector<HTMLElement>(`[data-row="${CSS.escape(last)}"]`)?.checkVisibility() ? last : undefined);
   /** A setting a state names (false: it is not there). */

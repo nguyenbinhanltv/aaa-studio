@@ -105,6 +105,8 @@ export function studioParts(o: HiddenHost) {
       return new Set(ids.filter((id) => has(id, all)));
     },
     ids: () => [...parts.keys()],
+    /** The id of a material the item has. */
+    idOf: (m: T.Material) => [...find()].find(([, x]) => x === m)?.[0],
     put,
     toggle(id: string) {
       const ids = known(id),

@@ -78,6 +78,7 @@ import { pageLoader } from "./mount/loading";
 import { moveList } from "./mount/movelist";
 import { moveRunner } from "./mount/moves";
 import { noteHost } from "./mount/notehost";
+import { lookUnder, pickMenu } from "./mount/pickmenu";
 import { paletteRows } from "./mount/offers";
 import { itemStage } from "./mount/onstage";
 import { shellPanes } from "./mount/panes";
@@ -432,9 +433,13 @@ export function mount(session: ProjectSession) {
     setWorkspace,
   });
 
+  // What lies under a point of the picture: not in a room's own, nor where somebody stands in the item's place (the Training room, the Character workshop).
+  const under = lookUnder({ host, cast, elsewhere: () => !!vfx.canvas() || !!room.instead() || inWorkshop() });
+  pickMenu({ canvas: host.canvas, under, cam, rig, parts, picture: document.getElementById("st-picture")! });
   // Ghi chú, written on where the Studio is and going back there (apps/studio/mount/notehost.ts).
   const notes = noteHost({
     host, cast, stage, cam, panes, tl, vfx, sync, setArena, allowedKey,
+    look: under,
     unlend: () => rig.giveBack(),
     read: () => read(),
     here: () => here(),
@@ -457,7 +462,7 @@ export function mount(session: ProjectSession) {
   // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
   // The project's controls bring their own commands (apps/studio/controls.ts); #mute is the project page's speaker.
   // What ui.show, ui.toggle, a link's tabs and __studio.ui open, by id (apps/studio/mount/targets.ts).
-  const opens = targets({ sh, setWorkspace, has: (id) => access.has(id), rows: { shader, rig }, canvas: host.canvas });
+  const opens = targets({ sh, setWorkspace, has: (id) => access.has(id), rows: { shader, rig }, onPress: cam.onPress });
   const speakerButton = document.getElementById("mute");
   if (speakerButton) speakerButton.dataset.cmd = "audio.mute";
   session.own(commands.add(

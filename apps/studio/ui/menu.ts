@@ -10,7 +10,7 @@ import { glyph, kbd } from "./bits";
 import { windowSize } from "../../../packages/core/view-size";
 
 export type MenuEntry =
-  | { label: string; onSelect?: () => void; shortcut?: string; disabled?: boolean; destructive?: boolean; checked?: boolean }
+  | { label: string; /** For tests, as data-entry. */ id?: string; onSelect?: () => void; shortcut?: string; disabled?: boolean; destructive?: boolean; checked?: boolean }
   | { heading: string }
   | "separator";
 
@@ -29,7 +29,7 @@ function build(entries: MenuEntry[], label: string, close: (back: boolean) => vo
           tabIndex: -1,
           "aria-checked": check ? String(e.checked) : undefined,
           "aria-disabled": e.disabled ? "true" : undefined,
-          data: { variant: e.destructive ? "destructive" : undefined, inset: check || undefined },
+          data: { variant: e.destructive ? "destructive" : undefined, inset: check || undefined, entry: e.id },
           on: {
             click: () => {
               if (e.disabled) return;
@@ -126,26 +126,32 @@ export function dropdown(trigger: HTMLButtonElement, entries: MenuEntry[], label
   return { menu: m.el, open, close: () => close(false) };
 }
 
-/** A context menu on `target`: right click or Shift+F10 opens it where the pointer (or the focused target) is. */
-export function contextMenu(target: HTMLElement, entries: MenuEntry[], label: string) {
+/** A menu at a spot of the page, open until something is chosen or it is left; the focus goes to `back` then. */
+export function menuAt(x: number, y: number, entries: MenuEntry[], label: string, back: HTMLElement) {
   let pop: (() => void) | null = null;
-  const close = (back: boolean) => {
+  const close = (returns: boolean) => {
     if (!pop) return;
     pop();
     pop = null;
     m.el.remove();
-    if (back) target.focus();
+    if (returns) back.focus();
   };
   const m = build(entries, label, close);
+  portal().append(m.el);
+  place(m.el, x, y);
+  pop = layer({ el: m.el, outside: true, dismiss: (why) => close(why === "escape") });
+  m.items()[0]?.focus();
+  return { menu: m.el, close: () => close(false) };
+}
+
+/** A context menu on `target`: right click or Shift+F10 opens it where the pointer (or the focused target) is. */
+export function contextMenu(target: HTMLElement, entries: MenuEntry[], label: string) {
+  let open: { close(): void } | null = null;
   target.addEventListener("contextmenu", (e) => {
     e.preventDefault();
-    close(false);
-    portal().append(m.el);
+    open?.close();
     const r = target.getBoundingClientRect();
     const keyboard = e.clientX === 0 && e.clientY === 0;
-    place(m.el, keyboard ? r.left + 8 : e.clientX, keyboard ? r.top + 8 : e.clientY);
-    pop = layer({ el: m.el, outside: true, dismiss: (why) => close(why === "escape") });
-    m.items()[0]?.focus();
+    open = menuAt(keyboard ? r.left + 8 : e.clientX, keyboard ? r.top + 8 : e.clientY, entries, label, target);
   });
-  return { menu: m.el };
 }

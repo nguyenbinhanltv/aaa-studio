@@ -89,7 +89,11 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     ready = false,
     // The user's view while an agent has the camera, unless they see the same, and the end of that (lend()).
     lent: { view?: View; spin: boolean; end(stays?: boolean): void } | null = null,
-    dragging: { x: number; y: number; id: number; moves: boolean } | null = null;
+    /** `still`: where the right button went down, for as long as the hand has not moved from there. */
+    dragging: { x: number; y: number; id: number; moves: boolean; still?: { x: number; y: number } } | null = null;
+  /** Who is told of a press on the picture, and of one of the right button that did not turn the view. */
+  const pressing: (() => void)[] = [],
+    picking: ((x: number, y: number) => void)[] = [];
   const look = new T.Vector3(),
     seen = { eye: new T.Vector3(), target: new T.Vector3(), round: 0, tilt: 0 };
 
@@ -329,13 +333,19 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     if (!own(e)) return;
     e.stopPropagation();
     if (e.button > 2) return;
-    dragging = { x: e.clientX, y: e.clientY, id: e.pointerId, moves: e.button === 1 || (e.button === 0 && e.shiftKey) };
+    for (const fn of pressing) fn();
+    // On a Mac the left one with Ctrl is the right one.
+    const right = e.button === 2 || (e.button === 0 && e.ctrlKey && /mac/i.test(navigator.platform));
+    dragging = { x: e.clientX, y: e.clientY, id: e.pointerId, moves: e.button === 1 || (e.button === 0 && e.shiftKey), still: right ? { x: e.clientX, y: e.clientY } : undefined };
     canvas.setPointerCapture(e.pointerId);
   };
   const move = (e: PointerEvent) => {
     if (!own(e)) return;
     e.stopPropagation();
     if (!dragging || dragging.id !== e.pointerId) return;
+    // The hand trembles as it presses.
+    if (dragging.still && Math.hypot(e.clientX - dragging.still.x, e.clientY - dragging.still.y) <= 4) return;
+    dragging.still = undefined;
     const dx = e.clientX - dragging.x,
       dy = e.clientY - dragging.y;
     // While it is lent only the hand is followed, which goes on from the user's view afterwards.
@@ -351,7 +361,10 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   const up = (e: PointerEvent) => {
     if (!own(e)) return;
     e.stopPropagation();
-    if (dragging?.id === e.pointerId) dragging = null;
+    if (dragging?.id !== e.pointerId) return;
+    const picks = dragging.still && e.type === "pointerup";
+    dragging = null;
+    if (picks) for (const fn of picking) fn(e.clientX, e.clientY);
   };
   const wheel = (e: WheelEvent) => {
     if (!own(e)) return;
@@ -510,6 +523,10 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       // Studio v2 L7: a cut, for the fight to take the lens at once too (fight/studio-ctl.ts).
       return cutting;
     },
+    /** `fn` runs with each press on the picture. */
+    onPress: (fn: () => void) => void pressing.push(fn),
+    /** `fn` runs when the right button goes down and up on one spot, given in the page's px. */
+    onPick: (fn: (x: number, y: number) => void) => void picking.push(fn),
     attach,
     detach,
     dispose: detach,
