@@ -366,6 +366,12 @@ try {
   assert.match(clay.data.shown, /^Below: X at frame 30 of idle, in clay, from 2 sides in one picture/)
   assert.match((await w.call('take_picture', { item: 'keeper', show: 'original' })).refused, /older one and does not know "show"/)
   delete at1.drawn
+  // Half a model is told as one.
+  at1.away = '2 parts of the model put away, which no picture or film here shows'
+  const half = await w.call('take_picture', { item: 'keeper', clip: 'idle', frame: 30, round: [0, 90] })
+  assert.deepEqual([half.data.away, (await w.call('window_state')).data.away], [at1.away, at1.away])
+  assert.match(half.data.shown, /^Below: X at frame 30 of idle, with 2 parts of the model put away, which no picture or film here shows, from 2 sides/)
+  delete at1.away
   // A move at a step has a spot as well as a clip at a frame.
   const RAISED = { item: 'crane', move: 'raise', step: 20, spot: SPOT }, raised = await w.call('take_picture', RAISED)
   assert.deepEqual([raised.refused, raised.data?.spot, heard.at(-1).args], [undefined, SPOT, RAISED])
@@ -401,10 +407,10 @@ try {
   // In the window: its id, its name and what is the window's own. Whatever else the page says of it stops here, in every answer
   // and every refusal: the clip, the bone whose weights show, the job that names a clip, the clips near a wrong name.
   open1 = [{ window: 'w1', project: P, busy: false }]
-  const TOLD = /SECRET|leftHand|1010|"frame"|"clip"|"sides"|"spot"/
+  const TOLD = /SECRET|leftHand|1010|put away|"frame"|"clip"|"sides"|"spot"/
   const STAGE = {
     clip: { name: 'SECRET_ultimate', frame: 15, frames: 96, fps: 60, playing: false }, move: { id: 'SECRET_move', step: 3 }, source: 'spec:SECRET', camera: 'left_arm', view: 'from behind, close to one part', ground: 'dark',
-    drawn: 'in the weights of the bone leftHand', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
+    drawn: 'in the weights of the bone leftHand', away: '2 parts of the model put away', reference: { open: true, name: 'SECRET.mp4' }, surroundings: 'SECRET', effects: [{ placed: 'a1', effect: 'fireball', name: 'SECRET', shows: true, meshes: 2 }],
     running: [{ name: 'Measure SECRET_ultimate', done: 3, of: 12 }], open: `http://x/?project=${P}&item=${secret}&clip=SECRET_ultimate&mode=weight&bone=leftHand`, spot: SPOT, sides: [{ degrees: 0, from: 'x', spot: SPOT }], newer: 'SECRET',
   }
   const LISTED = [

@@ -98,7 +98,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-hook="scrub"][data-scrub]`, `[data-hook="source"][data-scrub][data-src]` | What the effect on the bar can do (`pure`, `resim`, `live`; absent on the scrub without an effect), and the source's head with its id. |
 | `[data-hook="layer-row"][data-layer="<id>"]`, `[data-cmd="skill.layer"][data-layer]` | A layer of the effect in Hiệu ứng, and of the move in Kỹ năng. |
 | `[data-cmd="vfx.outcome"][data-outcome]` | An outcome of the effect (`hit`, `miss`, `cancel`, `block`); `aria-pressed` on the one it plays. |
-| `[data-material="<name>"][data-type][data-material-id="<id>"]` | A material's card in **Vật liệu**, with its three.js type and an id that is the same after a reload (`apps/studio/characters/model.ts`). |
+| `[data-material="<name>"][data-type][data-material-id="<id>"][data-away]` | A material's card in **Vật liệu**, with its three.js type and an id that is the same after a reload (`apps/studio/characters/model.ts`); `data-away` is `true` while the part is hidden. In it `[data-cmd="parts.toggle"]` (the eye, `aria-pressed` while hidden) and `[data-cmd="parts.only"]` (`apps/studio/characters/hidden.ts`). |
 | `[data-colour="#rrggbb"][data-slot]` | A colour on that card, as the file has it, and which one it is (`color`, `shadeColorFactor`); `data-on-stage` where the stage draws another. The field of the colour beside each code is `data-swatch`. |
 | `[data-cmd="rig.mode"][data-mode="<mode>"]` | A material mode in the tab **Rig**: `base`, `wire`, `clay`, `weight`, `segment`. |
 | `[data-hook="skeleton-table"][data-from]` | The skeletons in Sổ nhân vật, read from the `scene` or from the `manifest`. |
@@ -178,10 +178,11 @@ A part of the interface with no id or attribute of its own to find it by. The na
 | `item-facts`, `item-figures`, `item-hint`, `item-cost`, `model-card`, `skeleton-table`, `spine-note` | Sổ nhân vật and Hiệu năng: name and value rows, the large numbers, a line of explanation, the item's cost, a model opened from this computer (`data-id`), the skeletons, the Spine note. |
 | `gaze-ring` | The ring of **Hướng nhìn** on the picture (`apps/studio/rig.ts`), dragged to move the point the eyes look at. |
 | `rig-actions`, `rig-modes`, `rig-bone`, `rig-group` | Rig: its switches, the material modes, the bone whose weights show, a kind of blendshape. |
+| `parts-away` | On the bar of the picture: how many parts of the item are hidden (its `role="status"`), with **Show all**. |
 | `perf-now`, `perf-rests`, `perf-hud`, `perf-hud-row` | Hiệu năng: the live numbers; the line in their place while the stage is not drawn (HU20); the strip of numbers over the stage and its row. |
 | `measure-overlay` | The canvas Đo trên màn draws on. |
 | `texture-picture` | **Vật liệu**: a texture small, on the card of its material; `data-slot` is the slot it is in. |
-| `film-clips`, `film-sound`, `film-mode`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; **With the clip's sound**; the material mode the film shows the model in, when it is not **Original**; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
+| `film-clips`, `film-sound`, `film-mode`, `film-hidden`, `film-estimate`, `film-facts` | **Record video**: the clips to choose from; **With the clip's sound**; the material mode the film shows the model in, when it is not **Original**; how many of its parts are hidden and so not in the film; how long the film will be and about how large; the length, the size and the picture's size of the film taken. |
 | `ref-readout`, `ref-fps` | Tham khảo: the clip's frame and time; the video's frame rate. |
 | `ref-kept`, `ref-keep`, `ref-agents` | Tham khảo: the box of what is kept with the clip; its two switches, **Giữ cùng clip này** and **Cho agent xem**. |
 | `ref-video` | The reference video on the stage. |

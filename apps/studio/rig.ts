@@ -24,8 +24,9 @@ import { icon, type IconName } from "./ui/icons";
 import type { Shot } from "./stagekit/shots";
 import { toast } from "./toast";
 import type { CharacterEntry } from "./characters/registry";
-import { clayOf, noSurface } from "./characters/clay";
-import { isStudio, markStudio } from "./characters/model";
+import { clayOf, noSurface, nothing } from "./characters/clay";
+import { isAway } from "./characters/away";
+import { isEdge, isStudio, markStudio } from "./characters/model";
 
 interface Skin {
   mesh: T.SkinnedMesh;
@@ -292,6 +293,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return meshes().filter((m) => own.has((m as T.SkinnedMesh).skeleton));
   }
   const clayFor = (m: T.Mesh) => (Array.isArray(m.material) ? m.material.map(clayOf) : clayOf(m.material));
+  /** What draws in a mesh's place or over it, without the parts that are put away (./characters/hidden.ts) and, then, their
+   *  drawn edges: one material for the whole mesh would show them. */
+  function without(m: T.Mesh, by: T.Mesh["material"]): T.Mesh["material"] {
+    const own = [m.material].flat();
+    if (!own.some(isAway)) return by;
+    const list = own.map((x, i) => (isAway(x) || isEdge(x) ? nothing : [by].flat()[Array.isArray(by) ? i : 0]));
+    return Array.isArray(m.material) ? list : list[0];
+  }
   function skeletonHelper(k: T.Skeleton) {
     const h = markStudio(new T.SkeletonHelper(k.bones[0]));
     (h.material as T.Material).dispose();
@@ -313,7 +322,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     if (ofBones(mode)) {
       weight.uniforms.uMode.value = mode === "segment" ? 1 : 0;
       for (const mesh of weighed()) {
-        const o = overlay(mesh, weight, t("weights"));
+        const o = overlay(mesh, without(mesh, weight), t("weights"));
         mesh.add(o);
         overlays.set(mesh, o);
       }
@@ -321,7 +330,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     }
     for (const mesh of surfaces()) {
       // In the body's place, and hung on it: it goes where the body goes and hides when the body does.
-      const o = overlay(mesh, mode === "wire" ? wire : clayFor(mesh), mode === "wire" ? "wireframe" : "clay");
+      const o = overlay(mesh, without(mesh, mode === "wire" ? wire : clayFor(mesh)), mode === "wire" ? "wireframe" : "clay");
       if (mode === "clay") {
         // The body's shadow, from the same outline.
         o.castShadow = mesh.castShadow;
@@ -359,7 +368,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   /** The clay of a body is another one now: its own code faded it, hid it or brought it back. */
   function faded(m: T.Mesh) {
     const worn = [overlays.get(m)!.material].flat();
-    return [clayFor(m)].flat().some((c, i) => c !== worn[i]);
+    return [without(m, clayFor(m))].flat().some((c, i) => c !== worn[i]);
   }
   /** While a mode is on: a model that came since, and what it hung on itself or changed, is drawn in it too. */
   function follow() {
@@ -991,6 +1000,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       const i = m?.morphTargetDictionary?.[shape];
       return m && i !== undefined ? m.morphTargetInfluences?.[i] ?? null : null;
     },
+    /** Parts were put away or came back: what is drawn in place of the model follows at once. */
+    dress: () => void (mode !== "base" && setMode(mode)),
     /** Objects the inspector has added to the scene right now. */
     added: () => helpers.length + overlays.size,
     /** What a mesh of the item is drawn with now: its own material, or what the mode draws in its place or over it. */

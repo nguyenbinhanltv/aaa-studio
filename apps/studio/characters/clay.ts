@@ -3,6 +3,7 @@
 // the stage and none of the stage's reaches it. The model's own materials are read and never written.
 import * as T from "three";
 import { tokenColour } from "../ui/token-colour";
+import { ownVisible } from "./away";
 
 type Source = T.Material & { map?: T.Texture | null; alphaMap?: T.Texture | null; flatShading?: boolean; isOutline?: boolean; isMToonMaterial?: boolean; isShaderMaterial?: boolean; isShadowMaterial?: boolean };
 
@@ -43,14 +44,15 @@ let ball: T.DataTexture | undefined;
 const solid = new Map<string, T.Material>();
 /** Those of a material with holes, its own: they go when that one does. */
 const holed = new WeakMap<T.Material, Map<string, T.Material>>();
-const nothing = new T.MeshBasicMaterial({ name: "studio_clay", visible: false });
+/** Draws nothing. */
+export const nothing = new T.MeshBasicMaterial({ name: "studio_clay", visible: false });
 
 /** The clay in place of `m`; `m` itself when it is no surface. Not drawn (`visible` false): a drawn edge, and what lets more than
  *  half of the light through, as a blush on a cheek does: solid, it would be a mask over the face. */
 export function clayOf(m: T.Material): T.Material {
   const { map, alphaMap, flatShading = false, isOutline } = m as Source;
   if (noSurface(m)) return m;
-  if (isOutline || !m.visible || (m.transparent && m.opacity < 0.5)) return nothing;
+  if (isOutline || !ownVisible(m) || (m.transparent && m.opacity < 0.5)) return nothing;
   // What is cut out by a picture stays cut out by it; its colours are not drawn.
   const holes = (m.transparent || m.alphaTest > 0) && !!(map || alphaMap),
     // With holes: what of it another program is needed for.

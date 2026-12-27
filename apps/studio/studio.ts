@@ -281,7 +281,7 @@ export function mount(session: ProjectSession) {
     sh, host, cast, cam, replay, onStage, inCharacter,
     skills: { rows: skillRows(effects?.videos), show: (id) => skills?.show(id) },
     choose: (it) => choose(it),
-    rigged: () => rig.added() > 0,
+    rigged: () => rig.added() > 0 || parts.count.peek() > 0,
     model: () => character.model(),
     moves: () => !!nowOf().name,
   });
@@ -330,7 +330,7 @@ export function mount(session: ProjectSession) {
   const perf = studioPerf(host.scene, panes.lab("performance"), panes.shown("performance"), cover.rests);
   // Nhân vật: the rig, what the item draws, its book (apps/studio/mount/character.ts).
   const character = characterWorkspace({ sh, panes, host, cast, subject, onStage, inCharacter, book, rows: tree, choose: (it) => choose(it), shot: () => cam.shot, hasMoves: access.has("vfx") });
-  const { rig } = character;
+  const { rig, parts } = character;
   // An agent may have the camera and the look for a picture (apps/studio/mount/agent.ts): the user's again at once.
   const giveBack = () => (cam.giveBack(), rig.giveBack());
   // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
@@ -427,7 +427,7 @@ export function mount(session: ProjectSession) {
     skill: () => skill,
     lanes: () => lanes,
     notes: () => notes,
-    unrig: () => rig.reset(),
+    unrig: () => (parts.all(), rig.reset()),
     page: { loaded, bring, needFight, fightFirst },
     setWorkspace,
   });
@@ -474,7 +474,7 @@ export function mount(session: ProjectSession) {
   // ---- State round trips and the command palette (Studio v2 L7) -----------------------------------------------------
   // apps/studio/state.ts, on what the Studio reads and applies (apps/studio/mount/statehost.ts).
   const { read, stateApi, copyLink } = stateHost({
-    sh, cam, stage, tl, vfx, skill, shader, replay, rig, ctl, cast, dummy,
+    sh, cam, stage, tl, vfx, skill, shader, replay, rig, parts, ctl, cast, dummy,
     palette: () => effects?.palette?.() ?? "",
     loaded,
     bring,
@@ -565,7 +565,7 @@ export function mount(session: ProjectSession) {
   const hud = perfHud(perf, sh.status, cover.rests);
   const qa = stageChecks({ sh, host, cast, cam, tl, vfx, skill, moves, replay, perf, practice, dummy, giveBack, now: nowOf, read, restore: (s) => stateApi.restore(s), fight: () => fightFirst(), beside: rows.head });
   // The clip on the bar as an MP4 (apps/studio/mount/film.ts).
-  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton, look: rig.label });
+  const { command: filmClip, film } = filming({ sh, host, cast, cam, tl, vfx, moves, replay, playback: measured, hush, listen: session.caps.audio?.listen, settled: () => Promise.all([placed?.api.settled(), laidSounds?.settled()]).then(() => {}, () => {}), button: camera.filmButton, look: rig.label, hidden: () => parts.count.peek() });
   session.own(commands.add(filmClip));
   // What an agent can do here once the user lets it use this window (apps/studio/mount/agent.ts).
   const agent = agentWindow({
@@ -573,6 +573,7 @@ export function mount(session: ProjectSession) {
     sh, tl, cast, cam, moves, placed, perf, motion, sync, giveBack,
     figure: measured, versions: kept,
     look: rig,
+    hidden: () => parts.count.peek(),
     note: notes.place,
     state: { snapshot: () => read(), restore: (s, stop) => stateApi.restore(s, stop), link: (s) => stateApi.link(s) },
     frame: () => qa.frame(true),

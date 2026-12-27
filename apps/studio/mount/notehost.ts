@@ -18,11 +18,12 @@ import type { Panes } from "./panes";
 import type { Camera, Item, Player, Stage, Timeline } from "./parts";
 
 /** The parts of a state that a picture shows, as an agent is told that they could not come back. */
-const GONE: Record<string, string> = { arena: "the ground", dummy: "the target dummy", src: "the effect", clip: "the clip", fx: "the move", shot: "the camera", cam: "the camera", held: "the held shader values" };
+const GONE: Record<string, string> = { arena: "the ground", dummy: "the target dummy", src: "the effect", clip: "the clip", fx: "the move", shot: "the camera", cam: "the camera", held: "the held shader values", hide: "the parts that were hidden" };
 /** What of a state is the place. How it plays, the settings and the panels are the user's as they are now. */
 const PLACE = ["item", "ws", "arena", "dummy", "src", "room", "outcome", "cancelAt", "layers", "clip", "t", "fx", "step", "shot", "cam", "near"] as const;
 /** Shader values held, as text to compare. */
 const heldText = (v: StudioState["held"]) => JSON.stringify(Object.entries(v ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+const partsText = (v: StudioState["hide"]) => JSON.stringify([...(v ?? [])].sort());
 
 export function noteHost(o: {
   host: Pick<ShellHost, "canvas" | "rate" | "scene" | "hero" | "enemy">;
@@ -171,9 +172,10 @@ export function noteHost(o: {
           const place: Partial<StudioState> = Object.fromEntries(PLACE.flatMap((k) => (s[k] === undefined ? [] : [[k, s[k]]]))),
             // Values held are the user's work, which only a browser of the agent's own may change.
             theirs = openToAgents.peek(),
-            { skipped, late } = await o.restore(theirs ? place : { ...place, held: s.held }, stop),
+            { skipped, late } = await o.restore(theirs ? place : { ...place, held: s.held, ...(n.state && { hide: s.hide ?? [] }) }, stop),
             gone = skipped.flatMap((part) => GONE[part] ?? []).map((what) => (what === GONE.clip ? `${what} "${n.clip}"` : what));
           if (theirs && n.state && heldText(s.held) !== heldText(o.read().held)) gone.push(`${GONE.held} (this window keeps its own; "hidden" shows the note's)`);
+          if (theirs && n.state && partsText(s.hide) !== partsText(o.read().hide)) gone.push(`${GONE.hide} (this window keeps its own; "hidden" shows the note's)`);
           return { gone, late };
         },
       };

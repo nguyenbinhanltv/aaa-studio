@@ -151,10 +151,11 @@ function coloursOf(m: T.Material): ColourRow[] {
     return { slot, file: "#" + (own?.[slot] ?? before ?? c).getHexString(), stage: "#" + c.getHexString(), ...(before && { tried: true as const }) };
   });
 }
-const isEdge = (m: T.Material) => (m as T.Material & { isOutline?: boolean }).isOutline === true;
+/** The copy of a material that draws its edge. */
+export const isEdge = (m: T.Material) => (m as T.Material & { isOutline?: boolean }).isOutline === true;
 /** The id of every material of the item under `roots`, hidden or not, in the order of the scene. An item put away beside it
  *  (as in meshesOf) does not count: which ones were opened before is no part of an id. */
-function idsOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean) {
+export function idsOf(roots: T.Object3D[], skip: (o: T.Object3D) => boolean) {
   const ids = new Map<T.Material, string>(),
     count = new Map<string, number>();
   const visit = (o: T.Object3D, above: string, deep: number) => {

@@ -219,6 +219,7 @@ const Where = {
   view: z.string().optional().describe('From where it is really seen, such as "from behind, all of it".'),
   ground: z.string().optional().describe('light or dark; in the Training room also the id of another one.'),
   drawn: z.string().optional().describe('What the item is shown in instead of its own look, such as "in clay".'),
+  away: z.string().optional().describe('How many parts of the model are hidden. The command parts.all brings them back.'),
   surroundings: z.string().optional().describe('What a move has round it in place of the ground.'),
   effects: z.array(z.object({ placed: z.string(), effect: z.string(), name: z.string(), shows: z.boolean(), meshes: z.number().int() })).optional().describe('The effects placed on this item and clip; "shows" at this frame.'),
   running: z.array(z.object({ name: z.string(), done: z.number(), of: z.number() })).describe('Long jobs, and how far they are.'),
@@ -227,7 +228,7 @@ const Where = {
 }
 const Now = z.object(Where).meta({ sameAs: 'As window_state answers.' })
 const SAME = { sameAs: 'See window_state.' }
-const Shown = { ...Where, item: Where.item.meta(SAME), reference: Where.reference.meta(SAME), kept: Where.kept.meta(SAME), clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), drawn: Where.drawn.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
+const Shown = { ...Where, item: Where.item.meta(SAME), reference: Where.reference.meta(SAME), kept: Where.kept.meta(SAME), clip: Where.clip.meta(SAME), move: Where.move.meta(SAME), drawn: Where.drawn.meta(SAME), away: Where.away.meta(SAME), effects: Where.effects.meta(SAME), running: Where.running.meta(SAME) }
 const Frame = z.object({ calls: z.number(), triangles: z.number(), programs: z.number(), geometries: z.number(), textures: z.number() })
 const Speed = z.object({ fps: z.number(), slowest5percentMs: z.number(), slowestMs: z.number() }).nullable()
 /** The moments of a clip in one picture, and the frame of the reference video beside each. */
@@ -237,9 +238,9 @@ function momentsTold(all: { frame: number; video?: number | null }[], name?: str
   return { frames, beside: all[0].video === undefined ? '' : `, and beside ${all.length > 1 ? 'each' : 'it'} the frame of the reference video${name ? ` "${name}"` : ''} that goes with it (${list(all.map((m) => m.video ?? 'none'))})` }
 }
 /** What a picture shows, for one that cannot be told by looking at it. */
-const shows = ({ item, clip, move, view: seen, ground, drawn, surroundings, moments, reference, sides, note, gone }: Said['answer'], name = item.name) => {
+const shows = ({ item, clip, move, view: seen, ground, drawn, away, surroundings, moments, reference, sides, note, gone }: Said['answer'], name = item.name) => {
   const view = sides ? `from ${sides.length} side${sides.length > 1 ? 's' : ''} in one picture (${sides.map((s: { degrees: number; from: string }) => `${s.degrees}°: ${s.from}`).join('; ')})` : seen
-  return `${name}${note ? `, as the note ${note} has it` : ''}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${drawn ? `, ${drawn}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}${gone ? `. Not there any more, so not as the user saw it: ${gone.join(', ')}` : ''}`
+  return `${name}${note ? `, as the note ${note} has it` : ''}${clip ? ` at ${moments ? momentsTold(moments).frames : `frame ${clip.frame}`} of ${clip.name}` : move ? ` in ${move.id}${move.step === undefined ? '' : ` at step ${move.step}`}` : ''}${drawn ? `, ${drawn}` : ''}${away ? `, with ${away}` : ''}${view ? `, ${view}, ${surroundings ? `in dark surroundings the move brings with it (no "ground" changes them)` : `on the ${ground} ground`}` : ''}${moments ? momentsTold(moments, reference?.name).beside : ''}${gone ? `. Not there any more, so not as the user saw it: ${gone.join(', ')}` : ''}`
 }
 /** Places told in one answer: more than anybody looks at in one go. */
 const MOST_PLACES = 100

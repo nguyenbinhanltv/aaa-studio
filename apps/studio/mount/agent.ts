@@ -31,6 +31,7 @@ export function agentWindow(o: {
   figure: Parameters<typeof partView>[1];
   versions: Pick<Versions, "shown">;
   look: AgentHost["look"];
+  hidden: AgentHost["hidden"];
   giveBack(): void;
   /** The camera's bar shows where it is. */
   sync(): void;
@@ -127,6 +128,7 @@ export function agentWindow(o: {
     camera,
     parts: () => PARTS.map((p) => p.id).filter(see),
     look: o.look,
+    hidden: o.hidden,
     giveBack: o.giveBack,
     note: o.note,
     engaged() {

@@ -89,6 +89,8 @@ export interface AgentHost {
   parts(): Part[];
   /** What the item is drawn in on the stage in place of its own look; and another one for a picture, which what comes back
    *  ends (false when it had ended before), or null where the item cannot be drawn so (apps/studio/rig.ts). */
+  /** How many parts of the item are put away. */
+  hidden(): number;
   look: { drawn(): { mode?: RigMode; bone?: string }; lend(mode: RigMode, bone?: string): Promise<(() => boolean) | null> };
   /** The camera and the look are the user's again, also those still on their way to a picture. */
   giveBack(): void;
@@ -171,6 +173,7 @@ function named(o: AgentHost, sure: boolean) {
     look = lookOf(o, s),
     clip = s.clip ? o.clips().find((c) => c.name === s.clip) : undefined,
     fps = clip?.fps ?? s.fps ?? 30,
+    hidden = s.room || o.workshop() ? 0 : o.hidden(),
     bare = !!o.second()?.bare;
   const film = s.clip ? references.of({ item: o.item().id, clip: s.clip }) : undefined;
   return {
@@ -187,6 +190,8 @@ function named(o: AgentHost, sure: boolean) {
     view: joined(viewWords(o, s), s.room ? undefined : secondWords(o)),
     ground: groundOf(s.arena),
     ...(lookWords(look) && { drawn: lookWords(look) }),
+    // Counted only: what the parts are called stays with who made the model.
+    ...(hidden && { away: `${hidden} ${hidden === 1 ? "part" : "parts"} of the model put away, which no picture or film here shows` }),
     ...(o.dark() && { surroundings: "dark, brought by the move itself: the ground does not show here" }),
     effects: o.placed().filter((p) => p.here).map(({ id, effect, name, shows, draws }) => ({ placed: id, effect, name, shows: shows && !bare, meshes: bare ? 0 : draws })),
     running: tasks.peek().map((x) => ({ name: jobName(x, o.item().id), done: x.done.peek(), of: x.total })),
@@ -408,7 +413,7 @@ async function still(o: AgentHost, goes: () => void) {
   }
 }
 /** What stands on the stage, as an answer names it: a clip that is held at its moment, one that plays at any. */
-const standing = (o: AgentHost) => (({ ws, item, arena, clip, run, t, fx, step, src, room, mode, bone }) => JSON.stringify([ws, item, arena, clip, run ? undefined : t, fx, step, src, room?.id, mode, bone]))(o.snapshot());
+const standing = (o: AgentHost) => (({ ws, item, arena, clip, run, t, fx, step, src, room, mode, bone, hide }) => JSON.stringify([ws, item, arena, clip, run ? undefined : t, fx, step, src, room?.id, mode, bone, hide]))(o.snapshot());
 const CHANGED = "The view was changed while the picture was taken. Take it again.";
 /** Refuses what is private, and what the answer would not name: somebody else on the stage, or not what `was` there. */
 function same(o: AgentHost, was?: string) {

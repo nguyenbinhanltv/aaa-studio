@@ -12,7 +12,7 @@ import { toast } from "../toast";
 import { report } from "../ui/errors";
 import { workspaceOf, type WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
-import type { Camera, Controls, Item, Player, Replay, Rig, Shader, Shell, Skill, Stage, Timeline } from "./parts";
+import type { Camera, Controls, HiddenParts, Item, Player, Replay, Rig, Shader, Shell, Skill, Stage, Timeline } from "./parts";
 
 export function stateHost(o: {
   sh: Pick<Shell, "ws" | "seen" | "tabs">;
@@ -25,6 +25,8 @@ export function stateHost(o: {
   replay: Pick<Replay, "heldAt" | "seed">;
   /** The material mode of the Rig tab, with the bone of its weights. */
   rig: Pick<Rig, "look" | "mode" | "show" | "lost">;
+  /** The parts of the item that are put away. */
+  parts: Pick<HiddenParts, "ids" | "put">;
   /** The project's controls that carry a link field (bloom, q). */
   ctl: Pick<Controls, "read" | "write">;
   cast: Pick<Cast, "items" | "item" | "put" | "isBoss" | "apart" | "own" | "saved" | "made" | "documentNow" | "missing">;
@@ -52,7 +54,7 @@ export function stateHost(o: {
     sync(): void;
   };
 }) {
-  const { sh, cam, stage, tl, vfx, skill, shader, replay, rig, ctl, cast, dummy, moves, go, loaded, bring } = o;
+  const { sh, cam, stage, tl, vfx, skill, shader, replay, rig, parts, ctl, cast, dummy, moves, go, loaded, bring } = o;
   const items = cast.items;
   heldShows(() => shader.heldValues(true));
   // The link fields bloom and q, from the project's controls that carry them; their defaults without one.
@@ -107,13 +109,15 @@ export function stateHost(o: {
     if (Object.keys(held).length) s.held = held;
     // Studio v2 A4: the fixed steps' seed, when it is not the default.
     if (replay.seed !== SEED) s.seed = replay.seed;
+    const hide = parts.ids();
+    if (hide.length) s.hide = hide;
     return Object.assign(s, rig.look());
   }
   /** The parts of a state, in the words of the guide's link table, for the message naming what a restore skipped. */
   const PART_NAMES: Record<string, string> = {
     ws: "workspace", item: t("item"), arena: t("stage"), pal: t("palette"), bloom: "Bloom", q: t("Sharpness"), dummy: t("Dummy"),
     src: t("effect source"), clip: "clip", speed: t("speed"), loop: t("Loop"), still: t("In place"), fx: t("move"), shot: t("camera angle"),
-    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed", mode: t("material mode"),
+    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed", mode: t("material mode"), hide: t("hidden parts"),
   };
   /** For what an agent asked for: whether it was stopped since, or the user went elsewhere while it loaded. What they have on
    *  the stage stays then. */
@@ -123,20 +127,24 @@ export function stateHost(o: {
     return () => !!stop && (stop.aborted || cast.item !== item || sh.ws.peek() !== ws);
   }
   /** The item the last state named is on stage, but its file did not come. */
-  let unread = false;
+  let unread = false,
+    /** Parts the last state put away that the item has not. */
+    lost: string[] = [];
   const stateApi = studioState({
     read,
     follow: () => !o.captured(),
     // U1.1: a link, a note or __studio.restore() that could not be applied whole says which parts it left out; a part
     // that threw makes it an error message with "Chép chi tiết".
-    skipped(parts, errors) {
+    skipped(skips, errors) {
       // The picture says what that item is missing (./character.ts), and its clips are in the same file.
-      if (unread && cast.missing() && !errors.length) parts = parts.filter((p) => p !== "item" && p !== "clip" && !(p === "mode" && rig.lost() === cast.missing()));
-      if (!parts.length) return;
+      if (unread && cast.missing() && !errors.length) skips = skips.filter((p) => p !== "item" && p !== "clip" && p !== "hide" && !(p === "mode" && rig.lost() === cast.missing()));
+      if (!skips.length) return;
       // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
       const missed = shader.missed();
-      const name = (p: string) => (p === "mode" ? `${PART_NAMES.mode} (${rig.lost()})` : p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? t(" and {n} more", { n: missed.length - 3 }) : ""})` : PART_NAMES[p] ?? p);
-      const text = t("Could not restore {parts}", { parts: parts.map(name).join(", ") });
+      const few = (list: string[]) => `${list.slice(0, 3).join(", ")}${list.length > 3 ? t(" and {n} more", { n: list.length - 3 }) : ""}`,
+        which: Record<string, string> = { mode: rig.lost(), held: few(missed), hide: few(lost.map((id) => id.slice(id.lastIndexOf("/") + 1))) };
+      const name = (p: string) => (which[p] ? `${PART_NAMES[p]} (${which[p]})` : PART_NAMES[p] ?? p);
+      const text = t("Could not restore {parts}", { parts: skips.map(name).join(", ") });
       if (errors.length) report(text, errors[0]);
       else toast(text + ".");
     },
@@ -237,6 +245,7 @@ export function stateHost(o: {
       seed: (s) => Number.isInteger(s.seed) && s.seed! >= 0 && ((replay.seed = s.seed!), skill.sync(), true),
       // A bone alone is another bone of the mode that is on.
       mode: (s) => rig.show(s.mode ?? rig.mode(), s.bone),
+      hide: (s) => !(lost = parts.put(s.hide!)).length,
     },
   });
   /** The address of a state (now by default) to the clipboard; said in a message either way. */

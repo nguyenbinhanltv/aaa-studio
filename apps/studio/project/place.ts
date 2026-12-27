@@ -2,20 +2,20 @@
 // A person changes the place by choosing an item, a
 // workspace, a clip, a move, a room, the stage or a camera. What moves by itself (a playing clip's time) and what is
 // only the page's frame (which tab a panel shows) is no change, so opening a project and watching it play never asks
-// about unsaved work. The Rig tab's material mode (clay, wireframe, weights) is a way to look for now: a link and a note
-// keep it, a project does not, and it is never unsaved work. Pure, so tests run it in Node (tests/project-rebase.mjs).
+// about unsaved work. The Rig tab's material mode (clay, wireframe, weights) and the parts put away are a way to look for
+// now: a link and a note keep them, a project does not, and it is never unsaved work. Pure, so tests run it in Node (tests/project-rebase.mjs).
 import { canonical } from './rebase'
 import { STAGE_ITEM } from '../workspaces'
 
 /** The page's frame and what plays: never part of the comparison. `pal` is kept only for old links (state.ts). */
-const FRAME = ['v', 't', 'run', 'fps', 'tab', 'dock', 'pal', 'mode', 'bone'] as const
+const FRAME = ['v', 't', 'run', 'fps', 'tab', 'dock', 'pal', 'mode', 'bone', 'hide'] as const
 /** A number as an address keeps it (state.ts link): what was opened again from one is the same place. */
 const kept = (x: number) => Math.round(x * 1000) / 1000
 
-/** A view as a project keeps it: it opens on the model's own materials. */
+/** A view as a project keeps it: it opens on the whole model in its own materials. */
 export function keptView(view: unknown): unknown {
   if (!view || typeof view !== 'object') return view
-  const { mode: _mode, bone: _bone, ...rest } = view as Record<string, unknown>
+  const { mode: _mode, bone: _bone, hide: _hide, ...rest } = view as Record<string, unknown>
   return rest
 }
 
