@@ -12,7 +12,7 @@ import type { Span } from "../keys";
 import { under } from "../seat";
 import { forearm, WRIST, wristOf } from "../solve";
 import type { Entry, Source } from "../text";
-import { apartFrom, facesNear } from "../touch";
+import { feels } from "../touch";
 
 /** `worst` may be as much as the limit. For a clip from elsewhere (`other`) a foot may slide by 2 cm, and more is said. */
 export const LIMITS = {
@@ -234,24 +234,18 @@ function clothes({ body, carried }: Played, { free }: About): Worst {
   }
   return found.now;
 }
-/** How far the nearest spot of the hand is from the skin it lies on, and how deep the deepest one is in it. */
+/** A hand that should lie on something is over it or in it. */
 function touch({ body, carried }: Played, { rests }: About): Worst {
-  const found = most(),
-    p = new T.Vector3();
+  const found = most();
   found.add(0, 0);
   for (const side of SIDES)
-    for (const { span, on } of rests?.[side] ?? []) {
-      const spots = body.hands[side].filter((_, i, all) => i % Math.ceil(all.length / 70) === 0);
-      if (!spots.length) return { worst: null, side };
-      for (let i = span[0]; i <= span[1]; i = i < span[1] ? Math.min(span[1], i + 3) : i + 1) {
-        const at = spots.map((spot) => placeOf(spot, carried[i], new T.Vector3())),
-          middle = at.reduce((sum, x) => sum.add(x), p.set(0, 0, 0)).divideScalar(at.length),
-          faces = facesNear(body, carried[i], on, side, middle, 0.16 * body.k);
-        if (!faces.length) return { worst: null, at: i, side };
-        const far = at.map((x) => apartFrom(x, faces));
-        found.add(Math.max(Math.min(...far), -Math.min(...far, 0)) * 100, i, side);
+    for (const { span: [from, to], on } of rests?.[side] ?? [])
+      // Forty moments are enough of a pose that is held.
+      for (let i = from; i <= to; i = i < to ? Math.min(to, i + Math.max(3, Math.ceil((to - from) / 40))) : i + 1) {
+        const is = feels(body, carried[i], side, on);
+        if (!is) return { worst: null, at: i, side };
+        found.add(Math.max(is.over, is.deep) * 100, i, side);
       }
-    }
   return found.now;
 }
 /** The seat stands where it is needed at the end, and nobody goes through it before. */

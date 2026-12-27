@@ -12,21 +12,24 @@ export interface Seat {
   wide: number;
 }
 const undersides = new WeakMap<Body, Spot[]>();
-/** What lies nearest round the thighs and the hips behind them: a wide skirt hangs further out, and beside the seat. */
+/** The skin that goes with the thighs and lies nearest round them: a wide skirt hangs further out, beside the seat, and a coat's
+ *  tail hangs on the hips. */
 export function underside(body: Body): Spot[] {
   let is = undersides.get(body);
   if (is) return is;
-  const thighs = SIDES.map((side) => new T.Line3(body.at.get(`${side}UpperLeg`)!, body.at.get(`${side}LowerLeg`)!)),
-    p = new T.Vector3(),
-    spots: { spot: Spot; along: number; far: number }[] = [];
-  body.skin(
-    (main) => main === "hips" || main.endsWith("UpperLeg"),
-    ({ main, ...spot }) => {
-      const thigh = thighs[main === "hips" ? +(spot.at.x < body.at.get("hips")!.x) : +main.startsWith("right")],
-        along = thigh.closestPointToPointParameter(spot.at, false);
-      if (along > -0.25 && along < 0.75) spots.push({ spot, along, far: thigh.at(along, p).distanceTo(spot.at) });
-    },
-  );
+  const spots: { spot: Spot; along: number; far: number }[] = [],
+    p = new T.Vector3();
+  for (const side of SIDES) {
+    const upper: Human = `${side}UpperLeg`,
+      thigh = new T.Line3(body.at.get(upper)!, body.at.get(`${side}LowerLeg`)!);
+    body.skin(
+      (main) => main === upper,
+      ({ main: _, ...spot }) => {
+        const along = thigh.closestPointToPointParameter(spot.at, false);
+        if (along < 0.75) spots.push({ spot, along, far: thigh.at(along, p).distanceTo(spot.at) });
+      },
+    );
+  }
   const middle = spots.filter(({ along }) => along > 0.3 && along < 0.6).map(({ far }) => far).sort((a, b) => a - b),
     thick = middle[Math.floor(middle.length / 4)] ?? 0.065 * body.k;
   is = spots.filter(({ far }) => far < 1.5 * thick).map(({ spot }) => spot);

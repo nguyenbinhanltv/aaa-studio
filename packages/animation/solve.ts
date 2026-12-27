@@ -179,13 +179,16 @@ export function hangsFrom(on: Standing, side: Side) {
   return at.get(`${side}UpperArm`)!.clone().sub(at.get(on.top)!).applyQuaternion(on.turn.get(on.top)!).add(on.place(on.top));
 }
 /** Where a hand is that hangs or swings, by its place in lengths of the arm. `free`: how much of the room for the clothes it
- *  takes. */
-export function hanging(on: Standing, side: Side, at: T.Vector3, free = 1) {
-  const { body, turn } = on,
-    holds = turn.get(on.chest)!,
-    ends = at.clone().multiplyScalar(on.length(`${side}LowerArm`) + on.length(`${side}Hand`)).applyQuaternion(holds).add(hangsFrom(on, side)),
-    seen = ends.clone().sub(on.place("hips")).applyQuaternion(turn.get("hips")!.clone().invert()).divideScalar(body.k);
-  return ends.add(new T.Vector3((side === "left" ? 1 : -1) * body.room * free * share(seen.y, seen.z), 0, 0).applyQuaternion(holds));
+ *  takes, 0 to 1; by itself as much as it needs there. */
+export function hanging(on: Standing, side: Side, at: T.Vector3, free = needs(on, side, at)) {
+  return swings(on, side, at).add(new T.Vector3((side === "left" ? 1 : -1) * on.body.room * free, 0, 0).applyQuaternion(on.turn.get(on.chest)!));
+}
+const swings = (on: Standing, side: Side, at: T.Vector3) =>
+  at.clone().multiplyScalar(on.length(`${side}LowerArm`) + on.length(`${side}Hand`)).applyQuaternion(on.turn.get(on.chest)!).add(hangsFrom(on, side));
+/** How much of the room for the clothes a hand needs there. */
+export function needs(on: Standing, side: Side, at: T.Vector3) {
+  const seen = swings(on, side, at).sub(on.place("hips")).applyQuaternion(on.turn.get("hips")!.clone().invert()).divideScalar(on.body.k);
+  return share(seen.y, seen.z);
 }
 /** What a hand is held by that does not hang: where that is, and its turn. The trunk and the head take the hand along as they
  *  turn; a knee and the other hand only as they move. */

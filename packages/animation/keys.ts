@@ -1,16 +1,14 @@
 // A motion by its key poses. Trunk and legs go from key to key as numbers, on curves that never swing past one. A foot that
 // stands rolls on its sole and stays; one in the air leaves and lands with the speed it has on the floor. The hips are no higher
-// than the standing legs reach, and fly on their own when no foot stands. An arm goes round its shoulder, not straight through
-// the body, and a hand that lies on something goes with it.
-import * as T from "three";
+// than the standing legs reach, and fly on their own when no foot stands. The arms are in armway.ts.
+import { armsOf } from "./armway";
 import type { Body, Frame } from "./body";
-import { ease, smoothly } from "./curve";
+import { ease, runs, smoothly, softly } from "./curve";
 import { SIDES, type Side } from "./human";
 import { standsOn, toesOver } from "./shoe";
 import { back, givesWay, soleGives } from "./sole";
-import { ankleOf, armsOn, hanging, hangsFrom, headroom, reachOut, shoesOf, stand, type Standing } from "./solve";
-import { held, type Grip } from "./touch";
-import { FPS, type Arm, type Key, type Leg, type Part, type Pose, type V3 } from "./text";
+import { ankleOf, headroom, shoesOf, stand, type Standing } from "./solve";
+import { FPS, type Key, type Leg, type Part, type Pose, type V3 } from "./text";
 
 /** From one frame to another. */
 export type Span = readonly [from: number, to: number];
@@ -26,18 +24,6 @@ type Low = Omit<Pose, "L" | "R">;
 
 /** The frame of a key. */
 const frameOf = ({ t }: Key) => Math.round(t * FPS);
-/** The runs of keys that say so, from the first to the last one. */
-function runs(keys: readonly Key[], says: (key: Key) => unknown): [number, number][] {
-  const out: [number, number][] = [];
-  keys.forEach((key, i) => {
-    if (!says(key)) return;
-    const last = out.at(-1);
-    if (last && last[1] === i - 1) last[1] = i;
-    else out.push([i, i]);
-  });
-  return out;
-}
-
 export function play(keys: readonly Key[], body: Body): Played {
   const at = keys.map(frameOf),
     n = at[at.length - 1],
@@ -71,41 +57,25 @@ export function play(keys: readonly Key[], body: Body): Played {
       };
     poses = poses.map((pose, i) => ({ ...pose, l: moved("left", i), r: moved("right", i) }));
   }
-  const on = poses.map((pose) => stand(pose, body));
+  const on = poses.map((pose) => armless(stand(pose, body)));
   armsOf(keys, at, on);
   return {
     frames: on.map(({ turn, at }) => ({ turn, at })),
     stands: { left: legs.left.stands, right: legs.right.stands },
-    free: { left: between(keys, at, ({ pose }) => pose.L.from === "shoulder"), right: between(keys, at, ({ pose }) => pose.R.from === "shoulder") },
+    free: { left: together(keys, at, ({ pose }) => pose.L.from === "shoulder"), right: together(keys, at, ({ pose }) => pose.R.from === "shoulder") },
     rests: { left: restsOf(keys, at, "L"), right: restsOf(keys, at, "R") },
     sits: spans(({ pose }) => pose.sits),
   };
 }
 /** Only runs of two keys or more: on the way to a single one the hand comes from somewhere else. */
-const between = (keys: readonly Key[], at: readonly number[], says: (key: Key) => unknown): Span[] => runs(keys, says).filter(([a, b]) => b > a).map(([a, b]) => [at[a], at[b]]);
+const together = (keys: readonly Key[], at: readonly number[], says: (key: Key) => unknown): Span[] => runs(keys, says).filter(([a, b]) => b > a).map(([a, b]) => [at[a], at[b]]);
 const restsOf = (keys: readonly Key[], at: readonly number[], arm: "L" | "R") =>
   [...new Set(keys.flatMap(({ pose }) => pose[arm].rest ?? []))].flatMap((on) => runs(keys, ({ pose }) => pose[arm].rest === on).map(([a, b]) => ({ span: [at[a], at[b]] as const, on })));
-/** Trunk and legs alone, for who asks about the soles. */
-function armless(on: Standing): Frame {
+/** Trunk and legs alone, the arms wherever that takes them. */
+function armless(on: Standing) {
   for (const bone of on.body.at.keys()) if (!on.turn.has(bone)) on.set(bone, on.turn.get(on.body.up.get(bone)!)!);
   return on;
 }
-/** At least as much in every frame, without a corner: 5 frames before it is needed it begins. */
-function softly(need: number[]) {
-  const wide = 5,
-    most = need.map((_, i) => Math.max(...need.slice(Math.max(0, i - wide), i + wide + 1)));
-  return most.map((_, i) => {
-    let sum = 0,
-      all = 0;
-    for (let j = -wide; j <= wide; j++) {
-      const w = 1 + Math.cos((Math.PI * j) / (wide + 1));
-      sum += w * most[Math.max(0, Math.min(need.length - 1, i + j))];
-      all += w;
-    }
-    return sum / all;
-  });
-}
-
 // ---- The feet ----------------------------------------------------------------------------------------------------------
 /** Where the ankle is, from the middle and from the floor, as a text says it. */
 function overFloor(body: Body, side: Side, leg: Leg): V3 {
@@ -197,95 +167,4 @@ function flies(keys: readonly Key[], at: readonly number[], legs: Record<Side, L
       return [{ from, to, y: (i: number) => high(from) + up * (i - from) - (FALL * (i - from) ** 2) / 2 }];
     });
   return { slopes, y: (i: number) => ways.find(({ from, to }) => i >= from && i <= to)?.y(i) };
-}
-
-// ---- The arms ----------------------------------------------------------------------------------------------------------
-/** An arm in numbers that can go from any place to any other without a jump: how far the hand is from the shoulder, in lengths of
- *  the arm; which way, as a turn from the way to the front and outside, whose other end lies inside the back, where no hand
- *  goes; how far the elbow goes round; the wrist; and how much room it leaves the clothes. */
-const NUMBERS = ["far", "out", "up", "elbow", "roll", "bendUp", "bendFront", "curl", "room"] as const;
-type Numbers = Record<(typeof NUMBERS)[number], number>;
-const axesOf = (side: Side) => {
-  const front = new T.Vector3(side === "left" ? 0.45 : -0.45, -0.35, 0.82).normalize(),
-    a = new T.Vector3(0, 1, 0).addScaledVector(front, -front.y).normalize();
-  return { front, a, b: front.clone().cross(a) };
-};
-const AXES = { left: axesOf("left"), right: axesOf("right") };
-/** The turn that brings the front way to that one. */
-function wayTo(side: Side, out: number, up: number) {
-  const { a, b } = AXES[side],
-    much = Math.hypot(out, up);
-  return new T.Quaternion().setFromAxisAngle(much ? a.clone().multiplyScalar(out / much).addScaledVector(b, up / much) : a, much);
-}
-function armsOf(keys: readonly Key[], at: readonly number[], on: Standing[]) {
-  const { body } = on[0],
-    long = (side: Side) => on[0].length(`${side}LowerArm`) + on[0].length(`${side}Hand`),
-    chest = (i: number) => on[i].turn.get(on[i].chest)!,
-    arm = (key: Key, side: Side): Arm => (side === "left" ? key.pose.L : key.pose.R);
-  /** Reads an arm that has been put somewhere. */
-  const numbers = (i: number, side: Side, hand: T.Vector3, elbow: T.Vector3, { wrist, curl = 0.28 }: { wrist: ReturnType<typeof reachOut>["wrist"]; curl?: number }, room: number): Numbers => {
-    const { front, a, b } = AXES[side],
-      way = hand.clone().normalize(),
-      turn = new T.Quaternion().setFromUnitVectors(front, way),
-      much = 2 * Math.acos(Math.min(1, turn.w)),
-      axis = new T.Vector3(turn.x, turn.y, turn.z).normalize().multiplyScalar(much),
-      open = elbow.clone().applyQuaternion(chest(i).clone().invert());
-    return {
-      far: hand.length(), out: axis.dot(a), up: axis.dot(b), elbow: Math.atan2(open.dot(b.clone().applyQuaternion(turn)), open.dot(a.clone().applyQuaternion(turn))),
-      roll: wrist.roll, bendUp: wrist.bend[0], bendFront: wrist.bend[1], curl, room,
-    };
-  };
-  const fromShoulder = (i: number, side: Side, ends: T.Vector3) => ends.clone().sub(hangsFrom(on[i], side)).applyQuaternion(chest(i).clone().invert()).divideScalar(long(side));
-  const pole = (i: number, side: Side, { out, up, elbow }: Pick<Numbers, "out" | "up" | "elbow">) => {
-    const { a, b } = AXES[side];
-    return a.clone().multiplyScalar(Math.cos(elbow)).addScaledVector(b, Math.sin(elbow)).applyQuaternion(wayTo(side, out, up)).applyQuaternion(chest(i));
-  };
-
-  // The keys as the solver finds them, on the trunk as it stands in their frames.
-  const found = keys.map(({ pose }, j) => armsOn(on[at[j]], pose));
-  for (const side of SIDES) {
-    const key = keys.map((k, j) => {
-      const text = arm(k, side),
-        is = found[j][side],
-        hangs = text.from === "shoulder" && !text.rest;
-      return numbers(at[j], side, hangs ? new T.Vector3(...text.at) : fromShoulder(at[j], side, on[at[j]].place(`${side}Hand`)), is.out, is, +hangs);
-    });
-    // Half a turn more or less is the same elbow: it goes the short way.
-    for (let j = 1; j < key.length; j++) key[j].elbow -= Math.round((key[j].elbow - key[j - 1].elbow) / (2 * Math.PI)) * 2 * Math.PI;
-    const elbows = smoothly(at, key.map(({ elbow }) => elbow)),
-      closes = smoothly(at, key.map(({ curl }) => curl)),
-      lying = runs(keys, (k) => arm(k, side).rest).filter(([a, b]) => b > a && keys.slice(a, b).every((k, i) => arm(k, side).rest === arm(keys[a + i + 1], side).rest));
-    /** Puts down a hand that lies on something, between two keys before `last`. */
-    const lie = (i: number, last: number) => {
-      const j = Math.min(last - 1, at.filter((frame) => frame <= i).length - 1),
-        w = ease((i - at[j]) / (at[j + 1] - at[j])),
-        [a, b] = [found[j][side].grip!, found[j + 1][side].grip!].map((grip: Grip) => held(on[i], grip)),
-        ends = a.ends.lerp(b.ends, w),
-        turn = a.turn.slerp(b.turn, w),
-        way = numbers(i, side, fromShoulder(i, side, ends), new T.Vector3(0, 1, 0), { wrist: { roll: 0, bend: [0, 0] } }, 0);
-      return reachOut(on[i], side, ends, { elbow: pole(i, side, { ...way, elbow: elbows(i) }), hand: () => turn, curl: closes(i) }, 0);
-    };
-    const lies = new Map<number, Numbers>();
-    for (const [a, b] of lying)
-      for (let i = at[a]; i <= at[b]; i++) {
-        const is = lie(i, b);
-        lies.set(i, numbers(i, side, fromShoulder(i, side, on[i].place(`${side}Hand`)), is.out, { wrist: is.wrist, curl: closes(i) }, 0));
-      }
-    // A free hand comes to such a place with the speed it will have there, and leaves with it.
-    const slopes = (name: keyof Numbers) =>
-      new Map(
-        lying.flatMap(([a, b]) => {
-          const by = (i: number) => lies.get(i + 1)![name] - lies.get(i)![name];
-          return [[at[a], by(at[a])] as const, [at[b], by(at[b] - 1)] as const];
-        }),
-      );
-    const goes = Object.fromEntries(NUMBERS.map((name) => [name, name === "elbow" || name === "curl" || name === "room" ? smoothly(at, key.map((k) => k[name])) : smoothly(at, key.map((k) => k[name]), slopes(name))])) as Record<keyof Numbers, (i: number) => number>;
-    for (const i of on.keys()) {
-      if (lies.has(i)) continue;
-      const now = Object.fromEntries(NUMBERS.map((name) => [name, goes[name](i)])) as Numbers,
-        hand = AXES[side].front.clone().applyQuaternion(wayTo(side, now.out, now.up)).multiplyScalar(now.far);
-      reachOut(on[i], side, hanging(on[i], side, hand, now.room), { elbow: pole(i, side, now), wrist: { roll: now.roll, bend: [now.bendUp, now.bendFront] }, curl: now.curl }, 0);
-    }
-  }
-  for (const frame of on) for (const bone of body.at.keys()) frame.place(bone);
 }

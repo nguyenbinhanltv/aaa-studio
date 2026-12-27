@@ -42,3 +42,28 @@ export const ease = (x: number) => {
 };
 /** The larger of two, going over from one to the other within about `soft`. */
 export const larger = (a: number, b: number, soft: number) => (a + b + Math.sqrt((a - b) ** 2 + soft ** 2)) / 2;
+/** At least as much in every frame, without a corner: some frames before it is needed it begins. */
+export function softly(need: number[], wide = 5) {
+  const most = need.map((_, i) => Math.max(...need.slice(Math.max(0, i - wide), i + wide + 1)));
+  return most.map((_, i) => {
+    let sum = 0,
+      all = 0;
+    for (let j = -wide; j <= wide; j++) {
+      const w = 1 + Math.cos((Math.PI * j) / (wide + 1));
+      sum += w * most[Math.max(0, Math.min(need.length - 1, i + j))];
+      all += w;
+    }
+    return sum / all;
+  });
+}
+/** The runs in a list that say so, by their first and their last place. */
+export function runs<Item>(list: readonly Item[], says: (item: Item, i: number) => unknown): [number, number][] {
+  const out: [number, number][] = [];
+  list.forEach((item, i) => {
+    if (!says(item, i)) return;
+    const last = out.at(-1);
+    if (last && last[1] === i - 1) last[1] = i;
+    else out.push([i, i]);
+  });
+  return out;
+}
