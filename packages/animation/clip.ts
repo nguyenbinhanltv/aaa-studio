@@ -1,6 +1,7 @@
 // A written motion on a body: solved once for every frame, then an ordinary clip that the Studio plays like any other.
 import * as T from "three";
 import { carry, lies, type Body, type Frame } from "./body";
+import { backOf, settled } from "./floor";
 import { goes } from "./gait";
 import { HUMANS, type Side } from "./human";
 import { play, timesOfKeys, type Span } from "./keys";
@@ -27,13 +28,18 @@ export interface Motion {
   /** What it sits on, and when. */
   seat?: Seat;
   sits: Span[];
+  /** When it kneels, sits or lies on the floor. */
+  down: Span[];
+  /** When it leans on a wall, and how far behind the middle that stands. */
+  wall?: number;
+  leans: Span[];
 }
 
 /** What a text says of its time before it is solved, alike on every body. */
-export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat"> & { frames: number } {
+export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat" | "wall"> & { frames: number } {
   if ("keys" in text) return timesOfKeys(text.keys);
   if ("pose" in text) {
-    const { L, R, l, r, sits } = text.pose,
+    const { L, R, l, r, sits, down, wall } = text.pose,
       always: Span[] = [[0, BREATHS]],
       lying = ({ rest }: Arm) => (rest ? [{ span: always[0], on: rest }] : []);
     return {
@@ -41,7 +47,7 @@ export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat"> &
       stands: { left: l.ankle ? [] : always, right: r.ankle ? [] : always },
       free: { left: L.from === "shoulder" ? always : [], right: R.from === "shoulder" ? always : [] },
       rests: { left: lying(L), right: lying(R) },
-      sits: sits ? always : [],
+      sits: sits ? always : [], down: down ? always : [], leans: wall ? always : [],
     };
   }
   const { frames: n, stance, back } = text.gait,
@@ -54,28 +60,31 @@ export function timesOf(text: Text): Omit<Motion, "frames" | "speed" | "seat"> &
         round = from < 0 ? n : 0;
       return [from + round, n - lands + round];
     };
-  return { frames: n, loop: true, stands: { left: [planted("left")], right: [planted("right")] }, free: { left: [[0, n]], right: [[0, n]] }, rests: { left: [], right: [] }, sits: [] };
+  return { frames: n, loop: true, stands: { left: [planted("left")], right: [planted("right")] }, free: { left: [[0, n]], right: [[0, n]] }, rests: { left: [], right: [] }, sits: [], down: [], leans: [] };
 }
 export function motionOf(text: Text, body: Body): Motion {
   const times = timesOf(text);
   if ("pose" in text) {
-    const pose = breathing({ ...text, pose: apart(text.pose, body) }),
+    const pose = breathing({ ...text, pose: settled(apart(text.pose, body), body) }),
       // The elbows find their place once and keep it: looked for in every frame they would jump.
       { found } = solve(pose(0), body),
       // No leg is pulled off its spot, on a body with shorter ones either: then all of it goes a little lower.
       down = Math.min(0, ...Array.from({ length: 24 }, (_, i) => headroom(pose(i / 24), body))),
       lower = (p: Pose): Pose => ({ ...p, hips: [p.hips[0], p.hips[1] + down, p.hips[2]] });
     const frames = closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, found)));
-    return { ...times, frames, speed: 0, seat: text.pose.sits && seatOf(body, carry(body, frames[0])) };
+    return { ...times, frames, speed: 0, ...thingsOf(times, frames, body) };
   }
   if ("keys" in text) {
-    const frames = play(text.keys.map((key) => ({ ...key, pose: apart(key.pose, body) })), body),
-      // Where it has sat down, or before it gets up.
-      [sat] = times.sits;
-    return { ...times, frames, speed: 0, seat: sat && seatOf(body, carry(body, frames[sat[0] ? sat[1] : 0])) };
+    const frames = play(text.keys.map((key) => ({ ...key, pose: settled(apart(key.pose, body), body) })), body);
+    return { ...times, frames, speed: 0, ...thingsOf(times, frames, body) };
   }
   const { gait } = text;
   return { ...times, frames: closed(goes(gait, body)), speed: (gait.back ? -1 : 1) * gait.speed * body.k };
+}
+/** The seat and the wall, where this body needs them: once it has sat down, or before it gets up. */
+function thingsOf({ sits: [sat], leans: [leant] }: Pick<Motion, "sits" | "leans">, frames: readonly Frame[], body: Body): Pick<Motion, "seat" | "wall"> {
+  const then = ([from, to]: Span) => carry(body, frames[from ? to : 0]);
+  return { seat: sat && seatOf(body, then(sat)), wall: leant && (backOf(body, then(leant)) ?? undefined) };
 }
 /** Wide shoes on short legs stand further apart than the text says: neither the shoe nor its heel goes over the middle. */
 function apart(pose: Pose, body: Body): Pose {
@@ -112,8 +121,8 @@ function breathing({ pose, sway = 0.3 }: Held) {
             wrist: { roll: arm.wrist.roll + after, bend: [arm.wrist.bend[0] - 1.5 * after, arm.wrist.bend[1]] },
           }
         : arm;
-    // Whoever sits breathes with the chest alone.
-    const free = +!pose.sits;
+    // Whoever sits or leans breathes with the chest alone.
+    const free = +!(pose.sits || pose.down || pose.wall);
     return {
       ...pose,
       hips: plus(pose.hips, [0.028 * over * free, -0.003 * breath * free, 0.004 * follows * free]),

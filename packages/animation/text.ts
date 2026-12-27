@@ -14,6 +14,8 @@ export interface Wrist {
   roll: number;
   bend: readonly [up: number, front: number];
 }
+/** One finger points, two make a V, the thumb is up, all five stand apart. */
+export type HandShape = "point" | "two" | "thumb" | "spread";
 /** What a hand can lie on: either leg, the other arm, the other hand. */
 export type Part = "head" | "trunk" | "leg" | "arm" | "hand" | "floor";
 export interface Arm {
@@ -33,6 +35,10 @@ export interface Arm {
   wrist?: Wrist;
   /** How far the fingers are closed: 0 flat, 1 a fist. */
   curl?: number;
+  /** In place of that, for a hand that says something. */
+  shape?: HandShape;
+  /** The shoulder, degrees over what the arm asks of it. */
+  lift?: readonly [up: number, front: number];
   /** The hand belongs behind the back here. */
   behind?: true;
 }
@@ -40,9 +46,12 @@ export interface Leg {
   /** Where the toe joint stands on the floor, or where the ankle is, with its height over the floor. */
   toe?: readonly [x: number, z: number];
   ankle?: V3;
-  /** Which way the foot points, + to the left, and how far its heel is up. */
+  /** The foot does not stand but lies on the floor, on the side that its turn brings down: the height of the ankle follows. */
+  lies?: true;
+  /** Which way the foot points, + to the left, how far its heel is up, and how far it tips over its outer edge. */
   yaw?: number;
   pitch?: number;
+  tip?: number;
   /** The pitch of the toes; without it they do what the shoe does on the floor. */
   toes?: number;
   /** Which way the knee points. */
@@ -60,6 +69,11 @@ export interface Pose {
   r: Leg;
   /** It sits. The seat stands wherever this body needs it (seat.ts). */
   sits?: true;
+  /** It kneels, sits or lies on the floor (floor.ts): the hips go down until the skin of trunk or legs meets it, whatever `hips` says of
+   *  their height. */
+  down?: true;
+  /** Its back leans on a wall, which stands where this body needs it. */
+  wall?: true;
 }
 
 /** A way of going: one cycle of two steps by some twenty numbers. */

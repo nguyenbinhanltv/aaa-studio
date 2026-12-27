@@ -7,6 +7,7 @@ import { armFaults, armReader, skinsOf, WIDE, type Arms } from "../arms";
 import { placeOf, type Body, type Carried } from "../body";
 import { FPS, type Motion } from "../clip";
 import { clothesLine, handInside } from "../clothes";
+import { backOf, overFloor } from "../floor";
 import { SIDES, type Human, type Side } from "../human";
 import type { Span } from "../keys";
 import { under } from "../seat";
@@ -31,7 +32,7 @@ export const LIMITS = {
   legs: { limit: 0, unit: "cm" },
   /** A hand that lies on something is over it or in it. */
   touch: { limit: 1, unit: "cm" },
-  /** Whoever sits is over the seat or in it, or goes through it on the way. */
+  /** Whoever sits, kneels or leans is over seat, floor or wall or in it, or goes through one on the way. */
   seat: { limit: 1, unit: "cm" },
   /** A hand is turned further against its forearm than a wrist goes. */
   wrist: { limit: 0.5, unit: "°" },
@@ -72,14 +73,17 @@ export interface About {
   rests?: Motion["rests"];
   sits?: Motion["sits"];
   seat?: Motion["seat"];
+  down?: Motion["down"];
+  leans?: Motion["leans"];
+  wall?: Motion["wall"];
   /** The hands that belong behind the back. */
   behind?: readonly Side[];
   /** Not written for the library but taken from a file or another character. */
   elsewhere?: true;
   from: Source;
 }
-export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { speed, loop, stands, free, rests, sits, seat }: Omit<Motion, "frames">): About {
-  const all = { loop, speed, stands, free, rests, sits, seat, from };
+export function aboutOf({ is, from }: Pick<Entry, "is" | "from">, { frames: _, ...says }: Omit<Motion, "frames"> & { frames?: unknown }): About {
+  const all = { ...says, from };
   if ("gait" in is) return { ...all, kind: is.gait.run ? "run" : "walk" };
   const poses = "pose" in is ? [is.pose] : is.keys.map(({ pose }) => pose),
     flies = poses.some(({ l, r }, i) => l.ankle && r.ankle && i > 0);
@@ -292,15 +296,25 @@ function touch({ body, carried }: Played, { rests }: About): Worst {
       }
   return found.now;
 }
-/** The seat stands where it is needed at the end, and nobody goes through it before. */
-function seat({ body, carried }: Played, { sits, seat }: About): Worst {
-  const found = most();
+/** Seat and wall stand where they are needed in the end, and nobody goes through them before; nor through the floor. */
+function seat({ body, carried }: Played, { sits, seat, down, leans, wall }: About): Worst {
+  const found = most(),
+    level = floorOf(body);
   found.add(0, 0);
-  if (!seat) return sits?.length ? { worst: null } : found.now;
+  if ((sits?.length && !seat) || (leans?.length && wall === undefined)) return { worst: null };
+  /** On it while it should be, and never in it. */
+  const lies = (over: number | null, on: boolean, i: number) => {
+    if (over === null) return false;
+    found.add((on ? Math.abs(over) : -over) * 100, i);
+    return true;
+  };
   for (const [i, frame] of carried.entries()) {
-    const low = under(body, frame);
-    if (low === null) return { worst: null };
-    found.add((within(sits, i) ? Math.abs(low - seat.top) : seat.top - low) * 100, i);
+    const low = under(body, frame),
+      high = overFloor(body, frame),
+      back = wall === undefined ? null : backOf(body, frame);
+    if (seat && !lies(low && low - seat.top, within(sits, i), i)) return { worst: null };
+    if (down?.length && !lies(high && high - level, within(down, i), i)) return { worst: null };
+    if (wall !== undefined && !(lies(back && back - wall, within(leans, i), i) && lies(backOf(body, frame, true)! - wall, false, i))) return { worst: null };
   }
   return found.now;
 }

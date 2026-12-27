@@ -4,10 +4,11 @@
 import { armsOf } from "./armway";
 import type { Body, Frame } from "./body";
 import { ease, runs, smoothly, softly } from "./curve";
+import { armless } from "./floor";
 import { SIDES, type Side } from "./human";
 import { standsOn, toesOver } from "./shoe";
 import { back, givesWay, soleGives } from "./sole";
-import { ankleOf, headroom, shoesOf, stand, type Standing } from "./solve";
+import { ankleOf, headroom, shoesOf, stand } from "./solve";
 import { FPS, type Key, type Leg, type Pose, type V3 } from "./text";
 
 /** From one frame to another. */
@@ -29,6 +30,8 @@ export function timesOfKeys(keys: readonly Key[]) {
     free: { left: free("L"), right: free("R") },
     rests: { left: rests("L"), right: rests("R") },
     sits: spans(({ pose }) => pose.sits),
+    down: spans(({ pose }) => pose.down),
+    leans: spans(({ pose }) => pose.wall),
   };
 }
 
@@ -68,11 +71,6 @@ export function play(keys: readonly Key[], body: Body): Frame[] {
   const on = poses.map((pose) => armless(stand(pose, body)));
   armsOf(keys, at, on);
   return on.map(({ turn, at }) => ({ turn, at }));
-}
-/** Trunk and legs alone, the arms wherever that takes them. */
-function armless(on: Standing) {
-  for (const bone of on.body.at.keys()) if (!on.turn.has(bone)) on.set(bone, on.turn.get(on.body.up.get(bone)!)!);
-  return on;
 }
 // ---- The feet ----------------------------------------------------------------------------------------------------------
 /** Where the ankle is, from the middle and from the floor, as a text says it. */
