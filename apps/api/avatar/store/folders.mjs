@@ -201,7 +201,10 @@ class FolderShelf{
 
  #vrma(id){return path.join(this.root,'motions',id+'.vrma');}
  /** The list of motions.json: empty while there is no such file, undefined when it cannot be read. */
- async #listed(){const text=await this.paper(MOTIONS);return text===null?[]:motionsIn(text);}
+ async #listed(){
+  let file;try{file=await fs.readFile(path.join(this.root,MOTIONS));}catch(e){if(missing(e))return [];throw e;}
+  return motionsIn(file);
+ }
  // A list that cannot be read is refused and never taken for an empty one: the next change would be written over it. A record
  // from before has no SHA-256. The first change writes it down, with the whole list.
  async motions(){

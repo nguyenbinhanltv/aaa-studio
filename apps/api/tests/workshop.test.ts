@@ -33,7 +33,7 @@ async function workshop() {
   const index = (work: (s: Store) => Promise<unknown>) => (s instanceof LocalStore ? s.inTurn(P, () => work(s)) : work(s))
   const http = createServer((req, res) => {
     const [, , rest = '', search = ''] = studio.AVATAR_ROUTE.exec(req.url) ?? []
-    studio.serveAvatars(req, res, { project: P, rest, search, callback: studio.callbackFor(req, P), index, root: shelf }).catch((e: Error) => (console.error(e), res.destroy()))
+    studio.serveAvatars(req, res, { project: P, rest, search, callback: studio.callbackFor(req, P), index, root: shelf, member: req.headers['x-test-member'] ? true : undefined }).catch((e: Error) => (console.error(e), res.destroy()))
   })
   await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok))
   const base = `http://127.0.0.1:${(http.address() as AddressInfo).port}${studio.baseOf(P)}`
@@ -974,6 +974,13 @@ test('a motion file says who made it and what it may be used for; it is taken ou
   for (const none of ['m_0000000000', 'm_1', 'walk'])
     for (const [method, more, body] of [['PATCH', '', { name: 'x' }], ['DELETE', ''], ['POST', '/restore'], ['GET', '.vrma']] as const) await w.no('not_found', method, `/motions/${none}${more}`, body)
   assert.deepEqual((await w.shelf.motions()).map((m: { id: string }) => m.id), [id, plain.id])
+  // One who edits with the owner adds a file and names it. How far it may go is the owner's to say, as of a model.
+  const member = (method: string, path: string, body?: unknown) => w.call(method, path, body, { 'X-Test-Member': '1' })
+  for (const [method, path, body] of [['PATCH', at, { rights }], ['PATCH', at, { name: 'x', rights: now.rights }], ['POST', '/motions?' + said, file]] as const) assert.deepEqual((await member(method, path, body)).json.error.code, 'OWNER_ONLY', path)
+  assert.deepEqual(await list(), [now, plain])
+  assert.deepEqual((await member('PATCH', at, { name: 'Vẫy tay' })).json, now)
+  const theirs = (await member('POST', '/motions?name=B&author=Bình', file)).json
+  assert.deepEqual([theirs.name, theirs.rights], ['B', { ...UNSAID, author: 'Bình' }])
   await w.sound()
 })
 
@@ -996,6 +1003,11 @@ test('the list of motions in a folder: one from before is read and changed, and 
   await w.get('DELETE', '/motions/' + id)
 
   const there = readFileSync(file, 'utf8'), files = readdirSync(dir).sort()
+  // Written by hand in another encoding: read as UTF-8 it would lose the letters, and the next change would write that down.
+  writeFileSync(file, Buffer.from(JSON.stringify([{ ...old[0], name: 'M\xE2t' }]), 'latin1'))
+  const latin = readFileSync(file)
+  await w.no('broken_motions', 'PATCH', '/motions/' + walk.id, { name: 'x' })
+  assert.deepEqual(readFileSync(file), latin)
   for (const text of [there.slice(0, -2), '', '{}', 'null', '[7]', '[{"name":"no id"}]', there.replace('"private"', '"mine"')]) {
     writeFileSync(file, text)
     for (const [method, path, body] of [['GET', '/motions'], ['POST', '/motions?name=x', new Uint8Array(bytes)], ['PATCH', '/motions/' + walk.id, { name: 'x' }], ['DELETE', '/motions/' + walk.id], ['POST', `/motions/${id}/restore`]] as const) {

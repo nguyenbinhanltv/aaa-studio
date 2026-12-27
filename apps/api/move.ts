@@ -82,7 +82,7 @@ export async function heldInFolder(s: LocalStore, own = new Map<string, string>(
       } else if (workshop === 'settings.json') add('workshop_papers', { project, name: workshop, body: (await s.files.get(name)).toString() })
       else if (workshop === 'request.json') requests = JSON.parse((await s.files.get(name)).toString()) as typeof requests
       else if (workshop === 'motions/motions.json') {
-        const list = motionsIn((await s.files.get(name)).toString())
+        const list = motionsIn(await s.files.get(name))
         if (!list) throw Error('The list of motions cannot be read: ' + name)
         for (const m of list) {
           const file = folder + `avatars/motions/${m.id}.vrma`, h = await keep(file, byContent)

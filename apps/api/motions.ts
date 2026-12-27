@@ -29,10 +29,11 @@ export const NewMotion = z.strictObject({
 export const MotionChange = z.strictObject({ name: z.string().optional().describe('1 to 200 characters.'), rights: rights.optional() })
 export const WhichMotions = z.strictObject({ takenOut: z.literal('1').optional().describe('Those that were taken out, in place of the others.') })
 
-/** The list in its file; undefined when the text cannot be read as one. */
-export function motionsIn(text: string): MotionFile[] | undefined {
+/** The list in its file; undefined when it cannot be read as one, also for a name in another encoding: written again it would
+ *  be another name. */
+export function motionsIn(file: Uint8Array): MotionFile[] | undefined {
   try {
-    return z.array(record).parse(JSON.parse(text))
+    return z.array(record).parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(file)))
   } catch {
     return undefined
   }

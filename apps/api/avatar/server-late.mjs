@@ -15,6 +15,7 @@
 // motion is the user's, used to try any character, and a .charakit stays a character.
 // What is written down of each is ../motions.ts.
 import {randomBytes} from 'node:crypto';
+import {ensure} from '../db.ts';
 import {read} from '../form.ts';
 import {openJson} from '../json.ts';
 import {MotionChange,NewMotion,WhichMotions} from '../motions.ts';
@@ -30,7 +31,7 @@ import {currentExpressions,currentExpressionIntegration} from '../../../packages
 
 // 動作確認 shows the avatar with its faces on the body and the review VRM of it.
 export const reviewReady=p=>progressOf(p).step!=='expressions'?'表情の工程から進めます。':currentExpressionIntegration(p)&&currentReviewVRM(p)?null:'表情を体に付けた確認用 VRM がまだありません。';
-import {keepReviewed,sendJSON,sendError,bodyFile,readJSON,ApiError,charactersBase,apiBase} from './server-api.mjs';
+import {keepReviewed,sendJSON,sendError,bodyFile,readJSON,ApiError,charactersBase,apiBase,byMember} from './server-api.mjs';
 import {requireDecision} from './wizard/handoff.mjs';
 import {requestStore,moveStep} from './requests/store.mjs';
 import {progressOf} from './store/progress.mjs';
@@ -94,10 +95,12 @@ export async function lateDetail(p,id,c){
 /* ---------- motions (app-wide) ---------- */
 /** A record as it is answered, with the address of its file. */
 const motionOf=({id,name,createdAt,sha256,rights,takenOut})=>({id,name,url:`${apiBase()}/motions/${id}.vrma`,createdAt,sha256,rights,takenOut});
-/** What somebody said of a file, each on one line, as a name: the server's tables keep no zero byte. */
+/** What somebody said of a file, each on one line, as a name: the server's tables keep no zero byte. How far it may go is the
+ *  owner's to say, as of a model (../shared.ts). */
 function rightsOf(said){
  const rights={...UNSAID};
  for(const [k,v] of Object.entries(said))rights[k]=v.replace(/[\x00-\x1f\x7f]/g,' ').trim();
+ ensure(!byMember()||rights.scope==='private','OWNER_ONLY');
  checkMaker(rights);
  return rights;
 }
@@ -133,6 +136,7 @@ async function serveMotion(req,res,shelf,at){
  const change=edit=>shelf.alone(()=>shelf.changeMotion(id,edit));
  if(id&&call==='PATCH'){
   const {name,rights}=read(MotionChange,await readJSON(req),{name:'Wave'}),is={};
+  ensure(!byMember()||!rights,'OWNER_ONLY');
   if(name!==undefined)is.name=cleanName(name);
   if(rights)is.rights=rightsOf(rights);
   return sendJSON(res,200,motionOf(await change(m=>m.takenOut?null:{...m,...is})));

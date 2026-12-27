@@ -19,6 +19,8 @@ const mount=new AsyncLocalStorage();
 export const withMount=(m,fn)=>mount.run(m,fn);
 export const charactersBase=()=>mount.getStore()?.characters??'/api/characters';
 export const apiBase=()=>mount.getStore()?.api??'/api';
+/** Whether somebody asks who edits the project with its owner (../shared.ts). */
+export const byMember=()=>!!mount.getStore()?.member;
 export const callbackBase=()=>mount.getStore()?.callback??null;
 export const keepReviewed=bytes=>mount.getStore()?.keepReviewed?.(bytes);
 export const reviewedVersion=(id,hash)=>mount.getStore()?.reviewedVersion?.(id,hash);

@@ -141,7 +141,7 @@ export function sharedHome(of: Account, { project, by, everyModel }: Guest): Hom
     },
     async workshop(req, res, at) {
       here(at.project)
-      return of.workshop(req, res, by === undefined ? { ...at, only: (await seen()).files } : at)
+      return of.workshop(req, res, by === undefined ? { ...at, only: (await seen()).files } : { ...at, member: true })
     },
   }
 }
