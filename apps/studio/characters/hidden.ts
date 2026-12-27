@@ -43,8 +43,6 @@ function withIt(part: T.Material, meshes: readonly T.Mesh[]) {
 export interface HiddenHost {
   roots(): T.Object3D[];
   skip(o: T.Object3D): boolean;
-  /** The parts that are drawn now, by their ids: the cards. */
-  shown(): { id: string }[];
   /** Parts went or came: what is drawn in place of the model has to follow. */
   changed(): void;
 }
@@ -113,10 +111,12 @@ export function studioParts(o: HiddenHost) {
         by = parts.has(id) ? id : holding(ids.get(id));
       put(by ? [...parts.keys()].filter((x) => x !== by) : [...parts.keys(), id]);
     },
-    /** Every other part away; once it is the only one, all of them back. */
+    /** Every other part away, one the clip shows only later too; once it is the only one, all of them back. */
     only(id: string) {
       const ids = known(id),
-        rest = o.shown().map((p) => p.id).filter((x) => x !== id);
+        // The same part at the other levels of detail stays with it.
+        own = withIt(ids.get(id)!, meshesOf(o.roots(), o.skip)),
+        rest = [...ids].flatMap(([x, m]) => (own.has(m) ? [] : [x]));
       put(!has(id, ids) && rest.every((x) => has(x, ids)) ? [] : rest);
     },
     all: () => void put([]),

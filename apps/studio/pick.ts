@@ -116,7 +116,8 @@ export function picker(roots: readonly T.Object3D[], camera: T.Camera) {
     root.updateWorldMatrix(true, true);
     for (const o of parts(root)) {
       const mesh = o as T.Mesh;
-      if (!mesh.isMesh || !mesh.layers.test(camera.layers) || !mesh.geometry.attributes.position) continue;
+      // A body that a mode of the Rig tab stands in for is off every layer meanwhile.
+      if (!mesh.isMesh || !(mesh.userData.studioHidden === true || mesh.layers.test(camera.layers)) || !mesh.geometry.attributes.position) continue;
       // Copies of one mesh are no part of a figure.
       if ((mesh as T.InstancedMesh).isInstancedMesh || (mesh as T.BatchedMesh).isBatchedMesh) continue;
       if (![mesh.material].flat().some(shows)) continue;

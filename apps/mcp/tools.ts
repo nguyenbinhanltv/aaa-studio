@@ -467,8 +467,8 @@ export const TOOLS: Tool[] = [
           history,
           shown: picture ? 'Yes, below.' : kept && n.shot ? 'No: the user keeps a model in it to themself. Ask the user what it shows.' : 'The note has no picture.',
           // The names of its meshes and materials, and what was tried on them, stay with the model.
-          ...(!kept && n.rings?.length && { rings: n.rings }),
-          ...(!kept && n.tried?.length && { tried: n.tried }),
+          ...(!kept && n.rings?.length && { rings: n.rings.map((ring) => ring.map(({ material, mesh, bone }) => ({ material, mesh, bone }))) }),
+          ...(!kept && n.tried?.length && { tried: n.tried.map(({ material, setting, value, linear, reached }) => ({ material, setting, value, linear, reached })) }),
         },
         picture,
       }

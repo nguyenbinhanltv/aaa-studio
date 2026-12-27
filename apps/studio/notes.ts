@@ -464,10 +464,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     if (modal || opening) return;
     opening = true;
     host.freeze(true);
-    const where = host.where(),
-      frame = await grab(host.canvas),
-      under = host.under?.();
-    opening = false;
+    const now = async () => ({ where: host.where(), frame: await grab(host.canvas), under: host.under?.() });
+    const { where, frame, under } = await now()
+      .catch((e: unknown) => {
+        host.freeze(false);
+        throw e;
+      })
+      .finally(() => (opening = false));
     const pic = h("div", { data: { hook: "note-picture" }, class: "st-note-pic" }),
       ink = h("canvas");
     ink.width = frame.width;

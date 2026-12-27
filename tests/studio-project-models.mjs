@@ -589,6 +589,18 @@ try {
       say('look', kind, JSON.stringify(look))
       ok(look.held > 1000 && look.held > 0, 'look: a colour held does not show ' + JSON.stringify(look))
       same({ ...look, held: 0 }, { still: 0, held: 0, before: 0, again: 0, steps: 0, back: 0, built: 0, after: 0 }, 'look: held, before, held again, given back, and each row at its ends')
+      // The button, by the pointer and by the keyboard: the look before for as long as it is held down.
+      const press = page.locator('#studio [data-pane="shader"] [data-cmd="shader.before"]'), px = (name) => v((name) => window.__pixels(name), name)
+      await v(([key, colour]) => void window.__studio.shader.hold(key, colour, '#20c040'), [key, COLOUR])
+      const by = []
+      for (const [down, up] of [[() => press.hover().then(() => page.mouse.down()), () => page.mouse.up()], [() => press.focus().then(() => page.keyboard.down('Space')), () => page.keyboard.up('Space')]]) {
+        await down()
+        by.push(await px('first'))
+        await up()
+        by.push(await px('held'))
+      }
+      same(by, [0, 0, 0, 0], 'look: Before, held down and let go')
+      await v(() => window.__studio.shader.release())
       // Brighter than white, changed by its strength and back, by the row itself.
       const bright = await v(async ([key, colour]) => {
         const { shader } = window.__studio, rest = () => new Promise((r) => setTimeout(r, 60)), out = []
@@ -649,6 +661,42 @@ try {
       const [told] = written.same ?? [], [over] = written.bright ?? [], from = own ? own.map(srgb) : code(written.live)
       ok(told?.setting === 'baseColorFactor' && told.material === key.slice(key.lastIndexOf('/') + 1) && told.reached && code(told.value).every((x, i) => Math.abs(x - from[i]) <= 1), `look: the note's number for the file ${JSON.stringify({ told, own, live: written.live })}`)
       ok(over && !over.reached && Math.max(...over.linear) === 1, 'look: a colour brighter than the file can hold is told as not reached ' + JSON.stringify(over))
+      // A ring round the middle of the picture, by the user's own hand: the same names in the material modes. And what is held
+      // on this item is in no note on the next, nor in one written while the picture shows the look before.
+      const write = async (ring) => {
+        const text = 'ring ' + Math.random()
+        await v(() => window.__studio.commands.run('notes.open'))
+        await page.locator('[data-dialog="note"] textarea').fill(text)
+        if (ring) {
+          const b = await page.locator('[data-dialog="note"] [data-hook="note-picture"] canvas').last().boundingBox(), [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+          await page.mouse.move(x - 12, y - 12)
+          await page.mouse.down()
+          await page.mouse.move(x + 12, y + 12, { steps: 4 })
+          await page.mouse.up()
+        }
+        await v(() => window.__studio.commands.run('notes.save'))
+        await page.waitForFunction((text) => window.__studio.notes.notes.some((n) => n.text === text), text)
+        return v((text) => window.__studio.notes.notes.find((n) => n.text === text), text)
+      }
+      const names = {}
+      for (const mode of ['base', 'clay', 'wire']) {
+        await v((mode) => window.__studio.commands.run('rig.mode', mode), mode)
+        names[mode] = (await write(true)).rings
+      }
+      await v(() => window.__studio.commands.run('rig.mode', 'base'))
+      ok(names.base?.[0]?.[0]?.material, 'look: the ring names what lies under it ' + JSON.stringify(names))
+      same([names.clay, names.wire], [names.base, names.base], 'look: the same names in clay and in wireframe')
+      await v(([key, colour]) => void window.__studio.shader.hold(key, colour, '#20c040'), [key, COLOUR])
+      same((await write()).tried?.length, 1, 'look: the value held, in a note on its item')
+      await v(() => window.__studio.commands.run('shader.before', true))
+      same((await write()).tried, undefined, 'look: none while the picture shows the look before')
+      await v(() => window.__studio.commands.run('shader.before', false))
+      const other = kind === 'vrm' ? GLB : 'model:' + lined.id
+      await v(() => window.__studio.ui.show('tab:materials'))
+      await onStage(other, kind === 'vrm' ? 'glb' : 'vrm')
+      const next = await write()
+      same([next.item, next.tried], [other, undefined], 'look: a value held on one item, in a note on the next')
+      await v(() => window.__studio.shader.release())
       report.look[kind] = { materials: materials.length, rows: rows[key].length, changed: look.held }
     }
   }

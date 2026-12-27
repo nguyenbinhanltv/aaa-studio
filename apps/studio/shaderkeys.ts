@@ -43,8 +43,9 @@ function plainSlots(m: T.Material): Slots {
   let slots = plain.get(m);
   if (!slots) {
     const own = m as unknown as Record<string, unknown>;
-    // How much shows through counts only for one that is drawn see-through.
-    const names = PLAIN.filter((n) => own[n] != null && (n !== "opacity" || m.transparent));
+    // How much shows through counts only for one that is drawn see-through, and three.js takes the strength of the reflections
+    // from the scene unless the material has a picture of its own for them, which none has that comes from a glTF file.
+    const names = PLAIN.filter((n) => own[n] != null && (n !== "opacity" || m.transparent) && (n !== "envMapIntensity" || own.envMap));
     slots = Object.fromEntries(names.map((n) => [n, { get value() { return own[n]; }, set value(v) { own[n] = v; } }]));
     plain.set(m, slots);
   }
@@ -100,7 +101,14 @@ export function scanMaterials(scene: T.Object3D, hidden = true, item: readonly T
     shown.add(o);
     if ((o as T.Mesh).material && draws(o)) for (let p: T.Object3D | null = o; p && !drawing.has(p); p = p.parent) drawing.add(p);
   });
-  for (const root of item) root.traverse((o) => void own.add(o));
+  // As the tab Materials counts them (characters/model.ts meshesOf): a root, or what stands right under it, that is hidden is
+  // another item, put away; and what the Studio draws on a model is not the model's.
+  const take = (o: T.Object3D, deep: number) => {
+    if ((deep < 2 && !o.visible) || o.userData.studio === true) return;
+    own.add(o);
+    for (const c of o.children) take(c, deep + 1);
+  };
+  for (const root of item) take(root, 0);
   scene.traverse((o) => {
     const mats = (o as T.Mesh).material;
     if (!mats) return;
