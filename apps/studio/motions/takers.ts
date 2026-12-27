@@ -1,4 +1,4 @@
-// The window of "Give to another character": who can take the motion on the bar. A press shows it there (../mount/passing.ts);
+// The window of "Give to another character": who can take the motion on the bar. A press shows it there (./give.ts);
 // nothing is kept until the user presses Keep.
 import { t } from "../lang";
 import { emptyState } from "../ui/bits";

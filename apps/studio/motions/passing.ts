@@ -1,6 +1,6 @@
 // A clip of whoever stands on the stage as a file of our own: read off the character frame by frame while it plays (../posed.ts),
 // so it does not matter what plays it, and written free of its skeleton (packages/animation/file.ts). Another character is given
-// that file (../mount/passing.ts).
+// that file (./give.ts).
 import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import { bladeIn } from "../../../packages/animation/blade";

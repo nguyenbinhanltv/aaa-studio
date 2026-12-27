@@ -1,18 +1,16 @@
 // Hoạt ảnh: a clip given to another character, or saved as a file (docs/planning/motion-library.md, "Motion from elsewhere").
-// What nobody else may have is said here; how the clip is read off the character is in ../motions/passing.ts, and how the other
-// one tries it and keeps it in ./motions.ts.
+// What nobody else may have is said here; how the clip is read off the character is in ./passing.ts, and how the other one tries
+// it and keeps it in ../mount/motions.ts.
 import type { Notes } from "../../../packages/animation/file";
 import { fileBytes } from "../avatar/api";
 import { t } from "../lang";
-import { motionsOf, ofFile, type Row } from "../motions/given";
-import { hold } from "../motions/held";
-import { files } from "../motions/shelf";
-import { takers } from "../motions/takers";
-import type { Before, From } from "../motions/trying";
+import type { Cast } from "../mount/cast";
+import { heldBar, itemParts } from "../mount/lab";
+import type { Timeline } from "../mount/parts";
+import { sha256 } from "../project/hash";
 import type { ShellHost } from "../project/host";
 import { modelBytes, MODEL_ITEM } from "../project/session";
 import { onlyLook } from "../project/shared";
-import { sha256 } from "../project/hash";
 import type { subjects } from "../subject";
 import type { Clip } from "../timeline";
 import { toast } from "../toast";
@@ -22,12 +20,14 @@ import { fire, type Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { saveFile } from "../ui/download";
 import { job, startTask } from "../ui/tasks";
-import type { Cast } from "./cast";
-import { heldBar, itemParts } from "./lab";
-import type { Timeline } from "./parts";
+import { motionsOf, ofFile, type Row } from "./given";
+import { hold } from "./held";
+import { files } from "./shelf";
+import { takers } from "./takers";
+import type { Before, From } from "./trying";
 
 /** The reader of a character, with the solver behind it. */
-const readerChunk = part(() => import("../motions/passing"));
+const readerChunk = part(() => import("./passing"));
 
 export function motionPassing(o: {
   host: Pick<ShellHost, "enemy" | "hero">;

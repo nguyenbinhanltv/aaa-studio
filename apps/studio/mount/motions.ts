@@ -1,10 +1,11 @@
 // Hoạt ảnh: the motions of a character that the project made or saved (docs/planning/motion-library.md). One is chosen in a
-// window (../motions/chooser.ts), or comes from another character (./passing.ts), and is tried on the character; the bar over the
+// window (../motions/chooser.ts), or comes from another character (../motions/give.ts), and is tried on the character; the bar over the
 // picture keeps it or gives the clip before back. The card in the Clip tab and the menu of a row say which motion the character
 // stands in, move a row, take one out and correct how far the arms hang (../motions/given.ts writes them down).
 import { t } from "../lang";
 import { chooser } from "../motions/chooser";
 import { ARMS_MOST, armsOf, BASES, canMove, give, motionsOf, move, ofFile, onGiven, setArms, standIn, standsIn, takeOff, type Row } from "../motions/given";
+import { motionPassing } from "../motions/give";
 import { isHeld, letGo } from "../motions/held";
 import { files, readShelf, shelve } from "../motions/shelf";
 import { trial, type Before, type From } from "../motions/trying";
@@ -25,7 +26,6 @@ import { measure } from "../ui/table";
 import type { WorkspaceId } from "../workspaces";
 import type { Cast } from "./cast";
 import type { Item, Shell, Timeline } from "./parts";
-import { motionPassing } from "./passing";
 
 export type MotionBench = ReturnType<typeof motionBench>;
 /** A planted foot may slide so far in a motion that is not of the library, mm. */
