@@ -520,7 +520,7 @@ try {
   writeFileSync(stand, `import { writeFileSync } from 'node:fs'
 if (/tools.studio.look\\.mjs$/.test(process.argv[1] ?? '')) {
   const of = (k) => process.argv[process.argv.indexOf(k) + 1], out = process.argv.includes('--out') && of('--out')
-  const said = await (await fetch(of('--at') + 'look', { method: 'POST', body: /studio\\.agent\\((.*)\\)\\.catch/.exec(of('--run'))[1] })).json()
+  const said = await (await fetch(of('--at') + 'look', { method: 'POST', body: JSON.stringify(new Function('left', 'return ' + /studio\\.agent\\((.*)\\)\\.catch/.exec(of('--run'))[1])(+of('--limit') - 20)) })).json()
   if (out && !said.refused) for (const f of [out, out.replace('.mp4', '.jpg')]) writeFileSync(f, 'SECRET')
   console.log(JSON.stringify(said))
   process.exit(0)

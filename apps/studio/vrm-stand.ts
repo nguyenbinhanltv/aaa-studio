@@ -267,7 +267,16 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   }
 
   function rest() {
-    if (!vrm || !player || !standPose || !playing) return;
+    if (!vrm || !playing) return;
+    if (!player || !standPose) {
+      // A model without a rig that came without a clip stands as it came.
+      if (character.first) return;
+      playing = "";
+      mixer?.stopAllAction();
+      vrm.humanoid.resetNormalizedPose();
+      still();
+      return;
+    }
     playing = "";
     // What the player holds comes off; what fit() hung on at rest goes back where it hung (none, one or several props,
     // on any bone or node the project named).
@@ -275,13 +284,19 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
     putBack(fitted);
     fitted = [];
     vrm.humanoid.setNormalizedPose(standPose);
-    vrm.expressionManager?.resetValues();
-    body.position.z = floor.position.z = 0;
+    still();
+  }
+  /** At its place on the stand, with the face and the hair at rest. */
+  function still() {
+    vrm!.expressionManager?.resetValues();
+    body.position.set(0, body.position.y, 0);
+    floor.position.z = 0;
+    at.x = holder.position.x;
     at.z = holder.position.z;
     floor.scale.y = 1;
     size.wide = character.size.wide;
-    vrm.update(0);
-    vrm.springBoneManager?.reset();
+    vrm!.update(0);
+    vrm!.springBoneManager?.reset();
   }
 
   function play(name: string) {

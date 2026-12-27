@@ -106,8 +106,7 @@ async function anyStudio(id: string) {
   const known = await fetch(`${user}__studio/projects/${encodeURIComponent(id)}`, { headers: { 'X-Studio': '1' }, signal: AbortSignal.timeout(5000) }).then((r) => r.json(), () => undefined)
   return known?.status ? { studio: user, own: false } : { studio: (await own()) + '/', own: true }
 }
-/** So long the hidden browser needs at most before it opens its page, and to save a film or tell of a check and to end after it
- *  (seconds). */
+/** So long the hidden browser needs at most to save a film or to tell of a check, and to end (seconds). */
 const AROUND = 9
 /** The hidden browser opens as large as leaves most of it to the stage: the side bar folds under 1600 px across, the panel at
  *  the foot under 1000 px. */
@@ -134,7 +133,9 @@ async function unseen(does: string, args: Record<string, unknown>, id: string, i
   // The whole of it within the minute Codex waits.
   const limit = Math.max(15, Math.floor(52 - (performance.now() - begun) / 1000))
   const at = '?' + new URLSearchParams({ project: id, item })
-  const run = `return !studio.agent ? { refused: ${JSON.stringify(OLDER)} } : studio.agent(${JSON.stringify({ does, args: film || does === 'faults' ? { ...args, within: limit - AROUND } : args })}).catch((e) => ({ refused: e.message }))`
+  // How long the page may take, counted from when it was opened: Chrome may have needed long to start.
+  const within = film || does === 'faults' ? `, within: performance.now() / 1000 + left - ${AROUND}` : ''
+  const run = `return !studio.agent ? { refused: ${JSON.stringify(OLDER)} } : studio.agent({ does: ${JSON.stringify(does)}, args: { ...${JSON.stringify(args)}${within} } }).catch((e) => ({ refused: e.message }))`
   return new Promise((done, fail) => {
     const look = spawn(process.execPath, [LOOK, at, '--at', studio, '--size', SIZE, '--limit', String(limit), '--run', run, ...(film ? ['--out', film] : [])], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     const out: Buffer[] = []
@@ -263,7 +264,7 @@ export function faultsTold({ checked, places, meant, pictured, drawn, unpictured
     more: n > MOST_PLACES ? n - MOST_PLACES : undefined,
     pictured: n ? (pictured ?? 0) : undefined,
     said: n
-      ? `${n} ${n === 1 ? 'place' : 'places'} in ${clips} of ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${seen} A clip is not done while a place that is wrong stands here. ${ARMS_ONLY}`
+      ? `${n} ${n === 1 ? 'place' : 'places'} in ${clips} of ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${seen} A clip is not done while a place that is wrong stands here. ${places.some((p: { also?: string[] }) => p.also) ? 'The clips under "also" have the same frames: repair the one they come from. ' : ''}${ARMS_ONLY}`
       : `No fault of the arms in ${checked} ${checked === 1 ? 'clip' : 'clips'}. ${ARMS_ONLY}`,
     file,
   } as any

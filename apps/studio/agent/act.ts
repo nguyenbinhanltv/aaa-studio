@@ -410,7 +410,9 @@ async function still(o: AgentHost, goes: () => void) {
   }
 }
 /** What stands on the stage, as an answer names it: a clip that is held at its moment, one that plays at any. */
-const standing = (o: AgentHost) => (({ ws, item, arena, clip, run, t, fx, step, src, room, mode, bone }) => JSON.stringify([ws, item, arena, clip, run ? undefined : t, fx, step, src, room?.id, mode, bone]))(o.snapshot());
+const standing = (o: AgentHost) => (({ ws, item, arena, clip, run, t, fx, step, src, room, mode, bone }) => JSON.stringify([[item, clip, run ? undefined : t, fx, step, src, room?.id], ws, arena, mode, bone]))(o.snapshot());
+/** Of that, the item and what plays, without where and in which look it is seen. */
+const onBar = (was: string) => JSON.stringify((JSON.parse(was) as unknown[])[0]);
 const CHANGED = "The view was changed while the picture was taken. Take it again.";
 /** Refuses what is private, and what the answer would not name: somebody else on the stage, or not what `was` there. */
 function same(o: AgentHost, was?: string) {
@@ -730,7 +732,8 @@ async function placesSeen(o: AgentHost, places: Wrong[], within: number | undefi
     before = standing(o),
     at = { was: before };
   const back = () => {
-    if (at.was === before || standing(o) !== at.was) return;
+    // The ground, the look and the workspace are the user's to change meanwhile; what they put on the stage stays.
+    if (at.was === before || onBar(standing(o)) !== onBar(at.was)) return;
     if (!clip && !fx && !src && !room) return o.rest();
     return o.restore({ clip, t: time, run, fx, step, src, room, outcome, cancelAt, layers });
   };

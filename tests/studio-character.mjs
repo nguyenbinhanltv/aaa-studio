@@ -256,6 +256,7 @@ try {
     ['hong.glb', 'not a model', 'tệp bị hỏng hoặc không phải model glTF 2.0'],
     ['thieu.gltf', JSON.stringify(lone), 'tệp cần thêm tệp khác đi kèm; hãy xuất thành một tệp .glb duy nhất'],
     ['nen.gltf', JSON.stringify(packed), 'được nén bằng Draco mà Studio không đọc được, nên không hiện lên được. Hãy xuất lại và bỏ cách nén đó.'],
+    ['anh-dds.glb', unreadGlbs()['unknown picture'].bytes, 'tệp cần MSFT_texture_dds mà Studio không biết.'],
     ['thieu-tay.vrm', unreadGlbs()['without a hand'].bytes, 'là VRM thiếu xương mà VRM nào cũng phải có, nên không hiện lên được: leftHand. Hãy gán các xương đó trong chương trình đã làm ra nó rồi xuất lại.'],
   ]) {
     await page.setInputFiles('#studio input[type=file][data-local]', { name, mimeType: 'model/gltf-binary', buffer: Buffer.from(body) })

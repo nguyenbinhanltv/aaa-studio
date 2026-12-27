@@ -8,7 +8,7 @@ A GLB or VRM with everything inside it, at most 90 MB.
 
 1. `read_settings` names the project's inbox folder. Copy the file there.
 2. `add_model` with the file's name, the model's name, and who made it (`author`), where it came from (`source`: a page, a path or a sentence) and its `licence`.
-3. Give the user the link in the answer; it opens the model. `unread` in the answer says what the Studio cannot read in the file, such as a packing it does not know: the model is added all the same, and it is said only there, so tell the user.
+3. Give the user the link in the answer; it opens the model. `unread` in the answer says what the Studio cannot read in the file, such as a packing it does not know: the model is added all the same. The user finds it in **Assets**, beside the version, and no message says so: tell them.
 
 - **Never guess a licence.** Write each of the three as you were told or as the file says. When you do not know, write "not stated" and tell the user.
 - The model is always **Only here** (`private`), and only the user changes that.

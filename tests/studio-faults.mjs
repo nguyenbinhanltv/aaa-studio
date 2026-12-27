@@ -520,6 +520,13 @@ try {
     const left = (await goes).answer
     assert.deepEqual([left.places.length, left.pictured < 8, left.unpictured, (await snap()).clip, (await snap()).t], [PLACES.length, true, 'The view was changed while the picture was taken. Take it again.', 'still', 0.5])
     await put({ clip: 'calm_2', t: 1.5 })
+    // The look is theirs to change meanwhile: their clip is back all the same.
+    const looks = agent('faults', { item: arms })
+    await p.waitForFunction(() => window.__studio.snapshot().clip === 'tuck', null, { polling: 5 })
+    await put({ mode: 'clay' })
+    const seen = (await looks).answer
+    assert.deepEqual([seen.places.length, seen.unpictured, ...await p.evaluate(() => (({ clip, t, mode }) => [clip, t, mode])(window.__studio.snapshot()))], [PLACES.length, 'The view was changed while the picture was taken. Take it again.', 'calm_2', 1.5, 'clay'])
+    await put({ mode: 'base' })
     // A note the user begins meanwhile is about their own moment.
     const own = await snap(), ended = agent('faults', { item: arms })
     await p.waitForFunction(() => window.__studio.snapshot().clip === 'tuck', null, { polling: 5 })
@@ -564,6 +571,7 @@ try {
     assert.match(faultsTold({ checked: 2, places: [row, row] }).said, /No picture of them: the Studio that runs is an older one\. Look at each/)
     const many = faultsTold({ checked: 2, places: Array(130).fill(row) })
     assert.deepEqual([many.places.length, many.more], [100, 30])
+    assert.match(faultsTold({ checked: 2, places: [{ ...row, also: ['b'] }] }).said, /stands here\. The clips under "also" have the same frames: repair the one they come from\. Only the arms/)
     assert.match(faultsTold({ checked: 2, places: [row], meant: 2 }).said, /2 more places are as the user meant them: leave them so\. Only the arms/)
     say('agents get the same places with a picture of the first eight, the user keeps their clip, and the rows come without it too')
   }

@@ -66,6 +66,9 @@ try {
   assert.ok(bash.length >= 8, 'the pages lost their commands')
   // Vite prepares its packages on the first visit and reloads the page then: once, before the commands that count.
   await run(process.execPath, ['tools/studio/look.mjs', `?project=${P}&ws=library`, '--run', 'return 1'])
+  // A script knows how long it has: what was spent before the page was there is gone.
+  const spent = performance.now(), [left, open] = JSON.parse(await ok(process.execPath, ['tools/studio/look.mjs', `?project=${P}&ws=library`, '--limit', '90', '--run', 'return [left, performance.now() / 1000]']))
+  assert.ok(left < 90 - open && left > 90 - (performance.now() - spent) / 1000, `${left} s left of 90 when the page had been open for ${open} s`)
   const outs = []
   for (const line of bash) outs.push(await ok('bash', ['-c', line.replaceAll(' work/', ` ${work.replaceAll('\\', '/')}/`)]))
   const [clips, effects, sounds] = outs.filter((_, i) => /contents\.json|library\.json/.test(bash[i])).map((o) => o.trim().split('\n').map((l) => l.split(' | ')))

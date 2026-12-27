@@ -1,4 +1,4 @@
-// The made models of HU19: a sound one, and four in which the Studio cannot read something. All are built in code; the VRM is
+// The made models of HU19: sound ones, and some in which the Studio cannot read something. All are built in code; the VRM is
 // packages/avatar/sample-vrm.mjs with its description changed.
 import { sampleVRM } from '../../packages/avatar/sample-vrm.mjs'
 import { clipGlb } from './clip-glb.mjs'
@@ -43,6 +43,18 @@ export function unreadGlbs() {
       bytes: changed(vrm, (doc) => skinned(doc).forEach((p) => Object.assign(p.attributes, { WEIGHTS_1: p.attributes.WEIGHTS_0, JOINTS_1: p.attributes.JOINTS_0 }))),
       name: 'eight-bones.vrm',
       facts: [{ is: 'weights' }],
+    },
+    // Its picture is only there in a way the Studio does not know: this one does not open.
+    'unknown picture': {
+      bytes: changed(plain, (doc) => {
+        needs('MSFT_texture_dds')(doc)
+        doc.images = [{ uri: 'data:image/vnd-ms.dds;base64,AAAA' }]
+        doc.textures = [{ extensions: { MSFT_texture_dds: { source: 0 } } }]
+        doc.materials = [...(doc.materials ?? []), { pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }]
+        for (const p of doc.meshes.flatMap((m) => m.primitives)) p.material = doc.materials.length - 1
+      }),
+      name: 'dds.glb',
+      facts: [{ is: 'unknown', extensions: ['MSFT_texture_dds'] }],
     },
     'unknown need': { bytes: changed(plain, needs('ACME_glitter')), name: 'glitter.glb', facts: [{ is: 'unknown', extensions: ['ACME_glitter'] }] },
   }

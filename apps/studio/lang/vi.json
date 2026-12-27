@@ -3771,7 +3771,8 @@
     "Delete a kept version": "Xóa một bản đã giữ",
     "The version of {when} is deleted": "Đã xóa bản {when}",
     "See the clip as it was when the note was written, over the clip as it is now": "Xem clip lúc viết ghi chú chồng lên clip bây giờ",
-    "Before and now": "Trước và nay"
+    "Before and now": "Trước và nay",
+    "it needs {extensions}, which the Studio does not know.": "tệp cần {extensions} mà Studio không biết."
   },
   "packages": {
     "{file} is not valid JSON: {why}": "{file} không phải JSON hợp lệ: {why}",
