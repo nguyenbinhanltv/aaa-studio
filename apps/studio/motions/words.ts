@@ -18,7 +18,9 @@ const SAID: Record<Rule, (much: number, left: boolean) => string> = {
   wrist: (x, left) => ((much) => (left ? t("the left hand is turned {much} too far", { much }) : t("the right hand is turned {much} too far", { much })))(`${Math.ceil(x)}°`),
   behind: (x, left) => ((much) => (left ? t("the left hand stays behind the back for {much}", { much }) : t("the right hand stays behind the back for {much}", { much })))(measure(x, 1, "s")),
   even: (x) => t("an arm or a leg jerks by {much}", { much: measure(x, 1, "cm") }),
-  drape: (x) => t("hair or cloth hangs {much} through the floor", { much: measure(x, 1, "cm") }),
+  touch: (x, left) => ((much) => (left ? t("the left hand misses what it touches by {much}", { much }) : t("the right hand misses what it touches by {much}", { much })))(measure(x, 1, "cm")),
+  seat: (x) => t("the body misses the seat by {much}", { much: measure(x, 1, "cm") }),
+  drape: (x) => t("hair or cloth hangs {much} through the floor or the seat", { much: measure(x, 1, "cm") }),
 };
 const PART: Record<Rule, string> = {
   planted: t("whether the feet slide"),
@@ -30,7 +32,9 @@ const PART: Record<Rule, string> = {
   wrist: t("whether a hand is turned too far"),
   behind: t("whether a hand stays behind the back"),
   even: t("whether it moves evenly"),
-  drape: t("whether hair and cloth lie on the floor"),
+  touch: t("whether the hands touch what they should"),
+  seat: t("whether it sits on the seat"),
+  drape: t("whether hair and cloth lie on the floor and the seat"),
 };
 
 /** What is wrong, first what is furthest over its limit; and in the second list what nobody could look at. */

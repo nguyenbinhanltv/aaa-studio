@@ -8,12 +8,15 @@ import { bodyOf } from "../../../packages/animation/body";
 import { clipOf, FPS, motionOf, timesOf, type Motion } from "../../../packages/animation/clip";
 import { roomOf } from "../../../packages/animation/clothes";
 import { aboutOf, judging, playing, type Verdict } from "../../../packages/animation/gate/rules";
+import type { Seat } from "../../../packages/animation/seat";
+import { putSeat } from "../../../packages/animation/springs";
 import type { Entry } from "../../../packages/animation/text";
 import { rigOf } from "../../../packages/animation/vrm";
 import { named } from "../../../packages/project-api/words";
 import { t } from "../lang";
 import type { Clip } from "../timeline";
 import { eyesOf } from "./eyes";
+import { seatFor } from "./seat";
 import { told } from "./words";
 
 export interface Solved {
@@ -22,6 +25,10 @@ export interface Solved {
   speed: number;
   /** Rounds it travels before it begins again where it stood. */
   cycles: number;
+  /** It begins again where it ends. */
+  loop: boolean;
+  /** What it sits on. */
+  seat?: Seat;
 }
 export type Motions = ReturnType<typeof motionsOn>;
 
@@ -43,11 +50,19 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
     found = new Map<Entry, ReturnType<typeof told>>(),
     waiting: Generator<unknown, void>[] = [];
   let gone = false,
-    asked = false;
+    asked = false,
+    /** What the character sits on now, and what takes that from under its hair and cloth. */
+    sat: Seat | null = null,
+    bare = () => {};
+  /** Hair and cloth lie on the seat, but not while the rules read another motion on the same springs. */
+  function cover(on: boolean) {
+    bare();
+    bare = on && sat && body.loose.length ? putSeat(vrm.springBoneManager!, vrm.scene, body.space, sat) : () => {};
+  }
 
   /** The rules read the clip as it plays on the character itself. It stands as before whenever a picture is drawn. */
-  function* judge(entry: Entry, bare: T.AnimationClip, motion: Pick<Motion, "speed" | "stands">) {
-    const played = yield* playing(bare, body, FEW),
+  function* judge(entry: Entry, clip: T.AnimationClip, motion: Omit<Motion, "frames">) {
+    const played = yield* playing(clip, body, motion, FEW),
       verdicts: Verdict[] = [];
     for (const verdict of judging(played, { ...aboutOf(entry, motion), elsewhere: true })) {
       verdicts.push(verdict);
@@ -60,6 +75,7 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
     asked = false;
     if (gone) return;
     const until = performance.now() + Math.max(GO, left() - GO);
+    if (sat) cover(false);
     do {
       try {
         if (waiting[0].next().done) waiting.shift();
@@ -68,6 +84,7 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
         console.warn("A base motion could not be checked:", e);
       }
     } while (waiting.length && performance.now() < until);
+    if (sat) cover(true);
     ask();
   }
   function ask() {
@@ -82,14 +99,17 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
     let made: Solved | null = null;
     try {
       const motion = motionOf(entry.is, body),
-        bare = clipOf(entry.id, motion, body);
-      if (!bare.tracks.every(({ values }) => values.every((x) => Number.isFinite(x)))) throw Error("a bone would be nowhere");
+        { frames: _, ...times } = motion,
+        clip = clipOf(entry.id, motion, body);
+      if (!clip.tracks.every(({ values }) => values.every((x) => Number.isFinite(x)))) throw Error("a bone would be nowhere");
       made = {
-        clip: new T.AnimationClip(entry.id, timesOf(entry.is).frames / FPS, [...bare.tracks, ...eyesOf(vrm, entry)]),
+        clip: new T.AnimationClip(entry.id, timesOf(entry.is).frames / FPS, [...clip.tracks, ...eyesOf(vrm, entry)]),
         speed: motion.speed,
-        cycles: "pose" in entry.is ? 1 : entry.is.gait.run ? 2 : 3,
+        cycles: "gait" in entry.is ? (entry.is.gait.run ? 2 : 3) : 1,
+        loop: motion.loop,
+        seat: motion.seat,
       };
-      waiting.push(judge(entry, bare, { speed: motion.speed, stands: motion.stands }));
+      waiting.push(judge(entry, clip, times));
       ask();
     } catch (e) {
       console.warn(`${entry.id} cannot be solved on this body:`, e);
@@ -100,6 +120,7 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
     return made;
   }
 
+  let away = () => {};
   const row = (entry: Entry): Clip => {
     const { frames, stands } = timesOf(entry.is),
       dead = solved.get(entry) === null,
@@ -129,6 +150,15 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
       const entry = find(name);
       return entry ? solve(entry) : null;
     },
+    /** The skin of the hair and the cloth, which lies on the floor of the stand. */
+    loose: body.loose,
+    /** A plain seat under the character, on `ground`, for a motion that sits; none for any other. */
+    sit(seat: Seat | undefined, ground: T.Object3D) {
+      away();
+      sat = seat ?? null;
+      cover(true);
+      away = seat ? seatFor(seat, vrm.scene, body.space, ground) : () => {};
+    },
     /** The one the character opens in, if it can stand in it. */
     opens() {
       const entry = list().find((e) => e.as === "stand");
@@ -138,6 +168,7 @@ export function motionsOn(vrm: VRM, list: () => readonly Entry[], heard: () => v
     drop() {
       gone = true;
       waiting.length = 0;
+      away();
     },
   };
 }
