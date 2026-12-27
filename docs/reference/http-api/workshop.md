@@ -36,7 +36,7 @@ Authorization: Bearer <read.key>
 
 ## motions.add
 
-Adds a motion. Say who made it, under which licence, and what it may be used for, as far as it is known. A file of which nothing is said is "private": only for this project.
+Adds a motion. Say who made it, under which licence, and what it may be used for, as far as it is known. A file of which nothing is said is "private": only for this project. A file saved by the Studio says these things itself: it fills what is left out, and its own word on what it may be used for counts when it is the stricter one.
 
 - `POST /studio-api/v1/projects/{project}/avatars/motions`, with the key `owner`
 - On the Studio's own server: the same address
