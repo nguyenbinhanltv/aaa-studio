@@ -7,8 +7,9 @@ import { PROJECT_ITEM } from "../characters/project";
 import { avatarWorkshop } from "../avatar/workspace";
 import type { ReviewFrame } from "../avatar/steps/proportion";
 import type { avatarStage } from "../avatar/stage";
-import type { AvatarApi } from "../avatar/api";
-import type { mockAvatarApi } from "../avatar/mock";
+import { httpAvatarApi } from "../avatar/api";
+import { mockAvatarApi } from "../avatar/mock";
+import { activeProject } from "../project/storage";
 import type { ShellHost } from "../project/host";
 import type { Shot } from "../stagekit/shots";
 import { toast } from "../toast";
@@ -19,13 +20,19 @@ import type { Cast } from "./cast";
 import { onWorkspace } from "./router";
 import type { Camera, Item, Shell } from "./parts";
 
+/** The project and its stands share this choice. Only the test page uses a simulated agent. */
+export function workshopData() {
+  if (new URLSearchParams(location.search).get("avatars") === "mock") return mockAvatarApi();
+  return { api: httpAvatarApi(activeProject()), agent: null };
+}
+
 export function workshopWorkspace(o: {
   sh: Pick<Shell, "ws" | "tabs" | "viewport" | "title">;
   host: Pick<ShellHost, "rate" | "lights">;
   cast: Pick<Cast, "item" | "show" | "made" | "find">;
   spot: ReturnType<typeof avatarStage>;
   /** The project's routes, or the mock and its simulated agent. */
-  data: { api: AvatarApi; agent: ReturnType<typeof mockAvatarApi>["agent"] | null };
+  data: ReturnType<typeof workshopData>;
   /** clean(): the floor under what stands; cut(): the camera there at once; rest(): no move goes on. */
   stage: { clean(): void; cut(): void; rest(): void };
   cam: Pick<Camera, "shot" | "setShot" | "release" | "all" | "close" | "state" | "restore">;

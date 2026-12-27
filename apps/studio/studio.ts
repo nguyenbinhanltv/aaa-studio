@@ -29,9 +29,6 @@ import { studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { avatarStage } from "./avatar/stage";
-import { httpAvatarApi } from "./avatar/api";
-import { mockAvatarApi } from "./avatar/mock";
-import { activeProject } from "./project/storage";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { agentKey, closeToAgents, takeStage } from "./agent/state";
 import { mode as control } from "./arenas/mode";
@@ -94,7 +91,7 @@ import { targets } from "./mount/targets";
 import { cameraBar, topBar } from "./mount/topbar";
 import { undoScope } from "./mount/undo";
 import { clipVersions } from "./mount/versions";
-import { workshopWorkspace } from "./mount/workshop";
+import { workshopData, workshopWorkspace } from "./mount/workshop";
 
 export type StudioHost = ShellHost;
 
@@ -118,9 +115,8 @@ export function mount(session: ProjectSession) {
   root.classList.add("studio-shell");
   // U1.1: errors after start-up show as messages (apps/studio/toast.ts, apps/studio/ui/errors.ts).
   const faults = showFaults();
-  // Xưởng nhân vật's data is the project's routes (round A2; the default since A7); `?avatars=mock` uses the in-browser
-  // mock the tests drive.
-  const avatarData = new URLSearchParams(location.search).get("avatars") === "mock" ? mockAvatarApi() : { api: httpAvatarApi(activeProject()), agent: null };
+  const avatarData = workshopData();
+  const inWorkshop = (): boolean => workshop.on();
   // The rows of the tree, the item on stage and the stands items show on (apps/studio/mount/cast.ts).
   const cast = stageCast({
     session,
@@ -128,12 +124,11 @@ export function mount(session: ProjectSession) {
     choose: (it) => choose(it),
     rows: { add: (it) => tree.add(it), remove: (id) => tree.remove(id) },
     live: () => avatarData.agent === null,
-    inWorkshop: () => inWorkshop(),
+    inWorkshop,
   });
   // Round A3: Xưởng nhân vật's spot on the shared stage; while its workspace shows it is the subject the camera frames and
   // the item is put away (apps/studio/mount/workshop.ts).
   const workshopSpot = avatarStage(host.scene, { look: studioLook });
-  const inWorkshop = () => workshop.on();
   // Studio v2 L9: the canvas's box in window px, which is the shell's viewport cell (written by the shell below); the
   // reference video and the rooms are placed in it, and __studio.ui.viewport() gives it (Studio v3 F2 took the old name away).
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
