@@ -25,9 +25,11 @@ const PARTS: Record<Exclude<Part, "floor">, { thick: number; far: number; pieces
   arm: { thick: 0.042, far: 0.15, pieces: (side) => [[`${other(side)}UpperArm`, `${other(side)}LowerArm`], [`${other(side)}LowerArm`, `${other(side)}Hand`]] },
   hand: { thick: 0.03, far: 0.17, pieces: () => [] },
 };
-/** So near, metres on such a leg, a skin lies on another, and so near a palm is to what a bare skeleton stands for. */
-const LIES = 0.012,
-  NEAR = 0.03;
+/** So near, metres on such a leg, a skin lies on another. */
+const LIES = 0.012;
+/** So near a palm is to what a bare skeleton stands for, when it looks past it and when it looks straight at it: nobody knows
+ *  how thick that person and the clothes are. */
+const NEAR = [0.03, 0.115];
 /** Frames from one look to the next, and the least a hand stays. */
 const LOOKS = 6,
   LEAST = 12;
@@ -97,7 +99,10 @@ export function contactsOf(body: Body, frames: readonly Frame[]): Contacts {
       const felt = feels(body, carriedAt(i), side, part);
       return felt && felt.over < most * k ? felt.over : null;
     }
-    return far < (thick + NEAR) * k && looks(i, side, on) > 0.3 ? Math.max(0, far - thick * k) : null;
+    // The joint of a hip belongs to both. A hand that is nearer to the thigh below it does not lie on the trunk.
+    if (part === "trunk" && near(i, side, "leg").far < far - 0.005 * k) return null;
+    const straight = (looks(i, side, on) - 0.3) / 0.7;
+    return straight > 0 && far < (thick + T.MathUtils.lerp(...(NEAR as [number, number]), straight ** 2)) * k ? Math.max(0, far - thick * k) : null;
   };
   /** Metres a second of the palm against the bone that is nearest to it. */
   const slides = (i: number, side: Side, part: Part) => {
@@ -138,15 +143,32 @@ export function contactsOf(body: Body, frames: readonly Frame[]): Contacts {
             else all.push([from, to]);
             return all;
           }, []);
-          for (const span of joined) if (span[1] - span[0] >= Math.min(LEAST, n)) out.push({ span, on: part });
+          for (const span of joined) out.push({ span, on: part });
         }
-        return [side, out.sort((a, b) => a.span[0] - b.span[0])];
+        return [side, apart(out, Math.min(LEAST, n), skin)];
       }),
     ) as Contacts["rests"];
   // Of two hands that lie on each other one is laid on the other.
   rests.left = rests.left.filter(({ span, on }) => on !== "hand" || !rests.right.some((r) => r.on === "hand" && r.span[0] <= span[1] && r.span[1] >= span[0]));
   return { rests, hilts };
 }
+/** One place at a time for a hand: where two meet, as at the top of a thigh, the longer stay keeps its frames. The shorter one has
+ *  the others, if it was `felt` on a skin and not only guessed from bones. */
+function apart(rests: Contacts["rests"][Side], least: number, felt: boolean): Contacts["rests"][Side] {
+  const kept: typeof rests = [];
+  for (const { span, on } of rests.sort((a, b) => long(b.span) - long(a.span))) {
+    let [from, to] = span;
+    for (const { span: other } of kept) {
+      if (other[0] > to || other[1] < from) continue;
+      if (!felt) to = from - 1;
+      else if (other[0] > from) to = other[0] - 1;
+      else from = other[1] + 1;
+    }
+    if (to - from >= least) kept.push({ span: [from, to], on });
+  }
+  return kept.sort((a, b) => a.span[0] - b.span[0]);
+}
+const long = ([from, to]: Span) => to - from;
 const inside = (spans: readonly Span[], i: number) => spans.some(([a, b]) => i >= a && i <= b);
 
 /** An arm that hangs from its shoulder: it points down as the trunk does and is almost straight. */
