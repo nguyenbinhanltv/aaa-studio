@@ -744,13 +744,19 @@ say('agent: round, lent and given back, the spot of a picture')
   even.cam.flat = true
   deep.draw(), even.draw()
   assert.ok(abs(seen(even) / seen(deep) - 1) < 1e-9, 'a pixel is as large as with perspective')
-  let why = 'an effect'
-  const r = rig('fighter', undefined, { bent: () => why }), plain = rig('fighter')
+  // An effect that plays or stands here is drawn right only with perspective; one of the clip itself, or on another item, is no matter.
+  let src = 'skill:slash', placed = []
+  const r = rig('fighter', undefined, { plays: () => src, placed: () => placed }), plain = rig('fighter')
   r.cam.flat = true
   assert.deepEqual([r.draw(30), r.lens.zoom, r.cam.state().flat], [plain.draw(30), 1, true], 'where it cannot be')
-  why = ''
-  r.draw()
-  assert.equal(r.lens.zoom, N, 'as soon as it can')
+  for (const [plays, stands, zoom] of [['', [], N], ['', [{ here: true }], 1], ['clip:walk', [{ here: false }], N]]) {
+    src = plays, placed = stands
+    r.draw()
+    assert.equal(r.lens.zoom, zoom, 'as soon as it can: ' + JSON.stringify([plays, stands]))
+  }
+  const fixed = rig('fighter', undefined, { zooms: false })
+  fixed.cam.flat = true
+  assert.deepEqual([fixed.draw(30), fixed.lens.zoom], [rig('fighter').draw(30), 1], 'a stage that always has perspective')
   // An agent's word is for its picture only.
   for (const here of [false, true]) {
     const give = r.cam.lend(undefined, here)

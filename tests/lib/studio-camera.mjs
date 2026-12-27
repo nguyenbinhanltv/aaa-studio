@@ -60,8 +60,9 @@ export const CAST = {
 }
 
 /** The stage with one of CAST on it, in a picture of `size`; `practice`: its project has a Training room (`enter`, `leave`);
- *  `bent`: why it cannot be seen without perspective. */
-export function rig(name = 'fighter', size = [1200, 675], { practice = false, bent } = {}) {
+ *  `plays`: the source of the effect that plays; `placed`: those placed on items; `zooms`: whether the stage of the project can
+ *  be seen without perspective. */
+export function rig(name = 'fighter', size = [1200, 675], { practice = false, plays = () => '', placed = () => [], zooms = true } = {}) {
   // Each stage keeps its own commands: the table takes a name once.
   const own = new Map()
   commands.add = (...list) => list.forEach((c) => own.set(c.id, c))
@@ -76,14 +77,14 @@ export function rig(name = 'fighter', size = [1200, 675], { practice = false, be
   const head = new T.Group(), holder = new T.Group(), spot = stand(300)
   head.position.set(0, 1.6, 0)
   const weapon = { at: new T.Vector3(0, 0, 70), size: { hilt: 0.7, tall: 2.29, wide: 0.5 }, holder }
-  const host = { scene: new T.Scene(), canvas, lights: new Proxy({}, { get: (all, k) => (all[k] ??= new T.DirectionalLight()) }), pos: new T.Vector3(), target: new T.Vector3(0, 0, 3), head: () => head, hero: turned(who.hero ?? (practice ? 0.7 : 0)), enemy: turned(who.enemy), solo() {}, dummy() {}, opponent() {} }
+  const host = { zooms, scene: new T.Scene(), canvas, lights: new Proxy({}, { get: (all, k) => (all[k] ??= new T.DirectionalLight()) }), pos: new T.Vector3(), target: new T.Vector3(0, 0, 3), head: () => head, hero: turned(who.hero ?? (practice ? 0.7 : 0)), enemy: turned(who.enemy), solo() {}, dummy() {}, opponent() {} }
   const cast = { item: { id: name, box: [0, 1.7, 1.3] }, isBoss: () => !!who.boss, weaponOf: () => (who.weapon ? weapon : null), own: () => who.own ?? null, localOn: () => false, apart: () => !!(who.own || who.weapon), stand: weapon, local: {}, playable: new Set(), lift: (y) => (weapon.at.y = y), ground() {} }
   const stage = staging({
     host, cast,
     environment: undefined,
     workshop: { on: () => !!who.workshop, spot: { ...spot, lift() {}, ground() {} } },
     room: () => !!who.room || !!room?.on(),
-    bent,
+    effects: () => ({ vfx: { state: () => ({ src: plays() }) }, placed: { api: { placed } } }),
   })
   if (who.dummy) stage.dummy.set(true)
   if (who.weapon) stage.clean()
