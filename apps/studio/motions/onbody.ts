@@ -32,8 +32,10 @@ export interface Solved {
   loop: boolean;
   /** What it sits on. */
   seat?: Seat;
-  /** Its hips go somewhere, and "In place" holds them. */
+  /** Its hips go somewhere inside the clip. */
   goes?: boolean;
+  /** "In place" holds them. */
+  held?: boolean;
 }
 /** A motion of a file, free of the body it was recorded on. */
 export interface Laid extends Pick<Filed, "recorded" | "notes"> {
@@ -132,7 +134,8 @@ export function motionsOn(vrm: VRM, arms: number | undefined, heard: () => void)
         cycles: about.kind === "run" ? 2 : about.kind === "walk" ? 3 : 1,
         loop,
         seat,
-        goes: isLaid(of) && !speed && of.notes.inPlace !== false && goes(frames),
+        goes: isLaid(of) && !speed && goes(frames),
+        held: isLaid(of) && of.notes.inPlace !== false,
       };
     } catch (e) {
       console.warn(`${of.id} cannot be worked out on this body:`, e);

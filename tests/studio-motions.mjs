@@ -576,6 +576,7 @@ try {
     // Somebody says more of it than the file does: the file's own word stands, on a shelf that never saw the keeper.
     const again = await ask('POST', '/motions?' + new URLSearchParams({ name: 'Bổ sào', scope: 'local-test', author: 'Ai đó' }), new Uint8Array(hook.bytes))
     same(again.rights, { scope: 'private', author: 'Ai đó', source: 'Người gác cảng: H1 · Bổ sào nặng', licence: '' })
+    const far = await ask('POST', '/motions?' + new URLSearchParams({ name: 'Sang trái' }), new Uint8Array(vrma({ side: 3, ends: true, seconds: 2 })))
     const q = await open()
     await keeps(q, again.id)
     await q.evaluate(() => window.__studio.ui.show('tab:clip'))
@@ -584,6 +585,21 @@ try {
     let most = 0
     for (const [i, { turn }] of hook.is.recorded.frames.entries()) for (const [bone, q] of turn) most = Math.max(most, q.angleTo(back.is.recorded.frames[i].turn.get(bone)))
     assert.ok(most < 0.01, `the same turns: ${most} rad`)
+    // Hips that go inside the clip: "In place" holds them, and without it the picture goes with them.
+    await keeps(q, far.id)
+    const places = async (inPlace) => {
+      if ((await q.locator('[data-cmd="play.still"]').first().getAttribute('aria-pressed') === 'true') !== inPlace) await run(q, 'play.still')
+      const out = []
+      for (const t of [0, 1.9]) {
+        await q.evaluate((t) => (window.__studio.tl.stop(true), window.__studio.tl.seek(t)), t)
+        await frames(q, 4)
+        out.push([(await bone(q, 'hips'))[0], await q.evaluate(() => window.__studio.view().at[0])])
+      }
+      return [out[1][0] - out[0][0], out[1][1] - out[0][1]]
+    }
+    const [held, free] = [await places(true), await places(false)]
+    assert.ok(Math.max(...held.map(Math.abs)) < 0.01 && free[0] > 1 && Math.abs(free[0] - free[1]) < 0.05, `the hips and the picture go, m: ${held} held, ${free} free`)
+
     // One of the library: its maker, and that anybody may have it.
     await run(q, 'clip.play', 'wave-1')
     await plays(q, 'wave-1')

@@ -48,6 +48,8 @@ interface Entry extends Row {
   written?: boolean;
   /** The clip itself stays over one spot, whatever its hips do. */
   stays?: boolean;
+  /** Its hips go somewhere, and the camera goes with them. */
+  goes?: boolean;
   seat?: Solved["seat"];
 }
 /** A file of the project as it came. */
@@ -412,10 +414,11 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
   const springs = () => [...(vrm?.springBoneManager?.joints ?? [])] as unknown as { bone: T.Object3D; _currentTail?: T.Vector3; _prevTail?: T.Vector3 }[];
 
   /** A motion that was worked out for this body as a row that plays. */
-  const rowOf = (name: string, { clip, speed, cycles, loop, seat, goes }: Solved): Entry => ({
+  const rowOf = (name: string, { clip, speed, cycles, loop, seat, goes, held }: Solved): Entry => ({
     ...entryOf({ name, label: name, loop, files: [], speed, cycles }, [partOf(clip)]),
     written: true,
-    stays: !goes,
+    stays: !goes || !held,
+    goes,
     seat,
   });
 
@@ -472,8 +475,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter, 
     const dx = body.position.x - before.x,
       dz = body.position.z - before.z;
     if (Math.hypot(dx, dz) > 0.5) carrySprings(dx, dz);
-    at.x = holder.position.x + body.position.x;
-    at.z = holder.position.z + body.position.z;
+    const gone = e.goes ? hipsAt(v).sub(e.parts[0].start) : v.set(0, 0, 0);
+    at.x = holder.position.x + body.position.x + gone.x;
+    at.z = holder.position.z + body.position.z + gone.z;
     vrm.update(dt);
   }
 
