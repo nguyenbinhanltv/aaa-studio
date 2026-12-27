@@ -14,6 +14,7 @@ import { checkbox, switchControl, toggle, toggleGroup } from "./toggle";
 import { tabs } from "./tabs";
 import { tooltip } from "./tooltip";
 import { dialog } from "./dialog";
+import { t } from "../lang";
 import { contextMenu, dropdown } from "./menu";
 import { command } from "./command";
 import { resizable } from "./resizable";
@@ -208,6 +209,7 @@ function menus() {
       { label: "Đặt mốc", onSelect: () => (o.textContent = "Đặt mốc") },
       { label: "Về frame đầu", shortcut: "Home", onSelect: () => (o.textContent = "Về frame đầu") },
       "separator",
+      { label: t("Write a note here…"), why: t("This item has no skeleton"), onSelect: () => (o.textContent = "") },
       { label: "Bỏ chọn", onSelect: () => (o.textContent = "Bỏ chọn") },
     ],
     "Thao tác trên dòng thời gian",

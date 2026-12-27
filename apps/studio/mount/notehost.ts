@@ -127,7 +127,8 @@ export function noteHost(o: {
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state)
           return o.restore(held(n.state)).then(() => {
-            if (listed) commands.run("ui.show", "tab:notes");
+            // But for a note about a setting: that is in a tab of the same panel.
+            if (listed && !n.state!.row) commands.run("ui.show", "tab:notes");
             toast(t("Went to the note “{n}”", { n: gist(n) }));
           });
         if (it !== cast.item) o.choose(it);

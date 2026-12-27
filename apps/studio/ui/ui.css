@@ -314,8 +314,14 @@
 .ui-menu-item[data-variant="destructive"] {
   @apply text-danger;
 }
-.ui-menu-item[aria-disabled="true"] {
+.ui-menu-item[aria-disabled="true"]:not([data-why]) {
   @apply pointer-events-none opacity-50;
+}
+.ui-menu-item[data-why] {
+  @apply text-dim;
+}
+.ui-menu-why {
+  @apply block max-w-64 text-xs text-dim;
 }
 .ui-menu-check {
   @apply absolute left-2.5 grid size-3.5 place-items-center text-accent;

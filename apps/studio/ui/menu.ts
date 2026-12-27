@@ -10,17 +10,20 @@ import { glyph, kbd } from "./bits";
 import { windowSize } from "../../../packages/core/view-size";
 
 export type MenuEntry =
-  | { label: string; /** For tests, as data-entry. */ id?: string; onSelect?: () => void; shortcut?: string; disabled?: boolean; destructive?: boolean; checked?: boolean }
+  | { label: string; /** For tests, as data-entry. */ id?: string; onSelect?: () => void; shortcut?: string; disabled?: boolean; /** Why it is off, in words: shown under the label, and the entry can be reached to be read. */ why?: string; destructive?: boolean; checked?: boolean }
   | { heading: string }
   | "separator";
 
 function build(entries: MenuEntry[], label: string, close: (back: boolean) => void) {
   const el = h("div", { class: "ui-menu", role: "menu", "aria-label": label, "aria-orientation": "vertical", tabIndex: -1, id: uid("menu") });
+  // The browser's own menu would lie over this one: Windows asks for it after the button is let go.
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
   for (const e of entries) {
     if (e === "separator") el.append(h("div", { class: "ui-menu-sep", role: "separator" }));
     else if ("heading" in e) el.append(h("div", { class: "ui-menu-label", role: "presentation" }, e.heading));
     else {
-      const check = e.checked !== undefined;
+      const check = e.checked !== undefined,
+        off = !!e.why || e.disabled;
       const item: HTMLDivElement = h(
         "div",
         {
@@ -28,11 +31,11 @@ function build(entries: MenuEntry[], label: string, close: (back: boolean) => vo
           role: check ? "menuitemcheckbox" : "menuitem",
           tabIndex: -1,
           "aria-checked": check ? String(e.checked) : undefined,
-          "aria-disabled": e.disabled ? "true" : undefined,
-          data: { variant: e.destructive ? "destructive" : undefined, inset: check || undefined, entry: e.id },
+          "aria-disabled": off ? "true" : undefined,
+          data: { variant: e.destructive ? "destructive" : undefined, inset: check || undefined, why: e.why ? "" : undefined, entry: e.id },
           on: {
             click: () => {
-              if (e.disabled) return;
+              if (off) return;
               if (check) {
                 e.checked = !e.checked;
                 item.setAttribute("aria-checked", String(e.checked));
@@ -41,17 +44,17 @@ function build(entries: MenuEntry[], label: string, close: (back: boolean) => vo
               close(true);
               e.onSelect?.();
             },
-            pointermove: () => !e.disabled && item.focus(),
+            pointermove: () => (!off || !!e.why) && item.focus(),
           },
         },
         check && h("span", { class: "ui-menu-check" }, e.checked ? glyph("check") : null),
-        h("span", { class: "ui-menu-text" }, e.label),
+        h("span", { class: "ui-menu-text" }, e.label, e.why && h("span", { class: "ui-menu-why" }, e.why)),
         e.shortcut && h("span", { class: "ui-menu-shortcut" }, kbd(e.shortcut)),
       );
       el.append(item);
     }
   }
-  const items = () => [...el.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')];
+  const items = () => [...el.querySelectorAll<HTMLElement>('[role^="menuitem"]:is(:not([aria-disabled="true"]), [data-why])')];
   let typed = "",
     typedAt = 0;
   el.addEventListener("keydown", (e) => {

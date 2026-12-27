@@ -86,7 +86,7 @@ export interface AgentHost {
     stand(spot: number[]): void;
     /** With or without perspective, until what it gives is called; why it cannot be without now, "" when it can; and whether the
      *  last picture was. */
-    flatten(on: boolean): () => void;
+    flatten(on: boolean): void;
     bent(): string;
     readonly flat: boolean;
   };
@@ -448,7 +448,7 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
   stop?.addEventListener("abort", back);
   try {
     if (flat && o.camera.bent()) throw No.plain('The picture cannot be without perspective here: an effect plays, which is drawn right only with it, or the stage of this project always has it. Leave "flat" out.');
-    const usual = flat === undefined ? () => {} : o.camera.flatten(flat);
+    if (flat !== undefined) o.camera.flatten(flat);
     const got = await does(async () => {
       mine();
       await still(o, mine);
@@ -457,7 +457,6 @@ async function lent<R>(o: AgentHost, was: string, stop: AbortSignal | undefined,
       return stage;
     });
     mine();
-    usual();
     give(here);
     return got;
   } finally {

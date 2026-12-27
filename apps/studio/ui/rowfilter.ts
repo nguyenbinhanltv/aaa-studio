@@ -55,7 +55,7 @@ export function rowFilter(o: {
     if (text) void moreWords().then((came) => came && text && o.onChange());
     o.onChange();
   };
-  const box = searchField({ label: o.label, placeholder: o.placeholder, hook: o.hook, class: "ui-input min-w-0 flex-1", onInput: type });
+  const box = searchField({ label: o.label, placeholder: o.placeholder, hook: o.hook, class: "ui-input min-w-0 flex-[1_1_11rem]", onInput: type });
   box.addEventListener("keydown", (e) => {
     if ((e.key !== "Enter" && e.key !== "ArrowDown") || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault();
@@ -98,7 +98,7 @@ export function rowFilter(o: {
     { id: `${o.id}.all`, title: t("Show every setting again"), group: o.group, enabled: on, why: () => t("Every setting shows"), run: () => (clear(), box.focus()) },
   );
   return {
-    root: h("div", { class: "flex items-center gap-2", role: "search", "aria-label": o.label }, box, only),
+    root: h("div", { class: "flex flex-wrap items-center gap-2", role: "search", "aria-label": o.label }, box, only),
     /** What stands in the rows' place when none matches. */
     none: none.root,
     box,

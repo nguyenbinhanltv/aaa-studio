@@ -752,11 +752,20 @@ say('agent: round, lent and given back, the spot of a picture')
   r.draw()
   assert.equal(r.lens.zoom, N, 'as soon as it can')
   // An agent's word is for its picture only.
-  const back = r.cam.flatten(false)
+  for (const here of [false, true]) {
+    const give = r.cam.lend(undefined, here)
+    r.cam.flatten(false)
+    r.draw()
+    assert.deepEqual([r.lens.zoom, r.cam.flat, r.cam.state().flat], [1, true, true], 'a link and the key 9 meanwhile have the view of the user')
+    give(here)
+    r.draw()
+    assert.equal(r.lens.zoom, N)
+  }
+  // The user presses 9 meanwhile: the picture ends, and what they asked for stays.
+  r.cam.lend()
+  r.cam.flatten(true)
+  r.cam.flat = !r.cam.flat
   r.draw()
-  assert.equal(r.lens.zoom, 1)
-  back()
-  r.draw()
-  assert.equal(r.lens.zoom, N)
+  assert.deepEqual([r.lens.zoom, r.cam.flat, r.cam.lent], [1, false, false])
   say(`flat: ${cases} pictures without perspective stand on the line of the one with it, ${N} times as far`)
 }

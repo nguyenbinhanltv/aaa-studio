@@ -143,7 +143,9 @@ export function mount(session: ProjectSession) {
   /** The points of an effect are as large as they are near, whatever the lens: from 24 times as far they would shrink. */
   function bent() {
     if (!host.zooms) return t("the stage of this project is always drawn with perspective");
-    const src = inWorkshop() ? undefined : vfx?.state()?.src;
+    // The item behind the workshop, with its effects, is put away.
+    if (inWorkshop()) return "";
+    const src = vfx?.state()?.src;
     return (src && !src.startsWith("clip:")) || placed?.api.placed().some((p) => p.here) ? t("an effect plays, and it is drawn right only with perspective") : "";
   }
   // The item's moves, on the game's clock (apps/studio/mount/moves.ts).

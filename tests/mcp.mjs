@@ -449,6 +449,12 @@ try {
   assert.match(ranOne.note, /is not told/)
   more1.run = { gave: true }
   assert.equal((await w.get('window_run', { command: 'arena.ground', args: 'dark' })).gave, true)
+  // Whether there is a setting of a name is a word about the model.
+  for (const gave of [true, false]) {
+    more1.run = { gave }
+    const row = (await w.get('window_run', { command: 'ui.show', args: 'row:rig:Face|smile' }))
+    assert.deepEqual([row.gave, /is not told/.test(row.note)], [undefined, true])
+  }
   for (const [tool, args, words] of [
     ['window_cost', {}, /^Not measured: the user keeps model:.* to themself, so nothing it costs is told\. They see it in the Studio: /],
     ['window_cost', { item: secret }, /^Not measured: the user keeps/],

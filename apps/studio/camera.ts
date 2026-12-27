@@ -98,7 +98,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
     ca = 0,
     ready = false,
     // The user's view while an agent has the camera, unless they see the same, and the end of that (lend()).
-    lent: { view?: View; spin: boolean; end(stays?: boolean): void } | null = null,
+    lent: { view?: View; spin: boolean; /** Without perspective or with it, for the one who has it. */ flat?: boolean; end(stays?: boolean): void } | null = null,
     /** `still`: where the right button went down, for as long as the hand has not moved from there. */
     dragging: { x: number; y: number; id: number; moves: boolean; still?: { x: number; y: number } } | null = null;
   /** Who is told of a press on the picture, and of one of the right button that did not turn the view. */
@@ -294,7 +294,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   function lend(ended?: () => void, here = false) {
     giveBack();
     const back = keep(),
-      loan = (lent = {
+      loan: NonNullable<typeof lent> = (lent = {
         view: here ? undefined : state(),
         spin,
         end(stays = false) {
@@ -432,11 +432,9 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       giveBack();
       flat = on;
     },
-    /** The same for whoever has the camera, lent or not, until what it gives is called. */
+    /** The same for whoever has the camera lent, until it is given back; of the user's view it changes nothing. */
     flatten(on: boolean) {
-      const was = flat;
-      flat = on;
-      return () => void (flat = was);
+      if (lent) lent.flat = on;
     },
     /** Why the picture has perspective all the same; "" when it need not. */
     bent,
@@ -548,10 +546,11 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
       );
       // One camera for both, so that outlines, shadows and films go on as they are. It cuts as near as 4 m before what it is
       // about, or as it would with perspective, and shows 60 m behind it.
-      const why = flat ? bent() : "",
-        times = flat && !why ? FLAT : 1,
+      const asked = lent?.flat ?? flat,
+        why = asked ? bent() : "",
+        times = asked && !why ? FLAT : 1,
         away = eye.distanceTo(target);
-      flatView.set(why || (flat ? "on" : ""));
+      flatView.set(why || (asked ? "on" : ""));
       eye.sub(target).multiplyScalar(times).add(target);
       view.zoom = times;
       view.near = times > 1 ? max(0.1, times * away - max(away, 4)) : undefined;

@@ -324,6 +324,14 @@ async function effect() {
   assert(Math.abs((await p.far()) - was) < 0.01, 'with the effect the picture is still flat')
   assert.match(await p.flat.getAttribute('title'), /hiệu ứng/)
   same([(await p.state()).flat, await p.flat.isVisible()], [true, true])
+  // The item with its effect is put away behind the Character workshop: there it can be without.
+  await p.v(async () => { await window.__studio.ui.show('ws:charakuru') })
+  await p.page.waitForFunction(() => window.__studio.snapshot().ws === 'charakuru')
+  await p.page.waitForFunction(() => window.__studio.commands.list().find((c) => c.id === 'camera.flat').enabled, null, { timeout: 5000 })
+  await p.v(async () => { await window.__studio.ui.show('ws:animation') })
+  await p.page.waitForFunction(() => window.__studio.snapshot().ws === 'animation')
+  await p.v((clip) => window.__studio.restore({ clip, t: 0.5 }), 'Đi')
+  await p.still()
   // It can be put off there too.
   await p.page.keyboard.press('9')
   await p.flat.waitFor({ state: 'hidden' })

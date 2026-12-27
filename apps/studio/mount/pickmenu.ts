@@ -65,6 +65,11 @@ export function pickMenu(o: {
     return { left: r.left + (r.width - width) / 2, top: r.top + (r.height - height) / 2, width, height };
   };
   const run = (id: string, args?: unknown) => () => void commands.run(id, args);
+  /** Why a command is off now. */
+  const whyNot = (id: string) => {
+    const c = commands.all().find((x) => x.id === id);
+    return !c?.enabled || c.enabled() ? undefined : c.why?.();
+  };
   /** The card of a material in its tab. */
   const card = (id: string) => async () => {
     await commands.run("ui.show", "tab:materials");
@@ -73,19 +78,18 @@ export function pickMenu(o: {
   const nameOf = (mesh: Mesh) => mesh.name || t("a mesh without a name");
   function entries(hits: Hit[], spot: { x: number; y: number }): MenuEntry[] {
     const [hit, ...behind] = hits,
-      note: MenuEntry = { label: hit ? t("Write a note about this…") : t("Write a note here…"), id: "note", onSelect: run("notes.open", spot) },
+      note: MenuEntry = { label: hit ? t("Write a note about this…") : t("Write a note here…"), id: "note", why: whyNot("notes.open"), onSelect: run("notes.open", spot) },
       whole: MenuEntry[] = o.parts.count.peek() ? [{ label: t("Show every part of the model again"), id: "all", onSelect: run("parts.all") }] : [];
     if (!hit) return [{ heading: t("Nothing of the item is here") }, ...whole, note];
     const id = o.parts.idOf(hit.material),
       name = labelOf(hit.material),
-      noWeights = hit.bone ? o.rig.unseen("weight") : t("no bone moves this spot"),
       // Closer by about half each time, never so near that the spot is not to be made out.
       far = Math.min(0.9, Math.max(0.25, cam.away * 0.45));
     return [
       { heading: `${name} · ${nameOf(hit.mesh)}` },
       ...(id ? [{ label: t("Material: {name}", { name }), id: "material", onSelect: card(id) }] : []),
       ...(hit.bone
-        ? [{ label: t("Weights of the bone {bone}", { bone: hit.bone }), id: "bone", disabled: !!noWeights, onSelect: async () => (await commands.run("ui.show", "tab:rig"), void o.rig.show("weight", hit.bone)) }]
+        ? [{ label: t("Weights of the bone {bone}", { bone: hit.bone }), id: "bone", why: o.rig.unseen("weight") || undefined, onSelect: async () => (await commands.run("ui.show", "tab:rig"), void o.rig.show("weight", hit.bone)) }]
         : []),
       ...shapesAt(hit).map((shape) => ({ label: t("Blendshape: {shape}", { shape }), id: "shape", onSelect: run("ui.show", `row:rig:${hit.mesh.name}|${shape}`) })),
       { label: t("Come close"), id: "close", onSelect: () => cam.close({ point: hit.point, far }) },

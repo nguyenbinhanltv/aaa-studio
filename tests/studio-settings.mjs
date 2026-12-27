@@ -205,17 +205,22 @@ async function link() {
   // A note written there keeps it; a project's view does not.
   await p.v(async (r) => { await window.__studio.ui.show('row:' + r) }, row)
   assert.equal((await write(p, () => p.v(() => window.__studio.commands.run('notes.open')))).state.row, row, 'a note written at a setting')
+  // From the list of notes back to it: the setting shows, not the list it was chosen in.
+  await p.v(async () => { await window.__studio.ui.show('tab:notes') })
+  await p.page.locator('[data-pane="notes"] [data-cmd="notes.go"]').first().click()
+  await p.page.waitForFunction((row) => { const on = document.activeElement.closest('[data-row]'); return on?.dataset.row === row && on.checkVisibility() }, row, { timeout: 5000 })
   await p.close()
 }
 /** The note that is written once `open` has opened its card. */
 async function write(p, open) {
+  const before = await p.v(() => window.__studio.notes.notes.map((n) => n.id))
   await open()
   const words = p.page.locator('[data-dialog="note"] textarea')
   await words.waitFor()
   await words.fill('Ở đây')
   await p.page.keyboard.press('Control+Enter')
   await words.waitFor({ state: 'detached' })
-  return p.v(() => window.__studio.notes.notes.find((n) => n.text === 'Ở đây'))
+  return p.v((before) => window.__studio.notes.notes.find((n) => !before.includes(n.id)), before)
 }
 
 async function palette() {
