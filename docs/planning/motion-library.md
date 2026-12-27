@@ -123,12 +123,14 @@ The list is ours, made from what a character in a game or a film has to do. The 
 ```ts
 // Metres on a leg of 0.767 m, and degrees. +x is the character's left, +z its front. Scaled to the body when it is solved.
 // A hand with `rest` lies on that part of the body: `at` then says about where, and the solver lays it on the skin it finds.
-// `lift` and `shape` come with the poses that need them (ML7).
+// `lift` raises the shoulder. A hand with a `shape` points, shows two fingers or the thumb, or spreads them.
 type V3 = [number, number, number]
 interface Arm { at?: V3; from?: 'floor' | 'hips' | 'chest' | 'shoulder' | 'head' | 'leftKnee' | 'rightKnee' | 'otherHand'; rest?: 'floor' | 'head' | 'trunk' | 'leg' | 'arm' | 'hand'; lift?: [up: number, front: number]; elbow?: V3; fingers?: V3; palm?: V3; wrist?: { roll: number; bend: [up: number, front: number] }; curl?: number; shape?: HandShape; behind?: true }
-interface Leg { toe?: [x: number, z: number]; ankle?: V3; yaw?: number; pitch?: number; toes?: number; knee?: V3 }
-// `sits`: the seat stands wherever this body needs it. Walls, steps and tables come with the poses that lean on them (ML7).
-interface Pose { hips: V3; pelvis?: V3; chest?: V3; head?: V3; L: Arm; R: Arm; l: Leg; r: Leg; sits?: true }
+// A foot that `lies` rests on the floor, or against the wall, wherever this body's shoe meets it.
+interface Leg { toe?: [x: number, z: number]; ankle?: V3; yaw?: number; pitch?: number; toes?: number; knee?: V3; lies?: true; tip?: number }
+// `sits`: the seat stands wherever this body needs it, and so does the wall of `wall`. `down`: the body sits or kneels on the floor, and its hips go as low as the skin lets them.
+// Steps and tables come with the poses that lean on them.
+interface Pose { hips: V3; pelvis?: V3; chest?: V3; head?: V3; L: Arm; R: Arm; l: Leg; r: Leg; sits?: true; down?: true; wall?: true }
 type Text =
   | { pose: Pose }                       // a loop that breathes
   | { gait: Gait }                       // about 20 numbers: length of a step, lean, bounce, swing of the arms
@@ -237,9 +239,9 @@ The worst frame counts, not the average. What cannot be read counts as failed. A
 | It says where it comes from | ML1a | author and licence, and no picture it was written after | | kept |
 | Hair, cape and skirt lie on floor and seat | ML1b, the seat ML6 | 2 cm, after a second of settling | 2 to 4 cm; the cape still goes through the front of a stool | ML6: 1.3 cm. On the real character 2.3 cm for a moment in the jump and as it stands up, 3.1 cm as it sits down, and kept in the other eleven |
 | A hand that should touch does, and is not in what it touches | ML6 | 1 cm | not yet for written poses: with the hand on the chin the arm is too deep | 9 mm, in the bow; 2 mm |
-| Whoever sits is on the seat, and nobody goes through it on the way | ML6 | 1 cm | not tried | 4 mm; 3 mm |
+| Whoever sits is on the seat, whoever kneels on the floor, whoever leans on the wall, and nobody goes through them on the way | ML6, floor and wall ML7 | 1 cm | not tried | 4 mm; 3 mm |
 | Nothing shows that should not | ML6 | every seat, kneel, bow and high step is looked at on a short skirt, from the card's camera | not tried | ML6: seat and bow looked at from the front, the side and the back: knees together, hands in the lap, the skirt over the thighs |
-| The card shows it | ML7 | no picture equals the rest pose | one of the first strips failed here | |
+| The card shows it | ML7 | hand, foot or head at least 10 cm from the rest pose | one of the first strips failed here | ML7: kept by all 54 |
 | The blade points forward in a guard, clears head and legs, and stays above the floor | ML10 | 45° from the front; no touch; its point never under the floor | kept; the point stays 14 to 23 cm above the floor | |
 
 Three of these rules are faults the user has sent back before (`notes/studio/notes.md`, 2026-12-15): the forearm turned round, the hand behind the body, the sword held the wrong way. A fourth one, wide sleeves in the skirt while running, depends on the clothes: the user sees it on their own character, and one number gives the arms more room.
