@@ -2,7 +2,7 @@
 // brings out a fault that shows on one kind of body only (docs/planning/motion-library.md, "The gate every entry passes").
 // One builder makes them: rings of points are laid round the joints, joined to a skin and painted as a loaded GLB is.
 import * as T from "three";
-import { VRMHumanoid, type VRMHumanBones } from "@pixiv/three-vrm";
+import { VRMHumanoid, VRMSpringBoneJoint, VRMSpringBoneManager, type VRMHumanBones } from "@pixiv/three-vrm";
 import type { Rig } from "../body";
 import { above, HUMANS, SIDES, type Human, type Limb } from "../human";
 import { rigOf } from "../vrm";
@@ -10,8 +10,11 @@ import { rigOf } from "../vrm";
 /** The rings of a skin, one a row: where it lies, half its width, half its depth, and how far it is moved along the depth.
  *  Clothes may have two numbers more: how far they stand open in front, in radians, and how deep their pleats are. */
 type Rows = readonly (readonly number[])[];
+/** A bone that no clip knows: it hangs on the head and swings by itself. */
+type Strand = `braid${number}`;
+const isStrand = (bone: Human | Strand): bone is Strand => bone.startsWith("braid");
 /** Which bones carry a spot of the skin, and how much of it each. */
-type Painter = (spot: T.Vector3) => [bone: Human, share: number][];
+type Painter = (spot: T.Vector3) => [bone: Human | Strand, share: number][];
 
 /** Something worn. Over trunk, arms and legs its rows are written like the mannequin's and grow with its girth. */
 interface Garment {
@@ -37,6 +40,9 @@ interface Build {
   shoe: Rows;
   /** A thin heel under it, by its height. */
   heel?: Rows;
+  /** A braid down the back, on springs: where it begins and ends at rest, held away from the body as artists build one.
+   *  Hanging it is longer than the way to the floor. */
+  braid?: readonly [from: readonly number[], to: readonly number[]];
   /** What the toes carry of the shoe, `z` metres before the toe joint, and what a careless file leaves to the shin. The foot
    *  has the rest. */
   toes(z: number): number;
@@ -100,6 +106,10 @@ const HAND: Record<string, readonly number[]> = {
 const LEG: Rows = [
   [-0.08, 0.04, 0.045], [0, 0.07, 0.078], [0.12, 0.079, 0.086], [0.6, 0.062, 0.067], [1, 0.048, 0.052], [1.3, 0.05, 0.053, -0.008], [1.85, 0.032, 0.036], [2.1, 0.03, 0.034],
 ];
+/** So many bones carry a braid. */
+const STRANDS = 20;
+/** From its beginning (0) to its end (1). */
+const BRAID: Rows = [[0, 0.036, 0.03], [0.04, 0.034, 0.028], [0.75, 0.026, 0.022], [0.97, 0.02, 0.017], [1, 0.006, 0.006]];
 const LIMBS = { arms: ["Shoulder", "UpperArm", "LowerArm", "Hand"], legs: ["UpperLeg", "LowerLeg", "Foot"] } as const;
 /** A shirt is tucked in: hanging over the trousers it would let a lifted thigh come through. */
 const SHIRT = over(TRUNK, -0.03, 0.8, 0.012);
@@ -166,7 +176,7 @@ class Sheet {
 
 function make(b: Build): Rig {
   // ---- where the joints are, each after the one it hangs on
-  const joints = new Map<Human, T.Vector3>(), p = (bone: Human) => joints.get(bone)!, has = (bone: Human) => joints.has(bone);
+  const joints = new Map<Human | Strand, T.Vector3>(), p = (bone: Human | Strand) => joints.get(bone)!, has = (bone: Human | Strand) => joints.has(bone);
   for (const bone of HUMANS) {
     const at = b.joints[limbOf(bone)];
     if (at) joints.set(bone, new T.Vector3(bone.startsWith("right") ? -at[0] : at[0], at[1], at[2]));
@@ -184,6 +194,10 @@ function make(b: Build): Rig {
     }),
   );
 
+  const strand = b.braid ? Array.from({ length: STRANDS + 1 }, (_, i): Strand => `braid${i}`) : [];
+  for (const [i, bone] of strand.entries()) joints.set(bone, new T.Vector3(...b.braid![0]).lerp(new T.Vector3(...b.braid![1]), i / STRANDS));
+  const over = (bone: Human | Strand): Human | Strand | null => (isStrand(bone) ? strand[strand.indexOf(bone) - 1] ?? "head" : above(bone, has));
+
   // ---- the skeleton
   const root = new T.Group(), armature = new T.Group(), facing = new T.Matrix4().makeRotationY(b.vrm === 0 ? Math.PI : 0);
   root.add(armature);
@@ -192,14 +206,14 @@ function make(b: Build): Rig {
     armature.scale.setScalar(0.01);
     armature.rotation.x = Math.PI / 2;
   }
-  const list = [...joints.keys()], bones = new Map<Human, T.Bone>(), ways = new Map<Human, T.Vector3>();
+  const list = [...joints.keys()], bones = new Map<Human | Strand, T.Bone>(), ways = new Map<Human | Strand, T.Vector3>();
   for (const [name, at] of joints) {
-    const up = above(name, has), parent = up ? bones.get(up)! : armature, bone = new T.Bone(), turn = new T.Quaternion();
+    const up = over(name), parent = up ? bones.get(up)! : armature, bone = new T.Bone(), turn = new T.Quaternion();
     // A bone points at the next one, a hand at its middle finger, and the last of a row goes on as the one before it.
-    const next = list.find((other) => above(other, has) === name && !/Thumb|Index/.test(other));
+    const next = list.find((other) => over(other) === name && !/Thumb|Index/.test(other) && (isStrand(name) || !isStrand(other)));
     const way = next ? toward(at, p(next)) : name.endsWith("Toes") ? FRONT : ways.get(up!)!;
-    if (b.roll) turn.setFromAxisAngle(way, degToRad(b.roll(name))).multiply(new T.Quaternion().setFromUnitVectors(UP, way));
-    bone.name = b.fbx ? mixamo(name) : name;
+    if (b.roll) turn.setFromAxisAngle(way, degToRad(isStrand(name) ? 0 : b.roll(name))).multiply(new T.Quaternion().setFromUnitVectors(UP, way));
+    bone.name = b.fbx && !isStrand(name) ? mixamo(name) : name;
     bone.position.copy(parent.worldToLocal(at.clone().applyMatrix4(facing)));
     bone.quaternion.copy(parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(turn));
     parent.add(bone);
@@ -231,7 +245,7 @@ function make(b: Build): Rig {
 
   // ---- how a skin is painted
   /** Along a row of bones: each takes over from the one before it within `soft` metres round its joint. */
-  const chain = (line: readonly Human[], soft: number, way: T.Vector3): Painter => {
+  const chain = (line: readonly (Human | Strand)[], soft: number, way: T.Vector3): Painter => {
     const there = line.filter(has), starts = there.map((bone) => p(bone).dot(way));
     return (spot) => {
       const share = starts.map((start, i) => (i ? smoothstep(spot.dot(way), start - soft, start + soft) : 1));
@@ -250,7 +264,7 @@ function make(b: Build): Rig {
         const own = low * (side === "left" ? left : 1 - left);
         return [[`${side}UpperLeg`, own * (1 - shin)], [`${side}LowerLeg`, own * shin]];
       });
-      return [...back(spot).map(([bone, share]): [Human, number] => [bone, share * (1 - low)]), ...legs];
+      return [...back(spot).map(([bone, share]): ReturnType<Painter>[0] => [bone, share * (1 - low)]), ...legs];
     };
   };
 
@@ -290,13 +304,20 @@ function make(b: Build): Rig {
     if (b.heel) shoes.round(b.heel, () => [[foot, 1]], 12, true, p(foot).x);
   }
   mesh("shoes", 0x55555f, shoes);
+  const hair = new Sheet();
+  if (b.braid) hair.tube(strand.map(p), BRAID.map(([way, ...sizes]) => [way * STRANDS, ...sizes]), FRONT, chain(strand, 0.03, toward(p(strand[0]), p(strand[STRANDS]))), 10);
+  if (b.braid) mesh("braid", 0x8d8d99, hair);
   root.updateMatrixWorld(true);
-  if (b.vrm === undefined) return { root, bones };
+  const springs = b.braid && new VRMSpringBoneManager();
+  for (const [i, bone] of strand.slice(1).entries()) springs!.addJoint(new VRMSpringBoneJoint(bones.get(strand[i])!, bones.get(bone)!, { hitRadius: 0.02, stiffness: 0.2, gravityPower: 1, dragForce: 0.4 }));
+  springs?.setInitState();
+  const people = [...joints.keys()].filter((bone) => !isStrand(bone)) as Human[];
+  if (b.vrm === undefined) return { root, bones: new Map(people.map((bone) => [bone, bones.get(bone)!])), springs };
 
-  const humanoid = new VRMHumanoid(Object.fromEntries(list.map((name) => [name, { node: bones.get(name)! }])) as Partial<VRMHumanBones> as VRMHumanBones);
+  const humanoid = new VRMHumanoid(Object.fromEntries(people.map((name) => [name, { node: bones.get(name)! }])) as Partial<VRMHumanBones> as VRMHumanBones);
   root.add(humanoid.normalizedHumanBonesRoot);
   root.updateMatrixWorld(true);
-  return rigOf({ scene: root, humanoid });
+  return rigOf({ scene: root, humanoid, springBoneManager: springs });
 }
 
 const limbOf = (bone: Human) => bone.replace(/^(left|right)/, "") as Human | Limb;
@@ -345,7 +366,7 @@ const stiff: Build = {
     [0.125, 0, 0.058, 0.05], [0.18, 0, 0.05, 0.047], [0.205, 0, 0.044, 0.038], [0.22, 0.001, 0.036, 0.024], [0.225, 0.004, 0.028, 0.014],
   ],
 };
-/** No VRM, in a long robe and soft shoes of a careless file. They reach 9 cm before the toe joint, where the foot still holds
+/** No VRM, in a long robe, with a braid that lies on the floor, and in soft shoes of a careless file. They reach 9 cm before the toe joint, where the foot still holds
  *  0.4 of the tip, and their heel hangs with 0.09 on the shin. */
 const robe: Build = {
   joints: {
@@ -366,6 +387,7 @@ const robe: Build = {
     },
     belt: { grey: 0x6c6c78, rounds: [[1.1, 0.152, 0.115], [1.05, 0.153, 0.115], [1.01, 0.16, 0.118]] },
   },
+  braid: [[0, 1.5, -0.11], [0, 0.1, -0.88]],
   shoe: [
     [-0.055, 0.008, 0.05, 0.012], [-0.05, 0.003, 0.064, 0.024], [-0.04, 0, 0.078, 0.031], [0, 0, 0.094, 0.035], [0.065, 0, 0.064, 0.039],
     [0.12, 0, 0.044, 0.044], [0.16, 0, 0.037, 0.038], [0.185, 0, 0.03, 0.028], [0.202, 0, 0.022, 0.016], [0.21, 0.002, 0.014, 0.006],

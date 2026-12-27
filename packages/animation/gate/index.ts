@@ -6,6 +6,7 @@ import { clipOf, FPS, motionOf, type Motion } from "../clip";
 import { roomOf } from "../clothes";
 import { SIDES, type Human } from "../human";
 import { BASE } from "../shelf/base";
+import { layFloor } from "../springs";
 import type { Entry, Gait, Pose, Text } from "../text";
 import { BODIES } from "./bodies";
 import { fileRig } from "./file";
@@ -17,6 +18,7 @@ export { BASE, BODIES, fileRig, LATER, LIMITS };
 export function dressed(rig: Rig): Body {
   const body = bodyOf(rig);
   body.room = roomOf(body);
+  if (rig.springs) layFloor(rig.springs, rig.root);
   return body;
 }
 export interface Tried {
@@ -106,8 +108,8 @@ function turn(clip: T.AnimationClip, body: Body, bone: Human, axis: T.Vector3, d
 const FORE = new T.Vector3(1, 0, 0),
   BEND = new T.Vector3(0, 0, 1);
 
-/** By what is wrong. */
-export const BROKEN: Record<string, { rule: Rule; verdicts(body: Body): Verdict[] }> = {
+/** By what is wrong. It is looked for on the first of the five bodies, or `on` the one that can show it. */
+export const BROKEN: Record<string, { rule: Rule; on?: keyof typeof BODIES; verdicts(body: Body): Verdict[] }> = {
   "the floor goes 3 % faster than the feet": clip("planted", "walk-1", (_, __, about) => (about.speed *= 1.03)),
   "the hips are 1 cm too low": clip("floor", "walk-1", (clip, body) => {
     const down = new T.Vector3(0, -0.01, 0).applyMatrix4(body.toHips).sub(new T.Vector3().applyMatrix4(body.toHips)),
@@ -126,6 +128,17 @@ export const BROKEN: Record<string, { rule: Rule; verdicts(body: Body): Verdict[
     const places = hipsOf(clip);
     for (let c = 0; c < 3; c++) places[20 * 3 + c] = places[20 * 3 + c] * 1.06;
   }),
+  "a braid meets no floor": {
+    rule: "drape",
+    on: "robe",
+    verdicts(body) {
+      const had = [...body.rig.springs!.joints].map((joint) => ({ joint, groups: joint.colliderGroups }));
+      for (const { joint } of had) joint.colliderGroups = [];
+      const { verdicts } = tried(entry("stand-1"), body);
+      for (const { joint, groups } of had) joint.colliderGroups = groups;
+      return verdicts;
+    },
+  },
   "nobody says who made it": text("source", { gait: WALK }, { ...ours, author: "" }),
   "it was written after a picture": text("source", { gait: WALK }, { ...ours, seen: "a picture" }),
 };

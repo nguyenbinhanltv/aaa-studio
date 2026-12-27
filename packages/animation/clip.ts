@@ -21,7 +21,17 @@ export interface Motion {
   stands: Record<Side, (readonly [from: number, to: number])[]>;
 }
 
+/** What a text says of its time before it is solved, alike on every body. */
+export function timesOf(text: Text): { frames: number; stands: Motion["stands"] } {
+  if ("pose" in text) return { frames: BREATHS, stands: { left: [[0, BREATHS]], right: [[0, BREATHS]] } };
+  const { frames: n, stance, back } = text.gait,
+    planted = (lands: number): [number, number] =>
+      // Backwards the foot comes down where it would have left.
+      back ? [Math.ceil(n - lands - stance * n), n - lands] : [lands, Math.floor(lands + stance * n)];
+  return { frames: n, stands: { left: [planted(0)], right: [planted(n / 2)] } };
+}
 export function motionOf(text: Text, body: Body): Motion {
+  const { stands } = timesOf(text);
   if ("pose" in text) {
     const pose = breathing(text),
       // The elbows find their place once and keep it: looked for in every frame they would jump.
@@ -29,21 +39,10 @@ export function motionOf(text: Text, body: Body): Motion {
       // No leg is pulled off its spot, on a body with shorter ones either: then all of it goes a little lower.
       down = Math.min(0, ...Array.from({ length: 24 }, (_, i) => headroom(pose(i / 24), body))),
       lower = (p: Pose): Pose => ({ ...p, hips: [p.hips[0], p.hips[1] + down, p.hips[2]] });
-    return { frames: closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, swing))), speed: 0, stands: { left: [[0, BREATHS]], right: [[0, BREATHS]] } };
+    return { frames: closed(Array.from({ length: BREATHS }, (_, i) => solve(lower(pose(i / BREATHS)), body, swing))), speed: 0, stands };
   }
-  const { gait } = text,
-    planted = (side: Side): [number, number] => {
-      const n = gait.frames,
-        long = gait.stance * n,
-        lands = side === "left" ? 0 : n / 2;
-      // Backwards the foot comes down where it would have left.
-      return gait.back ? [Math.ceil(n - lands - long), n - lands] : [lands, Math.floor(lands + long)];
-    };
-  return {
-    frames: closed(goes(gait, body)),
-    speed: (gait.back ? -1 : 1) * gait.speed * body.k,
-    stands: { left: [planted("left")], right: [planted("right")] },
-  };
+  const { gait } = text;
+  return { frames: closed(goes(gait, body)), speed: (gait.back ? -1 : 1) * gait.speed * body.k, stands };
 }
 /** The last frame is the first one itself, so there is no seam. */
 const closed = (frames: Frame[]) => [...frames, frames[0]];

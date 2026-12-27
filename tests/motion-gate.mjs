@@ -73,16 +73,18 @@ for (const [name, file] of real) {
   }
 }
 
-// ---- the arithmetic
-for (const [name, body] of Object.entries(bodies))
+// ---- the arithmetic; the program that reads a VRM 0.x turns it round once it is loaded
+const turned = BODIES.stiff()
+turned.root.rotation.y = Math.PI
+for (const [name, body] of [...Object.entries(bodies), ['stiff turned round', gate.dressed(turned)]])
   for (const id of ['walk-1', 'run-1']) {
     const apart = gate.skinApart(gate.tried(BASE.find((e) => e.id === id), body).clip, body)
     check(apart < 0.1, `${id} on ${name}: the rules read the skin ${apart.toFixed(3)} mm beside what three.js draws`)
   }
 
 // ---- what has to fail
-for (const [what, { rule, verdicts }] of Object.entries(BROKEN)) {
-  const v = verdicts(bodies.figure).find((v) => v.rule === rule)
+for (const [what, { rule, on = 'figure', verdicts }] of Object.entries(BROKEN)) {
+  const v = verdicts(bodies[on]).find((v) => v.rule === rule)
   check(!v.ok, `not found: ${what} (${told(v)})`)
 }
 check(gate.ALLOWED.verdicts(bodies.figure).find((v) => v.rule === 'behind').ok, 'a hand that the text holds behind the back counts as a fault')
@@ -109,13 +111,13 @@ if (process.argv.includes('--write')) {
 } else {
   const kept = JSON.parse(readFileSync(PINS, 'utf8'))
   check(Object.keys(kept).join() === Object.keys(now).join(), `${PINS} has other entries than the shelf`)
-  // Another processor rounds the last digit another way.
+  // Another processor rounds the last digit another way. A braid that lies down on a floor makes more of that than a bone does.
   const near = (a, b, by) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= by : a === b)
   for (const [id, was] of Object.entries(kept)) {
     const is = now[id]
     if (!is) continue
     check(is.frames === was.frames, `${id} has ${is.frames} frames, ${was.frames} are kept`)
-    for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) check(near(is.gate[body]?.[rule], x, 0.02), `${id} on ${body}: ${rule} is ${is.gate[body]?.[rule]}, ${x} is kept`)
+    for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) check(near(is.gate[body]?.[rule], x, rule === 'drape' ? 0.5 : 0.02), `${id} on ${body}: ${rule} is ${is.gate[body]?.[rule]}, ${x} is kept`)
     for (const [bone, at] of Object.entries(was.places)) check(at.flat().every((x, i) => near(is.places[bone].flat()[i], x, 1)), `${id}: ${bone} is not where it was: ${JSON.stringify(is.places[bone])}, kept ${JSON.stringify(at)}`)
   }
 }

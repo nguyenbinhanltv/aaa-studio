@@ -2,7 +2,9 @@
 // brings its limbs into a T-pose, and what its skin says: the soles of its shoes, its hands, what it wears between waist and
 // knee. All of it in the character's own axes: metres, +x its left, +y up, +z its front.
 import * as T from "three";
+import type { VRMSpringBoneManager } from "@pixiv/three-vrm";
 import { above, HUMANS, SIDES, type Human, type Side } from "./human";
+import { looseOf, type Loose } from "./springs";
 
 /** The leg of the texts, from hip to ankle. */
 const LEG = 0.767;
@@ -17,6 +19,8 @@ export interface Rig {
   skin?: ReadonlyMap<Human, T.Object3D>;
   /** Carries the turned bones over to those. */
   follow?(): void;
+  /** What swings on it by itself: hair, cape, skirt. */
+  springs?: VRMSpringBoneManager;
 }
 /** A spot of the skin at rest, and the bones that carry it. */
 export interface Spot {
@@ -50,6 +54,8 @@ export interface Body {
   hands: Record<Side, Spot[]>;
   /** The outside of legs, skirt and coat from the waist to below the knee. */
   clothes: Spot[];
+  /** The outside of what swings by itself. */
+  loose: Loose[];
   /** Half as thick as a shin, and half as wide as a shoe. */
   thick: { shin: number; shoe: number };
   /** How far free arms hang out for the clothes, metres (clothes.ts). */
@@ -67,7 +73,10 @@ const DOWN = new T.Vector3(0, -1, 0);
 export const isHand = (bone: Human) => /Hand$|Thumb|Index|Middle|Ring|Little/.test(bone);
 
 export function bodyOf(rig: Rig): Body {
-  rig.root.updateWorldMatrix(true, true);
+  rig.root.updateWorldMatrix(true, false);
+  // With what each skin keeps of its own place. It is out of date where a character was turned round after it was loaded, as
+  // a VRM 0.x is, and then the shoes would point backwards.
+  rig.root.updateMatrixWorld(true);
   const space = spaceOf(rig),
     toBody = space.clone().multiply(rig.root.matrixWorld.clone().invert());
   const at = new Map<Human, T.Vector3>(),
@@ -112,7 +121,7 @@ export function bodyOf(rig: Rig): Body {
   const offset = new Map<Human, T.Vector3>();
   for (const [bone, on] of up) if (on) offset.set(bone, at.get(bone)!.clone().sub(at.get(on)!).applyQuaternion(tpose.get(on) ?? NONE));
 
-  return { rig, space, k, at, rest, up, tpose, offset, hangs, toHips, inverse, room: 0, ...skinOf(rig, toBody, at, k) };
+  return { rig, space, k, at, rest, up, tpose, offset, hangs, toHips, inverse, room: 0, loose: looseOf(rig.root, rig.springs), ...skinOf(rig, toBody, at, k) };
 }
 
 /** The character may face any of four ways in its root: a VRM 0.x looks to the back. */

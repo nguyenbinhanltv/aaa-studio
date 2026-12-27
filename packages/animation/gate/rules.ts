@@ -9,6 +9,7 @@ import { FPS, type Motion } from "../clip";
 import { clothesLine, handInside } from "../clothes";
 import { SIDES, type Human, type Side } from "../human";
 import { forearm, WRIST, wristOf } from "../solve";
+import { hanging, lowest } from "../springs";
 import type { Entry, Source } from "../text";
 
 /** `worst` may be as much as the limit. For a clip from elsewhere (`other`) a foot may slide by 2 cm, and more is said. */
@@ -31,12 +32,14 @@ export const LIMITS = {
   behind: { limit: 0.1, unit: "s" },
   /** The step of a joint changes from one frame to the next, on a leg of the texts. */
   even: { limit: { stand: 1, walk: 3, run: 6 }, unit: "cm" },
+  /** Hair, cape or skirt hangs through the floor, once it has had a second to settle. */
+  drape: { limit: 2, unit: "cm" },
   /** What is missing of author and licence, and a picture it was written after. */
   source: { limit: 0, unit: "" },
 } as const;
 export type Rule = keyof typeof LIMITS;
 /** Rules that come with a later round. The gate names them, so that nobody takes them for passed. */
-export const LATER = { "hair, cape and skirt on the floor": "ML1b", "hands that touch": "ML6", "a short skirt in a seat": "ML6", "the card shows it": "ML7", "the blade": "ML10" } as const;
+export const LATER = { "hands that touch": "ML6", "a short skirt in a seat": "ML6", "the card shows it": "ML7", "the blade": "ML10" } as const;
 
 export interface Verdict {
   rule: Rule;
@@ -73,33 +76,69 @@ export interface Played {
   carried: Carried[];
   /** What the motion check reads of the arms; null when the skeleton or the skin does not say. */
   arms: Float32Array | null;
+  /** The lowest that hair, cape and skirt hang, metres over the floor, and when. Null where nothing swings by itself. */
+  drape: { low: number; at: number } | null;
 }
+/** Frames that hair and capes have to settle before they are looked at, and how many lie between two looks. */
+const SETTLES = 60,
+  LOOKS = 6;
 /** Plays a clip on the character, frame by frame, and puts the bones back as they were. */
-export function play(clip: T.AnimationClip, body: Body): Played {
-  const { rig, space, inverse } = body,
+export const play = (clip: T.AnimationClip, body: Body): Played => all(playing(clip, body));
+/** The same with a rest after every `most` frames, for a page that has a picture to draw. The bones stand then as they stood
+ *  before, and hair and cape hang so. */
+export function* playing(clip: T.AnimationClip, body: Body, most = Infinity): Generator<undefined, Played> {
+  const { rig, space, inverse, loose } = body,
+    { root, springs } = rig,
     nodes = [...(rig.skin ?? rig.bones)].filter(([bone]) => inverse.has(bone)),
-    mixer = new T.AnimationMixer(rig.root),
-    action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1),
     frames = Math.round(clip.duration * FPS),
     arms = armsOf(body),
     read = arms && armReader(arms),
     data = new Float32Array((frames + 1) * WIDE),
-    toBody = new T.Matrix4();
-  action.play();
-  const carried = Array.from({ length: frames + 1 }, (_, i) => {
-    action.time = Math.min(i / FPS, clip.duration);
-    mixer.update(0);
+    toBody = new T.Matrix4(),
+    carried: Carried[] = [],
+    drape = { low: Infinity, at: 0 },
+    first = loose.length ? -SETTLES : 0;
+  /** Hangs hair and cape as they hung in the clip when it rested. */
+  let goOn = () => springs?.reset();
+  for (let i = first; i <= frames; ) {
+    if (i > first) yield;
+    const mixer = new T.AnimationMixer(root),
+      action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1),
+      back = loose.length ? hanging(springs!) : undefined,
+      until = Math.min(frames, i + most - 1);
+    action.play();
+    for (const from = i; i <= until; i++) {
+      action.time = i < 0 ? ((i % frames) + frames) / FPS : Math.min(i / FPS, clip.duration);
+      mixer.update(0);
+      rig.follow?.();
+      root.updateWorldMatrix(true, true);
+      if (loose.length) {
+        if (i === from) goOn();
+        springs!.update(1 / FPS);
+      }
+      if (i < 0) continue;
+      toBody.copy(root.matrixWorld).invert().premultiply(space);
+      read?.(data, i * WIDE);
+      carried.push(new Map(nodes.map(([bone, node]) => [bone, toBody.clone().multiply(node.matrixWorld).multiply(inverse.get(bone)!)])));
+      if (loose.length && i % LOOKS === 0) {
+        const low = lowest(loose) - root.matrixWorld.elements[13];
+        if (low < drape.low) Object.assign(drape, { low, at: i });
+      }
+    }
+    if (loose.length) goOn = hanging(springs!);
+    mixer.stopAllAction();
+    mixer.uncacheRoot(root);
     rig.follow?.();
-    rig.root.updateWorldMatrix(true, true);
-    toBody.copy(rig.root.matrixWorld).invert().premultiply(space);
-    read?.(data, i * WIDE);
-    return new Map(nodes.map(([bone, node]) => [bone, toBody.clone().multiply(node.matrixWorld).multiply(inverse.get(bone)!)]));
-  });
-  mixer.stopAllAction();
-  mixer.uncacheRoot(rig.root);
-  rig.follow?.();
-  rig.root.updateWorldMatrix(true, true);
-  return { body, carried, arms: read ? data : null };
+    back?.();
+    root.updateWorldMatrix(true, true);
+  }
+  return { body, carried, arms: read ? data : null, drape: loose.length ? drape : null };
+}
+/** All of it without a rest. */
+function all<R>(work: Generator<undefined, R>): R {
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
 }
 function armsOf({ rig }: Body): Arms | null {
   const nodes = rig.skin ?? rig.bones,
@@ -289,25 +328,18 @@ function even(played: Played): Worst {
   }
   return found.now;
 }
+/** Nothing worn or grown is near the floor on most bodies, and on many nothing swings. */
+const drape = ({ drape }: Played): Worst => (drape ? { worst: Math.max(-20, -drape.low * 100), at: drape.at } : { worst: -20 });
 const source = ({ from }: About): Worst => ({ worst: +!from.author + +!from.licence + +!!from.seen });
 
 /** Every rule there is, on a clip as it plays on a body. */
-export function judge(played: Played, about: About): Verdict[] {
-  const found: Record<Rule, Worst> = {
-    planted: planted(played, about),
-    floor: floor(played),
-    loop: loop(played),
-    arms: arms(played),
-    clothes: clothes(played, about),
-    legs: legs(played),
-    wrist: wrist(played),
-    behind: behind(played, about),
-    even: even(played),
-    source: source(about),
-  };
-  return (Object.keys(LIMITS) as Rule[]).map((rule) => {
+export const judge = (played: Played, about: About): Verdict[] => [...judging(played, about)];
+/** The same, one rule after another. */
+export function* judging(played: Played, about: About): Generator<Verdict> {
+  const rules: Record<Rule, (played: Played, about: About) => Worst> = { planted, floor, loop, arms, clothes, legs, wrist, behind, even, drape, source: (_, about) => source(about) };
+  for (const rule of Object.keys(LIMITS) as Rule[]) {
     const { limit } = rule === "planted" && about.elsewhere ? { limit: LIMITS.planted.other } : rule === "even" ? { limit: LIMITS.even.limit[about.kind] } : (LIMITS[rule] as { limit: number }),
-      { worst } = found[rule];
-    return { rule, limit, ok: worst !== null && worst <= limit, ...found[rule] };
-  });
+      found = rules[rule](played, about);
+    yield { rule, limit, ok: found.worst !== null && found.worst <= limit, ...found };
+  }
 }
