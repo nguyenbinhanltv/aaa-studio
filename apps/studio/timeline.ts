@@ -5,7 +5,7 @@ import { num, t } from "./lang";
 import { commands, fire } from "./ui/commands";
 import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
-import { button, TOOL } from "./ui/button";
+import { button, offWhy, TOOL } from "./ui/button";
 import { emptyState } from "./ui/bits";
 import { input, noMatch, searchField } from "./ui/field";
 import { select } from "./ui/select";
@@ -106,18 +106,30 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     }
     return [...by.values()].flat();
   };
+  /** What the library's rules say of a motion on this body: the first fault on the row, all of it in the hint. */
+  const unfit = (c: Clip, said: readonly string[] | undefined = c.written?.wrong.slice(0, 1)) => (said?.length ? t("Not made for this body: {why}", { why: said.join(", ") }) : "");
+  const hint = (c: Clip) =>
+    [
+      t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }),
+      unfit(c, c.written?.wrong),
+      c.written?.unread.length ? t("Not checked on this body: {what}", { what: c.written.unread.join(", ") }) : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
   function drawList() {
     const list: HTMLElement[] = [];
     let group = "";
     for (const c of shown()) {
       if (c.group && c.group !== group) list.push(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup [overflow-wrap:anywhere]" }, (group = c.group)));
       const b = button(
-        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }), data: { clip: c.name } } },
+        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: hint(c), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
         c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
         ...(host.filmed?.(c.name) ? [h("i", { class: "ml-auto grid flex-none place-items-center text-dim", role: "img", "aria-label": t("has a reference video"), title: t("A reference video is kept with this clip"), data: { hook: "clip-filmed" } }, icon("video"))] : []),
         h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s"),
+        ...(unfit(c) ? [h("span", { class: "st-clipunfit", data: { hook: "clip-unfit" } }, icon("alert"), h("span", null, unfit(c)))] : []),
       );
+      if (c.written?.dead) offWhy(b, hint(c));
       b.classList.toggle("on", clip?.name === c.name);
       // The clip on the bar (Studio v2 L6): a selection, so aria-current, not a toggle.
       if (clip?.name === c.name) b.setAttribute("aria-current", "true");
@@ -229,6 +241,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     revision = clip?.tools?.revision ?? -1;
   }
   function pick(c: Clip, single = false) {
+    if (c.written?.dead) return false;
     toShow ||= clip?.name !== c.name;
     clip = c;
     // Chosen elsewhere (Ctrl+K, a link, a note) while the words in the box leave it out: they were for another clip.
@@ -242,6 +255,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     drawList();
     ticks();
     sync();
+    return true;
   }
   /** The clip on the bar was an effect's own (Thư viện VFX), and the effect has left the stage: the bar is about the
    *  item again, on the clip that plays now, held or going as it was left, or on none. */
@@ -259,7 +273,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
   /** The clip before or after this one on the list, round its ends. */
   function next(by: number) {
-    const all = shown();
+    const all = shown().filter((c) => !c.written?.dead);
     if (!all.length) return;
     const at = all.findIndex((c) => c.name === clip?.name);
     pick(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length]);
@@ -327,8 +341,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       group: time.group,
       run(name) {
         const c = host.clips().find((x) => x.name === name) ?? host.hidden(String(name));
-        if (c) pick(c);
-        return !!c;
+        return !!c && pick(c);
       },
     },
     // Studio v2 L6: speed, loop and "Tại chỗ" go through the history as the command that takes them back.
@@ -442,7 +455,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     attr(scrub.root, "aria-valuetext", clip && (stopped || ended) ? s.replace("\n", " ") : null);
   }
   /** A mark on the track at `at` seconds, `kind` its data-tick; a click goes there. */
-  function mark(kind: "swing" | "cut" | "stop" | "cancel" | "hit" | "phase" | "note", at: number, title: string) {
+  function mark(kind: "swing" | "cut" | "stop" | "cancel" | "hit" | "phase" | "note" | "foot", at: number, title: string) {
     // For the mouse: a screen reader has them with their names in Dòng thời gian (ui/lanes.ts), here only bare numbers.
     const m = h("i", { class: kind === "note" ? "st-tl-mark" : `st-tl-tick st-tl-${kind}`, "aria-hidden": "true", data: { tick: kind } });
     m.style.setProperty("--at", String(at / clip!.dur));
@@ -457,6 +470,12 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   function ticks() {
     track.querySelectorAll(".st-tl-tick").forEach((m) => m.remove());
     if (!clip) return;
+    // A motion of the library says when each foot stands: two thin lines under the bar, the left foot's above the right's.
+    for (const [foot, from, to] of (clip.written && clip.footLocks) || []) {
+      const m = mark("foot", from, foot ? t("Right foot planted") : t("Left foot planted"));
+      m.style.setProperty("--long", String((to - from) / clip.dur));
+      m.dataset.foot = String(foot);
+    }
     for (const [from, to] of clip.swings ?? [])
       mark("swing", from, t("Weapon swing")).style.setProperty("--long", String((to - from) / clip.dur));
     for (const at of clip.cuts ?? []) mark("cut", at, t("Camera change"));
@@ -506,17 +525,16 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     },
     pick: (name: string, single = false) => {
       const c = host.clips().find((x) => x.name === name) ?? host.hidden(name);
-      if (c) pick(c, single);
-      return !!c;
+      return !!c && pick(c, single);
     },
     /** The clips on the list now, in its order (Studio v2 A3: the inspector's clip refs). */
     list: () => host.clips(),
     /** The list's clips changed under the same item (Studio v2 A3: their frame rates came in): the list again, and the
      *  clip on the bar taken anew by its name, where it stands, playing or not. An effect's own that has left the stage
-     *  gives the bar back now, not at the next frame. */
+     *  gives the bar back now, not at the next frame; so does a motion that turned out to be none for this body. */
     refresh() {
       const c = clip && (host.clips().find((x) => x.name === clip!.name) ?? host.hidden(clip.name));
-      if (clip && !c) return giveBack(host.now().name);
+      if (clip && (!c || c.written?.dead)) return giveBack(host.now().name);
       if (c) clip = c;
       drawList();
       ticks();

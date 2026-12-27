@@ -1,6 +1,6 @@
 // The measuring tools of what plays: Chuyển động, Shader and Số đo, each in its tab; taken out of apps/studio/studio.ts (U4.2).
-import type { Mesh, Object3D, Vector3 } from "three";
-import { shareOf } from "../characters/model";
+import type { Object3D, Vector3 } from "three";
+import { isGround, shareOf } from "../characters/model";
 import { PARTS, partView, type Part } from "../closeup";
 import { t } from "../lang";
 import { studioMeasure } from "../measure";
@@ -46,7 +46,7 @@ export const heldBar = (measured: Pick<ReturnType<typeof subjects>, "now">, bar:
  *  it, the boss's group, else the fighter's. */
 export function itemParts(cast: Pick<Cast, "own" | "weaponOf" | "localOn" | "isBoss" | "stand" | "local" | "floors">, host: Pick<ShellHost, "enemy" | "hero">): Object3D[] {
   const at = cast.weaponOf() ? cast.stand.holder : (cast.own()?.holder ?? (cast.localOn() ? cast.local.holder : cast.isBoss() ? host.enemy : host.hero));
-  return cast.floors.has(at) ? at.children.filter((o) => (o as Mesh).geometry?.type !== "CircleGeometry") : [at];
+  return cast.floors.has(at) ? at.children.filter((o) => !isGround(o)) : [at];
 }
 
 export function labTools(o: {

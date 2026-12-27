@@ -4,7 +4,9 @@
 // Blender and the agents' scripts open. The server's is rows.mjs: rows in PostgreSQL and files in a bucket.
 //
 //   shelf       ids()  character(id)  add(fill): a new one, seen once `fill(character)` is done  trash(id)  restore(id)
-//               paper(name)  keepPaper(name,text): the project's settings and its request  motions()  motion(id)
+//               paper(name)  keepPaper(name,text): the project's settings and its request
+//               motions(): the records of the motion files (../../motions.ts), also of those taken out  motion(id): a file, unless
+//               it was taken out  addMotion(record,file)  changeMotion(id,edit)
 //               alone(work): one change of these at a time, on this shelf
 //               indexed(index,read,write): the project's index (../../avatars.ts) from what the shelf says
 //               dir: the folder, for a person to open; the server has none
@@ -21,12 +23,16 @@ import fss from 'node:fs';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {safePath} from '../../../../packages/avatar/archive.mjs';
+import {motionsIn} from '../../motions.ts';
+import {UNSAID} from '../../rights.ts';
 import {dataRoot,charactersDir,trashDir,isProjectStore,newId,validId,StoreError,PROJECT_FILE,REQUEST_BASE_FILE,ASIDE_FILE,MANAGED} from './paths.mjs';
 import {exists,atomicWrite,atomicCopy,atomicMake,hashFile,rename,retry,TEMP_PATTERN} from './atomic.mjs';
 
 export const LOCK_FILE='project.json.lock';
 const STALE_LOCK=10*60*1000,LOCK_WAIT=5000;
 const missing=e=>e.code==='ENOENT'||e.code==='ENOTDIR';
+/** The SHA-256 of a file; nothing when it is not there. */
+const hashOf=file=>hashFile(file).catch(e=>{if(missing(e))return undefined;throw e;});
 const u8=b=>b instanceof Uint8Array?b:new Uint8Array(b);
 export function fileIn(folder,name){return path.join(folder,...safePath(name).split('/'));}
 
@@ -113,8 +119,7 @@ class FolderCharacter{
   return new Map(found.filter(([,s])=>s?.isFile()).map(([name,s])=>[name,{size:s.size,at:s.mtimeMs}]));
  }
  async read(name){try{return await fs.readFile(fileIn(this.folder,name));}catch(e){if(missing(e))return null;throw e;}}
- /** Its SHA-256; nothing when there is no such file. */
- async hashOf(name){return hashFile(fileIn(this.folder,name)).catch(e=>{if(missing(e))return undefined;throw e;});}
+ async hashOf(name){return hashOf(fileIn(this.folder,name));}
  /** To send it: never a file outside the folder, also not through a link. */
  async file(name){
   let real;try{real=await fs.realpath(fileIn(this.folder,name));}catch(e){if(missing(e))return null;throw e;}
@@ -149,6 +154,7 @@ class FolderCharacter{
 }
 
 const inUse=e=>['EPERM','EBUSY','EACCES'].includes(e.code);
+const MOTIONS='motions/motions.json';
 class FolderShelf{
  constructor(root){this.root=root;this.studio=isProjectStore(root);this.dir=charactersDir(root);}
  alone(work){return inTurn(this.root,work);}
@@ -192,13 +198,41 @@ class FolderShelf{
  /** Another one says that another program wrote it meanwhile. */
  async paperStamp(name){const s=await fs.stat(path.join(this.root,name)).catch(()=>null);return s?`${s.mtimeMs}:${s.size}`:'none';}
  async keepPaper(name,text){await atomicWrite(path.join(this.root,name),Buffer.from(text));}
- async motions(){try{const list=JSON.parse(await this.paper('motions/motions.json'));return Array.isArray(list)?list:[];}catch{return [];}}
- async motion(id){return fs.readFile(path.join(this.root,'motions',id+'.vrma')).catch(e=>{if(missing(e))return null;throw e;});}
- /** `file`: its bytes, or its path on this computer. */
- async addMotion(entry,file){
-  await (typeof file==='string'?atomicCopy(file,path.join(this.root,'motions',entry.id+'.vrma')):atomicWrite(path.join(this.root,'motions',entry.id+'.vrma'),file));
-  await this.keepPaper('motions/motions.json',JSON.stringify([...await this.motions(),entry],null,2));
+
+ #vrma(id){return path.join(this.root,'motions',id+'.vrma');}
+ /** The list of motions.json: empty while there is no such file, undefined when it cannot be read. */
+ async #listed(){
+  let file;try{file=await fs.readFile(path.join(this.root,MOTIONS));}catch(e){if(missing(e))return [];throw e;}
+  return motionsIn(file);
  }
+ // A list that cannot be read is refused and never taken for an empty one: the next change would be written over it. A record
+ // from before has no SHA-256. The first change writes it down, with the whole list.
+ async motions(){
+  const list=await this.#listed(),out=[];
+  if(!list)throw new StoreError('broken_motions','モーションの一覧（motions.json）を読み取れません。何も変更していません。');
+  for(const m of list)out.push(m.sha256?m:{...m,sha256:await hashOf(this.#vrma(m.id))});
+  return out;
+ }
+ async motion(id){
+  if((await this.#listed())?.find(m=>m.id===id)?.takenOut)return null;
+  return fs.readFile(this.#vrma(id)).catch(e=>{if(missing(e))return null;throw e;});
+ }
+ /** `file`: its bytes, or its path on this computer. Answers the record as it is kept. */
+ async addMotion(entry,file){
+  const list=await this.motions(),to=this.#vrma(entry.id);
+  await (typeof file==='string'?atomicCopy(file,to):atomicWrite(to,file));
+  const added={...entry,sha256:await hashFile(to),rights:entry.rights??UNSAID};
+  await this.#keepMotions([...list,added]);
+  return added;
+ }
+ /** `edit` gives the record as it is from now on, or nothing when this one cannot be changed so; then there is no such motion. */
+ async changeMotion(id,edit){
+  const list=await this.motions(),was=list.find(m=>m.id===id),is=was&&edit(was);
+  if(!is)throw new StoreError('not_found','モーションが見つかりません。');
+  await this.#keepMotions(list.map(m=>m===was?is:m));
+  return is;
+ }
+ #keepMotions(list){return this.keepPaper(MOTIONS,JSON.stringify(list,null,2));}
 }
 
 const shelves=new Map();

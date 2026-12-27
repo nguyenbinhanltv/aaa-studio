@@ -49,6 +49,7 @@ What a tool saves is a part: `{ "version": …, "data": … }` under an id of it
 | `vfx.placed` | The effects placed on items | `extensions` |
 | `sfx.placed` | The sounds placed on clips | `extensions` |
 | `motion.meant` | The places of the motion check marked as meant | `extensions` |
+| `motion.given` | The motions given to the characters | `extensions` |
 
 The first four are older than parts and keep their fields. The API sends them both ways: as a field and under `extensions`. When you save, change one of the two.
 
@@ -56,7 +57,7 @@ The first four are older than parts and keep their fields. The API sends them bo
 
 - A save names the version it started from. If someone saved in between, it is refused.
 - Each entry of `models` is a model the store holds, in that version.
-- A part may have 500,000 characters. For data that is not text, the length of its JSON counts; the schema checks text only.
+- A part may have 500,000 characters. For data that is not text, the length of its JSON counts; the schema checks text only. One entry of `motion.given` may have 64,000.
 - Only the tool knows whether its `data` is right. When a tool finds its own data wrong, the Studio keeps what was saved before and names the part in a message.
 
 ## Errors
@@ -67,7 +68,7 @@ The first four are older than parts and keep their fields. The API sends them bo
 | `STALE_BASE` | 412 | Someone saved after you read | Read again, make your change on top, save again |
 | `UNKNOWN_MODEL` | 422 | `models` names a model or version the store does not have | Use the ids and versions of the document you read |
 | `BAD_EXTENSION` | 422 | A part has a wrong id, version or shape | Small words joined by dots; `version` from 1; `data` |
-| `EXTENSION_LIMIT` | 413 | More than 64 parts, or one is too large | Save less in it |
+| `EXTENSION_LIMIT` | 413 | More than 64 parts, or a part or an entry is too large | Save less in it |
 | `EXTENSION_CONFLICT` | 422 | A part came as a field and under `extensions`, with two different changes | Send it under `extensions` only |
 | `DISK_FULL` | 507 | Less than 128 MB is free | Free some space. Nothing was written |
 

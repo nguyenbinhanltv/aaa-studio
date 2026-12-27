@@ -124,6 +124,7 @@ async function analyse(projects) {
   for (const p of Object.keys(engine.metafile.inputs)) reached.add(resolve(root, p))
   for (const p of all) if (/^packages\/avatar\/(assets\/|PROVENANCE\.json$)|^packages\/animation\/shelf\/\w+\.json$|^apps\/studio\/lang\/vi\.json$/.test(rel(p))) reached.add(p)
   for (const p of all) if (p.endsWith('.d.mts')) reached.add(p) // declarations of packages/vfx/library/*.mjs, as .d.ts
+  reached.add(resolve(root, 'packages/animation/PROVENANCE.json')) // tools/host-image.mjs reads it
   const sources = all.filter((p) => /\.ts$/.test(p))
   for (const p of sources) {
     if (p.endsWith('.d.ts')) reached.add(p)

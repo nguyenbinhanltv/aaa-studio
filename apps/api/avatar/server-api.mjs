@@ -19,6 +19,8 @@ const mount=new AsyncLocalStorage();
 export const withMount=(m,fn)=>mount.run(m,fn);
 export const charactersBase=()=>mount.getStore()?.characters??'/api/characters';
 export const apiBase=()=>mount.getStore()?.api??'/api';
+/** Whether somebody asks who edits the project with its owner (../shared.ts). */
+export const byMember=()=>!!mount.getStore()?.member;
 export const callbackBase=()=>mount.getStore()?.callback??null;
 export const keepReviewed=bytes=>mount.getStore()?.keepReviewed?.(bytes);
 export const reviewedVersion=(id,hash)=>mount.getStore()?.reviewedVersion?.(id,hash);
@@ -45,6 +47,7 @@ const KO={
  too_large:'파일이 너무 큽니다.',
  broken:'캐릭터 데이터를 읽을 수 없습니다.',
  broken_file:'이 캐릭터의 파일이 손상되었습니다.',
+ broken_motions:'모션 목록(motions.json)을 읽을 수 없습니다. 아무것도 바꾸지 않았습니다.',
  internal:'문제가 발생했습니다. 다시 시도해 주세요.',
  locked:'에이전트가 이 캐릭터를 작업 중입니다. 작업이 끝나거나 중단할 때까지 바꿀 수 없습니다.',
  request_busy:'다른 캐릭터를 작업 중입니다. 그 작업이 끝날 때까지 기다려 주세요.',
@@ -77,6 +80,7 @@ const ZH={
  too_large:'文件太大。',
  broken:'无法读取角色数据。',
  broken_file:'这个角色的文件已损坏。',
+ broken_motions:'无法读取动作列表（motions.json）。没有做任何更改。',
  internal:'出现了问题。请再试一次。',
  locked:'智能体正在处理这个角色。在工作结束或中止之前无法更改。',
  request_busy:'正在处理另一个角色。请等待那项工作结束。',

@@ -1,0 +1,13 @@
+{
+ "about": "Where every motion file comes from that a build ships. tools/host-image.mjs stops at a .vrma or a .bvh whose SHA-256 has no record here with an author, a source and a licence. The kit's walk is the only one that may have no source.",
+ "files": [
+  {
+   "file": "packages/avatar/assets/elyth-base-walk.vrma",
+   "sha256": "50b27c7363ff844ccb0b71373794326583a601128e90f14de0c3df7bfefe9161",
+   "author": "The author of the Charakuru kit 2.0.0",
+   "source": "",
+   "licence": "AGPL-3.0, as the author allowed (LICENSES/charakuru.md)",
+   "note": "It came with the kit. Where the motion itself comes from is not recorded."
+  }
+ ]
+}

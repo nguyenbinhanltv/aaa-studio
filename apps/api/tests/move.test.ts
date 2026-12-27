@@ -17,6 +17,7 @@ import { Bucket } from '../bucket.ts'
 import { loadRevision } from '../catalog.ts'
 import { hash, nameOf } from '../db.ts'
 import { demoId, studioEditor } from '../editor.ts'
+import { takeAway } from '../export.ts'
 import { submit } from '../jobs.ts'
 import { LocalStore } from '../local.ts'
 import { compare, heldInFolder, privateIn, put } from '../move.ts'
@@ -37,6 +38,19 @@ function glb(name: string) {
   const json = Buffer.from(text + ' '.repeat(3 - ((Buffer.byteLength(text) + 3) % 4))), head = Buffer.alloc(20)
   ;[0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a].forEach((v, i) => head.writeUInt32LE(v, i * 4))
   return Buffer.concat([head, json])
+}
+
+/** The files of a .tar by their names, as export.ts writes it: the name stands in an entry of its own before each file. */
+function untar(tar: Buffer) {
+  const files = new Map<string, Buffer>()
+  let name = ''
+  for (let at = 0; tar[at]; ) {
+    const bytes = parseInt(tar.toString('latin1', at + 124, at + 135), 8), data = tar.subarray(at + 512, at + 512 + bytes)
+    if (tar.toString('latin1', at + 156, at + 157) === 'x') name = data.toString().split('path=')[1].trimEnd()
+    else files.set(name, data)
+    at += 512 + Math.ceil(bytes / 512) * 512
+  }
+  return files
 }
 
 if (!servers) test('the move to the server', { skip: 'node tests/server-store.mjs starts the servers it needs' }, () => {})
@@ -74,7 +88,8 @@ else {
     await publish(s, demoId, made.bundle, 1)
     for (const key of ['z', 'a']) await submit(s, demoId, 'job-' + key, { asset: 'thing', rev: 1 })
 
-    // The workshop: a character with files and a finished version, a second one deleted, settings, a motion.
+    // The workshop: a character with files and a finished version, a second one deleted, settings, motions: one written down
+    // before there were rights, one with its maker, one that was taken out.
     const shelf = shelfOf(studio.avatarRoot(demoId, root))
     const [id, gone] = [await characters.createCharacter(shelf, { name: 'Mẫu' }), await characters.createCharacter(shelf, { name: 'Bỏ' })]
     for (const c of [id, gone]) {
@@ -83,7 +98,11 @@ else {
       await shelf.character(c).write('work/ghi chú.txt', Buffer.alloc(0))
     }
     await shelf.keepPaper('settings.json', '{"language":"vi"}')
-    await shelf.addMotion({ id: 'm_0123456789', name: 'Đi bộ', createdAt: '2026-12-24T00:00:00.000Z' }, glb('motion'))
+    const rights = { scope: 'redistributable', author: 'Người làm', source: 'https://example.com', licence: 'CC0' }, createdAt = '2026-12-24T00:00:00.000Z'
+    for (const [id, more] of [['m_0123456789', {}], ['m_00000000aa', { rights }], ['m_00000000bb', {}]] as const) await shelf.addMotion({ id, name: 'Đi bộ', createdAt, ...more }, glb(id))
+    await shelf.changeMotion('m_00000000bb', (m: object) => ({ ...m, takenOut: '2026-12-25T10:00:00.123Z' }))
+    const [{ id: first, name }, ...others] = JSON.parse(await shelf.paper('motions/motions.json'))
+    await shelf.keepPaper('motions/motions.json', JSON.stringify([{ id: first, name, createdAt }, ...others]))
     await studio.syncIndex((work: (s: LocalStore) => unknown) => work(s), demoId, shelf)
     const { addAvatarVersion } = await import('../avatars.ts')
     for (const n of [1, 2]) await addAvatarVersion(s, demoId, id, glb('vrm ' + n))
@@ -94,12 +113,12 @@ else {
     await requests.dismiss((await requests.current()).id)
     await begun(gone)
     await characters.trashCharacter(shelf, gone)
-    return { s, id, gone, own }
+    return { s, id, gone, own, motions: await shelf.motions() }
   }
 
   test('a whole store: every row, file and answer is the same there, the counters go on, and a second import writes nothing', async () => {
     using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-move-'))
-    const { s, id, gone, own } = await filled(join(tmp.path, 'home'))
+    const { s, id, gone, own, motions } = await filled(join(tmp.path, 'home'))
     const copy = join(tmp.path, 'copy')
     // One that nobody opened yet: the first comparison opens it on the server, and the second is as clean.
     await s.run('insert into projects(id,created) values(?,?)', 'not-opened', 1)
@@ -138,6 +157,8 @@ else {
       for (const a of project.assets) assert.equal(hash(await shelf.character(c).read(a.path)), a.sha256)
       assert.deepEqual(await shelf.character(c).read('work/ghi chú.txt'), Buffer.alloc(0))
     }
+    assert.deepEqual(await shelf.motions(), motions)
+    assert.deepEqual(motions.map((m: { rights: { scope: string } }) => m.rights.scope), ['private', 'redistributable', 'private'])
     // The nightly sweep, also one for which a week is over, takes nothing that is named.
     for (const { id } of await store.all('select id from projects')) assert.equal((await sweep(store, id, Date.now() + 1000)) + (await new RowShelf(store, id).sweep(Date.now() + 1000)), 0)
     assert.deepEqual(await tidy(home, undefined), { deleted: 0, revisions: 0, unnamed: 0, versions: 0 })
@@ -147,6 +168,23 @@ else {
     assert.deepEqual(await accountOn(account(randomUUID())[1]).projects(), [])
     assert.equal(own.length, 2)
     await assert.rejects(put({ rows: new Map(), files: new Map() }, admin), /not empty/)
+  })
+
+  test('the download of an account has a list beside the motion files: who made each, and what it may be used for', async () => {
+    using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-move-'))
+    const { s, motions } = await filled(join(tmp.path, 'home')), [admin, store] = account(randomUUID()), parts: Buffer[] = []
+    try {
+      await put(await heldInFolder(s), admin)
+      for await (const part of takeAway(accountOn(store), {} as never)) parts.push(part)
+      const files = untar(Buffer.concat(parts)), at = `aaa-studio/projects/${demoId}/motions/`
+      const list = JSON.parse(files.get(at + 'motions.json')!.toString()) as { file: string; sha256: string }[]
+      // Three with one name: the list says which file each is.
+      const told = motions.map(({ name, sha256, rights, takenOut }: any, i: number) => ({ file: ['Đi bộ.vrma', 'Đi bộ (2).vrma', 'Đi bộ (3).vrma'][i], name, ...rights, sha256, ...(takenOut && { takenOut }) }))
+      assert.deepEqual(list, told)
+      for (const { file, sha256 } of list) assert.equal(hash(files.get(at + file)!), sha256)
+    } finally {
+      await s.close()
+    }
   })
 
   test('a file that changed on the server is found, one the program does not know stops the move, and private files need the right SHA-256', async () => {
@@ -179,6 +217,13 @@ else {
       writeFileSync(odd, 'x')
       await assert.rejects(heldInFolder(s), /does not know: projects\/.+\/avatars\/odd\.txt/)
       rmSync(odd)
+      // A motion that is not the file written down for it, and a list of motions that says nothing.
+      const list = join(s.root, 'projects', demoId, 'avatars/motions/motions.json'), said = readFileSync(list, 'utf8')
+      writeFileSync(list, said.replace(/"sha256":"./, (c) => c.slice(0, -1) + (c.endsWith('0') ? '1' : '0')))
+      await assert.rejects(heldInFolder(s), /CHECKSUM_FAILED: projects\/.+\/avatars\/motions\/m_00000000aa\.vrma/)
+      writeFileSync(list, said.slice(1))
+      await assert.rejects(heldInFolder(s), /list of motions cannot be read/)
+      writeFileSync(list, said)
       // One character twice, in the bin and out of it: the server keeps one, so somebody has to say which.
       const [trash] = (await s.files.list(`projects/${demoId}/avatars/.trash`)).map((f) => f.name.split('/')[4])
       renameSync(join(s.root, 'projects', demoId, 'avatars/.trash', trash), join(s.root, 'projects', demoId, 'avatars', trash.slice(0, 10)))

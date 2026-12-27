@@ -33,7 +33,7 @@ export interface Home {
   /** Where the saves are heard of; the store's folder on a person's computer. */
   saves?: Source
   notes(project: string, legacy: boolean): Notes
-  /** `only`: nothing but the finished characters with these files, to look at (shared.ts). */
-  workshop(req: IncomingMessage, res: ServerResponse, at: { project: string; rest: string; search: string; only?: ReadonlySet<string> }): Promise<void>
+  /** `only`: nothing but the finished characters with these files, to look at. `member`: for one who edits with the owner (shared.ts). */
+  workshop(req: IncomingMessage, res: ServerResponse, at: { project: string; rest: string; search: string; only?: ReadonlySet<string>; member?: true }): Promise<void>
 }
 export type HomeOf = (req: IncomingMessage) => Home

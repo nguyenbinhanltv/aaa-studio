@@ -5,7 +5,7 @@ import type * as T from "three";
 import type { Subject } from "../camera";
 import { modelDrop } from "../characters/drop";
 import { lodPanel, materialPanel } from "../characters/materials";
-import { meshesOf, readModel } from "../characters/model";
+import { isGround, meshesOf, readModel } from "../characters/model";
 import { studioParts } from "../characters/hidden";
 import { characterPanel } from "../characters/panel";
 import type { CharacterBook } from "../characters/registry";
@@ -93,7 +93,7 @@ export function characterWorkspace(o: {
     const currentStand = own();
     return weaponOf() ? [stand.holder] : currentStand ? [currentStand.holder] : localOn() ? [local.holder] : isBoss() ? [host.enemy] : [host.hero];
   };
-  const isDisc = (o: T.Object3D) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry";
+  const isDisc = (o: T.Object3D) => !!o.parent && floors.has(o.parent) && isGround(o);
   const modelNow = () => readModel(modelRoots(), isDisc);
   // UX7: Khung xương, Wireframe and Đất sét on the picture in Nhân vật, while the item there has a model; in another workspace,
   // and on an item without one, when something was left on, so there is always a way to turn it off. Not in Xưởng nhân vật: its

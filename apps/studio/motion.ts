@@ -213,7 +213,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   /** Every clip in turn, as a task (Studio v2 L3b: n of N; "Dừng" keeps those measured so far). One that grows as it is
    *  played has no frames to read ahead. */
   async function scan() {
-    const list = host.clips().filter((c) => !c.open),
+    const list = host.clips().filter((c) => !c.open && !c.written?.dead),
       out: Motion[] = [];
     // Without feet there is nothing to measure.
     if (!host.feet()) return out;
