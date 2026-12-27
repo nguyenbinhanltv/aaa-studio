@@ -3,56 +3,55 @@
 // the next, so a hand that lies still lies still and one that glides glides on.
 import * as T from "three";
 import { carry, type Body, type Frame } from "./body";
-import { handTo, turnHand, whole } from "./armsover";
+import { easeWrist, handTo, turnHand, whole } from "./armsover";
 import { curlOf, nearOf } from "./contacts";
-import { ease, smoothly } from "./curve";
+import { ease, runs, smoothly } from "./curve";
 import { fingersOf } from "./fingers";
 import { SIDES, type Human, type Side } from "./human";
 import type { Span } from "./keys";
-import { wristIn } from "./limb";
 import { standsAt, type Recorded } from "./recorded";
-import { possible, wristTurn, type Standing } from "./solve";
+import type { Standing } from "./solve";
 import { other, type Part } from "./text";
 import { feels, held, layOn } from "./touch";
 
-/** The moments at which a hand is laid down, tried one list after another until the skin says it lies there in between too. */
-const MOMENTS = [1, 2, 3, 5, 9, 17];
-/** So well, metres on a leg of the texts, and so many looks. */
+/** So well a hand should lie, and so well it has to, metres on a leg of the texts. Where it does not lie well it is laid down at
+ *  one more moment, at most at so many and not nearer to each other than so many frames. */
 const GOOD = 0.005,
-  LOOKS = 9;
+  CLOSE = 0.01,
+  MOMENTS = 24,
+  APART = 4;
 /** Frames in which a hand comes from its recorded way to the skin, and one more for each centimetre. */
 const COMES = [10, 26] as const;
 
 type Contact = Recorded["rests"][Side][number];
 
-/** Lays every hand down that lay on something. */
-export function layHands(recorded: Recorded, body: Body, own: readonly Frame[], on: readonly Standing[]) {
+/** Lays every hand down that lay on something. The skin is asked many times: after each hand there is a rest. */
+export function* layHands(recorded: Recorded, body: Body, own: readonly Frame[], on: readonly Standing[]): Generator<undefined, void> {
   const work = new Laying(recorded, body, own, on);
   for (const span of recorded.hilts) work.together(span, "left");
   // What lies on the other arm comes after it, and if both do so, once more.
   const all = SIDES.flatMap((side) => recorded.rests[side].map((contact) => ({ side, contact }))),
     late = all.filter(({ contact }) => contact.on === "arm" || contact.on === "hand");
-  for (const { side, contact } of all) if (!late.some((l) => l.contact === contact)) work.lay(side, contact);
+  const lay = function* (list: typeof all) {
+    for (const { side, contact } of list) yield void work.lay(side, contact);
+  };
+  yield* lay(all.filter(({ contact }) => !late.some((l) => l.contact === contact)));
   for (const { side, contact } of late) if (contact.on === "hand") work.together(contact.span, side);
-  for (let round = late.length > 1 ? 2 : 1; round; round--) for (const { side, contact } of late) work.lay(side, contact);
+  for (let round = late.length > 1 ? 2 : 1; round; round--) yield* lay(late);
 }
-/** When each hand is free: not while it lies on something, nor just before and after. */
-export function freeOf({ rests, hilts, frames }: Recorded): Record<Side, Span[]> {
-  const n = frames.length - 1;
-  return Object.fromEntries(
-    SIDES.map((side) => {
-      const busy = [...rests[side].map(({ span }) => span), ...hilts].sort((a, b) => a[0] - b[0]),
-        out: Span[] = [];
-      let from = 0;
-      for (const [a, b] of busy) {
-        if (a - COMES[1] > from) out.push([from, a - COMES[1]]);
-        from = Math.max(from, b + COMES[1]);
-      }
-      if (from < n) out.push([from, n]);
-      return [side, out];
-    }),
-  ) as Record<Side, Span[]>;
+/** Does a hand lie on something or hold something then? */
+export const busy = ({ rests, hilts }: Recorded, i: number, side: Side) => [...rests[side].map(({ span }) => span), ...hilts].some(([from, to]) => i >= from && i <= to);
+/** When each hand hangs or swings beside the clothes: not while it lies on something, nor just before and after, and not in a crouch,
+ *  where a hand between the knees is in nothing. */
+export function freeOf(recorded: Recorded): Record<Side, Span[]> {
+  const { frames, rests, hilts } = recorded,
+    down = new T.Vector3(0, -1, 0),
+    crouches = frames.map(({ turn }) => SIDES.some((side) => down.clone().applyQuaternion(turn.get("hips")!).angleTo(down.clone().applyQuaternion(turn.get(`${side}UpperLeg`)!)) > CROUCH * T.MathUtils.DEG2RAD)),
+    free = (side: Side) => runs(frames, (_, i) => !crouches[i] && ![...rests[side].map(({ span }) => span), ...hilts].some(([from, to]) => i > from - COMES[1] && i < to + COMES[1]));
+  return { left: free("left"), right: free("right") };
 }
+/** So far, in degrees, a thigh is bent there. */
+const CROUCH = 50;
 
 class Laying {
   constructor(
@@ -115,9 +114,10 @@ class Laying {
   private set(i: number, side: Side, ends: T.Vector3, turn?: T.Quaternion, fingers?: Map<Human, T.Quaternion>) {
     const frame = whole(this.on[i]);
     handTo(frame, side, ends);
-    if (turn) turnHand(frame, side, turn);
+    if (turn) turnHand(frame, side, turn), easeWrist(whole(frame), side);
     for (const [bone, q] of fingers ?? []) frame.turn.set(bone, frame.turn.get(`${side}Hand`)!.clone().multiply(q));
     for (const bone of fingers?.keys() ?? []) frame.at.delete(bone);
+    whole(frame);
   }
 
   /** Two hands that hold one thing, or each other: as they were to each other. Each arm gives way by half. */
@@ -137,57 +137,83 @@ class Laying {
   /** One hand on one part. */
   lay(side: Side, { span, on: part }: Contact) {
     const [from, to] = span,
-      { body } = this,
       middle = Math.round((from + to) / 2),
       { bone } = nearOf(this.own[this.at(middle)], side, part, 1),
-      looks = [...new Set(Array.from({ length: LOOKS }, (_, s) => Math.round(from + ((to - from) * s) / (LOOKS - 1))))],
-      kept = looks.map((i) => this.arm(this.at(i), side));
-    let best = { worst: Infinity, where: (i: number): ReturnType<ReturnType<Laying["over"]>> => this.over([middle], side, part, bone)(i, false) };
-    for (const count of MOMENTS) {
-      if (count > 2 && (to - from) / (count - 1) < 3) break;
-      const moments = count === 1 ? [middle] : Array.from({ length: count }, (_, s) => Math.round(from + ((to - from) * s) / (count - 1))),
-        goes = this.over(moments, side, part, bone);
-      for (const closes of [false, true]) {
-        const where = (i: number) => goes(i, closes);
-        let worst = 0;
-        for (const i of looks) {
-          const { ends, turn, fingers } = where(i);
-          this.set(this.at(i), side, ends, turn, fingers);
-          const felt = feels(body, carry(body, whole(this.on[this.at(i)])), side, part);
-          worst = Math.max(worst, felt ? Math.max(felt.over, felt.deep) : 1);
-        }
-        looks.forEach((i, s) => this.back(this.at(i), kept[s]));
-        if (worst < best.worst - 5e-4 * body.k) best = { worst, where };
+      count = Math.max(2, Math.min(30, Math.ceil((to - from) / APART) + 1)),
+      looks = Array.from({ length: count }, (_, s) => Math.round(from + ((to - from) * s) / (count - 1))),
+      found = new Map<number, number[]>(),
+      way = (moments: readonly number[], closes: boolean) => {
+        for (const i of moments) if (!found.has(i)) found.set(i, this.fall(i, side, part, bone));
+        return this.over(moments, moments.map((i) => found.get(i)!), side, bone, closes);
+      },
+      kept = looks.map((i) => this.arm(this.at(i), side)),
+      /** How badly it lies there. */
+      feel = (i: number, where: ReturnType<typeof way>) => {
+        const { ends, turn, fingers } = where(i);
+        this.set(this.at(i), side, ends, turn, fingers);
+        const felt = feels(this.body, carry(this.body, whole(this.on[this.at(i)])), side, part);
+        this.back(this.at(i), kept[looks.indexOf(i)]);
+        return felt ? Math.max(felt.over, felt.deep) : 1;
+      };
+    // On a body like the one it was made for it may lie there already.
+    if (Math.max(...looks.map((i) => feel(i, way([], false)))) < CLOSE * this.body.k) return this.put(side, span, way([], false));
+    let best = { worst: Infinity, moments: [middle], closes: false };
+    // First with the fingers as they were recorded, then closed as far as the part asks for.
+    for (const closes of [false, true]) {
+      let moments = [middle],
+        least = Infinity,
+        tries = 0,
+        felt = looks.map((i) => feel(i, way(moments, closes)));
+      for (;;) {
+        const worst = Math.max(...felt);
+        if (worst < best.worst - 5e-4 * this.body.k) best = { worst, moments, closes };
+        tries = worst < least - 5e-4 * this.body.k ? 0 : tries + 1;
+        least = Math.min(least, worst);
+        if (worst < GOOD * this.body.k || moments.length >= MOMENTS || tries > 4) break;
+        // Beside the look where it lies worst, as far as one more moment has room there.
+        const more = moments.length === 1 ? [from, to].filter((i) => Math.abs(i - middle) >= APART) : looks.filter((i) => moments.every((m) => Math.abs(m - i) >= APART)).sort((a, b) => felt[looks.indexOf(b)] - felt[looks.indexOf(a)]).slice(0, 1);
+        if (!more.length || (moments.length > 1 && felt[looks.indexOf(more[0])] < GOOD * this.body.k)) break;
+        const now = [...moments, ...more].sort((a, b) => a - b),
+          where = way(now, closes),
+          // A curve through more places is another one only near the new place.
+          [low, high] = moments.length < 5 ? [from, to] : [now[Math.max(0, now.indexOf(more[0]) - 2)], now[Math.min(now.length - 1, now.indexOf(more[0]) + 2)]];
+        felt = felt.map((was, s) => (looks[s] >= low && looks[s] <= high ? feel(looks[s], where) : was));
+        moments = now;
       }
-      if (best.worst < GOOD * body.k) break;
+      if (best.worst < GOOD * this.body.k) break;
     }
-    this.put(side, span, best.where);
+    this.put(side, span, way(best.moments, best.closes));
   }
-  /** What brings the hand from beside the bone onto the skin, found at some moments and smooth between them. */
-  private over(moments: readonly number[], side: Side, part: Part, bone: Human | null) {
-    const found = moments.map((i) => {
-      const j = this.at(i),
-        frame = whole(this.on[j]),
-        goal = this.goal(i, side, bone),
-        curl = curlOf(this.own[j], side) ?? 0.15,
-        before = this.arm(j, side);
-      let grip = layOn(this.body, frame, side, part, goal.ends, goal.turn, curl),
-        at = held(frame, grip);
+  /** What brings the hand at one moment from beside the bone onto the skin: a way, a turn, and how far the fingers close. */
+  private fall(i: number, side: Side, part: Part, bone: Human | null) {
+    const j = this.at(i),
+      hand: Human = `${side}Hand`,
+      frame = whole(this.on[j]),
+      goal = this.goal(i, side, bone),
+      curl = curlOf(this.own[j], side) ?? 0.15,
+      before = this.arm(j, side);
+    let grip = layOn(this.body, frame, side, part, goal.ends, goal.turn, curl),
+      at = held(frame, grip);
+    // The wrist says how far the hand may lean, and the arm how far it reaches: then it lies down again from where it came to.
+    for (let again = 3; again; again--) {
       this.set(j, side, at.ends, at.turn);
-      // The wrist says how far the hand may lean.
-      const { fore, wrist } = wristIn(side, (["UpperArm", "LowerArm", "Hand"] as const).map((limb) => whole(frame).at.get(`${side}${limb}`)!), (b) => frame.turn.get(b)!),
-        lies = fore.multiply(wristTurn(possible(wrist), side));
-      if (lies.angleTo(at.turn) > 0.02) (grip = layOn(this.body, frame, side, part, at.ends, lies, curl, false)), (at = held(frame, grip));
-      this.back(j, before);
-      const by = goal.turn.clone().invert().multiply(at.turn);
-      if (by.w < 0) by.set(-by.x, -by.y, -by.z, -by.w);
-      const much = 2 * Math.acos(Math.min(1, by.w)),
-        axis = new T.Vector3(by.x, by.y, by.z).normalize().multiplyScalar(much),
-        move = at.ends.sub(goal.ends).applyQuaternion(goal.carries.clone().invert());
-      return [...move.toArray(), ...axis.toArray(), grip.curl];
-    });
-    const curves = found[0].map((_, c) => (moments.length > 1 ? smoothly(moments, found.map((numbers) => numbers[c])) : () => found[0][c]));
-    return (i: number, closes: boolean) => {
+      const ends = frame.at.get(hand)!.clone(),
+        lies = frame.turn.get(hand)!.clone();
+      if (lies.angleTo(at.turn) < 0.02 && ends.distanceTo(at.ends) < 0.002 * this.body.k) break;
+      grip = layOn(this.body, frame, side, part, ends, lies, curl, false);
+      at = held(frame, grip);
+    }
+    this.back(j, before);
+    const by = goal.turn.clone().invert().multiply(at.turn);
+    if (by.w < 0) by.set(-by.x, -by.y, -by.z, -by.w);
+    const axis = new T.Vector3(by.x, by.y, by.z).normalize().multiplyScalar(2 * Math.acos(Math.min(1, by.w))),
+      move = at.ends.sub(goal.ends).applyQuaternion(goal.carries.clone().invert());
+    return [...move.toArray(), ...axis.toArray(), grip.curl];
+  }
+  /** The same all the way through, smooth from moment to moment. */
+  private over(moments: readonly number[], found: readonly number[][], side: Side, bone: Human | null, closes: boolean) {
+    const curves = [0, 1, 2, 3, 4, 5, 6].map((c) => (moments.length > 1 ? smoothly(moments, found.map((numbers) => numbers[c])) : () => found[0]?.[c] ?? 0));
+    return (i: number) => {
       const { ends, turn, carries } = this.goal(i, side, bone),
         [x, y, z, a, b, c, curl] = curves.map((curve) => curve(i)),
         axis = new T.Vector3(a, b, c),

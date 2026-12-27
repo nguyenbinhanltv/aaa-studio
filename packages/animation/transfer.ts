@@ -1,19 +1,27 @@
 // A recorded motion on another body. The turns of the bones are those of the source; the hips go by the length of the leg; and
 // what touched the floor touches it again, on the shoes this body wears.
 import * as T from "three";
-import { clearClothes, easeWrists, handTo, whole } from "./armsover";
+import { clearArms, easeWrists, handTo, whole } from "./armsover";
 import type { Body, Frame } from "./body";
 import type { Motion } from "./clip";
 import { ankleOf, putDown } from "./footing";
 import { HUMANS, SIDES } from "./human";
-import { freeOf, layHands } from "./laying";
+import { busy, freeOf, layHands } from "./laying";
 import type { Recorded } from "./recorded";
 import { Standing } from "./solve";
 import { turnsFor } from "./turns";
 
 const UP = new T.Vector3(0, 1, 0);
 
-export function moved(recorded: Recorded, body: Body): Motion {
+/** The motion on that body, as a written one is on it (clip.ts). */
+export function givenTo(recorded: Recorded, body: Body): Motion {
+  const work = giving(recorded, body);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+/** The same with rests between its parts, for a page that has a picture to draw. */
+export function* giving(recorded: Recorded, body: Body): Generator<undefined, Motion> {
   const { frames, loop, speed, stands } = recorded,
     // The first frame of a loop comes once more at its end, and is solved once.
     own = loop ? frames.slice(0, -1) : frames,
@@ -27,10 +35,12 @@ export function moved(recorded: Recorded, body: Body): Motion {
     return standing;
   });
   putDown(recorded, body, own, on);
+  yield;
   for (const frame of on) for (const side of SIDES) handTo(whole(frame), side, frame.place(`${side}Hand`));
   const free = freeOf(recorded);
-  clearClothes(body, on, free, loop);
-  layHands(recorded, body, own, on);
+  clearArms(body, on, free, (i, side) => busy(recorded, i, side), loop);
+  yield;
+  yield* layHands(recorded, body, own, on);
   easeWrists(on);
   const out: Frame[] = on.map((standing) => {
     const { turn, at } = whole(standing);

@@ -2,7 +2,7 @@
 // own sole, whatever that is, and the way its file let it slide is taken out. In between it goes as it was recorded, and leaves
 // and lands without a snap. The hips come down where a standing leg would not reach.
 import * as T from "three";
-import { moved, placeOf, type Body, type Frame } from "./body";
+import type { Body, Frame } from "./body";
 import { ease, larger, round, softly } from "./curve";
 import { SIDES, type Human, type Side } from "./human";
 import type { Span } from "./keys";
@@ -12,9 +12,11 @@ import { toesOver } from "./shoe";
 import { shoesOf, type Standing } from "./solve";
 import { soleGives } from "./sole";
 import { FPS } from "./text";
+import { rolls, soleUnder } from "./told";
 
 const RAD = Math.PI / 180,
-  UP = new T.Vector3(0, 1, 0);
+  UP = new T.Vector3(0, 1, 0),
+  NONE = new T.Quaternion();
 /** Frames over which a foot goes from how it stands to how it flies, and over which the speed it was held at is let go. */
 const SOFT = 8,
   LETS = 12;
@@ -153,41 +155,51 @@ class Steps {
         flat = flatness(x, z);
       for (let i = span[0] - SOFT; i <= span[1] + SOFT; i++) if (this.at(i) in askew) askew[this.at(i)] ??= { x: x * flat, z: z * flat };
     }
-    on.forEach((frame, i) => {
+    /** The turn that lays the toes of a shoe on the floor, seen from the one they were recorded with. */
+    const laid = on.map((frame, i) => {
       const { x, y, z } = seen[i],
         by = askew[i] ?? { x: 0, z: 0 },
         level = stands[i] * flatness(x - by.x, z - by.z),
-        // On a high heel the foot stands steeply already.
-        pitch = softEnd((x - by.x * level) / RAD, steep),
-        roll = z - by.z * level,
-        over = toesOver(shoe, pitch);
+        flat = (x - by.x * level) / RAD,
+        // On a high heel the foot stands steeply already. In the air nothing holds it.
+        pitch = flat + (softEnd(flat, steep) - flat) * stands[i],
+        roll = z - by.z * level;
+      const own = this.recorded.offset.has(toes) ? frame.turn.get(toes) : undefined,
+        was = frame.turn.get(foot)!.clone();
       frame.set(foot, new T.Quaternion().setFromEuler(new T.Euler(pitch * RAD, y, roll, "YXZ")));
-      if (!body.at.has(toes)) return;
+      if (!body.at.has(toes)) return NONE;
       // Their joint was where the foot had it before.
       frame.at.delete(toes);
-      // The toes of a shoe that stands lie on the floor, as those of a shoe do. In the air they do what was recorded.
-      const lie = new T.Quaternion().setFromEuler(new T.Euler(over * RAD, y, pitch > 0 ? roll * (1 - ease(pitch / 25)) : roll, "YXZ")),
-        fly = this.recorded.offset.has(toes) ? frame.turn.get(toes)! : frame.turn.get(foot)!;
-      frame.set(toes, fly.clone().slerp(lie, stands[i]));
+      const goes = own ? frame.turn.get(foot)!.clone().multiply(was.invert()).multiply(own) : frame.turn.get(foot)!.clone(),
+        lie = new T.Quaternion().setFromEuler(new T.Euler(toesOver(shoe, pitch) * RAD, y, pitch > 0 ? roll * (1 - ease(pitch / 25)) : roll, "YXZ"));
+      frame.set(toes, goes);
+      return goes.clone().invert().multiply(lie);
     });
+    if (!body.at.has(toes)) return;
+    // While the shoe stands they lie on the floor as those of a shoe do. In the air they do what was recorded, and what they were
+    // laid differently goes over within some frames.
+    const down = this.stands.map((span) => this.frames(span));
+    on.forEach((frame, i) => {
+      if (!stands[i]) return;
+      const near = down.map((list) => (list.includes(i) ? i : [list[0], list[list.length - 1]].reduce((a, b) => (this.apart(a, i) <= this.apart(b, i) ? a : b)))).reduce((a, b) => (this.apart(a, i) <= this.apart(b, i) ? a : b));
+      frame.turn.get(toes)!.multiply(new T.Quaternion().slerp(laid[near], stands[i]));
+    });
+  }
+  /** Frames from one to another, over the end of a loop where that is shorter. */
+  private apart(a: number, b: number) {
+    const far = Math.abs(a - b);
+    return this.recorded.loop ? Math.min(far, this.n - far) : far;
   }
 
   // ---- Where it is
-  /** The sole seen from the ankle, as foot, toes and shin are turned. */
-  private under(i: number): T.Vector3[] {
-    const { side, body } = this,
-      frame = this.on[i],
-      ankle = frame.place(`${side}Foot`),
-      bones = (["LowerLeg", "Foot", "Toes"] as const).map((limb): Human => `${side}${limb}`).filter((bone) => body.at.has(bone));
-    for (const bone of bones) frame.place(bone);
-    const carried = moved(body, frame, bones);
-    return body.soles[side].map((spot) => placeOf(spot, carried, new T.Vector3()).sub(ankle));
-  }
   stand() {
     const { raw, stands, body, floor, n } = this,
       { k } = body,
       belt = (this.recorded.speed * k) / FPS,
-      under = this.on.map((_, i) => this.under(i)),
+      under = this.on.map((frame) => {
+        for (const limb of ["LowerLeg", "Foot", "Toes"] as const) if (body.at.has(`${this.side}${limb}`)) frame.place(`${this.side}${limb}`);
+        return soleUnder(body, frame, this.side);
+      }),
       // How high the ankle is when the shoe just touches the floor.
       down = under.map((spots) => floor - Math.min(...spots.map(({ y }) => y))),
       way = raw.map((p, i) => p.clone().setY(Math.max(p.y, down[i] + 0.005 * k))),
@@ -218,8 +230,9 @@ class Steps {
       from,
       to,
       long: from !== null && to !== null ? to - from : Infinity,
-      a: from === null ? null : { off: off(from), lets: is(from).clone().sub(is(from - 1)).sub(was(from + 1 < n || loop ? from + 1 : from)).add(was(from)) },
-      b: to === null ? null : { off: off(to), lets: is(to + 1).clone().sub(is(to)).sub(was(to)).add(was(to - 1 >= 0 || loop ? to - 1 : to)) },
+      // What was taken from the way a foot slid goes on for a while, so nothing jerks but what jerked before.
+      a: from === null ? null : { off: off(from), lets: off(from).sub(off(from - 1)) },
+      b: to === null ? null : { off: off(to), lets: off(to + 1).sub(off(to)) },
     }));
     for (const { from, to, long, a, b } of ends) {
       const lets = Math.min(LETS, long / 2);
@@ -254,29 +267,8 @@ class Steps {
 const flatness = (x: number, z: number) => 1 - T.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z)) / RAD, 4, 12);
 /** Goes on as `x` and never over `most`. */
 const softEnd = (x: number, most: number) => {
-  const free = most - 20;
-  return x < free ? x : free + 20 * Math.tanh((x - free) / 20);
+  const free = most - 8;
+  return x < free ? x : free + 8 * Math.tanh((x - free) / 8);
 };
 /** The height of an ankle over the floor as the source rests. */
 export const ankleOf = ({ offset }: Recorded, side: Side) => (["UpperLeg", "LowerLeg", "Foot"] as const).reduce((sum, limb) => sum + offset.get(`${side}${limb}`)!.y, offset.get("hips")!.y);
-
-/** The way of an ankle over a shoe that rolls and does not slip: what lies lowest stays where it is. */
-function rolls(under: readonly T.Vector3[][], belt: number, k: number): T.Vector3[] {
-  const way = [new T.Vector3()];
-  for (let u = 1; u < under.length; u++) {
-    const a = under[u - 1],
-      b = under[u],
-      high = a.map(({ y }, s) => (y + b[s].y) / 2),
-      low = Math.min(...high),
-      by = new T.Vector3();
-    let all = 0;
-    high.forEach((y, s) => {
-      const w = Math.exp((low - y) / (0.0015 * k));
-      if (w < 0.01) return;
-      all += w;
-      by.addScaledVector(a[s], w).addScaledVector(b[s], -w);
-    });
-    way.push(way[u - 1].clone().addScaledVector(by, 1 / all).add(new T.Vector3(0, 0, -belt)));
-  }
-  return way;
-}

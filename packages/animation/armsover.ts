@@ -8,6 +8,7 @@ import { HUMANS, SIDES, type Human, type Side } from "./human";
 import type { Span } from "./keys";
 import { armOf, bringTo, wristIn } from "./limb";
 import { WRIST, wristTurn, type Standing } from "./solve";
+import { wayOut } from "./trunk";
 
 /** Frames over which an arm makes room. */
 const WIDE = 8;
@@ -37,27 +38,39 @@ export function handTo(on: Standing, side: Side, ends: T.Vector3) {
   for (const bone of OF_HAND[side]) on.at.delete(bone);
 }
 
-/** Takes free hands out of leg, skirt and coat. */
-export function clearClothes(body: Body, on: readonly Standing[], free: Record<Side, Span[]>, loop: boolean) {
-  if (!body.clothes.length) return;
+/** Takes free hands out of leg, skirt and coat, and every arm out of the trunk, on a body that is wider than the one they were
+ *  recorded on. `free`: when a hand hangs or swings, `busy`: when it lies on something. */
+export function clearArms(body: Body, on: readonly Standing[], free: Record<Side, Span[]>, busy: (i: number, side: Side) => boolean, loop: boolean) {
   const carries = [...new Set(body.clothes.flatMap((spot) => spot.on.map(([bone]) => bone)))],
-    lines = on.map((frame) => clothesLine(body, moved(body, whole(frame), carries)));
-  // A sleeve or a hand that is moved comes to another height, where the line is another one.
-  for (let pass = 0; pass < 3; pass++)
-    for (const side of SIDES) {
-      const own = [...new Set(body.hands[side].flatMap((spot) => spot.on.map(([bone]) => bone)))],
-        need = on.map((frame, i) => {
-          if (!free[side].some(([from, to]) => i >= from && i <= to)) return 0;
-          return Math.max(0, (handInside(body, moved(body, whole(frame), own), lines[i], side) ?? -1) + CLEAR * body.k);
-        });
-      if (!need.some((much) => much)) continue;
-      for (const [i, much] of round(need, loop, (list) => softly(list, WIDE)).entries()) {
-        if (much < 1e-5) continue;
-        const hand = on[i].place(`${side}Hand`).clone(),
-          out = hand.clone().sub(on[i].place("hips")).setY(0).normalize();
-        handTo(on[i], side, hand.addScaledVector(out, much));
+    lines = body.clothes.length ? on.map((frame) => clothesLine(body, moved(body, whole(frame), carries))) : null,
+    wide = SIDES.map((side) => ({ side, own: [...new Set(body.hands[side].flatMap((spot) => spot.on.map(([bone]) => bone)))] })),
+    /** Moves a hand by these ways, and lets the arm come and go in some frames. */
+    give = (side: Side, ways: (T.Vector3 | null)[]) => {
+      let last = ways.find((way) => way);
+      if (!last) return false;
+      for (const [i, far] of round(ways.map((way) => way?.length() ?? 0), loop, (list) => softly(list, WIDE)).entries()) {
+        last = ways[i] ?? last;
+        if (far > 1e-5) handTo(on[i], side, whole(on[i]).at.get(`${side}Hand`)!.clone().add(last.clone().setLength(far)));
       }
+      return true;
+    },
+    clothes = (i: number, side: Side, own: Human[]) => {
+      if (!lines || !free[side].some(([from, to]) => i >= from && i <= to)) return null;
+      const frame = whole(on[i]),
+        much = (handInside(body, moved(body, frame, own), lines[i], side) ?? -1) + CLEAR * body.k;
+      return much > 0 ? frame.at.get(`${side}Hand`)!.clone().sub(frame.at.get("hips")!).setY(0).setLength(much) : null;
+    };
+  // A hand that is moved comes to another height, where the line is another one, and its wrist may have to bend less.
+  easeWrists(on);
+  for (let pass = 0, more = true; more && pass < 4; pass++) {
+    more = false;
+    for (const { side, own } of wide) {
+      const cloth = give(side, on.map((_, i) => clothes(i, side, own))),
+        trunk = give(side, on.map((frame, i) => (busy(i, side) ? null : wayOut(body, whole(frame), side))));
+      more ||= cloth || trunk;
     }
+    if (more) easeWrists(on);
+  }
 }
 /** So far from the cloth, metres on a leg of the texts. */
 const CLEAR = 0.004;
@@ -66,27 +79,33 @@ const CLEAR = 0.004;
  *  is another hand. */
 export function easeWrists(on: readonly Standing[]) {
   for (const side of SIDES) {
-    const hand: Human = `${side}Hand`,
-      lower: Human = `${side}LowerArm`,
-      was = { hand: 0, lower: 0 },
-      near = (now: number, before: number) => now - Math.round((now - before) / 360) * 360;
-    for (const frame of on) {
-      const { fore, wrist, own } = wristIn(side, [frame.place(`${side}UpperArm`), frame.place(lower), frame.place(hand)], (bone) => frame.turn.get(bone)!);
-      was.hand = near(wrist.roll, was.hand);
-      was.lower = near(own.roll, was.lower);
-      const roll = within(was.hand, WRIST.roll),
-        front = within(wrist.bend[1], WRIST.side),
-        much = Math.hypot(wrist.bend[0], front),
-        less = much ? within(much, WRIST.bend) / much : 1,
-        turned = within(was.lower, WRIST.roll);
-      if (Math.abs(turned - own.roll) > 1e-3) frame.turn.set(lower, fore.clone().multiply(wristTurn({ roll: turned, bend: own.bend }, side)));
-      if (Math.abs(roll - wrist.roll) + Math.abs(front - wrist.bend[1]) + Math.abs(less - 1) > 1e-3) turnHand(frame, side, fore.clone().multiply(wristTurn({ roll, bend: [wrist.bend[0] * less, front * less] }, side)));
-    }
+    let was: Rolls = { hand: 0, lower: 0 };
+    for (const frame of on) was = easeWrist(whole(frame), side, was);
   }
+}
+/** How far hand and forearm were turned about the forearm the frame before, in degrees. */
+interface Rolls {
+  hand: number;
+  lower: number;
+}
+export function easeWrist(frame: Standing, side: Side, was: Rolls = { hand: 0, lower: 0 }): Rolls {
+  const hand: Human = `${side}Hand`,
+    lower: Human = `${side}LowerArm`,
+    near = (now: number, before: number) => now - Math.round((now - before) / 360) * 360,
+    { fore, wrist, own } = wristIn(side, [frame.at.get(`${side}UpperArm`)!, frame.at.get(lower)!, frame.at.get(hand)!], (bone) => frame.turn.get(bone)!),
+    is = { hand: near(wrist.roll, was.hand), lower: near(own.roll, was.lower) },
+    roll = within(is.hand, WRIST.roll),
+    front = within(wrist.bend[1], WRIST.side),
+    much = Math.hypot(wrist.bend[0], front),
+    less = much ? within(much, WRIST.bend) / much : 1,
+    turned = within(is.lower, WRIST.roll);
+  if (Math.abs(turned - own.roll) > 1e-3) frame.turn.set(lower, fore.clone().multiply(wristTurn({ roll: turned, bend: own.bend }, side)));
+  if (Math.abs(roll - wrist.roll) + Math.abs(front - wrist.bend[1]) + Math.abs(less - 1) > 1e-3) turnHand(frame, side, fore.clone().multiply(wristTurn({ roll, bend: [wrist.bend[0] * less, front * less] }, side)));
+  return is;
 }
 /** As it is, and never quite over `most`: the last degrees come slowly. */
 function within(x: number, most: number) {
-  const soft = 6,
+  const soft = 3,
     free = most - soft;
   return Math.abs(x) < free ? x : Math.sign(x) * (free + soft * Math.tanh((Math.abs(x) - free) / soft));
 }

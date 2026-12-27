@@ -11,6 +11,8 @@ import { FPS } from "./text";
  *  the texts, and metres a second. */
 const COMES = { high: 0.03, fast: 0.3 },
   GOES = { high: 0.045, fast: 0.55 };
+/** So fast it may be anyway at the ends of a stance. */
+const EDGE = 0.12;
 /** Frames a foot stands at least, and frames for which it may seem to move in between. */
 const LEAST = 5,
   GAP = 4;
@@ -52,21 +54,26 @@ export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goe
     n = frames.length - 1,
     // A loop goes on over its end.
     at = (i: number) => feet[loop ? ((i % n) + n) % n : Math.max(0, Math.min(n, i))],
-    speed = (side: Side, zone: number, i: number) => {
-      const [a, b] = loop ? [i - 1, i + 1] : [Math.max(0, i - 1), Math.min(n, i + 1)];
+    speed = (side: Side, zone: number, i: number, before = 1, after = 1) => {
+      const [a, b] = loop ? [i - before, i + after] : [Math.max(0, i - before), Math.min(n, i + after)];
       return at(b)[side][zone].clone().sub(at(a)[side][zone]).multiplyScalar(FPS / Math.max(1, b - a));
     },
     belt = goes || (loop ? beltOf(feet, speed, k) : 0),
     floor = floorOf(feet, (side, zone, i) => Math.hypot(speed(side, zone, i).x, speed(side, zone, i).z + belt), k);
+  /** Metres a second against the floor. In the first and the last frame that it stands a foot is still on one side only. */
+  const creeps = (side: Side, zone: number, i: number) =>
+    Math.min(
+      ...([[1, 0], [0, 1]] as const).map(([before, after]) => {
+        const v = speed(side, zone, i, before, after);
+        return !loop && (i - before < 0 || i + after > n) ? Infinity : Math.hypot(v.x, v.y, v.z + belt);
+      }),
+    );
   const spans = (side: Side): Span[] => {
     let stands = false;
     const zones = at(0)[side].map((_, zone) => zone),
       down = (i: number) => {
         const { high, fast } = stands ? GOES : COMES;
-        return (stands = zones.some((zone) => {
-          const v = speed(side, zone, i);
-          return at(i)[side][zone].y - floor < high * k && Math.hypot(v.x, v.y, v.z + belt) < fast * k;
-        }));
+        return (stands = zones.some((zone) => at(i)[side][zone].y - floor < high * k && creeps(side, zone, i) < fast * k));
       };
     // Of a loop three rounds: in the second one all begins as it goes on.
     const says = Array.from({ length: (loop ? 3 : 1) * n + 1 }, (_, i) => down(i)),
@@ -76,6 +83,14 @@ export function stoodOf(body: Body, frames: readonly Frame[], loop: boolean, goe
         else all.push([a, b]);
         return all;
       }, []);
+    // At its ends a foot is still coming down or already leaving, if it is much faster there than it is while it stands.
+    const fast = (i: number) => Math.min(...zones.filter((zone) => at(i)[side][zone].y - floor < GOES.high * k).map((zone) => creeps(side, zone, i)));
+    for (const span of found) {
+      const all = Array.from({ length: span[1] - span[0] + 1 }, (_, u) => fast(span[0] + u)),
+        still = Math.max(EDGE * k, 2 * middleOf([...all]));
+      while (span[1] > span[0] && all[0] > still) all.shift(), span[0]++;
+      while (span[1] > span[0] && all[all.length - 1] > still) all.pop(), span[1]--;
+    }
     const long = found.filter(([a, b]) => b - a >= LEAST);
     if (!loop) return long;
     if (long.some(([a, b]) => b - a >= n)) return [[0, n]];

@@ -70,7 +70,7 @@ export function wristOf(turn: T.Quaternion, side: Side): Wrist {
   return { roll: (2 * Math.atan2(twist.x, twist.w)) / RAD, bend: [((s * swing.z) / n) * much, ((-s * swing.y) / n) * much] };
 }
 /** The nearest wrist a person has. */
-export const possible = ({ roll, bend: [up, front] }: Wrist): Wrist => {
+const possible = ({ roll, bend: [up, front] }: Wrist): Wrist => {
   const much = Math.hypot(up, front),
     less = much > WRIST.bend ? WRIST.bend / much : 1;
   return { roll: between(roll, -WRIST.roll, WRIST.roll), bend: [up * less, between(front * less, -WRIST.side, WRIST.side)] };

@@ -86,17 +86,18 @@ export function contactsOf(body: Body, frames: readonly Frame[]): Contacts {
     palms = frames.map((frame) => ({ left: palmOf(frame, "left").multiplyScalar(k).add(frame.at.get("leftHand")!), right: palmOf(frame, "right").multiplyScalar(k).add(frame.at.get("rightHand")!) }));
 
   const near = (i: number, side: Side, part: Part) => nearOf(frames[i], side, part, k);
+  /** Does the palm look at that place? 1 straight, less than nothing away from it. */
+  const looks = (i: number, side: Side, on: T.Vector3) => new T.Vector3(0, -1, 0).applyQuaternion(frames[i].turn.get(`${side}Hand`)!).dot(on.clone().sub(palms[i][side]).normalize());
   /** How far the hand is from the part, or null when it is nowhere near or does not look at it. */
-  const lies = (i: number, side: Side, part: Part): number | null => {
+  const lies = (i: number, side: Side, part: Part, most = LIES): number | null => {
     const { far, on } = near(i, side, part),
-      { thick, far: most } = part === "floor" ? { thick: 0.02, far: 0.12 } : PARTS[part];
-    if (far > most * k || (part !== "hand" && hangs(frames[i], side) && beside(frames[i], on, palms[i][side]))) return null;
+      { thick, far: wide } = part === "floor" ? { thick: 0.02, far: 0.12 } : PARTS[part];
+    if (far > wide * k || (part !== "hand" && hangs(frames[i], side) && beside(frames[i], on, palms[i][side]))) return null;
     if (skin) {
       const felt = feels(body, carriedAt(i), side, part);
-      return felt && felt.over < LIES * k ? felt.over : null;
+      return felt && felt.over < most * k ? felt.over : null;
     }
-    const looks = new T.Vector3(0, -1, 0).applyQuaternion(frames[i].turn.get(`${side}Hand`)!).dot(on.clone().sub(palms[i][side]).normalize());
-    return far < (thick + NEAR) * k && looks > 0.3 ? Math.max(0, far - thick * k) : null;
+    return far < (thick + NEAR) * k && looks(i, side, on) > 0.3 ? Math.max(0, far - thick * k) : null;
   };
   /** Metres a second of the palm against the bone that is nearest to it. */
   const slides = (i: number, side: Side, part: Part) => {
@@ -115,9 +116,10 @@ export function contactsOf(body: Body, frames: readonly Frame[]): Contacts {
           found = moments.map((i) => {
             const all = (["hand", "arm", "head", "trunk", "leg", "floor"] as const).flatMap((part) => {
               const far = says(i, part);
-              return far === null ? [] : [{ part: part as Part, far }];
+              // Hands side by side in a lap touch each other too, but they lie where the palms look.
+              return far === null ? [] : [{ part: part as Part, far: far / k - 0.03 * looks(i, side, near(i, side, part).on) }];
             });
-            return all.length ? all.reduce((a, b) => (b.far < a.far - 0.002 * k ? b : a)).part : null;
+            return all.length ? all.reduce((a, b) => (b.far < a.far ? b : a)).part : null;
           }),
           out: { span: Span; on: Part }[] = [];
         for (const part of new Set(found)) {
@@ -132,7 +134,7 @@ export function contactsOf(body: Body, frames: readonly Frame[]): Contacts {
           // One that glides fast from place to place on it stays there all the same.
           const joined = spans.reduce<[number, number][]>((all, [from, to]) => {
             const last = all.at(-1);
-            if (last && from - last[1] <= GLIDES && [0.25, 0.5, 0.75].every((share) => lies(Math.round(last[1] + share * (from - last[1])), side, part) !== null)) last[1] = to;
+            if (last && from - last[1] <= GLIDES && [0.25, 0.5, 0.75].every((share) => lies(Math.round(last[1] + share * (from - last[1])), side, part, 2 * LIES) !== null)) last[1] = to;
             else all.push([from, to]);
             return all;
           }, []);

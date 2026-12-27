@@ -8,6 +8,7 @@ import { sample } from "./sample";
 import type { Refused, Source } from "./source";
 import { stoodOf } from "./stands";
 import { FPS } from "./text";
+import { toldOf, type Told } from "./told";
 
 export interface Recorded {
   /** 60 a second, on a floor at 0. Metres on a leg of the texts, in the axes of the person: +x its left, +z its front. A loop has
@@ -21,6 +22,8 @@ export interface Recorded {
   /** What each hand lies on, and when both hold one thing. */
   rests: Contacts["rests"];
   hilts: Contacts["hilts"];
+  /** What the recording does on its own body, whatever becomes of it on another. */
+  own: Told;
   /** The skeleton in its T-pose: from the joint before to each joint, and for the hips from the floor. */
   offset: ReadonlyMap<Human, T.Vector3>;
 }
@@ -49,9 +52,10 @@ export function recordedOf(source: Source, clip: T.AnimationClip): Recorded | Re
   // The first frame of a loop is its last one too, and is moved once.
   const each = [...new Set(seen)].flatMap(({ at }) => [...at.values()]);
   for (const place of each) place.y -= floor;
-  const touched = contactsOf(body, seen);
+  const touched = contactsOf(body, seen),
+    own = toldOf(body, seen, { stands, speed: belt, loop: loop !== null }, 0);
   for (const place of each) place.multiplyScalar(size);
-  return { frames: seen, loop: loop !== null, speed: belt * size, stands, ...touched, offset };
+  return { frames: seen, loop: loop !== null, speed: belt * size, stands, ...touched, own, offset };
 }
 /** The height of its soles at rest. */
 export const standsAt = ({ soles }: Body) => Math.min(...[...soles.left, ...soles.right].map(({ at }) => at.y));

@@ -14,6 +14,7 @@ import { under } from "../seat";
 import { WRIST } from "../solve";
 import { deepest, hanging, putSeat } from "../springs";
 import type { Entry, Source } from "../text";
+import { jerksOf } from "../told";
 import { feels } from "../touch";
 
 /** `worst` may be as much as the limit. For a clip from elsewhere (`other`) a foot may slide by 2 cm, and more is said. */
@@ -347,25 +348,10 @@ function behind(played: Played, { kind, behind = [] }: About): Worst {
     }
   return found.now;
 }
-/** Nothing jerks: knees, feet and head are read as well as the hands. Head, hand and foot turn about their own joint, so of them
- *  a spot beside it is read too. */
-function even(played: Played, { loop }: About): Worst {
-  const { body, carried } = played,
-    found = most(),
-    n = carried.length - 1,
-    beside = (bone: Human) => {
-      const rest = body.at.get(bone)!;
-      if (/Foot$/.test(bone)) return [rest, body.ball[bone.startsWith("left") ? "left" : "right"]];
-      if (bone === "head") return [rest, new T.Vector3(0, 0.07, 0.07).multiplyScalar(body.k).add(rest)];
-      if (!/Hand$/.test(bone)) return [rest];
-      const out = new T.Vector3(bone === "leftHand" ? 0.09 : -0.09, -0.04, 0).applyQuaternion(body.tpose.get(bone)!.clone().invert());
-      return [rest, out.multiplyScalar(body.k).add(rest)];
-    },
-    bones: Human[] = ["head", ...SIDES.flatMap((s) => (["LowerArm", "Hand", "LowerLeg", "Foot"] as const).map((limb) => `${s}${limb}` as const))];
-  for (const [bone, at] of bones.flatMap((bone) => beside(bone).map((at) => [bone, at] as const))) {
-    const way = Array.from({ length: n + +!loop }, (_, i) => at.clone().applyMatrix4(carried[i].get(bone)!));
-    for (let i = loop ? 0 : 1; i < n; i++) found.add((way[(i + 1) % way.length].clone().add(way.at(i - 1)!).addScaledVector(way[i], -2).length() / played.body.k) * 100, i, bone.startsWith("left") ? "left" : "right");
-  }
+/** Nothing jerks: knees, feet and head are read as well as the hands. */
+function even({ body, carried }: Played, { loop }: About): Worst {
+  const found = most();
+  for (const { bone, at, much } of jerksOf(body, carried, loop)) found.add(much, at, bone.startsWith("left") ? "left" : "right");
   return found.now;
 }
 /** Nothing worn or grown is near the floor on most bodies, and on many nothing swings. */
