@@ -16,7 +16,7 @@ export interface Told {
   deep: number;
   /** How far a wrist is turned beyond what a wrist can do, degrees. */
   wrist: number;
-  /** How deep a palm, a wrist or a forearm is in the trunk, centimetres. */
+  /** How deep a palm, a wrist or a forearm is in the trunk or the head, centimetres. */
   inside: number;
   /** How much the step of a joint changes from one frame to the next, centimetres on a leg of the texts. */
   jerks: number;

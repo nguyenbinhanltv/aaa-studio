@@ -38,7 +38,7 @@ export function handTo(on: Standing, side: Side, ends: T.Vector3) {
   for (const bone of OF_HAND[side]) on.at.delete(bone);
 }
 
-/** Takes free hands out of leg, skirt and coat, and every arm out of the trunk, on a body that is wider than the one they were
+/** Takes free hands out of leg, skirt and coat, and every arm out of trunk and head, on a body that is wider than the one they were
  *  recorded on. `free`: when a hand hangs or swings, `busy`: when it lies on something. */
 export function clearArms(body: Body, on: readonly Standing[], free: Record<Side, Span[]>, busy: (i: number, side: Side) => boolean, loop: boolean) {
   const carries = [...new Set(body.clothes.flatMap((spot) => spot.on.map(([bone]) => bone)))],
