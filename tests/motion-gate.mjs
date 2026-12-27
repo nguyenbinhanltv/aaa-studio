@@ -7,7 +7,8 @@
 //                                         on this computer, work/motion-library/bodies.json when there is one
 // Proves: every motion of the shelf passes every rule on five bodies made in code, read on the clip as it plays; the
 // arithmetic the rules read the skin by is what three.js draws, within 0.1 mm; a broken example of each rule fails that
-// rule, and what cannot be read fails too; each of the five bodies shows the faults its shoes and clothes were made for, when
+// rule, and what cannot be read fails too; a character is read alike when it was turned and moved, when its clothes took the
+// place of its skin, when they have few faces, and when it holds something; each of the five bodies shows the faults its shoes and clothes were made for, when
 // a foot is held at its toe joint and the arms get no room; the numbers and the places of hands, feet, hips and head are
 // those kept beside the shelf, so a change of the solver that moves an approved motion shows; ids, names and rights are as
 // the library needs them. Rules that come with a later round are named and not counted as passed. A real character is
@@ -93,6 +94,27 @@ rig.root.traverse((o) => { if (/^(body|shoes)$/.test(o.name)) o.visible = false 
 const unread = gate.tried(BASE[0], gate.dressed(rig)).verdicts.filter((v) => ['planted', 'floor', 'clothes'].includes(v.rule))
 check(unread.length === 3 && unread.every((v) => !v.ok && v.worst === null), `a body whose feet and hands cannot be read passes: ${unread.map(told).join('; ')}`)
 
+// ---- what files bring that these bodies do not have by themselves
+const walk = BASE.find((e) => e.as === 'walk')
+const same = (what, odd, plain, off) => check(Object.entries(plain).every(([k, x]) => Math.abs(odd[k] - x) <= off), `${what}: ${JSON.stringify(odd)}, else ${JSON.stringify(plain)}`)
+const readOf = (body) => ({ leg: body.k, room: body.room, heel: Math.min(...body.soles.left.map((s) => s.at.z)), tip: Math.max(...body.soles.left.map((s) => s.at.z)) })
+const passes = (what, body) => { for (const v of gate.tried(walk, body).verdicts) check(v.ok, `the walk of ${what}: ${told(v)}`) }
+for (const name of ['stiff', 'coat']) {
+  const body = gate.dressed(gate.ODD.moved(BODIES[name]()))
+  same(`${name}, turned and moved before it is read`, readOf(body), readOf(bodies[name]), 1e-6)
+  passes(`${name}, turned and moved`, body)
+}
+const layered = gate.dressed(gate.ODD.layered(BODIES.figure()))
+check(!BROKEN['a hand is written into the chest'].verdicts(layered).find((v) => v.rule === 'arms').ok, 'a hand in the chest does not show where the clothes took the place of the skin')
+passes('a figure without skin under its clothes', layered)
+const staff = gate.dressed(gate.ODD.staff(BODIES.figure()))
+same('a figure with a staff in its hand', readOf(staff), readOf(bodies.figure), 1e-6)
+passes('a figure with a staff in its hand', staff)
+const coarse = gate.dressed(gate.coarse())
+// Straight from ring to ring it is narrower than the fine one.
+check(coarse.room > 0.06, `the arms beside a coat of large faces hang out ${coarse.room} m, ${bodies.coat.room} m beside the fine one`)
+passes('a coat of large faces', coarse)
+
 // ---- what the five bodies are for
 for (const [name, body] of Object.entries(bodies)) {
   const { planted, floor, clothes } = Object.fromEntries(gate.careless(BASE.find((e) => e.as === 'walk'), body).map((v) => [v.rule, v]))
@@ -111,9 +133,12 @@ if (process.argv.includes('--write')) {
   check(Object.keys(kept).join() === Object.keys(now).join(), `${PINS} has other entries than the shelf`)
   // Another processor rounds the last digit another way.
   const near = (a, b, by) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= by : a === b)
+  /** The names in a part of the file, each with the names in it: a new rule or a new body has no number there yet. */
+  const names = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).map(([k, v]) => `${k}(${names(v)})`).join() : Array.isArray(o) ? o.flat().length : '')
   for (const [id, was] of Object.entries(kept)) {
     const is = now[id]
     if (!is) continue
+    if (names(was) !== names(is)) { check(false, `${id} has other bodies, rules or places than ${PINS}: --write`); continue }
     check(is.frames === was.frames, `${id} has ${is.frames} frames, ${was.frames} are kept`)
     for (const [body, rules] of Object.entries(was.gate)) for (const [rule, x] of Object.entries(rules)) check(near(is.gate[body]?.[rule], x, 0.02), `${id} on ${body}: ${rule} is ${is.gate[body]?.[rule]}, ${x} is kept`)
     for (const [bone, at] of Object.entries(was.places)) check(at.flat().every((x, i) => near(is.places[bone].flat()[i], x, 1)), `${id}: ${bone} is not where it was: ${JSON.stringify(is.places[bone])}, kept ${JSON.stringify(at)}`)

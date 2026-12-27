@@ -55,7 +55,7 @@ export interface Pose {
 
 /** A way of going: one cycle of two steps by some twenty numbers. */
 export interface Gait {
-  /** Frames of a cycle, 60 a second. The same on every body, so that an effect on frame 20 meets the same moment; a longer leg
+  /** Frames of a cycle, 60 a second, an even number. The same on every body, so that an effect on frame 20 meets the same moment; a longer leg
    *  makes longer steps. */
   frames: number;
   /** Metres a second. */

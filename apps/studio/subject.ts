@@ -8,7 +8,7 @@
 // Later, a project capability can bring a kind of its own (a project's fighter, a model kind): it hands the router one
 // more SubjectKind, in front of the built-in ones, and nothing that measures changes.
 import * as T from "three";
-import type { Arm, Arms } from "../../packages/animation/arms";
+import { skinsOf, type Arm, type Arms } from "../../packages/animation/arms";
 import type { Clip } from "./timeline";
 
 /** What plays: the clip's name, seconds in, its length (none for a loop that keeps no clock). */
@@ -111,9 +111,8 @@ function armsBy(skins: readonly T.SkinnedMesh[], bone: (name: ArmBone) => T.Obje
     // Not every skeleton has a chest or an upper chest.
     torso = (["hips", "spine", "chest", "upperChest", "neck"] as const).flatMap((n) => bone(n) ?? []);
   if (!left || !right || !bone("hips") || !bone("neck")) return null;
-  const all = [...torso, ...[left, right].flatMap((a) => [a.upper, a.lower, a.hand, ...(a.finger ? [a.finger] : [])])],
-    on = skins.filter((m) => all.every((b) => m.skeleton.bones.includes(b as T.Bone)));
-  return on.length ? { torso, sides: [left, right], skins: on } : null;
+  const on = skinsOf(skins, torso, [left, right]);
+  return on && { torso, sides: [left, right], skins: on };
 }
 
 const NONE: Now = { name: "" };
